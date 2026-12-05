@@ -27,7 +27,7 @@ add_subdirectory(Math)
 #        spdlog::spdlog
 #        SDL3::SDL3
 #        SDL3_image::SDL3_image
-#        imgui-setup
+#        imgui
 #        magic_enum
 #        nlohmann_json::nlohmann_json
 #        librpgm
@@ -75,8 +75,6 @@ add_library(
         Editor/CommonUI/ObjectPicker.inl
         Editor/CommonUI/TextEditor.hpp
         Editor/CommonUI/TextEditor.cpp
-        Editor/CommonUI/TextEditorInternal.hpp
-        Editor/CommonUI/TextEditorInternal.cpp
         Editor/CommonUI/TilesetTilePicker.cpp
         Editor/CommonUI/TilesetTilePicker.hpp
         Editor/CommonUI/TraitsEditor.cpp
@@ -408,7 +406,6 @@ add_library(
         Editor/Graphics/Texture.hpp
         Editor/Graphics/ParallaxTexture.cpp
         Editor/Graphics/ParallaxTexture.hpp
-        Editor/ImGuiExt/ImGuiNotify.hpp
         Editor/ImGuiExt/ImGuiParsedText.cpp
         Editor/ImGuiExt/ImGuiParsedText.hpp
         Editor/ImGuiExt/ImGuiUtils.cpp
@@ -487,12 +484,6 @@ add_library(
         Editor/Tilemap/TilemapView.hpp
         Editor/CommonUI/SoundPicker.cpp
         Editor/CommonUI/SoundPicker.hpp
-        Editor/ImGuiExt/imgui-knobs.h
-        Editor/ImGuiExt/imgui-knobs.cpp
-        Editor/ImGuiExt/imgui_neo_internal.h
-        Editor/ImGuiExt/imgui_neo_internal.cpp
-        Editor/ImGuiExt/imgui_neo_sequencer.h
-        Editor/ImGuiExt/imgui_neo_sequencer.cpp
         Editor/DatabaseEditor/DBDocTab.cpp
         Editor/DatabaseEditor/DBDocTab.hpp
         Editor/EventSearcher.cpp
@@ -590,8 +581,7 @@ target_link_libraries(
         SDL3::SDL3
         SDL3_image::SDL3_image
         SDL3_shadercross::SDL3_shadercross
-        imgui-setup
-        imgui-texteditor-setup
+        imgui
         nlohmann_json::nlohmann_json
         librpgm
         freetype
@@ -670,7 +660,7 @@ target_link_libraries(
         orecore
         SDL3::SDL3
         SDL3_image::SDL3_image
-        imgui-setup
+        imgui
         nlohmann_json::nlohmann_json
         librpgm
         librpgmeventcmds

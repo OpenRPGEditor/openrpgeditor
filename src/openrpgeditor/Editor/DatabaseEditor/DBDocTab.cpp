@@ -1,7 +1,7 @@
 #include "Editor/DatabaseEditor/DBDocTab.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/DatabaseEditor.hpp"
-#include "Editor/ImGuiExt/ImGuiNotify.hpp"
+#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/MainWindow.hpp"
 #include "imgui.h"

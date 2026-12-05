@@ -18,5 +18,5 @@ add_library(
   OREMath/Vector4D.cpp
   OREMath/Vector4D.hpp)
 
-target_link_libraries(oremath PRIVATE imgui-setup)
+target_link_libraries(oremath PRIVATE imgui)
 target_include_directories(oremath PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

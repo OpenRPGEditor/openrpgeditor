@@ -4,7 +4,7 @@
 #include "Database/Versions.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/EditorPlugin/EditorPluginManager.hpp"
-#include "Editor/ImGuiExt/ImGuiNotify.hpp"
+#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/JSONInspector.hpp"
 #include "Editor/LCF_Importer/LCF_Importer.hpp"

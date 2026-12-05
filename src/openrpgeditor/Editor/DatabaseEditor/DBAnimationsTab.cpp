@@ -2,7 +2,7 @@
 #include "Database/Animations.hpp"
 #include "Editor/Application.hpp"
 
-#include "Editor/ImGuiExt/imgui_neo_sequencer.h"
+#include <imgui_neo_sequencer.h>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"

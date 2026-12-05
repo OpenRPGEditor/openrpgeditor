@@ -705,7 +705,8 @@ bool BeginNeoSequencer(const char* idin, FrameIndexType* frame, FrameIndexType* 
 
   static char childNameStorage[64];
   snprintf(childNameStorage, sizeof(childNameStorage), "##%s_child_wrapper", idin);
-  const bool openChild = BeginChild(childNameStorage);
+  // The wrapper takes the size the sequencer was asked for, so it can sit in a layout with other widgets
+  const bool openChild = BeginChild(childNameStorage, size, size.y == 0.f ? ImGuiChildFlags_AutoResizeY : ImGuiChildFlags_None);
 
   if (!openChild) {
     EndChild();

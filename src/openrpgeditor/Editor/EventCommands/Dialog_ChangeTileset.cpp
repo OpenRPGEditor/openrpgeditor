@@ -30,7 +30,7 @@ std::tuple<bool, bool> Dialog_ChangeTileset::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_tileset_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox operationGroupBox(trNOOP("Tileset"), "##change_tileset_layout", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Tileset"), "##change_tileset_layout", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout rowLayout("##change_tileset_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});

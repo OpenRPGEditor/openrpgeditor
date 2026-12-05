@@ -24,7 +24,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyState::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_enemy_state_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox enemyGroupBox(trNOOP("Enemy"), "##change_enemy_tp_enemy_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox enemyGroupBox(trNOOP("Enemy"), "##change_enemy_tp_enemy_group", {-1, 0});
       if (enemyGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
 
@@ -49,8 +49,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyState::draw() {
       }
       enemyGroupBox.end();
 
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_state_operation_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_state_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout stateOperationLayout("##change_enemy_state_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
@@ -63,7 +62,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyState::draw() {
       }
       operationGroupBox.end();
 
-      GroupBox stateGroupBox(trNOOP("State"), "##change_enemy_state_state_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox stateGroupBox(trNOOP("State"), "##change_enemy_state_state_group", {-1, 0});
       if (stateGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         std::string text = Database::instance()->stateNameAndId(m_state);

@@ -29,7 +29,7 @@ std::tuple<bool, bool> Dialog_ChangeGold::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_gold_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_exp_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_exp_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout expOperationLayout("##change_exp_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
@@ -41,7 +41,7 @@ std::tuple<bool, bool> Dialog_ChangeGold::draw() {
         }
       }
       operationGroupBox.end();
-      GroupBox operandGroupBox(trNOOP("Operand"), "##change_exp_operand", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operandGroupBox(trNOOP("Operand"), "##change_exp_operand", {-1, 0});
       if (operandGroupBox.begin()) {
         {
           ImGui::HBoxLayout expOperandLayout("##change_exp_operand_horizontal", {-1, -1});

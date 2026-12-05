@@ -25,7 +25,7 @@ std::tuple<bool, bool> Dialog_ChangeItems::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_items_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox itemGroupBox(trNOOP("Item"), "##change_items_item_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox itemGroupBox(trNOOP("Item"), "##change_items_item_group", {-1, 0});
       if (itemGroupBox.begin()) {
         ImGui::PushID("##change_items_item");
         if (ImGui::EllipsesButton(Database::instance()->itemNameAndId(m_item).c_str(), ImVec2{-1, 0})) {
@@ -36,7 +36,7 @@ std::tuple<bool, bool> Dialog_ChangeItems::draw() {
       }
       itemGroupBox.end();
 
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_items_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_items_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout operationLayout("##change_items_operation_layout", {ImGui::GetContentRegionAvail().x, -1});
@@ -49,7 +49,7 @@ std::tuple<bool, bool> Dialog_ChangeItems::draw() {
       }
       operationGroupBox.end();
 
-      GroupBox operandroupBox(trNOOP("Operand"), "##change_items_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operandroupBox(trNOOP("Operand"), "##change_items_operand_group", {-1, 0});
       if (operandroupBox.begin()) {
         {
           ImGui::HBoxLayout operandLayout("##change_items_operand_layout");

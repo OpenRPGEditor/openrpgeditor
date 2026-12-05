@@ -22,7 +22,7 @@ std::tuple<bool, bool> Dialog_JumpToLabel::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###JumpToLabel", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     {
       ImGui::VBoxLayout mainLayout("##jump_to_label_main_layout", ImGui::GetContentRegionAvail(), 0);
-      GroupBox labelGroupBox(trNOOP("Label Name"), "##jump_to_label_label_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiWindowFlags_AlwaysAutoResize);
+      GroupBox labelGroupBox(trNOOP("Label Name"), "##jump_to_label_label_group", {-1, 0});
       if (labelGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         ImGui::InputText("##label_input", &m_label);

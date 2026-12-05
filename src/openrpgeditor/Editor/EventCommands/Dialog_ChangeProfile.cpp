@@ -23,7 +23,7 @@ std::tuple<bool, bool> Dialog_ChangeProfile::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_profile_main_layout");
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_profile_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_profile_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         ImGui::PushID("##change_profile_selection_actor");
         if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
@@ -33,7 +33,7 @@ std::tuple<bool, bool> Dialog_ChangeProfile::draw() {
         ImGui::PopID();
       }
       actorGroupBox.end();
-      GroupBox profileGroupBox(trNOOP("Profile"), "##change_profile_profile_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox profileGroupBox(trNOOP("Profile"), "##change_profile_profile_group", {-1, 0});
       if (profileGroupBox.begin()) {
         ImGui::InputTextMultiline("##profile_input", &m_profile, ImVec2{-1, ImGui::GetTextLineHeightWithSpacing() * 2}, ImGuiInputTextFlags_CallbackEdit, multilineTextCallback);
       }

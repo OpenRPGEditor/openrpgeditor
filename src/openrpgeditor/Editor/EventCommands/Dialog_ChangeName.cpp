@@ -25,7 +25,7 @@ std::tuple<bool, bool> Dialog_ChangeName::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_name_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_name_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_name_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         // Actor Button
         ImGui::PushID("##name_selection_actor");
@@ -37,7 +37,7 @@ std::tuple<bool, bool> Dialog_ChangeName::draw() {
       }
       actorGroupBox.end();
 
-      GroupBox nameGroupBox(trNOOP("Name"), "##change_name_name_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox nameGroupBox(trNOOP("Name"), "##change_name_name_group", {-1, 0});
       if (nameGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         ImGui::InputText("##name_input", &m_actorName);

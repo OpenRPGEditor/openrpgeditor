@@ -20,8 +20,7 @@ std::tuple<bool, bool> Dialog_ChangeMapDisplayName::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_map_display_vert_layout", ImGui::GetContentRegionAvail());
-      GroupBox operationGroupBox(trNOOP("Map Name Display"), "##change_map_display_layout", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Map Name Display"), "##change_map_display_layout", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout rowLayout("##change_map_display_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});

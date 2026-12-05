@@ -24,7 +24,7 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_level_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_level_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_level_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         {
           ImGui::HBoxLayout actorLayout("##change_level_actor_group_horizontal", {-1, -1});
@@ -57,7 +57,7 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
         }
       }
       actorGroupBox.end();
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_level_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_level_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout operationLayout("##change_level_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
@@ -69,7 +69,7 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
         }
       }
       operationGroupBox.end();
-      GroupBox operandGroupBox(trNOOP("Operand"), "##change_level_operand", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operandGroupBox(trNOOP("Operand"), "##change_level_operand", {-1, 0});
       if (operandGroupBox.begin()) {
         {
           ImGui::HBoxLayout operandLayout("##change_level_operand_horizontal", {-1, -1});

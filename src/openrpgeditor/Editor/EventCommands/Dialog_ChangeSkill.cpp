@@ -24,7 +24,7 @@ std::tuple<bool, bool> Dialog_ChangeSkill::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_skill_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_skill_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_skill_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         {
           ImGui::HBoxLayout skillActorLayout("##change_skill_actor_group_horizontal", {-1, -1});
@@ -56,7 +56,7 @@ std::tuple<bool, bool> Dialog_ChangeSkill::draw() {
         }
       }
       actorGroupBox.end();
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_skill_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_skill_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout skillOperationLayout("##change_skill_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
@@ -68,7 +68,7 @@ std::tuple<bool, bool> Dialog_ChangeSkill::draw() {
         }
       }
       operationGroupBox.end();
-      GroupBox skillGroupBox(trNOOP("Skill"), "##change_skill_skill_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox skillGroupBox(trNOOP("Skill"), "##change_skill_skill_group", {-1, 0});
       if (skillGroupBox.begin()) {
         ImGui::PushID("##change_skill_skill_selection");
         if (ImGui::EllipsesButton((std::format("{:04} ", m_skill) + Database::instance()->skillNameOrId(m_skill)).c_str(), ImVec2{-1, 0})) {

@@ -22,8 +22,7 @@ std::tuple<bool, bool> Dialog_ChangePlayerFollowers::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_player_followers_vert_layout", ImGui::GetContentRegionAvail());
-      GroupBox operationGroupBox(trNOOP("Player Followers"), "##change_player_followers_layout", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Player Followers"), "##change_player_followers_layout", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout rowLayout("##change_player_followers_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});

@@ -26,7 +26,7 @@ std::tuple<bool, bool> Dialog_ChangeWeapons::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_weapons_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox weaponGroupBox(trNOOP("Weapon"), "##change_weapons_item_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox weaponGroupBox(trNOOP("Weapon"), "##change_weapons_item_group", {-1, 0});
       if (weaponGroupBox.begin()) {
         ImGui::PushID("##change_weapons_item");
         if (ImGui::EllipsesButton(Database::instance()->weaponNameAndId(m_item).c_str(), ImVec2{-1, 0})) {
@@ -37,8 +37,7 @@ std::tuple<bool, bool> Dialog_ChangeWeapons::draw() {
       }
       weaponGroupBox.end();
 
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_weapons_operation_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_weapons_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout operationLayout("##change_weapons_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
@@ -51,7 +50,7 @@ std::tuple<bool, bool> Dialog_ChangeWeapons::draw() {
       }
       operationGroupBox.end();
 
-      GroupBox operandGroupBox(trNOOP("Operand"), "##change_weapons_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operandGroupBox(trNOOP("Operand"), "##change_weapons_operand_group", {-1, 0});
       if (operandGroupBox.begin()) {
         {
           ImGui::HBoxLayout operandLayout("##change_weapons_operand_group_layout", {ImGui::GetContentRegionAvail().x, -1});

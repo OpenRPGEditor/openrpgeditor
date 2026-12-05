@@ -30,8 +30,7 @@ std::tuple<bool, bool> Dialog_ChangeParallax::draw() {
     {
       ImGui::VBoxLayout mainLayout("##change_parallax_main_layout", ImGui::GetContentRegionAvail());
       // Parallax Background Image Group
-      GroupBox operationGroupBox(trNOOP("Parallax Background Image"), "##change_parallax_layout", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Parallax Background Image"), "##change_parallax_layout", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout changeParallaxLayout("##change_parallax_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
@@ -50,8 +49,7 @@ std::tuple<bool, bool> Dialog_ChangeParallax::draw() {
       }
       operationGroupBox.end();
       // Loop Horizontally Group
-      GroupBox loopHorzGroup(trNOOP("Loop Horizontally"), "##loop_horz_layout", {-1, 0}, &m_loopHorizontally,
-                             ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox loopHorzGroup(trNOOP("Loop Horizontally"), "##loop_horz_layout", {-1, 0}, &m_loopHorizontally);
       if (loopHorzGroup.begin()) {
         {
           ImGui::HBoxLayout loopLayout("##loop_horizontal", {ImGui::GetContentRegionAvail().x, -1});
@@ -72,7 +70,7 @@ std::tuple<bool, bool> Dialog_ChangeParallax::draw() {
       }
       loopHorzGroup.end();
       // Loop Vertically Group
-      GroupBox loopVertGroup(trNOOP("Loop Vertically"), "##loop_vert_layout", {-1, 0}, &m_loopVertically, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox loopVertGroup(trNOOP("Loop Vertically"), "##loop_vert_layout", {-1, 0}, &m_loopVertically);
       if (loopVertGroup.begin()) {
         {
           ImGui::HBoxLayout loopLayout("##loop_vertical", {ImGui::GetContentRegionAvail().x, -1});

@@ -248,8 +248,10 @@ You can use typical regex glob syntax:
             documentsComboGroup.end();
           }
           ImGui::EndHorizontal();
-          GroupBox translations(trNOOP("Translations"), "##translator_translations_group", {-1, -1}, nullptr, 0, ImGuiWindowFlags_HorizontalScrollbar);
+          GroupBox translations(trNOOP("Translations"), "##translator_translations_group", {-1, -1});
           if (translations.begin()) {
+            // The panels have minimum widths, scroll sideways rather than squeeze them
+            ImGui::BeginChild("##translator_translations_scroll", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoBackground);
             ImGui::BeginHorizontal("##translator_translations_toolbar", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
             {
               ImGui::BeginDisabled(!m_currentDocument);
@@ -445,6 +447,7 @@ You can use typical regex glob syntax:
               }
               ImGui::EndDisabled();
             }
+            ImGui::EndChild();
             ImGui::EndChild();
           }
           translations.end();

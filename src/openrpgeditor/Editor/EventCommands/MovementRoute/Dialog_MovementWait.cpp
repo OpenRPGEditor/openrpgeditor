@@ -19,7 +19,7 @@ std::tuple<bool, bool> Dialog_MovementWait::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###MovementWait", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     ImGui::BeginVertical("##movement_wait_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      GroupBox labelGroupBox(trNOOP("Duration"), "##movement_wait_duration_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiWindowFlags_AlwaysAutoResize);
+      GroupBox labelGroupBox(trNOOP("Duration"), "##movement_wait_duration_group", {-1, 0});
       if (labelGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::SpinInt("##movement_wait_duration_input", &m_waitDuration, 1, 100, trNOOP("%4d frames (1/60 sec)"))) {

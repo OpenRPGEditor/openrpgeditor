@@ -28,8 +28,7 @@ std::tuple<bool, bool> Dialog_ChangeBattleBack::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_battleback_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox operationGroupBox(trNOOP("Battle Background"), "##change_battleback_layout", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Battle Background"), "##change_battleback_layout", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout rowLayout("##change_battleback_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});

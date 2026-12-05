@@ -21,7 +21,7 @@ std::tuple<bool, bool> Dialog_ChangeMenuAccess::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_menu_access_vert_layout", ImGui::GetContentRegionAvail());
-      GroupBox operationGroupBox(trNOOP("Menu Access"), "##change_menu_access_layout", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Menu Access"), "##change_menu_access_layout", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout rowLayout("##change_menu_access_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});

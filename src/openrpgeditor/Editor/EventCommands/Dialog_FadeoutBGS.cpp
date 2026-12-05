@@ -22,7 +22,7 @@ std::tuple<bool, bool> Dialog_FadeoutBGS::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###FadeoutBGS", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     {
       ImGui::VBoxLayout mainLayout("##fadeout_bgm_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox durationGroup(trNOOP("Duration"), "##fadeout_bgm_duration_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox durationGroup(trNOOP("Duration"), "##fadeout_bgm_duration_group", {-1, 0});
       if (durationGroup.begin()) {
         ImGui::HBoxLayout durationLayout("##fadeout_bgs_duration_layout", {ImGui::GetContentRegionAvail().x, 0});
         ImGui::SetNextItemWidth(durationLayout.addWidget(1.f));

@@ -25,7 +25,7 @@ std::tuple<bool, bool> Dialog_RecoverAll::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##recover_all_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##recover_all_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##recover_all_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         {
           ImGui::HBoxLayout actorLayout("##recover_all_actor_layout");

@@ -31,7 +31,7 @@ std::tuple<bool, bool> Dialog_EnemyTransform::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##enemy_transform_main_layout");
-      GroupBox memberGroupBox(trNOOP("Enemy"), "##enemy_transform_member_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox memberGroupBox(trNOOP("Enemy"), "##enemy_transform_member_group", {-1, 0});
       if (memberGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
 
@@ -56,7 +56,7 @@ std::tuple<bool, bool> Dialog_EnemyTransform::draw() {
       }
       memberGroupBox.end();
 
-      GroupBox enemyGroupBox(trNOOP("Transform to"), "##enemy_transform_enemy_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox enemyGroupBox(trNOOP("Transform to"), "##enemy_transform_enemy_group", {-1, 0});
       if (enemyGroupBox.begin()) {
         ImGui::PushID("##enemy_transform_selection");
         if (ImGui::Button(Database::instance()->enemyNameAndId(m_enemy).c_str(), ImVec2{-1, 0})) {

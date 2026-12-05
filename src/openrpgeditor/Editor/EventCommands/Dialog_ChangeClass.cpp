@@ -26,7 +26,7 @@ std::tuple<bool, bool> Dialog_ChangeClass::draw() {
 
     {
       ImGui::VBoxLayout mainLayout("##change_class_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_class_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_class_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         ImGui::PushID("##change_class_actor");
         if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
@@ -37,7 +37,7 @@ std::tuple<bool, bool> Dialog_ChangeClass::draw() {
       }
       actorGroupBox.end();
 
-      GroupBox classGroupBox(trNOOP("Class"), "##change_class_class_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox classGroupBox(trNOOP("Class"), "##change_class_class_group", {-1, 0});
       if (classGroupBox.begin()) {
         ImGui::PushID("##change_class_classid");
         if (ImGui::EllipsesButton(Database::instance()->classNameAndId(m_class).c_str(), ImVec2{-1, 0})) {

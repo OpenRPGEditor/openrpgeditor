@@ -15,7 +15,7 @@ void GameWindowColorPicker::draw(ImVec2 size) {
   {
     ImGui::BeginVertical("##window_col_sliders", {size.x * .6f, 0});
     {
-      GroupBox operationRedGroupBox(trNOOP("Red"), "##window_col_red_group", {size.x * .6f, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationRedGroupBox(trNOOP("Red"), "##window_col_red_group", {size.x * .6f, 0});
       if (operationRedGroupBox.begin()) {
 
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .8f);
@@ -31,8 +31,7 @@ void GameWindowColorPicker::draw(ImVec2 size) {
       }
       operationRedGroupBox.end();
       ImGui::Spring(.50f);
-      GroupBox operationGreenGroupBox(trNOOP("Green"), "##change_window_green_group", {size.x * .6f, 0}, nullptr,
-                                      ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGreenGroupBox(trNOOP("Green"), "##change_window_green_group", {size.x * .6f, 0});
 
       if (operationGreenGroupBox.begin()) {
 
@@ -49,8 +48,7 @@ void GameWindowColorPicker::draw(ImVec2 size) {
       }
       operationGreenGroupBox.end();
       ImGui::Spring(.50f);
-      GroupBox operationBlueGroupBox(trNOOP("Blue"), "##change_window_blue_layout", {size.x * .6f, 0}, nullptr,
-                                     ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationBlueGroupBox(trNOOP("Blue"), "##change_window_blue_layout", {size.x * .6f, 0});
 
       if (operationBlueGroupBox.begin()) {
 

@@ -23,7 +23,7 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_parameter_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_parameter_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_parameter_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         {
           ImGui::HBoxLayout actorLayout("##change_parameter_actor_group_main_layout", {-1, -1});
@@ -56,8 +56,7 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
         }
       }
       actorGroupBox.end();
-      GroupBox parameterGroupBox(trNOOP("Parameter"), "##change_parameter_parameter_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox parameterGroupBox(trNOOP("Parameter"), "##change_parameter_parameter_group", {-1, 0});
       if (parameterGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##parameter_selection", DecodeEnumName(magic_enum::enum_value<ParameterSource>(m_parameterSource)).c_str())) {
@@ -74,8 +73,7 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
       }
       parameterGroupBox.end();
 
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_parameter_operation_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_parameter_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout operationOperationLayout("##change_parameter_operation_group_operation_layout", {ImGui::GetContentRegionAvail().x, -1});
@@ -88,7 +86,7 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
       }
       operationGroupBox.end();
 
-      GroupBox operandGroupBox(trNOOP("Operand"), "##change_parameter_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operandGroupBox(trNOOP("Operand"), "##change_parameter_operand_group", {-1, 0});
       if (operandGroupBox.begin()) {
         {
           ImGui::HBoxLayout operandLayout("##change_parameter_operand_main_layout", {-1, -1});

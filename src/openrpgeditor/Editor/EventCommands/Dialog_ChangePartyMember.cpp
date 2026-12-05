@@ -25,7 +25,7 @@ std::tuple<bool, bool> Dialog_ChangePartyMember::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_party_member_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_party_member_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_party_member_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         ImGui::PushID("##change_party_member_actor_selection");
@@ -37,8 +37,7 @@ std::tuple<bool, bool> Dialog_ChangePartyMember::draw() {
       }
       actorGroupBox.end();
 
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_party_member_operation_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_party_member_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout operationLayout("##change_party_member_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});

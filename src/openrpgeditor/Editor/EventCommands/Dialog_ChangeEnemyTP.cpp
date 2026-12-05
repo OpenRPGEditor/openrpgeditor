@@ -24,7 +24,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyTP::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_enemy_tp_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox enemyGroupBox(trNOOP("Enemy"), "##change_enemy_tp_enemy_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox enemyGroupBox(trNOOP("Enemy"), "##change_enemy_tp_enemy_group", {-1, 0});
       if (enemyGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
 
@@ -49,8 +49,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyTP::draw() {
       }
       enemyGroupBox.end();
 
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_tp_operation_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_tp_operation_group", {-1, 0});
       if (operationGroupBox.begin()) {
         {
           ImGui::HBoxLayout operationLayout("##change_enemy_tp_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
@@ -62,7 +61,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyTP::draw() {
         }
       }
       operationGroupBox.end();
-      GroupBox operandGroupBox(trNOOP("Operand"), "##change_enemy_tp_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox operandGroupBox(trNOOP("Operand"), "##change_enemy_tp_operand_group", {-1, 0});
       if (operandGroupBox.begin()) {
         {
           ImGui::HBoxLayout operandLayout("##change_enemy_tp_operand_group_layout", {-1, -1});

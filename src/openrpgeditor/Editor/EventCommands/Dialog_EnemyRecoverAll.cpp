@@ -20,7 +20,7 @@ std::tuple<bool, bool> Dialog_EnemyRecoverAll::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###EnemyRecoverAll", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     {
       ImGui::VBoxLayout mainLayout("##enemy_recover_all_main_layout");
-      GroupBox enemyGroupBox(trNOOP("Enemy"), "##enemy_recover_all_enemy_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox enemyGroupBox(trNOOP("Enemy"), "##enemy_recover_all_enemy_group", {-1, 0});
       if (enemyGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
 

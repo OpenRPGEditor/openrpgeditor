@@ -25,7 +25,7 @@ std::tuple<bool, bool> Dialog_ChangeEquipment::draw() {
     drawPickers();
     {
       ImGui::VBoxLayout mainLayout("##change_equipment_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_equipment_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox actorGroupBox(trNOOP("Actor"), "##change_equipment_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         ImGui::PushID("##change_equip_actor_selection");
         if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
@@ -35,8 +35,7 @@ std::tuple<bool, bool> Dialog_ChangeEquipment::draw() {
         ImGui::PopID();
       }
       actorGroupBox.end();
-      GroupBox equipTypeGroupBox(trNOOP("Equipment Type"), "##change_equipment_equip_type_group", {-1, 0}, nullptr,
-                                 ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox equipTypeGroupBox(trNOOP("Equipment Type"), "##change_equipment_equip_type_group", {-1, 0});
       if (equipTypeGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##equip_type_list", m_equipmentTypes[m_equipmentType].c_str())) {
@@ -51,8 +50,7 @@ std::tuple<bool, bool> Dialog_ChangeEquipment::draw() {
         }
       }
       equipTypeGroupBox.end();
-      GroupBox equipGroupBox(trNOOP("Equipment Item"), "##change_equipment_equip_item_group", {-1, 0}, nullptr,
-                             ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
+      GroupBox equipGroupBox(trNOOP("Equipment Item"), "##change_equipment_equip_item_group", {-1, 0});
       if (equipGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         const int etypeId = Database::instance()->slotIdToEquipId(m_actor, m_equipmentType);

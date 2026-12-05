@@ -38,7 +38,7 @@
 #include "imgui.h"
 #ifndef IMGUI_DISABLE
 #include "imgui_impl_sdlgpu3.h"
-#include "imgui_impl_sdlgpu3_shaders.h"
+#include "backends/imgui_impl_sdlgpu3_shaders.h"
 
 // SDL_GPU Data
 
@@ -282,8 +282,12 @@ void ImGui_ImplSDLGPU3_RenderDrawData(ImDrawData* draw_data, SDL_GPUCommandBuffe
                 SDL_SetGPUScissor(render_pass,&scissor_rect);
 
                 // Bind DescriptorSet with font or user texture
-                // OpenRPGEditor: Textures are identified by their binding, a callback can still override the sampler
-                SDL_GPUTextureSamplerBinding texture_sampler_binding = *(SDL_GPUTextureSamplerBinding*)(intptr_t)pcmd->GetTexID();
+                // OpenRPGEditor: Textures are identified by their binding, a callback can still override the sampler.
+                // Images whose texture hasn't been created yet have no binding, there's nothing to draw for them.
+                const SDL_GPUTextureSamplerBinding* binding = (SDL_GPUTextureSamplerBinding*)(intptr_t)pcmd->GetTexID();
+                if (binding == nullptr || binding->texture == nullptr)
+                    continue;
+                SDL_GPUTextureSamplerBinding texture_sampler_binding = *binding;
                 if (render_state.SamplerCurrent != render_state.SamplerDefault)
                     texture_sampler_binding.sampler = render_state.SamplerCurrent;
                 SDL_BindGPUFragmentSamplers(render_pass, 0, &texture_sampler_binding, 1);

@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -19,19 +20,19 @@ std::tuple<bool, bool> Dialog_Label::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###Label", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##label_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##label_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox labelGroupBox(trNOOP("Label Name"), "##label_label_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiWindowFlags_AlwaysAutoResize);
       if (labelGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
         ImGui::InputText("##label_input", &m_label);
       }
       labelGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##label_buttons_layout", {-1, -1}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##label_buttons_layout", {-1, -1}, 0);
+        buttonLayout.addStretch();
         ImGui::SetNextItemWidth(-1);
         if (const auto ret = ImGui::ButtonGroup("##label_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -43,9 +44,7 @@ std::tuple<bool, bool> Dialog_Label::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

@@ -413,6 +413,8 @@ add_library(
         Editor/ImGuiExt/ImGuiParsedText.hpp
         Editor/ImGuiExt/ImGuiUtils.cpp
         Editor/ImGuiExt/ImGuiUtils.hpp
+        Editor/ImGuiExt/Layouts.cpp
+        Editor/ImGuiExt/Layouts.hpp
         Editor/ImGuiExt/TextParser.cpp
         Editor/ImGuiExt/TextParser.hpp
         Editor/Log.cpp

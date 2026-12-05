@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -21,21 +22,20 @@ std::tuple<bool, bool> Dialog_ChangeState::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangeState", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_state_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_state_main_layout", ImGui::GetContentRegionAvail());
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_state_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_state_actor_group_horizontal", {-1, -1});
         {
-          ImGui::BeginVertical("##change_state_actor_group_radios", {-1, -1});
+          ImGui::HBoxLayout stateActorLayout("##change_state_actor_group_horizontal", {-1, -1});
           {
+            ImGui::VBoxLayout actorRadiosLayout("##change_state_actor_group_radios", {-1, -1});
             ImGui::RadioButton(trNOOP("Fixed"), &m_comparison, 0);
             ImGui::RadioButton(trNOOP("Variable"), &m_comparison, 1);
           }
-          ImGui::EndVertical();
-          ImGui::Spring();
-          ImGui::BeginVertical("##change_state_actor_group_buttons", {-1, -1});
+          stateActorLayout.addStretch();
           {
+            ImGui::VBoxLayout buttonLayout("##change_state_actor_group_buttons", {-1, -1});
             ImGui::BeginDisabled(m_comparison != 0);
             ImGui::PushID("##change_state_actor_group_fixed_button");
             if (ImGui::EllipsesButton(m_comparison == 0 ? Database::instance()->actorNameAndId(m_actor).c_str() : "", {-1, 0})) {
@@ -53,22 +53,19 @@ std::tuple<bool, bool> Dialog_ChangeState::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       actorGroupBox.end();
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_state_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_state_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(0.33f);
+          ImGui::HBoxLayout stateOperationLayout("##change_state_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+          stateOperationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Add"), &m_stateOp, 0);
-          ImGui::Spring(0.33f);
+          stateOperationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Remove"), &m_stateOp, 1);
-          ImGui::Spring(0.33f);
+          stateOperationLayout.addStretch(0.33f);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
       GroupBox skillGroupBox(trNOOP("Skill"), "##change_state_state_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
@@ -81,12 +78,12 @@ std::tuple<bool, bool> Dialog_ChangeState::draw() {
         ImGui::PopID();
       }
       skillGroupBox.end();
-      ImGui::Spring();
-      ImGui::Spring();
+      mainLayout.addStretch();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_mp_dialog_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_mp_dialog_buttons", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_mp_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->comparison = static_cast<ActorComparisonSource>(m_comparison);
@@ -105,9 +102,7 @@ std::tuple<bool, bool> Dialog_ChangeState::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

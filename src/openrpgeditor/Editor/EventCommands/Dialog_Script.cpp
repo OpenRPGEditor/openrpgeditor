@@ -1,5 +1,6 @@
 #include "Editor/EventCommands/Dialog_Script.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <algorithm>
 #include <imgui.h>
@@ -36,14 +37,14 @@ std::tuple<bool, bool> Dialog_Script::draw() {
   ImGui::SetNextWindowSizeConstraints(scriptDialogMinSize(), scriptDialogMaxSize());
 
   if (ImGui::BeginPopupModal(std::format("{}###Script", m_dialogId).c_str(), &m_open)) {
-    ImGui::BeginVertical("##script_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##script_main_layout", ImGui::GetContentRegionAvail(), 0);
       const float footerHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
       m_textEditor.DrawPanel("TextEditor", false, true, footerHeight);
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##script_buttons_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##script_buttons_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##script_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           const auto script = m_textEditor.GetText();
           std::vector<std::string> scripts = splitString(script, '\n');
@@ -66,9 +67,7 @@ std::tuple<bool, bool> Dialog_Script::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

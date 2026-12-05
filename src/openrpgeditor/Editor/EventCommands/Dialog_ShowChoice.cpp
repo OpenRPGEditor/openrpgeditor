@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 
 #include <imgui.h>
@@ -17,25 +18,24 @@ std::tuple<bool, bool> Dialog_ShowChoice::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ShowChoice", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##show_choice_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##show_choice_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox choicesGroup(trNOOP("Choices"), "##show_choice_inner_layout", {-1, 0});
       if (choicesGroup.begin()) {
         for (int i = 0; auto& choice : m_choices) {
-          ImGui::BeginHorizontal(std::format("##show_choice_choice_{}", i).c_str(), {-1, 0});
           {
+            ImGui::HBoxLayout rowLayout(std::format("##show_choice_choice_{}", i).c_str(), {-1, 0});
             ImGui::Text("#%i:", i + 1);
             ImGui::SetNextItemWidth(-1);
             ImGui::InputText(std::format("##show_choice_choice_{}", i).c_str(), &choice);
           }
-          ImGui::EndHorizontal();
           ++i;
         }
       }
       choicesGroup.end();
-      ImGui::BeginHorizontal("##show_choice_configuration_layout", {-1, 0}, 0);
       {
-        ImGui::Spring(0.5f);
+        ImGui::HBoxLayout configurationLayout("##show_choice_configuration_layout", {-1, 0}, 0);
+        configurationLayout.addStretch(0.5f);
         GroupBox windowBackgroundGroup(trNOOP("Background"), "##show_choice_window_background", {ImGui::GetContentRegionAvail().x * .25f, 0.f});
         if (windowBackgroundGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
@@ -52,7 +52,7 @@ std::tuple<bool, bool> Dialog_ShowChoice::draw() {
           }
         }
         windowBackgroundGroup.end();
-        ImGui::Spring(0.333f);
+        configurationLayout.addStretch(0.333f);
         GroupBox windowPositionGroup(trNOOP("Window Position"), "##show_choice_window_position", {ImGui::GetContentRegionAvail().x * .333f, 0.f});
         if (windowPositionGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
@@ -69,7 +69,7 @@ std::tuple<bool, bool> Dialog_ShowChoice::draw() {
           }
         }
         windowPositionGroup.end();
-        ImGui::Spring(0.333f);
+        configurationLayout.addStretch(0.333f);
         GroupBox defaultChoiceGroup(trNOOP("Default"), "##show_choice_default_choice", {ImGui::GetContentRegionAvail().x * .5f, 0.f});
         if (defaultChoiceGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
@@ -94,7 +94,7 @@ std::tuple<bool, bool> Dialog_ShowChoice::draw() {
         }
         defaultChoiceGroup.end();
 
-        ImGui::Spring(0.333f);
+        configurationLayout.addStretch(0.333f);
         GroupBox cancelChoiceGroup(trNOOP("Cancel"), "##show_choice_cancel_choice", {-1, 0.f});
         if (cancelChoiceGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
@@ -128,14 +128,13 @@ std::tuple<bool, bool> Dialog_ShowChoice::draw() {
         }
         cancelChoiceGroup.end();
 
-        ImGui::Spring(0.5f);
+        configurationLayout.addStretch(0.5f);
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_choice_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##show_choice_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##show_choice_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->choices.clear();
@@ -158,9 +157,7 @@ std::tuple<bool, bool> Dialog_ShowChoice::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

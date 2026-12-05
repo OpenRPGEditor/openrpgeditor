@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_ChangePluginCommand.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,15 +19,15 @@ std::tuple<bool, bool> Dialog_ChangePluginCommand::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangePlugin", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##plugin_command_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##plugin_command_main_layout", ImGui::GetContentRegionAvail(), 0);
       ImGui::SetNextItemWidth(-1);
       ImGui::InputText("##plugin_input", &m_pluginText);
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##plugin_command_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##plugin_command_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
 
         if (const auto ret = ImGui::ButtonGroup("##plugin_command_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -38,9 +39,7 @@ std::tuple<bool, bool> Dialog_ChangePluginCommand::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

@@ -5,6 +5,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -23,8 +24,8 @@ std::tuple<bool, bool> Dialog_ChangeArmors::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangeArmors", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_armors_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_armors_main_layout", ImGui::GetContentRegionAvail());
       GroupBox armorGroupBox(trNOOP("Armor"), "##change_armors_item_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (armorGroupBox.begin()) {
         ImGui::PushID("##change_armors_item");
@@ -39,30 +40,28 @@ std::tuple<bool, bool> Dialog_ChangeArmors::draw() {
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_armors_operation_group", {-1, 0}, nullptr,
                                  ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_armors_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(.33);
+          ImGui::HBoxLayout operationLayout("##change_armors_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
+          operationLayout.addStretch(.33);
           ImGui::RadioButton("Increase", &m_operation, 0);
-          ImGui::Spring(.33);
+          operationLayout.addStretch(.33);
           ImGui::RadioButton("Decrease", &m_operation, 1);
-          ImGui::Spring(.33);
+          operationLayout.addStretch(.33);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
 
       GroupBox operandGroupBox(trNOOP("Operand"), "##change_armors_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operandGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_armors_operand_group_layout", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::BeginVertical("##change_armors_operand_source", {-1, -1});
+          ImGui::HBoxLayout operandLayout("##change_armors_operand_group_layout", {ImGui::GetContentRegionAvail().x, -1});
           {
+            ImGui::VBoxLayout operandSourceLayout("##change_armors_operand_source", {-1, -1});
             ImGui::RadioButton(trNOOP("Constant"), &m_operandSource, 0);
             ImGui::RadioButton(trNOOP("Variable"), &m_operandSource, 1);
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##change_armors_operand_value", {-1, -1});
           {
+            ImGui::VBoxLayout operandValueLayout("##change_armors_operand_value", {-1, -1});
             ImGui::BeginDisabled(m_operandSource != 0);
             ImGui::SetNextItemWidth(-1);
             if (ImGui::SpinInt("##change_armors_constant", &m_quantity, 1, 100, m_operandSource == 0 ? nullptr : "")) {
@@ -79,19 +78,17 @@ std::tuple<bool, bool> Dialog_ChangeArmors::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       operandGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_armors_buttons", {-1, -1});
       {
+        ImGui::HBoxLayout buttonLayout("##change_armors_buttons", {-1, -1});
         ImGui::BeginDisabled(m_operation == 0);
         ImGui::Checkbox(trNOOP("Include Equipment"), &m_includeEquipment);
         ImGui::EndDisabled();
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_armors_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
 
@@ -112,9 +109,7 @@ std::tuple<bool, bool> Dialog_ChangeArmors::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

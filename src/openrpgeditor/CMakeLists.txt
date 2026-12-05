@@ -342,6 +342,12 @@ add_library(
         Editor/EventCommands/Groups/OperandGroup.hpp
         Editor/EventCommands/Groups/OperationGroup.cpp
         Editor/EventCommands/Groups/OperationGroup.hpp
+        Editor/EventCommands/Groups/PictureBlendGroup.cpp
+        Editor/EventCommands/Groups/PictureBlendGroup.hpp
+        Editor/EventCommands/Groups/PicturePositionGroup.cpp
+        Editor/EventCommands/Groups/PicturePositionGroup.hpp
+        Editor/EventCommands/Groups/PictureZoomGroup.cpp
+        Editor/EventCommands/Groups/PictureZoomGroup.hpp
         Editor/EventCommands/Groups/TargetActorGroup.cpp
         Editor/EventCommands/Groups/TargetActorGroup.hpp
         Editor/EventCommands/IEventDialogController.hpp

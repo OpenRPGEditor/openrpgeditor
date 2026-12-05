@@ -20,139 +20,11 @@ void Dialog_MovePicture::drawContents() {
   pictureGroupBox.end();
   {
     ImGui::HBoxLayout pictureInnerLayout("##move_picture_inner", {-1, 0});
-    GroupBox positionGroupBox(trNOOP("Position And Scale"), "##move_picture_position_group", {ImGui::GetContentRegionAvail().x * .75f, 0});
-    if (positionGroupBox.begin()) {
-      {
-        ImGui::VBoxLayout picturePositionLayout("##show_picture_position_layout", {-1, 0});
-        GroupBox originGroup(trNOOP("Origin"), "##show_picture_origin", {-1, 0});
-        if (originGroup.begin()) {
-          ImGui::SetNextItemWidth(-1.f);
-          if (ImGui::BeginCombo("##show_picture_origin", DecodeEnumName(magic_enum::enum_value<PictureOrigin>(m_origin)).c_str())) {
-            for (auto origin : magic_enum::enum_values<PictureOrigin>()) {
-              bool selected = m_origin == static_cast<int>(origin);
-              if (ImGui::Selectable(DecodeEnumName(origin).c_str(), selected)) {
-                m_origin = static_cast<int>(origin);
-              }
-              if (selected) {
-                ImGui::SetItemDefaultFocus();
-              }
-            }
-            ImGui::EndCombo();
-          }
-        }
-        originGroup.end();
-        ImGui::RadioButton(trNOOP("Direct designation"), &m_type, 0);
-        {
-          ImGui::HBoxLayout directDesigLayout("##show_picture_position_direct_desig_layout", {-1, 0});
-          ImGui::Dummy({ImGui::GetFrameHeightWithSpacing(), 0});
-          {
-            ImGui::HBoxLayout desigRightLayout("##show_picture_position_direct_desig_right_layout", {-1, 0});
-            ImGui::BeginDisabled(m_type != 0);
-            {
-
-              GroupBox directDesigXGroup(trNOOP("X"), "##show_picture_direct_desig_x_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
-              if (directDesigXGroup.begin()) {
-                ImGui::SetNextItemWidth(-1.f);
-                ImGui::SpinInt("##show_picture_direct_desig_x", &m_xConstant, 1, 100, m_type == 0 ? nullptr : "");
-              }
-              directDesigXGroup.end();
-              GroupBox directDesigYGroup(trNOOP("Y"), "##show_picture_direct_desig_y_group", {ImGui::GetContentRegionAvail().x, 0});
-              if (directDesigYGroup.begin()) {
-                ImGui::SetNextItemWidth(-1.f);
-                ImGui::SpinInt("##show_picture_direct_desig_y", &m_yConstant, 1, 100, m_type == 0 ? nullptr : "");
-              }
-              directDesigYGroup.end();
-            }
-            ImGui::EndDisabled();
-          }
-        }
-        ImGui::RadioButton(trNOOP("Designation with variables"), &m_type, 1);
-        {
-          ImGui::HBoxLayout varDesigLayout("##show_picture_position_var_desig_layout", {-1, 0});
-          ImGui::Dummy({ImGui::GetFrameHeightWithSpacing(), 0});
-          {
-            ImGui::HBoxLayout desigRightLayout("##show_picture_position_var_desig_right_layout", {-1, 0});
-            ImGui::BeginDisabled(m_type != 1);
-            {
-
-              GroupBox varDesigXGroup(trNOOP("X"), "##show_picture_var_desig_x_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
-              if (varDesigXGroup.begin()) {
-                ImGui::SetNextItemWidth(-1.f);
-                if (ImGui::EllipsesButton(std::format("{}##show_picture_direct_var_x", m_type == 1 ? Database::instance()->variableNameAndId(m_xVariable) : "").c_str(), {-1, 0})) {
-                  m_isPickingY = false;
-                  m_varPicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_xVariable);
-                  m_varPicker->setOpen(true);
-                }
-              }
-              varDesigXGroup.end();
-              GroupBox varDesigYGroup(trNOOP("Y"), "##show_picture_var_desig_y_group", {ImGui::GetContentRegionAvail().x, 0});
-              if (varDesigYGroup.begin()) {
-                ImGui::SetNextItemWidth(-1.f);
-                if (ImGui::EllipsesButton(std::format("{}##show_picture_direct_var_y", m_type == 1 ? Database::instance()->variableNameAndId(m_yVariable) : "").c_str(), {-1, 0})) {
-                  m_isPickingY = true;
-                  m_varPicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_yVariable);
-                  m_varPicker->setOpen(true);
-                }
-              }
-              varDesigYGroup.end();
-            }
-            ImGui::EndDisabled();
-          }
-        }
-      }
-    }
-    positionGroupBox.end();
+    m_positionGroup.draw(ImGui::GetContentRegionAvail().x * .75f);
     {
       ImGui::VBoxLayout innerInnerLayout("##move_picture_inner_inner", {-1, 0});
-      GroupBox scaleGroupBox(trNOOP("Scale"), "##move_picture_scale_group", {-1, 0});
-      if (scaleGroupBox.begin()) {
-        GroupBox widthGroupBox(trNOOP("Width"), "##move_picture_scale_width_group", {-1, 0});
-        if (widthGroupBox.begin()) {
-          ImGui::SetNextItemWidth(-1.f);
-          if (ImGui::SpinInt("##move_picture_scale_width", &m_zoomX, 1, 100, "%d %%")) {
-            m_zoomX = std::clamp(m_zoomX, -2000, 2000);
-          }
-        }
-        widthGroupBox.end();
-        GroupBox heightGroupBox(trNOOP("Height"), "##move_picture_scale_height_group", {-1, 0});
-        if (heightGroupBox.begin()) {
-          ImGui::SetNextItemWidth(-1.f);
-          if (ImGui::SpinInt("##move_picture_scale_height", &m_zoomY, 1, 100, "%d %%")) {
-            m_zoomY = std::clamp(m_zoomY, -2000, 2000);
-          }
-        }
-        heightGroupBox.end();
-      }
-      scaleGroupBox.end();
-      GroupBox blendGroupBox(trNOOP("Blend"), "##move_picture_blend_group", {-1, 0});
-      if (blendGroupBox.begin()) {
-        GroupBox opacityGroup(trNOOP("Opacity"), "##move_picture_blend_opacity_group", {-1, 0});
-        if (opacityGroup.begin()) {
-          ImGui::SetNextItemWidth(-1);
-          if (ImGui::SpinInt("##move_picture_blend_opacity", &m_opacityValue, 1, 100)) {
-            m_opacityValue = std::clamp(m_opacityValue, 0, 255);
-          }
-        }
-        opacityGroup.end();
-        GroupBox modeGroup(trNOOP("Mode"), "##move_picture_blend_mode_group", {-1, 0});
-        if (modeGroup.begin()) {
-          ImGui::SetNextItemWidth(-1);
-          if (ImGui::BeginCombo("##move_picture_blend_mode", DecodeEnumName(static_cast<Blend>(m_blendMode)).c_str())) {
-            for (auto& blend : magic_enum::enum_values<Blend>()) {
-              bool selected = m_blendMode == static_cast<int>(blend);
-              if (ImGui::Selectable(DecodeEnumName(blend).c_str(), selected)) {
-                m_blendMode = static_cast<int>(blend);
-              }
-              if (selected) {
-                ImGui::SetItemDefaultFocus();
-              }
-            }
-            ImGui::EndCombo();
-          }
-        }
-        modeGroup.end();
-      }
-      blendGroupBox.end();
+      m_zoomGroup.draw();
+      m_blendGroup.draw();
     }
   }
   m_durationGroup.draw();
@@ -160,33 +32,14 @@ void Dialog_MovePicture::drawContents() {
 
 void Dialog_MovePicture::save() {
   m_command->picture = m_number;
-  m_command->origin = static_cast<PictureOrigin>(m_origin);
-  m_command->pictureLocation = static_cast<PictureDesignationSource>(m_type);
-  if (m_command->pictureLocation == PictureDesignationSource::Direct_designation) {
-    m_command->x = m_xConstant;
-    m_command->y = m_yConstant;
-  } else {
-    m_command->x = m_xVariable;
-    m_command->y = m_yVariable;
-  }
-  m_command->width = m_zoomX;
-  m_command->height = m_zoomY;
-  m_command->opacity = m_opacityValue;
-  m_command->blendMode = static_cast<Blend>(m_blendMode);
+  m_command->origin = static_cast<PictureOrigin>(m_positionGroup.origin());
+  m_command->pictureLocation = static_cast<PictureDesignationSource>(m_positionGroup.type());
+  m_command->x = m_positionGroup.x();
+  m_command->y = m_positionGroup.y();
+  m_command->width = m_zoomGroup.width();
+  m_command->height = m_zoomGroup.height();
+  m_command->opacity = m_blendGroup.opacity();
+  m_command->blendMode = static_cast<Blend>(m_blendGroup.blendMode());
   m_command->duration = m_durationGroup.duration();
   m_command->waitForCompletion = m_durationGroup.waitForCompletion();
-}
-
-void Dialog_MovePicture::drawPickers() {
-  if (m_varPicker) {
-    if (const auto [closed, confirmed] = m_varPicker->draw(); closed) {
-      if (confirmed) {
-        if (m_isPickingY)
-          m_yVariable = m_varPicker->selection();
-        else
-          m_xVariable = m_varPicker->selection();
-      }
-      m_varPicker.reset();
-    }
-  }
 }

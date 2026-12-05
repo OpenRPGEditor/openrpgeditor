@@ -2,16 +2,12 @@
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Editor/CommonUI/EventTilePicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_TransferPlayer : IEventDialogController {
+struct Dialog_TransferPlayer : EventCommandDialog<TransferPlayerCommand> {
   Dialog_TransferPlayer() = delete;
   explicit Dialog_TransferPlayer(const std::string& name, const std::shared_ptr<TransferPlayerCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new TransferPlayerCommand());
-    }
+  : EventCommandDialog(name, cmd, "TransferPlayer", 40, 16, ImGuiWindowFlags_NoResize) {
     m_mode = static_cast<int>(m_command->mode);
 
     if (m_command->mode == TransferMode::Variable_Designation) {
@@ -26,10 +22,11 @@ struct Dialog_TransferPlayer : IEventDialogController {
     m_direction = static_cast<int>(m_command->direction);
     m_fade = static_cast<int>(m_command->fade);
   }
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_mode;
@@ -44,8 +41,6 @@ private:
   int m_yVar{1};
   int m_varSelection;
 
-  bool m_confirmed{false};
-  std::shared_ptr<TransferPlayerCommand> m_command;
   std::optional<VariableSwitchPicker> m_variablePicker;
   std::optional<EventTilePicker> m_eventTilePicker;
 };

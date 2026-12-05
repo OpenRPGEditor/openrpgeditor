@@ -1,16 +1,12 @@
 #pragma once
 #include "Database/EventCommands/FlashScreen.hpp"
 #include "Editor/CommonUI/ColorFlashPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_FlashScreen : IEventDialogController {
+struct Dialog_FlashScreen : EventCommandDialog<FlashScreenCommand> {
   Dialog_FlashScreen() = delete;
   explicit Dialog_FlashScreen(const std::string& name, const std::shared_ptr<FlashScreenCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new FlashScreenCommand());
-    }
+  : EventCommandDialog(name, cmd, "TintPicture", 60, 17) {
     r = m_command->color.r;
     g = m_command->color.g;
     b = m_command->color.b;
@@ -20,9 +16,10 @@ struct Dialog_FlashScreen : IEventDialogController {
 
     m_colorPicker.setValues(r, g, b, m_intensity);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int r;
@@ -32,8 +29,6 @@ private:
   int m_duration;
   bool m_waitForCompletion;
 
-  bool m_confirmed{false};
-  std::shared_ptr<FlashScreenCommand> m_command;
   std::tuple<bool, bool> result;
 
   ColorFlashPicker m_colorPicker;

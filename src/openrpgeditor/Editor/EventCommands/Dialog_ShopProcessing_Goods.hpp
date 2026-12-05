@@ -5,16 +5,12 @@
 #include "Database/Items.hpp"
 #include "Database/Weapons.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ShopProcessing_Goods : IEventDialogController {
+struct Dialog_ShopProcessing_Goods : EventCommandDialog<ShopProcessingGoodCommand> {
   Dialog_ShopProcessing_Goods() = delete;
   explicit Dialog_ShopProcessing_Goods(const std::string& name, const std::shared_ptr<ShopProcessingGoodCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ShopProcessingGoodCommand());
-    }
+  : EventCommandDialog(name, cmd, "ShopProcessing_Goods", 40, 10, ImGuiWindowFlags_NoResize) {
     m_typeSelection = static_cast<int>(m_command->type);
     m_priceOperation = static_cast<int>(m_command->priceType);
     // ID
@@ -39,8 +35,7 @@ struct Dialog_ShopProcessing_Goods : IEventDialogController {
     }
   }
   explicit Dialog_ShopProcessing_Goods(const std::string& name, int id, const int price, const int shopType, const int priceType)
-  : IEventDialogController(name) {
-    m_command.reset(new ShopProcessingGoodCommand());
+  : EventCommandDialog(name, nullptr, "ShopProcessing_Goods", 40, 10, ImGuiWindowFlags_NoResize) {
     if (id < 1)
       id = 1;
 
@@ -69,10 +64,10 @@ struct Dialog_ShopProcessing_Goods : IEventDialogController {
     }
   }
 
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
-
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_typeSelection{0};
@@ -82,9 +77,7 @@ private:
   int m_priceOperation{0};
   int m_priceConstant{0};
 
-  bool m_confirmed{false};
   std::optional<ItemPicker> m_itemPicker;
   std::optional<WeaponPicker> m_weaponPicker;
   std::optional<ArmorPicker> m_armorPicker;
-  std::shared_ptr<ShopProcessingGoodCommand> m_command;
 };

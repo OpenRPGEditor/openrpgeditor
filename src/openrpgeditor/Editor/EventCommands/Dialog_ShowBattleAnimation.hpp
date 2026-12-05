@@ -3,25 +3,22 @@
 #include "Database/Class.hpp"
 #include "Database/EventCommands/ShowBattleAnimation.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ShowBattleAnimation : IEventDialogController {
+struct Dialog_ShowBattleAnimation : EventCommandDialog<ShowBattleAnimationCommand> {
   Dialog_ShowBattleAnimation() = delete;
   explicit Dialog_ShowBattleAnimation(const std::string& name, const std::shared_ptr<ShowBattleAnimationCommand>& cmd = nullptr, const int troopId = 0)
-  : IEventDialogController(name)
-  , m_troop(troopId)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ShowBattleAnimationCommand());
-    }
+  : EventCommandDialog(name, cmd, "ShowBattleAnimation", 36, 8)
+  , m_troop(troopId) {
     m_enemy = m_command->enemy;
     m_animation = m_command->animation;
     m_targetAllEnemies = m_command->targetAllEnemies;
   }
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_troop{0};
@@ -29,7 +26,5 @@ private:
   int m_animation;
   int m_enemy;
 
-  bool m_confirmed{false};
   std::optional<AnimationPicker> m_animationPicker;
-  std::shared_ptr<ShowBattleAnimationCommand> m_command;
 };

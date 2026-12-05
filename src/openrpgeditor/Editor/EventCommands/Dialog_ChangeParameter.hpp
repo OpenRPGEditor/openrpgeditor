@@ -1,20 +1,15 @@
 #pragma once
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
 #include "Database/Actor.hpp"
 #include "Database/EventCommands/ChangeParameter.hpp"
 
-struct Dialog_ChangeParameter : IEventDialogController {
+struct Dialog_ChangeParameter : EventCommandDialog<ChangeParameterCommand> {
   Dialog_ChangeParameter() = delete;
   explicit Dialog_ChangeParameter(const std::string& name, const std::shared_ptr<ChangeParameterCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ChangeParameterCommand());
-    }
-
+  : EventCommandDialog(name, cmd, "ChangeParameter", 29, 13) {
     m_comparison = static_cast<int>(m_command->comparison);
     m_quantityOp = static_cast<int>(m_command->quantityOp);
     m_quantitySource = static_cast<int>(m_command->quantitySource);
@@ -30,10 +25,11 @@ struct Dialog_ChangeParameter : IEventDialogController {
     else
       m_quantity = m_command->quantity;
   }
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_comparison;
@@ -46,9 +42,7 @@ private:
   bool m_isOperand{false};
   int m_parameterSource;
 
-  bool m_confirmed{false};
   std::optional<ActorPicker> m_actorPicker;
   std::optional<VariableSwitchPicker> m_variablePicker;
-  std::shared_ptr<ChangeParameterCommand> m_command;
   std::tuple<bool, bool> m_result;
 };

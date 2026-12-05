@@ -1,29 +1,24 @@
 #pragma once
 #include "Database/EventCommands/InputNumber.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_InputNumber : IEventDialogController {
+struct Dialog_InputNumber : EventCommandDialog<InputNumberCommand> {
   Dialog_InputNumber() = delete;
   explicit Dialog_InputNumber(const std::string& name, const std::shared_ptr<InputNumberCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new InputNumberCommand());
-    }
+  : EventCommandDialog(name, cmd, "InputNumber", 30, 7) {
     m_variable = m_command->variable;
     m_digits = m_command->digits;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
-  void drawPickers();
   int m_variable;
   int m_digits;
 
-  bool m_confirmed{false};
   std::optional<VariableSwitchPicker> m_variablePicker;
-  std::shared_ptr<InputNumberCommand> m_command;
 };

@@ -1,25 +1,20 @@
 #pragma once
 #include "Database/EventCommands/RotatePicture.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_RotatePicture : IEventDialogController {
+struct Dialog_RotatePicture : EventCommandDialog<RotatePictureCommand> {
   Dialog_RotatePicture() = delete;
   explicit Dialog_RotatePicture(const std::string& name, const std::shared_ptr<RotatePictureCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new RotatePictureCommand());
-    }
+  : EventCommandDialog(name, cmd, "RotatePicture", 32, 7) {
     m_picture = m_command->picture;
     m_rotation = m_command->rotation;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  bool m_confirmed{false};
   int m_picture;
   int m_rotation;
-  std::shared_ptr<RotatePictureCommand> m_command;
 };

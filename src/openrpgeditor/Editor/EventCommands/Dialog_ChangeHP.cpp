@@ -11,136 +11,110 @@
 
 #include <tuple>
 
-std::tuple<bool, bool> Dialog_ChangeHP::draw() {
-  if (isOpen()) {
-    ImGui::OpenPopup("###ChangeHP");
-  }
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  const auto maxSize =
-      ImVec2{ImGui::CalcTextSize("#############################").x + (ImGui::GetStyle().FramePadding.x * 2), (ImGui::GetFrameHeightWithSpacing() * 11) + (ImGui::GetStyle().FramePadding.y * 2)};
-  ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
-  ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
-  if (ImGui::BeginPopupModal(std::format("{}###ChangeHP", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize)) {
-    drawPickers();
+void Dialog_ChangeHP::drawContents() {
+  GroupBox actorGroupBox(trNOOP("Actor"), "##change_hp_actor_group", {-1, 0});
+  if (actorGroupBox.begin()) {
     {
-      ImGui::VBoxLayout mainLayout("##change_hp_main_layout", ImGui::GetContentRegionAvail());
-      GroupBox actorGroupBox(trNOOP("Actor"), "##change_hp_actor_group", {-1, 0});
-      if (actorGroupBox.begin()) {
-        {
-          ImGui::HBoxLayout actorLayout("##change_hp_actor_group_horizontal", {-1, -1});
-          {
-            ImGui::VBoxLayout actorRadiosLayout("##change_hp_actor_group_radios", {-1, -1});
-            ImGui::RadioButton(trNOOP("Fixed"), &m_comparison, 0);
-            ImGui::RadioButton(trNOOP("Variable"), &m_comparison, 1);
-          }
-          actorLayout.addStretch();
-          {
-            ImGui::VBoxLayout buttonLayout("##change_hp_actor_group_buttons", {-1, -1});
-            ImGui::BeginDisabled(m_comparison != 0);
-            ImGui::PushID("##change_hp_actor_group_fixed_button");
-            if (ImGui::EllipsesButton(m_comparison == 0 ? Database::instance()->actorNameAndId(m_value).c_str() : "", {-1, 0})) {
-              m_actorPicker = ActorPicker( Database::instance()->actors->actorList(), m_value);
-              m_actorPicker->setOpen(true);
-            }
-            ImGui::PopID();
-            ImGui::EndDisabled();
-            ImGui::BeginDisabled(m_comparison != 1);
-            ImGui::PushID("##change_hp_actor_group_var");
-            if (ImGui::EllipsesButton(m_comparison == 1 ? Database::instance()->variableNameAndId(m_valueVar).c_str() : "", {-1, 0})) {
-              m_isOperand = false;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_valueVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-            ImGui::EndDisabled();
-          }
-        }
-      }
-      actorGroupBox.end();
-      GroupBox operationGroupBox(trNOOP("Operation"), "##change_hp_operation_group", {-1, 0});
-      if (operationGroupBox.begin()) {
-        {
-          ImGui::HBoxLayout operationLayout("##change_hp_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
-          operationLayout.addStretch(0.33f);
-          ImGui::RadioButton(trNOOP("Increase"), &m_quantityOp, 0);
-          operationLayout.addStretch(0.33f);
-          ImGui::RadioButton(trNOOP("Decrease"), &m_quantityOp, 1);
-          operationLayout.addStretch(0.33f);
-        }
-      }
-      operationGroupBox.end();
-      GroupBox operandGroupBox(trNOOP("Operand"), "##change_hp_operand", {-1, 0});
-      if (operandGroupBox.begin()) {
-        {
-          ImGui::HBoxLayout operandLayout("##change_hp_operand_horizontal", {-1, -1});
-          {
-            ImGui::VBoxLayout operandRadiosLayout("##change_hp_operand_radios", {-1, -1});
-            ImGui::RadioButton(trNOOP("Constant"), &m_quantitySource, 0);
-            ImGui::RadioButton(std::format("{}##operand", tr("Variable")).c_str(), &m_quantitySource, 1);
-          }
-          operandLayout.addStretch();
-          {
-            ImGui::VBoxLayout buttonLayout("##change_hp_operand_buttons", {-1, -1});
-            ImGui::BeginDisabled(m_quantitySource != 0);
-            ImGui::SetNextItemWidth(-1);
-            if (ImGui::SpinInt("##change_hp_operand_constant", &m_quantity, 1, 100, m_quantitySource == 0 ? nullptr : "")) {
-              if (m_quantity > 9999)
-                m_quantity = 9999;
-              if (m_quantity < 1)
-                m_quantity = 1;
-            }
-            ImGui::EndDisabled();
-
-            ImGui::BeginDisabled(m_quantitySource != 1);
-            ImGui::PushID("##change_hp_operand_quantity_variable");
-            if (ImGui::EllipsesButton(m_quantitySource == 1 ? Database::instance()->variableNameAndId(m_quantityVar).c_str() : "", ImVec2{-1, 0})) {
-              m_isOperand = true;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_quantityVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-            ImGui::EndDisabled();
-          }
-        }
-      }
-      operandGroupBox.end();
-      mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
+      ImGui::HBoxLayout actorLayout("##change_hp_actor_group_horizontal", {-1, -1});
       {
-        ImGui::HBoxLayout buttonLayout("##change_hp_dialog_buttons", {-1, -1});
-        ImGui::BeginDisabled(m_quantityOp != 1);
-        ImGui::Checkbox("Allow Knockout", &m_allowKnockout);
-        ImGui::EndDisabled();
-        buttonLayout.addStretch();
-        if (const auto ret = ImGui::ButtonGroup("##change_hp_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
-          m_confirmed = true;
-          m_command->comparison = static_cast<ActorComparisonSource>(m_comparison);
-          m_command->quantityOp = static_cast<QuantityChangeOp>(m_quantityOp);
-          m_command->quantitySource = static_cast<QuantityChangeSource>(m_quantitySource);
-          m_command->allowKnockout = m_allowKnockout;
-
-          if (m_command->comparison == ActorComparisonSource::Variable)
-            m_command->value = m_valueVar;
-          else
-            m_command->value = m_value;
-
-          if (m_command->quantitySource == QuantityChangeSource::Variable)
-            m_command->quantity = m_quantityVar;
-          else
-            m_command->quantity = m_quantity;
-
-          ImGui::CloseCurrentPopup();
-          setOpen(false);
-        } else if (ret == 1) {
-          ImGui::CloseCurrentPopup();
-          setOpen(false);
+        ImGui::VBoxLayout actorRadiosLayout("##change_hp_actor_group_radios", {-1, -1});
+        ImGui::RadioButton(trNOOP("Fixed"), &m_comparison, 0);
+        ImGui::RadioButton(trNOOP("Variable"), &m_comparison, 1);
+      }
+      actorLayout.addStretch();
+      {
+        ImGui::VBoxLayout buttonLayout("##change_hp_actor_group_buttons", {-1, -1});
+        ImGui::BeginDisabled(m_comparison != 0);
+        ImGui::PushID("##change_hp_actor_group_fixed_button");
+        if (ImGui::EllipsesButton(m_comparison == 0 ? Database::instance()->actorNameAndId(m_value).c_str() : "", {-1, 0})) {
+          m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_value);
+          m_actorPicker->setOpen(true);
         }
+        ImGui::PopID();
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(m_comparison != 1);
+        ImGui::PushID("##change_hp_actor_group_var");
+        if (ImGui::EllipsesButton(m_comparison == 1 ? Database::instance()->variableNameAndId(m_valueVar).c_str() : "", {-1, 0})) {
+          m_isOperand = false;
+          m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_valueVar);
+          m_variablePicker->setOpen(true);
+        }
+        ImGui::PopID();
+        ImGui::EndDisabled();
       }
     }
-    ImGui::EndPopup();
   }
+  actorGroupBox.end();
+  GroupBox operationGroupBox(trNOOP("Operation"), "##change_hp_operation_group", {-1, 0});
+  if (operationGroupBox.begin()) {
+    {
+      ImGui::HBoxLayout operationLayout("##change_hp_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+      operationLayout.addStretch(0.33f);
+      ImGui::RadioButton(trNOOP("Increase"), &m_quantityOp, 0);
+      operationLayout.addStretch(0.33f);
+      ImGui::RadioButton(trNOOP("Decrease"), &m_quantityOp, 1);
+      operationLayout.addStretch(0.33f);
+    }
+  }
+  operationGroupBox.end();
+  GroupBox operandGroupBox(trNOOP("Operand"), "##change_hp_operand", {-1, 0});
+  if (operandGroupBox.begin()) {
+    {
+      ImGui::HBoxLayout operandLayout("##change_hp_operand_horizontal", {-1, -1});
+      {
+        ImGui::VBoxLayout operandRadiosLayout("##change_hp_operand_radios", {-1, -1});
+        ImGui::RadioButton(trNOOP("Constant"), &m_quantitySource, 0);
+        ImGui::RadioButton(std::format("{}##operand", tr("Variable")).c_str(), &m_quantitySource, 1);
+      }
+      operandLayout.addStretch();
+      {
+        ImGui::VBoxLayout buttonLayout("##change_hp_operand_buttons", {-1, -1});
+        ImGui::BeginDisabled(m_quantitySource != 0);
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::SpinInt("##change_hp_operand_constant", &m_quantity, 1, 100, m_quantitySource == 0 ? nullptr : "")) {
+          if (m_quantity > 9999)
+            m_quantity = 9999;
+          if (m_quantity < 1)
+            m_quantity = 1;
+        }
+        ImGui::EndDisabled();
 
-  return std::make_tuple(!m_open, m_confirmed);
+        ImGui::BeginDisabled(m_quantitySource != 1);
+        ImGui::PushID("##change_hp_operand_quantity_variable");
+        if (ImGui::EllipsesButton(m_quantitySource == 1 ? Database::instance()->variableNameAndId(m_quantityVar).c_str() : "", ImVec2{-1, 0})) {
+          m_isOperand = true;
+          m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_quantityVar);
+          m_variablePicker->setOpen(true);
+        }
+        ImGui::PopID();
+        ImGui::EndDisabled();
+      }
+    }
+  }
+  operandGroupBox.end();
+}
+
+void Dialog_ChangeHP::drawButtonBoxAddons(ImGui::HBoxLayout& layout) {
+  ImGui::BeginDisabled(m_quantityOp != 1);
+  ImGui::Checkbox("Allow Knockout", &m_allowKnockout);
+  ImGui::EndDisabled();
+}
+
+void Dialog_ChangeHP::save() {
+  m_command->comparison = static_cast<ActorComparisonSource>(m_comparison);
+  m_command->quantityOp = static_cast<QuantityChangeOp>(m_quantityOp);
+  m_command->quantitySource = static_cast<QuantityChangeSource>(m_quantitySource);
+  m_command->allowKnockout = m_allowKnockout;
+
+  if (m_command->comparison == ActorComparisonSource::Variable)
+    m_command->value = m_valueVar;
+  else
+    m_command->value = m_value;
+
+  if (m_command->quantitySource == QuantityChangeSource::Variable)
+    m_command->quantity = m_quantityVar;
+  else
+    m_command->quantity = m_quantity;
 }
 
 void Dialog_ChangeHP::drawPickers() {

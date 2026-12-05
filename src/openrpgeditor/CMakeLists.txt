@@ -59,6 +59,8 @@ add_library(
         Editor/CommonUI/CreateNewProjectDialog.hpp
         Editor/CommonUI/NewMapDialog.cpp
         Editor/CommonUI/NewMapDialog.hpp
+        Editor/CommonUI/DialogBox.cpp
+        Editor/CommonUI/DialogBox.hpp
         Editor/CommonUI/EffectsEditor.cpp
         Editor/CommonUI/EffectsEditor.hpp
         Editor/CommonUI/EventCommandEditor.cpp
@@ -330,6 +332,7 @@ add_library(
         Editor/EventCommands/Dialog_TransferPlayer.hpp
         Editor/EventCommands/Dialog_Wait.cpp
         Editor/EventCommands/Dialog_Wait.hpp
+        Editor/EventCommands/EventCommandDialog.hpp
         Editor/EventCommands/IEventDialogController.hpp
         Editor/EventCommands/MovementRoute/Dialog_MovementChangeBlendMode.cpp
         Editor/EventCommands/MovementRoute/Dialog_MovementChangeBlendMode.hpp

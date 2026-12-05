@@ -1,18 +1,13 @@
 #pragma once
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Database/EventCommands/ShowChoice.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 #include "Editor/Log.hpp"
 
-struct Dialog_ShowChoice : IEventDialogController {
+struct Dialog_ShowChoice : EventCommandDialog<ShowChoiceCommand> {
   Dialog_ShowChoice() = delete;
   explicit Dialog_ShowChoice(const std::string& name, const std::shared_ptr<ShowChoiceCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ShowChoiceCommand());
-    }
-
+  : EventCommandDialog(name, cmd, "ShowChoice", 64, 12) {
     for (int index{0}; const auto& string : m_command->choices) {
       m_choices[index] = string;
       index++;
@@ -23,9 +18,6 @@ struct Dialog_ShowChoice : IEventDialogController {
     m_cancelType = m_command->cancelType;
     m_defaultType = m_command->defaultType;
   }
-  std::tuple<bool, bool> draw() override;
-
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
 
   std::vector<std::shared_ptr<IEventCommand>> getTemplateCommands(const EventCode code, const int intParam1 = 0) override {
     std::vector<std::shared_ptr<IEventCommand>> commandList;
@@ -72,6 +64,10 @@ struct Dialog_ShowChoice : IEventDialogController {
     return m_eventCommands;
   };
 
+protected:
+  void drawContents() override;
+  void save() override;
+
 private:
   std::array<std::string, 6> m_choices;
   int m_background;
@@ -80,6 +76,4 @@ private:
   int m_cancelType;
 
   std::vector<std::shared_ptr<IEventCommand>> m_eventCommands;
-
-  std::shared_ptr<ShowChoiceCommand> m_command;
 };

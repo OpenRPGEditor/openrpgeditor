@@ -1,24 +1,18 @@
 #pragma once
 #include "Database/EventCommands/Plugin.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangePluginCommand : IEventDialogController {
+struct Dialog_ChangePluginCommand : EventCommandDialog<PluginCommandMV> {
   Dialog_ChangePluginCommand() = delete;
   explicit Dialog_ChangePluginCommand(const std::string& name, const std::shared_ptr<PluginCommandMV>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new PluginCommandMV());
-    }
+  : EventCommandDialog(name, cmd, "ChangePlugin", 29, 4) {
     m_pluginText = m_command->command;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   std::string m_pluginText;
-
-  bool m_confirmed{false};
-  std::shared_ptr<PluginCommandMV> m_command;
 };

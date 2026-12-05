@@ -1,24 +1,19 @@
 #pragma once
 #include "Database/EventCommands/ChangeFormationAccess.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeFormationAccess : IEventDialogController {
+struct Dialog_ChangeFormationAccess : EventCommandDialog<ChangeFormationAccessCommand> {
   Dialog_ChangeFormationAccess() = delete;
   explicit Dialog_ChangeFormationAccess(const std::string& name, const std::shared_ptr<ChangeFormationAccessCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangeFormationAccessCommand());
-    }
-    isDisabled = static_cast<int>(command->access);
+  : EventCommandDialog(name, cmd, "ChangeFormationAccess", 29, 5) {
+    isDisabled = static_cast<int>(m_command->access);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int isDisabled;
-  bool m_confirmed{false};
-  std::shared_ptr<ChangeFormationAccessCommand> command;
   std::tuple<bool, bool> result;
 };

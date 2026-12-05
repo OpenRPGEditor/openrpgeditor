@@ -1,25 +1,23 @@
 #pragma once
 #include "Database/EventCommands/ChangeParallax.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeParallax : IEventDialogController {
+struct Dialog_ChangeParallax : EventCommandDialog<ChangeParallaxCommand> {
   Dialog_ChangeParallax() = delete;
   explicit Dialog_ChangeParallax(const std::string& name, const std::shared_ptr<ChangeParallaxCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangeParallaxCommand());
-    }
-    m_image = command->image;
-    m_loopHorizontally = command->loopHorizontally;
-    m_loopVertically = command->loopVertically;
-    m_scrollX = command->scrollX;
-    m_scrollY = command->scrollY;
+  : EventCommandDialog(name, cmd, "ChangeParallax", 29, 10) {
+    m_image = m_command->image;
+    m_loopHorizontally = m_command->loopHorizontally;
+    m_loopVertically = m_command->loopVertically;
+    m_scrollX = m_command->scrollX;
+    m_scrollY = m_command->scrollY;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   std::string m_image;
@@ -31,7 +29,5 @@ private:
   int m_image_selection{0};
   std::optional<ImagePicker> m_imagePicker;
 
-  bool m_confirmed{false};
-  std::shared_ptr<ChangeParallaxCommand> command;
   std::tuple<bool, bool> result;
 };

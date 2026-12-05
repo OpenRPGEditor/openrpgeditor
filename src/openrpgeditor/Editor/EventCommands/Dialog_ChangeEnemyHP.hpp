@@ -3,18 +3,13 @@
 #include "Database/Troops.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeEnemyHP : IEventDialogController {
+struct Dialog_ChangeEnemyHP : EventCommandDialog<ChangeEnemyHPCommand> {
   Dialog_ChangeEnemyHP() = delete;
   explicit Dialog_ChangeEnemyHP(const std::string& name, const std::shared_ptr<ChangeEnemyHPCommand>& cmd = nullptr, const int troopId = 0)
-  : IEventDialogController(name)
-  , m_troopId(troopId)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ChangeEnemyHPCommand());
-    }
-
+  : EventCommandDialog(name, cmd, "ChangeEnemyHP", 29, 10)
+  , m_troopId(troopId) {
     m_troopMemberSelection = static_cast<int>(m_command->troopMember);
     m_troopMemberOp = static_cast<int>(m_command->troopMemberOp);
     m_quantitySource = static_cast<int>(m_command->quantitySource);
@@ -25,10 +20,12 @@ struct Dialog_ChangeEnemyHP : IEventDialogController {
     else
       m_quantity = m_command->quantity;
   }
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void drawButtonBoxAddons(ImGui::HBoxLayout& layout) override;
+  void save() override;
 
 private:
   int m_troopId{0};
@@ -39,8 +36,6 @@ private:
   int m_quantityVar{1};
   bool m_allowKnockout{false};
 
-  bool m_confirmed{false};
   std::optional<TroopPicker> m_actorPicker;
   std::optional<VariableSwitchPicker> m_variablePicker;
-  std::shared_ptr<ChangeEnemyHPCommand> m_command;
 };

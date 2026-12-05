@@ -3,24 +3,19 @@
 #include "Database/EventCommands/ChangeNickname.hpp"
 #include "Database/EventCommands/Wait.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_Wait : IEventDialogController {
+struct Dialog_Wait : EventCommandDialog<WaitCommand> {
   Dialog_Wait() = delete;
   explicit Dialog_Wait(const std::string& name, const std::shared_ptr<WaitCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new WaitCommand());
-    }
+  : EventCommandDialog(name, cmd, "Wait", 29, 5) {
     m_waitDuration = m_command->duration;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_waitDuration;
-  bool m_confirmed{false};
-  std::shared_ptr<WaitCommand> m_command;
 };

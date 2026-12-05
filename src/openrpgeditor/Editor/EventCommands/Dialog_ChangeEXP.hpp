@@ -1,20 +1,15 @@
 #pragma once
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
 #include "Database/Actor.hpp"
 #include "Database/EventCommands/ChangeEXP.hpp"
 
-struct Dialog_ChangeEXP : IEventDialogController {
+struct Dialog_ChangeEXP : EventCommandDialog<ChangeEXPCommand> {
   Dialog_ChangeEXP() = delete;
   explicit Dialog_ChangeEXP(const std::string& name, const std::shared_ptr<ChangeEXPCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ChangeEXPCommand());
-    }
-
+  : EventCommandDialog(name, cmd, "ChangeEXP", 29, 11) {
     m_comparison = static_cast<int>(m_command->comparison);
     m_quantityOp = static_cast<int>(m_command->quantityOp);
     m_quantitySource = static_cast<int>(m_command->quantitySource);
@@ -30,12 +25,14 @@ struct Dialog_ChangeEXP : IEventDialogController {
     else
       m_quantity = m_command->quantity;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void drawButtonBoxAddons(ImGui::HBoxLayout& layout) override;
+  void save() override;
 
 private:
-  void drawPickers();
   int m_comparison;
   int m_value;
   int m_valueVar{1};
@@ -46,8 +43,6 @@ private:
   bool m_showLevelUp{false};
   bool m_isOperand{false};
 
-  bool m_confirmed{false};
   std::optional<ActorPicker> m_actorPicker;
   std::optional<VariableSwitchPicker> m_variablePicker;
-  std::shared_ptr<ChangeEXPCommand> m_command;
 };

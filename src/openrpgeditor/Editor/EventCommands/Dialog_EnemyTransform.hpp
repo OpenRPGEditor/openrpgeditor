@@ -2,6 +2,7 @@
 #include "Database/Enemies.hpp"
 #include "Database/EventCommands/EnemyTransform.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/CommonUI/TroopMemberBox.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 
 struct Dialog_EnemyTransform : EventCommandDialog<EnemyTransformCommand> {
@@ -9,8 +10,9 @@ struct Dialog_EnemyTransform : EventCommandDialog<EnemyTransformCommand> {
   explicit Dialog_EnemyTransform(const std::string& name, const std::shared_ptr<EnemyTransformCommand>& cmd = nullptr, const int troopId = 0)
   : EventCommandDialog(name, cmd, "EnemyAppear", 32, 4)
   , m_troopId(troopId) {
+    m_enemyBox.setTroopId(m_troopId);
     m_enemy = m_command->enemy;
-    m_troopMemberSelection = m_command->troopMember;
+    m_enemyBox.setup(m_command->troopMember);
   }
 
 protected:
@@ -19,7 +21,7 @@ protected:
   void save() override;
 
 private:
-  int m_troopMemberSelection = 0;
+  TroopMemberBox m_enemyBox{false};
   int m_enemy = 1;
   int m_troopId = 0;
 

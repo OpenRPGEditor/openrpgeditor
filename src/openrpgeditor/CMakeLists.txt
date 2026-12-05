@@ -81,6 +81,8 @@ add_library(
         Editor/CommonUI/TilesetTilePicker.hpp
         Editor/CommonUI/TraitsEditor.cpp
         Editor/CommonUI/TraitsEditor.hpp
+        Editor/CommonUI/TroopMemberBox.cpp
+        Editor/CommonUI/TroopMemberBox.hpp
         Editor/CommonUI/VariableSwitchPicker.cpp
         Editor/CommonUI/VariableSwitchPicker.hpp
         Editor/CommonUI/Directory.cpp

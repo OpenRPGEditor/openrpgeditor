@@ -5,6 +5,7 @@
 #include "Database/Items.hpp"
 #include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/CommonUI/TroopMemberBox.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 
 struct Dialog_GameData : IEventDialogController {
@@ -13,6 +14,7 @@ struct Dialog_GameData : IEventDialogController {
   : IEventDialogController(name)
   , m_troopId(troopId)
   , m_type(type) {
+    m_enemyBox.setTroopId(m_troopId);
     switch (static_cast<GameDataType>(m_type)) {
     case GameDataType::Item:
       m_itemBox.setup(value);
@@ -29,7 +31,7 @@ struct Dialog_GameData : IEventDialogController {
       break;
     case GameDataType::Enemy:
       m_enemySource = rawSource;
-      m_enemyValue = value;
+      m_enemyBox.setup(value);
       break;
     case GameDataType::Character:
       m_characterSource = rawSource;
@@ -61,7 +63,7 @@ private:
   GameObjectBox<ArmorPicker> m_armorBox;
   int m_actorValue{1};
   int m_actorSource{0};
-  int m_enemyValue{0};
+  TroopMemberBox m_enemyBox{false};
   int m_enemySource{0};
   int m_characterValue{-1};
   int m_characterSource{0};

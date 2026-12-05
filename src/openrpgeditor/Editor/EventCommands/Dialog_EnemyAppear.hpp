@@ -3,6 +3,7 @@
 #include "Database/EventCommands/ChangeGold.hpp"
 #include "Database/EventCommands/EnemyAppear.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/CommonUI/TroopMemberBox.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 
 struct Dialog_EnemyAppear : EventCommandDialog<EnemyAppearCommand> {
@@ -10,7 +11,8 @@ struct Dialog_EnemyAppear : EventCommandDialog<EnemyAppearCommand> {
   explicit Dialog_EnemyAppear(const std::string& name, const std::shared_ptr<EnemyAppearCommand>& cmd = nullptr, const int troopId = 0)
   : EventCommandDialog(name, cmd, "EnemyAppear", 32, 4)
   , m_troopId(troopId) {
-    m_troopMemberSelection = m_command->troopMember;
+    m_enemyBox.setTroopId(m_troopId);
+    m_enemyBox.setup(m_command->troopMember);
     m_command->m_troopId = m_troopId;
   }
 
@@ -20,5 +22,5 @@ protected:
 
 private:
   int m_troopId = 0;
-  int m_troopMemberSelection;
+  TroopMemberBox m_enemyBox{false};
 };

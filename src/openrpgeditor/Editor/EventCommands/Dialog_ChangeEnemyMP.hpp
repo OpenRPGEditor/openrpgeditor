@@ -2,6 +2,7 @@
 #include "Database/EventCommands/ChangeEnemyMP.hpp"
 #include "Database/Troops.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/CommonUI/TroopMemberBox.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 #include "Editor/EventCommands/Groups/OperandGroup.hpp"
@@ -12,7 +13,8 @@ struct Dialog_ChangeEnemyMP : EventCommandDialog<ChangeEnemyMPCommand> {
   explicit Dialog_ChangeEnemyMP(const std::string& name, const std::shared_ptr<ChangeEnemyMPCommand>& cmd = nullptr, const int troopId = 0)
   : EventCommandDialog(name, cmd, "ChangeEnemyMP", 29, 10)
   , m_troopId(troopId) {
-    m_troopMemberSelection = m_command->troopMember;
+    m_enemyBox.setTroopId(m_troopId);
+    m_enemyBox.setup(m_command->troopMember);
     m_operationGroup.setup(static_cast<int>(m_command->troopMemberOp));
     m_operandGroup.setup(m_command->quantitySource, m_command->quantity);
   }
@@ -25,5 +27,5 @@ private:
   OperationGroup m_operationGroup;
   OperandGroup m_operandGroup;
   int m_troopId{0};
-  int m_troopMemberSelection;
+  TroopMemberBox m_enemyBox;
 };

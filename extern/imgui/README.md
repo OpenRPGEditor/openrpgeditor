@@ -10,5 +10,6 @@ SDL3 and SDL_GPU backends.
 Local changes:
 
 - `backends/imgui_impl_sdlgpu3`: texture IDs are `SDL_GPUTextureSamplerBinding*` (as they were before 1.92.2) instead
-  of `SDL_GPUTexture*`, so each texture is sampled with its own sampler.
+  of `SDL_GPUTexture*`, so each texture is sampled with its own sampler. Draws without a texture are skipped, and
+  the framebuffer scale follows the swapchain size so a resize mid-frame can't exceed the render target.
 - `imgui_stacklayout`: `GetLayoutMinimumSize()`, used by the editor's Qt style layouts.

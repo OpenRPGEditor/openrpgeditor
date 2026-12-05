@@ -367,13 +367,19 @@ void Application::initializeImGuiBackends() {
 void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
   SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_renderer->device());
   SDL_GPUTexture* swapchainTexture = nullptr;
-  if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, m_window->getNativeWindow(), &swapchainTexture, nullptr, nullptr)) {
+  Uint32 width = 0;
+  Uint32 height = 0;
+  if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, m_window->getNativeWindow(), &swapchainTexture, &width, &height)) {
     APP_ERROR("Failed to acquire swapchain texture: {}", SDL_GetError());
   }
 
   // The swapchain texture is null while the window is minimized
   if (swapchainTexture) {
     if (drawData) {
+      // The window may have been resized since the frame started, render to the swapchain at the size it actually is
+      if (drawData->DisplaySize.x > 0.f && drawData->DisplaySize.y > 0.f) {
+        drawData->FramebufferScale = ImVec2(width / drawData->DisplaySize.x, height / drawData->DisplaySize.y);
+      }
       ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commandBuffer);
     }
 
@@ -723,7 +729,9 @@ void Application::handleCrash(std::string trace) {
     ImGui::End();
 
     ImGui::Render();
+    ImGui::UpdatePlatformWindows();
     renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    ImGui::RenderPlatformWindowsDefault();
     m_renderer->endFrame();
   }
 }

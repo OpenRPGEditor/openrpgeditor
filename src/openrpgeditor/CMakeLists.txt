@@ -383,14 +383,23 @@ add_library(
         Editor/Graphics/FaceSheet.hpp
         Editor/Graphics/GameWindowBackground.cpp
         Editor/Graphics/GameWindowBackground.hpp
+        Editor/Graphics/GpuBuffer.cpp
+        Editor/Graphics/GpuBuffer.hpp
+        Editor/Graphics/GpuTexture.cpp
+        Editor/Graphics/GpuTexture.hpp
         Editor/Graphics/IconSheet.cpp
         Editor/Graphics/IconSheet.hpp
         Editor/Graphics/Image.cpp
         Editor/Graphics/Image.hpp
         Editor/Graphics/image_loader.cpp
         Editor/Graphics/image_loader.h
+        Editor/Graphics/Renderer.cpp
+        Editor/Graphics/Renderer.hpp
+        Editor/Graphics/Shader.cpp
+        Editor/Graphics/Shader.hpp
         Editor/Graphics/RenderImage.cpp
         Editor/Graphics/RenderImage.hpp
+        Editor/Graphics/Shaders/SpriteShaders.hpp
         Editor/Graphics/SideViewBattlerSheet.cpp
         Editor/Graphics/SideViewBattlerSheet.hpp
         Editor/Graphics/SimpleRect.hpp
@@ -580,6 +589,7 @@ target_link_libraries(
         # CommonUI
         SDL3::SDL3
         SDL3_image::SDL3_image
+        SDL3_shadercross::SDL3_shadercross
         imgui-setup
         imgui-texteditor-setup
         nlohmann_json::nlohmann_json

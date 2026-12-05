@@ -1,5 +1,8 @@
 #pragma once
+#include "Editor/Graphics/GpuTexture.hpp"
 #include "imgui.h"
+
+#include <memory>
 
 class ColorTonePreview {
 public:
@@ -8,7 +11,7 @@ public:
   ~ColorTonePreview();
   void update(float r, float g, float b, float gray);
 
-  operator ImTextureRef() { return ImTextureRef(m_texture); }
+  operator ImTextureRef() { return ImTextureRef(m_texture ? m_texture->textureId() : nullptr); }
 
   int width() const { return m_textureWidth; }
   int height() const { return m_textureHeight; }
@@ -18,5 +21,5 @@ public:
 private:
   int m_textureWidth{60};
   int m_textureHeight{100};
-  void* m_texture{nullptr};
+  std::unique_ptr<GpuTexture> m_texture;
 };

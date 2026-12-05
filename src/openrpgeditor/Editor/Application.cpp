@@ -19,7 +19,7 @@
 #include "Utils/JavaMath.hpp"
 
 #include <backends/imgui_impl_sdl3.h>
-#include <backends/imgui_impl_sdlrenderer3.h>
+#include <backends/imgui_impl_sdlgpu3.h>
 #include <IconsFontAwesome6.h>
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -78,9 +78,15 @@ Application::Application() {
   APP_DEBUG("User config path: {}", m_userConfigPath.generic_string());
   moloader::load(m_userConfigPath / "locales" / (locale + ".mo"));
 
+  m_renderer = std::make_unique<Renderer>();
+  if (!m_renderer->isValid()) {
+    APP_FATAL("Failed to initialize the renderer");
+    m_exitStatus = ExitStatus::Failure;
+  }
+
   auto settings = SettingsManager::instance().getValue<Window::Settings>("window", {});
   settings.title = kApplicationTitle;
-  m_window = std::make_unique<Window>(settings);
+  m_window = std::make_unique<Window>(settings, *m_renderer);
   APP = this;
   if (!ScriptEngine::instance().initialize()) {
     APP_FATAL("Failed to initialize script manager");
@@ -90,11 +96,16 @@ Application::Application() {
 }
 
 Application::~Application() {
-  ImGui_ImplSDLRenderer3_Shutdown();
+  ImGui_ImplSDLGPU3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImPlot::DestroyContext();
   ImGui::DestroyContext();
 
+  // Anything holding GPU resources has to go before the device does
+  m_firstBootWizard.reset();
+  m_mainWindow.reset();
+  m_window.reset();
+  m_renderer.reset();
   SDL_Quit();
 }
 
@@ -345,11 +356,45 @@ void Application::serializeSettings() {
   (void)SettingsManager::instance().save(m_userConfigPath / kSettingsFilename.data());
 }
 
+void Application::initializeImGuiBackends() {
+  ImGui_ImplSDL3_InitForSDLGPU(m_window->getNativeWindow());
+  ImGui_ImplSDLGPU3_InitInfo info;
+  info.Device = m_renderer->device();
+  info.ColorTargetFormat = m_window->swapchainFormat();
+  ImGui_ImplSDLGPU3_Init(&info);
+}
+
+void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
+  SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_renderer->device());
+  SDL_GPUTexture* swapchainTexture = nullptr;
+  if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, m_window->getNativeWindow(), &swapchainTexture, nullptr, nullptr)) {
+    APP_ERROR("Failed to acquire swapchain texture: {}", SDL_GetError());
+  }
+
+  // The swapchain texture is null while the window is minimized
+  if (swapchainTexture) {
+    if (drawData) {
+      ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commandBuffer);
+    }
+
+    const Color::Rgb rgb = clearColor.rgba();
+    SDL_GPUColorTargetInfo colorTarget{};
+    colorTarget.texture = swapchainTexture;
+    colorTarget.clear_color = {Color::red(rgb) / 255.f, Color::green(rgb) / 255.f, Color::blue(rgb) / 255.f, 1.f};
+    colorTarget.load_op = SDL_GPU_LOADOP_CLEAR;
+    colorTarget.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, nullptr);
+    if (drawData) {
+      ImGui_ImplSDLGPU3_RenderDrawData(drawData, commandBuffer, renderPass);
+    }
+    SDL_EndGPURenderPass(renderPass);
+  }
+  SDL_SubmitGPUCommandBuffer(commandBuffer);
+}
+
 ExitStatus Application::run() {
   /* Do an initial clear */
-  SDL_SetRenderDrawColor(m_window->getNativeRenderer(), 28, 38, 43, 255);
-  SDL_RenderClear(m_window->getNativeRenderer());
-  SDL_RenderPresent(m_window->getNativeRenderer());
+  renderFrame(Color(28, 38, 43), nullptr);
 
   if (m_exitStatus == ExitStatus::Failure) {
     return m_exitStatus;
@@ -372,9 +417,7 @@ ExitStatus Application::run() {
   io.IniFilename = nullptr;
 
   //  Setup Platform/Renderer backends
-  ImGui_ImplSDL3_InitForSDLRenderer(m_window->getNativeWindow(), m_window->getNativeRenderer());
-  ImGui_ImplSDLRenderer3_Init(m_window->getNativeRenderer());
-  SDL_GL_SetSwapInterval(0);
+  initializeImGuiBackends();
 
   const auto imguiState = SettingsManager::instance().getValue<std::string>("imguiState", "");
   if (!imguiState.empty()) {
@@ -450,7 +493,7 @@ ExitStatus Application::run() {
     }
 
     // Start the Dear ImGui frame
-    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDLGPU3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
 
     ImGui::NewFrame();
@@ -532,13 +575,10 @@ ExitStatus Application::run() {
       resetLayout = false;
     }
 
-    SDL_SetRenderDrawColor(m_window->getNativeRenderer(),                       //
-                           ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).x * 255, //
-                           ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).y * 255, //
-                           ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).z * 255, 255);
-    SDL_RenderClear(m_window->getNativeRenderer());
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), m_window->getNativeRenderer());
-    SDL_RenderPresent(m_window->getNativeRenderer());
+    const ImVec4& windowBg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+    renderFrame(Color(windowBg.x * 255, windowBg.y * 255, windowBg.z * 255), ImGui::GetDrawData());
+    ImGui::RenderPlatformWindowsDefault();
+    m_renderer->endFrame();
 
     // Process file queues at every 1000th of a second to prevent UI stalls
 #ifndef DEBUG
@@ -623,25 +663,15 @@ void Application::cancelShutdown() {
 
 void Application::handleCrash(std::string trace) {
   // TODO: Create a dedicated class for this
-  // Shutdown normal ImGui/SDL
+  // Shutdown normal ImGui
+  ImGui_ImplSDLGPU3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
-  ImGui_ImplSDLRenderer3_Shutdown();
   ImGui::DestroyContext();
+  // The renderer doesn't depend on the window, so a fresh window is all the crash screen needs
   m_window.reset();
-  SDL_Quit();
-
-#if !defined(WIN32) && !defined(APPLE)
-  // We want the compositor to be enabled
-  SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
-  /* TODO This needs fixes before we can switch to wayland, for now force x11 */
-  // SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland");
-  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11");
-#endif
-  // Create a new, minimal SDL/ImGui context for the crash screen
-  SDL_Init(SDL_INIT_VIDEO);
   auto settings = SettingsManager::instance().getValue<Window::Settings>("window", {});
   settings.title = kApplicationTitle;
-  m_window = std::make_unique<Window>(settings);
+  m_window = std::make_unique<Window>(settings, *m_renderer);
 
   ImGui::CreateContext();
 
@@ -655,8 +685,7 @@ void Application::handleCrash(std::string trace) {
   io.ConfigDpiScaleViewports = true;
   io.IniFilename = nullptr;
 
-  ImGui_ImplSDL3_InitForSDLRenderer(m_window->getNativeWindow(), m_window->getNativeRenderer());
-  ImGui_ImplSDLRenderer3_Init(m_window->getNativeRenderer());
+  initializeImGuiBackends();
   m_themeManager.applyMainTheme(SettingsManager::instance().getValue<float>("uiScale", 1.f));
   updateFonts();
 
@@ -674,7 +703,7 @@ void Application::handleCrash(std::string trace) {
       }
     }
 
-    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDLGPU3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
@@ -694,10 +723,8 @@ void Application::handleCrash(std::string trace) {
     ImGui::End();
 
     ImGui::Render();
-    SDL_SetRenderDrawColor(m_window->getNativeRenderer(), 0, 0, 0, 255);
-    SDL_RenderClear(m_window->getNativeRenderer());
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), m_window->getNativeRenderer());
-    SDL_RenderPresent(m_window->getNativeRenderer());
+    renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    m_renderer->endFrame();
   }
 }
 

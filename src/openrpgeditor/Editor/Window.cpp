@@ -1,9 +1,8 @@
 #include "Editor/Window.hpp"
 #include "Editor/Log.hpp"
 
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_render.h>
 #include <nlohmann/json.hpp>
+#include <SDL3/SDL.h>
 
 namespace App {
 
@@ -21,7 +20,8 @@ void from_json(const nlohmann::ordered_json& j, Window::Settings& s) {
   s.maximized = j.value("maximized", s.maximized);
 }
 
-Window::Window(const Settings& settings) {
+Window::Window(const Settings& settings, Renderer& renderer)
+: m_renderer(renderer) {
   /* Create the window as hidden so we can secretly configure it */
   m_window = SDL_CreateWindow(settings.title.c_str(), settings.width, settings.height, SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE);
 
@@ -33,34 +33,28 @@ Window::Window(const Settings& settings) {
   }
 
   m_title = settings.title;
-  // SDL currently has a bug on backends other than metal and openGL that causes graphical artifacting
-#if 0
-  m_renderer = SDL_CreateRenderer(m_window, "direct3d,d3d11,metal,vulkan,opengl");
-#else
-  m_renderer = SDL_CreateRenderer(m_window, "metal,opengl");
-#endif
-
-  if (m_renderer == nullptr) {
-    APP_ERROR("Error creating SDL_Renderer!");
+  m_claimed = SDL_ClaimWindowForGPUDevice(m_renderer.device(), m_window);
+  if (!m_claimed) {
+    APP_ERROR("Failed to claim window for GPU device: {}", SDL_GetError());
     return;
   }
-  // We want all textures to wrap
-#if SDL_VERSION_ATLEAST(3, 4, 0)
-  SDL_SetRenderTextureAddressMode(m_renderer, SDL_TEXTURE_ADDRESS_WRAP, SDL_TEXTURE_ADDRESS_WRAP);
-#endif
 
-  APP_INFO("Current SDL_Renderer: {}", SDL_GetRendererName(m_renderer));
+  // We present at most once per frame and the UI doesn't need to be throttled by the display
+  if (SDL_WindowSupportsGPUPresentMode(m_renderer.device(), m_window, SDL_GPU_PRESENTMODE_MAILBOX)) {
+    SDL_SetGPUSwapchainParameters(m_renderer.device(), m_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_MAILBOX);
+  }
 }
 
 Window::~Window() {
-
-  SDL_DestroyRenderer(m_renderer);
+  if (m_claimed) {
+    SDL_ReleaseWindowFromGPUDevice(m_renderer.device(), m_window);
+  }
   SDL_DestroyWindow(m_window);
 }
 
 SDL_Window* Window::getNativeWindow() const { return m_window; }
 
-SDL_Renderer* Window::getNativeRenderer() const { return m_renderer; }
+SDL_GPUTextureFormat Window::swapchainFormat() const { return SDL_GetGPUSwapchainTextureFormat(m_renderer.device(), m_window); }
 
 int Window::getWidth() const {
   int width{};

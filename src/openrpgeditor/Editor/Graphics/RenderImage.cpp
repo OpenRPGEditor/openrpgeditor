@@ -3,22 +3,8 @@
 #include "Editor/Application.hpp"
 #include "Editor/Graphics/Texture.hpp"
 
-#include <SDL3/SDL.h>
+void RenderImage::createTexture() { m_renderImage[m_workBuffer] = std::make_unique<GpuTexture>(*App::APP->getRenderer(), m_pendingWidth, m_pendingHeight, GpuTexture::Format::RGBA8, true); }
 
-void RenderImage::createTexture() {
-  if (m_renderImage[m_workBuffer]) {
-    SDL_DestroyTexture(static_cast<SDL_Texture*>(m_renderImage[m_workBuffer]));
-  }
-  m_renderImage[m_workBuffer] = SDL_CreateTexture(App::APP->getWindow()->getNativeRenderer(), SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, m_pendingWidth, m_pendingHeight);
-  SDL_SetTextureBlendMode(static_cast<SDL_Texture*>(m_renderImage[m_workBuffer]), SDL_BLENDMODE_BLEND);
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
-  auto* oldTarget = SDL_GetRenderTarget(renderer);
-  SDL_SetRenderTarget(renderer, static_cast<SDL_Texture*>(m_renderImage[m_workBuffer]));
-  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
-  SDL_RenderClear(renderer);
-  SDL_RenderPresent(renderer);
-  SDL_SetRenderTarget(renderer, oldTarget);
-}
 RenderImage::RenderImage(const int width, const int height, const bool doubleBuffered)
 : m_pendingWidth(width)
 , m_pendingHeight(height)
@@ -33,12 +19,7 @@ RenderImage::RenderImage(const int width, const int height, const bool doubleBuf
   }
 }
 
-RenderImage::~RenderImage() {
-  for (auto& tex : m_renderImage) {
-    SDL_DestroyTexture(static_cast<SDL_Texture*>(tex));
-    tex = nullptr;
-  }
-}
+RenderImage::~RenderImage() = default;
 
 void RenderImage::setSize(int width, int height) {
   m_pendingWidth = width;
@@ -48,58 +29,50 @@ void RenderImage::setSize(int width, int height) {
 }
 
 void RenderImage::setCurrentCompositionMode() const {
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
-  SDL_BlendMode blendMode = SDL_BLENDMODE_BLEND;
+  SDL_GPUColorTargetBlendState blendState{};
   switch (m_compositionMode) {
   case CompositionMode::SourceOver:
-    blendMode =
-        SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA);
     break;
   case CompositionMode::DestinationOver:
-    blendMode =
-        SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_GPU_BLENDFACTOR_ONE);
     break;
   case CompositionMode::Clear:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ZERO);
     break;
   case CompositionMode::Source:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ZERO);
     break;
   case CompositionMode::Destination:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE);
     break;
   case CompositionMode::SourceIn:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_ALPHA, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_DST_ALPHA, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_DST_ALPHA, SDL_GPU_BLENDFACTOR_ZERO);
     break;
   case CompositionMode::DestinationIn:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_SRC_ALPHA);
     break;
   case CompositionMode::SourceOut:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_ZERO, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_ZERO,
-                                           SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_GPU_BLENDFACTOR_ZERO);
     break;
   case CompositionMode::DestinationOut:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
-                                           SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA);
     break;
   case CompositionMode::SourceAtop:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_DST_ALPHA, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_DST_ALPHA, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
-                                           SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_DST_ALPHA, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA);
     break;
   case CompositionMode::DestinationAtop:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_SRC_ALPHA,
-                                           SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_GPU_BLENDFACTOR_SRC_ALPHA);
     break;
   case CompositionMode::Xor:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA,
-                                           SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA);
     break;
   case CompositionMode::Plus:
-    blendMode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    blendState = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE);
     break;
   }
 
-  SDL_SetRenderDrawBlendMode(renderer, blendMode);
+  App::APP->getRenderer()->setBlendState(blendState);
 }
 
 bool RenderImage::lock() {
@@ -108,7 +81,6 @@ bool RenderImage::lock() {
     return false;
   }
 
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
   // First we attempt to create the texture
   if (m_bufferInvalid[m_workBuffer]) {
     createTexture();
@@ -118,14 +90,14 @@ bool RenderImage::lock() {
   }
 
   // If we don't succeed bail so we don't do anything weird
-  if (!m_renderImage[m_workBuffer]) {
+  if (!m_renderImage[m_workBuffer] || !m_renderImage[m_workBuffer]->isValid()) {
     return false;
   }
 
+  auto* renderer = App::APP->getRenderer();
   m_locked = true;
-  m_oldTarget = SDL_GetRenderTarget(renderer);
-  SDL_SetRenderTarget(renderer, static_cast<SDL_Texture*>(m_renderImage[m_workBuffer]));
-  SDL_GetRenderDrawBlendMode(renderer, reinterpret_cast<SDL_BlendMode*>(&m_oldBlend));
+  m_oldBlendState = renderer->blendState();
+  renderer->beginTarget(*m_renderImage[m_workBuffer]);
   return true;
 }
 
@@ -135,21 +107,15 @@ void RenderImage::unlock() {
     return;
   }
 
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
-  if (SDL_GetRenderTarget(renderer) != m_renderImage[m_workBuffer]) {
+  auto* renderer = App::APP->getRenderer();
+  if (renderer->currentTarget() != m_renderImage[m_workBuffer].get()) {
     APP_ERROR("RenderImage::unlock() called when on non-matching render target!");
     return;
   }
 
-  SDL_ScaleMode scaleMode;
-  const auto curScaleMode = m_filterMode == FilterMode::Nearest ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR;
-  SDL_GetTextureScaleMode(static_cast<SDL_Texture*>(m_renderImage[m_workBuffer]), &scaleMode);
-
-  if (scaleMode != curScaleMode) {
-    SDL_SetTextureScaleMode(static_cast<SDL_Texture*>(m_renderImage[m_workBuffer]), curScaleMode);
-  }
-  SDL_SetRenderDrawBlendMode(renderer, static_cast<SDL_BlendMode>(m_oldBlend));
-  SDL_SetRenderTarget(renderer, static_cast<SDL_Texture*>(m_oldTarget));
+  m_renderImage[m_workBuffer]->setFilter(m_filterMode == FilterMode::Nearest ? GpuTexture::Filter::Nearest : GpuTexture::Filter::Linear);
+  renderer->endTarget();
+  renderer->setBlendState(m_oldBlendState);
   m_locked = false;
   std::swap(m_currentBuffer, m_workBuffer);
 }
@@ -159,11 +125,8 @@ void RenderImage::eraseRect(const RectF& rect) const {
     APP_WARN("Trying to erase on an unlocked image");
     return;
   }
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
   setCurrentCompositionMode();
-
-  const SDL_FRect renderRect = {rect.x(), rect.y(), rect.width(), rect.height()};
-  SDL_RenderFillRect(renderer, &renderRect);
+  App::APP->getRenderer()->fillRect(rect, Color(0, 0, 0, 0));
 }
 
 void RenderImage::fillRect(const RectF& rect, const Color& color) const {
@@ -171,52 +134,35 @@ void RenderImage::fillRect(const RectF& rect, const Color& color) const {
     APP_WARN("Trying to erase on an unlocked image");
     return;
   }
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
+  auto* renderer = App::APP->getRenderer();
 
-  if (SDL_GetRenderTarget(renderer) != m_renderImage[m_workBuffer]) {
+  if (renderer->currentTarget() != m_renderImage[m_workBuffer].get()) {
     APP_ERROR("RenderImage::fillRect() called when on non-matching render target!");
     return;
   }
   setCurrentCompositionMode();
-  Uint8 r, g, b, a;
-  SDL_GetRenderDrawColor(renderer, &r, &g, &b, &a);
-  const SDL_FRect renderRect = {rect.x(), rect.y(), rect.width(), rect.height()};
-  Color::Rgb rgb = color.rgba();
-  SDL_SetRenderDrawColor(renderer, Color::red(rgb), Color::green(rgb), Color::blue(rgb), Color::alpha(rgb));
-  SDL_RenderFillRect(renderer, &renderRect);
-  SDL_SetRenderDrawColor(renderer, r, g, b, a);
+  renderer->fillRect(rect, color);
 }
 
 void RenderImage::drawImage(const RectF& target, const Texture& image, const Rect& src) const {
+  if (image.gpuTexture()) {
+    drawImage(target, *image.gpuTexture(), src);
+  }
+}
+
+void RenderImage::drawImage(const RectF& target, const GpuTexture& image, const Rect& src) const {
   if (!m_locked) {
     APP_WARN("Trying to draw on an unlocked image");
     return;
   }
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
+  auto* renderer = App::APP->getRenderer();
 
-  if (SDL_GetRenderTarget(renderer) != m_renderImage[m_workBuffer]) {
+  if (renderer->currentTarget() != m_renderImage[m_workBuffer].get()) {
     APP_ERROR("RenderImage::drawImage() called when on non-matching render target!");
     return;
   }
-  setCurrentCompositionMode();
-  const SDL_FRect srcRect{static_cast<float>(src.x()), static_cast<float>(src.y()), static_cast<float>(src.width()), static_cast<float>(src.height())};
-  const SDL_FRect destRect{target.x(), target.y(), target.width(), target.height()};
-  SDL_RenderTexture(renderer, static_cast<SDL_Texture*>(image.get()), &srcRect, &destRect);
-}
-
-void RenderImage::drawImageRaw(const RectF& target, void* image, const Rect& src) const {
-  if (!m_locked) {
-    APP_WARN("Trying to draw on an unlocked image");
-    return;
-  }
-  auto* renderer = App::APP->getWindow()->getNativeRenderer();
-
-  if (SDL_GetRenderTarget(renderer) != m_renderImage[m_workBuffer]) {
-    APP_ERROR("RenderImage::drawImageRaw() called when on non-matching render target!");
-    return;
-  }
-  setCurrentCompositionMode();
-  const SDL_FRect srcRect{static_cast<float>(src.x()), static_cast<float>(src.y()), static_cast<float>(src.width()), static_cast<float>(src.height())};
-  const SDL_FRect destRect{target.x(), target.y(), target.width(), target.height()};
-  SDL_RenderTexture(renderer, static_cast<SDL_Texture*>(image), &srcRect, &destRect);
+  // Images have always been drawn with plain alpha blending, the composition mode only applies to fills
+  renderer->setBlendState(Renderer::alphaBlend());
+  const RectF source(src.x(), src.y(), src.width(), src.height());
+  renderer->drawTexture(image, source, target);
 }

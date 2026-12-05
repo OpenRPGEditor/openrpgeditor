@@ -338,6 +338,8 @@ add_library(
         Editor/EventCommands/EventCommandDialog.hpp
         Editor/EventCommands/Groups/DurationGroup.cpp
         Editor/EventCommands/Groups/DurationGroup.hpp
+        Editor/EventCommands/Groups/LocationGroup.cpp
+        Editor/EventCommands/Groups/LocationGroup.hpp
         Editor/EventCommands/Groups/OperandGroup.cpp
         Editor/EventCommands/Groups/OperandGroup.hpp
         Editor/EventCommands/Groups/OperationGroup.cpp

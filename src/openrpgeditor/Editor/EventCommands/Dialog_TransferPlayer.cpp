@@ -10,151 +10,49 @@
 #include <tuple>
 
 void Dialog_TransferPlayer::drawContents() {
-  GroupBox locationGroup(trNOOP("Location"), "##transfer_player_location_group", {-1, 0});
-  if (locationGroup.begin()) {
-    ImGui::RadioButton(trNOOP("Direct Designation"), &m_mode, 0);
-    ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_mode != 0);
-    {
-      ImGui::PushID("#transfer_coord_selection");
-      if (ImGui::EllipsesButton(m_mode == 0 ? std::format("{} ({},{})", Database::instance()->mapNameOrId(m_mapId), m_x, m_y).c_str() : "", ImVec2{-1, 0})) {
-        m_eventTilePicker.emplace(Database::instance()->mapInfos->currentMap()->id());
-        m_eventTilePicker->setOpen(true);
-      }
-      ImGui::PopID();
-    }
-    ImGui::EndDisabled();
-    ImGui::RadioButton(trNOOP("Designation with variables"), &m_mode, 1);
-    ImGui::BeginDisabled(m_mode != 1);
-    {
-      {
-        ImGui::HBoxLayout locationVariablesLayout("##transfer_player_location_variables", {-1, 0}, 0);
-        ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-        {
-          ImGui::VBoxLayout variablesInnerLayout("##transfer_player_location_variables_inner", {-1, 0}, 0);
-          GroupBox mapIdGroup(trNOOP("Map ID"), "##transfer_player_location_variables_ID", {-1, 0});
-          if (mapIdGroup.begin()) {
-            ImGui::PushID("##transfer_player_variables_mapId");
-            if (ImGui::EllipsesButton(m_mode == 1 ? Database::instance()->variableNameAndId(m_mapIdVar).c_str() : "", {-1, 0})) {
-              m_varSelection = 0;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_mapIdVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          mapIdGroup.end();
-          GroupBox xPosGroup("X", "##transfer_player_location_variables_x", {-1, 0});
-          if (xPosGroup.begin()) {
-            ImGui::PushID("##transfer_player_variables_x");
-            if (ImGui::EllipsesButton(m_mode == 1 ? Database::instance()->variableNameAndId(m_xVar).c_str() : "", {-1, 0})) {
-              m_varSelection = 1;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_xVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          xPosGroup.end();
-          GroupBox yPosGroup("Y", "##transfer_player_location_variables_y", {-1, 0});
-          if (yPosGroup.begin()) {
-            ImGui::PushID("##transfer_player_variables_y");
-            if (ImGui::EllipsesButton(m_mode == 1 ? Database::instance()->variableNameAndId(m_yVar).c_str() : "", {-1, 0})) {
-              m_varSelection = 2;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_yVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          yPosGroup.end();
+  m_locationGroup.draw();
+  GroupBox directionGroup(trNOOP("Direction"), "##transfer_player_direction", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
+  if (directionGroup.begin()) {
+    ImGui::PushItemWidth(-1);
+    if (ImGui::BeginCombo("##direction_selection", DecodeEnumName(magic_enum::enum_cast<Direction>(m_direction).value_or(Direction::Retain)).c_str())) {
+      for (auto& direction : magic_enum::enum_values<Direction>()) {
+        bool selected = m_direction == static_cast<int>(direction);
+        if (ImGui::Selectable(DecodeEnumName(direction).c_str(), selected)) {
+          m_direction = static_cast<int>(direction);
+        }
+        if (selected) {
+          ImGui::SetItemDefaultFocus();
         }
       }
+      ImGui::EndCombo();
     }
-    ImGui::EndDisabled();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-    GroupBox directionGroup(trNOOP("Direction"), "##transfer_player_direction", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
-    if (directionGroup.begin()) {
-      ImGui::PushItemWidth(-1);
-      if (ImGui::BeginCombo("##direction_selection", DecodeEnumName(magic_enum::enum_cast<Direction>(m_direction).value_or(Direction::Retain)).c_str())) {
-        for (auto& direction : magic_enum::enum_values<Direction>()) {
-          bool selected = m_direction == static_cast<int>(direction);
-          if (ImGui::Selectable(DecodeEnumName(direction).c_str(), selected)) {
-            m_direction = static_cast<int>(direction);
-          }
-          if (selected) {
-            ImGui::SetItemDefaultFocus();
-          }
-        }
-        ImGui::EndCombo();
-      }
-    }
-    directionGroup.end();
-    ImGui::SameLine();
-    GroupBox fadeGroup(trNOOP("Fade"), "##transfer_player_fade", {ImGui::GetContentRegionAvail().x, 0});
-    if (fadeGroup.begin()) {
-      ImGui::PushItemWidth(-1);
-      if (ImGui::BeginCombo("##fade_selection", DecodeEnumName(magic_enum::enum_cast<Fade>(m_fade).value_or(Fade::Black)).c_str())) {
-        for (auto& fade : magic_enum::enum_values<Fade>()) {
-          bool selected = m_fade == static_cast<int>(fade);
-          if (ImGui::Selectable(DecodeEnumName(fade).c_str(), selected)) {
-            m_fade = static_cast<int>(fade);
-          }
-          if (selected) {
-            ImGui::SetItemDefaultFocus();
-          }
-        }
-        ImGui::EndCombo();
-      }
-    }
-    fadeGroup.end();
   }
-  locationGroup.end();
+  directionGroup.end();
+  ImGui::SameLine();
+  GroupBox fadeGroup(trNOOP("Fade"), "##transfer_player_fade", {ImGui::GetContentRegionAvail().x, 0});
+  if (fadeGroup.begin()) {
+    ImGui::PushItemWidth(-1);
+    if (ImGui::BeginCombo("##fade_selection", DecodeEnumName(magic_enum::enum_cast<Fade>(m_fade).value_or(Fade::Black)).c_str())) {
+      for (auto& fade : magic_enum::enum_values<Fade>()) {
+        bool selected = m_fade == static_cast<int>(fade);
+        if (ImGui::Selectable(DecodeEnumName(fade).c_str(), selected)) {
+          m_fade = static_cast<int>(fade);
+        }
+        if (selected) {
+          ImGui::SetItemDefaultFocus();
+        }
+      }
+      ImGui::EndCombo();
+    }
+  }
+  fadeGroup.end();
 }
 
 void Dialog_TransferPlayer::save() {
-  m_command->mode = static_cast<TransferMode>(m_mode);
-  if (m_command->mode == TransferMode::Variable_Designation) {
-    m_command->mapId = m_mapIdVar;
-    m_command->x = m_xVar;
-    m_command->y = m_yVar;
-  } else {
-    m_command->mapId = m_mapId;
-    m_command->x = m_x;
-    m_command->y = m_y;
-  }
+  m_command->mode = static_cast<TransferMode>(m_locationGroup.type());
+  m_command->mapId = m_locationGroup.mapId();
+  m_command->x = m_locationGroup.x();
+  m_command->y = m_locationGroup.y();
   m_command->direction = static_cast<Direction>(m_direction);
   m_command->fade = static_cast<Fade>(m_fade);
-}
-
-void Dialog_TransferPlayer::drawPickers() {
-  if (m_variablePicker) {
-    if (const auto [closed, confirmed] = m_variablePicker->draw(); closed) {
-      if (confirmed) {
-        switch (m_varSelection) {
-        case 0:
-          m_mapIdVar = m_variablePicker->selection();
-          break;
-        case 1:
-          m_xVar = m_variablePicker->selection();
-          break;
-        case 2:
-          m_yVar = m_variablePicker->selection();
-          break;
-        default:
-          break;
-        }
-      }
-      m_variablePicker.reset();
-    }
-  }
-
-  if (m_eventTilePicker) {
-    if (const auto [closed, confirmed] = m_eventTilePicker->draw(); closed) {
-      if (confirmed) {
-        m_mapId = m_eventTilePicker->selectedMap();
-        m_x = m_eventTilePicker->selectedTile().x();
-        m_y = m_eventTilePicker->selectedTile().y();
-      }
-      m_eventTilePicker.reset();
-    }
-  }
 }

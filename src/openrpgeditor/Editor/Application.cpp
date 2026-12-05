@@ -79,9 +79,15 @@ Application::Application() {
   APP_DEBUG("User config path: {}", m_userConfigPath.generic_string());
   moloader::load(m_userConfigPath / "locales" / (locale + ".mo"));
 
+  m_renderer = std::make_unique<Renderer>();
+  if (!m_renderer->isValid()) {
+    APP_FATAL("Failed to initialize the renderer");
+    m_exitStatus = ExitStatus::Failure;
+  }
+
   auto settings = SettingsManager::instance().getValue<Window::Settings>("window", {});
   settings.title = kApplicationTitle;
-  m_window = std::make_unique<Window>(settings);
+  m_window = std::make_unique<Window>(settings, *m_renderer);
   APP = this;
   if (!ScriptEngine::instance().initialize()) {
     APP_FATAL("Failed to initialize script manager");
@@ -100,6 +106,7 @@ Application::~Application() {
   m_firstBootWizard.reset();
   m_mainWindow.reset();
   m_window.reset();
+  m_renderer.reset();
   SDL_Quit();
 }
 
@@ -351,18 +358,15 @@ void Application::serializeSettings() {
 }
 
 void Application::initializeImGuiBackends() {
-  Renderer* renderer = m_window->getRenderer();
   ImGui_ImplSDL3_InitForSDLGPU(m_window->getNativeWindow());
   ImGui_ImplSDLGPU3_InitInfo info;
-  info.Device = renderer->device();
-  info.ColorTargetFormat = renderer->swapchainFormat();
-  info.GetTextureSampler = [](SDL_GPUTexture* texture, void* userData) { return static_cast<Renderer*>(userData)->textureSampler(texture); };
-  info.GetTextureSamplerUserData = renderer;
+  info.Device = m_renderer->device();
+  info.ColorTargetFormat = m_window->swapchainFormat();
   ImGui_ImplSDLGPU3_Init(&info);
 }
 
 void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
-  SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_window->getRenderer()->device());
+  SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_renderer->device());
   SDL_GPUTexture* swapchainTexture = nullptr;
   if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, m_window->getNativeWindow(), &swapchainTexture, nullptr, nullptr)) {
     APP_ERROR("Failed to acquire swapchain texture: {}", SDL_GetError());
@@ -575,6 +579,7 @@ ExitStatus Application::run() {
     const ImVec4& windowBg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
     renderFrame(Color(windowBg.x * 255, windowBg.y * 255, windowBg.z * 255), ImGui::GetDrawData());
     ImGui::RenderPlatformWindowsDefault();
+    m_renderer->endFrame();
 
     // Process file queues at every 1000th of a second to prevent UI stalls
 #ifndef DEBUG
@@ -659,25 +664,15 @@ void Application::cancelShutdown() {
 
 void Application::handleCrash(std::string trace) {
   // TODO: Create a dedicated class for this
-  // Shutdown normal ImGui/SDL
+  // Shutdown normal ImGui
   ImGui_ImplSDLGPU3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext();
+  // The renderer doesn't depend on the window, so a fresh window is all the crash screen needs
   m_window.reset();
-  SDL_Quit();
-
-#if !defined(WIN32) && !defined(APPLE)
-  // We want the compositor to be enabled
-  SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
-  /* TODO This needs fixes before we can switch to wayland, for now force x11 */
-  // SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland");
-  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11");
-#endif
-  // Create a new, minimal SDL/ImGui context for the crash screen
-  SDL_Init(SDL_INIT_VIDEO);
   auto settings = SettingsManager::instance().getValue<Window::Settings>("window", {});
   settings.title = kApplicationTitle;
-  m_window = std::make_unique<Window>(settings);
+  m_window = std::make_unique<Window>(settings, *m_renderer);
 
   ImGui::CreateContext();
 
@@ -730,6 +725,7 @@ void Application::handleCrash(std::string trace) {
 
     ImGui::Render();
     renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    m_renderer->endFrame();
   }
 }
 

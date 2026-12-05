@@ -2,7 +2,11 @@
 #include "OREMath/Color.hpp"
 #include "OREMath/Rect.hpp"
 
+#include "Editor/Graphics/GpuTexture.hpp"
+
 #include <SDL3/SDL_gpu.h>
+
+#include <memory>
 
 #ifndef ImTextureID
 typedef unsigned long long ImTextureID;
@@ -34,8 +38,11 @@ public:
   RenderImage() = default;
   RenderImage(int width, int height, bool doubleBuffered = true);
   ~RenderImage();
+  RenderImage(RenderImage&&) = default;
+  RenderImage& operator=(RenderImage&&) = default;
 
-  void* get() const { return m_renderImage[m_currentBuffer]; }
+  void* get() const { return m_renderImage[m_currentBuffer] ? m_renderImage[m_currentBuffer]->textureId() : nullptr; }
+  GpuTexture* gpuTexture() const { return m_renderImage[m_currentBuffer].get(); }
   explicit operator ImTextureID() const { return reinterpret_cast<ImTextureID>(get()); }
 
   bool lock();
@@ -43,7 +50,7 @@ public:
   void eraseRect(const RectF& rect) const;
   void fillRect(const RectF& rect, const Color& color) const;
   void drawImage(const RectF& target, const Texture& image, const Rect& src) const;
-  void drawImageRaw(const RectF& target, void* image, const Rect& src) const;
+  void drawImage(const RectF& target, const GpuTexture& image, const Rect& src) const;
 
   void setSize(int width, int height);
   CompositionMode compositionMode() const { return m_compositionMode; }
@@ -56,7 +63,7 @@ public:
 private:
   void createTexture();
   void setCurrentCompositionMode() const;
-  void* m_renderImage[2]{nullptr, nullptr};
+  std::unique_ptr<GpuTexture> m_renderImage[2];
   int m_currentBuffer = 1;
   int m_workBuffer = 0;
   bool m_bufferInvalid[2] = {true, true};

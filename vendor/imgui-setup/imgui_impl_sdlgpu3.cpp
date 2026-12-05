@@ -2,7 +2,7 @@
 // This needs to be used along with the SDL3 Platform Backend
 
 // Implemented features:
-//  [X] Renderer: User texture binding. Use 'SDL_GPUTexture*' as texture identifier. Read the FAQ about ImTextureID/ImTextureRef! **IMPORTANT** Before 2025/08/08, ImTextureID was a reference to a SDL_GPUTextureSamplerBinding struct.
+//  [X] Renderer: User texture binding. Use 'SDL_GPUTextureSamplerBinding*' as texture identifier (OpenRPGEditor: so textures choose their own sampler). Read the FAQ about ImTextureID/ImTextureRef! **IMPORTANT** Before 2025/08/08, ImTextureID was a reference to a SDL_GPUTextureSamplerBinding struct.
 //  [X] Renderer: Large meshes support (64k+ vertices) even with 16-bit indices (ImGuiBackendFlags_RendererHasVtxOffset).
 //  [X] Renderer: Texture updates support for dynamic font atlas (ImGuiBackendFlags_RendererHasTextures).
 //  [X] Renderer: Multi-viewport support (multiple windows). Enable with 'io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable'.
@@ -282,13 +282,10 @@ void ImGui_ImplSDLGPU3_RenderDrawData(ImDrawData* draw_data, SDL_GPUCommandBuffe
                 SDL_SetGPUScissor(render_pass,&scissor_rect);
 
                 // Bind DescriptorSet with font or user texture
-                SDL_GPUTextureSamplerBinding texture_sampler_binding;
-                texture_sampler_binding.texture = (SDL_GPUTexture*)(intptr_t)pcmd->GetTexID();
-                texture_sampler_binding.sampler = render_state.SamplerCurrent;
-                // OpenRPGEditor: Let textures pick their own sampler unless a callback changed it
-                if (render_state.SamplerCurrent == render_state.SamplerDefault && bd->InitInfo.GetTextureSampler != nullptr)
-                    if (SDL_GPUSampler* sampler = bd->InitInfo.GetTextureSampler(texture_sampler_binding.texture, bd->InitInfo.GetTextureSamplerUserData))
-                        texture_sampler_binding.sampler = sampler;
+                // OpenRPGEditor: Textures are identified by their binding, a callback can still override the sampler
+                SDL_GPUTextureSamplerBinding texture_sampler_binding = *(SDL_GPUTextureSamplerBinding*)(intptr_t)pcmd->GetTexID();
+                if (render_state.SamplerCurrent != render_state.SamplerDefault)
+                    texture_sampler_binding.sampler = render_state.SamplerCurrent;
                 SDL_BindGPUFragmentSamplers(render_pass, 0, &texture_sampler_binding, 1);
 
                 // Draw
@@ -312,9 +309,12 @@ void ImGui_ImplSDLGPU3_RenderDrawData(ImDrawData* draw_data, SDL_GPUCommandBuffe
 static void ImGui_ImplSDLGPU3_DestroyTexture(ImTextureData* tex)
 {
     ImGui_ImplSDLGPU3_Data* bd = ImGui_ImplSDLGPU3_GetBackendData();
-    SDL_GPUTexture* raw_tex = (SDL_GPUTexture*)(intptr_t)tex->GetTexID();
-    if (raw_tex != nullptr)
-        SDL_ReleaseGPUTexture(bd->InitInfo.Device, raw_tex);
+    SDL_GPUTextureSamplerBinding* binding = (SDL_GPUTextureSamplerBinding*)(intptr_t)tex->GetTexID();
+    if (binding != nullptr)
+    {
+        SDL_ReleaseGPUTexture(bd->InitInfo.Device, binding->texture);
+        IM_DELETE(binding);
+    }
 
     // Clear identifiers and mark as destroyed (in order to allow e.g. calling InvalidateDeviceObjects while running)
     tex->SetTexID(ImTextureID_Invalid);
@@ -348,12 +348,15 @@ void ImGui_ImplSDLGPU3_UpdateTexture(ImTextureData* tex)
         IM_ASSERT(raw_tex != nullptr && "Failed to create font texture, call SDL_GetError() for more info");
 
         // Store identifiers
-        tex->SetTexID((ImTextureID)(intptr_t)raw_tex);
+        SDL_GPUTextureSamplerBinding* binding = IM_NEW(SDL_GPUTextureSamplerBinding)();
+        binding->texture = raw_tex;
+        binding->sampler = bd->TexSampler;
+        tex->SetTexID((ImTextureID)(intptr_t)binding);
     }
 
     if (tex->Status == ImTextureStatus_WantCreate || tex->Status == ImTextureStatus_WantUpdates)
     {
-        SDL_GPUTexture* raw_tex = (SDL_GPUTexture*)(intptr_t)tex->GetTexID();
+        SDL_GPUTexture* raw_tex = ((SDL_GPUTextureSamplerBinding*)(intptr_t)tex->GetTexID())->texture;
         IM_ASSERT(tex->Format == ImTextureFormat_RGBA32);
 
         // Update full texture or selected blocks. We only ever write to textures regions which have never been used before!

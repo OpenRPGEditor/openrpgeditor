@@ -3,11 +3,7 @@
 #include "Editor/Application.hpp"
 #include "Editor/Graphics/Texture.hpp"
 
-void RenderImage::createTexture() {
-  auto* renderer = App::APP->getWindow()->getRenderer();
-  renderer->releaseTexture(static_cast<SDL_GPUTexture*>(m_renderImage[m_workBuffer]));
-  m_renderImage[m_workBuffer] = renderer->createTexture(m_pendingWidth, m_pendingHeight, Renderer::PixelFormat::RGBA8, true);
-}
+void RenderImage::createTexture() { m_renderImage[m_workBuffer] = std::make_unique<GpuTexture>(*App::APP->getRenderer(), m_pendingWidth, m_pendingHeight, GpuTexture::Format::RGBA8, true); }
 
 RenderImage::RenderImage(const int width, const int height, const bool doubleBuffered)
 : m_pendingWidth(width)
@@ -23,12 +19,7 @@ RenderImage::RenderImage(const int width, const int height, const bool doubleBuf
   }
 }
 
-RenderImage::~RenderImage() {
-  for (auto& tex : m_renderImage) {
-    App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(tex));
-    tex = nullptr;
-  }
-}
+RenderImage::~RenderImage() = default;
 
 void RenderImage::setSize(int width, int height) {
   m_pendingWidth = width;
@@ -81,7 +72,7 @@ void RenderImage::setCurrentCompositionMode() const {
     break;
   }
 
-  App::APP->getWindow()->getRenderer()->setBlendState(blendState);
+  App::APP->getRenderer()->setBlendState(blendState);
 }
 
 bool RenderImage::lock() {
@@ -99,14 +90,14 @@ bool RenderImage::lock() {
   }
 
   // If we don't succeed bail so we don't do anything weird
-  if (!m_renderImage[m_workBuffer]) {
+  if (!m_renderImage[m_workBuffer] || !m_renderImage[m_workBuffer]->isValid()) {
     return false;
   }
 
-  auto* renderer = App::APP->getWindow()->getRenderer();
+  auto* renderer = App::APP->getRenderer();
   m_locked = true;
   m_oldBlendState = renderer->blendState();
-  renderer->beginTarget(static_cast<SDL_GPUTexture*>(m_renderImage[m_workBuffer]));
+  renderer->beginTarget(*m_renderImage[m_workBuffer]);
   return true;
 }
 
@@ -116,14 +107,13 @@ void RenderImage::unlock() {
     return;
   }
 
-  auto* renderer = App::APP->getWindow()->getRenderer();
-  if (renderer->currentTarget() != m_renderImage[m_workBuffer]) {
+  auto* renderer = App::APP->getRenderer();
+  if (renderer->currentTarget() != m_renderImage[m_workBuffer].get()) {
     APP_ERROR("RenderImage::unlock() called when on non-matching render target!");
     return;
   }
 
-  auto* texture = static_cast<SDL_GPUTexture*>(m_renderImage[m_workBuffer]);
-  renderer->setTextureFilter(texture, m_filterMode == FilterMode::Nearest ? Renderer::Filter::Nearest : Renderer::Filter::Linear);
+  m_renderImage[m_workBuffer]->setFilter(m_filterMode == FilterMode::Nearest ? GpuTexture::Filter::Nearest : GpuTexture::Filter::Linear);
   renderer->endTarget();
   renderer->setBlendState(m_oldBlendState);
   m_locked = false;
@@ -136,7 +126,7 @@ void RenderImage::eraseRect(const RectF& rect) const {
     return;
   }
   setCurrentCompositionMode();
-  App::APP->getWindow()->getRenderer()->fillRect(rect, Color(0, 0, 0, 0));
+  App::APP->getRenderer()->fillRect(rect, Color(0, 0, 0, 0));
 }
 
 void RenderImage::fillRect(const RectF& rect, const Color& color) const {
@@ -144,9 +134,9 @@ void RenderImage::fillRect(const RectF& rect, const Color& color) const {
     APP_WARN("Trying to erase on an unlocked image");
     return;
   }
-  auto* renderer = App::APP->getWindow()->getRenderer();
+  auto* renderer = App::APP->getRenderer();
 
-  if (renderer->currentTarget() != m_renderImage[m_workBuffer]) {
+  if (renderer->currentTarget() != m_renderImage[m_workBuffer].get()) {
     APP_ERROR("RenderImage::fillRect() called when on non-matching render target!");
     return;
   }
@@ -154,21 +144,25 @@ void RenderImage::fillRect(const RectF& rect, const Color& color) const {
   renderer->fillRect(rect, color);
 }
 
-void RenderImage::drawImage(const RectF& target, const Texture& image, const Rect& src) const { drawImageRaw(target, image.get(), src); }
+void RenderImage::drawImage(const RectF& target, const Texture& image, const Rect& src) const {
+  if (image.gpuTexture()) {
+    drawImage(target, *image.gpuTexture(), src);
+  }
+}
 
-void RenderImage::drawImageRaw(const RectF& target, void* image, const Rect& src) const {
+void RenderImage::drawImage(const RectF& target, const GpuTexture& image, const Rect& src) const {
   if (!m_locked) {
     APP_WARN("Trying to draw on an unlocked image");
     return;
   }
-  auto* renderer = App::APP->getWindow()->getRenderer();
+  auto* renderer = App::APP->getRenderer();
 
-  if (renderer->currentTarget() != m_renderImage[m_workBuffer]) {
-    APP_ERROR("RenderImage::drawImageRaw() called when on non-matching render target!");
+  if (renderer->currentTarget() != m_renderImage[m_workBuffer].get()) {
+    APP_ERROR("RenderImage::drawImage() called when on non-matching render target!");
     return;
   }
   // Images have always been drawn with plain alpha blending, the composition mode only applies to fills
   renderer->setBlendState(Renderer::alphaBlend());
   const RectF source(src.x(), src.y(), src.width(), src.height());
-  renderer->drawTexture(static_cast<SDL_GPUTexture*>(image), source, target);
+  renderer->drawTexture(image, source, target);
 }

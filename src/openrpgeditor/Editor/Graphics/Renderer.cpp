@@ -3,7 +3,6 @@
 #include "Editor/Graphics/Shaders/SpriteShaders.hpp"
 #include "Editor/Log.hpp"
 
-#include <SDL3/SDL_assert.h>
 #include <SDL3_shadercross/SDL_shadercross.h>
 
 #include <algorithm>
@@ -29,8 +28,7 @@ SDL_GPUSampler* createSampler(SDL_GPUDevice* device, const SDL_GPUFilter filter)
 }
 } // namespace
 
-Renderer::Renderer(SDL_Window* window)
-: m_window(window) {
+Renderer::Renderer() {
 #ifdef DEBUG
   constexpr bool debugMode = true;
 #else
@@ -47,84 +45,61 @@ Renderer::Renderer(SDL_Window* window)
     return;
   }
 
-  if (!SDL_ClaimWindowForGPUDevice(m_device, m_window)) {
-    APP_ERROR("Failed to claim window for GPU device: {}", SDL_GetError());
-    SDL_DestroyGPUDevice(m_device);
-    m_device = nullptr;
-    return;
-  }
-
-  // We present at most once per frame and the UI doesn't need to be throttled by the display
-  if (SDL_WindowSupportsGPUPresentMode(m_device, m_window, SDL_GPU_PRESENTMODE_MAILBOX)) {
-    SDL_SetGPUSwapchainParameters(m_device, m_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_MAILBOX);
-  }
-
-  if (!createShaders()) {
-    return;
-  }
-
+  m_vertexShader = std::make_unique<Shader>(m_device, kSpriteVertexSpirv, SDL_SHADERCROSS_SHADERSTAGE_VERTEX);
+  m_fragmentShader = std::make_unique<Shader>(m_device, kSpriteFragmentSpirv, SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT);
+  m_vertexBuffer = std::make_unique<GpuBuffer>(m_device, SDL_GPU_BUFFERUSAGE_VERTEX);
   m_nearestSampler = createSampler(m_device, SDL_GPU_FILTER_NEAREST);
   m_linearSampler = createSampler(m_device, SDL_GPU_FILTER_LINEAR);
 
   constexpr uint32_t white = 0xFFFFFFFF;
-  m_whiteTexture = createTexture(1, 1);
-  uploadTexture(m_whiteTexture, &white);
+  m_whiteTexture = std::make_unique<GpuTexture>(*this, 1, 1);
+  m_whiteTexture->upload(&white);
 
   APP_INFO("Current GPU driver: {}", SDL_GetGPUDeviceDriver(m_device));
 }
 
 Renderer::~Renderer() {
-  if (!m_device) {
-    SDL_ShaderCross_Quit();
-    return;
-  }
+  if (m_device) {
+    SDL_WaitForGPUIdle(m_device);
+    m_whiteTexture.reset();
+    endFrame();
 
-  SDL_WaitForGPUIdle(m_device);
-  for (const auto& texture : m_textures | std::views::keys) {
-    SDL_ReleaseGPUTexture(m_device, texture);
-  }
-  m_textures.clear();
+    // Anything still alive at this point is owned by something that outlives us, it'll find itself released
+    for (GpuTexture* texture : m_textures) {
+      texture->release();
+    }
+    m_textures.clear();
 
-  for (const auto& pipeline : m_pipelines | std::views::values) {
-    SDL_ReleaseGPUGraphicsPipeline(m_device, pipeline);
-  }
-  m_pipelines.clear();
+    for (const auto& pipeline : m_pipelines | std::views::values) {
+      SDL_ReleaseGPUGraphicsPipeline(m_device, pipeline);
+    }
+    m_pipelines.clear();
 
-  SDL_ReleaseGPUSampler(m_device, m_nearestSampler);
-  SDL_ReleaseGPUSampler(m_device, m_linearSampler);
-  SDL_ReleaseGPUShader(m_device, m_vertexShader);
-  SDL_ReleaseGPUShader(m_device, m_fragmentShader);
-  SDL_ReleaseWindowFromGPUDevice(m_device, m_window);
-  SDL_DestroyGPUDevice(m_device);
+    m_vertexBuffer.reset();
+    m_vertexShader.reset();
+    m_fragmentShader.reset();
+    SDL_ReleaseGPUSampler(m_device, m_nearestSampler);
+    SDL_ReleaseGPUSampler(m_device, m_linearSampler);
+    SDL_DestroyGPUDevice(m_device);
+  }
   SDL_ShaderCross_Quit();
 }
 
-SDL_GPUTextureFormat Renderer::swapchainFormat() const { return SDL_GetGPUSwapchainTextureFormat(m_device, m_window); }
+SDL_GPUSampler* Renderer::sampler(const GpuTexture::Filter filter) const { return filter == GpuTexture::Filter::Nearest ? m_nearestSampler : m_linearSampler; }
 
-SDL_GPUShader* Renderer::createShader(const uint8_t* spirv, const size_t size, const SDL_ShaderCross_ShaderStage stage) {
-  SDL_ShaderCross_GraphicsShaderMetadata* metadata = SDL_ShaderCross_ReflectGraphicsSPIRV(spirv, size, 0);
-  if (!metadata) {
-    APP_ERROR("Failed to reflect shader: {}", SDL_GetError());
-    return nullptr;
-  }
+void Renderer::addTexture(GpuTexture* texture) { m_textures.insert(texture); }
 
-  SDL_ShaderCross_SPIRV_Info info{};
-  info.bytecode = spirv;
-  info.bytecode_size = size;
-  info.entrypoint = "main";
-  info.shader_stage = stage;
-  SDL_GPUShader* shader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(m_device, &info, &metadata->resource_info, 0);
-  SDL_free(metadata);
-  if (!shader) {
-    APP_ERROR("Failed to compile shader: {}", SDL_GetError());
-  }
-  return shader;
+void Renderer::retireTexture(GpuTexture* texture, std::unique_ptr<SDL_GPUTextureSamplerBinding> binding) {
+  m_textures.erase(texture);
+  m_retiredTextures.push_back(std::move(binding));
 }
 
-bool Renderer::createShaders() {
-  m_vertexShader = createShader(kSpriteVertexSpirv, sizeof(kSpriteVertexSpirv), SDL_SHADERCROSS_SHADERSTAGE_VERTEX);
-  m_fragmentShader = createShader(kSpriteFragmentSpirv, sizeof(kSpriteFragmentSpirv), SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT);
-  return m_vertexShader && m_fragmentShader;
+void Renderer::endFrame() {
+  // SDL keeps the textures alive until any submitted work using them is done
+  for (const auto& binding : m_retiredTextures) {
+    SDL_ReleaseGPUTexture(m_device, binding->texture);
+  }
+  m_retiredTextures.clear();
 }
 
 SDL_GPUGraphicsPipeline* Renderer::pipelineFor(const SDL_GPUColorTargetBlendState& blendState) {
@@ -132,6 +107,10 @@ SDL_GPUGraphicsPipeline* Renderer::pipelineFor(const SDL_GPUColorTargetBlendStat
     if (std::memcmp(&state, &blendState, sizeof(state)) == 0) {
       return pipeline;
     }
+  }
+
+  if (!*m_vertexShader || !*m_fragmentShader) {
+    return nullptr;
   }
 
   SDL_GPUVertexBufferDescription bufferDesc{};
@@ -149,8 +128,8 @@ SDL_GPUGraphicsPipeline* Renderer::pipelineFor(const SDL_GPUColorTargetBlendStat
   colorTarget.blend_state = blendState;
 
   SDL_GPUGraphicsPipelineCreateInfo info{};
-  info.vertex_shader = m_vertexShader;
-  info.fragment_shader = m_fragmentShader;
+  info.vertex_shader = m_vertexShader->handle();
+  info.fragment_shader = m_fragmentShader->handle();
   info.vertex_input_state.vertex_buffer_descriptions = &bufferDesc;
   info.vertex_input_state.num_vertex_buffers = 1;
   info.vertex_input_state.vertex_attributes = attributes;
@@ -170,125 +149,12 @@ SDL_GPUGraphicsPipeline* Renderer::pipelineFor(const SDL_GPUColorTargetBlendStat
   return pipeline;
 }
 
-SDL_GPUTexture* Renderer::createTexture(const int width, const int height, const PixelFormat format, const bool renderTarget) {
-  if (width <= 0 || height <= 0) {
-    return nullptr;
-  }
-
-  // All of our pipelines are built for RGBA8 targets
-  SDL_assert(!renderTarget || format == PixelFormat::RGBA8);
-
-  SDL_GPUTextureCreateInfo info{};
-  info.type = SDL_GPU_TEXTURETYPE_2D;
-  info.format = format == PixelFormat::BGRA8 ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-  info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-  if (renderTarget) {
-    info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-  }
-  info.width = width;
-  info.height = height;
-  info.layer_count_or_depth = 1;
-  info.num_levels = 1;
-
-  auto* texture = SDL_CreateGPUTexture(m_device, &info);
-  if (!texture) {
-    APP_ERROR("Failed to create {}x{} texture: {}", width, height, SDL_GetError());
-    return nullptr;
-  }
-
-  m_textures[texture] = {width, height, Filter::Linear};
-  if (renderTarget) {
-    // Start out transparent rather than with whatever was in memory
-    beginTarget(texture);
-    clear();
-    endTarget();
-  }
-  return texture;
-}
-
-void Renderer::uploadTexture(SDL_GPUTexture* texture, const void* pixels) {
-  const auto it = m_textures.find(texture);
-  if (it == m_textures.end()) {
-    return;
-  }
-
-  // Anything that's already been drawn with this texture needs to see the old contents
-  for (auto& target : m_targets) {
-    flush(target);
-  }
-
-  const auto& [width, height, filter] = it->second;
-  const uint32_t size = width * height * 4;
-  SDL_GPUTransferBufferCreateInfo transferInfo{};
-  transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-  transferInfo.size = size;
-  auto* transferBuffer = SDL_CreateGPUTransferBuffer(m_device, &transferInfo);
-  std::memcpy(SDL_MapGPUTransferBuffer(m_device, transferBuffer, false), pixels, size);
-  SDL_UnmapGPUTransferBuffer(m_device, transferBuffer);
-
-  SDL_GPUTextureTransferInfo source{};
-  source.transfer_buffer = transferBuffer;
-  SDL_GPUTextureRegion destination{};
-  destination.texture = texture;
-  destination.w = width;
-  destination.h = height;
-  destination.d = 1;
-
-  auto* commandBuffer = SDL_AcquireGPUCommandBuffer(m_device);
-  auto* copyPass = SDL_BeginGPUCopyPass(commandBuffer);
-  SDL_UploadToGPUTexture(copyPass, &source, &destination, false);
-  SDL_EndGPUCopyPass(copyPass);
-  SDL_SubmitGPUCommandBuffer(commandBuffer);
-  SDL_ReleaseGPUTransferBuffer(m_device, transferBuffer);
-}
-
-void Renderer::releaseTexture(SDL_GPUTexture* texture) {
-  if (!texture || !m_textures.erase(texture)) {
-    return;
-  }
-
-  // Make sure nothing pending still references the texture, SDL will keep it alive until submitted work is done
-  for (auto& target : m_targets) {
-    flush(target);
-  }
-  SDL_ReleaseGPUTexture(m_device, texture);
-}
-
-void Renderer::setTextureFilter(SDL_GPUTexture* texture, const Filter filter) {
-  if (const auto it = m_textures.find(texture); it != m_textures.end()) {
-    it->second.filter = filter;
-  }
-}
-
-Renderer::Filter Renderer::textureFilter(SDL_GPUTexture* texture) const {
-  const auto it = m_textures.find(texture);
-  return it != m_textures.end() ? it->second.filter : Filter::Linear;
-}
-
-SDL_GPUSampler* Renderer::textureSampler(SDL_GPUTexture* texture) const {
-  const auto it = m_textures.find(texture);
-  if (it == m_textures.end()) {
-    return nullptr;
-  }
-  return it->second.filter == Filter::Nearest ? m_nearestSampler : m_linearSampler;
-}
-
-int Renderer::textureWidth(SDL_GPUTexture* texture) const {
-  const auto it = m_textures.find(texture);
-  return it != m_textures.end() ? it->second.width : 0;
-}
-
-int Renderer::textureHeight(SDL_GPUTexture* texture) const {
-  const auto it = m_textures.find(texture);
-  return it != m_textures.end() ? it->second.height : 0;
-}
-
-void Renderer::beginTarget(SDL_GPUTexture* target) {
+void Renderer::beginTarget(GpuTexture& target) {
   // Keep draws in the order they were issued
   if (!m_targets.empty()) {
     flush(m_targets.back());
   }
-  m_targets.push_back({target});
+  m_targets.push_back({&target});
 }
 
 void Renderer::endTarget() {
@@ -298,6 +164,12 @@ void Renderer::endTarget() {
   }
   flush(m_targets.back());
   m_targets.pop_back();
+}
+
+void Renderer::flushTargets() {
+  for (auto& target : m_targets) {
+    flush(target);
+  }
 }
 
 void Renderer::clear(const Color& color) {
@@ -314,18 +186,18 @@ void Renderer::clear(const Color& color) {
   target.clearColor = {Color::red(rgb) / 255.f, Color::green(rgb) / 255.f, Color::blue(rgb) / 255.f, Color::alpha(rgb) / 255.f};
 }
 
-void Renderer::fillRect(const RectF& rect, const Color& color) { addQuad(m_whiteTexture, rect, 0.f, 0.f, 1.f, 1.f, packColor(color)); }
+void Renderer::fillRect(const RectF& rect, const Color& color) { addQuad(*m_whiteTexture, rect, 0.f, 0.f, 1.f, 1.f, packColor(color)); }
 
-void Renderer::drawTexture(SDL_GPUTexture* texture, const RectF& source, const RectF& target, const Color& tint) {
-  const float width = textureWidth(texture);
-  const float height = textureHeight(texture);
+void Renderer::drawTexture(const GpuTexture& texture, const RectF& source, const RectF& target, const Color& tint) {
+  const float width = texture.width();
+  const float height = texture.height();
   if (width <= 0.f || height <= 0.f) {
     return;
   }
   addQuad(texture, target, source.x() / width, source.y() / height, source.right() / width, source.bottom() / height, packColor(tint));
 }
 
-void Renderer::drawTextureTiled(SDL_GPUTexture* texture, const RectF& source, const RectF& target) {
+void Renderer::drawTextureTiled(const GpuTexture& texture, const RectF& source, const RectF& target) {
   if (source.width() <= 0.f || source.height() <= 0.f) {
     return;
   }
@@ -339,14 +211,14 @@ void Renderer::drawTextureTiled(SDL_GPUTexture* texture, const RectF& source, co
   }
 }
 
-void Renderer::addQuad(SDL_GPUTexture* texture, const RectF& rect, const float u0, const float v0, const float u1, const float v1, const uint32_t color) {
+void Renderer::addQuad(const GpuTexture& texture, const RectF& rect, const float u0, const float v0, const float u1, const float v1, const uint32_t color) {
   if (m_targets.empty()) {
     APP_ERROR("Trying to draw without a render target");
     return;
   }
 
   auto* pipeline = pipelineFor(m_blendState);
-  if (!pipeline || !texture) {
+  if (!pipeline || !texture.isValid()) {
     return;
   }
 
@@ -365,70 +237,50 @@ void Renderer::addQuad(SDL_GPUTexture* texture, const RectF& rect, const float u
                                                     {x0, y1, u0, v1, color},
                                                 });
 
-  if (!target.commands.empty() && target.commands.back().pipeline == pipeline && target.commands.back().texture == texture) {
+  const SDL_GPUTextureSamplerBinding& binding = texture.binding();
+  if (!target.commands.empty() && target.commands.back().pipeline == pipeline && target.commands.back().binding.texture == binding.texture &&
+      target.commands.back().binding.sampler == binding.sampler) {
     target.commands.back().vertexCount += 6;
   } else {
-    target.commands.push_back({pipeline, texture, first, 6});
+    target.commands.push_back({pipeline, binding, first, 6});
   }
 }
 
 void Renderer::flush(Target& target) {
-  if (target.commands.empty() && !target.clear) {
+  if ((target.commands.empty() && !target.clear) || !target.texture->isValid()) {
     return;
   }
 
-  auto* commandBuffer = SDL_AcquireGPUCommandBuffer(m_device);
-  SDL_GPUBuffer* vertexBuffer = nullptr;
+  SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_device);
+  bool hasVertices = false;
   if (!target.vertices.empty()) {
-    const auto size = static_cast<uint32_t>(target.vertices.size() * sizeof(Vertex));
-    SDL_GPUTransferBufferCreateInfo transferInfo{};
-    transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    transferInfo.size = size;
-    auto* transferBuffer = SDL_CreateGPUTransferBuffer(m_device, &transferInfo);
-    std::memcpy(SDL_MapGPUTransferBuffer(m_device, transferBuffer, false), target.vertices.data(), size);
-    SDL_UnmapGPUTransferBuffer(m_device, transferBuffer);
-
-    SDL_GPUBufferCreateInfo bufferInfo{};
-    bufferInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    bufferInfo.size = size;
-    vertexBuffer = SDL_CreateGPUBuffer(m_device, &bufferInfo);
-
-    SDL_GPUTransferBufferLocation source{transferBuffer, 0};
-    SDL_GPUBufferRegion destination{vertexBuffer, 0, size};
-    auto* copyPass = SDL_BeginGPUCopyPass(commandBuffer);
-    SDL_UploadToGPUBuffer(copyPass, &source, &destination, false);
+    SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(commandBuffer);
+    hasVertices = m_vertexBuffer->upload(copyPass, target.vertices.data(), target.vertices.size() * sizeof(Vertex));
     SDL_EndGPUCopyPass(copyPass);
-    SDL_ReleaseGPUTransferBuffer(m_device, transferBuffer);
   }
 
   SDL_GPUColorTargetInfo colorTarget{};
-  colorTarget.texture = target.texture;
+  colorTarget.texture = target.texture->handle();
   colorTarget.load_op = target.clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
   colorTarget.clear_color = target.clearColor;
   colorTarget.store_op = SDL_GPU_STOREOP_STORE;
-  auto* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, nullptr);
+  SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, nullptr);
 
-  if (vertexBuffer) {
-    const float width = textureWidth(target.texture);
-    const float height = textureHeight(target.texture);
-    const float uniforms[4]{2.f / width, 2.f / height, -1.f, -1.f};
+  if (hasVertices) {
+    const float uniforms[4]{2.f / target.texture->width(), 2.f / target.texture->height(), -1.f, -1.f};
     SDL_PushGPUVertexUniformData(commandBuffer, 0, uniforms, sizeof(uniforms));
 
-    const SDL_GPUBufferBinding binding{vertexBuffer, 0};
+    const SDL_GPUBufferBinding binding{m_vertexBuffer->handle(), 0};
     SDL_BindGPUVertexBuffers(renderPass, 0, &binding, 1);
-    for (const auto& [pipeline, texture, firstVertex, vertexCount] : target.commands) {
+    for (const auto& [pipeline, binding, firstVertex, vertexCount] : target.commands) {
       SDL_BindGPUGraphicsPipeline(renderPass, pipeline);
-      const SDL_GPUTextureSamplerBinding samplerBinding{texture, textureSampler(texture)};
-      SDL_BindGPUFragmentSamplers(renderPass, 0, &samplerBinding, 1);
+      SDL_BindGPUFragmentSamplers(renderPass, 0, &binding, 1);
       SDL_DrawGPUPrimitives(renderPass, vertexCount, 1, firstVertex, 0);
     }
   }
 
   SDL_EndGPURenderPass(renderPass);
   SDL_SubmitGPUCommandBuffer(commandBuffer);
-  if (vertexBuffer) {
-    SDL_ReleaseGPUBuffer(m_device, vertexBuffer);
-  }
 
   target.vertices.clear();
   target.commands.clear();

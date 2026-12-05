@@ -3,6 +3,7 @@
 #include "Editor/Graphics/Texture.hpp"
 #include "OREMath/Point.hpp"
 
+#include <memory>
 #include <vector>
 
 struct CompositeTexture {
@@ -34,7 +35,7 @@ public:
 private:
   void update();
   Point m_finalSize;
-  void* m_compositedTexture = nullptr;
+  std::unique_ptr<GpuTexture> m_compositedTexture;
   CheckerboardTexture m_checker;
   std::vector<CompositeTexture> m_texturesToComposite;
   bool m_isDirty{true};

@@ -22,7 +22,7 @@ void ParallaxTexture::update() const {
   }
 
   if (!m_renderTexture) {
-    m_renderTexture = App::APP->getWindow()->getRenderer()->createTexture(pixelWidth(), pixelHeight(), Renderer::PixelFormat::RGBA8, true);
+    m_renderTexture = std::make_unique<GpuTexture>(*App::APP->getRenderer(), pixelWidth(), pixelHeight(), GpuTexture::Format::RGBA8, true);
   }
 
   if (m_updateScrolling) {
@@ -57,9 +57,9 @@ void ParallaxTexture::update() const {
   if (m_workDone) {
     return;
   }
-  auto* renderer = App::APP->getWindow()->getRenderer();
-  auto* texture = static_cast<SDL_GPUTexture*>(m_texture.get());
-  renderer->beginTarget(static_cast<SDL_GPUTexture*>(m_renderTexture));
+  auto* renderer = App::APP->getRenderer();
+  const GpuTexture& texture = *m_texture.gpuTexture();
+  renderer->beginTarget(*m_renderTexture);
 
   if (m_updateScrolling && (m_loopX || m_loopY)) {
     const float sx = m_scrollPosition.x() * Database::instance()->system->tileSize();

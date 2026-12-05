@@ -1,7 +1,10 @@
 #pragma once
 
+#include "Editor/Graphics/GpuTexture.hpp"
 #include "SDL3/SDL.h"
 #include "imgui.h"
+
+#include <memory>
 enum class CellSizes : uint8_t {
   _8 = 8,
   _16 = 16,
@@ -20,7 +23,11 @@ struct CheckerboardTexture {
 
   [[nodiscard]] void* get() const {
     update();
-    return m_texture;
+    return m_texture ? m_texture->textureId() : nullptr;
+  }
+  [[nodiscard]] GpuTexture* gpuTexture() const {
+    update();
+    return m_texture.get();
   }
   explicit operator bool() const { return m_texture != nullptr; }
 
@@ -35,9 +42,9 @@ struct CheckerboardTexture {
   void update() const;
 
 private:
-  mutable void* m_checkerTexture = nullptr;
-  mutable void* m_texture = nullptr;
-  mutable void* m_workTexture = nullptr;
+  mutable std::unique_ptr<GpuTexture> m_checkerTexture;
+  mutable std::unique_ptr<GpuTexture> m_texture;
+  mutable std::unique_ptr<GpuTexture> m_workTexture;
   mutable bool m_workDone{false};
   mutable int m_width{0};
   mutable int m_height{0};

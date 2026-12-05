@@ -155,7 +155,7 @@ public:
 
   explicit operator ImTextureID() const {
     this->update();
-    return reinterpret_cast<ImTextureID>(m_renderTexture);
+    return m_renderTexture ? reinterpret_cast<ImTextureID>(m_renderTexture->textureId()) : ImTextureID_Invalid;
   }
   explicit operator bool() const { return m_texture.operator bool(); }
 
@@ -170,8 +170,7 @@ private:
 
   /* Runtime status */
   bool m_updateScrolling{false};
-  mutable void* m_renderTexture = nullptr;
-  mutable void* m_workTexture = nullptr;
+  mutable std::unique_ptr<GpuTexture> m_renderTexture;
   mutable bool m_workDone{false};
   mutable PointF m_scrollPosition;
   mutable float m_frameTime{0.f};

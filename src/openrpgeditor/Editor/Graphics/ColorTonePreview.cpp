@@ -43,10 +43,7 @@ ColorTonePreview::ColorTonePreview(const int width, const int height)
 : m_textureWidth(width)
 , m_textureHeight(height) {}
 
-ColorTonePreview::~ColorTonePreview() {
-  App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(m_texture));
-  m_texture = nullptr;
-}
+ColorTonePreview::~ColorTonePreview() = default;
 
 void ColorTonePreview::update(float r, float g, float b, float gray) {
   const float s = 1 - gray;
@@ -61,7 +58,7 @@ void ColorTonePreview::update(float r, float g, float b, float gray) {
   const float a22 = 0.072 + 0.928 * s;
   Matrix4x4 matrix(a00, a10, a20, 0, a01, a11, a21, 0, a02, a12, a22, 0, r, g, b, 1);
   if (!m_texture) {
-    m_texture = App::APP->getWindow()->getRenderer()->createTexture(m_textureWidth, m_textureHeight, Renderer::PixelFormat::BGRA8);
+    m_texture = std::make_unique<GpuTexture>(*App::APP->getRenderer(), m_textureWidth, m_textureHeight, GpuTexture::Format::BGRA8);
   }
 
   // Color::rgb() packs as ARGB, which is BGRA in memory
@@ -74,13 +71,12 @@ void ColorTonePreview::update(float r, float g, float b, float gray) {
       pixels[(y * m_textureWidth) + x] = Color::rgb(oRound(std::clamp(color.x(), 0.f, 1.f) * 255.f), oRound(std::clamp(color.y(), 0.f, 1.f) * 255.f), oRound(std::clamp(color.z(), 0.f, 1.f) * 255.f));
     }
   }
-  App::APP->getWindow()->getRenderer()->uploadTexture(static_cast<SDL_GPUTexture*>(m_texture), pixels.data());
+  m_texture->upload(pixels.data());
 }
 
 void ColorTonePreview::setSize(const int width, const int height) {
   if (width != m_textureWidth || height != m_textureHeight) {
-    App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(m_texture));
-    m_texture = nullptr;
+    m_texture.reset();
     m_textureWidth = width;
     m_textureHeight = height;
   }

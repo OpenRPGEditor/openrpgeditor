@@ -1,7 +1,10 @@
 #pragma once
 
+#include "Editor/Graphics/GpuTexture.hpp"
+
 #include "imgui.h"
 
+#include <memory>
 #include <string_view>
 
 class Texture {
@@ -13,38 +16,20 @@ public:
     Linear,
   };
   Texture() = default;
-  Texture(const Texture& other) {
-    m_texture = other.m_texture;
-    m_width = other.m_width;
-    m_height = other.m_height;
-  }
 
-  Texture& operator=(const Texture& other) {
-    m_texture = other.m_texture;
-    m_width = other.m_width;
-    m_height = other.m_height;
-    return *this;
-  }
+  [[nodiscard]] void* get() const { return m_texture ? m_texture->textureId() : nullptr; }
+  [[nodiscard]] GpuTexture* gpuTexture() const { return m_texture.get(); }
+  [[nodiscard]] int width() const { return m_texture ? m_texture->width() : 0; }
+  [[nodiscard]] int height() const { return m_texture ? m_texture->height() : 0; }
 
-  [[nodiscard]] void* get() const { return m_texture; }
-  [[nodiscard]] int width() const { return m_width; }
-  [[nodiscard]] int height() const { return m_height; }
+  operator bool() const { return m_texture && m_texture->isValid(); }
+  operator ImTextureRef() const { return ImTextureRef(get()); }
 
-  operator bool() const { return m_texture != nullptr; }
-  operator ImTextureRef() const { return ImTextureRef(m_texture); }
-
-  void invalidate() {
-    m_texture = nullptr;
-    m_width = 0;
-    m_height = 0;
-  }
+  void invalidate() { m_texture.reset(); }
 
   void setFilter(FilterType filterType);
 
 private:
   explicit Texture(std::string_view filename);
-  // explicit Texture(const char* data, int length, int width, int height);
-  void* m_texture = nullptr;
-  int m_width{};
-  int m_height{};
+  std::shared_ptr<GpuTexture> m_texture;
 };

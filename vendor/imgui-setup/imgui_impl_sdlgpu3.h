@@ -2,7 +2,7 @@
 // This needs to be used along with the SDL3 Platform Backend
 
 // Implemented features:
-//  [X] Renderer: User texture binding. Use 'SDL_GPUTexture*' as texture identifier. Read the FAQ about ImTextureID/ImTextureRef! **IMPORTANT** Before 2025/08/08, ImTextureID was a reference to a SDL_GPUTextureSamplerBinding struct.
+//  [X] Renderer: User texture binding. Use 'SDL_GPUTextureSamplerBinding*' as texture identifier (OpenRPGEditor: so textures choose their own sampler). Read the FAQ about ImTextureID/ImTextureRef! **IMPORTANT** Before 2025/08/08, ImTextureID was a reference to a SDL_GPUTextureSamplerBinding struct.
 //  [X] Renderer: Large meshes support (64k+ vertices) even with 16-bit indices (ImGuiBackendFlags_RendererHasVtxOffset).
 //  [X] Renderer: Texture updates support for dynamic font atlas (ImGuiBackendFlags_RendererHasTextures).
 //  [X] Renderer: Multi-viewport support (multiple windows). Enable with 'io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable'.
@@ -36,10 +36,6 @@ struct ImGui_ImplSDLGPU3_InitInfo
     SDL_GPUSampleCount          MSAASamples             = SDL_GPU_SAMPLECOUNT_1;
     SDL_GPUSwapchainComposition SwapchainComposition    = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;     // Only used in multi-viewports mode.
     SDL_GPUPresentMode          PresentMode             = SDL_GPU_PRESENTMODE_VSYNC;            // Only used in multi-viewports mode.
-
-    // OpenRPGEditor: Optional per-texture sampler lookup, return nullptr to use the default sampler.
-    SDL_GPUSampler*           (*GetTextureSampler)(SDL_GPUTexture* texture, void* user_data) = nullptr;
-    void*                       GetTextureSamplerUserData = nullptr;
 };
 
 // Follow "Getting Started" link and check examples/ folder to learn about using backends!

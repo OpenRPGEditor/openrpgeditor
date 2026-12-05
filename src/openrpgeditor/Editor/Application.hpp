@@ -45,6 +45,7 @@ public:
   void onClose();
 
   const std::unique_ptr<Window>& getWindow() const { return m_window; }
+  Renderer* getRenderer() const { return m_renderer.get(); }
 
   [[nodiscard]] ImFont* getMainFont() const { return m_mainFont; }
   [[nodiscard]] ImFont* getMonoFont() const { return m_monoFont; }
@@ -65,6 +66,7 @@ private:
   void initializeImGuiBackends();
   void renderFrame(const Color& clearColor, ImDrawData* drawData);
   ExitStatus m_exitStatus{ExitStatus::Success};
+  std::unique_ptr<Renderer> m_renderer;
   std::unique_ptr<Window> m_window{nullptr};
 
   bool m_running{true};

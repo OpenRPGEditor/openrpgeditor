@@ -222,10 +222,13 @@ void TilePalette::paintTiles() {
   if (m_finalResult.lock()) {
     const int width = (paletteSize().width() * realTileWidth());
     const int height = (paletteSize().height() * realTileHeight());
-    m_finalResult.drawImageRaw({0, 0, static_cast<float>(width), static_cast<float>(height)},
-                               m_checkerboardTexture.get(), {0, 0, width, height});
-    m_finalResult.drawImageRaw({0, 0, static_cast<float>(width), static_cast<float>(height)}, m_painter.get(),
-                               {0, 0, width, height});
+    const RectF target{0, 0, static_cast<float>(width), static_cast<float>(height)};
+    if (const GpuTexture* checkerboard = m_checkerboardTexture.gpuTexture()) {
+      m_finalResult.drawImage(target, *checkerboard, {0, 0, width, height});
+    }
+    if (const GpuTexture* tiles = m_painter.gpuTexture()) {
+      m_finalResult.drawImage(target, *tiles, {0, 0, width, height});
+    }
     m_finalResult.unlock();
   }
 }

@@ -9,28 +9,27 @@ void GameWindowBackground::update(const int r, const int g, const int b) {
     return;
   }
 
-  auto* renderer = App::APP->getWindow()->getRenderer();
+  auto* renderer = App::APP->getRenderer();
   if (!m_renderTexture) {
-    m_renderTexture = renderer->createTexture(m_width, m_height, Renderer::PixelFormat::RGBA8, true);
+    m_renderTexture = std::make_unique<GpuTexture>(*renderer, m_width, m_height, GpuTexture::Format::RGBA8, true);
   }
 
   if (!m_resultTexture) {
-    m_resultTexture = renderer->createTexture(m_width, m_height, Renderer::PixelFormat::RGBA8, true);
+    m_resultTexture = std::make_unique<GpuTexture>(*renderer, m_width, m_height, GpuTexture::Format::RGBA8, true);
   }
 
   if (!m_windowTexture) {
     m_windowTexture = ResourceManager::instance()->loadSystemImage("Window");
   }
 
-  if (!m_renderTexture || !m_resultTexture || !m_windowTexture) {
+  if (!m_renderTexture->isValid() || !m_resultTexture->isValid() || !m_windowTexture) {
     return;
   }
 
-  auto* renderTexture = static_cast<SDL_GPUTexture*>(m_renderTexture);
-  auto* windowTexture = static_cast<SDL_GPUTexture*>(m_windowTexture.get());
+  const GpuTexture& windowTexture = *m_windowTexture.gpuTexture();
   const RectF bounds(0, 0, m_width, m_height);
   if (m_sizeChanged || !m_isInitialized) {
-    renderer->beginTarget(renderTexture);
+    renderer->beginTarget(*m_renderTexture);
     renderer->clear();
     renderer->drawTexture(windowTexture, RectF(0, 0, 96, 96), bounds);
     renderer->drawTextureTiled(windowTexture, RectF(0, 96, 96, 96), bounds);
@@ -42,9 +41,9 @@ void GameWindowBackground::update(const int r, const int g, const int b) {
   // Copy the background over, then shift each color channel by the tone, leaving alpha alone. The GPU clamps the
   // result to [0, 255] for us, so positive and negative components are applied as separate add and subtract passes.
   const auto oldBlendState = renderer->blendState();
-  renderer->beginTarget(static_cast<SDL_GPUTexture*>(m_resultTexture));
+  renderer->beginTarget(*m_resultTexture);
   renderer->setBlendState(Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ZERO));
-  renderer->drawTexture(renderTexture, bounds, bounds);
+  renderer->drawTexture(*m_renderTexture, bounds, bounds);
 
   auto toneBlend = Renderer::customBlend(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE);
   toneBlend.enable_color_write_mask = true;
@@ -62,10 +61,8 @@ void GameWindowBackground::update(const int r, const int g, const int b) {
 
 void GameWindowBackground::setSize(const int width, const int height) {
   if (width != m_width || height != m_height) {
-    App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(m_resultTexture));
-    App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(m_renderTexture));
-    m_resultTexture = nullptr;
-    m_renderTexture = nullptr;
+    m_resultTexture.reset();
+    m_renderTexture.reset();
     m_width = width;
     m_height = height;
     m_sizeChanged = true;

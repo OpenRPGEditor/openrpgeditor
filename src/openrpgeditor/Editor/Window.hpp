@@ -4,7 +4,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 
@@ -21,7 +20,7 @@ public:
     int maximized{false};
   };
 
-  explicit Window(const Settings& settings);
+  Window(const Settings& settings, Renderer& renderer);
   ~Window();
 
   Window(const Window&) = delete;
@@ -30,7 +29,7 @@ public:
   Window& operator=(Window&& other) = delete;
 
   [[nodiscard]] SDL_Window* getNativeWindow() const;
-  [[nodiscard]] Renderer* getRenderer() const { return m_renderer.get(); }
+  [[nodiscard]] SDL_GPUTextureFormat swapchainFormat() const;
 
   void setTitle(std::string_view title) {
     m_title = title;
@@ -49,7 +48,8 @@ public:
 
 private:
   SDL_Window* m_window{nullptr};
-  std::unique_ptr<Renderer> m_renderer;
+  Renderer& m_renderer;
+  bool m_claimed{false};
   // Cache this so we don't have to query into SDL every time
   std::string m_title;
 };

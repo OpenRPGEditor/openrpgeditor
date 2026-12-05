@@ -20,7 +20,8 @@ void from_json(const nlohmann::ordered_json& j, Window::Settings& s) {
   s.maximized = j.value("maximized", s.maximized);
 }
 
-Window::Window(const Settings& settings) {
+Window::Window(const Settings& settings, Renderer& renderer)
+: m_renderer(renderer) {
   /* Create the window as hidden so we can secretly configure it */
   m_window = SDL_CreateWindow(settings.title.c_str(), settings.width, settings.height, SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE);
 
@@ -32,18 +33,28 @@ Window::Window(const Settings& settings) {
   }
 
   m_title = settings.title;
-  m_renderer = std::make_unique<Renderer>(m_window);
-  if (!m_renderer->isValid()) {
-    APP_ERROR("Error creating Renderer!");
+  m_claimed = SDL_ClaimWindowForGPUDevice(m_renderer.device(), m_window);
+  if (!m_claimed) {
+    APP_ERROR("Failed to claim window for GPU device: {}", SDL_GetError());
+    return;
+  }
+
+  // We present at most once per frame and the UI doesn't need to be throttled by the display
+  if (SDL_WindowSupportsGPUPresentMode(m_renderer.device(), m_window, SDL_GPU_PRESENTMODE_MAILBOX)) {
+    SDL_SetGPUSwapchainParameters(m_renderer.device(), m_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_MAILBOX);
   }
 }
 
 Window::~Window() {
-  m_renderer.reset();
+  if (m_claimed) {
+    SDL_ReleaseWindowFromGPUDevice(m_renderer.device(), m_window);
+  }
   SDL_DestroyWindow(m_window);
 }
 
 SDL_Window* Window::getNativeWindow() const { return m_window; }
+
+SDL_GPUTextureFormat Window::swapchainFormat() const { return SDL_GetGPUSwapchainTextureFormat(m_renderer.device(), m_window); }
 
 int Window::getWidth() const {
   int width{};

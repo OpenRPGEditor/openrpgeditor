@@ -20,8 +20,7 @@ CheckerboardTexture::CheckerboardTexture(const CheckerboardTexture& other) {
   m_cellSize = other.m_cellSize;
   m_evenColor = other.m_evenColor;
   m_oddColor = other.m_oddColor;
-  m_texture = other.m_texture;
-  other.m_texture = nullptr;
+  m_texture = std::move(other.m_texture);
 }
 
 CheckerboardTexture& CheckerboardTexture::operator=(const CheckerboardTexture& other) {
@@ -29,12 +28,10 @@ CheckerboardTexture& CheckerboardTexture::operator=(const CheckerboardTexture& o
   m_height = other.m_height;
   m_pendingWidth = other.m_pendingWidth;
   m_pendingHeight = other.m_pendingHeight;
-  m_texture = other.m_texture;
   m_cellSize = other.m_cellSize;
   m_evenColor = other.m_evenColor;
   m_oddColor = other.m_oddColor;
-  m_texture = other.m_texture;
-  other.m_texture = nullptr;
+  m_texture = std::move(other.m_texture);
   return *this;
 }
 
@@ -71,17 +68,15 @@ void CheckerboardTexture::update() const {
     if (m_frameDelay > 0) {
       m_frameDelay--;
     }
-    if (m_texture != m_workTexture && m_frameDelay <= 0) {
-      App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(m_texture));
-      m_texture = m_workTexture;
-      m_workTexture = nullptr;
+    if (m_frameDelay <= 0) {
+      m_texture = std::move(m_workTexture);
       m_width = m_pendingWidth;
       m_height = m_pendingHeight;
       m_frameDelay = 0;
     }
     return;
   }
-  auto* renderer = App::APP->getWindow()->getRenderer();
+  auto* renderer = App::APP->getRenderer();
   if (!m_checkerTexture) {
     m_checkerSize = static_cast<int>(m_cellSize) * 2;
     const uint8_t colors[2]{m_oddColor, m_evenColor};
@@ -95,18 +90,17 @@ void CheckerboardTexture::update() const {
         data[(y * m_checkerSize + x) + 3] = static_cast<uint8_t>(255);
       }
     }
-    m_checkerTexture = renderer->createTexture(m_checkerSize, m_checkerSize);
-    renderer->uploadTexture(static_cast<SDL_GPUTexture*>(m_checkerTexture), data.data());
+    m_checkerTexture = std::make_unique<GpuTexture>(*renderer, m_checkerSize, m_checkerSize);
+    m_checkerTexture->upload(data.data());
   }
 
-  m_workTexture = renderer->createTexture(m_pendingWidth, m_pendingHeight, Renderer::PixelFormat::RGBA8, true);
-  renderer->beginTarget(static_cast<SDL_GPUTexture*>(m_workTexture));
-  renderer->drawTextureTiled(static_cast<SDL_GPUTexture*>(m_checkerTexture), RectF(0, 0, m_checkerSize, m_checkerSize), RectF(0, 0, m_pendingWidth, m_pendingHeight));
+  m_workTexture = std::make_unique<GpuTexture>(*renderer, m_pendingWidth, m_pendingHeight, GpuTexture::Format::RGBA8, true);
+  renderer->beginTarget(*m_workTexture);
+  renderer->drawTextureTiled(*m_checkerTexture, RectF(0, 0, m_checkerSize, m_checkerSize), RectF(0, 0, m_pendingWidth, m_pendingHeight));
   renderer->endTarget();
   m_workDone = true;
   if (m_texture == nullptr) {
-    m_texture = m_workTexture;
-    m_workTexture = nullptr;
+    m_texture = std::move(m_workTexture);
     m_width = m_pendingWidth;
     m_height = m_pendingHeight;
   } else {
@@ -114,7 +108,4 @@ void CheckerboardTexture::update() const {
   }
 }
 
-CheckerboardTexture::~CheckerboardTexture() {
-  App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(m_texture));
-  m_texture = nullptr;
-}
+CheckerboardTexture::~CheckerboardTexture() = default;

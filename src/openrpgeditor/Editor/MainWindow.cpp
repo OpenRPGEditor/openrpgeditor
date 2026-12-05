@@ -6,6 +6,7 @@
 #include "Editor/EditorPlugin/EditorPluginManager.hpp"
 #include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/JSONInspector.hpp"
 #include "Editor/LCF_Importer/LCF_Importer.hpp"
 #include "Editor/Log.hpp"
@@ -171,24 +172,22 @@ std::tuple<bool, bool, bool> MainWindow::close(const bool promptSave) {
     int ret = -1;
     if (ImGui::BeginPopupModal(std::format("{}###save_changes", trNOOP("Save changes?")).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
       // ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-      ImGui::BeginVertical("##save_changes_inner", ImGui::GetContentRegionAvail());
       {
+        ImGui::VBoxLayout mainLayout("##save_changes_inner", ImGui::GetContentRegionAvail());
         ImGui::TextUnformatted(trFormat("\"{0}\" at \"{1}\"\n"
                                         "Has unsaved changes, would you like to save?",
                                         m_database->system->gameTitle().empty() ? trNOOP("Untitled Project") : m_database->system->gameTitle(), m_database->basePath.generic_string())
                                    .c_str());
-        ImGui::BeginHorizontal("###save_changes_buttons_outer");
         {
+          ImGui::HBoxLayout buttonLayout("###save_changes_buttons_outer");
           ImGui::Checkbox(trNOOP("Generate `js/Constants.js`"), &m_database->gameConstants->generateJS);
           ImGui::SetItemTooltip("%s", trNOOP("Generates a Javascript file with constants for any element defined\n"
                                              "`Database Editor -> Game Constants`\n"
                                              "This could take a few minutes."));
-          ImGui::Spring();
+          buttonLayout.addStretch();
           ret = ImGui::ButtonGroup("###save_changes_buttons", {trNOOP("Yes"), trNOOP("No"), trNOOP("Cancel")});
         }
-        ImGui::EndHorizontal();
       }
-      ImGui::EndVertical();
       ImGui::EndPopup();
     }
 
@@ -432,12 +431,12 @@ void MainWindow::drawToolbar() {
 }
 
 void MainWindow::drawQueueStatus(const bool shuttingDown) {
-  ImGui::BeginVertical("##filequeue_status_layout");
   {
-    ImGui::BeginHorizontal("##filequeue_status_text");
+    ImGui::VBoxLayout mainLayout("##filequeue_status_layout");
     {
+      ImGui::HBoxLayout statusTextLayout("##filequeue_status_text");
       if (shuttingDown) {
-        ImGui::Spring(0.5f);
+        statusTextLayout.addStretch(0.5f);
       }
       std::string message;
       if (FileQueue::instance().operationType() == ISerializable::Operation::Read && !shuttingDown) {
@@ -449,21 +448,19 @@ void MainWindow::drawQueueStatus(const bool shuttingDown) {
       }
       ImGui::TextUnformatted(message.c_str());
       if (shuttingDown) {
-        ImGui::Spring(0.5f);
+        statusTextLayout.addStretch(0.5f);
       }
     }
-    ImGui::EndHorizontal();
-    ImGui::BeginHorizontal("##filequeue_status_progress");
     {
+      ImGui::HBoxLayout statusProgressLayout("##filequeue_status_progress");
       if (shuttingDown) {
-        ImGui::Spring(0.5f);
+        statusProgressLayout.addStretch(0.5f);
       }
       ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {-FLT_MIN, 0}, "");
       if (shuttingDown) {
-        ImGui::Spring(0.5f);
+        statusProgressLayout.addStretch(0.5f);
       }
     }
-    ImGui::EndHorizontal();
     if (!shuttingDown) {
       if (ImGui::Button(trNOOP("Cancel"))) {
         FileQueue::instance().reset();
@@ -474,7 +471,6 @@ void MainWindow::drawQueueStatus(const bool shuttingDown) {
       }
     }
   }
-  ImGui::EndVertical();
 }
 void MainWindow::drawShutdownSplash(const bool shuttingDown) {
   if (!shuttingDown) {
@@ -487,35 +483,31 @@ void MainWindow::drawShutdownSplash(const bool shuttingDown) {
   ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(512, 512), {FLT_MAX, FLT_MAX});
   ImGui::Begin(trNOOP("##shutdownsplash"), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove);
   {
-    ImGui::BeginVertical("##shutdownsplash_layout", ImGui::GetContentRegionAvail());
     {
-      ImGui::Spring(.5);
-      ImGui::BeginHorizontal("##shutdownsplash_layout_text");
+      ImGui::VBoxLayout mainLayout("##shutdownsplash_layout", ImGui::GetContentRegionAvail());
+      mainLayout.addStretch(.5);
       {
-        ImGui::Spring(.5);
+        ImGui::HBoxLayout splashTextLayout("##shutdownsplash_layout_text");
+        splashTextLayout.addStretch(.5);
         ImGui::TextUnformatted(trNOOP("Saving and shutting down please wait...."));
-        ImGui::Spring(.5);
+        splashTextLayout.addStretch(.5);
       }
-      ImGui::EndHorizontal();
-      ImGui::BeginHorizontal("##shutdownsplash_layout");
       {
-        ImGui::Spring(0.5f);
+        ImGui::HBoxLayout queueLayout("##shutdownsplash_layout");
+        queueLayout.addStretch(0.5f);
         drawQueueStatus(shuttingDown);
       }
-      ImGui::EndHorizontal();
-      ImGui::BeginHorizontal("##shutdownsplash_layout_inner");
       {
-        ImGui::Spring(.5);
+        ImGui::HBoxLayout cancelLayout("##shutdownsplash_layout_inner");
+        cancelLayout.addStretch(.5);
         if (ImGui::Button(trNOOP("Cancel"))) {
           FileQueue::instance().reset();
           App::APP->cancelShutdown();
         }
-        ImGui::Spring(.5);
+        cancelLayout.addStretch(.5);
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring(.5);
+      mainLayout.addStretch(.5);
     }
-    ImGui::EndVertical();
   }
   ImGui::End();
   ImGui::PopStyleColor();

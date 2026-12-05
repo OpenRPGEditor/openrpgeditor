@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/MainWindow.hpp"
 #include "Editor/MapEditor.hpp"
 
@@ -112,21 +113,21 @@ std::tuple<bool, bool> MapProperties::draw() {
   ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(840, 708), {FLT_MAX, FLT_MAX});
   if (ImGui::Begin(std::format("{}###map_properties", trNOOP("Map Properties")).c_str(), &m_open, ImGuiWindowFlags_HorizontalScrollbar)) {
     drawPickers();
-    ImGui::BeginVertical("##map_properties_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
-      ImGui::BeginHorizontal("##map_properties_inner_layout", {-1, 0}, 0.f);
+      ImGui::VBoxLayout mainLayout("##map_properties_main_layout", ImGui::GetContentRegionAvail(), 0.f);
       {
+        ImGui::HBoxLayout innerLayout("##map_properties_inner_layout", {-1, 0}, 0.f);
         const auto innerHeight = ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + separatorHeight);
         if (ImGui::BeginChild("##map_properties_inner_left_layout", {ImGui::GetContentRegionAvail().x * 0.75f, innerHeight}, ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders,
                               ImGuiWindowFlags_NoBackground)) {
-          ImGui::BeginVertical("##new_map_main_layout_inner_left", {-1, -1.f}, 0.f);
           {
+            ImGui::VBoxLayout leftColumnLayout("##new_map_main_layout_inner_left", {-1, -1.f}, 0.f);
             GroupBox generalSettingsGroup(trNOOP("General Settings"), "##new_map_general_settings_group", {-1, 0});
             if (generalSettingsGroup.begin()) {
-              ImGui::BeginVertical("##new_map_general_settings_layout", {-1, -1}, 0.f);
               {
-                ImGui::BeginHorizontal("##new_map_main_general_settings_layout_name_and_disp", {-1, 0}, 0.f);
+                ImGui::VBoxLayout generalSettingsLayout("##new_map_general_settings_layout", {-1, -1}, 0.f);
                 {
+                  ImGui::HBoxLayout nameLayout("##new_map_main_general_settings_layout_name_and_disp", {-1, 0}, 0.f);
                   GroupBox nameGroup(trNOOP("Name"), "##new_map_name_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
                   if (nameGroup.begin()) {
                     ImGui::SetNextItemWidth(-1);
@@ -140,9 +141,8 @@ std::tuple<bool, bool> MapProperties::draw() {
                   }
                   displayNameGroup.end();
                 }
-                ImGui::EndHorizontal();
-                ImGui::BeginHorizontal("##new_map_tileset_and_dimensions_layout", {-1, 0}, 0.f);
                 {
+                  ImGui::HBoxLayout tilesetLayout("##new_map_tileset_and_dimensions_layout", {-1, 0}, 0.f);
                   GroupBox tilesetGroup(trNOOP("Tileset"), "##new_map_tileset_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
                   if (tilesetGroup.begin() && ImGui::EllipsesButton(std::format("{}##tileset_button", Database::instance()->tilesetNameAndId(m_tileset)).c_str(), {-1, 0.f})) {
                     m_tilesetPicker.emplace(Database::instance()->tilesets->tilesets(), m_tileset);
@@ -167,9 +167,8 @@ std::tuple<bool, bool> MapProperties::draw() {
                   }
                   heightGroup.end();
                 }
-                ImGui::EndHorizontal();
-                ImGui::BeginHorizontal("##new_map_scroll_type_and_enc_steps", {-1, 0}, 0.f);
                 {
+                  ImGui::HBoxLayout scrollTypeLayout("##new_map_scroll_type_and_enc_steps", {-1, 0}, 0.f);
                   GroupBox scrollType(trNOOP("Scroll Type"), "##new_map_scroll_type_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
                   if (scrollType.begin()) {
                     ImGui::SetNextItemWidth(-1);
@@ -197,10 +196,9 @@ std::tuple<bool, bool> MapProperties::draw() {
                   }
                   encounterStepGroup.end();
                 }
-                ImGui::EndHorizontal();
                 ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-                ImGui::BeginHorizontal("##new_map_bgm_bgs_layout", {-1, 0}, 0.f);
                 {
+                  ImGui::HBoxLayout bgmBgsLayout("##new_map_bgm_bgs_layout", {-1, 0}, 0.f);
                   GroupBox bgmGroupBox(trNOOP("Autoplay BGM"), "##bgm_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0}, &m_autoplayBgm);
                   if (bgmGroupBox.begin() && ImGui::EllipsesButton(std::format("{}##bgm", m_autoplayBgm ? m_bgm.name() : "").c_str(), {-1, 0})) {
                     m_soundPicker.emplace(AudioEditor::AudioType::BGM, m_bgm);
@@ -215,10 +213,9 @@ std::tuple<bool, bool> MapProperties::draw() {
                   }
                   bgsGroupBox.end();
                 }
-                ImGui::EndHorizontal();
 
-                ImGui::BeginHorizontal("##new_map_battle_back_dashing_layout", {-1, 0}, 0.f);
                 {
+                  ImGui::HBoxLayout battleBackLayout("##new_map_battle_back_dashing_layout", {-1, 0}, 0.f);
                   GroupBox battleBackGroupBox(trNOOP("Specify Battleback"), "##battleback_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0}, &m_specifyBattleback);
                   if (battleBackGroupBox.begin()) {
                     if (ImGui::EllipsesButton(std::format("{}##battleback", m_specifyBattleback ? Database::instance()->dualImageText(m_battleBack1, m_battleBack2) : "").c_str(), {-1, 0})) {
@@ -227,28 +224,25 @@ std::tuple<bool, bool> MapProperties::draw() {
                     }
                   }
                   battleBackGroupBox.end();
-                  ImGui::BeginVertical("##new_map_dashing", {-1, 0}, 0.f);
                   {
-                    ImGui::Spring(0.75f);
+                    ImGui::VBoxLayout dashLayout("##new_map_dashing", {-1, 0}, 0.f);
+                    dashLayout.addStretch(0.75f);
                     ImGui::SetNextItemWidth(-1);
                     ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y * 0.70f);
                     ImGui::SizeableCheckbox(trNOOP("Disable Dashing"), &m_disableDashing, ImGui::GetFrameHeight() * 0.65f);
-                    ImGui::Spring(0.25f);
+                    dashLayout.addStretch(0.25f);
                     ImGui::PopStyleVar();
                   }
-                  ImGui::EndVertical();
                 }
-                ImGui::EndHorizontal();
               }
-              ImGui::EndVertical();
             }
             generalSettingsGroup.end();
-            ImGui::BeginHorizontal("##new_map_parallax_note_layout", {-1, -1}, 0.f);
             {
+              ImGui::HBoxLayout parallaxNoteLayout("##new_map_parallax_note_layout", {-1, -1}, 0.f);
               GroupBox parallaxGroup(trNOOP("Parallax Background"), "##new_map_parallax_background_group", {ImGui::GetContentRegionAvail().x * .5f, -1});
               if (parallaxGroup.begin()) {
-                ImGui::BeginVertical("##new_map_parallax_background_layout", ImGui::GetContentRegionAvail(), 0.f);
                 {
+                  ImGui::VBoxLayout parallaxBackgroundLayout("##new_map_parallax_background_layout", ImGui::GetContentRegionAvail(), 0.f);
                   GroupBox imageGroup(trNOOP("Image"), "##parallax_image_group", {-1, 0});
                   if (imageGroup.begin() && ImGui::EllipsesButton(std::format("{}##parallax", m_parallax).c_str(), {-1, 0})) {
                     m_imagePicker.emplace(ImagePicker::PickerMode::Parallax, m_parallax);
@@ -283,9 +277,8 @@ std::tuple<bool, bool> MapProperties::draw() {
                   // ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y * 0.70f);
                   ImGui::SizeableCheckbox(trNOOP("Show in the Editor"), &m_parallaxShow, ImGui::GetFrameHeight() * 0.65f);
                   // ImGui::PopStyleVar();
-                  ImGui::Spring();
+                  parallaxBackgroundLayout.addStretch();
                 }
-                ImGui::EndVertical();
               }
               parallaxGroup.end();
 
@@ -295,9 +288,7 @@ std::tuple<bool, bool> MapProperties::draw() {
               }
               noteGroup.end();
             }
-            ImGui::EndHorizontal();
           }
-          ImGui::EndVertical();
         }
         ImGui::EndChild();
         if (ImGui::BeginChild("##map_properties_inner_right_layout", {-1, innerHeight}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoBackground)) {
@@ -343,12 +334,11 @@ std::tuple<bool, bool> MapProperties::draw() {
         }
         ImGui::EndChild();
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, separatorHeight);
-      ImGui::BeginHorizontal("##map_properties_button_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##map_properties_button_layout");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##map_properties_buttons", {trNOOP("OK"), trNOOP("Apply"), trNOOP("Cancel")}, false, {}, {}, {!ImGui::IsWindowDocked(), true, true}); ret == 0) { // OK
           applyChanges();
           if (!ImGui::IsWindowDocked()) {
@@ -363,9 +353,7 @@ std::tuple<bool, bool> MapProperties::draw() {
           }
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
   }
   ImGui::End();
 

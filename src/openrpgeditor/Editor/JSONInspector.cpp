@@ -2,6 +2,7 @@
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "orei18n.hpp"
 
 #include <fstream>
@@ -275,8 +276,8 @@ std::tuple<bool, bool> JSONInspector::draw() {
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Once, {0.5f, 0.5f});
   if (ImGui::BeginPopupModal(std::format("{}###JSONInspector_AddNewPopup", trNOOP("Add New Value")).c_str(), nullptr)) {
     m_newKeyInvalid = m_newKey.empty() || m_targetContainer->contains(m_newKey);
-    ImGui::BeginVertical("##add_new_main_layout", {-1, 0});
     {
+      ImGui::VBoxLayout mainLayout("##add_new_main_layout", {-1, 0});
       GroupBox keyGroup(trNOOP("Key"), "##add_new_key", {-1, 0});
       if (keyGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -300,11 +301,11 @@ std::tuple<bool, bool> JSONInspector::draw() {
         }
       }
       typeGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::Separator();
-      ImGui::BeginHorizontal("##add_new_button_layout", {-1, 0});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##add_new_button_layout", {-1, 0});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##add_new_buttons", {trNOOP("OK"), trNOOP("Cancel")}, false, {}, {m_newKeyInvalid}); ret == 0) {
           if (!m_newKey.empty() && !m_targetContainer->contains(m_newKey)) {
             switch (m_newType) {
@@ -346,9 +347,7 @@ std::tuple<bool, bool> JSONInspector::draw() {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

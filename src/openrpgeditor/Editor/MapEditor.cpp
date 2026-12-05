@@ -1,5 +1,6 @@
 #include "Editor/MapEditor.hpp"
 
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/MainWindow.hpp"
 
 #include <ImGuiNotify.hpp>
@@ -873,17 +874,17 @@ void MapEditor::draw(const bool closeRequested) {
     ImGui::BeginChild("##map_editor_bottom_panel", ImVec2{}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     {
-      ImGui::BeginVertical("##map_editor_bottom_panel_layout", ImGui::GetContentRegionAvail(), 0);
       {
-        ImGui::Spring(0.5f);
-        ImGui::BeginHorizontal("##map_editor_bottom_panel_inner_layout", {-1, 0}, 0);
+        ImGui::VBoxLayout mainLayout("##map_editor_bottom_panel_layout", ImGui::GetContentRegionAvail(), 0);
+        mainLayout.addStretch(0.5f);
         {
+          ImGui::HBoxLayout innerLayout("##map_editor_bottom_panel_inner_layout", {-1, 0}, 0);
           ImGui::AlignTextToFramePadding();
           ImGui::TextUnformatted(trNOOP("Scale:"));
           if (ImGui::SliderFloat("##map_scale", &m_mapScale, 0.25f, 4.f, "%.02f")) {
             m_mapScale = roundToNearestQuarter(m_mapScale);
           }
-          ImGui::Spring();
+          innerLayout.addStretch();
           // TL-NOTE: The braces denote the tile ID x and y positions, they get replaced at runtime with those values
           std::string fmt = trFormat("Tile {}, ({}, {})", m_tilemapView.tileId(m_tileCursor.tileX(), m_tileCursor.tileY(), 0), m_tileCursor.tileX(), m_tileCursor.tileY());
           if (map()) {
@@ -895,10 +896,8 @@ void MapEditor::draw(const bool closeRequested) {
           }
           ImGui::TextUnformatted(fmt.c_str());
         }
-        ImGui::EndHorizontal();
-        ImGui::Spring(0.5f);
+        mainLayout.addStretch(0.5f);
       }
-      ImGui::EndVertical();
     }
     ImGui::EndChild();
   }

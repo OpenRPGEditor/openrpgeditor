@@ -1,6 +1,7 @@
 #include "Editor/CommonUI/ColorFlashPicker.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -11,13 +12,13 @@ bool ColorFlashPicker::draw() {
     m_toneInvalid = false;
   }
 
-  ImGui::BeginVertical("##colorflash_picker_main_layout", {}, 0);
   {
+    ImGui::VBoxLayout mainLayout("##colorflash_picker_main_layout", {}, 0);
     // TODO: Add ability to save presets, also add a boolean to hide this where it's not necessary
     GroupBox presetsGroup(trNOOP("Presets"), "##colorflash_picker_presets_group", {-1, 0});
     if (presetsGroup.begin()) {
-      ImGui::BeginHorizontal("##colorflash_picker_presets_layout", {}, 0);
       {
+        ImGui::HBoxLayout presetsLayout("##colorflash_picker_presets_layout", {}, 0);
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * .70f);
         if (ImGui::BeginCombo("##colorflash_presets", m_currentTemplate == -1 ? trNOOP("None") : Database::instance()->templates->templates.at(m_currentTemplate).name().c_str())) {
           for (int index{0}; auto& templ : Database::instance()->templates->templateList(Template::TemplateType::Flash)) {
@@ -44,13 +45,12 @@ bool ColorFlashPicker::draw() {
           // TODO(nexus): Implement name dialog
         }
       }
-      ImGui::EndHorizontal();
     }
     presetsGroup.end();
-    ImGui::BeginHorizontal("##colorflash_picker_inner_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
     {
-      ImGui::BeginVertical("##colorflash_picker_right_layout", {}, 0);
+      ImGui::HBoxLayout innerLayout("##colorflash_picker_inner_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
       {
+        ImGui::VBoxLayout rightLayout("##colorflash_picker_right_layout", {}, 0);
         GroupBox redGroup(trNOOP("Red"), "##colorflash_preview_red_group", {ImGui::GetContentRegionAvail().x * .70f, 0});
         if (redGroup.begin()) {
           ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.75f);
@@ -121,7 +121,6 @@ bool ColorFlashPicker::draw() {
         }
         grayGroup.end();
       }
-      ImGui::EndVertical();
 
       ImGui::BeginChild("##color_preview_child", ImGui::GetContentRegionAvail(),
                         ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_FrameStyle);
@@ -134,9 +133,7 @@ bool ColorFlashPicker::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndHorizontal();
   }
-  ImGui::EndVertical();
 
   return m_modified;
 }

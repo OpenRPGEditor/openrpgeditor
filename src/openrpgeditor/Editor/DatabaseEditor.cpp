@@ -20,6 +20,7 @@
 #include "Editor/DatabaseEditor/DBTroopsTab.hpp"
 #include "Editor/DatabaseEditor/DBTypesTab.hpp"
 #include "Editor/DatabaseEditor/DBWeaponsTab.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Managers/SettingsManager.hpp"
 
 #include "imgui.h"
@@ -88,14 +89,14 @@ void DatabaseEditor::draw() {
   ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5, 0.5});
   if (ImGui::Begin(std::format("{}###databaseeditor", trNOOP("Database")).c_str(), &m_isOpen)) {
-    ImGui::BeginHorizontal("##database_editor_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::HBoxLayout mainLayout("##database_editor_main_layout", ImGui::GetContentRegionAvail(), 0);
       ImGui::BeginChild("##orpg_database_editor_tab_buttons", ImVec2{widestTabName() + ImGui::GetStyle().ItemSpacing.x, 0}, 0, ImGuiWindowFlags_NoBackground);
       {
         drawCategoryHeaders();
-        ImGui::BeginVertical("##database_editor_tab_layout", ImGui::GetContentRegionAvail(), 0);
         {
-          ImGui::Spring(0.25f);
+          ImGui::VBoxLayout tabLayout("##database_editor_tab_layout", ImGui::GetContentRegionAvail(), 0);
+          tabLayout.addStretch(0.25f);
           // TODO: Add ability to re-sort tabs
           for (const auto& tab : m_editorTabs) {
             // If the tab is not ready we can simply ignore it for now
@@ -121,24 +122,22 @@ void DatabaseEditor::draw() {
               ORE_DISABLE_EXPERIMENTAL_END();
             }
           }
-          ImGui::Spring(0.75f);
+          tabLayout.addStretch(0.75f);
         }
-        ImGui::EndVertical();
       }
       ImGui::EndChild();
       if (m_currentTab) {
         m_currentTab->draw();
       }
     }
-    ImGui::EndHorizontal();
   }
 
   ImGui::End();
 }
 
 void DatabaseEditor::drawCategoryHeaders() {
-  ImGui::BeginVertical("##database_category_headers", {-1, 0}, 0);
   {
+    ImGui::VBoxLayout mainLayout("##database_category_headers", {-1, 0}, 0);
     ImGui::SetNextItemWidth(-1);
     if (!m_currentTab->hasHeader()) {
       m_selectedHeaderIndex = -1;
@@ -173,5 +172,4 @@ void DatabaseEditor::drawCategoryHeaders() {
     }
     ImGui::EndDisabled();
   }
-  ImGui::EndVertical();
 }

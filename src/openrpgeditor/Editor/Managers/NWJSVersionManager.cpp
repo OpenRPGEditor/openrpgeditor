@@ -2,6 +2,7 @@
 
 #include "ArchiveManager.hpp"
 #include "DownloadManager.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "IconsFontAwesome6.h"
 
 #include "Database/EventCommands/ChangeVictoryME.hpp"
@@ -216,8 +217,8 @@ void NWJSVersionManager::draw() {
     } else {
       GroupBox availableVersionsGroup(trNOOP("Available Versions"), "##nwjs_available_versions_group", {-1, 0});
       if (availableVersionsGroup.begin()) {
-        ImGui::BeginVertical("##nwjs_available_version_main_layout", {-1, 0}, 0);
         {
+          ImGui::VBoxLayout mainLayout("##nwjs_available_version_main_layout", {-1, 0}, 0);
           const auto currentNWJSVersion = SettingsManager::instance().getValue<std::string>("currentNWJSVersion", {});
           // TL-NOTE: The second format specifier is update status if the latest version doesn't match the currently set version
           ImGui::Text(trNOOP("Current Version: %s%s"), currentNWJSVersion.c_str(), currentNWJSVersion != m_versions[0] ? trNOOP(" Update Available!") : "");
@@ -263,17 +264,17 @@ void NWJSVersionManager::draw() {
               }
               GroupBox platformGroup(platform.name, std::format("##nwjs_manager_platform_{}", platform.identifier));
               if (platformGroup.begin()) {
-                ImGui::BeginHorizontal(std::format("##nwjs_manager_platform_{}_main_layout", platform.identifier).c_str(), {-1, -1}, 0);
                 {
+                  ImGui::HBoxLayout platformLayout(std::format("##nwjs_manager_platform_{}_main_layout", platform.identifier).c_str(), {-1, -1}, 0);
                   for (auto& [name, identifier] : platform.architectures) {
                     GroupBox archGroup(name, std::format("##nwjs_manager_platform_arch_{}_{}_group", platform.identifier, identifier));
                     if (archGroup.begin()) {
-                      ImGui::BeginVertical(std::format("##nwjs_manager_platform_arch_{}_{}_group_layout", platform.identifier, identifier).c_str(), {-1, -1}, 0);
                       {
+                        ImGui::VBoxLayout archLayout(std::format("##nwjs_manager_platform_arch_{}_{}_group_layout", platform.identifier, identifier).c_str(), {-1, -1}, 0);
                         GroupBox releaseGroup(trNOOP("Release"), "##nwjs_manager_platform_release_group", {0, 0});
                         if (releaseGroup.begin()) {
-                          ImGui::BeginHorizontal(std::format("##nwjs_manager_platform_{}_{}_layout_release", platform.identifier, identifier).c_str(), {-1, 0}, 0);
                           {
+                            ImGui::HBoxLayout releaseLayout(std::format("##nwjs_manager_platform_{}_{}_layout_release", platform.identifier, identifier).c_str(), {-1, 0}, 0);
                             const bool disableDownload = !platform.availableVersions[version].empty() && platform.availableVersions[version][identifier].deploymentRuntimeDownloaded;
                             const bool disableExtract = !platform.availableVersions[version].empty() && platform.availableVersions[version][identifier].deploymentRuntimeExtracted;
                             if (const auto ret = ImGui::ButtonGroup("##nwjs_manager_platform_release_buttons", {trNOOP("Download"), trNOOP("Extract")}, false, {}, {disableDownload, disableExtract});
@@ -287,13 +288,12 @@ void NWJSVersionManager::draw() {
                                                                 m_configPath / kNWJS_DIR / version / platform.identifier / identifier / "runtime");
                             }
                           }
-                          ImGui::EndHorizontal();
                         }
                         releaseGroup.end();
                         GroupBox devGroup(trNOOP("Development"), "##nwjs_manager_platform_dev_group", {0, 0});
                         if (devGroup.begin()) {
-                          ImGui::BeginHorizontal(std::format("##nwjs_manager_platform_{}_{}_layout_development", platform.identifier, identifier).c_str(), {-1, 0}, 0);
                           {
+                            ImGui::HBoxLayout developmentLayout(std::format("##nwjs_manager_platform_{}_{}_layout_development", platform.identifier, identifier).c_str(), {-1, 0}, 0);
                             const bool disableDownload = !platform.availableVersions[version].empty() && platform.availableVersions[version][identifier].developmentRuntimeDownloaded;
                             const bool disableExtract = !platform.availableVersions[version].empty() && platform.availableVersions[version][identifier].developmentRuntimeExtracted;
                             if (const auto ret = ImGui::ButtonGroup("##nwjs_manager_platform_release_buttons", {trNOOP("Download"), trNOOP("Extract")}, false, {}, {disableDownload, disableExtract});
@@ -307,23 +307,19 @@ void NWJSVersionManager::draw() {
                                                                 m_configPath / kNWJS_DIR / version / platform.identifier / identifier / "sdk");
                             }
                           }
-                          ImGui::EndHorizontal();
                         }
                         devGroup.end();
                       }
-                      ImGui::EndVertical();
                     }
                     archGroup.end();
                   }
                 }
-                ImGui::EndHorizontal();
               }
               platformGroup.end();
               hasPrevious = true;
             }
           }
         }
-        ImGui::EndVertical();
       }
       availableVersionsGroup.end();
     }

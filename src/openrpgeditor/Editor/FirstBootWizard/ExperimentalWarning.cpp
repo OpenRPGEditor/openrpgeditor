@@ -1,21 +1,21 @@
 #include "Editor/FirstBootWizard/ExperimentalWarning.hpp"
 
 #include "Editor/Application.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 
 void ExperimentalWarning::draw() {
-  ImGui::BeginHorizontal("##wizard_experimental_page_warning", {-1, 0}, 0);
   {
+    ImGui::HBoxLayout mainLayout("##wizard_experimental_page_warning", {-1, 0}, 0);
     ImGui::PushFont(ImGui::GetFont(), ImGui::GetCurrentContext()->FontSizeBase * 2);
     ImGui::PushStyleColor(ImGuiCol_Text, {1, 0, 0, 1});
-    ImGui::Spring(0.5f);
+    mainLayout.addStretch(0.5f);
     ImGui::TextUnformatted(trNOOP("⚠ EXPERIMENTAL ⚠"));
-    ImGui::Spring(0.5f);
+    mainLayout.addStretch(0.5f);
     ImGui::PopStyleColor();
     ImGui::PopFont();
   }
-  ImGui::EndHorizontal();
   ImGui::TextUnformatted(
       trNOOP("\n"
              "This version of Open RPG Editor is EXPERIMENTAL and is not recommended for regular development use.\n"

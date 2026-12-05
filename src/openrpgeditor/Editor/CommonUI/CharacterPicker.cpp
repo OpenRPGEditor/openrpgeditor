@@ -9,6 +9,7 @@
 #include <iostream>
 
 #include "Database/Database.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 static bool ContainsCaseInsensitive(std::string_view str, std::string_view val) {
   return std::search(str.begin(), str.end(), val.begin(), val.end(), [](char ch1, char ch2) { return std::toupper(ch1) == std::toupper(ch2); }) != str.end();
@@ -149,10 +150,10 @@ std::tuple<bool, bool> CharacterPicker::draw() {
     const auto calc = ImGui::CalcTextSize("OKCANCEL");
     ImGui::BeginChild("##top_child", {0, ImGui::GetContentRegionAvail().y - (calc.y + (ImGui::GetStyle().ItemSpacing.y * 2) + ImGui::GetStyle().FramePadding.y)});
     {
-      ImGui::BeginVertical("selection_status_layout");
       {
-        ImGui::BeginHorizontal("filter_layout");
+        ImGui::VBoxLayout mainLayout("selection_status_layout");
         {
+          ImGui::HBoxLayout filterLayout("filter_layout");
           ImGui::Text("Filter");
           if (ImGui::InputText("##object_selection_filter_input", &m_filter)) {
             m_selectedSheet = -5;
@@ -167,12 +168,10 @@ std::tuple<bool, bool> CharacterPicker::draw() {
             m_sortedIndexes.clear();
           }
         }
-        ImGui::EndHorizontal();
         std::string selectedTileSheet = m_selectedSheet == -5 ? "(None)" : m_selectedSheet < 0 ? m_tileSheets[m_selectedSheet + 9] : "(None)";
         std::string selectedSheet = m_selectedSheet == -5 ? "(None)" : m_characterSheets.size() > 0 && m_selectedSheet > -1 ? m_characterSheets[m_selectedSheet] : "(None)";
         ImGui::Text("Selected Sheet: %s", selectedSheet.c_str());
       }
-      ImGui::EndVertical();
       ImGui::BeginChild("##character_picker_sheet_list", ImVec2{ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRS").x, ImGui::GetContentRegionAvail().y - ImGui::GetStyle().FramePadding.y},
                         ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX);
       {
@@ -339,9 +338,9 @@ std::tuple<bool, bool> CharacterPicker::draw() {
       ImGui::EndChild();
     }
     ImGui::EndChild();
-    ImGui::BeginHorizontal(std::format("##buttons_character_picker{}", reinterpret_cast<uintptr_t>(this)).c_str(), ImGui::GetContentRegionAvail());
     {
-      ImGui::Spring();
+      ImGui::HBoxLayout mainLayout(std::format("##buttons_character_picker{}", reinterpret_cast<uintptr_t>(this)).c_str(), ImGui::GetContentRegionAvail());
+      mainLayout.addStretch();
       const int ret = ImGui::ButtonGroup(std::format("##ok_cancel_character_picker{}", reinterpret_cast<uintptr_t>(this)).c_str(), {
                                                                                                                                        trNOOP("OK"),
                                                                                                                                        trNOOP("Cancel"),
@@ -364,7 +363,6 @@ std::tuple<bool, bool> CharacterPicker::draw() {
         ImGui::CloseCurrentPopup();
       }
     }
-    ImGui::EndHorizontal();
     ImGui::EndPopup();
   }
 

@@ -4,6 +4,7 @@
 #include "orei18n.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui_internal.h"
 
 #include <format>
@@ -11,10 +12,10 @@
 
 void GameWindowColorPicker::draw(ImVec2 size) {
 
-  ImGui::BeginHorizontal("##window_color_horz_layout", size);
   {
-    ImGui::BeginVertical("##window_col_sliders", {size.x * .6f, 0});
+    ImGui::HBoxLayout mainLayout("##window_color_horz_layout", size);
     {
+      ImGui::VBoxLayout slidersLayout("##window_col_sliders", {size.x * .6f, 0});
       GroupBox operationRedGroupBox(trNOOP("Red"), "##window_col_red_group", {size.x * .6f, 0});
       if (operationRedGroupBox.begin()) {
 
@@ -30,7 +31,7 @@ void GameWindowColorPicker::draw(ImVec2 size) {
         }
       }
       operationRedGroupBox.end();
-      ImGui::Spring(.50f);
+      slidersLayout.addStretch(.50f);
       GroupBox operationGreenGroupBox(trNOOP("Green"), "##change_window_green_group", {size.x * .6f, 0});
 
       if (operationGreenGroupBox.begin()) {
@@ -47,7 +48,7 @@ void GameWindowColorPicker::draw(ImVec2 size) {
         }
       }
       operationGreenGroupBox.end();
-      ImGui::Spring(.50f);
+      slidersLayout.addStretch(.50f);
       GroupBox operationBlueGroupBox(trNOOP("Blue"), "##change_window_blue_layout", {size.x * .6f, 0});
 
       if (operationBlueGroupBox.begin()) {
@@ -65,7 +66,6 @@ void GameWindowColorPicker::draw(ImVec2 size) {
       }
       operationBlueGroupBox.end();
     }
-    ImGui::EndVertical();
     ImGui::BeginChild(ImGui::GetID("##window_color_preview"), {size.x * .4f, size.y},
                       ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_FrameStyle);
     {
@@ -77,7 +77,6 @@ void GameWindowColorPicker::draw(ImVec2 size) {
     }
     ImGui::EndChildFrame();
   }
-  ImGui::EndHorizontal();
 }
 
 void GameWindowColorPicker::setPreviewSize(int width, int height) {

@@ -2,6 +2,7 @@
 
 #include "Application.hpp"
 #include "Database/MapInfos.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/MainWindow.hpp"
 
 #include "imgui.h"
@@ -117,14 +118,14 @@ void MapListView::drawDeleteMessage() {
 
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing, {0.5f, 0.5f});
   if (ImGui::BeginPopupModal(std::format("{}{}", trNOOP("Delete Map?"), kDeleteMapId).c_str(), &m_deleteMapRequested, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) {
-    ImGui::BeginVertical("##delete_map_main_layout", {-1, -1}, 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##delete_map_main_layout", {-1, -1}, 0.f);
       ImGui::TextUnformatted(trFormat("Are you sure you want to delete map {:03}?\nThis operation cannot be undone.", m_selectedMapId).c_str());
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##delete_map_button_layout", {-1, 0}, 0.f);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##delete_map_button_layout", {-1, 0}, 0.f);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##delete_map_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           const MapInfo* info = m_mapInfos->map(m_selectedMapId);
           const int deleteMap = m_selectedMapId;
@@ -137,9 +138,7 @@ void MapListView::drawDeleteMessage() {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 }

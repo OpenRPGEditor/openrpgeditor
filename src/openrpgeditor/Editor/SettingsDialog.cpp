@@ -1,6 +1,7 @@
 ﻿#include "Editor/SettingsDialog.hpp"
 
 #include "Editor/Application.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "ImGuiExt/ImGuiUtils.hpp"
 #include "Managers/SettingsManager.hpp"
 
@@ -25,8 +26,8 @@ std::tuple<bool, bool> SettingsDialog::draw() {
   ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(512, 500), ImGuiCond_Appearing);
   if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-    ImGui::BeginVertical("##settings_dialog_main_layout", {-1, -1}, 0);
     {
+      ImGui::VBoxLayout mainLayout("##settings_dialog_main_layout", {-1, -1}, 0);
       if (ImGui::BeginTabBar("##settings_tabbar")) {
         for (const auto& tab : m_tabs) {
           if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str())) {
@@ -42,11 +43,11 @@ std::tuple<bool, bool> SettingsDialog::draw() {
         }
         ImGui::EndTabBar();
       }
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##settings_dialog_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##settings_dialog_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##settings_dialog_buttons", {trNOOP("OK"), trNOOP("Apply"), trNOOP("Cancel")}, false, {}, {false, !m_hasChangedSettings, false}); ret == 0) {
           m_confirmed = true;
           m_open = false;
@@ -89,9 +90,7 @@ std::tuple<bool, bool> SettingsDialog::draw() {
           m_closedHere = true;
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
 
     if (!m_open && !m_closedHere) {

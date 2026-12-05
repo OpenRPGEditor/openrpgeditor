@@ -4,6 +4,7 @@
 
 #include "Editor/Application.hpp"
 
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -986,11 +987,11 @@ void EventCommandEditor::drawCommandDialog() {
 
 void EventCommandEditor::drawCommandTab(const EventCommandTab& tab, const std::string& id, ImVec2 size) {
   if (ImGui::BeginTabItem(std::format("{}###{}", tab.title, id).c_str())) {
-    ImGui::BeginHorizontal(std::format("commandDialog_{}_horizontal", tab.title).c_str(), {-1, -1});
     {
+      ImGui::HBoxLayout mainLayout(std::format("commandDialog_{}_horizontal", tab.title).c_str(), {-1, -1});
       for (int i = 0; const auto& column : tab.buttonColumns) {
-        ImGui::BeginVertical(std::format("commandDialog_{}_{}", tab.title, i).c_str(), {-1, -1});
         {
+          ImGui::VBoxLayout columnLayout(std::format("commandDialog_{}_{}", tab.title, i).c_str(), {-1, -1});
           for (const auto& [code, needsElipses, override, forMV, forMZ] : column) {
             const auto label = (override.empty() ? DecodeEnumName(code) : override) + (needsElipses ? "..." : "");
             if ((forMV && Database::instance()->isMV()) || (forMZ && Database::instance()->isMZ())) {
@@ -1003,11 +1004,9 @@ void EventCommandEditor::drawCommandTab(const EventCommandTab& tab, const std::s
             }
           }
         }
-        ImGui::EndVertical();
         ++i;
       }
     }
-    ImGui::EndHorizontal();
     ImGui::EndTabItem();
   }
 }
@@ -1237,10 +1236,10 @@ void EventCommandEditor::drawPopup() {
   if (ImGui::BeginPopupModal(std::format("{}###command_picker", trNOOP("Command Window")).c_str(), nullptr,
                              ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize)) {
     bool close = false;
-    ImGui::BeginVertical("##command_picker", ImGui::GetContentRegionAvail());
     {
-      ImGui::BeginVertical("##command_picker_upper", {-1, -1});
+      ImGui::VBoxLayout mainLayout("##command_picker", ImGui::GetContentRegionAvail());
       {
+        ImGui::VBoxLayout upperLayout("##command_picker_upper", {-1, -1});
         // Event Templates
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
         if (ImGui::BeginCombo("##eventcommand_editor_presets", trNOOP("Select a preset to insert into selection..."))) {
@@ -1285,22 +1284,18 @@ void EventCommandEditor::drawPopup() {
           ImGui::EndTabBar();
         }
       }
-      ImGui::EndVertical();
-      ImGui::Spring();
-      ImGui::BeginVertical("##command_picker_lower", {-1, -1});
+      mainLayout.addStretch();
       {
+        ImGui::VBoxLayout lowerLayout("##command_picker_lower", {-1, -1});
         ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-        ImGui::BeginHorizontal("##buttons", {-1, -1});
         {
-          ImGui::Spring();
+          ImGui::HBoxLayout buttonLayout("##buttons", {-1, -1});
+          buttonLayout.addStretch();
           const int ret = ImGui::ButtonGroup("##action_buttons", {trNOOP("Cancel")});
           close = ret == 0;
         }
-        ImGui::EndHorizontal();
       }
-      ImGui::EndVertical();
     }
-    ImGui::EndVertical();
     if (ImGui::IsKeyPressed(ImGuiKey_Escape) || close) {
       if (m_commandDialog) {
         m_commandDialog.reset();

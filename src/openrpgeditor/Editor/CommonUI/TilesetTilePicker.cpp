@@ -2,6 +2,7 @@
 #include "Editor/MainWindow.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -85,18 +86,17 @@ void TilesetTilePicker::draw() {
     }
     ImGui::EndChild();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {1.f, 1.f});
-    ImGui::BeginHorizontal("##tileset_buttons", ImGui::GetContentRegionAvail());
     {
-      ImGui::Spring(0.5f);
+      ImGui::HBoxLayout mainLayout("##tileset_buttons", ImGui::GetContentRegionAvail());
+      mainLayout.addStretch(0.5f);
       drawPageButton("A"sv, 0);
       drawPageButton("B"sv, 1);
       drawPageButton("C"sv, 2);
       drawPageButton("D"sv, 3);
       drawPageButton("E"sv, 4);
       drawPageButton("R"sv, -1);
-      ImGui::Spring(0.5f);
+      mainLayout.addStretch(0.5f);
     }
-    ImGui::EndHorizontal();
     ImGui::PopStyleVar();
   }
 

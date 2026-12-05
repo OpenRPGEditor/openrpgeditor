@@ -7,14 +7,6 @@ FetchContent_Declare(
         GIT_REPOSITORY "https://github.com/fmtlib/fmt.git"
         GIT_TAG 10.2.1)
 
-FetchContent_Declare(
-        imgui
-        #GIT_REPOSITORY "https://github.com/ocornut/imgui.git"
-        GIT_REPOSITORY "https://github.com/Antidote/imgui"
-        #GIT_TAG docking # Branch: docking
-        GIT_TAG docking-layout
-)
-
 #FetchContent_Declare(
 #        ImGuiFileDialog
 #        GIT_REPOSITORY "https://github.com/aiekick/ImGuiFileDialog.git"
@@ -209,7 +201,6 @@ FetchContent_MakeAvailable(
         clip
         curl
         liblcf
-        imgui
         imguicolortextedit
         implot
         cpuid

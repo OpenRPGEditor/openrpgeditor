@@ -38,7 +38,7 @@
 #include "imgui.h"
 #ifndef IMGUI_DISABLE
 #include "imgui_impl_sdlgpu3.h"
-#include "backends/imgui_impl_sdlgpu3_shaders.h"
+#include "imgui_impl_sdlgpu3_shaders.h"
 
 // SDL_GPU Data
 

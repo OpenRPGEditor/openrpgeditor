@@ -16,9 +16,23 @@ add_library(imgui STATIC
         backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdl3.h
         backends/imgui_impl_sdlgpu3.cpp backends/imgui_impl_sdlgpu3.h
         backends/imgui_impl_sdlgpu3_shaders.h
+        addons/implot/implot.cpp addons/implot/implot.h
+        addons/implot/implot_internal.h addons/implot/implot_items.cpp
+        addons/knobs/imgui-knobs.cpp addons/knobs/imgui-knobs.h
+        addons/neo_sequencer/imgui_neo_internal.cpp addons/neo_sequencer/imgui_neo_internal.h
+        addons/neo_sequencer/imgui_neo_sequencer.cpp addons/neo_sequencer/imgui_neo_sequencer.h
+        addons/notify/ImGuiNotify.hpp
+        addons/texteditor/TextEditor.cpp addons/texteditor/TextEditor.h
 )
 
-target_include_directories(imgui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(imgui PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        addons/implot
+        addons/knobs
+        addons/neo_sequencer
+        addons/notify
+        addons/texteditor
+)
 target_compile_features(imgui PUBLIC cxx_std_20)
 target_compile_definitions(imgui PUBLIC IMGUI_HAS_STACK_LAYOUT IMGUI_DEFINE_MATH_OPERATORS IMGUI_ENABLE_FREETYPE)
 target_link_libraries(imgui PUBLIC SDL3::SDL3 freetype)

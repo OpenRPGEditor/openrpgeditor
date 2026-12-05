@@ -2,7 +2,7 @@
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "IconsFontAwesome6.h"
 
-#include "Editor/ImGuiExt/ImGuiNotify.hpp"
+#include <ImGuiNotify.hpp>
 static constexpr std::string_view kAliasPopupId = "###AliasEdit";
 
 void DBGameConstantsTab::drawAliasModal(const GameConstants::Type type) {

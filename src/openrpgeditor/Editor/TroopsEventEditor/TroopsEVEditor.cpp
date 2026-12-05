@@ -1,6 +1,6 @@
 #include "Editor/EventEditor.hpp"
 
-#include "Editor/ImGuiExt/ImGuiNotify.hpp"
+#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 
 #include "Database/EventCommands/EventDummy.hpp"

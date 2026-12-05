@@ -21,6 +21,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "imgui_stacklayout.h"
 
 #include "IconsFontAwesome6.h"
 
@@ -412,13 +413,7 @@ inline void RenderNotifications() {
 
     // Generate new unique name for this toast
     char windowName[50];
-#ifdef _WIN32
-    sprintf_s(windowName, "##TOAST%d", (int)i);
-#elif defined(__linux__) || defined(__EMSCRIPTEN__)
-    sprintf(windowName, "##TOAST%d", (int)i);
-#else
-    throw "Unsupported platform";
-#endif
+    ImFormatString(windowName, IM_ARRAYSIZE(windowName), "##TOAST%d", (int)i);
 
     // PushStyleColor(ImGuiCol_Text, textColor);
     SetNextWindowBgAlpha(opacity);
@@ -441,58 +436,31 @@ inline void RenderNotifications() {
     {
       PushTextWrapPos(mainWindowSize.x / 3.f); // We want to support multi-line text, this will wrap the text after 1/3 of the screen width
 
-      bool wasTitleRendered = false;
+      [[maybe_unused]] bool wasTitleRendered = false;
+      bool dismissed = false;
 
-      // If an icon is set
-      if (!NOTIFY_NULL_OR_EMPTY(icon)) {
-        // Text(icon); // Render icon text
-        TextColored(textColor, "%s", icon);
-        wasTitleRendered = true;
-      }
-
-      // If a title is set
-      if (!NOTIFY_NULL_OR_EMPTY(title)) {
-        // If a title and an icon is set, we want to render on same line
-        if (!NOTIFY_NULL_OR_EMPTY(icon))
-          SameLine();
-
-        Text("%s", title); // Render title text
-        wasTitleRendered = true;
-      } else if (!NOTIFY_NULL_OR_EMPTY(defaultTitle)) {
-        if (!NOTIFY_NULL_OR_EMPTY(icon))
-          SameLine();
-
-        Text("%s", defaultTitle); // Render default title text (ImGuiToastType_Success -> "Success", etc...)
-        wasTitleRendered = true;
-      }
-
-      // If a dismiss button is enabled
-      if (NOTIFY_USE_DISMISS_BUTTON) {
-        // If a title or content is set, we want to render the button on the same line
-        if (wasTitleRendered || !NOTIFY_NULL_OR_EMPTY(content)) {
-          SameLine();
+      // Icon and title on the left, the dismiss button on the right, all centered on the same line
+      BeginHorizontal("##toast_header", ImVec2(GetContentRegionAvail().x, 0.f), 0.5f);
+      {
+        if (!NOTIFY_NULL_OR_EMPTY(icon)) {
+          TextColored(textColor, "%s", icon);
+          wasTitleRendered = true;
         }
 
-        // Render the dismiss button on the top right corner
-        // NEEDS TO BE REWORKED
-        float scale = 0.8f;
-
-        if (CalcTextSize(content).x > GetWindowContentRegionMax().x) {
-          scale = 0.95f;
+        if (!NOTIFY_NULL_OR_EMPTY(title)) {
+          Text("%s", title);
+          wasTitleRendered = true;
+        } else if (!NOTIFY_NULL_OR_EMPTY(defaultTitle)) {
+          Text("%s", defaultTitle); // ImGuiToastType_Success -> "Success", etc...
+          wasTitleRendered = true;
         }
 
-        SetCursorPosX(GetCursorPosX() + (GetWindowSize().x - GetCursorPosX()) * scale);
-
-        // If the button is pressed, we want to remove the notification
-        if (Button(ICON_FA_XMARK)) {
-          RemoveNotification(i);
+        if (NOTIFY_USE_DISMISS_BUTTON) {
+          Spring();
+          dismissed = Button(ICON_FA_XMARK);
         }
       }
-
-      // In case ANYTHING was rendered in the top, we want to add a small padding so the text (or icon) looks centered vertically
-      if (wasTitleRendered && !NOTIFY_NULL_OR_EMPTY(content)) {
-        SetCursorPosY(GetCursorPosY() + 5.f); // Must be a better way to do this!!!!
-      }
+      EndHorizontal();
 
       // If a content is set
       if (!NOTIFY_NULL_OR_EMPTY(content)) {
@@ -514,13 +482,16 @@ inline void RenderNotifications() {
       }
 
       PopTextWrapPos();
+
+      // Save height for next toasts
+      height += GetWindowHeight() + NOTIFY_PADDING_MESSAGE_Y;
+      End();
+
+      // Only now that we're done with it
+      if (dismissed) {
+        RemoveNotification(i);
+      }
     }
-
-    // Save height for next toasts
-    height += GetWindowHeight() + NOTIFY_PADDING_MESSAGE_Y;
-
-    // End
-    End();
   }
 }
 } // namespace ImGui

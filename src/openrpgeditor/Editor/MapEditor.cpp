@@ -2,7 +2,7 @@
 
 #include "Editor/MainWindow.hpp"
 
-#include "Editor/ImGuiExt/ImGuiNotify.hpp"
+#include <ImGuiNotify.hpp>
 #include "Editor/MapEditor/MapEvent.hpp"
 #include "Editor/Tilemap/TilePalette.hpp"
 

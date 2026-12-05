@@ -10,6 +10,20 @@ SDL3 and SDL_GPU backends.
 Local changes:
 
 - `backends/imgui_impl_sdlgpu3`: texture IDs are `SDL_GPUTextureSamplerBinding*` (as they were before 1.92.2) instead
+  of `SDL_GPUTexture*`, so each texture is sampled with its own sampler.=======
   of `SDL_GPUTexture*`, so each texture is sampled with its own sampler. Draws without a texture are skipped, and
   the framebuffer scale follows the swapchain size so a resize mid-frame can't exceed the render target.
 - `imgui_stacklayout`: `GetLayoutMinimumSize()`, used by the editor's Qt style layouts.
+
+## Addons
+
+Third party ImGui extensions the editor uses live in `addons/` and are built as part of the `imgui` library, so they
+can be changed alongside ImGui itself. Each keeps its license next to its sources.
+
+| Addon | Source | Local changes |
+| --- | --- | --- |
+| `implot` | [epezent/implot](https://github.com/epezent/implot) at `72de278` | Demo not included. |
+| `texteditor` | [goossens/ImGuiColorTextEdit](https://github.com/goossens/ImGuiColorTextEdit) at `a74fb09` | In the `ImGui` namespace so it doesn't clash with the editor's `TextEditor`. TextDiff not included. |
+| `knobs` | [altschuler/imgui-knobs](https://github.com/altschuler/imgui-knobs) | |
+| `neo_sequencer` | imgui-neo-sequencer by Matěj Vrba (see `LICENSE`) | The wrapping child window takes the size passed to `BeginNeoSequencer()` instead of all remaining space. |
+| `notify` | [patrickcjk/imgui-notify](https://github.com/patrickcjk/imgui-notify) | Toast headers use a stack layout to align the dismiss button, toast names are formatted portably, and dismissing no longer reads the toast after removing it. |

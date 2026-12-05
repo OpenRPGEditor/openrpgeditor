@@ -1,5 +1,5 @@
 #include "Dialogue_MovementPlaySE.hpp"
-#include "Editor/ImGuiExt/imgui-knobs.h"
+#include <imgui-knobs.h>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Log.hpp"
 #include "imgui.h"

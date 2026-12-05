@@ -18,10 +18,10 @@ add_library(imgui-setup STATIC
         ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.h ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
         ${imgui_SOURCE_DIR}/misc/freetype/imgui_freetype.h ${imgui_SOURCE_DIR}/misc/freetype/imgui_freetype.cpp
         ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.h ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
-        ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.h ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+        imgui_impl_sdlgpu3.h imgui_impl_sdlgpu3.cpp
 )
 
-target_include_directories(imgui-setup PUBLIC ${imgui_SOURCE_DIR} ${implot_SOURCE_DIR} "${freetype2_SOURCE_DIR}/include")
+target_include_directories(imgui-setup PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${imgui_SOURCE_DIR} ${implot_SOURCE_DIR} "${freetype2_SOURCE_DIR}/include")
 target_compile_features(imgui-setup PRIVATE cxx_std_20)
 target_compile_definitions(imgui-setup PUBLIC IMGUI_HAS_STACK_LAYOUT IMGUI_DEFINE_MATH_OPERATORS IMGUI_ENABLE_FREETYPE)
 target_link_libraries(imgui-setup PUBLIC SDL3::SDL3 freetype)

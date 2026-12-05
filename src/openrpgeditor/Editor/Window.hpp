@@ -1,7 +1,10 @@
 #pragma once
 
+#include "Editor/Graphics/Renderer.hpp"
+
 #include <SDL3/SDL.h>
 
+#include <memory>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 
@@ -27,7 +30,7 @@ public:
   Window& operator=(Window&& other) = delete;
 
   [[nodiscard]] SDL_Window* getNativeWindow() const;
-  [[nodiscard]] SDL_Renderer* getNativeRenderer() const;
+  [[nodiscard]] Renderer* getRenderer() const { return m_renderer.get(); }
 
   void setTitle(std::string_view title) {
     m_title = title;
@@ -46,7 +49,7 @@ public:
 
 private:
   SDL_Window* m_window{nullptr};
-  SDL_Renderer* m_renderer{nullptr};
+  std::unique_ptr<Renderer> m_renderer;
   // Cache this so we don't have to query into SDL every time
   std::string m_title;
 };

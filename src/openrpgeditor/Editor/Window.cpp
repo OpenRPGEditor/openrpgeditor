@@ -1,9 +1,8 @@
 #include "Editor/Window.hpp"
 #include "Editor/Log.hpp"
 
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_render.h>
 #include <nlohmann/json.hpp>
+#include <SDL3/SDL.h>
 
 namespace App {
 
@@ -33,34 +32,18 @@ Window::Window(const Settings& settings) {
   }
 
   m_title = settings.title;
-  // SDL currently has a bug on backends other than metal and openGL that causes graphical artifacting
-#if 0
-  m_renderer = SDL_CreateRenderer(m_window, "direct3d,d3d11,metal,vulkan,opengl");
-#else
-  m_renderer = SDL_CreateRenderer(m_window, "metal,opengl");
-#endif
-
-  if (m_renderer == nullptr) {
-    APP_ERROR("Error creating SDL_Renderer!");
-    return;
+  m_renderer = std::make_unique<Renderer>(m_window);
+  if (!m_renderer->isValid()) {
+    APP_ERROR("Error creating Renderer!");
   }
-  // We want all textures to wrap
-#if SDL_VERSION_ATLEAST(3, 4, 0)
-  SDL_SetRenderTextureAddressMode(m_renderer, SDL_TEXTURE_ADDRESS_WRAP, SDL_TEXTURE_ADDRESS_WRAP);
-#endif
-
-  APP_INFO("Current SDL_Renderer: {}", SDL_GetRendererName(m_renderer));
 }
 
 Window::~Window() {
-
-  SDL_DestroyRenderer(m_renderer);
+  m_renderer.reset();
   SDL_DestroyWindow(m_window);
 }
 
 SDL_Window* Window::getNativeWindow() const { return m_window; }
-
-SDL_Renderer* Window::getNativeRenderer() const { return m_renderer; }
 
 int Window::getWidth() const {
   int width{};

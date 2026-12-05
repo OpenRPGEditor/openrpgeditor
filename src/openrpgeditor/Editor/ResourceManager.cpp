@@ -1,5 +1,6 @@
 #include "Editor/ResourceManager.hpp"
 
+#include "Editor/Application.hpp"
 #include "Editor/Log.hpp"
 #include "Editor/Resources.hpp"
 #include "Editor/Utils.hpp"
@@ -36,20 +37,14 @@ void ResourceManager::setBasepath(const std::string_view basepath) {
   m_titles2Path = m_imgPath / "titles2";
 
   for (const auto& texture : m_loadedTextures | std::views::values) {
-    SDL_DestroyTexture(static_cast<SDL_Texture*>(texture.m_texture));
+    App::APP->getWindow()->getRenderer()->releaseTexture(static_cast<SDL_GPUTexture*>(texture.m_texture));
   }
   m_loadedTextures.clear();
 }
 
 ResourceManager::~ResourceManager() {
-  for (const auto& texture : m_loadedTextures | std::views::values) {
-    SDL_DestroyTexture(static_cast<SDL_Texture*>(texture.m_texture));
-  }
+  // This runs after the window has been destroyed, the renderer releases any textures that are still alive
   m_loadedTextures.clear();
-
-  for (const auto& texture : m_editorTextures | std::views::values) {
-    SDL_DestroyTexture(static_cast<SDL_Texture*>(texture.m_texture));
-  }
   m_editorTextures.clear();
 }
 

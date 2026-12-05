@@ -389,8 +389,11 @@ add_library(
         Editor/Graphics/Image.hpp
         Editor/Graphics/image_loader.cpp
         Editor/Graphics/image_loader.h
+        Editor/Graphics/Renderer.cpp
+        Editor/Graphics/Renderer.hpp
         Editor/Graphics/RenderImage.cpp
         Editor/Graphics/RenderImage.hpp
+        Editor/Graphics/Shaders/SpriteShaders.hpp
         Editor/Graphics/SideViewBattlerSheet.cpp
         Editor/Graphics/SideViewBattlerSheet.hpp
         Editor/Graphics/SimpleRect.hpp

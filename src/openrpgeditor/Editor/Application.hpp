@@ -10,6 +10,7 @@
 
 #include "Editor/MainWindow.hpp"
 #include "Editor/Window.hpp"
+#include "OREMath/Color.hpp"
 
 #include <optional>
 
@@ -61,6 +62,8 @@ public:
 
 private:
   void updateFonts();
+  void initializeImGuiBackends();
+  void renderFrame(const Color& clearColor, ImDrawData* drawData);
   ExitStatus m_exitStatus{ExitStatus::Success};
   std::unique_ptr<Window> m_window{nullptr};
 

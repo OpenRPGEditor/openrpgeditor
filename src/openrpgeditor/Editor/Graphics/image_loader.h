@@ -1,14 +1,11 @@
 #ifndef IMAGE_LOADER_H_
 #define IMAGE_LOADER_H_
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-bool LoadTextureFromFile(const char* filename, struct SDL_Texture** texture_ptr, int* width, int* height, struct SDL_Renderer* renderer);
+class Renderer;
+struct SDL_GPUTexture;
 
-bool LoadTextureFromMemory(const void* data, int length, struct SDL_Texture** texture_ptr, int* width, int* height, struct SDL_Renderer* renderer);
+bool LoadTextureFromFile(const char* filename, SDL_GPUTexture** texture_ptr, int* width, int* height, Renderer* renderer);
 
-#ifdef __cplusplus
-}
-#endif
+bool LoadTextureFromMemory(const void* data, int length, SDL_GPUTexture** texture_ptr, int* width, int* height, Renderer* renderer);
+
 #endif // IMAGE_LOADER

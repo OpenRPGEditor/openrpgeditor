@@ -4,9 +4,6 @@
 #include "Editor/Application.hpp"
 #include "Editor/ResourceManager.hpp"
 
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_render.h>
-
 // TODO: When the new renderer class is implemented replace direct ImGui call with the appropriate delta call
 
 #include <imgui.h>
@@ -25,7 +22,7 @@ void ParallaxTexture::update() const {
   }
 
   if (!m_renderTexture) {
-    m_renderTexture = SDL_CreateTexture(App::APP->getWindow()->getNativeRenderer(), SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, pixelWidth(), pixelHeight());
+    m_renderTexture = App::APP->getWindow()->getRenderer()->createTexture(pixelWidth(), pixelHeight(), Renderer::PixelFormat::RGBA8, true);
   }
 
   if (m_updateScrolling) {
@@ -60,23 +57,24 @@ void ParallaxTexture::update() const {
   if (m_workDone) {
     return;
   }
-  SDL_Texture* target = SDL_GetRenderTarget(App::APP->getWindow()->getNativeRenderer());
-  SDL_SetRenderTarget(App::APP->getWindow()->getNativeRenderer(), static_cast<SDL_Texture*>(m_renderTexture));
+  auto* renderer = App::APP->getWindow()->getRenderer();
+  auto* texture = static_cast<SDL_GPUTexture*>(m_texture.get());
+  renderer->beginTarget(static_cast<SDL_GPUTexture*>(m_renderTexture));
 
   if (m_updateScrolling && (m_loopX || m_loopY)) {
     const float sx = m_scrollPosition.x() * Database::instance()->system->tileSize();
     const float sy = m_scrollPosition.y() * Database::instance()->system->tileSize();
     for (float y = -pixelHeight(); y <= pixelHeight(); y += m_texture.height()) {
       for (float x = -pixelWidth(); x <= pixelWidth(); x += m_texture.width()) {
-        SDL_FRect dst{x + sx, y + sy, static_cast<float>(m_texture.width()), static_cast<float>(m_texture.height())};
-        SDL_RenderTexture(App::APP->getWindow()->getNativeRenderer(), static_cast<SDL_Texture*>(m_texture.get()), nullptr, &dst);
+        const RectF dst{x + sx, y + sy, static_cast<float>(m_texture.width()), static_cast<float>(m_texture.height())};
+        renderer->drawTexture(texture, RectF(0, 0, m_texture.width(), m_texture.height()), dst);
       }
     }
   } else {
-    const SDL_FRect dst{0, 0, static_cast<float>(pixelWidth()), static_cast<float>(pixelHeight())};
-    SDL_RenderTextureTiled(App::APP->getWindow()->getNativeRenderer(), static_cast<SDL_Texture*>(m_texture.get()), nullptr, 1.f, &dst);
+    const RectF dst{0, 0, static_cast<float>(pixelWidth()), static_cast<float>(pixelHeight())};
+    renderer->drawTextureTiled(texture, RectF(0, 0, m_texture.width(), m_texture.height()), dst);
   }
 
-  SDL_SetRenderTarget(App::APP->getWindow()->getNativeRenderer(), target);
+  renderer->endTarget();
   m_workDone = true;
 }

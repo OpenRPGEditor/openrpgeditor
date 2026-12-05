@@ -2,6 +2,8 @@
 #include "OREMath/Color.hpp"
 #include "OREMath/Rect.hpp"
 
+#include <SDL3/SDL_gpu.h>
+
 #ifndef ImTextureID
 typedef unsigned long long ImTextureID;
 #endif
@@ -63,8 +65,7 @@ private:
   int m_height[2] = {0, 0};
   int m_pendingWidth = 0;
   int m_pendingHeight = 0;
-  int m_oldBlend = 0;
-  void* m_oldTarget{nullptr};
+  SDL_GPUColorTargetBlendState m_oldBlendState{};
   bool m_locked{false};
   bool m_doubleBuffered{true};
   FilterMode m_filterMode{FilterMode::Linear};

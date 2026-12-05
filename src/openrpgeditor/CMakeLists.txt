@@ -17,7 +17,6 @@ add_subdirectory(Math)
 #        ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
 #        ${CMAKE_SOURCE_DIR}/extern/inih
 #        ${CMAKE_SOURCE_DIR}/extern/angelscript/add_on
-#        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot"
 #)
 #target_compile_features(CommonUI PRIVATE cxx_std_23)
 #target_link_libraries(
@@ -590,7 +589,6 @@ target_include_directories(
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
         ${CMAKE_SOURCE_DIR}/extern/inih
         ${CMAKE_SOURCE_DIR}/extern/angelscript/add_on
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot"
         ${libarchive_SOURCE_DIR}/libarchive
         ${treesitter_SOURCE_DIR}/lib/include
         ${treesitter_javascript_SOURCE_DIR}/src
@@ -668,7 +666,6 @@ target_include_directories(
         ${CMAKE_SOURCE_DIR}/extern/inih
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
         ${CMAKE_SOURCE_DIR}/extern/angelscript/add_on
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot"
         ${treesitter_SOURCE_DIR}/lib/include
         ${treesitter_javascript_SOURCE_DIR}/src
 )

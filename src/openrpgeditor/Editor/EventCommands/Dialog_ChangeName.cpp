@@ -4,6 +4,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -22,8 +23,8 @@ std::tuple<bool, bool> Dialog_ChangeName::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###ChangeName", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
 
-    ImGui::BeginVertical("##change_name_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_name_main_layout", ImGui::GetContentRegionAvail());
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_name_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
         // Actor Button
@@ -42,11 +43,11 @@ std::tuple<bool, bool> Dialog_ChangeName::draw() {
         ImGui::InputText("##name_input", &m_actorName);
       }
       nameGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_name_buttons", {-1, 0});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_name_buttons", {-1, 0});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_name_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->actor = m_actor;
@@ -58,9 +59,7 @@ std::tuple<bool, bool> Dialog_ChangeName::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

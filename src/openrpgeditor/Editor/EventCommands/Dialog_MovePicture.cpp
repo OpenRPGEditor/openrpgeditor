@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -19,8 +20,8 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###MovePicture", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##move_picture_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##move_picture_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox pictureGroupBox(trNOOP("Picture Number"), "##move_picture_picture_group", {-1, 0});
       if (pictureGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -29,12 +30,12 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
         }
       }
       pictureGroupBox.end();
-      ImGui::BeginHorizontal("##move_picture_inner", {-1, 0});
       {
+        ImGui::HBoxLayout pictureInnerLayout("##move_picture_inner", {-1, 0});
         GroupBox positionGroupBox(trNOOP("Position And Scale"), "##move_picture_position_group", {ImGui::GetContentRegionAvail().x * .75f, 0});
         if (positionGroupBox.begin()) {
-          ImGui::BeginVertical("##show_picture_position_layout", {-1, 0});
           {
+            ImGui::VBoxLayout picturePositionLayout("##show_picture_position_layout", {-1, 0});
             GroupBox originGroup(trNOOP("Origin"), "##show_picture_origin", {-1, 0});
             if (originGroup.begin()) {
               ImGui::SetNextItemWidth(-1.f);
@@ -53,11 +54,11 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
             }
             originGroup.end();
             ImGui::RadioButton(trNOOP("Direct designation"), &m_type, 0);
-            ImGui::BeginHorizontal("##show_picture_position_direct_desig_layout", {-1, 0});
             {
+              ImGui::HBoxLayout directDesigLayout("##show_picture_position_direct_desig_layout", {-1, 0});
               ImGui::Dummy({ImGui::GetFrameHeightWithSpacing(), 0});
-              ImGui::BeginHorizontal("##show_picture_position_direct_desig_right_layout", {-1, 0});
               {
+                ImGui::HBoxLayout desigRightLayout("##show_picture_position_direct_desig_right_layout", {-1, 0});
                 ImGui::BeginDisabled(m_type != 0);
                 {
 
@@ -76,15 +77,13 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
                 }
                 ImGui::EndDisabled();
               }
-              ImGui::EndHorizontal();
             }
-            ImGui::EndHorizontal();
             ImGui::RadioButton(trNOOP("Designation with variables"), &m_type, 1);
-            ImGui::BeginHorizontal("##show_picture_position_var_desig_layout", {-1, 0});
             {
+              ImGui::HBoxLayout varDesigLayout("##show_picture_position_var_desig_layout", {-1, 0});
               ImGui::Dummy({ImGui::GetFrameHeightWithSpacing(), 0});
-              ImGui::BeginHorizontal("##show_picture_position_var_desig_right_layout", {-1, 0});
               {
+                ImGui::HBoxLayout desigRightLayout("##show_picture_position_var_desig_right_layout", {-1, 0});
                 ImGui::BeginDisabled(m_type != 1);
                 {
 
@@ -111,15 +110,12 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
                 }
                 ImGui::EndDisabled();
               }
-              ImGui::EndHorizontal();
             }
-            ImGui::EndHorizontal();
           }
-          ImGui::EndVertical();
         }
         positionGroupBox.end();
-        ImGui::BeginVertical("##move_picture_inner_inner", {-1, 0});
         {
+          ImGui::VBoxLayout innerInnerLayout("##move_picture_inner_inner", {-1, 0});
           GroupBox scaleGroupBox(trNOOP("Scale"), "##move_picture_scale_group", {-1, 0});
           if (scaleGroupBox.begin()) {
             GroupBox widthGroupBox(trNOOP("Width"), "##move_picture_scale_width_group", {-1, 0});
@@ -170,13 +166,11 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
           }
           blendGroupBox.end();
         }
-        ImGui::EndVertical();
       }
-      ImGui::EndHorizontal();
       GroupBox durationGroupBox(trNOOP("Duration"), "##move_picture_duration_group", {-1, 0});
       if (durationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##move_picture_duration_layout", {-1, 0});
         {
+          ImGui::HBoxLayout pictureDurationLayout("##move_picture_duration_layout", {-1, 0});
           // We need to calculate the spinbox size based on the text size for the following checkbox, this allows us to dynamically accommodate languages
           const auto checkboxLabel = trNOOP("Wait for Completion");
           const auto width = ImGui::GetContentRegionAvail().x - (ImGui::CalcTextSize(checkboxLabel).x + ImGui::GetFrameHeightWithSpacing() + (ImGui::GetStyle().FramePadding.x * 2));
@@ -191,14 +185,13 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
           ImGui::EndChild();
           ImGui::Checkbox(checkboxLabel, &m_waitForCompletion);
         }
-        ImGui::EndHorizontal();
       }
       durationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##move_picture_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##move_picture_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##move_picture_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->picture = m_number;
@@ -224,9 +217,7 @@ std::tuple<bool, bool> Dialog_MovePicture::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
 
     ImGui::EndPopup();
   }

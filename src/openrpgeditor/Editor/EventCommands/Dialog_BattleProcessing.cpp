@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_BattleProcessing.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <Database/Database.hpp>
 
@@ -17,8 +18,8 @@ std::tuple<bool, bool> Dialog_BattleProcessing::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###BattleProcessing", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##battle_processing_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##battle_processing_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox troopGroupBox(trNOOP("Troop"), "##battle_processing_troop_group_box", {-1, 0});
       if (troopGroupBox.begin()) {
         ImGui::RadioButton(trNOOP("Direct designation"), &m_type, 0);
@@ -46,14 +47,14 @@ std::tuple<bool, bool> Dialog_BattleProcessing::draw() {
         ImGui::RadioButton(trNOOP("Same as Random Encounter"), &m_type, 2);
       }
       troopGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##battle_processing_button_layout", {-1, 0}, 0);
       {
+        ImGui::HBoxLayout buttonLayout("##battle_processing_button_layout", {-1, 0}, 0);
         ImGui::Checkbox(trNOOP("Can Escape"), &m_canEscape);
-        ImGui::Spring();
+        buttonLayout.addStretch();
         ImGui::Checkbox(trNOOP("Can Lose"), &m_canLose);
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##battle_processing_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->type = static_cast<BattleProcessType>(m_type);
@@ -67,9 +68,7 @@ std::tuple<bool, bool> Dialog_BattleProcessing::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

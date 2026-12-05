@@ -6,6 +6,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include "Database/Database.hpp"
 
@@ -26,34 +27,32 @@ std::tuple<bool, bool> Dialog_ChangeGold::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###ChangeGold", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
 
-    ImGui::BeginVertical("##change_gold_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_gold_main_layout", ImGui::GetContentRegionAvail());
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_exp_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_exp_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(0.33f);
+          ImGui::HBoxLayout expOperationLayout("##change_exp_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+          expOperationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Increase"), &m_operation, 0);
-          ImGui::Spring(0.33f);
+          expOperationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Decrease"), &m_operation, 1);
-          ImGui::Spring(0.33f);
+          expOperationLayout.addStretch(0.33f);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
       GroupBox operandGroupBox(trNOOP("Operand"), "##change_exp_operand", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operandGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_exp_operand_horizontal", {-1, -1});
         {
-          ImGui::BeginVertical("##change_exp_operand_radios", {-1, -1});
+          ImGui::HBoxLayout expOperandLayout("##change_exp_operand_horizontal", {-1, -1});
           {
+            ImGui::VBoxLayout operandRadiosLayout("##change_exp_operand_radios", {-1, -1});
             ImGui::RadioButton(trNOOP("Constant"), &m_operandSource, 0);
             ImGui::RadioButton(trNOOP("Variable"), &m_operandSource, 1);
           }
-          ImGui::EndVertical();
-          ImGui::Spring();
-          ImGui::BeginVertical("##change_gold_operand_inputs", {-1, -1});
+          expOperandLayout.addStretch();
           {
+            ImGui::VBoxLayout operandInputsLayout("##change_gold_operand_inputs", {-1, -1});
             ImGui::BeginDisabled(m_operandSource != 0);
             ImGui::SetNextItemWidth(-1);
             ImGui::SpinInt("##change_gold_constant_input", &m_constant, 1, 100, m_operandSource == 0 ? nullptr : "");
@@ -69,16 +68,14 @@ std::tuple<bool, bool> Dialog_ChangeGold::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       operandGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_exp_dialog_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_exp_dialog_buttons", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_exp_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->operation = static_cast<QuantityChangeOp>(m_operation);
@@ -96,9 +93,7 @@ std::tuple<bool, bool> Dialog_ChangeGold::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

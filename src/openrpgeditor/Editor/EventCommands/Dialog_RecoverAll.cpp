@@ -4,6 +4,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -22,21 +23,20 @@ std::tuple<bool, bool> Dialog_RecoverAll::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###RecoverAll", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##recover_all_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##recover_all_main_layout", ImGui::GetContentRegionAvail());
       GroupBox actorGroupBox(trNOOP("Actor"), "##recover_all_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
-        ImGui::BeginHorizontal("##recover_all_actor_layout");
         {
-          ImGui::BeginVertical("##recover_all_actor_source_layout", {-1, -1});
+          ImGui::HBoxLayout actorLayout("##recover_all_actor_layout");
           {
+            ImGui::VBoxLayout actorSourceLayout("##recover_all_actor_source_layout", {-1, -1});
             ImGui::RadioButton(trNOOP("Fixed"), &m_source, 0);
             ImGui::RadioButton(trNOOP("Variable"), &m_source, 1);
           }
-          ImGui::EndVertical();
 
-          ImGui::BeginVertical("##recover_all_source_layout", {-1, -1});
           {
+            ImGui::VBoxLayout sourceLayout("##recover_all_source_layout", {-1, -1});
             // Actor Button
             ImGui::BeginDisabled(m_source != 0);
             ImGui::SetNextItemWidth(-1);
@@ -62,16 +62,14 @@ std::tuple<bool, bool> Dialog_RecoverAll::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       actorGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##recover_all_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##recover_all_buttons", {-1, -1});
+        buttonLayout.addStretch();
 
         if (const auto ret = ImGui::ButtonGroup("##recover_all_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -88,9 +86,7 @@ std::tuple<bool, bool> Dialog_RecoverAll::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

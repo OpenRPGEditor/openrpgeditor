@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -19,8 +20,8 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ShowPicture", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##show_picture_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##show_picture_main_layout", ImGui::GetContentRegionAvail(), 0);
 
       GroupBox pictureGroup(trNOOP("Picture"), "##show_picture_image_group", {-1, 0});
       if (pictureGroup.begin()) {
@@ -43,12 +44,12 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
         imageGroupBox.end();
       }
       pictureGroup.end();
-      ImGui::BeginHorizontal("##show_picture_inner_layout", {-1, 0}, 0);
       {
+        ImGui::HBoxLayout innerLayout("##show_picture_inner_layout", {-1, 0}, 0);
         GroupBox positionGroup(trNOOP("Position"), "##show_picture_position", {ImGui::GetContentRegionAvail().x * .75f, 0});
         if (positionGroup.begin()) {
-          ImGui::BeginVertical("##show_picture_position_layout", {-1, 0});
           {
+            ImGui::VBoxLayout positionLayout("##show_picture_position_layout", {-1, 0});
             GroupBox originGroup(trNOOP("Origin"), "##show_picture_origin", {-1, 0});
             if (originGroup.begin()) {
               ImGui::SetNextItemWidth(-1.f);
@@ -67,11 +68,11 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
             }
             originGroup.end();
             ImGui::RadioButton(trNOOP("Direct designation"), &m_type, 0);
-            ImGui::BeginHorizontal("##show_picture_position_direct_desig_layout", {-1, 0});
             {
+              ImGui::HBoxLayout directDesigLayout("##show_picture_position_direct_desig_layout", {-1, 0});
               ImGui::Dummy({ImGui::GetFrameHeightWithSpacing(), 0});
-              ImGui::BeginHorizontal("##show_picture_position_direct_desig_right_layout", {-1, 0});
               {
+                ImGui::HBoxLayout desigRightLayout("##show_picture_position_direct_desig_right_layout", {-1, 0});
                 ImGui::BeginDisabled(m_type != 0);
                 {
 
@@ -90,15 +91,13 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
                 }
                 ImGui::EndDisabled();
               }
-              ImGui::EndHorizontal();
             }
-            ImGui::EndHorizontal();
             ImGui::RadioButton(trNOOP("Designation with variables"), &m_type, 1);
-            ImGui::BeginHorizontal("##show_picture_position_var_desig_layout", {-1, 0});
             {
+              ImGui::HBoxLayout varDesigLayout("##show_picture_position_var_desig_layout", {-1, 0});
               ImGui::Dummy({ImGui::GetFrameHeightWithSpacing(), 0});
-              ImGui::BeginHorizontal("##show_picture_position_var_desig_right_layout", {-1, 0});
               {
+                ImGui::HBoxLayout desigRightLayout("##show_picture_position_var_desig_right_layout", {-1, 0});
                 ImGui::BeginDisabled(m_type != 1);
                 {
 
@@ -125,15 +124,12 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
                 }
                 ImGui::EndDisabled();
               }
-              ImGui::EndHorizontal();
             }
-            ImGui::EndHorizontal();
           }
-          ImGui::EndVertical();
         }
         positionGroup.end();
-        ImGui::BeginVertical("##show_picture_inner_inner", {-1, 0});
         {
+          ImGui::VBoxLayout innerInnerLayout("##show_picture_inner_inner", {-1, 0});
           GroupBox scaleGroupBox(trNOOP("Scale"), "##show_picture_scale_group", {-1, 0});
           if (scaleGroupBox.begin()) {
             GroupBox widthGroupBox(trNOOP("Width"), "##show_picture_scale_width_group", {-1, 0});
@@ -184,15 +180,13 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
           }
           blendGroupBox.end();
         }
-        ImGui::EndVertical();
       }
-      ImGui::EndHorizontal();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_picture_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##show_picture_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##show_picture_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->number = m_number;
@@ -217,9 +211,7 @@ std::tuple<bool, bool> Dialog_ShowPicture::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

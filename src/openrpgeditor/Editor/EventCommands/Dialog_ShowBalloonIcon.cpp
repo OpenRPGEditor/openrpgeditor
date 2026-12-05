@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -16,8 +17,8 @@ std::tuple<bool, bool> Dialog_ShowBalloonIcon::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ShowBalloonIcon", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##show_balloon_icon_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##show_balloon_icon_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox characterGroupBox(trNOOP("Character"), "##show_balloon_icon_character_group_box", {-1, 0});
       if (characterGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -58,12 +59,12 @@ std::tuple<bool, bool> Dialog_ShowBalloonIcon::draw() {
       }
       balloonGroupBox.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_balloon_icon_button_layout", {-1, 0}, 0);
       {
+        ImGui::HBoxLayout buttonLayout("##show_balloon_icon_button_layout", {-1, 0}, 0);
         ImGui::Checkbox(trNOOP("Wait for Completion"), &m_waitCompletion);
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##show_balloon_icon_button_layout", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->id = m_character;
@@ -76,9 +77,7 @@ std::tuple<bool, bool> Dialog_ShowBalloonIcon::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

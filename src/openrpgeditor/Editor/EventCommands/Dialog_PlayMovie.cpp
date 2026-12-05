@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_PlayMovie.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include <tuple>
 
@@ -17,10 +18,10 @@ std::tuple<bool, bool> Dialog_PlayMovie::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###PlayMovie", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
 
-    ImGui::BeginVertical("##play_move_main_layout", ImGui::GetContentRegionAvail());
     {
-      ImGui::BeginVertical("##play_move_file_list_layout", {-1, 0});
+      ImGui::VBoxLayout mainLayout("##play_move_main_layout", ImGui::GetContentRegionAvail());
       {
+        ImGui::VBoxLayout fileListLayout("##play_move_file_list_layout", {-1, 0});
         if (ImGui::BeginTable("##movie_contents", 1, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
                               ImVec2{-1, ImGui::GetTextLineHeightWithSpacing() * 16})) {
 
@@ -88,12 +89,11 @@ std::tuple<bool, bool> Dialog_PlayMovie::draw() {
           ImGui::EndTable();
         }
       }
-      ImGui::EndVertical();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##play_movie_buttons_layout", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##play_movie_buttons_layout", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##play_movie_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->name = m_movie;
@@ -104,9 +104,7 @@ std::tuple<bool, bool> Dialog_PlayMovie::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

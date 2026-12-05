@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -17,10 +18,10 @@ std::tuple<bool, bool> Dialog_ScrollMap::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ScrollMap", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
-    ImGui::BeginVertical("##scroll_map_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      ImGui::BeginHorizontal("##scroll_map_inner_layout", {-1, 0}, 0);
+      ImGui::VBoxLayout mainLayout("##scroll_map_main_layout", ImGui::GetContentRegionAvail(), 0);
       {
+        ImGui::HBoxLayout innerLayout("##scroll_map_inner_layout", {-1, 0}, 0);
         GroupBox directionGroup(trNOOP("Direction"), "##scroll_map_direction_group", {ImGui::GetContentRegionAvail().x * .33f, 0.f});
         if (directionGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
@@ -68,12 +69,11 @@ std::tuple<bool, bool> Dialog_ScrollMap::draw() {
         }
         speedGroup.end();
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##scroll_map_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##scroll_map_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##scroll_map_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->direction = static_cast<Direction>(m_direction);
@@ -87,9 +87,7 @@ std::tuple<bool, bool> Dialog_ScrollMap::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

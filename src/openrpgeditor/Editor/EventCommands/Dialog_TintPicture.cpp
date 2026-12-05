@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,8 +19,8 @@ std::tuple<bool, bool> Dialog_TintPicture::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###TintPicture", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##tint_picture_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##tint_picture_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox pictureGroupBox(trNOOP("Picture"), "##tint_picture_picture_group", {-1, 0});
       if (pictureGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -35,8 +36,8 @@ std::tuple<bool, bool> Dialog_TintPicture::draw() {
       colorToneGroupBox.end();
       GroupBox durationGroupBox(trNOOP("Duration"), "##tint_picture_duration_group", {-1, 0});
       if (durationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##move_picture_duration_layout", {-1, 0});
         {
+          ImGui::HBoxLayout pictureDurationLayout("##move_picture_duration_layout", {-1, 0});
           // We need to calculate the spinbox size based on the text size for the following checkbox, this allows us to dynamically accommodate languages
           const auto checkboxLabel = trNOOP("Wait for Completion");
           const auto width = ImGui::GetContentRegionAvail().x - (ImGui::CalcTextSize(checkboxLabel).x + ImGui::GetFrameHeightWithSpacing() + (ImGui::GetStyle().FramePadding.x * 2));
@@ -51,14 +52,13 @@ std::tuple<bool, bool> Dialog_TintPicture::draw() {
           ImGui::EndChild();
           ImGui::Checkbox(checkboxLabel, &m_waitForCompletion);
         }
-        ImGui::EndHorizontal();
       }
       durationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##tint_picture_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##tint_picture_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##tint_picture_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_command->color.r = m_colorPicker.r();
           m_command->color.g = m_colorPicker.g();
@@ -73,9 +73,7 @@ std::tuple<bool, bool> Dialog_TintPicture::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

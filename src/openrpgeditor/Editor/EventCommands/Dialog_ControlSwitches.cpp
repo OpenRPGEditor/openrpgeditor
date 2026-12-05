@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,20 +19,19 @@ std::tuple<bool, bool> Dialog_ControlSwitches::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ControlSwitches", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##control_switches_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##control_switches_main_layout", ImGui::GetContentRegionAvail());
       GroupBox switchGroup(trNOOP("Switch"), "##control_switches_switch_group", {-1, 0});
       if (switchGroup.begin()) {
-        ImGui::BeginHorizontal("##control_switches_switch_group_layout", {-1, 0}, 0);
         {
-          ImGui::BeginVertical("##control_switches_switch_group_layout_left");
+          ImGui::HBoxLayout switchLayout("##control_switches_switch_group_layout", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout switchLeftLayout("##control_switches_switch_group_layout_left");
             ImGui::RadioButton(trNOOP("Single"), &m_operation, 0);
             ImGui::RadioButton(trNOOP("Range"), &m_operation, 1);
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##control_switches_switch_group_layout_right");
           {
+            ImGui::VBoxLayout switchRightLayout("##control_switches_switch_group_layout_right");
             ImGui::BeginDisabled(m_operation != 0);
             {
               if (ImGui::EllipsesButton(m_operation != 0 ? "##control_switches_switch_empty" : (m_start == 0 ? "" : Database::instance()->switchNameAndId(m_start)).c_str(), ImVec2{-1, 0})) {
@@ -61,29 +61,26 @@ std::tuple<bool, bool> Dialog_ControlSwitches::draw() {
             }
             ImGui::EndChild();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       switchGroup.end();
       GroupBox operationGroup(trNOOP("Operation"), "##control_switches_operation_group", {-1, 0});
       if (operationGroup.begin()) {
-        ImGui::BeginHorizontal("##control_switches_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1}, 0);
         {
-          ImGui::Spring(0.33);
+          ImGui::HBoxLayout operationLayout("##control_switches_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1}, 0);
+          operationLayout.addStretch(0.33);
           ImGui::RadioButton(trNOOP("ON"), &m_isDisabled, 0);
-          ImGui::Spring(0.33);
+          operationLayout.addStretch(0.33);
           ImGui::RadioButton(trNOOP("OFF"), &m_isDisabled, 1);
-          ImGui::Spring(0.33);
+          operationLayout.addStretch(0.33);
         }
-        ImGui::EndHorizontal();
       }
       operationGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##control_switches_buttons_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##control_switches_buttons_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##control_switches_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           if (m_operation == 0) {
@@ -100,9 +97,7 @@ std::tuple<bool, bool> Dialog_ControlSwitches::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return std::make_tuple(!m_open, m_confirmed);

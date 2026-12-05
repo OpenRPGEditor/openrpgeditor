@@ -4,6 +4,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -22,8 +23,8 @@ std::tuple<bool, bool> Dialog_ChangePartyMember::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangePartyMember", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_party_member_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_party_member_main_layout", ImGui::GetContentRegionAvail());
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_party_member_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -39,26 +40,25 @@ std::tuple<bool, bool> Dialog_ChangePartyMember::draw() {
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_party_member_operation_group", {-1, 0}, nullptr,
                                  ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_party_member_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(.33f);
+          ImGui::HBoxLayout operationLayout("##change_party_member_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
+          operationLayout.addStretch(.33f);
           ImGui::RadioButton("Add", &m_operation, 0);
-          ImGui::Spring(.33f);
+          operationLayout.addStretch(.33f);
           ImGui::RadioButton("Remove", &m_operation, 1);
-          ImGui::Spring(.33f);
+          operationLayout.addStretch(.33f);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_party_member_buttons", {-1, -1});
       {
+        ImGui::HBoxLayout buttonLayout("##change_party_member_buttons", {-1, -1});
         ImGui::BeginDisabled(m_operation != 0);
         ImGui::Checkbox("Initialize", &m_isInit);
         ImGui::EndDisabled();
 
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_party_member_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->member = m_actor;
@@ -71,9 +71,7 @@ std::tuple<bool, bool> Dialog_ChangePartyMember::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,11 +19,11 @@ std::tuple<bool, bool> Dialog_ShakeScreen::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###ShakeScreen", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("###shake_screen_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      ImGui::BeginHorizontal("##shake_screen_inner_layout");
+      ImGui::VBoxLayout mainLayout("###shake_screen_main_layout", ImGui::GetContentRegionAvail(), 0);
       {
-        GroupBox powerGroup(trNOOP("Power"), "##shake_screen_power", {ImGui::GetContentRegionAvail().x * .50f, 0});
+        ImGui::HBoxLayout screenInnerLayout("##shake_screen_inner_layout");
+        GroupBox powerGroup(trNOOP("Power"), "##shake_screen_power", {screenInnerLayout.addWidget(1.f), 0});
         if (powerGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
           if (ImGui::SliderInt("##shake_screen_power_int", &m_power, 1, 9)) {
@@ -30,7 +31,7 @@ std::tuple<bool, bool> Dialog_ShakeScreen::draw() {
           }
         }
         powerGroup.end();
-        GroupBox speedGroup(trNOOP("Speed"), "##shake_screen_speed", {ImGui::GetContentRegionAvail().x, 0});
+        GroupBox speedGroup(trNOOP("Speed"), "##shake_screen_speed", {screenInnerLayout.addWidget(1.f), 0});
         if (speedGroup.begin()) {
           ImGui::SetNextItemWidth(-1);
           if (ImGui::SliderInt("##shake_screen_speed_int", &m_speed, 1, 9)) {
@@ -39,14 +40,12 @@ std::tuple<bool, bool> Dialog_ShakeScreen::draw() {
         }
         speedGroup.end();
       }
-      ImGui::EndHorizontal();
       GroupBox durationGroupBox(trNOOP("Duration"), "##shake_screen_duration_group", {-1, 0});
       if (durationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##move_picture_duration_layout", {-1, 0});
         {
-          // We need to calculate the spinbox size based on the text size for the following checkbox, this allows us to dynamically accommodate languages
-          const auto checkboxLabel = trNOOP("Wait for Completion");
-          const auto width = ImGui::GetContentRegionAvail().x - (ImGui::CalcTextSize(checkboxLabel).x + ImGui::GetFrameHeightWithSpacing() + (ImGui::GetStyle().FramePadding.x * 2));
+          ImGui::HBoxLayout pictureDurationLayout("##move_picture_duration_layout", {-1, 0});
+          // The spinbox takes whatever the checkbox doesn't need, so it adapts to the label in every language
+          const float width = pictureDurationLayout.addWidget(1.f);
           ImGui::BeginChild("##shake_screen_duration", {0, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
                             ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NavFlattened);
           {
@@ -56,16 +55,15 @@ std::tuple<bool, bool> Dialog_ShakeScreen::draw() {
             }
           }
           ImGui::EndChild();
-          ImGui::Checkbox(checkboxLabel, &m_waitForCompletion);
+          ImGui::Checkbox(trNOOP("Wait for Completion"), &m_waitForCompletion);
         }
-        ImGui::EndHorizontal();
       }
       durationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##shake_screen_button_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##shake_screen_button_layout");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##shake_screen_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->power = m_power;
@@ -79,9 +77,7 @@ std::tuple<bool, bool> Dialog_ShakeScreen::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -19,8 +20,8 @@ std::tuple<bool, bool> Dialog_SetVehicleLocation::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###SetVehicleLocation", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##set_vehicle_location_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##set_vehicle_location_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox vehicleGroupBox(trNOOP("Vehicle"), "##set_vehicle_location_vehicle_group", {-1, 0});
       if (vehicleGroupBox.begin()) {
         ImGui::PushItemWidth(-1);
@@ -57,11 +58,11 @@ std::tuple<bool, bool> Dialog_SetVehicleLocation::draw() {
         ImGui::RadioButton(trNOOP("Designation with variables"), &m_mode, 1);
         ImGui::BeginDisabled(m_mode != 1);
         {
-          ImGui::BeginHorizontal("##set_vehicle_location_location_variables", {-1, 0}, 0);
           {
+            ImGui::HBoxLayout locationVariablesLayout("##set_vehicle_location_location_variables", {-1, 0}, 0);
             ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-            ImGui::BeginVertical("##set_vehicle_location_location_variables_inner", {-1, 0}, 0);
             {
+              ImGui::VBoxLayout variablesInnerLayout("##set_vehicle_location_location_variables_inner", {-1, 0}, 0);
 
               GroupBox idPosGroup("ID", "##set_vehicle_location_location_variables_id", {-1, 0});
               if (idPosGroup.begin()) {
@@ -98,18 +99,16 @@ std::tuple<bool, bool> Dialog_SetVehicleLocation::draw() {
               }
               yPosGroup.end();
             }
-            ImGui::EndVertical();
           }
-          ImGui::EndHorizontal();
         }
         ImGui::EndDisabled();
       }
       locationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##set_vehicle_location_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##set_vehicle_location_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##set_vehicle_location_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->vehicle = static_cast<VehicleType>(m_vehicle);
@@ -131,9 +130,7 @@ std::tuple<bool, bool> Dialog_SetVehicleLocation::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

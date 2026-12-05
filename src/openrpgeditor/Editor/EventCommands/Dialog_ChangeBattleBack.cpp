@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -25,29 +26,28 @@ std::tuple<bool, bool> Dialog_ChangeBattleBack::draw() {
       }
     }
 
-    ImGui::BeginVertical("##change_battleback_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_battleback_main_layout", ImGui::GetContentRegionAvail());
       GroupBox operationGroupBox(trNOOP("Battle Background"), "##change_battleback_layout", {-1, 0}, nullptr,
                                  ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_battleback_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(.5);
+          ImGui::HBoxLayout rowLayout("##change_battleback_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+          rowLayout.addStretch(.5);
           ImGui::PushID("#battleback_image_selection");
           if (ImGui::EllipsesButton(m_image_2.empty() ? m_image.c_str() : (m_image + " & " + m_image_2).c_str(), ImVec2{-1, 0})) {
             m_imagePicker->setOpen(true);
           }
           ImGui::PopID();
-          ImGui::Spring(.5);
+          rowLayout.addStretch(.5);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_battleback_dialog_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_battleback_dialog_buttons", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_battleback_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           command->battleBack1Name = m_image;
@@ -59,9 +59,7 @@ std::tuple<bool, bool> Dialog_ChangeBattleBack::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

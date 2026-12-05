@@ -4,6 +4,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -20,8 +21,8 @@ std::tuple<bool, bool> Dialog_ChangeProfile::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangeProfile", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_profile_main_layout");
     {
+      ImGui::VBoxLayout mainLayout("##change_profile_main_layout");
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_profile_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
         ImGui::PushID("##change_profile_selection_actor");
@@ -37,11 +38,11 @@ std::tuple<bool, bool> Dialog_ChangeProfile::draw() {
         ImGui::InputTextMultiline("##profile_input", &m_profile, ImVec2{-1, ImGui::GetTextLineHeightWithSpacing() * 2}, ImGuiInputTextFlags_CallbackEdit, multilineTextCallback);
       }
       profileGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##change_profile_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_profile_buttons", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_profile_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->actor = m_actor;
@@ -53,9 +54,7 @@ std::tuple<bool, bool> Dialog_ChangeProfile::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

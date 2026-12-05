@@ -4,6 +4,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <tuple>
@@ -28,8 +29,8 @@ std::tuple<bool, bool> Dialog_EnemyTransform::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###EnemyAppear", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##enemy_transform_main_layout");
     {
+      ImGui::VBoxLayout mainLayout("##enemy_transform_main_layout");
       GroupBox memberGroupBox(trNOOP("Enemy"), "##enemy_transform_member_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (memberGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -66,11 +67,11 @@ std::tuple<bool, bool> Dialog_EnemyTransform::draw() {
       }
       enemyGroupBox.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##enemy_transform_buttons_layout", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##enemy_transform_buttons_layout", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##enemy_transform_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->troopMember = m_troopMemberSelection;
@@ -82,9 +83,7 @@ std::tuple<bool, bool> Dialog_EnemyTransform::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

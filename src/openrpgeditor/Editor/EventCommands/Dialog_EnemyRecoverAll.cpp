@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -17,8 +18,8 @@ std::tuple<bool, bool> Dialog_EnemyRecoverAll::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###EnemyRecoverAll", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##enemy_recover_all_main_layout");
     {
+      ImGui::VBoxLayout mainLayout("##enemy_recover_all_main_layout");
       GroupBox enemyGroupBox(trNOOP("Enemy"), "##enemy_recover_all_enemy_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (enemyGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -43,11 +44,11 @@ std::tuple<bool, bool> Dialog_EnemyRecoverAll::draw() {
         }
       }
       enemyGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##enemy_recover_all_buttons_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##enemy_recover_all_buttons_layout");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##enemy_recover_all_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->troopMember = m_troopMemberSelection;
@@ -58,9 +59,7 @@ std::tuple<bool, bool> Dialog_EnemyRecoverAll::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

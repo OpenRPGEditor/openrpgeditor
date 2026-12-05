@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -17,8 +18,8 @@ std::tuple<bool, bool> Dialog_ShopProcessing::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ShopProcessing", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##shop_processing_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##shop_processing_main_layout", ImGui::GetContentRegionAvail(), 0);
       if (ImGui::IsKeyPressed(ImGuiKey_Delete) && !m_goods.empty() && m_selection >= 0) {
         m_goods.erase(m_goods.begin() + m_selection);
         if (m_selection >= m_goods.size()) {
@@ -82,12 +83,12 @@ std::tuple<bool, bool> Dialog_ShopProcessing::draw() {
         ImGui::TableNextColumn();
         ImGui::EndTable();
       }
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##shop_processing_button_layout", {-1, 0}, 0);
       {
+        ImGui::HBoxLayout buttonLayout("##shop_processing_button_layout", {-1, 0}, 0);
         ImGui::Checkbox(trNOOP("Purchase Only"), &m_purchaseOnly);
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##shop_processing_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           // If we don't have any goods we don't want to create a command, this differs from MV/MZ on purpose so we don't create an invalid shop by accident.
           if (!m_goods.empty()) {
@@ -111,9 +112,7 @@ std::tuple<bool, bool> Dialog_ShopProcessing::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
 
     ImGui::EndPopup();
   }

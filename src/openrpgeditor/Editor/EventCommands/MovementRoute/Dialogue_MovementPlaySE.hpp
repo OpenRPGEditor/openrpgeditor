@@ -7,8 +7,6 @@
 #include "Editor/ResourceManager.hpp"
 #include "Editor/Sound.hpp"
 
-#include <SFML/Audio.hpp>
-
 namespace fs = std::filesystem;
 struct Dialog_MovementPlaySE : IEventDialogController {
   Dialog_MovementPlaySE() = delete;

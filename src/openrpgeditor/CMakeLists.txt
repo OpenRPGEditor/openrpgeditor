@@ -11,8 +11,7 @@ add_subdirectory(Math)
 #target_include_directories(
 #        CommonUI
 #        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-#        ${SFML_SOURCE_DIR}/include/SFML
-#        ${clip_SOURCE_DIR}
+##        ${clip_SOURCE_DIR}
 #        ${athena_SOURCE_DIR}/include
 #        ${cpuid_SOURCE_DIR}
 #        ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
@@ -33,7 +32,7 @@ add_subdirectory(Math)
 #        librpgm
 #        freetype
 #        clip
-#        sfml-audio
+#        SDL3_mixer::SDL3_mixer
 #        oremath
 #        libcurl
 #        cpuid
@@ -561,7 +560,6 @@ add_library(
 target_include_directories(
         orecore
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-        ${SFML_SOURCE_DIR}/include/SFML
         ${clip_SOURCE_DIR}
         ${athena_SOURCE_DIR}/include
         ${cpuid_SOURCE_DIR}
@@ -588,7 +586,7 @@ target_link_libraries(
         librpgm
         freetype
         clip
-        sfml-audio
+        SDL3_mixer::SDL3_mixer
         oremath
         libcurl
         cpuid
@@ -642,7 +640,6 @@ target_include_directories(${NAME} PUBLIC)
 target_include_directories(
         ${NAME}
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-        ${SFML_SOURCE_DIR}/include/SFML
         ${cpuid_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/extern/inih
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
@@ -668,7 +665,7 @@ target_link_libraries(
         librpgmeventcmds
         librpgmmovementroutecmds
         freetype
-        sfml-audio
+        SDL3_mixer::SDL3_mixer
         cpuid
         angelscript
         angelscript_addons

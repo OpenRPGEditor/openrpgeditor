@@ -6,6 +6,7 @@
 #include "Editor/Log.hpp"
 #include "Editor/Resources.hpp"
 #include "Editor/Script/ScriptEngine.hpp"
+#include "Editor/Sound.hpp"
 #include "Editor/Window.hpp"
 #include "misc/freetype/imgui_freetype.h"
 
@@ -65,6 +66,8 @@ Application::Application() {
     APP_ERROR("Error: {}\n", SDL_GetError());
     m_exitStatus = ExitStatus::Failure;
   }
+  // Not having sound isn't a reason not to start
+  AudioDevice::initialize();
 
   const char* conf_path = SDL_GetPrefPath(COMPANY_NAMESPACE, APP_NAME);
   m_userConfigPath = std::string{conf_path};
@@ -106,6 +109,7 @@ Application::~Application() {
   m_mainWindow.reset();
   m_window.reset();
   m_renderer.reset();
+  AudioDevice::shutdown();
   SDL_Quit();
 }
 

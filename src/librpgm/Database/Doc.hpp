@@ -25,15 +25,15 @@ public:
   [[nodiscard]] const std::vector<std::string>& names() const;
   void setNames(const std::vector<std::string>& str);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Doc*, std::vector<std::string>)>& textsModified();
   rpgmutils::signal<void(Doc*, const std::vector<std::string>&)>& namesModified();
 
   static Doc load(std::string_view path);
   bool serialize(std::string_view path);
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   std::vector<std::string> m_names; // Names of categories

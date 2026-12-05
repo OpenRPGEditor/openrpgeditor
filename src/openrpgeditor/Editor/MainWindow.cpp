@@ -488,6 +488,9 @@ void MainWindow::drawShutdownSplash(const bool shuttingDown) {
   ImGui::PopStyleColor();
 }
 void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
+  if (m_titleNeedsUpdate && m_database && m_database->system) {
+    updateTitle();
+  }
 
   ImGuiViewport* viewport = ImGui::GetMainViewport();
   ImGui::SetNextWindowPos(viewport->Pos + ImVec2(0, m_menuBarHeight + m_toolbarSize));
@@ -1214,9 +1217,16 @@ void MainWindow::onDatabaseReady() {
 }
 
 void MainWindow::onDatabaseModified() {
+  // This fires for every edit, so the title is only worked out once per frame in draw()
+  m_titleNeedsUpdate = true;
+}
+
+void MainWindow::updateTitle() {
+  m_titleNeedsUpdate = false;
   const auto gameTitle =
       Database::instance()->system->gameTitle().empty() ? std::filesystem::path(m_database->projectFilePath).filename().replace_extension().generic_string() : m_database->system->gameTitle();
-  const auto title = std::format("{} - [{}*]", kApplicationTitle, gameTitle);
+  // Saving and editing objects outside the database fire too, so the title follows what's actually unsaved
+  const auto title = std::format("{} - [{}{}]", kApplicationTitle, gameTitle, m_database->isModified() ? "*" : "");
   if (title != App::APP->getWindow()->getTitle()) {
     App::APP->getWindow()->setTitle(title);
   }

@@ -44,10 +44,6 @@ public:
 
   void rebuildOrdering();
 
-  bool isModified() const override {
-    return std::ranges::any_of(m_mapinfos, [](const auto& item) { return item && item->isModified(); });
-  }
-
   void closeAllUnmodified() {
     for (auto& info : m_mapinfos) {
       if (!info) {
@@ -72,6 +68,9 @@ public:
   
   MapInfo* createMap(int id, const int width, const int height, const int parent);
   bool deleteMap(int id);
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<std::optional<MapInfo>> m_mapinfos;

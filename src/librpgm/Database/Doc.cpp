@@ -57,17 +57,15 @@ void Doc::setNames(const std::vector<std::string>& names) {
   setModified();
 }
 
-void Doc::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(texts);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(names);
-}
-void Doc::acceptChanges() {
-  IModifiable::acceptChanges();
-  MODIFIABLE_ACCEPT_VALUE(texts);
+void Doc::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(names);
+  MODIFIABLE_ACCEPT_VALUE(texts);
 }
-nlohmann::ordered_json Doc::serializeOldValues() const { return {MODIFIABLE_SERIALIZE_VALUE(texts), MODIFIABLE_SERIALIZE_VALUE(names)}; }
+
+void Doc::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(names);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(texts);
+}
 
 rpgmutils::signal<void(Doc*, std::vector<std::string>)>& Doc::textsModified() {
   if (!m_textsModified) {

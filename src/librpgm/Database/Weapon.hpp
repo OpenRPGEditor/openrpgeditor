@@ -4,7 +4,7 @@
 #include "Database/Trait.hpp"
 #include <nlohmann/json.hpp>
 
-class Weapon final : IModifiable {
+class Weapon final : public IModifiable {
   friend class WeaponsSerializer;
   friend void to_json(nlohmann::ordered_json& j, const Weapon& w);
   friend void from_json(const nlohmann::ordered_json& j, Weapon& w);
@@ -50,10 +50,6 @@ public:
   [[nodiscard]] int wtypeId() const;
   void setWtypeId(int wtypeId);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Weapon*, int)>& idModified();
   rpgmutils::signal<void(Weapon*, int)>& animationIdModified();
   rpgmutils::signal<void(Weapon*, const std::string&)>& descriptionModified();
@@ -69,9 +65,10 @@ public:
   [[nodiscard]] bool isValid() const { return m_isValid; }
   void setValid(const bool isValid) { m_isValid = isValid; }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_traits, [](const Trait& trait) { return trait.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

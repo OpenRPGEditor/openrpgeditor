@@ -86,29 +86,18 @@ void Effect::setValue2(const int value2) {
   setModified();
 }
 
-void Effect::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value2);
-}
-
-void Effect::acceptChanges() {
-  IModifiable::acceptChanges();
+void Effect::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(code);
   MODIFIABLE_ACCEPT_VALUE(dataId);
   MODIFIABLE_ACCEPT_VALUE(value1);
   MODIFIABLE_ACCEPT_VALUE(value2);
 }
 
-nlohmann::ordered_json Effect::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(code),
-      MODIFIABLE_SERIALIZE_VALUE(dataId),
-      MODIFIABLE_SERIALIZE_VALUE(value1),
-      MODIFIABLE_SERIALIZE_VALUE(value2),
-  };
+void Effect::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value2);
 }
 
 rpgmutils::signal<void(Effect*, EffectCode)>& Effect::codeModified() {

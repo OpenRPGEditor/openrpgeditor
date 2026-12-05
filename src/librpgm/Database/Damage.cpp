@@ -107,17 +107,7 @@ void Damage::setVariance(const int variance) {
   setModified();
 }
 
-void Damage::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(critical);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(elementId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(formula);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variance);
-}
-
-void Damage::acceptChanges() {
-  IModifiable::acceptChanges();
+void Damage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(critical);
   MODIFIABLE_ACCEPT_VALUE(elementId);
   MODIFIABLE_ACCEPT_VALUE(formula);
@@ -125,10 +115,12 @@ void Damage::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(variance);
 }
 
-nlohmann::ordered_json Damage::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(critical), MODIFIABLE_SERIALIZE_VALUE(elementId), MODIFIABLE_SERIALIZE_VALUE(formula), MODIFIABLE_SERIALIZE_VALUE(type), MODIFIABLE_SERIALIZE_VALUE(variance),
-  };
+void Damage::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(critical);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(elementId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(formula);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variance);
 }
 
 rpgmutils::signal<void(Damage*, bool)>& Damage::criticalModified() {

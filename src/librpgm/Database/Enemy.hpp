@@ -38,15 +38,15 @@ public:
     int skillId() const;
     void setSkillId(int skillId);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(Action*, float)>& conditionParam1Modified();
     rpgmutils::signal<void(Action*, float)>& conditionParam2Modified();
     rpgmutils::signal<void(Action*, ActionCondition)>& conditionTypeModified();
     rpgmutils::signal<void(Action*, int)>& ratingModified();
     rpgmutils::signal<void(Action*, int)>& skillIdModified();
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     float m_conditionParam1{};
@@ -88,13 +88,13 @@ public:
     int kind() const;
     void setKind(int kind);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(DropItem*, int)>& dataIdModified();
     rpgmutils::signal<void(DropItem*, int)>& denominatorModified();
     rpgmutils::signal<void(DropItem*, int)>& kindModified();
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_dataId;
@@ -155,12 +155,6 @@ public:
   bool isValid() const;
   void setIsValid(bool isValid);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override;
-
   rpgmutils::signal<void(Enemy*, int)>& idModified();
   rpgmutils::signal<void(Enemy*, const std::vector<Action>&)>& actionsModified();
   rpgmutils::signal<void(Enemy*, int)>& battlerHueModified();
@@ -173,6 +167,11 @@ public:
   rpgmutils::signal<void(Enemy*, const std::string&)>& noteModified();
   rpgmutils::signal<void(Enemy*, const std::array<int, 8>&)>& paramsModified();
   rpgmutils::signal<void(Enemy*, int, int)>& paramModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

@@ -160,6 +160,7 @@ public:
 private:
   void onDatabaseReady();
   void onDatabaseModified();
+  void updateTitle();
 
   void drawMenu();
   void drawToolbar();
@@ -201,6 +202,7 @@ private:
   bool m_showTileDebug{false};
 
   float m_menuBarHeight{};
+  bool m_titleNeedsUpdate{false};
   float m_toolbarButtonSize{};
   float m_toolbarSize = 32;
   static MainWindow* m_instance;

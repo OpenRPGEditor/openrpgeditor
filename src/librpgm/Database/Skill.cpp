@@ -201,7 +201,7 @@ void Skill::setId(const int id) {
   if (!signalsDisabled()) {
   emit_signal(idModified(), this, id);
   }
-  setModified(true);
+  setModified();
 }
 
 [[nodiscard]] int Skill::animationId() const { return m_animationId; }
@@ -480,33 +480,9 @@ void Skill::setTpGain(int tpGain) {
 [[nodiscard]] bool Skill::isValid() const { return m_isValid; }
 void Skill::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Skill::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animationId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(damage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(effects);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message2);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mpCost);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(occasion);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hitType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(repeats);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId2);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scope);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(speed);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stypeId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(successRate);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpCost);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpGain);
-}
-void Skill::acceptChanges() {
-  IModifiable::acceptChanges();
+void Skill::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_damage, m_effects); }
+
+void Skill::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(animationId);
   MODIFIABLE_ACCEPT_VALUE(damage);
@@ -530,31 +506,30 @@ void Skill::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(tpCost);
   MODIFIABLE_ACCEPT_VALUE(tpGain);
 }
-nlohmann::ordered_json Skill::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),
-      MODIFIABLE_SERIALIZE_VALUE(animationId),
-      MODIFIABLE_SERIALIZE_VALUE(damage),
-      MODIFIABLE_SERIALIZE_VALUE(description),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(effects),
-      MODIFIABLE_SERIALIZE_VALUE(iconIndex),
-      MODIFIABLE_SERIALIZE_VALUE(message1),
-      MODIFIABLE_SERIALIZE_VALUE(message2),
-      MODIFIABLE_SERIALIZE_VALUE(mpCost),
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(occasion),
-      MODIFIABLE_SERIALIZE_VALUE(hitType),
-      MODIFIABLE_SERIALIZE_VALUE(repeats),
-      MODIFIABLE_SERIALIZE_VALUE(requiredWtypeId1),
-      MODIFIABLE_SERIALIZE_VALUE(requiredWtypeId2),
-      MODIFIABLE_SERIALIZE_VALUE(scope),
-      MODIFIABLE_SERIALIZE_VALUE(speed),
-      MODIFIABLE_SERIALIZE_VALUE(stypeId),
-      MODIFIABLE_SERIALIZE_VALUE(successRate),
-      MODIFIABLE_SERIALIZE_VALUE(tpCost),
-      MODIFIABLE_SERIALIZE_VALUE(tpGain),
-  };
+
+void Skill::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animationId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(damage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(effects);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message2);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mpCost);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(occasion);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hitType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(repeats);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId2);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scope);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(speed);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stypeId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(successRate);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpCost);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpGain);
 }
 
 rpgmutils::signal<void(Skill*, int)>& Skill::idModified() {

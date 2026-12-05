@@ -83,14 +83,6 @@ public:
   [[nodiscard]] std::vector<Trait>& traits();
   void setTraits(const std::vector<Trait>& traits);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_traits, [](const Trait& trait) { return trait.isModified(); });
-  }
-
   [[nodiscard]] bool isValid() const { return m_isValid; }
   void setValid(const bool isValid) { m_isValid = isValid; }
 
@@ -117,6 +109,11 @@ public:
   rpgmutils::signal<void(State*, StateRestriction)>& restrictionModified();
   rpgmutils::signal<void(State*, int)>& stepsToRemoveModified();
   rpgmutils::signal<void(State*, const std::vector<Trait>&)>& traitsModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id = 0;

@@ -120,10 +120,6 @@ public:
   const std::string& victory();
   void setVictory(const std::string&);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Messages*, const std::string&)>& actionFailureModified();
   rpgmutils::signal<void(Messages*, const std::string&)>& actorDamageModified();
   rpgmutils::signal<void(Messages*, const std::string&)>& actorDrainModified();
@@ -190,6 +186,10 @@ public:
            m_preemptive == other.m_preemptive && m_saveMessage == other.m_saveMessage && m_seVolume == other.m_seVolume && m_substitute == other.m_substitute && m_surprise == other.m_surprise &&
            m_useItem == other.m_useItem && m_victory == other.m_victory;
   }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   std::string m_actionFailure;

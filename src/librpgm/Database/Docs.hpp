@@ -12,9 +12,8 @@ public:
   static Docs load(const std::filesystem::path& path);
   bool serialize(const std::filesystem::path& path);
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(docs, [](const Doc& t) { return t.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 };
 void to_json(nlohmann::ordered_json& j, const Docs& templ);
 void from_json(const nlohmann::ordered_json& j, Docs& templ);

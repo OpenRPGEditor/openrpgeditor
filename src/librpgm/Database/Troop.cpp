@@ -101,27 +101,18 @@ void Troop::Member::setHidden(bool value) {
   setModified();
 }
 
-void Troop::Member::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(x);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(y);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hidden);
-}
-void Troop::Member::acceptChanges() {
-  IModifiable::acceptChanges();
+void Troop::Member::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(enemyId);
   MODIFIABLE_ACCEPT_VALUE(x);
   MODIFIABLE_ACCEPT_VALUE(y);
   MODIFIABLE_ACCEPT_VALUE(hidden);
 }
-nlohmann::ordered_json Troop::Member::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(enemyId),
-      MODIFIABLE_SERIALIZE_VALUE(x),
-      MODIFIABLE_SERIALIZE_VALUE(y),
-      MODIFIABLE_SERIALIZE_VALUE(hidden),
-  };
+
+void Troop::Member::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(x);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(y);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hidden);
 }
 
 rpgmutils::signal<void(Troop::Member*, int)>& Troop::Member::enemyIdModified() {
@@ -416,23 +407,7 @@ void Troop::Conditions::setTurnValid(const bool value) {
   setModified();
 }
 
-void Troop::Conditions::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorHp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyHp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switchId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switchValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnA);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnB);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnEnding);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnValid);
-}
-void Troop::Conditions::acceptChanges() {
-  IModifiable::acceptChanges();
+void Troop::Conditions::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(actorHp);
   MODIFIABLE_ACCEPT_VALUE(actorId);
   MODIFIABLE_ACCEPT_VALUE(actorValid);
@@ -446,12 +421,20 @@ void Troop::Conditions::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(turnEnding);
   MODIFIABLE_ACCEPT_VALUE(turnValid);
 }
-nlohmann::ordered_json Troop::Conditions::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(actorHp), MODIFIABLE_SERIALIZE_VALUE(actorId),    MODIFIABLE_SERIALIZE_VALUE(actorValid), MODIFIABLE_SERIALIZE_VALUE(enemyIndex),
-      MODIFIABLE_SERIALIZE_VALUE(enemyHp), MODIFIABLE_SERIALIZE_VALUE(enemyValid), MODIFIABLE_SERIALIZE_VALUE(switchId),   MODIFIABLE_SERIALIZE_VALUE(switchValid),
-      MODIFIABLE_SERIALIZE_VALUE(turnA),   MODIFIABLE_SERIALIZE_VALUE(turnB),      MODIFIABLE_SERIALIZE_VALUE(turnEnding), MODIFIABLE_SERIALIZE_VALUE(turnValid),
-  };
+
+void Troop::Conditions::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorHp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyHp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switchId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switchValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnA);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnB);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnEnding);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(turnValid);
 }
 
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::actorHpModified() {
@@ -606,33 +589,23 @@ void Troop::Page::setSpan(int value) {
   setModified();
 }
 
-void Troop::Page::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditions);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(span);
-  m_conditions.restoreOriginal();
-  std::ranges::for_each(m_list, [&](const std::shared_ptr<IEventCommand>& command) { command->restoreOriginal(); });
-}
-void Troop::Page::acceptChanges() {
-  IModifiable::acceptChanges();
+void Troop::Page::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_conditions, m_list); }
+
+void Troop::Page::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(conditions);
   MODIFIABLE_ACCEPT_VALUE(list);
   MODIFIABLE_ACCEPT_VALUE(span);
-  m_conditions.acceptChanges();
-  std::ranges::for_each(m_list, [&](const std::shared_ptr<IEventCommand>& command) { command->acceptChanges(); });
 }
 
-nlohmann::ordered_json Troop::Page::serializeOldValues() const {
-  nlohmann::ordered_json j;
-  j["conditions"] = m_oldconditions ? *m_oldconditions : m_conditions;
-  nlohmann::ordered_json list;
-  CommandParser::serialize(list, m_oldlist ? *m_oldlist : m_list, false, true);
-  j["list"] = list;
-  j["span"] = m_oldspan ? *m_oldspan : m_span;
-
-  return j;
+void Troop::Page::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditions);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(span);
 }
+
+bool Troop::Page::hasUntrackedChanges() const { return m_list.is_dirty(); }
+
+void Troop::Page::clearUntrackedChanges() { m_list.clear_dirty(); }
 
 rpgmutils::signal<void(Troop::Page*, const Troop::Conditions&)>& Troop::Page::conditionsModified() {
   if (!m_conditionsModified) {
@@ -774,32 +747,20 @@ void Troop::setPages(const std::vector<Page>& value) {
   setModified();
 }
 
-void Troop::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(members);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pages);
-  std::ranges::for_each(m_members, [&](auto& member) { member.restoreOriginal(); });
-  std::ranges::for_each(m_pages, [&](auto& page) { page.restoreOriginal(); });
-}
-void Troop::acceptChanges() {
-  IModifiable::acceptChanges();
+void Troop::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_members, m_pages); }
+
+void Troop::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(members);
   MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(pages);
-  std::ranges::for_each(m_members, [&](auto& member) { member.acceptChanges(); });
-  std::ranges::for_each(m_pages, [&](auto& page) { page.acceptChanges(); });
 }
 
-nlohmann::ordered_json Troop::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(members),
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(pages),
-  };
+void Troop::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(members);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pages);
 }
 
 rpgmutils::signal<void(Troop*, int)>& Troop::idModified() {

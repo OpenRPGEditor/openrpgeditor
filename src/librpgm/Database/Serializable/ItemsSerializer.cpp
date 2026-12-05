@@ -39,7 +39,7 @@ void ItemsSerializer::deserialize(std::ifstream& is) {
         item.m_id = i;
       }
       ++i;
-      m_data.enableSignals();
     }
+    m_data.enableSignals();
   } catch (...) {}
 }

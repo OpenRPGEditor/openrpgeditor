@@ -82,29 +82,18 @@ void Audio::setVolume(int volume) {
   setModified();
 }
 
-void Audio::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pan);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pitch);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(volume);
-}
-
-void Audio::acceptChanges() {
-  IModifiable::acceptChanges();
+void Audio::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(pan);
   MODIFIABLE_ACCEPT_VALUE(pitch);
   MODIFIABLE_ACCEPT_VALUE(volume);
 }
 
-nlohmann::ordered_json Audio::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE(pan),
-      MODIFIABLE_SERIALIZE_VALUE(pitch),
-      MODIFIABLE_SERIALIZE_VALUE(volume),
-  };
+void Audio::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pan);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pitch);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(volume);
 }
 
 rpgmutils::signal<void(Audio*, std::string_view)>& Audio::nameModified() {

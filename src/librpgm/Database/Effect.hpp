@@ -27,16 +27,16 @@ public:
   int value2() const; //! Never used for object id; secondary value after combobox
   void setValue2(int value2);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Effect*, EffectCode)>& codeModified();
   rpgmutils::signal<void(Effect*, int)>& dataIdModified();
   rpgmutils::signal<void(Effect*, float)>& value1Modified();
   rpgmutils::signal<void(Effect*, int)>& value2Modified();
 
   bool operator==(const Effect& other) const { return m_code == other.m_code && m_dataId == other.m_dataId && m_value1 == other.m_value1 && m_value2 == other.m_value2; }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   EffectCode m_code = EffectCode::Recover_HP;

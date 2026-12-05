@@ -26,13 +26,6 @@ public:
   bool wait() const;
   void setWait(bool wait);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  [[nodiscard]] bool isModified() const override {
-    return IModifiable::isModified() | m_list.is_dirty() | std::ranges::any_of(m_list, [](const auto& cmd) { return cmd && cmd->isModified(); });
-  }
   int addCommand(const std::shared_ptr<IEventCommand>& command, int position);
 
   MovementRoute clone() const { return MovementRoute(*this, 1); }
@@ -42,6 +35,13 @@ public:
   rpgmutils::signal<void(MovementRoute*, bool)>& repeatModified();
   rpgmutils::signal<void(MovementRoute*, bool)>& skippableModified();
   rpgmutils::signal<void(MovementRoute*, bool)>& waitModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
+  [[nodiscard]] bool hasUntrackedChanges() const override;
+  void clearUntrackedChanges() override;
 
 private:
   MovementRoute(const MovementRoute& other, int)

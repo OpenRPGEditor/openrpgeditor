@@ -41,9 +41,8 @@ public:
     setModified();
   }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_animations, [](const auto& anim) { return anim.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<Animation> m_animations;

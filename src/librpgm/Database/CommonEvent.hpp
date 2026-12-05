@@ -40,12 +40,6 @@ public:
     return false;
   }
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_commands, [](const std::shared_ptr<IEventCommand>& command) { return command->isModified(); });
-  }
   rpgmutils::signal<void(CommonEvent*, int)>& idModified();
   rpgmutils::signal<void(CommonEvent*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& commandsModified();
   rpgmutils::signal<void(CommonEvent*, const std::string&)>& nameModified();
@@ -53,6 +47,13 @@ public:
   rpgmutils::signal<void(CommonEvent*, CommonEventTriggerType)>& triggerModified();
 
   CommonEvent clone() const { return CommonEvent(*this, 1); }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
+  [[nodiscard]] bool hasUntrackedChanges() const override;
+  void clearUntrackedChanges() override;
 
 private:
   CommonEvent(const CommonEvent& other, int)

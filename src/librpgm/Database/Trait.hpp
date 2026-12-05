@@ -23,16 +23,16 @@ public:
   [[nodiscard]] double value() const;
   void setValue(double value);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   // Signals
   rpgmutils::signal<void(Trait*, TraitCode)>& codeModified();
   rpgmutils::signal<void(Trait*, int)>& dataIdModified();
   rpgmutils::signal<void(Trait*, double)>& valueModified();
 
   bool operator==(const Trait& trait) const { return m_code == trait.m_code && m_dataId == trait.m_dataId && m_value == trait.m_value; }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   TraitCode m_code = TraitCode::Element_Rate;

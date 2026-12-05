@@ -69,26 +69,16 @@ void Trait::setValue(const double value) {
   setModified();
 }
 
-void Trait::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value);
-}
-
-void Trait::acceptChanges() {
-  IModifiable::acceptChanges();
+void Trait::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(code);
   MODIFIABLE_ACCEPT_VALUE(dataId);
   MODIFIABLE_ACCEPT_VALUE(value);
 }
 
-nlohmann::ordered_json Trait::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(code),
-      MODIFIABLE_SERIALIZE_VALUE(dataId),
-      MODIFIABLE_SERIALIZE_VALUE(value),
-  };
+void Trait::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value);
 }
 
 rpgmutils::signal<void(Trait*, TraitCode)>& Trait::codeModified() {

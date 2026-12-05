@@ -78,26 +78,16 @@ void Battler::setLevel(int level) {
   setModified();
 }
 
-void Battler::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
-}
-
-void Battler::acceptChanges() {
-  IModifiable::acceptChanges();
+void Battler::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(actorId);
   MODIFIABLE_ACCEPT_VALUE(equips);
   MODIFIABLE_ACCEPT_VALUE(level);
 }
 
-nlohmann::ordered_json Battler::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(actorId),
-      MODIFIABLE_SERIALIZE_VALUE(equips),
-      MODIFIABLE_SERIALIZE_VALUE(level),
-  };
+void Battler::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
 }
 
 rpgmutils::signal<void(Battler*, int)>& Battler::actorIdModified() {

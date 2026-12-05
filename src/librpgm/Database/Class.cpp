@@ -51,24 +51,16 @@ void Class::Learning::setSkillId(const int skillId) {
   }
   setModified();
 }
-void Class::Learning::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillId);
-}
-void Class::Learning::acceptChanges() {
-  IModifiable::acceptChanges();
+void Class::Learning::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(level);
   MODIFIABLE_ACCEPT_VALUE(note);
   MODIFIABLE_ACCEPT_VALUE(skillId);
 }
-nlohmann::ordered_json Class::Learning::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(level),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(skillId),
-  };
+
+void Class::Learning::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillId);
 }
 
 rpgmutils::signal<void(Class::Learning*, int)>& Class::Learning::levelModified() {
@@ -260,19 +252,9 @@ void Class::setParams(const std::array<std::array<int, 99>, 8>& params) {
 bool Class::isValid() const { return m_isValid; }
 void Class::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Class::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expParams);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(learnings);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
-}
+void Class::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits, m_learnings); }
 
-void Class::acceptChanges() {
-  IModifiable::acceptChanges();
+void Class::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(expParams);
   MODIFIABLE_ACCEPT_VALUE(traits);
@@ -282,11 +264,14 @@ void Class::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(params);
 }
 
-nlohmann::ordered_json Class::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(expParams), MODIFIABLE_SERIALIZE_VALUE(traits), MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(learnings),
-      MODIFIABLE_SERIALIZE_VALUE(name), MODIFIABLE_SERIALIZE_VALUE(note),      MODIFIABLE_SERIALIZE_VALUE(params),
-  };
+void Class::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expParams);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(learnings);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
 }
 
 rpgmutils::signal<void(Class*, int)>& Class::idModified() {

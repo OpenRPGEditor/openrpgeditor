@@ -10,8 +10,6 @@ Map* MapInfo::map(const bool loadSync) {
           std::make_shared<MapSerializer>(path, id()),
           [this, &loadSync](const std::shared_ptr<ISerializable>& serializer) {
             m_map = std::make_unique<Map>(std::dynamic_pointer_cast<MapSerializer>(serializer)->data().clone());
-            m_map->modified().connect<&MapInfo::onMapModified>(this);
-            m_map->connectAllEvents();
             RPGM_INFO("Map{:03} loaded{}", id(), loadSync ? " (SYNC)" : "");
           },
           loadSync);
@@ -44,15 +42,6 @@ rpgmutils::signal<void(MapInfo*, Map*)>& MapInfo::mapInfoModified() {
   return *m_mapInfoModified;
 }
 
-void MapInfo::onMapModified(IModifiable* map) {
-  const auto mapPtr = dynamic_cast<Map*>(map);
-  if (!mapPtr) {
-    RPGM_ERROR("Unable to cast modifiable to map in MapInfo, how??");
-    return;
-  }
-  emit_signal(mapInfoModified(), this, mapPtr);
-}
-
 void to_json(nlohmann::ordered_json& json, const MapInfo& mapinfo) {
   json = {
       {"id", mapinfo.m_id},           {"expanded", mapinfo.m_expanded}, {"name", mapinfo.m_name}, {"order", mapinfo.m_order}, {"parentId", mapinfo.m_parentId},
@@ -69,3 +58,5 @@ void from_json(const nlohmann::ordered_json& json, MapInfo& mapinfo) {
   mapinfo.m_scrollX = json.value("scrollX", mapinfo.m_scrollX);
   mapinfo.m_scrollY = json.value("scrollY", mapinfo.m_scrollY);
 }
+
+void MapInfo::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_map); }

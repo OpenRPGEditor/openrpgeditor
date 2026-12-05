@@ -34,10 +34,6 @@ public:
   int startY() const;
   void setStartY(int startY);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Vehicle*, const Audio&)>& bgmModified();
   rpgmutils::signal<void(Vehicle*, int)>& characterIndexModified();
   rpgmutils::signal<void(Vehicle*, const std::string&)>& characterNameModified();
@@ -48,6 +44,11 @@ public:
   bool operator==(const Vehicle& v) const {
     return m_bgm == v.m_bgm && m_characterIndex == v.m_characterIndex && m_characterName == v.m_characterName && m_startMapId == v.m_startMapId && m_startX == v.m_startX && m_startY == v.m_startY;
   }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   Audio m_bgm;

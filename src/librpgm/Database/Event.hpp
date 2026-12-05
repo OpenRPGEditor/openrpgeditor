@@ -98,14 +98,6 @@ public:
     return m_editor.get();
   }
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_pages, [](const auto& page) { return page.isModified(); });
-  }
-
   rpgmutils::signal<void(Event*, int)>& idModified();
   rpgmutils::signal<void(Event*, const std::string&)>& nameModified();
   rpgmutils::signal<void(Event*, const std::string&)>& noteModified();
@@ -124,7 +116,10 @@ public:
   std::map<int, bool> isConditionalReference(int targetId, SearchType type) const override;
   void setEventReference(int pageId, int targetId, int newId, SearchType type);
 
-  void connectAllSignals();
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   Event(const Event& other, int)
@@ -164,8 +159,6 @@ private:
   std::optional<rpgmutils::signal<void(Event*, int)>> m_yModified;
   mutable std::shared_ptr<IEventEditor> m_editor;
   mutable std::shared_ptr<IEventRenderer> m_renderer;
-
-  void onPageModified(IModifiable* p);
 };
 
 void to_json(nlohmann::ordered_json& to, const Event& event);

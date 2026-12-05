@@ -30,7 +30,10 @@ using namespace std::string_view_literals;
 struct Database {
   static constexpr auto InvalidDataName = "?"sv;
   Database(std::string_view projectBasePath, std::string_view projectFilePath, std::string_view projectVersion, bool isMZ = false);
-  ~Database() { m_instance = nullptr; }
+  ~Database() {
+    IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
+    m_instance = nullptr;
+  }
   Database(Database&) = delete;
   Database(Database&&) = delete;
   void load();

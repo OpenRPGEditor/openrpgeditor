@@ -61,10 +61,6 @@ public:
   int variableValue() const;
   void setVariableValue(int variableValue);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(EventCondition*, int)>& actorIdModified();
   rpgmutils::signal<void(EventCondition*, bool)>& actorValidModified();
   rpgmutils::signal<void(EventCondition*, int)>& itemIdModified();
@@ -78,6 +74,10 @@ public:
   rpgmutils::signal<void(EventCondition*, int)>& variableIdModified();
   rpgmutils::signal<void(EventCondition*, bool)>& variableValidModified();
   rpgmutils::signal<void(EventCondition*, int)>& variableValueModified();
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_actorId{1};
@@ -151,15 +151,15 @@ public:
   int characterIndex() const;
   void setCharacterIndex(int characterIndex);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(EventImage*, int)>& tileIdModified();
   rpgmutils::signal<void(EventImage*, const std::string&)>& characterNameModified();
   rpgmutils::signal<void(EventImage*, Direction)>& directionModified();
   rpgmutils::signal<void(EventImage*, int)>& patternModified();
   rpgmutils::signal<void(EventImage*, int)>& characterIndexModified();
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_tileId{};
@@ -240,10 +240,6 @@ public:
   std::string_view name() const;
   void setName(std::string_view name);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(EventPage*, EventCondition)>& conditionsModified();
   rpgmutils::signal<void(EventPage*, bool)>& directionFixModified();
   rpgmutils::signal<void(EventPage*, EventImage)>& imageModified();
@@ -259,16 +255,6 @@ public:
   rpgmutils::signal<void(EventPage*, bool)>& walkAnimeModified();
   /* OpenRPGMaker Additions */
   rpgmutils::signal<void(EventPage*, const std::string&)>& nameModified();
-
-  [[nodiscard]] bool isModified() const override {
-    bool modified = IModifiable::isModified();
-    modified |= std::ranges::any_of(m_list, [](const auto& cmd) { return cmd && cmd->isModified(); });
-
-    modified |= m_conditions.isModified();
-    modified |= m_image.isModified();
-    modified |= m_moveRoute.isModified();
-    return modified;
-  }
 
   void clear();
   IPageEditor* editor() const {
@@ -287,7 +273,12 @@ public:
     ;
   }
 
-  void connectAllSignals();
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
+  [[nodiscard]] bool hasUntrackedChanges() const override;
+  void clearUntrackedChanges() override;
 
 private:
   EventPage(const EventPage& other, int)
@@ -358,8 +349,6 @@ private:
   std::optional<rpgmutils::signal<void(EventPage*, const std::string&)>> m_nameModified;
 
   mutable std::shared_ptr<IPageEditor> m_editor;
-
-  void onValueModified(IModifiable* v);
 };
 void to_json(nlohmann::ordered_json& json, const EventPage& eventPage);
 void from_json(const nlohmann::ordered_json& json, EventPage& eventPage);

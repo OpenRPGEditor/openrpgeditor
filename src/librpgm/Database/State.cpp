@@ -491,38 +491,9 @@ void State::setTraits(const std::vector<Trait>& traits) {
   setModified();
 }
 
-void State::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(autoRemovalTiming);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(chanceByDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(minTurns);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(maxTurns);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message2);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message3);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message4);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(motion);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(overlay);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(priority);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(releaseByDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeAtBattleEnd);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeByDamage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeByRestriction);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeByWalking);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(restriction);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stepsToRemove);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+void State::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
 
-  for (auto& trait : m_traits) {
-    trait.restoreOriginal();
-  }
-}
-void State::acceptChanges() {
-  IModifiable::acceptChanges();
+void State::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(autoRemovalTiming);
   MODIFIABLE_ACCEPT_VALUE(chanceByDamage);
@@ -546,39 +517,34 @@ void State::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(restriction);
   MODIFIABLE_ACCEPT_VALUE(stepsToRemove);
   MODIFIABLE_ACCEPT_VALUE(traits);
-
-  for (auto& trait : m_traits) {
-    trait.acceptChanges();
-  }
 }
 
-nlohmann::ordered_json State::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),
-      MODIFIABLE_SERIALIZE_VALUE(autoRemovalTiming),
-      MODIFIABLE_SERIALIZE_VALUE(chanceByDamage),
-      MODIFIABLE_SERIALIZE_VALUE(iconIndex),
-      MODIFIABLE_SERIALIZE_VALUE(minTurns),
-      MODIFIABLE_SERIALIZE_VALUE(maxTurns),
-      MODIFIABLE_SERIALIZE_VALUE(message1),
-      MODIFIABLE_SERIALIZE_VALUE(message2),
-      MODIFIABLE_SERIALIZE_VALUE(message3),
-      MODIFIABLE_SERIALIZE_VALUE(message4),
-      MODIFIABLE_SERIALIZE_VALUE(motion),
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(overlay),
-      MODIFIABLE_SERIALIZE_VALUE(priority),
-      MODIFIABLE_SERIALIZE_VALUE(releaseByDamage),
-      MODIFIABLE_SERIALIZE_VALUE(removeAtBattleEnd),
-      MODIFIABLE_SERIALIZE_VALUE(removeByDamage),
-      MODIFIABLE_SERIALIZE_VALUE(removeByRestriction),
-      MODIFIABLE_SERIALIZE_VALUE(removeByWalking),
-      MODIFIABLE_SERIALIZE_VALUE(restriction),
-      MODIFIABLE_SERIALIZE_VALUE(stepsToRemove),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(traits),
-  };
+void State::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(autoRemovalTiming);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(chanceByDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(minTurns);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(maxTurns);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message2);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message3);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message4);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(motion);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(overlay);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(priority);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(releaseByDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeAtBattleEnd);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeByDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeByRestriction);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(removeByWalking);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(restriction);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stepsToRemove);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
 }
+
 rpgmutils::signal<void(State*, int)>& State::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();

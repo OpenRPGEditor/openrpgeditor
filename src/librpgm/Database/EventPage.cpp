@@ -298,24 +298,7 @@ void EventCondition::setVariableValue(const int variableValue) {
   setModified();
 }
 
-void EventCondition::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchCh);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Valid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Valid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValue);
-}
-void EventCondition::acceptChanges() {
-  IModifiable::acceptChanges();
+void EventCondition::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(actorId);
   MODIFIABLE_ACCEPT_VALUE(actorValid);
   MODIFIABLE_ACCEPT_VALUE(itemId);
@@ -330,12 +313,21 @@ void EventCondition::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(variableValid);
   MODIFIABLE_ACCEPT_VALUE(variableValue);
 }
-nlohmann::ordered_json EventCondition::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(actorId),      MODIFIABLE_SERIALIZE_VALUE(actorValid), MODIFIABLE_SERIALIZE_VALUE(itemId),        MODIFIABLE_SERIALIZE_VALUE(itemValid),
-      MODIFIABLE_SERIALIZE_VALUE(selfSwitchCh), MODIFIABLE_SERIALIZE_VALUE(switch1Id),  MODIFIABLE_SERIALIZE_VALUE(switch1Valid),  MODIFIABLE_SERIALIZE_VALUE(switch2Id),
-      MODIFIABLE_SERIALIZE_VALUE(switch2Valid), MODIFIABLE_SERIALIZE_VALUE(variableId), MODIFIABLE_SERIALIZE_VALUE(variableValid), MODIFIABLE_SERIALIZE_VALUE(variableValue),
-  };
+
+void EventCondition::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchCh);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Valid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Valid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValue);
 }
 
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::actorIdModified() {
@@ -533,27 +525,20 @@ void EventImage::setCharacterIndex(const int characterIndex) {
   setModified();
 }
 
-void EventImage::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tileId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(direction);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pattern);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
-}
-void EventImage::acceptChanges() {
-  IModifiable::acceptChanges();
+void EventImage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(tileId);
   MODIFIABLE_ACCEPT_VALUE(characterName);
   MODIFIABLE_ACCEPT_VALUE(direction);
   MODIFIABLE_ACCEPT_VALUE(pattern);
   MODIFIABLE_ACCEPT_VALUE(characterIndex);
 }
-nlohmann::ordered_json EventImage::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(tileId),  MODIFIABLE_SERIALIZE_VALUE(characterName),  MODIFIABLE_SERIALIZE_VALUE(direction),
-      MODIFIABLE_SERIALIZE_VALUE(pattern), MODIFIABLE_SERIALIZE_VALUE(characterIndex),
-  };
+
+void EventImage::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tileId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(direction);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pattern);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
 }
 
 rpgmutils::signal<void(EventImage*, int)>& EventImage::tileIdModified() {
@@ -916,68 +901,45 @@ void EventPage::setName(std::string_view name) {
   setModified();
 }
 
-void EventPage::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditions);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(directionFix);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(image);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveRoute);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveSpeed);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveFrequency);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(priorityType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stepAnime);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(walkAnime);
-  if (m_oldname) {
-    m_name = m_oldname;
-    m_oldname.reset();
-  }
-  for (const auto& ev : m_list) {
-    ev->restoreOriginal();
-  }
-}
-void EventPage::acceptChanges() {
-  IModifiable::acceptChanges();
+void EventPage::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_conditions, m_image, m_list, m_moveRoute); }
+
+void EventPage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(conditions);
   MODIFIABLE_ACCEPT_VALUE(directionFix);
   MODIFIABLE_ACCEPT_VALUE(image);
   MODIFIABLE_ACCEPT_VALUE(list);
+  MODIFIABLE_ACCEPT_VALUE(moveFrequency);
   MODIFIABLE_ACCEPT_VALUE(moveRoute);
   MODIFIABLE_ACCEPT_VALUE(moveSpeed);
-  MODIFIABLE_ACCEPT_VALUE(moveFrequency);
   MODIFIABLE_ACCEPT_VALUE(moveType);
   MODIFIABLE_ACCEPT_VALUE(priorityType);
   MODIFIABLE_ACCEPT_VALUE(stepAnime);
-  MODIFIABLE_ACCEPT_VALUE(walkAnime);
   MODIFIABLE_ACCEPT_VALUE(through);
+  MODIFIABLE_ACCEPT_VALUE(trigger);
+  MODIFIABLE_ACCEPT_VALUE(walkAnime);
   MODIFIABLE_ACCEPT_VALUE(name);
+}
 
-  for (const auto& ev : m_list) {
-    ev->acceptChanges();
-  }
+void EventPage::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditions);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(directionFix);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(image);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveFrequency);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveRoute);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveSpeed);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(priorityType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stepAnime);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(through);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(trigger);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(walkAnime);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
 }
-nlohmann::ordered_json EventPage::serializeOldValues() const {
-  nlohmann::ordered_json json;
-  json["conditions"] = m_oldconditions ? *m_oldconditions : m_conditions;
-  json["directionFix"] = m_olddirectionFix ? *m_olddirectionFix : m_directionFix;
-  json["image"] = m_oldimage ? *m_oldimage : m_image;
-  CommandParser::serialize(json["list"], m_oldlist ? *m_oldlist : m_list, false, true);
-  json["moveFrequency"] = m_oldmoveFrequency ? *m_oldmoveFrequency : m_moveFrequency;
-  json["moveRoute"] = m_oldmoveRoute ? *m_oldmoveRoute : m_moveRoute;
-  json["moveSpeed"] = m_oldmoveSpeed ? *m_oldmoveSpeed : m_moveSpeed;
-  json["moveType"] = m_oldmoveType ? *m_oldmoveType : m_moveType;
-  json["priorityType"] = m_oldpriorityType ? *m_oldpriorityType : m_priorityType;
-  json["stepAnime"] = m_oldstepAnime ? *m_oldstepAnime : m_stepAnime;
-  json["through"] = m_oldthrough ? *m_oldthrough : m_through;
-  json["trigger"] = m_oldtrigger ? *m_oldtrigger : m_trigger;
-  json["walkAnime"] = m_oldwalkAnime ? *m_oldwalkAnime : m_walkAnime;
-  auto& tmp = m_oldname ? m_oldname : m_name;
-  if (tmp) {
-    json["name"] = *tmp;
-  }
-  return json;
-}
+
+bool EventPage::hasUntrackedChanges() const { return m_list.is_dirty(); }
+
+void EventPage::clearUntrackedChanges() { m_list.clear_dirty(); }
 
 rpgmutils::signal<void(EventPage*, EventCondition)>& EventPage::conditionsModified() {
   if (!m_conditionsModified) {
@@ -1070,23 +1032,6 @@ void EventPage::clear() {
   list.emplace_back(new EventDummy())->setIndent(0);
   setList(list);
 }
-
-void EventPage::connectAllSignals() {
-  return;
-  m_conditions.modified().disconnect<&EventPage::onValueModified>(this);
-  m_conditions.modified().connect<&EventPage::onValueModified>(this);
-  m_image.modified().disconnect<&EventPage::onValueModified>(this);
-  m_image.modified().connect<&EventPage::onValueModified>(this);
-
-  for (const auto& cmd : m_list) {
-    cmd->modified().disconnect<&EventPage::onValueModified>(this);
-    cmd->modified().connect<&EventPage::onValueModified>(this);
-    // TODO: Add this
-    // cmd->connectAllSignals();
-  }
-}
-
-void EventPage::onValueModified(IModifiable* v) { emit_signal(modified(), this); }
 
 void to_json(nlohmann::ordered_json& to, const EventCondition& cond) {
   to = {

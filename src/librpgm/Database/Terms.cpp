@@ -104,29 +104,20 @@ void Terms::setParams(std::vector<std::optional<std::string>>& value) {
   setModified();
 }
 
-void Terms::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(basic);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(messages);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
-  m_messages.restoreOriginal();
-}
-void Terms::acceptChanges() {
-  IModifiable::acceptChanges();
+void Terms::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_messages); }
+
+void Terms::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(basic);
   MODIFIABLE_ACCEPT_VALUE(commands);
   MODIFIABLE_ACCEPT_VALUE(messages);
   MODIFIABLE_ACCEPT_VALUE(params);
-  m_messages.acceptChanges();
 }
-nlohmann::ordered_json Terms::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(basic),
-      MODIFIABLE_SERIALIZE_VALUE(commands),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(messages),
-      MODIFIABLE_SERIALIZE_VALUE(params),
-  };
+
+void Terms::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(basic);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(messages);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
 }
 
 rpgmutils::signal<void(Terms*, const std::vector<std::optional<std::string>>&)>& Terms::basicModified() {

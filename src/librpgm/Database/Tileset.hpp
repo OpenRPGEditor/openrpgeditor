@@ -51,10 +51,6 @@ public:
   [[nodiscard]] const std::string& tilesetName(int idx) const;
   void setTilesetName(int idx, const std::string& name);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Tileset*, int)>& idModified();
   rpgmutils::signal<void(Tileset*, const std::vector<std::optional<int>>&)>& flagsModified();
   rpgmutils::signal<void(Tileset*, Mode)>& modeModified();
@@ -64,6 +60,10 @@ public:
 
   [[nodiscard]] bool isValid() const { return m_isValid; }
   void setValid(const bool isValid) { m_isValid = isValid; }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

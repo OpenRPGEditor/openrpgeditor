@@ -467,26 +467,9 @@ rpgmutils::signal<void(Actor* actor, const std::string& newProfile)>& Actor::pro
   return *m_profileModified;
 }
 
-void Actor::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(classId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(initialLevel);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(maxLevel);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(nickname);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(profile);
-}
-void Actor::acceptChanges() {
-  IModifiable::acceptChanges();
+void Actor::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+
+void Actor::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(battlerName);
   MODIFIABLE_ACCEPT_VALUE(characterIndex);
@@ -504,15 +487,22 @@ void Actor::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(profile);
 }
 
-nlohmann::ordered_json Actor::serializeOldValues() const {
-  const nlohmann::ordered_json j = {
-      MODIFIABLE_SERIALIZE_VALUE(id),           MODIFIABLE_SERIALIZE_VALUE(battlerName), MODIFIABLE_SERIALIZE_VALUE(characterIndex), MODIFIABLE_SERIALIZE_VALUE(characterName),
-      MODIFIABLE_SERIALIZE_VALUE(equips),       MODIFIABLE_SERIALIZE_VALUE(faceIndex),   MODIFIABLE_SERIALIZE_VALUE(faceName),       MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(traits),
-      MODIFIABLE_SERIALIZE_VALUE(initialLevel), MODIFIABLE_SERIALIZE_VALUE(maxLevel),    MODIFIABLE_SERIALIZE_VALUE(name),           MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(profile),
-  };
-
-  return j;
+void Actor::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(classId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(initialLevel);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(maxLevel);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(nickname);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(profile);
 }
 
 void to_json(nlohmann::ordered_json& to, const Actor& actor) {

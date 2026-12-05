@@ -139,17 +139,7 @@ void Template::setParameters(const std::vector<int>& parameters) {
   setModified();
 }
 
-void Template::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parameters);
-}
-void Template::acceptChanges() {
-  IModifiable::acceptChanges();
+void Template::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(note);
@@ -157,11 +147,14 @@ void Template::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(commands);
   MODIFIABLE_ACCEPT_VALUE(parameters);
 }
-nlohmann::ordered_json Template::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(name),     MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(type), MODIFIABLE_SERIALIZE_VALUE(commands), MODIFIABLE_SERIALIZE_VALUE(parameters),
-  };
+
+void Template::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parameters);
 }
 
 rpgmutils::signal<void(Template*, int)>& Template::idModified() {

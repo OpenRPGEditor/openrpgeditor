@@ -33,18 +33,17 @@ public:
   const std::vector<std::optional<std::string>>& params() const;
   void setParams(std::vector<std::optional<std::string>>& value);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override { return IModifiable::isModified() | m_messages.isModified(); }
-
   rpgmutils::signal<void(Terms*, const std::vector<std::optional<std::string>>&)>& basicModified();
   rpgmutils::signal<void(Terms*, const std::vector<std::optional<std::string>>&)>& commandsModified();
   rpgmutils::signal<void(Terms*, const Messages&)>& messagesModified();
   rpgmutils::signal<void(Terms*, const std::vector<std::optional<std::string>>&)>& paramsModified();
 
   bool operator==(const Terms& rhs) const { return m_basic == rhs.m_basic && m_commands == rhs.m_commands && m_params == rhs.m_params && m_messages == rhs.m_messages; }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   std::vector<std::optional<std::string>> m_basic;

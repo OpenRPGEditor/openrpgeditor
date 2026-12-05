@@ -143,32 +143,24 @@ void Vehicle::setStartY(int startY) {
   setModified();
 }
 
-void Vehicle::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgm);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startMapId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startX);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startY);
-  m_bgm.restoreOriginal();
-}
+void Vehicle::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_bgm); }
 
-void Vehicle::acceptChanges() {
-  IModifiable::acceptChanges();
+void Vehicle::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(bgm);
   MODIFIABLE_ACCEPT_VALUE(characterIndex);
   MODIFIABLE_ACCEPT_VALUE(characterName);
   MODIFIABLE_ACCEPT_VALUE(startMapId);
   MODIFIABLE_ACCEPT_VALUE(startX);
   MODIFIABLE_ACCEPT_VALUE(startY);
-  m_bgm.acceptChanges();
 }
-nlohmann::ordered_json Vehicle::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(bgm),  MODIFIABLE_SERIALIZE_VALUE(characterIndex), MODIFIABLE_SERIALIZE_VALUE(characterName),
-      MODIFIABLE_SERIALIZE_VALUE(startMapId), MODIFIABLE_SERIALIZE_VALUE(startX),         MODIFIABLE_SERIALIZE_VALUE(startY),
-  };
+
+void Vehicle::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgm);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startMapId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startX);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startY);
 }
 
 rpgmutils::signal<void(Vehicle*, const Audio&)>& Vehicle::bgmModified() {

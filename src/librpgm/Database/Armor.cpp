@@ -236,8 +236,22 @@ void Armor::setPrice(const int price) {
 [[nodiscard]] bool Armor::isValid() const { return m_isValid; }
 void Armor::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Armor::restoreOriginal() {
-  IModifiable::restoreOriginal();
+void Armor::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+
+void Armor::acceptValues() {
+  MODIFIABLE_ACCEPT_VALUE(id);
+  MODIFIABLE_ACCEPT_VALUE(atypeId);
+  MODIFIABLE_ACCEPT_VALUE(description);
+  MODIFIABLE_ACCEPT_VALUE(etypeId);
+  MODIFIABLE_ACCEPT_VALUE(traits);
+  MODIFIABLE_ACCEPT_VALUE(iconIndex);
+  MODIFIABLE_ACCEPT_VALUE(name);
+  MODIFIABLE_ACCEPT_VALUE(note);
+  MODIFIABLE_ACCEPT_VALUE(params);
+  MODIFIABLE_ACCEPT_VALUE(price);
+}
+
+void Armor::restoreValues() {
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(atypeId);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
@@ -248,26 +262,6 @@ void Armor::restoreOriginal() {
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(price);
-}
-
-void Armor::acceptChanges() {
-  IModifiable::acceptChanges();
-  MODIFIABLE_ACCEPT_VALUE(id);
-  MODIFIABLE_ACCEPT_VALUE(atypeId);
-  MODIFIABLE_ACCEPT_VALUE(description);
-  MODIFIABLE_ACCEPT_VALUE(etypeId);
-  MODIFIABLE_ACCEPT_VALUE(iconIndex);
-  MODIFIABLE_ACCEPT_VALUE(name);
-  MODIFIABLE_ACCEPT_VALUE(note);
-  MODIFIABLE_ACCEPT_VALUE(params);
-  MODIFIABLE_ACCEPT_VALUE(price);
-}
-
-nlohmann::ordered_json Armor::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(atypeId), MODIFIABLE_SERIALIZE_VALUE(description), MODIFIABLE_SERIALIZE_VALUE(etypeId), MODIFIABLE_SERIALIZE_VALUE(iconIndex),
-      MODIFIABLE_SERIALIZE_VALUE(name), MODIFIABLE_SERIALIZE_VALUE(note),    MODIFIABLE_SERIALIZE_VALUE(params),      MODIFIABLE_SERIALIZE_VALUE(price),
-  };
 }
 
 // SIGNALS

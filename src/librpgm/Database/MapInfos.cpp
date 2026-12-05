@@ -130,3 +130,5 @@ void MapInfos::connectSignals() {
 }
 
 void MapInfos::onMapInfoModified(MapInfo* mapInfo, Map* map) { emit_signal(modified(), this); }
+
+void MapInfos::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_mapinfos); }

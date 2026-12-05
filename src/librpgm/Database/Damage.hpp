@@ -31,10 +31,6 @@ public:
   int variance() const;
   void setVariance(int variance);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Damage*, bool)>& criticalModified();
   rpgmutils::signal<void(Damage*, int)>& elementIdModified();
   rpgmutils::signal<void(Damage*, const std::string&)>& formulaModified();
@@ -44,6 +40,10 @@ public:
   bool operator==(const Damage& other) const {
     return m_critical == other.m_critical && m_elementId == other.m_elementId && m_formula == other.m_formula && m_type == other.m_type && m_variance == other.m_variance;
   }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   bool m_critical;

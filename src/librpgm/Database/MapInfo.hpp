@@ -90,8 +90,6 @@ public:
   [[nodiscard]] double scrollY() const { return m_scrollY; }
   void setScrollY(const double scrollY) { m_scrollY = scrollY; }
 
-  nlohmann::ordered_json serializeOldValues() const override { return clone(); }
-
   std::vector<MapInfo*>& children() { return m_children; }
   [[nodiscard]] const std::vector<MapInfo*>& children() const { return m_children; }
 
@@ -105,8 +103,6 @@ public:
 
   MapInfo clone() const { return MapInfo(*this, 1); }
 
-  bool isModified() const override { return IModifiable::isModified() | (m_map ? m_map->isModified() : 0); }
-
   void closeIfNotModified() {
     if (!isModified()) {
       m_map.reset();
@@ -116,6 +112,9 @@ public:
   rpgmutils::signal<void(MapInfo*, Map*)>& mapInfoModified();
   
   void createMap(int width, int height);
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   MapInfo(const MapInfo& other, int)
@@ -143,7 +142,6 @@ private:
   std::unique_ptr<Map> m_map;
 
   std::optional<rpgmutils::signal<void(MapInfo*, Map*)>> m_mapInfoModified;
-  void onMapModified(IModifiable* map);
 };
 void to_json(nlohmann::ordered_json& json, const MapInfo& mapinfo);
 void from_json(const nlohmann::ordered_json& json, MapInfo& mapinfo);

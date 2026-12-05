@@ -71,11 +71,6 @@ public:
   [[nodiscard]] int tpGain() const;
   void setTpGain(int tpGain);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-  bool isModified() const override { return IModifiable::isModified() | m_damage.isModified(); }
-
   rpgmutils::signal<void(Item*, int)>& idModified();
   rpgmutils::signal<void(Item*, int)>& animationIdModified();
   rpgmutils::signal<void(Item*, bool)>& consumableModified();
@@ -97,6 +92,11 @@ public:
 
   [[nodiscard]] bool isValid() const { return m_isValid; }
   void setValid(const bool valid) { m_isValid = valid; }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

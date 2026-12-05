@@ -333,6 +333,14 @@ add_library(
         Editor/EventCommands/Dialog_Wait.cpp
         Editor/EventCommands/Dialog_Wait.hpp
         Editor/EventCommands/EventCommandDialog.hpp
+        Editor/EventCommands/Groups/DurationGroup.cpp
+        Editor/EventCommands/Groups/DurationGroup.hpp
+        Editor/EventCommands/Groups/OperandGroup.cpp
+        Editor/EventCommands/Groups/OperandGroup.hpp
+        Editor/EventCommands/Groups/OperationGroup.cpp
+        Editor/EventCommands/Groups/OperationGroup.hpp
+        Editor/EventCommands/Groups/TargetActorGroup.cpp
+        Editor/EventCommands/Groups/TargetActorGroup.hpp
         Editor/EventCommands/IEventDialogController.hpp
         Editor/EventCommands/MovementRoute/Dialog_MovementChangeBlendMode.cpp
         Editor/EventCommands/MovementRoute/Dialog_MovementChangeBlendMode.hpp

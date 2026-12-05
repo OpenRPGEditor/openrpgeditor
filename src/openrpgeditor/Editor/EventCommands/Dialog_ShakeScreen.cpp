@@ -29,30 +29,12 @@ void Dialog_ShakeScreen::drawContents() {
     }
     speedGroup.end();
   }
-  GroupBox durationGroupBox(trNOOP("Duration"), "##shake_screen_duration_group", {-1, 0});
-  if (durationGroupBox.begin()) {
-    {
-      ImGui::HBoxLayout pictureDurationLayout("##move_picture_duration_layout", {-1, 0});
-      // The spinbox takes whatever the checkbox doesn't need, so it adapts to the label in every language
-      const float width = pictureDurationLayout.addWidget(1.f);
-      ImGui::BeginChild("##shake_screen_duration", {0, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
-                        ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NavFlattened);
-      {
-        ImGui::SetNextItemWidth(width);
-        if (ImGui::SpinInt("##shake_screen_duration", &m_duration, 1, 100, trNOOP("%d frames (1/60 sec)"))) {
-          m_duration = std::clamp(m_duration, 1, 999);
-        }
-      }
-      ImGui::EndChild();
-      ImGui::Checkbox(trNOOP("Wait for Completion"), &m_waitForCompletion);
-    }
-  }
-  durationGroupBox.end();
+  m_durationGroup.draw();
 }
 
 void Dialog_ShakeScreen::save() {
   m_command->power = m_power;
   m_command->speed = m_speed;
-  m_command->duration = m_duration;
-  m_command->waitForCompletion = m_waitForCompletion;
+  m_command->duration = m_durationGroup.duration();
+  m_command->waitForCompletion = m_durationGroup.waitForCompletion();
 }

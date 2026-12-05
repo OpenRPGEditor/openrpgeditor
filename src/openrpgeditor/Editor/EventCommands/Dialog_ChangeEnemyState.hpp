@@ -3,6 +3,7 @@
 #include "Database/States.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
 struct Dialog_ChangeEnemyState : EventCommandDialog<ChangeEnemyStateCommand> {
   Dialog_ChangeEnemyState() = delete;
@@ -10,7 +11,7 @@ struct Dialog_ChangeEnemyState : EventCommandDialog<ChangeEnemyStateCommand> {
   : EventCommandDialog(name, cmd, "ChangeEnemyState", 29, 9)
   , m_troopId(troopId) {
     m_troopMemberSelection = m_command->troopMember;
-    m_troopMemberOp = static_cast<int>(m_command->troopMemberOp);
+    m_operationGroup.setup(static_cast<int>(m_command->troopMemberOp));
     m_state = m_command->state;
   }
 
@@ -20,9 +21,9 @@ protected:
   void save() override;
 
 private:
+  OperationGroup m_operationGroup{trNOOP("Add"), trNOOP("Remove")};
   int m_troopId;
   int m_troopMemberSelection;
-  int m_troopMemberOp; // Party Member Operation
   int m_state;
 
   std::optional<StatePicker> m_statePicker;

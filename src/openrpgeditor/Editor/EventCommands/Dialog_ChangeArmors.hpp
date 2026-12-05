@@ -5,6 +5,8 @@
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperandGroup.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
 struct Armor;
 struct Dialog_ChangeArmors : EventCommandDialog<ChangeArmorsCommand> {
@@ -12,14 +14,9 @@ struct Dialog_ChangeArmors : EventCommandDialog<ChangeArmorsCommand> {
   explicit Dialog_ChangeArmors(const std::string& name, const std::shared_ptr<ChangeArmorsCommand>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "ChangeArmors", 29, 10) {
     m_item = m_command->item;
-    m_operation = static_cast<int>(m_command->operation);
-    m_operandSource = static_cast<int>(m_command->operandSource);
+    m_operationGroup.setup(static_cast<int>(m_command->operation));
+    m_operandGroup.setup(m_command->operandSource, m_command->operand);
     m_includeEquipment = m_command->includeEquipment;
-
-    if (m_command->operandSource == QuantityChangeSource::Variable)
-      m_quantityVar = m_command->operand;
-    else
-      m_quantity = m_command->operand;
   }
 
 protected:
@@ -29,13 +26,10 @@ protected:
   void save() override;
 
 private:
+  OperationGroup m_operationGroup;
+  OperandGroup m_operandGroup;
   int m_item;
-  int m_operation;
-  int m_operandSource;
-  int m_quantity{1};
-  int m_quantityVar{1};
   bool m_includeEquipment{false};
 
   std::optional<ArmorPicker> m_armorPicker;
-  std::optional<VariableSwitchPicker> m_variablePicker;
 };

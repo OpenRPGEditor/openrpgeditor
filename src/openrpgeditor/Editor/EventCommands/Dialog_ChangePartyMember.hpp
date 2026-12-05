@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
 #include "Database/Actor.hpp"
 #include "Database/EventCommands/ChangePartyMember.hpp"
@@ -11,7 +12,7 @@ struct Dialog_ChangePartyMember : EventCommandDialog<ChangePartyMemberCommand> {
   explicit Dialog_ChangePartyMember(const std::string& name, const std::shared_ptr<ChangePartyMemberCommand>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "ChangePartyMember", 29, 7) {
     m_actor = m_command->member;
-    m_operation = static_cast<int>(m_command->operation);
+    m_operationGroup.setup(static_cast<int>(m_command->operation));
     m_isInit = m_command->initialize;
   }
 
@@ -22,8 +23,8 @@ protected:
   void save() override;
 
 private:
+  OperationGroup m_operationGroup{trNOOP("Add"), trNOOP("Remove")};
   int m_actor;
-  int m_operation;
   bool m_isInit;
 
   std::optional<ActorPicker> m_actorPicker;

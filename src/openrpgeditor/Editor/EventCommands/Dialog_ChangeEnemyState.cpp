@@ -36,18 +36,7 @@ void Dialog_ChangeEnemyState::drawContents() {
   }
   enemyGroupBox.end();
 
-  GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_state_operation_group", {-1, 0});
-  if (operationGroupBox.begin()) {
-    {
-      ImGui::HBoxLayout stateOperationLayout("##change_enemy_state_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
-      stateOperationLayout.addStretch(0.33);
-      ImGui::RadioButton(trNOOP("Add"), &m_troopMemberOp, 0);
-      stateOperationLayout.addStretch(0.33);
-      ImGui::RadioButton(trNOOP("Remove"), &m_troopMemberOp, 1);
-      stateOperationLayout.addStretch(0.33);
-    }
-  }
-  operationGroupBox.end();
+  m_operationGroup.draw();
 
   GroupBox stateGroupBox(trNOOP("State"), "##change_enemy_state_state_group", {-1, 0});
   if (stateGroupBox.begin()) {
@@ -65,7 +54,7 @@ void Dialog_ChangeEnemyState::drawContents() {
 
 void Dialog_ChangeEnemyState::save() {
   m_command->troopMember = m_troopMemberSelection;
-  m_command->troopMemberOp = static_cast<PartyMemberOperation>(m_troopMemberOp);
+  m_command->troopMemberOp = static_cast<PartyMemberOperation>(m_operationGroup.operation());
   m_command->state = m_state;
 }
 

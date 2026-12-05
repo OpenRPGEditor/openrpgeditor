@@ -36,68 +36,14 @@ void Dialog_ChangeEnemyTP::drawContents() {
   }
   enemyGroupBox.end();
 
-  GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_tp_operation_group", {-1, 0});
-  if (operationGroupBox.begin()) {
-    {
-      ImGui::HBoxLayout operationLayout("##change_enemy_tp_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
-      operationLayout.addStretch(0.33);
-      ImGui::RadioButton(trNOOP("Increase"), &m_troopMemberOp, 0);
-      operationLayout.addStretch(0.33);
-      ImGui::RadioButton(trNOOP("Decrease"), &m_troopMemberOp, 1);
-      operationLayout.addStretch(0.33);
-    }
-  }
-  operationGroupBox.end();
-  GroupBox operandGroupBox(trNOOP("Operand"), "##change_enemy_tp_operand_group", {-1, 0});
-  if (operandGroupBox.begin()) {
-    {
-      ImGui::HBoxLayout operandLayout("##change_enemy_tp_operand_group_layout", {-1, -1});
-      {
-        ImGui::VBoxLayout operandSourceLayout("##change_enemy_tp_operand_group_source_layout", {-1, -1});
-        ImGui::RadioButton("Constant", &m_quantitySource, 0);
-        ImGui::RadioButton("Variable", &m_quantitySource, 1);
-      }
-      {
-        ImGui::VBoxLayout operandValueLayout("##change_enemy_tp_operand_group_value_layout", {-1, -1});
-        ImGui::BeginDisabled(m_quantitySource != 0);
-        ImGui::SetNextItemWidth(-1);
-        if (ImGui::SpinInt("##change_enemy_tp_constant", &m_quantity, 1, 100, m_quantitySource == 0 ? nullptr : "")) {
-          m_quantity = std::clamp(m_quantity, 1, 9999);
-        }
-        ImGui::EndDisabled();
-
-        ImGui::BeginDisabled(m_quantitySource != 1);
-        ImGui::PushID("##change_enemy_tp_quant_var");
-        if (ImGui::EllipsesButton(m_quantitySource == 1 ? Database::instance()->variableNameAndId(m_quantityVar).c_str() : "", ImVec2{-1, 0})) {
-          m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_quantityVar);
-          m_variablePicker->setOpen(true);
-        }
-        ImGui::PopID();
-        ImGui::EndDisabled();
-      }
-    }
-  }
-  operandGroupBox.end();
+  m_operationGroup.draw();
+  m_operandGroup.draw();
 }
 
 void Dialog_ChangeEnemyTP::save() {
   m_command->troopMember = m_troopMemberSelection;
-  m_command->troopMemberOp = static_cast<QuantityChangeOp>(m_troopMemberOp);
-  m_command->quantitySource = static_cast<QuantityChangeSource>(m_quantitySource);
+  m_command->troopMemberOp = static_cast<QuantityChangeOp>(m_operationGroup.operation());
+  m_command->quantitySource = static_cast<QuantityChangeSource>(m_operandGroup.type());
 
-  if (m_command->quantitySource == QuantityChangeSource::Variable)
-    m_command->quantity = m_quantityVar;
-  else
-    m_command->quantity = m_quantity;
-}
-
-void Dialog_ChangeEnemyTP::drawPickers() {
-  if (m_variablePicker) {
-    if (const auto [closed, confirmed] = m_variablePicker->draw(); closed) {
-      if (confirmed) {
-        m_quantityVar = m_variablePicker->selection();
-      }
-      m_variablePicker.reset();
-    }
-  }
+  m_command->quantity = m_operandGroup.value();
 }

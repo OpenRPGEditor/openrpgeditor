@@ -52,18 +52,7 @@ void Dialog_ControlSwitches::drawContents() {
     }
   }
   switchGroup.end();
-  GroupBox operationGroup(trNOOP("Operation"), "##control_switches_operation_group", {-1, 0});
-  if (operationGroup.begin()) {
-    {
-      ImGui::HBoxLayout operationLayout("##control_switches_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1}, 0);
-      operationLayout.addStretch(0.33);
-      ImGui::RadioButton(trNOOP("ON"), &m_isDisabled, 0);
-      operationLayout.addStretch(0.33);
-      ImGui::RadioButton(trNOOP("OFF"), &m_isDisabled, 1);
-      operationLayout.addStretch(0.33);
-    }
-  }
-  operationGroup.end();
+  m_operationGroup.draw();
 }
 
 void Dialog_ControlSwitches::save() {
@@ -74,7 +63,7 @@ void Dialog_ControlSwitches::save() {
     m_command->start = m_rangeMin;
     m_command->end = m_rangeMax;
   }
-  m_command->turnOff = static_cast<ValueControl>(m_isDisabled);
+  m_command->turnOff = static_cast<ValueControl>(m_operationGroup.operation());
 }
 
 void Dialog_ControlSwitches::drawPickers() {

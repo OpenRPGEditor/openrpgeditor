@@ -24,29 +24,18 @@ void Dialog_ChangePartyMember::drawContents() {
   }
   actorGroupBox.end();
 
-  GroupBox operationGroupBox(trNOOP("Operation"), "##change_party_member_operation_group", {-1, 0});
-  if (operationGroupBox.begin()) {
-    {
-      ImGui::HBoxLayout operationLayout("##change_party_member_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
-      operationLayout.addStretch(.33f);
-      ImGui::RadioButton("Add", &m_operation, 0);
-      operationLayout.addStretch(.33f);
-      ImGui::RadioButton("Remove", &m_operation, 1);
-      operationLayout.addStretch(.33f);
-    }
-  }
-  operationGroupBox.end();
+  m_operationGroup.draw();
 }
 
 void Dialog_ChangePartyMember::drawButtonBoxAddons(ImGui::HBoxLayout& layout) {
-  ImGui::BeginDisabled(m_operation != 0);
+  ImGui::BeginDisabled(m_operationGroup.operation() != 0);
   ImGui::Checkbox("Initialize", &m_isInit);
   ImGui::EndDisabled();
 }
 
 void Dialog_ChangePartyMember::save() {
   m_command->member = m_actor;
-  m_command->operation = static_cast<PartyMemberOperation>(m_operation);
+  m_command->operation = static_cast<PartyMemberOperation>(m_operationGroup.operation());
   m_command->initialize = m_isInit;
 }
 

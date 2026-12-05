@@ -4,12 +4,13 @@
 #include "Database/EventCommands/Wait.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/DurationGroup.hpp"
 
 struct Dialog_Wait : EventCommandDialog<WaitCommand> {
   Dialog_Wait() = delete;
   explicit Dialog_Wait(const std::string& name, const std::shared_ptr<WaitCommand>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "Wait", 29, 5) {
-    m_waitDuration = m_command->duration;
+    m_durationGroup.setup(m_command->duration);
   }
 
 protected:
@@ -17,5 +18,5 @@ protected:
   void save() override;
 
 private:
-  int m_waitDuration;
+  DurationGroup m_durationGroup{false, 999};
 };

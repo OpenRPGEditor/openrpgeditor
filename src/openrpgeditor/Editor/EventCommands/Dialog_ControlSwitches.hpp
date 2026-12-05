@@ -2,6 +2,7 @@
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
 struct Dialog_ControlSwitches : EventCommandDialog<ControlSwitches> {
   Dialog_ControlSwitches() = delete;
@@ -9,7 +10,7 @@ struct Dialog_ControlSwitches : EventCommandDialog<ControlSwitches> {
   : EventCommandDialog(name, cmd, "ControlSwitches", 30, 8, ImGuiWindowFlags_NoResize) {
     m_start = m_command->start;
     m_end = m_command->end;
-    m_isDisabled = static_cast<int>(m_command->turnOff);
+    m_operationGroup.setup(static_cast<int>(m_command->turnOff));
   }
 
 protected:
@@ -18,11 +19,11 @@ protected:
   void save() override;
 
 private:
+  OperationGroup m_operationGroup{trNOOP("ON"), trNOOP("OFF")};
   int m_start;
   int m_end;
   int m_rangeMin{1};
   int m_rangeMax{1};
-  int m_isDisabled;
   int m_operation{0};
 
   std::optional<VariableSwitchPicker> picker;

@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/EventCommands/SetWeatherEffect.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/DurationGroup.hpp"
 
 struct Dialog_SetWeatherEffect : EventCommandDialog<SetWeatherEffectCommand> {
   Dialog_SetWeatherEffect() = delete;
@@ -8,8 +9,7 @@ struct Dialog_SetWeatherEffect : EventCommandDialog<SetWeatherEffectCommand> {
   : EventCommandDialog(name, cmd, "SetWeatherEffect", 50, 8, ImGuiWindowFlags_NoResize) {
     m_effect = static_cast<int>(m_command->effect);
     m_power = m_command->power;
-    m_duration = m_command->duration;
-    m_waitForCompletion = m_command->waitForCompletion;
+    m_durationGroup.setup(m_command->duration, m_command->waitForCompletion);
   }
 
 protected:
@@ -17,8 +17,7 @@ protected:
   void save() override;
 
 private:
+  DurationGroup m_durationGroup;
   int m_effect;
   int m_power;
-  int m_duration;
-  bool m_waitForCompletion;
 };

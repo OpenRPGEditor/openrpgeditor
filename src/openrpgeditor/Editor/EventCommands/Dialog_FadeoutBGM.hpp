@@ -3,12 +3,13 @@
 #include "Database/EventCommands/FadeoutBGM.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/DurationGroup.hpp"
 
 struct Dialog_FadeoutBGM : EventCommandDialog<FadeoutBGM> {
   Dialog_FadeoutBGM() = delete;
   explicit Dialog_FadeoutBGM(const std::string& name, const std::shared_ptr<FadeoutBGM>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "FadeoutBGM", 29, 5) {
-    m_duration = m_command->duration;
+    m_durationGroup.setup(m_command->duration);
   }
 
 protected:
@@ -16,5 +17,5 @@ protected:
   void save() override;
 
 private:
-  int m_duration;
+  DurationGroup m_durationGroup{false, 999, trNOOP("%d seconds")};
 };

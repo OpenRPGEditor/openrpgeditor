@@ -3,6 +3,7 @@
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/DurationGroup.hpp"
 
 struct Dialog_MovePicture : EventCommandDialog<MovePictureCommand> {
   Dialog_MovePicture() = delete;
@@ -17,8 +18,7 @@ struct Dialog_MovePicture : EventCommandDialog<MovePictureCommand> {
     m_zoomY = m_command->height;
     m_opacityValue = m_command->opacity;
     m_blendMode = static_cast<int>(m_command->blendMode);
-    m_duration = m_command->duration;
-    m_waitForCompletion = m_command->waitForCompletion;
+    m_durationGroup.setup(m_command->duration, m_command->waitForCompletion);
   }
 
 protected:
@@ -27,6 +27,7 @@ protected:
   void save() override;
 
 private:
+  DurationGroup m_durationGroup;
   int m_number;
   int m_origin;
   int m_type;
@@ -36,8 +37,6 @@ private:
   int m_zoomY;
   int m_opacityValue;
   int m_blendMode;
-  int m_duration;
-  bool m_waitForCompletion;
 
   bool m_isPickingY{false};
   int m_xConstant{0};

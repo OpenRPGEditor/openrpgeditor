@@ -2,6 +2,7 @@
 #include "Database/EventCommands/ControlSelfSwitch.hpp"
 #include "Database/States.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
 struct Dialog_ControlSelfSwitch : EventCommandDialog<ControlSelfSwitchCommand> {
   Dialog_ControlSelfSwitch() = delete;
@@ -9,7 +10,7 @@ struct Dialog_ControlSelfSwitch : EventCommandDialog<ControlSelfSwitchCommand> {
   : EventCommandDialog(name, cmd, "ControlSelfSwitch", 20, 8) {
     m_command.reset(new ControlSelfSwitchCommand());
     m_selfSw = m_command->selfSw;
-    m_turnOff = static_cast<int>(m_command->turnOff);
+    m_operationGroup.setup(static_cast<int>(m_command->turnOff));
   }
 
 protected:
@@ -17,6 +18,6 @@ protected:
   void save() override;
 
 private:
+  OperationGroup m_operationGroup{trNOOP("ON"), trNOOP("OFF")};
   std::string m_selfSw; // A, B, C, D
-  int m_turnOff;
 };

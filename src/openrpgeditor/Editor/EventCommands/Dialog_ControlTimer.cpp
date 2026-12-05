@@ -9,18 +9,7 @@
 #include <tuple>
 
 void Dialog_ControlTimer::drawContents() {
-  GroupBox operationGroup(trNOOP("Operation"), "##control_timer_operation_group", {-1, 0});
-  if (operationGroup.begin()) {
-    {
-      ImGui::HBoxLayout operationLayout("##control_timer_operation_group_layout", {ImGui::GetContentRegionAvail().x, 0});
-      operationLayout.addStretch(0.5);
-      ImGui::RadioButton(trNOOP("Start"), &m_operation, 0);
-      operationLayout.addStretch(0.33f);
-      ImGui::RadioButton(trNOOP("Stop"), &m_operation, 1);
-      operationLayout.addStretch(0.5);
-    }
-  }
-  operationGroup.end();
+  m_operationGroup.draw();
   layout().addStretch();
   GroupBox timeGroup(trNOOP("Time"), "##control_timer_time_group", {-1, 0});
   if (timeGroup.begin()) {
@@ -38,6 +27,6 @@ void Dialog_ControlTimer::drawContents() {
 }
 
 void Dialog_ControlTimer::save() {
-  m_command->control = static_cast<TimerControl>(m_operation);
+  m_command->control = static_cast<TimerControl>(m_operationGroup.operation());
   m_command->seconds = (m_minute * 60) + m_second;
 }

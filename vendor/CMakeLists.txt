@@ -52,6 +52,20 @@ FetchContent_Declare(
         GIT_TAG release-3.2.4
 )
 
+FetchContent_Declare(
+        SPIRV-Cross
+        GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Cross.git
+        GIT_TAG vulkan-sdk-1.4.363.0
+)
+
+FetchContent_Declare(
+        SDL3_shadercross
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross
+        GIT_TAG main
+        # We provide SPIRV-Cross ourselves and don't use DXC
+        GIT_SUBMODULES ""
+)
+
 #FetchContent_Declare(
 #        SDL3_mixer
 #        GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer
@@ -158,6 +172,18 @@ set(SPDLOG_USE_STD_FORMAT ON)
 set(SPDLOG_BUILD_SHARED OFF)
 set(SPDLOG_ENABLE_PCH ON)
 set(SDLIMAGE_VENDORED OFF)
+set(SDLSHADERCROSS_VENDORED OFF)
+set(SDLSHADERCROSS_DXC OFF)
+set(SDLSHADERCROSS_SHARED OFF)
+set(SDLSHADERCROSS_STATIC ON)
+set(SDLSHADERCROSS_SPIRVCROSS_SHARED OFF)
+set(SDLSHADERCROSS_CLI OFF)
+set(SDLSHADERCROSS_INSTALL OFF)
+set(SPIRV_CROSS_CLI OFF)
+set(SPIRV_CROSS_ENABLE_TESTS OFF)
+set(SPIRV_CROSS_SKIP_INSTALL ON)
+set(SPIRV_CROSS_SHARED OFF)
+set(SPIRV_CROSS_STATIC ON)
 set(LIBLCF_WITH_XML OFF)
 set(JSON_ImplicitConversions OFF)
 set(LIBLCF_WITH_INI OFF)
@@ -166,9 +192,17 @@ if (APPLE)
 endif ()
 # Populate
 
+FetchContent_MakeAvailable(SPIRV-Cross)
+# SDL_shadercross only looks for an installed SPIRV-Cross when this target doesn't exist
+add_library(spirv_cross_c ALIAS spirv-cross-c)
+# SDL_shadercross exports its targets to the build tree, which needs its dependencies exported too
+export(TARGETS spirv-cross-c spirv-cross-core spirv-cross-glsl spirv-cross-hlsl spirv-cross-msl spirv-cross-cpp spirv-cross-reflect
+       NAMESPACE "spirv-cross::" FILE "${CMAKE_BINARY_DIR}/spirv-cross-targets.cmake")
+
 FetchContent_MakeAvailable(
         SDL3
         SDL3_image
+        SDL3_shadercross
         spdlog
         json
         magic_enum
@@ -186,6 +220,9 @@ FetchContent_MakeAvailable(
         treesitter
         treesitter_javascript
 )
+
+# SDL_shadercross returns false from functions returning pointers, which isn't valid in C23
+set_target_properties(SDL3_shadercross-static PROPERTIES C_STANDARD 17)
 
 add_library(tree-sitter-javascript STATIC
         ${treesitter_javascript_SOURCE_DIR}/src/parser.c

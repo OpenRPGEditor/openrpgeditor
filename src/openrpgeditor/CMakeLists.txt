@@ -583,6 +583,7 @@ target_link_libraries(
         # CommonUI
         SDL3::SDL3
         SDL3_image::SDL3_image
+        SDL3_shadercross::SDL3_shadercross
         imgui-setup
         imgui-texteditor-setup
         nlohmann_json::nlohmann_json

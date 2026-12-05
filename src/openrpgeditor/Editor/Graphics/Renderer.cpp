@@ -4,6 +4,7 @@
 #include "Editor/Log.hpp"
 
 #include <SDL3/SDL_assert.h>
+#include <SDL3_shadercross/SDL_shadercross.h>
 
 #include <algorithm>
 #include <cstring>
@@ -35,7 +36,12 @@ Renderer::Renderer(SDL_Window* window)
 #else
   constexpr bool debugMode = false;
 #endif
-  m_device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_METALLIB, debugMode, nullptr);
+  if (!SDL_ShaderCross_Init()) {
+    APP_ERROR("Failed to initialize SDL_shadercross: {}", SDL_GetError());
+    return;
+  }
+
+  m_device = SDL_CreateGPUDevice(SDL_ShaderCross_GetSPIRVShaderFormats(), debugMode, nullptr);
   if (!m_device) {
     APP_ERROR("Failed to create GPU device: {}", SDL_GetError());
     return;
@@ -69,6 +75,7 @@ Renderer::Renderer(SDL_Window* window)
 
 Renderer::~Renderer() {
   if (!m_device) {
+    SDL_ShaderCross_Quit();
     return;
   }
 
@@ -89,58 +96,35 @@ Renderer::~Renderer() {
   SDL_ReleaseGPUShader(m_device, m_fragmentShader);
   SDL_ReleaseWindowFromGPUDevice(m_device, m_window);
   SDL_DestroyGPUDevice(m_device);
+  SDL_ShaderCross_Quit();
 }
 
 SDL_GPUTextureFormat Renderer::swapchainFormat() const { return SDL_GetGPUSwapchainTextureFormat(m_device, m_window); }
 
+SDL_GPUShader* Renderer::createShader(const uint8_t* spirv, const size_t size, const SDL_ShaderCross_ShaderStage stage) {
+  SDL_ShaderCross_GraphicsShaderMetadata* metadata = SDL_ShaderCross_ReflectGraphicsSPIRV(spirv, size, 0);
+  if (!metadata) {
+    APP_ERROR("Failed to reflect shader: {}", SDL_GetError());
+    return nullptr;
+  }
+
+  SDL_ShaderCross_SPIRV_Info info{};
+  info.bytecode = spirv;
+  info.bytecode_size = size;
+  info.entrypoint = "main";
+  info.shader_stage = stage;
+  SDL_GPUShader* shader = SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(m_device, &info, &metadata->resource_info, 0);
+  SDL_free(metadata);
+  if (!shader) {
+    APP_ERROR("Failed to compile shader: {}", SDL_GetError());
+  }
+  return shader;
+}
+
 bool Renderer::createShaders() {
-  SDL_GPUShaderCreateInfo vertexInfo{};
-  vertexInfo.entrypoint = "main";
-  vertexInfo.stage = SDL_GPU_SHADERSTAGE_VERTEX;
-  vertexInfo.num_uniform_buffers = 1;
-
-  SDL_GPUShaderCreateInfo fragmentInfo{};
-  fragmentInfo.entrypoint = "main";
-  fragmentInfo.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-  fragmentInfo.num_samplers = 1;
-
-  const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(m_device);
-  if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
-    vertexInfo.format = fragmentInfo.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    vertexInfo.code = kSpriteVertexSpirv;
-    vertexInfo.code_size = sizeof(kSpriteVertexSpirv);
-    fragmentInfo.code = kSpriteFragmentSpirv;
-    fragmentInfo.code_size = sizeof(kSpriteFragmentSpirv);
-  } else if (formats & SDL_GPU_SHADERFORMAT_DXBC) {
-    vertexInfo.format = fragmentInfo.format = SDL_GPU_SHADERFORMAT_DXBC;
-    vertexInfo.code = kSpriteVertexDxbc;
-    vertexInfo.code_size = sizeof(kSpriteVertexDxbc);
-    fragmentInfo.code = kSpriteFragmentDxbc;
-    fragmentInfo.code_size = sizeof(kSpriteFragmentDxbc);
-  }
-#if defined(__APPLE__)
-  else if (formats & SDL_GPU_SHADERFORMAT_METALLIB) {
-    vertexInfo.format = fragmentInfo.format = SDL_GPU_SHADERFORMAT_METALLIB;
-    vertexInfo.entrypoint = fragmentInfo.entrypoint = "main0";
-    vertexInfo.code = kSpriteVertexMetallib;
-    vertexInfo.code_size = sizeof(kSpriteVertexMetallib);
-    fragmentInfo.code = kSpriteFragmentMetallib;
-    fragmentInfo.code_size = sizeof(kSpriteFragmentMetallib);
-  }
-#endif
-
-  if (!vertexInfo.code) {
-    APP_ERROR("GPU driver {} doesn't support any of our shader formats", SDL_GetGPUDeviceDriver(m_device));
-    return false;
-  }
-
-  m_vertexShader = SDL_CreateGPUShader(m_device, &vertexInfo);
-  m_fragmentShader = SDL_CreateGPUShader(m_device, &fragmentInfo);
-  if (!m_vertexShader || !m_fragmentShader) {
-    APP_ERROR("Failed to create sprite shaders: {}", SDL_GetError());
-    return false;
-  }
-  return true;
+  m_vertexShader = createShader(kSpriteVertexSpirv, sizeof(kSpriteVertexSpirv), SDL_SHADERCROSS_SHADERSTAGE_VERTEX);
+  m_fragmentShader = createShader(kSpriteFragmentSpirv, sizeof(kSpriteFragmentSpirv), SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT);
+  return m_vertexShader && m_fragmentShader;
 }
 
 SDL_GPUGraphicsPipeline* Renderer::pipelineFor(const SDL_GPUColorTargetBlendState& blendState) {

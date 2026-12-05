@@ -4,6 +4,7 @@
 #include "OREMath/Rect.hpp"
 
 #include <SDL3/SDL_gpu.h>
+#include <SDL3_shadercross/SDL_shadercross.h>
 
 #include <unordered_map>
 #include <utility>
@@ -93,6 +94,7 @@ private:
     Filter filter;
   };
 
+  SDL_GPUShader* createShader(const uint8_t* spirv, size_t size, SDL_ShaderCross_ShaderStage stage);
   bool createShaders();
   SDL_GPUGraphicsPipeline* pipelineFor(const SDL_GPUColorTargetBlendState& blendState);
   void addQuad(SDL_GPUTexture* texture, const RectF& rect, float u0, float v0, float u1, float v1, uint32_t color);

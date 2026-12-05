@@ -1,11 +1,12 @@
 #include "Editor/FirstBootWizard/WelcomePage.hpp"
 
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
 void WelcomePage::draw() {
-  ImGui::BeginVertical("##welcome_page_main_layout", {0, 0}, 0);
   {
+    ImGui::VBoxLayout mainLayout("##welcome_page_main_layout", {0, 0}, 0);
     ImGui::TextUnformatted(trNOOP("Welcome Open RPG Editor, the free Open Source drop-in replacement for RPG Maker MV/MZ."));
     ImGui::TextUnformatted(trNOOP("License"));
     static constexpr char license[] = R"(MIT License
@@ -32,5 +33,4 @@ SOFTWARE.)";
     ImGui::InputTextMultiline("##ore_license_text", const_cast<char*>(license), sizeof(license), {-1, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2},
                               ImGuiInputTextFlags_ReadOnly);
   }
-  ImGui::EndVertical();
 }

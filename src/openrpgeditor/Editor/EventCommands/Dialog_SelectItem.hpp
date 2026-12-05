@@ -1,30 +1,23 @@
 #pragma once
 #include "Database/EventCommands/InputNumber.hpp"
 #include "Database/EventCommands/SelectItem.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_SelectItem : IEventDialogController {
+struct Dialog_SelectItem : EventCommandDialog<SelectItemCommand> {
   Dialog_SelectItem() = delete;
   explicit Dialog_SelectItem(const std::string& name, const std::shared_ptr<SelectItemCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new SelectItemCommand());
-    }
-    m_variable = m_command->item;
+  : EventCommandDialog(name, cmd, "SelectItem", 30, 7) {
+    m_variableBox.setup(m_command->item);
     m_type = static_cast<int>(m_command->type);
   }
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  int m_variable;
+  GameVariableBox m_variableBox;
   int m_type;
-
-  bool m_confirmed{false};
-  std::optional<VariableSwitchPicker> m_variablePicker;
-  std::shared_ptr<SelectItemCommand> m_command;
 };

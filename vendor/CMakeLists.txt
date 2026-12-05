@@ -46,11 +46,13 @@ FetchContent_Declare(
         GIT_SUBMODULES ""
 )
 
-#FetchContent_Declare(
-#        SDL3_mixer
-#        GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer
-#        GIT_TAG main
-#)
+FetchContent_Declare(
+        SDL3_mixer
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer
+        GIT_TAG main
+        # Only the formats with built in decoders are enabled, none of the submodules are needed
+        GIT_SUBMODULES ""
+)
 
 FetchContent_Declare(
         spdlog
@@ -63,14 +65,6 @@ FetchContent_Declare(json
 
 FetchContent_Declare(magic_enum
         GIT_REPOSITORY "https://github.com/Neargye/magic_enum.git"
-)
-
-FetchContent_Declare(
-        SFML
-        GIT_REPOSITORY https://github.com/SFML/SFML.git
-        GIT_TAG 2.6.2)
-FetchContent_MakeAvailable(
-        SFML
 )
 
 if (NOT TARGET freetype)
@@ -152,6 +146,21 @@ set(SPDLOG_USE_STD_FORMAT ON)
 set(SPDLOG_BUILD_SHARED OFF)
 set(SPDLOG_ENABLE_PCH ON)
 set(SDLIMAGE_VENDORED OFF)
+# RPG Maker's audio is Ogg Vorbis, which stb_vorbis handles. Everything needing an external library is off.
+set(SDLMIXER_VENDORED OFF)
+set(SDLMIXER_VORBIS_STB ON)
+set(SDLMIXER_VORBIS_VORBISFILE OFF)
+set(SDLMIXER_VORBIS_TREMOR OFF)
+set(SDLMIXER_OPUS OFF)
+set(SDLMIXER_FLAC_LIBFLAC OFF)
+set(SDLMIXER_MP3_MPG123 OFF)
+set(SDLMIXER_MOD OFF)
+set(SDLMIXER_MIDI OFF)
+set(SDLMIXER_GME OFF)
+set(SDLMIXER_WAVPACK OFF)
+set(SDLMIXER_EXAMPLES OFF)
+set(SDLMIXER_TESTS OFF)
+set(SDLMIXER_INSTALL OFF)
 set(SDLSHADERCROSS_VENDORED OFF)
 set(SDLSHADERCROSS_DXC OFF)
 set(SDLSHADERCROSS_SHARED OFF)
@@ -182,6 +191,7 @@ export(TARGETS spirv-cross-c spirv-cross-core spirv-cross-glsl spirv-cross-hlsl 
 FetchContent_MakeAvailable(
         SDL3
         SDL3_image
+        SDL3_mixer
         SDL3_shadercross
         spdlog
         json

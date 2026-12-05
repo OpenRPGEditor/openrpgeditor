@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SFML/Audio/Sound.hpp"
+#include "Editor/Sound.hpp"
 
 #include <map>
 #include <string>
@@ -18,10 +18,10 @@ public:
   ~ResourceManager();
 
   void setBasepath(const std::string_view basepath);
-  sf::SoundBuffer loadBGM(std::string_view path) const;
-  sf::SoundBuffer loadBGS(std::string_view path) const;
-  sf::SoundBuffer loadSE(std::string_view path) const;
-  sf::SoundBuffer loadME(std::string_view path) const;
+  SoundBuffer loadBGM(std::string_view path) const;
+  SoundBuffer loadBGS(std::string_view path) const;
+  SoundBuffer loadSE(std::string_view path) const;
+  SoundBuffer loadME(std::string_view path) const;
   Texture loadImage(std::string_view path);
   Texture loadAnimationImage(std::string_view path);
   Texture loadBattlebacks1Image(std::string_view path);
@@ -50,7 +50,7 @@ public:
 
 private:
   ResourceManager() = default;
-  static sf::SoundBuffer loadSound(std::filesystem::path path);
+  static SoundBuffer loadSound(std::filesystem::path path);
   Texture loadTexture(std::filesystem::path path);
   std::map<std::string, Texture> m_loadedTextures{}; // Path -> texture
   std::map<std::string, Texture> m_editorTextures{}; // Path -> texture

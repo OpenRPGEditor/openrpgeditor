@@ -1,24 +1,19 @@
 #pragma once
 #include "Database/EventCommands/ChangePlayerFollowers.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangePlayerFollowers : IEventDialogController {
+struct Dialog_ChangePlayerFollowers : EventCommandDialog<ChangePlayerFollowersCommand> {
   Dialog_ChangePlayerFollowers() = delete;
   explicit Dialog_ChangePlayerFollowers(const std::string& name, const std::shared_ptr<ChangePlayerFollowersCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangePlayerFollowersCommand());
-    }
-    m_checkIfOn = static_cast<int>(command->followersEnabled);
+  : EventCommandDialog(name, cmd, "ChangePlayerFollowers", 29, 5) {
+    m_checkIfOn = static_cast<int>(m_command->followersEnabled);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_checkIfOn;
-  bool m_confirmed{false};
-  std::shared_ptr<ChangePlayerFollowersCommand> command;
   std::tuple<bool, bool> result;
 };

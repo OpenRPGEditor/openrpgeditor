@@ -1,25 +1,19 @@
 #pragma once
 #include "Database/EventCommands/Label.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_Label : IEventDialogController {
+struct Dialog_Label : EventCommandDialog<LabelCommand> {
   Dialog_Label() = delete;
   explicit Dialog_Label(const std::string& name, const std::shared_ptr<LabelCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new LabelCommand());
-    }
+  : EventCommandDialog(name, cmd, "Label", 29, 5) {
     m_label = m_command->label;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   std::string m_label;
-
-  bool m_confirmed{false};
-  std::shared_ptr<LabelCommand> m_command;
 };

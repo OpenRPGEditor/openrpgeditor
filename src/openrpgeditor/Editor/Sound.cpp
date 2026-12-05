@@ -1,229 +1,191 @@
 #include "Editor/Sound.hpp"
 
-#include "Log.hpp"
+#include "Editor/Log.hpp"
 
-// TODO(phil): Rewrite to use either SDL3_Mixer or SFML3
-sf::Vector3f stereoPanPosition(float panAmount) {
-  // make sure that panAmount is in the range [-1, 1] (-1 is left; 1 is right)
-  panAmount = std::clamp(panAmount, -1.f, 1.f);
-  return {panAmount, 0.f, panAmount < 0.f ? -panAmount - 1.f : panAmount - 1.f};
+#include <SDL3_mixer/SDL_mixer.h>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <utility>
+
+namespace {
+MIX_Mixer* g_mixer = nullptr;
+
+/**
+ * RPG Maker MV pans with a WebAudio PannerNode in equal power mode, placed at (pan, 0, 1 - |pan|) relative to the
+ * listener (WebAudio._updatePanner in rpg_core.js). This is the azimuth, in degrees, that the node works out from that
+ * position: 0 straight ahead, -90 fully left and 90 fully right.
+ */
+float panAzimuth(const float pan) {
+  const float amount = std::abs(std::clamp(pan, -1.f, 1.f));
+  return std::copysign(std::atan2(amount, 1.f - amount) * 180.f / std::numbers::pi_v<float>, pan);
 }
+} // namespace
 
-Sound::Sound(const sf::SoundBuffer& buffer) {
-  m_numChannels = buffer.getChannelCount();
-  if (m_numChannels > 2) {
-    APP_DEBUG("Unsupported number of channels {}", m_numChannels);
+namespace AudioDevice {
+bool initialize() {
+  if (!MIX_Init()) {
+    APP_ERROR("Failed to initialize SDL_mixer: {}", SDL_GetError());
+    return false;
   }
 
-  if (m_numChannels == 2) {
-    auto samples = buffer.getSamples();
-    std::vector<sf::Int16> leftSamples;
-    std::vector<sf::Int16> rightSamples;
+  // Panning works on a pair of channels, so ask for stereo and let SDL map it to whatever the device has
+  constexpr SDL_AudioSpec spec{SDL_AUDIO_F32, 2, 48000};
+  g_mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+  if (!g_mixer) {
+    APP_ERROR("Failed to open the audio device: {}", SDL_GetError());
+    MIX_Quit();
+    return false;
+  }
+  return true;
+}
 
-    for (int i = 0; i < buffer.getSampleCount() / 2; ++i) {
-      leftSamples.push_back(samples[i * 2]);
-      rightSamples.push_back(samples[(i * 2) + 1]);
+void shutdown() {
+  // This destroys every mixer, track and audio, anything still holding one finds the mixer gone and leaves it be
+  g_mixer = nullptr;
+  MIX_Quit();
+}
+
+MIX_Mixer* mixer() { return g_mixer; }
+} // namespace AudioDevice
+
+SoundBuffer::SoundBuffer(const std::filesystem::path& path) {
+  if (!AudioDevice::mixer()) {
+    return;
+  }
+
+  // Not predecoded, BGM can be several minutes long and would hold up the UI while it decodes
+  MIX_Audio* audio = MIX_LoadAudio(AudioDevice::mixer(), path.generic_string().c_str(), false);
+  if (!audio) {
+    APP_ERROR("Failed to load '{}': {}", path.generic_string(), SDL_GetError());
+    return;
+  }
+
+  SDL_AudioSpec spec{};
+  MIX_GetAudioFormat(audio, &spec);
+  m_channels = spec.channels;
+  m_audio = std::shared_ptr<MIX_Audio>(audio, [](MIX_Audio* audio) {
+    if (AudioDevice::mixer()) {
+      MIX_DestroyAudio(audio);
     }
-
-    m_leftBuffer.loadFromSamples(leftSamples.data(), leftSamples.size(), 1, buffer.getSampleRate());
-    m_leftSound.setBuffer(m_leftBuffer);
-
-    m_rightBuffer.loadFromSamples(rightSamples.data(), rightSamples.size(), 1, buffer.getSampleRate());
-    m_rightSound.setBuffer(m_rightBuffer);
-    /* Retrieve and sync up parameters */
-    m_volume = m_leftSound.getVolume();
-    m_minDistance = m_leftSound.getMinDistance();
-    m_attenuation = m_leftSound.getAttenuation();
-    m_pitch = m_leftSound.getPitch();
-    m_relativeToListener = false;
-    m_leftSound.setRelativeToListener(m_relativeToListener);
-    m_rightSound.setVolume(m_volume);
-    m_rightSound.setMinDistance(m_minDistance);
-    m_rightSound.setPitch(m_pitch);
-    m_rightSound.setRelativeToListener(m_relativeToListener);
-  } else {
-    m_leftBuffer = buffer;
-  }
-
-  m_volume = m_leftSound.getVolume();
-  m_minDistance = m_leftSound.getMinDistance();
-  m_attenuation = m_leftSound.getAttenuation();
-  m_pitch = m_leftSound.getPitch();
-  m_relativeToListener = false;
-  m_leftSound.setRelativeToListener(m_relativeToListener);
-
-  if (m_numChannels == 2) {
-    m_rightSound.setVolume(m_volume);
-    m_rightSound.setMinDistance(m_minDistance);
-    m_rightSound.setPitch(m_pitch);
-    m_rightSound.setRelativeToListener(m_relativeToListener);
-  }
-
-  m_pan = 0.f;
-  setPan(m_pan);
+  });
 }
 
-Sound::Sound(const Sound& other) {
-  m_numChannels = other.m_numChannels;
-  m_leftBuffer = other.m_leftBuffer;
-  m_rightBuffer = other.m_rightBuffer;
-  m_minDistance = other.m_minDistance;
-  m_pan = other.m_pan;
-  m_volume = other.m_volume;
-  m_minDistance = other.m_minDistance;
-  m_pitch = other.m_pitch;
-  m_attenuation = other.m_attenuation;
-  m_leftSound = other.m_leftSound;
-  m_rightSound = other.m_rightSound;
-  m_leftSound.setBuffer(m_leftBuffer);
-  m_leftSound.setVolume(m_volume);
-  m_leftSound.setMinDistance(m_minDistance);
-  m_leftSound.setPitch(m_pitch);
-  m_leftSound.setRelativeToListener(m_relativeToListener);
-  m_rightSound.setBuffer(m_rightBuffer);
-  m_rightSound.setVolume(m_volume);
-  m_rightSound.setMinDistance(m_minDistance);
-  m_rightSound.setPitch(m_pitch);
-  m_rightSound.setRelativeToListener(m_relativeToListener);
+Sound::Sound(const SoundBuffer& buffer)
+: m_buffer(buffer)
+, m_state(std::make_unique<PanState>()) {
+  if (!m_buffer || !AudioDevice::mixer()) {
+    return;
+  }
+
+  m_track = MIX_CreateTrack(AudioDevice::mixer());
+  if (!m_track) {
+    APP_ERROR("Failed to create an audio track: {}", SDL_GetError());
+    return;
+  }
+  MIX_SetTrackAudio(m_track, m_buffer.m_audio.get());
+  m_state->monoSource = m_buffer.channels() == 1;
+  MIX_SetTrackCookedCallback(m_track, applyPan, m_state.get());
 }
 
-Sound& Sound::operator=(const Sound& other) {
-  m_numChannels = other.m_numChannels;
-  m_leftBuffer = other.m_leftBuffer;
-  m_rightBuffer = other.m_rightBuffer;
-  m_minDistance = other.m_minDistance;
-  m_pan = other.m_pan;
-  m_volume = other.m_volume;
-  m_minDistance = other.m_minDistance;
-  m_pitch = other.m_pitch;
-  m_attenuation = other.m_attenuation;
-  m_leftSound = other.m_leftSound;
-  m_rightSound = other.m_rightSound;
-  m_leftSound.setBuffer(m_leftBuffer);
-  m_leftSound.setVolume(m_volume);
-  m_leftSound.setMinDistance(m_minDistance);
-  m_leftSound.setPitch(m_pitch);
-  m_leftSound.setRelativeToListener(m_relativeToListener);
-  m_rightSound.setBuffer(m_rightBuffer);
-  m_rightSound.setVolume(m_volume);
-  m_rightSound.setMinDistance(m_minDistance);
-  m_rightSound.setPitch(m_pitch);
-  m_rightSound.setRelativeToListener(m_relativeToListener);
+Sound::~Sound() {
+  if (m_track && AudioDevice::mixer()) {
+    MIX_DestroyTrack(m_track);
+  }
+}
+
+Sound::Sound(Sound&& other) noexcept
+: m_buffer(std::move(other.m_buffer))
+, m_track(std::exchange(other.m_track, nullptr))
+, m_state(std::move(other.m_state))
+, m_volume(other.m_volume)
+, m_pitch(other.m_pitch) {}
+
+Sound& Sound::operator=(Sound&& other) noexcept {
+  std::swap(m_buffer, other.m_buffer);
+  std::swap(m_track, other.m_track);
+  std::swap(m_state, other.m_state);
+  std::swap(m_volume, other.m_volume);
+  std::swap(m_pitch, other.m_pitch);
   return *this;
 }
 
 void Sound::play() {
-  m_leftSound.play();
-  if (m_numChannels == 2) {
-    m_rightSound.play();
-  }
-}
-
-void Sound::pause() {
-  m_leftSound.pause();
-  if (m_numChannels == 2) {
-    m_rightSound.pause();
+  if (m_track) {
+    MIX_PlayTrack(m_track, 0);
   }
 }
 
 void Sound::stop() {
-  m_leftSound.stop();
-  if (m_numChannels) {
-    m_rightSound.stop();
+  if (m_track) {
+    MIX_StopTrack(m_track, 0);
   }
 }
 
-void Sound::setBuffers(const sf::SoundBuffer& leftBuffer, const sf::SoundBuffer& rightBuffer) {
-  m_leftSound.setBuffer(leftBuffer);
-  if (m_numChannels == 2) {
-    m_rightSound.setBuffer(rightBuffer);
-  }
-}
-
-void Sound::setLoop(const bool loop) {
-  m_leftSound.setLoop(loop);
-  if (m_numChannels == 2) {
-    m_rightSound.setLoop(loop);
-  }
-}
-void Sound::setPlayingOffset(const sf::Time offset) {
-  m_leftSound.setPlayingOffset(offset);
-  if (m_numChannels == 2) {
-    m_rightSound.setPlayingOffset(offset);
-  }
-}
-
-[[nodiscard]] const sf::SoundBuffer* Sound::getLeftBuffer() const { return m_leftSound.getBuffer(); }
-[[nodiscard]] const sf::SoundBuffer* Sound::getRightBuffer() const { return m_rightSound.getBuffer(); }
-[[nodiscard]] bool Sound::getLoop() const { return m_leftSound.getLoop() | m_rightSound.getLoop(); }
-[[nodiscard]] sf::Time Sound::getPlayingOffset() const { return m_leftSound.getPlayingOffset(); }
-[[nodiscard]] sf::Sound::Status Sound::getLeftStatus() const { return m_leftSound.getStatus(); }
-[[nodiscard]] sf::Sound::Status Sound::getRightStatus() const { return m_rightSound.getStatus(); }
-
-void Sound::setPan(const float amount) {
-  m_leftSound.setPosition(stereoPanPosition(amount));
-  if (m_numChannels) {
-    m_rightSound.setPosition(stereoPanPosition(amount));
-  }
-  m_pan = amount;
-}
+bool Sound::isPlaying() const { return m_track && MIX_TrackPlaying(m_track); }
 
 void Sound::setVolume(const float volume) {
-  m_leftSound.setVolume(volume);
-  if (m_numChannels == 2) {
-    m_rightSound.setVolume(volume);
+  m_volume = std::clamp(volume, 0.f, 100.f);
+  if (m_track) {
+    MIX_SetTrackGain(m_track, m_volume / 100.f);
   }
-  m_volume = volume;
 }
-
-float Sound::getVolume() const { return m_volume; }
 
 void Sound::setPitch(const float pitch) {
-  m_leftSound.setPitch(pitch);
-  if (m_numChannels == 2) {
-    m_rightSound.setPitch(pitch);
+  // The range SDL_mixer accepts
+  m_pitch = std::clamp(pitch, 0.01f, 100.f);
+  if (m_track) {
+    MIX_SetTrackFrequencyRatio(m_track, m_pitch);
   }
-  m_pitch = pitch;
 }
 
-float Sound::getPitch() const { return m_pitch; }
-
-void Sound::setLeftPosition(const float x, const float y, const float z) { m_leftSound.setPosition(x, y, z); }
-void Sound::setLeftPosition(const sf::Vector3f& position) { m_leftSound.setPosition(position); }
-
-sf::Vector3f Sound::getLeftPosition() const { return m_leftSound.getPosition(); }
-
-void Sound::setRightPosition(float x, float y, float z) { m_rightSound.setPosition(x, y, z); }
-void Sound::setRightPosition(const sf::Vector3f& position) { m_rightSound.setPosition(position); }
-
-sf::Vector3f Sound::getRightPosition() const { return m_rightSound.getPosition(); }
-
-void Sound::setRelativeToListener(const bool relative) {
-  m_leftSound.setRelativeToListener(relative);
-  if (m_numChannels == 2) {
-    m_rightSound.setRelativeToListener(relative);
+void Sound::setPan(const float pan) {
+  if (m_state) {
+    m_state->pan = std::clamp(pan, -1.f, 1.f);
   }
-  m_relativeToListener = relative;
 }
 
-bool Sound::isRelativeToListener() const { return m_relativeToListener; }
-
-void Sound::setMinDistance(float distance) {
-  m_leftSound.setMinDistance(distance);
-  if (m_numChannels == 2) {
-    m_rightSound.setMinDistance(distance);
+// Equal power panning as WebAudio specifies it: https://www.w3.org/TR/webaudio/#Spatialization-equal-power-panning
+void SDLCALL Sound::applyPan(void* userdata, MIX_Track* /*track*/, const SDL_AudioSpec* spec, float* pcm, const int samples) {
+  const auto* state = static_cast<const PanState*>(userdata);
+  const int channels = spec->channels;
+  if (channels < 2) {
+    return;
   }
-  m_minDistance = distance;
-}
 
-float Sound::getMinDistance() const { return m_minDistance; }
-
-void Sound::setAttenuation(const float attenuation) {
-  m_leftSound.setAttenuation(attenuation);
-  if (m_numChannels == 2) {
-    m_rightSound.setAttenuation(attenuation);
+  const float azimuth = panAzimuth(state->pan);
+  if (state->monoSource) {
+    // Mono sources reach us with the same signal on both sides
+    const float x = (azimuth + 90.f) / 180.f;
+    const float leftGain = std::cos(x * std::numbers::pi_v<float> / 2);
+    const float rightGain = std::sin(x * std::numbers::pi_v<float> / 2);
+    for (int i = 0; i + 1 < samples; i += channels) {
+      const float input = pcm[i];
+      pcm[i] = input * leftGain;
+      pcm[i + 1] = input * rightGain;
+    }
+    return;
   }
-  m_attenuation = attenuation;
-}
 
-float Sound::getAttenuation() const { return m_attenuation; }
+  // Centered stereo passes through untouched
+  if (azimuth == 0.f) {
+    return;
+  }
+
+  // Stereo is panned by moving the far side's signal into the near side
+  const float x = azimuth <= 0.f ? (azimuth + 90.f) / 90.f : azimuth / 90.f;
+  const float leftGain = std::cos(x * std::numbers::pi_v<float> / 2);
+  const float rightGain = std::sin(x * std::numbers::pi_v<float> / 2);
+  for (int i = 0; i + 1 < samples; i += channels) {
+    const float left = pcm[i];
+    const float right = pcm[i + 1];
+    if (azimuth <= 0.f) {
+      pcm[i] = left + right * leftGain;
+      pcm[i + 1] = right * rightGain;
+    } else {
+      pcm[i] = left * leftGain;
+      pcm[i + 1] = right + left * rightGain;
+    }
+  }
+}

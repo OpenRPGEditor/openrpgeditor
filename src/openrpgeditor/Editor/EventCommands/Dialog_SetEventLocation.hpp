@@ -2,16 +2,12 @@
 #include "Database/EventCommands/SetEventLocation.hpp"
 #include "Editor/CommonUI/EventTilePicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_SetEventLocation : IEventDialogController {
+struct Dialog_SetEventLocation : EventCommandDialog<SetEventLocationCommand> {
   Dialog_SetEventLocation() = delete;
   explicit Dialog_SetEventLocation(const std::string& name, const std::shared_ptr<SetEventLocationCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new SetEventLocationCommand());
-    }
+  : EventCommandDialog(name, cmd, "SetEventLocation", 40, 18, ImGuiWindowFlags_NoResize) {
     m_mode = static_cast<int>(m_command->mode);
     m_event = m_command->event;
 
@@ -27,12 +23,13 @@ struct Dialog_SetEventLocation : IEventDialogController {
     }
     m_direction = static_cast<int>(m_command->direction);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
-  void drawPickers();
   // If exchanging, it uses x_var for event id
   int m_event{};
   int m_mode{};
@@ -45,8 +42,6 @@ private:
   int m_otherEvent{0};
   int m_variableSelection{};
 
-  bool m_confirmed{false};
-  std::shared_ptr<SetEventLocationCommand> m_command;
   std::optional<VariableSwitchPicker> m_variablePicker;
   std::optional<EventTilePicker> m_eventTilePicker;
 };

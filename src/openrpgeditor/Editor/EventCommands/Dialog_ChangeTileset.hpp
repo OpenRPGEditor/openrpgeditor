@@ -2,27 +2,21 @@
 #include "Database/Class.hpp"
 #include "Database/EventCommands/ChangeTileset.hpp"
 #include "Database/Tilesets.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeTileset : IEventDialogController {
+struct Dialog_ChangeTileset : EventCommandDialog<ChangeTilesetCommand> {
   Dialog_ChangeTileset() = delete;
   explicit Dialog_ChangeTileset(const std::string& name, const std::shared_ptr<ChangeTilesetCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ChangeTilesetCommand());
-    }
-    m_tileset = m_command->tileset;
+  : EventCommandDialog(name, cmd, "ChangeTileset", 29, 5) {
+    m_tilesetBox.setup(m_command->tileset);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  int m_tileset;
-
-  bool m_confirmed{false};
-  std::optional<TilesetPicker> m_tilesetPicker;
-  std::shared_ptr<ChangeTilesetCommand> m_command;
+  GameObjectBox<TilesetPicker> m_tilesetBox;
 };

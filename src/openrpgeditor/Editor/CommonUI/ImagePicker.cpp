@@ -1,5 +1,6 @@
 #include "Editor/CommonUI/ImagePicker.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/ResourceManager.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -144,16 +145,16 @@ std::tuple<bool, bool> ImagePicker::draw() {
   ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(480, 480), {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###{}", trNOOP("Select an Image"), m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoSavedSettings)) {
-    ImGui::BeginVertical("##image_picker_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##image_picker_main_layout", ImGui::GetContentRegionAvail(), 0.f);
 
-      ImGui::BeginHorizontal("##image_picker_inner_layout", {-1, 0});
       {
+        ImGui::HBoxLayout innerLayout("##image_picker_inner_layout", {-1, 0});
         const ImVec2 listSize{ImGui::GetDPIScaledValue(200), ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f))};
         if (!m_images.empty()) {
           if (ImGui::BeginChild("##image_picker_list_left", listSize, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX)) {
-            ImGui::BeginHorizontal("##image_picker_filter_layout", {-1, 0});
             {
+              ImGui::HBoxLayout filterLayout("##image_picker_filter_layout", {-1, 0});
               ImGui::TextUnformatted(trNOOP("Filter"));
               const std::string buttonText = trNOOP("Clear");
               const float buttonWidth = ImGui::CalcItemSize(ImGui::CalcTextSize(buttonText.c_str()), 0, 0).x + ImGui::GetStyle().ItemSpacing.x * 2.f + ImGui::GetStyle().FramePadding.x * 2.f;
@@ -170,7 +171,6 @@ std::tuple<bool, bool> ImagePicker::draw() {
                 m_sortedIndexes.clear();
               }
             }
-            ImGui::EndHorizontal();
             if (ImGui::BeginTable("##image_picker_list_left_contents", 1,
                                   ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY)) {
               ImGui::TableSetupScrollFreeze(1, 0);
@@ -238,8 +238,8 @@ std::tuple<bool, bool> ImagePicker::draw() {
         }
         if (!m_images_2.empty()) {
           if (ImGui::BeginChild("##image_picker_list_right", listSize, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX)) {
-            ImGui::BeginHorizontal("##image_picker_filter_layout", {-1, 0});
             {
+              ImGui::HBoxLayout filterLayout("##image_picker_filter_layout", {-1, 0});
               ImGui::TextUnformatted(trNOOP("Filter"));
               const std::string buttonText = trNOOP("Clear");
               const float buttonWidth = ImGui::CalcItemSize(ImGui::CalcTextSize(buttonText.c_str()), 0, 0).x + ImGui::GetStyle().ItemSpacing.x * 2.f + ImGui::GetStyle().FramePadding.x * 2.f;
@@ -256,7 +256,6 @@ std::tuple<bool, bool> ImagePicker::draw() {
                 m_sortedIndexes2.clear();
               }
             }
-            ImGui::EndHorizontal();
             if (ImGui::BeginTable("##image_picker_list_right_contents", 1, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY)) {
               ImGui::TableSetupScrollFreeze(1, 0);
               ImGui::TableSetupColumn(trNOOP("File"));
@@ -352,12 +351,11 @@ std::tuple<bool, bool> ImagePicker::draw() {
         }
         ImGui::EndChild();
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##image_picker_button_layout", {-1, 0});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##image_picker_button_layout", {-1, 0});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##image_picker_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_filter.clear();
           m_sortedIndexes.clear();
@@ -372,9 +370,7 @@ std::tuple<bool, bool> ImagePicker::draw() {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return {!m_open, m_confirmed};

@@ -20459,6 +20459,12 @@ ImGuiID ImGui::DockBuilderSplitNode(ImGuiID id, ImGuiDir split_dir, float size_r
         return 0;
     }
 
+    // Nodes loaded from settings only know their size once their dock space has been laid out, so lay the tree out
+    // from its root first. Otherwise splitting one before its first frame gives the new nodes no size at all.
+    ImGuiDockNode* root_node = DockNodeGetRootNode(node);
+    if (node != root_node && (node->Size.x <= 0.0f || node->Size.y <= 0.0f) && root_node->Size.x > 0.0f && root_node->Size.y > 0.0f)
+        DockNodeTreeUpdatePosSize(root_node, root_node->Pos, root_node->Size);
+
     ImGuiDockRequest req;
     req.Type = ImGuiDockRequestType_Split;
     req.DockTargetWindow = NULL;

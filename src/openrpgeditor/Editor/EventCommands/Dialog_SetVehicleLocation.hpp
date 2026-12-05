@@ -3,16 +3,12 @@
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Editor/CommonUI/EventTilePicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_SetVehicleLocation : IEventDialogController {
+struct Dialog_SetVehicleLocation : EventCommandDialog<SetVehicleLocationCommand> {
   Dialog_SetVehicleLocation() = delete;
   explicit Dialog_SetVehicleLocation(const std::string& name, const std::shared_ptr<SetVehicleLocationCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new SetVehicleLocationCommand());
-    }
+  : EventCommandDialog(name, cmd, "SetVehicleLocation", 40, 16, ImGuiWindowFlags_NoResize) {
     m_mode = static_cast<int>(m_command->mode);
     m_vehicle = static_cast<int>(m_command->vehicle);
     if (m_command->mode == TransferMode::Variable_Designation) {
@@ -25,10 +21,11 @@ struct Dialog_SetVehicleLocation : IEventDialogController {
       m_y = m_command->y;
     }
   }
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_vehicle{};
@@ -42,8 +39,6 @@ private:
   int m_yVar{1};
   int m_variableSelection{};
 
-  bool m_confirmed{false};
-  std::shared_ptr<SetVehicleLocationCommand> m_command;
   std::optional<VariableSwitchPicker> m_variablePicker;
   std::optional<EventTilePicker> m_eventTilePicker;
 };

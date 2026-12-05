@@ -5,6 +5,7 @@
 #include "Editor/Application.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -233,8 +234,8 @@ struct ScriptTextEditor::Impl {
   }
 
   void drawToolbar(ScriptTextEditor& owner, bool readOnly) {
-    ImGui::BeginHorizontal("##script_text_editor_toolbar", {-1, 0}, 0);
     {
+      ImGui::HBoxLayout mainLayout("##script_text_editor_toolbar", {-1, 0}, 0);
       ImGui::BeginDisabled(readOnly || !editor.CanUndo());
       if (ImGui::Button(trNOOP("Undo"))) {
         editor.Undo();
@@ -303,7 +304,6 @@ struct ScriptTextEditor::Impl {
         App::APP->serializeSettings();
       }
     }
-    ImGui::EndHorizontal();
   }
 
   void applyDefaults() { editor.SetShowLineNumbersEnabled(SettingsManager::instance().getValue("scriptEditor/showLineNumbers", true)); }

@@ -4,7 +4,6 @@
 #include "Editor/CommonUI/AudioEditor.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 #include <iostream>
-#include <SFML/Audio.hpp>
 
 namespace fs = std::filesystem;
 struct Dialog_ChangeVictoryME : IEventDialogController {

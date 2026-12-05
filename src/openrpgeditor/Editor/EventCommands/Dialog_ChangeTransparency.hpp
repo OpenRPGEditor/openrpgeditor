@@ -1,24 +1,19 @@
 #pragma once
 #include "Database/EventCommands/ChangeTransparency.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeTransparency : IEventDialogController {
+struct Dialog_ChangeTransparency : EventCommandDialog<ChangeTransparencyCommand> {
   Dialog_ChangeTransparency() = delete;
   explicit Dialog_ChangeTransparency(const std::string& name, const std::shared_ptr<ChangeTransparencyCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangeTransparencyCommand());
-    }
-    isDisabled = static_cast<int>(command->transparency);
+  : EventCommandDialog(name, cmd, "ChangeTransparency", 29, 5) {
+    isDisabled = static_cast<int>(m_command->transparency);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int isDisabled;
-  bool m_confirmed{false};
-  std::shared_ptr<ChangeTransparencyCommand> command;
   std::tuple<bool, bool> result;
 };

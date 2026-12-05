@@ -1,33 +1,26 @@
 #pragma once
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
 #include "Database/Actor.hpp"
 #include "Database/EventCommands/NameInput.hpp"
 
-struct Dialog_NameInputProcessing : IEventDialogController {
+struct Dialog_NameInputProcessing : EventCommandDialog<NameInputCommand> {
   Dialog_NameInputProcessing() = delete;
   explicit Dialog_NameInputProcessing(const std::string& name, const std::shared_ptr<NameInputCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new NameInputCommand());
-    }
-    m_actor = m_command->actorId;
+  : EventCommandDialog(name, cmd, "NameInputProcessing", 30, 7) {
+    m_actorBox.setup(m_command->actorId);
     m_maxChar = m_command->maxChar;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  void drawPickers();
-
-  int m_actor;
+  GameObjectBox<ActorPicker> m_actorBox;
   int m_maxChar;
 
-  bool m_confirmed{false};
-  std::optional<ActorPicker> m_actorPicker;
-  std::shared_ptr<NameInputCommand> m_command;
   std::tuple<bool, bool> m_result;
 };

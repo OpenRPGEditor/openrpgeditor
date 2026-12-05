@@ -1,18 +1,19 @@
 #include "Editor/CommonUI/ColorTonePicker.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
 bool ColorTonePicker::draw() {
-  ImGui::BeginVertical("##colortone_picker_main_layout", {}, 0);
   {
+    ImGui::VBoxLayout mainLayout("##colortone_picker_main_layout", {}, 0);
     // TODO: Add ability to save presets, also add a boolean to hide this where it's not necessary
     GroupBox presetsGroup(trNOOP("Presets"), "##colortone_picker_presets_group", {-1, 0});
     if (presetsGroup.begin()) {
-      ImGui::BeginHorizontal("##colortone_picker_presets_layout", {}, 0);
       {
+        ImGui::HBoxLayout presetsLayout("##colortone_picker_presets_layout", {}, 0);
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * .70f);
         if (ImGui::BeginCombo("##colortone_presets", m_currentTemplate == -1 ? trNOOP("None") : Database::instance()->templates->templates.at(m_currentTemplate).name().c_str())) {
           for (int index{0}; auto& templ : Database::instance()->templates->templateList(Template::TemplateType::Tint)) {
@@ -39,13 +40,12 @@ bool ColorTonePicker::draw() {
           // TODO(nexus): Implement name dialog
         }
       }
-      ImGui::EndHorizontal();
     }
     presetsGroup.end();
-    ImGui::BeginHorizontal("##colortone_picker_inner_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
     {
-      ImGui::BeginVertical("##colortone_picker_right_layout", {}, 0);
+      ImGui::HBoxLayout innerLayout("##colortone_picker_inner_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
       {
+        ImGui::VBoxLayout rightLayout("##colortone_picker_right_layout", {}, 0);
         GroupBox redGroup(trNOOP("Red"), "##colortone_preview_red_group", {ImGui::GetContentRegionAvail().x * .70f, 0});
         if (redGroup.begin()) {
           ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.75f);
@@ -115,7 +115,6 @@ bool ColorTonePicker::draw() {
         }
         grayGroup.end();
       }
-      ImGui::EndVertical();
 
       if (m_toneInvalid) {
         m_tonePreview.update(m_r / 255.f, m_g / 255.f, m_b / 255.f, m_gray / 255.f);
@@ -126,9 +125,7 @@ bool ColorTonePicker::draw() {
       { ImGui::Image(m_tonePreview, ImGui::GetContentRegionAvail()); }
       ImGui::EndChild();
     }
-    ImGui::EndHorizontal();
   }
-  ImGui::EndVertical();
 
   return m_modified;
 }

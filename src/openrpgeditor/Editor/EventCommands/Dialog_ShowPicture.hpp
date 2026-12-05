@@ -4,16 +4,12 @@
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ShowPicture : IEventDialogController {
+struct Dialog_ShowPicture : EventCommandDialog<ShowPictureCommand> {
   Dialog_ShowPicture() = delete;
   explicit Dialog_ShowPicture(const std::string& name, const std::shared_ptr<ShowPictureCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command = std::make_shared<ShowPictureCommand>();
-    }
+  : EventCommandDialog(name, cmd, "ShowPicture", 60, 17) {
     m_number = m_command->number;
     m_imageName = m_command->imageName;
     m_origin = static_cast<int>(m_command->origin);
@@ -27,12 +23,13 @@ struct Dialog_ShowPicture : IEventDialogController {
 
     m_imagePicker.emplace(ImagePicker::PickerMode::Picture, m_imageName, m_imageName);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
-  void drawPickers();
   int m_number;
   std::string m_imageName;
   int m_origin;
@@ -48,8 +45,6 @@ private:
   int m_xConstant{0};
   int m_yConstant{0};
 
-  bool m_confirmed{false};
   std::optional<VariableSwitchPicker> m_varPicker;
-  std::shared_ptr<ShowPictureCommand> m_command;
   std::optional<ImagePicker> m_imagePicker;
 };

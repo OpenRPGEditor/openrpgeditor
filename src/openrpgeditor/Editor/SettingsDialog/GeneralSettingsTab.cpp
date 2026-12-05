@@ -3,6 +3,7 @@
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 
 #include "Editor/Application.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Managers/SettingsManager.hpp"
 
 #include <imgui.h>
@@ -56,8 +57,8 @@ void GeneralSettingsTab::draw() {
 
   GroupBox baseDirectoryGroupBox(trNOOP("Project Base Directory Location"), "##project_location_line_edit", {-1, 0});
   if (baseDirectoryGroupBox.begin()) {
-    ImGui::BeginHorizontal("##general_settings_project_base_location_layout", {-1, 0}, 0);
     {
+      ImGui::HBoxLayout mainLayout("##general_settings_project_base_location_layout", {-1, 0}, 0);
       char location[4096];
       strncpy(location, SettingsManager::instance().getValue<std::string>("projectBaseDirectory", {}).c_str(), 4096);
       const auto chooseText = trNOOP("Choose...");
@@ -83,7 +84,6 @@ void GeneralSettingsTab::draw() {
       }
       ImGui::SetItemTooltip("%s", trNOOP("Select a directory to store RPG Maker game projects"));
     }
-    ImGui::EndHorizontal();
   }
   baseDirectoryGroupBox.end();
 }

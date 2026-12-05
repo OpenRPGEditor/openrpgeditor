@@ -1,25 +1,19 @@
 #pragma once
 #include "Database/EventCommands/JumpToLabel.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_JumpToLabel : IEventDialogController {
+struct Dialog_JumpToLabel : EventCommandDialog<JumpToLabelCommand> {
   Dialog_JumpToLabel() = delete;
   explicit Dialog_JumpToLabel(const std::string& name, const std::shared_ptr<JumpToLabelCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new JumpToLabelCommand());
-    }
+  : EventCommandDialog(name, cmd, "JumpToLabel", 29, 5) {
     m_label = m_command->label;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   std::string m_label;
-
-  bool m_confirmed{false};
-  std::shared_ptr<JumpToLabelCommand> m_command;
 };

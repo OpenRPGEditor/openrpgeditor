@@ -1,45 +1,31 @@
 #pragma once
 #include "Database/EventCommands/ChangeWeapons.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperandGroup.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
 struct Weapon;
-struct Dialog_ChangeWeapons : IEventDialogController {
+struct Dialog_ChangeWeapons : EventCommandDialog<ChangeWeaponsCommand> {
   Dialog_ChangeWeapons() = delete;
   explicit Dialog_ChangeWeapons(const std::string& name, const std::shared_ptr<ChangeWeaponsCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ChangeWeaponsCommand());
-    }
-
-    m_item = m_command->item;
-    m_operation = static_cast<int>(m_command->operation);
-    m_operandSource = static_cast<int>(m_command->operandSource);
+  : EventCommandDialog(name, cmd, "ChangeWeapons", 29, 10) {
+    m_weaponBox.setup(m_command->item);
+    m_operationGroup.setup(static_cast<int>(m_command->operation));
+    m_operandGroup.setup(m_command->operandSource, m_command->operand);
     m_includeEquipment = m_command->includeEquipment;
-
-    if (m_command->operandSource == QuantityChangeSource::Variable)
-      m_quantityVar = m_command->operand;
-    else
-      m_quantity = m_command->operand;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void drawButtonBoxAddons(ImGui::HBoxLayout& layout) override;
+  void save() override;
 
 private:
-  void drawPickers();
-
-  int m_item;
-  int m_operation;
-  int m_operandSource;
-  int m_quantity{1};
-  int m_quantityVar{1};
+  OperationGroup m_operationGroup;
+  OperandGroup m_operandGroup;
+  GameObjectBox<WeaponPicker> m_weaponBox;
   bool m_includeEquipment{false};
-
-  bool m_confirmed{false};
-  std::optional<WeaponPicker> m_weaponPicker;
-  std::optional<VariableSwitchPicker> m_variablePicker;
-  std::shared_ptr<ChangeWeaponsCommand> m_command;
 };

@@ -6,6 +6,7 @@
 #include "Editor/DatabaseEditor.hpp"
 #include "Editor/EventEditor.hpp"
 #include "Editor/EventListView.hpp"
+#include "Editor/ImGuiExt/DockLayout.hpp"
 #include "Editor/Managers/NWJSVersionManager.hpp"
 #include "Editor/MapEditor.hpp"
 #include "Editor/MapListView.hpp"
@@ -72,7 +73,6 @@ public:
   bool load(std::string_view filePath, std::string_view basePath);
   void save();
   std::tuple<bool, bool, bool> close(bool promptSave = false);
-  void setupDocking();
 
   [[nodiscard]] bool isLoaded() const { return m_isLoaded; }
   [[nodiscard]] bool isValid() const { return m_isValid; }
@@ -152,8 +152,6 @@ public:
   bool transientSettingsLoaded() const { return m_transientSettingsLoaded; }
   bool databaseValid() const { return m_database.has_value(); }
 
-  ImGuiID mapDockID() const { return m_middleDock; }
-
   void preRender() { m_mapEditor.preRender(); }
 
   /* TODO: Proper toolbar manager */
@@ -206,11 +204,8 @@ private:
   float m_toolbarButtonSize{};
   float m_toolbarSize = 32;
   static MainWindow* m_instance;
-  ImGuiID m_mainWindowGroup;
-  ImGuiID m_leftUpper;
-  ImGuiID m_leftLower;
-  ImGuiID m_middleDock;
-  ImGuiID m_rightDock;
+  // Bump the version whenever the default layout changes, saved layouts from older versions are replaced by it
+  ImGui::DockLayout m_dockLayout{"MainWindowGroup", 1};
 
   std::optional<Process> m_playTestProcess;
 };

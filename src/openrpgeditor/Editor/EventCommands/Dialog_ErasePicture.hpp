@@ -1,24 +1,19 @@
 #pragma once
 #include "Database/EventCommands/ErasePicture.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ErasePicture : IEventDialogController {
+struct Dialog_ErasePicture : EventCommandDialog<ErasePictureCommand> {
   Dialog_ErasePicture() = delete;
   explicit Dialog_ErasePicture(const std::string& name, const std::shared_ptr<ErasePictureCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ErasePictureCommand());
-    }
+  : EventCommandDialog(name, cmd, "ErasePicture", 32, 5) {
     m_picture = m_command->picture;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  bool m_confirmed{false};
   int m_picture;
-  std::shared_ptr<ErasePictureCommand> m_command;
   std::tuple<bool, bool> result;
 };

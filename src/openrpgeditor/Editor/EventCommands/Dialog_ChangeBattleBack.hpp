@@ -1,30 +1,26 @@
 #pragma once
 #include "Database/EventCommands/ChangeBattleback.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeBattleBack : IEventDialogController {
+struct Dialog_ChangeBattleBack : EventCommandDialog<ChangeBattlebackCommand> {
   Dialog_ChangeBattleBack() = delete;
   explicit Dialog_ChangeBattleBack(const std::string& name, const std::shared_ptr<ChangeBattlebackCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangeBattlebackCommand());
-    }
-    m_image = command->battleBack1Name;
-    m_image_2 = command->battleBack2Name;
+  : EventCommandDialog(name, cmd, "ChangeBattleback", 29, 5) {
+    m_image = m_command->battleBack1Name;
+    m_image_2 = m_command->battleBack2Name;
     m_imagePicker.emplace(ImagePicker::PickerMode::Battleback, m_image, m_image_2);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
   std::string m_image;
   std::string m_image_2;
 
-  bool m_confirmed{false};
-  std::shared_ptr<ChangeBattlebackCommand> command;
   std::tuple<bool, bool> result;
   std::optional<ImagePicker> m_imagePicker;
 };

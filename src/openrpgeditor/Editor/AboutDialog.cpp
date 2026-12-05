@@ -1,6 +1,7 @@
 #include "Editor/AboutDialog.hpp"
 
 #include "Application.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "ImGuiExt/ImGuiUtils.hpp"
 
 #include <imgui.h>
@@ -14,15 +15,14 @@ std::tuple<bool, bool> AboutDialog::draw() {
   }
 
   if (ImGui::Begin(std::format("{}###OREAboutDialog", trNOOP("About Open RPG Editor")).c_str(), &m_open, ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##about_dialog_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      ImGui::BeginHorizontal("##about_dialog_header", {-1, 0}, 0);
+      ImGui::VBoxLayout mainLayout("##about_dialog_main_layout", ImGui::GetContentRegionAvail(), 0);
       {
-        ImGui::Spring(0.5f);
+        ImGui::HBoxLayout headerLayout("##about_dialog_header", {-1, 0}, 0);
+        headerLayout.addStretch(0.5f);
         ImGui::TextUnformatted(trNOOP("About Open RPG Editor"));
-        ImGui::Spring(0.5f);
+        headerLayout.addStretch(0.5f);
       }
-      ImGui::EndHorizontal();
       ImGui::PushFont(App::APP->getMonoFont());
       const auto aboutText = trNOOP(
           R"(
@@ -38,21 +38,19 @@ their games using a familiar engine.
       ImGui::TextUnformatted(aboutText);
       ImGui::PopFont();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
 
-      ImGui::BeginHorizontal("##about_dialog_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##about_dialog_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##about_dialog_buttons", {trNOOP("OK"), trNOOP("About ImGui")}); ret == 0) {
           setOpen(false);
         } else if (ret == 1) {
           m_showImGuiCredits = true;
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
   }
 
   ImGui::End();

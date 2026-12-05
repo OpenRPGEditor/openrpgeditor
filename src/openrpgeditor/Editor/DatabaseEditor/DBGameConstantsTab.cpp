@@ -1,5 +1,6 @@
 #include "Editor/DatabaseEditor/DBGameConstantsTab.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "IconsFontAwesome6.h"
 
 #include <ImGuiNotify.hpp>
@@ -78,12 +79,12 @@ void DBGameConstantsTab::drawAliasModal(const GameConstants::Type type) {
       m_currentAlias = (*map)[m_selection];
     }
 
-    ImGui::BeginVertical("##alias_popup_main_layout", {-1, -1}, 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##alias_popup_main_layout", {-1, -1}, 0.f);
       const bool isValid = m_constants->isValidName(type, m_selection, m_currentAlias.value());
       ImGui::Text(trNOOP("Name: %s"), name.c_str());
-      ImGui::BeginHorizontal("##alias_popup_alias_layout", {-1, 0});
       {
+        ImGui::HBoxLayout aliasLayout("##alias_popup_alias_layout", {-1, 0});
         if (!isValid) {
           ImGui::TextUnformatted(trNOOP("Alias: Selected alias is invalid!"));
           ImGui::PushStyleColor(ImGuiCol_FrameBg, 0xFF0000FF);
@@ -96,11 +97,10 @@ void DBGameConstantsTab::drawAliasModal(const GameConstants::Type type) {
         ImGui::InputText("##alias_input", &m_currentAlias.value());
         ImGui::PopStyleColor(2);
       }
-      ImGui::EndHorizontal();
       ImGui::Separator();
-      ImGui::BeginHorizontal("##alias_popup_buttons_layout", {-1, 0});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##alias_popup_buttons_layout", {-1, 0});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##alias_popup_buttons", {trNOOP("OK"), trNOOP("Cancel")}, false, {}, {!isValid}); ret == 0) {
           (*map)[m_selection] = *m_currentAlias;
           m_currentAlias.reset();
@@ -110,9 +110,7 @@ void DBGameConstantsTab::drawAliasModal(const GameConstants::Type type) {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 }
@@ -161,10 +159,10 @@ bool DBGameConstantsTab::drawAddButton() { return ImGui::Button(trNOOP("Add"), {
 void DBGameConstantsTab::draw() {
   GroupBox mainGroup(tr("Exported Constants"), "##constants_tab_group", {-1, -1});
   if (mainGroup.begin()) {
-    ImGui::BeginVertical("##constants_tab_main_layout", {-1, -1}, 0.f);
     {
-      ImGui::BeginHorizontal("##constants_generate_js_layout", {-1, -1}, 0.f);
+      ImGui::VBoxLayout mainLayout("##constants_tab_main_layout", {-1, -1}, 0.f);
       {
+        ImGui::HBoxLayout generateLayout("##constants_generate_js_layout", {-1, -1}, 0.f);
         ImGui::Checkbox(trNOOP("Generate JS file"), &m_constants->generateJS);
         if (ImGui::Button(trNOOP("Generate Now"))) {
           if (m_constants->generateConstantsJS(Database::instance()->basePath / "js/Constants.js")) {
@@ -181,7 +179,6 @@ void DBGameConstantsTab::draw() {
           }
         }
       }
-      ImGui::EndHorizontal();
       if (ImGui::BeginTabBar("##constants_tab_bar")) {
         if (ImGui::BeginTabItem(trNOOP("Variables"))) {
           ImGui::TextUnformatted(trNOOP("When exported to Constants.js all Variables will be prefixed with VAR_"));
@@ -876,7 +873,6 @@ void DBGameConstantsTab::draw() {
         ImGui::EndTabBar();
       }
     }
-    ImGui::EndVertical();
   }
   mainGroup.end();
 }

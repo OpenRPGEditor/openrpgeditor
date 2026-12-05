@@ -2,6 +2,7 @@
 
 #include <imgui-knobs.h>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -16,8 +17,8 @@ std::tuple<bool, bool> AudioEditor::draw(const std::string_view title, const std
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(640, 800), ImGuiCond_Appearing);
   if (ImGui::BeginPopupModal(std::format("{}###{}", title, className).c_str(), &m_open, ImGuiWindowFlags_HorizontalScrollbar)) {
-    ImGui::BeginHorizontal("##audioRenderer_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::HBoxLayout mainLayout("##audioRenderer_layout", ImGui::GetContentRegionAvail());
       if (ImGui::BeginTable("##bgm_audio_contents", 1, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
                             {ImGui::GetContentRegionAvail().x - ImGui::GetDPIScaledValue(132), ImGui::GetContentRegionAvail().y})) {
 
@@ -76,53 +77,48 @@ std::tuple<bool, bool> AudioEditor::draw(const std::string_view title, const std
         }
         ImGui::EndTable();
       }
-      ImGui::Spring();
-      ImGui::BeginVertical("##audioRenderer_buttons", {-1, -1});
+      mainLayout.addStretch();
       {
+        ImGui::VBoxLayout controlsLayout("##audioRenderer_buttons", {-1, -1});
         if (ImGui::BeginChild("##audiorenderer_buttons_and_knobs", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y * 2)}, 0,
                               ImGuiWindowFlags_NoBackground)) {
-          ImGui::BeginVertical("##audiorenderer_buttons_and_knobs_layout", {-1, -1});
+          ImGui::VBoxLayout knobsLayout("##audiorenderer_buttons_and_knobs_layout", {-1, -1});
           {
-            ImGui::BeginHorizontal("##audioRenderer_play_stop", {-1, 0.f});
-            {
-              ImGui::Spring(0.5f);
-              if (ImGui::Button(ICON_FA_PLAY, {ImGui::GetFrameHeight(), ImGui::GetFrameHeight()})) {
-                playAudio(m_audio.name());
-              }
-              if (ImGui::Button(ICON_FA_STOP, {ImGui::GetFrameHeight(), ImGui::GetFrameHeight()})) {
-                stopAudio();
-              }
-              ImGui::Spring(0.5f);
+            ImGui::HBoxLayout playbackLayout("##audioRenderer_play_stop", {-1, 0.f});
+            playbackLayout.addStretch(0.5f);
+            if (ImGui::Button(ICON_FA_PLAY, {ImGui::GetFrameHeight(), ImGui::GetFrameHeight()})) {
+              playAudio(m_audio.name());
             }
-            ImGui::EndHorizontal();
-
-            ImGui::Separator();
-            int volume = m_audio.volume();
-            if (ImGuiKnobs::KnobInt(trNOOP("Volume"), &volume, 0, 100, 1, "%d%%", ImGuiKnobVariant_WiperDot, ImGui::GetContentRegionAvail().x / 2, ImGuiKnobFlags_AlwaysClamp)) {
-              m_audio.setVolume(volume);
-              setVolume(m_audio.volume());
+            if (ImGui::Button(ICON_FA_STOP, {ImGui::GetFrameHeight(), ImGui::GetFrameHeight()})) {
+              stopAudio();
             }
-            ImGui::Separator();
-            int pitch = m_audio.pitch();
-            if (ImGuiKnobs::KnobInt(trNOOP("Pitch"), &pitch, 50, 150, 1, "%d%%", ImGuiKnobVariant_WiperDot, ImGui::GetContentRegionAvail().x / 2, ImGuiKnobFlags_AlwaysClamp)) {
-              m_audio.setPitch(pitch);
-              setPitch(m_audio.pitch());
-            }
-            ImGui::Separator();
-            int pan = m_audio.pan();
-            if (ImGuiKnobs::KnobInt(trNOOP("Pan"), &pan, -100, 100, 1, "%d", ImGuiKnobVariant_WiperDot, ImGui::GetContentRegionAvail().x / 2, ImGuiKnobFlags_AlwaysClamp)) {
-              m_audio.setPan(pan);
-              setPanning(m_audio.pan());
-            }
+            playbackLayout.addStretch(0.5f);
           }
-          ImGui::EndVertical();
+          ImGui::Separator();
+          int volume = m_audio.volume();
+          if (ImGuiKnobs::KnobInt(trNOOP("Volume"), &volume, 0, 100, 1, "%d%%", ImGuiKnobVariant_WiperDot, ImGui::GetContentRegionAvail().x / 2, ImGuiKnobFlags_AlwaysClamp)) {
+            m_audio.setVolume(volume);
+            setVolume(m_audio.volume());
+          }
+          ImGui::Separator();
+          int pitch = m_audio.pitch();
+          if (ImGuiKnobs::KnobInt(trNOOP("Pitch"), &pitch, 50, 150, 1, "%d%%", ImGuiKnobVariant_WiperDot, ImGui::GetContentRegionAvail().x / 2, ImGuiKnobFlags_AlwaysClamp)) {
+            m_audio.setPitch(pitch);
+            setPitch(m_audio.pitch());
+          }
+          ImGui::Separator();
+          int pan = m_audio.pan();
+          if (ImGuiKnobs::KnobInt(trNOOP("Pan"), &pan, -100, 100, 1, "%d", ImGuiKnobVariant_WiperDot, ImGui::GetContentRegionAvail().x / 2, ImGuiKnobFlags_AlwaysClamp)) {
+            m_audio.setPan(pan);
+            setPanning(m_audio.pan());
+          }
         }
         ImGui::EndChild();
-        ImGui::Spring();
+        controlsLayout.addStretch();
         ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-        ImGui::BeginHorizontal("##audioRenderer_confirm", {-1, -1});
         {
-          ImGui::Spring(0.5f);
+          ImGui::HBoxLayout buttonLayout("##audioRenderer_confirm", {-1, -1});
+          buttonLayout.addStretch(0.5f);
           if (const auto ret = ImGui::ButtonGroup("##change_hp_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
             m_confirmed = true;
             m_open = false;
@@ -130,13 +126,10 @@ std::tuple<bool, bool> AudioEditor::draw(const std::string_view title, const std
             m_confirmed = false;
             m_open = false;
           }
-          ImGui::Spring(0.5f);
+          buttonLayout.addStretch(0.5f);
         }
-        ImGui::EndHorizontal();
-        ImGui::EndVertical();
       }
     }
-    ImGui::EndHorizontal();
     ImGui::EndPopup();
   }
   return {!m_open, m_confirmed};

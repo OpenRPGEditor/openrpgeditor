@@ -11,8 +11,7 @@ add_subdirectory(Math)
 #target_include_directories(
 #        CommonUI
 #        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-#        ${SFML_SOURCE_DIR}/include/SFML
-#        ${clip_SOURCE_DIR}
+##        ${clip_SOURCE_DIR}
 #        ${athena_SOURCE_DIR}/include
 #        ${cpuid_SOURCE_DIR}
 #        ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
@@ -33,7 +32,7 @@ add_subdirectory(Math)
 #        librpgm
 #        freetype
 #        clip
-#        sfml-audio
+#        SDL3_mixer::SDL3_mixer
 #        oremath
 #        libcurl
 #        cpuid
@@ -60,10 +59,13 @@ add_library(
         Editor/CommonUI/CreateNewProjectDialog.hpp
         Editor/CommonUI/NewMapDialog.cpp
         Editor/CommonUI/NewMapDialog.hpp
+        Editor/CommonUI/DialogBox.cpp
+        Editor/CommonUI/DialogBox.hpp
         Editor/CommonUI/EffectsEditor.cpp
         Editor/CommonUI/EffectsEditor.hpp
         Editor/CommonUI/EventCommandEditor.cpp
         Editor/CommonUI/EventCommandEditor.hpp
+        Editor/CommonUI/GameObjectBox.hpp
         Editor/CommonUI/GameWindowColorPicker.cpp
         Editor/CommonUI/GameWindowColorPicker.hpp
         Editor/CommonUI/GridAtlasPicker.cpp
@@ -331,6 +333,15 @@ add_library(
         Editor/EventCommands/Dialog_TransferPlayer.hpp
         Editor/EventCommands/Dialog_Wait.cpp
         Editor/EventCommands/Dialog_Wait.hpp
+        Editor/EventCommands/EventCommandDialog.hpp
+        Editor/EventCommands/Groups/DurationGroup.cpp
+        Editor/EventCommands/Groups/DurationGroup.hpp
+        Editor/EventCommands/Groups/OperandGroup.cpp
+        Editor/EventCommands/Groups/OperandGroup.hpp
+        Editor/EventCommands/Groups/OperationGroup.cpp
+        Editor/EventCommands/Groups/OperationGroup.hpp
+        Editor/EventCommands/Groups/TargetActorGroup.cpp
+        Editor/EventCommands/Groups/TargetActorGroup.hpp
         Editor/EventCommands/IEventDialogController.hpp
         Editor/EventCommands/MovementRoute/Dialog_MovementChangeBlendMode.cpp
         Editor/EventCommands/MovementRoute/Dialog_MovementChangeBlendMode.hpp
@@ -406,6 +417,8 @@ add_library(
         Editor/Graphics/Texture.hpp
         Editor/Graphics/ParallaxTexture.cpp
         Editor/Graphics/ParallaxTexture.hpp
+        Editor/ImGuiExt/DockLayout.cpp
+        Editor/ImGuiExt/DockLayout.hpp
         Editor/ImGuiExt/ImGuiParsedText.cpp
         Editor/ImGuiExt/ImGuiParsedText.hpp
         Editor/ImGuiExt/ImGuiUtils.cpp
@@ -561,7 +574,6 @@ add_library(
 target_include_directories(
         orecore
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-        ${SFML_SOURCE_DIR}/include/SFML
         ${clip_SOURCE_DIR}
         ${athena_SOURCE_DIR}/include
         ${cpuid_SOURCE_DIR}
@@ -588,7 +600,7 @@ target_link_libraries(
         librpgm
         freetype
         clip
-        sfml-audio
+        SDL3_mixer::SDL3_mixer
         oremath
         libcurl
         cpuid
@@ -642,7 +654,6 @@ target_include_directories(${NAME} PUBLIC)
 target_include_directories(
         ${NAME}
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-        ${SFML_SOURCE_DIR}/include/SFML
         ${cpuid_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/extern/inih
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
@@ -668,7 +679,7 @@ target_link_libraries(
         librpgmeventcmds
         librpgmmovementroutecmds
         freetype
-        sfml-audio
+        SDL3_mixer::SDL3_mixer
         cpuid
         angelscript
         angelscript_addons

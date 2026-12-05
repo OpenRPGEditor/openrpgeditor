@@ -42,12 +42,7 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               ImGui::HBoxLayout valuesItemLayout("##game_data_inner_values_item");
               ImGui::BeginDisabled(m_type != 0);
               {
-                ImGui::PushID("##game_data_item_id");
-                if (ImGui::EllipsesButton(m_type != 0 ? "" : Database::instance()->itemNameAndId(m_itemValue).c_str(), ImVec2{ImGui::GetContentRegionAvail().x * .55f, 0})) {
-                  m_itemPicker = ItemPicker(Database::instance()->items->items(), m_itemValue);
-                  m_itemPicker->setOpen(true);
-                }
-                ImGui::PopID();
+                m_itemBox.draw(ImGui::GetContentRegionAvail().x * .55f);
                 ImGui::TextUnformatted(trNOOP("(Possession Count)"));
               }
               ImGui::EndDisabled();
@@ -56,12 +51,7 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               ImGui::HBoxLayout valuesWeaponLayout("##game_data_inner_values_weapon");
               ImGui::BeginDisabled(m_type != 1);
               {
-                ImGui::PushID("##game_data_weapon_id");
-                if (ImGui::EllipsesButton(m_type != 1 ? "" : Database::instance()->weaponNameAndId(m_weaponValue).c_str(), ImVec2{ImGui::GetContentRegionAvail().x * .55f, 0})) {
-                  m_weaponPicker = WeaponPicker(Database::instance()->weapons->weapons(), m_weaponValue);
-                  m_weaponPicker->setOpen(true);
-                }
-                ImGui::PopID();
+                m_weaponBox.draw(ImGui::GetContentRegionAvail().x * .55f);
                 ImGui::TextUnformatted(trNOOP("(Possession Count)"));
               }
               ImGui::EndDisabled();
@@ -70,12 +60,7 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               ImGui::HBoxLayout valuesArmorLayout("##game_data_inner_values_armor");
               ImGui::BeginDisabled(m_type != 2);
               {
-                ImGui::PushID("##game_data_weapon_id");
-                if (ImGui::EllipsesButton(m_type != 2 ? "" : Database::instance()->armorNameAndId(m_armorValue).c_str(), ImVec2{ImGui::GetContentRegionAvail().x * .55f, 0})) {
-                  m_armorPicker = ArmorPicker(Database::instance()->armors->armors(), m_armorValue);
-                  m_armorPicker->setOpen(true);
-                }
-                ImGui::PopID();
+                m_armorBox.draw(ImGui::GetContentRegionAvail().x * .55f);
                 ImGui::TextUnformatted(trNOOP("(Possession Count)"));
               }
               ImGui::EndDisabled();
@@ -226,13 +211,13 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
           m_command.gameData.type = static_cast<GameDataType>(m_type);
           switch (static_cast<GameDataType>(m_type)) {
           case GameDataType::Item:
-            m_command.gameData.value = m_itemValue;
+            m_command.gameData.value = m_itemBox.id();
             break;
           case GameDataType::Weapon:
-            m_command.gameData.value = m_weaponValue;
+            m_command.gameData.value = m_weaponBox.id();
             break;
           case GameDataType::Armor:
-            m_command.gameData.value = m_armorValue;
+            m_command.gameData.value = m_armorBox.id();
             break;
           case GameDataType::Actor:
             m_command.gameData.rawSource = m_actorSource;
@@ -276,30 +261,6 @@ void Dialog_GameData::drawPickers() {
         m_actorSource = m_actorPicker->selection();
       }
       m_actorPicker.reset();
-    }
-  }
-  if (m_armorPicker) {
-    if (const auto [closed, confirmed] = m_armorPicker->draw(); closed) {
-      if (confirmed) {
-        m_armorValue = m_armorPicker->selection();
-      }
-      m_armorPicker.reset();
-    }
-  }
-  if (m_weaponPicker) {
-    if (const auto [closed, confirmed] = m_weaponPicker->draw(); closed) {
-      if (confirmed) {
-        m_weaponValue = m_weaponPicker->selection();
-      }
-      m_weaponPicker.reset();
-    }
-  }
-  if (m_itemPicker) {
-    if (const auto [closed, confirmed] = m_itemPicker->draw(); closed) {
-      if (confirmed) {
-        m_itemValue = m_itemPicker->selection();
-      }
-      m_itemPicker.reset();
     }
   }
 }

@@ -4,6 +4,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -36,28 +37,27 @@ std::tuple<bool, bool> Dialog_MovementChangeImage::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###MovementChangeImage", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##movement_change_image_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##movement_change_image_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox imageGroup(trNOOP("Image"), "##movement_change_image_image_group", {-1, 0});
       if (imageGroup.begin()) {
-        ImGui::BeginHorizontal("##movement_route_change_image_image_layout", ImGui::GetContentRegionAvail(), 0);
         {
-          ImGui::Spring(0.5f);
+          ImGui::HBoxLayout imageLayout("##movement_route_change_image_image_layout", ImGui::GetContentRegionAvail(), 0);
+          imageLayout.addStretch(0.5f);
           if (ImGui::ImageButtonEx(ImGui::GetID("##event_image"), m_actorButton.get(), m_actorButton.size(), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick)) {
             m_characterPicker.setCharacterInfo(m_image, m_character);
             m_characterPicker.setOpen(true);
           }
-          ImGui::Spring(0.5f);
+          imageLayout.addStretch(0.5f);
         }
-        ImGui::EndHorizontal();
       }
       imageGroup.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##buttons_character_picker", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##buttons_character_picker", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##ok_cancel_character_picker", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->image = m_image;
@@ -69,9 +69,7 @@ std::tuple<bool, bool> Dialog_MovementChangeImage::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
 
     ImGui::EndPopup();
   }

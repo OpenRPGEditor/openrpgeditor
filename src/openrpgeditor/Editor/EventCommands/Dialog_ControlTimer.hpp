@@ -2,29 +2,24 @@
 #include "Database/Class.hpp"
 #include "Database/EventCommands/ChangeNickname.hpp"
 #include "Database/EventCommands/ControlTimer.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
-struct Dialog_ControlTimer : IEventDialogController {
+struct Dialog_ControlTimer : EventCommandDialog<ControlTimerCommand> {
   Dialog_ControlTimer() = delete;
   explicit Dialog_ControlTimer(const std::string& name, const std::shared_ptr<ControlTimerCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ControlTimerCommand());
-    }
-    m_operation = static_cast<int>(m_command->control);
+  : EventCommandDialog(name, cmd, "ControlTimer", 24, 8, ImGuiWindowFlags_NoResize) {
+    m_operationGroup.setup(static_cast<int>(m_command->control));
     m_minute = m_command->seconds / 60;
     m_second = m_command->seconds % 60;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  int m_operation;
+  OperationGroup m_operationGroup{trNOOP("Start"), trNOOP("Stop")};
   int m_minute = 0;
   int m_second;
-
-  bool m_confirmed{false};
-  std::shared_ptr<ControlTimerCommand> m_command;
 };

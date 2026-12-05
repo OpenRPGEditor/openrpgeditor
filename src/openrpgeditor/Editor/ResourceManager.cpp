@@ -5,7 +5,6 @@
 #include "Editor/Utils.hpp"
 #include "Resources.hpp"
 #include "SDL3/SDL.h"
-#include "SFML/Audio/SoundBuffer.hpp"
 #include <exception>
 #include <iostream>
 #include <SDL3/SDL_hints.h>
@@ -44,7 +43,7 @@ ResourceManager::~ResourceManager() {
   m_editorTextures.clear();
 }
 
-sf::SoundBuffer ResourceManager::loadSound(std::filesystem::path path) {
+SoundBuffer ResourceManager::loadSound(std::filesystem::path path) {
 #ifndef _WIN32
   auto pathStr = path.generic_string();
   auto pos = pathStr.find('\\');
@@ -60,17 +59,15 @@ sf::SoundBuffer ResourceManager::loadSound(std::filesystem::path path) {
     return {};
   }
 
-  sf::SoundBuffer buffer;
-  buffer.loadFromFile(path.generic_string());
-  return buffer;
+  return SoundBuffer(path);
 }
-sf::SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound((m_bgmPath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound((m_bgmPath / path.data()).replace_extension(".ogg")); }
 
-sf::SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound((m_bgsPath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound((m_bgsPath / path.data()).replace_extension(".ogg")); }
 
-sf::SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound((m_sePath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound((m_sePath / path.data()).replace_extension(".ogg")); }
 
-sf::SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound((m_mePath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound((m_mePath / path.data()).replace_extension(".ogg")); }
 
 Texture ResourceManager::loadTexture(std::filesystem::path path) {
 #ifndef _WIN32

@@ -1,24 +1,19 @@
 #pragma once
 #include "Database/EventCommands/ChangeMapDisplayName.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeMapDisplayName : IEventDialogController {
+struct Dialog_ChangeMapDisplayName : EventCommandDialog<ChangeMapNameDisplayCommand> {
   Dialog_ChangeMapDisplayName() = delete;
   explicit Dialog_ChangeMapDisplayName(const std::string& name, const std::shared_ptr<ChangeMapNameDisplayCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangeMapNameDisplayCommand());
-    }
-    m_checkIfOn = static_cast<int>(command->checkIfOn);
+  : EventCommandDialog(name, cmd, "ChangeMapDisplayName", 29, 5) {
+    m_checkIfOn = static_cast<int>(m_command->checkIfOn);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_checkIfOn;
-  bool m_confirmed{false};
-  std::shared_ptr<ChangeMapNameDisplayCommand> command;
   std::tuple<bool, bool> result;
 };

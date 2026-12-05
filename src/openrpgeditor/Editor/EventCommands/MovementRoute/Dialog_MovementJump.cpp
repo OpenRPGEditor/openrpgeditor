@@ -2,6 +2,7 @@
 #include "Editor/Application.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -16,10 +17,10 @@ std::tuple<bool, bool> Dialog_MovementJump::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###MovementJump", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##movejump_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      ImGui::BeginHorizontal("##movement_jump_inner_layout", {-1, 0}, 0);
+      ImGui::VBoxLayout mainLayout("##movejump_main_layout", ImGui::GetContentRegionAvail(), 0);
       {
+        ImGui::HBoxLayout innerLayout("##movement_jump_inner_layout", {-1, 0}, 0);
         GroupBox xGroupBox(trNOOP("X"), "##movejump_x_label_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
         if (xGroupBox.begin()) {
           ImGui::SetNextItemWidth(-1);
@@ -34,12 +35,11 @@ std::tuple<bool, bool> Dialog_MovementJump::draw() {
         }
         yGroupBox.end();
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##movejump_buttons_layout", {-1, -1}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##movejump_buttons_layout", {-1, -1}, 0);
+        buttonLayout.addStretch();
         ImGui::SetNextItemWidth(-1);
         if (const auto ret = ImGui::ButtonGroup("##movejump_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -52,9 +52,7 @@ std::tuple<bool, bool> Dialog_MovementJump::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

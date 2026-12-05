@@ -1,5 +1,6 @@
 #include "Editor/FirstBootWizard.hpp"
 
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 
 bool FirstBootWizard::draw() {
@@ -15,10 +16,10 @@ bool FirstBootWizard::draw() {
   ImGui::Begin((m_pages[m_currentPage]->pageTitle() + tr(" - First Boot Wizard")).c_str(), nullptr,
                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar);
   {
-    ImGui::BeginVertical("##wizard_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##wizard_main_layout", ImGui::GetContentRegionAvail(), 0);
       m_pages[m_currentPage]->draw();
-      ImGui::Spring();
+      mainLayout.addStretch();
       const auto buttonText = std::vector{tr("Back"), tr("Next"), tr("Finish")};
       ImVec2 textSize; // First get the largest button size
       for (const auto& btn : buttonText) {
@@ -29,9 +30,9 @@ bool FirstBootWizard::draw() {
       // Make sure the button size can fit the text
       textSize += ImGui::GetStyle().FramePadding * 2.f;
       ImGui::Separator();
-      ImGui::BeginHorizontal("##wizard_button_layout", {-1, 0});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##wizard_button_layout", {-1, 0});
+        buttonLayout.addStretch();
         ImGui::BeginDisabled(m_currentPage == 0);
         {
           if (ImGui::Button("Back", {textSize.x + ImGui::GetStyle().FramePadding.x * 2.f, 0})) {
@@ -53,9 +54,7 @@ bool FirstBootWizard::draw() {
         }
         ImGui::EndDisabled();
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
   }
   ImGui::End();
 

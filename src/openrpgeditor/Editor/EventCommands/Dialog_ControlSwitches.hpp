@@ -1,34 +1,30 @@
 #pragma once
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/OperationGroup.hpp"
 
-struct Dialog_ControlSwitches : IEventDialogController {
+struct Dialog_ControlSwitches : EventCommandDialog<ControlSwitches> {
   Dialog_ControlSwitches() = delete;
   explicit Dialog_ControlSwitches(const std::string& name, const std::shared_ptr<ControlSwitches>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ControlSwitches());
-    }
-    m_start = command->start;
-    m_end = command->end;
-    m_isDisabled = static_cast<int>(command->turnOff);
+  : EventCommandDialog(name, cmd, "ControlSwitches", 30, 8, ImGuiWindowFlags_NoResize) {
+    m_start = m_command->start;
+    m_end = m_command->end;
+    m_operationGroup.setup(static_cast<int>(m_command->turnOff));
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
-  void drawPickers();
-
+  OperationGroup m_operationGroup{trNOOP("ON"), trNOOP("OFF")};
   int m_start;
   int m_end;
   int m_rangeMin{1};
   int m_rangeMax{1};
-  int m_isDisabled;
   int m_operation{0};
 
-  std::shared_ptr<ControlSwitches> command;
   std::optional<VariableSwitchPicker> picker;
 };

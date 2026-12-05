@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include <format>
@@ -23,10 +24,10 @@ std::tuple<bool, bool> ObjectPicker<T>::draw() {
   ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(1024, 960), ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 240), {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(title.c_str(), &m_open, ImGuiWindowFlags_NoSavedSettings)) {
-    ImGui::BeginVertical("##object_picker_main_layout", {-1, -1}, 0);
     {
-      ImGui::BeginHorizontal("##vobject_picker_filter", {-1, 0}, 0);
+      ImGui::VBoxLayout mainLayout("##object_picker_main_layout", {-1, -1}, 0);
       {
+        ImGui::HBoxLayout filterLayout("##vobject_picker_filter", {-1, 0}, 0);
         ImGui::TextUnformatted(trNOOP("Filter"));
         const auto clearText = trNOOP("Clear");
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - (ImGui::CalcTextSize(clearText).x + ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y * 2));
@@ -35,7 +36,6 @@ std::tuple<bool, bool> ObjectPicker<T>::draw() {
           m_filter.clear();
         }
       }
-      ImGui::EndHorizontal();
 
       if (ImGui::BeginTable("Objects", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_Sortable | ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersV | ImGuiTableFlags_ScrollY,
                             ImVec2{0, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y * 2)})) {
@@ -122,11 +122,11 @@ std::tuple<bool, bool> ObjectPicker<T>::draw() {
 
         ImGui::EndTable();
       }
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##object_picker_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##object_picker_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##object_picker_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_open = false;
@@ -137,9 +137,7 @@ std::tuple<bool, bool> ObjectPicker<T>::draw() {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return std::make_tuple(!m_open, m_confirmed);

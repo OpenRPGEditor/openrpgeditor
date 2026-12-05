@@ -2,16 +2,13 @@
 #include "Database/EventCommands/MovePicture.hpp"
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
+#include "Editor/EventCommands/Groups/DurationGroup.hpp"
 
-struct Dialog_MovePicture : IEventDialogController {
+struct Dialog_MovePicture : EventCommandDialog<MovePictureCommand> {
   Dialog_MovePicture() = delete;
   explicit Dialog_MovePicture(const std::string& name, const std::shared_ptr<MovePictureCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new MovePictureCommand());
-    }
+  : EventCommandDialog(name, cmd, "MovePicture", 60, 18) {
     m_number = m_command->picture;
     m_origin = static_cast<int>(m_command->origin);
     m_type = static_cast<int>(m_command->pictureLocation);
@@ -21,15 +18,16 @@ struct Dialog_MovePicture : IEventDialogController {
     m_zoomY = m_command->height;
     m_opacityValue = m_command->opacity;
     m_blendMode = static_cast<int>(m_command->blendMode);
-    m_duration = m_command->duration;
-    m_waitForCompletion = m_command->waitForCompletion;
+    m_durationGroup.setup(m_command->duration, m_command->waitForCompletion);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
 
 private:
-  void drawPickers();
+  DurationGroup m_durationGroup;
   int m_number;
   int m_origin;
   int m_type;
@@ -39,14 +37,10 @@ private:
   int m_zoomY;
   int m_opacityValue;
   int m_blendMode;
-  int m_duration;
-  bool m_waitForCompletion;
 
   bool m_isPickingY{false};
   int m_xConstant{0};
   int m_yConstant{0};
 
-  bool m_confirmed{false};
   std::optional<VariableSwitchPicker> m_varPicker;
-  std::shared_ptr<MovePictureCommand> m_command;
 };

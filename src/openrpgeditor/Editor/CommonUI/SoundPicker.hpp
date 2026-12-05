@@ -2,9 +2,9 @@
 #include "Database/Audio.hpp"
 #include "Database/Database.hpp"
 #include "Directory.hpp"
+#include "Editor/Sound.hpp"
 
 #include <iostream>
-#include <SFML/Audio.hpp>
 
 /**
  * @name SoundPicker
@@ -40,44 +40,33 @@ private:
 
   SEType m_type;
 
-  sf::SoundBuffer buffer;
-  sf::Sound sound;
+  Sound m_sound;
 
   int m_selectedFolder{-1};
   std::optional<Directory> m_audioDir;
   std::vector<std::string> m_folders;
 
   bool playAudio(const std::string& path) {
-    // Load and play music
-    if (!buffer.loadFromFile((Database::instance()->basePath / path ).replace_extension(m_audioDir->getExt()).generic_string())) {
-      // error loading file
+    const SoundBuffer buffer((Database::instance()->basePath / path).replace_extension(m_audioDir->getExt()));
+    if (!buffer) {
       return false;
     }
-    sf::Listener::setPosition(0.f, 0.f, 0.f); // Set listener position
-    sound.setRelativeToListener(true);        // Ensure sound is not relative to listener
-    sound.setBuffer(buffer);
-    sound.play();
+
+    // Keep whatever was set up for the previous sound
+    const float volume = m_sound.volume();
+    const float pitch = m_sound.pitch();
+    const float pan = m_sound.pan();
+    m_sound = Sound(buffer);
+    m_sound.setVolume(volume);
+    m_sound.setPitch(pitch);
+    m_sound.setPan(pan);
+    m_sound.play();
     return true;
   }
   void setVolume(int volume) {
-    sound.setVolume(volume); // 0% to 100%
+    m_sound.setVolume(volume); // 0% to 100%
   }
-  void setPanning(int value) {
-    // TODO -- how can we pan this thing
-    /*
-    *(-1,0,0)' is to the left of the listener
-    (1,0,0)' is to the right of the listener
-    (0,0,1)' is in front of the listener
-    (0,0,-1)' is behind the listener
-    */
-    if (value > 0) {
-      // To the right (+)
-      // sound.setPosition(sf::Vector3f{ static_cast<float>(value), 0.f, 0.f});
-      sound.setPosition(sf::Vector3f(static_cast<float>(value) / 100.f, 0, 0));
-    } else { // To the left (-)
-      sound.setPosition(sf::Vector3f(static_cast<float>(value) / 100.f, 0, 0));
-    }
-  }
-  void setPitch(int value) { sound.setPitch(value / 100.f); }
-  void stopAudio() { sound.stop(); }
+  void setPanning(int value) { m_sound.setPan(static_cast<float>(value) / 100.f); }
+  void setPitch(int value) { m_sound.setPitch(value / 100.f); }
+  void stopAudio() { m_sound.stop(); }
 };

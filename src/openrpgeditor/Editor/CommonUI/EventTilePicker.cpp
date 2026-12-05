@@ -1,6 +1,7 @@
 #include "Editor/CommonUI/EventTilePicker.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "GroupBox.hpp"
 
 #include "Database/Database.hpp"
@@ -34,10 +35,10 @@ std::tuple<bool, bool> EventTilePicker::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###EventTilePicker", tr(m_dialogId)).c_str())) {
-    ImGui::BeginVertical("##event_tile_picker_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      ImGui::BeginHorizontal("##event_tile_picker_main_layout", {-1, 0});
+      ImGui::VBoxLayout mainLayout("##event_tile_picker_main_layout", ImGui::GetContentRegionAvail(), 0);
       {
+        ImGui::HBoxLayout contentLayout("##event_tile_picker_main_layout", {-1, 0});
         if (m_showTree) {
           ImGui::BeginChild("##event_tile_picker_map_tree", {ImGui::GetContentRegionAvail().x * .30f, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing()},
                             ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders, ImGuiWindowFlags_NoBackground);
@@ -66,10 +67,10 @@ std::tuple<bool, bool> EventTilePicker::draw() {
           ImGui::Text("Map: %s\n", nameStr.c_str());
           GroupBox position("Position", "##event_tile_picker_position", {0, 0});
           if (position.begin()) {
-            ImGui::BeginVertical("##event_tile_picker_position", {-1, 0});
             {
-              ImGui::BeginHorizontal("##event_tile_picker_x", {-1, 0});
+              ImGui::VBoxLayout positionLayout("##event_tile_picker_position", {-1, 0});
               {
+                ImGui::HBoxLayout xLayout("##event_tile_picker_x", {-1, 0});
                 GroupBox x("X", "##event_tile_picker_position_y", {0, 0});
                 if (x.begin()) {
                   if (ImGui::SpinInt("##event_tile_picker_x", &m_selectedTile.xr(), 1, 1)) {
@@ -78,9 +79,8 @@ std::tuple<bool, bool> EventTilePicker::draw() {
                 }
                 x.end();
               }
-              ImGui::EndHorizontal();
-              ImGui::BeginHorizontal("##event_tile_picker_y", {-1, 0});
               {
+                ImGui::HBoxLayout yLayout("##event_tile_picker_y", {-1, 0});
                 GroupBox y("Y", "##event_tile_picker_position_y", {0, 0});
                 if (y.begin()) {
                   if (ImGui::SpinInt("##event_tile_picker_y", &m_selectedTile.yr(), 1, 1)) {
@@ -89,21 +89,18 @@ std::tuple<bool, bool> EventTilePicker::draw() {
                 }
                 y.end();
               }
-              ImGui::EndHorizontal();
             }
-            ImGui::EndVertical();
           }
           position.end();
         }
         ImGui::EndChild();
       }
-      ImGui::EndHorizontal();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##event_tile_picker_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##event_tile_picker_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##event_tile_picker_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           setOpen(false);
@@ -114,9 +111,7 @@ std::tuple<bool, bool> EventTilePicker::draw() {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

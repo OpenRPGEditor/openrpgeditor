@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Translator/TranslationDocument.hpp"
 #include "Editor/Translator/Translator.hpp"
 
@@ -32,14 +33,14 @@ std::tuple<bool, bool> ConfirmationDialog::draw() {
 
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
   if (ImGui::BeginPopupModal(std::format("{}{}", m_title, id).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
-    ImGui::BeginVertical("##confirmation_dialog_layout", {-1, -1}, 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##confirmation_dialog_layout", {-1, -1}, 0.f);
       ImGui::TextUnformatted(m_message.c_str());
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##confirmation_dialog_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout confirmationLayout("##confirmation_dialog_layout");
+        confirmationLayout.addStretch();
         switch (m_buttons) {
         case Buttons::YesNo:
           if (const auto ret = ImGui::ButtonGroup("##confirmation_dialog_buttons", {trNOOP("Yes"), trNOOP("No")}); ret == 0) {
@@ -79,9 +80,7 @@ std::tuple<bool, bool> ConfirmationDialog::draw() {
           break;
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 
@@ -136,14 +135,14 @@ std::tuple<bool, bool> TranslatorDialog::draw() {
 
   if (ImGui::Begin(std::format("{}###{}", trNOOP("Translator"), m_dialogId).c_str(), &m_open)) {
     const bool isDocked = ImGui::IsWindowDocked();
-    ImGui::BeginVertical("##translator_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##translator_main_layout", ImGui::GetContentRegionAvail(), 0.f);
       if (ImGui::BeginChild("##translator_main_child", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y)}, 0,
                             ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NavFlattened | ImGuiWindowFlags_HorizontalScrollbar)) {
-        ImGui::BeginVertical("##translator_main_child_layout", ImGui::GetContentRegionAvail(), 0.f);
         {
-          ImGui::BeginHorizontal("##translator_translations_locale_and_documents_layout", {-1, 0}, 0.f);
+          ImGui::VBoxLayout childLayout("##translator_main_child_layout", ImGui::GetContentRegionAvail(), 0.f);
           {
+            ImGui::HBoxLayout localeLayout("##translator_translations_locale_and_documents_layout", {-1, 0}, 0.f);
             GroupBox localesComboGroup(trNOOP("Locales"), "##translator_locales_list_group", {std::max(ImGui::GetContentRegionAvail().x / 3, ImGui::GetDPIScaledValue(150.f)), 0});
             if (localesComboGroup.begin()) {
               if (ImGui::BeginListBox("##translator_locales_list", {-1, 0})) {
@@ -167,13 +166,13 @@ std::tuple<bool, bool> TranslatorDialog::draw() {
             localesComboGroup.end();
             GroupBox checkFirstGroup(trNOOP("Check First"), "##translator_check_first_list_group", {std::max(ImGui::GetContentRegionAvail().x / 2, ImGui::GetDPIScaledValue(150.f)), 0.f});
             if (checkFirstGroup.begin()) {
-              ImGui::BeginHorizontal("##translator_check_first_list_group_layout", {-1, -1}, 0.f);
               {
+                ImGui::HBoxLayout checkListLayout("##translator_check_first_list_group_layout", {-1, -1}, 0.f);
                 if (ImGui::BeginListBox("##translator_check_first_glob_list", {ImGui::GetContentRegionAvail().x - (buttonSize + ImGui::GetStyle().FramePadding.x), 0})) {
                   ImGui::EndListBox();
                 }
-                ImGui::BeginVertical("##translator_check_first_list_group_buttons");
                 {
+                  ImGui::VBoxLayout buttonLayout("##translator_check_first_list_group_buttons");
                   ImGui::TextDisabled("(?)");
                   ImGui::SetItemTooltip("%s", trNOOP(R"(Check first globs can be used to prioritize files.
 This allows common strings to be quickly resolved automatically.
@@ -185,7 +184,7 @@ You can use typical regex glob syntax:
 [!abc] (exclude)
 {json,js} (options).
 )"));
-                  ImGui::Spring(0.5f);
+                  buttonLayout.addStretch(0.5f);
                   ImGui::BeginDisabled(m_currentCheckFirst == 0 || m_currentCheckFirst == -1);
                   {
                     if (ImGui::CenteredButton(ICON_FA_SORT_UP, {buttonSize, buttonSize})) {
@@ -213,11 +212,9 @@ You can use typical regex glob syntax:
                     }
                   }
                   ImGui::EndDisabled();
-                  ImGui::Spring(0.5f);
+                  buttonLayout.addStretch(0.5f);
                 }
-                ImGui::EndVertical();
               }
-              ImGui::EndHorizontal();
             }
             checkFirstGroup.end();
             GroupBox documentsComboGroup(trNOOP("Documents"), "##translator_documents_list_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetDPIScaledValue(150.f)), 0});
@@ -247,14 +244,15 @@ You can use typical regex glob syntax:
             }
             documentsComboGroup.end();
           }
-          ImGui::EndHorizontal();
-          GroupBox translations(trNOOP("Translations"), "##translator_translations_group", {-1, -1}, nullptr, 0, ImGuiWindowFlags_HorizontalScrollbar);
+          GroupBox translations(trNOOP("Translations"), "##translator_translations_group", {-1, -1});
           if (translations.begin()) {
-            ImGui::BeginHorizontal("##translator_translations_toolbar", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
+            // The panels have minimum widths, scroll sideways rather than squeeze them
+            ImGui::BeginChild("##translator_translations_scroll", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoBackground);
             {
+              ImGui::HBoxLayout translationsToolbarLayout("##translator_translations_toolbar", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
               ImGui::BeginDisabled(!m_currentDocument);
               {
-                ImGui::Spring(0.5f);
+                translationsToolbarLayout.addStretch(0.5f);
                 ImGui::BeginDisabled(m_currentTranslation == -1 || !m_currentDocument || m_currentTranslation == 0);
                 {
                   if (ImGui::CenteredButton(ICON_FA_BACKWARD_FAST, {buttonSize, buttonSize})) {
@@ -303,11 +301,10 @@ You can use typical regex glob syntax:
                   ImGui::SetItemTooltip("%s", trNOOP("Go to last string"));
                 }
                 ImGui::EndDisabled();
-                ImGui::Spring(0.5f);
+                translationsToolbarLayout.addStretch(0.5f);
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
             ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
             if (ImGui::BeginChild("##translator_translations_table_child", {ImGui::GetContentRegionAvail().x * .5f, ImGui::GetContentRegionAvail().y}, ImGuiChildFlags_ResizeX,
                                   ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar)) {
@@ -446,18 +443,18 @@ You can use typical regex glob syntax:
               ImGui::EndDisabled();
             }
             ImGui::EndChild();
+            ImGui::EndChild();
           }
           translations.end();
         }
-        ImGui::EndVertical();
       }
       ImGui::EndChild();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##translator_button_layout", {-1, 0}, 0.f);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##translator_button_layout", {-1, 0}, 0.f);
+        buttonLayout.addStretch();
 
         if (const auto ret = ImGui::ButtonGroup("##translator_dialog_button_layout", {trNOOP("OK"), trNOOP("Apply"), !isDocked ? trNOOP("Cancel") : trNOOP("Revert")}, {}, {},
                                                 {false, m_currentDocument && !m_currentDocument->isModified(), isDocked ? m_currentDocument && !m_currentDocument->isModified() : false}, {!isDocked});
@@ -482,9 +479,7 @@ You can use typical regex glob syntax:
           }
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
   }
   ImGui::End();
 

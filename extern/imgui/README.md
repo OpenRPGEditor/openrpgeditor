@@ -10,10 +10,13 @@ SDL3 and SDL_GPU backends.
 Local changes:
 
 - `backends/imgui_impl_sdlgpu3`: texture IDs are `SDL_GPUTextureSamplerBinding*` (as they were before 1.92.2) instead
-  of `SDL_GPUTexture*`, so each texture is sampled with its own sampler.=======
   of `SDL_GPUTexture*`, so each texture is sampled with its own sampler. Draws without a texture are skipped, and
   the framebuffer scale follows the swapchain size so a resize mid-frame can't exceed the render target.
-- `imgui_stacklayout`: `GetLayoutMinimumSize()`, used by the editor's Qt style layouts.
+- `imgui_stacklayout`: `GetLayoutMinimumSize()`, used by the editor's Qt style layouts. Ending a layout that was
+  started inside `SuspendLayout()` no longer dereferences the suspended (null) layout.
+- Docking: `DockBuilderSplitNode()` lays the node's tree out first when the node hasn't been given a size yet, so nodes
+  loaded from settings can be split before their dock space is submitted. The editor's `DockLayout` relies on this to
+  place new docks in a restored layout.
 
 ## Addons
 

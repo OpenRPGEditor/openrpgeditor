@@ -1,5 +1,6 @@
 #include "Editor/Managers/NotificationCenter.hpp"
 
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "IconsFontAwesome6.h"
 #include <orei18n.hpp>
 
@@ -29,12 +30,12 @@ void NotificationCenter::draw() {
       return;
     }
 
-    ImGui::BeginVertical("##notification_center_body", ImVec2(-1, -1), 0.f);
     {
-      ImGui::BeginHorizontal("##notification_center_top", ImVec2(ImGui::GetContentRegionAvail().x, -1), 0.f);
+      ImGui::VBoxLayout mainLayout("##notification_center_body", ImVec2(-1, -1), 0.f);
       {
+        ImGui::HBoxLayout topLayout("##notification_center_top", ImVec2(ImGui::GetContentRegionAvail().x, -1), 0.f);
         ImGui::TextUnformatted(trNOOP("Notification Center"));
-        ImGui::Spring();
+        topLayout.addStretch();
         auto buttonColor = ImGui::GetStyleColorVec4(ImGuiCol_Button);
         if (!m_isPinned) {
           buttonColor.w = 0.f;
@@ -46,24 +47,21 @@ void NotificationCenter::draw() {
         ImGui::PopStyleColor();
         ImGui::SetItemTooltip("%s", trNOOP("Pin the Notification Center to prevent it from closing"));
       }
-      ImGui::EndHorizontal();
       for (const auto& notif : m_notifications) {
         bool remove = false;
         ImGui::BeginChild(ImGui::GetID(notif), ImVec2(-1, 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_FrameStyle);
         {
-          ImGui::BeginVertical(std::format("##notification_layout_{}", reinterpret_cast<uintptr_t>(notif)).c_str(), ImVec2(-1, -1), 0.f);
           {
-            ImGui::BeginHorizontal(std::format("##notification_inner_layout_{}", reinterpret_cast<uintptr_t>(notif)).c_str(), ImVec2(-1, -1), 0.f);
+            ImGui::VBoxLayout columnLayout(std::format("##notification_layout_{}", reinterpret_cast<uintptr_t>(notif)).c_str(), ImVec2(-1, -1), 0.f);
             {
+              ImGui::HBoxLayout rowLayout(std::format("##notification_inner_layout_{}", reinterpret_cast<uintptr_t>(notif)).c_str(), ImVec2(-1, -1), 0.f);
               ImGui::TextUnformatted(notif->title().data());
-              ImGui::Spring();
+              rowLayout.addStretch();
               remove = ImGui::Button(ICON_FA_XMARK, {iconSize, iconSize});
             }
-            ImGui::EndHorizontal();
             ImGui::Separator();
             notif->draw();
           }
-          ImGui::EndVertical();
         }
         ImGui::EndChild();
 
@@ -77,7 +75,6 @@ void NotificationCenter::draw() {
         }
       }
     }
-    ImGui::EndVertical();
   }
 
   ImGui::End();

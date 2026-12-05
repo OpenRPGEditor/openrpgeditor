@@ -1,24 +1,19 @@
 #pragma once
 #include "Database/EventCommands/ChangeSaveAccess.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ChangeSaveAccess : IEventDialogController {
+struct Dialog_ChangeSaveAccess : EventCommandDialog<ChangeSaveAccessCommand> {
   Dialog_ChangeSaveAccess() = delete;
   explicit Dialog_ChangeSaveAccess(const std::string& name, const std::shared_ptr<ChangeSaveAccessCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (cmd == nullptr) {
-      command.reset(new ChangeSaveAccessCommand());
-    }
-    isDisabled = static_cast<int>(command->access);
+  : EventCommandDialog(name, cmd, "ChangeSaveAccess", 29, 5) {
+    isDisabled = static_cast<int>(m_command->access);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int isDisabled;
-  bool m_confirmed{false};
-  std::shared_ptr<ChangeSaveAccessCommand> command;
   std::tuple<bool, bool> result;
 };

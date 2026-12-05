@@ -4,43 +4,39 @@
 #include "Database/EventCommands/ShopProcessing.hpp"
 #include "Database/Items.hpp"
 #include "Database/Weapons.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/EventCommands/IEventDialogController.hpp"
+#include "Editor/EventCommands/EventCommandDialog.hpp"
 
-struct Dialog_ShopProcessing_Goods : IEventDialogController {
+struct Dialog_ShopProcessing_Goods : EventCommandDialog<ShopProcessingGoodCommand> {
   Dialog_ShopProcessing_Goods() = delete;
   explicit Dialog_ShopProcessing_Goods(const std::string& name, const std::shared_ptr<ShopProcessingGoodCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new ShopProcessingGoodCommand());
-    }
+  : EventCommandDialog(name, cmd, "ShopProcessing_Goods", 40, 10, ImGuiWindowFlags_NoResize) {
     m_typeSelection = static_cast<int>(m_command->type);
     m_priceOperation = static_cast<int>(m_command->priceType);
     // ID
     if (m_command->type == ShopType::Armor) {
-      m_armorSelection = m_command->id;
+      m_armorBox.setup(m_command->id);
     } else if (m_command->type == ShopType::Weapon) {
-      m_weaponSelection = m_command->id;
+      m_weaponBox.setup(m_command->id);
     } else {
-      m_itemSelection = m_command->id;
+      m_itemBox.setup(m_command->id);
     }
     // Price
     if (m_priceOperation == 0) {
       if (m_command->type == ShopType::Armor) {
-        m_priceConstant = Database::instance()->armors->armor(m_armorSelection)->price();
+        m_priceConstant = Database::instance()->armors->armor(m_armorBox.id())->price();
       } else if (m_command->type == ShopType::Weapon) {
-        m_priceConstant = Database::instance()->weapons->weapon(m_weaponSelection)->price();
+        m_priceConstant = Database::instance()->weapons->weapon(m_weaponBox.id())->price();
       } else {
-        m_priceConstant = Database::instance()->items->item(m_itemSelection)->price();
+        m_priceConstant = Database::instance()->items->item(m_itemBox.id())->price();
       }
     } else {
       m_priceConstant = m_command->price;
     }
   }
   explicit Dialog_ShopProcessing_Goods(const std::string& name, int id, const int price, const int shopType, const int priceType)
-  : IEventDialogController(name) {
-    m_command.reset(new ShopProcessingGoodCommand());
+  : EventCommandDialog(name, nullptr, "ShopProcessing_Goods", 40, 10, ImGuiWindowFlags_NoResize) {
     if (id < 1)
       id = 1;
 
@@ -48,43 +44,36 @@ struct Dialog_ShopProcessing_Goods : IEventDialogController {
     m_priceOperation = priceType;
     // ID
     if (shopType == 2) {
-      m_armorSelection = id;
+      m_armorBox.setup(id);
     } else if (shopType == 1) {
-      m_weaponSelection = id;
+      m_weaponBox.setup(id);
     } else if (shopType == 0) {
-      m_itemSelection = id;
+      m_itemBox.setup(id);
     }
 
     // Price
     if (priceType == 0) {
       if (shopType == 2) {
-        m_priceConstant = Database::instance()->armors->armor(m_armorSelection)->price();
+        m_priceConstant = Database::instance()->armors->armor(m_armorBox.id())->price();
       } else if (shopType == 1) {
-        m_priceConstant = Database::instance()->weapons->weapon(m_weaponSelection)->price();
+        m_priceConstant = Database::instance()->weapons->weapon(m_weaponBox.id())->price();
       } else if (shopType == 0) {
-        m_priceConstant = Database::instance()->items->item(m_itemSelection)->price();
+        m_priceConstant = Database::instance()->items->item(m_itemBox.id())->price();
       }
     } else {
       m_priceConstant = price;
     }
   }
 
-  void drawPickers();
-  std::tuple<bool, bool> draw() override;
-
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_typeSelection{0};
-  int m_itemSelection{1};
-  int m_weaponSelection{1};
-  int m_armorSelection{1};
+  GameObjectBox<ItemPicker> m_itemBox;
+  GameObjectBox<WeaponPicker> m_weaponBox;
+  GameObjectBox<ArmorPicker> m_armorBox;
   int m_priceOperation{0};
   int m_priceConstant{0};
-
-  bool m_confirmed{false};
-  std::optional<ItemPicker> m_itemPicker;
-  std::optional<WeaponPicker> m_weaponPicker;
-  std::optional<ArmorPicker> m_armorPicker;
-  std::shared_ptr<ShopProcessingGoodCommand> m_command;
 };

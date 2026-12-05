@@ -724,7 +724,9 @@ void Application::handleCrash(std::string trace) {
     ImGui::End();
 
     ImGui::Render();
+    ImGui::UpdatePlatformWindows();
     renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    ImGui::RenderPlatformWindowsDefault();
     m_renderer->endFrame();
   }
 }

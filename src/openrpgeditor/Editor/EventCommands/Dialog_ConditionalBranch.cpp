@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_ConditionalBranch.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 
 #include "Database/Database.hpp"
@@ -46,23 +47,22 @@ std::tuple<bool, bool> Dialog_ConditionalBranch::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###ConditionalBranch", m_dialogId).c_str(), &m_open)) {
     drawPickers();
     const float footerHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
-    ImGui::BeginVertical("##conditional_branch_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##conditional_branch_main_layout", ImGui::GetContentRegionAvail(), 0);
       if (ImGui::BeginTabBar("##conditional_branch_dialog")) {
         const float tabHeight = scriptLayout ? std::max(0.f, ImGui::GetContentRegionAvail().y - footerHeight) : ImGui::GetContentRegionAvail().y * .7f;
-        ImGui::BeginVertical("##conditional_branch_main_layout_tabs", {-1, tabHeight}, 0);
         {
+          ImGui::VBoxLayout tabsLayout("##conditional_branch_main_layout_tabs", {-1, tabHeight}, 0);
           drawDataTab();
           drawActorTab();
           drawEntityTab();
           drawMiscTab();
         }
-        ImGui::EndVertical();
         ImGui::EndTabBar();
       }
+      mainLayout.addStretch();
       drawDialogButtons();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return std::make_tuple(!m_open, m_confirmed);
@@ -70,10 +70,10 @@ std::tuple<bool, bool> Dialog_ConditionalBranch::draw() {
 
 void Dialog_ConditionalBranch::drawDataTab() {
   if (ImGui::BeginTabItem(trNOOP("Data"), nullptr, m_selectedTab == 0 ? ImGuiTabItemFlags_SetSelected : 0)) {
-    ImGui::BeginHorizontal("##conditional_branch_data_tab_main_layout", {-1, -1}, 0);
     {
-      ImGui::BeginVertical("##conditional_branch_data_tab_left", {-1, 0}, 0);
+      ImGui::HBoxLayout mainLayout("##conditional_branch_data_tab_main_layout", {-1, -1}, 0);
       {
+        ImGui::VBoxLayout leftLayout("##conditional_branch_data_tab_left", {-1, 0}, 0);
         ImGui::RadioButton(trNOOP("Switch"), &m_conditionType, 0);
         ImGui::RadioButton(trNOOP("Variable"), &m_conditionType, 1);
         // Constant
@@ -83,11 +83,10 @@ void Dialog_ConditionalBranch::drawDataTab() {
         ImGui::RadioButton(trNOOP("Self Switch"), &m_conditionType, 2);
         ImGui::RadioButton(trNOOP("Timer"), &m_conditionType, 3);
       }
-      ImGui::EndVertical();
-      ImGui::BeginVertical("##conditional_branch_data_tab_right", {-1, 0}, 0);
       {
-        ImGui::BeginHorizontal("##conditional_branch_data_tab_right_switch", {-1, 0}, 0);
+        ImGui::VBoxLayout rightLayout("##conditional_branch_data_tab_right", {-1, 0}, 0);
         {
+          ImGui::HBoxLayout switchLayout("##conditional_branch_data_tab_right_switch", {-1, 0}, 0);
           ImGui::BeginDisabled(m_conditionType != 0);
           // Switches
           if (ImGui::EllipsesButton((m_conditionType != 0 ? "##conditional_switch_empty" : Database::instance()->switchNameAndId(m_switchId)).c_str(),
@@ -110,14 +109,13 @@ void Dialog_ConditionalBranch::drawDataTab() {
           }
           ImGui::EndDisabled();
         }
-        ImGui::EndHorizontal();
-        ImGui::BeginVertical("##conditional_branch_data_tab_right_variable", {-1, 0}, 0);
         {
+          ImGui::VBoxLayout variableLayout("##conditional_branch_data_tab_right_variable", {-1, 0}, 0);
           // Variables
           ImGui::BeginDisabled(m_conditionType != 1);
           {
-            ImGui::BeginHorizontal("##conditional_branch_data_tab_right_variable_selection", {-1, 0}, 0);
             {
+              ImGui::HBoxLayout variableSelectionLayout("##conditional_branch_data_tab_right_variable_selection", {-1, 0}, 0);
               if (ImGui::EllipsesButton((m_conditionType != 1 ? "##conditional_variable_id" : Database::instance()->variableNameAndId(m_variableId)).c_str(),
                                         ImVec2{ImGui::GetContentRegionAvail().x * .7f, 0})) {
                 m_pickerType = 1;
@@ -138,17 +136,15 @@ void Dialog_ConditionalBranch::drawDataTab() {
                 ImGui::EndCombo();
               }
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##conditional_branch_data_tab_right_variable_value", {-1, 0}, 0);
             {
-              ImGui::BeginVertical("##conditional_branch_data_tab_right_variable_value_radios", {-1, 0}, 0);
+              ImGui::HBoxLayout variableValueLayout("##conditional_branch_data_tab_right_variable_value", {-1, 0}, 0);
               {
+                ImGui::VBoxLayout valueRadiosLayout("##conditional_branch_data_tab_right_variable_value_radios", {-1, 0}, 0);
                 ImGui::RadioButton(trNOOP("Constant"), &m_variableSubSource, 0);
                 ImGui::RadioButton(trNOOP("Fixed"), &m_variableSubSource, 1);
               }
-              ImGui::EndVertical();
-              ImGui::BeginVertical("##conditional_branch_data_tab_right_variable_value_inputs", {-1, 0}, 0);
               {
+                ImGui::VBoxLayout valueInputsLayout("##conditional_branch_data_tab_right_variable_value_inputs", {-1, 0}, 0);
                 ImGui::BeginDisabled(m_variableSubSource != 0);
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::SpinInt("##conditional_var_sub_constant", &m_subConstant)) {
@@ -165,15 +161,12 @@ void Dialog_ConditionalBranch::drawDataTab() {
                 ImGui::PopID();
                 ImGui::EndDisabled();
               }
-              ImGui::EndVertical();
             }
-            ImGui::EndHorizontal();
           }
           ImGui::EndDisabled();
         }
-        ImGui::EndVertical();
-        ImGui::BeginHorizontal("##conditional_branch_data_tab_right_self_switch", {-1, 0}, 0);
         {
+          ImGui::HBoxLayout selfSwitchLayout("##conditional_branch_data_tab_right_self_switch", {-1, 0}, 0);
           // Self Switches
           ImGui::BeginDisabled(m_conditionType != 2);
           ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * .33f);
@@ -200,7 +193,6 @@ void Dialog_ConditionalBranch::drawDataTab() {
           }
           ImGui::EndDisabled();
         }
-        ImGui::EndHorizontal();
         ImGui::BeginChild("##conditional_branch_data_tab_right_timer", {-1, 0},
                           ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
         {
@@ -235,9 +227,7 @@ void Dialog_ConditionalBranch::drawDataTab() {
         }
         ImGui::EndChild();
       }
-      ImGui::EndVertical();
     }
-    ImGui::EndHorizontal();
     ImGui::EndTabItem();
   }
 
@@ -248,16 +238,15 @@ void Dialog_ConditionalBranch::drawDataTab() {
 
 void Dialog_ConditionalBranch::drawActorTab() {
   if (ImGui::BeginTabItem(trNOOP("Actor"), nullptr, m_selectedTab == 1 ? ImGuiTabItemFlags_SetSelected : 0)) {
-    ImGui::BeginHorizontal("##conditional_branch_actor_tab_main_layout", {-1, -1}, 0);
     {
-      ImGui::BeginVertical("##conditional_branch_actor_tab_left", {-1, 0}, 0);
+      ImGui::HBoxLayout mainLayout("##conditional_branch_actor_tab_main_layout", {-1, -1}, 0);
       {
+        ImGui::VBoxLayout leftLayout("##conditional_branch_actor_tab_left", {-1, 0}, 0);
         //
         ImGui::RadioButton(trNOOP("Actor"), &m_conditionType, 4);
       }
-      ImGui::EndVertical();
-      ImGui::BeginVertical("##conditional_branch_actor_tab_right", {-1, 0}, 0);
       {
+        ImGui::VBoxLayout rightLayout("##conditional_branch_actor_tab_right", {-1, 0}, 0);
         ImGui::BeginDisabled(m_conditionType != 4);
         {
           ImGui::PushID("##conditional_actor_condition");
@@ -267,10 +256,10 @@ void Dialog_ConditionalBranch::drawActorTab() {
             m_actorPicker->setOpen(true);
           }
           ImGui::PopID();
-          ImGui::BeginHorizontal("##conditional_branch_actor_tab_right_inner", {-1, 0}, 0);
           {
-            ImGui::BeginVertical("##conditional_branch_actor_tab_right_inner_left", {-1, 0}, 0);
+            ImGui::HBoxLayout conditionLayout("##conditional_branch_actor_tab_right_inner", {-1, 0}, 0);
             {
+              ImGui::VBoxLayout conditionRadiosLayout("##conditional_branch_actor_tab_right_inner_left", {-1, 0}, 0);
               ImGui::RadioButton(trNOOP("In the party"), &m_actorSubSelection, 0);
               ImGui::RadioButton(trNOOP("Name"), &m_actorSubSelection, 1);
               ImGui::RadioButton(trNOOP("Class"), &m_actorSubSelection, 2);
@@ -279,9 +268,8 @@ void Dialog_ConditionalBranch::drawActorTab() {
               ImGui::RadioButton(trNOOP("Armor"), &m_actorSubSelection, 5);
               ImGui::RadioButton(trNOOP("State"), &m_actorSubSelection, 6);
             }
-            ImGui::EndVertical();
-            ImGui::BeginVertical("##conditional_branch_actor_tab_right_inner_right", {-1, 0}, 0);
             {
+              ImGui::VBoxLayout conditionInputsLayout("##conditional_branch_actor_tab_right_inner_right", {-1, 0}, 0);
               ImGui::Dummy({-1, ImGui::GetFrameHeight()});
               // Name Input
               ImGui::BeginDisabled(m_actorSubSelection != 1);
@@ -342,15 +330,11 @@ void Dialog_ConditionalBranch::drawActorTab() {
               ImGui::PopID();
               ImGui::EndDisabled();
             }
-            ImGui::EndVertical();
           }
-          ImGui::EndHorizontal();
         }
         ImGui::EndDisabled();
       }
-      ImGui::EndVertical();
     }
-    ImGui::EndHorizontal();
     ImGui::EndTabItem();
   }
   if (ImGui::IsItemClicked()) {
@@ -360,21 +344,20 @@ void Dialog_ConditionalBranch::drawActorTab() {
 
 void Dialog_ConditionalBranch::drawEntityTab() {
   if (ImGui::BeginTabItem(trNOOP("Entity"), nullptr, m_selectedTab == 2 ? ImGuiTabItemFlags_SetSelected : 0)) {
-    ImGui::BeginHorizontal("##conditional_branch_entity_tab_main_layout", {-1, -1}, 0);
     {
-      ImGui::BeginVertical("##conditional_branch_entity_tab_main_left_layout", {-1, 0}, 0);
+      ImGui::HBoxLayout mainLayout("##conditional_branch_entity_tab_main_layout", {-1, -1}, 0);
       {
+        ImGui::VBoxLayout leftLayout("##conditional_branch_entity_tab_main_left_layout", {-1, 0}, 0);
         ImGui::RadioButton(trNOOP("Enemy"), &m_conditionType, 5);
         ImGui::Dummy({-1, ImGui::GetFrameHeight()});
         ImGui::Dummy({-1, ImGui::GetFrameHeight()});
         ImGui::RadioButton(trNOOP("Character"), &m_conditionType, 6);
         ImGui::RadioButton(trNOOP("Vehicle"), &m_conditionType, 13);
       }
-      ImGui::EndVertical();
-      ImGui::BeginVertical("##conditional_branch_entity_tab_main_right_layout", {-1, 0}, 0);
       {
-        ImGui::BeginVertical("##conditional_branch_entity_tab_main_right_enemy_layout", {-1, 0}, 0);
+        ImGui::VBoxLayout rightLayout("##conditional_branch_entity_tab_main_right_layout", {-1, 0}, 0);
         {
+          ImGui::VBoxLayout enemyLayout("##conditional_branch_entity_tab_main_right_enemy_layout", {-1, 0}, 0);
           ImGui::BeginDisabled(m_conditionType != 5);
           {
             ImGui::SetNextItemWidth(-1);
@@ -387,16 +370,15 @@ void Dialog_ConditionalBranch::drawEntityTab() {
               }
               ImGui::EndCombo();
             }
-            ImGui::BeginHorizontal("##conditional_branch_entity_tab_main_right_enemy_layout_inner", {-1, 0}, 0);
             {
-              ImGui::BeginVertical("##conditional_branch_entity_tab_main_right_enemy_radios", {-1, 0}, 0);
+              ImGui::HBoxLayout enemyInnerLayout("##conditional_branch_entity_tab_main_right_enemy_layout_inner", {-1, 0}, 0);
               {
+                ImGui::VBoxLayout enemyRadiosLayout("##conditional_branch_entity_tab_main_right_enemy_radios", {-1, 0}, 0);
                 ImGui::RadioButton("Appeared", &m_enemySubSelection, 0);
                 ImGui::RadioButton("State", &m_enemySubSelection, 1);
               }
-              ImGui::EndVertical();
-              ImGui::BeginVertical("##conditional_branch_entity_tab_main_right_enemy_values", {-1, 0}, 0);
               {
+                ImGui::VBoxLayout enemyValuesLayout("##conditional_branch_entity_tab_main_right_enemy_values", {-1, 0}, 0);
                 ImGui::Dummy({-1, ImGui::GetFrameHeight()});
                 ImGui::BeginDisabled(m_enemySubSelection != 1);
                 ImGui::PushID("##change_state_selection");
@@ -408,15 +390,12 @@ void Dialog_ConditionalBranch::drawEntityTab() {
                 ImGui::PopID();
                 ImGui::EndDisabled();
               }
-              ImGui::EndVertical();
             }
-            ImGui::EndHorizontal();
           }
           ImGui::EndDisabled();
         }
-        ImGui::EndVertical();
-        ImGui::BeginHorizontal("##conditional_branch_entity_tab_main_right_character_layout", {-1, 0}, 0);
         {
+          ImGui::HBoxLayout characterLayout("##conditional_branch_entity_tab_main_right_character_layout", {-1, 0}, 0);
           ImGui::BeginDisabled(m_conditionType != 6 || !Database::instance()->mapInfos->currentMap() || !Database::instance()->mapInfos->currentMap()->map());
           {
             const auto label = trNOOP("is facing");
@@ -456,9 +435,8 @@ void Dialog_ConditionalBranch::drawEntityTab() {
           }
           ImGui::EndDisabled();
         }
-        ImGui::EndHorizontal();
-        ImGui::BeginHorizontal("##conditional_branch_entity_tab_main_right_vehicle_layout", {-1, 0}, 0);
         {
+          ImGui::HBoxLayout vehicleLayout("##conditional_branch_entity_tab_main_right_vehicle_layout", {-1, 0}, 0);
           ImGui::BeginDisabled(m_conditionType != 13);
           {
             const auto label = trNOOP("is driven");
@@ -480,11 +458,8 @@ void Dialog_ConditionalBranch::drawEntityTab() {
           }
           ImGui::EndDisabled();
         }
-        ImGui::EndHorizontal();
       }
-      ImGui::EndVertical();
     }
-    ImGui::EndHorizontal();
     ImGui::EndTabItem();
   }
   if (ImGui::IsItemClicked()) {
@@ -494,12 +469,12 @@ void Dialog_ConditionalBranch::drawEntityTab() {
 
 void Dialog_ConditionalBranch::drawMiscTab() {
   if (ImGui::BeginTabItem(trNOOP("Misc"), nullptr, m_selectedTab == 3 ? ImGuiTabItemFlags_SetSelected : 0)) {
-    ImGui::BeginVertical("##conditional_branch_misc_tab_main_layout", {-1, -1}, 0);
     {
-      ImGui::BeginHorizontal("##conditional_branch_misc_tab_main_layout_inner", {-1, -1}, 0);
+      ImGui::VBoxLayout mainLayout("##conditional_branch_misc_tab_main_layout", {-1, -1}, 0);
       {
-        ImGui::BeginVertical("##conditional_branch_misc_tab_main_left_layout", {-1, 0}, 0);
+        ImGui::HBoxLayout columnsLayout("##conditional_branch_misc_tab_main_layout_inner", {-1, -1}, 0);
         {
+          ImGui::VBoxLayout leftLayout("##conditional_branch_misc_tab_main_left_layout", {-1, 0}, 0);
           ImGui::RadioButton(trNOOP("Gold"), &m_conditionType, 7);
           ImGui::RadioButton(trNOOP("Item"), &m_conditionType, 8);
           ImGui::RadioButton(trNOOP("Weapon"), &m_conditionType, 9);
@@ -509,11 +484,10 @@ void Dialog_ConditionalBranch::drawMiscTab() {
           ImGui::RadioButton(trNOOP("Button"), &m_conditionType, 11);
           ImGui::RadioButton(trNOOP("Script:"), &m_conditionType, 12);
         }
-        ImGui::EndVertical();
-        ImGui::BeginVertical("##conditional_branch_misc_tab_main_right_layout", {-1, 0}, 0);
         {
-          ImGui::BeginHorizontal("##conditional_branch_misc_tab_main_left_gold", {-1, 0}, 0);
+          ImGui::VBoxLayout rightLayout("##conditional_branch_misc_tab_main_right_layout", {-1, 0}, 0);
           {
+            ImGui::HBoxLayout goldLayout("##conditional_branch_misc_tab_main_left_gold", {-1, 0}, 0);
             ImGui::BeginDisabled(m_conditionType != 7);
             {
               ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .33f);
@@ -541,9 +515,8 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             }
             ImGui::EndDisabled();
           }
-          ImGui::EndHorizontal();
-          ImGui::BeginVertical("##conditional_branch_misc_tab_main_left_item", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout itemLayout("##conditional_branch_misc_tab_main_left_item", {-1, 0}, 0);
             ImGui::BeginDisabled(m_conditionType != 8);
             {
               ImGui::PushID("##conditional_item_selection");
@@ -555,9 +528,8 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             }
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##conditional_branch_misc_tab_main_left_weapon", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout weaponLayout("##conditional_branch_misc_tab_main_left_weapon", {-1, 0}, 0);
             // Weapon
             ImGui::BeginDisabled(m_conditionType != 9);
             {
@@ -572,9 +544,8 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             }
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##conditional_branch_misc_tab_main_left_armor", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout armorLayout("##conditional_branch_misc_tab_main_left_armor", {-1, 0}, 0);
             // Armor
             ImGui::BeginDisabled(m_conditionType != 10);
             {
@@ -589,9 +560,8 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             }
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
-          ImGui::BeginHorizontal("##conditional_branch_misc_tab_main_left_button", {-1, 0}, 0);
           {
+            ImGui::HBoxLayout inputButtonLayout("##conditional_branch_misc_tab_main_left_button", {-1, 0}, 0);
             // Button
             ImGui::BeginDisabled(m_conditionType != 11);
             {
@@ -612,18 +582,14 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             }
             ImGui::EndDisabled();
           }
-          ImGui::EndHorizontal();
         }
-        ImGui::EndVertical();
       }
-      ImGui::EndHorizontal();
       if (m_conditionType == 12) {
         const float dialogFooterHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
         m_script.SetReadOnlyEnabled(false);
         m_script.DrawPanel("##source_text", false, true, dialogFooterHeight);
       }
     }
-    ImGui::EndVertical();
     ImGui::EndTabItem();
   }
   if (ImGui::IsItemClicked()) {
@@ -719,12 +685,11 @@ void Dialog_ConditionalBranch::drawPickers() {
 }
 
 void Dialog_ConditionalBranch::drawDialogButtons() {
-  ImGui::Spring();
   ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-  ImGui::BeginHorizontal("##conditional_branch_dialog_buttons_layout");
   {
+    ImGui::HBoxLayout buttonLayout("##conditional_branch_dialog_buttons_layout");
     ImGui::Checkbox(trNOOP("Create Else Branch"), &m_elseBranch);
-    ImGui::Spring();
+    buttonLayout.addStretch();
     if (const auto ret = ImGui::ButtonGroup("##conditional_branch_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
       m_confirmed = true;
       m_command->type = static_cast<ConditionType>(m_conditionType);
@@ -806,5 +771,4 @@ void Dialog_ConditionalBranch::drawDialogButtons() {
       setOpen(false);
     }
   }
-  ImGui::EndHorizontal();
 }

@@ -279,22 +279,12 @@ void Dialog_ConditionalBranch::drawActorTab() {
 
               // Class Button
               ImGui::BeginDisabled(m_actorSubSelection != 2);
-              ImGui::PushID("##change_class_selection");
-              if (ImGui::EllipsesButton(m_actorSubSelection != 2 ? "" : Database::instance()->classNameAndId(m_actorClass).c_str(), ImVec2{-1, 0})) {
-                m_classPicker = ClassPicker(Database::instance()->classes->classes(), m_actorClass);
-                m_classPicker->setOpen(true);
-              }
-              ImGui::PopID();
+              m_actorClassBox.draw();
               ImGui::EndDisabled();
 
               // Skill Button
               ImGui::BeginDisabled(m_actorSubSelection != 3);
-              ImGui::PushID("##change_skill_selection");
-              if (ImGui::EllipsesButton(m_actorSubSelection != 3 ? "" : Database::instance()->skillNameAndId(m_actorSkill).c_str(), ImVec2{-1, 0})) {
-                m_skillPicker = SkillPicker(Database::instance()->skills->skills(), m_actorSkill);
-                m_skillPicker->setOpen(true);
-              }
-              ImGui::PopID();
+              m_actorSkillBox.draw();
               ImGui::EndDisabled();
 
               // Weapons Button
@@ -518,14 +508,7 @@ void Dialog_ConditionalBranch::drawMiscTab() {
           {
             ImGui::VBoxLayout itemLayout("##conditional_branch_misc_tab_main_left_item", {-1, 0}, 0);
             ImGui::BeginDisabled(m_conditionType != 8);
-            {
-              ImGui::PushID("##conditional_item_selection");
-              if (ImGui::EllipsesButton(m_conditionType != 8 ? "" : Database::instance()->itemNameOrId(m_itemSelection).c_str(), {-1, 0})) {
-                m_itemPicker = ItemPicker(Database::instance()->items->items(), m_itemSelection);
-                m_itemPicker->setOpen(true);
-              }
-              ImGui::PopID();
-            }
+            { m_itemBox.draw(); }
             ImGui::EndDisabled();
           }
           {
@@ -621,22 +604,6 @@ void Dialog_ConditionalBranch::drawPickers() {
       m_actorPicker.reset();
     }
   }
-  if (m_classPicker) {
-    if (const auto [closed, confirmed] = m_classPicker->draw(); closed) {
-      if (confirmed) {
-        m_actorClass = m_classPicker->selection();
-      }
-      m_classPicker.reset();
-    }
-  }
-  if (m_skillPicker) {
-    if (const auto [closed, confirmed] = m_skillPicker->draw(); closed) {
-      if (confirmed) {
-        m_actorSkill = m_skillPicker->selection();
-      }
-      m_skillPicker.reset();
-    }
-  }
   if (m_weaponPicker) {
     if (const auto [closed, confirmed] = m_weaponPicker->draw(); closed) {
       if (confirmed) {
@@ -671,15 +638,6 @@ void Dialog_ConditionalBranch::drawPickers() {
         }
       }
       m_statePicker.reset();
-    }
-  }
-
-  if (m_itemPicker) {
-    if (const auto [closed, confirmed] = m_itemPicker->draw(); closed) {
-      if (confirmed) {
-        m_itemSelection = m_itemPicker->selection();
-      }
-      m_itemPicker.reset();
     }
   }
 }
@@ -721,10 +679,10 @@ void Dialog_ConditionalBranch::drawDialogButtons() {
           m_command->name = m_actorSelectionNameInput;
         }
         if (m_command->actor.type == ActorConditionType::Class) {
-          m_command->actor.checkId = m_actorClass;
+          m_command->actor.checkId = m_actorClassBox.id();
         }
         if (m_command->actor.type == ActorConditionType::Skill) {
-          m_command->actor.checkId = m_actorSkill;
+          m_command->actor.checkId = m_actorSkillBox.id();
         }
         if (m_command->actor.type == ActorConditionType::Weapon) {
           m_command->actor.checkId = m_actorWeapon;
@@ -752,7 +710,7 @@ void Dialog_ConditionalBranch::drawDialogButtons() {
         m_command->gold.type = static_cast<GoldComparisonType>(m_goldOperation);
         m_command->gold.value = m_goldSelection;
       } else if (m_command->type == ConditionType::Item) {
-        m_command->item.id = m_itemSelection;
+        m_command->item.id = m_itemBox.id();
       } else if (m_command->type == ConditionType::Weapon) {
         m_command->equip.equipId = m_weaponSelection;
         m_command->equip.includeEquipment = m_weaponInclude;

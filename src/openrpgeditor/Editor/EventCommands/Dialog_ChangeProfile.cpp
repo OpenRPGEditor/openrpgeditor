@@ -13,12 +13,7 @@
 void Dialog_ChangeProfile::drawContents() {
   GroupBox actorGroupBox(trNOOP("Actor"), "##change_profile_actor_group", {-1, 0});
   if (actorGroupBox.begin()) {
-    ImGui::PushID("##change_profile_selection_actor");
-    if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
-      m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_actor);
-      m_actorPicker->setOpen(true);
-    }
-    ImGui::PopID();
+    m_actorBox.draw();
   }
   actorGroupBox.end();
   GroupBox profileGroupBox(trNOOP("Profile"), "##change_profile_profile_group", {-1, 0});
@@ -29,21 +24,8 @@ void Dialog_ChangeProfile::drawContents() {
 }
 
 void Dialog_ChangeProfile::save() {
-  m_command->actor = m_actor;
+  m_command->actor = m_actorBox.id();
   m_command->profile = m_profile;
-}
-
-void Dialog_ChangeProfile::drawPickers() {
-  if (m_actorPicker) {
-    auto [closed, confirmed] = m_actorPicker->draw();
-    if (closed) {
-      if (confirmed) {
-        m_actor = m_actorPicker->selection();
-        m_actorPicker.reset();
-      }
-      m_actorPicker.reset();
-    }
-  }
 }
 
 int Dialog_ChangeProfile::multilineTextCallback(ImGuiInputTextCallbackData* data) {

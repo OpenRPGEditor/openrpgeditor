@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/Items.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 
@@ -14,13 +15,13 @@ struct Dialog_GameData : IEventDialogController {
   , m_type(type) {
     switch (static_cast<GameDataType>(m_type)) {
     case GameDataType::Item:
-      m_itemValue = value;
+      m_itemBox.setup(value);
       break;
     case GameDataType::Weapon:
-      m_weaponValue = value;
+      m_weaponBox.setup(value);
       break;
     case GameDataType::Armor:
-      m_armorValue = value;
+      m_armorBox.setup(value);
       break;
     case GameDataType::Actor:
       m_actorSource = rawSource;
@@ -55,9 +56,9 @@ private:
 
   int m_type;
 
-  int m_itemValue{1};
-  int m_weaponValue{1};
-  int m_armorValue{1};
+  GameObjectBox<ItemPicker> m_itemBox;
+  GameObjectBox<WeaponPicker> m_weaponBox;
+  GameObjectBox<ArmorPicker> m_armorBox;
   int m_actorValue{1};
   int m_actorSource{0};
   int m_enemyValue{0};
@@ -73,8 +74,5 @@ private:
   static constexpr auto OtherSource = magic_enum::enum_values<OtherDataSource>();
 
   ControlVariables m_command;
-  std::optional<ItemPicker> m_itemPicker;
   std::optional<ActorPicker> m_actorPicker;
-  std::optional<ArmorPicker> m_armorPicker;
-  std::optional<WeaponPicker> m_weaponPicker;
 };

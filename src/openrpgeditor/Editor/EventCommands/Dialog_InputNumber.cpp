@@ -12,10 +12,7 @@
 void Dialog_InputNumber::drawContents() {
   GroupBox variableGroupBox(trNOOP("Variable"), "##input_number_variable_group_box", {-1, 0});
   if (variableGroupBox.begin()) {
-    if (ImGui::EllipsesButton(Database::instance()->variableNameAndId(m_variable).c_str(), {-1, 0})) {
-      m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_variable);
-      m_variablePicker->setOpen(true);
-    }
+    m_variableBox.draw();
   }
   variableGroupBox.end();
   GroupBox digitsGroupBox(trNOOP("Digits"), "##input_number_digits_group_box", {-1, 0});
@@ -29,17 +26,6 @@ void Dialog_InputNumber::drawContents() {
 }
 
 void Dialog_InputNumber::save() {
-  m_command->variable = m_variable;
+  m_command->variable = m_variableBox.id();
   m_command->digits = m_digits;
-}
-
-void Dialog_InputNumber::drawPickers() {
-  if (m_variablePicker) {
-    if (const auto [closed, confirmed] = m_variablePicker->draw(); closed) {
-      if (confirmed) {
-        m_variable = m_variablePicker->selection();
-      }
-      m_variablePicker.reset();
-    }
-  }
 }

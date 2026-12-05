@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 
@@ -9,12 +10,11 @@ struct Dialog_ChangeProfile : EventCommandDialog<ChangeProfileCommand> {
   Dialog_ChangeProfile() = delete;
   explicit Dialog_ChangeProfile(const std::string& name, const std::shared_ptr<ChangeProfileCommand>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "ChangeProfile", 60, 7) {
-    m_actor = m_command->actor;
+    m_actorBox.setup(m_command->actor);
     m_profile = m_command->profile;
   }
 
 protected:
-  void drawPickers() override;
   void drawContents() override;
   void save() override;
 
@@ -23,8 +23,6 @@ private:
 
   static int multilineTextCallback(ImGuiInputTextCallbackData* data);
 
-  int m_actor;
+  GameObjectBox<ActorPicker> m_actorBox;
   std::string m_profile;
-
-  std::optional<ActorPicker> m_actorPicker;
 };

@@ -15,12 +15,7 @@ void Dialog_ChangePartyMember::drawContents() {
   GroupBox actorGroupBox(trNOOP("Actor"), "##change_party_member_actor_group", {-1, 0});
   if (actorGroupBox.begin()) {
     ImGui::SetNextItemWidth(-1);
-    ImGui::PushID("##change_party_member_actor_selection");
-    if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
-      m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_actor);
-      m_actorPicker->setOpen(true);
-    }
-    ImGui::PopID();
+    m_actorBox.draw();
   }
   actorGroupBox.end();
 
@@ -34,18 +29,7 @@ void Dialog_ChangePartyMember::drawButtonBoxAddons(ImGui::HBoxLayout& layout) {
 }
 
 void Dialog_ChangePartyMember::save() {
-  m_command->member = m_actor;
+  m_command->member = m_actorBox.id();
   m_command->operation = static_cast<PartyMemberOperation>(m_operationGroup.operation());
   m_command->initialize = m_isInit;
-}
-
-void Dialog_ChangePartyMember::drawPickers() {
-  if (m_actorPicker) {
-    if (const auto [closed, confirmed] = m_actorPicker->draw(); closed) {
-      if (confirmed) {
-        m_actor = m_actorPicker->selection();
-      }
-      m_actorPicker.reset();
-    }
-  }
 }

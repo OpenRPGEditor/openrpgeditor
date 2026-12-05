@@ -15,12 +15,7 @@ void Dialog_ChangeName::drawContents() {
   GroupBox actorGroupBox(trNOOP("Actor"), "##change_name_actor_group", {-1, 0});
   if (actorGroupBox.begin()) {
     // Actor Button
-    ImGui::PushID("##name_selection_actor");
-    if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
-      m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_actor);
-      m_actorPicker->setOpen(true);
-    }
-    ImGui::PopID();
+    m_actorBox.draw();
   }
   actorGroupBox.end();
 
@@ -33,17 +28,6 @@ void Dialog_ChangeName::drawContents() {
 }
 
 void Dialog_ChangeName::save() {
-  m_command->actor = m_actor;
+  m_command->actor = m_actorBox.id();
   m_command->name = m_actorName;
-}
-
-void Dialog_ChangeName::drawPickers() {
-  if (m_actorPicker) {
-    if (const auto [closed, confirmed] = m_actorPicker->draw(); closed) {
-      if (confirmed) {
-        m_actor = m_actorPicker->selection();
-      }
-      m_actorPicker.reset();
-    }
-  }
 }

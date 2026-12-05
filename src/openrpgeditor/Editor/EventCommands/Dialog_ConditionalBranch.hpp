@@ -9,6 +9,7 @@
 #include "Database/Skills.hpp"
 #include "Database/States.hpp"
 #include "Database/Weapons.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/TextEditor.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
@@ -54,10 +55,10 @@ struct Dialog_ConditionalBranch : IEventDialogController {
         m_actorSelectionNameInput = m_command->name;
       }
       if (m_command->actor.type == ActorConditionType::Class) {
-        m_actorClass = m_command->actor.checkId;
+        m_actorClassBox.setup(m_command->actor.checkId);
       }
       if (m_command->actor.type == ActorConditionType::Skill) {
-        m_actorSkill = m_command->actor.checkId;
+        m_actorSkillBox.setup(m_command->actor.checkId);
       }
       if (m_command->actor.type == ActorConditionType::Weapon) {
         m_actorWeapon = m_command->actor.checkId;
@@ -85,7 +86,7 @@ struct Dialog_ConditionalBranch : IEventDialogController {
       m_goldOperation = static_cast<int>(m_command->gold.type);
       m_goldSelection = m_command->gold.value;
     } else if (m_command->type == ConditionType::Item) {
-      m_itemSelection = m_command->item.id;
+      m_itemBox.setup(m_command->item.id);
     } else if (m_command->type == ConditionType::Weapon) {
       m_weaponSelection = m_command->equip.equipId;
       m_weaponInclude = m_command->equip.includeEquipment;
@@ -185,8 +186,8 @@ private:
   int m_actorSelection{0};
   int m_actorSubSelection{0};
   std::string m_actorSelectionNameInput;
-  int m_actorClass{1};
-  int m_actorSkill{1};
+  GameObjectBox<ClassPicker> m_actorClassBox;
+  GameObjectBox<SkillPicker> m_actorSkillBox;
   int m_actorArmor{1};
   int m_actorWeapon{1};
   int m_actorState{1};
@@ -199,7 +200,7 @@ private:
   int m_vehicleSelection{0};
   int m_goldOperation{0};
   int m_goldSelection{0};
-  int m_itemSelection{1};
+  GameObjectBox<ItemPicker> m_itemBox;
   int m_weaponSelection{1};
   int m_weaponType{0};
   bool m_weaponInclude{false};
@@ -216,9 +217,6 @@ private:
   std::optional<StatePicker> m_statePicker;
   std::optional<WeaponPicker> m_weaponPicker;
   std::optional<ArmorPicker> m_armorPicker;
-  std::optional<SkillPicker> m_skillPicker;
-  std::optional<ClassPicker> m_classPicker;
-  std::optional<ItemPicker> m_itemPicker;
   bool m_confirmed{false};
   bool m_usingScriptLayout{false};
 };

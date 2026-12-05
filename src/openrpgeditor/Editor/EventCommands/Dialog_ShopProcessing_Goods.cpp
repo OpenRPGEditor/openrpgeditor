@@ -22,28 +22,13 @@ void Dialog_ShopProcessing_Goods::drawContents() {
       {
         ImGui::VBoxLayout merchandiseRightLayout("##shop_processing_goods_merchandise_group_right_layout", {-1, 0}, 0);
         ImGui::BeginDisabled(m_typeSelection != 0);
-        {
-          if (ImGui::EllipsesButton(m_typeSelection != 0 ? "##shop_processing_goods_merchandise_item_button" : Database::instance()->itemNameAndId(m_itemSelection).c_str(), ImVec2{-1, 0})) {
-            m_itemPicker.emplace(Database::instance()->items->items(), m_itemSelection);
-            m_itemPicker->setOpen(true);
-          }
-        }
+        { m_itemBox.draw(); }
         ImGui::EndDisabled();
         ImGui::BeginDisabled(m_typeSelection != 1);
-        {
-          if (ImGui::EllipsesButton(m_typeSelection != 1 ? "##shop_processing_goods_merchandise_weapon_button" : Database::instance()->weaponNameAndId(m_weaponSelection).c_str(), ImVec2{-1, 0})) {
-            m_weaponPicker.emplace(Database::instance()->weapons->weapons(), m_weaponSelection);
-            m_weaponPicker->setOpen(true);
-          }
-        }
+        { m_weaponBox.draw(); }
         ImGui::EndDisabled();
         ImGui::BeginDisabled(m_typeSelection != 2);
-        {
-          if (ImGui::EllipsesButton(m_typeSelection != 2 ? "##shop_processing_goods_merchandise_armor_button" : Database::instance()->armorNameAndId(m_armorSelection).c_str(), ImVec2{-1, 0})) {
-            m_armorPicker.emplace(Database::instance()->armors->armors(), m_armorSelection);
-            m_armorPicker->setOpen(true);
-          }
-        }
+        { m_armorBox.draw(); }
         ImGui::EndDisabled();
       }
     }
@@ -84,13 +69,13 @@ void Dialog_ShopProcessing_Goods::save() {
   m_command->priceType = static_cast<PriceType>(m_priceOperation);
   switch (m_command->type) {
   case ShopType::Armor:
-    m_command->id = m_armorSelection;
+    m_command->id = m_armorBox.id();
     break;
   case ShopType::Weapon:
-    m_command->id = m_weaponSelection;
+    m_command->id = m_weaponBox.id();
     break;
   case ShopType::Item:
-    m_command->id = m_itemSelection;
+    m_command->id = m_itemBox.id();
     break;
   }
 
@@ -108,32 +93,5 @@ void Dialog_ShopProcessing_Goods::save() {
     }
   } else {
     m_command->price = m_priceConstant;
-  }
-}
-
-void Dialog_ShopProcessing_Goods::drawPickers() {
-  if (m_armorPicker) {
-    if (const auto [closed, confirmed] = m_armorPicker->draw(); closed) {
-      if (confirmed) {
-        m_armorSelection = m_armorPicker->selection();
-      }
-      m_armorPicker.reset();
-    }
-  }
-  if (m_itemPicker) {
-    if (const auto [closed, confirmed] = m_itemPicker->draw(); closed) {
-      if (confirmed) {
-        m_itemSelection = m_itemPicker->selection();
-      }
-      m_itemPicker.reset();
-    }
-  }
-  if (m_weaponPicker) {
-    if (const auto [closed, confirmed] = m_weaponPicker->draw(); closed) {
-      if (confirmed) {
-        m_weaponSelection = m_weaponPicker->selection();
-      }
-      m_weaponPicker.reset();
-    }
   }
 }

@@ -1,8 +1,6 @@
 #pragma once
 
-#include "Editor/CommonUI/VariableSwitchPicker.hpp"
-
-#include <optional>
+#include "Editor/CommonUI/GameObjectBox.hpp"
 
 /**
  * The Operand group of the event command dialogs, a constant or the value of a variable. Modelled on the MV editor's
@@ -30,7 +28,7 @@ public:
    * The Type as an int, like the commands store it.
    */
   [[nodiscard]] int type() const { return m_type; }
-  [[nodiscard]] int value() const { return m_type == static_cast<int>(Type::Constant) ? m_constant : m_variable; }
+  [[nodiscard]] int value() const { return m_type == static_cast<int>(Type::Constant) ? m_constant : m_variableBox.id(); }
 
   void draw();
 
@@ -39,6 +37,5 @@ private:
   int m_maximum;
   int m_type{0};
   int m_constant;
-  int m_variable{1};
-  std::optional<VariableSwitchPicker> m_variablePicker;
+  GameVariableBox m_variableBox;
 };

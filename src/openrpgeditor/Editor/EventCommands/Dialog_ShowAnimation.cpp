@@ -34,10 +34,7 @@ void Dialog_ShowAnimation::drawContents() {
   characterGroupBox.end();
   GroupBox animationGroupBox(trNOOP("Animation"), "##show_animation_animation_group", {-1, 0});
   if (animationGroupBox.begin()) {
-    if (ImGui::EllipsesButton(Database::instance()->animationNameAndId(m_animation).c_str(), {-1, 0})) {
-      m_animationPicker.emplace(Database::instance()->animations->animations(), m_animation);
-      m_animationPicker->setOpen(true);
-    }
+    m_animationBox.draw();
   }
   animationGroupBox.end();
 }
@@ -46,17 +43,6 @@ void Dialog_ShowAnimation::drawButtonBoxAddons(ImGui::HBoxLayout& layout) { ImGu
 
 void Dialog_ShowAnimation::save() {
   m_command->character = m_character;
-  m_command->animation = m_animation;
+  m_command->animation = m_animationBox.id();
   m_command->waitForCompletion = m_waitCompletion;
-}
-
-void Dialog_ShowAnimation::drawPickers() {
-  if (m_animationPicker) {
-    if (const auto [closed, confirmed] = m_animationPicker->draw(); closed) {
-      if (confirmed) {
-        m_animation = m_animationPicker->selection();
-      }
-      m_animationPicker.reset();
-    }
-  }
 }

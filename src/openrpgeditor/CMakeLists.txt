@@ -65,6 +65,7 @@ add_library(
         Editor/CommonUI/EffectsEditor.hpp
         Editor/CommonUI/EventCommandEditor.cpp
         Editor/CommonUI/EventCommandEditor.hpp
+        Editor/CommonUI/GameObjectBox.hpp
         Editor/CommonUI/GameWindowColorPicker.cpp
         Editor/CommonUI/GameWindowColorPicker.hpp
         Editor/CommonUI/GridAtlasPicker.cpp

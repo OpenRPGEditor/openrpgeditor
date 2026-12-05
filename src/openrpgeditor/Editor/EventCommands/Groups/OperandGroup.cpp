@@ -1,6 +1,5 @@
 #include "Editor/EventCommands/Groups/OperandGroup.hpp"
 
-#include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
@@ -20,7 +19,7 @@ void OperandGroup::setup(const Type type, const int value) {
   if (type == Type::Constant) {
     m_constant = value;
   } else {
-    m_variable = value;
+    m_variableBox.setup(value);
   }
 }
 
@@ -45,24 +44,10 @@ void OperandGroup::draw() {
       ImGui::EndDisabled();
 
       ImGui::BeginDisabled(m_type != 1);
-      ImGui::PushID("##operand_variable");
-      if (ImGui::EllipsesButton(m_type == 1 ? Database::instance()->variableNameAndId(m_variable).c_str() : "", {-1, 0})) {
-        m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_variable);
-        m_variablePicker->setOpen(true);
-      }
-      ImGui::PopID();
+      m_variableBox.draw();
       ImGui::EndDisabled();
     }
   }
   group.end();
-
-  if (m_variablePicker) {
-    if (const auto [closed, confirmed] = m_variablePicker->draw(); closed) {
-      if (confirmed) {
-        m_variable = m_variablePicker->selection();
-      }
-      m_variablePicker.reset();
-    }
-  }
   ImGui::PopID();
 }

@@ -14,12 +14,9 @@
 void Dialog_ChangeEquipment::drawContents() {
   GroupBox actorGroupBox(trNOOP("Actor"), "##change_equipment_actor_group", {-1, 0});
   if (actorGroupBox.begin()) {
-    ImGui::PushID("##change_equip_actor_selection");
-    if (ImGui::EllipsesButton(Database::instance()->actorNameAndId(m_actor).c_str(), ImVec2{-1, 0})) {
-      m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_actor);
-      m_actorPicker->setOpen(true);
+    if (m_actorBox.draw()) {
+      makeEquipTypeList();
     }
-    ImGui::PopID();
   }
   actorGroupBox.end();
   GroupBox equipTypeGroupBox(trNOOP("Equipment Type"), "##change_equipment_equip_type_group", {-1, 0});
@@ -40,7 +37,7 @@ void Dialog_ChangeEquipment::drawContents() {
   GroupBox equipGroupBox(trNOOP("Equipment Item"), "##change_equipment_equip_item_group", {-1, 0});
   if (equipGroupBox.begin()) {
     ImGui::SetNextItemWidth(-1);
-    const int etypeId = Database::instance()->slotIdToEquipId(m_actor, m_equipmentType);
+    const int etypeId = Database::instance()->slotIdToEquipId(m_actorBox.id(), m_equipmentType);
     if (ImGui::BeginCombo("##equip_item_list", Database::instance()->itemDisplayName(etypeId <= 1, m_equipmentItem).c_str())) {
       for (const auto item : m_equipableItems) {
         if (ImGui::Selectable(Database::instance()->itemDisplayName(etypeId <= 1, item).c_str(), item == m_equipmentItem)) {
@@ -54,7 +51,7 @@ void Dialog_ChangeEquipment::drawContents() {
 }
 
 void Dialog_ChangeEquipment::save() {
-  m_command->actorId = m_actor;
+  m_command->actorId = m_actorBox.id();
   m_command->equipType = m_equipmentType;
   m_command->equipment = m_equipmentItem;
 }
@@ -63,20 +60,20 @@ void Dialog_ChangeEquipment::makeEquipableItemList() {
   m_equipableItems.clear();
   m_equipableItems.emplace_back(0);
 
-  const int etypeId = Database::instance()->slotIdToEquipId(m_actor, m_equipmentType);
-  if (Database::instance()->isEquipTypeSealed(m_actor, etypeId)) {
+  const int etypeId = Database::instance()->slotIdToEquipId(m_actorBox.id(), m_equipmentType);
+  if (Database::instance()->isEquipTypeSealed(m_actorBox.id(), etypeId)) {
     return;
   }
   if (etypeId <= 1) {
     for (int i = 1; i < Database::instance()->weapons->weapons().size(); i++) {
-      if (Database::instance()->isEquipWeaponTypeOk(m_actor, Database::instance()->weapons->weapon(i)->wtypeId())) {
+      if (Database::instance()->isEquipWeaponTypeOk(m_actorBox.id(), Database::instance()->weapons->weapon(i)->wtypeId())) {
         m_equipableItems.emplace_back(i);
       }
     }
     return;
   }
   for (int i = 1; i < Database::instance()->armors->armors().size(); i++) {
-    if (const auto& armor = Database::instance()->armors->armor(i); armor->etypeId() == etypeId && Database::instance()->isEquipArmorTypeOk(m_actor, armor->atypeId())) {
+    if (const auto& armor = Database::instance()->armors->armor(i); armor->etypeId() == etypeId && Database::instance()->isEquipArmorTypeOk(m_actorBox.id(), armor->atypeId())) {
       m_equipableItems.emplace_back(i);
     }
   }
@@ -84,28 +81,15 @@ void Dialog_ChangeEquipment::makeEquipableItemList() {
 
 void Dialog_ChangeEquipment::makeEquipTypeList() {
   m_equipmentTypes.clear();
-  if (!Database::instance()->actors->actor(m_actor)) {
+  if (!Database::instance()->actors->actor(m_actorBox.id())) {
     m_equipableItems.clear();
     m_equipableItems.emplace_back(0);
     return;
   }
 
   for (int i = 0; i < Database::instance()->system->equipTypes().size() - 1; ++i) {
-    const std::string name = Database::instance()->instance()->equipTypeName(Database::instance()->slotIdToEquipId(m_actor, i));
+    const std::string name = Database::instance()->instance()->equipTypeName(Database::instance()->slotIdToEquipId(m_actorBox.id(), i));
     m_equipmentTypes.emplace_back(name);
   }
   makeEquipableItemList();
-}
-
-void Dialog_ChangeEquipment::drawPickers() {
-  if (!m_actorPicker) {
-    return;
-  }
-  if (const auto [closed, confirmed] = m_actorPicker->draw(); closed) {
-    if (confirmed) {
-      m_actor = m_actorPicker->selection();
-      makeEquipTypeList();
-    }
-    m_actorPicker.reset();
-  }
 }

@@ -41,13 +41,8 @@ void Dialog_ChangeEnemyState::drawContents() {
   GroupBox stateGroupBox(trNOOP("State"), "##change_enemy_state_state_group", {-1, 0});
   if (stateGroupBox.begin()) {
     ImGui::SetNextItemWidth(-1);
-    std::string text = Database::instance()->stateNameAndId(m_state);
-    ImGui::PushID("##change_enemy_state_state_value");
-    if (ImGui::EllipsesButton(text.c_str(), ImVec2{-1, 0})) {
-      m_statePicker = StatePicker(Database::instance()->states->states(), m_state);
-      m_statePicker->setOpen(true);
-    }
-    ImGui::PopID();
+    std::string text = Database::instance()->stateNameAndId(m_stateBox.id());
+    m_stateBox.draw();
   }
   stateGroupBox.end();
 }
@@ -55,16 +50,5 @@ void Dialog_ChangeEnemyState::drawContents() {
 void Dialog_ChangeEnemyState::save() {
   m_command->troopMember = m_troopMemberSelection;
   m_command->troopMemberOp = static_cast<PartyMemberOperation>(m_operationGroup.operation());
-  m_command->state = m_state;
-}
-
-void Dialog_ChangeEnemyState::drawPickers() {
-  if (m_statePicker) {
-    if (const auto [closed, confirmed] = m_statePicker->draw(); closed) {
-      if (confirmed) {
-        m_state = m_statePicker->selection();
-      }
-      m_statePicker.reset();
-    }
-  }
+  m_command->state = m_stateBox.id();
 }

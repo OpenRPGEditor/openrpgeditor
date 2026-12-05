@@ -1,9 +1,6 @@
 #pragma once
 
-#include "Editor/CommonUI/ObjectPicker.hpp"
-#include "Editor/CommonUI/VariableSwitchPicker.hpp"
-
-#include <optional>
+#include "Editor/CommonUI/GameObjectBox.hpp"
 
 /**
  * The Actor group of the event command dialogs, a fixed actor (or the entire party) or the actor whose ID is in a
@@ -11,6 +8,8 @@
  */
 class TargetActorGroup {
 public:
+  TargetActorGroup();
+
   enum class Type {
     Fixed,
     Variable,
@@ -32,14 +31,12 @@ public:
   /**
    * The actor's ID, 0 for the entire party, or the variable's ID.
    */
-  [[nodiscard]] int value() const { return m_type == static_cast<int>(Type::Fixed) ? m_actor : m_variable; }
+  [[nodiscard]] int value() const { return m_type == static_cast<int>(Type::Fixed) ? m_actorBox.id() : m_variableBox.id(); }
 
   void draw();
 
 private:
   int m_type{0};
-  int m_actor{0};
-  int m_variable{1};
-  std::optional<ActorPicker> m_actorPicker;
-  std::optional<VariableSwitchPicker> m_variablePicker;
+  GameObjectBox<ActorPicker> m_actorBox;
+  GameVariableBox m_variableBox;
 };

@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
@@ -15,18 +16,15 @@ struct Dialog_ChangeSkill : EventCommandDialog<ChangeSkillCommand> {
   : EventCommandDialog(name, cmd, "ChangeSkill", 29, 10) {
     m_actorGroup.setup(m_command->comparison, m_command->value);
     m_operationGroup.setup(static_cast<int>(m_command->skillOp));
-    m_skill = m_command->skill;
+    m_skillBox.setup(m_command->skill);
   }
 
 protected:
-  void drawPickers() override;
   void drawContents() override;
   void save() override;
 
 private:
   TargetActorGroup m_actorGroup;
   OperationGroup m_operationGroup{trNOOP("Forget"), trNOOP("Learn")};
-  int m_skill{1};
-
-  std::optional<SkillPicker> m_skillPicker;
+  GameObjectBox<SkillPicker> m_skillBox;
 };

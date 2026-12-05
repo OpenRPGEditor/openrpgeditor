@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 
@@ -9,19 +10,17 @@ struct Dialog_NameInputProcessing : EventCommandDialog<NameInputCommand> {
   Dialog_NameInputProcessing() = delete;
   explicit Dialog_NameInputProcessing(const std::string& name, const std::shared_ptr<NameInputCommand>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "NameInputProcessing", 30, 7) {
-    m_actor = m_command->actorId;
+    m_actorBox.setup(m_command->actorId);
     m_maxChar = m_command->maxChar;
   }
 
 protected:
-  void drawPickers() override;
   void drawContents() override;
   void save() override;
 
 private:
-  int m_actor;
+  GameObjectBox<ActorPicker> m_actorBox;
   int m_maxChar;
 
-  std::optional<ActorPicker> m_actorPicker;
   std::tuple<bool, bool> m_result;
 };

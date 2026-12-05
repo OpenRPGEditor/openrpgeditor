@@ -2,6 +2,7 @@
 #include "Database/EventCommands/ChangeArmors.hpp"
 #include "Database/EventCommands/ChangeEnemyHP.hpp"
 #include "Database/Troops.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
@@ -13,14 +14,13 @@ struct Dialog_ChangeArmors : EventCommandDialog<ChangeArmorsCommand> {
   Dialog_ChangeArmors() = delete;
   explicit Dialog_ChangeArmors(const std::string& name, const std::shared_ptr<ChangeArmorsCommand>& cmd = nullptr)
   : EventCommandDialog(name, cmd, "ChangeArmors", 29, 10) {
-    m_item = m_command->item;
+    m_armorBox.setup(m_command->item);
     m_operationGroup.setup(static_cast<int>(m_command->operation));
     m_operandGroup.setup(m_command->operandSource, m_command->operand);
     m_includeEquipment = m_command->includeEquipment;
   }
 
 protected:
-  void drawPickers() override;
   void drawContents() override;
   void drawButtonBoxAddons(ImGui::HBoxLayout& layout) override;
   void save() override;
@@ -28,8 +28,6 @@ protected:
 private:
   OperationGroup m_operationGroup;
   OperandGroup m_operandGroup;
-  int m_item;
+  GameObjectBox<ArmorPicker> m_armorBox;
   bool m_includeEquipment{false};
-
-  std::optional<ArmorPicker> m_armorPicker;
 };

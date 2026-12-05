@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/EventCommands/ChangeEnemyState.hpp"
 #include "Database/States.hpp"
+#include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 #include "Editor/EventCommands/Groups/OperationGroup.hpp"
@@ -12,11 +13,10 @@ struct Dialog_ChangeEnemyState : EventCommandDialog<ChangeEnemyStateCommand> {
   , m_troopId(troopId) {
     m_troopMemberSelection = m_command->troopMember;
     m_operationGroup.setup(static_cast<int>(m_command->troopMemberOp));
-    m_state = m_command->state;
+    m_stateBox.setup(m_command->state);
   }
 
 protected:
-  void drawPickers() override;
   void drawContents() override;
   void save() override;
 
@@ -24,7 +24,5 @@ private:
   OperationGroup m_operationGroup{trNOOP("Add"), trNOOP("Remove")};
   int m_troopId;
   int m_troopMemberSelection;
-  int m_state;
-
-  std::optional<StatePicker> m_statePicker;
+  GameObjectBox<StatePicker> m_stateBox;
 };

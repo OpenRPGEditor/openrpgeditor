@@ -15,27 +15,11 @@ void Dialog_ChangeTileset::drawContents() {
     {
       ImGui::HBoxLayout rowLayout("##change_tileset_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
       rowLayout.addStretch(.5);
-      ImGui::PushID("##tileset_selection");
-      if (ImGui::EllipsesButton(Database::instance()->tilesetNameAndId(m_tileset).c_str(), ImVec2{-1, 0})) {
-        m_tilesetPicker = TilesetPicker(Database::instance()->tilesets->tilesets(), m_tileset);
-        m_tilesetPicker->setOpen(true);
-      }
-      ImGui::PopID();
+      m_tilesetBox.draw();
       rowLayout.addStretch(.5);
     }
   }
   operationGroupBox.end();
 }
 
-void Dialog_ChangeTileset::save() { m_command->tileset = m_tileset; }
-
-void Dialog_ChangeTileset::drawPickers() {
-  if (m_tilesetPicker) {
-    if (const auto [closed, confirmed] = m_tilesetPicker->draw(); closed) {
-      if (confirmed) {
-        m_tileset = m_tilesetPicker->selection();
-      }
-      m_tilesetPicker.reset();
-    }
-  }
-}
+void Dialog_ChangeTileset::save() { m_command->tileset = m_tilesetBox.id(); }

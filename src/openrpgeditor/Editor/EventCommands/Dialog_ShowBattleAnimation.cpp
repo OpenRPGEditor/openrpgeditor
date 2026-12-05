@@ -33,10 +33,7 @@ void Dialog_ShowBattleAnimation::drawContents() {
   enemyGroupBox.end();
   GroupBox animationGroupBox(trNOOP("Animation"), "##show_battle_animation_animation_group_box", {-1, 0});
   if (animationGroupBox.begin()) {
-    if (ImGui::EllipsesButton(Database::instance()->animationNameAndId(m_animation).c_str(), {-1, 0})) {
-      m_animationPicker.emplace(Database::instance()->animations->animations(), m_animation);
-      m_animationPicker->setOpen(true);
-    }
+    m_animationBox.draw();
   }
   animationGroupBox.end();
 }
@@ -44,16 +41,5 @@ void Dialog_ShowBattleAnimation::drawContents() {
 void Dialog_ShowBattleAnimation::save() {
   m_command->targetAllEnemies = m_targetAllEnemies;
   m_command->enemy = m_enemy;
-  m_command->animation = m_animation;
-}
-
-void Dialog_ShowBattleAnimation::drawPickers() {
-  if (m_animationPicker) {
-    if (const auto [closed, confirmed] = m_animationPicker->draw(); closed) {
-      if (confirmed) {
-        m_animation = m_animationPicker->selection();
-      }
-      m_animationPicker.reset();
-    }
-  }
+  m_command->animation = m_animationBox.id();
 }

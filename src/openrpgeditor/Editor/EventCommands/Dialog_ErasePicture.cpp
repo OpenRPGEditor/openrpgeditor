@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,8 +19,8 @@ std::tuple<bool, bool> Dialog_ErasePicture::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###ErasePicture", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##erase_picture_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##erase_picture_main_layout", ImGui::GetContentRegionAvail(), 0.f);
       GroupBox pictureGroup(trNOOP("Picture Number"), "##erase_picture_picture_number_group", {-1, 0});
       if (pictureGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -28,11 +29,11 @@ std::tuple<bool, bool> Dialog_ErasePicture::draw() {
         }
       }
       pictureGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##erase_picture_button_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##erase_picture_button_layout");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##erase_picture_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
 
@@ -45,9 +46,7 @@ std::tuple<bool, bool> Dialog_ErasePicture::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

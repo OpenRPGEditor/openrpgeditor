@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -19,8 +20,8 @@ std::tuple<bool, bool> Dialog_ShowAnimation::draw() {
   if (ImGui::BeginPopupModal(std::format("{}###ShowAnimation", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
 
-    ImGui::BeginVertical("##show_animation_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##show_animation_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox characterGroupBox(trNOOP("Character"), "##show_animation_character_group", {-1, 0});
       if (characterGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -51,12 +52,12 @@ std::tuple<bool, bool> Dialog_ShowAnimation::draw() {
         }
       }
       animationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_animation_button_layout", {-1, 0}, 0);
       {
+        ImGui::HBoxLayout buttonLayout("##show_animation_button_layout", {-1, 0}, 0);
         ImGui::Checkbox(trNOOP("Wait for Completion"), &m_waitCompletion);
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##show_animation_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->character = m_character;
@@ -67,9 +68,7 @@ std::tuple<bool, bool> Dialog_ShowAnimation::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

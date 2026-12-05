@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -38,10 +39,10 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
           },
       });
     }
-    ImGui::BeginVertical("##show_text_layout", ImGui::GetContentRegionAvail(), 0);
     {
-      ImGui::BeginHorizontal("##show_text_layout_upper", {-1, -1}, 0);
+      ImGui::VBoxLayout mainLayout("##show_text_layout", ImGui::GetContentRegionAvail(), 0);
       {
+        ImGui::HBoxLayout upperLayout("##show_text_layout_upper", {-1, -1}, 0);
         GroupBox faceGroupBox(trNOOP("Face"), "##face_group");
         if (faceGroupBox.begin()) {
           if (ImGui::ImageButton("##face_button", m_faceButtonTexture.get(), imageSize)) {
@@ -51,15 +52,15 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
         }
         faceGroupBox.end();
 
-        ImGui::BeginVertical("##show_text_layout_text", {-1, -1}, 0);
         {
+          ImGui::VBoxLayout textLayout("##show_text_layout_text", {-1, -1}, 0);
           GroupBox textGroupBox(trNOOP("Text"), "##text_group", {-1, 0});
           if (textGroupBox.begin()) {
             ImGui::InputTextMultiline("##show_text_multiline", &m_textLine, ImVec2{ImGui::GetContentRegionAvail().x, (ImGui::GetTextLineHeight() * 4) + (ImGui::GetStyle().FramePadding.y * 2)});
           }
           textGroupBox.end();
-          ImGui::BeginHorizontal("##show_text_window_settings", {-1, -1}, 0);
           {
+            ImGui::HBoxLayout windowSettingsLayout("##show_text_window_settings", {-1, -1}, 0);
             GroupBox backgroundGroup(trNOOP("Background"), "##show_text_background", {ImGui::GetContentRegionAvail().x * .5f, 0});
             if (backgroundGroup.begin()) {
               ImGui::SetNextItemWidth(-1);
@@ -91,15 +92,12 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
             }
             positionGroup.end();
           }
-          ImGui::EndHorizontal();
         }
-        ImGui::EndVertical();
       }
-      ImGui::EndHorizontal();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_text_buttons", {-1, -1}, 0);
       {
+        ImGui::HBoxLayout buttonLayout("##show_text_buttons", {-1, -1}, 0);
         if (ImGui::Checkbox(trNOOP("Batch Entry"), &m_batchEntry)) {
           if (!m_batchEntry && std::ranges::count(m_textLine, '\n') >= 4) {
             int newlineCount = 0;
@@ -114,7 +112,7 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
             }
           }
         }
-        ImGui::Spring();
+        buttonLayout.addStretch();
         auto ret = ImGui::ButtonGroup("##show_text_buttons", {trNOOP("Preview..."), trNOOP("OK"), trNOOP("Cancel")}, false, {trNOOP("UNIMPLEMENTED")});
         if ((ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_KeypadEnter)) && !m_batchEntry && std::ranges::count(m_textLine, '\n') >= 4) {
           ret = 1;
@@ -135,9 +133,7 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return std::make_tuple(!m_open, m_confirmed);

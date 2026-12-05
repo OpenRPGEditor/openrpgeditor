@@ -1123,6 +1123,13 @@ void ImGui::ResumeLayout()
     PopLayout(NULL);
 }
 
+ImVec2 ImGui::GetLayoutMinimumSize()
+{
+    ImGuiLayoutWindowState* window_state = GetCurrentWindowLayoutState();
+    IM_ASSERT(window_state->CurrentLayout);
+    return window_state->CurrentLayout->MinimumSize;
+}
+
 //-----------------------------------------------------------------------------
 
 #endif // #ifndef IMGUI_DISABLE

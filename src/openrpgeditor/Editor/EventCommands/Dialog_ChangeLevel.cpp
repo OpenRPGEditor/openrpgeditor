@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <Database/Database.hpp>
 
@@ -21,21 +22,20 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ChangeLevel", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_level_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_level_main_layout", ImGui::GetContentRegionAvail());
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_level_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_level_actor_group_horizontal", {-1, -1});
         {
-          ImGui::BeginVertical("##change_level_actor_group_radios", {-1, -1});
+          ImGui::HBoxLayout actorLayout("##change_level_actor_group_horizontal", {-1, -1});
           {
+            ImGui::VBoxLayout actorRadiosLayout("##change_level_actor_group_radios", {-1, -1});
             ImGui::RadioButton(trNOOP("Fixed"), &m_comparison, 0);
             ImGui::RadioButton(trNOOP("Variable"), &m_comparison, 1);
           }
-          ImGui::EndVertical();
-          ImGui::Spring();
-          ImGui::BeginVertical("##change_level_actor_group_buttons", {-1, -1});
+          actorLayout.addStretch();
           {
+            ImGui::VBoxLayout buttonLayout("##change_level_actor_group_buttons", {-1, -1});
             ImGui::BeginDisabled(m_comparison != 0);
             ImGui::PushID("##change_level_actor_group_fixed_button");
             if (ImGui::EllipsesButton(m_comparison == 0 ? Database::instance()->actorNameAndId(m_value).c_str() : "", {-1, 0})) {
@@ -54,37 +54,33 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       actorGroupBox.end();
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_level_operation_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_level_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(0.33f);
+          ImGui::HBoxLayout operationLayout("##change_level_operation_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+          operationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Increase"), &m_quantityOp, 0);
-          ImGui::Spring(0.33f);
+          operationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Decrease"), &m_quantityOp, 1);
-          ImGui::Spring(0.33f);
+          operationLayout.addStretch(0.33f);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
       GroupBox operandGroupBox(trNOOP("Operand"), "##change_level_operand", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operandGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_level_operand_horizontal", {-1, -1});
         {
-          ImGui::BeginVertical("##change_level_operand_radios", {-1, -1});
+          ImGui::HBoxLayout operandLayout("##change_level_operand_horizontal", {-1, -1});
           {
+            ImGui::VBoxLayout operandRadiosLayout("##change_level_operand_radios", {-1, -1});
             ImGui::RadioButton(trNOOP("Constant"), &m_quantitySource, 0);
             ImGui::RadioButton(std::format("{}##operand", tr("Variable")).c_str(), &m_quantitySource, 1);
           }
-          ImGui::EndVertical();
-          ImGui::Spring();
-          ImGui::BeginVertical("##change_level_operand_buttons", {-1, -1});
+          operandLayout.addStretch();
           {
+            ImGui::VBoxLayout buttonLayout("##change_level_operand_buttons", {-1, -1});
             ImGui::BeginDisabled(m_quantitySource != 0);
             ImGui::SetNextItemWidth(-1);
             if (ImGui::SpinInt("##change_level_operand_constant", &m_quantity, 1, 100, m_quantitySource == 0 ? nullptr : "")) {
@@ -105,19 +101,17 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       operandGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_level_dialog_buttons", {-1, -1});
       {
+        ImGui::HBoxLayout buttonLayout("##change_level_dialog_buttons", {-1, -1});
         ImGui::BeginDisabled(m_quantityOp != 0);
         ImGui::Checkbox(trNOOP("Show Level Up"), &m_showLevelUp);
         ImGui::EndDisabled();
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_level_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->comparison = static_cast<ActorComparisonSource>(m_comparison);
@@ -141,9 +135,7 @@ std::tuple<bool, bool> Dialog_ChangeLevel::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

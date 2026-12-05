@@ -4,6 +4,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -54,8 +55,8 @@ std::tuple<bool, bool> Dialog_ChangeActorImages::draw() {
                                                {static_cast<int>(frames[1].min.x() * m_battlerSheet->texture().width()), static_cast<int>(frames[1].min.y() * m_battlerSheet->texture().height())}}});
     }
 
-    ImGui::BeginVertical("##change_actor_images_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##change_actor_images_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_actor_images_actor_group", {-1, 0});
       if (actorGroupBox.begin()) {
         if (ImGui::EllipsesButton(std::format("{}##change_actor_iamges_actor", Database::instance()->actorNameAndId(m_actor)).c_str(), {-1, 0})) {
@@ -66,8 +67,8 @@ std::tuple<bool, bool> Dialog_ChangeActorImages::draw() {
       actorGroupBox.end();
       GroupBox imagesGroup(trNOOP("Images"), "##change_actor_images_images_group", {-1, 0});
       if (imagesGroup.begin()) {
-        ImGui::BeginHorizontal("##change_actor_images_images_layout", {-1, 0}, 0);
         {
+          ImGui::HBoxLayout imagesLayout("##change_actor_images_images_layout", {-1, 0}, 0);
           GroupBox faceGroup(trNOOP("Face"), "##change_actor_images_face_group");
           if (faceGroup.begin()) {
             if (ImGui::ImageButtonEx(ImGui::GetID("##face_image"), m_faceButton.get(), imageSize, {0.f, 0.f}, {1.f, 1.f}, {0.f, 0.f, 0.f, 0.f}, {1.f, 1.f, 1.f, 1.f},
@@ -96,14 +97,13 @@ std::tuple<bool, bool> Dialog_ChangeActorImages::draw() {
           }
           battlerGroup.end();
         }
-        ImGui::EndHorizontal();
       }
       imagesGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##change_actor_images_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_actor_images_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##scroll_map_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->actor = m_actor;
@@ -119,9 +119,7 @@ std::tuple<bool, bool> Dialog_ChangeActorImages::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

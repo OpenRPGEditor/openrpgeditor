@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -16,14 +17,14 @@ std::tuple<bool, bool> Dialog_ShowScrollingText::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ShowScrollingText", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##show_scrolling_text_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##show_scrolling_text_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox textGroupBox(trNOOP("Text"), "##text_group", {-1, 0});
       if (textGroupBox.begin()) {
         ImGui::InputTextMultiline("##show_scrolling_text_input", &m_textLine, {-1, ImGui::GetTextLineHeightWithSpacing() * 7 + ImGui::GetStyle().FramePadding.y});
       }
       textGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       GroupBox speedGroupBox(trNOOP("Speed"), "##speed_group", {-1, 0});
       if (speedGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -32,12 +33,12 @@ std::tuple<bool, bool> Dialog_ShowScrollingText::draw() {
         }
       }
       speedGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_scrolling_text_button_layout", {-1, 0}, 0);
       {
+        ImGui::HBoxLayout buttonLayout("##show_scrolling_text_button_layout", {-1, 0}, 0);
         ImGui::Checkbox(trNOOP("No Fast Forward"), &m_noFast);
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##show_text_buttons", {trNOOP("Preview..."), trNOOP("OK"), trNOOP("Cancel")}, false, {trNOOP("UNIMPLEMENTED")}); ret == 0) {
 
         } else if (ret == 1) {
@@ -53,9 +54,7 @@ std::tuple<bool, bool> Dialog_ShowScrollingText::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

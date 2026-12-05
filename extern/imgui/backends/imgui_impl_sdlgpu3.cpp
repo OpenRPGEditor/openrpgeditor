@@ -703,10 +703,14 @@ static void ImGui_ImplSDLGPU3_RenderWindow(ImGuiViewport* viewport, void*)
     SDL_GPUCommandBuffer* command_buffer = SDL_AcquireGPUCommandBuffer(data->InitInfo.Device);
 
     SDL_GPUTexture* swapchain_texture;
-    SDL_AcquireGPUSwapchainTexture(command_buffer, window, &swapchain_texture, nullptr, nullptr);
+    Uint32 width = 0, height = 0;
+    SDL_AcquireGPUSwapchainTexture(command_buffer, window, &swapchain_texture, &width, &height);
 
     if (swapchain_texture != nullptr)
     {
+        // OpenRPGEditor: The window may have been resized since the frame started, render to the swapchain at the size it actually is
+        if (draw_data->DisplaySize.x > 0.0f && draw_data->DisplaySize.y > 0.0f)
+            draw_data->FramebufferScale = ImVec2((float)width / draw_data->DisplaySize.x, (float)height / draw_data->DisplaySize.y);
         ImGui_ImplSDLGPU3_PrepareDrawData(draw_data, command_buffer); // FIXME-OPT: Not optimal, may this be done earlier?
         SDL_GPUColorTargetInfo target_info = {};
         target_info.texture = swapchain_texture;

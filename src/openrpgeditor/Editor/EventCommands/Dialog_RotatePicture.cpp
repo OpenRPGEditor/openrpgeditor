@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,8 +19,8 @@ std::tuple<bool, bool> Dialog_RotatePicture::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###RotatePicture", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##rotate_picture_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##rotate_picture_main_layout", ImGui::GetContentRegionAvail(), 0.f);
       GroupBox pictureGroup(trNOOP("Picture Number"), "##rotate_picture_picture_number_group", {-1, 0});
       if (pictureGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -36,11 +37,11 @@ std::tuple<bool, bool> Dialog_RotatePicture::draw() {
         }
       }
       rotationGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##rotate_picture_button_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##rotate_picture_button_layout");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##rotate_picture_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
 
@@ -54,9 +55,7 @@ std::tuple<bool, bool> Dialog_RotatePicture::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
 
     ImGui::EndPopup();
   }

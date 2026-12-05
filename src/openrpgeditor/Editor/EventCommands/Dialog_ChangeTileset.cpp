@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -27,29 +28,28 @@ std::tuple<bool, bool> Dialog_ChangeTileset::draw() {
       }
     }
 
-    ImGui::BeginVertical("##change_tileset_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_tileset_main_layout", ImGui::GetContentRegionAvail());
       GroupBox operationGroupBox(trNOOP("Tileset"), "##change_tileset_layout", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_tileset_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(.5);
+          ImGui::HBoxLayout rowLayout("##change_tileset_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+          rowLayout.addStretch(.5);
           ImGui::PushID("##tileset_selection");
           if (ImGui::EllipsesButton(Database::instance()->tilesetNameAndId(m_tileset).c_str(), ImVec2{-1, 0})) {
             m_tilesetPicker = TilesetPicker(Database::instance()->tilesets->tilesets(), m_tileset);
             m_tilesetPicker->setOpen(true);
           }
           ImGui::PopID();
-          ImGui::Spring(.5);
+          rowLayout.addStretch(.5);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_tileset_dialog_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_tileset_dialog_buttons", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_tileset_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->tileset = m_tileset;
@@ -60,9 +60,7 @@ std::tuple<bool, bool> Dialog_ChangeTileset::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

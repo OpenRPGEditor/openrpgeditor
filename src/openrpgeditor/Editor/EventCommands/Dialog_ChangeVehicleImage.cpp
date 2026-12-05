@@ -4,6 +4,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -33,8 +34,8 @@ std::tuple<bool, bool> Dialog_ChangeVehicleImage::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangeVehicleImage", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_vehicle_image_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##change_vehicle_image_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox vehicleGroup(trNOOP("Vehicle"), "##change_vehicle_image_vehicle_group", {-1, 0});
       if (vehicleGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -74,24 +75,23 @@ std::tuple<bool, bool> Dialog_ChangeVehicleImage::draw() {
       vehicleGroup.end();
       GroupBox imageGroup(trNOOP("Image"), "##change_vehicle_image_image_group", {-1, 0});
       if (imageGroup.begin()) {
-        ImGui::BeginHorizontal("##change_vehicle_image_image_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
         {
-          ImGui::Spring(0.5f);
+          ImGui::HBoxLayout imageImageLayout("##change_vehicle_image_image_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
+          imageImageLayout.addStretch(0.5f);
           if (ImGui::ImageButtonEx(ImGui::GetID("##char_image"), m_characterButton.get(), imageSize, {0.f, 0.f}, {1.f, 1.f}, {0.f, 0.f, 0.f, 0.f}, {1.f, 1.f, 1.f, 1.f},
                                    ImGuiButtonFlags_PressedOnDoubleClick)) {
             m_characterPicker.setCharacterInfo(m_image, m_character);
             m_characterPicker.setOpen(true);
           }
-          ImGui::Spring(0.5f);
+          imageImageLayout.addStretch(0.5f);
         }
-        ImGui::EndHorizontal();
       }
       imageGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##change_actor_images_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_actor_images_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##scroll_map_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->vehicle = static_cast<VehicleType>(m_vehicle);
@@ -104,9 +104,7 @@ std::tuple<bool, bool> Dialog_ChangeVehicleImage::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

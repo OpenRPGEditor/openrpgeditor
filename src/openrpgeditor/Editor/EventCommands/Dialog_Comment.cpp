@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_Comment.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 
 #include "misc/cpp/imgui_stdlib.h"
@@ -16,15 +17,15 @@ std::tuple<bool, bool> Dialog_Comment::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###Comment", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##comment_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##comment_main_layout", ImGui::GetContentRegionAvail());
       static ImGuiInputTextFlags flags = ImGuiInputTextFlags_AllowTabInput;
       ImGui::InputTextMultiline("##source", &m_comment, ImVec2{-1, (ImGui::GetTextLineHeight() * 6) + (ImGui::GetStyle().FramePadding.y * 2)}, flags);
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##comment_buttons_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##comment_buttons_layout");
+        buttonLayout.addStretch();
         auto ret = ImGui::ButtonGroup("##comment_buttons", {trNOOP("OK"), trNOOP("Cancel")});
         if (std::ranges::count(m_comment, '\n') >= 6) {
           ret = 0;
@@ -56,9 +57,7 @@ std::tuple<bool, bool> Dialog_Comment::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

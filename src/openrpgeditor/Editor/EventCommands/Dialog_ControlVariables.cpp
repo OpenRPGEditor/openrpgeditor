@@ -4,6 +4,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -20,20 +21,19 @@ std::tuple<bool, bool> Dialog_ControlVariables::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ControlVariables", m_dialogId).c_str(), &m_open)) {
     drawPickers();
-    ImGui::BeginVertical("##control_variables_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##control_variables_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox variableGroupBox(trNOOP("Variable"), "##control_variables_variable_groupbox", {-1, 0});
       if (variableGroupBox.begin()) {
-        ImGui::BeginHorizontal("##control_variables_variable_group_layout", {-1, -1}, 0);
         {
-          ImGui::BeginVertical("##control_variables_variable_group_radios", {-1, 0}, 0);
+          ImGui::HBoxLayout variableLayout("##control_variables_variable_group_layout", {-1, -1}, 0);
           {
+            ImGui::VBoxLayout variableRadiosLayout("##control_variables_variable_group_radios", {-1, 0}, 0);
             ImGui::RadioButton(trNOOP("Single"), &m_isRange, 0); // Specific Switch
             ImGui::RadioButton(trNOOP("Range"), &m_isRange, 1);  // Range of Switches
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##control_variables_variable_group_variables", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout variableVariablesLayout("##control_variables_variable_group_variables", {-1, 0}, 0);
             ImGui::BeginDisabled(m_isRange != 0);
             {
               ImGui::PushID("##control_variables_variable_group_variable_button");
@@ -66,46 +66,42 @@ std::tuple<bool, bool> Dialog_ControlVariables::draw() {
             }
             ImGui::EndChild();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       variableGroupBox.end();
       GroupBox operationGroupBox(trNOOP("Operation"), "##control_variables_operation_groupbox", {-1, 0});
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##control_variables_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1}, 0);
         {
+          ImGui::HBoxLayout operationLayout("##control_variables_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1}, 0);
           const auto weight = 1.f / (magic_enum::enum_count<VariableControlOperation>());
-          ImGui::Spring(0.5);
+          operationLayout.addStretch(0.5);
           for (int i = 0; const auto& op : magic_enum::enum_values<VariableControlOperation>()) {
             ImGui::RadioButton(UndectorateEnumName(op).c_str(), &m_operation, static_cast<int>(op));
             if (i < magic_enum::enum_count<VariableControlOperation>()) {
-              ImGui::Spring(weight);
+              operationLayout.addStretch(weight);
             }
             ++i;
           }
-          ImGui::Spring(0.5);
+          operationLayout.addStretch(0.5);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
       GroupBox operandGroupBox(trNOOP("Operand"), "##control_variables_operand_groupbox", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() * 1.5f)});
       if (operandGroupBox.begin()) {
-        ImGui::BeginVertical("##control_variables_operand_group_layout", ImGui::GetContentRegionAvail(), 0);
         {
-          ImGui::BeginHorizontal("##control_variables_operand_group_layout_inner", {-1, -1}, 0);
+          ImGui::VBoxLayout operandLayout("##control_variables_operand_group_layout", ImGui::GetContentRegionAvail(), 0);
           {
-            ImGui::BeginVertical("control_variables_operand_group_radios", {-1, -1}, 0);
+            ImGui::HBoxLayout operandInnerLayout("##control_variables_operand_group_layout_inner", {-1, -1}, 0);
             {
+              ImGui::VBoxLayout operandRadiosLayout("control_variables_operand_group_radios", {-1, -1}, 0);
               ImGui::RadioButton(trNOOP("Constant"), &m_operandType, 0);
               ImGui::RadioButton(trNOOP("Variable"), &m_operandType, 1);
               ImGui::RadioButton(trNOOP("Random"), &m_operandType, 2);
               ImGui::RadioButton(trNOOP("Game Data"), &m_operandType, 3);
               ImGui::RadioButton(trNOOP("Script:"), &m_operandType, 4);
             }
-            ImGui::EndVertical();
-            ImGui::BeginVertical("control_variables_operand_group_values", {-1, -1}, 0);
             {
+              ImGui::VBoxLayout operandValuesLayout("control_variables_operand_group_values", {-1, -1}, 0);
               // Constant
               ImGui::BeginDisabled(m_operandType != 0);
               {
@@ -161,21 +157,18 @@ std::tuple<bool, bool> Dialog_ControlVariables::draw() {
               ImGui::PopID();
               ImGui::EndDisabled();
             }
-            ImGui::EndVertical();
           }
-          ImGui::EndHorizontal();
           const bool scriptReadOnly = m_operandType != 4;
           m_script.SetReadOnlyEnabled(scriptReadOnly);
           m_script.DrawPanel("##source_text", scriptReadOnly);
         }
-        ImGui::EndVertical();
       }
       operandGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##control_variables_buttons_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##control_variables_buttons_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##control_variables_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           if (m_isRange) {
@@ -208,9 +201,7 @@ std::tuple<bool, bool> Dialog_ControlVariables::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return std::make_tuple(!m_open, m_confirmed);

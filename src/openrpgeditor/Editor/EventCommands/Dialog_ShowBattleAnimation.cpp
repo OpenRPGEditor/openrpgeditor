@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -17,8 +18,8 @@ std::tuple<bool, bool> Dialog_ShowBattleAnimation::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ShowBattleAnimation", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##show_battle_animation_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##show_battle_animation_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox enemyGroupBox(trNOOP("Enemy"), "##show_battle_animation_enemy_group_box", {-1, 0});
       if (enemyGroupBox.begin()) {
         ImGui::BeginDisabled(m_targetAllEnemies);
@@ -50,11 +51,11 @@ std::tuple<bool, bool> Dialog_ShowBattleAnimation::draw() {
       }
       animationGroupBox.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##show_battle_animation_button_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##show_battle_animation_button_layout");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##show_battle_animation_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->targetAllEnemies = m_targetAllEnemies;
@@ -67,9 +68,7 @@ std::tuple<bool, bool> Dialog_ShowBattleAnimation::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

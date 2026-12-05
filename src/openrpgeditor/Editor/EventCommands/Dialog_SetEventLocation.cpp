@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -19,8 +20,8 @@ std::tuple<bool, bool> Dialog_SetEventLocation::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###SetEventLocation", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##set_event_location_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##set_event_location_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox eventGroup(trNOOP("Event"), "##set_event_location_event_group", {-1, 0});
       if (eventGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -61,11 +62,11 @@ std::tuple<bool, bool> Dialog_SetEventLocation::draw() {
         ImGui::RadioButton(trNOOP("Designation with variables"), &m_mode, 1);
         ImGui::BeginDisabled(m_mode != 1);
         {
-          ImGui::BeginHorizontal("##set_event_location_location_variables", {-1, 0}, 0);
           {
+            ImGui::HBoxLayout locationVariablesLayout("##set_event_location_location_variables", {-1, 0}, 0);
             ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-            ImGui::BeginVertical("##set_event_location_location_variables_inner", {-1, 0}, 0);
             {
+              ImGui::VBoxLayout variablesInnerLayout("##set_event_location_location_variables_inner", {-1, 0}, 0);
               GroupBox xPosGroup("X", "##set_event_location_location_variables_x", {-1, 0});
               if (xPosGroup.begin()) {
                 ImGui::PushID("##set_event_location_variables_x");
@@ -89,16 +90,14 @@ std::tuple<bool, bool> Dialog_SetEventLocation::draw() {
               }
               yPosGroup.end();
             }
-            ImGui::EndVertical();
           }
-          ImGui::EndHorizontal();
         }
         ImGui::EndDisabled();
         ImGui::RadioButton(trNOOP("Exchange with another event"), &m_mode, 2);
         ImGui::BeginDisabled(m_mode != 2);
         {
-          ImGui::BeginHorizontal("##set_event_location_location_other_event", {-1, 0}, 0);
           {
+            ImGui::HBoxLayout otherEventLayout("##set_event_location_location_other_event", {-1, 0}, 0);
             ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
             ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo("##set_event_location_other_event_list", m_mode == 2 ? Database::instance()->eventNameOrId(m_otherEvent).c_str() : "")) {
@@ -118,7 +117,6 @@ std::tuple<bool, bool> Dialog_SetEventLocation::draw() {
               ImGui::EndCombo();
             }
           }
-          ImGui::EndHorizontal();
         }
         ImGui::EndDisabled();
         ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
@@ -142,11 +140,11 @@ std::tuple<bool, bool> Dialog_SetEventLocation::draw() {
       }
       locationGroup.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##set_event_location_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##set_event_location_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
 
         if (const auto ret = ImGui::ButtonGroup("##set_event_location_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -174,9 +172,7 @@ std::tuple<bool, bool> Dialog_SetEventLocation::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

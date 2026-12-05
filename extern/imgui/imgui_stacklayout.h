@@ -32,6 +32,9 @@ namespace ImGui
     IMGUI_API void SuspendLayout();
     IMGUI_API void ResumeLayout();
 
+    // OpenRPGEditor: used by the Qt style layouts
+    IMGUI_API ImVec2 GetLayoutMinimumSize();    // current layout's size with its springs collapsed, as measured in the previous frame
+
 } // namespace ImGui
 
 

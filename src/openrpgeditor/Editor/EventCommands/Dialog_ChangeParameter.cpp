@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -20,20 +21,19 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ChangeParameter", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_parameter_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_parameter_main_layout", ImGui::GetContentRegionAvail());
       GroupBox actorGroupBox(trNOOP("Actor"), "##change_parameter_actor_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (actorGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_parameter_actor_group_main_layout", {-1, -1});
         {
-          ImGui::BeginVertical("##change_parameter_actor_group_comparison_layout", {-1, -1});
+          ImGui::HBoxLayout actorLayout("##change_parameter_actor_group_main_layout", {-1, -1});
           {
+            ImGui::VBoxLayout actorComparisonLayout("##change_parameter_actor_group_comparison_layout", {-1, -1});
             ImGui::RadioButton("Fixed", &m_comparison, 0);
             ImGui::RadioButton("Variable", &m_comparison, 1);
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##change_parameter_actor_group_object_layout", {-1, -1});
           {
+            ImGui::VBoxLayout actorObjectLayout("##change_parameter_actor_group_object_layout", {-1, -1});
             ImGui::BeginDisabled(m_comparison != 0);
             ImGui::PushID("##change_parameter_actor");
             if (ImGui::EllipsesButton(m_comparison == 0 ? Database::instance()->actorNameAndId(m_value).c_str() : "", ImVec2{-1, 0})) {
@@ -53,9 +53,7 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       actorGroupBox.end();
       GroupBox parameterGroupBox(trNOOP("Parameter"), "##change_parameter_parameter_group", {-1, 0}, nullptr,
@@ -79,30 +77,28 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_parameter_operation_group", {-1, 0}, nullptr,
                                  ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_parameter_operation_group_operation_layout", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(.33f);
+          ImGui::HBoxLayout operationOperationLayout("##change_parameter_operation_group_operation_layout", {ImGui::GetContentRegionAvail().x, -1});
+          operationOperationLayout.addStretch(.33f);
           ImGui::RadioButton("Increase", &m_quantityOp, 0);
-          ImGui::Spring(.33f);
+          operationOperationLayout.addStretch(.33f);
           ImGui::RadioButton("Decrease", &m_quantityOp, 1);
-          ImGui::Spring(.33f);
+          operationOperationLayout.addStretch(.33f);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
 
       GroupBox operandGroupBox(trNOOP("Operand"), "##change_parameter_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operandGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_parameter_operand_main_layout", {-1, -1});
         {
-          ImGui::BeginVertical("##change_parameter_operand_source_layout", {-1, -1});
+          ImGui::HBoxLayout operandLayout("##change_parameter_operand_main_layout", {-1, -1});
           {
+            ImGui::VBoxLayout operandSourceLayout("##change_parameter_operand_source_layout", {-1, -1});
             ImGui::RadioButton("Constant", &m_quantitySource, 0);
             ImGui::RadioButton("Variable##2", &m_quantitySource, 1);
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##change_parameter_operand_value_layout", {-1, -1});
           {
+            ImGui::VBoxLayout operandValueLayout("##change_parameter_operand_value_layout", {-1, -1});
             ImGui::BeginDisabled(m_quantitySource != 0);
             ImGui::SetNextItemWidth(-1);
             if (ImGui::SpinInt("##change_parameter_constant", &m_quantity, 1, 100, m_quantitySource == 0 ? nullptr : "")) {
@@ -120,17 +116,15 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       operandGroupBox.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##change_parameter_buttons");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_parameter_buttons");
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_parameter_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
 
@@ -156,9 +150,7 @@ std::tuple<bool, bool> Dialog_ChangeParameter::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

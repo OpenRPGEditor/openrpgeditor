@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_ControlSelfSwitch.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 
 #include "Database/Database.hpp"
@@ -18,8 +19,8 @@ std::tuple<bool, bool> Dialog_ControlSelfSwitch::draw() {
   ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###ControlSelfSwitch", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::BeginVertical("##control_self_switch_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##control_self_switch_main_layout", ImGui::GetContentRegionAvail(), 0.f);
       GroupBox selfSwitchGroup(trNOOP("Self Switch"), "##control_self_switch_self_switch_group", {-1, 0});
       if (selfSwitchGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -40,22 +41,21 @@ std::tuple<bool, bool> Dialog_ControlSelfSwitch::draw() {
 
       GroupBox operationGroup(trNOOP("Operation"), "##control_self_switch_self_operation_group", {-1, 0});
       if (operationGroup.begin()) {
-        ImGui::BeginHorizontal("##control_self_switch_self_operation_group_layout", ImGui::GetContentRegionAvail(), 0.f);
         {
-          ImGui::Spring(0.5f);
+          ImGui::HBoxLayout selfOperationLayout("##control_self_switch_self_operation_group_layout", ImGui::GetContentRegionAvail(), 0.f);
+          selfOperationLayout.addStretch(0.5f);
           ImGui::RadioButton(trNOOP("ON"), &m_turnOff, 0);
-          ImGui::Spring(0.33f);
+          selfOperationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("OFF"), &m_turnOff, 1);
-          ImGui::Spring(0.5f);
+          selfOperationLayout.addStretch(0.5f);
         }
-        ImGui::EndHorizontal();
       }
       operationGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##control_self_switch_button_layout", {-1, -1}, 0.f);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##control_self_switch_button_layout", {-1, -1}, 0.f);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##control_self_switch_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->selfSw = m_selfSw;
@@ -67,9 +67,7 @@ std::tuple<bool, bool> Dialog_ControlSelfSwitch::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

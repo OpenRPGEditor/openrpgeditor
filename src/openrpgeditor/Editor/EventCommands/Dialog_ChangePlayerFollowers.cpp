@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -19,26 +20,25 @@ std::tuple<bool, bool> Dialog_ChangePlayerFollowers::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
 
-    ImGui::BeginVertical("##change_player_followers_vert_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_player_followers_vert_layout", ImGui::GetContentRegionAvail());
       GroupBox operationGroupBox(trNOOP("Player Followers"), "##change_player_followers_layout", {-1, 0}, nullptr,
                                  ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_player_followers_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(.5);
+          ImGui::HBoxLayout rowLayout("##change_player_followers_group_horizontal", {ImGui::GetContentRegionAvail().x, -1});
+          rowLayout.addStretch(.5);
           ImGui::RadioButton(trNOOP("ON"), &m_checkIfOn, 0);
           ImGui::RadioButton(trNOOP("OFF"), &m_checkIfOn, 1);
-          ImGui::Spring(.5);
+          rowLayout.addStretch(.5);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
-      ImGui::BeginHorizontal("##change_player_followers_dialog_buttons", {-1, -1});
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##change_player_followers_dialog_buttons", {-1, -1});
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_player_followers_dialog_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           command->followersEnabled = m_checkIfOn == 0 ? ValueControl::ON : ValueControl::OFF;
@@ -50,9 +50,7 @@ std::tuple<bool, bool> Dialog_ChangePlayerFollowers::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

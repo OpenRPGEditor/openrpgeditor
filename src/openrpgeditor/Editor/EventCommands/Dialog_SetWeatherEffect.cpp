@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -18,12 +19,12 @@ std::tuple<bool, bool> Dialog_SetWeatherEffect::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###SetWeatherEffect", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
-    ImGui::BeginVertical("##set_weather_effect_main_layout", ImGui::GetContentRegionAvail(), 0.f);
     {
+      ImGui::VBoxLayout mainLayout("##set_weather_effect_main_layout", ImGui::GetContentRegionAvail(), 0.f);
       GroupBox weatherGroupBox(trNOOP("Weather"), "##set_weather_effect_weather_group", {-1, 0});
       if (weatherGroupBox.begin()) {
-        ImGui::BeginHorizontal("##set_weather_effect_weather_layout");
         {
+          ImGui::HBoxLayout weatherLayout("##set_weather_effect_weather_layout");
           GroupBox typeGroup(trNOOP("Type"), "set_weather_effect_type_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
           if (typeGroup.begin()) {
             ImGui::SetNextItemWidth(-1);
@@ -50,13 +51,12 @@ std::tuple<bool, bool> Dialog_SetWeatherEffect::draw() {
           }
           powerGroup.end();
         }
-        ImGui::EndHorizontal();
       }
       weatherGroupBox.end();
       GroupBox durationGroupBox(trNOOP("Duration"), "##set_weather_effect_duration_group", {-1, 0});
       if (durationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##set_weather_effect_duration_layout", {-1, 0});
         {
+          ImGui::HBoxLayout durationLayout("##set_weather_effect_duration_layout", {-1, 0});
           // We need to calculate the spinbox size based on the text size for the following checkbox, this allows us to dynamically accommodate languages
           const auto checkboxLabel = trNOOP("Wait for Completion");
           const auto width = ImGui::GetContentRegionAvail().x - (ImGui::CalcTextSize(checkboxLabel).x + ImGui::GetFrameHeightWithSpacing() + (ImGui::GetStyle().FramePadding.x * 2));
@@ -71,14 +71,13 @@ std::tuple<bool, bool> Dialog_SetWeatherEffect::draw() {
           ImGui::EndChild();
           ImGui::Checkbox(checkboxLabel, &m_waitForCompletion);
         }
-        ImGui::EndHorizontal();
       }
       durationGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##set_weather_effect_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##set_weather_effect_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##set_weather_effect_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command->effect = static_cast<WeatherEffect>(m_effect);
@@ -93,9 +92,7 @@ std::tuple<bool, bool> Dialog_SetWeatherEffect::draw() {
           ImGui::CloseCurrentPopup();
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

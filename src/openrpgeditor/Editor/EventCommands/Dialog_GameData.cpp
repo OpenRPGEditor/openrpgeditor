@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -18,14 +19,14 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###GameData", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##game_data_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##game_data_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox gameDataGroup("", "##game_data_group_box", {-1, 0});
       if (gameDataGroup.begin()) {
-        ImGui::BeginHorizontal("##game_data_inner_layout");
         {
-          ImGui::BeginVertical("##game_data_inner_radios", {-1, -1}, 0);
+          ImGui::HBoxLayout innerLayout("##game_data_inner_layout");
           {
+            ImGui::VBoxLayout innerRadiosLayout("##game_data_inner_radios", {-1, -1}, 0);
             ImGui::RadioButton(trNOOP("Item"), &m_type, 0);
             ImGui::RadioButton(trNOOP("Weapon"), &m_type, 1);
             ImGui::RadioButton(trNOOP("Armor"), &m_type, 2);
@@ -35,11 +36,10 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
             ImGui::RadioButton(trNOOP("Party"), &m_type, 6);
             ImGui::RadioButton(trNOOP("Other"), &m_type, 7);
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##game_data_inner_values", {-1, -1}, 0);
           {
-            ImGui::BeginHorizontal("##game_data_inner_values_item");
+            ImGui::VBoxLayout innerValuesLayout("##game_data_inner_values", {-1, -1}, 0);
             {
+              ImGui::HBoxLayout valuesItemLayout("##game_data_inner_values_item");
               ImGui::BeginDisabled(m_type != 0);
               {
                 ImGui::PushID("##game_data_item_id");
@@ -52,9 +52,8 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##game_data_inner_values_weapon");
             {
+              ImGui::HBoxLayout valuesWeaponLayout("##game_data_inner_values_weapon");
               ImGui::BeginDisabled(m_type != 1);
               {
                 ImGui::PushID("##game_data_weapon_id");
@@ -67,9 +66,8 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##game_data_inner_values_armor");
             {
+              ImGui::HBoxLayout valuesArmorLayout("##game_data_inner_values_armor");
               ImGui::BeginDisabled(m_type != 2);
               {
                 ImGui::PushID("##game_data_weapon_id");
@@ -82,9 +80,8 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##game_data_inner_values_actor");
             {
+              ImGui::HBoxLayout valuesActorLayout("##game_data_inner_values_actor");
               ImGui::BeginDisabled(m_type != 3);
               {
                 ImGui::PushID("##game_data_actor_id");
@@ -109,9 +106,8 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##game_data_inner_values_enemy");
             {
+              ImGui::HBoxLayout valuesEnemyLayout("##game_data_inner_values_enemy");
               ImGui::BeginDisabled(m_type != 4);
               {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
@@ -141,10 +137,9 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
 
-            ImGui::BeginHorizontal("##game_data_inner_values_character");
             {
+              ImGui::HBoxLayout valuesCharacterLayout("##game_data_inner_values_character");
               ImGui::BeginDisabled(m_type != 5);
               {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
@@ -177,9 +172,8 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##game_data_inner_values_party");
             {
+              ImGui::HBoxLayout valuesPartyLayout("##game_data_inner_values_party");
               ImGui::BeginDisabled(m_type != 6);
               {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
@@ -198,9 +192,8 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
-            ImGui::BeginHorizontal("##game_data_inner_values_other");
             {
+              ImGui::HBoxLayout valuesOtherLayout("##game_data_inner_values_other");
               ImGui::BeginDisabled(m_type != 7);
               {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
@@ -219,18 +212,15 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               }
               ImGui::EndDisabled();
             }
-            ImGui::EndHorizontal();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       gameDataGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##game_data_button_layout", {-1, -1}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##game_data_button_layout", {-1, -1}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##game_data_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
           m_command.gameData.type = static_cast<GameDataType>(m_type);
@@ -273,9 +263,7 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
   return std::make_tuple(!m_open, m_confirmed);

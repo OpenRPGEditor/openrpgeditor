@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -19,8 +20,8 @@ std::tuple<bool, bool> Dialog_TransferPlayer::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###TransferPlayer", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##transfer_player_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##transfer_player_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox locationGroup(trNOOP("Location"), "##transfer_player_location_group", {-1, 0});
       if (locationGroup.begin()) {
         ImGui::RadioButton(trNOOP("Direct Designation"), &m_mode, 0);
@@ -39,11 +40,11 @@ std::tuple<bool, bool> Dialog_TransferPlayer::draw() {
         ImGui::RadioButton(trNOOP("Designation with variables"), &m_mode, 1);
         ImGui::BeginDisabled(m_mode != 1);
         {
-          ImGui::BeginHorizontal("##transfer_player_location_variables", {-1, 0}, 0);
           {
+            ImGui::HBoxLayout locationVariablesLayout("##transfer_player_location_variables", {-1, 0}, 0);
             ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-            ImGui::BeginVertical("##transfer_player_location_variables_inner", {-1, 0}, 0);
             {
+              ImGui::VBoxLayout variablesInnerLayout("##transfer_player_location_variables_inner", {-1, 0}, 0);
               GroupBox mapIdGroup(trNOOP("Map ID"), "##transfer_player_location_variables_ID", {-1, 0});
               if (mapIdGroup.begin()) {
                 ImGui::PushID("##transfer_player_variables_mapId");
@@ -78,9 +79,7 @@ std::tuple<bool, bool> Dialog_TransferPlayer::draw() {
               }
               yPosGroup.end();
             }
-            ImGui::EndVertical();
           }
-          ImGui::EndHorizontal();
         }
         ImGui::EndDisabled();
         ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
@@ -122,11 +121,11 @@ std::tuple<bool, bool> Dialog_TransferPlayer::draw() {
       }
       locationGroup.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##transfer_player_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##transfer_player_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
 
         if (const auto ret = ImGui::ButtonGroup("##transfer_player_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -151,9 +150,7 @@ std::tuple<bool, bool> Dialog_TransferPlayer::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

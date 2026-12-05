@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -18,21 +19,20 @@ std::tuple<bool, bool> Dialog_ShopProcessing_Goods::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ShopProcessing_Goods", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##shop_processing_goods_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##shop_processing_goods_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox merchandiseGroupBox(trNOOP("Merchandise"), "##shop_processing_goods_merchandise_group", {-1, 0});
       if (merchandiseGroupBox.begin()) {
-        ImGui::BeginHorizontal("##shop_processing_goods_merchandise_group_main_layout", {-1, 0}, 0);
         {
-          ImGui::BeginVertical("##shop_processing_goods_merchandise_group_left_layout", {-1, 0}, 0);
+          ImGui::HBoxLayout merchandiseLayout("##shop_processing_goods_merchandise_group_main_layout", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout merchandiseLeftLayout("##shop_processing_goods_merchandise_group_left_layout", {-1, 0}, 0);
             for (const auto type : magic_enum::enum_values<ShopType>()) {
               ImGui::RadioButton(DecodeEnumName(type).c_str(), &m_typeSelection, static_cast<int>(type));
             }
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##shop_processing_goods_merchandise_group_right_layout", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout merchandiseRightLayout("##shop_processing_goods_merchandise_group_right_layout", {-1, 0}, 0);
             ImGui::BeginDisabled(m_typeSelection != 0);
             {
               if (ImGui::EllipsesButton(m_typeSelection != 0 ? "##shop_processing_goods_merchandise_item_button" : Database::instance()->itemNameAndId(m_itemSelection).c_str(), ImVec2{-1, 0})) {
@@ -58,24 +58,21 @@ std::tuple<bool, bool> Dialog_ShopProcessing_Goods::draw() {
             }
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       merchandiseGroupBox.end();
       GroupBox priceGroupBox(trNOOP("Price"), "##shop_processing_goods_price_group", {-1, 0});
       if (priceGroupBox.begin()) {
-        ImGui::BeginHorizontal("##shop_processing_goods_price_group_main_layout", {-1, 0}, 0);
         {
-          ImGui::BeginVertical("##shop_processing_goods_price_group_left_layout", {-1, 0}, 0);
+          ImGui::HBoxLayout priceLayout("##shop_processing_goods_price_group_main_layout", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout priceLeftLayout("##shop_processing_goods_price_group_left_layout", {-1, 0}, 0);
             for (const auto type : magic_enum::enum_values<PriceType>()) {
               ImGui::RadioButton(DecodeEnumName(type).c_str(), &m_priceOperation, static_cast<int>(type));
             }
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##shop_processing_goods_price_group_right_layout", {-1, 0}, 0);
           {
+            ImGui::VBoxLayout priceRightLayout("##shop_processing_goods_price_group_right_layout", {-1, 0}, 0);
             ImGui::Dummy({0, ImGui::GetFrameHeightWithSpacing()});
             ImGui::BeginChild("##price_input", {-1, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_NavFlattened,
                               ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
@@ -89,17 +86,15 @@ std::tuple<bool, bool> Dialog_ShopProcessing_Goods::draw() {
             }
             ImGui::EndChild();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       priceGroupBox.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##shop_processing_goods_button_layout", {-1, 0}, 0);
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##shop_processing_goods_button_layout", {-1, 0}, 0);
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##Shop_processing_goods_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
 
@@ -139,9 +134,7 @@ std::tuple<bool, bool> Dialog_ShopProcessing_Goods::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

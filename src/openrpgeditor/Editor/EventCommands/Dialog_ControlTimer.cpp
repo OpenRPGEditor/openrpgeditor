@@ -2,6 +2,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -17,22 +18,21 @@ std::tuple<bool, bool> Dialog_ControlTimer::draw() {
   ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
 
   if (ImGui::BeginPopupModal(std::format("{}###ControlTimer", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
-    ImGui::BeginVertical("##control_timer_main_layout", ImGui::GetContentRegionAvail(), 0);
     {
+      ImGui::VBoxLayout mainLayout("##control_timer_main_layout", ImGui::GetContentRegionAvail(), 0);
       GroupBox operationGroup(trNOOP("Operation"), "##control_timer_operation_group", {-1, 0});
       if (operationGroup.begin()) {
-        ImGui::BeginHorizontal("##control_timer_operation_group_layout", {ImGui::GetContentRegionAvail().x, 0});
         {
-          ImGui::Spring(0.5);
+          ImGui::HBoxLayout operationLayout("##control_timer_operation_group_layout", {ImGui::GetContentRegionAvail().x, 0});
+          operationLayout.addStretch(0.5);
           ImGui::RadioButton(trNOOP("Start"), &m_operation, 0);
-          ImGui::Spring(0.33f);
+          operationLayout.addStretch(0.33f);
           ImGui::RadioButton(trNOOP("Stop"), &m_operation, 1);
-          ImGui::Spring(0.5);
+          operationLayout.addStretch(0.5);
         }
-        ImGui::EndHorizontal();
       }
       operationGroup.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       GroupBox timeGroup(trNOOP("Time"), "##control_timer_time_group", {-1, 0});
       if (timeGroup.begin()) {
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .5f);
@@ -47,11 +47,11 @@ std::tuple<bool, bool> Dialog_ControlTimer::draw() {
       }
       timeGroup.end();
 
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##control_timer_button_layout");
       {
-        ImGui::Spring();
+        ImGui::HBoxLayout buttonLayout("##control_timer_button_layout");
+        buttonLayout.addStretch();
 
         if (const auto ret = ImGui::ButtonGroup("##control_timer_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
@@ -64,9 +64,7 @@ std::tuple<bool, bool> Dialog_ControlTimer::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

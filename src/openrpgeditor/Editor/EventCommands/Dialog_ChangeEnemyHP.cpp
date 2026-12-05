@@ -4,6 +4,7 @@
 
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -21,8 +22,8 @@ std::tuple<bool, bool> Dialog_ChangeEnemyHP::draw() {
 
   if (ImGui::BeginPopupModal(std::format("{}###ChangeEnemyHP", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
     drawPickers();
-    ImGui::BeginVertical("##change_enemy_hp_main_layout", ImGui::GetContentRegionAvail());
     {
+      ImGui::VBoxLayout mainLayout("##change_enemy_hp_main_layout", ImGui::GetContentRegionAvail());
       GroupBox enemyGroupBox(trNOOP("Enemy"), "##change_enemy_hp_enemy_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (enemyGroupBox.begin()) {
         ImGui::SetNextItemWidth(-1);
@@ -51,29 +52,27 @@ std::tuple<bool, bool> Dialog_ChangeEnemyHP::draw() {
       GroupBox operationGroupBox(trNOOP("Operation"), "##change_enemy_hp_operation_group", {-1, 0}, nullptr,
                                  ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operationGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_enemy_hp_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
         {
-          ImGui::Spring(0.33);
+          ImGui::HBoxLayout operationLayout("##change_enemy_hp_operation_group_layout", {ImGui::GetContentRegionAvail().x, -1});
+          operationLayout.addStretch(0.33);
           ImGui::RadioButton(trNOOP("Increase"), &m_troopMemberOp, 0);
-          ImGui::Spring(0.33);
+          operationLayout.addStretch(0.33);
           ImGui::RadioButton(trNOOP("Decrease"), &m_troopMemberOp, 1);
-          ImGui::Spring(0.33);
+          operationLayout.addStretch(0.33);
         }
-        ImGui::EndHorizontal();
       }
       operationGroupBox.end();
       GroupBox operandGroupBox(trNOOP("Operand"), "##change_enemy_hp_operand_group", {-1, 0}, nullptr, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
       if (operandGroupBox.begin()) {
-        ImGui::BeginHorizontal("##change_enemy_hp_operand_group_layout", {-1, -1});
         {
-          ImGui::BeginVertical("##change_enemy_hp_operand_group_source_layout", {-1, -1});
+          ImGui::HBoxLayout operandLayout("##change_enemy_hp_operand_group_layout", {-1, -1});
           {
+            ImGui::VBoxLayout operandSourceLayout("##change_enemy_hp_operand_group_source_layout", {-1, -1});
             ImGui::RadioButton("Constant", &m_quantitySource, 0);
             ImGui::RadioButton("Variable", &m_quantitySource, 1);
           }
-          ImGui::EndVertical();
-          ImGui::BeginVertical("##change_enemy_hp_operand_group_value_layout", {-1, -1});
           {
+            ImGui::VBoxLayout operandValueLayout("##change_enemy_hp_operand_group_value_layout", {-1, -1});
             ImGui::BeginDisabled(m_quantitySource != 0);
             ImGui::SetNextItemWidth(-1);
             if (ImGui::SpinInt("##change_enemy_hp_constant", &m_quantity, 1, 100, m_quantitySource == 0 ? nullptr : "")) {
@@ -90,19 +89,17 @@ std::tuple<bool, bool> Dialog_ChangeEnemyHP::draw() {
             ImGui::PopID();
             ImGui::EndDisabled();
           }
-          ImGui::EndVertical();
         }
-        ImGui::EndHorizontal();
       }
       operandGroupBox.end();
-      ImGui::Spring();
+      mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      ImGui::BeginHorizontal("##change_enemy_hp_buttons_layout", {-1, -1});
       {
+        ImGui::HBoxLayout buttonLayout("##change_enemy_hp_buttons_layout", {-1, -1});
         ImGui::BeginDisabled(m_troopMemberOp == 0);
         ImGui::Checkbox("Allow Knockout", &m_allowKnockout);
         ImGui::EndDisabled();
-        ImGui::Spring();
+        buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##change_enemy_hp_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           m_confirmed = true;
 
@@ -123,9 +120,7 @@ std::tuple<bool, bool> Dialog_ChangeEnemyHP::draw() {
           setOpen(false);
         }
       }
-      ImGui::EndHorizontal();
     }
-    ImGui::EndVertical();
     ImGui::EndPopup();
   }
 

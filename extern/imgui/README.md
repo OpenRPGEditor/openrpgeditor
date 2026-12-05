@@ -14,6 +14,9 @@ Local changes:
   the framebuffer scale follows the swapchain size so a resize mid-frame can't exceed the render target.
 - `imgui_stacklayout`: `GetLayoutMinimumSize()`, used by the editor's Qt style layouts. Ending a layout that was
   started inside `SuspendLayout()` no longer dereferences the suspended (null) layout.
+- Docking: `DockBuilderSplitNode()` lays the node's tree out first when the node hasn't been given a size yet, so nodes
+  loaded from settings can be split before their dock space is submitted. The editor's `DockLayout` relies on this to
+  place new docks in a restored layout.
 
 ## Addons
 

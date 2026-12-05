@@ -44,6 +44,13 @@ MainWindow::MainWindow()
   m_settingsDialog.addTab(new GeneralSettingsTab());
   m_settingsDialog.addTab(new UISettingsTab());
   m_settingsDialog.addTab(new RPGMakerLocationAndVersionTab());
+
+  m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
+  m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
+  m_dockLayout.addDockWidget(ImGui::DockArea::Left, "###events", .20f);
+  m_dockLayout.tabifyDockWidget("###events", "###tilesets");
+  m_dockLayout.splitDockWidget("###events", "###maps", ImGuiDir_Down, .60f);
+  m_dockLayout.addDockWidget(ImGui::DockArea::Right, "###map_properties", .20f);
   m_instance = this;
 }
 
@@ -235,38 +242,6 @@ std::tuple<bool, bool, bool> MainWindow::close(const bool promptSave) {
   App::APP->getWindow()->setTitle(kApplicationTitle);
 
   return {true, true, false};
-}
-
-void MainWindow::setupDocking() {
-  m_mainWindowGroup = ImGui::GetID("MainWindowGroup");
-
-  // Save off menu bar height for later.
-  m_menuBarHeight = ImGui::GetCurrentWindow()->MenuBarHeight;
-
-  if (ImGui::DockBuilderGetNode(m_mainWindowGroup) == nullptr) {
-    const auto workPos = ImGui::GetMainViewport()->WorkPos;
-    const auto workSize = ImGui::GetMainViewport()->WorkSize;
-
-    ImGui::DockBuilderRemoveNode(m_mainWindowGroup);
-    ImGui::DockBuilderAddNode(m_mainWindowGroup);
-
-    ImGui::DockBuilderSetNodeSize(m_mainWindowGroup, workSize);
-    ImGui::DockBuilderSetNodePos(m_mainWindowGroup, workPos);
-    ImGui::DockBuilderSplitNode(m_mainWindowGroup, ImGuiDir_Right, .80f, &m_middleDock, &m_leftUpper);
-    ImGui::DockBuilderSplitNode(m_middleDock, ImGuiDir_Right, .20f, &m_rightDock, &m_middleDock);
-    ImGui::DockBuilderSplitNode(m_leftUpper, ImGuiDir_Down, 0.60f, &m_leftLower, &m_leftUpper);
-    // 6. Add windows to each docking space:
-    ImGui::DockBuilderDockWindow("###events", m_leftUpper);
-    ImGui::DockBuilderDockWindow("###tilesets", m_leftUpper);
-    ImGui::DockBuilderDockWindow("###maps", m_leftLower);
-    ImGui::DockBuilderDockWindow("###mapeditor", m_middleDock);
-    ImGui::DockBuilderDockWindow("###databaseeditor", m_middleDock);
-    ImGui::DockBuilderDockWindow("###map_properties", m_rightDock);
-    ImGui::DockBuilderFinish(m_mainWindowGroup);
-  } else {
-    ImGui::DockBuilderSetNodeSize(m_leftUpper, {1000, 1000});
-  }
-  ImGui::DockSpace(m_mainWindowGroup);
 }
 
 void MainWindow::drawToolbar() {
@@ -522,7 +497,9 @@ void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
   if (ImGui::Begin("MasterDockSpace", nullptr,
                    ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground)) {
-    setupDocking();
+    // Save off menu bar height for later.
+    m_menuBarHeight = ImGui::GetCurrentWindow()->MenuBarHeight;
+    m_dockLayout.dockSpace();
     bool playTestRunning = false;
     if (m_playTestProcess) {
       playTestRunning = !m_playTestProcess->exec();

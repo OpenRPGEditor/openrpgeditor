@@ -16,6 +16,7 @@
 #include "Editor/FirstBootWizard/RPGMakerLocationAndVersionPage.hpp"
 #include "Editor/FirstBootWizard/UISettingsPage.hpp"
 #include "Editor/FirstBootWizard/WelcomePage.hpp"
+#include "Editor/ImGuiExt/DockLayout.hpp"
 #include "Editor/Script/Bindings.hpp"
 #include "Utils/JavaMath.hpp"
 
@@ -416,6 +417,7 @@ ExitStatus Application::run() {
   /* Allocate a much larger temp buffer for large strings */
   // ImGui::GetCurrentContext()->TempBuffer.resize(8192 * 3 + 2);
   ImPlot::CreateContext();
+  ImGui::DockLayout::registerSettingsHandler();
   ImGuiIO& io{ImGui::GetIO()};
 
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_ViewportsEnable | ImGuiConfigFlags_NavEnableGamepad;

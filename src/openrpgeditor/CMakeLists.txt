@@ -405,6 +405,8 @@ add_library(
         Editor/Graphics/Texture.hpp
         Editor/Graphics/ParallaxTexture.cpp
         Editor/Graphics/ParallaxTexture.hpp
+        Editor/ImGuiExt/DockLayout.cpp
+        Editor/ImGuiExt/DockLayout.hpp
         Editor/ImGuiExt/ImGuiParsedText.cpp
         Editor/ImGuiExt/ImGuiParsedText.hpp
         Editor/ImGuiExt/ImGuiUtils.cpp

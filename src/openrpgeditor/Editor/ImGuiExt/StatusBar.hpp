@@ -16,9 +16,8 @@ namespace ImGui {
  * on the right and are always shown. A widget is a function that draws it, so anything can be put in the status bar. It's
  * passed the width the layout gives it, which is 0 for widgets without a stretch.
  *
- * The status bar is a horizontal layout, so the items a widget draws are already put next to each other. Widgets mustn't
- * call SameLine(), which breaks the layout. A widget with a @p visible function is left out, along with the separator
- * next to it, while that returns false.
+ * The status bar is a horizontal layout, so the items a widget draws are already put next to each other. A widget with
+ * a @p visible function is left out, along with the separator next to it, while that returns false.
  *
  * The status bar takes its space out of the viewport's work area, so it has to be drawn before anything that's laid out
  * in it.

@@ -271,4 +271,7 @@ private:
   int m_tempMapHeight = 0;
 
   void onParallaxNameModified(Map* info, const std::string& name);
+  // The map's tiles when the current stroke started, for the stroke's undo step
+  std::optional<std::vector<std::optional<int>>> m_strokeBefore;
+  std::string m_strokeText;
 };

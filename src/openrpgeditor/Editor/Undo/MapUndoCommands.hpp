@@ -3,7 +3,9 @@
 #include "Database/Event.hpp"
 #include "Editor/Undo/UndoCommand.hpp"
 
+#include <cstddef>
 #include <optional>
+#include <utility>
 #include <vector>
 
 class Map;
@@ -18,9 +20,10 @@ namespace MapUndo {
  */
 Map* map(int mapId);
 /**
- * Lets the map editor know the map changed underneath it, when it's showing that map.
+ * Lets the map editor know the map changed underneath it, when it's showing that map. When @p eventsChanged the
+ * selected event is deselected, since it may have been replaced or removed.
  */
-void refresh(int mapId);
+void refresh(int mapId, bool eventsChanged = true);
 } // namespace MapUndo
 
 /**
@@ -61,4 +64,57 @@ private:
   int m_fromY;
   int m_toX;
   int m_toY;
+};
+
+/**
+ * Every event replaced at once, for changes that renumber events, like inserting an event template where an event
+ * already is.
+ */
+class EventsSnapshotCommand final : public UndoCommand {
+public:
+  EventsSnapshotCommand(std::string text, int mapId, std::vector<std::optional<Event>> before, std::vector<std::optional<Event>> after);
+
+  void undo() override { apply(m_before); }
+  void redo() override { apply(m_after); }
+
+  /**
+   * A copy of every event on @p map, for the before and after of an EventsSnapshotCommand.
+   */
+  static std::vector<std::optional<Event>> copyEvents(const Map& map);
+
+private:
+  void apply(const std::vector<std::optional<Event>>& events) const;
+
+  int m_mapId;
+  std::vector<std::optional<Event>> m_before;
+  std::vector<std::optional<Event>> m_after;
+};
+
+/**
+ * Tiles painted, erased or filled in one stroke: every tile that changed between the mouse going down and coming back
+ * up.
+ */
+class TileChangeCommand final : public UndoCommand {
+public:
+  struct Change {
+    std::size_t index;
+    std::optional<int> before;
+    std::optional<int> after;
+  };
+
+  TileChangeCommand(std::string text, int mapId, std::vector<Change> changes);
+
+  /**
+   * The tiles that differ between @p before and @p after, two copies of a map's data.
+   */
+  static std::vector<Change> diff(const std::vector<std::optional<int>>& before, const std::vector<std::optional<int>>& after);
+
+  void undo() override { apply(false); }
+  void redo() override { apply(true); }
+
+private:
+  void apply(bool after) const;
+
+  int m_mapId;
+  std::vector<Change> m_changes;
 };

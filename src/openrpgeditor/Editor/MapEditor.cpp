@@ -222,6 +222,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
         const auto ev = map()->createNewEvent();
         ev->setX(tileCellX());
         ev->setY(tileCellY());
+        m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<EventChangeCommand>(trFormat("New {}", Database::eventNameAndId(ev)), m_mapInfo->id(), ev->id(), std::nullopt, ev->clone()));
         ev->editor()->open();
       }
     }
@@ -229,6 +230,11 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 
   if ((ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseDragging(ImGuiMouseButton_Left)) && m_parent->editMode() == EditMode::Map &&
       (ImGui::IsWindowFocused() && ImGui::IsWindowHovered()) && map()) {
+    // Everything a stroke changes, until the mouse comes back up, is one step in the map's history
+    if (!m_strokeBefore) {
+      m_strokeBefore = map()->data();
+      m_strokeText = m_parent->drawTool() == DrawTool::Eraser ? tr("Erase Tiles") : m_parent->tilesetPicker().isRegionMode() ? tr("Paint Regions") : tr("Paint Tiles");
+    }
     // TODO: Figure out proper API for this, I'm not entirely convinced this is the best approach
     // const auto& tool = MapToolsManager::instance().currentTool();
     // if (tool) {
@@ -310,6 +316,15 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
     }
   }
 
+  if (m_strokeBefore && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    if (map()) {
+      if (auto changes = TileChangeCommand::diff(*m_strokeBefore, map()->data()); !changes.empty()) {
+        m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<TileChangeCommand>(m_strokeText, m_mapInfo->id(), std::move(changes)));
+      }
+    }
+    m_strokeBefore.reset();
+  }
+
   if (((m_tileCursor.mode() == MapCursorMode::Keyboard && (ImGui::IsKeyReleased(ImGuiKey_LeftShift)) || ImGui::IsKeyReleased(ImGuiKey_RightShift)) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)) &&
       m_parent->editMode() == EditMode::Event) {
     /* If we have a selected actor, and it's no longer in its original location, push it onto the undo stack
@@ -354,6 +369,8 @@ void MapEditor::handleKeyboardShortcuts() {
         auto v = pageJson.dump();
         l.set_data(OREMapEventFormat, v.data(), v.size());
 
+        m_parent->mapUndoStack(m_mapInfo->id())
+            .push(std::make_unique<EventChangeCommand>(trFormat("Cut {}", Database::eventNameAndId(selectedEvent())), m_mapInfo->id(), selectedEvent()->id(), selectedEvent()->clone(), std::nullopt));
         map()->deleteEvent(selectedEvent()->id());
         setSelectedEvent(nullptr);
       }
@@ -378,7 +395,10 @@ void MapEditor::handleKeyboardShortcuts() {
             pastedEvent.setX(tileCellX());
             pastedEvent.setY(tileCellY());
 
-            map()->createEventFromTemplate(pastedEvent);
+            // Pasting goes into a free slot, so it's the one event that changes
+            const Event* pasted = map()->createEventFromTemplate(pastedEvent);
+            m_parent->mapUndoStack(m_mapInfo->id())
+                .push(std::make_unique<EventChangeCommand>(trFormat("Paste {}", Database::eventNameAndId(pasted)), m_mapInfo->id(), pasted->id(), std::nullopt, pasted->clone()));
           }
         }
       }

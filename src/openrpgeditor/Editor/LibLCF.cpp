@@ -1,4 +1,5 @@
 #include "Editor/LibLCF.hpp"
+#include "Editor/Undo/MapUndoCommands.hpp"
 
 #include "Editor/Application.hpp"
 #include "Editor/DatabaseEditor/DBCommonEventsTab.hpp"
@@ -178,9 +179,12 @@ void LibLCF::draw() {
         if (m_parent->currentMap() != nullptr) {
           Database::instance()->locales->loadMap(Database::instance()->basePath / std::format("locales/en/Map0{:03}.json", m_parent->currentMapInfo()->id()));
           m_convertMap = m_parent->currentMapInfo()->id();
+          auto before = EventsSnapshotCommand::copyEvents(*m_parent->currentMap());
           for (auto& ev : m_map->events) {
             convertEvent(m_parent->currentMap()->createNewEvent(), ev);
           }
+          m_parent->mapUndoStack(m_convertMap)
+              .push(std::make_unique<EventsSnapshotCommand>(tr("Convert RPG Maker 2000/2003 Events"), m_convertMap, std::move(before), EventsSnapshotCommand::copyEvents(*m_parent->currentMap())));
           if (m_lcf.mapper()->isUnresolved()) {
             m_lcf.mapper()->save(Database::instance()->basePath);
           }
@@ -198,7 +202,10 @@ void LibLCF::draw() {
       if (ImGui::Button("Convert Selected Event")) { // TODO
         if (m_parent->currentMap() != nullptr) {
           if (m_selectedEvent > -1) {
-            convertEvent(m_parent->currentMap()->createNewEvent(), m_map->events.at(m_selectedEvent));
+            Event* event = m_parent->currentMap()->createNewEvent();
+            convertEvent(event, m_map->events.at(m_selectedEvent));
+            m_parent->mapUndoStack(m_parent->currentMapInfo()->id())
+                .push(std::make_unique<EventChangeCommand>(tr("Convert RPG Maker 2000/2003 Event"), m_parent->currentMapInfo()->id(), event->id(), std::nullopt, event->clone()));
             if (m_lcf.mapper()->isUnresolved()) {
               m_lcf.mapper()->save(Database::instance()->basePath);
             }

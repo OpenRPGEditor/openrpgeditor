@@ -91,6 +91,7 @@ MapInfo* MapInfos::createMap(int id, const int width, const int height, const in
 
   buildTree(true);
   rebuildOrdering();
+  setModified();
   return &m_mapinfos[id].value();
 }
 
@@ -104,7 +105,23 @@ bool MapInfos::deleteMap(const int id) {
   //std::filesystem::remove(Database::instance()->basePath / "data" / std::format("Map{:03}.json", id));
   buildTree(true);
   rebuildOrdering();
+  setModified();
   return true;
+}
+
+void MapInfos::restoreMap(const MapInfo& info) {
+  const int id = info.id();
+  if (id <= 0) {
+    return;
+  }
+  if (id >= static_cast<int>(m_mapinfos.size())) {
+    m_mapinfos.resize(id + 1);
+  }
+  m_mapinfos[id] = info;
+  m_mapinfos[id]->mapInfoModified().connect<&MapInfos::onMapInfoModified>(this);
+  buildTree(true);
+  rebuildOrdering();
+  setModified();
 }
 
 static std::mutex MapInfosMutex;

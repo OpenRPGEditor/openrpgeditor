@@ -120,3 +120,42 @@ void TileChangeCommand::apply(const bool after) const {
   map->restoreTiles(tiles);
   MapUndo::refresh(m_mapId, false);
 }
+
+MapPropertiesCommand::MapPropertiesCommand(const int mapId, State before, State after)
+: UndoCommand(std::format("Map Properties of {:03}", mapId))
+, m_mapId(mapId)
+, m_before(std::move(before))
+, m_after(std::move(after)) {}
+
+MapPropertiesCommand::State MapPropertiesCommand::capture(const int mapId) {
+  State state;
+  MapInfo* info = Database::instance()->mapInfos->map(mapId);
+  if (!info) {
+    return state;
+  }
+  state.name = info->name();
+  if (const Map* map = MapUndo::map(mapId)) {
+    state.map = *map;
+    // Events are left as they are, they have commands of their own
+    state.map.erase("events");
+  }
+  return state;
+}
+
+void MapPropertiesCommand::apply(const State& state) const {
+  MapInfo* info = Database::instance()->mapInfos->map(m_mapId);
+  Map* map = MapUndo::map(m_mapId);
+  if (!info || !map) {
+    return;
+  }
+  // Without "events" the map keeps the events it has
+  from_json(state.map, *map);
+  map->setModified();
+  if (info->name() != state.name) {
+    info->setName(state.name);
+  }
+  // The tileset, size or parallax may have changed, which the map editor sets up when a map is opened
+  if (MainWindow* window = MainWindow::instance(); window && window->currentMapInfo() == info) {
+    window->setMap(*info);
+  }
+}

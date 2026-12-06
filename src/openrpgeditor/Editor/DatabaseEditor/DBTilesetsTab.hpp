@@ -13,6 +13,7 @@ public:
   int getCount() const override { return m_tilesets->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Tilesets"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isExperimental() const override { return true; }
 

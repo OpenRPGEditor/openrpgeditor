@@ -1,4 +1,5 @@
 #include "Editor/DatabaseEditor.hpp"
+#include "Editor/MainWindow.hpp"
 
 #include "Editor/DatabaseEditor/DBActorsTab.hpp"
 #include "Editor/DatabaseEditor/DBAnimationsTab.hpp"
@@ -129,6 +130,8 @@ void DatabaseEditor::draw() {
       if (m_currentTab) {
         m_currentTab->draw();
       }
+      // Finished edits to the record the tab is showing become steps in the database's history
+      m_undoTracker.update(m_currentTab ? m_currentTab->undoRecord() : std::nullopt, MainWindow::instance()->databaseUndoStack());
     }
   }
 

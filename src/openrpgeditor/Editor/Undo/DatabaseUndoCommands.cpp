@@ -1,8 +1,13 @@
 #include "Editor/Undo/DatabaseUndoCommands.hpp"
 
 #include "Database/Database.hpp"
+#include "Database/EditStamp.hpp"
 #include "Database/MapInfos.hpp"
 #include "Editor/MainWindow.hpp"
+#include "Editor/Undo/UndoStack.hpp"
+
+#include <imgui.h>
+#include <orei18n.hpp>
 
 MapListChangeCommand::MapListChangeCommand(std::string text, const int mapId, std::optional<MapInfo> before, std::optional<MapInfo> after)
 : UndoCommand(std::move(text))
@@ -67,4 +72,67 @@ void MapTreeCommand::apply(const std::vector<Place>& places) {
   mapInfos.buildTree(true);
   mapInfos.rebuildOrdering();
   mapInfos.setModified();
+}
+
+DatabaseRecordCommand::DatabaseRecordCommand(const UndoRecord& record, nlohmann::ordered_json before, nlohmann::ordered_json after, DatabaseUndoTracker* tracker)
+: UndoCommand(trFormat("Edit {}", record.name))
+, m_key(record.key)
+, m_restore(record.restore)
+, m_before(std::move(before))
+, m_after(std::move(after))
+, m_tracker(tracker) {}
+
+void DatabaseRecordCommand::apply(const nlohmann::ordered_json& json) const {
+  m_restore(json);
+  if (m_tracker) {
+    m_tracker->setBaseline(m_key, json);
+  }
+}
+
+void DatabaseUndoTracker::update(const std::optional<UndoRecord>& record, UndoStack& stack) {
+  const bool editing = ImGui::IsAnyItemActive();
+  if (!record || !m_record || record->key != m_record->key) {
+    // Whatever was finished on the record that was being edited is kept before moving on to the next one
+    if (m_record) {
+      commit(stack);
+    }
+    m_record = record;
+    m_baseline = record ? record->save() : nlohmann::ordered_json{};
+    m_stamp = EditStamp::current();
+    m_wasEditing = editing;
+    return;
+  }
+
+  // An edit is finished once the widget it was made with lets go
+  if (!editing) {
+    commit(stack);
+  }
+  m_wasEditing = editing;
+}
+
+void DatabaseUndoTracker::commit(UndoStack& stack) {
+  // Nothing has been edited anywhere since the record was last looked at, unless a widget just let go, which catches
+  // edits that don't go through a setter
+  if (EditStamp::current() == m_stamp && !m_wasEditing) {
+    return;
+  }
+  m_stamp = EditStamp::current();
+  auto current = m_record->save();
+  if (current == m_baseline) {
+    return;
+  }
+  stack.push(std::make_unique<DatabaseRecordCommand>(*m_record, std::move(m_baseline), current, this));
+  m_baseline = std::move(current);
+}
+
+void DatabaseUndoTracker::setBaseline(const std::string& key, const nlohmann::ordered_json& json) {
+  if (m_record && m_record->key == key) {
+    m_baseline = json;
+    m_stamp = EditStamp::current();
+  }
+}
+
+void DatabaseUndoTracker::reset() {
+  m_record.reset();
+  m_baseline = nullptr;
 }

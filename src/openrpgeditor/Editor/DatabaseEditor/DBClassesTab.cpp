@@ -423,3 +423,11 @@ void DBClassesTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBClassesTab::undoRecord() const {
+  if (!m_selectedClass) {
+    return std::nullopt;
+  }
+  const int id = m_selectedClass->id();
+  return UndoRecord::make<Class>(std::format("class:{}", id), trFormat("Class {:04}", id), [id] { return Database::instance()->classes->classType(id); });
+}

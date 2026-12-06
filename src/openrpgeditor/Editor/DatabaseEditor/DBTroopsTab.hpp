@@ -17,6 +17,7 @@ struct DBTroopsTab final : IDBCoreEditorTab<DBTroopsTab> {
   int getCount() const override { return m_troops->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Troops"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return Database::instance()->enemies && Database::instance()->troops; }
 

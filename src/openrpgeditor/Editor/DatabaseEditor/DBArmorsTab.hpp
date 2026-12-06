@@ -13,6 +13,7 @@ struct DBArmorsTab final : public IDBCoreEditorTab<DBArmorsTab> {
   int getCount() const override { return m_armors->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Armors"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return Database::instance()->armors && Database::instance()->system; }
   void initialize() override {

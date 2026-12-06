@@ -16,6 +16,7 @@ public:
   int getCount() const override { return m_animations->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Animations"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
   bool isExperimental() const override { return true; }
 
   [[nodiscard]] bool isReady() const override { return !!Database::instance()->animations; }

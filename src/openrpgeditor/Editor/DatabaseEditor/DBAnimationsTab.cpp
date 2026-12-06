@@ -523,3 +523,11 @@ void DBAnimationsTab::resetSelection(Animation::Timing& timing) {
   timing.setFlashScope(FlashScope::None);
   timing.setFlashDuration(5);
 }
+
+std::optional<UndoRecord> DBAnimationsTab::undoRecord() const {
+  if (!m_selectedAnimation) {
+    return std::nullopt;
+  }
+  const int id = m_selectedAnimation->id();
+  return UndoRecord::make<Animation>(std::format("animation:{}", id), trFormat("Animation {:04}", id), [id] { return Database::instance()->animations->animation(id); });
+}

@@ -490,6 +490,7 @@ add_library(
         Editor/Undo/UndoCommand.hpp
         Editor/Undo/UndoGroup.cpp
         Editor/Undo/UndoGroup.hpp
+        Editor/Undo/UndoRecord.hpp
         Editor/Undo/UndoStack.cpp
         Editor/Undo/UndoStack.hpp
         Editor/Window.cpp

@@ -2,7 +2,9 @@
 
 #include "Database/MapInfo.hpp"
 #include "Editor/Undo/UndoCommand.hpp"
+#include "Editor/Undo/UndoRecord.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -60,4 +62,55 @@ private:
 
   std::vector<Place> m_before;
   std::vector<Place> m_after;
+};
+
+class DatabaseUndoTracker;
+class UndoStack;
+
+/**
+ * A database record before and after an edit.
+ */
+class DatabaseRecordCommand final : public UndoCommand {
+public:
+  DatabaseRecordCommand(const UndoRecord& record, nlohmann::ordered_json before, nlohmann::ordered_json after, DatabaseUndoTracker* tracker);
+
+  void undo() override { apply(m_before); }
+  void redo() override { apply(m_after); }
+
+private:
+  void apply(const nlohmann::ordered_json& json) const;
+
+  std::string m_key;
+  std::function<void(const nlohmann::ordered_json&)> m_restore;
+  nlohmann::ordered_json m_before;
+  nlohmann::ordered_json m_after;
+  DatabaseUndoTracker* m_tracker;
+};
+
+/**
+ * Turns edits in the database editor into undo steps without the tabs having to record them.
+ *
+ * It keeps the record being edited as it was after the last step and, once an edit has finished, when nothing is being
+ * typed in or dragged anymore, compares it with the record as it is. If they differ, that's a step. The record is only
+ * saved again when something has been edited since, so an untouched record costs nothing.
+ */
+class DatabaseUndoTracker {
+public:
+  /**
+   * Called every frame after the current tab has been drawn, with the record it's editing.
+   */
+  void update(const std::optional<UndoRecord>& record, UndoStack& stack);
+  /**
+   * Called by DatabaseRecordCommand after putting a record back, so that isn't taken for an edit.
+   */
+  void setBaseline(const std::string& key, const nlohmann::ordered_json& json);
+  void reset();
+
+private:
+  void commit(UndoStack& stack);
+
+  std::optional<UndoRecord> m_record;
+  nlohmann::ordered_json m_baseline;
+  std::uint64_t m_stamp{0};
+  bool m_wasEditing{false};
 };

@@ -15,6 +15,7 @@ public:
   int getSelectedIndex() const { return m_selectedCommonEvent ? m_selectedCommonEvent->id() : 0; }
 
   [[nodiscard]] std::string tabName() const override { return tr("Common Events"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   [[nodiscard]] bool isReady() const override { return Database::instance()->system && Database::instance()->commonEvents; }
 

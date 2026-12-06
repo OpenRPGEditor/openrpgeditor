@@ -568,3 +568,11 @@ void DBSkillsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBSkillsTab::undoRecord() const {
+  if (!m_selectedSkill) {
+    return std::nullopt;
+  }
+  const int id = m_selectedSkill->id();
+  return UndoRecord::make<Skill>(std::format("skill:{}", id), trFormat("Skill {:04}", id), [id] { return Database::instance()->skills->skill(id); });
+}

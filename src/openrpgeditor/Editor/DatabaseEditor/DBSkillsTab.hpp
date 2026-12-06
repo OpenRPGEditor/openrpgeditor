@@ -17,6 +17,7 @@ public:
   int getCount() const override { return m_skills->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Skills"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return !!Database::instance()->skills; }
   bool isInitialized() const override { return m_skills; }

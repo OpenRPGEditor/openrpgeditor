@@ -345,3 +345,11 @@ void DBItemsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBItemsTab::undoRecord() const {
+  if (!m_selectedItem) {
+    return std::nullopt;
+  }
+  const int id = m_selectedItem->id();
+  return UndoRecord::make<Item>(std::format("item:{}", id), trFormat("Item {:04}", id), [id] { return Database::instance()->items->item(id); });
+}

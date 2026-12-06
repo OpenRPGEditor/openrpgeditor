@@ -218,3 +218,11 @@ void DBTroopsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBTroopsTab::undoRecord() const {
+  if (!m_selectedTroop) {
+    return std::nullopt;
+  }
+  const int id = m_selectedTroop->id();
+  return UndoRecord::make<Troop>(std::format("troop:{}", id), trFormat("Troop {:04}", id), [id] { return Database::instance()->troops->troop(id); });
+}

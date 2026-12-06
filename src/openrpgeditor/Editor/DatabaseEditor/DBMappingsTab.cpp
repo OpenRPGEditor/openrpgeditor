@@ -633,3 +633,8 @@ bool DBMappingsTab::isUnicodeFormatting(const std::string& text) {
   }
   return false;
 }
+
+std::optional<UndoRecord> DBMappingsTab::undoRecord() const {
+  // Every tab that edits System shares its record, so switching between them doesn't start a new step
+  return UndoRecord::make<System>("system", tr("Switches and Variables"), [] { return &Database::instance()->system.value(); });
+}

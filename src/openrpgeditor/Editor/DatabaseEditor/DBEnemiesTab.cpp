@@ -445,3 +445,11 @@ std::string DBEnemiesTab::getDropString(const int dropIndex, const int kindId) c
   }
   return "WAT";
 }
+
+std::optional<UndoRecord> DBEnemiesTab::undoRecord() const {
+  if (!m_selectedEnemy) {
+    return std::nullopt;
+  }
+  const int id = m_selectedEnemy->id();
+  return UndoRecord::make<Enemy>(std::format("enemy:{}", id), trFormat("Enemy {:04}", id), [id] { return Database::instance()->enemies->enemy(id); });
+}

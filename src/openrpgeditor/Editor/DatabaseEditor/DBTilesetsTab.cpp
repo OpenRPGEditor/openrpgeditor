@@ -1511,3 +1511,11 @@ int DBTilesetsTab::getTileId(const std::vector<std::array<int, 4>>& tileData) {
   }
   return 0;
 }
+
+std::optional<UndoRecord> DBTilesetsTab::undoRecord() const {
+  if (!m_selectedTileset) {
+    return std::nullopt;
+  }
+  const int id = m_selectedTileset->id();
+  return UndoRecord::make<Tileset>(std::format("tileset:{}", id), trFormat("Tileset {:04}", id), [id] { return Database::instance()->tilesets->tileset(id); });
+}

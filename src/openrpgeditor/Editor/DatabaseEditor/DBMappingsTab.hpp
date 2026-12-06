@@ -14,6 +14,7 @@ public:
   static std::string_view GetFormattingHelpText() { return trNOOP("Reference updating does not support:\n- Ranges\n- Data without game constants\nThese must be updated manually."); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Data Sorting"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
   bool isExperimental() const override { return true; }
 
   bool isReady() const override { return !!Database::instance()->system; }

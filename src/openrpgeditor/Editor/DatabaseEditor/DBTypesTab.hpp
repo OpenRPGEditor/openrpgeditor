@@ -12,6 +12,7 @@ public:
   void draw() override;
 
   [[nodiscard]] std::string tabName() const override { return tr("Types"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return !!Database::instance()->system; }
 

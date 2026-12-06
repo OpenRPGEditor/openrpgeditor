@@ -20,6 +20,7 @@ public:
   int getCount() const override { return m_classes->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Classes"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   [[nodiscard]] bool isReady() const override { return Database::instance()->system && Database::instance()->skills && Database::instance()->states && Database::instance()->classes; }
   void initialize() override {

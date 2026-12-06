@@ -316,3 +316,11 @@ void DBWeaponsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBWeaponsTab::undoRecord() const {
+  if (!m_selectedWeapon) {
+    return std::nullopt;
+  }
+  const int id = m_selectedWeapon->id();
+  return UndoRecord::make<Weapon>(std::format("weapon:{}", id), trFormat("Weapon {:04}", id), [id] { return Database::instance()->weapons->weapon(id); });
+}

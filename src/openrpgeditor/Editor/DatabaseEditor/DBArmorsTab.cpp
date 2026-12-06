@@ -319,3 +319,11 @@ void DBArmorsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBArmorsTab::undoRecord() const {
+  if (!m_selectedArmor) {
+    return std::nullopt;
+  }
+  const int id = m_selectedArmor->id();
+  return UndoRecord::make<Armor>(std::format("armor:{}", id), trFormat("Armor {:04}", id), [id] { return Database::instance()->armors->armor(id); });
+}

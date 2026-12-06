@@ -263,3 +263,11 @@ void DBCommonEventsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBCommonEventsTab::undoRecord() const {
+  if (!m_selectedCommonEvent) {
+    return std::nullopt;
+  }
+  const int id = m_selectedCommonEvent->id();
+  return UndoRecord::make<CommonEvent>(std::format("commonEvent:{}", id), trFormat("Common Event {:04}", id), [id] { return Database::instance()->commonEvents->event(id); });
+}

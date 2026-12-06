@@ -555,3 +555,8 @@ void DBTermsTab::draw() {
   }
   ImGui::EndChild();
 }
+
+std::optional<UndoRecord> DBTermsTab::undoRecord() const {
+  // Every tab that edits System shares its record, so switching between them doesn't start a new step
+  return UndoRecord::make<System>("system", tr("Terms"), [] { return &Database::instance()->system.value(); });
+}

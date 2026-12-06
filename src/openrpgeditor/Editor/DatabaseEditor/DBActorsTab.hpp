@@ -22,6 +22,7 @@ public:
   int getCount() const override { return m_actors->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Actors"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return Database::instance()->actors && Database::instance()->system && Database::instance()->classes; }
   void initialize() override {

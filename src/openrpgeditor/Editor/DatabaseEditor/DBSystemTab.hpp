@@ -24,6 +24,7 @@ struct DBSystemTab final : IDBCoreEditorTab<DBSystemTab> {
   void draw() override;
 
   [[nodiscard]] std::string tabName() const override { return tr("System"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return !!Database::instance()->system; }
   bool isInitialized() const override { return m_system; }

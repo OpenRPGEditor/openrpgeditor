@@ -19,6 +19,7 @@ public:
   int getCount() const override { return m_enemies->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Enemies"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return Database::instance()->system && Database::instance()->enemies && Database::instance()->skills && Database::instance()->states; }
 

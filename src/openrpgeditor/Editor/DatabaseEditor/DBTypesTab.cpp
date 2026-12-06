@@ -180,3 +180,8 @@ void DBTypesTab::draw() {
     ImGui::EndPopup();
   }
 }
+
+std::optional<UndoRecord> DBTypesTab::undoRecord() const {
+  // Every tab that edits System shares its record, so switching between them doesn't start a new step
+  return UndoRecord::make<System>("system", tr("Types"), [] { return &Database::instance()->system.value(); });
+}

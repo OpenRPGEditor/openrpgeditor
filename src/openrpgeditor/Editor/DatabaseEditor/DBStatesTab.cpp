@@ -368,3 +368,11 @@ void DBStatesTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBStatesTab::undoRecord() const {
+  if (!m_selectedState) {
+    return std::nullopt;
+  }
+  const int id = m_selectedState->id();
+  return UndoRecord::make<State>(std::format("state:{}", id), trFormat("State {:04}", id), [id] { return Database::instance()->states->state(id); });
+}

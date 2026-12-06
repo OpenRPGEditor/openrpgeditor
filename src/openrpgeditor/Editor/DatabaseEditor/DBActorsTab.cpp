@@ -421,3 +421,11 @@ void DBActorsTab::draw() {
     }
   }
 }
+
+std::optional<UndoRecord> DBActorsTab::undoRecord() const {
+  if (!m_selectedActor) {
+    return std::nullopt;
+  }
+  const int id = m_selectedActor->id();
+  return UndoRecord::make<Actor>(std::format("actor:{}", id), trFormat("Actor {:04}", id), [id] { return Database::instance()->actors->actor(id); });
+}

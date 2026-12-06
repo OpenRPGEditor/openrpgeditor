@@ -3,6 +3,7 @@
 #include "Utils/SignalSlot.hpp"
 
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
+#include "Editor/Undo/DatabaseUndoCommands.hpp"
 
 #include "Editor/Graphics/IconSheet.hpp"
 
@@ -48,5 +49,6 @@ private:
   std::vector<std::string> m_headers;
 
   IDBEditorTab* m_currentTab = nullptr;
+  DatabaseUndoTracker m_undoTracker;
   bool m_isOpen{};
 };

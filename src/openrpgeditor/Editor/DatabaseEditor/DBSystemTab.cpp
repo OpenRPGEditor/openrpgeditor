@@ -567,3 +567,8 @@ void DBSystemTab::draw() {
     m_characterPicker->setOpen(false);
   }
 }
+
+std::optional<UndoRecord> DBSystemTab::undoRecord() const {
+  // Every tab that edits System shares its record, so switching between them doesn't start a new step
+  return UndoRecord::make<System>("system", tr("System"), [] { return &Database::instance()->system.value(); });
+}

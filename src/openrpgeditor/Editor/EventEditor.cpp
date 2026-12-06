@@ -1,4 +1,6 @@
 #include "Editor/EventEditor.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
@@ -101,17 +103,24 @@ std::tuple<bool, bool> EventEditor::draw() {
 
 void EventEditor::drawHeader() {
   ImGui::HBoxLayout layout("##event_editor_header", {-FLT_MIN, 0}, 1.f);
-  char tmpName[4096];
   layout.addWidget();
-  strncpy(tmpName, working().name().c_str(), 4096);
-  if (ImGui::LabelOverLineEdit("##orpg_event_editor_event_name", trNOOP("Name:"), tmpName, 4096, ImGui::GetDPIScaledValue(200), nullptr, ImGuiInputTextFlags_None)) {
-    working().setName(tmpName);
+  GroupBox nameGroup(trNOOP("Name"), "##orpg_event_editor_event_name_group", {ImGui::GetDPIScaledValue(200), 0});
+  if (nameGroup.begin()) {
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (std::string name = working().name(); ImGui::InputText("##orpg_event_editor_event_name", &name)) {
+      working().setName(name);
+    }
   }
+  nameGroup.end();
   layout.addWidget();
-  strncpy(tmpName, working().note().c_str(), 4096);
-  if (ImGui::LabelOverLineEdit("##orpg_event_editor_event_note", trNOOP("Note:"), tmpName, 4096, ImGui::GetDPIScaledValue(200))) {
-    working().setNote(tmpName);
+  GroupBox noteGroup(trNOOP("Note"), "##orpg_event_editor_event_note_group", {ImGui::GetDPIScaledValue(200), 0});
+  if (noteGroup.begin()) {
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (std::string note = working().note(); ImGui::InputText("##orpg_event_editor_event_note", &note)) {
+      working().setNote(note);
+    }
   }
+  noteGroup.end();
 
   layout.addWidget();
   if (ImGui::Button(trNOOP("Copy\nEvent Page"))) {

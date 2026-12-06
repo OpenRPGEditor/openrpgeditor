@@ -3,8 +3,11 @@
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/CommonEventPreviewer.hpp"
 #include "Editor/CommonUI/EventCommandEditor.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
+
+#include <orei18n.hpp>
 
 class DBCommonEventsTab final : public IDBCoreEditorTab<DBCommonEventsTab> {
 public:
@@ -26,8 +29,7 @@ public:
 
     m_events = &Database::instance()->commonEvents.value();
 
-    m_selectedCommonEvent = m_events->event(1);
-    m_commandEditor.setCommands(&m_selectedCommonEvent->commands());
+    selectCommonEvent(m_events->event(1));
 
     for (const auto& cmn : m_events->events()) {
       if (cmn.has_value()) {
@@ -40,15 +42,16 @@ public:
   bool isInitialized() const override { return m_events; }
 
 private:
+  void drawList();
+  void selectCommonEvent(CommonEvent* commonEvent);
+  void drawGeneralSettings();
+
   CommonEvents* m_events = nullptr;
   CommonEvent* m_selectedCommonEvent{};
+  RecordListBox m_eventList{trNOOP("Common Events"), "##orpg_commonevents_list"};
   EventCommandEditor m_commandEditor;
   std::optional<VariableSwitchPicker> picker;
   std::optional<CommonEventPreviewer> preview;
 
-  int m_editMaxCommonEvents{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
   std::string m_lastListFilterKey;
 };

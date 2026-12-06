@@ -84,7 +84,11 @@ std::tuple<bool, bool> EVPage::draw(bool canDelete, int index) {
   if (selected) {
     // Pickers are drawn before the contents so a selection made in one shows up in the same frame
     drawPickers();
-    if (ImGui::BeginChild("##event_page_settings_panel", {ImGui::GetDPIScaledValue(380), 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar)) {
+    // The settings can be made wider, but not narrower than they need, where the group boxes would be squeezed and cut
+    // off
+    const float minimumWidth = ImGui::GetDPIScaledValue(380);
+    ImGui::SetNextWindowSizeConstraints({minimumWidth, 0.f}, {FLT_MAX, FLT_MAX});
+    if (ImGui::BeginChild("##event_page_settings_panel", {minimumWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar)) {
       drawSettings();
     }
     ImGui::EndChild();

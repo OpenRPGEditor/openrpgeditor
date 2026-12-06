@@ -1,11 +1,12 @@
 #include "Editor/DatabaseEditor/DBDocTab.hpp"
 #include "Editor/Application.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/DatabaseEditor.hpp"
-#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/MainWindow.hpp"
 #include "imgui.h"
 #include <cstring>
+#include <ImGuiNotify.hpp>
 #include <misc/cpp/imgui_stdlib.h>
 #include <numeric>
 
@@ -110,30 +111,34 @@ void DBDocTab::draw() {
             }
             ImGui::EndCombo();
           }
-          ImGui::SeparatorText("Headers");
-          if (headerTexts.size() == 0) {
-            ImGui::TextUnformatted(trNOOP("No headers available"));
-          } else {
-            int index{0};
-            for (auto& header : headerTexts) {
-              char name[4096];
-              snprintf(name, 4096, "%s", header.front().c_str());
-              if (ImGui::Selectable(std::format("{}##headerText_{}", name, index).c_str(), index == m_selectedHeader) || (ImGui::IsItemFocused() && m_selectedHeader != index)) {
+          // Double clicking a header edits the text under it
+          GroupBox headersGroup(trNOOP("Headers"), "##orpg_docs_headers_group", {-FLT_MIN, -FLT_MIN});
+          if (headersGroup.begin()) {
+            if (headerTexts.size() == 0) {
+              ImGui::TextUnformatted(trNOOP("No headers available"));
+            } else {
+              int index{0};
+              for (auto& header : headerTexts) {
+                char name[4096];
+                snprintf(name, 4096, "%s", header.front().c_str());
+                if (ImGui::Selectable(std::format("{}##headerText_{}", name, index).c_str(), index == m_selectedHeader) || (ImGui::IsItemFocused() && m_selectedHeader != index)) {
 
-                m_selectedHeader = index;
-              }
-              if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
-                std::string text;
-                for (auto iter = headerTexts.at(m_selectedHeader).begin() + 1; iter != headerTexts.at(m_selectedHeader).end(); ++iter) {
-                  text += *iter + "\n";
+                  m_selectedHeader = index;
                 }
-                headerText = text;
-                referenceText = text;
-                m_isEdittingHeader = true;
+                if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
+                  std::string text;
+                  for (auto iter = headerTexts.at(m_selectedHeader).begin() + 1; iter != headerTexts.at(m_selectedHeader).end(); ++iter) {
+                    text += *iter + "\n";
+                  }
+                  headerText = text;
+                  referenceText = text;
+                  m_isEdittingHeader = true;
+                }
+                index++;
               }
-              index++;
             }
           }
+          headersGroup.end();
         }
         ImGui::EndGroup();
       }
@@ -401,7 +406,7 @@ void DBDocTab::Save() const {
     create_directories(editorPath);
   }
 
-  if (m_docs->serialize((editorPath /"Documentation.json").generic_string())) {
+  if (m_docs->serialize((editorPath / "Documentation.json").generic_string())) {
     ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Success, "Serialized editor/Documentation.json successfully!"});
   } else {
     ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Error, "Failed to serialize editor/Documentation.json!"});

@@ -2,8 +2,11 @@
 #include "Database/Tilesets.hpp"
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/Graphics/TileMarker.hpp"
+
+#include <orei18n.hpp>
 
 class DBTilesetsTab final : public IDBCoreEditorTab<DBTilesetsTab> {
 public:
@@ -28,17 +31,20 @@ public:
     m_tilesets = &Database::instance()->tilesets.value();
     m_selectedTileset = m_tilesets->tileset(1);
     m_tileMarker.emplace(TileFlags::None, 1, 256, 320);
-    m_maxTilesets = m_tilesets->count();
   }
 
 private:
+  // TODO: The properties stay hidden until the tile flag editor is rewritten
+  static constexpr bool PropertiesEnabled = false;
+
+  void drawGeneralSettings();
+  void drawImages();
+  void drawViewer();
+  void drawFlags();
+
   Tilesets* m_tilesets{};
   Tileset* m_selectedTileset{};
-  int m_maxTilesets{};
-  int m_editMaxTilesets{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
+  RecordListBox m_tilesetList{trNOOP("Tilesets"), "##orpg_tilesets_list"};
   int m_selectedTileTab{0};
   int m_pickerSelection{};
   int m_checkerBoardHeight{0};

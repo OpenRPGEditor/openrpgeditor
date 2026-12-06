@@ -39,6 +39,11 @@ public:
   void setHasApplyButton(const bool hasApply) { m_hasApply = hasApply; }
 
   /**
+   * Enables or disables the OK button, for dialogs whose contents can be invalid. Set it before end() each frame.
+   */
+  void setOkEnabled(const bool enabled) { m_okEnabled = enabled; }
+
+  /**
    * Size of a dialog @p columns characters wide and @p rows lines tall.
    */
   static ImVec2 sizeFor(float columns, float rows);
@@ -71,6 +76,7 @@ private:
   float m_rows;
   ImGuiWindowFlags m_flags;
   bool m_hasApply{false};
+  bool m_okEnabled{true};
   std::optional<ImGui::VBoxLayout> m_layout;
   std::optional<ImGui::HBoxLayout> m_buttonLayout;
 };

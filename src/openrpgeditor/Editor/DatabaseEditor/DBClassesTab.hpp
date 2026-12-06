@@ -37,7 +37,7 @@ public:
   [[nodiscard]] bool isInitialized() const override { return m_classes != nullptr; }
 
 private:
-  void drawExperienceGraph(ExperienceGraphMode mode) const;
+  void drawExperienceGraph(ExperienceGraphMode mode);
   void drawExpDialog();
   void selectClass(Class* class_);
   void drawGeneralSettings();
@@ -47,7 +47,7 @@ private:
   Classes* m_classes = nullptr;
   Class* m_selectedClass{};
   RecordListBox m_classList{trNOOP("Classes"), "##orpg_classes_list"};
-  DialogBox m_expDialog{"class_exp_curve_dialog", 110, 20};
+  DialogBox m_expDialog{"class_exp_curve_dialog", 110, 12};
   bool m_expDialogOpen{false};
   TraitsEditor m_traitsEditor;
   std::array<int, 4> m_expWorkValues{};

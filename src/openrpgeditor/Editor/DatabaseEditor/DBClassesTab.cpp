@@ -18,7 +18,7 @@
 #include <misc/cpp/imgui_stdlib.h>
 #include <orei18n.hpp>
 
-void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) const {
+void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) {
   if (!m_selectedClass) {
     return;
   }
@@ -35,15 +35,21 @@ void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) const {
     }
   }
 
-  // The levels in five columns of twenty with the curve beside them, so the dialog stays short enough for the screen.
-  // The last level has no next level to reach.
+  // The levels in five columns of twenty, with the curve and the parameters in a column beside them, so the dialog is
+  // no taller than the table. The last level has no next level to reach.
   const auto& values = mode == ExperienceGraphMode::Total ? totalExp : nextExp;
   const int count = mode == ExperienceGraphMode::Total ? 99 : 98;
   constexpr int rows = 20;
   constexpr int columns = 5;
+
+  ImGui::HBoxLayout layout("##exp_layout", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
+  layout.addWidget();
   ImGui::PushFont(App::APP->getMonoFont());
-  const float tableHeight = (ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2) * rows;
-  if (ImGui::BeginTable("##exp_table", columns * 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg)) {
+  // Rows packed as tightly as lines of text, to keep the dialog short
+  ImGui::PushStyleVarY(ImGuiStyleVar_CellPadding, 0.f);
+  const float tableHeight = ImGui::GetTextLineHeight() * rows;
+  // As wide as its columns rather than the dialog
+  if (ImGui::BeginTable("##exp_table", columns * 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoHostExtendX | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg)) {
     for (int row = 0; row < rows; ++row) {
       ImGui::TableNextRow();
       for (int column = 0; column < columns; ++column) {
@@ -61,15 +67,34 @@ void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) const {
     }
     ImGui::EndTable();
   }
+  ImGui::PopStyleVar();
   ImGui::PopFont();
 
-  ImGui::SameLine();
-  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, tableHeight}, ImPlotFlags_CanvasOnly)) {
+  const float columnWidth = layout.addWidget(1.f);
+  ImGui::VBoxLayout column("##exp_right_column", {columnWidth > 0.f ? columnWidth : ImGui::GetDPIScaledValue(400.f), tableHeight}, 0.f);
+  // The curve takes what the parameters don't need
+  const float plotHeight = column.addWidget(1.f);
+  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, plotHeight > 0.f ? plotHeight : ImGui::GetDPIScaledValue(150.f)}, ImPlotFlags_CanvasOnly)) {
     ImPlot::SetupAxis(ImAxis_X1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
     ImPlot::SetupAxis(ImAxis_Y1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
     ImPlot::PlotShaded(mode == ExperienceGraphMode::Next ? "##Next" : "##Total", levels.data(), values.data(), count);
     ImPlot::EndPlot();
   }
+
+  column.addWidget();
+  GroupBox group(trNOOP("Parameters"), "##exp_parameters", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##exp_parameters_form");
+    form.addRow(trNOOP("Base Value"));
+    ImGui::SliderInt("##exp_base_value_drag", &m_expWorkValues[0], 10, 50);
+    form.addRow(trNOOP("Extra Value"));
+    ImGui::SliderInt("##exp_extra_value_drag", &m_expWorkValues[1], 0, 40);
+    form.addRow(trNOOP("Acceleration A"));
+    ImGui::SliderInt("##exp_accel_a_value_drag", &m_expWorkValues[2], 10, 50);
+    form.addRow(trNOOP("Acceleration B"));
+    ImGui::SliderInt("##exp_accel_b_value_drag", &m_expWorkValues[3], 10, 50);
+  }
+  group.end();
 }
 
 void DBClassesTab::drawExpDialog() {
@@ -89,20 +114,6 @@ void DBClassesTab::drawExpDialog() {
       }
       ImGui::EndTabBar();
     }
-
-    GroupBox group(trNOOP("Parameters"), "##exp_parameters", {-FLT_MIN, 0});
-    if (group.begin()) {
-      ImGui::FormLayout form("##exp_parameters_form");
-      form.addRow(trNOOP("Base Value"));
-      ImGui::SliderInt("##exp_base_value_drag", &m_expWorkValues[0], 10, 50);
-      form.addRow(trNOOP("Extra Value"));
-      ImGui::SliderInt("##exp_extra_value_drag", &m_expWorkValues[1], 0, 40);
-      form.addRow(trNOOP("Acceleration A"));
-      ImGui::SliderInt("##exp_accel_a_value_drag", &m_expWorkValues[2], 10, 50);
-      form.addRow(trNOOP("Acceleration B"));
-      ImGui::SliderInt("##exp_accel_b_value_drag", &m_expWorkValues[3], 10, 50);
-    }
-    group.end();
 
     if (const auto button = m_expDialog.end(); button == DialogBox::Button::Ok) {
       m_selectedClass->setExpParams(m_expWorkValues);

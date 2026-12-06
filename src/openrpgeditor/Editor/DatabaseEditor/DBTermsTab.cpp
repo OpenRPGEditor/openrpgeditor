@@ -1,4 +1,9 @@
 ﻿#include "Editor/DatabaseEditor/DBTermsTab.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
+
+#include <misc/cpp/imgui_stdlib.h>
+#include <orei18n.hpp>
 
 #include "Database/System.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
@@ -10,46 +15,36 @@ using namespace std::string_view_literals;
 std::tuple<bool, bool> DBTermsTab::drawAbbreviatedString(const float width, std::string_view label, std::string& full, std::string& abbrv) {
   bool fullModified = false;
   bool abbrvModified = false;
-  ImGui::BeginChild(std::format("##orpg_{}_term", label).c_str(), {width * 2 + (ImGui::GetStyle().ItemSpacing.x * 2) + (ImGui::GetStyle().FramePadding.x * 2), 0},
-                    ImGuiChildFlags_FrameStyle | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
-  {
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetStyleColorVec4(ImGuiCol_ChildBg));
-    ImGui::TextUnformatted(label.data());
-    char levelStr[256];
-    strncpy(levelStr, full.c_str(), 256);
-    if (ImGui::LabelOverLineEdit(std::format("##{}_term", label).c_str(), trNOOP("Full"), levelStr, 256, width, nullptr, ImGuiInputTextFlags_None)) {
-      full = levelStr;
-      fullModified = true;
+  const ImGuiStyle& style = ImGui::GetStyle();
+  GroupBox group(label, std::format("##orpg_{}_term", label), {width * 2 + style.ItemSpacing.x * 2 + style.FramePadding.x * 2, 0});
+  if (group.begin()) {
+    // The full term and its abbreviation side by side, each in a group box of its own
+    ImGui::HBoxLayout layout(std::format("##orpg_{}_term_layout", label).c_str(), {ImGui::GetContentRegionAvail().x, 0});
+    GroupBox fullGroup(trNOOP("Full"), "##full", {layout.addWidget(1.f), 0});
+    if (fullGroup.begin()) {
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      fullModified = ImGui::InputText(std::format("##{}_term", label).c_str(), &full);
     }
-    ImGui::SameLine();
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
-    char abvrStr[256];
-    strncpy(abvrStr, abbrv.c_str(), 256);
-    if (ImGui::LabelOverLineEdit(std::format("##{}_abbreviation_term", label).c_str(), trNOOP("Abbreviation"), abvrStr, 256, width, nullptr, ImGuiInputTextFlags_None)) {
-      abbrv = abvrStr;
-      abbrvModified = true;
+    fullGroup.end();
+    GroupBox abbreviationGroup(trNOOP("Abbreviation"), "##abbreviation", {layout.addWidget(1.f), 0});
+    if (abbreviationGroup.begin()) {
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      abbrvModified = ImGui::InputText(std::format("##{}_abbreviation_term", label).c_str(), &abbrv);
     }
-    ImGui::PopStyleColor();
+    abbreviationGroup.end();
   }
-  ImGui::EndChild();
+  group.end();
   return {fullModified, abbrvModified};
 }
 
 bool DBTermsTab::drawString(const float width, const std::string_view label, std::string& full) {
   bool result = false;
-  ImGui::BeginChild(std::format("##orpg_{}_term", label.data()).c_str(), {width + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().FramePadding.x, 0},
-                    ImGuiChildFlags_FrameStyle | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize);
-  {
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetStyleColorVec4(ImGuiCol_ChildBg));
-    char levelStr[256];
-    strncpy(levelStr, full.c_str(), 256);
-    if (ImGui::LabelOverLineEdit(std::format("##{}_term", label).c_str(), label.data(), levelStr, 256, width, nullptr, ImGuiInputTextFlags_None)) {
-      full = levelStr;
-      result = true;
-    }
-    ImGui::PopStyleColor();
+  GroupBox group(label, std::format("##orpg_{}_term", label), {width + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().FramePadding.x, 0});
+  if (group.begin()) {
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    result = ImGui::InputText(std::format("##{}_term", label).c_str(), &full);
   }
-  ImGui::EndChild();
+  group.end();
   return result;
 }
 

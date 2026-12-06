@@ -55,7 +55,7 @@ DialogBox::Button DialogBox::end() {
   if (m_hasApply) {
     buttons.emplace_back(trNOOP("Apply"));
   }
-  if (const auto ret = ImGui::ButtonGroup("##dialog_box_buttons", buttons); ret == 0) {
+  if (const auto ret = ImGui::ButtonGroup("##dialog_box_buttons", buttons, false, {}, {!m_okEnabled}); ret == 0) {
     button = Button::Ok;
   } else if (ret == 1) {
     button = Button::Cancel;

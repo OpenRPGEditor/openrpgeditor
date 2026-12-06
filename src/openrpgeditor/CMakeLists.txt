@@ -111,6 +111,7 @@ add_library(
         Editor/DatabaseEditor/DBItemsTab.hpp
         Editor/DatabaseEditor/DBSkillsTab.cpp
         Editor/DatabaseEditor/DBSkillsTab.hpp
+        Editor/DatabaseEditor/DBWidgets.hpp
         Editor/DatabaseEditor/DBStatesTab.cpp
         Editor/DatabaseEditor/DBStatesTab.hpp
         Editor/DatabaseEditor/DBSystemTab.cpp

@@ -1,10 +1,20 @@
 #pragma once
 
+#include "Database/Damage.hpp"
+#include "Database/Database.hpp"
 #include "Database/Globals.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 
 #include <imgui.h>
 #include <magic_enum/magic_enum.hpp>
+#include <misc/cpp/imgui_stdlib.h>
 #include <orei18n.hpp>
+
+#include <algorithm>
+#include <optional>
 
 #include <format>
 #include <string>
@@ -63,6 +73,89 @@ bool EnumCombo(const char* id, E& value) {
     ImGui::EndCombo();
   }
   return changed;
+}
+
+/**
+ * The Damage group of skills and items: type, element, formula, variance and critical hits.
+ */
+inline void DamageGroup(Damage& damage) {
+  GroupBox group(trNOOP("Damage"), "##db_damage_group", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##db_damage_form");
+    form.addRow(trNOOP("Type"));
+    if (DamageType type = damage.type(); EnumCombo("##db_damage_type", type)) {
+      damage.setType(type);
+    }
+    form.addRow(trNOOP("Element"));
+    // -1 uses the element of the attacker's weapon
+    const auto elementName = [](const int id) -> std::string { return id == -1 ? trNOOP("Normal Attack") : id == 0 ? trNOOP("None") : Database::instance()->elementNameOrId(id); };
+    if (ImGui::BeginCombo("##db_damage_element", elementName(damage.elementId()).c_str())) {
+      const int count = static_cast<int>(Database::instance()->system->elements().size());
+      for (int id = -1; id < count; ++id) {
+        const bool selected = damage.elementId() == id;
+        if (ImGui::Selectable(std::format("{}##{}", elementName(id), id).c_str(), selected)) {
+          damage.setElementId(id);
+        }
+        if (selected) {
+          ImGui::SetItemDefaultFocus();
+        }
+      }
+      ImGui::EndCombo();
+    }
+    form.addRow(trNOOP("Formula"));
+    if (std::string formula = damage.formula(); ImGui::InputText("##db_damage_formula", &formula)) {
+      damage.setFormula(formula);
+    }
+    form.addRow(trNOOP("Variance"));
+    if (int variance = damage.variance(); ImGui::SpinInt("##db_damage_variance", &variance, 1, 10, "%d%%")) {
+      damage.setVariance(std::clamp(variance, 0, 100));
+    }
+    form.addRow(trNOOP("Critical Hits"));
+    if (bool critical = damage.critical(); ImGui::Checkbox("##db_damage_critical", &critical)) {
+      damage.setCritical(critical);
+    }
+  }
+  group.end();
+}
+
+/**
+ * The Invocation group of skills and items: speed, success, repeats, TP gain, hit type and animation. The animation
+ * button opens @p animationPicker, which the tab draws and applies.
+ */
+template <typename Usable>
+void InvocationGroup(Usable& usable, std::optional<AnimationPicker>& animationPicker) {
+  GroupBox group(trNOOP("Invocation"), "##db_invocation_group", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##db_invocation_form");
+    form.addRow(trNOOP("Speed"));
+    if (int speed = usable.speed(); ImGui::SpinInt("##db_invocation_speed", &speed)) {
+      usable.setSpeed(std::clamp(speed, -2000, 2000));
+    }
+    form.addRow(trNOOP("Success"));
+    if (int successRate = usable.successRate(); ImGui::SpinInt("##db_invocation_success_rate", &successRate, 1, 10, "%d%%")) {
+      usable.setSuccessRate(std::clamp(successRate, 0, 100));
+    }
+    form.addRow(trNOOP("Repeat"));
+    if (int repeats = usable.repeats(); ImGui::SpinInt("##db_invocation_repeats", &repeats)) {
+      usable.setRepeats(std::clamp(repeats, 1, 9));
+    }
+    form.addRow(trNOOP("TP Gain"));
+    if (int tpGain = usable.tpGain(); ImGui::SpinInt("##db_invocation_tp_gain", &tpGain)) {
+      usable.setTpGain(std::clamp(tpGain, 0, 100));
+    }
+    form.addRow(trNOOP("Hit Type"));
+    if (auto hitType = usable.hitType(); EnumCombo("##db_invocation_hit_type", hitType)) {
+      usable.setHitType(hitType);
+    }
+    form.addRow(trNOOP("Animation"));
+    const int animationId = usable.animationId();
+    const std::string animation = animationId == -1 ? trNOOP("Normal Attack") : animationId == 0 ? trNOOP("None") : Database::instance()->animationName(animationId);
+    if (ImGui::Button(std::format("{}##db_invocation_animation", animation).c_str(), {-FLT_MIN, 0})) {
+      animationPicker = AnimationPicker(Database::instance()->animations->animations(), animationId);
+      animationPicker->setOpen(true);
+    }
+  }
+  group.end();
 }
 
 } // namespace DBWidgets

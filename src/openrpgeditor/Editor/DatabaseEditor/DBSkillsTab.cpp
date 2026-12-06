@@ -53,14 +53,14 @@ void DBSkillsTab::draw() {
     if (ImGui::BeginChild("##orpg_skills_editor_skills_skill_properties") && m_selectedSkill) {
       if (ImGui::BeginChild("##orpg_skills_skill_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
-        drawInvocation();
+        DBWidgets::InvocationGroup(*m_selectedSkill, m_animationPicker);
         drawMessage();
         drawRequiredWeapon();
       }
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_skills_skill_panel_right")) {
-        drawDamage();
+        DBWidgets::DamageGroup(m_selectedSkill->damage());
         // The note gets a third of what's left, the effects the rest
         const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
         m_effectsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
@@ -145,41 +145,6 @@ void DBSkillsTab::drawGeneralSettings() {
   group.end();
 }
 
-void DBSkillsTab::drawInvocation() {
-  GroupBox group(trNOOP("Invocation"), "##orpg_skills_invocation", {-FLT_MIN, 0});
-  if (group.begin()) {
-    ImGui::FormLayout form("##orpg_skills_invocation_form");
-    form.addRow(trNOOP("Speed"));
-    if (int speed = m_selectedSkill->speed(); ImGui::SpinInt(std::format("##orpg_database_skills_speed_{}", m_selectedSkill->id()).c_str(), &speed)) {
-      m_selectedSkill->setSpeed(std::clamp(speed, -2000, 2000));
-    }
-    form.addRow(trNOOP("Success"));
-    if (int successRate = m_selectedSkill->successRate(); ImGui::SpinInt(std::format("##orpg_database_skills_successRate_{}", m_selectedSkill->id()).c_str(), &successRate, 1, 10, "%d%%")) {
-      m_selectedSkill->setSuccessRate(std::clamp(successRate, 0, 100));
-    }
-    form.addRow(trNOOP("Repeat"));
-    if (int repeats = m_selectedSkill->repeats(); ImGui::SpinInt("##orpg_database_skills_repeats", &repeats)) {
-      m_selectedSkill->setRepeats(std::clamp(repeats, 1, 9));
-    }
-    form.addRow(trNOOP("TP Gain"));
-    if (int tpGain = m_selectedSkill->tpGain(); ImGui::SpinInt(std::format("##orpg_database_skills_tpGain_{}", m_selectedSkill->id()).c_str(), &tpGain)) {
-      m_selectedSkill->setTpGain(std::clamp(tpGain, 0, 100));
-    }
-    form.addRow(trNOOP("Hit Type"));
-    if (HitType hitType = m_selectedSkill->hitType(); DBWidgets::EnumCombo(std::format("##orpg_database_skills_hitType_{}", m_selectedSkill->id()).c_str(), hitType)) {
-      m_selectedSkill->setHitType(hitType);
-    }
-    form.addRow(trNOOP("Animation"));
-    const int animationId = m_selectedSkill->animationId();
-    const std::string animation = animationId == -1 ? trNOOP("Normal Attack") : animationId == 0 ? trNOOP("None") : Database::instance()->animationName(animationId);
-    if (ImGui::Button(std::format("{}##orpg_database_skills_animation_{}", animation, m_selectedSkill->id()).c_str(), {-FLT_MIN, 0})) {
-      m_animationPicker = AnimationPicker(Database::instance()->animations->animations(), animationId);
-      m_animationPicker->setOpen(true);
-    }
-  }
-  group.end();
-}
-
 void DBSkillsTab::drawMessage() {
   GroupBox group(trNOOP("Message"), "##orpg_skills_message", {-FLT_MIN, 0});
   if (group.begin()) {
@@ -222,47 +187,6 @@ void DBSkillsTab::drawRequiredWeapon() {
     form.addRow(trNOOP("Weapon Type 2"));
     if (int wtypeId = m_selectedSkill->requiredWtypeId2(); DBWidgets::TypeCombo(std::format("##orpg_database_reqweapon_2_{}", m_selectedSkill->id()).c_str(), weaponTypes, wtypeId)) {
       m_selectedSkill->setRequiredWtypeId2(wtypeId);
-    }
-  }
-  group.end();
-}
-
-void DBSkillsTab::drawDamage() {
-  GroupBox group(trNOOP("Damage"), "##orpg_skills_damage", {-FLT_MIN, 0});
-  if (group.begin()) {
-    auto& damage = m_selectedSkill->damage();
-    ImGui::FormLayout form("##orpg_skills_damage_form");
-    form.addRow(trNOOP("Type"));
-    if (DamageType type = damage.type(); DBWidgets::EnumCombo(std::format("##orpg_database_skills_damage_type_{}", m_selectedSkill->id()).c_str(), type)) {
-      damage.setType(type);
-    }
-    form.addRow(trNOOP("Element"));
-    // -1 uses the element of the attacker's weapon
-    const auto elementName = [](const int id) -> std::string { return id == -1 ? trNOOP("Normal Attack") : id == 0 ? trNOOP("None") : Database::instance()->elementNameOrId(id); };
-    if (ImGui::BeginCombo(std::format("##orpg_database_skills_damage_element_{}", m_selectedSkill->id()).c_str(), elementName(damage.elementId()).c_str())) {
-      const int count = static_cast<int>(Database::instance()->system->elements().size());
-      for (int id = -1; id < count; ++id) {
-        const bool selected = damage.elementId() == id;
-        if (ImGui::Selectable(std::format("{}##{}", elementName(id), id).c_str(), selected)) {
-          damage.setElementId(id);
-        }
-        if (selected) {
-          ImGui::SetItemDefaultFocus();
-        }
-      }
-      ImGui::EndCombo();
-    }
-    form.addRow(trNOOP("Formula"));
-    if (std::string formula = damage.formula(); ImGui::InputText("##orpg_database_skills_formula", &formula)) {
-      damage.setFormula(formula);
-    }
-    form.addRow(trNOOP("Variance"));
-    if (int variance = damage.variance(); ImGui::SpinInt(std::format("##orpg_database_skills_variance_{}", m_selectedSkill->id()).c_str(), &variance, 1, 10, "%d%%")) {
-      damage.setVariance(std::clamp(variance, 0, 100));
-    }
-    form.addRow(trNOOP("Critical Hits"));
-    if (bool critical = damage.critical(); ImGui::Checkbox("##orpg_database_skills_crits", &critical)) {
-      damage.setCritical(critical);
     }
   }
   group.end();

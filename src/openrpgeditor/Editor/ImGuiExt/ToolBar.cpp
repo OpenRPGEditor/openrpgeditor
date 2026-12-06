@@ -189,13 +189,15 @@ void ToolBarManager::drawSideAreas() {
   drawArea(ToolBarArea::Right, ImGuiDir_Right);
 
   for (const auto& toolBar : m_toolBars) {
-    if (toolBar->m_visible && !toolBar->isEmpty() && (toolBar->m_area == ToolBarArea::Floating || m_drag.toolBar == toolBar.get())) {
+    if (toolBar->m_visible && !toolBar->isEmpty() && toolBar->m_area == ToolBarArea::Floating && m_drag.toolBar != toolBar.get()) {
       drawFloating(*toolBar);
     }
   }
 
   if (m_drag.toolBar) {
+    // The drop zones go above everything but the toolbar that's being dragged, so it's always visible over them
     drawDropZones();
+    drawFloating(*m_drag.toolBar);
     if (!IsMouseDown(ImGuiMouseButton_Left)) {
       drop();
     }
@@ -253,17 +255,27 @@ void ToolBarManager::drawFloating(ToolBar& toolBar) {
 }
 
 void ToolBarManager::drawDropZones() {
-  ImDrawList* drawList = GetForegroundDrawList(GetMainViewport());
+  const ImGuiViewport* viewport = GetMainViewport();
+  SetNextWindowPos(viewport->Pos);
+  SetNextWindowSize(viewport->Size);
+  SetNextWindowViewport(viewport->ID);
+  Begin(std::format("##toolbar_drop_zones_{}", m_id).c_str(), nullptr,
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+            ImGuiWindowFlags_NoDocking);
+  BringWindowToDisplayFront(GetCurrentWindow());
+  ImDrawList* drawList = GetWindowDrawList();
   const ImVec2 mouse = GetMousePos();
   for (const ImRect& zone : m_dropZones) {
     const bool hovered = zone.Contains(mouse);
+    // Light enough that the toolbars already in the area show through
     ImVec4 color = GetStyleColorVec4(ImGuiCol_DockingPreview);
-    color.w *= hovered ? 1.f : .4f;
+    color.w *= hovered ? .6f : .25f;
     drawList->AddRectFilled(zone.Min, zone.Max, ColorConvertFloat4ToU32(color), GetStyle().FrameRounding);
     if (hovered) {
-      drawList->AddRect(zone.Min, zone.Max, GetColorU32(ImGuiCol_NavHighlight), GetStyle().FrameRounding, 0, 2.f);
+      drawList->AddRect(zone.Min, zone.Max, GetColorU32(ImGuiCol_NavCursor), GetStyle().FrameRounding, 0, 2.f);
     }
   }
+  End();
 }
 
 void ToolBarManager::drawToolBar(ToolBar& toolBar, const bool vertical) {

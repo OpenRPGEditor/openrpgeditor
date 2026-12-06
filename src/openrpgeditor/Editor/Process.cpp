@@ -15,14 +15,14 @@ Process::~Process() {
 
 bool Process::exec() {
   if (!m_handle) {
+    // argv: the program, every argument, then the terminating null.
     m_argumentArray.clear();
-    m_argumentArray.resize(m_arguments.size() + 2);
-    m_argumentArray[0] = m_filePath.c_str();
-    for (int i = 1; i < m_arguments.size(); i++) {
-      m_argumentArray[i] = m_arguments[i].c_str();
+    m_argumentArray.reserve(m_arguments.size() + 2);
+    m_argumentArray.push_back(m_filePath.c_str());
+    for (const auto& argument : m_arguments) {
+      m_argumentArray.push_back(argument.c_str());
     }
-
-    m_argumentArray.back() = nullptr;
+    m_argumentArray.push_back(nullptr);
 
     if (m_optionsHandle == 0) {
       m_optionsHandle = SDL_CreateProperties();
@@ -30,6 +30,11 @@ bool Process::exec() {
     // TODO: add output redirection
     SDL_SetPointerProperty(m_optionsHandle, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, m_argumentArray.data());
     m_handle = SDL_CreateProcessWithProperties(m_optionsHandle);
+    if (!m_handle) {
+      // Couldn't start: report it as exited instead of running forever.
+      m_status = -1;
+      return true;
+    }
     // Retrieve finalized properties
     m_optionsHandle = SDL_GetProcessProperties(m_handle);
   }

@@ -4,6 +4,7 @@
 #include "Database/Enemies.hpp"
 #include "Database/Skills.hpp"
 #include "Database/States.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 
@@ -14,10 +15,15 @@ struct DatabaseEditor;
 
 struct ActionsEditor {
   void setActions(std::vector<Enemy::Action>* actions) { m_actions = actions; }
-  void draw();
+  /**
+   * Draws the list in a group box of @p size, and the dialog that edits an entry.
+   */
+  void draw(const ImVec2& size = {-FLT_MIN, -FLT_MIN});
 
 private:
   void drawPopup();
+  DialogBox m_dialog{"actionseditor_dialog", 70, 20, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize};
+  bool m_dialogOpen{false};
   std::vector<Enemy::Action>* m_actions = nullptr;
   Enemy::Action* m_selectedAction = nullptr;
   bool m_updateTab{false};

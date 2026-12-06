@@ -1,22 +1,22 @@
 #include "Editor/CommonUI/EffectsEditor.hpp"
 #include "Database/Database.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include <orei18n.hpp>
 
 #include <format>
 
 #include "imgui.h"
 
-using namespace std::string_view_literals;
-
-static constexpr auto EffectsEditorPopupId = "Effects Edit"sv;
-
-void EffectsEditor::draw() {
+void EffectsEditor::draw(const ImVec2& size) {
   if (m_effects == nullptr) {
     return;
   }
 
-  ImGui::BeginGroup();
-  {
-    ImGui::SeparatorText("Effects");
+  // The dialog comes first, like the pickers in the event command dialogs
+  drawPopup();
+
+  GroupBox group(trNOOP("Effects"), "##EffectsEditor_group", size);
+  if (group.begin()) {
     if (ImGui::BeginTable("##orpg_effects_editor", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollY)) {
       ImGui::TableSetupColumn("Type");
       ImGui::TableSetupColumn("Content");
@@ -33,14 +33,13 @@ void EffectsEditor::draw() {
               m_isNewEntry = false;
               m_updateTab = true;
               m_tempEffectAssigned = false;
-              ImGui::OpenPopup(EffectsEditorPopupId.data());
+              m_dialogOpen = true;
             }
           }
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selectedEffect == &effect && m_deletingEffect == nullptr) {
             m_deletingEffect = &effect;
             m_selectedEffect = nullptr;
           }
-          drawPopup();
         }
         if (ImGui::TableNextColumn()) {
           switch (effect.code()) {
@@ -115,15 +114,14 @@ void EffectsEditor::draw() {
             m_updateTab = true;
             m_tempEffectAssigned = false;
             m_selectedEffect = &m_tempEffect;
-            ImGui::OpenPopup(EffectsEditorPopupId.data());
+            m_dialogOpen = true;
           }
         }
       }
-      drawPopup();
       ImGui::EndTable();
     }
   }
-  ImGui::EndGroup();
+  group.end();
 
   if (m_deletingEffect) {
     std::erase_if(*m_effects, [&](const auto& trait) { return &trait == m_deletingEffect; });
@@ -135,7 +133,26 @@ void EffectsEditor::drawPopup() {
   if (m_selectedEffect == nullptr || m_effects == nullptr) {
     return;
   }
-  if (ImGui::BeginPopupModal(EffectsEditorPopupId.data(), nullptr, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
+  const bool wasOpen = m_dialogOpen;
+  if (m_dialog.begin(trNOOP("Effect"), m_dialogOpen)) {
+    // Pickers come before the contents so what they pick shows up in the same frame
+    if (m_commonEventPicker) {
+      if (auto [closed, confirmed] = m_commonEventPicker->draw(); closed) {
+        if (confirmed) {
+          m_selectedEffect->setDataId(m_commonEventPicker->selection());
+        }
+        m_commonEventPicker.reset();
+      }
+    }
+
+    if (m_skillPicker) {
+      if (auto [closed, confirmed] = m_skillPicker->draw(); closed) {
+        if (confirmed) {
+          m_selectedEffect->setDataId(m_skillPicker->selection());
+        }
+        m_skillPicker.reset();
+      }
+    }
     if (!m_isNewEntry && !m_tempEffectAssigned) {
       // We're not a new entry so copy our values so we can restore them if we cancel
       m_tempEffect = *m_selectedEffect;
@@ -570,46 +587,29 @@ void EffectsEditor::drawPopup() {
       ImGui::EndTabBar();
       ImGui::EndGroup();
     }
-    ImGui::Separator();
-    ImGui::BeginGroup();
-    {
-      if (ImGui::Button("OK")) {
-        if (m_isNewEntry) {
-          m_effects->push_back(m_tempEffect);
-        }
-        m_isNewEntry = false;
-        ImGui::CloseCurrentPopup();
-      }
-      ImGui::SameLine();
-      if (ImGui::Button("Cancel")) {
-        if (!m_isNewEntry) {
-          // Restore values to their unmodified state;
-          *m_selectedEffect = m_tempEffect;
-        }
-        m_isNewEntry = false;
-        ImGui::CloseCurrentPopup();
-      }
-    }
-    ImGui::EndGroup();
 
-    if (m_commonEventPicker) {
-      if (auto [closed, confirmed] = m_commonEventPicker->draw(); closed) {
-        if (confirmed) {
-          m_selectedEffect->setDataId(m_commonEventPicker->selection());
-        }
-        m_commonEventPicker.reset();
+    const auto button = m_dialog.end();
+    if (button == DialogBox::Button::Ok) {
+      if (m_isNewEntry) {
+        m_effects->push_back(m_tempEffect);
       }
-    }
-
-    if (m_skillPicker) {
-      if (auto [closed, confirmed] = m_skillPicker->draw(); closed) {
-        if (confirmed) {
-          m_selectedEffect->setDataId(m_skillPicker->selection());
-        }
-        m_skillPicker.reset();
+      m_isNewEntry = false;
+      m_dialogOpen = false;
+    } else if (button == DialogBox::Button::Cancel) {
+      if (!m_isNewEntry) {
+        // Restore values to their unmodified state;
+        *m_selectedEffect = m_tempEffect;
       }
+      m_isNewEntry = false;
+      m_dialogOpen = false;
     }
-    ImGui::EndPopup();
+  } else if (wasOpen && !m_dialogOpen) {
+    // Closed with the title bar's close button, which cancels
+    if (!m_isNewEntry) {
+      // Restore values to their unmodified state;
+      *m_selectedEffect = m_tempEffect;
+    }
+    m_isNewEntry = false;
   }
   m_updateTab = false;
 }

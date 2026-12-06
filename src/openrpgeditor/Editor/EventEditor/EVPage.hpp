@@ -8,6 +8,7 @@
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
 
 #include "Database/EventPage.hpp"
+#include "Editor/EventCommands/Dialog_SetMovementRoute.hpp"
 
 struct EventEditor;
 struct Actor;

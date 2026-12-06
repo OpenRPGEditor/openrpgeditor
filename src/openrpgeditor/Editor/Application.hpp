@@ -1,19 +1,20 @@
 #pragma once
 
-#include "Editor/FirstBootWizard.hpp"
 #include "Editor/Managers/ApplicationThemeManager.hpp"
 
 #include <SDL3/SDL.h>
 
+#include <filesystem>
 #include <memory>
 #include <string>
 
-#include "Editor/MainWindow.hpp"
 #include "Editor/Window.hpp"
 #include "OREMath/Color.hpp"
 
 #include <optional>
 
+class FirstBootWizard;
+class MainWindow;
 struct ImFont;
 
 namespace App {
@@ -65,10 +66,11 @@ private:
   bool m_running{true};
   bool m_minimized{false};
   std::filesystem::path m_userConfigPath;
-  std::optional<MainWindow> m_mainWindow;
+  // Held by pointer so this header doesn't pull in the whole editor
+  std::unique_ptr<MainWindow> m_mainWindow;
   ImFont* m_mainFont{};
   ImFont* m_monoFont{};
-  std::optional<FirstBootWizard> m_firstBootWizard;
+  std::unique_ptr<FirstBootWizard> m_firstBootWizard;
   ApplicationThemeManager m_themeManager;
   bool m_requestScaleUpdate{false};
   bool m_quitRequested{false};

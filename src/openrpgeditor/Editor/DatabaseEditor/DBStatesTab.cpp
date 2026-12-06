@@ -2,6 +2,7 @@
 #include "Database/States.hpp"
 #include "Editor/Application.hpp"
 
+#include "Database/Database.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"

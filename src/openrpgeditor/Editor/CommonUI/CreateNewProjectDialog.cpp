@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string_view>
 
+#include <orei18n.hpp>
 #include <SDL3/SDL_dialog.h>
 
 using namespace std::string_view_literals;

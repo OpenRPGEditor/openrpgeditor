@@ -1,6 +1,8 @@
 #include "Editor/DatabaseEditor/DBActorsTab.hpp"
 #include "Database/Class.hpp"
 
+#include "Editor/CommonUI/CharacterPicker.hpp"
+#include "Editor/CommonUI/ImagePicker.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor.hpp"
 #include "Editor/Graphics/SideViewBattlerSheet.hpp"

@@ -3,8 +3,12 @@
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
 
+#include "Database/Database.hpp"
+#include "Database/Template.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <orei18n.hpp>
 
 bool ColorTonePicker::draw() {
   {

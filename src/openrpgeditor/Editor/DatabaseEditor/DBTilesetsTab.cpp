@@ -3,6 +3,7 @@
 #include "Editor/Application.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/Tilemap/TilePalette.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 

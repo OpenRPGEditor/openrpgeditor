@@ -14,6 +14,7 @@
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
 #else
+#include "Editor/CommonUI/GroupBox.hpp"
 #include <strings.h>
 #endif
 

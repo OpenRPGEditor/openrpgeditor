@@ -4,11 +4,11 @@
 #include "Database/Versions.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/EditorPlugin/EditorPluginManager.hpp"
-#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/JSONInspector.hpp"
 #include "Editor/LCF_Importer/LCF_Importer.hpp"
+#include "Editor/LibLCF.hpp"
 #include "Editor/Log.hpp"
 #include "Editor/Managers/MapToolsManager.hpp"
 #include "Editor/Managers/NotificationCenter.hpp"
@@ -19,6 +19,7 @@
 #include "Editor/SettingsDialog/UISettingsTab.hpp"
 #include "Editor/Utils.hpp"
 #include "Editor/Window.hpp"
+#include <ImGuiNotify.hpp>
 
 #include "IconsFontAwesome6.h"
 #include "imgui.h"
@@ -76,7 +77,7 @@ MainWindow::MainWindow()
 , m_eventListView(this)
 , m_tilesetPicker(this)
 , m_eventSearcher(this)
-, m_libLCF(this) {
+, m_libLCF(std::make_unique<LibLCF>(this)) {
   m_settingsDialog.addTab(new GeneralSettingsTab());
   m_settingsDialog.addTab(new UISettingsTab());
   m_settingsDialog.addTab(new RPGMakerLocationAndVersionTab());
@@ -89,6 +90,8 @@ MainWindow::MainWindow()
   m_dockLayout.addDockWidget(ImGui::DockArea::Right, "###map_properties", .20f);
   m_instance = this;
 }
+
+MainWindow::~MainWindow() { m_instance = nullptr; }
 
 MainWindow::ToolbarButton::ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func)
 : m_id(id)
@@ -584,7 +587,7 @@ void MainWindow::draw() {
     drawMenu();
     m_settingsDialog.draw();
     m_eventSearcher.draw();
-    m_libLCF.draw();
+    m_libLCF->draw();
     m_translator.draw();
 
     m_mapEditor.draw();
@@ -1071,7 +1074,7 @@ void MainWindow::drawMenu() {
       }
       ORE_DISABLE_EXPERIMENTAL_BEGIN();
       if (ImGui::MenuItem(trNOOP("LibLCF..."), "", false, m_databaseEditor != std::nullopt && m_databaseEditor->isReady())) {
-        m_libLCF.open();
+        m_libLCF->open();
       }
       ORE_DISABLE_EXPERIMENTAL_END();
 

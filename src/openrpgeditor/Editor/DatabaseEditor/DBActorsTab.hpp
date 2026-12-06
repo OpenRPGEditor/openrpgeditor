@@ -10,6 +10,8 @@
 
 #include "Database/Actors.hpp"
 
+#include "Editor/CommonUI/CharacterPicker.hpp"
+#include "Editor/CommonUI/ImagePicker.hpp"
 #include <optional>
 
 class DBActorsTab final : public IDBCoreEditorTab<DBActorsTab> {

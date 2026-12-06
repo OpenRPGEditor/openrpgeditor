@@ -1,7 +1,9 @@
 #pragma once
 #include "Database/CommonEvents.hpp"
+#include "Database/Database.hpp"
 #include "Editor/CommonUI/CommonEventPreviewer.hpp"
 #include "Editor/CommonUI/EventCommandEditor.hpp"
+#include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 
 class DBCommonEventsTab final : public IDBCoreEditorTab<DBCommonEventsTab> {

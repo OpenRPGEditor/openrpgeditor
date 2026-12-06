@@ -32,6 +32,7 @@ set(PROJECT_COMPANY_NAMESPACE "io.gitgud.antidote.openrgpeditor") # Reverse
 #add_link_options(-fsanitize=address)
 
 include(cmake/StandardProjectSettings.cmake)
+include(cmake/PrecompiledHeaders.cmake)
 include(GNUInstallDirs)
 
 # Link this "library" to use the warnings specified in CompilerWarnings.cmake.

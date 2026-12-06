@@ -15,7 +15,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 
-
+#include "Database/EventCommands/ShowChoice.hpp"
 #include <clip.h>
 
 static clip::format OREEventPageFormat = -1;

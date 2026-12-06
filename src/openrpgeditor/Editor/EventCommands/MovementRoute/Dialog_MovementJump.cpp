@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 
+#include "Editor/CommonUI/GroupBox.hpp"
 #include <tuple>
 
 std::tuple<bool, bool> Dialog_MovementJump::draw() {

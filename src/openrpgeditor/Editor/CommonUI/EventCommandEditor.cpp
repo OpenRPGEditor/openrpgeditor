@@ -12,6 +12,22 @@
 #include <clip.h>
 #include <list>
 
+#include "Database/CommandParser.hpp"
+#include "Database/Database.hpp"
+#include "Database/EventCommands/ChangeEnemyHP.hpp"
+#include "Database/EventCommands/ChangeEnemyMP.hpp"
+#include "Database/EventCommands/ChangeEnemyState.hpp"
+#include "Database/EventCommands/ChangeEnemyTP.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/EventCommands/EnemyAppear.hpp"
+#include "Database/EventCommands/EnemyRecoverAll.hpp"
+#include "Database/EventCommands/EnemyTransform.hpp"
+#include "Database/EventCommands/EventDummy.hpp"
+#include "Database/EventCommands/SetMovementRoute.hpp"
+#include "Database/EventCommands/ShowBattleAnimation.hpp"
+#include "Database/EventCommands/ShowChoice.hpp"
+#include "Database/Template.hpp"
 #include <Editor/Utils.hpp>
 #include <optional>
 #include <vector>

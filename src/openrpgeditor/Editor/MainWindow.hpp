@@ -13,7 +13,6 @@
 #include "Editor/ResourceManager.hpp"
 #include "EventSearcher.hpp"
 #include "JSONInspector.hpp"
-#include "LibLCF.hpp"
 #include "Process.hpp"
 #include "SettingsDialog.hpp"
 #include "Undo/UndoStack.hpp"
@@ -26,12 +25,14 @@
 #include "Translator/TranslatorDialog.hpp"
 
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
 
 class CreateNewProjectDialog;
+class LibLCF;
 enum class EditMode {
   Map,
   Event,
@@ -71,7 +72,7 @@ public:
     asITypeInfo* m_callbackObjectType = nullptr;
   };
   MainWindow();
-  ~MainWindow() { m_instance = nullptr; }
+  ~MainWindow();
 
   bool load(std::string_view filePath, std::string_view basePath);
   void save();
@@ -201,7 +202,8 @@ private:
   EventListView m_eventListView;
   TilesetTilePicker m_tilesetPicker;
   EventSearcher m_eventSearcher;
-  LibLCF m_libLCF;
+  // LibLCF pulls in all of liblcf, it stays out of this header
+  std::unique_ptr<LibLCF> m_libLCF;
   UndoStack m_undoStack;
   UndoStack m_redoStack;
   TranslatorDialog m_translator;

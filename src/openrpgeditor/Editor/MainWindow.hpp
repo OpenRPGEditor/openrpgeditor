@@ -26,6 +26,7 @@
 #include "Database/MapInfos.hpp"
 #include "Translator/TranslatorDialog.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -34,6 +35,7 @@
 #include <utility>
 
 class CreateNewProjectDialog;
+class DebuggerApp;
 class LibLCF;
 enum class EditMode {
   Map,
@@ -263,4 +265,16 @@ private:
   ImGui::DockLayout m_dockLayout{"MainWindowGroup", 2};
 
   std::optional<Process> m_playTestProcess;
+  void startPlayTest();
+  [[nodiscard]] bool canPlayTest() const;
+
+#if ORE_GAME_DEBUGGER
+  // Play-test game debugger, a window of its own; opened with each play-test
+  // (setting "openGameDebuggerOnPlayTest") and kept open after the game exits.
+  void openGameDebugger(std::uint16_t port);
+  void drawGameDebugger();
+  std::unique_ptr<DebuggerApp> m_gameDebugger;
+  bool m_gameDebuggerOpen{false};
+  std::uint16_t m_playTestPort{9222};
+#endif
 };

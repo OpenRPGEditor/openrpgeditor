@@ -2,22 +2,31 @@
 #include "Database/Tilesets.hpp"
 #include "Editor/Application.hpp"
 
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/DatabaseEditor/DBWidgets.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Tilemap/TilePalette.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include <misc/cpp/imgui_stdlib.h>
+#include <orei18n.hpp>
+
+#include <algorithm>
+#include <array>
+#include <format>
 
 void DBTilesetsTab::draw() {
-  //TODO: Rewrite this
-  if (m_selectedTileset) {
-    if (!m_imagePicker) {
-      m_imagePicker.emplace(ImagePicker::PickerMode::Tileset, "", "");
-    }
+  if (!m_tilesets) {
+    return;
   }
 
-  if (m_imagePicker && m_imagePicker->isOpen()) {}
+  // The picker comes first so what it changes shows up in the same frame
+  if (!m_imagePicker) {
+    m_imagePicker.emplace(ImagePicker::PickerMode::Tileset, "", "");
+  }
   if (const auto [closed, confirmed] = m_imagePicker->draw(); closed) {
-    if (confirmed) {
+    if (confirmed && m_selectedTileset) {
       m_imagePicker->accept();
       m_selectedTileset->setTilesetName(m_pickerSelection, m_imagePicker->selectedImage());
 
@@ -26,495 +35,169 @@ void DBTilesetsTab::draw() {
     }
   }
 
-  ImGui::BeginChild("#orpg_tilesets_editor", ImVec2{0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-  {
-    const auto calc = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV");
-    ImGui::BeginChild("##orpg_tilesets_editor_tilesets", ImVec2{calc.x + (ImGui::GetStyle().ItemSpacing.x * 2), 0}, 0, ImGuiWindowFlags_NoScrollbar);
-    {
-      ImGui::BeginGroup();
-      {
-        ImGui::SeparatorText("Tilesets");
-        ImGui::BeginChild("##orpg_tilesets_editor_tilesets_list", ImVec2{0, ImGui::GetContentRegionMax().y - ((calc.y + ImGui::GetStyle().ItemSpacing.y) * 4)});
-        {
-          ImGui::BeginGroup();
-          {
-            for (auto& tileset : m_tilesets->tilesets()) {
-              if (tileset.id() == 0) {
-                continue;
-              }
-
-              if (ImGui::Selectable(Database::instance()->tilesetNameAndId(tileset.id()).c_str(), &tileset == m_selectedTileset) || (ImGui::IsItemFocused() && m_selectedTileset != &tileset)) {
-                m_selectedTileset = &tileset;
-              }
-            }
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        char str[4096];
-        snprintf(str, 4096, "Max Tilesets %i", m_maxTilesets);
-        ImGui::SeparatorText(str);
-        if (ImGui::Button("Change Max", ImVec2{ImGui::GetContentRegionMax().x - 8, 0})) {
-          m_changeIntDialogOpen = true;
-          m_editMaxTilesets = m_maxTilesets;
-        }
+  if (ImGui::BeginChild("#orpg_tilesets_editor", {0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
+    if (ImGui::BeginChild("##orpg_tilesets_editor_tilesets", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
+      const auto ids = RecordListBox::allIds(m_tilesets->count());
+      const auto [selected, maximum] =
+          m_tilesetList.draw(ids, m_tilesets->count(), m_selectedTileset ? m_selectedTileset->id() : 0, [](const int id) { return Database::instance()->tilesetNameAndId(id); });
+      if (selected) {
+        m_selectedTileset = m_tilesets->tileset(*selected);
       }
-      ImGui::EndGroup();
+      if (maximum) {
+        const int id = m_selectedTileset ? m_selectedTileset->id() : 1;
+        m_tilesets->resize(*maximum);
+        // The selected tileset may have been removed, the last one takes its place
+        m_selectedTileset = m_tilesets->tileset(std::min(id, m_tilesets->count()));
+      }
     }
     ImGui::EndChild();
     ImGui::SameLine();
-    ImGui::BeginChild("##orpg_tilesets_editor_tilesets_tileset_properties", ImVec2{0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    {
-      // TODO:
-      m_selectedTileset = nullptr;
-      if (m_selectedTileset) {
-        ImGui::BeginChild("##orpg_tilesets_tileset_panel_left", ImVec2{ImGui::GetContentRegionMax().x / 4, 0.f});
-        {
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("General Settings");
-            // Name
-            ImGui::BeginGroup();
-            {
-              char name[4096];
-              strncpy(name, m_selectedTileset->name().c_str(), 4096);
-              if (ImGui::LabelOverLineEdit("##orpg_tilesets_tileset_name", "Name:", name, 4096, ImGui::GetContentRegionMax().x)) {
-                m_selectedTileset->setName(name);
-              }
-            }
-            ImGui::EndGroup();
-            // Mode
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Mode:");
-              ImGui::SetNextItemWidth(170);
-              if (ImGui::BeginCombo("##orpg_tilesets_tileset_mode", DecodeEnumName(m_selectedTileset->mode()).c_str())) {
-                for (const auto& type : magic_enum::enum_values<Tileset::Mode>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedTileset->mode() == type)) {
-                    m_selectedTileset->setMode(type);
-                  }
-                }
-                ImGui::EndCombo();
-              }
-            }
-            ImGui::EndGroup();
+    if (ImGui::BeginChild("##orpg_tilesets_editor_tilesets_tileset_properties", {0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse) && m_selectedTileset &&
+        PropertiesEnabled) {
+      if (ImGui::BeginChild("##orpg_tilesets_tileset_panel_left", {ImGui::GetContentRegionAvail().x / 4, 0.f}, ImGuiChildFlags_ResizeX)) {
+        drawGeneralSettings();
+        drawImages();
+      }
+      ImGui::EndChild();
+      ImGui::SameLine();
+      drawViewer();
+      ImGui::SameLine();
+      if (ImGui::BeginChild("##orpg_tilesets_tileset_panel_right")) {
+        drawFlags();
+        GroupBox noteGroup(trNOOP("Note"), "##orpg_tilesets_note_group", {-FLT_MIN, -FLT_MIN});
+        if (noteGroup.begin()) {
+          if (std::string note = m_selectedTileset->note(); ImGui::InputTextMultiline("##orpg_database_tilesets_note", &note, {-FLT_MIN, -FLT_MIN})) {
+            m_selectedTileset->setNote(note);
           }
-          ImGui::EndGroup();
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("Images");
-            ImGui::Text("A1 (Animation):");
-            ImGui::PushID("##orpg_tileset_a1_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(0).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 0;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("A2 (Ground):");
-            ImGui::PushID("##orpg_tileset_a2_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(1).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 1;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // A3
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("A3 (Buildings):");
-            ImGui::PushID("##orpg_tileset_a3_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(2).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 2;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // A4
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("A4 (Walls):");
-            ImGui::PushID("##orpg_tileset_a4_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(3).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 3;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // A5
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("A5 (Normal):");
-            ImGui::PushID("##orpg_tileset_a5_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(4).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 4;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // B
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("B:");
-            ImGui::PushID("##orpg_tileset_b1_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(5).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 5;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // C
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("C:");
-            ImGui::PushID("##orpg_tileset_c1_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(6).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 6;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // D
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("D:");
-            ImGui::PushID("##orpg_tileset_d1_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(7).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 7;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
-          // E
-          ImGui::BeginGroup();
-          {
-            ImGui::Text("E:");
-            ImGui::PushID("##orpg_tileset_e1_selection");
-            if (ImGui::Button(m_selectedTileset->tilesetName(8).c_str(), ImVec2{(170), 0})) {
-              m_pickerSelection = 8;
-              m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(m_pickerSelection), "");
-              m_imagePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          ImGui::EndGroup();
         }
-        ImGui::EndChild();
-
-        ImGui::SameLine();
-        ImGui::BeginChild("##orpg_tilesets_tileset_panel_middle", ImVec2{410 + (ImGui::GetStyle().FramePadding.x * 4), 800});
-        {
-          ImGui::BeginChild("##orpg_database_tilesets_viewer", ImVec2{410 + (ImGui::GetStyle().FramePadding.x * 2), 1542}, ImGuiChildFlags_Border,
-                            ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-          {
-            // for (auto& tilesetF : m_selectedTileset->flags()) {
-            //   int test = 1;
-            // }
-            if (m_updateCheckerboard || !m_checkerboardTexture || !m_checkerboardTexture2) {
-              m_checkerboardTexture.setSize(384, 768);
-              m_checkerboardTexture2.setSize(384, 1536);
-              m_updateCheckerboard = false;
-            }
-
-            auto win = ImGui::GetCurrentWindow();
-            ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(m_checkerboardTexture), win->ContentRegionRect.Min, win->ContentRegionRect.Min + (ImVec2{384.f, 768.f}));
-
-            ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(m_checkerboardTexture2), win->ContentRegionRect.Min + (ImVec2{0.f, 768.f}),
-                                                 win->ContentRegionRect.Min + (ImVec2{384.f, 1536.f}));
-            if (m_selectedTileTab == 0) {
-              drawA1();
-              if (m_selectedTileset->tilesetName(1) != "") {
-                //ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 4.f);
-              }
-              drawA2();
-              drawA3();
-              if (m_selectedTileset->tilesetName(3) != "") {
-                //ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 1.f);
-              }
-              drawA4();
-              if (m_selectedTileset->tilesetName(4) != "") {
-                //ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 1.f);
-              }
-              drawA5();
-            } else if (m_selectedTileTab > 0) {
-              drawTileset(m_selectedTileTab + 4);
-            }
-          }
-          ImGui::EndChild();
-        }
-        ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 8.f);
-        ImGui::BeginChild("##orpg_tilesets_tileset_panel_right");
-        {
-          static ImVec4 currentColor = {0.f, 0.f, 0.f, 0.f};
-          static ImVec4 normalColor = {0.f, 0.f, 0.f, 0.f};
-          if (m_flagSelection == 0) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_passage");
-            if (ImGui::Button("Passage", ImVec2{(110), 0})) {
-              m_flagSelection = 0;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          if (m_flagSelection == 1) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_passage_4dir");
-            if (ImGui::Button("Passage (4 dir)", ImVec2{(110), 0})) {
-              m_flagSelection = 1;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          if (m_flagSelection == 2) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_ladder");
-            if (ImGui::Button("Ladder", ImVec2{(110), 0})) {
-              m_flagSelection = 2;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          if (m_flagSelection == 3) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_bush");
-            if (ImGui::Button("Bush", ImVec2{(110), 0})) {
-              m_flagSelection = 3;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          if (m_flagSelection == 4) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_counter");
-            if (ImGui::Button("Counter", ImVec2{(110), 0})) {
-              m_flagSelection = 4;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          if (m_flagSelection == 5) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_damagefloor");
-            if (ImGui::Button("Damage Floor", ImVec2{(110), 0})) {
-              m_flagSelection = 5;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          if (m_flagSelection == 6) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          currentColor = normalColor;
-          ImGui::BeginGroup();
-          {
-            ImGui::PushID("##orpg_tileset_flags_terraintag");
-            if (ImGui::Button("Terrain Tag", ImVec2{(110), 0})) {
-              m_flagSelection = 6;
-            }
-            ImGui::PopID();
-          }
-          ImGui::PopStyleColor(1);
-          ImGui::EndGroup();
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("Note:");
-            char note[8192];
-            strncpy(note, m_selectedTileset->note().c_str(), IM_ARRAYSIZE(note));
-            if (ImGui::InputTextMultiline("##orpg_database_tilesets_note", note, IM_ARRAYSIZE(note), ImVec2{ImGui::GetContentRegionMax().x - 16, ImGui::GetContentRegionAvail().y - 16})) {
-              m_selectedTileset->setNote(note);
-            }
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        ImGui::SetCursorPosY(ImGui::GetContentRegionMax().y - 54.f);
-        ImGui::BeginChild("##orpg_database_tilesets_selection_tabs", ImVec2{894, 50}, ImGuiChildFlags_Border, ImGuiWindowFlags_NoBackground);
-        {
-
-          static ImVec4 currentColor = {0.f, 0.f, 0.f, 0.f};
-          static ImVec4 normalColor = {0.f, 0.f, 0.f, 0.f};
-          if (m_selectedTileTab == 0) {
-            currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-          }
-          ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-          ImGui::PushID("##orpg_tileset_viewer_a_selection");
-          if (ImGui::Button("A", ImVec2{(30), 0})) {
-            m_updateCheckerboard = true;
-            m_selectedTileTab = 0;
-          }
-          ImGui::PopID();
-          ImGui::PopStyleColor(1);
-          currentColor = normalColor;
-          ImGui::SameLine();
-          if (m_selectedTileset->tilesetName(5) != "") {
-            if (m_selectedTileTab == 1) {
-              currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-            }
-            ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-            ImGui::PushID("##orpg_tileset_viewer_b_selection");
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() - 9.f);
-            if (ImGui::Button("B", ImVec2{(30), 0})) {
-              m_updateCheckerboard = true;
-              m_selectedTileTab = 1;
-            }
-            ImGui::PopID();
-            ImGui::PopStyleColor(1);
-            currentColor = normalColor;
-            ImGui::SameLine();
-          }
-          if (m_selectedTileset->tilesetName(6) != "") {
-            if (m_selectedTileTab == 2) {
-              currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-            }
-            ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-            ImGui::PushID("##orpg_tileset_viewer_c_selection");
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() - 9.f);
-            if (ImGui::Button("C", ImVec2{(30), 0})) {
-              m_updateCheckerboard = true;
-              m_selectedTileTab = 2;
-            }
-            ImGui::PopID();
-            ImGui::PopStyleColor(1);
-            currentColor = normalColor;
-            ImGui::SameLine();
-          }
-          if (m_selectedTileset->tilesetName(7) != "") {
-            if (m_selectedTileTab == 3) {
-              currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-            }
-            ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-            ImGui::PushID("##orpg_tileset_viewer_d_selection");
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() - 9.f);
-            if (ImGui::Button("D", ImVec2{(30), 0})) {
-              m_updateCheckerboard = true;
-              m_selectedTileTab = 3;
-            }
-            ImGui::PopID();
-            ImGui::PopStyleColor(1);
-            currentColor = normalColor;
-            ImGui::SameLine();
-          }
-          if (m_selectedTileset->tilesetName(8) != "") {
-            if (m_selectedTileTab == 4) {
-              currentColor = {0.5f, 0.5f, 0.5f, 1.0f};
-            }
-            ImGui::PushStyleColor(ImGuiCol_Button, currentColor);
-            ImGui::PushID("##orpg_tileset_viewer_e_selection");
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() - 9.f);
-            if (ImGui::Button("E", ImVec2{(30), 0})) {
-              m_updateCheckerboard = true;
-              m_selectedTileTab = 4;
-            }
-            ImGui::PopID();
-            ImGui::PopStyleColor(1);
-          }
-          currentColor = normalColor;
-        }
-        ImGui::EndChild();
+        noteGroup.end();
       }
       ImGui::EndChild();
     }
     ImGui::EndChild();
+  }
+  ImGui::EndChild();
+}
 
-    if (m_changeIntDialogOpen) {
-      if (ImGui::Begin("Change Max Tilesets", &m_changeIntDialogOpen,
-                       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Modal | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-        ImGui::Text(
-            "Specify an amount to resize the tileset list to\n"
-            "This cannot be undone!");
-        ImGui::InputInt("##value_input", &m_editMaxTilesets);
-        ImGui::SameLine();
-        if (ImGui::Button("Accept")) {
-          m_changeConfirmDialogOpen = true;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
-          m_changeIntDialogOpen = false;
-        }
-      }
-      ImGui::End();
+void DBTilesetsTab::drawGeneralSettings() {
+  GroupBox group(trNOOP("General Settings"), "##orpg_tilesets_general_settings", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##orpg_tilesets_general_settings_form");
+    form.addRow(trNOOP("Name"));
+    if (std::string name = m_selectedTileset->name(); ImGui::InputText("##orpg_tilesets_tileset_name", &name)) {
+      m_selectedTileset->setName(name);
+    }
+    form.addRow(trNOOP("Mode"));
+    if (Tileset::Mode mode = m_selectedTileset->mode(); DBWidgets::EnumCombo("##orpg_tilesets_tileset_mode", mode)) {
+      m_selectedTileset->setMode(mode);
+    }
+  }
+  group.end();
+}
 
-      if (m_changeConfirmDialogOpen) {
-        if (ImGui::Begin("Confirm Change", &m_changeConfirmDialogOpen,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-          ImGui::Text("Are you sure?");
-          if (ImGui::Button("Yes")) {
-            const int tmpId = m_selectedTileset->id();
-            m_maxTilesets = m_editMaxTilesets;
-            m_tilesets->resize(m_maxTilesets);
-            m_selectedTileset = m_tilesets->tileset(tmpId);
-            m_changeIntDialogOpen = false;
-            m_changeConfirmDialogOpen = false;
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("Cancel")) {
-            m_editMaxTilesets = m_maxTilesets;
-            m_changeIntDialogOpen = false;
-            m_changeConfirmDialogOpen = false;
-          }
-        }
-        ImGui::End();
+void DBTilesetsTab::drawImages() {
+  const std::array<const char*, 9> slots{
+      trNOOP("A1 (Animation)"), trNOOP("A2 (Ground)"), trNOOP("A3 (Buildings)"), trNOOP("A4 (Walls)"), trNOOP("A5 (Normal)"), "B", "C", "D", "E",
+  };
+
+  GroupBox group(trNOOP("Images"), "##orpg_tilesets_images", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##orpg_tilesets_images_form");
+    for (int slot = 0; slot < static_cast<int>(slots.size()); ++slot) {
+      form.addRow(slots[slot]);
+      if (ImGui::Button(std::format("{}##orpg_tileset_image_{}", m_selectedTileset->tilesetName(slot), slot).c_str(), {-FLT_MIN, 0})) {
+        m_pickerSelection = slot;
+        m_imagePicker->setImageInfo(m_selectedTileset->tilesetName(slot), "");
+        m_imagePicker->setOpen(true);
       }
     }
   }
+  group.end();
 }
+
+void DBTilesetsTab::drawViewer() {
+  // The viewer is laid out in tile coordinates, so it keeps the size of the sheets
+  constexpr float ViewerWidth = 410;
+  const ImGuiStyle& style = ImGui::GetStyle();
+  ImGui::BeginGroup();
+  if (ImGui::BeginChild("##orpg_tilesets_tileset_panel_middle", {ViewerWidth + style.FramePadding.x * 4, -ImGui::GetFrameHeightWithSpacing()})) {
+    ImGui::BeginChild("##orpg_database_tilesets_viewer", {ViewerWidth + style.FramePadding.x * 2, 1542}, ImGuiChildFlags_Border,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    {
+      if (m_updateCheckerboard || !m_checkerboardTexture || !m_checkerboardTexture2) {
+        m_checkerboardTexture.setSize(384, 768);
+        m_checkerboardTexture2.setSize(384, 1536);
+        m_updateCheckerboard = false;
+      }
+
+      const auto* win = ImGui::GetCurrentWindow();
+      ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(m_checkerboardTexture), win->ContentRegionRect.Min, win->ContentRegionRect.Min + ImVec2{384.f, 768.f});
+      ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(m_checkerboardTexture2), win->ContentRegionRect.Min + ImVec2{0.f, 768.f}, win->ContentRegionRect.Min + ImVec2{384.f, 1536.f});
+      if (m_selectedTileTab == 0) {
+        drawA1();
+        drawA2();
+        drawA3();
+        drawA4();
+        drawA5();
+      } else if (m_selectedTileTab > 0) {
+        drawTileset(m_selectedTileTab + 4);
+      }
+    }
+    ImGui::EndChild();
+  }
+  ImGui::EndChild();
+
+  // A tab for each sheet that's set: A, then B to E
+  {
+    ImGui::HBoxLayout tabs("##orpg_database_tilesets_selection_tabs", {ViewerWidth + style.FramePadding.x * 4, 0});
+    for (int tab = 0; tab < 5; ++tab) {
+      if (tab > 0 && m_selectedTileset->tilesetName(tab + 4).empty()) {
+        continue;
+      }
+      tabs.addWidget();
+      const bool selected = m_selectedTileTab == tab;
+      if (selected) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+      }
+      const char label[] = {static_cast<char>('A' + tab), '\0'};
+      if (ImGui::Button(std::format("{}##orpg_tileset_viewer_tab_{}", label, tab).c_str(), {ImGui::GetFrameHeight() * 1.5f, 0})) {
+        m_updateCheckerboard = true;
+        m_selectedTileTab = tab;
+      }
+      if (selected) {
+        ImGui::PopStyleColor();
+      }
+    }
+    tabs.addStretch();
+  }
+  ImGui::EndGroup();
+}
+
+void DBTilesetsTab::drawFlags() {
+  const std::array<const char*, 7> flags{
+      trNOOP("Passage"), trNOOP("Passage (4 dir)"), trNOOP("Ladder"), trNOOP("Bush"), trNOOP("Counter"), trNOOP("Damage Floor"), trNOOP("Terrain Tag"),
+  };
+
+  GroupBox group(trNOOP("Flags"), "##orpg_tilesets_flags", {-FLT_MIN, 0});
+  if (group.begin()) {
+    // Which flag clicking a tile changes, like a set of tabs
+    for (int flag = 0; flag < static_cast<int>(flags.size()); ++flag) {
+      const bool selected = m_flagSelection == flag;
+      if (selected) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+      }
+      if (ImGui::Button(std::format("{}##orpg_tileset_flags_{}", flags[flag], flag).c_str(), {-FLT_MIN, 0})) {
+        m_flagSelection = flag;
+      }
+      if (selected) {
+        ImGui::PopStyleColor();
+      }
+    }
+  }
+  group.end();
+}
+
 void DBTilesetsTab::drawA1() {
   if (m_selectedTileset->tilesetName(0) == "")
     return;

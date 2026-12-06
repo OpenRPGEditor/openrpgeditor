@@ -33,10 +33,8 @@ public:
 private:
   void selectSkill(Skill* skill);
   void drawGeneralSettings();
-  void drawInvocation();
   void drawMessage();
   void drawRequiredWeapon();
-  void drawDamage();
 
   Skills* m_skills{};
   Skill* m_selectedSkill{};

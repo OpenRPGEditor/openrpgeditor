@@ -1,9 +1,10 @@
 #pragma once
 #include "Database/GameConstants.hpp"
 
-#include "Editor/DatabaseEditor/DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
+#include "Editor/DatabaseEditor/DBCommonEventsTab.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 
 #include <optional>
@@ -32,7 +33,7 @@ public:
   }
 
 private:
-  void drawAliasModal(GameConstants::Type type);
+  void drawAliasDialog(GameConstants::Type type);
   static void setupTableHeaders();
   bool drawSelectable(int id, bool selected);
   static void drawNameAndAliasColumns(const std::string& name, const std::string& alias);
@@ -58,4 +59,6 @@ private:
   int m_selection = -1;
   std::optional<std::string> m_currentAlias;
   bool m_openPopup = false;
+  DialogBox m_aliasDialog{"constant_alias_dialog", 50, 4};
+  bool m_aliasDialogOpen{false};
 };

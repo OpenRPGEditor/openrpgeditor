@@ -4,10 +4,13 @@
 #include "IconsFontAwesome6.h"
 
 #include <ImGuiNotify.hpp>
-static constexpr std::string_view kAliasPopupId = "###AliasEdit";
 
-void DBGameConstantsTab::drawAliasModal(const GameConstants::Type type) {
-  if (m_selection != -1 && ImGui::BeginPopupModal(std::format("{}{}", trNOOP("Constant Alias"), kAliasPopupId).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize)) {
+void DBGameConstantsTab::drawAliasDialog(const GameConstants::Type type) {
+  if (!m_aliasDialogOpen || m_selection == -1) {
+    return;
+  }
+
+  if (m_aliasDialog.begin(trNOOP("Constant Alias"), m_aliasDialogOpen)) {
     std::map<int, std::string>* map;
     std::string name;
     switch (type) {
@@ -79,39 +82,34 @@ void DBGameConstantsTab::drawAliasModal(const GameConstants::Type type) {
       m_currentAlias = (*map)[m_selection];
     }
 
+    const bool isValid = m_constants->isValidName(type, m_selection, m_currentAlias.value());
     {
-      ImGui::VBoxLayout mainLayout("##alias_popup_main_layout", {-1, -1}, 0.f);
-      const bool isValid = m_constants->isValidName(type, m_selection, m_currentAlias.value());
-      ImGui::Text(trNOOP("Name: %s"), name.c_str());
-      {
-        ImGui::HBoxLayout aliasLayout("##alias_popup_alias_layout", {-1, 0});
-        if (!isValid) {
-          ImGui::TextUnformatted(trNOOP("Alias: Selected alias is invalid!"));
-          ImGui::PushStyleColor(ImGuiCol_FrameBg, 0xFF0000FF);
-          ImGui::PushStyleColor(ImGuiCol_ChildBg, 0xFF0000FF);
-        } else {
-          ImGui::TextUnformatted(trNOOP("Alias:"));
-          ImGui::PushStyleColor(ImGuiCol_FrameBg, 0xFF007F00);
-          ImGui::PushStyleColor(ImGuiCol_ChildBg, 0xFF007F00);
-        }
-        ImGui::InputText("##alias_input", &m_currentAlias.value());
-        ImGui::PopStyleColor(2);
-      }
-      ImGui::Separator();
-      {
-        ImGui::HBoxLayout buttonLayout("##alias_popup_buttons_layout", {-1, 0});
-        buttonLayout.addStretch();
-        if (const auto ret = ImGui::ButtonGroup("##alias_popup_buttons", {trNOOP("OK"), trNOOP("Cancel")}, false, {}, {!isValid}); ret == 0) {
-          (*map)[m_selection] = *m_currentAlias;
-          m_currentAlias.reset();
-          ImGui::CloseCurrentPopup();
-        } else if (ret == 1) {
-          m_currentAlias.reset();
-          ImGui::CloseCurrentPopup();
-        }
+      ImGui::FormLayout form("##alias_form");
+      form.addRow(trNOOP("Name"));
+      ImGui::TextUnformatted(name.c_str());
+      form.addRow(trNOOP("Alias"));
+      // The field is green while the alias can be used and red while it can't
+      ImGui::PushStyleColor(ImGuiCol_FrameBg, isValid ? 0xFF007F00 : 0xFF0000FF);
+      ImGui::InputText("##alias_input", &m_currentAlias.value());
+      ImGui::PopStyleColor();
+      if (!isValid) {
+        form.addRow();
+        ImGui::TextUnformatted(trNOOP("Selected alias is invalid!"));
       }
     }
-    ImGui::EndPopup();
+
+    m_aliasDialog.setOkEnabled(isValid);
+    if (const auto button = m_aliasDialog.end(); button == DialogBox::Button::Ok) {
+      (*map)[m_selection] = *m_currentAlias;
+      m_currentAlias.reset();
+      m_aliasDialogOpen = false;
+    } else if (button == DialogBox::Button::Cancel) {
+      m_currentAlias.reset();
+      m_aliasDialogOpen = false;
+    }
+  } else if (!m_aliasDialogOpen) {
+    // Closed with the title bar button
+    m_currentAlias.reset();
   }
 }
 
@@ -219,11 +217,11 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
 
-          drawAliasModal(GameConstants::Type::Variable);
+          drawAliasDialog(GameConstants::Type::Variable);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->variables.erase(m_selection);
           }
@@ -265,10 +263,10 @@ void DBGameConstantsTab::draw() {
             }
           }
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Switch);
+          drawAliasDialog(GameConstants::Type::Switch);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->switches.erase(m_selection);
           }
@@ -309,10 +307,10 @@ void DBGameConstantsTab::draw() {
             }
           }
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Actor);
+          drawAliasDialog(GameConstants::Type::Actor);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->actors.erase(m_selection);
           }
@@ -355,10 +353,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Class);
+          drawAliasDialog(GameConstants::Type::Class);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->classes.erase(m_selection);
           }
@@ -401,10 +399,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Skill);
+          drawAliasDialog(GameConstants::Type::Skill);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->skills.erase(m_selection);
           }
@@ -447,10 +445,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Item);
+          drawAliasDialog(GameConstants::Type::Item);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->items.erase(m_selection);
           }
@@ -493,10 +491,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Weapon);
+          drawAliasDialog(GameConstants::Type::Weapon);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->weapons.erase(m_selection);
           }
@@ -539,10 +537,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Armor);
+          drawAliasDialog(GameConstants::Type::Armor);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->armors.erase(m_selection);
           }
@@ -585,10 +583,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Enemy);
+          drawAliasDialog(GameConstants::Type::Enemy);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->enemies.erase(m_selection);
           }
@@ -631,10 +629,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Troop);
+          drawAliasDialog(GameConstants::Type::Troop);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->troops.erase(m_selection);
           }
@@ -677,10 +675,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::State);
+          drawAliasDialog(GameConstants::Type::State);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->states.erase(m_selection);
           }
@@ -723,10 +721,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Animation);
+          drawAliasDialog(GameConstants::Type::Animation);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->animations.erase(m_selection);
           }
@@ -769,10 +767,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Tileset);
+          drawAliasDialog(GameConstants::Type::Tileset);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->tilesets.erase(m_selection);
           }
@@ -815,10 +813,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::CommonEvent);
+          drawAliasDialog(GameConstants::Type::CommonEvent);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->commonEvents.erase(m_selection);
           }
@@ -861,10 +859,10 @@ void DBGameConstantsTab::draw() {
           }
 
           if (m_openPopup) {
-            ImGui::OpenPopup(kAliasPopupId.data());
+            m_aliasDialogOpen = true;
             m_openPopup = false;
           }
-          drawAliasModal(GameConstants::Type::Map);
+          drawAliasDialog(GameConstants::Type::Map);
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selection != -1) {
             m_constants->maps.erase(m_selection);
           }

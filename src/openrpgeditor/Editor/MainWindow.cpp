@@ -198,23 +198,15 @@ void MainWindow::close() {
   App::APP->getWindow()->setTitle(kApplicationTitle);
 }
 
-bool MainWindow::requestClose(std::function<void()> then) {
+void MainWindow::requestClose(std::function<void()> then) {
   if (m_closeRequest) {
     // Already closing, what to do afterwards follows the latest request, quitting after asking to close the project quits
     if (then) {
       m_closeRequest->then = std::move(then);
     }
-    return true;
+    return;
   }
-  // Closing under an open modal would pull the project out from under it, so the modal has to be dealt with first
-  if (ImGuiWindow* modal = ImGui::FindBlockingModal(nullptr)) {
-    ImGui::FocusWindow(modal);
-    ImGui::InsertNotification({ImGuiToastType::Warning, trNOOP("Close the open dialog before closing the project.")});
-    return false;
-  }
-  const bool needsSave = m_database && m_databaseEditor && m_databaseEditor->isReady() && m_database->isModified();
-  m_closeRequest = CloseRequest{.stage = needsSave ? CloseStage::Confirming : CloseStage::Closing, .then = std::move(then)};
-  return true;
+  m_closeRequest = CloseRequest{.stage = CloseStage::WaitingForDialogs, .then = std::move(then)};
 }
 
 void MainWindow::finishClose() {
@@ -230,6 +222,20 @@ void MainWindow::finishClose() {
 void MainWindow::drawCloseRequest() {
   if (!m_closeRequest) {
     return;
+  }
+
+  if (m_closeRequest->stage == CloseStage::WaitingForDialogs) {
+    // Closing under an open modal would pull the project out from under it, so closing waits for it to be dealt with
+    if (ImGuiWindow* modal = ImGui::FindBlockingModal(nullptr)) {
+      if (!m_closeRequest->waitingNotified) {
+        m_closeRequest->waitingNotified = true;
+        ImGui::FocusWindow(modal);
+        ImGui::InsertNotification({ImGuiToastType::Info, trNOOP("The project will close once the open dialog is closed.")});
+      }
+      return;
+    }
+    const bool needsSave = m_database && m_databaseEditor && m_databaseEditor->isReady() && m_database->isModified();
+    m_closeRequest->stage = needsSave ? CloseStage::Confirming : CloseStage::Closing;
   }
 
   if (m_closeRequest->stage == CloseStage::Confirming) {
@@ -618,73 +624,68 @@ void MainWindow::draw() {
 }
 
 void MainWindow::drawCreateNewProjectPopup() {
+  if (const auto [closed, confirmed] = m_createNewProject.draw(); closed && confirmed) {
+    // The open project is closed first, asking to save it, and the new one is created once it's gone
+    requestClose([this, projectName = std::string(m_createNewProject.projectName()), isMZ = m_createNewProject.projectType() == CreateNewProjectDialog::ProjectType::RPGMZ,
+                  copyExample = m_createNewProject.copyExample()] { createProject(projectName, isMZ, copyExample); });
+  }
+}
+
+void MainWindow::createProject(const std::string& projectName, const bool isMZ, const bool copyExampleProject) {
   static constexpr std::array<std::string_view, 24> directoryList{{
       "data"sv,           "editor"sv,      "fonts"sv,      "audio/bgm"sv,      "audio/bgs"sv,    "audio/me"sv,      "audio/se"sv,       "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
       "img/characters"sv, "img/enemies"sv, "img/faces"sv,  "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,     "img/tilesets"sv,     "img/titles1"sv,
       "img/titles2"sv,    "js/libs"sv,     "js/plugins"sv, "movies"sv,
   }};
 
-  if (const auto [closed, confirmed] = m_createNewProject.draw(); closed) {
-    if (confirmed) {
-      // TODO: Add RPGMaker MZ example copy
-      const auto isMZ = m_createNewProject.projectType() == CreateNewProjectDialog::ProjectType::RPGMZ;
-      const auto projectName = m_createNewProject.projectName();
-      const auto gameTitle = m_createNewProject.gameTitle();
-      const auto copyExampleProject = m_createNewProject.copyExample();
+  // TODO: Add RPGMaker MZ example copy
+  const auto projectPath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName);
 
-      const auto projectPath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName);
+  if (create_directories(projectPath)) {
+    for (const auto& directory : directoryList) {
+      create_directories(projectPath / directory);
+    }
 
-      if (create_directories(projectPath)) {
-        for (const auto& directory : directoryList) {
-          create_directories(projectPath / directory);
-        }
+    auto projectFilePath = projectPath / (isMZ ? std::filesystem::path("Game.rmmzproject") : std::filesystem::path("Game.rpgproject"));
+    std::ofstream projectFile(projectFilePath);
+    std::string version;
+    if (isMZ) {
+      const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
+      version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
+    } else {
+      const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
+      version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
+    }
+    projectFile << version << std::endl;
+    FileQueue::instance().reset();
+    FileQueue::instance().setBasepath(projectPath.generic_string());
+    if (copyExampleProject) {
+      // TODO: Locale
+      std::filesystem::path examplePath;
+      if (!isMZ) {
+        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
+      } else {
+        // This newdata needs to be lowercase when copying an RPG Maker MZ example project
+        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
+      }
+      // TODO: MZ corescripts selection
 
-        auto projectFilePath = projectPath / (isMZ ? std::filesystem::path("Game.rmmzproject") : std::filesystem::path("Game.rpgproject"));
-        std::ofstream projectFile(projectFilePath);
-        std::string version;
-        if (isMZ) {
-          const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
-          version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
-        } else {
-          const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
-          version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
-        }
-        projectFile << version << std::endl;
-        FileQueue::instance().reset();
-        FileQueue::instance().setBasepath(projectPath.generic_string());
-        if (copyExampleProject) {
-          // TODO: Locale
-          std::filesystem::path examplePath;
-          if (!isMZ) {
-            examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
-          } else {
-            // This newdata needs to be lowercase when copying an RPG Maker MZ example project
-            examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
-          }
-          // TODO: MZ corescripts selection
-
-          examplePath.make_preferred();
-          if (exists(examplePath)) {
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(examplePath)) {
-              const auto tmpPath = entry.path().generic_string().substr(examplePath.generic_string().size() + 1);
-              const auto destPath = projectPath / std::filesystem::path(tmpPath);
-              if (entry.is_directory() && !exists(destPath)) {
-                create_directories(destPath);
-              } else if (entry.is_regular_file()) {
-                std::cout << destPath.generic_string() << std::endl;
-                std::filesystem::copy_file(entry.path(), destPath);
-              }
-            }
+      examplePath.make_preferred();
+      if (exists(examplePath)) {
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(examplePath)) {
+          const auto tmpPath = entry.path().generic_string().substr(examplePath.generic_string().size() + 1);
+          const auto destPath = projectPath / std::filesystem::path(tmpPath);
+          if (entry.is_directory() && !exists(destPath)) {
+            create_directories(destPath);
+          } else if (entry.is_regular_file()) {
+            std::cout << destPath.generic_string() << std::endl;
+            std::filesystem::copy_file(entry.path(), destPath);
           }
         }
-
-        save();
-        while (FileQueue::instance().hasTasks()) {
-          FileQueue::instance().proc();
-        }
-        load(projectFilePath.generic_string(), projectPath.generic_string());
       }
     }
+
+    load(projectFilePath.generic_string(), projectPath.generic_string());
   }
 }
 

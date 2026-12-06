@@ -84,11 +84,11 @@ public:
    * Closes the project the way closing a document works in Qt: when it has unsaved changes the user is asked whether
    * to save them first, and once it's closed @p then is called, to quit or open another project.
    *
-   * Nothing happens while a modal dialog is open, the dialog would be left editing a project that's gone. The dialog
-   * is brought to the front instead and false is returned. Cancelling the save prompt or the save drops the request
-   * without calling @p then. Requesting again while closing replaces what @p then does afterwards.
+   * While a modal dialog is open closing waits for it to be closed, the dialog would otherwise be left editing a
+   * project that's gone. Cancelling the save prompt or the save drops the request without calling @p then. Requesting
+   * again while closing replaces what @p then does afterwards.
    */
-  bool requestClose(std::function<void()> then = {});
+  void requestClose(std::function<void()> then = {});
   [[nodiscard]] bool isClosing() const { return m_closeRequest.has_value(); }
 
   /**
@@ -190,6 +190,7 @@ private:
   void drawCloseRequest();
   void finishClose();
   void openProject(const std::string& filePath, const std::string& basePath);
+  void createProject(const std::string& projectName, bool isMZ, bool copyExample);
   void drawCreateNewProjectPopup();
   void drawTileDebugger();
   void handleKeyboardShortcuts();
@@ -230,6 +231,7 @@ private:
   bool m_layoutResetRequested{false};
 
   enum class CloseStage {
+    WaitingForDialogs,
     Confirming,
     Saving,
     Closing,
@@ -237,6 +239,7 @@ private:
   struct CloseRequest {
     CloseStage stage;
     std::function<void()> then;
+    bool waitingNotified{false};
   };
   std::optional<CloseRequest> m_closeRequest;
 

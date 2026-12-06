@@ -58,7 +58,7 @@ void DBActorsTab::draw() {
       if (ImGui::BeginChild("##orpg_actors_actors_panel_right")) {
         // The note gets a third of the column, the traits the rest
         const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
+        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
         GroupBox noteGroup(trNOOP("Note"), "##orpg_actors_note_group", {-FLT_MIN, -FLT_MIN});
         if (noteGroup.begin()) {
           std::string note = m_selectedActor->note();
@@ -174,12 +174,18 @@ void DBActorsTab::drawImages() {
                                               {static_cast<int>(frames[1].min.x() * m_battlerSheet->texture().width()), static_cast<int>(frames[1].min.y() * m_battlerSheet->texture().height())}}});
   }
 
-  // Double clicking an image opens its picker
-  const auto imageButton = [](const char* title, const char* id, CheckeredCompositeTexture& texture) {
-    GroupBox group(title, std::format("{}_group", id), {0, 0});
+  // The three images share the row, shrinking to fit when it's narrower than they are. Double clicking an image opens its
+  // picker.
+  const auto imageButton = [](const char* title, const char* id, CheckeredCompositeTexture& texture, const float width) {
+    GroupBox group(title, std::format("{}_group", id), {width, 0});
     bool pressed = false;
     if (group.begin()) {
-      pressed = ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), ImVec2{texture.size()}, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
+      ImVec2 size{texture.size()};
+      if (width > 0.f) {
+        const float fit = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x * 2;
+        size *= std::clamp(fit / size.x, 0.1f, 1.f);
+      }
+      pressed = ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), size, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
     }
     group.end();
     return pressed;
@@ -188,8 +194,7 @@ void DBActorsTab::drawImages() {
   GroupBox group(trNOOP("Images"), "##orpg_actors_images", {-FLT_MIN, 0});
   if (group.begin()) {
     ImGui::HBoxLayout layout("##orpg_actors_images_layout", {ImGui::GetContentRegionAvail().x, 0});
-    layout.addWidget();
-    if (imageButton(trNOOP("Face"), "##orpg_actors_face_image", *m_faceButton)) {
+    if (imageButton(trNOOP("Face"), "##orpg_actors_face_image", *m_faceButton, layout.addWidget(1.f))) {
       if (!m_facePicker) {
         m_facePicker.emplace(m_selectedActor->faceName(), m_selectedActor->faceIndex());
       } else {
@@ -197,23 +202,20 @@ void DBActorsTab::drawImages() {
       }
       m_facePicker->setOpen(true);
     }
-    layout.addWidget();
-    if (imageButton(trNOOP("Character"), "##orpg_actors_character_image", *m_actorButton)) {
+    if (imageButton(trNOOP("Character"), "##orpg_actors_character_image", *m_actorButton, layout.addWidget(1.f))) {
       if (!m_actorPicker) {
         m_actorPicker.emplace(CharacterPicker::PickerMode::Character);
       }
       m_actorPicker->setCharacterInfo(m_selectedActor->characterName(), m_selectedActor->characterIndex());
       m_actorPicker->setOpen(true);
     }
-    layout.addWidget();
-    if (imageButton(trNOOP("[SV] Battler"), "##orpg_actors_battler_image", *m_battlerButton)) {
+    if (imageButton(trNOOP("[SV] Battler"), "##orpg_actors_battler_image", *m_battlerButton, layout.addWidget(1.f))) {
       if (!m_battlerPicker) {
         m_battlerPicker.emplace(ImagePicker::PickerMode::SVBattler, m_selectedActor->battlerName());
       }
       m_battlerPicker->setImageInfo(m_selectedActor->battlerName());
       m_battlerPicker->setOpen(true);
     }
-    layout.addStretch();
   }
   group.end();
 }

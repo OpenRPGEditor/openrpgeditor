@@ -59,7 +59,7 @@ void DBWeaponsTab::draw() {
       if (ImGui::BeginChild("##orpg_weapons_weapon_panel_right")) {
         // The note gets a third of the column, the traits the rest
         const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
+        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
         GroupBox noteGroup(trNOOP("Note"), "##orpg_weapons_note_group", {-FLT_MIN, -FLT_MIN});
         if (noteGroup.begin()) {
           if (std::string note = m_selectedWeapon->note(); ImGui::InputTextMultiline(std::format("##orpg_database_weapon_note{}", m_selectedWeapon->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {

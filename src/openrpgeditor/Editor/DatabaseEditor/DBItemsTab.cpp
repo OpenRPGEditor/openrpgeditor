@@ -60,7 +60,7 @@ void DBItemsTab::draw() {
         DBWidgets::DamageGroup(m_selectedItem->damage());
         // The note gets a third of what's left, the effects the rest
         const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_effectsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
+        m_effectsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
         GroupBox noteGroup(trNOOP("Note"), "##orpg_items_note_group", {-FLT_MIN, -FLT_MIN});
         if (noteGroup.begin()) {
           if (std::string note = m_selectedItem->note(); ImGui::InputTextMultiline(std::format("##orpg_database_item_note{}", m_selectedItem->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {

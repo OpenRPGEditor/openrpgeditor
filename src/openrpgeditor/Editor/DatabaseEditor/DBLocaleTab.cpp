@@ -1,11 +1,11 @@
 #include "Editor/DatabaseEditor/DBLocaleTab.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/DatabaseEditor.hpp"
-#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/MainWindow.hpp"
 #include "imgui.h"
 #include <cstring>
+#include <ImGuiNotify.hpp>
 #include <misc/cpp/imgui_stdlib.h>
 #include <numeric>
 

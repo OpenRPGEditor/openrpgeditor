@@ -49,7 +49,7 @@ void DBStatesTab::draw() {
       if (ImGui::BeginChild("##orpg_states_state_panel_right")) {
         // The note gets a third of the column, the traits the rest
         const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
+        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
         GroupBox noteGroup(trNOOP("Note"), "##orpg_states_note_group", {-FLT_MIN, -FLT_MIN});
         if (noteGroup.begin()) {
           if (std::string note = m_selectedState->note(); ImGui::InputTextMultiline("##orpg_database_states_note", &note, {-FLT_MIN, -FLT_MIN})) {

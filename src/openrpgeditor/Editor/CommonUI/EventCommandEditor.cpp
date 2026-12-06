@@ -469,6 +469,46 @@ void EventCommandEditor::setupTableHeader() {
   ImGui::TableHeadersRow();
 }
 
+namespace {
+// Whether a command starts a new block at the top level of the list, rather than continuing the one above it like the
+// next line of a text or the branches and End of a conditional
+bool startsBlock(const IEventCommand& command) {
+  if (command.indent().value_or(0) != 0) {
+    return false;
+  }
+  switch (command.code()) {
+  case EventCode::Next_Text:
+  case EventCode::When_Selected:
+  case EventCode::When_Cancel:
+  case EventCode::End_del_ShowChoices:
+  case EventCode::Next_Scrolling_Text:
+  case EventCode::Next_Comment:
+  case EventCode::Else:
+  case EventCode::End:
+  case EventCode::Repeat_Above:
+  case EventCode::Movement_Route_Step:
+  case EventCode::If_Win:
+  case EventCode::If_Escape:
+  case EventCode::If_Lose:
+  case EventCode::End_del_Battle_Processing:
+  case EventCode::Shop_Processing_Good:
+  case EventCode::Next_Script:
+  case EventCode::Next_PluginMZ_Command:
+    return false;
+  default:
+    return true;
+  }
+}
+} // namespace
+
+void EventCommandEditor::drawBlockSeparator() {
+  // Drawn in the table's background so it crosses every column, on top of the row's own border
+  const ImGuiTable* table = ImGui::GetCurrentTable();
+  ImGui::TablePushBackgroundChannel();
+  ImGui::GetWindowDrawList()->AddLine({table->WorkRect.Min.x, table->RowPosY1}, {table->WorkRect.Max.x, table->RowPosY1}, ImGui::GetColorU32(ImGuiCol_Separator), ImGui::GetDPIScaledValue(2.f));
+  ImGui::TablePopBackgroundChannel();
+}
+
 void EventCommandEditor::setupTableColors() {
   ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.37f, 0.37f, 0.37f, 0.43f));
   ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.37f, 0.37f, 0.37f, 0.78f));
@@ -593,6 +633,9 @@ void EventCommandEditor::draw() {
 
           ImGui::TableNextRow();
           if (ImGui::TableNextColumn()) {
+            if (n > 0 && startsBlock(*m_commands->at(n))) {
+              drawBlockSeparator();
+            }
             const int step = n + 1;
             const int stepPadding = (totalPadding - static_cast<int>(std::floor(std::log10(step))));
             if (ImGui::SelectableWithBorder((std::string(stepPadding, ' ') + std::to_string(step)).c_str(), isSelected,

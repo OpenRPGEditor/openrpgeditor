@@ -28,6 +28,7 @@ struct EventCommandEditor {
   EventCommandEditor()
   : m_commandDialog(nullptr) {}
   void blockSelect(int n, bool isDelete);
+  static void drawBlockSeparator();
   void handleClipboardInteraction();
   static void setupTableHeader();
   static void setupTableColors();

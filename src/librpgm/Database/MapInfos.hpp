@@ -2,6 +2,8 @@
 
 #include "Database/MapInfo.hpp"
 
+#include <algorithm>
+
 class MapInfos final : public IModifiable {
 public:
   MapInfos() { m_mapinfos.emplace_back(); }
@@ -35,6 +37,13 @@ public:
 
   std::vector<std::optional<MapInfo>>& mapInfos() { return m_mapinfos; }
   const std::vector<std::optional<MapInfo>>& mapInfos() const { return m_mapinfos; }
+
+  /**
+   * Whether any loaded map has unsaved changes. Maps are saved to their own files, so isModified() doesn't cover them.
+   */
+  [[nodiscard]] bool hasModifiedMaps() const {
+    return std::ranges::any_of(m_mapinfos, [](const auto& info) { return info && info->isMapModified(); });
+  }
 
   void setCurrentMap(MapInfo* map) { m_currentMap = map; }
   MapInfo* currentMap() { return m_currentMap; }

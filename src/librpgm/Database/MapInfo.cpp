@@ -58,5 +58,3 @@ void from_json(const nlohmann::ordered_json& json, MapInfo& mapinfo) {
   mapinfo.m_scrollX = json.value("scrollX", mapinfo.m_scrollX);
   mapinfo.m_scrollY = json.value("scrollY", mapinfo.m_scrollY);
 }
-
-void MapInfo::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_map); }

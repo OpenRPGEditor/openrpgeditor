@@ -103,8 +103,14 @@ public:
 
   MapInfo clone() const { return MapInfo(*this, 1); }
 
+  /**
+   * Whether the map is loaded and has unsaved changes. The map isn't one of the map info's children, it's saved to
+   * its own file, separately from MapInfos.json.
+   */
+  [[nodiscard]] bool isMapModified() const { return m_map && m_map->isModified(); }
+
   void closeIfNotModified() {
-    if (!isModified()) {
+    if (!isModified() && !isMapModified()) {
       m_map.reset();
     }
   }
@@ -112,9 +118,6 @@ public:
   rpgmutils::signal<void(MapInfo*, Map*)>& mapInfoModified();
   
   void createMap(int width, int height);
-
-protected:
-  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   MapInfo(const MapInfo& other, int)

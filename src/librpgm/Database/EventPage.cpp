@@ -432,15 +432,13 @@ EventPage::EventPage(const EventPage& other)
 , m_oldmoveRoute(other.m_oldmoveRoute)
 , m_oldmoveSpeed(other.m_oldmoveSpeed)
 , m_oldmoveType(other.m_oldmoveType)
+, m_oldpriorityType(other.m_oldpriorityType)
 , m_oldstepAnime(other.m_oldstepAnime)
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
 , m_oldwalkAnime(other.m_oldwalkAnime)
-, m_oldname(other.m_oldname)
-, m_editor(other.m_editor) {
-  if (m_editor) {
-    m_editor->setPagePtr(this);
-  }
+, m_oldname(other.m_oldname) {
+  // A copy gets its own editor when it needs one, the original keeps its own
 }
 
 EventPage& EventPage::operator=(const EventPage& other) {
@@ -467,15 +465,13 @@ EventPage& EventPage::operator=(const EventPage& other) {
   m_oldmoveRoute = other.m_oldmoveRoute;
   m_oldmoveSpeed = other.m_oldmoveSpeed;
   m_oldmoveType = other.m_oldmoveType;
+  m_oldpriorityType = other.m_oldpriorityType;
   m_oldstepAnime = other.m_oldstepAnime;
   m_oldthrough = other.m_oldthrough;
   m_oldtrigger = other.m_oldtrigger;
   m_oldwalkAnime = other.m_oldwalkAnime;
   m_oldname = other.m_oldname;
-  m_editor = other.m_editor;
-  if (m_editor) {
-    m_editor->setPagePtr(this);
-  }
+  // Both keep their own editor, they're already bound to them
   return *this;
 }
 EventPage::EventPage(EventPage&& other) noexcept
@@ -502,6 +498,7 @@ EventPage::EventPage(EventPage&& other) noexcept
 , m_oldmoveRoute(other.m_oldmoveRoute)
 , m_oldmoveSpeed(other.m_oldmoveSpeed)
 , m_oldmoveType(other.m_oldmoveType)
+, m_oldpriorityType(other.m_oldpriorityType)
 , m_oldstepAnime(other.m_oldstepAnime)
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
@@ -537,6 +534,7 @@ EventPage& EventPage::operator=(EventPage&& other) noexcept {
   m_oldmoveRoute = std::move(other.m_oldmoveRoute);
   m_oldmoveSpeed = other.m_oldmoveSpeed;
   m_oldmoveType = other.m_oldmoveType;
+  m_oldpriorityType = other.m_oldpriorityType;
   m_oldstepAnime = other.m_oldstepAnime;
   m_oldthrough = other.m_oldthrough;
   m_oldtrigger = other.m_oldtrigger;

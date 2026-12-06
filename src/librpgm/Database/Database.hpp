@@ -459,7 +459,7 @@ struct Database {
     isModified |= !tilesets ? false : tilesets->isModified();
     isModified |= !commonEvents ? false : commonEvents->isModified();
     isModified |= !system ? false : system->isModified();
-    isModified |= !mapInfos ? false : mapInfos->isModified();
+    isModified |= !mapInfos ? false : mapInfos->isModified() || mapInfos->hasModifiedMaps();
     // isModified |= !plugins ? false :plugins->isModified();
     // isModified |= !gameConstants ? false :gameConstants->isModified();
     isModified |= !templates ? false : templates->isModified();

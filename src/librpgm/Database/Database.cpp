@@ -244,12 +244,13 @@ void Database::serializeProject() {
       continue;
     }
 
-    if (map->mapLoaded() && map->isModified()) {
+    if (map->isMapModified()) {
       FileQueue::instance().enqueue(std::make_shared<MapSerializer>(map->map()->clone(), map->id(), std::format("data/Map{:03}.json", map->id())),
                                     [this](const std::shared_ptr<ISerializable>& serializer) {
                                       int mapId = std::dynamic_pointer_cast<MapSerializer>(serializer)->mapId();
-                                      if (mapInfos->map(mapId)->mapLoaded()) {
-                                        mapInfos->map(mapId)->markSaved();
+                                      // The map counts as saved once its own file is written, not with MapInfos.json
+                                      if (MapInfo* info = mapInfos->map(mapId); info && info->mapLoaded()) {
+                                        info->map()->markSaved();
                                         emit_signal(databaseModified());
                                       }
                                       RPGM_INFO("Map{:03} saved", mapId);

@@ -1,222 +1,123 @@
 #include "Editor/DatabaseEditor/DBTroopsTab.hpp"
 #include "Database/Troops.hpp"
 #include "Editor/Application.hpp"
-
+#include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include <misc/cpp/imgui_stdlib.h>
+#include <orei18n.hpp>
+
+#include <algorithm>
+#include <format>
 
 void DBTroopsTab::draw() {
-  if (!m_characterButtonTexture) {
-    m_characterButtonTexture.emplace();
-    m_characterButtonTexture->setSize(340, 200);
-    if (!m_characterSheet) {
-      m_characterSheet.emplace("");
-    }
-    const auto& [uv0, uv1] = m_characterSheet->getRectForCharacter(0);
-    const Point offset{static_cast<int>(uv0.x() * m_characterSheet.value().texture().width()), static_cast<int>(uv0.y() * m_characterSheet.value().texture().height())};
-    m_characterButtonTexture->setTexturesToComposite({{m_characterSheet.value().texture(), {m_characterSheet.value().characterWidth(), m_characterSheet.value().characterHeight()}, offset}});
+  if (!m_troops) {
+    return;
   }
-  ImGui::BeginChild("#orpg_troops_editor");
-  {
-    const auto calc = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV");
-    ImGui::BeginChild("##orpg_troops_editor_troops", ImVec2{calc.x + (ImGui::GetStyle().ItemSpacing.x * 2), 0}, 0, ImGuiWindowFlags_NoScrollbar);
-    {
-      ImGui::BeginGroup();
-      {
-        ImGui::SeparatorText("Troops");
-        ImGui::BeginChild("##orpg_tilesets_editor_tilesets_list", ImVec2{0, ImGui::GetContentRegionMax().y - ((calc.y + ImGui::GetStyle().ItemSpacing.y) * 4)});
-        {
-          ImGui::BeginGroup();
-          {
-            for (auto& troop : m_troops->troops()) {
-              if (troop.id() == 0) {
-                continue;
-              }
 
-              if (ImGui::Selectable(Database::instance()->troopNameAndId(troop.id()).c_str(), &troop == m_selectedTroop) || (ImGui::IsItemFocused() && m_selectedTroop != &troop)) {
-                m_selectedTroop = &troop;
-                /* FIXME: Currently causes a crash */
-                //m_troopsEditor.setTroop(m_selectedTroop);
-              }
-            }
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        char str[4096];
-        snprintf(str, 4096, "Max Troops %i", m_maxTroops);
-        ImGui::SeparatorText(str);
-        if (ImGui::Button("Change Max", ImVec2{ImGui::GetContentRegionMax().x - 8, 0})) {
-          m_changeIntDialogOpen = true;
-          m_editMaxTroops = m_maxTroops;
-        }
+  if (ImGui::BeginChild("#orpg_troops_editor")) {
+    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
+    if (ImGui::BeginChild("##orpg_troops_editor_troops", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
+      const auto ids = RecordListBox::allIds(m_troops->count());
+      const auto [selected, maximum] = m_troopList.draw(ids, m_troops->count(), m_selectedTroop ? m_selectedTroop->id() : 0, [](const int id) { return Database::instance()->troopNameAndId(id); });
+      if (selected) {
+        m_selectedTroop = m_troops->troop(*selected);
+        /* FIXME: Currently causes a crash */
+        // m_troopsEditor.setTroop(m_selectedTroop);
       }
-      ImGui::EndGroup();
+      if (maximum) {
+        const int id = m_selectedTroop ? m_selectedTroop->id() : 1;
+        m_troops->resize(*maximum);
+        // The selected troop may have been removed, the last one takes its place
+        m_selectedTroop = m_troops->troop(std::min(id, m_troops->count()));
+      }
     }
     ImGui::EndChild();
     ImGui::SameLine();
-    ImGui::BeginChild("##orpg_troops_editor_troops_troop_properties");
-    {
-      if (m_selectedTroop) {
-        ImGui::BeginChild("##orpg_troops_troop_panel_top", ImVec2{0.f, ImGui::GetContentRegionMax().y / 2});
-        {
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("General Settings");
-            // Name
-            ImGui::BeginGroup();
-            {
-              char name[4096];
-              strncpy(name, m_selectedTroop->name().c_str(), 4096);
-              if (ImGui::LabelOverLineEdit("##orpg_troops_editor_name", "Name:", name, 4096, ImGui::GetContentRegionMax().x / 2, nullptr, ImGuiInputTextFlags_None)) {
-                m_selectedTroop->setName(name);
-              }
-              ImGui::SameLine();
-              ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 22.f);
-              // Button 1 - Auto-name
-              ImGui::PushID("##orpg_database_troops_auto_name");
-              if (ImGui::Button("Auto-name", ImVec2{100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-              ImGui::SameLine();
-              ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 22.f);
-              // Button 2 - Change BG...
-              ImGui::PushID("##orpg_database_troops_change_bg");
-              if (ImGui::Button("Change BG...", ImVec2{100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-              ImGui::SameLine();
-              ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 22.f);
-              // Button 3 - Battle Test...
-              ImGui::PushID("##orpg_database_troops_battle_test");
-              if (ImGui::Button("Battle Test...", ImVec2{100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-            }
-            ImGui::EndGroup();
-            // Image
-            ImGui::BeginGroup();
-            {
-              ImGui::TextUnformatted("Image:");
-              if (ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_troops_image"), m_characterButtonTexture->get(), ImVec2(m_characterButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {},
-                                       {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick)) {
-                m_currentSheet = &m_characterSheet.value();
-                // m_characterPicker->setCharacterInfo("", m_selectedItem->iconIndex);
-                // m_characterPicker->setOpen(true);
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 60.f);
-            ImGui::BeginGroup();
-            {
-              // Button 1 - < Add
-              ImGui::PushID("##orpg_database_troops_add");
-              if (ImGui::Button("< Add", {100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-              // Button 2 - Remove >
-              ImGui::PushID("##orpg_database_troops_remove");
-              if (ImGui::Button("Remove >", {100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-              // Button 3 - Clear
-              ImGui::PushID("##orpg_database_troops_clear");
-              if (ImGui::Button("Clear", {100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-              // Button 4 - Align
-              ImGui::PushID("##orpg_database_troops_align");
-              if (ImGui::Button("Align", {100, 0})) {
-                // TODO
-              }
-              ImGui::PopID();
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 20.f);
-            ImGui::BeginGroup();
-            {
-              ImGui::BeginChild("##orpg_enemies_editor_troops_enemies_list", ImVec2{0, ImGui::GetContentRegionMax().y - 230});
-              {
-                for (auto& enemy : m_enemies->enemies()) {
-                  if (enemy.id() == 0) {
-                    continue;
-                  }
-                  if (ImGui::Selectable(Database::instance()->enemyNameAndId(enemy.id()).c_str(), &enemy == m_selectedEnemy) || (ImGui::IsItemFocused() && m_selectedEnemy != &enemy)) {
-                    m_selectedEnemy = &enemy;
-                  }
-                }
-                ImGui::EndChild();
-              }
-            }
-            ImGui::EndGroup();
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 120.f);
-        ImGui::BeginChild("##orpg_troops_panel_bottom");
-        {
-          ImGui::SeparatorText("Battle Event");
-          ImGui::BeginGroup();
-          { m_troopsEditor.draw(); }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
+    if (ImGui::BeginChild("##orpg_troops_editor_troops_troop_properties") && m_selectedTroop) {
+      drawGeneralSettings();
+      GroupBox eventGroup(trNOOP("Battle Event"), "##orpg_troops_battle_event", {-FLT_MIN, -FLT_MIN});
+      if (eventGroup.begin()) {
+        m_troopsEditor.draw();
       }
-      ImGui::EndChild();
+      eventGroup.end();
     }
     ImGui::EndChild();
+  }
+  ImGui::EndChild();
+}
 
-    if (m_changeIntDialogOpen) {
-      if (ImGui::Begin("Change Max Troops", &m_changeIntDialogOpen,
-                       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Modal | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-        ImGui::Text(
-            "Specify an amount to resize the troop list to\n"
-            "This cannot be undone!");
-        ImGui::InputInt("##value_input", &m_editMaxTroops);
-        ImGui::SameLine();
-        if (ImGui::Button("Accept")) {
-          m_changeConfirmDialogOpen = true;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
-          m_changeIntDialogOpen = false;
-        }
+void DBTroopsTab::drawGeneralSettings() {
+  if (!m_characterSheet) {
+    m_characterSheet.emplace("");
+  }
+  if (!m_characterButtonTexture) {
+    m_characterButtonTexture.emplace();
+    m_characterButtonTexture->setSize(340, 200);
+    const auto& [uv0, uv1] = m_characterSheet->getRectForCharacter(0);
+    const Point offset{static_cast<int>(uv0.x() * m_characterSheet->texture().width()), static_cast<int>(uv0.y() * m_characterSheet->texture().height())};
+    m_characterButtonTexture->setTexturesToComposite({{m_characterSheet->texture(), {m_characterSheet->characterWidth(), m_characterSheet->characterHeight()}, offset}});
+  }
+
+  GroupBox group(trNOOP("General Settings"), "##orpg_troops_general_settings", {-FLT_MIN, 0});
+  if (!group.begin()) {
+    group.end();
+    return;
+  }
+
+  {
+    // The name, with the buttons that work on the whole troop next to it
+    ImGui::HBoxLayout layout("##orpg_troops_name_layout", {ImGui::GetContentRegionAvail().x, 0});
+    layout.addWidget();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(trNOOP("Name"));
+    ImGui::SetNextItemWidth(layout.addWidget(1.f));
+    if (std::string name = m_selectedTroop->name(); ImGui::InputText("##orpg_troops_editor_name", &name)) {
+      m_selectedTroop->setName(name);
+    }
+    // TODO: Auto-name, Change BG... and Battle Test... aren't implemented yet
+    layout.addWidget();
+    ImGui::Button(trNOOP("Auto-name"));
+    layout.addWidget();
+    ImGui::Button(trNOOP("Change BG..."));
+    layout.addWidget();
+    ImGui::Button(trNOOP("Battle Test..."));
+  }
+
+  {
+    // The battle preview, the buttons that move enemies in and out of it and the enemies to pick from
+    ImGui::HBoxLayout layout("##orpg_troops_members_layout", {ImGui::GetContentRegionAvail().x, 0});
+    layout.addWidget();
+    ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_troops_image"), m_characterButtonTexture->get(), ImVec2(m_characterButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
+                         ImGuiButtonFlags_PressedOnDoubleClick);
+    layout.addWidget();
+    {
+      // TODO: None of these are implemented yet
+      ImGui::VBoxLayout buttons("##orpg_troops_member_buttons", {0, ImGui::GetDPIScaledValue(200.f)});
+      buttons.addStretch();
+      const float width = ImGui::CalcTextSize("Remove >").x + ImGui::GetStyle().FramePadding.x * 2;
+      for (const char* label : {trNOOP("< Add"), trNOOP("Remove >"), trNOOP("Clear"), trNOOP("Align")}) {
+        buttons.addWidget();
+        ImGui::Button(label, {width, 0});
       }
-      ImGui::End();
-
-      if (m_changeConfirmDialogOpen) {
-        if (ImGui::Begin("Confirm Change", &m_changeConfirmDialogOpen,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-          ImGui::Text("Are you sure?");
-          if (ImGui::Button("Yes")) {
-            const int tmpId = m_selectedTroop->id();
-            m_maxTroops = m_editMaxTroops;
-            m_troops->resize(m_maxTroops);
-            m_selectedTroop = m_troops->troop(tmpId);
-            m_changeIntDialogOpen = false;
-            m_changeConfirmDialogOpen = false;
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("Cancel")) {
-            m_editMaxTroops = m_maxTroops;
-            m_changeIntDialogOpen = false;
-            m_changeConfirmDialogOpen = false;
-          }
+      buttons.addStretch();
+    }
+    const float listWidth = layout.addWidget(1.f);
+    if (ImGui::BeginChild("##orpg_enemies_editor_troops_enemies_list", {listWidth > 0 ? listWidth : ImGui::GetDPIScaledValue(200.f), ImGui::GetDPIScaledValue(200.f)}, ImGuiChildFlags_FrameStyle)) {
+      for (auto& enemy : m_enemies->enemies()) {
+        if (enemy.id() == 0) {
+          continue;
         }
-        ImGui::End();
+        if (ImGui::Selectable(Database::instance()->enemyNameAndId(enemy.id()).c_str(), &enemy == m_selectedEnemy) || (ImGui::IsItemFocused() && m_selectedEnemy != &enemy)) {
+          m_selectedEnemy = &enemy;
+        }
       }
     }
+    ImGui::EndChild();
   }
+  group.end();
 }
 
 std::optional<UndoRecord> DBTroopsTab::undoRecord() const {

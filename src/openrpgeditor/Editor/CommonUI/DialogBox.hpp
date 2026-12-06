@@ -71,6 +71,8 @@ public:
   Button end();
 
 private:
+  void keepOnScreen();
+
   std::string m_popupId;
   float m_columns;
   float m_rows;

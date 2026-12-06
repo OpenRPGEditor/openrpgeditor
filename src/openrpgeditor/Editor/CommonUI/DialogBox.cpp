@@ -6,6 +6,7 @@
 #include <imgui_stacklayout.h>
 #include <orei18n.hpp>
 
+#include <algorithm>
 #include <format>
 #include <string>
 #include <vector>
@@ -58,6 +59,21 @@ ImGui::HBoxLayout& DialogBox::beginButtonBox() {
   return m_buttonLayout.emplace("##dialog_box_buttons_layout", ImVec2{-1, 0}, 0.f);
 }
 
+void DialogBox::keepOnScreen() {
+  // A dialog is centered when it opens, but one that grows to fit its contents grows down from there and could end up
+  // past the bottom of the screen with its buttons. It's moved back on, up to the top if it's taller than the screen.
+  ImGuiWindow* window = ImGui::GetCurrentWindow();
+  const ImGuiViewport* viewport = ImGui::GetMainViewport();
+  const ImVec2 min = viewport->WorkPos;
+  const ImVec2 max = viewport->WorkPos + viewport->WorkSize;
+  ImVec2 pos = window->Pos;
+  pos.x = std::max(min.x, std::min(pos.x, max.x - window->Size.x));
+  pos.y = std::max(min.y, std::min(pos.y, max.y - window->Size.y));
+  if (pos.x != window->Pos.x || pos.y != window->Pos.y) {
+    ImGui::SetWindowPos(window, pos);
+  }
+}
+
 DialogBox::Button DialogBox::end() {
   if (!m_buttonLayout) {
     beginButtonBox();
@@ -85,6 +101,7 @@ DialogBox::Button DialogBox::end() {
   if (button == Button::Ok || button == Button::Cancel) {
     ImGui::CloseCurrentPopup();
   }
+  keepOnScreen();
   ImGui::EndPopup();
   return button;
 }

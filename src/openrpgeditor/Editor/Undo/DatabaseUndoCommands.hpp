@@ -105,6 +105,14 @@ public:
    */
   void setBaseline(const std::string& key, const nlohmann::ordered_json& json);
   void reset();
+  /**
+   * Keeps whatever has been edited on the current record as a step now, rather than waiting for the next update().
+   */
+  void flush(UndoStack& stack) {
+    if (m_record) {
+      commit(stack);
+    }
+  }
 
 private:
   void commit(UndoStack& stack);

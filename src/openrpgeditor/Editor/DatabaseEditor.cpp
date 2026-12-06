@@ -80,7 +80,13 @@ void DatabaseEditor::draw() {
   }
 
   if (!m_isOpen) {
+    m_wasOpen = false;
     return;
+  }
+  // Cancel goes back to how the database was when the editor was opened
+  if (!m_wasOpen) {
+    m_wasOpen = true;
+    m_restoreIndex = MainWindow::instance()->databaseUndoStack().index();
   }
 
   if (m_currentTab == nullptr && !m_editorTabs.empty()) {
@@ -92,7 +98,9 @@ void DatabaseEditor::draw() {
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5, 0.5});
   if (ImGui::Begin(std::format("{}###databaseeditor", trNOOP("Database")).c_str(), &m_isOpen)) {
     {
-      ImGui::HBoxLayout mainLayout("##database_editor_main_layout", ImGui::GetContentRegionAvail(), 0);
+      // The tabs fill the window above the separator and buttons
+      const float buttonsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y + ImGui::GetDPIScaledValue(1.5f);
+      ImGui::HBoxLayout mainLayout("##database_editor_main_layout", ImGui::GetContentRegionAvail() - ImVec2{0.f, buttonsHeight}, 0);
       ImGui::BeginChild("##orpg_database_editor_tab_buttons", ImVec2{widestTabName() + ImGui::GetStyle().ItemSpacing.x, 0}, 0, ImGuiWindowFlags_NoBackground);
       {
         drawCategoryHeaders();
@@ -134,9 +142,37 @@ void DatabaseEditor::draw() {
       // Finished edits to the record the tab is showing become steps in the database's history
       m_undoTracker.update(m_currentTab ? m_currentTab->undoRecord() : std::nullopt, MainWindow::instance()->databaseUndoStack());
     }
+    drawButtons();
   }
 
   ImGui::End();
+}
+
+void DatabaseEditor::drawButtons() {
+  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+  ImGui::HBoxLayout layout("##database_editor_buttons", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
+  layout.addStretch();
+  const int button = ImGui::ButtonGroup("##database_editor_button_group", {trNOOP("OK"), trNOOP("Cancel"), trNOOP("Apply")});
+  if (button < 0) {
+    return;
+  }
+
+  UndoStack& stack = MainWindow::instance()->databaseUndoStack();
+  // Finish the edit in progress so it's kept, or reverted with the rest
+  m_undoTracker.flush(stack);
+  if (button == 1) {
+    // Back to the restore point, through the history either way
+    while (stack.index() > m_restoreIndex && stack.canUndo()) {
+      stack.undo();
+    }
+    while (stack.index() < m_restoreIndex && stack.canRedo()) {
+      stack.redo();
+    }
+  }
+  m_restoreIndex = stack.index();
+  if (button != 2) {
+    m_isOpen = false;
+  }
 }
 
 void DatabaseEditor::drawCategoryHeaders() {

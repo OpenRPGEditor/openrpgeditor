@@ -13,6 +13,7 @@ public:
   DatabaseEditor();
   ~DatabaseEditor();
   void drawCategoryHeaders();
+  void drawButtons();
   void draw();
 
   void open() { m_isOpen = true; }
@@ -39,6 +40,7 @@ public:
   static DatabaseEditor* instance() { return m_instance; }
 
   float widestTabName() const;
+
 private:
   static DatabaseEditor* m_instance;
   std::vector<std::shared_ptr<IDBEditorTab>> m_editorTabs;
@@ -51,4 +53,7 @@ private:
   IDBEditorTab* m_currentTab = nullptr;
   DatabaseUndoTracker m_undoTracker;
   bool m_isOpen{};
+  bool m_wasOpen{false};
+  // Where the database's history was when the editor was opened or last applied, which Cancel goes back to
+  int m_restoreIndex{0};
 };

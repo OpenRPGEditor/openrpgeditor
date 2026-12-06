@@ -31,6 +31,7 @@
 #include <memory>
 #include <moloader/moloader.hpp>
 #include <SDL3/SDL.h>
+#include <utility>
 
 #include "Editor/ApplicationTheme.hpp"
 #include "Editor/Managers/ArchiveManager.hpp"
@@ -465,8 +466,7 @@ ExitStatus Application::run() {
 
   float frameTime = 0.f;
   float saveTime = 0.f;
-  bool resetLayout = false;
-  while (m_running || FileQueue::instance().hasTasks() || m_projectSerialize || m_projectCloseRequest) {
+  while (m_running) {
     // We need to call this every frame until we get the version listings
     if (!NWJSVersionManager::instance().isFullyInitialized()) {
       NWJSVersionManager::instance().initialize();
@@ -519,54 +519,24 @@ ExitStatus Application::run() {
       m_firstBootWizard.reset();
     }
 
-    // TODO: Rewrite initialization and shutdown logic
+    if (std::exchange(m_quitRequested, false)) {
+      // Quitting closes the project first, so the user gets the chance to save and the save finishes before the loop ends
+      if (m_mainWindow && !m_firstBootWizard) {
+        m_mainWindow->requestClose([this] { m_running = false; });
+      } else {
+        m_running = false;
+      }
+    }
+
     if (!m_firstBootWizard) {
       if (m_mainWindow) {
-        m_mainWindow->draw(m_doQuit && m_userClosed, m_projectCloseRequest);
-      } else if (!FileQueue::instance().hasTasks()) {
-        m_projectSerialize = false;
+        m_mainWindow->draw();
       }
 
       if (needsInitialProjectLoad && m_mainWindow) {
         m_mainWindow->load(lastProject, std::filesystem::path(lastProject).remove_filename().generic_string());
         needsInitialProjectLoad = false;
       }
-    }
-
-    if (m_doQuit || m_projectCloseRequest) {
-      if (m_mainWindow && !m_userClosed) {
-        const auto [closed, quit, serialize] = m_mainWindow->close(true);
-        if (closed && quit) {
-          m_running = !m_doQuit;
-          m_userClosed = true;
-        } else if (closed) {
-          m_doQuit = false;
-          m_running = true;
-          m_projectCloseRequest = false;
-          m_userClosed = false;
-        }
-        m_projectSerialize = serialize;
-        if (m_projectSerialize) {
-          Database::instance()->serializeProject();
-        }
-      } else if (m_firstBootWizard) {
-        m_running = false;
-        m_projectCloseRequest = false;
-      }
-      saveTime = 0.f;
-    }
-
-    if (!FileQueue::instance().hasTasks() && m_userClosed && m_projectCloseRequest) {
-      // Actually close the project to revert active state
-      if (m_mainWindow) {
-        m_mainWindow->close();
-      }
-      if (m_doQuit) {
-        m_mainWindow.reset();
-      }
-      m_projectCloseRequest = false;
-      m_userClosed = false;
-      resetLayout = true;
     }
 
     // Rendering
@@ -578,13 +548,13 @@ ExitStatus Application::run() {
       m_mainWindow->loadTransientSettings();
     }
 
-    if (resetLayout) {
+    // Closing a project goes back to the layout used without one
+    if (m_mainWindow && m_mainWindow->takeLayoutResetRequest()) {
       ImGui::ClearIniSettings();
       const auto state = SettingsManager::instance().getValue<std::string>("imguiState", {});
       if (!state.empty()) {
         ImGui::LoadIniSettingsFromMemory(state.c_str(), state.length());
       }
-      resetLayout = false;
     }
 
     const ImVec4& windowBg = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
@@ -615,8 +585,8 @@ ExitStatus Application::run() {
 }
 
 void Application::stop() {
-  m_doQuit = true;
-  m_projectCloseRequest = true;
+  // Handled in the frame, the close request needs ImGui
+  m_quitRequested = true;
 }
 
 void Application::onEvent(const SDL_WindowEvent& event) {
@@ -661,15 +631,6 @@ void Application::onMinimize() { m_minimized = true; }
 void Application::onShown() { m_minimized = false; }
 
 void Application::onClose() { stop(); }
-
-void Application::cancelShutdown() {
-  FileQueue::instance().reset();
-  m_running = true;
-  m_userClosed = false;
-  m_projectSerialize = false;
-  m_projectCloseRequest = false;
-  m_doQuit = false;
-}
 
 #include "misc/cpp/imgui_stdlib.h"
 

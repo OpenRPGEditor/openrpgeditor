@@ -2,37 +2,150 @@
 #include "Database/Class.hpp"
 
 #include "Editor/CommonUI/CharacterPicker.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor.hpp"
 #include "Editor/Graphics/SideViewBattlerSheet.hpp"
 #include "Editor/ImGuiExt/ImGuiParsedText.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include <misc/cpp/imgui_stdlib.h>
+#include <orei18n.hpp>
+
+#include <algorithm>
+#include <format>
 
 void DBActorsTab::draw() {
   if (!isInitialized()) {
     return;
   }
 
-  if (m_selectedActor != nullptr) {
-    if (!m_faceSheet) {
-      m_faceSheet.emplace(m_selectedActor->faceName());
+  // The pickers and dialogs come first so what they change shows up in the same frame
+  drawPickers();
+  drawEquipmentDialog();
+
+  if (ImGui::BeginChild("##orpg_actors_editor")) {
+    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
+    if (ImGui::BeginChild("##orpg_actors_editor_actors", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
+      const auto ids = RecordListBox::allIds(m_actors->count());
+      const auto [selected, maximum] = m_actorList.draw(ids, m_actors->count(), m_selectedActor ? m_selectedActor->id() : 0, [this](const int id) {
+        const auto* actor = m_actors->actor(id);
+        return std::format("{}{}", Database::instance()->actorNameAndId(id), actor && actor->isModified() ? "*" : "");
+      });
+      if (selected) {
+        selectActor(m_actors->actor(*selected));
+      }
+      if (maximum) {
+        const int id = m_selectedActor ? m_selectedActor->id() : 1;
+        m_actors->resize(*maximum);
+        // The selected actor may have been removed, the last one takes its place
+        selectActor(m_actors->actor(std::min(id, m_actors->count())));
+      }
     }
-    if (!m_characterSheet) {
-      m_characterSheet.emplace(m_selectedActor->characterName());
+    ImGui::EndChild();
+    ImGui::SameLine();
+    if (ImGui::BeginChild("##orpg_actors_editor_actors_actor_properties") && m_selectedActor) {
+      if (ImGui::BeginChild("##orpg_actors_actor_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
+        drawGeneralSettings();
+        drawImages();
+        drawInitialEquipment();
+      }
+      ImGui::EndChild();
+      ImGui::SameLine();
+      if (ImGui::BeginChild("##orpg_actors_actors_panel_right")) {
+        // The note gets a third of the column, the traits the rest
+        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
+        m_traitsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
+        GroupBox noteGroup(trNOOP("Note"), "##orpg_actors_note_group", {-FLT_MIN, -FLT_MIN});
+        if (noteGroup.begin()) {
+          std::string note = m_selectedActor->note();
+          if (ImGui::InputTextMultiline(std::format("##orpg_database_actor_note{}", m_selectedActor->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
+            m_selectedActor->setNote(note);
+          }
+        }
+        noteGroup.end();
+      }
+      ImGui::EndChild();
     }
-    if (!m_battlerSheet) {
-      m_battlerSheet.emplace(m_selectedActor->battlerName());
+    ImGui::EndChild();
+  }
+  ImGui::EndChild();
+}
+
+void DBActorsTab::selectActor(Actor* actor) {
+  if (actor == m_selectedActor) {
+    return;
+  }
+  m_selectedActor = actor;
+  m_selectedEquip = 0;
+  m_faceSheet.reset();
+  m_characterSheet.reset();
+  m_battlerSheet.reset();
+  m_faceButton.reset();
+  m_actorButton.reset();
+  m_battlerButton.reset();
+  m_traitsEditor.setTraits(actor ? &actor->traits() : nullptr);
+}
+
+void DBActorsTab::drawGeneralSettings() {
+  GroupBox group(trNOOP("General Settings"), "##orpg_actors_general_settings", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##orpg_actors_general_settings_form");
+    form.addRow(trNOOP("Name"));
+    if (std::string name = m_selectedActor->name(); ImGui::InputText("##orpg_actors_editor_actors_actor_name", &name)) {
+      m_selectedActor->setName(name);
+    }
+    form.addRow(trNOOP("Nickname"));
+    if (std::string nickname = m_selectedActor->nickname(); ImGui::InputText("##orpg_actors_editor_actors_actor_nickname", &nickname)) {
+      m_selectedActor->setNickname(nickname);
+    }
+    form.addRow(trNOOP("Class"));
+    if (ImGui::BeginCombo("##orpg_actors_editor_class_combo", Database::instance()->classNameAndId(m_selectedActor->classId()).c_str())) {
+      for (const auto& c : Database::instance()->classes->classes()) {
+        if (c.id() == 0) {
+          continue;
+        }
+        if (ImGui::Selectable(Database::instance()->classNameAndId(c.id()).c_str(), c.id() == m_selectedActor->classId())) {
+          m_selectedActor->setClassId(c.id());
+          m_selectedActor->setValid(true);
+        }
+      }
+      ImGui::EndCombo();
+    }
+    form.addRow(trNOOP("Initial Level"));
+    if (int initialLevel = m_selectedActor->initialLevel(); ImGui::SpinInt("##orpg_actors_initial_level_edit", &initialLevel)) {
+      m_selectedActor->setInitialLevel(std::clamp(initialLevel, 1, 99));
+    }
+    form.addRow(trNOOP("Max Level"));
+    if (int maxLevel = m_selectedActor->maxLevel(); ImGui::SpinInt("##orpg_actors_max_level_edit", &maxLevel)) {
+      m_selectedActor->setMaxLevel(std::clamp(maxLevel, 1, 99));
+    }
+    form.addRow(trNOOP("Profile"));
+    if (std::string profile = m_selectedActor->profile();
+        ImGui::InputTextMultiline("##orpg_actors_profile", &profile, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
+      m_selectedActor->setProfile(profile);
     }
   }
+  group.end();
+}
 
+void DBActorsTab::drawImages() {
+  if (!m_faceSheet) {
+    m_faceSheet.emplace(m_selectedActor->faceName());
+  }
+  if (!m_characterSheet) {
+    m_characterSheet.emplace(m_selectedActor->characterName());
+  }
+  if (!m_battlerSheet) {
+    m_battlerSheet.emplace(m_selectedActor->battlerName());
+  }
   if (!m_faceButton) {
     m_faceButton.emplace();
     m_faceButton->setSize(144, 144);
   }
-
   if (!m_actorButton) {
     m_actorButton.emplace();
     m_actorButton->setSize(144, 144);
@@ -42,329 +155,138 @@ void DBActorsTab::draw() {
     m_battlerButton->setSize(144, 144);
   }
 
-  if (m_selectedActor) {
-    if (!m_faceButton->hasCompositeTextures()) {
-      const auto [min, max] = m_faceSheet->getFaceRect(m_selectedActor->faceIndex());
-      m_faceButton->setTexturesToComposite({{m_faceSheet->texture(),
-                                             {m_faceSheet->faceWidth(), m_faceSheet->faceWidth()},
-                                             {static_cast<int>(min.x() * m_faceSheet->texture().width()), static_cast<int>(min.y() * m_faceSheet->texture().height())}}});
-    }
-    if (!m_actorButton->hasCompositeTextures()) {
-      const auto [min, max] = m_characterSheet->getRectForCharacter(m_selectedActor->characterIndex(), 1);
-      m_actorButton->setTexturesToComposite({{m_characterSheet->texture(),
-                                              {m_characterSheet->characterWidth(), m_characterSheet->characterHeight()},
-                                              {static_cast<int>(min.x() * m_characterSheet->texture().width()), static_cast<int>(min.y() * m_characterSheet->texture().height())}}});
-    }
-    if (!m_battlerButton->hasCompositeTextures()) {
-      const auto [_, frames] = m_battlerSheet->getAction(SideViewActionType::StepForward);
-      m_battlerButton->setTexturesToComposite({{m_battlerSheet->texture(),
-                                                {m_battlerSheet->characterWidth(), m_battlerSheet->characterHeight()},
-                                                {static_cast<int>(frames[1].min.x() * m_battlerSheet->texture().width()), static_cast<int>(frames[1].min.y() * m_battlerSheet->texture().height())}}});
-    }
+  if (!m_faceButton->hasCompositeTextures()) {
+    const auto [min, max] = m_faceSheet->getFaceRect(m_selectedActor->faceIndex());
+    m_faceButton->setTexturesToComposite({{m_faceSheet->texture(),
+                                           {m_faceSheet->faceWidth(), m_faceSheet->faceWidth()},
+                                           {static_cast<int>(min.x() * m_faceSheet->texture().width()), static_cast<int>(min.y() * m_faceSheet->texture().height())}}});
+  }
+  if (!m_actorButton->hasCompositeTextures()) {
+    const auto [min, max] = m_characterSheet->getRectForCharacter(m_selectedActor->characterIndex(), 1);
+    m_actorButton->setTexturesToComposite({{m_characterSheet->texture(),
+                                            {m_characterSheet->characterWidth(), m_characterSheet->characterHeight()},
+                                            {static_cast<int>(min.x() * m_characterSheet->texture().width()), static_cast<int>(min.y() * m_characterSheet->texture().height())}}});
+  }
+  if (!m_battlerButton->hasCompositeTextures()) {
+    const auto [_, frames] = m_battlerSheet->getAction(SideViewActionType::StepForward);
+    m_battlerButton->setTexturesToComposite({{m_battlerSheet->texture(),
+                                              {m_battlerSheet->characterWidth(), m_battlerSheet->characterHeight()},
+                                              {static_cast<int>(frames[1].min.x() * m_battlerSheet->texture().width()), static_cast<int>(frames[1].min.y() * m_battlerSheet->texture().height())}}});
   }
 
-  ImGui::BeginChild("##orpg_actors_editor");
-  {
-
-    const auto calc = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV");
-    ImGui::BeginChild("##orpg_actors_editor_actors", ImVec2{calc.x + (ImGui::GetStyle().ItemSpacing.x * 2), 0}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar);
-    {
-      ImGui::BeginGroup();
-      {
-        ImGui::SeparatorText("Actors");
-        ImGui::BeginChild("##orpg_actors_editor_actor_list", ImVec2{0, ImGui::GetContentRegionMax().y - ((calc.y + ImGui::GetStyle().ItemSpacing.y) * 4)}, ImGuiChildFlags_Borders);
-        {
-          ImGui::BeginGroup();
-          {
-            int i = 0;
-            for (auto& actor : m_actors->m_actors) {
-              if (i == 0 || actor.id() == 0) {
-                ++i;
-                continue;
-              }
-              ++i;
-              if (ImGui::Selectable(std::format("{}{}", Database::instance()->actorNameAndId(actor.id()), actor.isModified() ? "*" : "").c_str(), &actor == m_selectedActor,
-                                    ImGuiSelectableFlags_SelectOnNav)) {
-                if (m_selectedActor != &actor) {
-                  m_selectedActor = &actor;
-                  m_faceSheet.emplace(m_selectedActor->faceName());
-                  m_characterSheet.emplace(m_selectedActor->characterName());
-                  m_battlerSheet.emplace(m_selectedActor->battlerName());
-                  m_traitsEditor.setTraits(&m_selectedActor->traits());
-                  m_faceButton->clear();
-                  m_actorButton->clear();
-                  m_battlerButton->clear();
-                }
-              }
-            }
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        char str[4096];
-        snprintf(str, 4096, "Max Actors %i", m_actors->count());
-        ImGui::SeparatorText(str);
-        if (ImGui::Button("Change Max", ImVec2{ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x, 0})) {
-          m_changeIntDialogOpen = true;
-          m_editMaxActors = m_actors->count();
-        }
-      }
-      ImGui::EndGroup();
+  // Double clicking an image opens its picker
+  const auto imageButton = [](const char* title, const char* id, CheckeredCompositeTexture& texture) {
+    GroupBox group(title, std::format("{}_group", id), {0, 0});
+    bool pressed = false;
+    if (group.begin()) {
+      pressed = ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), ImVec2{texture.size()}, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
-    ImGui::BeginChild("##orpg_actors_editor_actors_actor_properties");
-    {
-      if (m_selectedActor) {
-        ImGui::BeginChild("##orpg_actors_actor_panel_left", ImVec2{(ImGui::GetContentRegionAvail().x / 2) - ImGui::GetStyle().FramePadding.x, 0.f}, ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX);
-        {
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("General Settings");
-            char name[4096];
-            strncpy(name, m_selectedActor->name().c_str(), 4096);
-            if (ImGui::LabelOverLineEdit("##orpg_actors_editor_actors_actor_name", "Name:", name, 4096, (ImGui::GetContentRegionAvail().x / 2) - ImGui::GetStyle().FramePadding.x)) {
+    group.end();
+    return pressed;
+  };
 
-              m_selectedActor->setName(name);
-            }
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 4);
-            strncpy(name, m_selectedActor->nickname().c_str(), 4096);
-            if (ImGui::LabelOverLineEdit("##orpg_actors_editor_actors_actor_nickname", "Nickname:", name, 4096, (ImGui::GetContentRegionAvail().x / 2) - ImGui::GetStyle().FramePadding.x)) {
-
-              m_selectedActor->setNickname(name);
-            }
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Class:");
-              const auto cls = Database::instance()->classes->classType(m_selectedActor->classId());
-              ImGui::SetNextItemWidth((ImGui::GetContentRegionAvail().x / 2) - ImGui::GetStyle().FramePadding.x);
-              if (ImGui::BeginCombo("##orpg_actors_editor_class_combo", Database::instance()->classNameAndId(cls->id()).c_str())) {
-                for (const auto& c : Database::instance()->classes->classes()) {
-                  if (c.id() == 0) {
-                    continue;
-                  }
-                  if (ImGui::Selectable(Database::instance()->classNameAndId(c.id()).c_str(), c.id() == m_selectedActor->classId())) {
-
-                    m_selectedActor->setClassId(c.id());
-                    m_selectedActor->setValid(true);
-                  }
-                }
-                ImGui::EndCombo();
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Initial Level:");
-              ImGui::SetNextItemWidth((ImGui::GetContentRegionAvail().x / 2) - ImGui::GetStyle().FramePadding.x);
-              int initialLevel = m_selectedActor->initialLevel();
-              ImGui::InputInt("##orpg_actors_initial_level_edit", &initialLevel);
-              if (ImGui::IsItemDeactivatedAfterEdit()) {
-                m_selectedActor->setInitialLevel(std::clamp(initialLevel, 1, 99));
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Max Level:");
-              ImGui::SetNextItemWidth((ImGui::GetContentRegionMax().x / 2 / 2) - ImGui::GetStyle().FramePadding.x);
-              int maxLevel = m_selectedActor->maxLevel();
-              ImGui::InputInt("##orpg_actors_max_level_edit", &maxLevel);
-              if (ImGui::IsItemDeactivatedAfterEdit()) {
-                m_selectedActor->setMaxLevel(std::clamp(maxLevel, 1, 99));
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Profile:");
-              char profile[8192];
-              strncpy(profile, m_selectedActor->profile().c_str(), IM_ARRAYSIZE(profile));
-              if (ImGui::InputTextMultiline("##orpg_actors_profile", profile, IM_ARRAYSIZE(profile), ImVec2{ImGui::GetContentRegionMax().x - 16, 0})) {
-                m_selectedActor->setProfile(profile);
-              }
-            }
-            ImGui::EndGroup();
-          }
-          ImGui::EndGroup();
-          ImGui::BeginChild("##orpg_actors_editor_actor_images", {}, ImGuiChildFlags_AutoResizeY, ImGuiWindowFlags_HorizontalScrollbar);
-          {
-            ImGui::SeparatorText("Images");
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Face:");
-              if (ImGui::ImageButtonEx(ImGui::GetID("##orpg_actors_face_image"), m_faceButton->get(), ImVec2{m_faceButton->size()}, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
-                                       ImGuiButtonFlags_PressedOnDoubleClick)) {
-                if (!m_facePicker) {
-                  m_facePicker.emplace(m_selectedActor->faceName(), m_selectedActor->faceIndex());
-                } else {
-                  m_facePicker->setFaceInfo(m_selectedActor->faceName(), m_selectedActor->faceIndex());
-                }
-                m_facePicker->setOpen(true);
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Character:");
-              if (ImGui::ImageButtonEx(ImGui::GetID("##orpg_actors_character_image"), m_actorButton->get(), ImVec2{m_actorButton->size()}, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
-                                       ImGuiButtonFlags_PressedOnDoubleClick)) {
-                if (!m_actorPicker) {
-                  m_actorPicker.emplace(CharacterPicker::PickerMode::Character);
-                }
-                m_actorPicker->setCharacterInfo(m_selectedActor->characterName(), m_selectedActor->characterIndex());
-                m_actorPicker->setOpen(true);
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("[SV] Battler:");
-              if (ImGui::ImageButtonEx(ImGui::GetID("##orpg_actors_battler_image"), m_battlerButton->get(), ImVec2{m_battlerButton->size()}, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
-                                       ImGuiButtonFlags_PressedOnDoubleClick)) {
-                if (!m_battlerPicker) {
-                  m_battlerPicker.emplace(ImagePicker::PickerMode::SVBattler, m_selectedActor->battlerName());
-                }
-                m_battlerPicker->setImageInfo(m_selectedActor->battlerName());
-                m_battlerPicker->setOpen(true);
-              }
-            }
-            ImGui::EndGroup();
-          }
-          ImGui::EndChild();
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("Initial Equipment");
-            if (ImGui::BeginTable("##orpg_actors_actor_init_equip", 2,
-                                  ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
-                                  ImVec2{ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x, ImGui::GetContentRegionAvail().y - ImGui::GetStyle().FramePadding.y})) {
-
-              ImGui::TableSetupColumn("Type");
-              ImGui::TableSetupColumn("Equipment Item");
-              ImGui::TableHeadersRow();
-              const auto& equipTypes = Database::instance()->system->equipTypes();
-
-              for (int i = 0; i < equipTypes.size() - 1; i++) {
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                const int etypeId = Database::instance()->slotIdToEquipId(m_selectedActor->id(), i);
-                auto etypeName = equipTypes[etypeId];
-                int dataId = i < m_selectedActor->equips().size() ? m_selectedActor->equips()[i] : 0;
-                if (!Database::instance()->checkEquipable(m_selectedActor->id(), etypeId, dataId)) {
-                  dataId = 0;
-                }
-
-                if (ImGui::Selectable(std::format("{}##{}", etypeName, i).c_str(), m_selectedEquip == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
-                  m_selectedEquip = i;
-                  if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
-                    m_showEquipEdit = true;
-                    m_chosenDataId = dataId;
-                    m_chosenEquipId = etypeId;
-                  }
-                }
-
-                ImGui::TableNextColumn();
-                ImGui::TextUnformatted(Database::instance()->itemDisplayName(etypeId <= 1, dataId).c_str());
-              }
-              ImGui::EndTable();
-            }
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::BeginChild("##orpg_actors_actors_panel_right");
-        { m_traitsEditor.draw(); }
-        ImGui::EndChild();
-        ImGui::BeginChild("##orpg_actors_actors_panel_bottomright");
-        {
-          ImGui::SeparatorText("Note:");
-          char note[8192];
-          strncpy(note, m_selectedActor->note().c_str(), IM_ARRAYSIZE(note));
-          if (ImGui::InputTextMultiline(std::format("##orpg_database_actor_note{}", m_selectedActor->id()).c_str(), note, IM_ARRAYSIZE(note), ImVec2{ImGui::GetContentRegionMax().x - 16, 400})) {
-            m_selectedActor->setNote(note);
-          }
-        }
-        ImGui::EndChild();
+  GroupBox group(trNOOP("Images"), "##orpg_actors_images", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::HBoxLayout layout("##orpg_actors_images_layout", {ImGui::GetContentRegionAvail().x, 0});
+    layout.addWidget();
+    if (imageButton(trNOOP("Face"), "##orpg_actors_face_image", *m_faceButton)) {
+      if (!m_facePicker) {
+        m_facePicker.emplace(m_selectedActor->faceName(), m_selectedActor->faceIndex());
+      } else {
+        m_facePicker->setFaceInfo(m_selectedActor->faceName(), m_selectedActor->faceIndex());
       }
+      m_facePicker->setOpen(true);
     }
-    ImGui::EndChild();
+    layout.addWidget();
+    if (imageButton(trNOOP("Character"), "##orpg_actors_character_image", *m_actorButton)) {
+      if (!m_actorPicker) {
+        m_actorPicker.emplace(CharacterPicker::PickerMode::Character);
+      }
+      m_actorPicker->setCharacterInfo(m_selectedActor->characterName(), m_selectedActor->characterIndex());
+      m_actorPicker->setOpen(true);
+    }
+    layout.addWidget();
+    if (imageButton(trNOOP("[SV] Battler"), "##orpg_actors_battler_image", *m_battlerButton)) {
+      if (!m_battlerPicker) {
+        m_battlerPicker.emplace(ImagePicker::PickerMode::SVBattler, m_selectedActor->battlerName());
+      }
+      m_battlerPicker->setImageInfo(m_selectedActor->battlerName());
+      m_battlerPicker->setOpen(true);
+    }
+    layout.addStretch();
   }
-  ImGui::EndChild();
+  group.end();
+}
 
-  if (m_changeIntDialogOpen) {
-    if (ImGui::Begin("Change Max Actors", &m_changeIntDialogOpen,
-                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Modal | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-      ImGui::Text(
-          "Specify an amount to resize the actor list to\n"
-          "This cannot be undone!");
-      ImGui::InputInt("##value_input", &m_editMaxActors);
-      ImGui::SameLine();
-      if (ImGui::Button("Accept")) {
-        m_changeConfirmDialogOpen = true;
-      }
-      ImGui::SameLine();
-      if (ImGui::Button("Cancel")) {
-        m_changeIntDialogOpen = false;
-      }
-    }
-    ImGui::End();
+void DBActorsTab::drawInitialEquipment() {
+  // Fills the rest of the column, but keeps a few rows visible when the column is short
+  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetDPIScaledValue(150.f));
+  GroupBox group(trNOOP("Initial Equipment"), "##orpg_actors_initial_equipment", {-FLT_MIN, height});
+  if (group.begin() &&
+      ImGui::BeginTable("##orpg_actors_actor_init_equip", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn(trNOOP("Type"));
+    ImGui::TableSetupColumn(trNOOP("Equipment Item"), ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableHeadersRow();
+    const auto& equipTypes = Database::instance()->system->equipTypes();
 
-    if (m_changeConfirmDialogOpen) {
-      if (ImGui::Begin("Confirm Change", &m_changeConfirmDialogOpen,
-                       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-        ImGui::Text("Are you sure?");
-        if (ImGui::Button("Yes")) {
-          const int tmpId = m_selectedActor->id();
-          m_actors->resize(m_editMaxActors);
-          m_selectedActor = m_actors->actor(tmpId);
-          m_changeIntDialogOpen = false;
-          m_changeConfirmDialogOpen = false;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
-          m_changeIntDialogOpen = false;
-          m_changeConfirmDialogOpen = false;
+    for (int i = 0; i < static_cast<int>(equipTypes.size()) - 1; i++) {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      const int etypeId = Database::instance()->slotIdToEquipId(m_selectedActor->id(), i);
+      int dataId = i < m_selectedActor->equips().size() ? m_selectedActor->equips()[i] : 0;
+      if (!Database::instance()->checkEquipable(m_selectedActor->id(), etypeId, dataId)) {
+        dataId = 0;
+      }
+
+      if (ImGui::Selectable(std::format("{}##{}", equipTypes[etypeId], i).c_str(), m_selectedEquip == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+        m_selectedEquip = i;
+        if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
+          m_showEquipEdit = true;
+          m_chosenDataId = dataId;
+          m_chosenEquipId = etypeId;
         }
       }
-      ImGui::End();
+
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(Database::instance()->itemDisplayName(etypeId <= 1, dataId).c_str());
     }
+    ImGui::EndTable();
+  }
+  group.end();
+}
+
+void DBActorsTab::drawEquipmentDialog() {
+  if (!m_showEquipEdit || !m_selectedActor) {
+    return;
   }
 
-  if (m_showEquipEdit) {
-    if (ImGui::Begin("Select Equipment...", &m_showEquipEdit, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoCollapse)) {
-      ImGui::TextUnformatted(m_chosenEquipId <= 1 ? trNOOP("Weapon:") : trNOOP("Armor:"));
-
-      std::vector<int> equipList;
-
-      if (!Database::instance()->isEquipTypeSealed(m_selectedActor->id(), m_chosenEquipId)) {
-        if (m_chosenEquipId <= 1) {
-          for (int i = 0; const auto& wp : Database::instance()->weapons->weapons()) {
-            if (Database::instance()->isEquipWeaponTypeOk(m_selectedActor->id(), wp.wtypeId())) {
-              equipList.push_back(i);
-            }
-            ++i;
+  if (m_equipDialog.begin(trNOOP("Select Equipment"), m_showEquipEdit)) {
+    std::vector<int> equipList;
+    if (!Database::instance()->isEquipTypeSealed(m_selectedActor->id(), m_chosenEquipId)) {
+      if (m_chosenEquipId <= 1) {
+        for (int i = 0; const auto& wp : Database::instance()->weapons->weapons()) {
+          if (Database::instance()->isEquipWeaponTypeOk(m_selectedActor->id(), wp.wtypeId())) {
+            equipList.push_back(i);
           }
-        } else {
-          for (int i = 0; const auto& ar : Database::instance()->armors->armors()) {
-            if (m_chosenEquipId == ar.etypeId() && Database::instance()->isEquipArmorTypeOk(m_selectedActor->id(), ar.atypeId())) {
-              equipList.push_back(i);
-            }
-            ++i;
+          ++i;
+        }
+      } else {
+        for (int i = 0; const auto& ar : Database::instance()->armors->armors()) {
+          if (m_chosenEquipId == ar.etypeId() && Database::instance()->isEquipArmorTypeOk(m_selectedActor->id(), ar.atypeId())) {
+            equipList.push_back(i);
           }
+          ++i;
         }
       }
+    }
 
-      const auto preview = m_chosenDataId == 0 ? "None" : Database::instance()->itemDisplayName(m_chosenEquipId <= 1, m_chosenDataId);
+    GroupBox group(m_chosenEquipId <= 1 ? trNOOP("Weapon") : trNOOP("Armor"), "##orpg_actors_equipment_group", {-FLT_MIN, 0});
+    if (group.begin()) {
+      const auto preview = m_chosenDataId == 0 ? std::string{trNOOP("None")} : Database::instance()->itemDisplayName(m_chosenEquipId <= 1, m_chosenDataId);
+      ImGui::SetNextItemWidth(-FLT_MIN);
       if (ImGui::BeginCombo("##equip_combo", preview.c_str())) {
-        if (ImGui::Selectable(std::format("{}##_{}", "None", 0).c_str(), m_chosenDataId == 0)) {
+        if (ImGui::Selectable(std::format("{}##_{}", trNOOP("None"), 0).c_str(), m_chosenDataId == 0)) {
           m_chosenDataId = 0;
         }
         for (const auto& equip : equipList) {
@@ -374,19 +296,22 @@ void DBActorsTab::draw() {
         }
         ImGui::EndCombo();
       }
-
-      if (ImGui::Button("OK")) {
-        m_showEquipEdit = false;
-        m_selectedActor->setEquip(m_selectedEquip, m_chosenDataId);
-      }
-      ImGui::SameLine();
-      if (ImGui::Button("Cancel")) {
-        m_showEquipEdit = false;
-      }
     }
-    ImGui::End();
-  }
+    group.end();
 
+    if (const auto button = m_equipDialog.end(); button == DialogBox::Button::Ok) {
+      m_selectedActor->setEquip(m_selectedEquip, m_chosenDataId);
+      m_showEquipEdit = false;
+    } else if (button == DialogBox::Button::Cancel) {
+      m_showEquipEdit = false;
+    }
+  }
+}
+
+void DBActorsTab::drawPickers() {
+  if (!m_selectedActor) {
+    return;
+  }
   if (m_actorPicker) {
     if (const auto& [closed, confirmed] = m_actorPicker->draw(); closed) {
       if (confirmed) {

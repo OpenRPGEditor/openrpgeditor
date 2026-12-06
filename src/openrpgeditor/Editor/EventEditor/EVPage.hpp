@@ -41,6 +41,14 @@ protected:
 private:
   friend class EventEditor;
 
+  void drawPickers();
+  void drawSettings();
+  void drawConditions();
+  void drawImage();
+  void drawAutonomousMovement(float width);
+  void drawOptions();
+  void drawPriorityAndTrigger(float width);
+
   enum VariableSwitchSelection {
     Variable,
     Switch1,

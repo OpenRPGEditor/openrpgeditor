@@ -1,8 +1,11 @@
 #pragma once
 #include "Database/System.hpp"
 #include "DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/ReferenceSearch.hpp"
+
+#include <functional>
 
 class DBMappingsTab final : public IDBCoreEditorTab<DBMappingsTab> {
 public:
@@ -33,6 +36,9 @@ public:
   }
 
 private:
+  void drawNameEditor(const char* id, std::string& name, bool enabled, const std::function<void(const std::string&)>& setName);
+  void drawChangeMaximumDialog();
+
   System* m_system{};
   int m_selectedVariable{0};
   int m_selectedSwitch{0};
@@ -49,11 +55,14 @@ private:
   std::vector<int> m_reference_left{};
   std::vector<int> m_reference_right{};
 
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
-  int m_editMaxVariables{};
-  int m_editMaxSwitches{};
+  enum class MaximumKind {
+    Switches,
+    Variables,
+  };
+  DialogBox m_maximumDialog{"mappings_change_maximum", 30, 4};
+  bool m_maximumDialogOpen{false};
+  MaximumKind m_maximumKind{MaximumKind::Switches};
+  int m_editMaximum{0};
   int m_selectedUnicode{0};
   std::vector<std::string_view> m_unicodes;
 };

@@ -778,6 +778,18 @@ const std::vector<std::string>& System::variables() const { return m_variables; 
   return m_variables[id];
 }
 
+void System::setVariables(const std::vector<std::string>& value) {
+  if (m_variables == value) {
+    return;
+  }
+  MODIFIABLE_SET_OLD_VALUE(variables);
+  m_variables = value;
+  if (!signalsDisabled()) {
+    emit_signal(variablesModified(), this, m_variables);
+  }
+  setModified();
+}
+
 void System::setVariable(int id, const std::string& value) {
   if (id < 0 || id >= m_variables.size()) {
     return;

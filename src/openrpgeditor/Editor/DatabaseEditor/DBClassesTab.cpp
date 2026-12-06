@@ -5,7 +5,6 @@
 #include "Database/Class.hpp"
 #include "Database/RPGEquations.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
-#include "Editor/ImGuiExt/ImGuiParsedText.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui_internal.h"
@@ -36,36 +35,39 @@ void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) const {
     }
   }
 
-  ImGui::BeginGroup();
-  {
-    const auto& array = mode == ExperienceGraphMode::Total ? totalExp : nextExp;
-    const int maxLoops = (mode == ExperienceGraphMode::Total ? 19 : 18);
-    constexpr std::string_view red = "&push-color=255,0,0;";
-    constexpr std::string_view green = "&push-color=0,255,0;";
-    const std::string_view color = mode == ExperienceGraphMode::Total ? red : green;
-    ImGui::PushFont(App::APP->getMonoFont());
-    for (int i = 0; i < 20; ++i) {
-      std::string labelText = std::format("L{:2}: {}{:7}&pop-color; L{:2}: {}{:7}&pop-color; L{:2}: {}{:7}&pop-color; L{:2}: {}{:7}&pop-color;", levels[i + 0], color, array[i + 0], levels[i + 20],
-                                          color, array[i + 20], levels[i + 40], color, array[i + 40], levels[i + 60], color, array[i + 60]);
-
-      if (i < maxLoops) {
-        labelText += std::format(" L{:2}: {}{:7}&pop-color;", levels[i + 80], color, array[i + 80]);
+  // The levels in five columns of twenty with the curve beside them, so the dialog stays short enough for the screen.
+  // The last level has no next level to reach.
+  const auto& values = mode == ExperienceGraphMode::Total ? totalExp : nextExp;
+  const int count = mode == ExperienceGraphMode::Total ? 99 : 98;
+  constexpr int rows = 20;
+  constexpr int columns = 5;
+  ImGui::PushFont(App::APP->getMonoFont());
+  const float tableHeight = (ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2) * rows;
+  if (ImGui::BeginTable("##exp_table", columns * 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg)) {
+    for (int row = 0; row < rows; ++row) {
+      ImGui::TableNextRow();
+      for (int column = 0; column < columns; ++column) {
+        const int index = column * rows + row;
+        ImGui::TableNextColumn();
+        if (index < count) {
+          ImGui::TextDisabled("L%2d", levels[index]);
+        }
+        ImGui::TableNextColumn();
+        if (index < count) {
+          const std::string text = std::format("{:>7}", values[index]);
+          ImGui::TextUnformatted(text.c_str());
+        }
       }
-      ImGui::TextParsed("%s", labelText.c_str());
     }
-    ImGui::PopFont();
+    ImGui::EndTable();
   }
-  ImGui::EndGroup();
+  ImGui::PopFont();
 
-  if (ImPlot::BeginPlot("EXP Curve", ImVec2{-1, 0}, ImPlotFlags_CanvasOnly)) {
+  ImGui::SameLine();
+  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, tableHeight}, ImPlotFlags_CanvasOnly)) {
     ImPlot::SetupAxis(ImAxis_X1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
-    ImPlot::SetupAxis(ImAxis_Y1, nullptr, ImPlotAxisFlags_NoDecorations);
-    ImPlot::SetupAxesLimits(0, mode == ExperienceGraphMode::Next ? 98 : 99, 0, mode == ExperienceGraphMode::Next ? 180000 : 7800000, ImPlotCond_Always);
-    if (mode == ExperienceGraphMode::Next) {
-      ImPlot::PlotShaded("##Next", levels.data(), nextExp.data(), 98);
-    } else {
-      ImPlot::PlotShaded("##Total", levels.data(), totalExp.data(), 99);
-    }
+    ImPlot::SetupAxis(ImAxis_Y1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
+    ImPlot::PlotShaded(mode == ExperienceGraphMode::Next ? "##Next" : "##Total", levels.data(), values.data(), count);
     ImPlot::EndPlot();
   }
 }

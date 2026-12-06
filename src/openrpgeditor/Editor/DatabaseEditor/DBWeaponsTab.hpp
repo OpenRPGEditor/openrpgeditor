@@ -2,10 +2,13 @@
 #include "Database/Animation.hpp"
 #include "Database/Weapons.hpp"
 #include "DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
 #include "Editor/Graphics/IconSheet.hpp"
+
+#include <orei18n.hpp>
 
 class Weapons;
 struct DBWeaponsTab final : IDBCoreEditorTab<DBWeaponsTab> {
@@ -26,25 +29,18 @@ struct DBWeaponsTab final : IDBCoreEditorTab<DBWeaponsTab> {
       return;
     }
     m_weapons = &Database::instance()->weapons.value();
-    m_selectedWeapon = m_weapons->weapon(1);
-    if (m_selectedWeapon) {
-      m_traitsEditor.setTraits(&m_selectedWeapon->traits());
-    }
-    m_maxWeapons = m_weapons->count();
+    selectWeapon(m_weapons->weapon(1));
   }
 
 private:
+  void selectWeapon(Weapon* weapon);
+  void drawGeneralSettings();
+
   Weapons* m_weapons{};
   Weapon* m_selectedWeapon{};
-  int m_maxWeapons{};
-  int m_editMaxWeapons{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
-  IconSheet* m_currentSheet = nullptr;
+  RecordListBox m_weaponList{trNOOP("Weapons"), "##orpg_weapons_list"};
   std::optional<CheckeredCompositeTexture> m_itemButtonTexture;
   std::optional<IconSheet> m_itemSheet;
-  std::optional<IconSheet> m_itemPicker;
   TraitsEditor m_traitsEditor;
   std::optional<AnimationPicker> m_animationPicker;
 };

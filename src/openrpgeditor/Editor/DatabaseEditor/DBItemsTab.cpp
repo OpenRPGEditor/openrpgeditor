@@ -87,19 +87,6 @@ void DBItemsTab::selectItem(Item* item) {
 }
 
 void DBItemsTab::drawGeneralSettings() {
-  if (!m_itemSheet) {
-    m_itemSheet.emplace("IconSheet");
-  }
-  if (!m_itemButtonTexture) {
-    m_itemButtonTexture.emplace();
-    m_itemButtonTexture->setSize(48, 48);
-  }
-  if (!m_itemButtonTexture->hasCompositeTextures()) {
-    const auto& [uv0, uv1] = m_itemSheet->rectForId(m_selectedItem->iconIndex());
-    const Point offset{static_cast<int>(uv0.x() * m_itemSheet->texture().width()), static_cast<int>(uv0.y() * m_itemSheet->texture().height())};
-    m_itemButtonTexture->setTexturesToComposite({{m_itemSheet->texture(), {m_itemSheet->iconWidth(), m_itemSheet->iconHeight()}, offset}});
-  }
-
   GroupBox group(trNOOP("General Settings"), "##orpg_items_general_settings", {-FLT_MIN, 0});
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_items_general_settings_form");
@@ -108,10 +95,7 @@ void DBItemsTab::drawGeneralSettings() {
       m_selectedItem->setName(name);
     }
     form.addRow(trNOOP("Icon"));
-    ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_items_image"), m_itemButtonTexture->get(), ImVec2(m_itemButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
-                         ImGuiButtonFlags_PressedOnDoubleClick);
-    ImGui::SameLine();
-    ImGui::Text("%d", m_selectedItem->iconIndex());
+    DBWidgets::IconField("##orpg_database_items_image", m_itemButtonTexture, m_itemSheet, m_selectedItem->iconIndex(), 48);
     form.addRow(trNOOP("Description"));
     if (std::string description = m_selectedItem->description();
         ImGui::InputTextMultiline("##orpg_database_items_description", &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {

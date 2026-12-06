@@ -3,370 +3,193 @@
 #include "Editor/Application.hpp"
 
 #include "Database/Database.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/DatabaseEditor/DBWidgets.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include <misc/cpp/imgui_stdlib.h>
+#include <orei18n.hpp>
+
+#include <algorithm>
+#include <format>
 
 void DBStatesTab::draw() {
-  ImGui::BeginChild("#orpg_states_editor");
-  {
-    const auto calc = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV");
-    ImGui::BeginChild("##orpg_states_editor_states", ImVec2{calc.x + (ImGui::GetStyle().ItemSpacing.x * 2), 0}, ImGuiChildFlags_Border | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar);
-    {
-      ImGui::BeginGroup();
-      {
-        ImGui::SeparatorText("States");
-        ImGui::BeginChild("##orpg_states_editor_States_list", ImVec2{0, ImGui::GetContentRegionMax().y - ((calc.y + ImGui::GetStyle().ItemSpacing.y) * 4)});
-        {
-          ImGui::BeginGroup();
-          {
-            for (auto& state : m_states->states()) {
-              if (state.id() == 0) {
-                continue;
-              }
+  if (!m_states) {
+    return;
+  }
 
-              if (ImGui::Selectable(Database::instance()->stateNameAndId(state.id()).c_str(), &state == m_selectedState) || (ImGui::IsItemFocused() && m_selectedState != &state)) {
-                m_selectedState = &state;
-                m_traitsEditor.setTraits(&m_selectedState->traits());
-              }
-            }
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::EndChild();
-        char str[4096];
-        snprintf(str, 4096, "Max States %i", m_states->count());
-        ImGui::SeparatorText(str);
-        if (ImGui::Button("Change Max", ImVec2{ImGui::GetContentRegionMax().x - (8), 0})) {
-          m_changeIntDialogOpen = true;
-          m_editMaxStates = m_states->count();
-        }
+  if (ImGui::BeginChild("#orpg_states_editor")) {
+    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
+    if (ImGui::BeginChild("##orpg_states_editor_states", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
+      const auto ids = RecordListBox::allIds(m_states->count());
+      const auto [selected, maximum] = m_stateList.draw(ids, m_states->count(), m_selectedState ? m_selectedState->id() : 0, [](const int id) { return Database::instance()->stateNameAndId(id); });
+      if (selected) {
+        selectState(m_states->state(*selected));
       }
-      ImGui::EndGroup();
+      if (maximum) {
+        const int id = m_selectedState ? m_selectedState->id() : 1;
+        m_states->resize(*maximum);
+        // The selected state may have been removed, the last one takes its place
+        m_selectedState = nullptr;
+        selectState(m_states->state(std::min(id, m_states->count())));
+      }
     }
     ImGui::EndChild();
     ImGui::SameLine();
-    ImGui::BeginChild("##orpg_states_editor_states_state_properties");
-    {
-      if (m_selectedState) {
-        ImGui::BeginChild("##orpg_states_state_panel_left", ImVec2{ImGui::GetContentRegionMax().x / 2, 0.f});
-        {
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("General Settings");
-            // Name
-            ImGui::BeginGroup();
-            {
-              char name[4096];
-              strncpy(name, m_selectedState->name().c_str(), 4096);
-              if (ImGui::LabelOverLineEdit("##orpg_states_editor_name", "Name:", name, 4096, ImGui::GetContentRegionMax().x / 2, nullptr, ImGuiInputTextFlags_None)) {
-                m_selectedState->setName(name);
-              }
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            // Image
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.f);
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Icon:");
-              ImGui::Text("%s", std::to_string(m_selectedState->iconIndex()).c_str());
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 20.f);
-            ImGui::BeginGroup();
-            {
-              // const auto* iconSheet = m_parent->getIconSheet();
-              // auto [min, max] = iconSheet->rectForId(m_selectedState->iconIndex());
-              // ImGui::Image(iconSheet->texture(), ImVec2{static_cast<float>(iconSheet->iconWidth()), static_cast<float>(iconSheet->iconHeight())}, min,
-              //              max); // Show icon image
-              ImGui::EndGroup();
-            }
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Restriction:");
-              ImGui::SetNextItemWidth(170);
-              if (ImGui::BeginCombo("##database_state_restriction_combo", DecodeEnumName(m_selectedState->restriction()).c_str())) {
-                for (const auto& type : magic_enum::enum_values<StateRestriction>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedState->restriction() == type)) {
-                    m_selectedState->setRestriction(type);
-                  }
-                }
-                ImGui::EndCombo();
-              }
-              ImGui::EndGroup();
-            }
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Priority:");
-
-              int tempInt = m_selectedState->priority();
-              ImGui::SetNextItemWidth(170);
-              if (ImGui::InputInt("##database_state_priority", &tempInt)) {
-                m_selectedState->setPriority(std::clamp(tempInt, 0, 100));
-              }
-              ImGui::EndGroup();
-            }
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("[SV] Motion:");
-              ImGui::SetNextItemWidth(170);
-              if (ImGui::BeginCombo("##database_state_sv_motion_combo", DecodeEnumName(m_selectedState->motion()).c_str())) {
-                for (const auto& type : magic_enum::enum_values<StateMotion>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedState->motion() == type)) {
-                    m_selectedState->setMotion(type);
-                  }
-                }
-                ImGui::EndCombo();
-              }
-              ImGui::EndGroup();
-            }
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("[SV] Overlay:");
-              ImGui::SetNextItemWidth(170);
-              if (ImGui::BeginCombo("##database_state_sv_overlay_combo", DecodeEnumName(m_selectedState->overlay()).c_str())) {
-                for (const auto& type : magic_enum::enum_values<StateOverlay>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedState->overlay() == type)) {
-                    m_selectedState->setOverlay(type);
-                  }
-                }
-                ImGui::EndCombo();
-              }
-              ImGui::EndGroup();
-            }
-          }
-          ImGui::EndGroup();
-
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("Removal Conditions");
-            ImGui::BeginGroup();
-            {
-              bool isRemoveAtBattleEnd = m_selectedState->removeAtBattleEnd();
-              if (ImGui::Checkbox("##database_states_remove_battleend_checkbox", &isRemoveAtBattleEnd)) {
-                m_selectedState->setRemoveAtBattleEnd(isRemoveAtBattleEnd);
-              }
-              ImGui::SameLine();
-              ImGui::Text("Remove at Battle End");
-            }
-            ImGui::EndGroup();
-            ImGui::SameLine();
-            ImGui::BeginGroup();
-            {
-              bool isRemoveByRestriction = m_selectedState->removeByRestriction();
-              if (ImGui::Checkbox("##database_states_remove_removerestr_checkbox", &isRemoveByRestriction)) {
-                m_selectedState->setRemoveByRestriction(isRemoveByRestriction);
-              }
-              ImGui::SameLine();
-              ImGui::Text("Remove by Restriction");
-            }
-            ImGui::EndGroup();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.f);
-            ImGui::BeginGroup();
-            {
-              ImGui::Text("Auto-removal Timing:");
-              ImGui::EndGroup();
-            }
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            ImGui::BeginGroup();
-            {
-              ImGui::SetNextItemWidth(170);
-              if (ImGui::BeginCombo("##database_state_removal_timing_combo", DecodeEnumName(m_selectedState->autoRemovalTiming()).c_str())) {
-                for (const auto& type : magic_enum::enum_values<AutoRemovalTiming>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedState->autoRemovalTiming() == type)) {
-                    m_selectedState->setAutoRemovalTiming(type);
-                  }
-                }
-                ImGui::EndCombo();
-              }
-              ImGui::EndGroup();
-            }
-            ImGui::BeginGroup();
-            {
-              ImGui::BeginDisabled(m_selectedState->autoRemovalTiming() == AutoRemovalTiming::None);
-              {
-                // Duration in turns
-                ImGui::Text("Duration in Turns:");
-                int tempInt = m_selectedState->minTurns();
-                ImGui::SetNextItemWidth(150);
-                if (ImGui::InputInt("##database_state_duration_turns_1", &tempInt)) {
-                  m_selectedState->setMinTurns(std::clamp(tempInt, 1, 9999));
-                }
-                ImGui::SameLine();
-                ImGui::Text("~");
-                ImGui::SameLine();
-                int tempInt2 = m_selectedState->maxTurns();
-                ImGui::SetNextItemWidth(150);
-                if (ImGui::InputInt("##database_state_duration_turns_2", &tempInt2)) {
-                  m_selectedState->setMaxTurns(std::clamp(tempInt2, 1, 9999));
-                }
-              }
-              ImGui::EndDisabled();
-              ImGui::EndGroup();
-            }
-            ImGui::BeginGroup();
-            {
-              // Remove by Damage
-              bool isRemoveByDamage = m_selectedState->removeByDamage();
-              if (ImGui::Checkbox("##database_states_removedamage_checkbox", &isRemoveByDamage)) {
-                m_selectedState->setRemoveByDamage(isRemoveByDamage);
-              }
-              ImGui::SameLine();
-              ImGui::Text("Remove by Damage");
-              ImGui::SameLine();
-              ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 2.f);
-              ImGui::BeginDisabled(!isRemoveByDamage);
-              {
-                int tempInt = m_selectedState->chanceByDamage();
-                ImGui::SetNextItemWidth(150);
-                if (ImGui::SliderInt("##database_states_removebydamage_chance", &tempInt, 0, 100, isRemoveByDamage ? " %d%%" : "")) {
-                  m_selectedState->setChanceByDamage(tempInt);
-                }
-                ImGui::EndDisabled();
-              }
-              ImGui::EndGroup();
-            }
-            ImGui::BeginGroup();
-            {
-              // Remove by Walking
-              bool isRemoveByWalking = m_selectedState->stepsToRemove();
-              if (ImGui::Checkbox("##database_states_removebywalking_checkbox", &isRemoveByWalking)) {
-                m_selectedState->setRemoveByWalking(isRemoveByWalking);
-              }
-              ImGui::SameLine();
-              ImGui::Text("Remove by Walking");
-              ImGui::SameLine();
-              ImGui::BeginDisabled(!isRemoveByWalking);
-              {
-                int tempInt = m_selectedState->stepsToRemove();
-                ImGui::SetNextItemWidth(150);
-                if (ImGui::InputInt("##database_states_stepstoremove", &tempInt)) {
-                  m_selectedState->setStepsToRemove(std::clamp(tempInt, 1, 9999));
-                }
-                ImGui::SameLine();
-                ImGui::Text("(steps)");
-                ImGui::EndDisabled();
-              }
-              ImGui::EndGroup();
-            }
-            ImGui::EndGroup();
-          }
-          ImGui::BeginGroup();
-          {
-            ImGui::SeparatorText("Messages");
-            ImGui::Text("If an actor is inflicted with the state:");
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.f);
-            auto textColor = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-            textColor.w = 0.5f;
-            ImGui::TextColored(textColor, "(Target Name)");
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            std::string text1 = m_selectedState->message1();
-            if (ImGui::InputText("##orpg_states_messages_input1", &text1)) {
-              m_selectedState->setMessage1(text1);
-            }
-            ImGui::Text("If an enemy is inflicted with the state:");
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.f);
-            ImGui::TextColored(textColor, "(Target Name)");
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            std::string text2 = m_selectedState->message2();
-            if (ImGui::InputText("##orpg_states_messages_input2", &text2)) {
-              m_selectedState->setMessage2(text2);
-            }
-            ImGui::Text("If the state persists:");
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.f);
-            ImGui::TextColored(textColor, "(Target Name)");
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            std::string text3 = m_selectedState->message3();
-            if (ImGui::InputText("##orpg_states_messages_input3", &text3)) {
-              m_selectedState->setMessage1(text3);
-            }
-            ImGui::Text("If the state is removed:");
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.f);
-            ImGui::TextColored(textColor, "(Target Name)");
-            ImGui::SameLine();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 6.f);
-            std::string text4 = m_selectedState->message4();
-            if (ImGui::InputText("##orpg_states_messages_input4", &text4)) {
-              m_selectedState->setMessage1(text4);
-            }
-            ImGui::EndGroup();
-          }
-        }
-        ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::BeginChild("##orpg_states_state_panel_right");
-        {
-          ImGui::BeginChild("##traits_editor", {0, ImGui::GetContentRegionAvail().y / 2}, ImGuiChildFlags_ResizeY);
-          m_traitsEditor.draw();
-          ImGui::EndChild();
-          ImGui::BeginChild("##notes");
-          {
-            ImGui::SeparatorText("Note:");
-            char note[8192];
-            strncpy(note, m_selectedState->note().c_str(), IM_ARRAYSIZE(note));
-            if (ImGui::InputTextMultiline("##orpg_database_states_note", note, IM_ARRAYSIZE(note), ImVec2{ImGui::GetContentRegionMax().x - 16, ImGui::GetContentRegionAvail().y - 16})) {
-              m_selectedState->setNote(note);
-            }
-          }
-          ImGui::EndChild();
-        }
-        ImGui::EndChild();
+    if (ImGui::BeginChild("##orpg_states_editor_states_state_properties") && m_selectedState) {
+      if (ImGui::BeginChild("##orpg_states_state_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
+        drawGeneralSettings();
+        drawRemovalConditions();
+        drawMessages();
       }
-
+      ImGui::EndChild();
+      ImGui::SameLine();
+      if (ImGui::BeginChild("##orpg_states_state_panel_right")) {
+        // The note gets a third of the column, the traits the rest
+        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
+        m_traitsEditor.draw({-FLT_MIN, -(noteHeight + ImGui::GetStyle().ItemSpacing.y)});
+        GroupBox noteGroup(trNOOP("Note"), "##orpg_states_note_group", {-FLT_MIN, -FLT_MIN});
+        if (noteGroup.begin()) {
+          if (std::string note = m_selectedState->note(); ImGui::InputTextMultiline("##orpg_database_states_note", &note, {-FLT_MIN, -FLT_MIN})) {
+            m_selectedState->setNote(note);
+          }
+        }
+        noteGroup.end();
+      }
       ImGui::EndChild();
     }
     ImGui::EndChild();
+  }
+  ImGui::EndChild();
+}
 
-    if (m_changeIntDialogOpen) {
-      if (ImGui::Begin("Change Max States", &m_changeIntDialogOpen,
-                       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Modal | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-        ImGui::Text(
-            "Specify an amount to resize the state list to\n"
-            "This cannot be undone!");
-        ImGui::InputInt("##value_input", &m_editMaxStates);
-        ImGui::SameLine();
-        if (ImGui::Button("Accept")) {
-          m_changeConfirmDialogOpen = true;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
-          m_changeIntDialogOpen = false;
-        }
-      }
-      ImGui::End();
+void DBStatesTab::selectState(State* state) {
+  if (state == m_selectedState) {
+    return;
+  }
+  m_selectedState = state;
+  m_traitsEditor.setTraits(state ? &state->traits() : nullptr);
+  // The icon is composited again for the new state
+  m_iconTexture.reset();
+}
 
-      if (m_changeConfirmDialogOpen) {
-        if (ImGui::Begin("Confirm Change", &m_changeConfirmDialogOpen,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-          ImGui::Text("Are you sure?");
-          if (ImGui::Button("Yes")) {
-            const int tmpId = m_selectedState->id();
-            m_states->resize(m_editMaxStates);
-            m_selectedState = m_states->state(tmpId);
-            m_changeIntDialogOpen = false;
-            m_changeConfirmDialogOpen = false;
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("Cancel")) {
-            m_editMaxStates = m_states->count();
-            m_changeIntDialogOpen = false;
-            m_changeConfirmDialogOpen = false;
-          }
-        }
-        ImGui::End();
-      }
+void DBStatesTab::drawGeneralSettings() {
+  GroupBox group(trNOOP("General Settings"), "##orpg_states_general_settings", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##orpg_states_general_settings_form");
+    form.addRow(trNOOP("Name"));
+    if (std::string name = m_selectedState->name(); ImGui::InputText("##orpg_states_editor_name", &name)) {
+      m_selectedState->setName(name);
+    }
+    form.addRow(trNOOP("Icon"));
+    DBWidgets::IconField("##orpg_states_icon", m_iconTexture, m_iconSheet, m_selectedState->iconIndex(), 38);
+    form.addRow(trNOOP("Restriction"));
+    if (StateRestriction restriction = m_selectedState->restriction(); DBWidgets::EnumCombo("##database_state_restriction_combo", restriction)) {
+      m_selectedState->setRestriction(restriction);
+    }
+    form.addRow(trNOOP("Priority"));
+    if (int priority = m_selectedState->priority(); ImGui::SpinInt("##database_state_priority", &priority)) {
+      m_selectedState->setPriority(std::clamp(priority, 0, 100));
+    }
+    form.addRow(trNOOP("[SV] Motion"));
+    if (StateMotion motion = m_selectedState->motion(); DBWidgets::EnumCombo("##database_state_sv_motion_combo", motion)) {
+      m_selectedState->setMotion(motion);
+    }
+    form.addRow(trNOOP("[SV] Overlay"));
+    if (StateOverlay overlay = m_selectedState->overlay(); DBWidgets::EnumCombo("##database_state_sv_overlay_combo", overlay)) {
+      m_selectedState->setOverlay(overlay);
     }
   }
+  group.end();
+}
+
+void DBStatesTab::drawRemovalConditions() {
+  GroupBox group(trNOOP("Removal Conditions"), "##orpg_states_removal_conditions", {-FLT_MIN, 0});
+  if (group.begin()) {
+    if (bool removeAtBattleEnd = m_selectedState->removeAtBattleEnd(); ImGui::Checkbox(trNOOP("Remove at Battle End"), &removeAtBattleEnd)) {
+      m_selectedState->setRemoveAtBattleEnd(removeAtBattleEnd);
+    }
+    if (bool removeByRestriction = m_selectedState->removeByRestriction(); ImGui::Checkbox(trNOOP("Remove by Restriction"), &removeByRestriction)) {
+      m_selectedState->setRemoveByRestriction(removeByRestriction);
+    }
+
+    ImGui::FormLayout form("##orpg_states_removal_form");
+    form.addRow(trNOOP("Auto-removal Timing"));
+    if (AutoRemovalTiming timing = m_selectedState->autoRemovalTiming(); DBWidgets::EnumCombo("##database_state_removal_timing_combo", timing)) {
+      m_selectedState->setAutoRemovalTiming(timing);
+    }
+    form.addRow(trNOOP("Duration in Turns"));
+    ImGui::BeginDisabled(m_selectedState->autoRemovalTiming() == AutoRemovalTiming::None);
+    {
+      const float width = (ImGui::CalcItemWidth() - ImGui::CalcTextSize("~").x - ImGui::GetStyle().ItemSpacing.x * 2) / 2;
+      ImGui::SetNextItemWidth(width);
+      if (int minTurns = m_selectedState->minTurns(); ImGui::SpinInt("##database_state_duration_turns_1", &minTurns)) {
+        m_selectedState->setMinTurns(std::clamp(minTurns, 1, 9999));
+      }
+      ImGui::SameLine();
+      ImGui::TextUnformatted("~");
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(width);
+      if (int maxTurns = m_selectedState->maxTurns(); ImGui::SpinInt("##database_state_duration_turns_2", &maxTurns)) {
+        m_selectedState->setMaxTurns(std::clamp(maxTurns, 1, 9999));
+      }
+    }
+    ImGui::EndDisabled();
+
+    // The checkbox is the label of its row and enables the value next to it
+    form.addRow();
+    const bool removeByDamage = m_selectedState->removeByDamage();
+    if (bool checked = removeByDamage; ImGui::Checkbox(trNOOP("Remove by Damage"), &checked)) {
+      m_selectedState->setRemoveByDamage(checked);
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::BeginDisabled(!removeByDamage);
+    if (int chance = m_selectedState->chanceByDamage(); ImGui::SliderInt("##database_states_removebydamage_chance", &chance, 0, 100, removeByDamage ? "%d%%" : "")) {
+      m_selectedState->setChanceByDamage(chance);
+    }
+    ImGui::EndDisabled();
+
+    form.addRow();
+    const bool removeByWalking = m_selectedState->removeByWalking();
+    if (bool checked = removeByWalking; ImGui::Checkbox(trNOOP("Remove by Walking"), &checked)) {
+      m_selectedState->setRemoveByWalking(checked);
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!removeByWalking);
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(trNOOP("steps")).x - ImGui::GetStyle().ItemSpacing.x);
+    if (int steps = m_selectedState->stepsToRemove(); ImGui::SpinInt("##database_states_stepstoremove", &steps)) {
+      m_selectedState->setStepsToRemove(std::clamp(steps, 1, 9999));
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(trNOOP("steps"));
+    ImGui::EndDisabled();
+  }
+  group.end();
+}
+
+void DBStatesTab::drawMessages() {
+  GroupBox group(trNOOP("Messages"), "##orpg_states_messages", {-FLT_MIN, 0});
+  if (group.begin()) {
+    // Each message follows the target's name
+    const auto message = [](const char* label, const char* id, const std::string& value, const auto& set) {
+      ImGui::TextUnformatted(label);
+      ImGui::AlignTextToFramePadding();
+      ImGui::TextDisabled("%s", trNOOP("(Target Name)"));
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (std::string text = value; ImGui::InputText(id, &text)) {
+        set(text);
+      }
+    };
+    message(trNOOP("If an actor is inflicted with the state:"), "##orpg_states_messages_input1", m_selectedState->message1(), [this](const std::string& text) { m_selectedState->setMessage1(text); });
+    message(trNOOP("If an enemy is inflicted with the state:"), "##orpg_states_messages_input2", m_selectedState->message2(), [this](const std::string& text) { m_selectedState->setMessage2(text); });
+    message(trNOOP("If the state persists:"), "##orpg_states_messages_input3", m_selectedState->message3(), [this](const std::string& text) { m_selectedState->setMessage3(text); });
+    message(trNOOP("If the state is removed:"), "##orpg_states_messages_input4", m_selectedState->message4(), [this](const std::string& text) { m_selectedState->setMessage4(text); });
+  }
+  group.end();
 }
 
 std::optional<UndoRecord> DBStatesTab::undoRecord() const {

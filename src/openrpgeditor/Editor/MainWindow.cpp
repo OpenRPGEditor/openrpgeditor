@@ -84,6 +84,7 @@ MainWindow::MainWindow()
 
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
+  m_dockLayout.setCentralWidget("###mapeditor");
   m_dockLayout.addDockWidget(ImGui::DockArea::Left, "###events", .20f);
   m_dockLayout.tabifyDockWidget("###events", "###tilesets");
   m_dockLayout.splitDockWidget("###events", "###maps", ImGuiDir_Down, .60f);

@@ -252,7 +252,8 @@ private:
   float m_toolbarSize = 32;
   static MainWindow* m_instance;
   // Bump the version whenever the default layout changes, saved layouts from older versions are replaced by it
-  ImGui::DockLayout m_dockLayout{"MainWindowGroup", 1};
+  // Version 2 reserved the central area for the map editor and the database editor
+  ImGui::DockLayout m_dockLayout{"MainWindowGroup", 2};
 
   std::optional<Process> m_playTestProcess;
 };

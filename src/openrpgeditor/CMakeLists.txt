@@ -79,6 +79,8 @@ add_library(
         Editor/CommonUI/TextEditor.cpp
         Editor/CommonUI/TilesetTilePicker.cpp
         Editor/CommonUI/TilesetTilePicker.hpp
+        Editor/CommonUI/RecordListBox.cpp
+        Editor/CommonUI/RecordListBox.hpp
         Editor/CommonUI/TraitsEditor.cpp
         Editor/CommonUI/TraitsEditor.hpp
         Editor/CommonUI/TroopMemberBox.cpp

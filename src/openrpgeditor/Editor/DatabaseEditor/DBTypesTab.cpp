@@ -30,7 +30,8 @@ void DBTypesTab::drawTypeTable(const std::string_view id, const std::string_view
   calc.y += ImGui::GetStyle().ItemSpacing.y * 32;
   ImGui::PopFont();
 
-  GroupBox group(label, id);
+  // As wide as the list, so the name field and button below it, which fill the group, don't widen it
+  GroupBox group(label, id, {calc.x + ImGui::GetStyle().FramePadding.x * 2, 0});
   if (group.begin()) {
     ImGui::PushFont(App::APP->getMonoFont());
     if (ImGui::BeginTable(listId.data(), 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, calc)) {

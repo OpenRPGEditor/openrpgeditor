@@ -100,8 +100,11 @@ void DatabaseEditor::draw() {
     {
       // The tabs fill the window above the separator and buttons
       const float buttonsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y + ImGui::GetDPIScaledValue(1.5f);
-      ImGui::HBoxLayout mainLayout("##database_editor_main_layout", ImGui::GetContentRegionAvail() - ImVec2{0.f, buttonsHeight}, 0);
-      ImGui::BeginChild("##orpg_database_editor_tab_buttons", ImVec2{widestTabName() + ImGui::GetStyle().ItemSpacing.x, 0}, 0, ImGuiWindowFlags_NoBackground);
+      const ImVec2 contentSize = ImGui::GetContentRegionAvail() - ImVec2{0.f, buttonsHeight};
+      ImGui::HBoxLayout mainLayout("##database_editor_main_layout", contentSize, 0);
+      // Children given no height fill the window to its bottom, past the buttons, so both columns are given the height
+      // above them
+      ImGui::BeginChild("##orpg_database_editor_tab_buttons", ImVec2{widestTabName() + ImGui::GetStyle().ItemSpacing.x, contentSize.y}, 0, ImGuiWindowFlags_NoBackground);
       {
         drawCategoryHeaders();
         {
@@ -137,7 +140,10 @@ void DatabaseEditor::draw() {
       }
       ImGui::EndChild();
       if (m_currentTab) {
-        m_currentTab->draw();
+        if (ImGui::BeginChild("##orpg_database_editor_tab", {0.f, contentSize.y}, 0, ImGuiWindowFlags_NoBackground)) {
+          m_currentTab->draw();
+        }
+        ImGui::EndChild();
       }
       // Finished edits to the record the tab is showing become steps in the database's history
       m_undoTracker.update(m_currentTab ? m_currentTab->undoRecord() : std::nullopt, MainWindow::instance()->databaseUndoStack());

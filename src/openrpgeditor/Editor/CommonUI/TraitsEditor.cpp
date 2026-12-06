@@ -1,22 +1,22 @@
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Database/Database.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include <orei18n.hpp>
 
 #include <format>
 
 #include "imgui.h"
 
-using namespace std::string_view_literals;
-
-static constexpr auto TraitsEditorPopupId = "Traits Edit"sv;
-
-void TraitsEditor::draw() {
+void TraitsEditor::draw(const ImVec2& size) {
   if (m_traits == nullptr) {
     return;
   }
 
-  ImGui::BeginGroup();
-  {
-    ImGui::SeparatorText("Traits");
+  // The dialog comes first, like the pickers in the event command dialogs
+  drawPopup();
+
+  GroupBox group(trNOOP("Traits"), "##TraitsEditor_group", size);
+  if (group.begin()) {
     if (ImGui::BeginTable("##orpg_traits_editor", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollY)) {
       ImGui::TableSetupColumn("Type");
       ImGui::TableSetupColumn("Content");
@@ -33,14 +33,13 @@ void TraitsEditor::draw() {
               m_isNewEntry = false;
               m_updateTab = true;
               m_tempTraitAssigned = false;
-              ImGui::OpenPopup(TraitsEditorPopupId.data());
+              m_dialogOpen = true;
             }
           }
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selectedTrait == &trait && m_deletingTrait == nullptr) {
             m_deletingTrait = &trait;
             m_selectedTrait = nullptr;
           }
-          drawPopup();
         }
 
         if (ImGui::TableNextColumn()) {
@@ -136,15 +135,14 @@ void TraitsEditor::draw() {
             m_updateTab = true;
             m_tempTraitAssigned = false;
             m_selectedTrait = &m_tempTrait;
-            ImGui::OpenPopup(TraitsEditorPopupId.data());
+            m_dialogOpen = true;
           }
         }
       }
-      drawPopup();
       ImGui::EndTable();
     }
   }
-  ImGui::EndGroup();
+  group.end();
 
   if (m_deletingTrait) {
     std::erase_if(*m_traits, [&](const auto& trait) { return &trait == m_deletingTrait; });
@@ -167,7 +165,26 @@ void TraitsEditor::drawPopup() {
     return;
   }
 
-  if (ImGui::BeginPopupModal(TraitsEditorPopupId.data(), nullptr, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
+  const bool wasOpen = m_dialogOpen;
+  if (m_dialog.begin(trNOOP("Trait"), m_dialogOpen)) {
+    // Pickers come before the contents so what they pick shows up in the same frame
+    if (m_statePicker) {
+      if (auto [closed, confirmed] = m_statePicker->draw(); closed) {
+        if (confirmed) {
+          m_selectedTrait->setDataId(m_statePicker->selection());
+        }
+        m_statePicker.reset();
+      }
+    }
+
+    if (m_skillPicker) {
+      if (auto [closed, confirmed] = m_skillPicker->draw(); closed) {
+        if (confirmed) {
+          m_selectedTrait->setDataId(m_skillPicker->selection());
+        }
+        m_skillPicker.reset();
+      }
+    }
     if (!m_isNewEntry && !m_tempTraitAssigned) {
       m_tempTraitAssigned = true;
     }
@@ -634,49 +651,32 @@ void TraitsEditor::drawPopup() {
       }
     }
     ImGui::EndGroup();
-    ImGui::Separator();
-    ImGui::BeginGroup();
-    {
-      if (ImGui::Button("OK")) {
-        if (m_isNewEntry) {
-          m_traits->push_back(m_tempTrait);
-        }
 
-        m_selectedTrait->acceptChanges();
-        // TODO: Undo stack
-        m_isNewEntry = false;
-        ImGui::CloseCurrentPopup();
+    const auto button = m_dialog.end();
+    if (button == DialogBox::Button::Ok) {
+      if (m_isNewEntry) {
+        m_traits->push_back(m_tempTrait);
       }
-      ImGui::SameLine();
-      if (ImGui::Button("Cancel")) {
-        if (!m_isNewEntry) {
-          // Restore values to their unmodified state;
-          m_selectedTrait->restoreOriginal();
-        }
-        m_isNewEntry = false;
-        ImGui::CloseCurrentPopup();
-      }
-    }
-    ImGui::EndGroup();
 
-    if (m_statePicker) {
-      if (auto [closed, confirmed] = m_statePicker->draw(); closed) {
-        if (confirmed) {
-          m_selectedTrait->setDataId(m_statePicker->selection());
-        }
-        m_statePicker.reset();
+      m_selectedTrait->acceptChanges();
+      // TODO: Undo stack
+      m_isNewEntry = false;
+      m_dialogOpen = false;
+    } else if (button == DialogBox::Button::Cancel) {
+      if (!m_isNewEntry) {
+        // Restore values to their unmodified state;
+        m_selectedTrait->restoreOriginal();
       }
+      m_isNewEntry = false;
+      m_dialogOpen = false;
     }
-
-    if (m_skillPicker) {
-      if (auto [closed, confirmed] = m_skillPicker->draw(); closed) {
-        if (confirmed) {
-          m_selectedTrait->setDataId(m_skillPicker->selection());
-        }
-        m_skillPicker.reset();
-      }
+  } else if (wasOpen && !m_dialogOpen) {
+    // Closed with the title bar's close button, which cancels
+    if (!m_isNewEntry) {
+      // Restore values to their unmodified state;
+      m_selectedTrait->restoreOriginal();
     }
-    ImGui::EndPopup();
+    m_isNewEntry = false;
   }
   m_updateTab = false;
 }

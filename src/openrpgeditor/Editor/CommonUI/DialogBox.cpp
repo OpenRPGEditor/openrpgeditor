@@ -32,6 +32,8 @@ bool DialogBox::begin(const std::string_view title, bool& open) {
   if (!ImGui::BeginPopupModal(std::format("{}{}", title, m_popupId).c_str(), &open, m_flags)) {
     return false;
   }
+  // Taken outside the layout, which pushes an ID of its own, so end() stores the size where this reads it
+  m_minimumId = ImGui::GetID("##dialog_box_minimum");
   ImVec2 layoutSize = ImGui::GetContentRegionAvail();
   if (m_flags & ImGuiWindowFlags_AlwaysAutoResize) {
     // An auto-resizing dialog is as big as its layout, so a layout as big as the dialog could never grow past the size
@@ -40,8 +42,7 @@ bool DialogBox::begin(const std::string_view title, bool& open) {
     const ImGuiStyle& style = ImGui::GetStyle();
     const ImVec2 requested = size - style.WindowPadding * 2 - ImVec2{0.f, ImGui::GetFrameHeight()};
     const ImGuiStorage* storage = ImGui::GetStateStorage();
-    const ImGuiID id = ImGui::GetID("##dialog_box_minimum");
-    layoutSize = ImMax(requested, ImVec2{storage->GetFloat(id), storage->GetFloat(id + 1)});
+    layoutSize = ImMax(requested, ImVec2{storage->GetFloat(m_minimumId), storage->GetFloat(m_minimumId + 1)});
   }
   m_layout.emplace("##dialog_box_layout", layoutSize, 0.f);
   return true;
@@ -78,9 +79,8 @@ DialogBox::Button DialogBox::end() {
   // What the contents need without their stretches, for sizing the layout next frame
   const ImVec2 minimum = ImGui::GetLayoutMinimumSize();
   ImGuiStorage* storage = ImGui::GetStateStorage();
-  const ImGuiID id = ImGui::GetID("##dialog_box_minimum");
-  storage->SetFloat(id, minimum.x);
-  storage->SetFloat(id + 1, minimum.y);
+  storage->SetFloat(m_minimumId, minimum.x);
+  storage->SetFloat(m_minimumId + 1, minimum.y);
   m_layout.reset();
   if (button == Button::Ok || button == Button::Cancel) {
     ImGui::CloseCurrentPopup();

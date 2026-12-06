@@ -77,6 +77,7 @@ private:
   ImGuiWindowFlags m_flags;
   bool m_hasApply{false};
   bool m_okEnabled{true};
+  ImGuiID m_minimumId{0};
   std::optional<ImGui::VBoxLayout> m_layout;
   std::optional<ImGui::HBoxLayout> m_buttonLayout;
 };

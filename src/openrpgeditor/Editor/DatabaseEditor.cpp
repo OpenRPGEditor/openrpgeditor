@@ -1,4 +1,5 @@
 #include "Editor/DatabaseEditor.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/MainWindow.hpp"
 
 #include "Editor/DatabaseEditor/DBActorsTab.hpp"
@@ -139,9 +140,10 @@ void DatabaseEditor::draw() {
 }
 
 void DatabaseEditor::drawCategoryHeaders() {
-  {
-    ImGui::VBoxLayout mainLayout("##database_category_headers", {-1, 0}, 0);
-    ImGui::SetNextItemWidth(-1);
+  // Narrows the tab's list, by a search or to the records under one of its category headers
+  GroupBox group(trNOOP("Filter"), "##database_category_headers", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::SetNextItemWidth(-FLT_MIN);
     if (!m_currentTab->hasHeader()) {
       m_selectedHeaderIndex = -1;
     }
@@ -165,7 +167,7 @@ void DatabaseEditor::drawCategoryHeaders() {
       ImGui::InputText("##orpg_database_editor_search_filter", &m_searchString);
     }
     ImGui::BeginDisabled(!m_currentTab->hasHeader());
-    if (ImGui::Checkbox("By header##orpg_database_editor_filterbyheader_check", &m_filterByHeader)) {
+    if (ImGui::Checkbox(std::format("{}##orpg_database_editor_filterbyheader_check", trNOOP("By header")).c_str(), &m_filterByHeader)) {
       if (m_filterByHeader) {
         m_selectedHeaderIndex = 0;
         m_currentTab->setHeaderRange(m_currentTab->header(m_selectedHeaderIndex), m_selectedHeaderIndex + 1 >= m_currentTab->headers().size() ? -1 : m_currentTab->header(m_selectedHeaderIndex + 1));
@@ -175,4 +177,5 @@ void DatabaseEditor::drawCategoryHeaders() {
     }
     ImGui::EndDisabled();
   }
+  group.end();
 }

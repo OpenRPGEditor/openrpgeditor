@@ -26,6 +26,7 @@
 #include "imgui_stacklayout.h"
 #include "Translator/Translator.hpp"
 
+#include <algorithm>
 #include <array>
 #include <clip.h>
 #include <fstream>
@@ -33,6 +34,40 @@
 #include <string_view>
 
 using namespace std::literals::string_view_literals;
+
+namespace {
+constexpr auto DefaultPackageName = "untitled-game"sv;
+constexpr size_t MaxPackageNameLength = 214;
+
+constexpr bool isPackageNameCharacter(const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~'; }
+
+// package.json names are lowercase, URL safe, don't start with '.' or '_' and are at most 214 characters
+bool isValidPackageName(const std::string_view name) {
+  return !name.empty() && name.size() <= MaxPackageNameLength && name.front() != '.' && name.front() != '_' && std::ranges::all_of(name, isPackageNameCharacter);
+}
+
+// Turns a game title into a package.json name, "My Game!" becomes "my-game"
+std::string packageNameFromTitle(const std::string_view title) {
+  std::string name;
+  for (const char c : title) {
+    if (const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; isPackageNameCharacter(lower)) {
+      name += lower;
+    } else if (!name.empty() && name.back() != '-') {
+      name += '-';
+    }
+  }
+  while (!name.empty() && (name.front() == '.' || name.front() == '_' || name.front() == '-')) {
+    name.erase(name.begin());
+  }
+  if (name.size() > MaxPackageNameLength) {
+    name.resize(MaxPackageNameLength);
+  }
+  while (!name.empty() && name.back() == '-') {
+    name.pop_back();
+  }
+  return name.empty() ? std::string(DefaultPackageName) : name;
+}
+} // namespace
 
 MainWindow* MainWindow::m_instance = nullptr;
 MainWindow::MainWindow()
@@ -148,16 +183,13 @@ void MainWindow::save() {
   if (const auto projectPath = m_database->basePath / "package.json"; exists(projectPath)) {
     nlohmann::ordered_json package;
     if (std::ifstream file(projectPath); file.good()) {
-      package = nlohmann::ordered_json::parse(file);
+      package = nlohmann::ordered_json::parse(file, nullptr, false);
     }
 
-    if (!package.empty()) {
-      if (package["name"].empty()) {
-        if (!m_database->system->gameTitle().empty()) {
-          package["name"] = m_database->system->gameTitle();
-        } else {
-          package["name"] = "untitled_game";
-        }
+    if (package.is_object()) {
+      // Names written by older versions could be the game title as is, those aren't valid and get replaced
+      if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
+        package["name"] = packageNameFromTitle(m_database->system->gameTitle());
       }
       if (package.contains("window") && package["window"].is_object()) {
         package["window"]["title"] = m_database->system->gameTitle();
@@ -704,6 +736,7 @@ void MainWindow::createProject(const std::string& projectName, const std::string
       };
       setTitle(projectPath / "data/System.json", [&gameTitle](nlohmann::ordered_json& system) { system["gameTitle"] = gameTitle; });
       setTitle(projectPath / "package.json", [&gameTitle](nlohmann::ordered_json& package) {
+        package["name"] = packageNameFromTitle(gameTitle);
         if (package.contains("window") && package["window"].is_object()) {
           package["window"]["title"] = gameTitle;
         }

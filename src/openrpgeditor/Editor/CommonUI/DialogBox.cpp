@@ -6,6 +6,8 @@
 #include <orei18n.hpp>
 
 #include <format>
+#include <string>
+#include <vector>
 
 DialogBox::DialogBox(const std::string_view id, const float columns, const float rows, const ImGuiWindowFlags flags)
 : m_popupId(std::format("###{}", id))
@@ -45,14 +47,20 @@ DialogBox::Button DialogBox::end() {
   }
   m_buttonLayout->addStretch();
   auto button = Button::None;
-  if (const auto ret = ImGui::ButtonGroup("##dialog_box_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
+  std::vector<std::string> buttons{trNOOP("OK"), trNOOP("Cancel")};
+  if (m_hasApply) {
+    buttons.emplace_back(trNOOP("Apply"));
+  }
+  if (const auto ret = ImGui::ButtonGroup("##dialog_box_buttons", buttons); ret == 0) {
     button = Button::Ok;
   } else if (ret == 1) {
     button = Button::Cancel;
+  } else if (ret == 2) {
+    button = Button::Apply;
   }
   m_buttonLayout.reset();
   m_layout.reset();
-  if (button != Button::None) {
+  if (button == Button::Ok || button == Button::Cancel) {
     ImGui::CloseCurrentPopup();
   }
   ImGui::EndPopup();

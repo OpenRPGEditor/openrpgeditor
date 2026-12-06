@@ -1,5 +1,6 @@
 #include "Editor/EventSearcher.hpp"
 #include "Database/EventCommands/MovementRoute/Script.hpp"
+#include "Database/EventCommands/Script.hpp"
 #include "Editor/MainWindow.hpp"
 #include "Editor/Managers/SettingsManager.hpp"
 #include "imgui.h"

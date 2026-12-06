@@ -169,6 +169,7 @@ target_link_libraries(
 if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(librpgm PRIVATE /utf-8)
 endif ()
+ore_precompile_headers(librpgm ${ORE_PCH_DATABASE_HEADERS})
 
 add_library(
         librpgmeventcmds STATIC
@@ -408,6 +409,7 @@ target_link_libraries(
 if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(librpgmeventcmds PRIVATE /utf-8)
 endif ()
+ore_precompile_headers(librpgmeventcmds ${ORE_PCH_DATABASE_HEADERS})
 
 add_library(
         librpgmmovementroutecmds STATIC
@@ -515,3 +517,4 @@ target_link_libraries(
 if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(librpgmmovementroutecmds PRIVATE /utf-8)
 endif ()
+ore_precompile_headers(librpgmmovementroutecmds ${ORE_PCH_DATABASE_HEADERS})

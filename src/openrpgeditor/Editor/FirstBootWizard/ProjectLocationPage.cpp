@@ -2,6 +2,7 @@
 #include "Editor/Application.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 
+#include "Editor/Managers/SettingsManager.hpp"
 #include <imgui.h>
 #include <SDL3/SDL_dialog.h>
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/Database.hpp"
 #include "Database/States.hpp"
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"

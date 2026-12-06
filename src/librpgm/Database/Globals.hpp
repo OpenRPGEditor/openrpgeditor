@@ -5,8 +5,6 @@
 #include <optional>
 #include <string>
 
-#define MAGIC_ENUM_RANGE_MIN (-4096)
-#define MAGIC_ENUM_RANGE_MAX (4096)
 #include <magic_enum/magic_enum.hpp>
 
 /* DO NOT MODIFY ENUM NAMES
@@ -647,6 +645,13 @@ enum class EventCode : int {
   trENUM("Shop Processing Good", Shop_Processing_Good) = 605,
   trENUM("Next Script", Next_Script) = 655,
   trENUM("Next PluginMZ Command", Next_PluginMZ_Command) = 657,
+};
+
+// magic_enum scans every value in its range for each enum it's used with, so only EventCode goes past the default range
+template <>
+struct magic_enum::customize::enum_range<EventCode> {
+  static constexpr int min = 0;
+  static constexpr int max = 657;
 };
 
 enum class QuantityChangeOp {

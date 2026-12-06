@@ -6,7 +6,10 @@
 
 #include "misc/cpp/imgui_stdlib.h"
 
+#include "Editor/Log.hpp"
+#include "Editor/Managers/SettingsManager.hpp"
 #include <iostream>
+#include <orei18n.hpp>
 
 struct PluginState {
   bool enabled{false};

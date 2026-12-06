@@ -1,6 +1,7 @@
 #include "Editor/TemplateEditor/Dialog/TemplatesEvent.hpp"
 #include "Database/Templates.hpp"
 #include "Editor/Application.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include "imgui.h"
 

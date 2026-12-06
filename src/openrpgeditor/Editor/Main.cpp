@@ -18,6 +18,7 @@
 
 #include "Editor/Application.hpp"
 #include "Editor/Log.hpp"
+#include "Editor/MainWindow.hpp"
 
 #if defined(_WIN32) && defined(ZLIB_DEBUG)
 // This is needed due to freetype's gzip not defining these

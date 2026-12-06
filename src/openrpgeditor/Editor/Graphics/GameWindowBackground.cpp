@@ -2,6 +2,7 @@
 
 #include "Editor/Application.hpp"
 
+#include "Editor/ResourceManager.hpp"
 #include <algorithm>
 
 void GameWindowBackground::update(const int r, const int g, const int b) {

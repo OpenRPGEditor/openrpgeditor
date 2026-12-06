@@ -8,6 +8,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "Editor/Graphics/FaceSheet.hpp"
 #include <tuple>
 
 std::tuple<bool, bool> Dialog_ChangeVehicleImage::draw() {

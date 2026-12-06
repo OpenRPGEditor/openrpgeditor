@@ -11,6 +11,7 @@
 #include <imgui_internal.h>
 #include <TextEditor.h>
 
+#include "Editor/Managers/SettingsManager.hpp"
 #include <cctype>
 #include <chrono>
 #include <map>

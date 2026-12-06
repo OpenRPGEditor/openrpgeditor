@@ -62,6 +62,7 @@ add_library(
         Editor/CommonUI/DialogBox.hpp
         Editor/CommonUI/EffectsEditor.cpp
         Editor/CommonUI/EffectsEditor.hpp
+        Editor/CommonUI/EventCommandDialogs.cpp
         Editor/CommonUI/EventCommandEditor.cpp
         Editor/CommonUI/EventCommandEditor.hpp
         Editor/CommonUI/GameObjectBox.hpp
@@ -623,6 +624,7 @@ target_link_libraries(
         tree-sitter-javascript
 )
 target_compile_definitions(orecore PUBLIC GETTEXT_DOMAIN="${GETTEXT_DOMAIN}" GETTEXT_OUTPUT_DIR="${GETTEXT_OUTPUT_DIR}" PUBLIC ORE_DISABLE_SCRIPTING=0)
+ore_precompile_headers(orecore ${ORE_PCH_EDITOR_HEADERS})
 
 # Define set of OS specific files to include
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")

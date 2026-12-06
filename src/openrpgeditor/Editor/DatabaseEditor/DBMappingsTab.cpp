@@ -2,6 +2,7 @@
 #include "Database/Skills.hpp"
 #include "Editor/Application.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include "imgui.h"
 

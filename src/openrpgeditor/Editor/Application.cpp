@@ -1,4 +1,6 @@
 #include "Application.hpp"
+#include "Editor/FirstBootWizard.hpp"
+#include "Editor/MainWindow.hpp"
 
 #include "ProjectInfo.hpp"
 
@@ -441,7 +443,7 @@ ExitStatus Application::run() {
   m_running = true;
   m_requestScaleUpdate = true;
 
-  m_mainWindow.emplace();
+  m_mainWindow = std::make_unique<MainWindow>();
   m_themeManager.initialize(std::filesystem::path(m_userConfigPath) / "themes", SDL_GetSystemTheme() == SDL_SYSTEM_THEME_DARK);
   m_themeManager.serializeAllThemes();
   m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
@@ -450,7 +452,7 @@ ExitStatus Application::run() {
                                  (std::filesystem::path(lastProject).extension() == ".rpgproject" || std::filesystem::path(lastProject).extension() == ".rmmzproject");
   // Check if we need to run the FirstBoot wizard
   if (!SettingsManager::instance().getValue("ranFirstBootWizard", false)) {
-    m_firstBootWizard.emplace();
+    m_firstBootWizard = std::make_unique<FirstBootWizard>();
     m_firstBootWizard->addPage(std::make_shared<ExperimentalWarning>());
     m_firstBootWizard->addPage(std::make_shared<WelcomePage>());
 #if 0

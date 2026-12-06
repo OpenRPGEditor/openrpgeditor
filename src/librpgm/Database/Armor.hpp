@@ -10,10 +10,6 @@ class Armor final : public IModifiable {
 
 public:
   Armor() = default;
-  Armor(const Armor& other);
-  Armor& operator=(const Armor& other);
-  Armor(Armor&& other) noexcept;
-  Armor& operator=(Armor&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);
@@ -54,10 +50,6 @@ public:
   [[nodiscard]] bool isValid() const;
   void setValid(bool isValid);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Armor*, int)>& idModified();
   rpgmutils::signal<void(Armor*, int)>& atypeModified();
   rpgmutils::signal<void(Armor*, std::string_view)>& descriptionModified();
@@ -70,6 +62,11 @@ public:
   rpgmutils::signal<void(Armor*, const std::array<int, 8>&)>& paramsModified();
   rpgmutils::signal<void(Armor*, int, int)>& paramModified();
   rpgmutils::signal<void(Armor*, int)>& priceModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id{};

@@ -626,7 +626,7 @@ bool MapEditor::isShadowingTile(const Point& p, const int layer) const { return 
 
 bool MapEditor::isSameKindTile(const Point& p, const int layer, const int tileId) const { return TileHelper::isSameKindTile(readMapData(p, layer), tileId); }
 
-void MapEditor::draw(const bool closeRequested) {
+void MapEditor::draw() {
   if (!m_checkeredBack) {
     m_checkeredBack = CheckerboardTexture(64, 64, CellSizes::_48, 255, 220);
   }
@@ -679,7 +679,7 @@ void MapEditor::draw(const bool closeRequested) {
     m_mapScale = roundToNearestQuarter(std::max(zoomX, zoomY));
   }
 
-  if (map() && !closeRequested) {
+  if (map()) {
     for (auto& event : map()->events()) {
       if (!event || event->id() == 0) {
         continue;

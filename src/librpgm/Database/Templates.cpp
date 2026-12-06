@@ -32,8 +32,11 @@ bool Templates::serialize(const std::filesystem::path& path) {
     if (file.is_open()) {
       const nlohmann::ordered_json data = *this;
       file << data.dump(4);
+      markSaved();
       return true;
     }
   } catch (...) {}
   return false;
 }
+
+void Templates::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, templates); }

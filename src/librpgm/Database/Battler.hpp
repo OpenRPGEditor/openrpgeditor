@@ -8,10 +8,6 @@ class Battler final : public IModifiable {
 
 public:
   Battler() = default;
-  Battler(const Battler& other);
-  Battler& operator=(const Battler& other);
-  Battler(Battler&& other) noexcept;
-  Battler& operator=(Battler&& other) noexcept;
 
   int actorId() const;
   void setActorId(int actorId);
@@ -23,16 +19,16 @@ public:
   int level() const;
   void setLevel(int level);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Battler*, int)>& actorIdModified();
   rpgmutils::signal<void(Battler*, const std::vector<int>&)>& equipsModified();
   rpgmutils::signal<void(Battler*, int, int)>& equipModified();
   rpgmutils::signal<void(Battler*, int)>& levelModified();
 
   bool operator==(const Battler& other) const { return m_actorId == other.m_actorId && m_equips == other.m_equips && m_level == other.m_level; }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_actorId{};

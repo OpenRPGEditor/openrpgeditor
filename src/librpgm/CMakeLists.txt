@@ -32,6 +32,7 @@ add_library(
         Database/Damage.cpp
         Database/Database.cpp
         Database/Database.hpp
+        Database/EditStamp.hpp
         Database/Effect.cpp
         Database/Enemies.cpp
         Database/Enemies.hpp
@@ -161,8 +162,7 @@ add_library(
 )
 
 target_include_directories(
-        librpgm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot")
+        librpgm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann)
 target_compile_features(librpgm PRIVATE cxx_std_20)
 target_link_libraries(
         librpgm PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog_header_only PUBLIC magic_enum)
@@ -399,8 +399,7 @@ add_library(
         Database/EventCommands/Wait.hpp)
 
 target_include_directories(
-        librpgmeventcmds PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot")
+        librpgmeventcmds PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann)
 target_compile_features(librpgmeventcmds PRIVATE cxx_std_20)
 target_link_libraries(
         librpgmeventcmds
@@ -506,8 +505,7 @@ add_library(
         Database/EventCommands/MovementRoute/WalkingAnimationON.hpp)
 
 target_include_directories(
-        librpgmmovementroutecmds PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot")
+        librpgmmovementroutecmds PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann)
 target_compile_features(librpgmmovementroutecmds PRIVATE cxx_std_20)
 target_link_libraries(
         librpgmmovementroutecmds

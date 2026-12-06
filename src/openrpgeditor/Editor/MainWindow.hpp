@@ -25,8 +25,11 @@
 #include "Database/MapInfos.hpp"
 #include "Translator/TranslatorDialog.hpp"
 
+#include <functional>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 
 class CreateNewProjectDialog;
 enum class EditMode {
@@ -72,13 +75,32 @@ public:
 
   bool load(std::string_view filePath, std::string_view basePath);
   void save();
-  std::tuple<bool, bool, bool> close(bool promptSave = false);
+  /**
+   * Closes the project right away, discarding unsaved changes. Use requestClose() to give the user a chance to save.
+   */
+  void close();
+
+  /**
+   * Closes the project the way closing a document works in Qt: when it has unsaved changes the user is asked whether
+   * to save them first, and once it's closed @p then is called, to quit or open another project.
+   *
+   * While a modal dialog is open closing waits for it to be closed, the dialog would otherwise be left editing a
+   * project that's gone. Cancelling the save prompt or the save drops the request without calling @p then. Requesting
+   * again while closing replaces what @p then does afterwards.
+   */
+  void requestClose(std::function<void()> then = {});
+  [[nodiscard]] bool isClosing() const { return m_closeRequest.has_value(); }
+
+  /**
+   * Whether the project was closed since the last call, so the application can go back to the default window layout.
+   */
+  [[nodiscard]] bool takeLayoutResetRequest() { return std::exchange(m_layoutResetRequested, false); }
 
   [[nodiscard]] bool isLoaded() const { return m_isLoaded; }
   [[nodiscard]] bool isValid() const { return m_isValid; }
   [[nodiscard]] const std::string& version() const { return m_database->projectVersion; }
 
-  void draw(bool shuttingDown = false, bool closeRequested = false);
+  void draw();
 #if 0
   void drawTileInfo(MapRenderer::MapLayer& mapLayer, int z);
 #endif
@@ -160,11 +182,15 @@ public:
 private:
   void onDatabaseReady();
   void onDatabaseModified();
+  void updateTitle();
 
   void drawMenu();
   void drawToolbar();
-  void drawQueueStatus(bool shuttingDown);
-  void drawShutdownSplash(bool shuttingDown);
+  void drawQueueStatus(bool closing);
+  void drawCloseRequest();
+  void finishClose();
+  void openProject(const std::string& filePath, const std::string& basePath);
+  void createProject(const std::string& projectName, const std::string& gameTitle, bool isMZ, bool copyExample);
   void drawCreateNewProjectPopup();
   void drawTileDebugger();
   void handleKeyboardShortcuts();
@@ -201,6 +227,25 @@ private:
   bool m_showTileDebug{false};
 
   float m_menuBarHeight{};
+  bool m_titleNeedsUpdate{false};
+  bool m_layoutResetRequested{false};
+
+  enum class CloseStage {
+    WaitingForDialogs,
+    Confirming,
+    Saving,
+    Closing,
+  };
+  struct CloseRequest {
+    CloseStage stage;
+    std::function<void()> then;
+    bool waitingNotified{false};
+  };
+  std::optional<CloseRequest> m_closeRequest;
+
+  // Set by the file dialog, which may call back from another thread, and opened from draw()
+  std::mutex m_projectToOpenMutex;
+  std::optional<std::pair<std::string, std::string>> m_projectToOpen;
   float m_toolbarButtonSize{};
   float m_toolbarSize = 32;
   static MainWindow* m_instance;

@@ -52,13 +52,6 @@ public:
 
   const std::filesystem::path& userConfigPath() const { return m_userConfigPath; };
 
-  void cancelShutdown();
-
-  void closeProject() {
-    m_userClosed = false;
-    m_projectCloseRequest = true;
-  }
-
   void handleCrash(std::string trace);
 
 private:
@@ -78,10 +71,7 @@ private:
   std::optional<FirstBootWizard> m_firstBootWizard;
   ApplicationThemeManager m_themeManager;
   bool m_requestScaleUpdate{false};
-  bool m_projectCloseRequest{false};
-  bool m_userClosed{false};
-  bool m_projectSerialize{false};
-  bool m_doQuit{false};
+  bool m_quitRequested{false};
 };
 
 extern Application* APP;

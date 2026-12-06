@@ -22,26 +22,7 @@ void Dialog_EnemyTransform::drawPickers() {
 void Dialog_EnemyTransform::drawContents() {
   GroupBox memberGroupBox(trNOOP("Enemy"), "##enemy_transform_member_group", {-1, 0});
   if (memberGroupBox.begin()) {
-    ImGui::SetNextItemWidth(-1);
-
-    auto preview = Database::instance()->troopMemberName(m_troopId, m_troopMemberSelection);
-    if (m_troopMemberSelection >= 0) {
-      preview = std::format("#{} {}", m_troopMemberSelection + 1, preview);
-    }
-
-    if (ImGui::BeginCombo("##enemy_transform_change_list", preview.c_str())) {
-      for (int i = 0; i < 8; ++i) {
-        auto name = Database::instance()->troopMemberName(m_troopId, i);
-        if (i >= 0) {
-          name = std::format("#{} {}", i + 1, name);
-        }
-
-        if (ImGui::Selectable(name.c_str(), i == m_troopMemberSelection)) {
-          m_troopMemberSelection = i;
-        }
-      }
-      ImGui::EndCombo();
-    }
+    m_enemyBox.draw();
   }
   memberGroupBox.end();
 
@@ -58,6 +39,6 @@ void Dialog_EnemyTransform::drawContents() {
 }
 
 void Dialog_EnemyTransform::save() {
-  m_command->troopMember = m_troopMemberSelection;
+  m_command->troopMember = m_enemyBox.member();
   m_command->enemy = m_enemy;
 }

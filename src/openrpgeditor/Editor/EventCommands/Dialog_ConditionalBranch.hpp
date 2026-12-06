@@ -12,6 +12,7 @@
 #include "Editor/CommonUI/GameObjectBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/TextEditor.hpp"
+#include "Editor/CommonUI/TroopMemberBox.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 #include "Editor/Utils.hpp"
@@ -22,6 +23,7 @@ struct Dialog_ConditionalBranch : IEventDialogController {
   : IEventDialogController(name)
   , m_troopId(troopId)
   , m_command(cmd) {
+    m_enemyBox.setTroopId(m_troopId);
     if (cmd == nullptr) {
       m_command.reset(new ConditionalBranchCommand());
     }
@@ -70,7 +72,7 @@ struct Dialog_ConditionalBranch : IEventDialogController {
         m_actorState = m_command->actor.checkId;
       }
     } else if (m_command->type == ConditionType::Enemy) {
-      m_enemySelection = m_command->enemy.id;
+      m_enemyBox.setup(m_command->enemy.id);
       m_enemySubSelection = static_cast<int>(m_command->enemy.type);
       if (m_command->enemy.type == EnemyConditionType::State) {
         m_enemySubState = m_command->enemy.stateId;
@@ -191,7 +193,7 @@ private:
   int m_actorArmor{1};
   int m_actorWeapon{1};
   int m_actorState{1};
-  int m_enemySelection{0};
+  TroopMemberBox m_enemyBox{false};
   int m_enemySubSelection{0};
   int m_enemySubState{1};
   int m_stateType{0};

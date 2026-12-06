@@ -12,10 +12,6 @@ class Audio final : public IModifiable {
 
 public:
   Audio() = default;
-  Audio(const Audio& other);
-  Audio& operator=(const Audio& other);
-  Audio(Audio&& other) noexcept;
-  Audio& operator=(Audio&& other) noexcept;
 
   const std::string& name() const;
   void setName(const std::string& name);
@@ -29,16 +25,16 @@ public:
   int volume() const;
   void setVolume(int volume);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Audio*, std::string_view)>& nameModified();
   rpgmutils::signal<void(Audio*, int)>& panModified();
   rpgmutils::signal<void(Audio*, int)>& pitchModified();
   rpgmutils::signal<void(Audio*, int)>& volumeModified();
 
   bool operator==(const Audio& other) const { return m_name == other.m_name && m_pan == other.m_pan && m_pitch == other.m_pitch && m_volume == other.m_volume; }
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   std::string m_name; // base name of the file (without extension) in audio/se

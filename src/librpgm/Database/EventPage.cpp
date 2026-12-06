@@ -5,124 +5,6 @@
 
 using namespace std::string_view_literals;
 
-EventCondition::EventCondition(const EventCondition& other)
-: IModifiable(other)
-, m_actorId(other.m_actorId)
-, m_actorValid(other.m_actorValid)
-, m_itemId(other.m_itemId)
-, m_itemValid(other.m_itemValid)
-, m_selfSwitchCh(other.m_selfSwitchCh)
-, m_selfSwitchValid(other.m_selfSwitchValid)
-, m_switch1Id(other.m_switch1Id)
-, m_switch1Valid(other.m_switch1Valid)
-, m_switch2Id(other.m_switch2Id)
-, m_switch2Valid(other.m_switch2Valid)
-, m_variableId(other.m_variableId)
-, m_variableValid(other.m_variableValid)
-, m_variableValue(other.m_variableValue)
-, m_oldactorId(other.m_oldactorId)
-, m_oldactorValid(other.m_oldactorValid)
-, m_olditemId(other.m_olditemId)
-, m_olditemValid(other.m_olditemValid)
-, m_oldselfSwitchCh(other.m_oldselfSwitchCh)
-, m_oldselfSwitchValid(other.m_oldselfSwitchValid)
-, m_oldswitch1Id(other.m_oldswitch1Id)
-, m_oldswitch1Valid(other.m_oldswitch1Valid)
-, m_oldswitch2Id(other.m_oldswitch2Id)
-, m_oldswitch2Valid(other.m_oldswitch2Valid)
-, m_oldvariableId(other.m_oldvariableId)
-, m_oldvariableValid(other.m_oldvariableValid)
-, m_oldvariableValue(other.m_oldvariableValue) {}
-
-EventCondition& EventCondition::operator=(const EventCondition& other) {
-  IModifiable::operator=(other);
-  m_actorId = other.m_actorId;
-  m_actorValid = other.m_actorValid;
-  m_itemId = other.m_itemId;
-  m_itemValid = other.m_itemValid;
-  m_selfSwitchCh = other.m_selfSwitchCh;
-  m_selfSwitchValid = other.m_selfSwitchValid;
-  m_switch1Id = other.m_switch1Id;
-  m_switch1Valid = other.m_switch1Valid;
-  m_switch2Id = other.m_switch2Id;
-  m_switch2Valid = other.m_switch2Valid;
-  m_variableId = other.m_variableId;
-  m_variableValid = other.m_variableValid;
-  m_variableValue = other.m_variableValue;
-  m_oldactorId = other.m_oldactorId;
-  m_oldactorValid = other.m_oldactorValid;
-  m_olditemId = other.m_olditemId;
-  m_olditemValid = other.m_olditemValid;
-  m_oldselfSwitchCh = other.m_oldselfSwitchCh;
-  m_oldselfSwitchValid = other.m_oldselfSwitchValid;
-  m_oldswitch1Id = other.m_oldswitch1Id;
-  m_oldswitch1Valid = other.m_oldswitch1Valid;
-  m_oldswitch2Id = other.m_oldswitch2Id;
-  m_oldswitch2Valid = other.m_oldswitch2Valid;
-  m_oldvariableId = other.m_oldvariableId;
-  m_oldvariableValid = other.m_oldvariableValid;
-  m_oldvariableValue = other.m_oldvariableValue;
-  return *this;
-}
-EventCondition::EventCondition(EventCondition&& other) noexcept
-: IModifiable(std::move(other))
-, m_actorId(other.m_actorId)
-, m_actorValid(other.m_actorValid)
-, m_itemId(other.m_itemId)
-, m_itemValid(other.m_itemValid)
-, m_selfSwitchCh(std::move(other.m_selfSwitchCh))
-, m_selfSwitchValid(other.m_selfSwitchValid)
-, m_switch1Id(other.m_switch1Id)
-, m_switch1Valid(other.m_switch1Valid)
-, m_switch2Id(other.m_switch2Id)
-, m_switch2Valid(other.m_switch2Valid)
-, m_variableId(other.m_variableId)
-, m_variableValid(other.m_variableValid)
-, m_variableValue(other.m_variableValue)
-, m_oldactorId(other.m_oldactorId)
-, m_oldactorValid(other.m_oldactorValid)
-, m_olditemId(other.m_olditemId)
-, m_olditemValid(other.m_olditemValid)
-, m_oldselfSwitchCh(std::move(other.m_oldselfSwitchCh))
-, m_oldselfSwitchValid(other.m_oldselfSwitchValid)
-, m_oldswitch1Id(other.m_oldswitch1Id)
-, m_oldswitch1Valid(other.m_oldswitch1Valid)
-, m_oldswitch2Id(other.m_oldswitch2Id)
-, m_oldswitch2Valid(other.m_oldswitch2Valid)
-, m_oldvariableId(other.m_oldvariableId)
-, m_oldvariableValid(other.m_oldvariableValid)
-, m_oldvariableValue(other.m_oldvariableValue) {}
-
-EventCondition& EventCondition::operator=(EventCondition&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_actorId = other.m_actorId;
-  m_actorValid = other.m_actorValid;
-  m_itemId = other.m_itemId;
-  m_itemValid = other.m_itemValid;
-  m_selfSwitchCh = std::move(other.m_selfSwitchCh);
-  m_selfSwitchValid = other.m_selfSwitchValid;
-  m_switch1Id = other.m_switch1Id;
-  m_switch1Valid = other.m_switch1Valid;
-  m_switch2Id = other.m_switch2Id;
-  m_switch2Valid = other.m_switch2Valid;
-  m_variableId = other.m_variableId;
-  m_variableValid = other.m_variableValid;
-  m_variableValue = other.m_variableValue;
-  m_oldactorId = other.m_oldactorId;
-  m_oldactorValid = other.m_oldactorValid;
-  m_olditemId = other.m_olditemId;
-  m_olditemValid = other.m_olditemValid;
-  m_oldselfSwitchCh = std::move(other.m_oldselfSwitchCh);
-  m_oldselfSwitchValid = other.m_oldselfSwitchValid;
-  m_oldswitch1Id = other.m_oldswitch1Id;
-  m_oldswitch1Valid = other.m_oldswitch1Valid;
-  m_oldswitch2Id = other.m_oldswitch2Id;
-  m_oldswitch2Valid = other.m_oldswitch2Valid;
-  m_oldvariableId = other.m_oldvariableId;
-  m_oldvariableValid = other.m_oldvariableValid;
-  m_oldvariableValue = other.m_oldvariableValue;
-  return *this;
-}
 bool EventCondition::operator==(const EventCondition& other) const {
   return m_actorId == other.m_actorId && m_actorValid == other.m_actorValid && m_itemId == other.m_itemId && m_itemValid == other.m_itemValid && m_selfSwitchCh == other.m_selfSwitchCh &&
          m_switch1Id == other.m_switch1Id && m_switch1Valid == other.m_switch1Valid && m_switch2Id == other.m_switch2Id && m_switch2Valid == other.m_switch2Valid &&
@@ -298,24 +180,7 @@ void EventCondition::setVariableValue(const int variableValue) {
   setModified();
 }
 
-void EventCondition::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchCh);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Valid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Valid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValid);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValue);
-}
-void EventCondition::acceptChanges() {
-  IModifiable::acceptChanges();
+void EventCondition::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(actorId);
   MODIFIABLE_ACCEPT_VALUE(actorValid);
   MODIFIABLE_ACCEPT_VALUE(itemId);
@@ -330,12 +195,21 @@ void EventCondition::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(variableValid);
   MODIFIABLE_ACCEPT_VALUE(variableValue);
 }
-nlohmann::ordered_json EventCondition::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(actorId),      MODIFIABLE_SERIALIZE_VALUE(actorValid), MODIFIABLE_SERIALIZE_VALUE(itemId),        MODIFIABLE_SERIALIZE_VALUE(itemValid),
-      MODIFIABLE_SERIALIZE_VALUE(selfSwitchCh), MODIFIABLE_SERIALIZE_VALUE(switch1Id),  MODIFIABLE_SERIALIZE_VALUE(switch1Valid),  MODIFIABLE_SERIALIZE_VALUE(switch2Id),
-      MODIFIABLE_SERIALIZE_VALUE(switch2Valid), MODIFIABLE_SERIALIZE_VALUE(variableId), MODIFIABLE_SERIALIZE_VALUE(variableValid), MODIFIABLE_SERIALIZE_VALUE(variableValue),
-  };
+
+void EventCondition::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(itemValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchCh);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(selfSwitchValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch1Valid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switch2Valid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValid);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variableValue);
 }
 
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::actorIdModified() {
@@ -417,54 +291,6 @@ rpgmutils::signal<void(EventCondition*, int)>& EventCondition::variableValueModi
   return *m_variableValueModified;
 }
 
-EventImage::EventImage(const EventImage& other)
-: IModifiable(other)
-, m_tileId(other.m_tileId)
-, m_characterName(other.m_characterName)
-, m_direction(other.m_direction)
-, m_pattern(other.m_pattern)
-, m_characterIndex(other.m_characterIndex)
-, m_oldtileId(other.m_oldtileId)
-, m_oldcharacterName(other.m_oldcharacterName)
-, m_oldpattern(other.m_oldpattern)
-, m_oldcharacterIndex(other.m_oldcharacterIndex) {}
-EventImage& EventImage::operator=(const EventImage& other) {
-  IModifiable::operator=(other);
-  m_tileId = other.m_tileId;
-  m_characterName = other.m_characterName;
-  m_direction = other.m_direction;
-  m_pattern = other.m_pattern;
-  m_characterIndex = other.m_characterIndex;
-  m_oldtileId = other.m_oldtileId;
-  m_oldcharacterName = other.m_oldcharacterName;
-  m_oldpattern = other.m_oldpattern;
-  m_oldcharacterIndex = other.m_oldcharacterIndex;
-  return *this;
-}
-EventImage::EventImage(EventImage&& other) noexcept
-: IModifiable(std::move(other))
-, m_tileId(other.m_tileId)
-, m_characterName(std::move(other.m_characterName))
-, m_direction(other.m_direction)
-, m_pattern(other.m_pattern)
-, m_characterIndex(other.m_characterIndex)
-, m_oldtileId(other.m_oldtileId)
-, m_oldcharacterName(std::move(other.m_oldcharacterName))
-, m_oldpattern(other.m_oldpattern)
-, m_oldcharacterIndex(other.m_oldcharacterIndex) {}
-EventImage& EventImage::operator=(EventImage&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_tileId = other.m_tileId;
-  m_characterName = std::move(other.m_characterName);
-  m_direction = other.m_direction;
-  m_pattern = other.m_pattern;
-  m_characterIndex = other.m_characterIndex;
-  m_oldtileId = other.m_oldtileId;
-  m_oldcharacterName = other.m_oldcharacterName;
-  m_oldpattern = other.m_oldpattern;
-  m_oldcharacterIndex = other.m_oldcharacterIndex;
-  return *this;
-}
 bool EventImage::operator==(const EventImage& other) const {
   return m_tileId == other.m_tileId && m_characterName == other.m_characterName && m_direction == other.m_direction && m_pattern == other.m_pattern && m_characterIndex == other.m_characterIndex;
 }
@@ -533,27 +359,20 @@ void EventImage::setCharacterIndex(const int characterIndex) {
   setModified();
 }
 
-void EventImage::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tileId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(direction);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pattern);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
-}
-void EventImage::acceptChanges() {
-  IModifiable::acceptChanges();
+void EventImage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(tileId);
   MODIFIABLE_ACCEPT_VALUE(characterName);
   MODIFIABLE_ACCEPT_VALUE(direction);
   MODIFIABLE_ACCEPT_VALUE(pattern);
   MODIFIABLE_ACCEPT_VALUE(characterIndex);
 }
-nlohmann::ordered_json EventImage::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(tileId),  MODIFIABLE_SERIALIZE_VALUE(characterName),  MODIFIABLE_SERIALIZE_VALUE(direction),
-      MODIFIABLE_SERIALIZE_VALUE(pattern), MODIFIABLE_SERIALIZE_VALUE(characterIndex),
-  };
+
+void EventImage::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tileId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(direction);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pattern);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
 }
 
 rpgmutils::signal<void(EventImage*, int)>& EventImage::tileIdModified() {
@@ -613,15 +432,13 @@ EventPage::EventPage(const EventPage& other)
 , m_oldmoveRoute(other.m_oldmoveRoute)
 , m_oldmoveSpeed(other.m_oldmoveSpeed)
 , m_oldmoveType(other.m_oldmoveType)
+, m_oldpriorityType(other.m_oldpriorityType)
 , m_oldstepAnime(other.m_oldstepAnime)
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
 , m_oldwalkAnime(other.m_oldwalkAnime)
-, m_oldname(other.m_oldname)
-, m_editor(other.m_editor) {
-  if (m_editor) {
-    m_editor->setPagePtr(this);
-  }
+, m_oldname(other.m_oldname) {
+  // A copy gets its own editor when it needs one, the original keeps its own
 }
 
 EventPage& EventPage::operator=(const EventPage& other) {
@@ -648,15 +465,13 @@ EventPage& EventPage::operator=(const EventPage& other) {
   m_oldmoveRoute = other.m_oldmoveRoute;
   m_oldmoveSpeed = other.m_oldmoveSpeed;
   m_oldmoveType = other.m_oldmoveType;
+  m_oldpriorityType = other.m_oldpriorityType;
   m_oldstepAnime = other.m_oldstepAnime;
   m_oldthrough = other.m_oldthrough;
   m_oldtrigger = other.m_oldtrigger;
   m_oldwalkAnime = other.m_oldwalkAnime;
   m_oldname = other.m_oldname;
-  m_editor = other.m_editor;
-  if (m_editor) {
-    m_editor->setPagePtr(this);
-  }
+  // Both keep their own editor, they're already bound to them
   return *this;
 }
 EventPage::EventPage(EventPage&& other) noexcept
@@ -683,6 +498,7 @@ EventPage::EventPage(EventPage&& other) noexcept
 , m_oldmoveRoute(other.m_oldmoveRoute)
 , m_oldmoveSpeed(other.m_oldmoveSpeed)
 , m_oldmoveType(other.m_oldmoveType)
+, m_oldpriorityType(other.m_oldpriorityType)
 , m_oldstepAnime(other.m_oldstepAnime)
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
@@ -718,6 +534,7 @@ EventPage& EventPage::operator=(EventPage&& other) noexcept {
   m_oldmoveRoute = std::move(other.m_oldmoveRoute);
   m_oldmoveSpeed = other.m_oldmoveSpeed;
   m_oldmoveType = other.m_oldmoveType;
+  m_oldpriorityType = other.m_oldpriorityType;
   m_oldstepAnime = other.m_oldstepAnime;
   m_oldthrough = other.m_oldthrough;
   m_oldtrigger = other.m_oldtrigger;
@@ -916,68 +733,45 @@ void EventPage::setName(std::string_view name) {
   setModified();
 }
 
-void EventPage::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditions);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(directionFix);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(image);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveRoute);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveSpeed);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveFrequency);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(priorityType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stepAnime);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(walkAnime);
-  if (m_oldname) {
-    m_name = m_oldname;
-    m_oldname.reset();
-  }
-  for (const auto& ev : m_list) {
-    ev->restoreOriginal();
-  }
-}
-void EventPage::acceptChanges() {
-  IModifiable::acceptChanges();
+void EventPage::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_conditions, m_image, m_list, m_moveRoute); }
+
+void EventPage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(conditions);
   MODIFIABLE_ACCEPT_VALUE(directionFix);
   MODIFIABLE_ACCEPT_VALUE(image);
   MODIFIABLE_ACCEPT_VALUE(list);
+  MODIFIABLE_ACCEPT_VALUE(moveFrequency);
   MODIFIABLE_ACCEPT_VALUE(moveRoute);
   MODIFIABLE_ACCEPT_VALUE(moveSpeed);
-  MODIFIABLE_ACCEPT_VALUE(moveFrequency);
   MODIFIABLE_ACCEPT_VALUE(moveType);
   MODIFIABLE_ACCEPT_VALUE(priorityType);
   MODIFIABLE_ACCEPT_VALUE(stepAnime);
-  MODIFIABLE_ACCEPT_VALUE(walkAnime);
   MODIFIABLE_ACCEPT_VALUE(through);
+  MODIFIABLE_ACCEPT_VALUE(trigger);
+  MODIFIABLE_ACCEPT_VALUE(walkAnime);
   MODIFIABLE_ACCEPT_VALUE(name);
+}
 
-  for (const auto& ev : m_list) {
-    ev->acceptChanges();
-  }
+void EventPage::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditions);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(directionFix);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(image);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveFrequency);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveRoute);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveSpeed);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(moveType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(priorityType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stepAnime);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(through);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(trigger);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(walkAnime);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
 }
-nlohmann::ordered_json EventPage::serializeOldValues() const {
-  nlohmann::ordered_json json;
-  json["conditions"] = m_oldconditions ? *m_oldconditions : m_conditions;
-  json["directionFix"] = m_olddirectionFix ? *m_olddirectionFix : m_directionFix;
-  json["image"] = m_oldimage ? *m_oldimage : m_image;
-  CommandParser::serialize(json["list"], m_oldlist ? *m_oldlist : m_list, false, true);
-  json["moveFrequency"] = m_oldmoveFrequency ? *m_oldmoveFrequency : m_moveFrequency;
-  json["moveRoute"] = m_oldmoveRoute ? *m_oldmoveRoute : m_moveRoute;
-  json["moveSpeed"] = m_oldmoveSpeed ? *m_oldmoveSpeed : m_moveSpeed;
-  json["moveType"] = m_oldmoveType ? *m_oldmoveType : m_moveType;
-  json["priorityType"] = m_oldpriorityType ? *m_oldpriorityType : m_priorityType;
-  json["stepAnime"] = m_oldstepAnime ? *m_oldstepAnime : m_stepAnime;
-  json["through"] = m_oldthrough ? *m_oldthrough : m_through;
-  json["trigger"] = m_oldtrigger ? *m_oldtrigger : m_trigger;
-  json["walkAnime"] = m_oldwalkAnime ? *m_oldwalkAnime : m_walkAnime;
-  auto& tmp = m_oldname ? m_oldname : m_name;
-  if (tmp) {
-    json["name"] = *tmp;
-  }
-  return json;
-}
+
+bool EventPage::hasUntrackedChanges() const { return m_list.is_dirty(); }
+
+void EventPage::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(EventPage*, EventCondition)>& EventPage::conditionsModified() {
   if (!m_conditionsModified) {
@@ -1070,23 +864,6 @@ void EventPage::clear() {
   list.emplace_back(new EventDummy())->setIndent(0);
   setList(list);
 }
-
-void EventPage::connectAllSignals() {
-  return;
-  m_conditions.modified().disconnect<&EventPage::onValueModified>(this);
-  m_conditions.modified().connect<&EventPage::onValueModified>(this);
-  m_image.modified().disconnect<&EventPage::onValueModified>(this);
-  m_image.modified().connect<&EventPage::onValueModified>(this);
-
-  for (const auto& cmd : m_list) {
-    cmd->modified().disconnect<&EventPage::onValueModified>(this);
-    cmd->modified().connect<&EventPage::onValueModified>(this);
-    // TODO: Add this
-    // cmd->connectAllSignals();
-  }
-}
-
-void EventPage::onValueModified(IModifiable* v) { emit_signal(modified(), this); }
 
 void to_json(nlohmann::ordered_json& to, const EventCondition& cond) {
   to = {

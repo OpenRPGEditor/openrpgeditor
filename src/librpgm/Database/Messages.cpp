@@ -1,426 +1,4 @@
 #include "Database/Messages.hpp"
-Messages::Messages(const Messages& other)
-: IModifiable(other)
-, m_actionFailure(other.m_actionFailure)
-, m_actorDamage(other.m_actorDamage)
-, m_actorDrain(other.m_actorDrain)
-, m_actorGain(other.m_actorGain)
-, m_actorLoss(other.m_actorLoss)
-, m_actorNoDamage(other.m_actorNoDamage)
-, m_actorNoHit(other.m_actorNoHit)
-, m_actorRecovery(other.m_actorRecovery)
-, m_alwaysDash(other.m_alwaysDash)
-, m_bgmVolume(other.m_bgmVolume)
-, m_bgsVolume(other.m_bgsVolume)
-, m_buffAdd(other.m_buffAdd)
-, m_buffRemove(other.m_buffRemove)
-, m_commandRemember(other.m_commandRemember)
-, m_counterAttack(other.m_counterAttack)
-, m_criticalToActor(other.m_criticalToActor)
-, m_criticalToEnemy(other.m_criticalToEnemy)
-, m_debuffAdd(other.m_debuffAdd)
-, m_defeat(other.m_defeat)
-, m_emerge(other.m_emerge)
-, m_enemyDamage(other.m_enemyDamage)
-, m_enemyDrain(other.m_enemyDrain)
-, m_enemyGain(other.m_enemyGain)
-, m_enemyLoss(other.m_enemyLoss)
-, m_enemyNoDamage(other.m_enemyNoDamage)
-, m_enemyNoHit(other.m_enemyNoHit)
-, m_enemyRecovery(other.m_enemyRecovery)
-, m_escapeFailure(other.m_escapeFailure)
-, m_escapeStart(other.m_escapeStart)
-, m_evasion(other.m_evasion)
-, m_expNext(other.m_expNext)
-, m_expTotal(other.m_expTotal)
-, m_file(other.m_file)
-, m_levelUp(other.m_levelUp)
-, m_loadMessage(other.m_loadMessage)
-, m_magicEvasion(other.m_magicEvasion)
-, m_magicReflection(other.m_magicReflection)
-, m_meVolume(other.m_meVolume)
-, m_obtainExp(other.m_obtainExp)
-, m_obtainGold(other.m_obtainGold)
-, m_obtainItem(other.m_obtainItem)
-, m_obtainSkill(other.m_obtainSkill)
-, m_partyName(other.m_partyName)
-, m_possession(other.m_possession)
-, m_preemptive(other.m_preemptive)
-, m_saveMessage(other.m_saveMessage)
-, m_seVolume(other.m_seVolume)
-, m_substitute(other.m_substitute)
-, m_surprise(other.m_surprise)
-, m_useItem(other.m_useItem)
-, m_victory(other.m_victory)
-, m_oldactionFailure(other.m_actionFailure)
-, m_oldactorDamage(other.m_actorDamage)
-, m_oldactorDrain(other.m_actorDrain)
-, m_oldactorGain(other.m_actorGain)
-, m_oldactorLoss(other.m_actorLoss)
-, m_oldactorNoDamage(other.m_actorNoDamage)
-, m_oldactorNoHit(other.m_actorNoHit)
-, m_oldactorRecovery(other.m_actorRecovery)
-, m_oldalwaysDash(other.m_alwaysDash)
-, m_oldbgmVolume(other.m_bgmVolume)
-, m_oldbgsVolume(other.m_bgsVolume)
-, m_oldbuffAdd(other.m_buffAdd)
-, m_oldbuffRemove(other.m_buffRemove)
-, m_oldcommandRemember(other.m_commandRemember)
-, m_oldcounterAttack(other.m_counterAttack)
-, m_oldcriticalToActor(other.m_criticalToActor)
-, m_oldcriticalToEnemy(other.m_criticalToEnemy)
-, m_olddebuffAdd(other.m_debuffAdd)
-, m_olddefeat(other.m_defeat)
-, m_oldemerge(other.m_emerge)
-, m_oldenemyDamage(other.m_enemyDamage)
-, m_oldenemyDrain(other.m_enemyDrain)
-, m_oldenemyGain(other.m_enemyGain)
-, m_oldenemyLoss(other.m_enemyLoss)
-, m_oldenemyNoDamage(other.m_enemyNoDamage)
-, m_oldenemyNoHit(other.m_enemyNoHit)
-, m_oldenemyRecovery(other.m_enemyRecovery)
-, m_oldescapeFailure(other.m_escapeFailure)
-, m_oldescapeStart(other.m_escapeStart)
-, m_oldevasion(other.m_evasion)
-, m_oldexpNext(other.m_expNext)
-, m_oldexpTotal(other.m_expTotal)
-, m_oldfile(other.m_file)
-, m_oldlevelUp(other.m_levelUp)
-, m_oldloadMessage(other.m_loadMessage)
-, m_oldmagicEvasion(other.m_magicEvasion)
-, m_oldmagicReflection(other.m_magicReflection)
-, m_oldmeVolume(other.m_meVolume)
-, m_oldobtainExp(other.m_obtainExp)
-, m_oldobtainGold(other.m_obtainGold)
-, m_oldobtainItem(other.m_obtainItem)
-, m_oldobtainSkill(other.m_obtainSkill)
-, m_oldpartyName(other.m_partyName)
-, m_oldpossession(other.m_possession)
-, m_oldpreemptive(other.m_preemptive)
-, m_oldsaveMessage(other.m_saveMessage)
-, m_oldseVolume(other.m_seVolume)
-, m_oldsubstitute(other.m_substitute)
-, m_oldsurprise(other.m_surprise)
-, m_olduseItem(other.m_useItem)
-, m_oldvictory(other.m_victory) {}
-Messages& Messages::operator=(const Messages& other) {
-  IModifiable::operator=(other);
-  m_actionFailure = other.m_actionFailure;
-  m_actorDamage = other.m_actorDamage;
-  m_actorDrain = other.m_actorDrain;
-  m_actorGain = other.m_actorGain;
-  m_actorLoss = other.m_actorLoss;
-  m_actorNoDamage = other.m_actorNoDamage;
-  m_actorNoHit = other.m_actorNoHit;
-  m_actorRecovery = other.m_actorRecovery;
-  m_alwaysDash = other.m_alwaysDash;
-  m_bgmVolume = other.m_bgmVolume;
-  m_bgsVolume = other.m_bgsVolume;
-  m_buffAdd = other.m_buffAdd;
-  m_buffRemove = other.m_buffRemove;
-  m_commandRemember = other.m_commandRemember;
-  m_counterAttack = other.m_counterAttack;
-  m_criticalToActor = other.m_criticalToActor;
-  m_criticalToEnemy = other.m_criticalToEnemy;
-  m_debuffAdd = other.m_debuffAdd;
-  m_defeat = other.m_defeat;
-  m_emerge = other.m_emerge;
-  m_enemyDamage = other.m_enemyDamage;
-  m_enemyDrain = other.m_enemyDrain;
-  m_enemyGain = other.m_enemyGain;
-  m_enemyLoss = other.m_enemyLoss;
-  m_enemyNoDamage = other.m_enemyNoDamage;
-  m_enemyNoHit = other.m_enemyNoHit;
-  m_enemyRecovery = other.m_enemyRecovery;
-  m_escapeFailure = other.m_escapeFailure;
-  m_escapeStart = other.m_escapeStart;
-  m_evasion = other.m_evasion;
-  m_expNext = other.m_expNext;
-  m_expTotal = other.m_expTotal;
-  m_file = other.m_file;
-  m_levelUp = other.m_levelUp;
-  m_loadMessage = other.m_loadMessage;
-  m_magicEvasion = other.m_magicEvasion;
-  m_magicReflection = other.m_magicReflection;
-  m_meVolume = other.m_meVolume;
-  m_obtainExp = other.m_obtainExp;
-  m_obtainGold = other.m_obtainGold;
-  m_obtainItem = other.m_obtainItem;
-  m_obtainSkill = other.m_obtainSkill;
-  m_partyName = other.m_partyName;
-  m_possession = other.m_possession;
-  m_preemptive = other.m_preemptive;
-  m_saveMessage = other.m_saveMessage;
-  m_seVolume = other.m_seVolume;
-  m_substitute = other.m_substitute;
-  m_surprise = other.m_surprise;
-  m_useItem = other.m_useItem;
-  m_victory = other.m_victory;
-  m_oldactionFailure = other.m_oldactionFailure;
-  m_oldactorDamage = other.m_oldactorDamage;
-  m_oldactorDrain = other.m_oldactorDrain;
-  m_oldactorGain = other.m_oldactorGain;
-  m_oldactorLoss = other.m_oldactorLoss;
-  m_oldactorNoDamage = other.m_oldactorNoDamage;
-  m_oldactorNoHit = other.m_oldactorNoHit;
-  m_oldactorRecovery = other.m_oldactorRecovery;
-  m_oldalwaysDash = other.m_oldalwaysDash;
-  m_oldbgmVolume = other.m_oldbgmVolume;
-  m_oldbgsVolume = other.m_oldbgsVolume;
-  m_oldbuffAdd = other.m_oldbuffAdd;
-  m_oldbuffRemove = other.m_oldbuffRemove;
-  m_oldcommandRemember = other.m_oldcommandRemember;
-  m_oldcounterAttack = other.m_oldcounterAttack;
-  m_oldcriticalToActor = other.m_oldcriticalToActor;
-  m_oldcriticalToEnemy = other.m_oldcriticalToEnemy;
-  m_olddebuffAdd = other.m_olddebuffAdd;
-  m_olddefeat = other.m_olddefeat;
-  m_oldemerge = other.m_oldemerge;
-  m_oldenemyDamage = other.m_oldenemyDamage;
-  m_oldenemyDrain = other.m_oldenemyDrain;
-  m_oldenemyGain = other.m_oldenemyGain;
-  m_oldenemyLoss = other.m_oldenemyLoss;
-  m_oldenemyNoDamage = other.m_oldenemyNoDamage;
-  m_oldenemyNoHit = other.m_oldenemyNoHit;
-  m_oldenemyRecovery = other.m_oldenemyRecovery;
-  m_oldescapeFailure = other.m_oldescapeFailure;
-  m_oldescapeStart = other.m_oldescapeStart;
-  m_oldevasion = other.m_oldevasion;
-  m_oldexpNext = other.m_oldexpNext;
-  m_oldexpTotal = other.m_oldexpTotal;
-  m_oldfile = other.m_oldfile;
-  m_oldlevelUp = other.m_oldlevelUp;
-  m_oldloadMessage = other.m_oldloadMessage;
-  m_oldmagicEvasion = other.m_oldmagicEvasion;
-  m_oldmagicReflection = other.m_oldmagicReflection;
-  m_oldmeVolume = other.m_oldmeVolume;
-  m_oldobtainExp = other.m_oldobtainExp;
-  m_oldobtainGold = other.m_oldobtainGold;
-  m_oldobtainItem = other.m_oldobtainItem;
-  m_oldobtainSkill = other.m_oldobtainSkill;
-  m_oldpartyName = other.m_oldpartyName;
-  m_oldpossession = other.m_oldpossession;
-  m_oldpreemptive = other.m_oldpreemptive;
-  m_oldsaveMessage = other.m_oldsaveMessage;
-  m_oldseVolume = other.m_oldseVolume;
-  m_oldsubstitute = other.m_oldsubstitute;
-  m_oldsurprise = other.m_oldsurprise;
-  m_olduseItem = other.m_olduseItem;
-  m_oldvictory = other.m_oldvictory;
-  return *this;
-}
-Messages::Messages(Messages&& other) noexcept
-: IModifiable(std::move(other))
-, m_actionFailure(std::move(other.m_actionFailure))
-, m_actorDamage(std::move(other.m_actorDamage))
-, m_actorDrain(std::move(other.m_actorDrain))
-, m_actorGain(std::move(other.m_actorGain))
-, m_actorLoss(std::move(other.m_actorLoss))
-, m_actorNoDamage(std::move(other.m_actorNoDamage))
-, m_actorNoHit(std::move(other.m_actorNoHit))
-, m_actorRecovery(std::move(other.m_actorRecovery))
-, m_alwaysDash(std::move(other.m_alwaysDash))
-, m_bgmVolume(std::move(other.m_bgmVolume))
-, m_bgsVolume(std::move(other.m_bgsVolume))
-, m_buffAdd(std::move(other.m_buffAdd))
-, m_buffRemove(std::move(other.m_buffRemove))
-, m_commandRemember(std::move(other.m_commandRemember))
-, m_counterAttack(std::move(other.m_counterAttack))
-, m_criticalToActor(std::move(other.m_criticalToActor))
-, m_criticalToEnemy(std::move(other.m_criticalToEnemy))
-, m_debuffAdd(std::move(other.m_debuffAdd))
-, m_defeat(std::move(other.m_defeat))
-, m_emerge(std::move(other.m_emerge))
-, m_enemyDamage(std::move(other.m_enemyDamage))
-, m_enemyDrain(std::move(other.m_enemyDrain))
-, m_enemyGain(std::move(other.m_enemyGain))
-, m_enemyLoss(std::move(other.m_enemyLoss))
-, m_enemyNoDamage(std::move(other.m_enemyNoDamage))
-, m_enemyNoHit(std::move(other.m_enemyNoHit))
-, m_enemyRecovery(std::move(other.m_enemyRecovery))
-, m_escapeFailure(std::move(other.m_escapeFailure))
-, m_escapeStart(std::move(other.m_escapeStart))
-, m_evasion(std::move(other.m_evasion))
-, m_expNext(std::move(other.m_expNext))
-, m_expTotal(std::move(other.m_expTotal))
-, m_file(std::move(other.m_file))
-, m_levelUp(std::move(other.m_levelUp))
-, m_loadMessage(std::move(other.m_loadMessage))
-, m_magicEvasion(std::move(other.m_magicEvasion))
-, m_magicReflection(std::move(other.m_magicReflection))
-, m_meVolume(std::move(other.m_meVolume))
-, m_obtainExp(std::move(other.m_obtainExp))
-, m_obtainGold(std::move(other.m_obtainGold))
-, m_obtainItem(std::move(other.m_obtainItem))
-, m_obtainSkill(std::move(other.m_obtainSkill))
-, m_partyName(std::move(other.m_partyName))
-, m_possession(std::move(other.m_possession))
-, m_preemptive(std::move(other.m_preemptive))
-, m_saveMessage(std::move(other.m_saveMessage))
-, m_seVolume(std::move(other.m_seVolume))
-, m_substitute(std::move(other.m_substitute))
-, m_surprise(std::move(other.m_surprise))
-, m_useItem(std::move(other.m_useItem))
-, m_victory(std::move(other.m_victory))
-, m_oldactionFailure(std::move(other.m_actionFailure))
-, m_oldactorDamage(std::move(other.m_actorDamage))
-, m_oldactorDrain(std::move(other.m_actorDrain))
-, m_oldactorGain(std::move(other.m_actorGain))
-, m_oldactorLoss(std::move(other.m_actorLoss))
-, m_oldactorNoDamage(std::move(other.m_actorNoDamage))
-, m_oldactorNoHit(std::move(other.m_actorNoHit))
-, m_oldactorRecovery(std::move(other.m_actorRecovery))
-, m_oldalwaysDash(std::move(other.m_alwaysDash))
-, m_oldbgmVolume(std::move(other.m_bgmVolume))
-, m_oldbgsVolume(std::move(other.m_bgsVolume))
-, m_oldbuffAdd(std::move(other.m_buffAdd))
-, m_oldbuffRemove(std::move(other.m_buffRemove))
-, m_oldcommandRemember(std::move(other.m_commandRemember))
-, m_oldcounterAttack(std::move(other.m_counterAttack))
-, m_oldcriticalToActor(std::move(other.m_criticalToActor))
-, m_oldcriticalToEnemy(std::move(other.m_criticalToEnemy))
-, m_olddebuffAdd(std::move(other.m_debuffAdd))
-, m_olddefeat(std::move(other.m_defeat))
-, m_oldemerge(std::move(other.m_emerge))
-, m_oldenemyDamage(std::move(other.m_enemyDamage))
-, m_oldenemyDrain(std::move(other.m_enemyDrain))
-, m_oldenemyGain(std::move(other.m_enemyGain))
-, m_oldenemyLoss(std::move(other.m_enemyLoss))
-, m_oldenemyNoDamage(std::move(other.m_enemyNoDamage))
-, m_oldenemyNoHit(std::move(other.m_enemyNoHit))
-, m_oldenemyRecovery(std::move(other.m_enemyRecovery))
-, m_oldescapeFailure(std::move(other.m_escapeFailure))
-, m_oldescapeStart(std::move(other.m_escapeStart))
-, m_oldevasion(std::move(other.m_evasion))
-, m_oldexpNext(std::move(other.m_expNext))
-, m_oldexpTotal(std::move(other.m_expTotal))
-, m_oldfile(std::move(other.m_file))
-, m_oldlevelUp(std::move(other.m_levelUp))
-, m_oldloadMessage(std::move(other.m_loadMessage))
-, m_oldmagicEvasion(std::move(other.m_magicEvasion))
-, m_oldmagicReflection(std::move(other.m_magicReflection))
-, m_oldmeVolume(std::move(other.m_meVolume))
-, m_oldobtainExp(std::move(other.m_obtainExp))
-, m_oldobtainGold(std::move(other.m_obtainGold))
-, m_oldobtainItem(std::move(other.m_obtainItem))
-, m_oldobtainSkill(std::move(other.m_obtainSkill))
-, m_oldpartyName(std::move(other.m_partyName))
-, m_oldpossession(std::move(other.m_possession))
-, m_oldpreemptive(std::move(other.m_preemptive))
-, m_oldsaveMessage(std::move(other.m_saveMessage))
-, m_oldseVolume(std::move(other.m_seVolume))
-, m_oldsubstitute(std::move(other.m_substitute))
-, m_oldsurprise(std::move(other.m_surprise))
-, m_olduseItem(std::move(other.m_useItem))
-, m_oldvictory(std::move(other.m_victory)) {}
-
-Messages& Messages::operator=(Messages&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_actionFailure = std::move(other.m_actionFailure);
-  m_actorDamage = std::move(other.m_actorDamage);
-  m_actorDrain = std::move(other.m_actorDrain);
-  m_actorGain = std::move(other.m_actorGain);
-  m_actorLoss = std::move(other.m_actorLoss);
-  m_actorNoDamage = std::move(other.m_actorNoDamage);
-  m_actorNoHit = std::move(other.m_actorNoHit);
-  m_actorRecovery = std::move(other.m_actorRecovery);
-  m_alwaysDash = std::move(other.m_alwaysDash);
-  m_bgmVolume = std::move(other.m_bgmVolume);
-  m_bgsVolume = std::move(other.m_bgsVolume);
-  m_buffAdd = std::move(other.m_buffAdd);
-  m_buffRemove = std::move(other.m_buffRemove);
-  m_commandRemember = std::move(other.m_commandRemember);
-  m_counterAttack = std::move(other.m_counterAttack);
-  m_criticalToActor = std::move(other.m_criticalToActor);
-  m_criticalToEnemy = std::move(other.m_criticalToEnemy);
-  m_debuffAdd = std::move(other.m_debuffAdd);
-  m_defeat = std::move(other.m_defeat);
-  m_emerge = std::move(other.m_emerge);
-  m_enemyDamage = std::move(other.m_enemyDamage);
-  m_enemyDrain = std::move(other.m_enemyDrain);
-  m_enemyGain = std::move(other.m_enemyGain);
-  m_enemyLoss = std::move(other.m_enemyLoss);
-  m_enemyNoDamage = std::move(other.m_enemyNoDamage);
-  m_enemyNoHit = std::move(other.m_enemyNoHit);
-  m_enemyRecovery = std::move(other.m_enemyRecovery);
-  m_escapeFailure = std::move(other.m_escapeFailure);
-  m_escapeStart = std::move(other.m_escapeStart);
-  m_evasion = std::move(other.m_evasion);
-  m_expNext = std::move(other.m_expNext);
-  m_expTotal = std::move(other.m_expTotal);
-  m_file = std::move(other.m_file);
-  m_levelUp = std::move(other.m_levelUp);
-  m_loadMessage = std::move(other.m_loadMessage);
-  m_magicEvasion = std::move(other.m_magicEvasion);
-  m_magicReflection = std::move(other.m_magicReflection);
-  m_meVolume = std::move(other.m_meVolume);
-  m_obtainExp = std::move(other.m_obtainExp);
-  m_obtainGold = std::move(other.m_obtainGold);
-  m_obtainItem = std::move(other.m_obtainItem);
-  m_obtainSkill = std::move(other.m_obtainSkill);
-  m_partyName = std::move(other.m_partyName);
-  m_possession = std::move(other.m_possession);
-  m_preemptive = std::move(other.m_preemptive);
-  m_saveMessage = std::move(other.m_saveMessage);
-  m_seVolume = std::move(other.m_seVolume);
-  m_substitute = std::move(other.m_substitute);
-  m_surprise = std::move(other.m_surprise);
-  m_useItem = std::move(other.m_useItem);
-  m_victory = std::move(other.m_victory);
-  m_oldactionFailure = std::move(other.m_oldactionFailure);
-  m_oldactorDamage = std::move(other.m_oldactorDamage);
-  m_oldactorDrain = std::move(other.m_oldactorDrain);
-  m_oldactorGain = std::move(other.m_oldactorGain);
-  m_oldactorLoss = std::move(other.m_oldactorLoss);
-  m_oldactorNoDamage = std::move(other.m_oldactorNoDamage);
-  m_oldactorNoHit = std::move(other.m_oldactorNoHit);
-  m_oldactorRecovery = std::move(other.m_oldactorRecovery);
-  m_oldalwaysDash = std::move(other.m_oldalwaysDash);
-  m_oldbgmVolume = std::move(other.m_oldbgmVolume);
-  m_oldbgsVolume = std::move(other.m_oldbgsVolume);
-  m_oldbuffAdd = std::move(other.m_oldbuffAdd);
-  m_oldbuffRemove = std::move(other.m_oldbuffRemove);
-  m_oldcommandRemember = std::move(other.m_oldcommandRemember);
-  m_oldcounterAttack = std::move(other.m_oldcounterAttack);
-  m_oldcriticalToActor = std::move(other.m_oldcriticalToActor);
-  m_oldcriticalToEnemy = std::move(other.m_oldcriticalToEnemy);
-  m_olddebuffAdd = std::move(other.m_olddebuffAdd);
-  m_olddefeat = std::move(other.m_olddefeat);
-  m_oldemerge = std::move(other.m_oldemerge);
-  m_oldenemyDamage = std::move(other.m_oldenemyDamage);
-  m_oldenemyDrain = std::move(other.m_oldenemyDrain);
-  m_oldenemyGain = std::move(other.m_oldenemyGain);
-  m_oldenemyLoss = std::move(other.m_oldenemyLoss);
-  m_oldenemyNoDamage = std::move(other.m_oldenemyNoDamage);
-  m_oldenemyNoHit = std::move(other.m_oldenemyNoHit);
-  m_oldenemyRecovery = std::move(other.m_oldenemyRecovery);
-  m_oldescapeFailure = std::move(other.m_oldescapeFailure);
-  m_oldescapeStart = std::move(other.m_oldescapeStart);
-  m_oldevasion = std::move(other.m_oldevasion);
-  m_oldexpNext = std::move(other.m_oldexpNext);
-  m_oldexpTotal = std::move(other.m_oldexpTotal);
-  m_oldfile = std::move(other.m_oldfile);
-  m_oldlevelUp = std::move(other.m_oldlevelUp);
-  m_oldloadMessage = std::move(other.m_oldloadMessage);
-  m_oldmagicEvasion = std::move(other.m_oldmagicEvasion);
-  m_oldmagicReflection = std::move(other.m_oldmagicReflection);
-  m_oldmeVolume = std::move(other.m_oldmeVolume);
-  m_oldobtainExp = std::move(other.m_oldobtainExp);
-  m_oldobtainGold = std::move(other.m_oldobtainGold);
-  m_oldobtainItem = std::move(other.m_oldobtainItem);
-  m_oldobtainSkill = std::move(other.m_oldobtainSkill);
-  m_oldpartyName = std::move(other.m_oldpartyName);
-  m_oldpossession = std::move(other.m_oldpossession);
-  m_oldpreemptive = std::move(other.m_oldpreemptive);
-  m_oldsaveMessage = std::move(other.m_oldsaveMessage);
-  m_oldseVolume = std::move(other.m_oldseVolume);
-  m_oldsubstitute = std::move(other.m_oldsubstitute);
-  m_oldsurprise = std::move(other.m_oldsurprise);
-  m_olduseItem = std::move(other.m_olduseItem);
-  m_oldvictory = std::move(other.m_oldvictory);
-  return *this;
-}
-
 const std::string& Messages::actionFailure() { return m_actionFailure; }
 void Messages::setActionFailure(const std::string& value) {
   if (m_actionFailure == value) {
@@ -1033,62 +611,7 @@ void Messages::setVictory(const std::string& value) {
   setModified();
 }
 
-void Messages::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_SET_OLD_VALUE(actionFailure);
-  MODIFIABLE_SET_OLD_VALUE(actorDamage);
-  MODIFIABLE_SET_OLD_VALUE(actorDrain);
-  MODIFIABLE_SET_OLD_VALUE(actorGain);
-  MODIFIABLE_SET_OLD_VALUE(actorLoss);
-  MODIFIABLE_SET_OLD_VALUE(actorNoDamage);
-  MODIFIABLE_SET_OLD_VALUE(actorNoHit);
-  MODIFIABLE_SET_OLD_VALUE(actorRecovery);
-  MODIFIABLE_SET_OLD_VALUE(alwaysDash);
-  MODIFIABLE_SET_OLD_VALUE(bgmVolume);
-  MODIFIABLE_SET_OLD_VALUE(bgsVolume);
-  MODIFIABLE_SET_OLD_VALUE(buffAdd);
-  MODIFIABLE_SET_OLD_VALUE(buffRemove);
-  MODIFIABLE_SET_OLD_VALUE(commandRemember);
-  MODIFIABLE_SET_OLD_VALUE(counterAttack);
-  MODIFIABLE_SET_OLD_VALUE(criticalToActor);
-  MODIFIABLE_SET_OLD_VALUE(criticalToEnemy);
-  MODIFIABLE_SET_OLD_VALUE(debuffAdd);
-  MODIFIABLE_SET_OLD_VALUE(defeat);
-  MODIFIABLE_SET_OLD_VALUE(emerge);
-  MODIFIABLE_SET_OLD_VALUE(enemyDamage);
-  MODIFIABLE_SET_OLD_VALUE(enemyDrain);
-  MODIFIABLE_SET_OLD_VALUE(enemyGain);
-  MODIFIABLE_SET_OLD_VALUE(enemyLoss);
-  MODIFIABLE_SET_OLD_VALUE(enemyNoDamage);
-  MODIFIABLE_SET_OLD_VALUE(enemyNoHit);
-  MODIFIABLE_SET_OLD_VALUE(enemyRecovery);
-  MODIFIABLE_SET_OLD_VALUE(escapeFailure);
-  MODIFIABLE_SET_OLD_VALUE(escapeStart);
-  MODIFIABLE_SET_OLD_VALUE(evasion);
-  MODIFIABLE_SET_OLD_VALUE(expNext);
-  MODIFIABLE_SET_OLD_VALUE(expTotal);
-  MODIFIABLE_SET_OLD_VALUE(file);
-  MODIFIABLE_SET_OLD_VALUE(levelUp);
-  MODIFIABLE_SET_OLD_VALUE(loadMessage);
-  MODIFIABLE_SET_OLD_VALUE(magicEvasion);
-  MODIFIABLE_SET_OLD_VALUE(magicReflection);
-  MODIFIABLE_SET_OLD_VALUE(meVolume);
-  MODIFIABLE_SET_OLD_VALUE(obtainExp);
-  MODIFIABLE_SET_OLD_VALUE(obtainGold);
-  MODIFIABLE_SET_OLD_VALUE(obtainItem);
-  MODIFIABLE_SET_OLD_VALUE(obtainSkill);
-  MODIFIABLE_SET_OLD_VALUE(partyName);
-  MODIFIABLE_SET_OLD_VALUE(possession);
-  MODIFIABLE_SET_OLD_VALUE(preemptive);
-  MODIFIABLE_SET_OLD_VALUE(saveMessage);
-  MODIFIABLE_SET_OLD_VALUE(seVolume);
-  MODIFIABLE_SET_OLD_VALUE(substitute);
-  MODIFIABLE_SET_OLD_VALUE(surprise);
-  MODIFIABLE_SET_OLD_VALUE(useItem);
-  MODIFIABLE_SET_OLD_VALUE(victory);
-}
-void Messages::acceptChanges() {
-  IModifiable::acceptChanges();
+void Messages::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(actionFailure);
   MODIFIABLE_ACCEPT_VALUE(actorDamage);
   MODIFIABLE_ACCEPT_VALUE(actorDrain);
@@ -1141,26 +664,59 @@ void Messages::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(useItem);
   MODIFIABLE_ACCEPT_VALUE(victory);
 }
-nlohmann::ordered_json Messages::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(actionFailure),   MODIFIABLE_SERIALIZE_VALUE(actorDamage),     MODIFIABLE_SERIALIZE_VALUE(actorDrain),
-      MODIFIABLE_SERIALIZE_VALUE(actorGain),       MODIFIABLE_SERIALIZE_VALUE(actorLoss),       MODIFIABLE_SERIALIZE_VALUE(actorNoDamage),
-      MODIFIABLE_SERIALIZE_VALUE(actorNoHit),      MODIFIABLE_SERIALIZE_VALUE(actorRecovery),   MODIFIABLE_SERIALIZE_VALUE(alwaysDash),
-      MODIFIABLE_SERIALIZE_VALUE(bgmVolume),       MODIFIABLE_SERIALIZE_VALUE(bgsVolume),       MODIFIABLE_SERIALIZE_VALUE(buffAdd),
-      MODIFIABLE_SERIALIZE_VALUE(buffRemove),      MODIFIABLE_SERIALIZE_VALUE(commandRemember), MODIFIABLE_SERIALIZE_VALUE(counterAttack),
-      MODIFIABLE_SERIALIZE_VALUE(criticalToActor), MODIFIABLE_SERIALIZE_VALUE(criticalToEnemy), MODIFIABLE_SERIALIZE_VALUE(debuffAdd),
-      MODIFIABLE_SERIALIZE_VALUE(defeat),          MODIFIABLE_SERIALIZE_VALUE(emerge),          MODIFIABLE_SERIALIZE_VALUE(enemyDamage),
-      MODIFIABLE_SERIALIZE_VALUE(enemyDrain),      MODIFIABLE_SERIALIZE_VALUE(enemyGain),       MODIFIABLE_SERIALIZE_VALUE(enemyLoss),
-      MODIFIABLE_SERIALIZE_VALUE(enemyNoDamage),   MODIFIABLE_SERIALIZE_VALUE(enemyNoHit),      MODIFIABLE_SERIALIZE_VALUE(enemyRecovery),
-      MODIFIABLE_SERIALIZE_VALUE(escapeFailure),   MODIFIABLE_SERIALIZE_VALUE(escapeStart),     MODIFIABLE_SERIALIZE_VALUE(evasion),
-      MODIFIABLE_SERIALIZE_VALUE(expNext),         MODIFIABLE_SERIALIZE_VALUE(expTotal),        MODIFIABLE_SERIALIZE_VALUE(file),
-      MODIFIABLE_SERIALIZE_VALUE(levelUp),         MODIFIABLE_SERIALIZE_VALUE(loadMessage),     MODIFIABLE_SERIALIZE_VALUE(magicEvasion),
-      MODIFIABLE_SERIALIZE_VALUE(magicReflection), MODIFIABLE_SERIALIZE_VALUE(meVolume),        MODIFIABLE_SERIALIZE_VALUE(obtainExp),
-      MODIFIABLE_SERIALIZE_VALUE(obtainGold),      MODIFIABLE_SERIALIZE_VALUE(obtainItem),      MODIFIABLE_SERIALIZE_VALUE(obtainSkill),
-      MODIFIABLE_SERIALIZE_VALUE(partyName),       MODIFIABLE_SERIALIZE_VALUE(possession),      MODIFIABLE_SERIALIZE_VALUE(preemptive),
-      MODIFIABLE_SERIALIZE_VALUE(saveMessage),     MODIFIABLE_SERIALIZE_VALUE(seVolume),        MODIFIABLE_SERIALIZE_VALUE(substitute),
-      MODIFIABLE_SERIALIZE_VALUE(surprise),        MODIFIABLE_SERIALIZE_VALUE(useItem),         MODIFIABLE_SERIALIZE_VALUE(victory),
-  };
+
+void Messages::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actionFailure);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorDrain);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorGain);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorLoss);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorNoDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorNoHit);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorRecovery);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(alwaysDash);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgmVolume);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgsVolume);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(buffAdd);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(buffRemove);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commandRemember);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(counterAttack);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(criticalToActor);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(criticalToEnemy);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(debuffAdd);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(defeat);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(emerge);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyDrain);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyGain);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyLoss);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyNoDamage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyNoHit);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(enemyRecovery);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(escapeFailure);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(escapeStart);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(evasion);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expNext);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expTotal);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(file);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(levelUp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(loadMessage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(magicEvasion);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(magicReflection);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(meVolume);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainExp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainGold);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainItem);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(obtainSkill);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(partyName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(possession);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(preemptive);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(saveMessage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(seVolume);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(substitute);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(surprise);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(useItem);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(victory);
 }
 
 rpgmutils::signal<void(Messages*, const std::string&)>& Messages::actionFailureModified() {

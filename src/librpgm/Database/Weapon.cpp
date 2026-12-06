@@ -1,114 +1,6 @@
 ﻿
 #include "Database/Weapon.hpp"
 
-Weapon::Weapon(const Weapon& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_animationId(other.m_animationId)
-, m_description(other.m_description)
-, m_etypeId(other.m_etypeId)
-, m_traits(other.m_traits)
-, m_iconIndex(other.m_iconIndex)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_params(other.m_params)
-, m_price(other.m_price)
-, m_wtypeId(other.m_wtypeId)
-, m_oldid(other.m_oldid)
-, m_oldanimationId(other.m_oldanimationId)
-, m_olddescription(other.m_olddescription)
-, m_oldetypeId(other.m_oldetypeId)
-, m_oldtraits(other.m_oldtraits)
-, m_oldiconIndex(other.m_oldiconIndex)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldparams(other.m_oldparams)
-, m_oldprice(other.m_oldprice)
-, m_oldwtypeId(other.m_oldwtypeId)
-, m_isValid(other.m_isValid) {}
-
-Weapon& Weapon::operator=(const Weapon& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_animationId = other.m_animationId;
-  m_description = other.m_description;
-  m_etypeId = other.m_etypeId;
-  m_traits = other.m_traits;
-  m_iconIndex = other.m_iconIndex;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_params = other.m_params;
-  m_price = other.m_price;
-  m_wtypeId = other.m_wtypeId;
-  m_oldid = other.m_oldid;
-  m_oldanimationId = other.m_oldanimationId;
-  m_olddescription = other.m_olddescription;
-  m_oldetypeId = other.m_oldetypeId;
-  m_oldtraits = other.m_oldtraits;
-  m_oldiconIndex = other.m_oldiconIndex;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldparams = other.m_oldparams;
-  m_oldprice = other.m_oldprice;
-  m_oldwtypeId = other.m_oldwtypeId;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Weapon::Weapon(Weapon&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_animationId(other.m_animationId)
-, m_description(std::move(other.m_description))
-, m_etypeId(other.m_etypeId)
-, m_traits(std::move(other.m_traits))
-, m_iconIndex(other.m_iconIndex)
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_params(std::move(other.m_params))
-, m_price(other.m_price)
-, m_wtypeId(other.m_wtypeId)
-, m_oldid(other.m_oldid)
-, m_oldanimationId(other.m_oldanimationId)
-, m_olddescription(std::move(other.m_olddescription))
-, m_oldetypeId(other.m_oldetypeId)
-, m_oldtraits(std::move(other.m_oldtraits))
-, m_oldiconIndex(other.m_oldiconIndex)
-, m_oldname(std::move(other.m_oldname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldparams(std::move(other.m_oldparams))
-, m_oldprice(other.m_oldprice)
-, m_oldwtypeId(other.m_oldwtypeId)
-, m_isValid(other.m_isValid) {}
-
-Weapon& Weapon::operator=(Weapon&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_animationId = other.m_animationId;
-  m_description = std::move(other.m_description);
-  m_etypeId = other.m_etypeId;
-  m_traits = std::move(other.m_traits);
-  m_iconIndex = other.m_iconIndex;
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_params = std::move(other.m_params);
-  m_price = other.m_price;
-  m_wtypeId = other.m_wtypeId;
-  m_oldid = other.m_oldid;
-  m_oldanimationId = other.m_oldanimationId;
-  m_olddescription = std::move(other.m_olddescription);
-  m_oldetypeId = other.m_oldetypeId;
-  m_oldtraits = std::move(other.m_oldtraits);
-  m_oldiconIndex = other.m_oldiconIndex;
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldparams = std::move(other.m_oldparams);
-  m_oldprice = other.m_oldprice;
-  m_oldwtypeId = other.m_oldwtypeId;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
 [[nodiscard]] int Weapon::id() const { return m_id; }
 void Weapon::setId(const int id) {
   if (m_id == id) {
@@ -268,23 +160,9 @@ void Weapon::setWtypeId(const int wtypeId) {
   setModified();
 }
 
-void Weapon::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animationId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(etypeId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(price);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(wtypeId);
-  std::ranges::for_each(m_traits, [](Trait& trait) { trait.restoreOriginal(); });
-}
-void Weapon::acceptChanges() {
-  IModifiable::acceptChanges();
+void Weapon::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+
+void Weapon::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(animationId);
   MODIFIABLE_ACCEPT_VALUE(description);
@@ -296,14 +174,20 @@ void Weapon::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(params);
   MODIFIABLE_ACCEPT_VALUE(price);
   MODIFIABLE_ACCEPT_VALUE(wtypeId);
-  std::ranges::for_each(m_traits, [](Trait& trait) { trait.acceptChanges(); });
 }
-nlohmann::ordered_json Weapon::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),     MODIFIABLE_SERIALIZE_VALUE(animationId), MODIFIABLE_SERIALIZE_VALUE(description), MODIFIABLE_SERIALIZE_VALUE(etypeId),
-      MODIFIABLE_SERIALIZE_VALUE(traits), MODIFIABLE_SERIALIZE_VALUE(iconIndex),   MODIFIABLE_SERIALIZE_VALUE(name),        MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(params), MODIFIABLE_SERIALIZE_VALUE(price),       MODIFIABLE_SERIALIZE_VALUE(wtypeId),
-  };
+
+void Weapon::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animationId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(etypeId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(price);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(wtypeId);
 }
 
 rpgmutils::signal<void(Weapon*, int)>& Weapon::idModified() {

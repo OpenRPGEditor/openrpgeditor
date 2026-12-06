@@ -14,10 +14,6 @@ class Skill final : public IModifiable {
 
 public:
   Skill() = default;
-  Skill(const Skill& other);
-  Skill& operator=(const Skill& other);
-  Skill(Skill&& other) noexcept;
-  Skill& operator=(Skill&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);
@@ -88,12 +84,6 @@ public:
   [[nodiscard]] bool isValid() const;
   void setValid(bool isValid);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override { return IModifiable::isModified() | m_damage.isModified(); }
-
   rpgmutils::signal<void(Skill*, int)>& idModified();
   rpgmutils::signal<void(Skill*, int)>& animationIdModified();
   rpgmutils::signal<void(Skill*, const Damage&)>& damageModified();
@@ -116,6 +106,11 @@ public:
   rpgmutils::signal<void(Skill*, int)>& successRateModified();
   rpgmutils::signal<void(Skill*, int)>& tpCostModified();
   rpgmutils::signal<void(Skill*, int)>& tpGainModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

@@ -1,4 +1,7 @@
 #pragma once
+#include "Database/EditStamp.hpp"
+
+#include <cstdint>
 #include <iostream>
 #include <utility>
 #include <vector>
@@ -21,7 +24,14 @@ public:
   : m_data(first, last) {}
 
   bool is_dirty() const { return m_modified; }
-  void clear_dirty() { m_modified = false; }
+  /**
+   * Clears the changed state, unless the vector changed after @p savedAt.
+   */
+  void clear_dirty(const std::uint64_t savedAt = EditStamp::current()) {
+    if (m_lastChange <= savedAt) {
+      m_modified = false;
+    }
+  }
 
   template <typename... Args>
   reference emplace_back(Args&&... args) {
@@ -130,6 +140,10 @@ public:
 private:
   std::vector<T> m_data;
   bool m_modified = false;
+  std::uint64_t m_lastChange = 0;
 
-  void mark_dirty() { m_modified = true; }
+  void mark_dirty() {
+    m_modified = true;
+    m_lastChange = EditStamp::next();
+  }
 };

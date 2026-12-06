@@ -11,10 +11,6 @@ class CommonEvent final : public IModifiable {
 
 public:
   CommonEvent() = default;
-  CommonEvent(const CommonEvent& other);
-  CommonEvent& operator=(const CommonEvent& other);
-  CommonEvent(CommonEvent&& other) noexcept;
-  CommonEvent& operator=(CommonEvent&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);
@@ -40,12 +36,6 @@ public:
     return false;
   }
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_commands, [](const std::shared_ptr<IEventCommand>& command) { return command->isModified(); });
-  }
   rpgmutils::signal<void(CommonEvent*, int)>& idModified();
   rpgmutils::signal<void(CommonEvent*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& commandsModified();
   rpgmutils::signal<void(CommonEvent*, const std::string&)>& nameModified();
@@ -53,6 +43,13 @@ public:
   rpgmutils::signal<void(CommonEvent*, CommonEventTriggerType)>& triggerModified();
 
   CommonEvent clone() const { return CommonEvent(*this, 1); }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
+  [[nodiscard]] bool hasUntrackedChanges() const override;
+  void clearUntrackedChanges(std::uint64_t savedAt) override;
 
 private:
   CommonEvent(const CommonEvent& other, int)

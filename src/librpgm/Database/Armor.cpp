@@ -1,104 +1,5 @@
 ﻿#include "Database/Armor.hpp"
 
-Armor::Armor(const Armor& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_atypeId(other.m_atypeId)
-, m_description(other.m_description)
-, m_etypeId(other.m_etypeId)
-, m_traits(other.m_traits)
-, m_iconIndex(other.m_iconIndex)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_params(other.m_params)
-, m_price(other.m_price)
-, m_oldid(other.m_oldid)
-, m_oldatypeId(other.m_oldatypeId)
-, m_olddescription(other.m_olddescription)
-, m_oldetypeId(other.m_oldetypeId)
-, m_oldtraits(other.m_oldtraits)
-, m_oldiconIndex(other.m_oldiconIndex)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldparams(other.m_oldparams)
-, m_oldprice(other.m_oldprice)
-, m_isValid(other.m_isValid) {}
-
-Armor& Armor::operator=(const Armor& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_atypeId = other.m_atypeId;
-  m_description = other.m_description;
-  m_etypeId = other.m_etypeId;
-  m_traits = other.m_traits;
-  m_iconIndex = other.m_iconIndex;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_params = other.m_params;
-  m_price = other.m_price;
-  m_oldid = other.m_oldid;
-  m_oldatypeId = other.m_oldatypeId;
-  m_olddescription = other.m_olddescription;
-  m_oldetypeId = other.m_oldetypeId;
-  m_oldtraits = other.m_oldtraits;
-  m_oldiconIndex = other.m_oldiconIndex;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldparams = other.m_oldparams;
-  m_oldprice = other.m_oldprice;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-Armor::Armor(Armor&& other) noexcept
-: IModifiable(other)
-, m_id(other.m_id)
-, m_atypeId(other.m_atypeId)
-, m_description(other.m_description)
-, m_etypeId(other.m_etypeId)
-, m_traits(other.m_traits)
-, m_iconIndex(other.m_iconIndex)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_params(other.m_params)
-, m_price(other.m_price)
-, m_oldid(other.m_oldid)
-, m_oldatypeId(other.m_oldatypeId)
-, m_olddescription(other.m_olddescription)
-, m_oldetypeId(other.m_oldetypeId)
-, m_oldtraits(other.m_oldtraits)
-, m_oldiconIndex(other.m_oldiconIndex)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldparams(other.m_oldparams)
-, m_oldprice(other.m_oldprice)
-, m_isValid(other.m_isValid) {}
-
-Armor& Armor::operator=(Armor&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_atypeId = other.m_atypeId;
-  m_description = other.m_description;
-  m_etypeId = other.m_etypeId;
-  m_traits = other.m_traits;
-  m_iconIndex = other.m_iconIndex;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_params = other.m_params;
-  m_price = other.m_price;
-  m_oldid = other.m_oldid;
-  m_oldatypeId = other.m_oldatypeId;
-  m_olddescription = other.m_olddescription;
-  m_oldetypeId = other.m_oldetypeId;
-  m_oldtraits = other.m_oldtraits;
-  m_oldiconIndex = other.m_oldiconIndex;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldparams = other.m_oldparams;
-  m_oldprice = other.m_oldprice;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
 [[nodiscard]] int Armor::id() const { return m_id; }
 void Armor::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
@@ -236,8 +137,22 @@ void Armor::setPrice(const int price) {
 [[nodiscard]] bool Armor::isValid() const { return m_isValid; }
 void Armor::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Armor::restoreOriginal() {
-  IModifiable::restoreOriginal();
+void Armor::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+
+void Armor::acceptValues() {
+  MODIFIABLE_ACCEPT_VALUE(id);
+  MODIFIABLE_ACCEPT_VALUE(atypeId);
+  MODIFIABLE_ACCEPT_VALUE(description);
+  MODIFIABLE_ACCEPT_VALUE(etypeId);
+  MODIFIABLE_ACCEPT_VALUE(traits);
+  MODIFIABLE_ACCEPT_VALUE(iconIndex);
+  MODIFIABLE_ACCEPT_VALUE(name);
+  MODIFIABLE_ACCEPT_VALUE(note);
+  MODIFIABLE_ACCEPT_VALUE(params);
+  MODIFIABLE_ACCEPT_VALUE(price);
+}
+
+void Armor::restoreValues() {
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(atypeId);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
@@ -248,26 +163,6 @@ void Armor::restoreOriginal() {
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(price);
-}
-
-void Armor::acceptChanges() {
-  IModifiable::acceptChanges();
-  MODIFIABLE_ACCEPT_VALUE(id);
-  MODIFIABLE_ACCEPT_VALUE(atypeId);
-  MODIFIABLE_ACCEPT_VALUE(description);
-  MODIFIABLE_ACCEPT_VALUE(etypeId);
-  MODIFIABLE_ACCEPT_VALUE(iconIndex);
-  MODIFIABLE_ACCEPT_VALUE(name);
-  MODIFIABLE_ACCEPT_VALUE(note);
-  MODIFIABLE_ACCEPT_VALUE(params);
-  MODIFIABLE_ACCEPT_VALUE(price);
-}
-
-nlohmann::ordered_json Armor::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(atypeId), MODIFIABLE_SERIALIZE_VALUE(description), MODIFIABLE_SERIALIZE_VALUE(etypeId), MODIFIABLE_SERIALIZE_VALUE(iconIndex),
-      MODIFIABLE_SERIALIZE_VALUE(name), MODIFIABLE_SERIALIZE_VALUE(note),    MODIFIABLE_SERIALIZE_VALUE(params),      MODIFIABLE_SERIALIZE_VALUE(price),
-  };
 }
 
 // SIGNALS

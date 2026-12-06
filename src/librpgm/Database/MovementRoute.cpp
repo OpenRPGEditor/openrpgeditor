@@ -1,53 +1,6 @@
 #include "MovementRoute.hpp"
 #include "Database/CommandParser.hpp"
 
-MovementRoute::MovementRoute(const MovementRoute& other)
-: IModifiable(other)
-, m_list(other.m_list)
-, m_repeat(other.m_repeat)
-, m_skippable(other.m_skippable)
-, m_wait(other.m_wait)
-, m_oldlist(other.m_oldlist)
-, m_oldrepeat(other.m_oldrepeat)
-, m_oldskippable(other.m_oldskippable)
-, m_oldwait(other.m_oldwait) {}
-
-MovementRoute& MovementRoute::operator=(const MovementRoute& other) {
-  IModifiable::operator=(other);
-  m_list = other.m_list;
-  m_repeat = other.m_repeat;
-  m_skippable = other.m_skippable;
-  m_wait = other.m_wait;
-  m_oldlist = other.m_oldlist;
-  m_oldrepeat = other.m_oldrepeat;
-  m_oldskippable = other.m_oldskippable;
-  m_oldwait = other.m_oldwait;
-  return *this;
-}
-MovementRoute::MovementRoute(MovementRoute&& other) noexcept
-: IModifiable(std::move(other))
-, m_list(std::move(other.m_list))
-, m_repeat(other.m_repeat)
-, m_skippable(other.m_skippable)
-, m_wait(other.m_wait)
-, m_oldlist(std::move(other.m_oldlist))
-, m_oldrepeat(other.m_oldrepeat)
-, m_oldskippable(other.m_oldskippable)
-, m_oldwait(other.m_oldwait) {}
-
-MovementRoute& MovementRoute::operator=(MovementRoute&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_list = std::move(other.m_list);
-  m_repeat = other.m_repeat;
-  m_skippable = other.m_skippable;
-  m_wait = other.m_wait;
-  m_oldlist = std::move(other.m_oldlist);
-  m_oldrepeat = other.m_oldrepeat;
-  m_oldskippable = other.m_oldskippable;
-  m_oldwait = other.m_oldwait;
-  return *this;
-}
-
 TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() { return m_list; }
 const TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() const { return m_list; }
 void MovementRoute::setList(const TrackedVector<std::shared_ptr<IEventCommand>>& list) {
@@ -111,40 +64,29 @@ int MovementRoute::addCommand(const std::shared_ptr<IEventCommand>& command, int
     position = 0;
   auto select = m_list.insert(m_list.begin() + position, command);
   emit_signal(listModified(), this, m_list);
-  setModified(true);
+  setModified();
   return select - m_list.begin() + 1;
 }
 
-void MovementRoute::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skippable);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(wait);
-  for (const auto& e : m_list) {
-    if (e) {
-      e->restoreOriginal();
-    }
-  }
-}
-void MovementRoute::acceptChanges() {
-  IModifiable::acceptChanges();
+void MovementRoute::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_list); }
+
+void MovementRoute::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(list);
+  MODIFIABLE_ACCEPT_VALUE(repeat);
   MODIFIABLE_ACCEPT_VALUE(skippable);
   MODIFIABLE_ACCEPT_VALUE(wait);
-  for (const auto& e : m_list) {
-    if (e) {
-      e->acceptChanges();
-    }
-  }
 }
-nlohmann::ordered_json MovementRoute::serializeOldValues() const {
-  nlohmann::ordered_json json;
-  CommandParser::serialize(json["list"], m_oldlist ? *m_oldlist : m_list, true, true);
-  json["repeat"] = m_repeat;
-  json["skippable"] = m_skippable;
-  json["wait"] = m_wait;
-  return json;
+
+void MovementRoute::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(list);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(repeat);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skippable);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(wait);
 }
+
+bool MovementRoute::hasUntrackedChanges() const { return m_list.is_dirty(); }
+
+void MovementRoute::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(MovementRoute*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& MovementRoute::listModified() {
   if (!m_listModified) {

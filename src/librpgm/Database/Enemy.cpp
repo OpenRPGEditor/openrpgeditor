@@ -1,60 +1,5 @@
 ﻿#include "Enemy.hpp"
 
-Enemy::Action::Action(const Action& other)
-: IModifiable(other)
-, m_conditionParam1(other.m_conditionParam1)
-, m_conditionParam2(other.m_conditionParam2)
-, m_conditionType(other.m_conditionType)
-, m_rating(other.m_rating)
-, m_skillId(other.m_skillId)
-, m_oldconditionParam1(other.m_oldconditionParam1)
-, m_oldconditionParam2(other.m_oldconditionParam2)
-, m_oldconditionType(other.m_oldconditionType)
-, m_oldrating(other.m_oldrating)
-, m_oldskillId(other.m_oldskillId) {}
-
-Enemy::Action& Enemy::Action::operator=(const Action& other) {
-  IModifiable::operator=(other);
-  m_conditionParam1 = other.m_conditionParam1;
-  m_conditionParam2 = other.m_conditionParam2;
-  m_conditionType = other.m_conditionType;
-  m_rating = other.m_rating;
-  m_skillId = other.m_skillId;
-  m_oldconditionParam1 = other.m_oldconditionParam1;
-  m_oldconditionParam2 = other.m_oldconditionParam2;
-  m_oldconditionType = other.m_oldconditionType;
-  m_oldrating = other.m_oldrating;
-  m_oldskillId = other.m_oldskillId;
-  return *this;
-}
-Enemy::Action::Action(Action&& other) noexcept
-: IModifiable(std::move(other))
-, m_conditionParam1(other.m_conditionParam1)
-, m_conditionParam2(other.m_conditionParam2)
-, m_conditionType(other.m_conditionType)
-, m_rating(other.m_rating)
-, m_skillId(other.m_skillId)
-, m_oldconditionParam1(other.m_oldconditionParam1)
-, m_oldconditionParam2(other.m_oldconditionParam2)
-, m_oldconditionType(other.m_oldconditionType)
-, m_oldrating(other.m_oldrating)
-, m_oldskillId(other.m_oldskillId) {}
-
-Enemy::Action& Enemy::Action::operator=(Action&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_conditionParam1 = other.m_conditionParam1;
-  m_conditionParam2 = other.m_conditionParam2;
-  m_conditionType = other.m_conditionType;
-  m_rating = other.m_rating;
-  m_skillId = other.m_skillId;
-  m_oldconditionParam1 = other.m_oldconditionParam1;
-  m_oldconditionParam2 = other.m_oldconditionParam2;
-  m_oldconditionType = other.m_oldconditionType;
-  m_oldrating = other.m_oldrating;
-  m_oldskillId = other.m_oldskillId;
-  return *this;
-}
-
 float Enemy::Action::conditionParam1() const { return m_conditionParam1; }
 void Enemy::Action::setConditionParam1(const float conditionParam1) {
   MODIFIABLE_SET_OLD_VALUE(conditionParam1);
@@ -105,29 +50,20 @@ void Enemy::Action::setSkillId(int skillId) {
   setModified();
 }
 
-void Enemy::Action::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditionParam1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditionParam2);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(rating);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillId);
-}
-
-void Enemy::Action::acceptChanges() {
-  IModifiable::acceptChanges();
+void Enemy::Action::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(conditionParam1);
   MODIFIABLE_ACCEPT_VALUE(conditionParam2);
+  MODIFIABLE_ACCEPT_VALUE(conditionType);
   MODIFIABLE_ACCEPT_VALUE(rating);
   MODIFIABLE_ACCEPT_VALUE(skillId);
 }
 
-nlohmann::ordered_json Enemy::Action::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(conditionParam1),
-      MODIFIABLE_SERIALIZE_VALUE(conditionParam2),
-      MODIFIABLE_SERIALIZE_VALUE(rating),
-      MODIFIABLE_SERIALIZE_VALUE(skillId),
-  };
+void Enemy::Action::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditionParam1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditionParam2);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(conditionType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(rating);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillId);
 }
 
 rpgmutils::signal<void(Enemy::Action*, float)>& Enemy::Action::conditionParam1Modified() {
@@ -165,44 +101,6 @@ rpgmutils::signal<void(Enemy::Action*, int)>& Enemy::Action::skillIdModified() {
   return *m_skillIdModified;
 }
 
-Enemy::DropItem::DropItem(const DropItem& other)
-: IModifiable(other)
-, m_dataId(other.m_dataId)
-, m_denominator(other.m_denominator)
-, m_kind(other.m_kind)
-, m_olddataId(other.m_olddataId)
-, m_olddenominator(other.m_olddenominator)
-, m_oldkind(other.m_oldkind) {}
-Enemy::DropItem& Enemy::DropItem::operator=(const DropItem& other) {
-  IModifiable::operator=(other);
-  m_dataId = other.m_dataId;
-  m_denominator = other.m_denominator;
-  m_kind = other.m_kind;
-  m_olddataId = other.m_olddataId;
-  m_olddenominator = other.m_olddenominator;
-  m_oldkind = other.m_oldkind;
-  return *this;
-}
-Enemy::DropItem::DropItem(DropItem&& other) noexcept
-: IModifiable(std::move(other))
-, m_dataId(other.m_dataId)
-, m_denominator(other.m_denominator)
-, m_kind(other.m_kind)
-, m_olddataId(other.m_olddataId)
-, m_olddenominator(other.m_olddenominator)
-, m_oldkind(other.m_oldkind) {}
-
-Enemy::DropItem& Enemy::DropItem::operator=(DropItem&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_dataId = other.m_dataId;
-  m_denominator = other.m_denominator;
-  m_kind = other.m_kind;
-  m_olddataId = other.m_olddataId;
-  m_olddenominator = other.m_olddenominator;
-  m_oldkind = other.m_oldkind;
-  return *this;
-}
-
 int Enemy::DropItem::dataId() const { return m_dataId; }
 void Enemy::DropItem::setDataId(const int dataId) {
   MODIFIABLE_SET_OLD_VALUE(dataId);
@@ -233,27 +131,18 @@ void Enemy::DropItem::setKind(const int kind) {
   setModified();
 }
 
-void Enemy::DropItem::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(denominator);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(kind);
-}
-
-void Enemy::DropItem::acceptChanges() {
-  IModifiable::acceptChanges();
+void Enemy::DropItem::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(dataId);
   MODIFIABLE_ACCEPT_VALUE(denominator);
   MODIFIABLE_ACCEPT_VALUE(kind);
 }
 
-nlohmann::ordered_json Enemy::DropItem::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(dataId),
-      MODIFIABLE_SERIALIZE_VALUE(denominator),
-      MODIFIABLE_SERIALIZE_VALUE(kind),
-  };
+void Enemy::DropItem::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(denominator);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(kind);
 }
+
 rpgmutils::signal<void(Enemy::DropItem*, int)>& Enemy::DropItem::dataIdModified() {
   if (!m_dataIdModified) {
     m_dataIdModified.emplace();
@@ -271,107 +160,6 @@ rpgmutils::signal<void(Enemy::DropItem*, int)>& Enemy::DropItem::kindModified() 
     m_kindModified.emplace();
   }
   return *m_kindModified;
-}
-
-Enemy::Enemy(const Enemy& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_actions(other.m_actions)
-, m_battlerHue(other.m_battlerHue)
-, m_battlerName(other.m_battlerName)
-, m_dropItems(other.m_dropItems)
-, m_exp(other.m_exp)
-, m_traits(other.m_traits)
-, m_gold(other.m_gold)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_params(other.m_params)
-, m_oldid(other.m_oldid)
-, m_oldactions(other.m_oldactions)
-, m_oldbattlerHue(other.m_oldbattlerHue)
-, m_oldbattlerName(other.m_oldbattlerName)
-, m_oldexp(other.m_oldexp)
-, m_oldtraits(other.m_oldtraits)
-, m_oldgold(other.m_oldgold)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldparams(other.m_oldparams)
-, m_isValid(other.m_isValid) {}
-Enemy& Enemy::operator=(const Enemy& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_actions = other.m_actions;
-  m_battlerHue = other.m_battlerHue;
-  m_battlerName = other.m_battlerName;
-  m_dropItems = other.m_dropItems;
-  m_exp = other.m_exp;
-  m_traits = other.m_traits;
-  m_gold = other.m_gold;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_params = other.m_params;
-  m_oldid = other.m_oldid;
-  m_oldactions = other.m_oldactions;
-  m_oldbattlerHue = other.m_oldbattlerHue;
-  m_oldbattlerName = other.m_oldbattlerName;
-  m_oldexp = other.m_oldexp;
-  m_oldtraits = other.m_oldtraits;
-  m_oldgold = other.m_oldgold;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldparams = other.m_oldparams;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-Enemy::Enemy(Enemy&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_actions(std::move(other.m_actions))
-, m_battlerHue(other.m_battlerHue)
-, m_battlerName(std::move(other.m_battlerName))
-, m_dropItems(std::move(other.m_dropItems))
-, m_exp(other.m_exp)
-, m_traits(std::move(other.m_traits))
-, m_gold(other.m_gold)
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_params(std::move(other.m_params))
-, m_oldid(other.m_oldid)
-, m_oldactions(std::move(other.m_oldactions))
-, m_oldbattlerHue(std::move(other.m_oldbattlerHue))
-, m_oldbattlerName(std::move(other.m_oldbattlerName))
-, m_oldexp(other.m_oldexp)
-, m_oldtraits(std::move(other.m_oldtraits))
-, m_oldgold(other.m_oldgold)
-, m_oldname(std::move(other.m_oldname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldparams(std::move(other.m_oldparams))
-, m_isValid(other.m_isValid) {}
-Enemy& Enemy::operator=(Enemy&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_actions = std::move(other.m_actions);
-  m_battlerHue = other.m_battlerHue;
-  m_battlerName = std::move(other.m_battlerName);
-  m_dropItems = std::move(other.m_dropItems);
-  m_exp = other.m_exp;
-  m_traits = std::move(other.m_traits);
-  m_gold = other.m_gold;
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_params = std::move(other.m_params);
-  m_oldid = other.m_oldid;
-  m_oldactions = std::move(other.m_oldactions);
-  m_oldbattlerHue = other.m_oldbattlerHue;
-  m_oldbattlerName = std::move(other.m_oldbattlerName);
-  m_oldexp = other.m_oldexp;
-  m_oldtraits = std::move(other.m_oldtraits);
-  m_oldgold = other.m_oldgold;
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldparams = std::move(other.m_oldparams);
-  m_isValid = other.m_isValid;
-  return *this;
 }
 
 [[nodiscard]] int Enemy::id() const { return m_id; }
@@ -502,23 +290,9 @@ void Enemy::setParam(const int idx, const int param) {
 bool Enemy::isValid() const { return m_isValid; }
 void Enemy::setIsValid(const bool isValid) { m_isValid = isValid; }
 
-void Enemy::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actions);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerHue);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dropItems);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(exp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(gold);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
-}
+void Enemy::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_actions, m_dropItems, m_traits); }
 
-void Enemy::acceptChanges() {
-  IModifiable::acceptChanges();
+void Enemy::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(actions);
   MODIFIABLE_ACCEPT_VALUE(battlerHue);
@@ -532,27 +306,18 @@ void Enemy::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(params);
 }
 
-nlohmann::ordered_json Enemy::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(actions),
-      MODIFIABLE_SERIALIZE_VALUE(battlerHue),
-      MODIFIABLE_SERIALIZE_VALUE(battlerName),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(dropItems),
-      MODIFIABLE_SERIALIZE_VALUE(exp),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(traits),
-      MODIFIABLE_SERIALIZE_VALUE(gold),
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(params),
-  };
-}
-bool Enemy::isModified() const {
-  bool modified = IModifiable::isModified();
-  modified |= std::ranges::any_of(m_actions, [](const Action& action) { return action.isModified(); });
-  modified |= std::ranges::any_of(m_dropItems, [](const DropItem& dropItem) { return dropItem.isModified(); });
-  modified |= std::ranges::any_of(m_traits, [](const Trait& trait) { return trait.isModified(); });
-  return modified;
+void Enemy::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actions);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerHue);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dropItems);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(exp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(gold);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
 }
 
 rpgmutils::signal<void(Enemy*, int)>& Enemy::idModified() {

@@ -33,10 +33,6 @@ public:
 
   public:
     Encounter() = default;
-    Encounter(const Encounter& other);
-    Encounter& operator=(const Encounter& other);
-    Encounter(Encounter&& other) noexcept;
-    Encounter& operator=(Encounter&& other) noexcept;
 
     int troopId() const;
     void setTroopId(int id);
@@ -53,11 +49,11 @@ public:
     rpgmutils::signal<void(Encounter*, int)>& troopIdModified();
     rpgmutils::signal<void(Encounter*, int)>& weightModified();
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     bool operator==(const Encounter& other) const { return m_regionSet == other.m_regionSet && m_troopId == other.m_troopId && m_weight == other.m_weight; }
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     std::vector<int> m_regionSet{};
@@ -73,10 +69,6 @@ public:
   };
   Map() = default;
   Map(int width, int height);
-  Map(const Map& other);
-  Map& operator=(const Map& other);
-  Map(Map&& other) noexcept;
-  Map& operator=(Map&& other) noexcept;
 
   /* Functions */
   /**
@@ -169,21 +161,6 @@ public:
   const std::vector<std::optional<Event>>& events() const;
   void setEvents(const std::vector<std::optional<Event>>& value);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-  bool isModified() const override {
-    bool isModified = IModifiable::isModified();
-    isModified |= std::ranges::any_of(m_events, [](const std::optional<Event>& value) {
-      /* Ignore the dummy added to the start map to avoid reporting as dirty when we're not */
-      return value && value->id() != 0 && value->isModified();
-    });
-    isModified |= std::ranges::any_of(m_encounterList, [](const Encounter& value) { return value.isModified(); });
-    isModified |= m_bgm.isModified();
-    isModified |= m_bgs.isModified();
-    return isModified;
-  }
-
   rpgmutils::signal<void(Map*, bool)>& autoplayBgmModified();
   rpgmutils::signal<void(Map*, bool)>& autoplayBgsModified();
   rpgmutils::signal<void(Map*, const std::string&)>& battleback1NameModified();
@@ -239,9 +216,12 @@ public:
 
   Map clone() const { return Map(*this, 1); }
 
-  void connectAllEvents();
-
   bool setEventAtId(int id, const Event& event);
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   Map(const Map& other, int i)
@@ -253,6 +233,7 @@ private:
     m_bgm = other.m_bgm;
     m_bgs = other.m_bgs;
     m_disableDashing = other.m_disableDashing;
+    m_displayName = other.m_displayName;
     m_encounterList = other.m_encounterList;
     m_encounterStep = other.m_encounterStep;
     m_note = other.m_note;
@@ -268,6 +249,7 @@ private:
     m_width = other.m_width;
     m_height = other.m_height;
     m_data = other.m_data;
+    m_isValid = other.m_isValid;
     for (const auto& e : other.m_events) {
       if (e) {
         m_events.emplace_back(e->clone());
@@ -351,10 +333,7 @@ private:
   std::optional<rpgmutils::signal<void(Map*, const std::vector<std::optional<int>>&)>> m_dataModified;
   std::optional<rpgmutils::signal<void(Map*, const std::vector<std::optional<Event>>&)>> m_eventsModified;
 
-  bool m_isDirty = false;
   bool m_isValid{false};
-
-  void onEventModified(IModifiable* event);
 };
 
 void to_json(nlohmann::ordered_json& json, const Map& map);

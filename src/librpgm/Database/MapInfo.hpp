@@ -90,8 +90,6 @@ public:
   [[nodiscard]] double scrollY() const { return m_scrollY; }
   void setScrollY(const double scrollY) { m_scrollY = scrollY; }
 
-  nlohmann::ordered_json serializeOldValues() const override { return clone(); }
-
   std::vector<MapInfo*>& children() { return m_children; }
   [[nodiscard]] const std::vector<MapInfo*>& children() const { return m_children; }
 
@@ -105,10 +103,14 @@ public:
 
   MapInfo clone() const { return MapInfo(*this, 1); }
 
-  bool isModified() const override { return IModifiable::isModified() | (m_map ? m_map->isModified() : 0); }
+  /**
+   * Whether the map is loaded and has unsaved changes. The map isn't one of the map info's children, it's saved to
+   * its own file, separately from MapInfos.json.
+   */
+  [[nodiscard]] bool isMapModified() const { return m_map && m_map->isModified(); }
 
   void closeIfNotModified() {
-    if (!isModified()) {
+    if (!isModified() && !isMapModified()) {
       m_map.reset();
     }
   }
@@ -143,7 +145,6 @@ private:
   std::unique_ptr<Map> m_map;
 
   std::optional<rpgmutils::signal<void(MapInfo*, Map*)>> m_mapInfoModified;
-  void onMapModified(IModifiable* map);
 };
 void to_json(nlohmann::ordered_json& json, const MapInfo& mapinfo);
 void from_json(const nlohmann::ordered_json& json, MapInfo& mapinfo);

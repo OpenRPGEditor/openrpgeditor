@@ -19,10 +19,6 @@ public:
 
   public:
     Action() = default;
-    Action(const Action& other);
-    Action& operator=(const Action& other);
-    Action(Action&& other) noexcept;
-    Action& operator=(Action&& other) noexcept;
     float conditionParam1() const;
     void setConditionParam1(float conditionParam1);
 
@@ -38,15 +34,15 @@ public:
     int skillId() const;
     void setSkillId(int skillId);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(Action*, float)>& conditionParam1Modified();
     rpgmutils::signal<void(Action*, float)>& conditionParam2Modified();
     rpgmutils::signal<void(Action*, ActionCondition)>& conditionTypeModified();
     rpgmutils::signal<void(Action*, int)>& ratingModified();
     rpgmutils::signal<void(Action*, int)>& skillIdModified();
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     float m_conditionParam1{};
@@ -74,10 +70,6 @@ public:
 
   public:
     DropItem() = default;
-    DropItem(const DropItem& other);
-    DropItem& operator=(const DropItem& other);
-    DropItem(DropItem&& other) noexcept;
-    DropItem& operator=(DropItem&& other) noexcept;
 
     int dataId() const;
     void setDataId(int dataId);
@@ -88,13 +80,13 @@ public:
     int kind() const;
     void setKind(int kind);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(DropItem*, int)>& dataIdModified();
     rpgmutils::signal<void(DropItem*, int)>& denominatorModified();
     rpgmutils::signal<void(DropItem*, int)>& kindModified();
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_dataId;
@@ -110,10 +102,6 @@ public:
   };
 
   Enemy() = default;
-  Enemy(const Enemy& other);
-  Enemy& operator=(const Enemy& other);
-  Enemy(Enemy&& other) noexcept;
-  Enemy& operator=(Enemy&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);
@@ -155,12 +143,6 @@ public:
   bool isValid() const;
   void setIsValid(bool isValid);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override;
-
   rpgmutils::signal<void(Enemy*, int)>& idModified();
   rpgmutils::signal<void(Enemy*, const std::vector<Action>&)>& actionsModified();
   rpgmutils::signal<void(Enemy*, int)>& battlerHueModified();
@@ -173,6 +155,11 @@ public:
   rpgmutils::signal<void(Enemy*, const std::string&)>& noteModified();
   rpgmutils::signal<void(Enemy*, const std::array<int, 8>&)>& paramsModified();
   rpgmutils::signal<void(Enemy*, int, int)>& paramModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

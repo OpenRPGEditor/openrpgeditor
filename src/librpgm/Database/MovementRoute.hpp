@@ -11,10 +11,6 @@ public:
   friend void to_json(nlohmann::ordered_json& to, const MovementRoute& route);
   friend void from_json(const nlohmann::ordered_json& to, MovementRoute& route);
   MovementRoute() = default;
-  MovementRoute(const MovementRoute&);
-  MovementRoute& operator=(const MovementRoute&);
-  MovementRoute(MovementRoute&&) noexcept;
-  MovementRoute& operator=(MovementRoute&&) noexcept;
 
   TrackedVector<std::shared_ptr<IEventCommand>>& list();
   const TrackedVector<std::shared_ptr<IEventCommand>>& list() const;
@@ -26,13 +22,6 @@ public:
   bool wait() const;
   void setWait(bool wait);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  [[nodiscard]] bool isModified() const override {
-    return IModifiable::isModified() | m_list.is_dirty() | std::ranges::any_of(m_list, [](const auto& cmd) { return cmd && cmd->isModified(); });
-  }
   int addCommand(const std::shared_ptr<IEventCommand>& command, int position);
 
   MovementRoute clone() const { return MovementRoute(*this, 1); }
@@ -42,6 +31,13 @@ public:
   rpgmutils::signal<void(MovementRoute*, bool)>& repeatModified();
   rpgmutils::signal<void(MovementRoute*, bool)>& skippableModified();
   rpgmutils::signal<void(MovementRoute*, bool)>& waitModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
+  [[nodiscard]] bool hasUntrackedChanges() const override;
+  void clearUntrackedChanges(std::uint64_t savedAt) override;
 
 private:
   MovementRoute(const MovementRoute& other, int)

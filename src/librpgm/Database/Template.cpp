@@ -1,65 +1,5 @@
 ﻿#include "Database/Template.hpp"
 
-Template::Template(const Template& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_type(other.m_type)
-, m_commands(other.m_commands)
-, m_parameters(other.m_parameters)
-, m_oldid(other.m_oldid)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldcommands(other.m_oldcommands)
-, m_oldparameters(other.m_oldparameters) {}
-
-Template& Template::operator=(const Template& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_type = other.m_type;
-  m_commands = other.m_commands;
-  m_parameters = other.m_parameters;
-  m_oldid = other.m_oldid;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldcommands = other.m_oldcommands;
-  m_oldparameters = other.m_oldparameters;
-  return *this;
-}
-
-Template::Template(Template&& other) noexcept
-: IModifiable(other)
-, m_id(other.m_id)
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_type(other.m_type)
-, m_commands(std::move(other.m_commands))
-, m_parameters(std::move(other.m_parameters))
-, m_oldid(other.m_oldid)
-, m_oldname(std::move(other.m_oldname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldcommands(std::move(other.m_oldcommands))
-, m_oldparameters(std::move(other.m_oldparameters)) {}
-
-Template& Template::operator=(Template&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_type = other.m_type;
-  m_commands = std::move(other.m_commands);
-  m_parameters = std::move(other.m_parameters);
-  m_oldid = other.m_oldid;
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldcommands = std::move(other.m_oldcommands);
-  m_oldparameters = std::move(other.m_oldparameters);
-  return *this;
-}
-
 [[nodiscard]] int Template::id() const { return m_id; }
 void Template::setId(const int id) {
   if (m_id == id) {
@@ -139,17 +79,7 @@ void Template::setParameters(const std::vector<int>& parameters) {
   setModified();
 }
 
-void Template::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parameters);
-}
-void Template::acceptChanges() {
-  IModifiable::acceptChanges();
+void Template::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(note);
@@ -157,11 +87,14 @@ void Template::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(commands);
   MODIFIABLE_ACCEPT_VALUE(parameters);
 }
-nlohmann::ordered_json Template::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(name),     MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(type), MODIFIABLE_SERIALIZE_VALUE(commands), MODIFIABLE_SERIALIZE_VALUE(parameters),
-  };
+
+void Template::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parameters);
 }
 
 rpgmutils::signal<void(Template*, int)>& Template::idModified() {

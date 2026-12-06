@@ -42,9 +42,8 @@ public:
     setModified();
   }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_classes, [](const auto& cls) { return cls.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<Class> m_classes;

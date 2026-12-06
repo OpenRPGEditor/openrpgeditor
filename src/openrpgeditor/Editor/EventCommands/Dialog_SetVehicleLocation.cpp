@@ -27,115 +27,13 @@ void Dialog_SetVehicleLocation::drawContents() {
     }
   }
   vehicleGroupBox.end();
-  GroupBox locationGroupBox(trNOOP("Location"), "##set_vehicle_location_location_group", {-1, 0});
-  if (locationGroupBox.begin()) {
-    ImGui::RadioButton(trNOOP("Direct Designation"), &m_mode, 0);
-    ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_mode != 0);
-    {
-      ImGui::PushID("#transfer_coord_selection");
-      if (ImGui::EllipsesButton(m_mode == 0 ? std::format("{} ({},{})", Database::instance()->mapNameOrId(Database::instance()->mapInfos->currentMap()->id()), m_x, m_y).c_str() : "", ImVec2{-1, 0})) {
-        m_eventTilePicker.emplace(Database::instance()->mapInfos->currentMap()->id());
-        m_eventTilePicker->setOpen(true);
-      }
-      ImGui::PopID();
-    }
-    ImGui::EndDisabled();
-    ImGui::RadioButton(trNOOP("Designation with variables"), &m_mode, 1);
-    ImGui::BeginDisabled(m_mode != 1);
-    {
-      {
-        ImGui::HBoxLayout locationVariablesLayout("##set_vehicle_location_location_variables", {-1, 0}, 0);
-        ImGui::Dummy({ImGui::GetFrameHeight(), ImGui::GetFrameHeight()});
-        {
-          ImGui::VBoxLayout variablesInnerLayout("##set_vehicle_location_location_variables_inner", {-1, 0}, 0);
-
-          GroupBox idPosGroup("ID", "##set_vehicle_location_location_variables_id", {-1, 0});
-          if (idPosGroup.begin()) {
-            ImGui::PushID("##set_vehicle_location_variables_id");
-            if (ImGui::EllipsesButton(m_mode == 1 ? Database::instance()->variableNameAndId(m_mapIdVar).c_str() : "", {-1, 0})) {
-              m_variableSelection = 0;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_mapIdVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          idPosGroup.end();
-
-          GroupBox xPosGroup("X", "##set_vehicle_location_location_variables_x", {-1, 0});
-          if (xPosGroup.begin()) {
-            ImGui::PushID("##set_vehicle_location_variables_x");
-            if (ImGui::EllipsesButton(m_mode == 1 ? Database::instance()->variableNameAndId(m_xVar).c_str() : "", {-1, 0})) {
-              m_variableSelection = 1;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_xVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          xPosGroup.end();
-          GroupBox yPosGroup("Y", "##set_vehicle_location_location_variables_y", {-1, 0});
-          if (yPosGroup.begin()) {
-            ImGui::PushID("##set_vehicle_location_variables_y");
-            if (ImGui::EllipsesButton(m_mode == 1 ? Database::instance()->variableNameAndId(m_yVar).c_str() : "", {-1, 0})) {
-              m_variableSelection = 2;
-              m_variablePicker.emplace(VariableSwitchPicker::Type::Variable, Database::instance()->system->variables(), m_yVar);
-              m_variablePicker->setOpen(true);
-            }
-            ImGui::PopID();
-          }
-          yPosGroup.end();
-        }
-      }
-    }
-    ImGui::EndDisabled();
-  }
-  locationGroupBox.end();
+  m_locationGroup.draw();
 }
 
 void Dialog_SetVehicleLocation::save() {
   m_command->vehicle = static_cast<VehicleType>(m_vehicle);
-  m_command->mode = static_cast<TransferMode>(m_mode);
-  if (m_command->mode == TransferMode::Variable_Designation) {
-    m_command->mapId = m_mapIdVar;
-    m_command->x = m_xVar;
-    m_command->y = m_yVar;
-  } else {
-    m_command->mapId = m_mapId;
-    m_command->x = m_x;
-    m_command->y = m_y;
-  }
-}
-
-void Dialog_SetVehicleLocation::drawPickers() {
-  if (m_variablePicker) {
-    if (const auto [closed, confirmed] = m_variablePicker->draw(); closed) {
-      if (confirmed) {
-        switch (m_variableSelection) {
-        case 0:
-          m_mapIdVar = m_variablePicker->selection();
-          break;
-        case 1:
-          m_xVar = m_variablePicker->selection();
-          break;
-        case 2:
-          m_yVar = m_variablePicker->selection();
-          break;
-        default:
-          break;
-        }
-      }
-      m_variablePicker.reset();
-    }
-  }
-  if (m_eventTilePicker) {
-    if (const auto [closed, confirmed] = m_eventTilePicker->draw(); closed) {
-      if (confirmed) {
-        m_x = m_eventTilePicker->selectedTile().x();
-        m_y = m_eventTilePicker->selectedTile().y();
-      }
-
-      m_eventTilePicker.reset();
-    }
-  }
+  m_command->mode = static_cast<TransferMode>(m_locationGroup.type());
+  m_command->mapId = m_locationGroup.mapId();
+  m_command->x = m_locationGroup.x();
+  m_command->y = m_locationGroup.y();
 }

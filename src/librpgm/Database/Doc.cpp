@@ -1,36 +1,6 @@
 #include "Database/Doc.hpp"
 #include <fstream>
 
-Doc::Doc(const Doc& other)
-: IModifiable(other)
-, m_texts(other.m_texts)
-, m_names(other.m_names) {}
-
-Doc& Doc::operator=(const Doc& other) {
-  IModifiable::operator=(other);
-  m_texts = other.m_texts;
-  m_names = other.m_names;
-  m_oldtexts = other.m_oldtexts;
-  m_oldnames = other.m_oldnames;
-  return *this;
-}
-
-Doc::Doc(Doc&& other) noexcept
-: IModifiable(std::move(other))
-, m_texts(other.m_texts)
-, m_names(std::move(other.m_names))
-, m_oldtexts(other.m_oldtexts)
-, m_oldnames(std::move(other.m_oldnames)) {}
-
-Doc& Doc::operator=(Doc&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_texts = other.m_texts;
-  m_names = std::move(other.m_names);
-  m_oldtexts = other.m_oldtexts;
-  m_oldnames = std::move(other.m_oldnames);
-  return *this;
-}
-
 [[nodiscard]] std::vector<std::string> Doc::texts() const { return m_texts; }
 void Doc::setTexts(const std::vector<std::string> texts) {
   if (m_texts == texts) {
@@ -57,17 +27,15 @@ void Doc::setNames(const std::vector<std::string>& names) {
   setModified();
 }
 
-void Doc::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(texts);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(names);
-}
-void Doc::acceptChanges() {
-  IModifiable::acceptChanges();
-  MODIFIABLE_ACCEPT_VALUE(texts);
+void Doc::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(names);
+  MODIFIABLE_ACCEPT_VALUE(texts);
 }
-nlohmann::ordered_json Doc::serializeOldValues() const { return {MODIFIABLE_SERIALIZE_VALUE(texts), MODIFIABLE_SERIALIZE_VALUE(names)}; }
+
+void Doc::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(names);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(texts);
+}
 
 rpgmutils::signal<void(Doc*, std::vector<std::string>)>& Doc::textsModified() {
   if (!m_textsModified) {

@@ -19,10 +19,6 @@ public:
   };
 
   Template() = default;
-  Template(const Template& other);
-  Template& operator=(const Template& other);
-  Template(Template&& other) noexcept;
-  Template& operator=(Template&& other) noexcept;
   Template(const int id, const std::string_view name, const std::string_view note, const TemplateType type, const std::string_view commands, const std::vector<int>& parameters)
   : m_id(id)
   , m_name(name)
@@ -50,16 +46,16 @@ public:
   [[nodiscard]] const std::vector<int>& parameters() const;
   void setParameters(const std::vector<int>& parameters);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Template*, int)>& idModified();
   rpgmutils::signal<void(Template*, const std::string&)>& nameModified();
   rpgmutils::signal<void(Template*, const std::string&)>& noteModified();
   rpgmutils::signal<void(Template*, TemplateType)>& typeModified();
   rpgmutils::signal<void(Template*, const std::string&)>& commandsModified();
   rpgmutils::signal<void(Template*, const std::vector<int>&)>& parametersModified();
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id = 0;

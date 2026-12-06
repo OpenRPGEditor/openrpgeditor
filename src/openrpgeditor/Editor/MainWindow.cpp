@@ -26,12 +26,48 @@
 #include "imgui_stacklayout.h"
 #include "Translator/Translator.hpp"
 
+#include <algorithm>
 #include <array>
 #include <clip.h>
 #include <fstream>
+#include <mutex>
 #include <string_view>
 
 using namespace std::literals::string_view_literals;
+
+namespace {
+constexpr auto DefaultPackageName = "untitled-game"sv;
+constexpr size_t MaxPackageNameLength = 214;
+
+constexpr bool isPackageNameCharacter(const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~'; }
+
+// package.json names are lowercase, URL safe, don't start with '.' or '_' and are at most 214 characters
+bool isValidPackageName(const std::string_view name) {
+  return !name.empty() && name.size() <= MaxPackageNameLength && name.front() != '.' && name.front() != '_' && std::ranges::all_of(name, isPackageNameCharacter);
+}
+
+// Turns a game title into a package.json name, "My Game!" becomes "my-game"
+std::string packageNameFromTitle(const std::string_view title) {
+  std::string name;
+  for (const char c : title) {
+    if (const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; isPackageNameCharacter(lower)) {
+      name += lower;
+    } else if (!name.empty() && name.back() != '-') {
+      name += '-';
+    }
+  }
+  while (!name.empty() && (name.front() == '.' || name.front() == '_' || name.front() == '-')) {
+    name.erase(name.begin());
+  }
+  if (name.size() > MaxPackageNameLength) {
+    name.resize(MaxPackageNameLength);
+  }
+  while (!name.empty() && name.back() == '-') {
+    name.pop_back();
+  }
+  return name.empty() ? std::string(DefaultPackageName) : name;
+}
+} // namespace
 
 MainWindow* MainWindow::m_instance = nullptr;
 MainWindow::MainWindow()
@@ -147,16 +183,13 @@ void MainWindow::save() {
   if (const auto projectPath = m_database->basePath / "package.json"; exists(projectPath)) {
     nlohmann::ordered_json package;
     if (std::ifstream file(projectPath); file.good()) {
-      package = nlohmann::ordered_json::parse(file);
+      package = nlohmann::ordered_json::parse(file, nullptr, false);
     }
 
-    if (!package.empty()) {
-      if (package["name"].empty()) {
-        if (!m_database->system->gameTitle().empty()) {
-          package["name"] = m_database->system->gameTitle();
-        } else {
-          package["name"] = "untitled_game";
-        }
+    if (package.is_object()) {
+      // Names written by older versions could be the game title as is, those aren't valid and get replaced
+      if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
+        package["name"] = packageNameFromTitle(m_database->system->gameTitle());
       }
       if (package.contains("window") && package["window"].is_object()) {
         package["window"]["title"] = m_database->system->gameTitle();
@@ -169,55 +202,10 @@ void MainWindow::save() {
   }
 }
 
-std::tuple<bool, bool, bool> MainWindow::close(const bool promptSave) {
-  if (promptSave && m_database && m_databaseEditor->isReady() && m_database->isModified()) {
-    if (!ImGui::IsPopupOpen("###save_changes")) {
-      ImGui::OpenPopup("###save_changes");
-    }
-
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing, {.5f, .5f});
-    int ret = -1;
-    if (ImGui::BeginPopupModal(std::format("{}###save_changes", trNOOP("Save changes?")).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
-      // ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-      {
-        ImGui::VBoxLayout mainLayout("##save_changes_inner", ImGui::GetContentRegionAvail());
-        ImGui::TextUnformatted(trFormat("\"{0}\" at \"{1}\"\n"
-                                        "Has unsaved changes, would you like to save?",
-                                        m_database->system->gameTitle().empty() ? trNOOP("Untitled Project") : m_database->system->gameTitle(), m_database->basePath.generic_string())
-                                   .c_str());
-        {
-          ImGui::HBoxLayout buttonLayout("###save_changes_buttons_outer");
-          ImGui::Checkbox(trNOOP("Generate `js/Constants.js`"), &m_database->gameConstants->generateJS);
-          ImGui::SetItemTooltip("%s", trNOOP("Generates a Javascript file with constants for any element defined\n"
-                                             "`Database Editor -> Game Constants`\n"
-                                             "This could take a few minutes."));
-          buttonLayout.addStretch();
-          ret = ImGui::ButtonGroup("###save_changes_buttons", {trNOOP("Yes"), trNOOP("No"), trNOOP("Cancel")});
-        }
-      }
-      ImGui::EndPopup();
-    }
-
-    if (ret == 0) { // Yes
-      if (m_database && m_database->gameConstants->generateJS) {
-        /* Clear any loading files */
-        FileQueue::instance().reset();
-        m_database->mapInfos->loadAllMaps();
-      }
-      save();
-      return {true, true, true};
-    }
-    if (ret == 1) { // No
-      return {true, true, false};
-    }
-    if (ret == 2) { // Cancel
-      return {true, false, false};
-    }
-    if (ret == -1) { // No input this frame
-      return {false, false, false};
-    }
+void MainWindow::close() {
+  if (m_database) {
+    m_layoutResetRequested = true;
   }
-
   FileQueue::instance().reset();
 
   m_undoStack.clear();
@@ -240,8 +228,122 @@ std::tuple<bool, bool, bool> MainWindow::close(const bool promptSave) {
   m_transientSettingsLoaded = false;
 
   App::APP->getWindow()->setTitle(kApplicationTitle);
+}
 
-  return {true, true, false};
+void MainWindow::requestClose(std::function<void()> then) {
+  if (m_closeRequest) {
+    // Already closing, what to do afterwards follows the latest request, quitting after asking to close the project quits
+    if (then) {
+      m_closeRequest->then = std::move(then);
+    }
+    return;
+  }
+  m_closeRequest = CloseRequest{.stage = CloseStage::WaitingForDialogs, .then = std::move(then)};
+}
+
+void MainWindow::finishClose() {
+  // The request goes before calling back, a callback opening another project may close this one again
+  auto then = std::move(m_closeRequest->then);
+  m_closeRequest.reset();
+  close();
+  if (then) {
+    then();
+  }
+}
+
+void MainWindow::drawCloseRequest() {
+  if (!m_closeRequest) {
+    return;
+  }
+
+  if (m_closeRequest->stage == CloseStage::WaitingForDialogs) {
+    // Closing under an open modal would pull the project out from under it, so closing waits for it to be dealt with
+    if (ImGuiWindow* modal = ImGui::FindBlockingModal(nullptr)) {
+      if (!m_closeRequest->waitingNotified) {
+        m_closeRequest->waitingNotified = true;
+        ImGui::FocusWindow(modal);
+        ImGui::InsertNotification({ImGuiToastType::Info, trNOOP("The project will close once the open dialog is closed.")});
+      }
+      return;
+    }
+    const bool needsSave = m_database && m_databaseEditor && m_databaseEditor->isReady() && m_database->isModified();
+    m_closeRequest->stage = needsSave ? CloseStage::Confirming : CloseStage::Closing;
+  }
+
+  if (m_closeRequest->stage == CloseStage::Confirming) {
+    if (!ImGui::IsPopupOpen("###save_changes")) {
+      ImGui::OpenPopup("###save_changes");
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {.5f, .5f});
+    int ret = -1;
+    if (ImGui::BeginPopupModal(std::format("{}###save_changes", trNOOP("Save changes?")).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
+      {
+        ImGui::VBoxLayout mainLayout("##save_changes_inner", ImGui::GetContentRegionAvail());
+        ImGui::TextUnformatted(trFormat("\"{0}\" at \"{1}\"\n"
+                                        "Has unsaved changes, would you like to save?",
+                                        m_database->system->gameTitle().empty() ? trNOOP("Untitled Project") : m_database->system->gameTitle(), m_database->basePath.generic_string())
+                                   .c_str());
+        {
+          ImGui::HBoxLayout buttonLayout("###save_changes_buttons_outer");
+          ImGui::Checkbox(trNOOP("Generate `js/Constants.js`"), &m_database->gameConstants->generateJS);
+          ImGui::SetItemTooltip("%s", trNOOP("Generates a Javascript file with constants for any element defined\n"
+                                             "`Database Editor -> Game Constants`\n"
+                                             "This could take a few minutes."));
+          buttonLayout.addStretch();
+          ret = ImGui::ButtonGroup("###save_changes_buttons", {trNOOP("Yes"), trNOOP("No"), trNOOP("Cancel")});
+        }
+      }
+      if (ret != -1) {
+        ImGui::CloseCurrentPopup();
+      }
+      ImGui::EndPopup();
+    }
+
+    if (ret == 0) {
+      if (m_database->gameConstants->generateJS) {
+        // The constants need every map, clear out anything still loading and load them all
+        FileQueue::instance().reset();
+        m_database->mapInfos->loadAllMaps();
+      }
+      save();
+      m_closeRequest->stage = CloseStage::Saving;
+    } else if (ret == 1) {
+      m_closeRequest->stage = CloseStage::Closing;
+    } else if (ret == 2) {
+      m_closeRequest.reset();
+      return;
+    }
+  }
+
+  if (m_closeRequest->stage == CloseStage::Saving) {
+    if (!FileQueue::instance().hasTasks()) {
+      m_closeRequest->stage = CloseStage::Closing;
+    } else {
+      if (!ImGui::IsPopupOpen("###saving_project")) {
+        ImGui::OpenPopup("###saving_project");
+      }
+      ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, {.5f, .5f});
+      if (ImGui::BeginPopupModal(std::format("{}###saving_project", trNOOP("Saving...")).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
+        drawQueueStatus(true);
+        if (ImGui::Button(trNOOP("Cancel"))) {
+          // The project stays open with whatever didn't get saved still unsaved
+          FileQueue::instance().reset();
+          m_closeRequest.reset();
+          ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+      }
+      return;
+    }
+  }
+
+  if (m_closeRequest->stage == CloseStage::Closing) {
+    finishClose();
+  }
+}
+
+void MainWindow::openProject(const std::string& filePath, const std::string& basePath) {
+  requestClose([this, filePath, basePath] { load(filePath, basePath); });
 }
 
 void MainWindow::drawToolbar() {
@@ -405,16 +507,16 @@ void MainWindow::drawToolbar() {
   ImGui::End();
 }
 
-void MainWindow::drawQueueStatus(const bool shuttingDown) {
+void MainWindow::drawQueueStatus(const bool closing) {
   {
     ImGui::VBoxLayout mainLayout("##filequeue_status_layout");
     {
       ImGui::HBoxLayout statusTextLayout("##filequeue_status_text");
-      if (shuttingDown) {
+      if (closing) {
         statusTextLayout.addStretch(0.5f);
       }
       std::string message;
-      if (FileQueue::instance().operationType() == ISerializable::Operation::Read && !shuttingDown) {
+      if (FileQueue::instance().operationType() == ISerializable::Operation::Read && !closing) {
         message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
       } else if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
         message = trFormat("Proccessing {0} ({1} of {2}) for constants....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
@@ -422,21 +524,21 @@ void MainWindow::drawQueueStatus(const bool shuttingDown) {
         message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
       }
       ImGui::TextUnformatted(message.c_str());
-      if (shuttingDown) {
+      if (closing) {
         statusTextLayout.addStretch(0.5f);
       }
     }
     {
       ImGui::HBoxLayout statusProgressLayout("##filequeue_status_progress");
-      if (shuttingDown) {
+      if (closing) {
         statusProgressLayout.addStretch(0.5f);
       }
       ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {-FLT_MIN, 0}, "");
-      if (shuttingDown) {
+      if (closing) {
         statusProgressLayout.addStretch(0.5f);
       }
     }
-    if (!shuttingDown) {
+    if (!closing) {
       if (ImGui::Button(trNOOP("Cancel"))) {
         FileQueue::instance().reset();
         // If we haven't finished loading the database, close the project
@@ -447,47 +549,16 @@ void MainWindow::drawQueueStatus(const bool shuttingDown) {
     }
   }
 }
-void MainWindow::drawShutdownSplash(const bool shuttingDown) {
-  if (!shuttingDown) {
-    return;
+
+void MainWindow::draw() {
+  if (std::scoped_lock lock(m_projectToOpenMutex); m_projectToOpen) {
+    const auto [filePath, basePath] = *std::exchange(m_projectToOpen, std::nullopt);
+    openProject(filePath, basePath);
   }
 
-  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_PopupBg));
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Always, ImVec2(0.5, 0.5));
-  ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(512, 512), ImGuiCond_Appearing);
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(512, 512), {FLT_MAX, FLT_MAX});
-  ImGui::Begin(trNOOP("##shutdownsplash"), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove);
-  {
-    {
-      ImGui::VBoxLayout mainLayout("##shutdownsplash_layout", ImGui::GetContentRegionAvail());
-      mainLayout.addStretch(.5);
-      {
-        ImGui::HBoxLayout splashTextLayout("##shutdownsplash_layout_text");
-        splashTextLayout.addStretch(.5);
-        ImGui::TextUnformatted(trNOOP("Saving and shutting down please wait...."));
-        splashTextLayout.addStretch(.5);
-      }
-      {
-        ImGui::HBoxLayout queueLayout("##shutdownsplash_layout");
-        queueLayout.addStretch(0.5f);
-        drawQueueStatus(shuttingDown);
-      }
-      {
-        ImGui::HBoxLayout cancelLayout("##shutdownsplash_layout_inner");
-        cancelLayout.addStretch(.5);
-        if (ImGui::Button(trNOOP("Cancel"))) {
-          FileQueue::instance().reset();
-          App::APP->cancelShutdown();
-        }
-        cancelLayout.addStretch(.5);
-      }
-      mainLayout.addStretch(.5);
-    }
+  if (m_titleNeedsUpdate && m_database && m_database->system) {
+    updateTitle();
   }
-  ImGui::End();
-  ImGui::PopStyleColor();
-}
-void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
 
   ImGuiViewport* viewport = ImGui::GetMainViewport();
   ImGui::SetNextWindowPos(viewport->Pos + ImVec2(0, m_menuBarHeight + m_toolbarSize));
@@ -508,19 +579,17 @@ void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
       }
     }
 
-    ImGui::BeginDisabled(shuttingDown || playTestRunning);
+    ImGui::BeginDisabled(playTestRunning);
     drawToolbar();
     drawMenu();
-    if (!closeRequested) {
-      m_settingsDialog.draw();
-      m_eventSearcher.draw();
-      m_libLCF.draw();
-      m_translator.draw();
-    }
+    m_settingsDialog.draw();
+    m_eventSearcher.draw();
+    m_libLCF.draw();
+    m_translator.draw();
 
-    m_mapEditor.draw(closeRequested);
+    m_mapEditor.draw();
 
-    if (m_databaseEditor && !closeRequested) {
+    if (m_databaseEditor) {
       m_databaseEditor->draw();
     }
 
@@ -543,12 +612,10 @@ void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
     }
     ORE_CHECK_DEBUG_END()
 
-    if (!closeRequested) {
-      NWJSVersionManager::instance().draw();
-      EditorPluginManager::instance().draw();
-    }
+    NWJSVersionManager::instance().draw();
+    EditorPluginManager::instance().draw();
 
-    if (FileQueue::instance().hasTasks() && !shuttingDown) {
+    if (FileQueue::instance().hasTasks() && !isClosing()) {
       ImGui::Begin(std::format("{}###filequeuestatus", FileQueue::instance().operationType() == ISerializable::Operation::Read ? trNOOP("Loading Project....") : trNOOP("Saving Project....")).c_str(),
                    nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize);
       drawQueueStatus(false);
@@ -559,10 +626,8 @@ void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
 
     ImGui::RenderNotifications();
 
-    if (!closeRequested) {
-      drawCreateNewProjectPopup();
-      EditorPluginManager::instance().callDraws();
-    }
+    drawCreateNewProjectPopup();
+    EditorPluginManager::instance().callDraws();
 
     ImGui::EndDisabled();
     if (playTestRunning) {
@@ -579,84 +644,106 @@ void MainWindow::draw(const bool shuttingDown, const bool closeRequested) {
       ImGui::End();
     }
 
-    drawShutdownSplash(shuttingDown);
-
     m_aboutDialog.draw();
 
     NotificationCenter::instance().draw();
     m_jsonInspector.draw();
+
+    // Last, closing the project resets everything drawn above
+    drawCloseRequest();
   }
   ImGui::End();
 }
 
 void MainWindow::drawCreateNewProjectPopup() {
+  if (const auto [closed, confirmed] = m_createNewProject.draw(); closed && confirmed) {
+    // The open project is closed first, asking to save it, and the new one is created once it's gone
+    requestClose([this, projectName = std::string(m_createNewProject.projectName()), isMZ = m_createNewProject.projectType() == CreateNewProjectDialog::ProjectType::RPGMZ,
+                  gameTitle = std::string(m_createNewProject.gameTitle()), copyExample = m_createNewProject.copyExample()] { createProject(projectName, gameTitle, isMZ, copyExample); });
+  }
+}
+
+void MainWindow::createProject(const std::string& projectName, const std::string& gameTitle, const bool isMZ, const bool copyExampleProject) {
   static constexpr std::array<std::string_view, 24> directoryList{{
       "data"sv,           "editor"sv,      "fonts"sv,      "audio/bgm"sv,      "audio/bgs"sv,    "audio/me"sv,      "audio/se"sv,       "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
       "img/characters"sv, "img/enemies"sv, "img/faces"sv,  "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,     "img/tilesets"sv,     "img/titles1"sv,
       "img/titles2"sv,    "js/libs"sv,     "js/plugins"sv, "movies"sv,
   }};
 
-  if (const auto [closed, confirmed] = m_createNewProject.draw(); closed) {
-    if (confirmed) {
-      // TODO: Add RPGMaker MZ example copy
-      const auto isMZ = m_createNewProject.projectType() == CreateNewProjectDialog::ProjectType::RPGMZ;
-      const auto projectName = m_createNewProject.projectName();
-      const auto gameTitle = m_createNewProject.gameTitle();
-      const auto copyExampleProject = m_createNewProject.copyExample();
+  // TODO: Add RPGMaker MZ example copy
+  const auto projectPath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName);
 
-      const auto projectPath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName);
+  if (create_directories(projectPath)) {
+    for (const auto& directory : directoryList) {
+      create_directories(projectPath / directory);
+    }
 
-      if (create_directories(projectPath)) {
-        for (const auto& directory : directoryList) {
-          create_directories(projectPath / directory);
-        }
+    auto projectFilePath = projectPath / (isMZ ? std::filesystem::path("Game.rmmzproject") : std::filesystem::path("Game.rpgproject"));
+    std::ofstream projectFile(projectFilePath);
+    std::string version;
+    if (isMZ) {
+      const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
+      version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
+    } else {
+      const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
+      version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
+    }
+    projectFile << version << std::endl;
+    FileQueue::instance().reset();
+    FileQueue::instance().setBasepath(projectPath.generic_string());
+    if (copyExampleProject) {
+      // TODO: Locale
+      std::filesystem::path examplePath;
+      if (!isMZ) {
+        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
+      } else {
+        // This newdata needs to be lowercase when copying an RPG Maker MZ example project
+        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
+      }
+      // TODO: MZ corescripts selection
 
-        auto projectFilePath = projectPath / (isMZ ? std::filesystem::path("Game.rmmzproject") : std::filesystem::path("Game.rpgproject"));
-        std::ofstream projectFile(projectFilePath);
-        std::string version;
-        if (isMZ) {
-          const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
-          version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
-        } else {
-          const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
-          version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
-        }
-        projectFile << version << std::endl;
-        FileQueue::instance().reset();
-        FileQueue::instance().setBasepath(projectPath.generic_string());
-        if (copyExampleProject) {
-          // TODO: Locale
-          std::filesystem::path examplePath;
-          if (!isMZ) {
-            examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
-          } else {
-            // This newdata needs to be lowercase when copying an RPG Maker MZ example project
-            examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
-          }
-          // TODO: MZ corescripts selection
-
-          examplePath.make_preferred();
-          if (exists(examplePath)) {
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(examplePath)) {
-              const auto tmpPath = entry.path().generic_string().substr(examplePath.generic_string().size() + 1);
-              const auto destPath = projectPath / std::filesystem::path(tmpPath);
-              if (entry.is_directory() && !exists(destPath)) {
-                create_directories(destPath);
-              } else if (entry.is_regular_file()) {
-                std::cout << destPath.generic_string() << std::endl;
-                std::filesystem::copy_file(entry.path(), destPath);
-              }
-            }
+      examplePath.make_preferred();
+      if (exists(examplePath)) {
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(examplePath)) {
+          const auto tmpPath = entry.path().generic_string().substr(examplePath.generic_string().size() + 1);
+          const auto destPath = projectPath / std::filesystem::path(tmpPath);
+          if (entry.is_directory() && !exists(destPath)) {
+            create_directories(destPath);
+          } else if (entry.is_regular_file()) {
+            std::cout << destPath.generic_string() << std::endl;
+            std::filesystem::copy_file(entry.path(), destPath);
           }
         }
-
-        save();
-        while (FileQueue::instance().hasTasks()) {
-          FileQueue::instance().proc();
-        }
-        load(projectFilePath.generic_string(), projectPath.generic_string());
       }
     }
+
+    // The example's System.json and package.json have its own title, the new project gets the one that was entered
+    if (!gameTitle.empty()) {
+      const auto setTitle = [](const std::filesystem::path& path, const auto& apply) {
+        if (!exists(path)) {
+          return;
+        }
+        nlohmann::ordered_json json;
+        if (std::ifstream file(path); file.good()) {
+          json = nlohmann::ordered_json::parse(file, nullptr, false);
+        }
+        if (json.is_object()) {
+          apply(json);
+          if (std::ofstream file(path); file.good()) {
+            file << json.dump(4);
+          }
+        }
+      };
+      setTitle(projectPath / "data/System.json", [&gameTitle](nlohmann::ordered_json& system) { system["gameTitle"] = gameTitle; });
+      setTitle(projectPath / "package.json", [&gameTitle](nlohmann::ordered_json& package) {
+        package["name"] = packageNameFromTitle(gameTitle);
+        if (package.contains("window") && package["window"].is_object()) {
+          package["window"]["title"] = gameTitle;
+        }
+      });
+    }
+
+    load(projectFilePath.generic_string(), projectPath.generic_string());
   }
 }
 
@@ -737,7 +824,8 @@ void MainWindow::handleOpenFile() {
         auto* window = static_cast<MainWindow*>(userdata);
         const std::filesystem::path path{filelist[0]};
         SettingsManager::instance().setValue("lastDirectory", absolute(path).remove_filename().generic_string());
-        window->load(absolute(path).generic_string(), SettingsManager::instance().getValue<std::string>("lastDirectory"));
+        std::scoped_lock lock(window->m_projectToOpenMutex);
+        window->m_projectToOpen.emplace(absolute(path).generic_string(), SettingsManager::instance().getValue<std::string>("lastDirectory"));
       },
       this, App::APP->getWindow()->getNativeWindow(), &filters, 1, directory.c_str(), false);
 }
@@ -812,7 +900,7 @@ void MainWindow::drawMenu() {
         handleOpenFile();
       }
       if (ImGui::MenuItemEx(trNOOP("Close Project..."), ICON_FA_FOLDER_CLOSED)) {
-        App::APP->closeProject();
+        requestClose();
       }
       if (ImGui::MenuItemEx(trNOOP("Save Project..."), ICON_FA_FLOPPY_DISK, "Ctrl+S")) {
         save();
@@ -1031,7 +1119,7 @@ void MainWindow::drawMenu() {
   }
 
   if (!loadFilepath.empty()) {
-    load(loadFilepath, std::filesystem::absolute(loadFilepath).remove_filename().generic_string());
+    openProject(loadFilepath, std::filesystem::absolute(loadFilepath).remove_filename().generic_string());
   }
   handleKeyboardShortcuts();
 }
@@ -1214,9 +1302,16 @@ void MainWindow::onDatabaseReady() {
 }
 
 void MainWindow::onDatabaseModified() {
+  // This fires for every edit, so the title is only worked out once per frame in draw()
+  m_titleNeedsUpdate = true;
+}
+
+void MainWindow::updateTitle() {
+  m_titleNeedsUpdate = false;
   const auto gameTitle =
       Database::instance()->system->gameTitle().empty() ? std::filesystem::path(m_database->projectFilePath).filename().replace_extension().generic_string() : m_database->system->gameTitle();
-  const auto title = std::format("{} - [{}*]", kApplicationTitle, gameTitle);
+  // Saving and editing objects outside the database fire too, so the title follows what's actually unsaved
+  const auto title = std::format("{} - [{}{}]", kApplicationTitle, gameTitle, m_database->isModified() ? "*" : "");
   if (title != App::APP->getWindow()->getTitle()) {
     App::APP->getWindow()->setTitle(title);
   }

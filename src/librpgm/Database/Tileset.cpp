@@ -2,74 +2,6 @@
 #include "Database/Tileset.hpp"
 #include "Database/Globals.hpp"
 
-Tileset::Tileset(const Tileset& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_flags(other.m_flags)
-, m_mode(other.m_mode)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_tilesetNames(other.m_tilesetNames)
-, m_oldid(other.m_oldid)
-, m_oldflags(other.m_oldflags)
-, m_oldmode(other.m_oldmode)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldtilesetNames(other.m_oldtilesetNames)
-, m_isValid(other.m_isValid) {}
-
-Tileset& Tileset::operator=(const Tileset& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_flags = other.m_flags;
-  m_mode = other.m_mode;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_tilesetNames = other.m_tilesetNames;
-  m_oldid = other.m_oldid;
-  m_oldflags = other.m_oldflags;
-  m_oldmode = other.m_oldmode;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldtilesetNames = other.m_oldtilesetNames;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Tileset::Tileset(Tileset&& other) noexcept
-: IModifiable(other)
-, m_id(other.m_id)
-, m_flags(std::move(other.m_flags))
-, m_mode(other.m_mode)
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_tilesetNames(std::move(other.m_tilesetNames))
-, m_oldid(other.m_oldid)
-, m_oldflags(std::move(other.m_oldflags))
-, m_oldmode(other.m_oldmode)
-, m_oldname(std::move(other.m_oldname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldtilesetNames(std::move(other.m_oldtilesetNames))
-, m_isValid(other.m_isValid) {}
-
-Tileset& Tileset::operator=(Tileset&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_flags = std::move(other.m_flags);
-  m_mode = other.m_mode;
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_tilesetNames = std::move(other.m_tilesetNames);
-  m_oldid = other.m_oldid;
-  m_oldflags = std::move(other.m_oldflags);
-  m_oldmode = other.m_oldmode;
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldtilesetNames = std::move(other.m_oldtilesetNames);
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
 [[nodiscard]] int Tileset::id() const { return m_id; }
 void Tileset::setId(const int id) {
   if (m_id == id) {
@@ -242,17 +174,7 @@ void Tileset::setTilesetName(const int idx, const std::string& name) {
   setModified();
 }
 
-void Tileset::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flags);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mode);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tilesetNames);
-}
-void Tileset::acceptChanges() {
-  IModifiable::acceptChanges();
+void Tileset::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(flags);
   MODIFIABLE_ACCEPT_VALUE(mode);
@@ -260,11 +182,14 @@ void Tileset::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(note);
   MODIFIABLE_ACCEPT_VALUE(tilesetNames);
 }
-nlohmann::ordered_json Tileset::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(flags), MODIFIABLE_SERIALIZE_VALUE(mode),
-      MODIFIABLE_SERIALIZE_VALUE(name), MODIFIABLE_SERIALIZE_VALUE(note),  MODIFIABLE_SERIALIZE_VALUE(tilesetNames),
-  };
+
+void Tileset::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flags);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mode);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tilesetNames);
 }
 
 rpgmutils::signal<void(Tileset*, int)>& Tileset::idModified() {

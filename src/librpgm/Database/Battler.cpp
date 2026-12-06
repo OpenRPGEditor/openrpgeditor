@@ -1,44 +1,5 @@
 #include "Database/Battler.hpp"
 
-Battler::Battler(const Battler& other)
-: IModifiable(other)
-, m_actorId(other.m_actorId)
-, m_equips(other.m_equips)
-, m_level(other.m_level)
-, m_oldactorId(other.m_oldactorId)
-, m_oldequips(other.m_oldequips)
-, m_oldlevel(other.m_oldlevel) {}
-
-Battler& Battler::operator=(const Battler& other) {
-  IModifiable::operator=(other);
-  m_actorId = other.m_actorId;
-  m_equips = other.m_equips;
-  m_level = other.m_level;
-  m_oldactorId = other.m_oldactorId;
-  m_oldequips = other.m_oldequips;
-  m_oldlevel = other.m_oldlevel;
-  return *this;
-}
-
-Battler::Battler(Battler&& other) noexcept
-: IModifiable(std::move(other))
-, m_actorId(other.m_actorId)
-, m_equips(std::move(other.m_equips))
-, m_level(other.m_level)
-, m_oldactorId(other.m_oldactorId)
-, m_oldequips(std::move(other.m_oldequips))
-, m_oldlevel(other.m_oldlevel) {}
-
-Battler& Battler::operator=(Battler&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_actorId = other.m_actorId;
-  m_equips = std::move(other.m_equips);
-  m_level = other.m_level;
-  m_oldactorId = other.m_oldactorId;
-  m_oldequips = std::move(other.m_oldequips);
-  m_oldlevel = other.m_oldlevel;
-  return *this;
-}
 int Battler::actorId() const { return m_actorId; }
 void Battler::setActorId(int actorId) {
   MODIFIABLE_SET_OLD_VALUE(actorId);
@@ -78,26 +39,16 @@ void Battler::setLevel(int level) {
   setModified();
 }
 
-void Battler::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
-}
-
-void Battler::acceptChanges() {
-  IModifiable::acceptChanges();
+void Battler::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(actorId);
   MODIFIABLE_ACCEPT_VALUE(equips);
   MODIFIABLE_ACCEPT_VALUE(level);
 }
 
-nlohmann::ordered_json Battler::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(actorId),
-      MODIFIABLE_SERIALIZE_VALUE(equips),
-      MODIFIABLE_SERIALIZE_VALUE(level),
-  };
+void Battler::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(actorId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
 }
 
 rpgmutils::signal<void(Battler*, int)>& Battler::actorIdModified() {

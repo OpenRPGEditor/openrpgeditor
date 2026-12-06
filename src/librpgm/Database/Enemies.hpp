@@ -39,9 +39,8 @@ public:
     }
   }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_enemies, [](const auto& enemy) { return enemy.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<Enemy> m_enemies;

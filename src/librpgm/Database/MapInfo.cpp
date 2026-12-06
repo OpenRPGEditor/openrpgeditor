@@ -10,8 +10,6 @@ Map* MapInfo::map(const bool loadSync) {
           std::make_shared<MapSerializer>(path, id()),
           [this, &loadSync](const std::shared_ptr<ISerializable>& serializer) {
             m_map = std::make_unique<Map>(std::dynamic_pointer_cast<MapSerializer>(serializer)->data().clone());
-            m_map->modified().connect<&MapInfo::onMapModified>(this);
-            m_map->connectAllEvents();
             RPGM_INFO("Map{:03} loaded{}", id(), loadSync ? " (SYNC)" : "");
           },
           loadSync);
@@ -42,15 +40,6 @@ rpgmutils::signal<void(MapInfo*, Map*)>& MapInfo::mapInfoModified() {
     m_mapInfoModified.emplace();
   }
   return *m_mapInfoModified;
-}
-
-void MapInfo::onMapModified(IModifiable* map) {
-  const auto mapPtr = dynamic_cast<Map*>(map);
-  if (!mapPtr) {
-    RPGM_ERROR("Unable to cast modifiable to map in MapInfo, how??");
-    return;
-  }
-  emit_signal(mapInfoModified(), this, mapPtr);
 }
 
 void to_json(nlohmann::ordered_json& json, const MapInfo& mapinfo) {

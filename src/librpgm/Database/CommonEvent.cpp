@@ -1,59 +1,5 @@
 ﻿#include "Database/CommonEvent.hpp"
 
-CommonEvent::CommonEvent(const CommonEvent& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_name(other.m_name)
-, m_commands(other.m_commands)
-, m_switchId(other.m_switchId)
-, m_trigger(other.m_trigger)
-, m_oldid(other.m_oldid)
-, m_oldname(other.m_oldname)
-, m_oldcommands(other.m_oldcommands)
-, m_oldswitchId(other.m_oldswitchId)
-, m_oldtrigger(other.m_oldtrigger) {}
-CommonEvent& CommonEvent::operator=(const CommonEvent& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_name = other.m_name;
-  m_commands = other.m_commands;
-  m_switchId = other.m_switchId;
-  m_trigger = other.m_trigger;
-  m_oldid = other.m_oldid;
-  m_oldname = other.m_oldname;
-  m_oldcommands = other.m_oldcommands;
-  m_oldswitchId = other.m_oldswitchId;
-  m_oldtrigger = other.m_oldtrigger;
-  return *this;
-}
-CommonEvent::CommonEvent(CommonEvent&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_name(std::move(other.m_name))
-, m_commands(std::move(other.m_commands))
-, m_switchId(other.m_switchId)
-, m_trigger(other.m_trigger)
-, m_oldid(other.m_oldid)
-, m_oldname(std::move(other.m_oldname))
-, m_oldcommands(std::move(other.m_oldcommands))
-, m_oldswitchId(other.m_oldswitchId)
-, m_oldtrigger(other.m_oldtrigger) {}
-
-CommonEvent& CommonEvent::operator=(CommonEvent&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_name = std::move(other.m_name);
-  m_commands = std::move(other.m_commands);
-  m_switchId = other.m_switchId;
-  m_trigger = other.m_trigger;
-  m_oldid = other.m_oldid;
-  m_oldname = std::move(other.m_oldname);
-  m_oldcommands = std::move(other.m_oldcommands);
-  m_oldswitchId = other.m_oldswitchId;
-  m_oldtrigger = other.m_oldtrigger;
-  return *this;
-}
-
 [[nodiscard]] int CommonEvent::id() const { return m_id; }
 void CommonEvent::setId(const int id) { m_id = id; }
 
@@ -68,7 +14,7 @@ void CommonEvent::setCommands(const TrackedVector<std::shared_ptr<IEventCommand>
   if (!signalsDisabled()) {
   emit_signal(commandsModified(), this, commands);
   }
-  setModified(true);
+  setModified();
 }
 
 const std::string& CommonEvent::name() const { return m_name; }
@@ -81,7 +27,7 @@ void CommonEvent::setName(const std::string& name) {
   if (!signalsDisabled()) {
   emit_signal(nameModified(), this, name);
   }
-  setModified(true);
+  setModified();
 }
 
 int CommonEvent::switchId() const { return m_switchId; }
@@ -94,7 +40,7 @@ void CommonEvent::setSwitchId(const int id) {
   if (!signalsDisabled()) {
   emit_signal(switchIdModified(), this, id);
   }
-  setModified(true);
+  setModified();
 }
 
 CommonEventTriggerType CommonEvent::trigger() const { return m_trigger; }
@@ -107,41 +53,30 @@ void CommonEvent::setTrigger(const CommonEventTriggerType trigger) {
   if (!signalsDisabled()) {
   emit_signal(triggerModified(), this, trigger);
   }
-  setModified(true);
+  setModified();
 }
 
-void CommonEvent::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switchId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(trigger);
+void CommonEvent::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_commands); }
 
-  for (const auto& command : m_commands) {
-    command->restoreOriginal();
-  }
-}
-void CommonEvent::acceptChanges() {
-  IModifiable::acceptChanges();
+void CommonEvent::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
-  MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(commands);
+  MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(switchId);
   MODIFIABLE_ACCEPT_VALUE(trigger);
-  for (const auto& command : m_commands) {
-    command->acceptChanges();
-  }
 }
-nlohmann::ordered_json CommonEvent::serializeOldValues() const {
-  nlohmann::ordered_json j;
-  j["id"] = m_id;
-  j["name"] = m_name;
-  CommandParser::serialize(j["list"], m_commands, false, true);
-  j["switchId"] = m_switchId;
-  j["trigger"] = m_trigger;
-  return j;
+
+void CommonEvent::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switchId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(trigger);
 }
+
+bool CommonEvent::hasUntrackedChanges() const { return m_commands.is_dirty(); }
+
+void CommonEvent::clearUntrackedChanges(const std::uint64_t savedAt) { m_commands.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(CommonEvent*, int)>& CommonEvent::idModified() {
   if (!m_idModified) {

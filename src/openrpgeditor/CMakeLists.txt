@@ -17,7 +17,6 @@ add_subdirectory(Math)
 #        ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
 #        ${CMAKE_SOURCE_DIR}/extern/inih
 #        ${CMAKE_SOURCE_DIR}/extern/angelscript/add_on
-#        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot"
 #)
 #target_compile_features(CommonUI PRIVATE cxx_std_23)
 #target_link_libraries(
@@ -81,6 +80,8 @@ add_library(
         Editor/CommonUI/TilesetTilePicker.hpp
         Editor/CommonUI/TraitsEditor.cpp
         Editor/CommonUI/TraitsEditor.hpp
+        Editor/CommonUI/TroopMemberBox.cpp
+        Editor/CommonUI/TroopMemberBox.hpp
         Editor/CommonUI/VariableSwitchPicker.cpp
         Editor/CommonUI/VariableSwitchPicker.hpp
         Editor/CommonUI/Directory.cpp
@@ -336,10 +337,18 @@ add_library(
         Editor/EventCommands/EventCommandDialog.hpp
         Editor/EventCommands/Groups/DurationGroup.cpp
         Editor/EventCommands/Groups/DurationGroup.hpp
+        Editor/EventCommands/Groups/LocationGroup.cpp
+        Editor/EventCommands/Groups/LocationGroup.hpp
         Editor/EventCommands/Groups/OperandGroup.cpp
         Editor/EventCommands/Groups/OperandGroup.hpp
         Editor/EventCommands/Groups/OperationGroup.cpp
         Editor/EventCommands/Groups/OperationGroup.hpp
+        Editor/EventCommands/Groups/PictureBlendGroup.cpp
+        Editor/EventCommands/Groups/PictureBlendGroup.hpp
+        Editor/EventCommands/Groups/PicturePositionGroup.cpp
+        Editor/EventCommands/Groups/PicturePositionGroup.hpp
+        Editor/EventCommands/Groups/PictureZoomGroup.cpp
+        Editor/EventCommands/Groups/PictureZoomGroup.hpp
         Editor/EventCommands/Groups/TargetActorGroup.cpp
         Editor/EventCommands/Groups/TargetActorGroup.hpp
         Editor/EventCommands/IEventDialogController.hpp
@@ -580,7 +589,6 @@ target_include_directories(
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
         ${CMAKE_SOURCE_DIR}/extern/inih
         ${CMAKE_SOURCE_DIR}/extern/angelscript/add_on
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot"
         ${libarchive_SOURCE_DIR}/libarchive
         ${treesitter_SOURCE_DIR}/lib/include
         ${treesitter_javascript_SOURCE_DIR}/src
@@ -658,7 +666,6 @@ target_include_directories(
         ${CMAKE_SOURCE_DIR}/extern/inih
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
         ${CMAKE_SOURCE_DIR}/extern/angelscript/add_on
-        "${CMAKE_SOURCE_DIR}/extern/nano-signal-slot"
         ${treesitter_SOURCE_DIR}/lib/include
         ${treesitter_javascript_SOURCE_DIR}/src
 )

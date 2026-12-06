@@ -14,17 +14,8 @@ Event::Event(const Event& other)
 , m_oldnote(other.m_oldnote)
 , m_oldpages(other.m_oldpages)
 , m_oldx(other.m_oldx)
-, m_oldy(other.m_oldy)
-, m_editor(other.m_editor)
-, m_renderer(other.m_renderer) {
-  other.m_editor.reset();
-  other.m_renderer.reset();
-  if (m_editor) {
-    m_editor->setEventPtr(this);
-  }
-  if (m_renderer) {
-    m_renderer->setEventPtr(this);
-  }
+, m_oldy(other.m_oldy) {
+  // A copy gets its own editor and renderer when it needs them, the original keeps its own
 }
 
 Event& Event::operator=(const Event& other) {
@@ -41,16 +32,7 @@ Event& Event::operator=(const Event& other) {
   m_oldpages = other.m_oldpages;
   m_oldx = other.m_oldx;
   m_oldy = other.m_oldy;
-  m_editor = other.m_editor;
-  other.m_editor.reset();
-  m_renderer = other.m_renderer;
-  other.m_renderer.reset();
-  if (m_editor) {
-    m_editor->setEventPtr(this);
-  }
-  if (m_renderer) {
-    m_renderer->setEventPtr(this);
-  }
+  // Both keep their own editor and renderer, they're already bound to them
   return *this;
 }
 
@@ -160,9 +142,6 @@ void Event::setPages(const std::vector<EventPage>& pages) {
 void Event::addPage(const EventPage& page) {
   MODIFIABLE_SET_OLD_VALUE(pages);
   m_pages.emplace_back(page);
-  // m_pages.back().modified().connect<&Event::onPageModified>(this);
-  // m_pages.back().connectAllSignals();
-
   if (!signalsDisabled()) {
     emit_signal(pageAdded(), this, &m_pages.back(), m_pages.size() - 1);
   }
@@ -276,18 +255,9 @@ void Event::setEventReference(int pageId, int targetId, int newId, SearchType ty
   }
 }
 
-void Event::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pages);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(x);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(y);
-}
+void Event::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_pages); }
 
-void Event::acceptChanges() {
-  IModifiable::acceptChanges();
+void Event::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(name);
   MODIFIABLE_ACCEPT_VALUE(note);
@@ -296,11 +266,13 @@ void Event::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(y);
 }
 
-nlohmann::ordered_json Event::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id), MODIFIABLE_SERIALIZE_VALUE(name), MODIFIABLE_SERIALIZE_VALUE(note), MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(pages),
-      MODIFIABLE_SERIALIZE_VALUE(x),  MODIFIABLE_SERIALIZE_VALUE(y),
-  };
+void Event::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pages);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(x);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(y);
 }
 
 rpgmutils::signal<void(Event*, int)>& Event::idModified() {
@@ -357,18 +329,6 @@ rpgmutils::signal<void(Event*, int)>& Event::yModified() {
   }
   return *m_yModified;
 }
-
-void Event::connectAllSignals() {
-  return;
-  for (auto& page : m_pages) {
-    // Disconnect just in case
-    page.modified().disconnect<&Event::onPageModified>(this);
-    page.modified().connect<&Event::onPageModified>(this);
-    page.connectAllSignals();
-  }
-}
-
-void Event::onPageModified(IModifiable* p) { emit_signal(modified(), p); }
 
 void to_json(nlohmann::ordered_json& to, const Event& event) {
   to["id"] = event.m_id;

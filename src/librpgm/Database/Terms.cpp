@@ -1,53 +1,5 @@
 #include "Database/Terms.hpp"
 
-Terms::Terms(const Terms& other)
-: IModifiable(other)
-, m_basic(other.m_basic)
-, m_commands(other.m_commands)
-, m_messages(other.m_messages)
-, m_params(other.m_params)
-, m_oldbasic(other.m_oldbasic)
-, m_oldcommands(other.m_oldcommands)
-, m_oldmessages(other.m_oldmessages)
-, m_oldparams(other.m_oldparams) {}
-
-Terms& Terms::operator=(const Terms& other) {
-  IModifiable::operator=(other);
-  m_basic = other.m_basic;
-  m_commands = other.m_commands;
-  m_messages = other.m_messages;
-  m_params = other.m_params;
-  m_oldbasic = other.m_oldbasic;
-  m_oldcommands = other.m_oldcommands;
-  m_oldmessages = other.m_oldmessages;
-  m_oldparams = other.m_oldparams;
-  return *this;
-}
-
-Terms::Terms(Terms&& other) noexcept
-: IModifiable(std::move(other))
-, m_basic(std::move(other.m_basic))
-, m_commands(std::move(other.m_commands))
-, m_messages(std::move(other.m_messages))
-, m_params(std::move(other.m_params))
-, m_oldbasic(std::move(other.m_oldbasic))
-, m_oldcommands(std::move(other.m_oldcommands))
-, m_oldmessages(std::move(other.m_oldmessages))
-, m_oldparams(std::move(other.m_oldparams)) {}
-
-Terms& Terms::operator=(Terms&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_basic = std::move(other.m_basic);
-  m_commands = std::move(other.m_commands);
-  m_messages = std::move(other.m_messages);
-  m_params = std::move(other.m_params);
-  m_oldbasic = std::move(other.m_oldbasic);
-  m_oldcommands = std::move(other.m_oldcommands);
-  m_oldmessages = std::move(other.m_oldmessages);
-  m_oldparams = std::move(other.m_oldparams);
-  return *this;
-}
-
 std::vector<std::optional<std::string>>& Terms::basic() { return m_basic; }
 const std::vector<std::optional<std::string>>& Terms::basic() const { return m_basic; }
 void Terms::setBasic(std::vector<std::optional<std::string>>& value) {
@@ -104,29 +56,20 @@ void Terms::setParams(std::vector<std::optional<std::string>>& value) {
   setModified();
 }
 
-void Terms::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(basic);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(messages);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
-  m_messages.restoreOriginal();
-}
-void Terms::acceptChanges() {
-  IModifiable::acceptChanges();
+void Terms::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_messages); }
+
+void Terms::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(basic);
   MODIFIABLE_ACCEPT_VALUE(commands);
   MODIFIABLE_ACCEPT_VALUE(messages);
   MODIFIABLE_ACCEPT_VALUE(params);
-  m_messages.acceptChanges();
 }
-nlohmann::ordered_json Terms::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(basic),
-      MODIFIABLE_SERIALIZE_VALUE(commands),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(messages),
-      MODIFIABLE_SERIALIZE_VALUE(params),
-  };
+
+void Terms::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(basic);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(commands);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(messages);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
 }
 
 rpgmutils::signal<void(Terms*, const std::vector<std::optional<std::string>>&)>& Terms::basicModified() {

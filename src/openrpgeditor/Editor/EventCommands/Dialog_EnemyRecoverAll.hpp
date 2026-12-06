@@ -2,6 +2,7 @@
 #include "Database/Class.hpp"
 #include "Database/EventCommands/EnemyRecoverAll.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/CommonUI/TroopMemberBox.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/EventCommandDialog.hpp"
 
@@ -10,7 +11,8 @@ struct Dialog_EnemyRecoverAll : EventCommandDialog<EnemyRecoverAllCommand> {
   explicit Dialog_EnemyRecoverAll(const std::string& name, const std::shared_ptr<EnemyRecoverAllCommand>& cmd = nullptr, int troopId = 0)
   : EventCommandDialog(name, cmd, "EnemyRecoverAll", 32, 4)
   , m_troopId(troopId) {
-    m_troopMemberSelection = m_command->troopMember;
+    m_enemyBox.setTroopId(m_troopId);
+    m_enemyBox.setup(m_command->troopMember);
     m_command->m_troopId = m_troopId;
   }
 
@@ -22,7 +24,7 @@ protected:
 
 private:
   int m_troopId = 0;
-  int m_troopMemberSelection = 0;
+  TroopMemberBox m_enemyBox;
 
   std::tuple<bool, bool> result;
 };

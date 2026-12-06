@@ -56,6 +56,9 @@ public:
     return std::ranges::any_of(m_events, [](const auto& event) { return event && event->isModified(); });
   }
 
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+
 private:
   std::vector<std::optional<CommonEvent>> m_events;
   bool m_isUpdating{false};

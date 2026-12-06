@@ -42,6 +42,6 @@ void ClassesSerializer::deserialize(std::ifstream& is) {
       cls.enableSignals();
       ++i;
     }
-    m_data.disableSignals();
+    m_data.enableSignals();
   } catch (...) {}
 }

@@ -16,10 +16,6 @@ public:
 
   public:
     Member() = default;
-    Member(const Member& other);
-    Member& operator=(const Member& other);
-    Member(Member&& other) noexcept;
-    Member& operator=(Member&& other) noexcept;
 
     int enemyId() const;
     void setEnemyId(int value);
@@ -33,16 +29,16 @@ public:
     bool hidden() const;
     void setHidden(bool value);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(Member*, int)>& enemyIdModified();
     rpgmutils::signal<void(Member*, int)>& xModified();
     rpgmutils::signal<void(Member*, int)>& yModified();
     rpgmutils::signal<void(Member*, bool)>& hiddenModified();
 
     bool operator==(const Member& other) const { return m_enemyId == other.m_enemyId && m_x == other.m_x && m_y == other.m_y && m_hidden == other.m_hidden; }
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_enemyId = 0;
@@ -67,10 +63,6 @@ public:
 
   public:
     Conditions() = default;
-    Conditions(const Conditions& other);
-    Conditions& operator=(const Conditions& other);
-    Conditions(Conditions&& other) noexcept;
-    Conditions& operator=(Conditions&& other) noexcept;
 
     int actorHp() const;
     void setActorHp(int value);
@@ -108,10 +100,6 @@ public:
     bool turnValid() const;
     void setTurnValid(bool value);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(Conditions*, int)>& actorHpModified();
     rpgmutils::signal<void(Conditions*, int)>& actorIdModified();
     rpgmutils::signal<void(Conditions*, bool)>& actorValidModified();
@@ -129,6 +117,10 @@ public:
       return m_actorHp == other.m_actorHp && m_actorId == other.m_actorId && m_enemyIndex == other.m_enemyIndex && m_enemyHp == other.m_enemyHp && m_enemyValid == other.m_enemyValid &&
              m_switchId == other.m_switchId && m_switchValid == other.m_switchValid && m_turnA == other.m_turnA && m_turnB == other.m_turnB && m_turnEnding == other.m_turnEnding;
     }
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_actorHp{50};
@@ -176,10 +168,6 @@ public:
 
   public:
     Page() = default;
-    Page(const Page& other);
-    Page& operator=(const Page& other);
-    Page(Page&& other) noexcept;
-    Page& operator=(Page&& other) noexcept;
 
     Conditions& conditions();
     const Conditions& conditions() const;
@@ -192,22 +180,18 @@ public:
     int span() const;
     void setSpan(int value);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
-    bool isModified() const override {
-      bool modified = IModifiable::isModified();
-      modified |= m_conditions.isModified();
-      modified |= m_list.is_dirty();
-      modified |= std::ranges::any_of(m_list, [](const std::shared_ptr<IEventCommand>& command) { return command->isModified(); });
-      return modified;
-    }
     rpgmutils::signal<void(Page*, const Conditions&)>& conditionsModified();
     rpgmutils::signal<void(Page*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& listModified();
     rpgmutils::signal<void(Page*, int)>& spanModified();
 
     bool operator==(const Page& other) const { return m_conditions == other.m_conditions && m_list == other.m_list && m_span == other.m_span; }
+
+  protected:
+    void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+    void acceptValues() override;
+    void restoreValues() override;
+    [[nodiscard]] bool hasUntrackedChanges() const override;
+    void clearUntrackedChanges(std::uint64_t savedAt) override;
 
   private:
     Conditions m_conditions;
@@ -224,10 +208,6 @@ public:
   };
 
   Troop() = default;
-  Troop(const Troop& other);
-  Troop& operator=(const Troop& other);
-  Troop(Troop&& other) noexcept;
-  Troop& operator=(Troop&& other) noexcept;
 
   Member* member(int index);
   const Member* member(int index) const;
@@ -245,16 +225,6 @@ public:
   std::vector<Page>& pages();
   const std::vector<Page>& pages() const;
   void setPages(const std::vector<Page>& value);
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override {
-    bool modified = IModifiable::isModified();
-    modified |= std::ranges::any_of(m_members, [](const auto& member) { return member.isModified(); });
-    modified |= std::ranges::any_of(m_pages, [](const auto& page) { return page.isModified(); });
-    return modified;
-  }
 
   rpgmutils::signal<void(Troop*, int)>& idModified();
   rpgmutils::signal<void(Troop*, const std::vector<Member>&)>& membersModified();
@@ -263,6 +233,11 @@ public:
 
   bool isValid() const { return m_isValid; }
   void setValid(bool valid) { m_isValid = valid; }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id;

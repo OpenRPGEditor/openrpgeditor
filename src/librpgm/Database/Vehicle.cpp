@@ -1,69 +1,5 @@
 #include "Database/Vehicle.hpp"
 
-Vehicle::Vehicle(const Vehicle& other)
-: IModifiable(other)
-, m_bgm(other.m_bgm)
-, m_characterIndex(other.m_characterIndex)
-, m_characterName(other.m_characterName)
-, m_startMapId(other.m_startMapId)
-, m_startX(other.m_startX)
-, m_startY(other.m_startY)
-, m_oldbgm(other.m_oldbgm)
-, m_oldcharacterIndex(other.m_oldcharacterIndex)
-, m_oldcharacterName(other.m_oldcharacterName)
-, m_oldstartMapId(other.m_oldstartMapId)
-, m_oldstartX(other.m_oldstartX)
-, m_oldstartY(other.m_oldstartY) {}
-
-Vehicle& Vehicle::operator=(const Vehicle& other) {
-  IModifiable::operator=(other);
-  m_bgm = other.m_bgm;
-  m_characterIndex = other.m_characterIndex;
-  m_characterName = other.m_characterName;
-  m_startMapId = other.m_startMapId;
-  m_startX = other.m_startX;
-  m_startY = other.m_startY;
-  m_oldbgm = other.m_oldbgm;
-  m_oldcharacterIndex = other.m_oldcharacterIndex;
-  m_oldcharacterName = other.m_oldcharacterName;
-  m_oldstartMapId = other.m_oldstartMapId;
-  m_oldstartX = other.m_oldstartX;
-  m_oldstartY = other.m_oldstartY;
-  return *this;
-}
-
-Vehicle::Vehicle(Vehicle&& other) noexcept
-: IModifiable(std::move(other))
-, m_bgm(std::move(other.m_bgm))
-, m_characterIndex(other.m_characterIndex)
-, m_characterName(std::move(other.m_characterName))
-, m_startMapId(other.m_startMapId)
-, m_startX(other.m_startX)
-, m_startY(other.m_startY)
-, m_oldbgm(std::move(other.m_oldbgm))
-, m_oldcharacterIndex(other.m_oldcharacterIndex)
-, m_oldcharacterName(std::move(other.m_oldcharacterName))
-, m_oldstartMapId(other.m_oldstartMapId)
-, m_oldstartX(other.m_oldstartX)
-, m_oldstartY(other.m_oldstartY) {}
-
-Vehicle& Vehicle::operator=(Vehicle&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_bgm = std::move(other.m_bgm);
-  m_characterIndex = other.m_characterIndex;
-  m_characterName = std::move(other.m_characterName);
-  m_startMapId = other.m_startMapId;
-  m_startX = other.m_startX;
-  m_startY = other.m_startY;
-  m_oldbgm = std::move(other.m_oldbgm);
-  m_oldcharacterIndex = other.m_oldcharacterIndex;
-  m_oldcharacterName = std::move(other.m_oldcharacterName);
-  m_oldstartMapId = other.m_oldstartMapId;
-  m_oldstartX = other.m_oldstartX;
-  m_oldstartY = other.m_oldstartY;
-  return *this;
-}
-
 Audio& Vehicle::bgm() { return m_bgm; }
 const Audio& Vehicle::bgm() const { return m_bgm; }
 void Vehicle::setBgm(const Audio& bgm) {
@@ -143,32 +79,24 @@ void Vehicle::setStartY(int startY) {
   setModified();
 }
 
-void Vehicle::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgm);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startMapId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startX);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startY);
-  m_bgm.restoreOriginal();
-}
+void Vehicle::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_bgm); }
 
-void Vehicle::acceptChanges() {
-  IModifiable::acceptChanges();
+void Vehicle::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(bgm);
   MODIFIABLE_ACCEPT_VALUE(characterIndex);
   MODIFIABLE_ACCEPT_VALUE(characterName);
   MODIFIABLE_ACCEPT_VALUE(startMapId);
   MODIFIABLE_ACCEPT_VALUE(startX);
   MODIFIABLE_ACCEPT_VALUE(startY);
-  m_bgm.acceptChanges();
 }
-nlohmann::ordered_json Vehicle::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(bgm),  MODIFIABLE_SERIALIZE_VALUE(characterIndex), MODIFIABLE_SERIALIZE_VALUE(characterName),
-      MODIFIABLE_SERIALIZE_VALUE(startMapId), MODIFIABLE_SERIALIZE_VALUE(startX),         MODIFIABLE_SERIALIZE_VALUE(startY),
-  };
+
+void Vehicle::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgm);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startMapId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startX);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startY);
 }
 
 rpgmutils::signal<void(Vehicle*, const Audio&)>& Vehicle::bgmModified() {

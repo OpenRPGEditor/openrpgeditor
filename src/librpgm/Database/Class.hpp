@@ -16,10 +16,6 @@ public:
 
   public:
     Learning() = default;
-    Learning(const Learning& other);
-    Learning& operator=(const Learning& other);
-    Learning(Learning&& other) noexcept;
-    Learning& operator=(Learning&& other) noexcept;
 
     int level() const;
     void setLevel(int level);
@@ -30,13 +26,13 @@ public:
     int skillId() const;
     void setSkillId(int skillId);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(Learning*, int)>& levelModified();
     rpgmutils::signal<void(Learning*, const std::string&)>& noteModified();
     rpgmutils::signal<void(Learning*, int)>& skillIdModified();
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_level{};
@@ -52,10 +48,6 @@ public:
   };
 
   Class() = default;
-  Class(const Class& other);
-  Class& operator=(const Class& other);
-  Class(Class&& other) noexcept;
-  Class& operator=(Class&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(const int id);
@@ -84,10 +76,6 @@ public:
   [[nodiscard]] bool isValid() const;
   void setValid(bool isValid);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Class*, int)>& idModified();
   rpgmutils::signal<void(Class*, const std::array<int, 4>&)>& expParamsModified();
   rpgmutils::signal<void(Class*, int, int)>& expParamModified();
@@ -96,6 +84,11 @@ public:
   rpgmutils::signal<void(Class*, const std::string&)>& nameModified();
   rpgmutils::signal<void(Class*, const std::string&)>& noteModified();
   rpgmutils::signal<void(Class*, const std::array<std::array<int, 99>, 8>&)>& paramsModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id{};

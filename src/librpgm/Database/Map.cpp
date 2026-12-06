@@ -5,44 +5,6 @@
 #include "Database/EventPage.hpp"
 #include <fstream>
 
-Map::Encounter::Encounter(const Encounter& other)
-: IModifiable(other)
-, m_regionSet(other.m_regionSet)
-, m_troopId(other.m_troopId)
-, m_weight(other.m_weight)
-, m_oldregionSet(other.m_oldregionSet)
-, m_oldtroopId(other.m_oldtroopId)
-, m_oldweight(other.m_oldweight) {}
-
-Map::Encounter& Map::Encounter::operator=(const Encounter& other) {
-  IModifiable::operator=(other);
-  m_regionSet = other.m_regionSet;
-  m_troopId = other.m_troopId;
-  m_weight = other.m_weight;
-  m_oldregionSet = other.m_oldregionSet;
-  m_oldtroopId = other.m_oldtroopId;
-  m_oldweight = other.m_oldweight;
-  return *this;
-}
-Map::Encounter::Encounter(Encounter&& other) noexcept
-: IModifiable(std::move(other))
-, m_regionSet(std::move(other.m_regionSet))
-, m_troopId(other.m_troopId)
-, m_weight(other.m_weight)
-, m_oldregionSet(std::move(other.m_oldregionSet))
-, m_oldtroopId(other.m_oldtroopId)
-, m_oldweight(other.m_oldweight) {}
-Map::Encounter& Map::Encounter::operator=(Encounter&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_regionSet = std::move(other.m_regionSet);
-  m_troopId = other.m_troopId;
-  m_weight = other.m_weight;
-  m_oldregionSet = std::move(other.m_oldregionSet);
-  m_oldtroopId = other.m_oldtroopId;
-  m_oldweight = other.m_oldweight;
-  return *this;
-}
-
 int Map::Encounter::troopId() const { return m_troopId; }
 
 void Map::Encounter::setTroopId(int id) {
@@ -97,24 +59,16 @@ void Map::Encounter::setRegion(int idx, int region) {
   setModified();
 }
 
-void Map::Encounter::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(regionSet);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(troopId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(weight);
-}
-void Map::Encounter::acceptChanges() {
-  IModifiable::acceptChanges();
+void Map::Encounter::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(regionSet);
   MODIFIABLE_ACCEPT_VALUE(troopId);
   MODIFIABLE_ACCEPT_VALUE(weight);
 }
-nlohmann::ordered_json Map::Encounter::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(regionSet),
-      MODIFIABLE_SERIALIZE_VALUE(troopId),
-      MODIFIABLE_SERIALIZE_VALUE(weight),
-  };
+
+void Map::Encounter::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(regionSet);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(troopId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(weight);
 }
 
 rpgmutils::signal<void(Map::Encounter*, const std::vector<int>&)>& Map::Encounter::regionSetModified() {
@@ -147,201 +101,7 @@ Map::Map(const int width, const int height) {
   m_events.emplace_back(); // empty event
 }
 
-Map::Map(const Map& other)
-: IModifiable(other)
-, m_autoplayBgm(other.m_autoplayBgm)
-, m_autoplayBgs(other.m_autoplayBgs)
-, m_battleback1Name(other.m_battleback1Name)
-, m_battleback2Name(other.m_battleback2Name)
-, m_bgm(other.m_bgm)
-, m_bgs(other.m_bgs)
-, m_disableDashing(other.m_disableDashing)
-, m_encounterList(other.m_encounterList)
-, m_encounterStep(other.m_encounterStep)
-, m_note(other.m_note)
-, m_parallaxLoopX(other.m_parallaxLoopX)
-, m_parallaxLoopY(other.m_parallaxLoopY)
-, m_parallaxName(other.m_parallaxName)
-, m_parallaxShow(other.m_parallaxShow)
-, m_parallaxSx(other.m_parallaxSx)
-, m_parallaxSy(other.m_parallaxSy)
-, m_scrollType(other.m_scrollType)
-, m_specifyBattleback(other.m_specifyBattleback)
-, m_tilesetId(other.m_tilesetId)
-, m_width(other.m_width)
-, m_height(other.m_height)
-, m_data(other.m_data)
-, m_events(other.m_events)
-, m_oldautoplayBgm(other.m_oldautoplayBgm)
-, m_oldautoplayBgs(other.m_oldautoplayBgs)
-, m_oldbattleback1Name(other.m_oldbattleback1Name)
-, m_oldbattleback2Name(other.m_oldbattleback2Name)
-, m_oldbgm(other.m_oldbgm)
-, m_oldbgs(other.m_oldbgs)
-, m_olddisableDashing(other.m_olddisableDashing)
-, m_oldencounterList(other.m_oldencounterList)
-, m_oldencounterStep(other.m_oldencounterStep)
-, m_oldnote(other.m_oldnote)
-, m_oldparallaxLoopX(other.m_oldparallaxLoopX)
-, m_oldparallaxLoopY(other.m_oldparallaxLoopY)
-, m_oldparallaxName(other.m_oldparallaxName)
-, m_oldparallaxShow(other.m_oldparallaxShow)
-, m_oldparallaxSx(other.m_oldparallaxSx)
-, m_oldparallaxSy(other.m_oldparallaxSy)
-, m_oldscrollType(other.m_oldscrollType)
-, m_oldspecifyBattleback(other.m_oldspecifyBattleback)
-, m_oldtilesetId(other.m_oldtilesetId)
-, m_oldwidth(other.m_oldwidth)
-, m_oldheight(other.m_oldheight)
-, m_olddata(other.m_olddata)
-, m_oldevents(std::move(other.m_oldevents)) {}
-
-Map& Map::operator=(const Map& other) {
-  IModifiable::operator=(other);
-  m_autoplayBgm = other.m_autoplayBgm;
-  m_autoplayBgs = other.m_autoplayBgs;
-  m_battleback1Name = other.m_battleback1Name;
-  m_battleback2Name = other.m_battleback2Name;
-  m_bgm = other.m_bgm;
-  m_bgs = other.m_bgs;
-  m_disableDashing = other.m_disableDashing;
-  m_encounterList = other.m_encounterList;
-  m_encounterStep = other.m_encounterStep;
-  m_note = other.m_note;
-  m_parallaxLoopX = other.m_parallaxLoopX;
-  m_parallaxLoopY = other.m_parallaxLoopY;
-  m_parallaxName = other.m_parallaxName;
-  m_parallaxShow = other.m_parallaxShow;
-  m_parallaxSx = other.m_parallaxSx;
-  m_parallaxSy = other.m_parallaxSy;
-  m_scrollType = other.m_scrollType;
-  m_specifyBattleback = other.m_specifyBattleback;
-  m_tilesetId = other.m_tilesetId;
-  m_width = other.m_width;
-  m_height = other.m_height;
-  m_data = other.m_data;
-  m_events = other.m_events;
-  m_oldautoplayBgm = other.m_oldautoplayBgm;
-  m_oldautoplayBgs = other.m_oldautoplayBgs;
-  m_oldbattleback1Name = other.m_oldbattleback1Name;
-  m_oldbattleback2Name = other.m_oldbattleback2Name;
-  m_oldbgm = other.m_oldbgm;
-  m_oldbgs = other.m_oldbgs;
-  m_olddisableDashing = other.m_olddisableDashing;
-  m_oldencounterList = other.m_oldencounterList;
-  m_oldencounterStep = other.m_oldencounterStep;
-  m_oldnote = other.m_oldnote;
-  m_oldparallaxLoopX = other.m_oldparallaxLoopX;
-  m_oldparallaxLoopY = other.m_oldparallaxLoopY;
-  m_oldparallaxName = other.m_oldparallaxName;
-  m_oldparallaxShow = other.m_oldparallaxShow;
-  m_oldparallaxSx = other.m_oldparallaxSx;
-  m_oldparallaxSy = other.m_oldparallaxSy;
-  m_oldscrollType = other.m_oldscrollType;
-  m_oldspecifyBattleback = other.m_oldspecifyBattleback;
-  m_oldtilesetId = other.m_oldtilesetId;
-  m_oldwidth = other.m_oldwidth;
-  m_oldheight = other.m_oldheight;
-  m_olddata = other.m_olddata;
-  return *this;
-}
-Map::Map(Map&& other) noexcept
-: IModifiable(std::move(other))
-, m_autoplayBgm(other.m_autoplayBgm)
-, m_autoplayBgs(other.m_autoplayBgs)
-, m_battleback1Name(std::move(other.m_battleback1Name))
-, m_battleback2Name(std::move(other.m_battleback2Name))
-, m_bgm(std::move(other.m_bgm))
-, m_bgs(std::move(other.m_bgs))
-, m_disableDashing(other.m_disableDashing)
-, m_encounterList(std::move(other.m_encounterList))
-, m_encounterStep(other.m_encounterStep)
-, m_note(std::move(other.m_note))
-, m_parallaxLoopX(other.m_parallaxLoopX)
-, m_parallaxLoopY(other.m_parallaxLoopY)
-, m_parallaxName(std::move(other.m_parallaxName))
-, m_parallaxShow(other.m_parallaxShow)
-, m_parallaxSx(other.m_parallaxSx)
-, m_parallaxSy(other.m_parallaxSy)
-, m_scrollType(other.m_scrollType)
-, m_specifyBattleback(other.m_specifyBattleback)
-, m_tilesetId(other.m_tilesetId)
-, m_width(other.m_width)
-, m_height(other.m_height)
-, m_data(std::move(other.m_data))
-, m_events(std::move(other.m_events))
-, m_oldautoplayBgm(other.m_oldautoplayBgm)
-, m_oldautoplayBgs(other.m_oldautoplayBgs)
-, m_oldbattleback1Name(std::move(other.m_oldbattleback1Name))
-, m_oldbattleback2Name(std::move(other.m_oldbattleback2Name))
-, m_oldbgm(std::move(other.m_oldbgm))
-, m_oldbgs(std::move(other.m_oldbgs))
-, m_olddisableDashing(other.m_olddisableDashing)
-, m_oldencounterList(std::move(other.m_oldencounterList))
-, m_oldencounterStep(other.m_oldencounterStep)
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldparallaxLoopX(other.m_oldparallaxLoopX)
-, m_oldparallaxLoopY(other.m_oldparallaxLoopY)
-, m_oldparallaxName(std::move(other.m_oldparallaxName))
-, m_oldparallaxShow(other.m_oldparallaxShow)
-, m_oldparallaxSx(other.m_oldparallaxSx)
-, m_oldparallaxSy(other.m_oldparallaxSy)
-, m_oldscrollType(other.m_oldscrollType)
-, m_oldspecifyBattleback(other.m_oldspecifyBattleback)
-, m_oldtilesetId(other.m_oldtilesetId)
-, m_oldwidth(other.m_oldwidth)
-, m_oldheight(other.m_oldheight)
-, m_olddata(other.m_olddata)
-, m_oldevents(std::move(other.m_oldevents)) {};
-Map& Map::operator=(Map&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_autoplayBgm = other.m_autoplayBgm;
-  m_autoplayBgs = other.m_autoplayBgs;
-  m_battleback1Name = std::move(other.m_battleback1Name);
-  m_battleback2Name = std::move(other.m_battleback2Name);
-  m_bgm = std::move(other.m_bgm);
-  m_bgs = std::move(other.m_bgs);
-  m_disableDashing = other.m_disableDashing;
-  m_encounterList = std::move(other.m_encounterList);
-  m_encounterStep = other.m_encounterStep;
-  m_note = std::move(other.m_note);
-  m_parallaxLoopX = other.m_parallaxLoopX;
-  m_parallaxLoopY = other.m_parallaxLoopY;
-  m_parallaxName = std::move(other.m_parallaxName);
-  m_parallaxShow = other.m_parallaxShow;
-  m_parallaxSx = other.m_parallaxSx;
-  m_parallaxSy = other.m_parallaxSy;
-  m_scrollType = other.m_scrollType;
-  m_specifyBattleback = other.m_specifyBattleback;
-  m_tilesetId = other.m_tilesetId;
-  m_width = other.m_width;
-  m_height = other.m_height;
-  m_data = std::move(other.m_data);
-  m_events = std::move(other.m_events);
-  m_oldautoplayBgm = other.m_oldautoplayBgm;
-  m_oldautoplayBgs = other.m_oldautoplayBgs;
-  m_oldbattleback1Name = std::move(other.m_oldbattleback1Name);
-  m_oldbattleback2Name = std::move(other.m_oldbattleback2Name);
-  m_oldbgm = std::move(other.m_oldbgm);
-  m_oldbgs = std::move(other.m_oldbgs);
-  m_olddisableDashing = other.m_olddisableDashing;
-  m_oldencounterList = std::move(other.m_oldencounterList);
-  m_oldencounterStep = other.m_oldencounterStep;
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldparallaxLoopX = other.m_oldparallaxLoopX;
-  m_oldparallaxLoopY = other.m_oldparallaxLoopY;
-  m_oldparallaxName = std::move(other.m_oldparallaxName);
-  m_oldparallaxShow = other.m_oldparallaxShow;
-  m_oldparallaxSx = other.m_oldparallaxSx;
-  m_oldparallaxSy = other.m_oldparallaxSy;
-  m_oldscrollType = other.m_oldscrollType;
-  m_oldspecifyBattleback = other.m_oldspecifyBattleback;
-  m_oldtilesetId = other.m_oldtilesetId;
-  m_oldwidth = other.m_oldwidth;
-  m_oldheight = other.m_oldheight;
-  return *this;
-}
-
+;
 [[nodiscard]] bool Map::autoplayBgm() const { return m_autoplayBgm; }
 void Map::setAutoplayBgm(const bool value) {
   if (value == m_autoplayBgm) {
@@ -712,41 +472,17 @@ void Map::setEvents(const std::vector<std::optional<Event>>& value) {
   setModified();
 }
 
-void Map::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(autoplayBgm);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(autoplayBgs);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback1Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback2Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgm);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgs);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(disableDashing);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(displayName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(encounterList);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxLoopX);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxLoopY);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxSx);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxSy);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scrollType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(specifyBattleback);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tilesetId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(width);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(height);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(data);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(events);
-
-  m_bgm.restoreOriginal();
-  m_bgs.restoreOriginal();
-  std::ranges::for_each(m_encounterList, [&](auto& e) { e.restoreOriginal(); });
-  std::ranges::for_each(m_events, [&](auto& e) {
-    if (e)
-      e->restoreOriginal();
-  });
+void Map::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_bgm, m_bgs, m_encounterList);
+  for (auto& event : m_events) {
+    // The dummy event added to the start map isn't part of the map, it mustn't make the map look edited
+    if (event && event->id() != 0) {
+      visit(*event);
+    }
+  }
 }
-void Map::acceptChanges() {
-  IModifiable::acceptChanges();
+
+void Map::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(autoplayBgm);
   MODIFIABLE_ACCEPT_VALUE(autoplayBgs);
   MODIFIABLE_ACCEPT_VALUE(battleback1Name);
@@ -756,10 +492,12 @@ void Map::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(disableDashing);
   MODIFIABLE_ACCEPT_VALUE(displayName);
   MODIFIABLE_ACCEPT_VALUE(encounterList);
+  MODIFIABLE_ACCEPT_VALUE(encounterStep);
   MODIFIABLE_ACCEPT_VALUE(note);
   MODIFIABLE_ACCEPT_VALUE(parallaxLoopX);
   MODIFIABLE_ACCEPT_VALUE(parallaxLoopY);
   MODIFIABLE_ACCEPT_VALUE(parallaxName);
+  MODIFIABLE_ACCEPT_VALUE(parallaxShow);
   MODIFIABLE_ACCEPT_VALUE(parallaxSx);
   MODIFIABLE_ACCEPT_VALUE(parallaxSy);
   MODIFIABLE_ACCEPT_VALUE(scrollType);
@@ -769,41 +507,33 @@ void Map::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(height);
   MODIFIABLE_ACCEPT_VALUE(data);
   MODIFIABLE_ACCEPT_VALUE(events);
-
-  m_bgm.acceptChanges();
-  m_bgs.acceptChanges();
-  std::ranges::for_each(m_encounterList, [&](auto& e) { e.acceptChanges(); });
-  std::ranges::for_each(m_events, [&](auto& e) {
-    if (e)
-      e->acceptChanges();
-  });
 }
-nlohmann::ordered_json Map::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(autoplayBgm),
-      MODIFIABLE_SERIALIZE_VALUE(autoplayBgs),
-      MODIFIABLE_SERIALIZE_VALUE(battleback1Name),
-      MODIFIABLE_SERIALIZE_VALUE(battleback2Name),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(bgm),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(bgs),
-      MODIFIABLE_SERIALIZE_VALUE(disableDashing),
-      MODIFIABLE_SERIALIZE_VALUE(displayName),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(encounterList),
-      MODIFIABLE_SERIALIZE_VALUE(encounterStep),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(parallaxLoopX),
-      MODIFIABLE_SERIALIZE_VALUE(parallaxLoopY),
-      MODIFIABLE_SERIALIZE_VALUE(parallaxName),
-      MODIFIABLE_SERIALIZE_VALUE(parallaxSx),
-      MODIFIABLE_SERIALIZE_VALUE(parallaxSx),
-      MODIFIABLE_SERIALIZE_VALUE(scrollType),
-      MODIFIABLE_SERIALIZE_VALUE(specifyBattleback),
-      MODIFIABLE_SERIALIZE_VALUE(tilesetId),
-      MODIFIABLE_SERIALIZE_VALUE(width),
-      MODIFIABLE_SERIALIZE_VALUE(height),
-      MODIFIABLE_SERIALIZE_VALUE(data),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY_OPTIONAL(events),
-  };
+
+void Map::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(autoplayBgm);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(autoplayBgs);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback1Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback2Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgm);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(bgs);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(disableDashing);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(displayName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(encounterList);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(encounterStep);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxLoopX);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxLoopY);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxShow);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxSx);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(parallaxSy);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scrollType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(specifyBattleback);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tilesetId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(width);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(height);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(data);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(events);
 }
 
 rpgmutils::signal<void(Map*, bool)>& Map::autoplayBgmModified() {
@@ -1121,10 +851,7 @@ Event* Map::createNewEvent() {
   }
   ret->setName(std::format("EV{:03}", ret->id()));
   ret->addPage({});
-  ret->modified().connect<&Map::onEventModified>(this);
-  ret->connectAllSignals();
-
-  m_isDirty = true;
+  setModified();
   return ret;
 }
 Event* Map::createEventFromTemplate(const Event& ev) {
@@ -1162,7 +889,7 @@ Event* Map::createEventFromTemplate(const Event& ev) {
 void Map::deleteEvent(const int id) {
   if (const auto it = std::ranges::find_if(m_events, [&id](const auto& ev) { return ev && ev->id() == id; }); it != m_events.end()) {
     it->reset();
-    m_isDirty = true;
+    setModified();
   }
 }
 
@@ -1190,21 +917,6 @@ int Map::findOrMakeFreeId() const {
 
   return m_events.size();
 }
-
-void Map::connectAllEvents() {
-  for (auto& ev : m_events) {
-    if (!ev || ev->id() == 0) {
-      continue;
-    }
-
-    // Disconnect just in case
-    ev->modified().disconnect<&Map::onEventModified>(this);
-    ev->modified().connect<&Map::onEventModified>(this);
-    ev->connectAllSignals();
-  }
-}
-
-void Map::onEventModified(IModifiable*) { emit_signal(modified(), this); }
 
 void to_json(nlohmann::ordered_json& json, const Map& map) {
   json = {

@@ -12,21 +12,7 @@ void Dialog_ShowBattleAnimation::drawContents() {
   GroupBox enemyGroupBox(trNOOP("Enemy"), "##show_battle_animation_enemy_group_box", {-1, 0});
   if (enemyGroupBox.begin()) {
     ImGui::BeginDisabled(m_targetAllEnemies);
-    {
-      ImGui::SetNextItemWidth(-1);
-      if (ImGui::BeginCombo("##show_battle_animation_enemy_combo", m_targetAllEnemies ? "" : std::format("#{} {}", m_enemy + 1, Database::instance()->troopMemberName(m_troop, m_enemy)).c_str())) {
-        for (int i = 0; i < 8; ++i) {
-          const auto selected = i == m_enemy;
-          if (ImGui::Selectable(std::format("#{} {}", i + 1, Database::instance()->troopMemberName(m_troop, m_enemy)).c_str(), selected)) {
-            m_enemy = i;
-          }
-          if (selected) {
-            ImGui::SetItemDefaultFocus();
-          }
-        }
-        ImGui::EndCombo();
-      }
-    }
+    { m_enemyBox.draw(); }
     ImGui::EndDisabled();
     ImGui::Checkbox(trNOOP("Target all enemies in troop?"), &m_targetAllEnemies);
   }
@@ -40,6 +26,6 @@ void Dialog_ShowBattleAnimation::drawContents() {
 
 void Dialog_ShowBattleAnimation::save() {
   m_command->targetAllEnemies = m_targetAllEnemies;
-  m_command->enemy = m_enemy;
+  m_command->enemy = m_enemyBox.member();
   m_command->animation = m_animationBox.id();
 }

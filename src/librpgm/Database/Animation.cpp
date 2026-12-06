@@ -1,53 +1,5 @@
 #include "Animation.hpp"
 
-Animation::Color::Color(const Color& other)
-: IModifiable(other)
-, m_r(other.m_r)
-, m_g(other.m_g)
-, m_b(other.m_b)
-, m_intensity(other.m_intensity)
-, m_oldr(other.m_oldr)
-, m_oldg(other.m_oldg)
-, m_oldb(other.m_oldb)
-, m_oldintensity(other.m_oldintensity) {}
-
-Animation::Color& Animation::Color::operator=(const Color& other) {
-  IModifiable::operator=(other);
-  m_r = other.m_r;
-  m_g = other.m_g;
-  m_b = other.m_b;
-  m_intensity = other.m_intensity;
-  m_oldr = other.m_oldr;
-  m_oldg = other.m_oldg;
-  m_oldb = other.m_oldb;
-  m_oldintensity = other.m_oldintensity;
-  return *this;
-}
-
-Animation::Color::Color(Color&& other) noexcept
-: IModifiable(std::move(other))
-, m_r(other.m_r)
-, m_g(other.m_g)
-, m_b(other.m_b)
-, m_intensity(other.m_intensity)
-, m_oldr(other.m_oldr)
-, m_oldg(other.m_oldg)
-, m_oldb(other.m_oldb)
-, m_oldintensity(other.m_oldintensity) {}
-
-Animation::Color& Animation::Color::operator=(Color&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_r = other.m_r;
-  m_g = other.m_g;
-  m_b = other.m_b;
-  m_intensity = other.m_intensity;
-  m_oldr = other.m_oldr;
-  m_oldg = other.m_oldg;
-  m_oldb = other.m_oldb;
-  m_oldintensity = other.m_oldintensity;
-  return *this;
-}
-
 int Animation::Color::r() const { return m_r; }
 
 void Animation::Color::setR(const int r) {
@@ -56,7 +8,7 @@ void Animation::Color::setR(const int r) {
   if (!signalsDisabled()) {
     emit_signal(rModified(), this, r);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::Color::g() const { return m_g; }
@@ -67,7 +19,7 @@ void Animation::Color::setG(const int g) {
   if (!signalsDisabled()) {
     emit_signal(gModified(), this, g);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::Color::b() const { return m_b; }
@@ -78,7 +30,7 @@ void Animation::Color::setB(const int b) {
   if (!signalsDisabled()) {
     emit_signal(bModified(), this, b);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::Color::intensity() const { return m_intensity; }
@@ -89,7 +41,7 @@ void Animation::Color::setIntensity(const int intensity) {
   if (!signalsDisabled()) {
     emit_signal(intensityModified(), this, intensity);
   }
-  setModified(true);
+  setModified();
 }
 
 rpgmutils::signal<void(Animation::Color*, int)>& Animation::Color::rModified() {
@@ -121,109 +73,18 @@ rpgmutils::signal<void(Animation::Color*, int)>& Animation::Color::intensityModi
   return *m_intensityModified;
 }
 
-void Animation::Color::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(r);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(g);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(b);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(intensity);
-}
-
-void Animation::Color::acceptChanges() {
-  IModifiable::acceptChanges();
+void Animation::Color::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(r);
   MODIFIABLE_ACCEPT_VALUE(g);
   MODIFIABLE_ACCEPT_VALUE(b);
   MODIFIABLE_ACCEPT_VALUE(intensity);
 }
 
-nlohmann::ordered_json Animation::Color::serializeOldValues() const {
-  nlohmann::ordered_json json;
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, r);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, g);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, b);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, intensity);
-  return json;
-}
-
-Animation::FramePart::FramePart(const FramePart& other)
-: IModifiable(other)
-, m_pattern(other.m_pattern)
-, m_x(other.m_x)
-, m_y(other.m_y)
-, m_scale(other.m_scale)
-, m_rotation(other.m_rotation)
-, m_mirror(other.m_mirror)
-, m_opacity(other.m_opacity)
-, m_blend(other.m_blend)
-, m_oldpattern(other.m_oldpattern)
-, m_oldx(other.m_oldx)
-, m_oldy(other.m_oldy)
-, m_oldscale(other.m_oldscale)
-, m_oldrotation(other.m_oldrotation)
-, m_oldmirror(other.m_oldmirror)
-, m_oldopacity(other.m_oldopacity)
-, m_oldblend(other.m_oldblend) {}
-
-Animation::FramePart& Animation::FramePart::operator=(const FramePart& other) {
-  IModifiable::operator=(other);
-  m_pattern = other.m_pattern;
-  m_x = other.m_x;
-  m_y = other.m_y;
-  m_scale = other.m_scale;
-  m_rotation = other.m_rotation;
-  m_mirror = other.m_mirror;
-  m_opacity = other.m_opacity;
-  m_blend = other.m_blend;
-  m_oldpattern = other.m_oldpattern;
-  m_oldx = other.m_oldx;
-  m_oldy = other.m_oldy;
-  m_oldscale = other.m_oldscale;
-  m_oldrotation = other.m_oldrotation;
-  m_oldmirror = other.m_oldmirror;
-  m_oldopacity = other.m_oldopacity;
-  m_oldblend = other.m_oldblend;
-  return *this;
-}
-
-Animation::FramePart::FramePart(FramePart&& other) noexcept
-: IModifiable(std::move(other))
-, m_pattern(other.m_pattern)
-, m_x(other.m_x)
-, m_y(other.m_y)
-, m_scale(other.m_scale)
-, m_rotation(other.m_rotation)
-, m_mirror(other.m_mirror)
-, m_opacity(other.m_opacity)
-, m_blend(other.m_blend)
-, m_oldpattern(other.m_oldpattern)
-, m_oldx(other.m_oldx)
-, m_oldy(other.m_oldy)
-, m_oldscale(other.m_oldscale)
-, m_oldrotation(other.m_oldrotation)
-, m_oldmirror(other.m_oldmirror)
-, m_oldopacity(other.m_oldopacity)
-, m_oldblend(other.m_oldblend) {}
-
-Animation::FramePart& Animation::FramePart::operator=(FramePart&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_pattern = other.m_pattern;
-  m_x = other.m_x;
-  m_y = other.m_y;
-  m_scale = other.m_scale;
-  m_rotation = other.m_rotation;
-  m_mirror = other.m_mirror;
-  m_opacity = other.m_opacity;
-  m_blend = other.m_blend;
-  m_oldpattern = other.m_oldpattern;
-  m_oldx = other.m_oldx;
-  m_oldy = other.m_oldy;
-  m_oldscale = other.m_oldscale;
-  m_oldrotation = other.m_oldrotation;
-  m_oldmirror = other.m_oldmirror;
-  m_oldopacity = other.m_oldopacity;
-  m_oldblend = other.m_oldblend;
-  return *this;
+void Animation::Color::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(r);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(g);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(b);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(intensity);
 }
 
 int Animation::FramePart::pattern() const { return m_pattern; }
@@ -234,7 +95,7 @@ void Animation::FramePart::setPattern(const int pattern) {
   if (!signalsDisabled()) {
     emit_signal(patternModified(), this, pattern);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::FramePart::x() const { return m_x; }
@@ -245,7 +106,7 @@ void Animation::FramePart::setX(const int x) {
   if (!signalsDisabled()) {
     emit_signal(xModified(), this, x);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::FramePart::y() const { return m_y; }
@@ -256,7 +117,7 @@ void Animation::FramePart::setY(const int y) {
   if (!signalsDisabled()) {
     emit_signal(yModified(), this, y);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::FramePart::scale() const { return m_scale; }
@@ -267,7 +128,7 @@ void Animation::FramePart::setScale(const int scale) {
   if (!signalsDisabled()) {
     emit_signal(scaleModified(), this, scale);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::FramePart::rotation() const { return m_rotation; }
@@ -278,7 +139,7 @@ void Animation::FramePart::setRotation(const int rotation) {
   if (!signalsDisabled()) {
     emit_signal(rotationModified(), this, rotation);
   }
-  setModified(true);
+  setModified();
 }
 
 Mirror Animation::FramePart::mirror() const { return m_mirror; }
@@ -289,7 +150,7 @@ void Animation::FramePart::setMirror(const Mirror mirror) {
   if (!signalsDisabled()) {
     emit_signal(mirrorModified(), this, mirror);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::FramePart::opacity() const { return m_opacity; }
@@ -300,7 +161,7 @@ void Animation::FramePart::setOpacity(const int opacity) {
   if (!signalsDisabled()) {
     emit_signal(opacityModified(), this, opacity);
   }
-  setModified(true);
+  setModified();
 }
 
 Blend Animation::FramePart::blend() const { return m_blend; }
@@ -311,7 +172,7 @@ void Animation::FramePart::setBlend(const Blend blend) {
   if (!signalsDisabled()) {
     emit_signal(blendModified(), this, blend);
   }
-  setModified(true);
+  setModified();
 }
 bool Animation::FramePart::showTimeLine() const { return m_show; }
 void Animation::FramePart::setShowTimeLine(const bool show) { m_show = show; }
@@ -376,20 +237,7 @@ rpgmutils::signal<void(Animation::FramePart*, Blend)>& Animation::FramePart::ble
   return *m_blendModified;
 }
 
-void Animation::FramePart::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pattern);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(x);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(y);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scale);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(rotation);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mirror);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(opacity);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(blend);
-}
-
-void Animation::FramePart::acceptChanges() {
-  IModifiable::acceptChanges();
+void Animation::FramePart::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(pattern);
   MODIFIABLE_ACCEPT_VALUE(x);
   MODIFIABLE_ACCEPT_VALUE(y);
@@ -400,72 +248,15 @@ void Animation::FramePart::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(blend);
 }
 
-nlohmann::ordered_json Animation::FramePart::serializeOldValues() const {
-  nlohmann::ordered_json json;
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, pattern);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, x);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, y);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, scale);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, rotation);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, mirror);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, opacity);
-  MODIFIABLE_SERIALIZE_VALUE_FLAT_ARRAY(json, blend);
-  return json;
-}
-
-Animation::Timing::Timing(const Timing& other)
-: IModifiable(other)
-, m_flashColor(other.m_flashColor)
-, m_flashDuration(other.m_flashDuration)
-, m_flashScope(other.m_flashScope)
-, m_frame(other.m_frame)
-, m_se(other.m_se)
-, m_oldflashColor(other.m_oldflashColor)
-, m_oldflashDuration(other.m_oldflashDuration)
-, m_oldflashScope(other.m_oldflashScope)
-, m_oldframe(other.m_oldframe)
-, m_oldse(other.m_oldse) {}
-
-Animation::Timing& Animation::Timing::operator=(const Timing& other) {
-  IModifiable::operator=(other);
-  m_flashColor = other.m_flashColor;
-  m_flashDuration = other.m_flashDuration;
-  m_flashScope = other.m_flashScope;
-  m_frame = other.m_frame;
-  m_se = other.m_se;
-  m_oldflashColor = other.m_oldflashColor;
-  m_oldflashDuration = other.m_oldflashDuration;
-  m_oldframe = other.m_oldframe;
-  m_oldflashScope = other.m_oldflashScope;
-  m_oldse = other.m_oldse;
-  return *this;
-}
-
-Animation::Timing::Timing(Timing&& other) noexcept
-: IModifiable(std::move(other))
-, m_flashColor(other.m_flashColor)
-, m_flashDuration(other.m_flashDuration)
-, m_flashScope(other.m_flashScope)
-, m_frame(other.m_frame)
-, m_se(std::move(other.m_se))
-, m_oldflashColor(other.m_oldflashColor)
-, m_oldflashDuration(other.m_oldflashDuration)
-, m_oldflashScope(other.m_oldflashScope)
-, m_oldframe(other.m_oldframe)
-, m_oldse(std::move(other.m_oldse)) {}
-
-Animation::Timing& Animation::Timing::operator=(Timing&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_flashColor = other.m_flashColor;
-  m_flashDuration = other.m_flashDuration;
-  m_oldflashScope = other.m_oldflashScope;
-  m_frame = other.m_frame;
-  m_se = std::move(other.m_se);
-  m_oldflashColor = other.m_oldflashColor;
-  m_oldflashDuration = other.m_oldflashDuration;
-  m_oldframe = other.m_oldframe;
-  m_oldse = std::move(other.m_oldse);
-  return *this;
+void Animation::FramePart::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(pattern);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(x);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(y);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scale);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(rotation);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mirror);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(opacity);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(blend);
 }
 
 Animation::Color& Animation::Timing::flashColor() { return m_flashColor; }
@@ -477,7 +268,7 @@ void Animation::Timing::setFlashColor(const Color& color) {
   if (!signalsDisabled()) {
   emit_signal(flashColorModified(), this, color);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::Timing::flashDuration() const { return m_flashDuration; }
@@ -487,7 +278,7 @@ void Animation::Timing::setFlashDuration(int duration) {
   if (!signalsDisabled()) {
   emit_signal(flashDurationModified(), this, duration);
   }
-  setModified(true);
+  setModified();
 }
 
 FlashScope Animation::Timing::flashScope() const { return m_flashScope; }
@@ -497,7 +288,7 @@ void Animation::Timing::setFlashScope(FlashScope scope) {
   if (!signalsDisabled()) {
   emit_signal(flashScopeModified(), this, scope);
   }
-  setModified(true);
+  setModified();
 }
 
 int Animation::Timing::frame() const { return m_frame; }
@@ -507,7 +298,7 @@ void Animation::Timing::setFrame(int frame) {
   if (!signalsDisabled()) {
   emit_signal(frameModified(), this, frame);
   }
-  setModified(true);
+  setModified();
 }
 
 Audio* Animation::Timing::se() {
@@ -524,7 +315,7 @@ void Animation::Timing::setSe(const Audio& se) {
   if (!signalsDisabled()) {
   emit_signal(seModified(), this, se);
   }
-  setModified(true);
+  setModified();
 }
 
 bool Animation::Timing::showTimeLine() const { return m_show; }
@@ -569,17 +360,9 @@ rpgmutils::signal<void(Animation::Timing*, const Audio&)>& Animation::Timing::se
   return *m_seModified;
 }
 
-void Animation::Timing::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flashColor);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flashDuration);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flashScope);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(frame);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(se);
-}
+void Animation::Timing::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_flashColor, m_se); }
 
-void Animation::Timing::acceptChanges() {
-  IModifiable::acceptChanges();
+void Animation::Timing::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(flashColor);
   MODIFIABLE_ACCEPT_VALUE(flashDuration);
   MODIFIABLE_ACCEPT_VALUE(flashScope);
@@ -587,102 +370,12 @@ void Animation::Timing::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(se);
 }
 
-nlohmann::ordered_json Animation::Timing::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(flashColor),
-      MODIFIABLE_SERIALIZE_VALUE(flashDuration),
-      MODIFIABLE_SERIALIZE_VALUE(flashScope),
-      MODIFIABLE_SERIALIZE_VALUE(frame),
-      {"se", m_oldse ? m_oldse->serializeOldValues()
-             : m_se  ? m_se->serializeOldValues()
-                     : nullptr},
-  };
-}
-
-Animation::Animation(const Animation& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_animation1Hue(other.m_animation1Hue)
-, m_animation1Name(other.m_animation1Name)
-, m_animation2Hue(other.m_animation2Hue)
-, m_animation2Name(other.m_animation2Name)
-, m_frames(other.m_frames)
-, m_name(other.m_name)
-, m_position(other.m_position)
-, m_timings(other.m_timings)
-, m_oldid(other.m_oldid)
-, m_oldanimation1Hue(other.m_oldanimation1Hue)
-, m_oldanimation1Name(other.m_oldanimation1Name)
-, m_oldanimation2Hue(other.m_oldanimation2Hue)
-, m_oldanimation2Name(other.m_oldanimation2Name)
-, m_oldname(other.m_oldname)
-, m_oldposition(other.m_oldposition)
-, m_oldtimings(other.m_oldtimings)
-, m_isValid(other.m_isValid) {}
-
-Animation& Animation::operator=(const Animation& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_animation1Hue = other.m_animation1Hue;
-  m_animation1Name = other.m_animation1Name;
-  m_animation2Hue = other.m_animation2Hue;
-  m_animation2Name = other.m_animation2Name;
-  m_frames = other.m_frames;
-  m_name = other.m_name;
-  m_position = other.m_position;
-  m_timings = other.m_timings;
-  m_oldid = other.m_oldid;
-  m_oldanimation1Hue = other.m_oldanimation1Hue;
-  m_oldanimation1Name = other.m_oldanimation1Name;
-  m_oldanimation2Hue = other.m_oldanimation2Hue;
-  m_oldanimation2Name = other.m_oldanimation2Name;
-  m_oldposition = other.m_oldposition;
-  m_oldtimings = other.m_oldtimings;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Animation::Animation(Animation&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_animation1Hue(other.m_animation1Hue)
-, m_animation1Name(std::move(other.m_animation1Name))
-, m_animation2Hue(other.m_animation2Hue)
-, m_animation2Name(std::move(other.m_animation2Name))
-, m_frames(std::move(other.m_frames))
-, m_name(std::move(other.m_name))
-, m_position(other.m_position)
-, m_timings(std::move(other.m_timings))
-, m_oldid(other.m_oldid)
-, m_oldanimation1Hue(other.m_oldanimation1Hue)
-, m_oldanimation1Name(std::move(other.m_oldanimation1Name))
-, m_oldanimation2Hue(other.m_oldanimation2Hue)
-, m_oldanimation2Name(std::move(other.m_oldanimation2Name))
-, m_oldname(std::move(other.m_oldname))
-, m_oldposition(other.m_oldposition)
-, m_oldtimings(std::move(other.m_oldtimings))
-, m_isValid(other.m_isValid) {}
-
-Animation& Animation::operator=(Animation&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_animation1Hue = other.m_animation1Hue;
-  m_animation1Name = std::move(other.m_animation1Name);
-  m_animation2Hue = other.m_animation2Hue;
-  m_animation2Name = std::move(other.m_animation2Name);
-  m_frames = std::move(other.m_frames);
-  m_name = std::move(other.m_name);
-  m_position = other.m_position;
-  m_timings = std::move(other.m_timings);
-  m_oldid = other.m_oldid;
-  m_oldanimation1Hue = other.m_oldanimation1Hue;
-  m_oldanimation1Name = std::move(other.m_oldanimation1Name);
-  m_oldanimation2Hue = other.m_oldanimation2Hue;
-  m_oldanimation2Name = std::move(other.m_oldanimation2Name);
-  m_oldposition = other.m_oldposition;
-  m_oldtimings = std::move(other.m_oldtimings);
-  m_isValid = other.m_isValid;
-  return *this;
+void Animation::Timing::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flashColor);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flashDuration);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(flashScope);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(frame);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(se);
 }
 
 int Animation::id() const { return m_id; }
@@ -892,21 +585,9 @@ rpgmutils::signal<void(Animation*, int, const Animation::Timing&)>& Animation::t
   return *m_timingModified;
 }
 
-void Animation::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation1Hue);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation1Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation2Hue);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation2Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(frames);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(position);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(timings);
-}
+void Animation::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_frames, m_timings); }
 
-void Animation::acceptChanges() {
-  IModifiable::acceptChanges();
+void Animation::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(animation1Hue);
   MODIFIABLE_ACCEPT_VALUE(animation1Name);
@@ -918,18 +599,16 @@ void Animation::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(timings);
 }
 
-nlohmann::ordered_json Animation::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),
-      MODIFIABLE_SERIALIZE_VALUE(animation1Hue),
-      MODIFIABLE_SERIALIZE_VALUE(animation1Name),
-      MODIFIABLE_SERIALIZE_VALUE(animation2Hue),
-      MODIFIABLE_SERIALIZE_VALUE(animation2Name),
-      MODIFIABLE_SERIALIZE_VALUE(frames),
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE(position),
-      MODIFIABLE_SERIALIZE_VALUE(timings),
-  };
+void Animation::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation1Hue);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation1Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation2Hue);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animation2Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(frames);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(position);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(timings);
 }
 
 /* JSON Serialization */

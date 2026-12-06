@@ -39,9 +39,8 @@ public:
     }
   }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_tilesets, [](const Tileset& tileset) { return tileset.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<Tileset> m_tilesets;

@@ -1,148 +1,5 @@
 ﻿#include "Database/Actor.hpp"
 
-Actor::Actor(const Actor& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_battlerName(other.m_battlerName)
-, m_characterIndex(other.m_characterIndex)
-, m_characterName(other.m_characterName)
-, m_classId(other.m_classId)
-, m_equips(other.m_equips)
-, m_faceIndex(other.m_faceIndex)
-, m_faceName(other.m_faceName)
-, m_traits(other.m_traits)
-, m_initialLevel(other.m_initialLevel)
-, m_maxLevel(other.m_maxLevel)
-, m_name(other.m_name)
-, m_nickname(other.m_nickname)
-, m_note(other.m_note)
-, m_profile(other.m_profile)
-, m_oldid(other.m_oldid)
-, m_oldbattlerName(other.m_oldbattlerName)
-, m_oldcharacterIndex(other.m_oldcharacterIndex)
-, m_oldcharacterName(other.m_oldcharacterName)
-, m_oldclassId(other.m_oldclassId)
-, m_oldequips(other.m_oldequips)
-, m_oldfaceIndex(other.m_oldfaceIndex)
-, m_oldfaceName(other.m_oldfaceName)
-, m_oldtraits(other.m_oldtraits)
-, m_oldinitialLevel(other.m_oldinitialLevel)
-, m_oldmaxLevel(other.m_oldmaxLevel)
-, m_oldname(other.m_oldname)
-, m_oldnickname(other.m_oldnickname)
-, m_oldnote(other.m_oldnote)
-, m_oldprofile(other.m_oldprofile)
-, m_isValid(other.m_isValid) {}
-
-Actor& Actor::operator=(const Actor& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_battlerName = other.m_battlerName;
-  m_characterIndex = other.m_characterIndex;
-  m_characterName = other.m_characterName;
-  m_classId = other.m_classId;
-  m_equips = other.m_equips;
-  m_faceIndex = other.m_faceIndex;
-  m_faceName = other.m_faceName;
-  m_traits = other.m_traits;
-  m_initialLevel = other.m_initialLevel;
-  m_maxLevel = other.m_maxLevel;
-  m_name = other.m_name;
-  m_nickname = other.m_nickname;
-  m_note = other.m_note;
-  m_profile = other.m_profile;
-
-  m_oldid = other.m_oldid;
-  m_oldbattlerName = other.m_oldbattlerName;
-  m_oldcharacterIndex = other.m_oldcharacterIndex;
-  m_oldcharacterName = other.m_oldcharacterName;
-  m_oldclassId = other.m_oldclassId;
-  m_oldequips = other.m_oldequips;
-  m_oldfaceIndex = other.m_oldfaceIndex;
-  m_oldfaceName = other.m_oldfaceName;
-  m_oldtraits = other.m_oldtraits;
-  m_oldinitialLevel = other.m_oldinitialLevel;
-  m_oldmaxLevel = other.m_oldmaxLevel;
-  m_oldname = other.m_oldname;
-  m_oldnickname = other.m_oldnickname;
-  m_oldnote = other.m_oldnote;
-  m_oldprofile = other.m_oldprofile;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Actor::Actor(Actor&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_battlerName(std::move(other.m_battlerName))
-, m_characterIndex(other.m_characterIndex)
-, m_characterName(std::move(other.m_characterName))
-, m_classId(other.m_classId)
-, m_equips(std::move(other.m_equips))
-, m_faceIndex(other.m_faceIndex)
-, m_faceName(std::move(other.m_faceName))
-, m_traits(std::move(other.m_traits))
-, m_initialLevel(other.m_initialLevel)
-, m_maxLevel(other.m_maxLevel)
-, m_name(std::move(other.m_name))
-, m_nickname(std::move(other.m_nickname))
-, m_note(std::move(other.m_note))
-, m_profile(std::move(other.m_profile))
-, m_oldid(other.m_oldid)
-, m_oldbattlerName(std::move(other.m_oldbattlerName))
-, m_oldcharacterIndex(other.m_oldcharacterIndex)
-, m_oldcharacterName(std::move(other.m_oldcharacterName))
-, m_oldclassId(other.m_oldclassId)
-, m_oldequips(std::move(other.m_oldequips))
-, m_oldfaceIndex(other.m_oldfaceIndex)
-, m_oldfaceName(std::move(other.m_oldfaceName))
-, m_oldtraits(std::move(other.m_oldtraits))
-, m_oldinitialLevel(other.m_oldinitialLevel)
-, m_oldmaxLevel(other.m_oldmaxLevel)
-, m_oldname(std::move(other.m_oldname))
-, m_oldnickname(std::move(other.m_oldnickname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldprofile(std::move(other.m_oldprofile))
-, m_isValid(other.m_isValid) {}
-
-Actor& Actor::operator=(Actor&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_battlerName = std::move(other.m_battlerName);
-  m_characterIndex = other.m_characterIndex;
-  m_characterName = std::move(other.m_characterName);
-  m_classId = other.m_classId;
-  m_equips = std::move(other.m_equips);
-  m_faceIndex = other.m_faceIndex;
-  m_faceName = std::move(other.m_faceName);
-  m_traits = std::move(other.m_traits);
-  m_initialLevel = other.m_initialLevel;
-  m_maxLevel = other.m_maxLevel;
-  m_name = std::move(other.m_name);
-  m_nickname = std::move(other.m_nickname);
-  m_note = std::move(other.m_note);
-  m_profile = std::move(other.m_profile);
-
-  m_oldid = other.m_oldid;
-  m_oldbattlerName = std::move(other.m_oldbattlerName);
-  m_oldcharacterIndex = other.m_oldcharacterIndex;
-  m_oldcharacterName = std::move(other.m_oldcharacterName);
-  m_oldclassId = other.m_oldclassId;
-  m_oldequips = std::move(other.m_oldequips);
-  m_oldfaceIndex = other.m_oldfaceIndex;
-  m_oldfaceName = std::move(other.m_oldfaceName);
-  m_oldtraits = std::move(other.m_oldtraits);
-  m_oldinitialLevel = other.m_oldinitialLevel;
-  m_oldmaxLevel = other.m_oldmaxLevel;
-  m_oldname = std::move(other.m_oldname);
-  m_oldnickname = std::move(other.m_oldnickname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldprofile = std::move(other.m_oldprofile);
-
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
 int Actor::id() const { return m_id; }
 void Actor::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
@@ -467,26 +324,9 @@ rpgmutils::signal<void(Actor* actor, const std::string& newProfile)>& Actor::pro
   return *m_profileModified;
 }
 
-void Actor::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(classId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(initialLevel);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(maxLevel);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(nickname);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(profile);
-}
-void Actor::acceptChanges() {
-  IModifiable::acceptChanges();
+void Actor::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+
+void Actor::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(battlerName);
   MODIFIABLE_ACCEPT_VALUE(characterIndex);
@@ -504,15 +344,22 @@ void Actor::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(profile);
 }
 
-nlohmann::ordered_json Actor::serializeOldValues() const {
-  const nlohmann::ordered_json j = {
-      MODIFIABLE_SERIALIZE_VALUE(id),           MODIFIABLE_SERIALIZE_VALUE(battlerName), MODIFIABLE_SERIALIZE_VALUE(characterIndex), MODIFIABLE_SERIALIZE_VALUE(characterName),
-      MODIFIABLE_SERIALIZE_VALUE(equips),       MODIFIABLE_SERIALIZE_VALUE(faceIndex),   MODIFIABLE_SERIALIZE_VALUE(faceName),       MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(traits),
-      MODIFIABLE_SERIALIZE_VALUE(initialLevel), MODIFIABLE_SERIALIZE_VALUE(maxLevel),    MODIFIABLE_SERIALIZE_VALUE(name),           MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(profile),
-  };
-
-  return j;
+void Actor::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(characterName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(classId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equips);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(faceName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(initialLevel);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(maxLevel);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(nickname);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(profile);
 }
 
 void to_json(nlohmann::ordered_json& to, const Actor& actor) {

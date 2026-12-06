@@ -21,10 +21,6 @@ public:
 
   public:
     Color() = default;
-    Color(const Color& other);
-    Color& operator=(const Color& other);
-    Color(Color&& other) noexcept;
-    Color& operator=(Color&& other) noexcept;
 
     /**
      *
@@ -80,9 +76,9 @@ public:
     rpgmutils::signal<void(Color*, int)>& bModified();
     rpgmutils::signal<void(Color*, int)>& intensityModified();
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_r{0};
@@ -107,10 +103,6 @@ public:
 
   public:
     FramePart() = default;
-    FramePart(const FramePart& other);
-    FramePart& operator=(const FramePart& other);
-    FramePart(FramePart&& other) noexcept;
-    FramePart& operator=(FramePart&& other) noexcept;
 
     /**
      *
@@ -226,9 +218,9 @@ public:
     rpgmutils::signal<void(FramePart*, int)>& opacityModified();
     rpgmutils::signal<void(FramePart*, Blend)>& blendModified();
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     int m_pattern;
@@ -266,10 +258,6 @@ public:
 
   public:
     Timing() = default;
-    Timing(const Timing& other);
-    Timing& operator=(const Timing& other);
-    Timing(Timing&& other) noexcept;
-    Timing& operator=(Timing&& other) noexcept;
 
     Color& flashColor();
     const Color& flashColor() const;
@@ -299,11 +287,10 @@ public:
     rpgmutils::signal<void(Timing*, int)>& frameModified();
     rpgmutils::signal<void(Timing*, const Audio&)>& seModified();
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
-    bool isModified() const override { return IModifiable::isModified() | (se() && se()->isModified()); }
+  protected:
+    void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     Color m_flashColor;
@@ -327,10 +314,6 @@ public:
   };
 
   Animation() = default;
-  Animation(const Animation& other);
-  Animation& operator=(const Animation& other);
-  Animation(Animation&& other) noexcept;
-  Animation& operator=(Animation&& other) noexcept;
 
   /**
    *
@@ -518,15 +501,10 @@ public:
   rpgmutils::signal<void(Animation*, const std::vector<Timing>&)>& timingsModified();
   rpgmutils::signal<void(Animation*, int, const Timing&)>& timingModified();
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
-  bool isModified() const override {
-    return IModifiable::isModified() |
-           std::ranges::any_of(m_frames, [](const std::vector<FramePart>& parts) { return std::ranges::any_of(parts, [](const FramePart& part) { return part.isModified(); }); }) |
-           std::ranges::any_of(m_timings, [](const Timing& timing) { return timing.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id = 0;

@@ -39,9 +39,8 @@ public:
     }
   }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_skills, [](const Skill& skill) { return skill.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<Skill> m_skills;

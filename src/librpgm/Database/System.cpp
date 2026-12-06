@@ -2,35 +2,6 @@
 
 #include <fstream>
 
-System::Motion::Motion(const Motion& other)
-: IModifiable(other)
-, m_type(other.m_type)
-, m_weaponImageId(other.m_weaponImageId)
-, m_oldtype(other.m_oldtype)
-, m_oldweaponImageId(other.m_oldweaponImageId) {}
-System::Motion& System::Motion::operator=(const Motion& other) {
-  IModifiable::operator=(other);
-  m_type = other.m_type;
-  m_weaponImageId = other.m_weaponImageId;
-  m_oldtype = other.m_oldtype;
-  m_oldweaponImageId = other.m_oldweaponImageId;
-  return *this;
-}
-System::Motion::Motion(Motion&& other) noexcept
-: IModifiable(other)
-, m_type(other.m_type)
-, m_weaponImageId(other.m_weaponImageId)
-, m_oldtype(other.m_oldtype)
-, m_oldweaponImageId(other.m_oldweaponImageId) {}
-System::Motion& System::Motion::operator=(Motion&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_type = other.m_type;
-  m_weaponImageId = other.m_weaponImageId;
-  m_oldtype = other.m_oldtype;
-  m_oldweaponImageId = other.m_oldweaponImageId;
-  return *this;
-}
-
 MotionType System::Motion::type() const { return m_type; }
 void System::Motion::setType(MotionType value) {
   if (m_type == value) {
@@ -57,22 +28,16 @@ void System::Motion::setWeaponImageId(MotionImage value) {
   setModified();
 }
 
-void System::Motion::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(weaponImageId);
-}
-void System::Motion::acceptChanges() {
-  IModifiable::acceptChanges();
+void System::Motion::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(type);
   MODIFIABLE_ACCEPT_VALUE(weaponImageId);
 }
-nlohmann::ordered_json System::Motion::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(type),
-      MODIFIABLE_SERIALIZE_VALUE(weaponImageId),
-  };
+
+void System::Motion::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(weaponImageId);
 }
+
 rpgmutils::signal<void(System::Motion*, MotionType)>& System::Motion::typeModified() {
   if (!m_typeModified) {
     m_typeModified.emplace();
@@ -84,401 +49,6 @@ rpgmutils::signal<void(System::Motion*, MotionImage)>& System::Motion::weaponIma
     m_weaponImageIdModified.emplace();
   }
   return *m_weaponImageIdModified;
-}
-
-System::System(const System& other)
-: IModifiable(other)
-, m_airship(other.m_airship)
-, m_armorTypes(other.m_armorTypes)
-, m_attackMotions(other.m_attackMotions)
-, m_battleBgm(other.m_battleBgm)
-, m_battleback1Name(other.m_battleback1Name)
-, m_battleback2Name(other.m_battleback2Name)
-, m_battlerHue(other.m_battlerHue)
-, m_battlerName(other.m_battlerName)
-, m_boat(other.m_boat)
-, m_currencyUnit(other.m_currencyUnit)
-, m_defeatMe(other.m_defeatMe)
-, m_editMapId(other.m_editMapId)
-, m_elements(other.m_elements)
-, m_equipTypes(other.m_equipTypes)
-, m_gameTitle(other.m_gameTitle)
-, m_gameoverMe(other.m_gameoverMe)
-, m_locale(other.m_locale)
-, m_magicSkills(other.m_magicSkills)
-, m_menuCommands(other.m_menuCommands)
-, m_optDisplayTp(other.m_optDisplayTp)
-, m_optDrawTitle(other.m_optDrawTitle)
-, m_optExtraExp(other.m_optExtraExp)
-, m_optFloorDeath(other.m_optFloorDeath)
-, m_optFollowers(other.m_optFollowers)
-, m_optSlipDeath(other.m_optSlipDeath)
-, m_optTransparent(other.m_optTransparent)
-, m_partyMembers(other.m_partyMembers)
-, m_ship(other.m_ship)
-, m_skillTypes(other.m_skillTypes)
-, m_sounds(other.m_sounds)
-, m_startMapId(other.m_startMapId)
-, m_startX(other.m_startX)
-, m_startY(other.m_startY)
-, m_switches(other.m_switches)
-, m_terms(other.m_terms)
-, m_testBattlers(other.m_testBattlers)
-, m_testTroopId(other.m_testTroopId)
-, m_title1Name(other.m_title1Name)
-, m_title2Name(other.m_title2Name)
-, m_titleBgm(other.m_titleBgm)
-, m_variables(other.m_variables)
-, m_versionId(other.m_versionId)
-, m_victoryMe(other.m_victoryMe)
-, m_weaponTypes(other.m_weaponTypes)
-, m_windowTone(other.m_windowTone)
-, m_hasEncryptedImages(other.m_hasEncryptedImages)
-, m_hasEncryptedAudio(other.m_hasEncryptedAudio)
-, m_encryptionKey(other.m_encryptionKey)
-, m_oldairship(other.m_oldairship)
-, m_oldarmorTypes(other.m_oldarmorTypes)
-, m_oldattackMotions(other.m_oldattackMotions)
-, m_oldbattleBgm(other.m_oldbattleBgm)
-, m_oldbattleback1Name(other.m_oldbattleback1Name)
-, m_oldbattleback2Name(other.m_oldbattleback2Name)
-, m_oldbattlerHue(other.m_oldbattlerHue)
-, m_oldbattlerName(other.m_oldbattlerName)
-, m_oldboat(other.m_oldboat)
-, m_oldcurrencyUnit(other.m_oldcurrencyUnit)
-, m_olddefeatMe(other.m_olddefeatMe)
-, m_oldeditMapId(other.m_oldeditMapId)
-, m_oldelements(other.m_oldelements)
-, m_oldequipTypes(other.m_oldequipTypes)
-, m_oldgameTitle(other.m_oldgameTitle)
-, m_oldgameoverMe(other.m_oldgameoverMe)
-, m_oldlocale(other.m_oldlocale)
-, m_oldmagicSkills(other.m_oldmagicSkills)
-, m_oldmenuCommands(other.m_oldmenuCommands)
-, m_oldoptDisplayTp(other.m_oldoptDisplayTp)
-, m_oldoptDrawTitle(other.m_oldoptDrawTitle)
-, m_oldoptExtraExp(other.m_oldoptExtraExp)
-, m_oldoptFloorDeath(other.m_oldoptFloorDeath)
-, m_oldoptFollowers(other.m_oldoptFollowers)
-, m_oldoptSlipDeath(other.m_oldoptSlipDeath)
-, m_oldoptTransparent(other.m_oldoptTransparent)
-, m_oldpartyMembers(other.m_oldpartyMembers)
-, m_oldship(other.m_oldship)
-, m_oldskillTypes(other.m_oldskillTypes)
-, m_oldsounds(other.m_oldsounds)
-, m_oldstartMapId(other.m_oldstartMapId)
-, m_oldstartX(other.m_oldstartX)
-, m_oldstartY(other.m_oldstartY)
-, m_oldswitches(other.m_oldswitches)
-, m_oldterms(other.m_oldterms)
-, m_oldtestBattlers(other.m_oldtestBattlers)
-, m_oldtestTroopId(other.m_oldtestTroopId)
-, m_oldtitle1Name(other.m_oldtitle1Name)
-, m_oldtitle2Name(other.m_oldtitle2Name)
-, m_oldtitleBgm(other.m_oldtitleBgm)
-, m_oldvariables(other.m_oldvariables)
-, m_oldversionId(other.m_oldversionId)
-, m_oldvictoryMe(other.m_oldvictoryMe)
-, m_oldweaponTypes(other.m_oldweaponTypes)
-, m_oldwindowTone(other.m_oldwindowTone)
-, m_oldhasEncryptedImages(other.m_oldhasEncryptedImages)
-, m_oldhasEncryptedAudio(other.m_oldhasEncryptedAudio)
-, m_oldencryptionKey(other.m_oldencryptionKey) {}
-System& System::operator=(const System& other) {
-  IModifiable::operator=(other);
-  m_airship = other.m_airship;
-  m_armorTypes = other.m_armorTypes;
-  m_attackMotions = other.m_attackMotions;
-  m_battleBgm = other.m_battleBgm;
-  m_battleback1Name = other.m_battleback1Name;
-  m_battleback2Name = other.m_battleback2Name;
-  m_battlerHue = other.m_battlerHue;
-  m_battlerName = other.m_battlerName;
-  m_boat = other.m_boat;
-  m_currencyUnit = other.m_currencyUnit;
-  m_defeatMe = other.m_defeatMe;
-  m_editMapId = other.m_editMapId;
-  m_elements = other.m_elements;
-  m_equipTypes = other.m_equipTypes;
-  m_gameTitle = other.m_gameTitle;
-  m_gameoverMe = other.m_gameoverMe;
-  m_locale = other.m_locale;
-  m_magicSkills = other.m_magicSkills;
-  m_menuCommands = other.m_menuCommands;
-  m_optDisplayTp = other.m_optDisplayTp;
-  m_optDrawTitle = other.m_optDrawTitle;
-  m_optExtraExp = other.m_optExtraExp;
-  m_optFloorDeath = other.m_optFloorDeath;
-  m_optFollowers = other.m_optFollowers;
-  m_optSlipDeath = other.m_optSlipDeath;
-  m_optTransparent = other.m_optTransparent;
-  m_partyMembers = other.m_partyMembers;
-  m_ship = other.m_ship;
-  m_skillTypes = other.m_skillTypes;
-  m_sounds = other.m_sounds;
-  m_startMapId = other.m_startMapId;
-  m_startX = other.m_startX;
-  m_startY = other.m_startY;
-  m_switches = other.m_switches;
-  m_terms = other.m_terms;
-  m_testBattlers = other.m_testBattlers;
-  m_testTroopId = other.m_testTroopId;
-  m_title1Name = other.m_title1Name;
-  m_title2Name = other.m_title2Name;
-  m_titleBgm = other.m_titleBgm;
-  m_variables = other.m_variables;
-  m_versionId = other.m_versionId;
-  m_victoryMe = other.m_victoryMe;
-  m_weaponTypes = other.m_weaponTypes;
-  m_windowTone = other.m_windowTone;
-  m_hasEncryptedImages = other.m_hasEncryptedImages;
-  m_hasEncryptedAudio = other.m_hasEncryptedAudio;
-  m_encryptionKey = other.m_encryptionKey;
-  m_oldairship = other.m_oldairship;
-  m_oldarmorTypes = other.m_oldarmorTypes;
-  m_oldattackMotions = other.m_oldattackMotions;
-  m_oldbattleBgm = other.m_oldbattleBgm;
-  m_oldbattleback1Name = other.m_oldbattleback1Name;
-  m_oldbattleback2Name = other.m_oldbattleback2Name;
-  m_oldbattlerHue = other.m_oldbattlerHue;
-  m_oldbattlerName = other.m_oldbattlerName;
-  m_oldboat = other.m_oldboat;
-  m_oldcurrencyUnit = other.m_oldcurrencyUnit;
-  m_olddefeatMe = other.m_olddefeatMe;
-  m_oldeditMapId = other.m_oldeditMapId;
-  m_oldelements = other.m_oldelements;
-  m_oldequipTypes = other.m_oldequipTypes;
-  m_oldgameTitle = other.m_oldgameTitle;
-  m_oldgameoverMe = other.m_oldgameoverMe;
-  m_oldlocale = other.m_oldlocale;
-  m_oldmagicSkills = other.m_oldmagicSkills;
-  m_oldmenuCommands = other.m_oldmenuCommands;
-  m_oldoptDisplayTp = other.m_oldoptDisplayTp;
-  m_oldoptDrawTitle = other.m_oldoptDrawTitle;
-  m_oldoptExtraExp = other.m_oldoptExtraExp;
-  m_oldoptFloorDeath = other.m_oldoptFloorDeath;
-  m_oldoptFollowers = other.m_oldoptFollowers;
-  m_oldoptSlipDeath = other.m_oldoptSlipDeath;
-  m_oldoptTransparent = other.m_oldoptTransparent;
-  m_oldpartyMembers = other.m_oldpartyMembers;
-  m_oldship = other.m_oldship;
-  m_oldskillTypes = other.m_oldskillTypes;
-  m_oldsounds = other.m_oldsounds;
-  m_oldstartMapId = other.m_oldstartMapId;
-  m_oldstartX = other.m_oldstartX;
-  m_oldstartY = other.m_oldstartY;
-  m_oldswitches = other.m_oldswitches;
-  m_oldterms = other.m_oldterms;
-  m_oldtestBattlers = other.m_oldtestBattlers;
-  m_oldtestTroopId = other.m_oldtestTroopId;
-  m_oldtitle1Name = other.m_oldtitle1Name;
-  m_oldtitle2Name = other.m_oldtitle2Name;
-  m_oldtitleBgm = other.m_oldtitleBgm;
-  m_oldvariables = other.m_oldvariables;
-  m_oldversionId = other.m_oldversionId;
-  m_oldvictoryMe = other.m_oldvictoryMe;
-  m_oldweaponTypes = other.m_oldweaponTypes;
-  m_oldwindowTone = other.m_oldwindowTone;
-  m_oldhasEncryptedImages = other.m_oldhasEncryptedImages;
-  m_oldhasEncryptedAudio = other.m_oldhasEncryptedAudio;
-  m_oldencryptionKey = other.m_oldencryptionKey;
-  return *this;
-}
-System::System(System&& other) noexcept
-: IModifiable(std::move(other))
-, m_airship(std::move(other.m_airship))
-, m_armorTypes(std::move(other.m_armorTypes))
-, m_attackMotions(std::move(other.m_attackMotions))
-, m_battleBgm(std::move(other.m_battleBgm))
-, m_battleback1Name(std::move(other.m_battleback1Name))
-, m_battleback2Name(std::move(other.m_battleback2Name))
-, m_battlerHue(other.m_battlerHue)
-, m_battlerName(std::move(other.m_battlerName))
-, m_boat(std::move(other.m_boat))
-, m_currencyUnit(std::move(other.m_currencyUnit))
-, m_defeatMe(std::move(other.m_defeatMe))
-, m_editMapId(other.m_editMapId)
-, m_elements(std::move(other.m_elements))
-, m_equipTypes(std::move(other.m_equipTypes))
-, m_gameoverMe(std::move(other.m_gameoverMe))
-, m_locale(std::move(other.m_locale))
-, m_magicSkills(std::move(other.m_magicSkills))
-, m_menuCommands(std::move(other.m_menuCommands))
-, m_optDisplayTp(other.m_optDisplayTp)
-, m_optDrawTitle(other.m_optDrawTitle)
-, m_optExtraExp(other.m_optExtraExp)
-, m_optFloorDeath(other.m_optFloorDeath)
-, m_optFollowers(other.m_optFollowers)
-, m_optSlipDeath(other.m_optSlipDeath)
-, m_optTransparent(other.m_optTransparent)
-, m_partyMembers(std::move(other.m_partyMembers))
-, m_ship(std::move(other.m_ship))
-, m_skillTypes(std::move(other.m_skillTypes))
-, m_sounds(std::move(other.m_sounds))
-, m_startMapId(other.m_startMapId)
-, m_startX(other.m_startX)
-, m_startY(other.m_startY)
-, m_switches(std::move(other.m_switches))
-, m_terms(std::move(other.m_terms))
-, m_testBattlers(std::move(other.m_testBattlers))
-, m_testTroopId(other.m_testTroopId)
-, m_title1Name(std::move(other.m_title1Name))
-, m_title2Name(std::move(other.m_title2Name))
-, m_titleBgm(std::move(other.m_titleBgm))
-, m_variables(std::move(other.m_variables))
-, m_versionId(other.m_versionId)
-, m_victoryMe(std::move(other.m_victoryMe))
-, m_weaponTypes(std::move(other.m_weaponTypes))
-, m_windowTone(std::move(other.m_windowTone))
-, m_hasEncryptedImages(other.m_hasEncryptedImages)
-, m_hasEncryptedAudio(other.m_hasEncryptedAudio)
-, m_encryptionKey(other.m_encryptionKey)
-, m_oldairship(std::move(other.m_oldairship))
-, m_oldarmorTypes(std::move(other.m_oldarmorTypes))
-, m_oldattackMotions(std::move(other.m_oldattackMotions))
-, m_oldbattleBgm(std::move(other.m_oldbattleBgm))
-, m_oldbattleback1Name(std::move(other.m_oldbattleback1Name))
-, m_oldbattleback2Name(std::move(other.m_oldbattleback2Name))
-, m_oldbattlerHue(other.m_oldbattlerHue)
-, m_oldbattlerName(std::move(other.m_oldbattlerName))
-, m_oldboat(std::move(other.m_oldboat))
-, m_oldcurrencyUnit(std::move(other.m_oldcurrencyUnit))
-, m_olddefeatMe(std::move(other.m_olddefeatMe))
-, m_oldeditMapId(other.m_oldeditMapId)
-, m_oldelements(std::move(other.m_oldelements))
-, m_oldequipTypes(std::move(other.m_oldequipTypes))
-, m_oldgameoverMe(std::move(other.m_oldgameoverMe))
-, m_oldlocale(std::move(other.m_oldlocale))
-, m_oldmagicSkills(std::move(other.m_oldmagicSkills))
-, m_oldmenuCommands(std::move(other.m_oldmenuCommands))
-, m_oldoptDisplayTp(other.m_oldoptDisplayTp)
-, m_oldoptDrawTitle(other.m_oldoptDrawTitle)
-, m_oldoptExtraExp(other.m_oldoptExtraExp)
-, m_oldoptFloorDeath(other.m_oldoptFloorDeath)
-, m_oldoptFollowers(other.m_oldoptFollowers)
-, m_oldoptSlipDeath(other.m_oldoptSlipDeath)
-, m_oldoptTransparent(other.m_oldoptTransparent)
-, m_oldpartyMembers(std::move(other.m_oldpartyMembers))
-, m_oldship(std::move(other.m_oldship))
-, m_oldskillTypes(std::move(other.m_oldskillTypes))
-, m_oldsounds(std::move(other.m_oldsounds))
-, m_oldstartMapId(other.m_oldstartMapId)
-, m_oldstartX(other.m_oldstartX)
-, m_oldstartY(other.m_oldstartY)
-, m_oldswitches(std::move(other.m_oldswitches))
-, m_oldterms(std::move(other.m_oldterms))
-, m_oldtestBattlers(std::move(other.m_oldtestBattlers))
-, m_oldtestTroopId(other.m_oldtestTroopId)
-, m_oldtitle1Name(std::move(other.m_oldtitle1Name))
-, m_oldtitle2Name(std::move(other.m_oldtitle2Name))
-, m_oldtitleBgm(std::move(other.m_oldtitleBgm))
-, m_oldvariables(std::move(other.m_oldvariables))
-, m_oldversionId(other.m_oldversionId)
-, m_oldvictoryMe(std::move(other.m_oldvictoryMe))
-, m_oldweaponTypes(std::move(other.m_oldweaponTypes))
-, m_oldwindowTone(std::move(other.m_oldwindowTone))
-, m_oldhasEncryptedImages(other.m_oldhasEncryptedImages)
-, m_oldhasEncryptedAudio(other.m_oldhasEncryptedAudio)
-, m_oldencryptionKey(other.m_oldencryptionKey) {}
-System& System::operator=(System&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_airship = std::move(other.m_airship);
-  m_armorTypes = std::move(other.m_armorTypes);
-  m_attackMotions = std::move(other.m_attackMotions);
-  m_battleBgm = std::move(other.m_battleBgm);
-  m_battleback1Name = std::move(other.m_battleback1Name);
-  m_battleback2Name = std::move(other.m_battleback2Name);
-  m_battlerHue = other.m_battlerHue;
-  m_battlerName = std::move(other.m_battlerName);
-  m_boat = std::move(other.m_boat);
-  m_currencyUnit = std::move(other.m_currencyUnit);
-  m_defeatMe = std::move(other.m_defeatMe);
-  m_editMapId = other.m_editMapId;
-  m_elements = std::move(other.m_elements);
-  m_equipTypes = std::move(other.m_equipTypes);
-  m_gameTitle = std::move(other.m_gameTitle);
-  m_gameoverMe = std::move(other.m_gameoverMe);
-  m_locale = std::move(other.m_locale);
-  m_magicSkills = std::move(other.m_magicSkills);
-  m_menuCommands = std::move(other.m_menuCommands);
-  m_optDisplayTp = other.m_optDisplayTp;
-  m_optDrawTitle = other.m_optDrawTitle;
-  m_optExtraExp = other.m_optExtraExp;
-  m_optFloorDeath = other.m_optFloorDeath;
-  m_optFollowers = other.m_optFollowers;
-  m_optSlipDeath = other.m_optSlipDeath;
-  m_optTransparent = other.m_optTransparent;
-  m_partyMembers = std::move(other.m_partyMembers);
-  m_ship = std::move(other.m_ship);
-  m_skillTypes = std::move(other.m_skillTypes);
-  m_sounds = std::move(other.m_sounds);
-  m_startMapId = other.m_startMapId;
-  m_startX = other.m_startX;
-  m_startY = other.m_startY;
-  m_switches = std::move(other.m_switches);
-  m_terms = std::move(other.m_terms);
-  m_testBattlers = std::move(other.m_testBattlers);
-  m_testTroopId = other.m_testTroopId;
-  m_title1Name = std::move(other.m_title1Name);
-  m_title2Name = std::move(other.m_title2Name);
-  m_titleBgm = std::move(other.m_titleBgm);
-  m_variables = std::move(other.m_variables);
-  m_versionId = other.m_versionId;
-  m_victoryMe = std::move(other.m_victoryMe);
-  m_weaponTypes = std::move(other.m_weaponTypes);
-  m_windowTone = std::move(other.m_windowTone);
-  m_hasEncryptedImages = other.m_hasEncryptedImages;
-  m_hasEncryptedAudio = other.m_hasEncryptedAudio;
-  m_encryptionKey = other.m_encryptionKey;
-  m_oldairship = std::move(other.m_oldairship);
-  m_oldarmorTypes = std::move(other.m_oldarmorTypes);
-  m_oldattackMotions = std::move(other.m_oldattackMotions);
-  m_oldbattleBgm = std::move(other.m_oldbattleBgm);
-  m_oldbattleback1Name = std::move(other.m_oldbattleback1Name);
-  m_oldbattleback2Name = std::move(other.m_oldbattleback2Name);
-  m_oldbattlerHue = other.m_oldbattlerHue;
-  m_oldbattlerName = std::move(other.m_oldbattlerName);
-  m_oldboat = std::move(other.m_oldboat);
-  m_oldcurrencyUnit = std::move(other.m_oldcurrencyUnit);
-  m_olddefeatMe = std::move(other.m_olddefeatMe);
-  m_oldeditMapId = other.m_oldeditMapId;
-  m_oldelements = std::move(other.m_oldelements);
-  m_oldequipTypes = std::move(other.m_oldequipTypes);
-  m_oldgameTitle = std::move(other.m_oldgameTitle);
-  m_oldgameoverMe = std::move(other.m_oldgameoverMe);
-  m_oldlocale = std::move(other.m_oldlocale);
-  m_oldmagicSkills = std::move(other.m_oldmagicSkills);
-  m_oldmenuCommands = std::move(other.m_oldmenuCommands);
-  m_oldoptDisplayTp = other.m_oldoptDisplayTp;
-  m_oldoptDrawTitle = other.m_oldoptDrawTitle;
-  m_oldoptExtraExp = other.m_oldoptExtraExp;
-  m_oldoptFloorDeath = other.m_oldoptFloorDeath;
-  m_oldoptFollowers = other.m_oldoptFollowers;
-  m_oldoptSlipDeath = other.m_oldoptSlipDeath;
-  m_oldoptTransparent = other.m_oldoptTransparent;
-  m_oldpartyMembers = std::move(other.m_oldpartyMembers);
-  m_oldship = std::move(other.m_oldship);
-  m_oldskillTypes = std::move(other.m_oldskillTypes);
-  m_oldsounds = std::move(other.m_oldsounds);
-  m_oldstartMapId = other.m_oldstartMapId;
-  m_oldstartX = other.m_oldstartX;
-  m_oldstartY = other.m_oldstartY;
-  m_oldswitches = std::move(other.m_oldswitches);
-  m_oldterms = std::move(other.m_oldterms);
-  m_oldtestBattlers = std::move(other.m_oldtestBattlers);
-  m_oldtestTroopId = other.m_oldtestTroopId;
-  m_oldtitle1Name = std::move(other.m_oldtitle1Name);
-  m_oldtitle2Name = std::move(other.m_oldtitle2Name);
-  m_oldtitleBgm = std::move(other.m_oldtitleBgm);
-  m_oldvariables = std::move(other.m_oldvariables);
-  m_oldversionId = other.m_oldversionId;
-  m_oldvictoryMe = std::move(other.m_oldvictoryMe);
-  m_oldweaponTypes = std::move(other.m_oldweaponTypes);
-  m_oldwindowTone = std::move(other.m_oldwindowTone);
-  m_oldhasEncryptedImages = other.m_oldhasEncryptedImages;
-  m_oldhasEncryptedAudio = other.m_oldhasEncryptedAudio;
-  m_oldencryptionKey = other.m_oldencryptionKey;
-  return *this;
 }
 
 Vehicle& System::airship() { return m_airship; }
@@ -644,19 +214,11 @@ void System::setEditMapId(int value) {
   if (m_editMapId == value) {
     return;
   }
-  MODIFIABLE_SET_OLD_VALUE(editMapId);
+  // The map being edited is editor state, switching maps notifies listeners but doesn't make the project unsaved
   m_editMapId = value;
   if (!signalsDisabled()) {
     emit_signal(editMapIdModified(), this, m_editMapId);
   }
-  const auto oldChanges = m_hasChanges;
-  setModified();
-  /* Hack to prevent project from being marked as dirty, but still notify hooked functions if System is modified */
-  // TODO: Better dirty handling for transient editor state
-  m_hasChanges = oldChanges;
-  disableSignals();
-  setModified(false);
-  enableSignals();
 }
 
 const std::vector<std::string>& System::elements() const { return m_elements; }
@@ -1386,73 +948,11 @@ void System::setEncryptionKey(const std::string& value) {
   return bytes;
 }
 
-void System::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(airship);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(armorTypes);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(attackMotions);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleBgm);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback1Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback2Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerHue);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(boat);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(currencyUnit);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(defeatMe);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(editMapId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(elements);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equipTypes);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(gameTitle);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(gameoverMe);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(locale);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(magicSkills);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(menuCommands); // Item, Skill, Equip, Status, Formation, Save;
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optDisplayTp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optDrawTitle);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optExtraExp);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optFloorDeath);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optFollowers);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optSideView);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optSlipDeath);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optTransparent);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(partyMembers);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(ship);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillTypes);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(sounds);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startMapId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startX);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startY);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switches);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(terms);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(testBattlers);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(testTroopId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(title1Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(title2Name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(titleBgm);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variables);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tileSize);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(versionId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(victoryMe);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(weaponTypes);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(windowTone);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hasEncryptedImages);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hasEncryptedAudio);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(encryptionKey);
-  m_airship.restoreOriginal();
-  std::ranges::for_each(m_attackMotions, [&](auto motion) { motion.restoreOriginal(); });
-  m_battleBgm.restoreOriginal();
-  m_boat.restoreOriginal();
-  m_defeatMe.restoreOriginal();
-  m_gameoverMe.restoreOriginal();
-  std::ranges::for_each(m_sounds, [&](auto sound) { sound.restoreOriginal(); });
-  m_terms.restoreOriginal();
-  std::ranges::for_each(m_testBattlers, [&](auto battler) { battler.restoreOriginal(); });
-  m_titleBgm.restoreOriginal();
-  m_victoryMe.restoreOriginal();
+void System::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_airship, m_attackMotions, m_battleBgm, m_boat, m_defeatMe, m_gameoverMe, m_ship, m_sounds, m_terms, m_testBattlers, m_titleBgm, m_victoryMe);
 }
 
-void System::acceptChanges() {
-  IModifiable::acceptChanges();
+void System::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(airship);
   MODIFIABLE_ACCEPT_VALUE(armorTypes);
   MODIFIABLE_ACCEPT_VALUE(attackMotions);
@@ -1464,14 +964,13 @@ void System::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(boat);
   MODIFIABLE_ACCEPT_VALUE(currencyUnit);
   MODIFIABLE_ACCEPT_VALUE(defeatMe);
-  MODIFIABLE_ACCEPT_VALUE(editMapId);
   MODIFIABLE_ACCEPT_VALUE(elements);
   MODIFIABLE_ACCEPT_VALUE(equipTypes);
   MODIFIABLE_ACCEPT_VALUE(gameTitle);
   MODIFIABLE_ACCEPT_VALUE(gameoverMe);
   MODIFIABLE_ACCEPT_VALUE(locale);
   MODIFIABLE_ACCEPT_VALUE(magicSkills);
-  MODIFIABLE_ACCEPT_VALUE(menuCommands); // Item, Skill, Equip, Status, Formation, Save;
+  MODIFIABLE_ACCEPT_VALUE(menuCommands);
   MODIFIABLE_ACCEPT_VALUE(optDisplayTp);
   MODIFIABLE_ACCEPT_VALUE(optDrawTitle);
   MODIFIABLE_ACCEPT_VALUE(optExtraExp);
@@ -1495,87 +994,62 @@ void System::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(title2Name);
   MODIFIABLE_ACCEPT_VALUE(titleBgm);
   MODIFIABLE_ACCEPT_VALUE(variables);
-  MODIFIABLE_ACCEPT_VALUE(tileSize);
-  MODIFIABLE_ACCEPT_VALUE(versionId);
   MODIFIABLE_ACCEPT_VALUE(victoryMe);
   MODIFIABLE_ACCEPT_VALUE(weaponTypes);
   MODIFIABLE_ACCEPT_VALUE(windowTone);
   MODIFIABLE_ACCEPT_VALUE(hasEncryptedImages);
   MODIFIABLE_ACCEPT_VALUE(hasEncryptedAudio);
   MODIFIABLE_ACCEPT_VALUE(encryptionKey);
-  m_airship.acceptChanges();
-  std::ranges::for_each(m_attackMotions, [&](auto motion) { motion.acceptChanges(); });
-  m_battleBgm.acceptChanges();
-  m_boat.acceptChanges();
-  m_defeatMe.acceptChanges();
-  m_gameoverMe.acceptChanges();
-  std::ranges::for_each(m_sounds, [&](auto sound) { sound.acceptChanges(); });
-  m_terms.acceptChanges();
-  std::ranges::for_each(m_testBattlers, [&](auto battler) { battler.acceptChanges(); });
-  m_titleBgm.acceptChanges();
-  m_victoryMe.acceptChanges();
 }
 
-nlohmann::ordered_json System::serializeOldValues() const {
-  nlohmann::ordered_json j = {
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(airship),
-      MODIFIABLE_SERIALIZE_VALUE(armorTypes),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(attackMotions),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(battleBgm),
-      MODIFIABLE_SERIALIZE_VALUE(battleback1Name),
-      MODIFIABLE_SERIALIZE_VALUE(battleback2Name),
-      MODIFIABLE_SERIALIZE_VALUE(battlerHue),
-      MODIFIABLE_SERIALIZE_VALUE(battlerName),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(boat),
-      MODIFIABLE_SERIALIZE_VALUE(currencyUnit),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(defeatMe),
-      MODIFIABLE_SERIALIZE_VALUE(editMapId),
-      MODIFIABLE_SERIALIZE_VALUE(elements),
-      MODIFIABLE_SERIALIZE_VALUE(equipTypes),
-      MODIFIABLE_SERIALIZE_VALUE(gameTitle),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(gameoverMe),
-      MODIFIABLE_SERIALIZE_VALUE(locale),
-      MODIFIABLE_SERIALIZE_VALUE(magicSkills),
-      MODIFIABLE_SERIALIZE_VALUE(menuCommands),
-      MODIFIABLE_SERIALIZE_VALUE(optDisplayTp),
-      MODIFIABLE_SERIALIZE_VALUE(optDrawTitle),
-      MODIFIABLE_SERIALIZE_VALUE(optExtraExp),
-      MODIFIABLE_SERIALIZE_VALUE(optFloorDeath),
-      MODIFIABLE_SERIALIZE_VALUE(optFollowers),
-      MODIFIABLE_SERIALIZE_VALUE(optSideView),
-      MODIFIABLE_SERIALIZE_VALUE(optSlipDeath),
-      MODIFIABLE_SERIALIZE_VALUE(optTransparent),
-      MODIFIABLE_SERIALIZE_VALUE(partyMembers),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(ship),
-      MODIFIABLE_SERIALIZE_VALUE(skillTypes),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(sounds),
-      MODIFIABLE_SERIALIZE_VALUE(startMapId),
-      MODIFIABLE_SERIALIZE_VALUE(startX),
-      MODIFIABLE_SERIALIZE_VALUE(startY),
-      MODIFIABLE_SERIALIZE_VALUE(switches),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(terms),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(testBattlers),
-      MODIFIABLE_SERIALIZE_VALUE(testTroopId),
-      MODIFIABLE_SERIALIZE_VALUE(title1Name),
-      MODIFIABLE_SERIALIZE_VALUE(title2Name),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(titleBgm),
-      MODIFIABLE_SERIALIZE_VALUE(variables),
-      MODIFIABLE_SERIALIZE_VALUE(tileSize),
-      MODIFIABLE_SERIALIZE_VALUE(versionId),
-      MODIFIABLE_SERIALIZE_CHILD_VALUE(victoryMe),
-      MODIFIABLE_SERIALIZE_VALUE(weaponTypes),
-      MODIFIABLE_SERIALIZE_VALUE(windowTone),
-  };
-  if (m_hasEncryptedImages || m_oldhasEncryptedImages) {
-    j["hasEncryptedImages"] = m_oldhasEncryptedImages ? *m_oldhasEncryptedImages : m_hasEncryptedImages ? *m_hasEncryptedImages : false;
-  }
-  if (m_hasEncryptedAudio || m_oldhasEncryptedAudio) {
-    j["hasEncryptedAudio"] = m_hasEncryptedAudio ? *m_oldhasEncryptedAudio : m_hasEncryptedAudio ? *m_hasEncryptedImages : false;
-  }
-  if (m_encryptionKey || m_oldencryptionKey) {
-    j["encryptionKey"] = m_oldencryptionKey ? *m_oldencryptionKey : m_encryptionKey ? *m_encryptionKey : std::string();
-  }
-  return j;
+void System::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(airship);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(armorTypes);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(attackMotions);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleBgm);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback1Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battleback2Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerHue);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(battlerName);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(boat);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(currencyUnit);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(defeatMe);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(elements);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(equipTypes);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(gameTitle);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(gameoverMe);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(locale);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(magicSkills);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(menuCommands);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optDisplayTp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optDrawTitle);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optExtraExp);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optFloorDeath);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optFollowers);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optSideView);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optSlipDeath);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(optTransparent);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(partyMembers);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(ship);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillTypes);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(sounds);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startMapId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startX);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(startY);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(switches);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(terms);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(testBattlers);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(testTroopId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(title1Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(title2Name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(titleBgm);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variables);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(victoryMe);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(weaponTypes);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(windowTone);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hasEncryptedImages);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hasEncryptedAudio);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(encryptionKey);
 }
 
 rpgmutils::signal<void(System*, const Vehicle&)>& System::airshipModified() {

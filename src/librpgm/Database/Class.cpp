@@ -1,25 +1,5 @@
 ﻿#include "Database/Class.hpp"
 
-Class::Learning::Learning(const Learning& other)
-: IModifiable(other)
-, m_level(other.m_level)
-, m_note(other.m_note)
-, m_skillId(other.m_skillId) {}
-
-Class::Learning& Class::Learning::operator=(const Learning& other) {
-  IModifiable::operator=(other);
-  m_level = other.m_level;
-  m_note = other.m_note;
-  m_skillId = other.m_skillId;
-  return *this;
-}
-
-Class::Learning::Learning(Learning&& other) noexcept
-: IModifiable(other)
-, m_level(other.m_level)
-, m_note(std::move(other.m_note))
-, m_skillId(other.m_skillId) {}
-
 int Class::Learning::level() const { return m_level; }
 void Class::Learning::setLevel(const int level) {
   MODIFIABLE_SET_OLD_VALUE(level);
@@ -51,24 +31,16 @@ void Class::Learning::setSkillId(const int skillId) {
   }
   setModified();
 }
-void Class::Learning::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillId);
-}
-void Class::Learning::acceptChanges() {
-  IModifiable::acceptChanges();
+void Class::Learning::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(level);
   MODIFIABLE_ACCEPT_VALUE(note);
   MODIFIABLE_ACCEPT_VALUE(skillId);
 }
-nlohmann::ordered_json Class::Learning::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(level),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(skillId),
-  };
+
+void Class::Learning::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(level);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(skillId);
 }
 
 rpgmutils::signal<void(Class::Learning*, int)>& Class::Learning::levelModified() {
@@ -90,90 +62,6 @@ rpgmutils::signal<void(Class::Learning*, int)>& Class::Learning::skillIdModified
     m_skillIdModified.emplace();
   }
   return *m_skillIdModified;
-}
-
-Class::Learning& Class::Learning::operator=(Learning&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_level = other.m_level;
-  m_note = std::move(other.m_note);
-  m_skillId = other.m_skillId;
-  return *this;
-}
-
-Class::Class(const Class& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_expParams(other.m_expParams)
-, m_traits(other.m_traits)
-, m_learnings(other.m_learnings)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_params(other.m_params)
-, m_oldid(other.m_oldid)
-, m_oldexpParams(other.m_oldexpParams)
-, m_oldtraits(other.m_oldtraits)
-, m_oldlearnings(other.m_oldlearnings)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldparams(other.m_oldparams)
-, m_isValid(other.m_isValid) {}
-
-Class& Class::operator=(const Class& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_expParams = other.m_expParams;
-  m_traits = other.m_traits;
-  m_learnings = other.m_learnings;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_params = other.m_params;
-  m_oldid = other.m_oldid;
-  m_oldexpParams = other.m_oldexpParams;
-  m_oldtraits = other.m_oldtraits;
-  m_oldlearnings = other.m_oldlearnings;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldparams = other.m_oldparams;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Class::Class(Class&& other) noexcept
-: IModifiable(other)
-, m_id(other.m_id)
-, m_expParams(std::move(other.m_expParams))
-, m_traits(std::move(other.m_traits))
-, m_learnings(std::move(other.m_learnings))
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_params(std::move(other.m_params))
-, m_oldid(other.m_oldid)
-, m_oldexpParams(std::move(other.m_oldexpParams))
-, m_oldtraits(std::move(other.m_oldtraits))
-, m_oldlearnings(std::move(other.m_oldlearnings))
-, m_oldname(std::move(other.m_oldname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldparams(std::move(other.m_oldparams))
-, m_isValid(other.m_isValid) {}
-
-Class& Class::operator=(Class&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_expParams = std::move(other.m_expParams);
-  m_traits = std::move(other.m_traits);
-  m_learnings = std::move(other.m_learnings);
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_params = std::move(other.m_params);
-  m_oldid = other.m_oldid;
-  m_oldexpParams = std::move(other.m_oldexpParams);
-  m_oldtraits = std::move(other.m_oldtraits);
-  m_oldlearnings = std::move(other.m_oldlearnings);
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldparams = std::move(other.m_oldparams);
-  m_isValid = other.m_isValid;
-  return *this;
 }
 
 int Class::id() const { return m_id; }
@@ -260,19 +148,9 @@ void Class::setParams(const std::array<std::array<int, 99>, 8>& params) {
 bool Class::isValid() const { return m_isValid; }
 void Class::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Class::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expParams);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(learnings);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
-}
+void Class::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits, m_learnings); }
 
-void Class::acceptChanges() {
-  IModifiable::acceptChanges();
+void Class::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(expParams);
   MODIFIABLE_ACCEPT_VALUE(traits);
@@ -282,11 +160,14 @@ void Class::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(params);
 }
 
-nlohmann::ordered_json Class::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),   MODIFIABLE_SERIALIZE_VALUE(expParams), MODIFIABLE_SERIALIZE_VALUE(traits), MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(learnings),
-      MODIFIABLE_SERIALIZE_VALUE(name), MODIFIABLE_SERIALIZE_VALUE(note),      MODIFIABLE_SERIALIZE_VALUE(params),
-  };
+void Class::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(expParams);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(traits);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(learnings);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(params);
 }
 
 rpgmutils::signal<void(Class*, int)>& Class::idModified() {

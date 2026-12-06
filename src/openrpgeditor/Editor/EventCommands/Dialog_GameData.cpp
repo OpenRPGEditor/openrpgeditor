@@ -95,17 +95,7 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
               ImGui::HBoxLayout valuesEnemyLayout("##game_data_inner_values_enemy");
               ImGui::BeginDisabled(m_type != 4);
               {
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
-                const auto preview = m_type != 4 ? "" : std::format("#{} {}", m_enemyValue + 1, Database::instance()->troopMemberName(m_troopId, m_enemyValue));
-                if (ImGui::BeginCombo("##game_data_enemy_list", preview.c_str())) {
-                  for (int i = 0; i < 8; ++i) {
-                    const auto name = std::format("#{} {}", i + 1, Database::instance()->troopMemberName(m_troopId, i));
-                    if (ImGui::Selectable(name.c_str(), i == m_enemyValue)) {
-                      m_enemyValue = i;
-                    }
-                  }
-                  ImGui::EndCombo();
-                }
+                m_enemyBox.draw(ImGui::GetContentRegionAvail().x * .55f);
                 ImGui::SetNextItemWidth(-1);
                 if (ImGui::BeginCombo("##game_data_enemy_source_combo", m_type != 4 ? "" : DecodeEnumName(static_cast<EnemyDataSource>(m_enemySource)).c_str())) {
                   for (auto dataSource : EnemyData) {
@@ -225,7 +215,7 @@ std::tuple<bool, bool> Dialog_GameData::draw() {
             break;
           case GameDataType::Enemy:
             m_command.gameData.rawSource = m_enemySource;
-            m_command.gameData.value = m_enemyValue;
+            m_command.gameData.value = m_enemyBox.member();
             break;
           case GameDataType::Character:
             m_command.gameData.rawSource = m_characterSource;

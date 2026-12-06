@@ -12,10 +12,6 @@ class Actor final : public IModifiable {
 
 public:
   Actor() = default;
-  Actor(const Actor& other);
-  Actor& operator=(const Actor& other);
-  Actor(Actor&& other) noexcept;
-  Actor& operator=(Actor&& other) noexcept;
 
   /**
    *
@@ -231,10 +227,6 @@ public:
    */
   void setValid(bool valid);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   /* Signals */
   rpgmutils::signal<void(Actor* actor, int newId)>& idModified();
   rpgmutils::signal<void(Actor* actor, const std::string& name)>& battlerNameModified();
@@ -256,9 +248,10 @@ public:
   rpgmutils::signal<void(Actor* actor, const std::string& newNote)>& noteModified();
   rpgmutils::signal<void(Actor* actor, const std::string& newProfile)>& profileModified();
 
-  bool isModified() const override {
-    return (IModifiable::isModified() | std::ranges::any_of(m_traits, [](const Trait& trait) { return trait.isModified(); }));
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   int m_id = 1;

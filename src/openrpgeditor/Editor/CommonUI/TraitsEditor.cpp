@@ -643,7 +643,7 @@ void TraitsEditor::drawPopup() {
         }
 
         m_selectedTrait->acceptChanges();
-        // TODO: Undo stack with m_selectedTrait->serializeOldValues
+        // TODO: Undo stack
         m_isNewEntry = false;
         ImGui::CloseCurrentPopup();
       }

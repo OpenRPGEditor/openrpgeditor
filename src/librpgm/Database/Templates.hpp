@@ -13,9 +13,6 @@ public:
   static Templates load(const std::filesystem::path& path);
   bool serialize(const std::filesystem::path& path);
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(templates, [](const Template& t) { return t.isModified(); });
-  }
   void addTemplate(const Template& tmpl) {
     templates.push_back(tmpl);
     m_filteredCache.clear();
@@ -34,6 +31,9 @@ public:
     }
     return m_filteredCache[type];
   }
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 };
 void to_json(nlohmann::ordered_json& j, const Templates& templ);
 void from_json(const nlohmann::ordered_json& j, Templates& templ);

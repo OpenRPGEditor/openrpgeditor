@@ -41,6 +41,6 @@ void StatesSerializer::deserialize(std::ifstream& is) {
       ++i;
       state.enableSignals();
     }
-    m_data.disableSignals();
+    m_data.enableSignals();
   } catch (...) {}
 }

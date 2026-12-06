@@ -2,6 +2,8 @@
 
 #include "Database/MapInfo.hpp"
 
+#include <algorithm>
+
 class MapInfos final : public IModifiable {
 public:
   MapInfos() { m_mapinfos.emplace_back(); }
@@ -36,6 +38,13 @@ public:
   std::vector<std::optional<MapInfo>>& mapInfos() { return m_mapinfos; }
   const std::vector<std::optional<MapInfo>>& mapInfos() const { return m_mapinfos; }
 
+  /**
+   * Whether any loaded map has unsaved changes. Maps are saved to their own files, so isModified() doesn't cover them.
+   */
+  [[nodiscard]] bool hasModifiedMaps() const {
+    return std::ranges::any_of(m_mapinfos, [](const auto& info) { return info && info->isMapModified(); });
+  }
+
   void setCurrentMap(MapInfo* map) { m_currentMap = map; }
   MapInfo* currentMap() { return m_currentMap; }
   const MapInfo* currentMap() const { return m_currentMap; }
@@ -43,10 +52,6 @@ public:
   void loadAllMaps();
 
   void rebuildOrdering();
-
-  bool isModified() const override {
-    return std::ranges::any_of(m_mapinfos, [](const auto& item) { return item && item->isModified(); });
-  }
 
   void closeAllUnmodified() {
     for (auto& info : m_mapinfos) {
@@ -72,6 +77,9 @@ public:
   
   MapInfo* createMap(int id, const int width, const int height, const int parent);
   bool deleteMap(int id);
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<std::optional<MapInfo>> m_mapinfos;

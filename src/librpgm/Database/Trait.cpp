@@ -14,31 +14,6 @@ void from_json(const nlohmann::ordered_json& j, Trait& t) {
   t.m_value = j.value("value", t.m_value);
 }
 
-Trait::Trait(const Trait& trait)
-: IModifiable(trait)
-, m_code(trait.m_code)
-, m_dataId(trait.m_dataId)
-, m_value(trait.m_value) {}
-Trait& Trait::operator=(const Trait& trait) {
-  IModifiable::operator=(trait);
-  m_code = trait.m_code;
-  m_dataId = trait.m_dataId;
-  m_value = trait.m_value;
-  return *this;
-}
-Trait::Trait(Trait&& trait) noexcept
-: m_code(trait.m_code)
-, m_dataId(trait.m_dataId)
-, m_value(trait.m_value)
-, IModifiable(std::move(trait)) {}
-Trait& Trait::operator=(Trait&& trait) noexcept {
-  m_code = trait.m_code;
-  m_dataId = trait.m_dataId;
-  m_value = trait.m_value;
-  IModifiable::operator=(std::move(trait));
-  return *this;
-}
-
 TraitCode Trait::code() const { return m_code; }
 void Trait::setCode(const TraitCode code) {
   MODIFIABLE_SET_OLD_VALUE(code);
@@ -69,26 +44,16 @@ void Trait::setValue(const double value) {
   setModified();
 }
 
-void Trait::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value);
-}
-
-void Trait::acceptChanges() {
-  IModifiable::acceptChanges();
+void Trait::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(code);
   MODIFIABLE_ACCEPT_VALUE(dataId);
   MODIFIABLE_ACCEPT_VALUE(value);
 }
 
-nlohmann::ordered_json Trait::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(code),
-      MODIFIABLE_SERIALIZE_VALUE(dataId),
-      MODIFIABLE_SERIALIZE_VALUE(value),
-  };
+void Trait::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value);
 }
 
 rpgmutils::signal<void(Trait*, TraitCode)>& Trait::codeModified() {

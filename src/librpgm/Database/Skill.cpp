@@ -1,196 +1,6 @@
 ﻿
 #include "Skill.hpp"
 
-Skill::Skill(const Skill& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_animationId(other.m_animationId)
-, m_damage(other.m_damage)
-, m_description(other.m_description)
-, m_effects(other.m_effects)
-, m_iconIndex(other.m_iconIndex)
-, m_message1(other.m_message1)
-, m_message2(other.m_message2)
-, m_mpCost(other.m_mpCost)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_occasion(other.m_occasion)
-, m_hitType(other.m_hitType)
-, m_repeats(other.m_repeats)
-, m_requiredWtypeId1(other.m_requiredWtypeId1)
-, m_requiredWtypeId2(other.m_requiredWtypeId2)
-, m_scope(other.m_scope)
-, m_speed(other.m_speed)
-, m_stypeId(other.m_stypeId)
-, m_successRate(other.m_successRate)
-, m_tpCost(other.m_tpCost)
-, m_tpGain(other.m_tpGain)
-, m_oldid(other.m_oldid)
-, m_olddescription(other.m_olddescription)
-, m_oldeffects(other.m_oldeffects)
-, m_oldiconIndex(other.m_oldiconIndex)
-, m_oldmessage1(other.m_oldmessage1)
-, m_oldmessage2(other.m_oldmessage2)
-, m_oldmpCost(other.m_oldmpCost)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldoccasion(other.m_oldoccasion)
-, m_oldhitType(other.m_oldhitType)
-, m_oldrepeats(other.m_oldrepeats)
-, m_oldrequiredWtypeId1(other.m_oldrequiredWtypeId1)
-, m_oldrequiredWtypeId2(other.m_oldrequiredWtypeId2)
-, m_oldscope(other.m_oldscope)
-, m_oldspeed(other.m_oldspeed)
-, m_oldstypeId(other.m_oldstypeId)
-, m_oldsuccessRate(other.m_oldsuccessRate)
-, m_oldtpCost(other.m_oldtpCost)
-, m_oldtpGain(other.m_oldtpGain)
-, m_isValid(other.m_isValid) {}
-Skill& Skill::operator=(const Skill& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_animationId = other.m_animationId;
-  m_damage = other.m_damage;
-  m_description = other.m_description;
-  m_effects = other.m_effects;
-  m_iconIndex = other.m_iconIndex;
-  m_message1 = other.m_message1;
-  m_message2 = other.m_message2;
-  m_mpCost = other.m_mpCost;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_occasion = other.m_occasion;
-  m_hitType = other.m_hitType;
-  m_repeats = other.m_repeats;
-  m_requiredWtypeId1 = other.m_requiredWtypeId1;
-  m_requiredWtypeId2 = other.m_requiredWtypeId2;
-  m_scope = other.m_scope;
-  m_speed = other.m_speed;
-  m_stypeId = other.m_stypeId;
-  m_successRate = other.m_successRate;
-  m_tpCost = other.m_tpCost;
-  m_tpGain = other.m_tpGain;
-  m_oldid = other.m_oldid;
-  m_olddescription = other.m_olddescription;
-  m_oldeffects = other.m_oldeffects;
-  m_oldiconIndex = other.m_oldiconIndex;
-  m_oldmessage1 = other.m_oldmessage1;
-  m_oldmessage2 = other.m_oldmessage2;
-  m_oldmpCost = other.m_oldmpCost;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldoccasion = other.m_oldoccasion;
-  m_oldhitType = other.m_oldhitType;
-  m_oldrepeats = other.m_oldrepeats;
-  m_oldrequiredWtypeId1 = other.m_oldrequiredWtypeId1;
-  m_oldrequiredWtypeId2 = other.m_oldrequiredWtypeId2;
-  m_oldscope = other.m_oldscope;
-  m_oldspeed = other.m_oldspeed;
-  m_oldstypeId = other.m_oldstypeId;
-  m_oldsuccessRate = other.m_oldsuccessRate;
-  m_oldtpCost = other.m_oldtpCost;
-  m_oldtpGain = other.m_oldtpGain;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-Skill::Skill(Skill&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_animationId(other.m_animationId)
-, m_damage(std::move(other.m_damage))
-, m_description(std::move(other.m_description))
-, m_effects(std::move(other.m_effects))
-, m_iconIndex(other.m_iconIndex)
-, m_message1(other.m_message1)
-, m_message2(other.m_message2)
-, m_mpCost(other.m_mpCost)
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_occasion(other.m_occasion)
-, m_hitType(other.m_hitType)
-, m_repeats(other.m_repeats)
-, m_requiredWtypeId1(other.m_requiredWtypeId1)
-, m_requiredWtypeId2(other.m_requiredWtypeId2)
-, m_scope(other.m_scope)
-, m_speed(other.m_speed)
-, m_stypeId(other.m_stypeId)
-, m_successRate(other.m_successRate)
-, m_tpCost(other.m_tpCost)
-, m_tpGain(other.m_tpGain)
-, m_oldid(other.m_oldid)
-, m_oldanimationId(other.m_oldanimationId)
-, m_olddamage(std::move(other.m_olddamage))
-, m_olddescription(other.m_olddescription)
-, m_oldeffects(std::move(other.m_oldeffects))
-, m_oldiconIndex(other.m_oldiconIndex)
-, m_oldmessage1(std::move(other.m_oldmessage1))
-, m_oldmessage2(std::move(other.m_oldmessage2))
-, m_oldmpCost(other.m_oldmpCost)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldoccasion(other.m_oldoccasion)
-, m_oldhitType(other.m_oldhitType)
-, m_oldrepeats(other.m_oldrepeats)
-, m_oldrequiredWtypeId1(other.m_oldrequiredWtypeId1)
-, m_oldrequiredWtypeId2(other.m_oldrequiredWtypeId2)
-, m_oldscope(other.m_oldscope)
-, m_oldspeed(other.m_oldspeed)
-, m_oldstypeId(other.m_oldstypeId)
-, m_oldsuccessRate(other.m_oldsuccessRate)
-, m_oldtpCost(other.m_oldtpCost)
-, m_oldtpGain(other.m_oldtpGain)
-, m_isValid(other.m_isValid) {}
-
-Skill& Skill::operator=(Skill&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_animationId = other.m_animationId;
-  m_damage = std::move(other.m_damage);
-  m_description = std::move(other.m_description);
-  m_effects = std::move(other.m_effects);
-  m_iconIndex = other.m_iconIndex;
-  m_message1 = std::move(other.m_message1);
-  m_message2 = std::move(other.m_message2);
-  m_mpCost = other.m_mpCost;
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_occasion = other.m_occasion;
-  m_hitType = other.m_hitType;
-  m_repeats = other.m_repeats;
-  m_requiredWtypeId1 = other.m_requiredWtypeId1;
-  m_requiredWtypeId2 = other.m_requiredWtypeId2;
-  m_scope = other.m_scope;
-  m_speed = other.m_speed;
-  m_stypeId = other.m_stypeId;
-  m_successRate = other.m_successRate;
-  m_tpCost = other.m_tpCost;
-  m_tpGain = other.m_tpGain;
-  m_oldid = other.m_oldid;
-  m_oldanimationId = other.m_oldanimationId;
-  m_olddamage = std::move(other.m_olddamage);
-  m_olddescription = std::move(other.m_olddescription);
-  m_oldeffects = std::move(other.m_oldeffects);
-  m_oldiconIndex = other.m_oldiconIndex;
-  m_oldmessage1 = std::move(other.m_oldmessage1);
-  m_oldmessage2 = std::move(other.m_oldmessage2);
-  m_oldmpCost = other.m_oldmpCost;
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldoccasion = other.m_oldoccasion;
-  m_oldhitType = other.m_oldhitType;
-  m_oldrepeats = other.m_oldrepeats;
-  m_oldrequiredWtypeId1 = other.m_oldrequiredWtypeId1;
-  m_oldrequiredWtypeId2 = other.m_oldrequiredWtypeId2;
-  m_oldscope = other.m_oldscope;
-  m_oldspeed = other.m_oldspeed;
-  m_stypeId = other.m_stypeId;
-  m_successRate = other.m_successRate;
-  m_tpCost = other.m_tpCost;
-  m_tpGain = other.m_tpGain;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
 [[nodiscard]] int Skill::id() const { return m_id; }
 void Skill::setId(const int id) {
   if (m_id == id) {
@@ -201,7 +11,7 @@ void Skill::setId(const int id) {
   if (!signalsDisabled()) {
   emit_signal(idModified(), this, id);
   }
-  setModified(true);
+  setModified();
 }
 
 [[nodiscard]] int Skill::animationId() const { return m_animationId; }
@@ -480,33 +290,9 @@ void Skill::setTpGain(int tpGain) {
 [[nodiscard]] bool Skill::isValid() const { return m_isValid; }
 void Skill::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Skill::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animationId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(damage);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(effects);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message2);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mpCost);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(occasion);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hitType);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(repeats);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId2);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scope);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(speed);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stypeId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(successRate);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpCost);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpGain);
-}
-void Skill::acceptChanges() {
-  IModifiable::acceptChanges();
+void Skill::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_damage, m_effects); }
+
+void Skill::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(animationId);
   MODIFIABLE_ACCEPT_VALUE(damage);
@@ -530,31 +316,30 @@ void Skill::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(tpCost);
   MODIFIABLE_ACCEPT_VALUE(tpGain);
 }
-nlohmann::ordered_json Skill::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(id),
-      MODIFIABLE_SERIALIZE_VALUE(animationId),
-      MODIFIABLE_SERIALIZE_VALUE(damage),
-      MODIFIABLE_SERIALIZE_VALUE(description),
-      MODIFIABLE_SERIALIZE_VALUE_CHILD_ARRAY(effects),
-      MODIFIABLE_SERIALIZE_VALUE(iconIndex),
-      MODIFIABLE_SERIALIZE_VALUE(message1),
-      MODIFIABLE_SERIALIZE_VALUE(message2),
-      MODIFIABLE_SERIALIZE_VALUE(mpCost),
-      MODIFIABLE_SERIALIZE_VALUE(name),
-      MODIFIABLE_SERIALIZE_VALUE(note),
-      MODIFIABLE_SERIALIZE_VALUE(occasion),
-      MODIFIABLE_SERIALIZE_VALUE(hitType),
-      MODIFIABLE_SERIALIZE_VALUE(repeats),
-      MODIFIABLE_SERIALIZE_VALUE(requiredWtypeId1),
-      MODIFIABLE_SERIALIZE_VALUE(requiredWtypeId2),
-      MODIFIABLE_SERIALIZE_VALUE(scope),
-      MODIFIABLE_SERIALIZE_VALUE(speed),
-      MODIFIABLE_SERIALIZE_VALUE(stypeId),
-      MODIFIABLE_SERIALIZE_VALUE(successRate),
-      MODIFIABLE_SERIALIZE_VALUE(tpCost),
-      MODIFIABLE_SERIALIZE_VALUE(tpGain),
-  };
+
+void Skill::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(animationId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(damage);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(description);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(effects);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(iconIndex);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(message2);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(mpCost);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(note);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(occasion);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(hitType);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(repeats);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(requiredWtypeId2);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(scope);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(speed);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(stypeId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(successRate);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpCost);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(tpGain);
 }
 
 rpgmutils::signal<void(Skill*, int)>& Skill::idModified() {

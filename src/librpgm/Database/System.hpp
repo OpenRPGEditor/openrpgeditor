@@ -17,10 +17,6 @@ public:
 
   public:
     Motion() = default;
-    Motion(const Motion& other);
-    Motion& operator=(const Motion& other);
-    Motion(Motion&& other) noexcept;
-    Motion& operator=(Motion&& other) noexcept;
 
     MotionType type() const;
     void setType(MotionType value);
@@ -28,14 +24,14 @@ public:
     MotionImage weaponImageId() const;
     void setWeaponImageId(MotionImage value);
 
-    void restoreOriginal() override;
-    void acceptChanges() override;
-    nlohmann::ordered_json serializeOldValues() const override;
-
     rpgmutils::signal<void(Motion*, MotionType)>& typeModified();
     rpgmutils::signal<void(Motion*, MotionImage)>& weaponImageIdModified();
 
     bool operator==(const Motion& other) const { return m_type == other.m_type && m_weaponImageId == other.m_weaponImageId; }
+
+  protected:
+    void acceptValues() override;
+    void restoreValues() override;
 
   private:
     MotionType m_type = MotionType::Thrust;
@@ -46,10 +42,6 @@ public:
     std::optional<rpgmutils::signal<void(Motion*, MotionImage)>> m_weaponImageIdModified;
   };
   System() = default;
-  System(const System& other);
-  System& operator=(const System& other);
-  System(System&& other) noexcept;
-  System& operator=(System&& other) noexcept;
 
   Vehicle& airship();
   const Vehicle& airship() const;
@@ -245,25 +237,6 @@ public:
 
   [[nodiscard]] std::vector<char> encryptionKeyAsBytes() const;
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-
-  bool isModified() const override {
-    bool modified = IModifiable::isModified();
-    modified |= m_airship.isModified();
-    modified |= std::ranges::any_of(m_attackMotions, [&](auto motion) { return motion.isModified(); });
-    modified |= m_battleBgm.isModified();
-    modified |= m_boat.isModified();
-    modified |= m_defeatMe.isModified();
-    modified |= m_gameoverMe.isModified();
-    modified |= std::ranges::any_of(m_sounds, [&](auto sound) { return sound.isModified(); });
-    modified |= m_terms.isModified();
-    modified |= std::ranges::any_of(m_testBattlers, [&](auto battler) { return battler.isModified(); });
-    modified |= m_titleBgm.isModified();
-    modified |= m_victoryMe.isModified();
-    return modified;
-  }
-  nlohmann::ordered_json serializeOldValues() const override;
   rpgmutils::signal<void(System*, const Vehicle&)>& airshipModified();
   rpgmutils::signal<void(System*, const std::vector<std::string>&)>& armorTypesModified();
   rpgmutils::signal<void(System*, const std::vector<Motion>&)>& attackMotionsModified();
@@ -314,6 +287,11 @@ public:
   rpgmutils::signal<void(System*, bool)>& hasEncryptedImagesModified();
   rpgmutils::signal<void(System*, bool)>& hasEncryptedAudioModified();
   rpgmutils::signal<void(System*, const std::string&)>& encryptionKeyModified();
+
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   Vehicle m_airship;
@@ -378,7 +356,6 @@ private:
   std::optional<Vehicle> m_oldboat;
   std::optional<std::string> m_oldcurrencyUnit;
   std::optional<Audio> m_olddefeatMe;
-  std::optional<int> m_oldeditMapId{};
   std::optional<std::vector<std::string>> m_oldelements;
   std::optional<std::vector<std::string>> m_oldequipTypes;
   std::optional<std::string> m_oldgameTitle;

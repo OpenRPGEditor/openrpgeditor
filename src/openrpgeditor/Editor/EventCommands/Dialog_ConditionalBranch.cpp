@@ -350,16 +350,7 @@ void Dialog_ConditionalBranch::drawEntityTab() {
           ImGui::VBoxLayout enemyLayout("##conditional_branch_entity_tab_main_right_enemy_layout", {-1, 0}, 0);
           ImGui::BeginDisabled(m_conditionType != 5);
           {
-            ImGui::SetNextItemWidth(-1);
-            if (ImGui::BeginCombo("##conditional_branch_entity_tab_main_right_enemy_enemy_list",
-                                  (m_conditionType != 5 ? "" : "#" + std::to_string(m_enemySelection + 1) + " " + Database::instance()->troopMemberName(m_troopId, m_enemySelection)).c_str())) {
-              for (int i = 0; i < 9; ++i) {
-                if (ImGui::Selectable(std::format("#{} {}", i + 1, Database::instance()->troopMemberName(m_troopId, i)).c_str(), i == m_enemySelection)) {
-                  m_enemySelection = i;
-                }
-              }
-              ImGui::EndCombo();
-            }
+            m_enemyBox.draw();
             {
               ImGui::HBoxLayout enemyInnerLayout("##conditional_branch_entity_tab_main_right_enemy_layout_inner", {-1, 0}, 0);
               {
@@ -694,7 +685,7 @@ void Dialog_ConditionalBranch::drawDialogButtons() {
           m_command->actor.checkId = m_actorState;
         }
       } else if (m_command->type == ConditionType::Enemy) {
-        m_command->enemy.id = m_enemySelection;
+        m_command->enemy.id = m_enemyBox.member();
         m_command->enemy.type = static_cast<EnemyConditionType>(m_enemySubSelection);
         if (m_command->enemy.type == EnemyConditionType::State) {
           m_command->enemy.stateId = m_enemySubState;

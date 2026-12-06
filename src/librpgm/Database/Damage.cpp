@@ -1,61 +1,5 @@
 #include "Database/Damage.hpp"
 
-Damage::Damage(const Damage& other)
-: IModifiable(other)
-, m_critical(other.m_critical)
-, m_elementId(other.m_elementId)
-, m_formula(other.m_formula)
-, m_type(other.m_type)
-, m_variance(other.m_variance)
-, m_oldcritical(other.m_oldcritical)
-, m_oldelementId(other.m_oldelementId)
-, m_oldformula(other.m_oldformula)
-, m_oldtype(other.m_oldtype)
-, m_oldvariance(other.m_oldvariance) {}
-
-Damage& Damage::operator=(const Damage& other) {
-  IModifiable::operator=(other);
-  m_critical = other.m_critical;
-  m_elementId = other.m_elementId;
-  m_formula = other.m_formula;
-  m_type = other.m_type;
-  m_variance = other.m_variance;
-  m_oldcritical = other.m_oldcritical;
-  m_oldelementId = other.m_oldelementId;
-  m_oldformula = other.m_oldformula;
-  m_oldtype = other.m_oldtype;
-  m_oldvariance = other.m_oldvariance;
-  return *this;
-}
-
-Damage::Damage(Damage&& other) noexcept
-: IModifiable(std::move(other))
-, m_critical(other.m_critical)
-, m_elementId(other.m_elementId)
-, m_formula(std::move(other.m_formula))
-, m_type(other.m_type)
-, m_variance(other.m_variance)
-, m_oldcritical(other.m_oldcritical)
-, m_oldelementId(other.m_oldelementId)
-, m_oldformula(std::move(other.m_oldformula))
-, m_oldtype(other.m_oldtype)
-, m_oldvariance(other.m_oldvariance) {}
-
-Damage& Damage::operator=(Damage&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_critical = other.m_critical;
-  m_elementId = other.m_elementId;
-  m_formula = std::move(other.m_formula);
-  m_type = other.m_type;
-  m_variance = other.m_variance;
-  m_oldcritical = other.m_oldcritical;
-  m_oldelementId = other.m_oldelementId;
-  m_oldformula = std::move(other.m_oldformula);
-  m_oldtype = other.m_oldtype;
-  m_oldvariance = other.m_oldvariance;
-  return *this;
-}
-
 bool Damage::critical() const { return m_critical; }
 void Damage::setCritical(const bool critical) {
   MODIFIABLE_SET_OLD_VALUE(critical);
@@ -107,17 +51,7 @@ void Damage::setVariance(const int variance) {
   setModified();
 }
 
-void Damage::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(critical);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(elementId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(formula);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variance);
-}
-
-void Damage::acceptChanges() {
-  IModifiable::acceptChanges();
+void Damage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(critical);
   MODIFIABLE_ACCEPT_VALUE(elementId);
   MODIFIABLE_ACCEPT_VALUE(formula);
@@ -125,10 +59,12 @@ void Damage::acceptChanges() {
   MODIFIABLE_ACCEPT_VALUE(variance);
 }
 
-nlohmann::ordered_json Damage::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(critical), MODIFIABLE_SERIALIZE_VALUE(elementId), MODIFIABLE_SERIALIZE_VALUE(formula), MODIFIABLE_SERIALIZE_VALUE(type), MODIFIABLE_SERIALIZE_VALUE(variance),
-  };
+void Damage::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(critical);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(elementId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(formula);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(type);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(variance);
 }
 
 rpgmutils::signal<void(Damage*, bool)>& Damage::criticalModified() {

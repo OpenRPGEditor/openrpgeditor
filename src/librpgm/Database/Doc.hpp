@@ -11,10 +11,6 @@ public:
   friend void from_json(const nlohmann::ordered_json& j, Doc& templ);
 
   Doc() = default;
-  Doc(const Doc& other);
-  Doc& operator=(const Doc& other);
-  Doc(Doc&& other) noexcept;
-  Doc& operator=(Doc&& other) noexcept;
   Doc(std::vector<std::string> texts, std::vector<std::string> names)
   : m_texts(texts)
   , m_names(names) {}
@@ -25,15 +21,15 @@ public:
   [[nodiscard]] const std::vector<std::string>& names() const;
   void setNames(const std::vector<std::string>& str);
 
-  void restoreOriginal() override;
-  void acceptChanges() override;
-  nlohmann::ordered_json serializeOldValues() const override;
-
   rpgmutils::signal<void(Doc*, std::vector<std::string>)>& textsModified();
   rpgmutils::signal<void(Doc*, const std::vector<std::string>&)>& namesModified();
 
   static Doc load(std::string_view path);
   bool serialize(std::string_view path);
+
+protected:
+  void acceptValues() override;
+  void restoreValues() override;
 
 private:
   std::vector<std::string> m_names; // Names of categories

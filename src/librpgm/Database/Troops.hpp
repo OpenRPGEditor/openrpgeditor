@@ -42,12 +42,11 @@ public:
         m_troops[i].setId(i);
       }
     }
-    setModified(true);
+    setModified();
   }
 
-  bool isModified() const override {
-    return IModifiable::isModified() | std::ranges::any_of(m_troops, [](const auto& troop) { return troop.isModified(); });
-  }
+protected:
+  void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
   std::vector<Troop> m_troops;

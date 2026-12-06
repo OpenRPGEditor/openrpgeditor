@@ -1,50 +1,5 @@
 #include "Database/Effect.hpp"
 
-Effect::Effect(const Effect& other)
-: IModifiable(other)
-, m_code(other.m_code)
-, m_dataId(other.m_dataId)
-, m_value1(other.m_value1)
-, m_value2(other.m_value2)
-, m_oldcode(other.m_oldcode)
-, m_olddataId(other.m_olddataId)
-, m_oldvalue1(other.m_oldvalue1)
-, m_oldvalue2(other.m_oldvalue2) {}
-Effect& Effect::operator=(const Effect& other) {
-  IModifiable::operator=(other);
-  m_code = other.m_code;
-  m_dataId = other.m_dataId;
-  m_value1 = other.m_value1;
-  m_value2 = other.m_value2;
-  m_oldcode = other.m_oldcode;
-  m_olddataId = other.m_olddataId;
-  m_oldvalue1 = other.m_oldvalue1;
-  m_oldvalue2 = other.m_oldvalue2;
-  return *this;
-}
-Effect::Effect(Effect&& other) noexcept
-: IModifiable(std::move(other))
-, m_code(other.m_code)
-, m_dataId(other.m_dataId)
-, m_value1(other.m_value1)
-, m_value2(other.m_value2)
-, m_oldcode(other.m_oldcode)
-, m_olddataId(other.m_olddataId)
-, m_oldvalue1(other.m_oldvalue1)
-, m_oldvalue2(other.m_oldvalue2) {}
-Effect& Effect::operator=(Effect&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_code = other.m_code;
-  m_dataId = other.m_dataId;
-  m_value1 = other.m_value1;
-  m_value2 = other.m_value2;
-  m_oldcode = other.m_oldcode;
-  m_olddataId = other.m_olddataId;
-  m_oldvalue1 = other.m_oldvalue1;
-  m_oldvalue2 = other.m_oldvalue2;
-  return *this;
-}
-
 EffectCode Effect::code() const { return m_code; }
 void Effect::setCode(const EffectCode code) {
   MODIFIABLE_SET_OLD_VALUE(code);
@@ -86,29 +41,18 @@ void Effect::setValue2(const int value2) {
   setModified();
 }
 
-void Effect::restoreOriginal() {
-  IModifiable::restoreOriginal();
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value1);
-  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value2);
-}
-
-void Effect::acceptChanges() {
-  IModifiable::acceptChanges();
+void Effect::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(code);
   MODIFIABLE_ACCEPT_VALUE(dataId);
   MODIFIABLE_ACCEPT_VALUE(value1);
   MODIFIABLE_ACCEPT_VALUE(value2);
 }
 
-nlohmann::ordered_json Effect::serializeOldValues() const {
-  return {
-      MODIFIABLE_SERIALIZE_VALUE(code),
-      MODIFIABLE_SERIALIZE_VALUE(dataId),
-      MODIFIABLE_SERIALIZE_VALUE(value1),
-      MODIFIABLE_SERIALIZE_VALUE(value2),
-  };
+void Effect::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(code);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(dataId);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value1);
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(value2);
 }
 
 rpgmutils::signal<void(Effect*, EffectCode)>& Effect::codeModified() {

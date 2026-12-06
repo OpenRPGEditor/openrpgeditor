@@ -7,6 +7,7 @@
 #include "Editor/EventEditor.hpp"
 #include "Editor/EventListView.hpp"
 #include "Editor/ImGuiExt/DockLayout.hpp"
+#include "Editor/ImGuiExt/StatusBar.hpp"
 #include "Editor/ImGuiExt/ToolBar.hpp"
 #include "Editor/Managers/NWJSVersionManager.hpp"
 #include "Editor/MapEditor.hpp"
@@ -183,6 +184,7 @@ public:
 
   void clearToolbarButtons();
   [[nodiscard]] ImGui::ToolBarManager& toolBars() { return m_toolBars; }
+  [[nodiscard]] ImGui::StatusBar& statusBar() { return m_statusBar; }
 
 private:
   void onDatabaseReady();
@@ -191,7 +193,8 @@ private:
 
   void drawMenu();
   void setupToolBars();
-  void drawQueueStatus(bool closing);
+  void setupStatusBar();
+  void drawQueueStatus();
   void drawCloseRequest();
   void finishClose();
   void openProject(const std::string& filePath, const std::string& basePath);
@@ -219,6 +222,7 @@ private:
   // Buttons added by scripts, each one is an action on the toolbar for its category
   std::vector<std::shared_ptr<ToolbarButton>> m_toolbarButtons;
   ImGui::ToolBarManager m_toolBars{"MainWindow"};
+  ImGui::StatusBar m_statusBar{"MainWindow"};
   CreateNewProjectDialog m_createNewProject = CreateNewProjectDialog("Create New Project");
   AboutDialog m_aboutDialog;
   JSONInspector m_jsonInspector;

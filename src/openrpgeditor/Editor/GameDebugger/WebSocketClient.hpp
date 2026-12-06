@@ -40,8 +40,7 @@ enum class CloseCode : std::uint16_t {
   ProtocolError = 1002,
   UnsupportedData = 1003,
   NoStatus = 1005, // Never sent; reported when the peer's close frame had no code.
-  Abnormal =
-      1006, // Never sent; reported when the connection failed or dropped without a close frame.
+  Abnormal = 1006, // Never sent; reported when the connection failed or dropped without a close frame.
   InvalidPayload = 1007,
   PolicyViolation = 1008,
   MessageTooBig = 1009,
@@ -61,7 +60,7 @@ public:
     // ws:// or wss:// URL, e.g. "ws://127.0.0.1:43117/inspect?token=abc".
     std::string url;
     // Extra request headers for the upgrade, e.g. "Authorization: Bearer ...".
-    std::vector< std::string > headers;
+    std::vector<std::string> headers;
     // Connect + upgrade must finish within this time.
     std::chrono::milliseconds connectTimeout{5000};
     // How long to wait for the server's close frame after sending ours.
@@ -81,15 +80,15 @@ public:
     bool verbose = false;
   };
 
-  using OpenHandler = std::function< void() >;
+  using OpenHandler = std::function<void()>;
   // `payload` is only valid for the duration of the call.
-  using MessageHandler = std::function< void(std::string_view payload, bool binary) >;
+  using MessageHandler = std::function<void(std::string_view payload, bool binary)>;
   // Runs once for every connect() that got past the initial checks, however it
   // ended: the server's close code, the code we closed with if it never
   // answered, or 1006 (Abnormal) if the connection failed or dropped.
-  using CloseHandler = std::function< void(std::uint16_t code, std::string_view reason) >;
+  using CloseHandler = std::function<void(std::uint16_t code, std::string_view reason)>;
   // Diagnostics: connection failures, protocol problems.
-  using ErrorHandler = std::function< void(std::string_view message) >;
+  using ErrorHandler = std::function<void(std::string_view message)>;
 
   WebSocketClient();
   ~WebSocketClient();
@@ -157,7 +156,7 @@ private:
   char m_errorBuffer[256]{};
 
   State m_state = State::Disconnected;
-  std::deque< Outgoing > m_sendQueue;
+  std::deque<Outgoing> m_sendQueue;
   std::size_t m_pendingBytes = 0;
 
   std::string m_message;      // Data message being reassembled
@@ -168,9 +167,9 @@ private:
 
   bool m_closeSent = false;
   bool m_closeReceived = false;
-  std::uint16_t m_closeCode = static_cast< std::uint16_t >(CloseCode::Abnormal);
+  std::uint16_t m_closeCode = static_cast<std::uint16_t>(CloseCode::Abnormal);
   std::string m_closeReason;
-  std::uint16_t m_ourCloseCode = static_cast< std::uint16_t >(CloseCode::Normal);
+  std::uint16_t m_ourCloseCode = static_cast<std::uint16_t>(CloseCode::Normal);
   std::string m_ourCloseReason;
 
   Clock::time_point m_lastReceived{};

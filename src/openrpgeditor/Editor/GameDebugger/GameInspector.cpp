@@ -10,7 +10,7 @@ namespace {
 constexpr std::string_view kBinding = "__oreInspectorEmit";
 
 std::size_t appendBody(char* data, const std::size_t size, const std::size_t count, void* user) {
-  static_cast< std::string* >(user)->append(data, size * count);
+  static_cast<std::string*>(user)->append(data, size * count);
   return size * count;
 }
 
@@ -22,13 +22,13 @@ std::string stringField(const nlohmann::json& object, const char* key, const cha
     return fallback;
   }
   const auto it = object.find(key);
-  return it != object.end() && it->is_string() ? it->get< std::string >() : std::string(fallback);
+  return it != object.end() && it->is_string() ? it->get<std::string>() : std::string(fallback);
 }
 
 // Text of one console argument (a CDP RemoteObject).
 std::string argumentText(const nlohmann::json& arg) {
   if (arg.is_object() && arg.contains("value")) {
-    return arg["value"].is_string() ? arg["value"].get< std::string >() : arg["value"].dump();
+    return arg["value"].is_string() ? arg["value"].get<std::string>() : arg["value"].dump();
   }
   return stringField(arg, "description", stringField(arg, "unserializableValue", stringField(arg, "type", "?").c_str()).c_str());
 }
@@ -45,7 +45,7 @@ std::string consoleText(const nlohmann::json& args) {
   std::size_t next = 1;
   const auto& first = args[0];
   if (first.is_object() && first.contains("value") && first["value"].is_string()) {
-    const std::string format = first["value"].get< std::string >();
+    const std::string format = first["value"].get<std::string>();
     for (std::size_t i = 0; i < format.size(); ++i) {
       if (format[i] != '%' || i + 1 >= format.size()) {
         text += format[i];
@@ -89,14 +89,10 @@ std::string consoleText(const nlohmann::json& args) {
 // Message of a CDP exceptionDetails object.
 std::string exceptionText(const nlohmann::json& details, const char* fallback) {
   const std::string text = stringField(details, "text", fallback);
-  return details.is_object() && details.contains("exception")
-             ? stringField(details["exception"], "description", text.c_str())
-             : text;
+  return details.is_object() && details.contains("exception") ? stringField(details["exception"], "description", text.c_str()) : text;
 }
 
-std::string jsString(const std::string_view text) {
-  return nlohmann::json(std::string(text)).dump();
-}
+std::string jsString(const std::string_view text) { return nlohmann::json(std::string(text)).dump(); }
 
 } // namespace
 
@@ -111,16 +107,14 @@ GameInspector::GameInspector() {
     sendCdp("Page.enable", nlohmann::json::object());
     sendCdp("Page.addScriptToEvaluateOnNewDocument", {{"source", m_options.librarySource}});
     // And now, for the page that's already running.
-    sendCdp("Runtime.evaluate", {{"expression", m_options.librarySource}, {"returnByValue", true}},
-            [this](const nlohmann::json& message) {
-              if (message.contains("error") ||
-                  (message.contains("result") && message["result"].contains("exceptionDetails"))) {
-                m_lastError = std::format("Couldn't inject ore_inspector.js: {}", message.dump());
-                if (m_onConsole) {
-                  m_onConsole("exception", m_lastError);
-                }
-              }
-            });
+    sendCdp("Runtime.evaluate", {{"expression", m_options.librarySource}, {"returnByValue", true}}, [this](const nlohmann::json& message) {
+      if (message.contains("error") || (message.contains("result") && message["result"].contains("exceptionDetails"))) {
+        m_lastError = std::format("Couldn't inject ore_inspector.js: {}", message.dump());
+        if (m_onConsole) {
+          m_onConsole("exception", m_lastError);
+        }
+      }
+    });
   });
   m_socket.setMessageHandler([this](const std::string_view payload, const bool binary) {
     if (!binary) {
@@ -129,12 +123,10 @@ GameInspector::GameInspector() {
   });
   m_socket.setCloseHandler([this](const std::uint16_t code, const std::string_view reason) {
     if (m_state != State::Idle) {
-      disconnect(reason.empty() ? std::format("Connection closed ({})", code)
-                                : std::string(reason));
+      disconnect(reason.empty() ? std::format("Connection closed ({})", code) : std::string(reason));
     }
   });
-  m_socket.setErrorHandler(
-      [this](const std::string_view message) { m_lastError = std::string(message); });
+  m_socket.setErrorHandler([this](const std::string_view message) { m_lastError = std::string(message); });
 }
 
 GameInspector::~GameInspector() {
@@ -233,10 +225,8 @@ void GameInspector::pollDiscovery() {
   const auto now = Clock::now();
   if (!m_httpEasy) {
     if (now - m_discoveryStarted > m_options.discoveryTimeout) {
-      disconnect(std::format(
-          "No game page on debug port {} after {} s{}", m_options.debugPort,
-          std::chrono::duration_cast< std::chrono::seconds >(m_options.discoveryTimeout).count(),
-          m_lastError.empty() ? "" : " (" + m_lastError + ")"));
+      disconnect(std::format("No game page on debug port {} after {} s{}", m_options.debugPort, std::chrono::duration_cast<std::chrono::seconds>(m_options.discoveryTimeout).count(),
+                             m_lastError.empty() ? "" : " (" + m_lastError + ")"));
       return;
     }
     if (now < m_nextAttempt) {
@@ -259,8 +249,7 @@ void GameInspector::pollDiscovery() {
     m_nextAttempt = Clock::now() + m_options.retryInterval;
     if (result != CURLE_OK || status != 200) {
       // The game is most likely still starting up.
-      m_lastError =
-          result != CURLE_OK ? curl_easy_strerror(result) : std::format("HTTP {}", status);
+      m_lastError = result != CURLE_OK ? curl_easy_strerror(result) : std::format("HTTP {}", status);
       return;
     }
     handleTargets(m_httpBody);
@@ -282,7 +271,7 @@ void GameInspector::handleTargets(const std::string_view body) {
     if (url.find(m_options.pageUrlContains) == std::string::npos) {
       continue;
     }
-    const auto endpoint = target["webSocketDebuggerUrl"].get< std::string >();
+    const auto endpoint = target["webSocketDebuggerUrl"].get<std::string>();
     m_state = State::Connecting;
     ws::WebSocketClient::Options socketOptions;
     socketOptions.url = endpoint;
@@ -298,8 +287,7 @@ void GameInspector::handleTargets(const std::string_view body) {
 // ---------------------------------------------------------------------------
 // DevTools protocol
 // ---------------------------------------------------------------------------
-void GameInspector::sendCdp(const std::string_view method, nlohmann::json params,
-                            CdpHandler handler) {
+void GameInspector::sendCdp(const std::string_view method, nlohmann::json params, CdpHandler handler) {
   const std::uint64_t id = m_nextId++;
   const nlohmann::json message = {{"id", id}, {"method", method}, {"params", std::move(params)}};
   if (handler) {
@@ -318,7 +306,7 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
     if (!message["id"].is_number_unsigned()) {
       return;
     }
-    const auto it = m_pending.find(message["id"].get< std::uint64_t >());
+    const auto it = m_pending.find(message["id"].get<std::uint64_t>());
     if (it != m_pending.end()) {
       auto handler = std::move(it->second.handler);
       m_pending.erase(it);
@@ -344,14 +332,9 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
       m_onEvent(event, payload.contains("params") ? payload["params"] : nlohmann::json::object());
     }
   } else if (method == "Runtime.consoleAPICalled" && m_onConsole) {
-    m_onConsole(stringField(params, "type", "log"),
-                consoleText(params.is_object() && params.contains("args")
-                                ? params["args"]
-                                : nlohmann::json::array()));
+    m_onConsole(stringField(params, "type", "log"), consoleText(params.is_object() && params.contains("args") ? params["args"] : nlohmann::json::array()));
   } else if (method == "Runtime.exceptionThrown" && m_onConsole) {
-    const auto details = params.is_object() && params.contains("exceptionDetails")
-                             ? params["exceptionDetails"]
-                             : nlohmann::json::object();
+    const auto details = params.is_object() && params.contains("exceptionDetails") ? params["exceptionDetails"] : nlohmann::json::object();
     const auto text = exceptionText(details, "Uncaught exception");
     m_onConsole("exception", text);
   } else if (method == "Runtime.executionContextsCleared") {
@@ -362,18 +345,15 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
     }
     failAll("Page reloaded");
   } else if (method == "Inspector.detached" || method == "Inspector.targetCrashed") {
-    disconnect(method == "Inspector.targetCrashed" ? "Game crashed"
-                                                   : stringField(params, "reason", "Detached"));
+    disconnect(method == "Inspector.targetCrashed" ? "Game crashed" : stringField(params, "reason", "Detached"));
   }
 }
 
-bool GameInspector::request(const std::string_view method, const nlohmann::json& params,
-                            ResponseHandler handler) {
+bool GameInspector::request(const std::string_view method, const nlohmann::json& params, ResponseHandler handler) {
   if (m_state != State::Ready) {
     return false;
   }
-  evaluateRaw(std::format("OREInspector.handle({}, {})", jsString(method), params.dump()),
-              std::move(handler), true);
+  evaluateRaw(std::format("OREInspector.handle({}, {})", jsString(method), params.dump()), std::move(handler), true);
   return true;
 }
 
@@ -385,12 +365,8 @@ bool GameInspector::evaluate(const std::string_view expression, ResponseHandler 
   return true;
 }
 
-void GameInspector::evaluateRaw(std::string expression, ResponseHandler handler,
-                                const bool parseHandleResult) {
-  sendCdp("Runtime.evaluate",
-          {{"expression", std::move(expression)},
-           {"returnByValue", true},
-           {"awaitPromise", !parseHandleResult}},
+void GameInspector::evaluateRaw(std::string expression, ResponseHandler handler, const bool parseHandleResult) {
+  sendCdp("Runtime.evaluate", {{"expression", std::move(expression)}, {"returnByValue", true}, {"awaitPromise", !parseHandleResult}},
           [handler = std::move(handler), parseHandleResult](const nlohmann::json& message) {
             if (!handler) {
               return;
@@ -399,28 +375,20 @@ void GameInspector::evaluateRaw(std::string expression, ResponseHandler handler,
               handler(nullptr, stringField(message["error"], "message", "DevTools error"));
               return;
             }
-            const auto result =
-                message.is_object() && message.contains("result") && message["result"].is_object()
-                    ? message["result"]
-                    : nlohmann::json::object();
+            const auto result = message.is_object() && message.contains("result") && message["result"].is_object() ? message["result"] : nlohmann::json::object();
             if (result.contains("exceptionDetails")) {
               const auto& details = result["exceptionDetails"];
               const auto text = exceptionText(details, "Exception");
               handler(nullptr, text);
               return;
             }
-            const auto value = result.contains("result") && result["result"].is_object() &&
-                                       result["result"].contains("value")
-                                   ? result["result"]["value"]
-                                   : nlohmann::json();
+            const auto value = result.contains("result") && result["result"].is_object() && result["result"].contains("value") ? result["result"]["value"] : nlohmann::json();
             if (!parseHandleResult) {
               handler(value, {});
               return;
             }
             // OREInspector.handle() returns a JSON string.
-            const auto reply = value.is_string() ? nlohmann::json::parse(value.get< std::string >(),
-                                                                         nullptr, false)
-                                                 : nlohmann::json();
+            const auto reply = value.is_string() ? nlohmann::json::parse(value.get<std::string>(), nullptr, false) : nlohmann::json();
             if (!reply.is_object()) {
               handler(nullptr, "Malformed reply from ore_inspector.js");
             } else if (reply.contains("error")) {

@@ -3,8 +3,8 @@
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
 
-#include <IconsFontAwesome6.h>
 #include "OreInspectorScript.hpp"
+#include <IconsFontAwesome6.h>
 
 #include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -23,30 +23,29 @@ double num(const nlohmann::json& j, const char* key, const double fallback = 0) 
     return fallback;
   }
   const auto it = j.find(key);
-  return it != j.end() && it->is_number() ? it->get< double >() : fallback;
+  return it != j.end() && it->is_number() ? it->get<double>() : fallback;
 }
 std::string str(const nlohmann::json& j, const char* key, const std::string& fallback = {}) {
   if (!j.is_object()) {
     return fallback;
   }
   const auto it = j.find(key);
-  return it != j.end() && it->is_string() ? it->get< std::string >() : fallback;
+  return it != j.end() && it->is_string() ? it->get<std::string>() : fallback;
 }
 bool boolean(const nlohmann::json& j, const char* key, const bool fallback = false) {
   if (!j.is_object()) {
     return fallback;
   }
   const auto it = j.find(key);
-  return it != j.end() && it->is_boolean() ? it->get< bool >() : fallback;
+  return it != j.end() && it->is_boolean() ? it->get<bool>() : fallback;
 }
 
 bool containsIgnoreCase(const std::string& haystack, const std::string& needle) {
   if (needle.empty()) {
     return true;
   }
-  return std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(), [](const char a, const char b) {
-           return std::tolower(static_cast< unsigned char >(a)) == std::tolower(static_cast< unsigned char >(b));
-         }) != haystack.end();
+  return std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(),
+                     [](const char a, const char b) { return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b)); }) != haystack.end();
 }
 
 // Special values produced by ore_inspector.js snapshots.
@@ -95,7 +94,7 @@ constexpr const char* kPassabilityScript = R"JS((function () {
 })())JS";
 
 std::string formatPlaytime(const double seconds) {
-  const auto s = static_cast< long long >(seconds);
+  const auto s = static_cast<long long>(seconds);
   return std::format("{:d}:{:02d}:{:02d}", s / 3600, (s / 60) % 60, s % 60);
 }
 
@@ -143,25 +142,25 @@ DebuggerApp::DebuggerApp(Options options, Fonts fonts)
   m_inspector.setEventHandler([this](const std::string_view event, const nlohmann::json& params) {
     const double t = now();
     if (event == "switch") {
-      const int id = static_cast< int >(num(params, "id", -1));
+      const int id = static_cast<int>(num(params, "id", -1));
       if (id > 0 && params.contains("value")) {
-        if (static_cast< int >(m_switchValues.size()) <= id) {
-          m_switchValues.get_ref< nlohmann::json::array_t& >().resize(id + 1);
+        if (static_cast<int>(m_switchValues.size()) <= id) {
+          m_switchValues.get_ref<nlohmann::json::array_t&>().resize(id + 1);
         }
         m_switchValues[id] = params["value"];
-        if (static_cast< int >(m_switchChanged.size()) <= id) {
+        if (static_cast<int>(m_switchChanged.size()) <= id) {
           m_switchChanged.resize(id + 1, -100);
         }
         m_switchChanged[id] = t;
       }
     } else if (event == "variable") {
-      const int id = static_cast< int >(num(params, "id", -1));
+      const int id = static_cast<int>(num(params, "id", -1));
       if (id > 0 && params.contains("value")) {
-        if (static_cast< int >(m_variableValues.size()) <= id) {
-          m_variableValues.get_ref< nlohmann::json::array_t& >().resize(id + 1);
+        if (static_cast<int>(m_variableValues.size()) <= id) {
+          m_variableValues.get_ref<nlohmann::json::array_t&>().resize(id + 1);
         }
         m_variableValues[id] = params["value"];
-        if (static_cast< int >(m_variableChanged.size()) <= id) {
+        if (static_cast<int>(m_variableChanged.size()) <= id) {
           m_variableChanged.resize(id + 1, -100);
         }
         m_variableChanged[id] = t;
@@ -203,9 +202,9 @@ float DebuggerApp::uiScale() {
   return ImGui::GetStyle().FontScaleDpi * (viewport > 0.f ? viewport : 1.f);
 }
 
-double DebuggerApp::now() const { return std::chrono::duration< double >(Clock::now() - m_started).count(); }
+double DebuggerApp::now() const { return std::chrono::duration<double>(Clock::now() - m_started).count(); }
 
-std::optional< std::uint16_t > DebuggerApp::projectDebugPort(const std::filesystem::path& projectDir) {
+std::optional<std::uint16_t> DebuggerApp::projectDebugPort(const std::filesystem::path& projectDir) {
   std::ifstream file(projectDir / "package.json");
   if (!file) {
     return std::nullopt;
@@ -216,7 +215,7 @@ std::optional< std::uint16_t > DebuggerApp::projectDebugPort(const std::filesyst
   if (static const std::regex pattern(R"(--remote-debugging-port[= ](\d+))"); std::regex_search(args, match, pattern)) {
     const int port = std::stoi(match[1].str());
     if (port > 0 && port < 65536) {
-      return static_cast< std::uint16_t >(port);
+      return static_cast<std::uint16_t>(port);
     }
   }
   return std::nullopt;
@@ -271,12 +270,12 @@ void DebuggerApp::onReady() {
 }
 
 void DebuggerApp::loadSwitchesAndVariables() {
-  const auto names = [this](const char* path, std::vector< std::string >& out) {
+  const auto names = [this](const char* path, std::vector<std::string>& out) {
     m_inspector.request("get", {{"path", path}, {"depth", 1}, {"maxItems", 100000}}, [this, &out](const nlohmann::json& result, std::string_view) {
       out.clear();
       if (result.is_array()) {
         for (const auto& name : result) {
-          out.push_back(name.is_string() ? name.get< std::string >() : std::string{});
+          out.push_back(name.is_string() ? name.get<std::string>() : std::string{});
         }
       }
       m_namesLoaded = !m_switchNames.empty() || !m_variableNames.empty();
@@ -321,31 +320,31 @@ void DebuggerApp::requestMap() {
     }
     MapState map;
     map.valid = true;
-    map.mapId = static_cast< int >(num(result, "mapId"));
+    map.mapId = static_cast<int>(num(result, "mapId"));
     map.name = str(result, "name");
     map.displayName = str(result, "displayName");
-    map.width = static_cast< int >(num(result, "width"));
-    map.height = static_cast< int >(num(result, "height"));
+    map.width = static_cast<int>(num(result, "width"));
+    map.height = static_cast<int>(num(result, "height"));
     if (result.contains("player")) {
-      map.playerX = static_cast< float >(num(result["player"], "x"));
-      map.playerY = static_cast< float >(num(result["player"], "y"));
-      map.playerDirection = static_cast< int >(num(result["player"], "dir", 2));
+      map.playerX = static_cast<float>(num(result["player"], "x"));
+      map.playerY = static_cast<float>(num(result["player"], "y"));
+      map.playerDirection = static_cast<int>(num(result["player"], "dir", 2));
     }
     if (result.contains("interpreter")) {
       map.interpreterRunning = boolean(result["interpreter"], "running");
-      map.interpreterEventId = static_cast< int >(num(result["interpreter"], "eventId"));
-      map.interpreterIndex = static_cast< int >(num(result["interpreter"], "index"));
+      map.interpreterEventId = static_cast<int>(num(result["interpreter"], "eventId"));
+      map.interpreterIndex = static_cast<int>(num(result["interpreter"], "index"));
     }
     if (result.contains("events") && result["events"].is_array()) {
       for (const auto& e : result["events"]) {
-        map.events.push_back({.id = static_cast< int >(num(e, "id")),
+        map.events.push_back({.id = static_cast<int>(num(e, "id")),
                               .name = str(e, "name"),
-                              .x = static_cast< int >(num(e, "x")),
-                              .y = static_cast< int >(num(e, "y")),
-                              .rx = static_cast< float >(num(e, "rx")),
-                              .ry = static_cast< float >(num(e, "ry")),
-                              .direction = static_cast< int >(num(e, "dir", 2)),
-                              .page = static_cast< int >(num(e, "page", -1)),
+                              .x = static_cast<int>(num(e, "x")),
+                              .y = static_cast<int>(num(e, "y")),
+                              .rx = static_cast<float>(num(e, "rx")),
+                              .ry = static_cast<float>(num(e, "ry")),
+                              .direction = static_cast<int>(num(e, "dir", 2)),
+                              .page = static_cast<int>(num(e, "page", -1)),
                               .image = str(e, "image"),
                               .erased = boolean(e, "erased"),
                               .running = boolean(e, "running")});
@@ -362,7 +361,7 @@ void DebuggerApp::requestPassability(const int mapId) {
   m_passabilityMapId = mapId;
   m_passability.clear();
   m_inspector.evaluate(kPassabilityScript, [this](const nlohmann::json& result, std::string_view error) {
-    if (error.empty() && result.is_object() && static_cast< int >(num(result, "mapId")) == m_passabilityMapId) {
+    if (error.empty() && result.is_object() && static_cast<int>(num(result, "mapId")) == m_passabilityMapId) {
       m_passability = str(result, "tiles");
     }
   });
@@ -389,11 +388,10 @@ void DebuggerApp::requestSelection() {
   }
   m_selectionPending = true;
   m_lastSelection = now();
-  m_inspector.request("get", {{"path", std::format("$gameMap._events[{}]", m_selectedEvent)}, {"depth", 3}},
-                      [this](const nlohmann::json& result, std::string_view error) {
-                        m_selectionPending = false;
-                        m_selection = error.empty() ? result : nlohmann::json();
-                      });
+  m_inspector.request("get", {{"path", std::format("$gameMap._events[{}]", m_selectedEvent)}, {"depth", 3}}, [this](const nlohmann::json& result, std::string_view error) {
+    m_selectionPending = false;
+    m_selection = error.empty() ? result : nlohmann::json();
+  });
 }
 
 void DebuggerApp::update() {
@@ -427,16 +425,16 @@ void DebuggerApp::update() {
 }
 
 bool DebuggerApp::hasAllData() const {
-  return m_inspector.isReady() && m_namesLoaded && m_valuesLoaded && m_state.is_object() && m_dump.is_object() && m_map.valid &&
-         !m_passability.empty() && (m_selectedEvent <= 0 || m_selection.is_object());
+  return m_inspector.isReady() && m_namesLoaded && m_valuesLoaded && m_state.is_object() && m_dump.is_object() && m_map.valid && !m_passability.empty() &&
+         (m_selectedEvent <= 0 || m_selection.is_object());
 }
 
 // ---------------------------------------------------------------------------
 // Paths and values
 // ---------------------------------------------------------------------------
 std::string DebuggerApp::childPath(const std::string& parent, const std::string& key) {
-  const bool identifier = !key.empty() && (std::isalpha(static_cast< unsigned char >(key[0])) || key[0] == '_' || key[0] == '$') &&
-                          std::all_of(key.begin(), key.end(), [](const char c) { return std::isalnum(static_cast< unsigned char >(c)) || c == '_' || c == '$'; });
+  const bool identifier = !key.empty() && (std::isalpha(static_cast<unsigned char>(key[0])) || key[0] == '_' || key[0] == '$') &&
+                          std::all_of(key.begin(), key.end(), [](const char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '$'; });
   if (parent.empty()) {
     return key;
   }
@@ -458,7 +456,7 @@ std::string DebuggerApp::valueText(const nlohmann::json& value) {
       return std::format("<{}{}>", str(value, "class", "object"), boolean(value, "truncated") ? ", truncated" : "");
     }
     if (type == "array") {
-      return std::format("<array of {}>", static_cast< long long >(num(value, "length")));
+      return std::format("<array of {}>", static_cast<long long>(num(value, "length")));
     }
     if (type == "function") {
       return std::format("<function {}>", str(value, "name"));
@@ -467,7 +465,7 @@ std::string DebuggerApp::valueText(const nlohmann::json& value) {
       return "undefined";
     }
     if (type == "truncated") {
-      return std::format("... {} more", static_cast< long long >(num(value, "remaining")));
+      return std::format("... {} more", static_cast<long long>(num(value, "remaining")));
     }
     return std::format("<{} {}>", type, str(value, "value"));
   }
@@ -500,8 +498,7 @@ bool DebuggerApp::draw(bool* open) {
       m_bringToFront = false;
       ImGui::SetNextWindowFocus();
     }
-    const bool visible = ImGui::Begin((std::string(ICON_FA_BUG " Game Debugger") + panelId("host")).c_str(), open,
-                                      ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse);
+    const bool visible = ImGui::Begin((std::string(ICON_FA_BUG " Game Debugger") + panelId("host")).c_str(), open, ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse);
     if (visible) {
       drawToolbar();
       m_dockLayout.dockSpace({}, ImGuiDockNodeFlags_None, &m_panelClass);
@@ -575,7 +572,7 @@ void DebuggerApp::drawToolbar() {
   ImGui::BeginDisabled(state != ws::GameInspector::State::Idle);
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
   if (ImGui::InputInt("##port", &port, 0)) {
-    m_options.debugPort = static_cast< std::uint16_t >(std::clamp(port, 1, 65535));
+    m_options.debugPort = static_cast<std::uint16_t>(std::clamp(port, 1, 65535));
   }
   ImGui::EndDisabled();
   if (state == ws::GameInspector::State::Idle) {
@@ -628,12 +625,12 @@ void DebuggerApp::drawOverview() {
     if (m_state.contains("player")) {
       const auto& p = m_state["player"];
       static constexpr const char* kDirections[] = {"", "", "down", "", "left", "", "right", "", "up"};
-      const int dir = static_cast< int >(num(p, "direction", 2));
+      const int dir = static_cast<int>(num(p, "direction", 2));
       row("Player", std::format("{}, {}  facing {}", num(p, "x"), num(p, "y"), dir >= 0 && dir <= 8 ? kDirections[dir] : "?"));
     }
-    row("Gold", std::format("{}", static_cast< long long >(num(m_state, "gold"))), kColorNumber);
+    row("Gold", std::format("{}", static_cast<long long>(num(m_state, "gold"))), kColorNumber);
     row("Play time", formatPlaytime(num(m_state, "playtime")));
-    row("Frame", std::format("{}", static_cast< long long >(num(m_state, "frameCount"))));
+    row("Frame", std::format("{}", static_cast<long long>(num(m_state, "frameCount"))));
     if (m_map.valid) {
       row("Interpreter", m_map.interpreterRunning ? std::format("running event {} (command {})", m_map.interpreterEventId, m_map.interpreterIndex) : "idle",
           m_map.interpreterRunning ? kColorWarn : kColorMuted);
@@ -654,11 +651,11 @@ void DebuggerApp::drawOverview() {
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(str(actor, "name").c_str());
         ImGui::TableNextColumn();
-        ImGui::Text("%d", static_cast< int >(num(actor, "level")));
+        ImGui::Text("%d", static_cast<int>(num(actor, "level")));
         ImGui::TableNextColumn();
-        ImGui::TextColored(kColorOk, "%d", static_cast< int >(num(actor, "hp")));
+        ImGui::TextColored(kColorOk, "%d", static_cast<int>(num(actor, "hp")));
         ImGui::TableNextColumn();
-        ImGui::TextColored(kColorNumber, "%d", static_cast< int >(num(actor, "mp")));
+        ImGui::TextColored(kColorNumber, "%d", static_cast<int>(num(actor, "mp")));
       }
       ImGui::EndTable();
     }
@@ -672,7 +669,7 @@ void DebuggerApp::drawLeafValue(const nlohmann::json& value, const std::string& 
   ImGui::PushID(path.c_str());
   const bool canEdit = editable && !path.empty() && m_inspector.isReady() && (value.is_boolean() || value.is_number() || value.is_string());
   if (canEdit && value.is_boolean()) {
-    bool v = value.get< bool >();
+    bool v = value.get<bool>();
     if (ImGui::Checkbox("##v", &v)) {
       m_inspector.request("set", {{"path", path}, {"value", v}});
       requestDump();
@@ -680,7 +677,7 @@ void DebuggerApp::drawLeafValue(const nlohmann::json& value, const std::string& 
     ImGui::SameLine();
     ImGui::TextColored(kColorBool, v ? "true" : "false");
   } else if (canEdit && value.is_number()) {
-    double v = value.get< double >();
+    double v = value.get<double>();
     ImGui::SetNextItemWidth(-FLT_MIN);
     ImGui::PushStyleColor(ImGuiCol_Text, kColorNumber);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
@@ -691,7 +688,7 @@ void DebuggerApp::drawLeafValue(const nlohmann::json& value, const std::string& 
       m_numberEdits[path] = v;
     }
     if (ImGui::IsItemDeactivatedAfterEdit()) {
-      m_inspector.request("set", {{"path", path}, {"value", std::floor(v) == v && std::abs(v) < 9e15 ? nlohmann::json(static_cast< long long >(v)) : nlohmann::json(v)}});
+      m_inspector.request("set", {{"path", path}, {"value", std::floor(v) == v && std::abs(v) < 9e15 ? nlohmann::json(static_cast<long long>(v)) : nlohmann::json(v)}});
       m_numberEdits.erase(path);
       requestDump();
     } else if (!ImGui::IsItemActive()) {
@@ -699,7 +696,7 @@ void DebuggerApp::drawLeafValue(const nlohmann::json& value, const std::string& 
     }
     ImGui::PopStyleColor(2);
   } else if (canEdit && value.is_string()) {
-    std::string v = value.get< std::string >();
+    std::string v = value.get<std::string>();
     ImGui::SetNextItemWidth(-FLT_MIN);
     ImGui::PushStyleColor(ImGuiCol_Text, kColorString);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
@@ -856,8 +853,8 @@ void DebuggerApp::drawSwitches() {
   ImGui::SetNextItemWidth(-FLT_MIN);
   ImGui::InputTextWithHint("##filter", ICON_FA_MAGNIFYING_GLASS " Filter by id or name", &m_switchFilter);
 
-  std::vector< int > rows;
-  for (int id = 1; id < static_cast< int >(m_switchNames.size()); ++id) {
+  std::vector<int> rows;
+  for (int id = 1; id < static_cast<int>(m_switchNames.size()); ++id) {
     if (containsIgnoreCase(std::format("{:04d} {}", id, m_switchNames[id]), m_switchFilter)) {
       rows.push_back(id);
     }
@@ -870,15 +867,15 @@ void DebuggerApp::drawSwitches() {
     ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableHeadersRow();
     ImGuiListClipper clipper;
-    clipper.Begin(static_cast< int >(rows.size()));
+    clipper.Begin(static_cast<int>(rows.size()));
     while (clipper.Step()) {
       for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
         const int id = rows[i];
         ImGui::TableNextRow();
-        if (id < static_cast< int >(m_switchChanged.size())) {
+        if (id < static_cast<int>(m_switchChanged.size())) {
           const double age = now() - m_switchChanged[id];
           if (age < 2.0) {
-            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImVec4(0.95f, 0.80f, 0.35f, static_cast< float >(0.45 * (1.0 - age / 2.0)))));
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImVec4(0.95f, 0.80f, 0.35f, static_cast<float>(0.45 * (1.0 - age / 2.0)))));
           }
         }
         ImGui::TableNextColumn();
@@ -888,7 +885,7 @@ void DebuggerApp::drawSwitches() {
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(m_switchNames[id].empty() ? "" : m_switchNames[id].c_str());
         ImGui::TableNextColumn();
-        bool on = id < static_cast< int >(m_switchValues.size()) && m_switchValues[id].is_boolean() && m_switchValues[id].get< bool >();
+        bool on = id < static_cast<int>(m_switchValues.size()) && m_switchValues[id].is_boolean() && m_switchValues[id].get<bool>();
         ImGui::PushID(id);
         if (ImGui::Checkbox("##on", &on) && m_inspector.isReady()) {
           m_inspector.request("call", {{"path", "$gameSwitches.setValue"}, {"args", {id, on}}});
@@ -910,8 +907,8 @@ void DebuggerApp::drawVariables() {
   ImGui::SetNextItemWidth(-FLT_MIN);
   ImGui::InputTextWithHint("##filter", ICON_FA_MAGNIFYING_GLASS " Filter by id or name", &m_variableFilter);
 
-  std::vector< int > rows;
-  for (int id = 1; id < static_cast< int >(m_variableNames.size()); ++id) {
+  std::vector<int> rows;
+  for (int id = 1; id < static_cast<int>(m_variableNames.size()); ++id) {
     if (containsIgnoreCase(std::format("{:04d} {}", id, m_variableNames[id]), m_variableFilter)) {
       rows.push_back(id);
     }
@@ -924,15 +921,15 @@ void DebuggerApp::drawVariables() {
     ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.45f);
     ImGui::TableHeadersRow();
     ImGuiListClipper clipper;
-    clipper.Begin(static_cast< int >(rows.size()));
+    clipper.Begin(static_cast<int>(rows.size()));
     while (clipper.Step()) {
       for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
         const int id = rows[i];
         ImGui::TableNextRow();
-        if (id < static_cast< int >(m_variableChanged.size())) {
+        if (id < static_cast<int>(m_variableChanged.size())) {
           const double age = now() - m_variableChanged[id];
           if (age < 2.0) {
-            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImVec4(0.95f, 0.80f, 0.35f, static_cast< float >(0.45 * (1.0 - age / 2.0)))));
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImVec4(0.95f, 0.80f, 0.35f, static_cast<float>(0.45 * (1.0 - age / 2.0)))));
           }
         }
         ImGui::TableNextColumn();
@@ -943,13 +940,13 @@ void DebuggerApp::drawVariables() {
         ImGui::TextUnformatted(m_variableNames[id].c_str());
         ImGui::TableNextColumn();
         // Game_Variables.value() reads `_data[id] || 0`: holes in the sparse array are 0.
-        nlohmann::json value = id < static_cast< int >(m_variableValues.size()) ? m_variableValues[id] : nlohmann::json();
+        nlohmann::json value = id < static_cast<int>(m_variableValues.size()) ? m_variableValues[id] : nlohmann::json();
         if (value.is_null() || (value.is_object() && value.value("__type", "") == "undefined")) {
           value = 0;
         }
         ImGui::PushID(id);
         if (value.is_number()) {
-          double v = value.get< double >();
+          double v = value.get<double>();
           ImGui::SetNextItemWidth(-FLT_MIN);
           ImGui::PushFont(m_fonts.mono, 0.f);
           ImGui::PushStyleColor(ImGuiCol_Text, v != 0 ? kColorNumber : kColorMuted);
@@ -961,7 +958,7 @@ void DebuggerApp::drawVariables() {
             m_numberEdits[key] = v;
           }
           if (ImGui::IsItemDeactivatedAfterEdit() && m_inspector.isReady()) {
-            m_inspector.request("call", {{"path", "$gameVariables.setValue"}, {"args", {id, std::floor(v) == v ? nlohmann::json(static_cast< long long >(v)) : nlohmann::json(v)}}});
+            m_inspector.request("call", {{"path", "$gameVariables.setValue"}, {"args", {id, std::floor(v) == v ? nlohmann::json(static_cast<long long>(v)) : nlohmann::json(v)}}});
             m_numberEdits.erase(key);
           } else if (!ImGui::IsItemActive()) {
             m_numberEdits.erase(key);
@@ -1022,7 +1019,7 @@ void DebuggerApp::drawMap() {
 
     // Scroll for this frame: keep the zoom anchor in place, or follow the player.
     const ImVec2 maxScroll(std::max(0.f, size.x - view.x), std::max(0.f, size.y - view.y));
-    std::optional< ImVec2 > scroll;
+    std::optional<ImVec2> scroll;
     if (m_mapAnchorTile) {
       scroll = *m_mapAnchorTile * tile + pad - m_mapAnchorView;
       m_mapAnchorTile.reset();
@@ -1043,15 +1040,15 @@ void DebuggerApp::drawMap() {
 
     // Only the visible tiles.
     const ImVec4 clip = draw->GetClipRectMax().x > 0 ? ImVec4(draw->GetClipRectMin().x, draw->GetClipRectMin().y, draw->GetClipRectMax().x, draw->GetClipRectMax().y) : ImVec4();
-    const int x0 = std::clamp(static_cast< int >(std::floor((clip.x - origin.x) / tile)), 0, m_map.width);
-    const int y0 = std::clamp(static_cast< int >(std::floor((clip.y - origin.y) / tile)), 0, m_map.height);
-    const int x1 = std::clamp(static_cast< int >(std::ceil((clip.z - origin.x) / tile)), 0, m_map.width);
-    const int y1 = std::clamp(static_cast< int >(std::ceil((clip.w - origin.y) / tile)), 0, m_map.height);
+    const int x0 = std::clamp(static_cast<int>(std::floor((clip.x - origin.x) / tile)), 0, m_map.width);
+    const int y0 = std::clamp(static_cast<int>(std::floor((clip.y - origin.y) / tile)), 0, m_map.height);
+    const int x1 = std::clamp(static_cast<int>(std::ceil((clip.z - origin.x) / tile)), 0, m_map.width);
+    const int y1 = std::clamp(static_cast<int>(std::ceil((clip.w - origin.y) / tile)), 0, m_map.height);
 
     const ImU32 passable = IM_COL32(58, 66, 78, 255);
     const ImU32 blocked = IM_COL32(28, 31, 38, 255);
     const ImU32 gridColor = IM_COL32(255, 255, 255, 18);
-    const bool havePassability = static_cast< int >(m_passability.size()) == m_map.width * m_map.height;
+    const bool havePassability = static_cast<int>(m_passability.size()) == m_map.width * m_map.height;
     for (int y = y0; y < y1; ++y) {
       for (int x = x0; x < x1; ++x) {
         const bool open = !havePassability || m_passability[y * m_map.width + x] == '.';
@@ -1169,8 +1166,8 @@ void DebuggerApp::drawMap() {
         requestSelection();
       }
     } else if (canvasHovered) {
-      const int tx = static_cast< int >(std::floor((mouse.x - origin.x) / tile));
-      const int ty = static_cast< int >(std::floor((mouse.y - origin.y) / tile));
+      const int tx = static_cast<int>(std::floor((mouse.x - origin.x) / tile));
+      const int ty = static_cast<int>(std::floor((mouse.y - origin.y) / tile));
       if (tx >= 0 && ty >= 0 && tx < m_map.width && ty < m_map.height) {
         ImGui::SetTooltip("%d, %d", tx, ty);
       }
@@ -1198,7 +1195,7 @@ void DebuggerApp::drawMap() {
 
 // Zoom (tile size at 100% UI scale) keeping `anchor` (a point in the view,
 // default its centre) on the same map position.
-void DebuggerApp::setMapZoom(const float tile, const float fitTile, const std::optional< ImVec2 > anchor) {
+void DebuggerApp::setMapZoom(const float tile, const float fitTile, const std::optional<ImVec2> anchor) {
   const float dpi = uiScale();
   const float current = m_mapTile > 0.f ? m_mapTile * dpi : fitTile;
   const float next = std::clamp(tile, 4.f, 48.f * 8.f); // 8% .. 800%
@@ -1312,7 +1309,7 @@ void DebuggerApp::drawConsole() {
   ImGui::BeginChild("lines", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
   ImGui::PushFont(m_fonts.mono, 0.f);
   ImGuiListClipper clipper;
-  clipper.Begin(static_cast< int >(m_console.size()));
+  clipper.Begin(static_cast<int>(m_console.size()));
   while (clipper.Step()) {
     for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
       const auto& line = m_console[i];

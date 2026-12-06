@@ -13,17 +13,14 @@ void ensureCurlInitialized() {
   std::call_once(once, [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
 }
 
-bool isSendableCloseCode(const std::uint16_t code) {
-  return (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) ||
-         (code >= 3000 && code <= 4999);
-}
+bool isSendableCloseCode(const std::uint16_t code) { return (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999); }
 
 // Longest prefix of `text` of at most `limit` bytes that doesn't split a UTF-8 sequence.
 std::string_view truncateUtf8(std::string_view text, std::size_t limit) {
   if (text.size() <= limit) {
     return text;
   }
-  while (limit > 0 && (static_cast< unsigned char >(text[limit]) & 0xC0) == 0x80) {
+  while (limit > 0 && (static_cast<unsigned char>(text[limit]) & 0xC0) == 0x80) {
     --limit;
   }
   return text.substr(0, limit);
@@ -31,11 +28,11 @@ std::string_view truncateUtf8(std::string_view text, std::size_t limit) {
 
 std::string closePayload(const std::uint16_t code, const std::string_view reason) {
   std::string payload;
-  if (code == static_cast< std::uint16_t >(CloseCode::NoStatus)) {
+  if (code == static_cast<std::uint16_t>(CloseCode::NoStatus)) {
     return payload; // "No status" is expressed by an empty close frame
   }
-  payload.push_back(static_cast< char >(code >> 8));
-  payload.push_back(static_cast< char >(code & 0xFF));
+  payload.push_back(static_cast<char>(code >> 8));
+  payload.push_back(static_cast<char>(code & 0xFF));
   payload += truncateUtf8(reason, 123);
   return payload;
 }
@@ -72,7 +69,7 @@ void WebSocketClient::cleanupHandles() {
 bool WebSocketClient::connect(const Options& options) {
   if (m_state != State::Disconnected) {
     // Reconnecting replaces the old connection; report its end first.
-    finish(static_cast< std::uint16_t >(CloseCode::Abnormal), "Replaced by a new connection");
+    finish(static_cast<std::uint16_t>(CloseCode::Abnormal), "Replaced by a new connection");
   }
   cleanupHandles();
 
@@ -88,7 +85,7 @@ bool WebSocketClient::connect(const Options& options) {
   m_discarding = false;
   m_closeSent = false;
   m_closeReceived = false;
-  m_closeCode = static_cast< std::uint16_t >(CloseCode::Abnormal);
+  m_closeCode = static_cast<std::uint16_t>(CloseCode::Abnormal);
   m_closeReason.clear();
 
   if (!m_options.url.starts_with("ws://") && !m_options.url.starts_with("wss://")) {
@@ -110,11 +107,9 @@ bool WebSocketClient::connect(const Options& options) {
   curl_easy_setopt(m_easy, CURLOPT_ERRORBUFFER, m_errorBuffer);
   curl_easy_setopt(m_easy, CURLOPT_NOSIGNAL, 1L);
   curl_easy_setopt(m_easy, CURLOPT_TCP_NODELAY, 1L);
-  curl_easy_setopt(m_easy, CURLOPT_CONNECTTIMEOUT_MS,
-                   static_cast< long >(m_options.connectTimeout.count()));
+  curl_easy_setopt(m_easy, CURLOPT_CONNECTTIMEOUT_MS, static_cast<long>(m_options.connectTimeout.count()));
   // With CONNECT_ONLY the "transfer" is just connect + upgrade.
-  curl_easy_setopt(m_easy, CURLOPT_TIMEOUT_MS,
-                   static_cast< long >(m_options.connectTimeout.count()));
+  curl_easy_setopt(m_easy, CURLOPT_TIMEOUT_MS, static_cast<long>(m_options.connectTimeout.count()));
   if (!m_options.verifyPeer) {
     curl_easy_setopt(m_easy, CURLOPT_SSL_VERIFYPEER, 0L);
     curl_easy_setopt(m_easy, CURLOPT_SSL_VERIFYHOST, 0L);
@@ -176,8 +171,7 @@ void WebSocketClient::pollConnect() {
     if (message->data.result != CURLE_OK) {
       long status = 0;
       curl_easy_getinfo(m_easy, CURLINFO_RESPONSE_CODE, &status);
-      std::string text =
-          m_errorBuffer[0] ? m_errorBuffer : curl_easy_strerror(message->data.result);
+      std::string text = m_errorBuffer[0] ? m_errorBuffer : curl_easy_strerror(message->data.result);
       if (status != 0 && status != 101) {
         text += std::format(" (HTTP {})", status);
       }
@@ -210,11 +204,10 @@ void WebSocketClient::pollReceive() {
       if (m_closeReceived) {
         finish(m_closeCode, m_closeReason); // The server hung up after the close handshake.
       } else if (m_closeSent && result == CURLE_GOT_NOTHING) {
-        finish(static_cast< std::uint16_t >(CloseCode::Abnormal), {});
+        finish(static_cast<std::uint16_t>(CloseCode::Abnormal), {});
       } else {
-        reportError(std::format("Connection lost: {}",
-                                m_errorBuffer[0] ? m_errorBuffer : curl_easy_strerror(result)));
-        finish(static_cast< std::uint16_t >(CloseCode::Abnormal), {});
+        reportError(std::format("Connection lost: {}", m_errorBuffer[0] ? m_errorBuffer : curl_easy_strerror(result)));
+        finish(static_cast<std::uint16_t>(CloseCode::Abnormal), {});
       }
       return;
     }
@@ -223,8 +216,7 @@ void WebSocketClient::pollReceive() {
   }
 }
 
-void WebSocketClient::handleFrameChunk(const int flags, const std::string_view chunk,
-                                       const bool frameDone) {
+void WebSocketClient::handleFrameChunk(const int flags, const std::string_view chunk, const bool frameDone) {
   if (flags & CURLWS_CLOSE) {
     m_controlFrame.append(chunk);
     if (frameDone) {
@@ -276,11 +268,10 @@ void WebSocketClient::handleFrameChunk(const int flags, const std::string_view c
 }
 
 void WebSocketClient::handleClose(const std::string_view payload) {
-  std::uint16_t code = static_cast< std::uint16_t >(CloseCode::NoStatus);
+  std::uint16_t code = static_cast<std::uint16_t>(CloseCode::NoStatus);
   std::string_view reason;
   if (payload.size() >= 2) {
-    code = static_cast< std::uint16_t >((static_cast< unsigned char >(payload[0]) << 8) |
-                                        static_cast< unsigned char >(payload[1]));
+    code = static_cast<std::uint16_t>((static_cast<unsigned char>(payload[0]) << 8) | static_cast<unsigned char>(payload[1]));
     reason = payload.substr(2);
   }
   m_closeReceived = true;
@@ -292,10 +283,7 @@ void WebSocketClient::handleClose(const std::string_view payload) {
     m_closeSent = true;
     m_state = State::Closing;
     m_closeStarted = Clock::now();
-    queue(CURLWS_CLOSE, closePayload(isSendableCloseCode(code)
-                                         ? code
-                                         : static_cast< std::uint16_t >(CloseCode::NoStatus),
-                                     {}));
+    queue(CURLWS_CLOSE, closePayload(isSendableCloseCode(code) ? code : static_cast<std::uint16_t>(CloseCode::NoStatus), {}));
   }
   flushSend();
   if (m_state != State::Disconnected && m_sendQueue.empty()) {
@@ -305,9 +293,8 @@ void WebSocketClient::handleClose(const std::string_view payload) {
 
 bool WebSocketClient::queue(const unsigned flags, const std::string_view data) {
   if (m_pendingBytes + data.size() > m_options.maxPendingSendBytes) {
-    reportError(std::format("Send queue over {} bytes; dropping the connection",
-                            m_options.maxPendingSendBytes));
-    finish(static_cast< std::uint16_t >(CloseCode::Abnormal), "Send queue overflow");
+    reportError(std::format("Send queue over {} bytes; dropping the connection", m_options.maxPendingSendBytes));
+    finish(static_cast<std::uint16_t>(CloseCode::Abnormal), "Send queue overflow");
     return false;
   }
   m_sendQueue.push_back(Outgoing{flags, std::string(data)});
@@ -319,16 +306,13 @@ void WebSocketClient::flushSend() {
   while (!m_sendQueue.empty() && m_state != State::Disconnected) {
     Outgoing& item = m_sendQueue.front();
     std::size_t sent = 0;
-    const CURLcode result = curl_ws_send(m_easy, item.data.data() + item.offset,
-                                         item.data.size() - item.offset, &sent, 0, item.flags);
+    const CURLcode result = curl_ws_send(m_easy, item.data.data() + item.offset, item.data.size() - item.offset, &sent, 0, item.flags);
     if (result == CURLE_AGAIN) {
       return; // Socket full; retry the same data next poll
     }
     if (result != CURLE_OK) {
-      reportError(std::format("Send failed: {}",
-                              m_errorBuffer[0] ? m_errorBuffer : curl_easy_strerror(result)));
-      finish(m_closeReceived ? m_closeCode : static_cast< std::uint16_t >(CloseCode::Abnormal),
-             m_closeReceived ? std::string_view(m_closeReason) : std::string_view{});
+      reportError(std::format("Send failed: {}", m_errorBuffer[0] ? m_errorBuffer : curl_easy_strerror(result)));
+      finish(m_closeReceived ? m_closeCode : static_cast<std::uint16_t>(CloseCode::Abnormal), m_closeReceived ? std::string_view(m_closeReason) : std::string_view{});
       return;
     }
     item.offset += sent;
@@ -349,9 +333,7 @@ void WebSocketClient::checkTimers() {
   if (m_state == State::Closing) {
     if (now - m_closeStarted > m_options.closeTimeout) {
       // The server never answered our close frame; report the code we sent.
-      finish(m_closeReceived ? m_closeCode : m_ourCloseCode,
-             m_closeReceived ? std::string_view(m_closeReason)
-                             : std::string_view(m_ourCloseReason));
+      finish(m_closeReceived ? m_closeCode : m_ourCloseCode, m_closeReceived ? std::string_view(m_closeReason) : std::string_view(m_ourCloseReason));
     }
     return;
   }
@@ -360,11 +342,10 @@ void WebSocketClient::checkTimers() {
   }
   if (m_options.idleTimeout.count() > 0 && now - m_lastReceived > m_options.idleTimeout) {
     reportError("No data from the server; dropping the connection");
-    finish(static_cast< std::uint16_t >(CloseCode::Abnormal), "Idle timeout");
+    finish(static_cast<std::uint16_t>(CloseCode::Abnormal), "Idle timeout");
     return;
   }
-  if (m_options.pingInterval.count() > 0 && now - m_lastReceived > m_options.pingInterval &&
-      now - m_lastPing > m_options.pingInterval) {
+  if (m_options.pingInterval.count() > 0 && now - m_lastReceived > m_options.pingInterval && now - m_lastPing > m_options.pingInterval) {
     ping();
   }
 }
@@ -394,23 +375,17 @@ bool WebSocketClient::ping(const std::string_view payload) {
   return m_state == State::Open;
 }
 
-void WebSocketClient::close(const CloseCode code, const std::string_view reason) {
-  close(static_cast< std::uint16_t >(code), reason);
-}
+void WebSocketClient::close(const CloseCode code, const std::string_view reason) { close(static_cast<std::uint16_t>(code), reason); }
 
 void WebSocketClient::close(const std::uint16_t code, const std::string_view reason) {
   if (m_state == State::Connecting) {
-    finish(static_cast< std::uint16_t >(CloseCode::Abnormal),
-           "Closed before the connection opened");
+    finish(static_cast<std::uint16_t>(CloseCode::Abnormal), "Closed before the connection opened");
     return;
   }
   if (m_state != State::Open) {
     return; // Not connected, or already closing
   }
-  const std::uint16_t sent =
-      code == static_cast< std::uint16_t >(CloseCode::NoStatus) || isSendableCloseCode(code)
-          ? code
-          : static_cast< std::uint16_t >(CloseCode::Normal);
+  const std::uint16_t sent = code == static_cast<std::uint16_t>(CloseCode::NoStatus) || isSendableCloseCode(code) ? code : static_cast<std::uint16_t>(CloseCode::Normal);
   m_ourCloseCode = sent;
   m_ourCloseReason = std::string(truncateUtf8(reason, 123));
   m_closeSent = true;
@@ -423,7 +398,7 @@ void WebSocketClient::close(const std::uint16_t code, const std::string_view rea
 
 void WebSocketClient::abort() {
   if (m_state != State::Disconnected) {
-    finish(static_cast< std::uint16_t >(CloseCode::Abnormal), "Aborted");
+    finish(static_cast<std::uint16_t>(CloseCode::Abnormal), "Aborted");
   }
 }
 
@@ -432,7 +407,7 @@ std::size_t WebSocketClient::pendingSendBytes() const { return m_pendingBytes; }
 void WebSocketClient::fail(const std::string_view message) {
   m_lastError = std::string(message);
   reportError(message);
-  finish(static_cast< std::uint16_t >(CloseCode::Abnormal), message);
+  finish(static_cast<std::uint16_t>(CloseCode::Abnormal), message);
 }
 
 void WebSocketClient::finish(const std::uint16_t code, const std::string_view reason) {

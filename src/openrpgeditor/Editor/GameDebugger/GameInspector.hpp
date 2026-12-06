@@ -54,19 +54,18 @@ public:
   };
 
   // On success `error` is empty and `result` holds the value. On failure `result` is null.
-  using ResponseHandler =
-      std::function< void(const nlohmann::json& result, std::string_view error) >;
+  using ResponseHandler = std::function<void(const nlohmann::json& result, std::string_view error)>;
   // Runs once the library is ready, and again after every page reload
   // (subscriptions don't survive a reload; re-subscribe here).
-  using ReadyHandler = std::function< void() >;
+  using ReadyHandler = std::function<void()>;
   // "switch" {id, value}, "variable" {id, value}, "selfSwitch" {key, value},
   // "state" {scene, mapId, player{x, y, direction}}, or custom events from
   // OREInspector.emit().
-  using EventHandler = std::function< void(std::string_view event, const nlohmann::json& params) >;
+  using EventHandler = std::function<void(std::string_view event, const nlohmann::json& params)>;
   // level: console method ("log", "warn", "error", ...) or "exception" for uncaught errors.
-  using ConsoleHandler = std::function< void(std::string_view level, std::string_view text) >;
+  using ConsoleHandler = std::function<void(std::string_view level, std::string_view text)>;
   // The game closed, crashed, or couldn't be reached. Not called for stop().
-  using DisconnectHandler = std::function< void(std::string_view reason) >;
+  using DisconnectHandler = std::function<void(std::string_view reason)>;
 
   GameInspector();
   ~GameInspector();
@@ -85,8 +84,7 @@ public:
 
   // Calls OREInspector.handle(method, params) in the game. False (and the
   // handler isn't called) unless the state is Ready.
-  bool request(std::string_view method, const nlohmann::json& params = nlohmann::json::object(),
-               ResponseHandler handler = {});
+  bool request(std::string_view method, const nlohmann::json& params = nlohmann::json::object(), ResponseHandler handler = {});
   // Runs arbitrary JavaScript in the game page and returns its value (promises
   // are awaited). Works once connected, even while the library is reloading.
   bool evaluate(std::string_view expression, ResponseHandler handler = {});
@@ -103,7 +101,7 @@ public:
 private:
   using Clock = std::chrono::steady_clock;
   // Receives the raw CDP response (or {"error":{"message":...}} if it never came).
-  using CdpHandler = std::function< void(const nlohmann::json& message) >;
+  using CdpHandler = std::function<void(const nlohmann::json& message)>;
 
   struct Pending {
     CdpHandler handler;
@@ -132,7 +130,7 @@ private:
   Clock::time_point m_nextAttempt{};
 
   std::uint64_t m_nextId = 1;
-  std::unordered_map< std::uint64_t, Pending > m_pending;
+  std::unordered_map<std::uint64_t, Pending> m_pending;
   std::string m_lastError;
 
   ReadyHandler m_onReady;

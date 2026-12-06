@@ -28,11 +28,11 @@ public:
     std::uint16_t debugPort = 9222;
     bool autoAttach = true;
     // Paths whose tree nodes start open (e.g. "$gameParty"), mainly for screenshots.
-    std::vector< std::string > expandPaths;
-    std::optional< int > selectEventId;
+    std::vector<std::string> expandPaths;
+    std::optional<int> selectEventId;
     // Windows to bring to front at startup: overview, state, map, switches,
     // variables, console, eventlog.
-    std::vector< std::string > focusWindows;
+    std::vector<std::string> focusWindows;
     // Map zoom at start: 0 fits the map to the panel, otherwise 1 = 100% (48 px tiles).
     float mapZoom = 0.f;
     bool followPlayer = false; // Keep the player centred when zoomed in
@@ -66,7 +66,7 @@ public:
   // The DevTools port a project forces through package.json's "chromium-args"
   // (--remote-debugging-port=N). NW.js lets it override the command line, so a
   // play-test must be attached on this port when it is set.
-  static std::optional< std::uint16_t > projectDebugPort(const std::filesystem::path& projectDir);
+  static std::optional<std::uint16_t> projectDebugPort(const std::filesystem::path& projectDir);
 
   // Everything needed for a representative screenshot has arrived.
   [[nodiscard]] bool hasAllData() const;
@@ -106,7 +106,7 @@ private:
     bool interpreterRunning = false;
     int interpreterEventId = 0;
     int interpreterIndex = 0;
-    std::vector< MapEvent > events;
+    std::vector<MapEvent> events;
   };
 
   // Connection and polling
@@ -138,7 +138,7 @@ private:
   bool beginPanel(const char* title, const char* id);
   static std::string panelId(const std::string& id);
   void drawMapToolbar(float fitTile);
-  void setMapZoom(float tile, float fitTile, std::optional< ImVec2 > anchor);
+  void setMapZoom(float tile, float fitTile, std::optional<ImVec2> anchor);
 
   static std::string childPath(const std::string& parent, const std::string& key);
   static std::string childPath(const std::string& parent, std::size_t index);
@@ -151,17 +151,17 @@ private:
   std::string m_status = "Not attached";
 
   // Game data
-  nlohmann::json m_state;               // "state" request
-  nlohmann::json m_dump;                // "dump" request
+  nlohmann::json m_state; // "state" request
+  nlohmann::json m_dump;  // "dump" request
   double m_dumpTime = 0;
   bool m_dumpPending = false;
   bool m_autoDump = false;
   float m_autoDumpInterval = 2.0f;
   double m_lastDumpRequest = -1;
-  std::vector< std::string > m_switchNames, m_variableNames;
+  std::vector<std::string> m_switchNames, m_variableNames;
   nlohmann::json m_switchValues = nlohmann::json::array();
   nlohmann::json m_variableValues = nlohmann::json::array();
-  std::vector< double > m_switchChanged, m_variableChanged; // time of last change per id
+  std::vector<double> m_switchChanged, m_variableChanged; // time of last change per id
   MapState m_map;
   int m_passabilityMapId = -1;
   std::string m_passability; // '.' passable, '#' blocked, per tile, row-major
@@ -173,8 +173,8 @@ private:
   double m_lastState = -1, m_lastMap = -1, m_lastSelection = -1, m_lastValues = -1;
   bool m_statePending = false, m_mapPending = false, m_selectionPending = false;
 
-  std::deque< ConsoleLine > m_console;
-  std::deque< LogEntry > m_log;
+  std::deque<ConsoleLine> m_console;
+  std::deque<LogEntry> m_log;
   std::string m_treeFilter, m_switchFilter, m_variableFilter;
   bool m_consoleAutoScroll = true;
   std::size_t m_consoleLinesSeen = 0;
@@ -190,10 +190,9 @@ private:
   // view's centre) in place: m_mapAnchor* are applied on the next frame.
   float m_mapTile = 0.f;
   bool m_mapFollowPlayer = false;
-  std::optional< ImVec2 > m_mapAnchorTile;   // map position (tiles)...
-  ImVec2 m_mapAnchorView{};                  // ...that goes here in the view
+  std::optional<ImVec2> m_mapAnchorTile; // map position (tiles)...
+  ImVec2 m_mapAnchorView{};              // ...that goes here in the view
   ImVec2 m_mapViewSize{}, m_mapViewScroll{}, m_mapViewPad{};
-  std::set< std::string > m_expandPaths;
-  std::map< std::string, double > m_numberEdits; // Numbers being typed, by path
-
+  std::set<std::string> m_expandPaths;
+  std::map<std::string, double> m_numberEdits; // Numbers being typed, by path
 };

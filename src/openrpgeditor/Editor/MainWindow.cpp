@@ -189,6 +189,8 @@ void MainWindow::save() {
   TransientSettingsManager::instance().setValue("imguiState", std::string(state, len));
   m_database->system->setVersionId(floor(rand() * 100000000));
   m_database->serializeProject();
+  // What's being saved is where every document's history is clean now
+  m_undoGroup.setCleanAll();
   if (const auto projectPath = m_database->basePath / "package.json"; exists(projectPath)) {
     nlohmann::ordered_json package;
     if (std::ifstream file(projectPath); file.good()) {
@@ -217,8 +219,7 @@ void MainWindow::close() {
   }
   FileQueue::instance().reset();
 
-  m_undoStack.clear();
-  m_redoStack.clear();
+  m_undoGroup.clear();
 
   /* Default initialize all of these */
   m_databaseEditor.reset();
@@ -396,8 +397,8 @@ void MainWindow::setupToolBars() {
   edit.addAction({.text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
   edit.addAction({.text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
   edit.addSeparator();
-  edit.addAction({.text = ICON_FA_ARROW_ROTATE_LEFT, .toolTipTitle = trNOOP("Undo"), .triggered = [this] { handleUndo(); }, .enabled = [this] { return m_undoStack.hasCommands(); }});
-  edit.addAction({.text = ICON_FA_ARROW_ROTATE_RIGHT, .toolTipTitle = trNOOP("Redo"), .triggered = [this] { handleRedo(); }, .enabled = [this] { return m_redoStack.hasCommands(); }});
+  edit.addAction({.text = ICON_FA_ARROW_ROTATE_LEFT, .toolTipTitle = trNOOP("Undo"), .triggered = [this] { handleUndo(); }, .enabled = [this] { return m_undoGroup.canUndo(); }});
+  edit.addAction({.text = ICON_FA_ARROW_ROTATE_RIGHT, .toolTipTitle = trNOOP("Redo"), .triggered = [this] { handleRedo(); }, .enabled = [this] { return m_undoGroup.canRedo(); }});
 
   auto& mode = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "mode", trNOOP("Mode"));
   mode.addAction({.text = ICON_FA_MAP,
@@ -564,6 +565,7 @@ void MainWindow::draw() {
                    ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground)) {
     m_dockLayout.dockSpace();
+    updateActiveUndoStack();
 
     ImGui::BeginDisabled(playTestRunning);
     m_settingsDialog.draw();
@@ -816,30 +818,52 @@ void MainWindow::handleOpenFile() {
 
 void MainWindow::handleCreateNewProject() { m_createNewProject.setOpen(true); }
 
-void MainWindow::handleUndo() {
-  if (!m_undoStack.hasCommands()) {
+void MainWindow::handleUndo() { m_undoGroup.undo(); }
+
+void MainWindow::handleRedo() { m_undoGroup.redo(); }
+
+std::string MainWindow::mapUndoDocument(const int mapId) { return std::format("map:{}", mapId); }
+
+void MainWindow::updateActiveUndoStack() {
+  // The window with focus decides which history Undo and Redo act on: the map editor's map, or the database for the
+  // database editor and the map list
+  const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow;
+  if (!focused || !focused->RootWindow) {
     return;
   }
-
-  auto cmd = m_undoStack.pop();
-  if (cmd) {
-    cmd->undo();
-    cmd->setIsRedo(true);
-    m_redoStack.push(cmd);
+  const ImGuiID root = focused->RootWindow->ID;
+  if (root == ImHashStr("###databaseeditor") || root == ImHashStr("###maps")) {
+    m_undoGroup.setActiveStack(DatabaseUndoDocument);
+  } else if (root == ImHashStr("###mapeditor") && m_mapEditor.map()) {
+    if (const MapInfo* info = currentMapInfo()) {
+      m_undoGroup.setActiveStack(mapUndoDocument(info->id()));
+    }
   }
 }
 
-void MainWindow::handleRedo() {
-  if (!m_redoStack.hasCommands()) {
-    return;
-  }
+UndoStack& MainWindow::databaseUndoStack() {
+  auto& stack = m_undoGroup.stack(DatabaseUndoDocument);
+  // Undoing back to where the project was saved leaves the database as it was saved
+  stack.setCleanFunction([this] {
+    if (m_database) {
+      m_database->markSaved();
+    }
+  });
+  return stack;
+}
 
-  auto cmd = m_redoStack.pop();
-  if (cmd) {
-    cmd->undo();
-    cmd->setIsRedo(false);
-    m_undoStack.push(cmd);
-  }
+UndoStack& MainWindow::mapUndoStack(const int mapId) {
+  auto& stack = m_undoGroup.stack(mapUndoDocument(mapId));
+  stack.setCleanFunction([this, mapId] {
+    if (!m_database) {
+      return;
+    }
+    if (MapInfo* info = m_database->mapInfos->map(mapId); info && info->mapLoaded()) {
+      info->map()->markSaved();
+      onDatabaseModified();
+    }
+  });
+  return stack;
 }
 
 static std::string drawSubMenuItems(int currentMenu, const std::vector<std::vector<std::pair<std::string, std::string>>>& menus) {
@@ -934,18 +958,13 @@ void MainWindow::drawMenu() {
      * so we have to do that ourselves
      */
     if (ImGui::BeginMenu(trNOOP("Edit"))) {
-      if (ImGui::MenuItem(trNOOP("Undo"), "Ctrl+Z", false, m_undoStack.hasCommands())) {
+      const std::string undoText = m_undoGroup.undoText();
+      if (ImGui::MenuItem(undoText.empty() ? trNOOP("Undo") : trFormat("Undo {}", undoText).c_str(), "Ctrl+Z", false, m_undoGroup.canUndo())) {
         handleUndo();
       }
-      if (ImGui::IsItemHovered() && m_undoStack.hasCommands()) {
-        ImGui::SetTooltip("%s", m_undoStack.top()->description().c_str());
-      }
-
-      if (ImGui::MenuItem(trNOOP("Redo"), "Ctrl+Shift+Z", false, m_redoStack.hasCommands())) {
+      const std::string redoText = m_undoGroup.redoText();
+      if (ImGui::MenuItem(redoText.empty() ? trNOOP("Redo") : trFormat("Redo {}", redoText).c_str(), "Ctrl+Shift+Z", false, m_undoGroup.canRedo())) {
         handleRedo();
-      }
-      if (ImGui::IsItemHovered() && m_redoStack.hasCommands()) {
-        ImGui::SetTooltip("%s", m_redoStack.top()->description().c_str());
       }
       ImGui::Separator();
       if (ImGui::MenuItem(trNOOP("Cut"), "Ctrl+X")) {
@@ -1150,11 +1169,13 @@ void MainWindow::handleKeyboardShortcuts() {
   }
 
   /* Edit Menu */
-  if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && !(ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
+  // A text field being edited has its own undo, and a modal dialog edits something that isn't in the history yet
+  const bool undoAllowed = !ImGui::GetIO().WantTextInput && !ImGui::GetTopMostPopupModal();
+  if (undoAllowed && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && !(ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
       ImGui::IsKeyPressed(ImGuiKey_Z)) {
     handleUndo();
   }
-  if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
+  if (undoAllowed && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
       ImGui::IsKeyPressed(ImGuiKey_Z)) {
     handleRedo();
   }
@@ -1266,6 +1287,10 @@ void MainWindow::setMap(MapInfo& in) {
   }
 
   m_database->system->setEditMapId(in.id());
+  // Undo follows the map that's open, unless the database's history is the one in use
+  if (m_undoGroup.activeDocument() != DatabaseUndoDocument) {
+    m_undoGroup.setActiveStack(mapUndoDocument(in.id()));
+  }
 
   SDL_SetCursor(SDL_GetDefaultCursor());
 }

@@ -1,26 +1,8 @@
 #pragma once
 #include "CommonUI/IDialogController.hpp"
-#include "Undo/UndoStack.hpp"
 
 #include <nlohmann/json.hpp>
 #include <utility>
-
-class JSONUndoCommand final : public IUndoCommand {
-public:
-  explicit JSONUndoCommand(nlohmann::ordered_json& container, const std::string_view path, const nlohmann::ordered_json& value)
-  : m_object(container)
-  , m_path(path)
-  , m_value(value) {}
-
-  [[nodiscard]] constexpr std::string_view type() const override { return "JSON Undo Command"; }
-
-  bool undo() override { return false; }
-
-private:
-  nlohmann::ordered_json& m_object;
-  std::string m_path;
-  nlohmann::ordered_json m_value;
-};
 
 class JSONInspector final {
 public:
@@ -54,6 +36,4 @@ private:
   bool m_newKeyInvalid{true};
   nlohmann::ordered_json::value_t m_newType{};
   nlohmann::ordered_json* m_targetContainer{nullptr};
-
-  UndoStack m_undoStack;
 };

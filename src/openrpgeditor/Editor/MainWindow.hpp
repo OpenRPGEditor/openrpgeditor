@@ -13,11 +13,11 @@
 #include "Editor/MapEditor.hpp"
 #include "Editor/MapListView.hpp"
 #include "Editor/ResourceManager.hpp"
+#include "Editor/Undo/UndoGroup.hpp"
 #include "EventSearcher.hpp"
 #include "JSONInspector.hpp"
 #include "Process.hpp"
 #include "SettingsDialog.hpp"
-#include "Undo/UndoStack.hpp"
 
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/TilesetTilePicker.hpp"
@@ -153,11 +153,15 @@ public:
   DatabaseEditor* databaseEditor() { return m_databaseEditor.has_value() ? &m_databaseEditor.value() : nullptr; }
   const DatabaseEditor* databaseEditor() const { return m_databaseEditor.has_value() ? &m_databaseEditor.value() : nullptr; }
 
-  void addUndo(const std::weak_ptr<IUndoCommand>& cmd) {
-    m_undoStack.push(cmd);
-    /* Clear the redo stack since adding a new undo command invalidates the redo state */
-    m_redoStack.clear();
-  }
+  /**
+   * Every document's undo history. The database, which includes the map list, has one stack and each map has one.
+   */
+  [[nodiscard]] UndoGroup& undoGroup() { return m_undoGroup; }
+  [[nodiscard]] UndoStack& databaseUndoStack();
+  [[nodiscard]] UndoStack& mapUndoStack(int mapId);
+  static std::string mapUndoDocument(int mapId);
+  void updateActiveUndoStack();
+  static constexpr auto DatabaseUndoDocument = "database";
 
   std::vector<std::optional<Event>> events() { return currentMap()->events(); }
   std::vector<std::optional<Event>> events() const { return currentMap()->events(); }
@@ -213,8 +217,7 @@ private:
   EventSearcher m_eventSearcher;
   // LibLCF pulls in all of liblcf, it stays out of this header
   std::unique_ptr<LibLCF> m_libLCF;
-  UndoStack m_undoStack;
-  UndoStack m_redoStack;
+  UndoGroup m_undoGroup;
   TranslatorDialog m_translator;
   bool m_isValid = false;
   bool m_isLoaded = false;

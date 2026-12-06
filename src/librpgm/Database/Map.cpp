@@ -893,6 +893,24 @@ void Map::deleteEvent(const int id) {
   }
 }
 
+void Map::restoreEvent(const int id, const std::optional<Event>& event) {
+  if (id <= 0) {
+    return;
+  }
+  if (id >= static_cast<int>(m_events.size())) {
+    if (!event) {
+      return;
+    }
+    m_events.resize(id + 1);
+  }
+  if (event) {
+    m_events[id] = event->clone();
+  } else {
+    m_events[id].reset();
+  }
+  setModified();
+}
+
 bool Map::setEventAtId(const int id, const Event& event) {
   // We're only replacing an existing map event
   if (id < 0 || id >= m_events.size()) {

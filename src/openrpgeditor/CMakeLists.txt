@@ -483,6 +483,11 @@ add_library(
         Editor/TroopsEventEditor/TroopsEVPage.hpp
         Editor/Tilemap/ITileView.cpp
         Editor/Tilemap/ITileView.hpp
+        Editor/Undo/MapUndoCommands.cpp
+        Editor/Undo/MapUndoCommands.hpp
+        Editor/Undo/UndoCommand.hpp
+        Editor/Undo/UndoGroup.cpp
+        Editor/Undo/UndoGroup.hpp
         Editor/Undo/UndoStack.cpp
         Editor/Undo/UndoStack.hpp
         Editor/Window.cpp

@@ -17,81 +17,19 @@
 #include "Tilemap/TilemapView.hpp"
 #include "Translator/Translator.hpp"
 
+#include "Editor/Undo/MapUndoCommands.hpp"
+
 #include <clip.h>
 
 #include <format>
 
 static clip::format OREMapEventFormat = -1;
 
-struct EventMoveUndoCommand : IUndoCommand {
-  EventMoveUndoCommand() = delete;
-
-  EventMoveUndoCommand(Event* event, const int x, const int y)
-  : m_event(event)
-  , m_x(x)
-  , m_y(y) {}
-
-  [[nodiscard]] constexpr std::string_view type() const override { return "Event Move"; }
-
-  bool undo() override {
-    if (m_event) {
-      const int tmpX = m_event->x();
-      m_event->setX(m_x);
-      m_x = tmpX;
-      const int tmpY = m_event->y();
-      m_event->setY(m_y);
-      m_y = tmpY;
-      return true;
-    }
-
-    return false;
+void MapEditor::refreshTiles() {
+  if (map()) {
+    m_tilemapView.setDirtyRect(0, 0, map()->width() + 1, map()->height() + 1);
   }
-
-  std::string description() override {
-    if (!m_event) {
-      return trNOOP("Invalid move command!");
-    }
-    if (!m_isRedo) {
-      return trFormat("Move {} from {},{} to {},{}", Database::eventNameAndId(m_event), m_x, m_y, m_event->x(), m_event->y());
-    }
-    return trFormat("Move {} from {},{} to {},{}", Database::eventNameAndId(m_event), m_event->x(), m_event->y(), m_x, m_y);
-  }
-
-private:
-  Event* m_event = nullptr;
-  int m_x = -1;
-  int m_y = -1;
-};
-
-struct EventDeleteUndoCommand final : IUndoCommand {
-  explicit EventDeleteUndoCommand(Map* map, const Event* event)
-  : m_map(map)
-  , m_event(event->clone()) {};
-
-  [[nodiscard]] constexpr std::string_view type() const override { return "Event Delete"; }
-
-  bool undo() override {
-    if (!m_map) {
-      return false;
-    }
-
-    if (!m_isRedo) {
-      if (m_map->setEventAtId(m_event.id(), m_event)) {
-        MainWindow::instance()->mapEditor()->setSelectedEvent(m_map->event(m_event.id()));
-      }
-      return true;
-    }
-    m_map->deleteEvent(m_event.id());
-
-    return false;
-  }
-
-  std::string description() override { return trFormat("Create Event {} at {},{}", Database::eventNameAndId(&m_event), m_event.x(), m_event.y()); }
-
-private:
-  Map* m_map = nullptr;
-  Event m_event;
-};
+}
 
 void MapEditor::setMap(MapInfo* info) {
   if (m_mapInfo && m_mapInfo->mapLoaded()) {
@@ -378,8 +316,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
      * as an operation
      */
     if (m_movingEvent != nullptr && (m_movingEvent->x() != m_movingEventX || m_movingEvent->y() != m_movingEventY)) {
-      // TODO: Actually implement undo
-      m_parent->addUndo(std::make_shared<EventMoveUndoCommand>(m_movingEvent, m_movingEventX, m_movingEventY));
+      m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<EventMoveCommand>(m_mapInfo->id(), m_movingEvent->id(), m_movingEventX, m_movingEventY, m_movingEvent->x(), m_movingEvent->y()));
     }
     m_movingEvent = nullptr;
   }
@@ -388,9 +325,9 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 void MapEditor::handleKeyboardShortcuts() {
   /* General */
   if (ImGui::IsKeyDown(ImGuiKey_Delete) || ImGui::IsKeyDown(ImGuiKey_Backspace)) {
-    // TODO: Undo command
     if (ImGui::IsWindowFocused() && selectedEvent()) {
-      m_parent->addUndo(std::make_shared<EventDeleteUndoCommand>(m_mapInfo->map(), m_selectedEvent));
+      m_parent->mapUndoStack(m_mapInfo->id())
+          .push(std::make_unique<EventChangeCommand>(trFormat("Delete {}", Database::eventNameAndId(selectedEvent())), m_mapInfo->id(), selectedEvent()->id(), selectedEvent()->clone(), std::nullopt));
       map()->deleteEvent(selectedEvent()->id());
       setSelectedEvent(nullptr);
     }

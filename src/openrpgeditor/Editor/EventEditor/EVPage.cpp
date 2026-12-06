@@ -240,21 +240,19 @@ void EVPage::drawConditions() {
             m_variableSwitchPicker->setOpen(true);
           }
         });
-    // The value the variable has to be at least, on a row of its own under it
+    // The value the variable has to be at least, on a row of its own under it. SpinInt lays out its buttons with
+    // SameLine(), so it can't go in a stack layout, the ≥ goes in the checkbox column instead.
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    ImGui::TableNextColumn();
     ImGui::BeginDisabled(!conditions.variableValid());
-    {
-      ImGui::HBoxLayout layout("##event_page_variable_value_row", {-FLT_MIN, 0});
-      layout.addWidget();
-      ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted("≥");
-      ImGui::SetNextItemWidth(layout.addWidget(1.f));
-      int v = conditions.variableValue();
-      if (ImGui::SpinInt("##event_page_variable_value_input_text", &v, 1, 100, conditions.variableValid() ? nullptr : "")) {
-        conditions.setVariableValue(std::clamp(v, 0, 99999999));
-      }
+    ImGui::AlignTextToFramePadding();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("≥").x);
+    ImGui::TextUnformatted("≥");
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    int v = conditions.variableValue();
+    if (ImGui::SpinInt("##event_page_variable_value_input_text", &v, 1, 100, conditions.variableValid() ? nullptr : "")) {
+      conditions.setVariableValue(std::clamp(v, 0, 99999999));
     }
     ImGui::EndDisabled();
     row(

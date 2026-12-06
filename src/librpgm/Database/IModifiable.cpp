@@ -24,12 +24,15 @@ bool IModifiable::hasPendingChanges() const {
 }
 
 void IModifiable::setModified() {
+  // Signals are disabled while an object is being loaded or set up, which isn't an edit, the same way
+  // MODIFIABLE_SET_OLD_VALUE doesn't record an original value then
+  if (signalsDisabled()) {
+    return;
+  }
   m_hasPendingChanges = true;
   m_lastEdit = EditStamp::next();
-  if (!signalsDisabled()) {
-    emit_signal(modified(), this);
-    emit_signal(anyModified(), this);
-  }
+  emit_signal(modified(), this);
+  emit_signal(anyModified(), this);
 }
 
 void IModifiable::acceptChanges() {

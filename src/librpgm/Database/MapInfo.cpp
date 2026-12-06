@@ -8,8 +8,11 @@ Map* MapInfo::map(const bool loadSync) {
     if (loadSync || !FileQueue::instance().hasTask(path)) {
       FileQueue::instance().enqueue(
           std::make_shared<MapSerializer>(path, id()),
-          [this, &loadSync](const std::shared_ptr<ISerializable>& serializer) {
+          [this, loadSync](const std::shared_ptr<ISerializable>& serializer) {
             m_map = std::make_unique<Map>(std::dynamic_pointer_cast<MapSerializer>(serializer)->data().clone());
+            // Building the map touches its command lists, which counts as changing them, but what was just loaded is
+            // what's on disk
+            m_map->markSaved();
             RPGM_INFO("Map{:03} loaded{}", id(), loadSync ? " (SYNC)" : "");
           },
           loadSync);

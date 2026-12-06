@@ -35,7 +35,7 @@ private:
 #endif
 
 #ifndef DEBUG
-#define ORE_DISABLE_EXPERIMENTAL_BEGIN() ImGui::BeginDisabled(SettingsManager::instance().getValue<bool>("enableExperimentalFeatures", false))
+#define ORE_DISABLE_EXPERIMENTAL_BEGIN() ImGui::BeginDisabled(!SettingsManager::instance().getValue<bool>("enableExperimentalFeatures", false))
 #else
 #define ORE_DISABLE_EXPERIMENTAL_BEGIN()
 #endif

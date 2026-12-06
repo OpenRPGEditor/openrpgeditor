@@ -3,6 +3,7 @@
 #include "Database/CommonEvents.hpp"
 #include "Database/Skills.hpp"
 #include "Database/States.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 
 #include <vector>
@@ -12,10 +13,15 @@ struct DatabaseEditor;
 
 struct EffectsEditor {
   void setEffects(std::vector<Effect>* effects) { m_effects = effects; }
-  void draw();
+  /**
+   * Draws the list in a group box of @p size, and the dialog that edits an entry.
+   */
+  void draw(const ImVec2& size = {-FLT_MIN, -FLT_MIN});
 
 private:
   void drawPopup();
+  DialogBox m_dialog{"effectseditor_dialog", 70, 20, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize};
+  bool m_dialogOpen{false};
   std::vector<Effect>* m_effects = nullptr;
   Effect* m_selectedEffect = nullptr;
   bool m_updateTab{false};

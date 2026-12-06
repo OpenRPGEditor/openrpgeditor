@@ -2,9 +2,15 @@
 
 #include "Database/System.hpp"
 #include "Editor/Application.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/ImGuiExt/ImGuiUtils.hpp"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
+#include <orei18n.hpp>
+
+#include <algorithm>
+#include <format>
 
 void DBTypesTab::setInitialBuffer(const std::vector<std::string>& list, std::string& buffer, const int selected) {
   if (list.empty()) {
@@ -24,9 +30,9 @@ void DBTypesTab::drawTypeTable(const std::string_view id, const std::string_view
   calc.y += ImGui::GetStyle().ItemSpacing.y * 32;
   ImGui::PopFont();
 
-  ImGui::BeginChild(id.data(), {}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_FrameStyle, ImGuiWindowFlags_NoResize);
-  {
-    ImGui::TextUnformatted(label.data());
+  // As wide as the list, so the name field and button below it, which fill the group, don't widen it
+  GroupBox group(label, id, {calc.x + ImGui::GetStyle().FramePadding.x * 2, 0});
+  if (group.begin()) {
     ImGui::PushFont(App::APP->getMonoFont());
     if (ImGui::BeginTable(listId.data(), 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, calc)) {
       for (int i = 1; i < list.size(); ++i) {
@@ -58,8 +64,7 @@ void DBTypesTab::drawTypeTable(const std::string_view id, const std::string_view
     }
     ImGui::PopFont();
 
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetStyleColorVec4(ImGuiCol_ChildBg));
+    ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::InputText(std::format("{}_edit", listId).c_str(), &buffer) && selected > 0 && selected < list.size()) {
 
       if (editType == EditType::Element) {
@@ -78,16 +83,14 @@ void DBTypesTab::drawTypeTable(const std::string_view id, const std::string_view
         m_system->setEquipType(selected, buffer);
       }
     }
-    ImGui::PopStyleColor();
 
-    if (ImGui::Button("Change Maximum...", {ImGui::GetContentRegionAvail().x, 0})) {
-      m_editMax = list.size() - 1;
+    if (ImGui::Button(trNOOP("Change Maximum..."), {-FLT_MIN, 0})) {
+      m_editMax = static_cast<int>(list.size()) - 1;
       m_maxEditType = editType;
-      m_changeMaxRequested = true;
+      m_maximumDialogOpen = true;
     }
   }
-
-  ImGui::EndChild();
+  group.end();
 }
 void DBTypesTab::draw() {
   setInitialBuffer(m_system->elements(), m_elementBuffer, m_selectedElement);
@@ -96,87 +99,72 @@ void DBTypesTab::draw() {
   setInitialBuffer(m_system->armorTypes(), m_armorBuffer, m_selectedArmor);
   setInitialBuffer(m_system->equipTypes(), m_equipmentBuffer, m_selectedEquipment);
 
-  ImGui::BeginChild("##orpg_types_editor", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-  {
-    drawTypeTable("##orpg_types_elements"sv, "##types_elements_list"sv, "Elements"sv, m_system->elements(), m_selectedElement, EditType::Element, m_elementBuffer);
+  drawChangeMaximumDialog();
+
+  if (ImGui::BeginChild("##orpg_types_editor", {}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {
+    drawTypeTable("##orpg_types_elements"sv, "##types_elements_list"sv, trNOOP("Elements"), m_system->elements(), m_selectedElement, EditType::Element, m_elementBuffer);
     ImGui::SameLine();
-    drawTypeTable("##orpg_types_skills"sv, "##types_skills_list"sv, "Skill Types"sv, m_system->skillTypes(), m_selectedSkill, EditType::Skill, m_skillBuffer);
+    drawTypeTable("##orpg_types_skills"sv, "##types_skills_list"sv, trNOOP("Skill Types"), m_system->skillTypes(), m_selectedSkill, EditType::Skill, m_skillBuffer);
     ImGui::SameLine();
-    drawTypeTable("##orpg_types_weapons"sv, "##types_weapons_list"sv, "Weapon Types"sv, m_system->weaponTypes(), m_selectedWeapon, EditType::Weapon, m_weaponBuffer);
+    drawTypeTable("##orpg_types_weapons"sv, "##types_weapons_list"sv, trNOOP("Weapon Types"), m_system->weaponTypes(), m_selectedWeapon, EditType::Weapon, m_weaponBuffer);
     ImGui::SameLine();
-    drawTypeTable("##orpg_types_armors"sv, "##types_armors_list"sv, "Armor Types"sv, m_system->armorTypes(), m_selectedArmor, EditType::Armor, m_armorBuffer);
+    drawTypeTable("##orpg_types_armors"sv, "##types_armors_list"sv, trNOOP("Armor Types"), m_system->armorTypes(), m_selectedArmor, EditType::Armor, m_armorBuffer);
     ImGui::SameLine();
-    drawTypeTable("##orpg_types_equips"sv, "##types_equips_list"sv, "Equipment Types"sv, m_system->equipTypes(), m_selectedEquipment, EditType::Equipment, m_equipmentBuffer);
+    drawTypeTable("##orpg_types_equips"sv, "##types_equips_list"sv, trNOOP("Equipment Types"), m_system->equipTypes(), m_selectedEquipment, EditType::Equipment, m_equipmentBuffer);
   }
   ImGui::EndChild();
+}
 
-  if (m_changeMaxRequested) {
-    ImGui::OpenPopup("Change Max");
-    m_changeMaxRequested = false;
+void DBTypesTab::drawChangeMaximumDialog() {
+  if (!m_maximumDialogOpen) {
+    return;
   }
 
-  if (ImGui::BeginPopupModal("Change Max", nullptr,
-                             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_Modal | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-    ImGui::Text(
-        "Specify an amount to resize the list to\n"
-        "This cannot be undone!");
-    ImGui::InputInt("##value_input", &m_editMax);
-    ImGui::SameLine();
-    if (ImGui::Button("Accept")) {
-      m_confirmationRequested = true;
-      m_confirmationClosed = false;
-      ImGui::OpenPopup("Confirm Change");
+  if (m_maximumDialog.begin(trNOOP("Change Maximum"), m_maximumDialogOpen)) {
+    GroupBox group(trNOOP("Maximum"), "##types_change_maximum_group", {-FLT_MIN, 0});
+    if (group.begin()) {
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (ImGui::SpinInt("##types_change_maximum_value", &m_editMax)) {
+        // The equipment types need at least the weapon slot
+        m_editMax = std::clamp(m_editMax, m_maxEditType == EditType::Equipment ? 1 : 0, 99);
+      }
+      ImGui::TextDisabled("%s", trNOOP("Types past the new maximum are removed."));
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel")) {
-      ImGui::CloseCurrentPopup();
-    }
+    group.end();
 
-    if (ImGui::BeginPopupModal("Confirm Change", nullptr,
-                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_Modal | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking)) {
-      ImGui::Text("Are you sure?");
-      if (ImGui::Button("Yes")) {
-        m_confirmationClosed = true;
-        switch (m_maxEditType) {
-        case EditType::Element: {
-          m_system->resizeElements(m_editMax + 1);
-          m_selectedElement = m_system->elements().size() - 1;
-          break;
-        }
-        case EditType::Skill: {
-          m_system->resizeSkillTypes(m_editMax + 1);
-          m_selectedSkill = m_system->skillTypes().size() - 1;
-          break;
-        }
-        case EditType::Weapon: {
-          m_system->resizeWeaponTypes(m_editMax + 1);
-          m_selectedWeapon = m_system->weaponTypes().size() - 1;
-          break;
-        }
-        case EditType::Armor: {
-          m_system->resizeArmorTypes(m_editMax + 1);
-          m_selectedArmor = m_system->armorTypes().size() - 1;
-          break;
-        }
-        case EditType::Equipment: {
-          m_system->resizeEquipTypes(m_editMax + 1);
-          m_selectedEquipment = (m_system->equipTypes().size() - 1 > 0) ? m_system->equipTypes().size() - 1 : 0;
-          break;
-        }
-        }
-        ImGui::CloseCurrentPopup();
+    if (const auto button = m_maximumDialog.end(); button == DialogBox::Button::Ok) {
+      // Index 0 of each list is unused, so a maximum of N is N + 1 entries
+      const int size = m_editMax + 1;
+      switch (m_maxEditType) {
+      case EditType::Element:
+        m_system->resizeElements(size);
+        m_selectedElement = std::min(m_selectedElement, m_editMax);
+        break;
+      case EditType::Skill:
+        m_system->resizeSkillTypes(size);
+        m_selectedSkill = std::min(m_selectedSkill, m_editMax);
+        break;
+      case EditType::Weapon:
+        m_system->resizeWeaponTypes(size);
+        m_selectedWeapon = std::min(m_selectedWeapon, m_editMax);
+        break;
+      case EditType::Armor:
+        m_system->resizeArmorTypes(size);
+        m_selectedArmor = std::min(m_selectedArmor, m_editMax);
+        break;
+      case EditType::Equipment:
+        m_system->resizeEquipTypes(size);
+        m_selectedEquipment = std::min(m_selectedEquipment, m_editMax);
+        break;
       }
-      ImGui::SameLine();
-      if (ImGui::Button("Cancel")) {
-        m_confirmationClosed = true;
-        ImGui::CloseCurrentPopup();
-      }
-      ImGui::EndPopup();
+      m_maximumDialogOpen = false;
+    } else if (button == DialogBox::Button::Cancel) {
+      m_maximumDialogOpen = false;
     }
-    if (m_confirmationRequested && m_confirmationClosed) {
-      ImGui::CloseCurrentPopup();
-      m_confirmationRequested = false;
-    }
-    ImGui::EndPopup();
   }
+}
+
+std::optional<UndoRecord> DBTypesTab::undoRecord() const {
+  // Every tab that edits System shares its record, so switching between them doesn't start a new step
+  return UndoRecord::make<System>("system", tr("Types"), [] { return &Database::instance()->system.value(); });
 }

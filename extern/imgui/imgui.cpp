@@ -11919,6 +11919,20 @@ void ImGui::SameLine(float offset_from_start_x, float spacing_w)
     if (window->SkipItems)
         return;
 
+#if IMGUI_HAS_STACK_LAYOUT
+    // Stack Layouts: in a horizontal layout every item is already on the same line. ItemSize() leaves the cursor after
+    // the previous item, with CursorPosPrevLine at its start and bottom, so moving to CursorPosPrevLine would put the
+    // next item under the previous one. Only the spacing is changed, the line stays as it is.
+    if (ImGuiInternal::GetCurrentLayoutType(window->ID) == ImGuiLayoutType_Horizontal)
+    {
+        if (offset_from_start_x != 0.0f)
+            window->DC.CursorPos.x = window->Pos.x - window->Scroll.x + offset_from_start_x + ImMax(spacing_w, 0.0f) + window->DC.GroupOffset.x + window->DC.ColumnsOffset.x;
+        else if (spacing_w >= 0.0f)
+            window->DC.CursorPos.x = window->DC.CursorPosPrevLine.x + window->DC.PrevLineSize.x + spacing_w;
+        return;
+    }
+#endif
+
     if (offset_from_start_x != 0.0f)
     {
         if (spacing_w < 0.0f)

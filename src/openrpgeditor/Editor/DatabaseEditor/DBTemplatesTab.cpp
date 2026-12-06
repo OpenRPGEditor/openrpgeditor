@@ -1,101 +1,100 @@
 #include "Editor/DatabaseEditor/DBTemplatesTab.hpp"
 #include "Database/Templates.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/DatabaseEditor.hpp"
-#include <ImGuiNotify.hpp>
+#include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/MainWindow.hpp"
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include <cstring>
+#include <format>
+#include <ImGuiNotify.hpp>
+#include <orei18n.hpp>
 
 void DBTemplatesTab::draw() {
+  // TODO: Fix pointer assumptions
+  if (!ImGui::BeginChild("##orpg_templates_editor")) {
+    ImGui::EndChild();
+    return;
+  }
 
-  ImGui::BeginChild("##orpg_templates_editor");
   {
-    // TODO: Rewrite more cleanly using layouts, also fix pointer assumptions
-
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10.f);
-    ImGui::BeginGroup();
-    {
-      if (ImGui::Button("Add", ImVec2{300, 0})) {
-
-        AddTemplate("New Template", Template::TemplateType::Command, "", {});
-        m_selection = m_templates->templates.size() > 0 ? m_templates->templates.size() - 1 : 0;
-        SetTemplate();
-        SaveToFile();
-      }
-      ImGui::SameLine();
-      ImGui::BeginDisabled(m_templates->templates.size() == 0);
-      if (ImGui::Button("Delete", ImVec2{300, 0})) {
-        const int start = m_templates->templates.at(m_selection).id();
-        if (m_templates->templates.size() == 1) {
-          m_templates->templates.clear();
-        } else {
-          if (start >= 0) {
-            m_templates->templates.erase(m_templates->templates.begin() + (start - 1));
-          }
-        }
-
-        for (int idx{1}; auto& templ : m_templates->templates) {
-          templ.setId(idx);
-          idx++; // Reorder the indexes
-        }
-        m_selection = m_selection == m_templates->templates.size() ? (m_selection - 1) : m_selection;
-        if (m_templates->templates.size() > 0) {
+    // The template being edited, with the buttons that add, remove and save templates
+    ImGui::HBoxLayout layout("##orpg_templates_toolbar", {ImGui::GetContentRegionAvail().x, 0});
+    ImGui::SetNextItemWidth(layout.addWidget(1.f));
+    if (ImGui::BeginCombo("##orpg_database_templates_templatelist", m_selection < m_templates->templates.size() ? m_templates->templates.at(m_selection).name().c_str() : "")) {
+      for (int index = 0; index < static_cast<int>(m_templates->templates.size()); ++index) {
+        const bool selected = m_selection == index;
+        if (ImGui::Selectable(std::format("{}##{}", m_templates->templates.at(index).name(), index).c_str(), selected)) {
+          m_selection = index;
           SetTemplate();
         }
-        SaveToFile();
-      }
-      ImGui::EndDisabled();
-      ImGui::SameLine();
-
-      ImGui::BeginDisabled(!(m_hasChanges || (m_currentTemplate && m_currentTemplate->hasChanges()) || m_templateType == 0) || m_templates->templates.size() < 1);
-      if (ImGui::Button("Apply", ImVec2{300, 0})) {
-        SaveChanges();
-        if (m_templates->serialize(Database::instance()->basePath / "data/Templates.json")) {
-          ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Success, "Serialized data/Templates.json successfully!"});
-        } else {
-          ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Error, "Failed to serialize data/Templates.json!"});
+        if (selected) {
+          ImGui::SetItemDefaultFocus();
         }
-        m_hasChanges = false;
       }
-      ImGui::EndDisabled();
-      // Template List
-      if (ImGui::BeginCombo("##orpg_database_templates_templatelist", m_selection < m_templates->templates.size() ? m_templates->templates.at(m_selection).name().c_str() : "")) {
-        int index{0};
-        for (auto& templates : m_templates->templates) {
-          if (const bool is_selected = m_selection == index; ImGui::Selectable(m_templates->templates.at(index).name().c_str(), is_selected)) {
-            m_selection = index;
-            SetTemplate();
-            if (is_selected)
-              ImGui::SetItemDefaultFocus();
-          }
-          index++;
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EndCombo();
     }
-    ImGui::EndGroup(); // End Group (Add, Delete, Edit, TemplateList)
-
-    if (!m_templates->templates.empty()) {
-      ImGui::SeparatorText("Template Properties");
-      ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10);
-      ImGui::Text("Name:");
-      ImGui::SameLine();
-      ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 700);
-      ImGui::Text("Type:");
-      // TemplateType List
-      ImGui::BeginGroup();
-      {
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10);
-        if (ImGui::InputText("##orpg_templates_name_input", &m_templateName)) {
-          if (m_templateName == m_templates->templates.at(m_selection).name()) {
-            m_hasChanges = false;
-          } else {
-            m_hasChanges = true;
-          }
+    layout.addWidget();
+    if (ImGui::Button(trNOOP("Add"))) {
+      AddTemplate("New Template", Template::TemplateType::Command, "", {});
+      m_selection = m_templates->templates.size() > 0 ? m_templates->templates.size() - 1 : 0;
+      SetTemplate();
+      SaveToFile();
+    }
+    layout.addWidget();
+    ImGui::BeginDisabled(m_templates->templates.empty());
+    if (ImGui::Button(trNOOP("Delete"))) {
+      const int start = m_templates->templates.at(m_selection).id();
+      if (m_templates->templates.size() == 1) {
+        m_templates->templates.clear();
+      } else {
+        if (start >= 0) {
+          m_templates->templates.erase(m_templates->templates.begin() + (start - 1));
         }
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(200);
+      }
+
+      for (int idx{1}; auto& templ : m_templates->templates) {
+        templ.setId(idx);
+        idx++; // Reorder the indexes
+      }
+      m_selection = m_selection == m_templates->templates.size() ? (m_selection - 1) : m_selection;
+      if (m_templates->templates.size() > 0) {
+        SetTemplate();
+      }
+      SaveToFile();
+    }
+    ImGui::EndDisabled();
+    layout.addWidget();
+    ImGui::BeginDisabled(!(m_hasChanges || (m_currentTemplate && m_currentTemplate->hasChanges()) || m_templateType == 0) || m_templates->templates.empty());
+    if (ImGui::Button(trNOOP("Apply"))) {
+      SaveChanges();
+      if (m_templates->serialize(Database::instance()->basePath / "data/Templates.json")) {
+        ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Success, "Serialized data/Templates.json successfully!"});
+      } else {
+        ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Error, "Failed to serialize data/Templates.json!"});
+      }
+      m_hasChanges = false;
+    }
+    ImGui::EndDisabled();
+  }
+
+  if (!m_templates->templates.empty()) {
+    {
+      ImGui::HBoxLayout layout("##orpg_templates_properties", {ImGui::GetContentRegionAvail().x, 0});
+      GroupBox nameGroup(trNOOP("Name"), "##orpg_templates_name_group", {layout.addWidget(1.f), 0});
+      if (nameGroup.begin()) {
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::InputText("##orpg_templates_name_input", &m_templateName)) {
+          m_hasChanges = m_templateName != m_templates->templates.at(m_selection).name();
+        }
+      }
+      nameGroup.end();
+      layout.addWidget();
+      GroupBox typeGroup(trNOOP("Type"), "##orpg_templates_type_group", {ImGui::GetDPIScaledValue(200.f), 0});
+      if (typeGroup.begin()) {
+        ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::BeginDisabled(m_templateType == 2); // Shouldn't let event templates change
         if (ImGui::BeginCombo("##orpg_templatetypes_list", DecodeEnumName(magic_enum::enum_name(static_cast<Template::TemplateType>(m_templateType))).c_str())) {
           int index{0};
@@ -123,32 +122,28 @@ void DBTemplatesTab::draw() {
         }
         ImGui::EndDisabled();
       }
-      ImGui::EndGroup();
-      ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10.f);
-      ImGui::BeginGroup();
-      {
-        ImGui::Text("Note:");
-        char note[8192];
-        strncpy(note, m_templateNote.c_str(), IM_ARRAYSIZE(note));
-        if (ImGui::InputTextMultiline("##orpg_templates_note_input", note, IM_ARRAYSIZE(note), ImVec2{875, 150})) {
-          m_templateNote = note;
-        }
-        ImGui::EndGroup();
-      }
-      ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 10);
-      ImGui::BeginGroup();
-      {
-        if (m_templateType == 0) {
-          m_commandEditor.draw();
-        } else if (m_currentTemplate) {
-          m_currentTemplate->draw();
-        }
-        ImGui::EndGroup();
+      typeGroup.end();
+    }
+
+    GroupBox noteGroup(trNOOP("Note"), "##orpg_templates_note_group", {-FLT_MIN, 0});
+    if (noteGroup.begin()) {
+      ImGui::InputTextMultiline("##orpg_templates_note_input", &m_templateNote, {-FLT_MIN, ImGui::GetDPIScaledValue(150.f)});
+    }
+    noteGroup.end();
+
+    GroupBox contentsGroup(trNOOP("Contents"), "##orpg_templates_contents_group", {-FLT_MIN, -FLT_MIN});
+    if (contentsGroup.begin()) {
+      if (m_templateType == 0) {
+        m_commandEditor.draw();
+      } else if (m_currentTemplate) {
+        m_currentTemplate->draw();
       }
     }
+    contentsGroup.end();
   }
   ImGui::EndChild();
 }
+
 void DBTemplatesTab::SetTemplate() {
   m_id = m_templates->templates.at(m_selection).id();
   m_templateName = m_templates->templates.at(m_selection).name();

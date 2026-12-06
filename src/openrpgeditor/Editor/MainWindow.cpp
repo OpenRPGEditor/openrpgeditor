@@ -9,6 +9,9 @@
 #include "Editor/JSONInspector.hpp"
 #include "Editor/LCF_Importer/LCF_Importer.hpp"
 #include "Editor/LibLCF.hpp"
+#if ORE_GAME_DEBUGGER
+#include "Editor/GameDebugger/DebuggerApp.hpp"
+#endif
 #include "Editor/Log.hpp"
 #include "Editor/Managers/MapToolsManager.hpp"
 #include "Editor/Managers/NotificationCenter.hpp"
@@ -84,6 +87,9 @@ MainWindow::MainWindow()
 
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
+  m_dockLayout.setCentralWidget("###mapeditor");
+  setupToolBars();
+  setupStatusBar();
   m_dockLayout.addDockWidget(ImGui::DockArea::Left, "###events", .20f);
   m_dockLayout.tabifyDockWidget("###events", "###tilesets");
   m_dockLayout.splitDockWidget("###events", "###maps", ImGuiDir_Down, .60f);
@@ -183,6 +189,8 @@ void MainWindow::save() {
   TransientSettingsManager::instance().setValue("imguiState", std::string(state, len));
   m_database->system->setVersionId(floor(rand() * 100000000));
   m_database->serializeProject();
+  // What's being saved is where every document's history is clean now
+  m_undoGroup.setCleanAll();
   if (const auto projectPath = m_database->basePath / "package.json"; exists(projectPath)) {
     nlohmann::ordered_json package;
     if (std::ifstream file(projectPath); file.good()) {
@@ -211,8 +219,7 @@ void MainWindow::close() {
   }
   FileQueue::instance().reset();
 
-  m_undoStack.clear();
-  m_redoStack.clear();
+  m_undoGroup.clear();
 
   /* Default initialize all of these */
   m_databaseEditor.reset();
@@ -327,7 +334,7 @@ void MainWindow::drawCloseRequest() {
       }
       ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, {.5f, .5f});
       if (ImGui::BeginPopupModal(std::format("{}###saving_project", trNOOP("Saving...")).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
-        drawQueueStatus(true);
+        drawQueueStatus();
         if (ImGui::Button(trNOOP("Cancel"))) {
           // The project stays open with whatever didn't get saved still unsaved
           FileQueue::instance().reset();
@@ -349,208 +356,176 @@ void MainWindow::openProject(const std::string& filePath, const std::string& bas
   requestClose([this, filePath, basePath] { load(filePath, basePath); });
 }
 
-void MainWindow::drawToolbar() {
-  m_toolbarSize = ImGui::GetFrameHeightWithSpacing();
-  m_toolbarButtonSize = ImGui::GetFrameHeightWithSpacing();
-  const auto ButtonSize = ImVec2{m_toolbarButtonSize, m_toolbarButtonSize};
-  const ImGuiViewport* viewport = ImGui::GetMainViewport();
-  ImGui::SetNextWindowPos(viewport->Pos + ImVec2{ImGui::GetStyle().FramePadding.x, viewport->Pos.y + m_menuBarHeight + ImGui::GetStyle().FramePadding.y * 3});
-  ImGui::SetNextWindowSize(ImVec2{viewport->Size.x - ImGui::GetStyle().FramePadding.x * 2, m_toolbarSize + (ImGui::GetStyle().ItemSpacing.y * 2) + (ImGui::GetStyle().FramePadding.y * 2)});
-  ImGui::SetNextWindowViewport(viewport->ID);
-
-  if (ImGui::Begin("##ore_toolbar", nullptr,
-                   ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
-                       ImGuiWindowFlags_NoBringToFrontOnFocus)) {
-    if (ImGui::IsWindowAppearing()) {
-      ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    }
-    ORE_DISABLE_EXPERIMENTAL_BEGIN();
-    if (ImGui::Button(ICON_FA_FILE, ButtonSize)) {
-      handleCreateNewProject();
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("New Project"), trNOOP("Creates a new project. [EXPERIMENTAL]"));
-    }
-    ORE_DISABLE_EXPERIMENTAL_END();
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_FOLDER_OPEN, ButtonSize)) {
-      handleOpenFile();
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Open Project"), trNOOP("Opens an existing project."));
-    }
-    ImGui::SameLine();
-    ORE_DISABLE_EXPERIMENTAL_BEGIN();
-    ImGui::BeginDisabled(!m_database);
-    if (ImGui::Button(ICON_FA_FLOPPY_DISK, ButtonSize)) {
-      save();
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::IsItemHovered()) {
-      ImGui::ActionTooltip(trNOOP("Save Project"), trNOOP("Saves the project. [EXPERIMENTAL]"));
-    }
-    ORE_DISABLE_EXPERIMENTAL_END();
-
-    ORE_CHECK_EXPERIMENTAL_BEGIN()
-    for (const auto& button : m_toolbarButtons[ToolbarCategory::File]) {
-      ImGui::SameLine();
-      if (ImGui::Button(button.id().c_str())) {
-        button.callOnClicked();
-      }
-    }
-    ORE_CHECK_EXPERIMENTAL_END()
-
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_SCISSORS, ButtonSize)) {}
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_COPY, ButtonSize)) {}
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_PASTE, ButtonSize)) {}
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!m_undoStack.hasCommands());
-    {
-      if (ImGui::Button(ICON_FA_ARROW_ROTATE_LEFT, ButtonSize)) {
-        handleUndo();
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!m_redoStack.hasCommands());
-    {
-      if (ImGui::Button(ICON_FA_ARROW_ROTATE_RIGHT, ButtonSize)) {
-        handleRedo();
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_editMode == EditMode::Map);
-    {
-      if (ImGui::Button(ICON_FA_MAP, ButtonSize)) {
-        enterMapEditMode();
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Map"), trNOOP("Switch to Map Edit mode."));
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_editMode == EditMode::Event);
-    {
-      if (ImGui::Button(ICON_FA_CHESS_PAWN, ButtonSize)) {
-        enterEventEditMode();
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Event"), trNOOP("Switch to Event Edit mode."));
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::Button(m_mapEditor.prisonMode() ? ICON_FA_EYE : ICON_FA_EYE_SLASH, ButtonSize)) {
-      m_mapEditor.setPrisonMode(!m_mapEditor.prisonMode());
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Game Preview"), trNOOP("Toggles Game Preview mode."));
-    }
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Pencil);
-    {
-      if (ImGui::Button(ICON_FA_PENCIL, ButtonSize)) {
-        setDrawTool(DrawTool::Pencil);
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Rectangle);
-    {
-      if (ImGui::Button(ICON_FA_SQUARE, ButtonSize)) {
-        setDrawTool(DrawTool::Rectangle);
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Flood_Fill);
-    {
-      if (ImGui::Button(ICON_FA_BUCKET, ButtonSize)) {
-        setDrawTool(DrawTool::Flood_Fill);
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Shadow_Pen);
-    {
-      if (ImGui::Button(ICON_FA_PEN, ButtonSize)) {
-        setDrawTool(DrawTool::Shadow_Pen);
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"));
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Eraser);
-    {
-      if (ImGui::Button(ICON_FA_ERASER, ButtonSize)) {
-        setDrawTool(DrawTool::Eraser);
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Eraser"), trNOOP("Erases tiles at a given point"));
-    }
-    ImGui::EndDisabled();
-  }
-  ImGui::End();
+namespace {
+bool experimentalFeaturesEnabled() {
+#ifndef DEBUG
+  return SettingsManager::instance().getValue<bool>("enableExperimentalFeatures", false);
+#else
+  return true;
+#endif
 }
 
-void MainWindow::drawQueueStatus(const bool closing) {
-  {
-    ImGui::VBoxLayout mainLayout("##filequeue_status_layout");
-    {
-      ImGui::HBoxLayout statusTextLayout("##filequeue_status_text");
-      if (closing) {
-        statusTextLayout.addStretch(0.5f);
-      }
-      std::string message;
-      if (FileQueue::instance().operationType() == ISerializable::Operation::Read && !closing) {
-        message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-      } else if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
-        message = trFormat("Proccessing {0} ({1} of {2}) for constants....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-      } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
-        message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-      }
-      ImGui::TextUnformatted(message.c_str());
-      if (closing) {
-        statusTextLayout.addStretch(0.5f);
-      }
-    }
-    {
-      ImGui::HBoxLayout statusProgressLayout("##filequeue_status_progress");
-      if (closing) {
-        statusProgressLayout.addStretch(0.5f);
-      }
-      ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {-FLT_MIN, 0}, "");
-      if (closing) {
-        statusProgressLayout.addStretch(0.5f);
-      }
-    }
-    if (!closing) {
-      if (ImGui::Button(trNOOP("Cancel"))) {
-        FileQueue::instance().reset();
-        // If we haven't finished loading the database, close the project
-        if (FileQueue::instance().operationType() == ISerializable::Operation::Read && (!m_databaseEditor || !m_databaseEditor->isReady())) {
-          close();
-        }
-      }
-    }
+const char* toolBarId(const ToolbarCategory category) {
+  switch (category) {
+  case ToolbarCategory::File:
+    return "file";
+  case ToolbarCategory::UI:
+    return "mode";
+  case ToolbarCategory::MapOperation:
+    return "draw";
   }
+  return "file";
+}
+} // namespace
+
+void MainWindow::setupToolBars() {
+  auto& file = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "file", trNOOP("File"));
+  file.addAction({.text = ICON_FA_FILE,
+                  .toolTipTitle = trNOOP("New Project"),
+                  .toolTip = trNOOP("Creates a new project. [EXPERIMENTAL]"),
+                  .triggered = [this] { handleCreateNewProject(); },
+                  .enabled = experimentalFeaturesEnabled});
+  file.addAction({.text = ICON_FA_FOLDER_OPEN, .toolTipTitle = trNOOP("Open Project"), .toolTip = trNOOP("Opens an existing project."), .triggered = [this] { handleOpenFile(); }});
+  file.addAction({.text = ICON_FA_FLOPPY_DISK,
+                  .toolTipTitle = trNOOP("Save Project"),
+                  .toolTip = trNOOP("Saves the project. [EXPERIMENTAL]"),
+                  .triggered = [this] { save(); },
+                  .enabled = [this] { return experimentalFeaturesEnabled() && m_database; }});
+
+  auto& edit = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "edit", trNOOP("Edit"));
+  edit.addAction({.text = ICON_FA_SCISSORS, .toolTipTitle = trNOOP("Cut")});
+  edit.addAction({.text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
+  edit.addAction({.text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
+  edit.addSeparator();
+  edit.addAction({.text = ICON_FA_ARROW_ROTATE_LEFT, .toolTipTitle = trNOOP("Undo"), .triggered = [this] { handleUndo(); }, .enabled = [this] { return m_undoGroup.canUndo(); }});
+  edit.addAction({.text = ICON_FA_ARROW_ROTATE_RIGHT, .toolTipTitle = trNOOP("Redo"), .triggered = [this] { handleRedo(); }, .enabled = [this] { return m_undoGroup.canRedo(); }});
+
+  auto& mode = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "mode", trNOOP("Mode"));
+  mode.addAction({.text = ICON_FA_MAP,
+                  .toolTipTitle = trNOOP("Map"),
+                  .toolTip = trNOOP("Switch to Map Edit mode."),
+                  .triggered = [this] { enterMapEditMode(); },
+                  .checked = [this] { return m_editMode == EditMode::Map; }});
+  mode.addAction({.text = ICON_FA_CHESS_PAWN,
+                  .toolTipTitle = trNOOP("Event"),
+                  .toolTip = trNOOP("Switch to Event Edit mode."),
+                  .triggered = [this] { enterEventEditMode(); },
+                  .checked = [this] { return m_editMode == EditMode::Event; }});
+  mode.addAction({.text = ICON_FA_EYE,
+                  .toolTipTitle = trNOOP("Game Preview"),
+                  .toolTip = trNOOP("Toggles Game Preview mode."),
+                  .triggered = [this] { m_mapEditor.togglePrisonMode(); },
+                  .checked = [this] { return m_mapEditor.prisonMode(); }});
+
+  auto& draw = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
+  const auto addTool = [this, &draw](const char* icon, const char* title, const char* toolTip, const DrawTool tool) {
+    draw.addAction({.text = icon,
+                    .toolTipTitle = title,
+                    .toolTip = toolTip,
+                    .triggered = [this, tool] { setDrawTool(tool); },
+                    .enabled = [this] { return m_editMode == EditMode::Map; },
+                    .checked = [this, tool] { return m_drawTool == tool; }});
+  };
+  addTool(ICON_FA_PENCIL, trNOOP("Pencil"), "", DrawTool::Pencil);
+  addTool(ICON_FA_SQUARE, trNOOP("Rectangle"), "", DrawTool::Rectangle);
+  addTool(ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
+  addTool(ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
+  addTool(ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
+
+  auto& game = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "game", trNOOP("Game"));
+  game.addAction({.text = ICON_FA_PLAY,
+                  .toolTipTitle = trNOOP("Play Test"),
+                  .toolTip = trNOOP("Runs the game to test it."),
+                  .triggered = [this] { startPlayTest(); },
+                  .enabled = [this] { return canPlayTest(); }});
+#if ORE_GAME_DEBUGGER
+  game.addAction({.text = ICON_FA_BUG,
+                  .toolTipTitle = trNOOP("Game Debugger"),
+                  .toolTip = trNOOP("Shows and edits the running play-test: switches, variables, the map, the game state and its console."),
+                  .triggered =
+                      [this] {
+                        if (m_gameDebugger && m_gameDebuggerOpen) {
+                          m_gameDebuggerOpen = false;
+                        } else {
+                          openGameDebugger(m_playTestPort);
+                        }
+                      },
+                  .checked = [this] { return m_gameDebugger && m_gameDebuggerOpen; }});
+#endif
+}
+
+void MainWindow::clearToolbarButtons() {
+  for (const auto& toolBar : m_toolBars.toolBars()) {
+    toolBar->removeActions([](const ImGui::ToolBarAction& action) { return action.id.starts_with("plugin:"); });
+  }
+  m_toolbarButtons.clear();
+}
+
+void MainWindow::drawQueueStatus() {
+  ImGui::VBoxLayout mainLayout("##filequeue_status_layout");
+  {
+    ImGui::HBoxLayout statusTextLayout("##filequeue_status_text");
+    statusTextLayout.addStretch(0.5f);
+    std::string message;
+    if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
+      message = trFormat("Proccessing {0} ({1} of {2}) for constants....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+    } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
+      message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+    }
+    ImGui::TextUnformatted(message.c_str());
+    statusTextLayout.addStretch(0.5f);
+  }
+  {
+    ImGui::HBoxLayout statusProgressLayout("##filequeue_status_progress");
+    statusProgressLayout.addStretch(0.5f);
+    ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {-FLT_MIN, 0}, "");
+    statusProgressLayout.addStretch(0.5f);
+  }
+}
+
+void MainWindow::setupStatusBar() {
+  m_statusBar.addWidget(
+      "cursor",
+      [this](float) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(m_mapEditor.cursorInfo().c_str());
+      },
+      0.f, [this] { return m_mapEditor.map() != nullptr; });
+
+  // Loading and saving, which used to be a window of its own
+  m_statusBar.addPermanentWidget(
+      "file_queue",
+      [this](float) {
+        std::string message;
+        if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
+          message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+        } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
+          message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+        }
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(message.c_str());
+        ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetDPIScaledValue(150), 0}, "");
+        if (ImGui::SmallButton(trNOOP("Cancel"))) {
+          const bool loading = FileQueue::instance().operationType() == ISerializable::Operation::Read;
+          FileQueue::instance().reset();
+          // If we haven't finished loading the database, close the project
+          if (loading && (!m_databaseEditor || !m_databaseEditor->isReady())) {
+            close();
+          }
+        }
+      },
+      [this] { return FileQueue::instance().hasTasks() && !isClosing(); });
+
+  m_statusBar.addPermanentWidget("map_scale", [this](float) {
+    ImGui::BeginDisabled(!m_mapEditor.map());
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(trNOOP("Scale:"));
+    ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+    if (float scale = m_mapEditor.zoom(); ImGui::SliderFloat("##map_scale", &scale, 0.25f, 4.f, "%.02f")) {
+      m_mapEditor.setScale(static_cast<float>(static_cast<int>(scale * 4)) / 4);
+    }
+    ImGui::EndDisabled();
+  });
 }
 
 void MainWindow::draw() {
@@ -563,28 +538,36 @@ void MainWindow::draw() {
     updateTitle();
   }
 
-  ImGuiViewport* viewport = ImGui::GetMainViewport();
-  ImGui::SetNextWindowPos(viewport->Pos + ImVec2(0, m_menuBarHeight + m_toolbarSize));
-  ImGui::SetNextWindowSize(viewport->Size - ImVec2(0, m_menuBarHeight + m_toolbarSize));
+  bool playTestRunning = false;
+  if (m_playTestProcess) {
+    playTestRunning = !m_playTestProcess->exec();
+    if (!playTestRunning) {
+      m_playTestProcess.reset();
+    }
+  }
+
+  // The menu, toolbars and anything else along the edges take their space out of the viewport's work area, and the dock
+  // space gets what's left
+  ImGui::BeginDisabled(playTestRunning);
+  drawMenu();
+  m_toolBars.drawTopArea();
+  m_statusBar.draw();
+  m_toolBars.drawSideAreas();
+  ImGui::EndDisabled();
+
+  ImGuiViewportP* viewport = static_cast<ImGuiViewportP*>(ImGui::GetMainViewport());
+  const ImRect workRect = viewport->GetBuildWorkRect();
+  ImGui::SetNextWindowPos(workRect.Min);
+  ImGui::SetNextWindowSize(workRect.GetSize());
   ImGui::SetNextWindowViewport(viewport->ID);
 
   if (ImGui::Begin("MasterDockSpace", nullptr,
-                   ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground)) {
-    // Save off menu bar height for later.
-    m_menuBarHeight = ImGui::GetCurrentWindow()->MenuBarHeight;
     m_dockLayout.dockSpace();
-    bool playTestRunning = false;
-    if (m_playTestProcess) {
-      playTestRunning = !m_playTestProcess->exec();
-      if (!playTestRunning) {
-        m_playTestProcess.reset();
-      }
-    }
+    updateActiveUndoStack();
 
     ImGui::BeginDisabled(playTestRunning);
-    drawToolbar();
-    drawMenu();
     m_settingsDialog.draw();
     m_eventSearcher.draw();
     m_libLCF->draw();
@@ -618,12 +601,8 @@ void MainWindow::draw() {
     NWJSVersionManager::instance().draw();
     EditorPluginManager::instance().draw();
 
-    if (FileQueue::instance().hasTasks() && !isClosing()) {
-      ImGui::Begin(std::format("{}###filequeuestatus", FileQueue::instance().operationType() == ISerializable::Operation::Read ? trNOOP("Loading Project....") : trNOOP("Saving Project....")).c_str(),
-                   nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize);
-      drawQueueStatus(false);
-      ImGui::End();
-    } else if (FileQueue::instance().progress() >= 100.f) {
+    // The status bar shows the progress while there are tasks
+    if ((!FileQueue::instance().hasTasks() || isClosing()) && FileQueue::instance().progress() >= 100.f) {
       FileQueue::instance().reset();
     }
 
@@ -633,6 +612,10 @@ void MainWindow::draw() {
     EditorPluginManager::instance().callDraws();
 
     ImGui::EndDisabled();
+#if ORE_GAME_DEBUGGER
+    // After EndDisabled: the debugger stays usable while the game runs.
+    drawGameDebugger();
+#endif
     if (playTestRunning) {
       ImGui::GetWindowDrawList()->AddRectFilled({0, 0}, ImGui::GetWindowSize(), IM_COL32(0, 0, 0, 191));
 
@@ -835,30 +818,52 @@ void MainWindow::handleOpenFile() {
 
 void MainWindow::handleCreateNewProject() { m_createNewProject.setOpen(true); }
 
-void MainWindow::handleUndo() {
-  if (!m_undoStack.hasCommands()) {
+void MainWindow::handleUndo() { m_undoGroup.undo(); }
+
+void MainWindow::handleRedo() { m_undoGroup.redo(); }
+
+std::string MainWindow::mapUndoDocument(const int mapId) { return std::format("map:{}", mapId); }
+
+void MainWindow::updateActiveUndoStack() {
+  // The window with focus decides which history Undo and Redo act on: the map editor's map, or the database for the
+  // database editor and the map list
+  const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow;
+  if (!focused || !focused->RootWindow) {
     return;
   }
-
-  auto cmd = m_undoStack.pop();
-  if (cmd) {
-    cmd->undo();
-    cmd->setIsRedo(true);
-    m_redoStack.push(cmd);
+  const ImGuiID root = focused->RootWindow->ID;
+  if (root == ImHashStr("###databaseeditor") || root == ImHashStr("###maps")) {
+    m_undoGroup.setActiveStack(DatabaseUndoDocument);
+  } else if (root == ImHashStr("###mapeditor") && m_mapEditor.map()) {
+    if (const MapInfo* info = currentMapInfo()) {
+      m_undoGroup.setActiveStack(mapUndoDocument(info->id()));
+    }
   }
 }
 
-void MainWindow::handleRedo() {
-  if (!m_redoStack.hasCommands()) {
-    return;
-  }
+UndoStack& MainWindow::databaseUndoStack() {
+  auto& stack = m_undoGroup.stack(DatabaseUndoDocument);
+  // Undoing back to where the project was saved leaves the database as it was saved
+  stack.setCleanFunction([this] {
+    if (m_database) {
+      m_database->markSaved();
+    }
+  });
+  return stack;
+}
 
-  auto cmd = m_redoStack.pop();
-  if (cmd) {
-    cmd->undo();
-    cmd->setIsRedo(false);
-    m_undoStack.push(cmd);
-  }
+UndoStack& MainWindow::mapUndoStack(const int mapId) {
+  auto& stack = m_undoGroup.stack(mapUndoDocument(mapId));
+  stack.setCleanFunction([this, mapId] {
+    if (!m_database) {
+      return;
+    }
+    if (MapInfo* info = m_database->mapInfos->map(mapId); info && info->mapLoaded()) {
+      info->map()->markSaved();
+      onDatabaseModified();
+    }
+  });
+  return stack;
 }
 
 static std::string drawSubMenuItems(int currentMenu, const std::vector<std::vector<std::pair<std::string, std::string>>>& menus) {
@@ -953,18 +958,13 @@ void MainWindow::drawMenu() {
      * so we have to do that ourselves
      */
     if (ImGui::BeginMenu(trNOOP("Edit"))) {
-      if (ImGui::MenuItem(trNOOP("Undo"), "Ctrl+Z", false, m_undoStack.hasCommands())) {
+      const std::string undoText = m_undoGroup.undoText();
+      if (ImGui::MenuItem(undoText.empty() ? trNOOP("Undo") : trFormat("Undo {}", undoText).c_str(), "Ctrl+Z", false, m_undoGroup.canUndo())) {
         handleUndo();
       }
-      if (ImGui::IsItemHovered() && m_undoStack.hasCommands()) {
-        ImGui::SetTooltip("%s", m_undoStack.top()->description().c_str());
-      }
-
-      if (ImGui::MenuItem(trNOOP("Redo"), "Ctrl+Shift+Z", false, m_redoStack.hasCommands())) {
+      const std::string redoText = m_undoGroup.redoText();
+      if (ImGui::MenuItem(redoText.empty() ? trNOOP("Redo") : trFormat("Redo {}", redoText).c_str(), "Ctrl+Shift+Z", false, m_undoGroup.canRedo())) {
         handleRedo();
-      }
-      if (ImGui::IsItemHovered() && m_redoStack.hasCommands()) {
-        ImGui::SetTooltip("%s", m_redoStack.top()->description().c_str());
       }
       ImGui::Separator();
       if (ImGui::MenuItem(trNOOP("Cut"), "Ctrl+X")) {
@@ -1049,6 +1049,16 @@ void MainWindow::drawMenu() {
       ImGui::EndMenu();
     }
 
+    if (ImGui::BeginMenu(trNOOP("View"))) {
+      if (ImGui::BeginMenu(trNOOP("Toolbars"))) {
+        m_toolBars.drawToolBarsMenu();
+        ImGui::EndMenu();
+      }
+      if (bool visible = m_statusBar.isVisible(); ImGui::MenuItem(trNOOP("Status Bar"), nullptr, &visible)) {
+        m_statusBar.setVisible(visible);
+      }
+      ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu(trNOOP("Tools"))) {
       if (ImGui::MenuItem(trNOOP("Settings"), "F8")) {
         m_settingsDialog.setOpen(true);
@@ -1092,10 +1102,23 @@ void MainWindow::drawMenu() {
       ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(trNOOP("Game"))) {
-      if (ImGui::MenuItem(trNOOP("Play Test"), "Ctrl+R", false,
-                          NWJSVersionManager::instance().nwjsForCurrentPlatformAvailable() && DatabaseEditor::instance() && DatabaseEditor::instance()->isReady() && !m_playTestProcess)) {
-        m_playTestProcess.emplace(Process(NWJSVersionManager::instance().nwjsPathForCurrentPlatform(), {"--remote-debugging-port=9222", Database::instance()->basePath.generic_string(), "test"}));
+      if (ImGui::MenuItem(trNOOP("Play Test"), "Ctrl+R", false, canPlayTest())) {
+        startPlayTest();
       }
+#if ORE_GAME_DEBUGGER
+      if (ImGui::MenuItem(trNOOP("Game Debugger"), nullptr, m_gameDebugger && m_gameDebuggerOpen)) {
+        if (m_gameDebugger && m_gameDebuggerOpen) {
+          m_gameDebuggerOpen = false;
+        } else {
+          openGameDebugger(m_playTestPort);
+        }
+      }
+      ImGui::SetItemTooltip("%s", trNOOP("Shows and edits the running play-test: switches, variables, the map, the game state and its console."));
+      bool openOnPlayTest = SettingsManager::instance().getValue("openGameDebuggerOnPlayTest", true);
+      if (ImGui::MenuItem(trNOOP("Open Game Debugger on Play Test"), nullptr, &openOnPlayTest)) {
+        SettingsManager::instance().setValue("openGameDebuggerOnPlayTest", openOnPlayTest);
+      }
+#endif
       ImGui::Separator();
       if (ImGui::MenuItem(trNOOP("Open Folder"), nullptr, false, DatabaseEditor::instance() && DatabaseEditor::instance()->isReady())) {
         SDL_OpenURL(std::format("file://{}", m_database->basePath.generic_string()).c_str());
@@ -1146,11 +1169,13 @@ void MainWindow::handleKeyboardShortcuts() {
   }
 
   /* Edit Menu */
-  if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && !(ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
+  // A text field being edited has its own undo, and a modal dialog edits something that isn't in the history yet
+  const bool undoAllowed = !ImGui::GetIO().WantTextInput && !ImGui::GetTopMostPopupModal();
+  if (undoAllowed && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && !(ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
       ImGui::IsKeyPressed(ImGuiKey_Z)) {
     handleUndo();
   }
-  if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
+  if (undoAllowed && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
       ImGui::IsKeyPressed(ImGuiKey_Z)) {
     handleRedo();
   }
@@ -1262,6 +1287,10 @@ void MainWindow::setMap(MapInfo& in) {
   }
 
   m_database->system->setEditMapId(in.id());
+  // Undo follows the map that's open, unless the database's history is the one in use
+  if (m_undoGroup.activeDocument() != DatabaseUndoDocument) {
+    m_undoGroup.setActiveStack(mapUndoDocument(in.id()));
+  }
 
   SDL_SetCursor(SDL_GetDefaultCursor());
 }
@@ -1320,7 +1349,12 @@ void MainWindow::updateTitle() {
   }
 }
 // TODO: Rewrite toolbar plugin interface
-void MainWindow::addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func) { m_toolbarButtons[category].emplace_back(id, category, func); }
+void MainWindow::addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func) {
+  auto button = m_toolbarButtons.emplace_back(std::make_shared<ToolbarButton>(id, category, func));
+  if (auto* toolBar = m_toolBars.toolBar(toolBarId(category))) {
+    toolBar->addAction({.id = "plugin:" + id, .text = id, .triggered = [button] { button->callOnClicked(); }, .visible = experimentalFeaturesEnabled});
+  }
+}
 
 void MainWindow::loadTransientSettings() {
   if (m_transientSettingsLoaded) {
@@ -1370,3 +1404,52 @@ void MainWindow::RegisterBindings() {
   r = engine->RegisterGlobalFunction("void addToolbarButton(const string& in, ToolbarCategory category, ToolBarButtonClicked @const cb)", asFUNCTION(AddToolbarButton), asCALL_GENERIC);
   assert(r >= 0);
 }
+
+bool MainWindow::canPlayTest() const {
+  return NWJSVersionManager::instance().nwjsForCurrentPlatformAvailable() && DatabaseEditor::instance() && DatabaseEditor::instance()->isReady() && !m_playTestProcess;
+}
+
+void MainWindow::startPlayTest() {
+  const auto& basePath = Database::instance()->basePath;
+  std::uint16_t port = 9222;
+#if ORE_GAME_DEBUGGER
+  // NW.js lets a port in package.json's "chromium-args" override the command line, so attach to that one.
+  if (const auto projectPort = DebuggerApp::projectDebugPort(basePath)) {
+    port = *projectPort;
+  }
+  m_playTestPort = port;
+#endif
+  m_playTestProcess.emplace(Process(NWJSVersionManager::instance().nwjsPathForCurrentPlatform(), {std::format("--remote-debugging-port={}", port), basePath.generic_string(), "test"}));
+#if ORE_GAME_DEBUGGER
+  if (SettingsManager::instance().getValue("openGameDebuggerOnPlayTest", true)) {
+    openGameDebugger(port);
+  }
+#endif
+}
+
+#if ORE_GAME_DEBUGGER
+void MainWindow::openGameDebugger(const std::uint16_t port) {
+  const DebuggerApp::Fonts fonts{App::APP->getMainFont(), App::APP->getMonoFont()};
+  if (!m_gameDebugger) {
+    m_gameDebugger = std::make_unique<DebuggerApp>(DebuggerApp::Options{.debugPort = port, .hosted = true}, fonts);
+  } else if (m_gameDebugger->port() != port || m_playTestProcess) {
+    m_gameDebugger->attachTo(port); // A new play-test: start over on its port
+  }
+  m_gameDebuggerOpen = true;
+}
+
+void MainWindow::drawGameDebugger() {
+  if (!m_gameDebugger) {
+    return;
+  }
+  if (!m_gameDebuggerOpen) {
+    m_gameDebugger.reset(); // Closed: detach from the game
+    return;
+  }
+  m_gameDebugger->setFonts({App::APP->getMainFont(), App::APP->getMonoFont()});
+  m_gameDebugger->update();
+  if (!m_gameDebugger->draw(&m_gameDebuggerOpen)) {
+    m_gameDebugger.reset();
+  }
+}
+#endif

@@ -50,6 +50,10 @@ struct MapEditor {
   Event* selectedEvent() { return m_selectedEvent; }
   const Event* selectedEvent() const { return m_selectedEvent; }
 
+  /**
+   * Redraws every tile, for when the map's tiles were changed by something other than the map editor, like undo.
+   */
+  void refreshTiles();
   void setSelectedEvent(Event* event) {
     if (m_selectedEvent == event) {
       return;
@@ -81,6 +85,8 @@ struct MapEditor {
   const MainWindow* project() const { return m_parent; }
 
   float zoom() const { return m_mapScale; }
+  // The tile under the cursor and the event on it, for the status bar
+  [[nodiscard]] std::string cursorInfo() const;
 
   Rect mapRect() const {
     if (!map()) {
@@ -265,4 +271,7 @@ private:
   int m_tempMapHeight = 0;
 
   void onParallaxNameModified(Map* info, const std::string& name);
+  // The map's tiles when the current stroke started, for the stroke's undo step
+  std::optional<std::vector<std::optional<int>>> m_strokeBefore;
+  std::string m_strokeText;
 };

@@ -24,6 +24,7 @@ struct DBSystemTab final : IDBCoreEditorTab<DBSystemTab> {
   void draw() override;
 
   [[nodiscard]] std::string tabName() const override { return tr("System"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return !!Database::instance()->system; }
   bool isInitialized() const override { return m_system; }
@@ -37,6 +38,17 @@ struct DBSystemTab final : IDBCoreEditorTab<DBSystemTab> {
 
 private:
   static void addAudioRow(const Audio& audio, const std::string& type, AudioType audioType);
+  void drawStartingParty();
+  void drawGameTitle();
+  void drawVehicleImages();
+  void drawOptions();
+  void drawMagicSkills();
+  void drawMusic();
+  void drawSounds();
+  void drawMenuCommands();
+  void drawAttackMotions();
+  void drawStartingPositions();
+  void drawTitleScreen();
 
   System* m_system{};
   std::optional<CharacterSheet> m_boatSheet;

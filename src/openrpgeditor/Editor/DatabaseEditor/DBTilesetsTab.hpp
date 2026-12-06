@@ -2,8 +2,15 @@
 #include "Database/Tilesets.hpp"
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/Graphics/TileMarker.hpp"
+#include "Editor/Tilemap/TilePalette.hpp"
+
+#include <array>
+#include <string>
+
+#include <orei18n.hpp>
 
 class DBTilesetsTab final : public IDBCoreEditorTab<DBTilesetsTab> {
 public:
@@ -13,6 +20,7 @@ public:
   int getCount() const override { return m_tilesets->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Tilesets"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isExperimental() const override { return true; }
 
@@ -27,44 +35,32 @@ public:
     m_tilesets = &Database::instance()->tilesets.value();
     m_selectedTileset = m_tilesets->tileset(1);
     m_tileMarker.emplace(TileFlags::None, 1, 256, 320);
-    m_maxTilesets = m_tilesets->count();
   }
 
 private:
+  void drawGeneralSettings();
+  void drawImages();
+  void drawViewer();
+  void drawFlags();
+  [[nodiscard]] int paletteTileId(int x, int y) const;
+  [[nodiscard]] static int flagTileId(int tileId);
+  void applyFlag(int tileId, bool reverse, TileFlags direction);
+  void drawFlagMarker(ImDrawList* drawList, const ImVec2& cellMin, float cellSize, int tileId, bool hovered);
+  void toggleTileState(int tileIndex, bool reverse, TileFlags subTileFlag = TileFlags::None);
+
   Tilesets* m_tilesets{};
   Tileset* m_selectedTileset{};
-  int m_maxTilesets{};
-  int m_editMaxTilesets{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
+  RecordListBox m_tilesetList{trNOOP("Tilesets"), "##orpg_tilesets_list"};
   int m_selectedTileTab{0};
   int m_pickerSelection{};
-  int m_checkerBoardHeight{0};
   int m_flagSelection{0};
-  bool m_updateCheckerboard{true};
 
   std::optional<ImagePicker> m_imagePicker;
-  std::optional<Image> m_image;
   std::optional<TileMarker> m_tileMarker;
+  TilePalette m_palette;
+  std::array<std::string, 9> m_paletteNames;
+  Tileset::Mode m_paletteMode{};
 
-  CheckerboardTexture m_checkerboardTexture{};
-  CheckerboardTexture m_checkerboardTexture2{};
-
-  const int m_tileSize = 48;                                     // Tile size in pixels
-  const int m_gridCols = 16;                                     // Number of tiles per row
-  const float m_scale = 1.f;                                     // Scaling factor
-  static constexpr ImVec4 kDefaultTint{1.0f, 1.0f, 1.0f, 0.70f}; // 75% transparency
-  static constexpr ImVec4 kHoveredTint{1.0f, 1.0f, 1.0f, 1.0f};  // Fully opaque
-
-  void drawA1();
-  void drawA2();
-  void drawA3();
-  void drawA4();
-  void drawA5();
-  void drawTileset(int type);
-  void drawTileMarker(int flagType, ImVec2 tilePos, int tileIndex);
-  void toggleTileState(int tileIndex, bool reverse, TileFlags subTileFlag = TileFlags::None);
-  void toggleSelection(int flagIndex, int tileIndex, bool reverse);
-  static int getTileId(const std::vector<std::array<int, 4>>& tileData);
+  static constexpr ImVec4 kDefaultTint{1.0f, 1.0f, 1.0f, 0.70f};
+  static constexpr ImVec4 kHoveredTint{1.0f, 1.0f, 1.0f, 1.0f};
 };

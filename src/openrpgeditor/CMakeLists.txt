@@ -79,6 +79,8 @@ add_library(
         Editor/CommonUI/TextEditor.cpp
         Editor/CommonUI/TilesetTilePicker.cpp
         Editor/CommonUI/TilesetTilePicker.hpp
+        Editor/CommonUI/RecordListBox.cpp
+        Editor/CommonUI/RecordListBox.hpp
         Editor/CommonUI/TraitsEditor.cpp
         Editor/CommonUI/TraitsEditor.hpp
         Editor/CommonUI/TroopMemberBox.cpp
@@ -109,6 +111,7 @@ add_library(
         Editor/DatabaseEditor/DBItemsTab.hpp
         Editor/DatabaseEditor/DBSkillsTab.cpp
         Editor/DatabaseEditor/DBSkillsTab.hpp
+        Editor/DatabaseEditor/DBWidgets.hpp
         Editor/DatabaseEditor/DBStatesTab.cpp
         Editor/DatabaseEditor/DBStatesTab.hpp
         Editor/DatabaseEditor/DBSystemTab.cpp
@@ -429,6 +432,10 @@ add_library(
         Editor/Graphics/ParallaxTexture.hpp
         Editor/ImGuiExt/DockLayout.cpp
         Editor/ImGuiExt/DockLayout.hpp
+        Editor/ImGuiExt/StatusBar.cpp
+        Editor/ImGuiExt/StatusBar.hpp
+        Editor/ImGuiExt/ToolBar.cpp
+        Editor/ImGuiExt/ToolBar.hpp
         Editor/ImGuiExt/ImGuiParsedText.cpp
         Editor/ImGuiExt/ImGuiParsedText.hpp
         Editor/ImGuiExt/ImGuiUtils.cpp
@@ -479,6 +486,14 @@ add_library(
         Editor/TroopsEventEditor/TroopsEVPage.hpp
         Editor/Tilemap/ITileView.cpp
         Editor/Tilemap/ITileView.hpp
+        Editor/Undo/DatabaseUndoCommands.cpp
+        Editor/Undo/DatabaseUndoCommands.hpp
+        Editor/Undo/MapUndoCommands.cpp
+        Editor/Undo/MapUndoCommands.hpp
+        Editor/Undo/UndoCommand.hpp
+        Editor/Undo/UndoGroup.cpp
+        Editor/Undo/UndoGroup.hpp
+        Editor/Undo/UndoRecord.hpp
         Editor/Undo/UndoStack.cpp
         Editor/Undo/UndoStack.hpp
         Editor/Window.cpp
@@ -625,6 +640,16 @@ target_link_libraries(
 )
 target_compile_definitions(orecore PUBLIC GETTEXT_DOMAIN="${GETTEXT_DOMAIN}" GETTEXT_OUTPUT_DIR="${GETTEXT_OUTPUT_DIR}" PUBLIC ORE_DISABLE_SCRIPTING=0)
 ore_precompile_headers(orecore ${ORE_PCH_EDITOR_HEADERS})
+
+# Play-test game debugger (Game > Game Debugger). It only ever talks to
+# play-tests started by the editor and adds nothing to deployed games.
+option(ORE_GAME_DEBUGGER "Build the play-test game debugger" ON)
+if (ORE_GAME_DEBUGGER)
+    add_subdirectory(Editor/GameDebugger)
+    target_compile_definitions(orecore PUBLIC ORE_GAME_DEBUGGER=1)
+else ()
+    target_compile_definitions(orecore PUBLIC ORE_GAME_DEBUGGER=0)
+endif ()
 
 # Define set of OS specific files to include
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")

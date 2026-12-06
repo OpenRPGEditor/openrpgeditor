@@ -1,24 +1,27 @@
 #include "Editor/CommonUI/ActionsEditor.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/DatabaseEditor.hpp"
+#include "Editor/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
+#include <orei18n.hpp>
 
 #include "Database/Database.hpp"
 
+#include <algorithm>
 #include <format>
 
 #include "imgui.h"
 
-using namespace std::string_view_literals;
-
-static constexpr auto ActionsEditorPopupId = "Actions Edit"sv;
-
-void ActionsEditor::draw() {
+void ActionsEditor::draw(const ImVec2& size) {
   if (m_actions == nullptr) {
     return;
   }
 
-  ImGui::BeginGroup();
-  {
-    ImGui::SeparatorText("Action Patterns");
+  // The dialog comes first, like the pickers in the event command dialogs
+  drawPopup();
+
+  GroupBox group(trNOOP("Action Patterns"), "##ActionsEditor_group", size);
+  if (group.begin()) {
     if (ImGui::BeginTable("##orpg_actions_editor", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
                           ImVec2{ImGui::GetContentRegionMax().x - 15, ImGui::GetContentRegionMax().y - 600})) {
       ImGui::TableSetupColumn("Skill");
@@ -37,14 +40,13 @@ void ActionsEditor::draw() {
               m_isNewEntry = false;
               m_updateTab = true;
               m_tempEffectAssigned = false;
-              ImGui::OpenPopup(ActionsEditorPopupId.data());
+              m_dialogOpen = true;
             }
           }
           if (ImGui::IsKeyPressed(ImGuiKey_Delete) && m_selectedAction == &action && m_deletingAction == nullptr) {
             m_deletingAction = &action;
             m_selectedAction = nullptr;
           }
-          drawPopup();
         }
         if (ImGui::TableNextColumn()) {
           switch (action.conditionType()) {
@@ -98,15 +100,14 @@ void ActionsEditor::draw() {
             m_updateTab = true;
             m_tempEffectAssigned = false;
             m_selectedAction = &m_tempAction;
-            ImGui::OpenPopup(ActionsEditorPopupId.data());
+            m_dialogOpen = true;
           }
         }
       }
-      drawPopup();
       ImGui::EndTable();
     }
   }
-  ImGui::EndGroup();
+  group.end();
 
   if (m_deletingAction) {
     std::erase_if(*m_actions, [&](const auto& trait) { return &trait == m_deletingAction; });
@@ -118,229 +119,9 @@ void ActionsEditor::drawPopup() {
   if (m_selectedAction == nullptr || m_actions == nullptr) {
     return;
   }
-  if (ImGui::BeginPopupModal(ActionsEditorPopupId.data(), nullptr, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
-    if (!m_isNewEntry && !m_tempEffectAssigned) {
-      // We're not a new entry so copy our values so we can restore them if we cancel
-      m_tempAction = *m_selectedAction;
-      m_tempEffectAssigned = true;
-    }
-    ImGui::BeginGroup();
-    {
-      ImGui::BeginChild("##orpg_actions_upper_child", ImVec2(0, 0), ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground);
-      {
-        ImGui::SeparatorText("Skill and Rating");
-        ImGui::BeginGroup();
-        {
-          ImGui::Text("Skill:");
-          ImGui::SameLine();
-          ImGui::Dummy(ImVec2{160, 0});
-          ImGui::SameLine();
-          ImGui::Text("Rating:");
-          ImGui::EndGroup();
-        }
-        ImGui::BeginGroup();
-        {
-          // Skill Button - Picker
-          if (ImGui::Button(Database::instance()->skillNameOrId(m_selectedAction->skillId()).c_str(), ImVec2{200, 0})) {
-            m_skillPicker.emplace(Database::instance()->skills->skills(), m_selectedAction->skillId());
-            m_skillPicker->setOpen(true);
-          }
-          ImGui::SameLine();
-          ImGui::SetNextItemWidth(150);
-          int tmpInt = m_selectedAction->rating();
-          if (ImGui::InputInt("##action_rating", &tmpInt)) {
-            m_selectedAction->setRating(tmpInt);
-          }
-          ImGui::SeparatorText("Conditions");
-          ImGui::EndGroup();
-        }
-      }
-      ImGui::EndChild();
-      ImGui::BeginChild("##orpg_actions_left_child", ImVec2(0, 0), ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground);
-      {
-
-        if (ImGui::RadioButton("Always", m_selectedAction->conditionType() == ActionCondition::Always)) {
-          if (m_selectedAction->conditionType() != ActionCondition::Always) {
-            // TODO
-            m_selectedAction->setConditionType(ActionCondition::Always);
-          }
-        }
-        if (ImGui::RadioButton("Turn", m_selectedAction->conditionType() == ActionCondition::Turn)) {
-          if (m_selectedAction->conditionType() != ActionCondition::Turn) {
-            m_selectedAction->setConditionParam1(0);
-            m_selectedAction->setConditionParam2(0);
-            m_selectedAction->setConditionType(ActionCondition::Turn);
-          }
-        }
-        if (ImGui::RadioButton("HP", m_selectedAction->conditionType() == ActionCondition::HP)) {
-          if (m_selectedAction->conditionType() != ActionCondition::HP) {
-            m_selectedAction->setConditionParam1(0);
-            m_selectedAction->setConditionParam2(1);
-            m_selectedAction->setConditionType(ActionCondition::HP);
-          }
-        }
-        // MP
-        if (ImGui::RadioButton("MP", m_selectedAction->conditionType() == ActionCondition::MP)) {
-          if (m_selectedAction->conditionType() != ActionCondition::MP) {
-            m_selectedAction->setConditionParam1(0);
-            m_selectedAction->setConditionParam2(1);
-            m_selectedAction->setConditionType(ActionCondition::MP);
-          }
-        }
-        // State
-        if (ImGui::RadioButton("State", m_selectedAction->conditionType() == ActionCondition::State)) {
-          if (m_selectedAction->conditionType() != ActionCondition::State) {
-            m_selectedAction->setConditionParam1(1); // State id
-            m_selectedAction->setConditionParam2(0);
-            m_selectedAction->setConditionType(ActionCondition::State);
-          }
-        }
-        // Party Level
-        if (ImGui::RadioButton("Party Level", m_selectedAction->conditionType() == ActionCondition::Party_Level)) {
-          if (m_selectedAction->conditionType() != ActionCondition::Party_Level) {
-            m_selectedAction->setConditionParam1(1);
-            m_selectedAction->setConditionParam2(0);
-            m_selectedAction->setConditionType(ActionCondition::Party_Level);
-          }
-        }
-        // Switch
-        if (ImGui::RadioButton("Switch", m_selectedAction->conditionType() == ActionCondition::Switch)) {
-          if (m_selectedAction->conditionType() != ActionCondition::Switch) {
-            m_selectedAction->setConditionParam1(1);
-            m_selectedAction->setConditionParam2(0);
-            m_selectedAction->setConditionType(ActionCondition::Switch);
-          }
-        }
-        ImGui::EndChild();
-        ImGui::SameLine();
-        ImGui::BeginChild("##orpg_actions_right_child", ImVec2(0, 0), ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground);
-        {
-          // Always
-          // => No Widget
-          ImGui::NewLine();
-          ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 13.f);
-
-          // Turn
-          ImGui::BeginDisabled(m_selectedAction->conditionType() != ActionCondition::Turn);
-          {
-            int tmpInt = m_selectedAction->conditionType() == ActionCondition::Turn ? static_cast<int>(m_selectedAction->conditionParam1()) : 0;
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::InputInt("##action_turn_value1", &tmpInt)) {
-              m_selectedAction->setConditionParam1(static_cast<float>(tmpInt));
-            }
-            ImGui::SameLine();
-            ImGui::Text("~");
-            ImGui::SameLine();
-            int tmpInt2 = m_selectedAction->conditionType() == ActionCondition::Turn ? static_cast<int>(m_selectedAction->conditionParam2()) : 0;
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::InputInt("##action_turn_value2", &tmpInt2)) {
-              m_selectedAction->setConditionParam2(static_cast<float>(tmpInt2));
-            }
-          }
-          ImGui::EndDisabled();
-          // HP
-          ImGui::BeginDisabled(m_selectedAction->conditionType() != ActionCondition::HP);
-          {
-            int tmpInt = m_selectedAction->conditionType() == ActionCondition::HP ? static_cast<int>(m_selectedAction->conditionParam1() / 100) : 0;
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::SliderInt("##action_hp_value1", &tmpInt, 0, 100, m_selectedAction->conditionType() == ActionCondition::HP ? "%d%%" : "")) {
-              m_selectedAction->setConditionParam1(static_cast<float>(tmpInt / 100.0));
-            }
-            ImGui::SameLine();
-            ImGui::Text("~");
-            ImGui::SameLine();
-            int tmpInt2 = m_selectedAction->conditionType() == ActionCondition::HP ? static_cast<int>(m_selectedAction->conditionParam2() * 100) : 0;
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::SliderInt("##action_hp_value2", &tmpInt2, 0, 100, m_selectedAction->conditionType() == ActionCondition::HP ? "%d%%" : "")) {
-              m_selectedAction->setConditionParam2(static_cast<float>(tmpInt2 / 100.0));
-            }
-          }
-          ImGui::EndDisabled();
-          // MP
-          ImGui::BeginDisabled(m_selectedAction->conditionType() != ActionCondition::MP);
-          {
-            int tmpInt = m_selectedAction->conditionType() == ActionCondition::MP ? static_cast<int>(m_selectedAction->conditionParam1() * 100) : 0;
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::SliderInt("##action_mp_value1", &tmpInt, 0, 100, m_selectedAction->conditionType() == ActionCondition::MP ? "%d%%" : "")) {
-              m_selectedAction->setConditionParam1(static_cast<float>(tmpInt / 100.0));
-            }
-            ImGui::SameLine();
-            ImGui::Text("~");
-            ImGui::SameLine();
-            int tmpInt2 = m_selectedAction->conditionType() == ActionCondition::MP ? static_cast<int>(m_selectedAction->conditionParam2() * 100) : 0;
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::SliderInt("##action_mp_value2", &tmpInt2, 0, 100, m_selectedAction->conditionType() == ActionCondition::MP ? "%d%%" : "")) {
-              m_selectedAction->setConditionParam2(static_cast<float>(tmpInt2 / 100.0));
-            }
-          }
-          ImGui::EndDisabled();
-          // State
-          ImGui::BeginDisabled(m_selectedAction->conditionType() != ActionCondition::State);
-          {
-            // State Button - Picker
-            if (ImGui::Button(m_selectedAction->conditionType() == ActionCondition::State ? Database::instance()->stateNameOrId(static_cast<int>(m_selectedAction->conditionParam1())).c_str()
-                                                                                          : "##actions_skill_selection",
-                              ImVec2{ImGui::GetContentRegionAvail().x, 0})) {
-              m_statePicker.emplace(Database::instance()->states->states(), m_selectedAction->conditionParam1());
-              m_statePicker->setOpen(true);
-            }
-          }
-          ImGui::EndDisabled();
-
-          // Party Level
-          ImGui::BeginDisabled(m_selectedAction->conditionType() != ActionCondition::Party_Level);
-          {
-            int tmpInt = m_selectedAction->conditionType() == ActionCondition::Party_Level ? static_cast<int>(m_selectedAction->conditionParam1()) : 0;
-            ImGui::SetNextItemWidth(230);
-            if (ImGui::InputInt("##action_party_level_value1", &tmpInt)) {
-              m_selectedAction->setConditionParam1(static_cast<float>(tmpInt));
-            }
-            ImGui::SameLine();
-            ImGui::Text("or above");
-          }
-          ImGui::EndDisabled();
-
-          // Switch
-          ImGui::BeginDisabled(m_selectedAction->conditionType() != ActionCondition::Switch);
-          {
-            // Switch Button - Picker
-            if (ImGui::Button(m_selectedAction->conditionType() == ActionCondition::Switch ? Database::instance()->switchNameOrId(static_cast<int>(m_selectedAction->conditionParam1())).c_str()
-                                                                                           : "##actions_switch_selection",
-                              ImVec2{ImGui::GetContentRegionAvail().x, 0})) {
-              picker.emplace(VariableSwitchPicker::Type::Switch,  Database::instance()->system->switches(), m_selectedAction->conditionParam1());
-              picker->setOpen(true);
-            }
-          }
-          ImGui::EndDisabled();
-        }
-        ImGui::EndChild();
-        ImGui::EndGroup();
-      }
-      ImGui::Separator();
-      ImGui::BeginGroup();
-      {
-        if (ImGui::Button("OK")) {
-          if (m_isNewEntry) {
-            m_actions->push_back(m_tempAction);
-          }
-          m_isNewEntry = false;
-          ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) {
-          if (!m_isNewEntry) {
-            // Restore values to their unmodified state;
-            *m_selectedAction = m_tempAction;
-          }
-          m_isNewEntry = false;
-          ImGui::CloseCurrentPopup();
-        }
-      }
-      ImGui::EndGroup();
-    }
-
+  const bool wasOpen = m_dialogOpen;
+  if (m_dialog.begin(trNOOP("Action Pattern"), m_dialogOpen)) {
+    // Pickers come before the contents so what they pick shows up in the same frame
     if (m_skillPicker) {
       if (auto [closed, confirmed] = m_skillPicker->draw(); closed) {
         if (confirmed) {
@@ -366,7 +147,141 @@ void ActionsEditor::drawPopup() {
         picker.reset();
       }
     }
-    ImGui::EndPopup();
+    if (!m_isNewEntry && !m_tempEffectAssigned) {
+      // We're not a new entry so copy our values so we can restore them if we cancel
+      m_tempAction = *m_selectedAction;
+      m_tempEffectAssigned = true;
+    }
+    {
+      GroupBox skillGroup(trNOOP("Skill and Rating"), "##action_skill_rating", {-FLT_MIN, 0});
+      if (skillGroup.begin()) {
+        ImGui::FormLayout form("##action_skill_rating_form");
+        form.addRow(trNOOP("Skill"));
+        if (ImGui::Button(std::format("{}##action_skill", Database::instance()->skillNameOrId(m_selectedAction->skillId())).c_str(), {-FLT_MIN, 0})) {
+          m_skillPicker.emplace(Database::instance()->skills->skills(), m_selectedAction->skillId());
+          m_skillPicker->setOpen(true);
+        }
+        form.addRow(trNOOP("Rating"));
+        if (int rating = m_selectedAction->rating(); ImGui::SpinInt("##action_rating", &rating)) {
+          m_selectedAction->setRating(std::clamp(rating, 1, 9));
+        }
+      }
+      skillGroup.end();
+    }
+
+    GroupBox conditionsGroup(trNOOP("Conditions"), "##action_conditions", {-FLT_MIN, 0});
+    if (conditionsGroup.begin() && ImGui::BeginTable("##action_conditions_table", 2, ImGuiTableFlags_SizingFixedFit)) {
+      ImGui::TableSetupColumn("##type", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthFixed, ImGui::GetDPIScaledValue(320));
+      const ActionCondition current = m_selectedAction->conditionType();
+      // A radio button picks the condition, and the controls for its parameters are next to it
+      const auto row = [&](const char* label, const ActionCondition type, const float param1, const float param2, const auto& drawValue) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (ImGui::RadioButton(label, current == type) && current != type) {
+          m_selectedAction->setConditionParam1(param1);
+          m_selectedAction->setConditionParam2(param2);
+          m_selectedAction->setConditionType(type);
+        }
+        ImGui::TableNextColumn();
+        ImGui::BeginDisabled(m_selectedAction->conditionType() != type);
+        drawValue(m_selectedAction->conditionType() == type);
+        ImGui::EndDisabled();
+      };
+      // Two values with a separator between them, each taking half the column
+      const auto range = [](const char* separator, const auto& first, const auto& second) {
+        const float width = (ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(separator).x - ImGui::GetStyle().ItemSpacing.x * 2) / 2;
+        ImGui::SetNextItemWidth(width);
+        first();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(separator);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(width);
+        second();
+      };
+
+      row(trNOOP("Always"), ActionCondition::Always, 0, 0, [](bool) {});
+      row(trNOOP("Turn"), ActionCondition::Turn, 0, 0, [&](const bool active) {
+        range(
+            "+",
+            [&] {
+              if (int value = active ? static_cast<int>(m_selectedAction->conditionParam1()) : 0; ImGui::SpinInt("##action_turn_value1", &value)) {
+                m_selectedAction->setConditionParam1(static_cast<float>(std::max(0, value)));
+              }
+            },
+            [&] {
+              if (int value = active ? static_cast<int>(m_selectedAction->conditionParam2()) : 0; ImGui::SpinInt("##action_turn_value2", &value)) {
+                m_selectedAction->setConditionParam2(static_cast<float>(std::max(0, value)));
+              }
+            });
+        ImGui::SameLine();
+        ImGui::TextUnformatted("* X");
+      });
+      // HP and MP are rates from 0 to 1, shown as percentages
+      const auto rateRange = [&](const char* id, const bool active) {
+        range(
+            "~",
+            [&] {
+              if (int value = active ? static_cast<int>(m_selectedAction->conditionParam1() * 100) : 0; ImGui::SliderInt(std::format("##{}_1", id).c_str(), &value, 0, 100, active ? "%d%%" : "")) {
+                m_selectedAction->setConditionParam1(static_cast<float>(value) / 100.f);
+              }
+            },
+            [&] {
+              if (int value = active ? static_cast<int>(m_selectedAction->conditionParam2() * 100) : 0; ImGui::SliderInt(std::format("##{}_2", id).c_str(), &value, 0, 100, active ? "%d%%" : "")) {
+                m_selectedAction->setConditionParam2(static_cast<float>(value) / 100.f);
+              }
+            });
+      };
+      row(trNOOP("HP"), ActionCondition::HP, 0, 1, [&](const bool active) { rateRange("action_hp", active); });
+      row(trNOOP("MP"), ActionCondition::MP, 0, 1, [&](const bool active) { rateRange("action_mp", active); });
+      row(trNOOP("State"), ActionCondition::State, 1, 0, [&](const bool active) {
+        const std::string label = active ? Database::instance()->stateNameOrId(static_cast<int>(m_selectedAction->conditionParam1())) : "";
+        if (ImGui::Button(std::format("{}##action_state", label).c_str(), {-FLT_MIN, 0})) {
+          m_statePicker.emplace(Database::instance()->states->states(), m_selectedAction->conditionParam1());
+          m_statePicker->setOpen(true);
+        }
+      });
+      row(trNOOP("Party Level"), ActionCondition::Party_Level, 1, 0, [&](const bool active) {
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(trNOOP("or above")).x - ImGui::GetStyle().ItemSpacing.x);
+        if (int value = active ? static_cast<int>(m_selectedAction->conditionParam1()) : 0; ImGui::SpinInt("##action_party_level", &value)) {
+          m_selectedAction->setConditionParam1(static_cast<float>(std::clamp(value, 1, 99)));
+        }
+        ImGui::SameLine();
+        ImGui::TextUnformatted(trNOOP("or above"));
+      });
+      row(trNOOP("Switch"), ActionCondition::Switch, 1, 0, [&](const bool active) {
+        const std::string label = active ? Database::instance()->switchNameOrId(static_cast<int>(m_selectedAction->conditionParam1())) : "";
+        if (ImGui::Button(std::format("{}##action_switch", label).c_str(), {-FLT_MIN, 0})) {
+          picker.emplace(VariableSwitchPicker::Type::Switch, Database::instance()->system->switches(), m_selectedAction->conditionParam1());
+          picker->setOpen(true);
+        }
+      });
+      ImGui::EndTable();
+    }
+    conditionsGroup.end();
+
+    const auto button = m_dialog.end();
+    if (button == DialogBox::Button::Ok) {
+      if (m_isNewEntry) {
+        m_actions->push_back(m_tempAction);
+      }
+      m_isNewEntry = false;
+      m_dialogOpen = false;
+    } else if (button == DialogBox::Button::Cancel) {
+      if (!m_isNewEntry) {
+        // Restore values to their unmodified state;
+        *m_selectedAction = m_tempAction;
+      }
+      m_isNewEntry = false;
+      m_dialogOpen = false;
+    }
+  } else if (wasOpen && !m_dialogOpen) {
+    // Closed with the title bar's close button, which cancels
+    if (!m_isNewEntry) {
+      // Restore values to their unmodified state;
+      *m_selectedAction = m_tempAction;
+    }
+    m_isNewEntry = false;
   }
   m_updateTab = false;
 }

@@ -20,6 +20,7 @@ public:
 private:
   void drawPickers();
   void applyChanges();
+  void applyProperties();
   MapInfo* m_mapInfo{nullptr};
   std::string m_mapName;
   std::string m_displayName;

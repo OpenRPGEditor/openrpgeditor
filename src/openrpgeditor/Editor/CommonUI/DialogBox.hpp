@@ -21,6 +21,8 @@ public:
     None,
     Ok,
     Cancel,
+    // Only shown when the dialog has one, see setHasApplyButton()
+    Apply,
   };
 
   static constexpr ImGuiWindowFlags DefaultFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize;
@@ -29,6 +31,17 @@ public:
    * @p id identifies the dialog's popup. The dialog is at least @p columns characters wide and @p rows lines tall.
    */
   DialogBox(std::string_view id, float columns, float rows, ImGuiWindowFlags flags = DefaultFlags);
+
+  /**
+   * Adds an Apply button after OK and Cancel, like the MV editor's dialogs that change something in place. Clicking it
+   * doesn't close the dialog.
+   */
+  void setHasApplyButton(const bool hasApply) { m_hasApply = hasApply; }
+
+  /**
+   * Enables or disables the OK button, for dialogs whose contents can be invalid. Set it before end() each frame.
+   */
+  void setOkEnabled(const bool enabled) { m_okEnabled = enabled; }
 
   /**
    * Size of a dialog @p columns characters wide and @p rows lines tall.
@@ -58,10 +71,15 @@ public:
   Button end();
 
 private:
+  void keepOnScreen();
+
   std::string m_popupId;
   float m_columns;
   float m_rows;
   ImGuiWindowFlags m_flags;
+  bool m_hasApply{false};
+  bool m_okEnabled{true};
+  ImGuiID m_minimumId{0};
   std::optional<ImGui::VBoxLayout> m_layout;
   std::optional<ImGui::HBoxLayout> m_buttonLayout;
 };

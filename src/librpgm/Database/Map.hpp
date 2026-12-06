@@ -217,6 +217,20 @@ public:
   Map clone() const { return Map(*this, 1); }
 
   bool setEventAtId(int id, const Event& event);
+  /**
+   * Puts @p event in slot @p id, growing the event list if it has to, or empties the slot when @p event is empty. Used
+   * by undo and redo, which put events back exactly as they were.
+   */
+  void restoreEvent(int id, const std::optional<Event>& event);
+  /**
+   * Replaces every event with a copy of @p events, for undoing changes that renumber events.
+   */
+  void restoreEvents(const std::vector<std::optional<Event>>& events);
+  /**
+   * Sets each tile in @p tiles, a position in data() and its value, and notifies once. Positions past the end of the
+   * data, from before the map was made smaller, are skipped.
+   */
+  void restoreTiles(const std::vector<std::pair<std::size_t, std::optional<int>>>& tiles);
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;

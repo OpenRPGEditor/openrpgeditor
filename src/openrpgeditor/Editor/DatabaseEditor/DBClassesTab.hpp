@@ -1,11 +1,14 @@
 #pragma once
 #include "DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 
 #include "Database/Classes.hpp"
 
 #include <array>
+#include <orei18n.hpp>
 
 class DBClassesTab final : public IDBCoreEditorTab<DBClassesTab> {
 public:
@@ -20,6 +23,7 @@ public:
   int getCount() const override { return m_classes->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Classes"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   [[nodiscard]] bool isReady() const override { return Database::instance()->system && Database::instance()->skills && Database::instance()->states && Database::instance()->classes; }
   void initialize() override {
@@ -28,23 +32,23 @@ public:
     }
     m_classes = &Database::instance()->classes.value();
 
-    m_selectedClass = m_classes->classType(1);
-    if (m_selectedClass) {
-      m_traitsEditor.setTraits(&m_selectedClass->traits());
-    }
+    selectClass(m_classes->classType(1));
   }
   [[nodiscard]] bool isInitialized() const override { return m_classes != nullptr; }
 
 private:
-  void drawExperienceGraph(ExperienceGraphMode mode) const;
-  void drawExpPopup();
+  void drawExperienceGraph(ExperienceGraphMode mode);
+  void drawExpDialog();
+  void selectClass(Class* class_);
+  void drawGeneralSettings();
+  void drawParameterCurves();
+  void drawSkillsToLearn();
+
   Classes* m_classes = nullptr;
   Class* m_selectedClass{};
-  int m_editMaxClasses{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
-  bool m_showEquipEdit = false;
+  RecordListBox m_classList{trNOOP("Classes"), "##orpg_classes_list"};
+  DialogBox m_expDialog{"class_exp_curve_dialog", 110, 12};
+  bool m_expDialogOpen{false};
   TraitsEditor m_traitsEditor;
   std::array<int, 4> m_expWorkValues{};
 };

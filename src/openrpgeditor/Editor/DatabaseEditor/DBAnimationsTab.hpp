@@ -1,10 +1,21 @@
 #pragma once
 #include "Database/Animations.hpp"
 #include "DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/AudioEditor.hpp"
 #include "Editor/CommonUI/ColorFlashPicker.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
-#include "Editor/CommonUI/SoundPicker.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
+#include "Editor/Graphics/Texture.hpp"
+#include "Editor/Sound.hpp"
+
+#include <orei18n.hpp>
+
+#include <array>
+#include <optional>
+#include <string>
+#include <vector>
 
 class DatabaseEditor;
 class Animations;
@@ -16,6 +27,7 @@ public:
   int getCount() const override { return m_animations->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Animations"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
   bool isExperimental() const override { return true; }
 
   [[nodiscard]] bool isReady() const override { return !!Database::instance()->animations; }
@@ -24,65 +36,59 @@ public:
       return;
     }
     m_animations = &Database::instance()->animations.value();
-
-    m_selectedAnimation = m_animations->animation(1);
-
-    if (m_selectedAnimation) {
-      m_selectedTimings = m_selectedAnimation->timings();
-    }
-
-    m_colorPicker.setValues(255, 255, 255, 255);
-    m_selectedAudio.setName("");
-    m_selectedAudio.setVolume(100);
-    m_selectedAudio.setPan(0);
-    m_selectedAudio.setPitch(100);
-
-    if (m_selectedAnimation) {
-      m_selectedAnimation->setTimeLine(std::vector(m_selectedAnimation->frames().size(), false));
-    }
-
-    m_soundPicker.selectedAudio().nameModified().connect<&DBAnimationsTab::onNameModified>(this);
-    m_soundPicker.selectedAudio().volumeModified().connect<&DBAnimationsTab::onVolModified>(this);
-    m_soundPicker.selectedAudio().panModified().connect<&DBAnimationsTab::onPanModified>(this);
-    m_soundPicker.selectedAudio().pitchModified().connect<&DBAnimationsTab::onPitchModified>(this);
+    selectAnimation(m_animations->animation(1));
   }
 
   bool isInitialized() const override { return m_animations; }
 
 private:
+  // A flash being shown in the preview: its colour and intensity, and how many game frames it has left of how many
+  struct Flash {
+    std::array<int, 4> color;
+    float remaining;
+    float duration;
+  };
+
+  void selectAnimation(Animation* animation);
+  [[nodiscard]] int frameCount() const;
+  void drawGeneralSettings();
+  void drawPreview(float height);
+  void drawFrame(const ImVec2& canvasMin, const ImVec2& canvasSize);
+  void loadSheets();
+  void drawTimings(float height);
+  void editTiming(int index);
+  void drawTimingDialog();
+  void play();
+  void stop();
+  void updatePlayback();
+  void startTimings(int frame);
+
   Animations* m_animations = nullptr;
   Animation* m_selectedAnimation{};
-  int m_editMaxAnimations{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
-
-  int m_frameCursor{0};
-  int m_timingSE{0};
-  int m_frameType{0};
-  int m_selectedTiming{0};
-
-  bool m_isApplyingChanges{false};
-
-  std::vector<Animation::Timing> m_selectedTimings;
-
-  int m_duration{5};
-  Audio m_selectedAudio;
-  Animation::Color m_selectedColor;
-  int m_selectedScope{};
-  int m_selectedDuration{};
-  int m_selectedFrameNumber{};
+  RecordListBox m_animationList{trNOOP("Animations"), "##orpg_animations_list"};
 
   std::optional<ImagePicker> m_imagePicker;
-  ColorFlashPicker m_colorPicker;
   int m_pickerSelection{};
-  SoundPicker m_soundPicker{};
 
-  void onNameModified(Audio*, const std::string_view name) { m_selectedAudio.setName(name.data()); }
-  void onVolModified(Audio*, const int volume) { m_selectedAudio.setVolume(volume); }
-  void onPanModified(Audio*, const int pan) { m_selectedAudio.setPan(pan); }
-  void onPitchModified(Audio*, const int pitch) { m_selectedAudio.setPitch(pitch); }
-  void resetSelection(Animation::Timing& timing);
+  // The preview
+  int m_frame{0};
+  bool m_playing{false};
+  float m_frameTime{0.f};
+  std::array<std::string, 2> m_sheetNames;
+  std::array<Texture, 2> m_sheets;
+  std::vector<Sound> m_sounds;
+  std::optional<Flash> m_screenFlash;
+  std::optional<Flash> m_targetFlash;
+  bool m_hideTarget{false};
+  float m_hideTargetRemaining{0.f};
 
-  Animation::Timing getTiming(int frame, Audio audio, Animation::Color color, FlashScope scope, int duration);
+  // The timings and the dialog that edits them
+  int m_selectedTiming{-1};
+  DialogBox m_timingDialog{"animation_timing_dialog", 50, 16};
+  bool m_timingDialogOpen{false};
+  int m_editIndex{-1};
+  Animation::Timing m_editTiming;
+  Audio m_editSe;
+  std::optional<AudioEditor> m_sePicker;
+  ColorFlashPicker m_colorPicker;
 };

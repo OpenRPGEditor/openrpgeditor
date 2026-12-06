@@ -893,6 +893,55 @@ void Map::deleteEvent(const int id) {
   }
 }
 
+void Map::restoreEvent(const int id, const std::optional<Event>& event) {
+  if (id <= 0) {
+    return;
+  }
+  if (id >= static_cast<int>(m_events.size())) {
+    if (!event) {
+      return;
+    }
+    m_events.resize(id + 1);
+  }
+  if (event) {
+    m_events[id] = event->clone();
+    // An event's id is where it is in the list
+    if (m_events[id]->id() != id) {
+      m_events[id]->setId(id);
+    }
+  } else {
+    m_events[id].reset();
+  }
+  setModified();
+}
+
+void Map::restoreEvents(const std::vector<std::optional<Event>>& events) {
+  std::vector<std::optional<Event>> copies;
+  copies.reserve(events.size());
+  for (const auto& event : events) {
+    copies.emplace_back(event ? std::optional(event->clone()) : std::nullopt);
+  }
+  m_events = std::move(copies);
+  setModified();
+}
+
+void Map::restoreTiles(const std::vector<std::pair<std::size_t, std::optional<int>>>& tiles) {
+  bool changed = false;
+  for (const auto& [index, value] : tiles) {
+    if (index < m_data.size() && m_data[index] != value) {
+      m_data[index] = value;
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return;
+  }
+  if (!signalsDisabled()) {
+    emit_signal(dataModified(), this, m_data);
+  }
+  setModified();
+}
+
 bool Map::setEventAtId(const int id, const Event& event) {
   // We're only replacing an existing map event
   if (id < 0 || id >= m_events.size()) {

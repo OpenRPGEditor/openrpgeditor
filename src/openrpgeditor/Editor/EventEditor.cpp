@@ -1,4 +1,8 @@
 #include "Editor/EventEditor.hpp"
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/MainWindow.hpp"
+#include "Editor/Undo/MapUndoCommands.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
@@ -8,6 +12,7 @@
 #include "Database/EventPage.hpp"
 #include "Database/EventParser.hpp"
 
+#include <algorithm>
 #include <format>
 #include <string>
 
@@ -19,6 +24,57 @@
 #include <clip.h>
 
 static clip::format OREEventPageFormat = -1;
+
+EventEditor::EventEditor(Event* event)
+: IEventEditor(event)
+, m_dialogBox(std::format("event_editor_{}", event->id()), 120, 30, ImGuiWindowFlags_NoScrollbar) {
+  m_dialogBox.setHasApplyButton(true);
+}
+
+void EventEditor::open() {
+  if (!m_open && m_event) {
+    m_working.emplace(m_event->clone());
+    m_selectedPage = std::clamp(m_selectedPage, 0, std::max(0, m_working->pageCount() - 1));
+    m_confirmed = false;
+  }
+  m_open = true;
+}
+
+void EventEditor::apply() {
+  if (!m_working || !m_event) {
+    return;
+  }
+  // Only write it back if something changed, so opening and closing the editor doesn't mark the event as modified
+  nlohmann::ordered_json before;
+  nlohmann::ordered_json after;
+  EventParser::serialize(before, *m_event);
+  EventParser::serialize(after, *m_working);
+  if (before == after) {
+    return;
+  }
+  Event previous = m_event->clone();
+  if (m_event->name() != m_working->name()) {
+    m_event->setName(m_working->name());
+  }
+  if (m_event->note() != m_working->note()) {
+    m_event->setNote(m_working->note());
+  }
+  // The event gets copies of its own, the pages being edited keep theirs
+  std::vector<EventPage> pages;
+  for (const auto& page : m_working->pages()) {
+    pages.push_back(page.clone());
+  }
+  m_event->setPages(pages);
+  m_event->renderer()->setPage(std::clamp(m_selectedPage, 0, std::max(0, m_event->pageCount() - 1)));
+
+  // The editor edits events on the map that's open
+  if (MapInfo* info = MainWindow::instance()->currentMapInfo(); info && info->mapLoaded() && info->map()->event(m_event->id()) == m_event) {
+    MainWindow::instance()
+        ->mapUndoStack(info->id())
+        .push(std::make_unique<EventChangeCommand>(trFormat("Edit {}", Database::eventNameAndId(m_event)), info->id(), m_event->id(), std::move(previous), m_event->clone()));
+  }
+}
+
 std::tuple<bool, bool> EventEditor::draw() {
   if (OREEventPageFormat == -1) {
     OREEventPageFormat = clip::register_format("application/ore-EventPage");
@@ -27,187 +83,213 @@ std::tuple<bool, bool> EventEditor::draw() {
   if (!m_event || !m_open) {
     return {!m_open, m_confirmed};
   }
-  std::string title = std::format("{}###event_editor_{}_{}", trFormat("Event {} - ID {}", m_event->name(), m_event->id()), Database::instance()->mapInfos->currentMap()->id(), m_event->id());
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Once, {0.5f, 0.5f});
-  ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(960, 820), ImGuiCond_Once);
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 240), {FLT_MAX, FLT_MAX});
-  if (ImGui::Begin(title.c_str(), &m_open)) {
-    ImGui::BeginGroup();
-    {
-      char tmpName[4096];
-      float oldY = ImGui::GetCursorPosY();
-      strncpy(tmpName, m_event->name().c_str(), 4096);
-      if (ImGui::LabelOverLineEdit("##orpg_event_editor_event_name", "Name:", tmpName, 4096, (200), nullptr, ImGuiInputTextFlags_None)) {
-        m_event->setName(tmpName);
-      }
-      ImGui::SameLine();
-      ImGui::SetCursorPosY(oldY - 4);
-      strncpy(tmpName, m_event->note().c_str(), 4096);
-      if (ImGui::LabelOverLineEdit("##orpg_event_editor_event_note", "Note:", tmpName, 4096, (200))) {
-        m_event->setNote(tmpName);
-      }
-    }
-    ImGui::EndGroup();
-    ImGui::SameLine();
-    ImGui::BeginGroup();
-    {
-      if (ImGui::Button(trNOOP("Copy\nEvent Page"))) {
-        clip::lock l;
-        nlohmann::ordered_json pageJson = *m_event->page(m_selectedPage);
-        auto v = pageJson.dump();
-        l.set_data(OREEventPageFormat, v.data(), v.size());
-        m_hasFormat = true;
-      }
-      ImGui::SameLine();
-      /* TODO: Undo/Clipboard stack */
-      ImGui::BeginDisabled(!m_hasFormat);
-      if (ImGui::Button(trNOOP("Paste\nEvent Page"))) {
-        clip::lock l;
-        if (l.is_convertible(OREEventPageFormat)) {
-          auto len = l.get_data_length(OREEventPageFormat);
-          std::string page;
-          page.resize(len);
-          if (l.get_data(OREEventPageFormat, page.data(), len)) {
-            nlohmann::ordered_json pageJson = nlohmann::ordered_json::parse(page);
-            EventPage pastedPage = pageJson.get<EventPage>();
-            m_event->addPage(pastedPage);
-          }
-        }
-        m_hasFormat = false;
-      }
-      ImGui::EndDisabled();
-      ImGui::SameLine();
-      if (ImGui::Button(trNOOP("Save as\nTemplate"))) {
-        m_templatePicker = TemplatePicker(Database::instance()->templates->templateList(Template::TemplateType::Event), 0);
-      }
-      ImGui::SameLine();
-      ORE_DISABLE_EXPERIMENTAL_BEGIN();
-      if (ImGui::Button(trNOOP("Insert\n Locale Keys"))) {
-        m_maxLocaleLines = 0;
-        for (auto& cmd : m_event->page(m_selectedPage)->list()) {
-          if (cmd->hasStringReference("{}", SearchType::Text) && cmd->code() != EventCode::When_Selected) {
-            m_maxLocaleLines++;
-          }
-        }
-        ImGui::OpenPopup("Localization");
-      }
-      if (ImGui::IsItemHovered()) {
-        ImGui::BeginTooltip();
-        {
-          ImGui::TextUnformatted(trNOOP(
-              "Inserts string keys into all ShowText or ShowChoice commands on the page.\n- Keys must be seperated by line.\n- Key total must equal dialogue total.\nThis feature is temporary until "
-              "a proper feature is introduced."));
-          ImGui::EndTooltip();
-        }
-      }
-      ORE_DISABLE_EXPERIMENTAL_END();
-    }
-    if (m_templatePicker) {
-      auto [closed, confirmed] = m_templatePicker->draw();
-      if (closed) {
-        if (confirmed) {
-          nlohmann::ordered_json eventJson;
-          EventParser parser;
-          EventParser::serialize(eventJson, *m_event);
-          if (m_templatePicker.value().selection() == 0) {
-            Database::instance()->templates->addTemplate(Template(Database::instance()->templates->templates.size() + 1,
-                                                                 tr("New Event Template") + " " + std::to_string(Database::instance()->templates->templates.size() + 1), "",
-                                                                 Template::TemplateType::Event, eventJson.dump(), {}));
-          } else {
-            Database::instance()->templates->templates.at(m_templatePicker.value().selection() - 1).setCommands(eventJson.dump());
-          }
-          if (Database::instance()->templates->serialize(Database::instance()->basePath / "data/Templates.json")) {
-            ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Success, trNOOP("Saved event as template successfully!")});
-          } else {
-            ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Error, trNOOP("Failed to saved event as template!")});
-          }
-          Database::instance()->templates->templates.back().setCommands(eventJson.dump());
-        }
-        m_templatePicker.reset();
-      }
-    }
-    ImGui::EndGroup();
-    ImGui::BeginGroup();
-    if (ImGui::BeginTabBar("##orpg_event_editor_page", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_TabListPopupButton | ImGuiTabBarFlags_FittingPolicyScroll)) {
-      int erasedIdx = 0;
-      bool erased = false;
-      for (int i = 0; i < m_event->pageCount(); ++i) {
-        if (!m_event->page(i)) {
-          continue;
-        }
-        if (i == m_selectedPage && !m_event->page(i)->editor()->isSelected()) {
-          m_event->page(i)->editor()->select();
-        }
-        auto [del, selected] = m_event->page(i)->editor()->draw(m_event->pageCount() > 1, i);
-
-        if (del) {
-          erasedIdx = i;
-          erased = true;
-        }
-
-        if (selected && !del) {
-          m_selectedPage = i;
-          m_event->renderer()->setPage(i);
-        }
-      }
-      const auto curTabBar = ImGui::GetCurrentTabBar();
-      std::vector<std::pair<int, int>> reorderTable;
-      auto& pages = m_event->pages();
-      int selectedPageId = static_cast<EVPage*>(m_event->page(m_selectedPage)->editor())->tabItem()->ID;
-      for (int i = 0; i < pages.size(); i++) {
-        auto pageEditor = static_cast<EVPage*>(m_event->page(i)->editor());
-        for (int j = 0; j < curTabBar->Tabs.size(); j++) {
-          int id = curTabBar->Tabs[j].ID == curTabBar->ReorderRequestTabId ? curTabBar->Tabs[curTabBar->Tabs[j].IndexDuringLayout].ID : curTabBar->Tabs[j].ID;
-          if (pageEditor->tabItem()->ID == id) {
-            if (selectedPageId == pageEditor->tabItem()->ID) {
-              m_selectedPage = j;
-            }
-            reorderTable.emplace_back(id, j);
-            break;
-          }
-        }
-      }
-
-      if (!std::ranges::is_sorted(reorderTable, [](const auto& a, const auto& b) { return a.second < b.second; })) {
-        std::ranges::sort(pages, [&reorderTable](const EventPage& a, const EventPage& b) {
-          auto itA = std::ranges::find_if(reorderTable, [&a](const std::pair<int, int>& a2) { return a2.first == static_cast<EVPage*>(a.editor())->tabItem()->ID; });
-          auto itB = std::ranges::find_if(reorderTable, [&b](const std::pair<int, int>& a2) { return a2.first == static_cast<EVPage*>(b.editor())->tabItem()->ID; });
-          return itA->second < itB->second;
-        });
-        m_event->renderer()->setPage(m_selectedPage);
-        // We need to let the event know it's been modified since we did it ourselves.
-        m_event->setModified();
-      }
-
-      if (ImGui::TabItemButton(" + ", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoReorder)) {
-        m_event->addPage({});
-        m_selectedPage = m_event->pageCount() - 1;
-        m_event->renderer()->setPage(m_selectedPage);
-      }
-      if (erased) {
-        m_event->removePage(erasedIdx);
-        if (erasedIdx == m_selectedPage) {
-          m_selectedPage--;
-          if (m_selectedPage >= 0) {
-            m_event->renderer()->setPage(m_selectedPage);
-          } else {
-            m_selectedPage = 0;
-            m_event->renderer()->setPage(0);
-          }
-        } else if (m_selectedPage > erasedIdx) {
-          m_selectedPage--;
-          m_event->renderer()->setPage(m_selectedPage);
-        }
-      }
-      ImGui::EndTabBar();
-    }
-    ImGui::EndGroup();
-    drawLocalization();
+  if (!m_working) {
+    open();
   }
-  ImGui::End();
+
+  const std::string title = trFormat("Event {} - ID {}", working().name(), working().id());
+  if (m_dialogBox.begin(title, m_open)) {
+    drawTemplatePicker();
+    drawHeader();
+    drawPages();
+    drawLocalization();
+    if (const auto button = m_dialogBox.end(); button == DialogBox::Button::Ok) {
+      apply();
+      m_confirmed = true;
+      m_open = false;
+    } else if (button == DialogBox::Button::Apply) {
+      apply();
+    } else if (button == DialogBox::Button::Cancel) {
+      m_open = false;
+    }
+  }
+  if (!m_open) {
+    // Cancelled, closed or applied, the copy goes either way
+    m_working.reset();
+  }
 
   return {!m_open, m_confirmed};
 }
+
+void EventEditor::drawHeader() {
+  ImGui::HBoxLayout layout("##event_editor_header", {ImGui::GetContentRegionAvail().x, 0}, 1.f);
+  layout.addWidget();
+  GroupBox nameGroup(trNOOP("Name"), "##orpg_event_editor_event_name_group", {ImGui::GetDPIScaledValue(200), 0});
+  if (nameGroup.begin()) {
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (std::string name = working().name(); ImGui::InputText("##orpg_event_editor_event_name", &name)) {
+      working().setName(name);
+    }
+  }
+  nameGroup.end();
+  layout.addWidget();
+  GroupBox noteGroup(trNOOP("Note"), "##orpg_event_editor_event_note_group", {ImGui::GetDPIScaledValue(200), 0});
+  if (noteGroup.begin()) {
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (std::string note = working().note(); ImGui::InputText("##orpg_event_editor_event_note", &note)) {
+      working().setNote(note);
+    }
+  }
+  noteGroup.end();
+
+  layout.addWidget();
+  if (ImGui::Button(trNOOP("Copy\nEvent Page"))) {
+    clip::lock l;
+    nlohmann::ordered_json pageJson = *working().page(m_selectedPage);
+    auto v = pageJson.dump();
+    l.set_data(OREEventPageFormat, v.data(), v.size());
+    m_hasFormat = true;
+  }
+  /* TODO: Undo/Clipboard stack */
+  layout.addWidget();
+  ImGui::BeginDisabled(!m_hasFormat);
+  if (ImGui::Button(trNOOP("Paste\nEvent Page"))) {
+    clip::lock l;
+    if (l.is_convertible(OREEventPageFormat)) {
+      auto len = l.get_data_length(OREEventPageFormat);
+      std::string page;
+      page.resize(len);
+      if (l.get_data(OREEventPageFormat, page.data(), len)) {
+        nlohmann::ordered_json pageJson = nlohmann::ordered_json::parse(page);
+        EventPage pastedPage = pageJson.get<EventPage>();
+        working().addPage(pastedPage);
+      }
+    }
+    m_hasFormat = false;
+  }
+  ImGui::EndDisabled();
+  layout.addWidget();
+  if (ImGui::Button(trNOOP("Save as\nTemplate"))) {
+    m_templatePicker = TemplatePicker(Database::instance()->templates->templateList(Template::TemplateType::Event), 0);
+  }
+  layout.addWidget();
+  ORE_DISABLE_EXPERIMENTAL_BEGIN();
+  if (ImGui::Button(trNOOP("Insert\n Locale Keys"))) {
+    m_maxLocaleLines = 0;
+    for (auto& cmd : working().page(m_selectedPage)->list()) {
+      if (cmd->hasStringReference("{}", SearchType::Text) && cmd->code() != EventCode::When_Selected) {
+        m_maxLocaleLines++;
+      }
+    }
+    ImGui::OpenPopup("Localization");
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::BeginTooltip();
+    {
+      ImGui::TextUnformatted(trNOOP(
+          "Inserts string keys into all ShowText or ShowChoice commands on the page.\n- Keys must be seperated by line.\n- Key total must equal dialogue total.\nThis feature is temporary until "
+          "a proper feature is introduced."));
+      ImGui::EndTooltip();
+    }
+  }
+  ORE_DISABLE_EXPERIMENTAL_END();
+  layout.addStretch();
+}
+
+void EventEditor::drawTemplatePicker() {
+  if (!m_templatePicker) {
+    return;
+  }
+  auto [closed, confirmed] = m_templatePicker->draw();
+  if (!closed) {
+    return;
+  }
+  if (confirmed) {
+    nlohmann::ordered_json eventJson;
+    EventParser::serialize(eventJson, working());
+    if (m_templatePicker.value().selection() == 0) {
+      Database::instance()->templates->addTemplate(Template(Database::instance()->templates->templates.size() + 1,
+                                                            tr("New Event Template") + " " + std::to_string(Database::instance()->templates->templates.size() + 1), "", Template::TemplateType::Event,
+                                                            eventJson.dump(), {}));
+    } else {
+      Database::instance()->templates->templates.at(m_templatePicker.value().selection() - 1).setCommands(eventJson.dump());
+    }
+    if (Database::instance()->templates->serialize(Database::instance()->basePath / "data/Templates.json")) {
+      ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Success, trNOOP("Saved event as template successfully!")});
+    } else {
+      ImGui::InsertNotification(ImGuiToast{ImGuiToastType::Error, trNOOP("Failed to saved event as template!")});
+    }
+    Database::instance()->templates->templates.back().setCommands(eventJson.dump());
+  }
+  m_templatePicker.reset();
+}
+
+void EventEditor::drawPages() {
+  const float height = m_dialogBox.layout().addWidget(1.f);
+  if (!ImGui::BeginChild("##event_editor_pages", {-FLT_MIN, std::max(height, ImGui::GetFrameHeightWithSpacing() * 10)})) {
+    ImGui::EndChild();
+    return;
+  }
+  if (ImGui::BeginTabBar("##orpg_event_editor_page", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_TabListPopupButton | ImGuiTabBarFlags_FittingPolicyScroll)) {
+    int erasedIdx = 0;
+    bool erased = false;
+    for (int i = 0; i < working().pageCount(); ++i) {
+      if (!working().page(i)) {
+        continue;
+      }
+      if (i == m_selectedPage && !working().page(i)->editor()->isSelected()) {
+        working().page(i)->editor()->select();
+      }
+      auto [del, selected] = working().page(i)->editor()->draw(working().pageCount() > 1, i);
+
+      if (del) {
+        erasedIdx = i;
+        erased = true;
+      }
+
+      if (selected && !del) {
+        m_selectedPage = i;
+        // The map shows the event's page with the same number, the edits only show up once they're applied
+        if (i < m_event->pageCount()) {
+          m_event->renderer()->setPage(i);
+        }
+      }
+    }
+    const auto curTabBar = ImGui::GetCurrentTabBar();
+    std::vector<std::pair<int, int>> reorderTable;
+    auto& pages = working().pages();
+    int selectedPageId = static_cast<EVPage*>(working().page(m_selectedPage)->editor())->tabItem()->ID;
+    for (int i = 0; i < pages.size(); i++) {
+      auto pageEditor = static_cast<EVPage*>(working().page(i)->editor());
+      for (int j = 0; j < curTabBar->Tabs.size(); j++) {
+        int id = curTabBar->Tabs[j].ID == curTabBar->ReorderRequestTabId ? curTabBar->Tabs[curTabBar->Tabs[j].IndexDuringLayout].ID : curTabBar->Tabs[j].ID;
+        if (pageEditor->tabItem()->ID == id) {
+          if (selectedPageId == pageEditor->tabItem()->ID) {
+            m_selectedPage = j;
+          }
+          reorderTable.emplace_back(id, j);
+          break;
+        }
+      }
+    }
+
+    if (!std::ranges::is_sorted(reorderTable, [](const auto& a, const auto& b) { return a.second < b.second; })) {
+      std::ranges::sort(pages, [&reorderTable](const EventPage& a, const EventPage& b) {
+        auto itA = std::ranges::find_if(reorderTable, [&a](const std::pair<int, int>& a2) { return a2.first == static_cast<EVPage*>(a.editor())->tabItem()->ID; });
+        auto itB = std::ranges::find_if(reorderTable, [&b](const std::pair<int, int>& a2) { return a2.first == static_cast<EVPage*>(b.editor())->tabItem()->ID; });
+        return itA->second < itB->second;
+      });
+      // We need to let the event know it's been modified since we did it ourselves.
+      working().setModified();
+    }
+
+    if (ImGui::TabItemButton(" + ", ImGuiTabItemFlags_Trailing | ImGuiTabItemFlags_NoReorder)) {
+      working().addPage({});
+      m_selectedPage = working().pageCount() - 1;
+    }
+    if (erased) {
+      working().removePage(erasedIdx);
+      if (erasedIdx == m_selectedPage) {
+        m_selectedPage = std::max(0, m_selectedPage - 1);
+      } else if (m_selectedPage > erasedIdx) {
+        m_selectedPage--;
+      }
+    }
+    ImGui::EndTabBar();
+  }
+  ImGui::EndChild();
+}
+
 void EventEditor::drawLocalization() {
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(750, 650), ImGuiCond_Appearing);
@@ -251,7 +333,7 @@ void EventEditor::drawLocalization() {
           }
         }
 
-        for (auto& cmd : m_event->page(m_selectedPage)->list()) {
+        for (auto& cmd : working().page(m_selectedPage)->list()) {
           if (cmd->code() == EventCode::Show_Choices) {
             if (cmd->hasStringReference("{}", SearchType::Text)) {
               if (!m_choiceParsing) {

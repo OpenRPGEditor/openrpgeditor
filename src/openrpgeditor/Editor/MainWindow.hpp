@@ -7,15 +7,17 @@
 #include "Editor/EventEditor.hpp"
 #include "Editor/EventListView.hpp"
 #include "Editor/ImGuiExt/DockLayout.hpp"
+#include "Editor/ImGuiExt/StatusBar.hpp"
+#include "Editor/ImGuiExt/ToolBar.hpp"
 #include "Editor/Managers/NWJSVersionManager.hpp"
 #include "Editor/MapEditor.hpp"
 #include "Editor/MapListView.hpp"
 #include "Editor/ResourceManager.hpp"
+#include "Editor/Undo/UndoGroup.hpp"
 #include "EventSearcher.hpp"
 #include "JSONInspector.hpp"
 #include "Process.hpp"
 #include "SettingsDialog.hpp"
-#include "Undo/UndoStack.hpp"
 
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/TilesetTilePicker.hpp"
@@ -24,6 +26,7 @@
 #include "Database/MapInfos.hpp"
 #include "Translator/TranslatorDialog.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -32,6 +35,7 @@
 #include <utility>
 
 class CreateNewProjectDialog;
+class DebuggerApp;
 class LibLCF;
 enum class EditMode {
   Map,
@@ -60,7 +64,10 @@ public:
   public:
     ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func);
     ~ToolbarButton();
+    ToolbarButton(const ToolbarButton&) = delete;
+    ToolbarButton& operator=(const ToolbarButton&) = delete;
     const std::string& id() const { return m_id; }
+    ToolbarCategory category() const { return m_category; }
 
     void callOnClicked() const;
 
@@ -146,11 +153,15 @@ public:
   DatabaseEditor* databaseEditor() { return m_databaseEditor.has_value() ? &m_databaseEditor.value() : nullptr; }
   const DatabaseEditor* databaseEditor() const { return m_databaseEditor.has_value() ? &m_databaseEditor.value() : nullptr; }
 
-  void addUndo(const std::weak_ptr<IUndoCommand>& cmd) {
-    m_undoStack.push(cmd);
-    /* Clear the redo stack since adding a new undo command invalidates the redo state */
-    m_redoStack.clear();
-  }
+  /**
+   * Every document's undo history. The database, which includes the map list, has one stack and each map has one.
+   */
+  [[nodiscard]] UndoGroup& undoGroup() { return m_undoGroup; }
+  [[nodiscard]] UndoStack& databaseUndoStack();
+  [[nodiscard]] UndoStack& mapUndoStack(int mapId);
+  static std::string mapUndoDocument(int mapId);
+  void updateActiveUndoStack();
+  static constexpr auto DatabaseUndoDocument = "database";
 
   std::vector<std::optional<Event>> events() { return currentMap()->events(); }
   std::vector<std::optional<Event>> events() const { return currentMap()->events(); }
@@ -177,8 +188,9 @@ public:
 
   void preRender() { m_mapEditor.preRender(); }
 
-  /* TODO: Proper toolbar manager */
-  void clearToolbarButtons() { m_toolbarButtons.clear(); }
+  void clearToolbarButtons();
+  [[nodiscard]] ImGui::ToolBarManager& toolBars() { return m_toolBars; }
+  [[nodiscard]] ImGui::StatusBar& statusBar() { return m_statusBar; }
 
 private:
   void onDatabaseReady();
@@ -186,8 +198,9 @@ private:
   void updateTitle();
 
   void drawMenu();
-  void drawToolbar();
-  void drawQueueStatus(bool closing);
+  void setupToolBars();
+  void setupStatusBar();
+  void drawQueueStatus();
   void drawCloseRequest();
   void finishClose();
   void openProject(const std::string& filePath, const std::string& basePath);
@@ -204,15 +217,17 @@ private:
   EventSearcher m_eventSearcher;
   // LibLCF pulls in all of liblcf, it stays out of this header
   std::unique_ptr<LibLCF> m_libLCF;
-  UndoStack m_undoStack;
-  UndoStack m_redoStack;
+  UndoGroup m_undoGroup;
   TranslatorDialog m_translator;
   bool m_isValid = false;
   bool m_isLoaded = false;
   bool m_isModified = false;
   bool m_transientSettingsLoaded = false;
 
-  std::unordered_map<ToolbarCategory, std::vector<ToolbarButton>> m_toolbarButtons;
+  // Buttons added by scripts, each one is an action on the toolbar for its category
+  std::vector<std::shared_ptr<ToolbarButton>> m_toolbarButtons;
+  ImGui::ToolBarManager m_toolBars{"MainWindow"};
+  ImGui::StatusBar m_statusBar{"MainWindow"};
   CreateNewProjectDialog m_createNewProject = CreateNewProjectDialog("Create New Project");
   AboutDialog m_aboutDialog;
   JSONInspector m_jsonInspector;
@@ -228,7 +243,6 @@ private:
   bool m_showAboutWindow{};
   bool m_showTileDebug{false};
 
-  float m_menuBarHeight{};
   bool m_titleNeedsUpdate{false};
   bool m_layoutResetRequested{false};
 
@@ -248,11 +262,22 @@ private:
   // Set by the file dialog, which may call back from another thread, and opened from draw()
   std::mutex m_projectToOpenMutex;
   std::optional<std::pair<std::string, std::string>> m_projectToOpen;
-  float m_toolbarButtonSize{};
-  float m_toolbarSize = 32;
   static MainWindow* m_instance;
   // Bump the version whenever the default layout changes, saved layouts from older versions are replaced by it
-  ImGui::DockLayout m_dockLayout{"MainWindowGroup", 1};
+  // Version 2 reserved the central area for the map editor and the database editor
+  ImGui::DockLayout m_dockLayout{"MainWindowGroup", 2};
 
   std::optional<Process> m_playTestProcess;
+  void startPlayTest();
+  [[nodiscard]] bool canPlayTest() const;
+
+#if ORE_GAME_DEBUGGER
+  // Play-test game debugger, a window of its own; opened with each play-test
+  // (setting "openGameDebuggerOnPlayTest") and kept open after the game exits.
+  void openGameDebugger(std::uint16_t port);
+  void drawGameDebugger();
+  std::unique_ptr<DebuggerApp> m_gameDebugger;
+  bool m_gameDebuggerOpen{false};
+  std::uint16_t m_playTestPort{9222};
+#endif
 };

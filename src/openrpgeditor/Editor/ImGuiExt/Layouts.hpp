@@ -37,6 +37,10 @@ public:
    * layout has been measured once this returns 0, which most widgets treat as their default size.
    */
   float addWidget(float stretch = 0.f);
+  /**
+   * Whether anything with a stretch has been added this frame.
+   */
+  [[nodiscard]] bool hasStretch() const { return m_totalStretch > 0.f; }
 
   /**
    * Adds stretchable empty space, like QBoxLayout::addStretch().

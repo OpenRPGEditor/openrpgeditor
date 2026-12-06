@@ -5,10 +5,14 @@
 #include "Database/Weapons.hpp"
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/ActionsEditor.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/Graphics/CharacterSheet.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
+
+#include <orei18n.hpp>
 
 class Enemies;
 class DBEnemiesTab final : public IDBCoreEditorTab<DBEnemiesTab> {
@@ -19,6 +23,7 @@ public:
   int getCount() const override { return m_enemies->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Enemies"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return Database::instance()->system && Database::instance()->enemies && Database::instance()->skills && Database::instance()->states; }
 
@@ -27,31 +32,26 @@ public:
       return;
     }
     m_enemies = &Database::instance()->enemies.value();
-    m_selectedEnemy = m_enemies->enemy(1);
-    if (m_selectedEnemy) {
-      m_traitsEditor.setTraits(&m_selectedEnemy->traits());
-      m_actionsEditor.setActions(&m_selectedEnemy->actions());
-    }
+    selectEnemy(m_enemies->enemy(1));
   }
 
   bool isInitialized() const override { return m_enemies; }
 
 private:
-  void drawPopup();
+  void selectEnemy(Enemy* enemy);
+  void drawGeneralSettings();
+  void drawRewards();
+  void drawDropDialog();
   std::string getDropString(int dropIndex, int kindId) const;
+
   Enemies* m_enemies = nullptr;
   Enemy* m_selectedEnemy{};
-  int m_editMaxEnemies{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
+  RecordListBox m_enemyList{trNOOP("Enemies"), "##orpg_enemies_list"};
+  DialogBox m_dropDialog{"enemy_drop_dialog", 40, 8};
+  bool m_dropDialogOpen{false};
   int m_dropSelection{0};
-  bool m_isOpen{false};
-  bool m_isDropConfirmed{false};
-  CharacterSheet* m_currentSheet = nullptr;
   std::optional<CheckeredCompositeTexture> m_characterButtonTexture;
   std::optional<CharacterSheet> m_characterSheet;
-  std::optional<CharacterSheet> m_characterPicker;
   TraitsEditor m_traitsEditor;
   ActionsEditor m_actionsEditor;
   std::optional<ItemPicker> item_picker;

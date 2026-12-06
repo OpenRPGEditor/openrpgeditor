@@ -201,6 +201,7 @@ public:
 
   const std::vector<std::string>& variables() const;
   [[nodiscard]] std::string variable(int id) const;
+  void setVariables(const std::vector<std::string>& value);
   void setVariable(int id, const std::string& value);
 
   void swapVariableReference(int targetId, int newId) {

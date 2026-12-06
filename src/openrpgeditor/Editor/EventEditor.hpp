@@ -3,17 +3,25 @@
 #include "Database/Event.hpp"
 #include "Database/IEventEditor.hpp"
 #include "Database/Template.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventEditor/EVPage.hpp"
 
+#include <optional>
 #include <vector>
 
 struct MainWindow;
 
+/**
+ * The event editor, a DialogBox like the MV editor's EventEditor.
+ *
+ * Like the event command dialogs, it edits a copy of the event, which is written back to the event when OK or Apply is
+ * clicked and thrown away when the dialog is cancelled. The map keeps showing the event as it was until then.
+ */
 class EventEditor final : public IEventEditor {
 public:
   bool isOpen() const override { return m_open; }
-  void open() override { m_open = true; };
+  void open() override;
   bool confirmed() const override { return m_confirmed; }
 
   void accept() const override {
@@ -28,15 +36,24 @@ public:
 
   void drawLocalization();
 
+private:
+  void drawHeader();
+  void drawPages();
+  void drawTemplatePicker();
+  // Writes the copy being edited back to the event
+  void apply();
+  Event& working() { return *m_working; }
+
 protected:
   friend IEventEditor* IEventEditor::create(Event* ev);
 
-  explicit EventEditor(Event* event)
-  : IEventEditor(event) {}
+  explicit EventEditor(Event* event);
 
   void eventPointerInvalidated() override {};
 
 private:
+  std::optional<Event> m_working;
+  DialogBox m_dialogBox;
   std::optional<TemplatePicker> m_templatePicker;
 
   std::string m_localizationInput;

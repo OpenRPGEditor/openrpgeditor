@@ -17,81 +17,19 @@
 #include "Tilemap/TilemapView.hpp"
 #include "Translator/Translator.hpp"
 
+#include "Editor/Undo/MapUndoCommands.hpp"
+
 #include <clip.h>
 
 #include <format>
 
 static clip::format OREMapEventFormat = -1;
 
-struct EventMoveUndoCommand : IUndoCommand {
-  EventMoveUndoCommand() = delete;
-
-  EventMoveUndoCommand(Event* event, const int x, const int y)
-  : m_event(event)
-  , m_x(x)
-  , m_y(y) {}
-
-  [[nodiscard]] constexpr std::string_view type() const override { return "Event Move"; }
-
-  bool undo() override {
-    if (m_event) {
-      const int tmpX = m_event->x();
-      m_event->setX(m_x);
-      m_x = tmpX;
-      const int tmpY = m_event->y();
-      m_event->setY(m_y);
-      m_y = tmpY;
-      return true;
-    }
-
-    return false;
+void MapEditor::refreshTiles() {
+  if (map()) {
+    m_tilemapView.setDirtyRect(0, 0, map()->width() + 1, map()->height() + 1);
   }
-
-  std::string description() override {
-    if (!m_event) {
-      return trNOOP("Invalid move command!");
-    }
-    if (!m_isRedo) {
-      return trFormat("Move {} from {},{} to {},{}", Database::eventNameAndId(m_event), m_x, m_y, m_event->x(), m_event->y());
-    }
-    return trFormat("Move {} from {},{} to {},{}", Database::eventNameAndId(m_event), m_event->x(), m_event->y(), m_x, m_y);
-  }
-
-private:
-  Event* m_event = nullptr;
-  int m_x = -1;
-  int m_y = -1;
-};
-
-struct EventDeleteUndoCommand final : IUndoCommand {
-  explicit EventDeleteUndoCommand(Map* map, const Event* event)
-  : m_map(map)
-  , m_event(event->clone()) {};
-
-  [[nodiscard]] constexpr std::string_view type() const override { return "Event Delete"; }
-
-  bool undo() override {
-    if (!m_map) {
-      return false;
-    }
-
-    if (!m_isRedo) {
-      if (m_map->setEventAtId(m_event.id(), m_event)) {
-        MainWindow::instance()->mapEditor()->setSelectedEvent(m_map->event(m_event.id()));
-      }
-      return true;
-    }
-    m_map->deleteEvent(m_event.id());
-
-    return false;
-  }
-
-  std::string description() override { return trFormat("Create Event {} at {},{}", Database::eventNameAndId(&m_event), m_event.x(), m_event.y()); }
-
-private:
-  Map* m_map = nullptr;
-  Event m_event;
-};
+}
 
 void MapEditor::setMap(MapInfo* info) {
   if (m_mapInfo && m_mapInfo->mapLoaded()) {
@@ -284,6 +222,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
         const auto ev = map()->createNewEvent();
         ev->setX(tileCellX());
         ev->setY(tileCellY());
+        m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<EventChangeCommand>(trFormat("New {}", Database::eventNameAndId(ev)), m_mapInfo->id(), ev->id(), std::nullopt, ev->clone()));
         ev->editor()->open();
       }
     }
@@ -291,6 +230,11 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 
   if ((ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseDragging(ImGuiMouseButton_Left)) && m_parent->editMode() == EditMode::Map &&
       (ImGui::IsWindowFocused() && ImGui::IsWindowHovered()) && map()) {
+    // Everything a stroke changes, until the mouse comes back up, is one step in the map's history
+    if (!m_strokeBefore) {
+      m_strokeBefore = map()->data();
+      m_strokeText = m_parent->drawTool() == DrawTool::Eraser ? tr("Erase Tiles") : m_parent->tilesetPicker().isRegionMode() ? tr("Paint Regions") : tr("Paint Tiles");
+    }
     // TODO: Figure out proper API for this, I'm not entirely convinced this is the best approach
     // const auto& tool = MapToolsManager::instance().currentTool();
     // if (tool) {
@@ -372,14 +316,22 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
     }
   }
 
+  if (m_strokeBefore && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    if (map()) {
+      if (auto changes = TileChangeCommand::diff(*m_strokeBefore, map()->data()); !changes.empty()) {
+        m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<TileChangeCommand>(m_strokeText, m_mapInfo->id(), std::move(changes)));
+      }
+    }
+    m_strokeBefore.reset();
+  }
+
   if (((m_tileCursor.mode() == MapCursorMode::Keyboard && (ImGui::IsKeyReleased(ImGuiKey_LeftShift)) || ImGui::IsKeyReleased(ImGuiKey_RightShift)) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)) &&
       m_parent->editMode() == EditMode::Event) {
     /* If we have a selected actor, and it's no longer in its original location, push it onto the undo stack
      * as an operation
      */
     if (m_movingEvent != nullptr && (m_movingEvent->x() != m_movingEventX || m_movingEvent->y() != m_movingEventY)) {
-      // TODO: Actually implement undo
-      m_parent->addUndo(std::make_shared<EventMoveUndoCommand>(m_movingEvent, m_movingEventX, m_movingEventY));
+      m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<EventMoveCommand>(m_mapInfo->id(), m_movingEvent->id(), m_movingEventX, m_movingEventY, m_movingEvent->x(), m_movingEvent->y()));
     }
     m_movingEvent = nullptr;
   }
@@ -388,9 +340,9 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 void MapEditor::handleKeyboardShortcuts() {
   /* General */
   if (ImGui::IsKeyDown(ImGuiKey_Delete) || ImGui::IsKeyDown(ImGuiKey_Backspace)) {
-    // TODO: Undo command
     if (ImGui::IsWindowFocused() && selectedEvent()) {
-      m_parent->addUndo(std::make_shared<EventDeleteUndoCommand>(m_mapInfo->map(), m_selectedEvent));
+      m_parent->mapUndoStack(m_mapInfo->id())
+          .push(std::make_unique<EventChangeCommand>(trFormat("Delete {}", Database::eventNameAndId(selectedEvent())), m_mapInfo->id(), selectedEvent()->id(), selectedEvent()->clone(), std::nullopt));
       map()->deleteEvent(selectedEvent()->id());
       setSelectedEvent(nullptr);
     }
@@ -417,6 +369,8 @@ void MapEditor::handleKeyboardShortcuts() {
         auto v = pageJson.dump();
         l.set_data(OREMapEventFormat, v.data(), v.size());
 
+        m_parent->mapUndoStack(m_mapInfo->id())
+            .push(std::make_unique<EventChangeCommand>(trFormat("Cut {}", Database::eventNameAndId(selectedEvent())), m_mapInfo->id(), selectedEvent()->id(), selectedEvent()->clone(), std::nullopt));
         map()->deleteEvent(selectedEvent()->id());
         setSelectedEvent(nullptr);
       }
@@ -441,7 +395,10 @@ void MapEditor::handleKeyboardShortcuts() {
             pastedEvent.setX(tileCellX());
             pastedEvent.setY(tileCellY());
 
-            map()->createEventFromTemplate(pastedEvent);
+            // Pasting goes into a free slot, so it's the one event that changes
+            const Event* pasted = map()->createEventFromTemplate(pastedEvent);
+            m_parent->mapUndoStack(m_mapInfo->id())
+                .push(std::make_unique<EventChangeCommand>(trFormat("Paste {}", Database::eventNameAndId(pasted)), m_mapInfo->id(), pasted->id(), std::nullopt, pasted->clone()));
           }
         }
       }
@@ -690,8 +647,7 @@ void MapEditor::draw() {
 
   ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 240 + ImGui::GetMinimumPanelHeight()), {FLT_MAX, FLT_MAX});
   if (ImGui::Begin((tr("Map Editor") + "###mapeditor").c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-    ImGui::BeginChild("##mapcontent_child", {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() * 1.5f)}, 0,
-                      ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav);
+    ImGui::BeginChild("##mapcontent_child", ImGui::GetContentRegionAvail(), 0, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav);
     {
       if (ImGui::IsWindowHovered()) {
         // Keep mapScale to a quarter step
@@ -871,37 +827,20 @@ void MapEditor::draw() {
       }
     }
     ImGui::EndChild();
-    ImGui::BeginChild("##map_editor_bottom_panel", ImVec2{}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding,
-                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    {
-      {
-        ImGui::VBoxLayout mainLayout("##map_editor_bottom_panel_layout", ImGui::GetContentRegionAvail(), 0);
-        mainLayout.addStretch(0.5f);
-        {
-          ImGui::HBoxLayout innerLayout("##map_editor_bottom_panel_inner_layout", {-1, 0}, 0);
-          ImGui::AlignTextToFramePadding();
-          ImGui::TextUnformatted(trNOOP("Scale:"));
-          if (ImGui::SliderFloat("##map_scale", &m_mapScale, 0.25f, 4.f, "%.02f")) {
-            m_mapScale = roundToNearestQuarter(m_mapScale);
-          }
-          innerLayout.addStretch();
-          // TL-NOTE: The braces denote the tile ID x and y positions, they get replaced at runtime with those values
-          std::string fmt = trFormat("Tile {}, ({}, {})", m_tilemapView.tileId(m_tileCursor.tileX(), m_tileCursor.tileY(), 0), m_tileCursor.tileX(), m_tileCursor.tileY());
-          if (map()) {
-            if (const auto ev =
-                    std::ranges::find_if(map()->events(), [&](const std::optional<Event>& e) { return e && e->id() != 0 && m_tileCursor.tileX() == e->x() && m_tileCursor.tileY() == e->y(); });
-                ev != map()->events().end()) {
-              fmt += std::format(" {} ({:03})", (*ev)->name(), (*ev)->id());
-            }
-          }
-          ImGui::TextUnformatted(fmt.c_str());
-        }
-        mainLayout.addStretch(0.5f);
-      }
-    }
-    ImGui::EndChild();
   }
   ImGui::End();
+}
+
+std::string MapEditor::cursorInfo() const {
+  // TL-NOTE: The braces denote the tile ID x and y positions, they get replaced at runtime with those values
+  std::string info = trFormat("Tile {}, ({}, {})", m_tilemapView.tileId(m_tileCursor.tileX(), m_tileCursor.tileY(), 0), m_tileCursor.tileX(), m_tileCursor.tileY());
+  if (map()) {
+    if (const auto ev = std::ranges::find_if(map()->events(), [&](const std::optional<Event>& e) { return e && e->id() != 0 && m_tileCursor.tileX() == e->x() && m_tileCursor.tileY() == e->y(); });
+        ev != map()->events().end()) {
+      info += std::format(" {} ({:03})", (*ev)->name(), (*ev)->id());
+    }
+  }
+  return info;
 }
 
 double MapEditor::adjustX(double x) { return x + ((ImGui::GetCurrentWindow()->ContentRegionRect.Min.x / (tileSize() * m_mapScale))); }

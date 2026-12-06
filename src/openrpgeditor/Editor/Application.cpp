@@ -19,6 +19,7 @@
 #include "Editor/FirstBootWizard/UISettingsPage.hpp"
 #include "Editor/FirstBootWizard/WelcomePage.hpp"
 #include "Editor/ImGuiExt/DockLayout.hpp"
+#include "Editor/ImGuiExt/ToolBar.hpp"
 #include "Editor/Script/Bindings.hpp"
 #include "Utils/JavaMath.hpp"
 
@@ -421,6 +422,7 @@ ExitStatus Application::run() {
   // ImGui::GetCurrentContext()->TempBuffer.resize(8192 * 3 + 2);
   ImPlot::CreateContext();
   ImGui::DockLayout::registerSettingsHandler();
+  ImGui::ToolBarManager::registerSettingsHandler();
   ImGuiIO& io{ImGui::GetIO()};
 
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_ViewportsEnable | ImGuiConfigFlags_NavEnableGamepad;

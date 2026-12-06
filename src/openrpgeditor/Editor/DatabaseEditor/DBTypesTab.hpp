@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "imgui.h"
 
@@ -12,6 +13,7 @@ public:
   void draw() override;
 
   [[nodiscard]] std::string tabName() const override { return tr("Types"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return !!Database::instance()->system; }
 
@@ -38,6 +40,7 @@ private:
   };
 
   void setInitialBuffer(const std::vector<std::string>& list, std::string& buffer, int selected);
+  void drawChangeMaximumDialog();
   void drawTypeTable(std::string_view id, std::string_view listId, std::string_view label, const std::vector<std::string>& list, int& selected, EditType editType, std::string& buffer);
 
   System* m_system{};
@@ -53,7 +56,6 @@ private:
   std::string m_equipmentBuffer;
   int m_editMax{0};
   EditType m_maxEditType{EditType::Element};
-  bool m_confirmationRequested{false};
-  bool m_confirmationClosed{false};
-  bool m_changeMaxRequested{false};
+  DialogBox m_maximumDialog{"types_change_maximum", 30, 4};
+  bool m_maximumDialogOpen{false};
 };

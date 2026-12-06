@@ -1,5 +1,8 @@
 #pragma once
 
+#include "Editor/Undo/UndoRecord.hpp"
+
+#include <optional>
 #include <string>
 #include <Utils/Typename.hpp>
 #include <vector>
@@ -26,6 +29,12 @@ public:
   }
 
   [[nodiscard]] virtual std::string objectName(int index) const { return {}; }
+
+  /**
+   * The record being edited, for the database's undo history. Tabs that don't edit a record return nothing and aren't
+   * recorded.
+   */
+  [[nodiscard]] virtual std::optional<UndoRecord> undoRecord() const { return std::nullopt; }
   [[nodiscard]] virtual int getCount() const { return 0; }
 
   [[nodiscard]] virtual bool isReady() const = 0;

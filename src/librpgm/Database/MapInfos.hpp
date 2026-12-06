@@ -77,6 +77,11 @@ public:
   
   MapInfo* createMap(int id, const int width, const int height, const int parent);
   bool deleteMap(int id);
+  /**
+   * Puts @p info, with its map if it has one loaded, back where its id says, for undoing deleting a map or redoing
+   * creating one.
+   */
+  void restoreMap(const MapInfo& info);
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;

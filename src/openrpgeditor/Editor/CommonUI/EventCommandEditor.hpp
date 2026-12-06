@@ -8,6 +8,7 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <vector>
 
 struct IEventCommand;
 struct MainWindow;
@@ -28,6 +29,15 @@ struct EventCommandEditor {
   EventCommandEditor()
   : m_commandDialog(nullptr) {}
   void blockSelect(int n, bool isDelete);
+
+  // A line from a block's collapse button to the command that ends the block
+  struct BlockGuide {
+    float x;
+    float top;
+    int end;
+  };
+  [[nodiscard]] int blockEnd(int n) const;
+  void drawBlockGuides(std::vector<BlockGuide>& guides, int n, bool hasButton) const;
   void handleClipboardInteraction();
   static void setupTableHeader();
   static void setupTableColors();

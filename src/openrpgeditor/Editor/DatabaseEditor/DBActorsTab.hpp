@@ -11,8 +11,11 @@
 #include "Database/Actors.hpp"
 
 #include "Editor/CommonUI/CharacterPicker.hpp"
+#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include <optional>
+#include <orei18n.hpp>
 
 class DBActorsTab final : public IDBCoreEditorTab<DBActorsTab> {
 public:
@@ -22,6 +25,7 @@ public:
   int getCount() const override { return m_actors->count(); }
 
   [[nodiscard]] std::string tabName() const override { return tr("Actors"); }
+  [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;
 
   bool isReady() const override { return Database::instance()->actors && Database::instance()->system && Database::instance()->classes; }
   void initialize() override {
@@ -30,20 +34,23 @@ public:
     }
     m_actors = &Database::instance()->actors.value();
 
-    m_selectedActor = m_actors->actor(1);
-    if (m_selectedActor) {
-      m_traitsEditor.setTraits(&m_selectedActor->traits());
-    }
+    selectActor(m_actors->actor(1));
   }
 
   bool isInitialized() const override { return m_actors; }
 
 private:
+  void selectActor(Actor* actor);
+  void drawGeneralSettings();
+  void drawImages();
+  void drawInitialEquipment();
+  void drawEquipmentDialog();
+  void drawPickers();
+
   Actors* m_actors = nullptr;
   Actor* m_selectedActor{};
-  int m_editMaxActors{};
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
+  RecordListBox m_actorList{trNOOP("Actors"), "##orpg_actors_list"};
+  DialogBox m_equipDialog{"actor_equipment_dialog", 40, 4};
   bool m_showEquipEdit = false;
   int m_selectedEquip = 0;
   int m_chosenDataId = 0;

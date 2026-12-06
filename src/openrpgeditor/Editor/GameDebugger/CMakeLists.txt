@@ -11,26 +11,17 @@ add_custom_command(
         DEPENDS ${ORE_INSPECTOR_SCRIPT} ${CMAKE_CURRENT_SOURCE_DIR}/EmbedScript.cmake
         COMMENT "Embedding ore_inspector.js")
 
-add_library(
-        oregamedebugger STATIC
-        WebSocketClient.cpp
-        WebSocketClient.hpp
-        GameInspector.cpp
-        GameInspector.hpp
-        DebuggerApp.cpp
-        DebuggerApp.hpp
-        ${ORE_INSPECTOR_HEADER}
+# Part of orecore: the debugger's UI is built from the editor's layouts, group boxes and dock layout
+target_sources(
+        orecore PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/WebSocketClient.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/WebSocketClient.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/GameInspector.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/GameInspector.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/DebuggerApp.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/DebuggerApp.hpp
 )
-target_include_directories(
-        oregamedebugger
-        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-        PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated
-        ${CMAKE_CURRENT_SOURCE_DIR}/../.. # IconsFontAwesome6.h
-)
-target_compile_features(oregamedebugger PUBLIC cxx_std_23)
-target_link_libraries(
-        oregamedebugger
-        PUBLIC imgui
-        nlohmann_json::nlohmann_json
-        PRIVATE libcurl
-)
+# The generated header belongs to a target in this directory, orecore waits for it
+add_custom_target(oregamedebugger_script DEPENDS ${ORE_INSPECTOR_HEADER})
+add_dependencies(orecore oregamedebugger_script)
+target_include_directories(orecore PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)

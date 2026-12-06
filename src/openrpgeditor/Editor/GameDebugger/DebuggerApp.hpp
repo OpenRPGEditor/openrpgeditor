@@ -4,6 +4,7 @@
 // a running RPG Maker MV/MZ test play. Runs standalone (debugger/main.cpp) or
 // hosted in Open RPG Editor as a window of its own (Options::hosted).
 
+#include "Editor/ImGuiExt/DockLayout.hpp"
 #include "GameInspector.hpp"
 
 #include <imgui.h>
@@ -133,7 +134,7 @@ private:
   void drawEventLog();
   void selectRequestedTabs();
   static float uiScale();
-  void buildDefaultLayout(ImGuiID dockspace, ImVec2 size);
+  void setupDockLayout();
   bool beginPanel(const char* title, const char* id);
   static std::string panelId(const std::string& id);
   void drawMapToolbar(float fitTile);
@@ -178,7 +179,7 @@ private:
   bool m_consoleAutoScroll = true;
   std::size_t m_consoleLinesSeen = 0;
   float m_consoleLastMaxY = 0;
-  bool m_layoutBuilt = false;
+  ImGui::DockLayout m_dockLayout{"ore_game_debugger_dockspace", 1};
   int m_frame = 0;
   double m_lastAttachAttempt = -10;
   bool m_bringToFront = false;

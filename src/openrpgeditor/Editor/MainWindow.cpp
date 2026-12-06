@@ -9,6 +9,9 @@
 #include "Editor/JSONInspector.hpp"
 #include "Editor/LCF_Importer/LCF_Importer.hpp"
 #include "Editor/LibLCF.hpp"
+#if ORE_GAME_DEBUGGER
+#include "Editor/GameDebugger/DebuggerApp.hpp"
+#endif
 #include "Editor/Log.hpp"
 #include "Editor/Managers/MapToolsManager.hpp"
 #include "Editor/Managers/NotificationCenter.hpp"
@@ -427,6 +430,27 @@ void MainWindow::setupToolBars() {
   addTool(ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
   addTool(ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
   addTool(ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
+
+  auto& game = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "game", trNOOP("Game"));
+  game.addAction({.text = ICON_FA_PLAY,
+                  .toolTipTitle = trNOOP("Play Test"),
+                  .toolTip = trNOOP("Runs the game to test it."),
+                  .triggered = [this] { startPlayTest(); },
+                  .enabled = [this] { return canPlayTest(); }});
+#if ORE_GAME_DEBUGGER
+  game.addAction({.text = ICON_FA_BUG,
+                  .toolTipTitle = trNOOP("Game Debugger"),
+                  .toolTip = trNOOP("Shows and edits the running play-test: switches, variables, the map, the game state and its console."),
+                  .triggered =
+                      [this] {
+                        if (m_gameDebugger && m_gameDebuggerOpen) {
+                          m_gameDebuggerOpen = false;
+                        } else {
+                          openGameDebugger(m_playTestPort);
+                        }
+                      },
+                  .checked = [this] { return m_gameDebugger && m_gameDebuggerOpen; }});
+#endif
 }
 
 void MainWindow::clearToolbarButtons() {
@@ -1061,8 +1085,7 @@ void MainWindow::drawMenu() {
       ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(trNOOP("Game"))) {
-      if (ImGui::MenuItem(trNOOP("Play Test"), "Ctrl+R", false,
-                          NWJSVersionManager::instance().nwjsForCurrentPlatformAvailable() && DatabaseEditor::instance() && DatabaseEditor::instance()->isReady() && !m_playTestProcess)) {
+      if (ImGui::MenuItem(trNOOP("Play Test"), "Ctrl+R", false, canPlayTest())) {
         startPlayTest();
       }
 #if ORE_GAME_DEBUGGER
@@ -1357,6 +1380,10 @@ void MainWindow::RegisterBindings() {
   assert(r >= 0);
   r = engine->RegisterGlobalFunction("void addToolbarButton(const string& in, ToolbarCategory category, ToolBarButtonClicked @const cb)", asFUNCTION(AddToolbarButton), asCALL_GENERIC);
   assert(r >= 0);
+}
+
+bool MainWindow::canPlayTest() const {
+  return NWJSVersionManager::instance().nwjsForCurrentPlatformAvailable() && DatabaseEditor::instance() && DatabaseEditor::instance()->isReady() && !m_playTestProcess;
 }
 
 void MainWindow::startPlayTest() {

@@ -1,5 +1,8 @@
 #include "DebuggerApp.hpp"
 
+#include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/ImGuiExt/Layouts.hpp"
+
 #include <IconsFontAwesome6.h>
 #include "OreInspectorScript.hpp"
 
@@ -108,6 +111,7 @@ DebuggerApp::DebuggerApp(Options options, Fonts fonts)
     m_selectedEvent = *m_options.selectEventId;
   }
   m_mapTile = std::max(0.f, m_options.mapZoom) * 48.f;
+  setupDockLayout();
   m_mapFollowPlayer = m_options.followPlayer && m_mapTile > 0.f;
 
   m_inspector.setReadyHandler([this] { onReady(); });
@@ -483,12 +487,9 @@ bool DebuggerApp::beginPanel(const char* title, const char* id) {
 }
 
 bool DebuggerApp::draw(bool* open) {
-  ImGuiID dockspace = 0;
   if (m_options.hosted) {
     // A window of its own: NoAutoMerge keeps it in a separate OS window even
     // when it is moved over the editor, and only debugger panels dock into it.
-    m_panelClass.ClassId = ImHashStr("ORE Game Debugger");
-    m_panelClass.DockingAllowUnclassed = false;
     ImGuiWindowClass host;
     host.ViewportFlagsOverrideSet = ImGuiViewportFlags_NoAutoMerge;
     ImGui::SetNextWindowClass(&host);
@@ -503,16 +504,7 @@ bool DebuggerApp::draw(bool* open) {
                                       ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse);
     if (visible) {
       drawToolbar();
-      dockspace = ImGui::GetID("dockspace");
-      if (!m_layoutBuilt) {
-        m_layoutBuilt = true;
-        // Keep a layout restored from the .ini; build the default otherwise.
-        const ImGuiDockNode* node = ImGui::DockBuilderGetNode(dockspace);
-        if (!node || !node->IsSplitNode()) {
-          buildDefaultLayout(dockspace, ImGui::GetContentRegionAvail());
-        }
-      }
-      ImGui::DockSpace(dockspace, ImVec2(0, 0), ImGuiDockNodeFlags_None, &m_panelClass);
+      m_dockLayout.dockSpace({}, ImGuiDockNodeFlags_None, &m_panelClass);
     }
     ImGui::End();
     if (!visible || (open && !*open)) {
@@ -520,11 +512,17 @@ bool DebuggerApp::draw(bool* open) {
     }
   } else {
     drawToolbar();
-    dockspace = ImGui::DockSpaceOverViewport(ImGui::GetID("ORE Debugger Dockspace"), ImGui::GetMainViewport());
-    if (!m_layoutBuilt) {
-      m_layoutBuilt = true;
-      buildDefaultLayout(dockspace, ImGui::GetMainViewport()->WorkSize);
-    }
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    ImGui::SetNextWindowViewport(viewport->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {});
+    ImGui::Begin("##ore_game_debugger_host", nullptr,
+                 ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus |
+                     ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
+    m_dockLayout.dockSpace();
+    ImGui::End();
   }
 
   ++m_frame;
@@ -542,27 +540,20 @@ bool DebuggerApp::draw(bool* open) {
   return open ? *open : true;
 }
 
-void DebuggerApp::buildDefaultLayout(const ImGuiID dockspace, const ImVec2 size) {
-  ImGui::DockBuilderRemoveNode(dockspace);
-  ImGui::DockBuilderAddNode(dockspace, ImGuiDockNodeFlags_DockSpace);
-  ImGui::DockBuilderSetNodeSize(dockspace, size);
+void DebuggerApp::setupDockLayout() {
+  // Panels only dock inside the debugger window
+  m_panelClass.ClassId = ImHashStr("ORE Game Debugger");
+  m_panelClass.DockingAllowUnclassed = false;
 
-  ImGuiID main = dockspace;
-  const ImGuiID bottom = ImGui::DockBuilderSplitNode(main, ImGuiDir_Down, 0.27f, nullptr, &main);
-  const ImGuiID left = ImGui::DockBuilderSplitNode(main, ImGuiDir_Left, 0.30f, nullptr, &main);
-  const ImGuiID right = ImGui::DockBuilderSplitNode(main, ImGuiDir_Right, 0.30f, nullptr, &main);
-  ImGuiID leftBottom = left;
-  const ImGuiID leftTop = ImGui::DockBuilderSplitNode(left, ImGuiDir_Up, 0.42f, nullptr, &leftBottom);
-
-  ImGui::DockBuilderDockWindow(panelId("overview").c_str(), leftTop);
-  ImGui::DockBuilderDockWindow(panelId("state").c_str(), leftBottom);
-  ImGui::DockBuilderDockWindow(panelId("map").c_str(), main);
-  ImGui::DockBuilderDockWindow(panelId("switches").c_str(), right);
-  ImGui::DockBuilderDockWindow(panelId("variables").c_str(), right);
-  ImGui::DockBuilderDockWindow(panelId("console").c_str(), bottom);
-  ImGui::DockBuilderDockWindow(panelId("eventlog").c_str(), bottom);
-  ImGui::DockBuilderFinish(dockspace);
-
+  // The console and event log along the bottom, the overview and game state on the left, switches and variables on
+  // the right and the map in the middle
+  m_dockLayout.addDockWidget(ImGui::DockArea::Bottom, panelId("console").c_str(), .27f);
+  m_dockLayout.tabifyDockWidget(panelId("console").c_str(), panelId("eventlog").c_str());
+  m_dockLayout.addDockWidget(ImGui::DockArea::Left, panelId("overview").c_str(), .30f);
+  m_dockLayout.splitDockWidget(panelId("overview").c_str(), panelId("state").c_str(), ImGuiDir_Down, .58f);
+  m_dockLayout.addDockWidget(ImGui::DockArea::Right, panelId("switches").c_str(), .30f);
+  m_dockLayout.tabifyDockWidget(panelId("switches").c_str(), panelId("variables").c_str());
+  m_dockLayout.addDockWidget(ImGui::DockArea::Center, panelId("map").c_str());
 }
 
 void DebuggerApp::drawToolbar() {
@@ -651,8 +642,8 @@ void DebuggerApp::drawOverview() {
   }
 
   if (m_state.contains("party") && m_state["party"].is_array() && !m_state["party"].empty()) {
-    ImGui::SeparatorText("Party");
-    if (ImGui::BeginTable("party", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
+    GroupBox partyGroup("Party", "##overview_party", {-FLT_MIN, 0});
+    if (partyGroup.begin() && ImGui::BeginTable("party", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
       ImGui::TableSetupColumn("Name");
       ImGui::TableSetupColumn("Lv", ImGuiTableColumnFlags_WidthFixed);
       ImGui::TableSetupColumn("HP");
@@ -671,6 +662,7 @@ void DebuggerApp::drawOverview() {
       }
       ImGui::EndTable();
     }
+    partyGroup.end();
   }
   ImGui::End();
 }
@@ -782,19 +774,22 @@ void DebuggerApp::drawStateTree() {
     ImGui::End();
     return;
   }
-  ImGui::BeginDisabled(!m_inspector.isReady() || m_dumpPending);
-  if (ImGui::Button(ICON_FA_ROTATE " Refresh")) {
-    requestDump();
+  {
+    ImGui::HBoxLayout layout("##state_header", {-FLT_MIN, 0});
+    layout.addWidget();
+    ImGui::BeginDisabled(!m_inspector.isReady() || m_dumpPending);
+    if (ImGui::Button(ICON_FA_ROTATE " Refresh")) {
+      requestDump();
+    }
+    ImGui::EndDisabled();
+    layout.addWidget();
+    ImGui::Checkbox("Auto", &m_autoDump);
+    layout.addWidget();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4);
+    ImGui::DragFloat("##interval", &m_autoDumpInterval, 0.1f, 0.5f, 60.f, "%.1fs");
+    ImGui::SetNextItemWidth(layout.addWidget(1.f));
+    ImGui::InputTextWithHint("##filter", ICON_FA_MAGNIFYING_GLASS " Filter top-level names", &m_treeFilter);
   }
-  ImGui::EndDisabled();
-  ImGui::SameLine();
-  ImGui::Checkbox("Auto", &m_autoDump);
-  ImGui::SameLine();
-  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4);
-  ImGui::DragFloat("##interval", &m_autoDumpInterval, 0.1f, 0.5f, 60.f, "%.1fs");
-  ImGui::SameLine();
-  ImGui::SetNextItemWidth(-FLT_MIN);
-  ImGui::InputTextWithHint("##filter", ICON_FA_MAGNIFYING_GLASS " Filter top-level names", &m_treeFilter);
 
   if (m_dump.is_object()) {
     const auto& meta = m_dump["meta"];
@@ -999,13 +994,18 @@ void DebuggerApp::drawMap() {
     return;
   }
 
-  ImGui::Text(ICON_FA_MAP_LOCATION_DOT " %03d %s", m_map.mapId, m_map.name.c_str());
-  if (!m_map.displayName.empty()) {
-    ImGui::SameLine();
-    ImGui::TextColored(kColorMuted, "\"%s\"", m_map.displayName.c_str());
+  {
+    ImGui::HBoxLayout layout("##map_header", {-FLT_MIN, 0});
+    layout.addWidget();
+    ImGui::Text(ICON_FA_MAP_LOCATION_DOT " %03d %s", m_map.mapId, m_map.name.c_str());
+    if (!m_map.displayName.empty()) {
+      layout.addWidget();
+      ImGui::TextColored(kColorMuted, "\"%s\"", m_map.displayName.c_str());
+    }
+    layout.addWidget();
+    ImGui::TextColored(kColorMuted, "%dx%d, %zu events", m_map.width, m_map.height, m_map.events.size());
+    layout.addStretch();
   }
-  ImGui::SameLine();
-  ImGui::TextColored(kColorMuted, "%dx%d, %zu events", m_map.width, m_map.height, m_map.events.size());
 
   const float selectionHeight = m_selectedEvent > 0 ? ImGui::GetContentRegionAvail().y * 0.38f : 0.f;
   const float dpi = uiScale();
@@ -1216,64 +1216,80 @@ void DebuggerApp::drawMapToolbar(const float fitTile) {
   const float dpi = uiScale();
   const float current = m_mapTile > 0.f ? m_mapTile : fitTile / dpi;
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6 * dpi, 2 * dpi));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2 * dpi, ImGui::GetStyle().ItemSpacing.y));
+  ImGui::HBoxLayout layout("##map_toolbar", {-FLT_MIN, 0});
+  layout.addWidget();
   if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_MINUS)) {
     setMapZoom(current / 1.25f, fitTile, std::nullopt);
   }
   ImGui::SetItemTooltip("Zoom out (Ctrl+wheel, Ctrl+-)");
-  ImGui::SameLine(0, 2 * dpi);
+  layout.addWidget();
   float percent = current / 48.f * 100.f;
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9);
   if (ImGui::SliderFloat("##zoom", &percent, 8.f, 800.f, "%.0f%%", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp)) {
     setMapZoom(percent / 100.f * 48.f, fitTile, std::nullopt);
   }
-  ImGui::SameLine(0, 2 * dpi);
+  layout.addWidget();
   if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_PLUS)) {
     setMapZoom(current * 1.25f, fitTile, std::nullopt);
   }
   ImGui::SetItemTooltip("Zoom in (Ctrl+wheel, Ctrl+=)");
-  ImGui::SameLine();
+  ImGui::PopStyleVar();
+  layout.addSpacing(ImGui::GetStyle().ItemSpacing.x);
+  layout.addWidget();
   if (ImGui::Selectable("Fit", m_mapTile == 0.f, ImGuiSelectableFlags_None, ImGui::CalcTextSize("Fit") + ImVec2(8 * dpi, 0))) {
     m_mapTile = 0.f;
     m_mapFollowPlayer = false;
   }
   ImGui::SetItemTooltip("Fit the whole map (Ctrl+0)");
-  ImGui::SameLine();
+  layout.addWidget();
   if (ImGui::Selectable("100%", m_mapTile == 48.f, ImGuiSelectableFlags_None, ImGui::CalcTextSize("100%") + ImVec2(8 * dpi, 0))) {
     setMapZoom(48.f, fitTile, std::nullopt);
   }
-  ImGui::SameLine();
+  layout.addWidget();
   ImGui::BeginDisabled(m_mapTile == 0.f);
   ImGui::Checkbox(ICON_FA_CROSSHAIRS " Follow player", &m_mapFollowPlayer);
   ImGui::EndDisabled();
+  layout.addStretch();
   ImGui::PopStyleVar();
 }
 
 void DebuggerApp::drawSelection() {
   const auto it = std::find_if(m_map.events.begin(), m_map.events.end(), [this](const MapEvent& e) { return e.id == m_selectedEvent; });
-  ImGui::SeparatorText(it != m_map.events.end() ? std::format("Event {}: {}", m_selectedEvent, it->name).c_str() : std::format("Event {}", m_selectedEvent).c_str());
-  ImGui::SameLine();
-  if (ImGui::SmallButton(ICON_FA_XMARK)) {
-    m_selectedEvent = 0;
-    m_selection = nullptr;
-    return;
-  }
-  if (!m_selection.is_object()) {
-    ImGui::TextColored(kColorMuted, "Loading...");
-    return;
-  }
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * uiScale(), 0));
-  if (ImGui::BeginTable("selection", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
-    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.5f);
-    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.5f);
-    const std::string base = std::format("$gameMap._events[{}]", m_selectedEvent);
-    for (const auto& [key, value] : m_selection.items()) {
-      if (key != "__class") {
-        drawJsonNode(key, value, childPath(base, key), true);
+  GroupBox selectionGroup(it != m_map.events.end() ? std::format("Event {}: {}", m_selectedEvent, it->name) : std::format("Event {}", m_selectedEvent), "##map_selection", {-FLT_MIN, -FLT_MIN});
+  if (selectionGroup.begin()) {
+    bool closed = false;
+    {
+      ImGui::HBoxLayout layout("##map_selection_header", {-FLT_MIN, 0});
+      layout.addWidget();
+      if (!m_selection.is_object()) {
+        ImGui::TextColored(kColorMuted, "Loading...");
       }
+      layout.addStretch();
+      layout.addWidget();
+      closed = ImGui::SmallButton(ICON_FA_XMARK);
+      ImGui::SetItemTooltip("Deselect the event");
     }
-    ImGui::EndTable();
+    if (closed) {
+      m_selectedEvent = 0;
+      m_selection = nullptr;
+    } else if (m_selection.is_object()) {
+      ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * uiScale(), 0));
+      if (ImGui::BeginTable("selection", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.5f);
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.5f);
+        const std::string base = std::format("$gameMap._events[{}]", m_selectedEvent);
+        for (const auto& [key, value] : m_selection.items()) {
+          if (key != "__class") {
+            drawJsonNode(key, value, childPath(base, key), true);
+          }
+        }
+        ImGui::EndTable();
+      }
+      ImGui::PopStyleVar();
+    }
   }
-  ImGui::PopStyleVar();
+  selectionGroup.end();
 }
 
 void DebuggerApp::drawConsole() {
@@ -1281,13 +1297,18 @@ void DebuggerApp::drawConsole() {
     ImGui::End();
     return;
   }
-  if (ImGui::SmallButton(ICON_FA_TRASH " Clear")) {
-    m_console.clear();
+  {
+    ImGui::HBoxLayout layout("##console_header", {-FLT_MIN, 0});
+    layout.addWidget();
+    if (ImGui::SmallButton(ICON_FA_TRASH " Clear")) {
+      m_console.clear();
+    }
+    layout.addWidget();
+    ImGui::Checkbox("Auto-scroll", &m_consoleAutoScroll);
+    layout.addWidget();
+    ImGui::TextColored(kColorMuted, "%zu lines", m_console.size());
+    layout.addStretch();
   }
-  ImGui::SameLine();
-  ImGui::Checkbox("Auto-scroll", &m_consoleAutoScroll);
-  ImGui::SameLine();
-  ImGui::TextColored(kColorMuted, "%zu lines", m_console.size());
   ImGui::BeginChild("lines", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
   ImGui::PushFont(m_fonts.mono, 0.f);
   ImGuiListClipper clipper;

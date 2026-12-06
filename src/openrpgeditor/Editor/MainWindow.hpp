@@ -18,9 +18,6 @@
 #include "Process.hpp"
 #include "SettingsDialog.hpp"
 #include "Undo/UndoStack.hpp"
-#if ORE_GAME_DEBUGGER
-#include "Editor/GameDebugger/DebuggerApp.hpp"
-#endif
 
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/TilesetTilePicker.hpp"
@@ -38,6 +35,7 @@
 #include <utility>
 
 class CreateNewProjectDialog;
+class DebuggerApp;
 class LibLCF;
 enum class EditMode {
   Map,
@@ -268,6 +266,7 @@ private:
 
   std::optional<Process> m_playTestProcess;
   void startPlayTest();
+  [[nodiscard]] bool canPlayTest() const;
 
 #if ORE_GAME_DEBUGGER
   // Play-test game debugger, a window of its own; opened with each play-test

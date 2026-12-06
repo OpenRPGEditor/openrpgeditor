@@ -90,19 +90,6 @@ void DBSkillsTab::selectSkill(Skill* skill) {
 }
 
 void DBSkillsTab::drawGeneralSettings() {
-  if (!m_iconButtonTexture) {
-    m_iconButtonTexture.emplace();
-    m_iconButtonTexture->setSize(56, 56);
-  }
-  if (!m_iconButtonTexture->hasCompositeTextures()) {
-    if (!m_itemSheet) {
-      m_itemSheet.emplace("IconSheet");
-    }
-    const auto& [uv0, uv1] = m_itemSheet->rectForId(m_selectedSkill->iconIndex());
-    const Point offset{static_cast<int>(uv0.x() * m_itemSheet->texture().width()), static_cast<int>(uv0.y() * m_itemSheet->texture().height())};
-    m_iconButtonTexture->setTexturesToComposite({{m_itemSheet->texture(), {m_itemSheet->iconWidth(), m_itemSheet->iconHeight()}, offset}});
-  }
-
   GroupBox group(trNOOP("General Settings"), "##orpg_skills_general_settings", {-FLT_MIN, 0});
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_skills_general_settings_form");
@@ -111,10 +98,7 @@ void DBSkillsTab::drawGeneralSettings() {
       m_selectedSkill->setName(name);
     }
     form.addRow(trNOOP("Icon"));
-    ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_items_image"), m_iconButtonTexture->get(), ImVec2(m_iconButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
-                         ImGuiButtonFlags_PressedOnDoubleClick);
-    ImGui::SameLine();
-    ImGui::Text("%d", m_selectedSkill->iconIndex());
+    DBWidgets::IconField("##orpg_database_items_image", m_iconButtonTexture, m_itemSheet, m_selectedSkill->iconIndex(), 56);
     form.addRow(trNOOP("Description"));
     if (std::string description = m_selectedSkill->description(); ImGui::InputTextMultiline(std::format("##orpg_database_skills_description_{}", m_selectedSkill->id()).c_str(), &description,
                                                                                             {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {

@@ -1,10 +1,13 @@
 #pragma once
 #include "Database/Armors.hpp"
 #include "DBCommonEventsTab.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
 #include "Editor/Graphics/IconSheet.hpp"
+
+#include <orei18n.hpp>
 
 struct DBArmorsTab final : public IDBCoreEditorTab<DBArmorsTab> {
   void draw() override;
@@ -22,24 +25,19 @@ struct DBArmorsTab final : public IDBCoreEditorTab<DBArmorsTab> {
     }
 
     m_armors = &Database::instance()->armors.value();
-    m_selectedArmor = m_armors->armor(1);
-    if (m_selectedArmor) {
-      m_traitsEditor.setTraits(&m_selectedArmor->traits());
-    }
+    selectArmor(m_armors->armor(1));
   }
 
   bool isInitialized() const override { return m_armors != nullptr; }
 
 private:
-  Armors* m_armors = nullptr;
+  void selectArmor(Armor* armor);
+  void drawGeneralSettings();
+
+  Armors* m_armors{};
   Armor* m_selectedArmor{};
-  int m_editMaxArmors{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
-  IconSheet* m_currentSheet = nullptr;
+  RecordListBox m_armorList{trNOOP("Armors"), "##orpg_armors_list"};
   std::optional<CheckeredCompositeTexture> m_itemButtonTexture;
   std::optional<IconSheet> m_itemSheet;
-  std::optional<IconSheet> m_itemPicker;
   TraitsEditor m_traitsEditor;
 };

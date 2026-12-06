@@ -5,6 +5,8 @@
 #include "Database/Globals.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
+#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
+#include "Editor/Graphics/IconSheet.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
 
@@ -14,6 +16,7 @@
 #include <orei18n.hpp>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 #include <format>
@@ -154,6 +157,71 @@ void InvocationGroup(Usable& usable, std::optional<AnimationPicker>& animationPi
       animationPicker = AnimationPicker(Database::instance()->animations->animations(), animationId);
       animationPicker->setOpen(true);
     }
+  }
+  group.end();
+}
+
+/**
+ * A record's icon and its index, for the Icon row of a form. @p texture is composited from the icon sheet when it's
+ * empty, so reset it when the icon or the record changes.
+ */
+inline void IconField(const char* id, std::optional<CheckeredCompositeTexture>& texture, std::optional<IconSheet>& sheet, const int iconIndex, const int size) {
+  if (!sheet) {
+    sheet.emplace("IconSheet");
+  }
+  if (!texture) {
+    texture.emplace();
+    texture->setSize(size, size);
+  }
+  if (!texture->hasCompositeTextures()) {
+    const auto& [uv0, uv1] = sheet->rectForId(iconIndex);
+    const Point offset{static_cast<int>(uv0.x() * sheet->texture().width()), static_cast<int>(uv0.y() * sheet->texture().height())};
+    texture->setTexturesToComposite({{sheet->texture(), {sheet->iconWidth(), sheet->iconHeight()}, offset}});
+  }
+  ImGui::ImageButtonEx(ImGui::GetID(id), texture->get(), ImVec2(texture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
+  ImGui::SameLine();
+  ImGui::Text("%d", iconIndex);
+}
+
+/**
+ * The Parameter Changes group of weapons and armors, in two columns in the order the MV editor shows them.
+ */
+template <typename Equipment>
+void ParameterChangesGroup(Equipment& equipment) {
+  struct Parameter {
+    const char* name;
+    int index;
+    int limit;
+  };
+  // The indices are those of params: Max HP, Max MP, Attack, Defense, M.Attack, M.Defense, Agility, Luck
+  const std::array<Parameter, 8> parameters{{
+      {trNOOP("Attack"), 2, 999},
+      {trNOOP("Defense"), 3, 999},
+      {trNOOP("M.Attack"), 4, 999},
+      {trNOOP("M.Defense"), 5, 999},
+      {trNOOP("Agility"), 6, 999},
+      {trNOOP("Luck"), 7, 999},
+      {trNOOP("Max HP"), 0, 9999},
+      {trNOOP("Max MP"), 1, 9999},
+  }};
+
+  GroupBox group(trNOOP("Parameter Changes"), "##db_parameter_changes_group", {-FLT_MIN, 0});
+  if (group.begin() && ImGui::BeginTable("##db_parameter_changes", 4, ImGuiTableFlags_SizingStretchProp)) {
+    ImGui::TableSetupColumn("##label1", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("##value1", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("##label2", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("##value2", ImGuiTableColumnFlags_WidthStretch);
+    for (const auto& [name, index, limit] : parameters) {
+      ImGui::TableNextColumn();
+      ImGui::AlignTextToFramePadding();
+      ImGui::TextUnformatted(name);
+      ImGui::TableNextColumn();
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (int value = equipment.param(index); ImGui::SpinInt(std::format("##db_parameter_{}", index).c_str(), &value)) {
+        equipment.setParam(index, std::clamp(value, -limit, limit));
+      }
+    }
+    ImGui::EndTable();
   }
   group.end();
 }

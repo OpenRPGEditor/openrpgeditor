@@ -36,7 +36,11 @@ bool DialogBox::begin(const std::string_view title, bool& open) {
 }
 
 ImGui::HBoxLayout& DialogBox::beginButtonBox() {
-  m_layout->addStretch();
+  // Keeps the buttons at the bottom, unless a widget already stretches to fill the dialog and shouldn't have to share
+  // the space with it
+  if (!m_layout->hasStretch()) {
+    m_layout->addStretch();
+  }
   ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
   return m_buttonLayout.emplace("##dialog_box_buttons_layout", ImVec2{-1, 0}, 0.f);
 }

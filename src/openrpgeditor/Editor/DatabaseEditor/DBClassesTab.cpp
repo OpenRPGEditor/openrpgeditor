@@ -13,12 +13,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <orei18n.hpp>
-
-constexpr ImVec2 ParameterGraphSize{92, 92};
 
 void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) const {
   if (!m_selectedClass) {
@@ -141,7 +140,7 @@ void DBClassesTab::draw() {
     ImGui::EndChild();
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_classes_editor_classes_class_properties") && m_selectedClass) {
-      if (ImGui::BeginChild("##orpg_classes_class_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar)) {
+      if (ImGui::BeginChild("##orpg_classes_class_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         drawParameterCurves();
         drawSkillsToLearn();
@@ -212,12 +211,17 @@ void DBClassesTab::drawParameterCurves() {
 
   GroupBox group(trNOOP("Parameter Curves"), "##orpg_classes_class_parameter_curves", {-FLT_MIN, 0});
   if (group.begin()) {
-    // Two rows of four, like the MV editor
+    // Two rows of four like the MV editor, sharing the group's width. When the group is too narrow for four to be
+    // readable they go two to a row instead.
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float available = ImGui::GetContentRegionAvail().x;
+    const int columns = (available - spacing * 3) / 4 >= ImGui::GetDPIScaledValue(64.f) ? 4 : 2;
+    const float side = std::clamp(std::floor((available - spacing * static_cast<float>(columns - 1)) / static_cast<float>(columns)), 1.f, ImGui::GetDPIScaledValue(160.f));
     for (int i = 0; const auto& [name, color, maximum] : curves) {
-      if (i % 4 != 0) {
+      if (i % columns != 0) {
         ImGui::SameLine();
       }
-      if (ImPlot::BeginPlot(name, ImGui::GetDPIScaledSize(ParameterGraphSize), ImPlotFlags_NoLegend | ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect | ImPlotFlags_NoMouseText)) {
+      if (ImPlot::BeginPlot(name, {side, side}, ImPlotFlags_NoLegend | ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect | ImPlotFlags_NoMouseText)) {
         ImPlotSpec spec;
         spec.MarkerFillColor = color;
         ImPlot::SetupAxis(ImAxis_X1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);

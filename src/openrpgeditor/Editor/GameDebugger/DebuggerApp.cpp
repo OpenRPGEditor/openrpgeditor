@@ -772,7 +772,7 @@ void DebuggerApp::drawStateTree() {
     return;
   }
   {
-    ImGui::HBoxLayout layout("##state_header", {-FLT_MIN, 0});
+    ImGui::HBoxLayout layout("##state_header", {ImGui::GetContentRegionAvail().x, 0});
     layout.addWidget();
     ImGui::BeginDisabled(!m_inspector.isReady() || m_dumpPending);
     if (ImGui::Button(ICON_FA_ROTATE " Refresh")) {
@@ -992,7 +992,7 @@ void DebuggerApp::drawMap() {
   }
 
   {
-    ImGui::HBoxLayout layout("##map_header", {-FLT_MIN, 0});
+    ImGui::HBoxLayout layout("##map_header", {ImGui::GetContentRegionAvail().x, 0});
     layout.addWidget();
     ImGui::Text(ICON_FA_MAP_LOCATION_DOT " %03d %s", m_map.mapId, m_map.name.c_str());
     if (!m_map.displayName.empty()) {
@@ -1214,7 +1214,7 @@ void DebuggerApp::drawMapToolbar(const float fitTile) {
   const float current = m_mapTile > 0.f ? m_mapTile : fitTile / dpi;
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6 * dpi, 2 * dpi));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2 * dpi, ImGui::GetStyle().ItemSpacing.y));
-  ImGui::HBoxLayout layout("##map_toolbar", {-FLT_MIN, 0});
+  ImGui::HBoxLayout layout("##map_toolbar", {ImGui::GetContentRegionAvail().x, 0});
   layout.addWidget();
   if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_MINUS)) {
     setMapZoom(current / 1.25f, fitTile, std::nullopt);
@@ -1257,7 +1257,7 @@ void DebuggerApp::drawSelection() {
   if (selectionGroup.begin()) {
     bool closed = false;
     {
-      ImGui::HBoxLayout layout("##map_selection_header", {-FLT_MIN, 0});
+      ImGui::HBoxLayout layout("##map_selection_header", {ImGui::GetContentRegionAvail().x, 0});
       layout.addWidget();
       if (!m_selection.is_object()) {
         ImGui::TextColored(kColorMuted, "Loading...");
@@ -1295,7 +1295,7 @@ void DebuggerApp::drawConsole() {
     return;
   }
   {
-    ImGui::HBoxLayout layout("##console_header", {-FLT_MIN, 0});
+    ImGui::HBoxLayout layout("##console_header", {ImGui::GetContentRegionAvail().x, 0});
     layout.addWidget();
     if (ImGui::SmallButton(ICON_FA_TRASH " Clear")) {
       m_console.clear();

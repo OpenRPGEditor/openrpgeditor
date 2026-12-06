@@ -85,9 +85,14 @@ void FormLayout::addRow(const char* label) {
   const float labelWidth = CalcTextSize(label, labelEnd).x;
   m_currentLabelWidth = std::max(m_currentLabelWidth, labelWidth);
 
+  // The field column is placed from where the row starts on screen. SameLine() with an offset counts a group's offset
+  // from the window and subtracts the window's scroll on top of it, so in a horizontally scrolled window the field
+  // ended up over the label.
+  const float rowStart = GetCursorScreenPos().x;
   AlignTextToFramePadding();
   TextUnformatted(label, labelEnd);
-  SameLine(std::max(m_labelWidth, labelWidth) + GetStyle().ItemSpacing.x);
+  SameLine();
+  SetCursorScreenPos({rowStart + std::max(m_labelWidth, labelWidth) + GetStyle().ItemSpacing.x, GetCursorScreenPos().y});
   SetNextItemWidth(-FLT_MIN);
 }
 

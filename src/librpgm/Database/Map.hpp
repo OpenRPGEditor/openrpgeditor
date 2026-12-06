@@ -217,6 +217,11 @@ public:
   Map clone() const { return Map(*this, 1); }
 
   bool setEventAtId(int id, const Event& event);
+  /**
+   * Puts @p event in slot @p id, growing the event list if it has to, or empties the slot when @p event is empty. Used
+   * by undo and redo, which put events back exactly as they were.
+   */
+  void restoreEvent(int id, const std::optional<Event>& event);
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;

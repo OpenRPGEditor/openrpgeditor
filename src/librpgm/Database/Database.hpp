@@ -444,6 +444,22 @@ struct Database {
   bool isMZ() const { return m_isMZ; }
   bool isMV() const { return !m_isMZ; }
 
+  /**
+   * Marks everything in the database as saved, apart from the maps, which are saved to files of their own. Used when
+   * undoing or redoing gets back to the state the database was saved in.
+   */
+  void markSaved() {
+    for (IModifiable* object : std::initializer_list<IModifiable*>{
+             actors ? &*actors : nullptr, classes ? &*classes : nullptr, skills ? &*skills : nullptr, items ? &*items : nullptr, weapons ? &*weapons : nullptr, armors ? &*armors : nullptr,
+             enemies ? &*enemies : nullptr, troops ? &*troops : nullptr, states ? &*states : nullptr, animations ? &*animations : nullptr, tilesets ? &*tilesets : nullptr,
+             commonEvents ? &*commonEvents : nullptr, system ? &*system : nullptr, mapInfos ? &*mapInfos : nullptr, templates ? &*templates : nullptr, docs ? &*docs : nullptr}) {
+      if (object) {
+        object->markSaved();
+      }
+    }
+    emit_signal(databaseModified());
+  }
+
   bool isModified() const {
     bool isModified = false;
     isModified |= !actors ? false : actors->isModified();

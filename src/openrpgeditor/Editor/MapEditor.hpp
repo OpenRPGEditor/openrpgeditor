@@ -50,6 +50,10 @@ struct MapEditor {
   Event* selectedEvent() { return m_selectedEvent; }
   const Event* selectedEvent() const { return m_selectedEvent; }
 
+  /**
+   * Redraws every tile, for when the map's tiles were changed by something other than the map editor, like undo.
+   */
+  void refreshTiles();
   void setSelectedEvent(Event* event) {
     if (m_selectedEvent == event) {
       return;

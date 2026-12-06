@@ -3,8 +3,11 @@
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/ColorFlashPicker.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
+#include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/SoundPicker.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
+
+#include <orei18n.hpp>
 
 class DatabaseEditor;
 class Animations;
@@ -26,11 +29,7 @@ public:
     }
     m_animations = &Database::instance()->animations.value();
 
-    m_selectedAnimation = m_animations->animation(1);
-
-    if (m_selectedAnimation) {
-      m_selectedTimings = m_selectedAnimation->timings();
-    }
+    selectAnimation(m_animations->animation(1));
 
     m_colorPicker.setValues(255, 255, 255, 255);
     m_selectedAudio.setName("");
@@ -51,12 +50,12 @@ public:
   bool isInitialized() const override { return m_animations; }
 
 private:
+  void selectAnimation(Animation* animation);
+  void drawGeneralSettings();
+
   Animations* m_animations = nullptr;
   Animation* m_selectedAnimation{};
-  int m_editMaxAnimations{};
-  float m_splitterWidth = 300.f;
-  bool m_changeIntDialogOpen = false;
-  bool m_changeConfirmDialogOpen = false;
+  RecordListBox m_animationList{trNOOP("Animations"), "##orpg_animations_list"};
 
   int m_frameCursor{0};
   int m_timingSE{0};

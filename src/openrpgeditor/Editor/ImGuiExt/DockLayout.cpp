@@ -81,7 +81,12 @@ ImGuiDir areaDirection(const DockArea area) {
 
 DockLayout::DockLayout(const char* id, const int version)
 : m_id(id)
-, m_version(version) {}
+, m_version(version) {
+  m_centralClass.ClassId = ImHashStr((m_id + "##central").c_str());
+  m_centralClass.DockingAllowUnclassed = false;
+  // The other central docks can only be tabs of the central area, they can't split it or anything next to it
+  m_centralClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoDockingSplit | ImGuiDockNodeFlags_NoDockingSplitOther;
+}
 
 void DockLayout::registerSettingsHandler() {
   ImGuiSettingsHandler handler;
@@ -97,6 +102,12 @@ void DockLayout::registerSettingsHandler() {
 
 void DockLayout::addDockWidget(const DockArea area, const char* name, const float size) { m_docks.push_back({.name = name, .windowId = ImHashStr(name), .area = area, .size = size}); }
 
+void DockLayout::setCentralWidget(const char* name) {
+  const ImGuiID id = ImHashStr(name);
+  IM_ASSERT(std::ranges::any_of(m_docks, [id](const Dock& dock) { return dock.windowId == id && dock.area == DockArea::Center; }) && "The central widget has to be added to the central area");
+  m_centralWidget = id;
+}
+
 void DockLayout::splitDockWidget(const char* first, const char* second, const ImGuiDir direction, const float size) {
   const ImGuiID firstId = ImHashStr(first);
   const auto it = std::ranges::find(m_docks, firstId, &Dock::windowId);
@@ -106,7 +117,7 @@ void DockLayout::splitDockWidget(const char* first, const char* second, const Im
 
 void DockLayout::tabifyDockWidget(const char* first, const char* second) { splitDockWidget(first, second, ImGuiDir_None, 0.f); }
 
-void DockLayout::dockSpace(const ImVec2& size, const ImGuiDockNodeFlags flags) {
+void DockLayout::dockSpace(const ImVec2& size, const ImGuiDockNodeFlags flags, const ImGuiWindowClass* windowClass) {
   const ImGuiID root = GetID(m_id.c_str());
   if (m_settingsGeneration != settingsGeneration) {
     m_settingsGeneration = settingsGeneration;
@@ -131,8 +142,9 @@ void DockLayout::dockSpace(const ImVec2& size, const ImGuiDockNodeFlags flags) {
   if (placed) {
     DockBuilderFinish(root);
   }
+  updateCentralArea(root);
 
-  DockSpace(root, size, flags);
+  DockSpace(root, size, flags, windowClass);
 }
 
 void DockLayout::restoreState(const ImGuiID root) {
@@ -143,6 +155,28 @@ void DockLayout::restoreState(const ImGuiID root) {
     DockBuilderRemoveNode(root);
   }
   savedVersions[m_id] = m_version;
+}
+
+void DockLayout::updateCentralArea(const ImGuiID root) const {
+  if (!m_centralWidget) {
+    return;
+  }
+  for (const Dock& dock : m_docks) {
+    if (dock.area != DockArea::Center) {
+      continue;
+    }
+    // A window keeps its class from the last time it was set, so it's enough to set it on windows that exist. A window
+    // that doesn't exist yet gets it before it can be dragged anywhere.
+    if (ImGuiWindow* window = FindWindowByID(dock.windowId)) {
+      window->WindowClass = m_centralClass;
+    }
+  }
+
+  const ImGuiDockNode* central = findCentralNode(DockBuilderGetNode(root));
+  if (central && dockedNode(m_centralWidget) != central->ID) {
+    const auto it = std::ranges::find(m_docks, m_centralWidget, &Dock::windowId);
+    DockBuilderDockWindow(it->name.c_str(), central->ID);
+  }
 }
 
 void DockLayout::place(const Dock& dock, const ImGuiID root) const {

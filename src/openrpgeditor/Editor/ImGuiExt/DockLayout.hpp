@@ -28,6 +28,10 @@ enum class DockArea {
  * - A dock that has never been placed, such as one that's new in this version, goes to its default place instead of
  *   floating, like QMainWindow::restoreDockWidget() falling back to addDockWidget().
  *
+ * Once setCentralWidget() pins one of the central docks there, the central area works like QMainWindow's central
+ * widget. Only docks added to DockArea::Center can be docked there, where they're tabs of each other, and they can't be
+ * docked anywhere else. The other docks can be docked around it but not into it or splitting it.
+ *
  * The layout's version is saved along with ImGui's settings. Like QMainWindow::restoreState(), a saved layout from a
  * different version isn't used and the docks are put in their default places instead, so the version should be bumped
  * whenever the default layout changes in a way old layouts can't be used with.
@@ -53,6 +57,13 @@ public:
   void addDockWidget(DockArea area, const char* name, float size = .25f);
 
   /**
+   * Pins @p name, which has to be added to DockArea::Center first, to the central area and reserves the central area
+   * for the central docks. It's put back there if it's been docked anywhere else, such as in a layout from before it
+   * was pinned.
+   */
+  void setCentralWidget(const char* name);
+
+  /**
    * Puts @p second next to @p first by default, splitting the space @p first takes up and giving @p size of it to
    * @p second on the @p direction side.
    */
@@ -65,9 +76,10 @@ public:
 
   /**
    * Submits the dock space in the current window, putting any dock that doesn't have a place yet in its default place.
-   * Has to be called every frame before any of the docks are submitted.
+   * Has to be called every frame before any of the docks are submitted. With @p windowClass only windows of that class
+   * can be docked in it.
    */
-  void dockSpace(const ImVec2& size = {}, ImGuiDockNodeFlags flags = ImGuiDockNodeFlags_None);
+  void dockSpace(const ImVec2& size = {}, ImGuiDockNodeFlags flags = ImGuiDockNodeFlags_None, const ImGuiWindowClass* windowClass = nullptr);
 
 private:
   struct Dock {
@@ -81,11 +93,15 @@ private:
   };
 
   void restoreState(ImGuiID root);
+  void updateCentralArea(ImGuiID root) const;
   void place(const Dock& dock, ImGuiID root) const;
 
   std::string m_id;
   int m_version;
   std::vector<Dock> m_docks;
+  // Docks in the central area only dock with each other
+  ImGuiWindowClass m_centralClass;
+  ImGuiID m_centralWidget{0};
   // Settings are checked against the version again whenever they've been loaded since the last check
   int m_settingsGeneration{-1};
 };

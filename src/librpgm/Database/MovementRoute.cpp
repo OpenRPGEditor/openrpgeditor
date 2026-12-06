@@ -1,53 +1,6 @@
 #include "MovementRoute.hpp"
 #include "Database/CommandParser.hpp"
 
-MovementRoute::MovementRoute(const MovementRoute& other)
-: IModifiable(other)
-, m_list(other.m_list)
-, m_repeat(other.m_repeat)
-, m_skippable(other.m_skippable)
-, m_wait(other.m_wait)
-, m_oldlist(other.m_oldlist)
-, m_oldrepeat(other.m_oldrepeat)
-, m_oldskippable(other.m_oldskippable)
-, m_oldwait(other.m_oldwait) {}
-
-MovementRoute& MovementRoute::operator=(const MovementRoute& other) {
-  IModifiable::operator=(other);
-  m_list = other.m_list;
-  m_repeat = other.m_repeat;
-  m_skippable = other.m_skippable;
-  m_wait = other.m_wait;
-  m_oldlist = other.m_oldlist;
-  m_oldrepeat = other.m_oldrepeat;
-  m_oldskippable = other.m_oldskippable;
-  m_oldwait = other.m_oldwait;
-  return *this;
-}
-MovementRoute::MovementRoute(MovementRoute&& other) noexcept
-: IModifiable(std::move(other))
-, m_list(std::move(other.m_list))
-, m_repeat(other.m_repeat)
-, m_skippable(other.m_skippable)
-, m_wait(other.m_wait)
-, m_oldlist(std::move(other.m_oldlist))
-, m_oldrepeat(other.m_oldrepeat)
-, m_oldskippable(other.m_oldskippable)
-, m_oldwait(other.m_oldwait) {}
-
-MovementRoute& MovementRoute::operator=(MovementRoute&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_list = std::move(other.m_list);
-  m_repeat = other.m_repeat;
-  m_skippable = other.m_skippable;
-  m_wait = other.m_wait;
-  m_oldlist = std::move(other.m_oldlist);
-  m_oldrepeat = other.m_oldrepeat;
-  m_oldskippable = other.m_oldskippable;
-  m_oldwait = other.m_oldwait;
-  return *this;
-}
-
 TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() { return m_list; }
 const TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() const { return m_list; }
 void MovementRoute::setList(const TrackedVector<std::shared_ptr<IEventCommand>>& list) {

@@ -33,10 +33,6 @@ public:
 
   public:
     Encounter() = default;
-    Encounter(const Encounter& other);
-    Encounter& operator=(const Encounter& other);
-    Encounter(Encounter&& other) noexcept;
-    Encounter& operator=(Encounter&& other) noexcept;
 
     int troopId() const;
     void setTroopId(int id);
@@ -73,10 +69,6 @@ public:
   };
   Map() = default;
   Map(int width, int height);
-  Map(const Map& other);
-  Map& operator=(const Map& other);
-  Map(Map&& other) noexcept;
-  Map& operator=(Map&& other) noexcept;
 
   /* Functions */
   /**
@@ -241,6 +233,7 @@ private:
     m_bgm = other.m_bgm;
     m_bgs = other.m_bgs;
     m_disableDashing = other.m_disableDashing;
+    m_displayName = other.m_displayName;
     m_encounterList = other.m_encounterList;
     m_encounterStep = other.m_encounterStep;
     m_note = other.m_note;
@@ -256,6 +249,7 @@ private:
     m_width = other.m_width;
     m_height = other.m_height;
     m_data = other.m_data;
+    m_isValid = other.m_isValid;
     for (const auto& e : other.m_events) {
       if (e) {
         m_events.emplace_back(e->clone());

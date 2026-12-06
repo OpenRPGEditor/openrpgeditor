@@ -1,29 +1,5 @@
 ﻿#include "Database/IModifiable.hpp"
 
-IModifiable::IModifiable(const IModifiable& other)
-: m_hasPendingChanges(other.m_hasPendingChanges)
-, m_hasUnsavedChanges(other.m_hasUnsavedChanges)
-, m_signalsDisabled(other.m_signalsDisabled) {}
-
-IModifiable& IModifiable::operator=(const IModifiable& other) {
-  m_hasPendingChanges = other.m_hasPendingChanges;
-  m_hasUnsavedChanges = other.m_hasUnsavedChanges;
-  m_signalsDisabled = other.m_signalsDisabled;
-  return *this;
-}
-
-IModifiable::IModifiable(IModifiable&& other) noexcept
-: m_hasPendingChanges(other.m_hasPendingChanges)
-, m_hasUnsavedChanges(other.m_hasUnsavedChanges)
-, m_signalsDisabled(other.m_signalsDisabled) {}
-
-IModifiable& IModifiable::operator=(IModifiable&& other) noexcept {
-  m_hasPendingChanges = other.m_hasPendingChanges;
-  m_hasUnsavedChanges = other.m_hasUnsavedChanges;
-  m_signalsDisabled = other.m_signalsDisabled;
-  return *this;
-}
-
 void IModifiable::forEachChild(const std::function<void(const IModifiable&)>& visit) const {
   // Visiting doesn't change anything, the non-const overload is only non-const so it can serve both
   const_cast<IModifiable*>(this)->forEachChild([&visit](IModifiable& child) { visit(child); });

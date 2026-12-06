@@ -1,36 +1,6 @@
 #include "Database/Doc.hpp"
 #include <fstream>
 
-Doc::Doc(const Doc& other)
-: IModifiable(other)
-, m_texts(other.m_texts)
-, m_names(other.m_names) {}
-
-Doc& Doc::operator=(const Doc& other) {
-  IModifiable::operator=(other);
-  m_texts = other.m_texts;
-  m_names = other.m_names;
-  m_oldtexts = other.m_oldtexts;
-  m_oldnames = other.m_oldnames;
-  return *this;
-}
-
-Doc::Doc(Doc&& other) noexcept
-: IModifiable(std::move(other))
-, m_texts(other.m_texts)
-, m_names(std::move(other.m_names))
-, m_oldtexts(other.m_oldtexts)
-, m_oldnames(std::move(other.m_oldnames)) {}
-
-Doc& Doc::operator=(Doc&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_texts = other.m_texts;
-  m_names = std::move(other.m_names);
-  m_oldtexts = other.m_oldtexts;
-  m_oldnames = std::move(other.m_oldnames);
-  return *this;
-}
-
 [[nodiscard]] std::vector<std::string> Doc::texts() const { return m_texts; }
 void Doc::setTexts(const std::vector<std::string> texts) {
   if (m_texts == texts) {

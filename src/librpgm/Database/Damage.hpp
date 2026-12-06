@@ -11,10 +11,6 @@ class Damage final : public IModifiable {
 
 public:
   Damage() = default;
-  Damage(const Damage& other);
-  Damage& operator=(const Damage& other);
-  Damage(Damage&& other) noexcept;
-  Damage& operator=(Damage&& other) noexcept;
 
   bool critical() const;
   void setCritical(bool critical);

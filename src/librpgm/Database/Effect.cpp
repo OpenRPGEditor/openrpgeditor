@@ -1,50 +1,5 @@
 #include "Database/Effect.hpp"
 
-Effect::Effect(const Effect& other)
-: IModifiable(other)
-, m_code(other.m_code)
-, m_dataId(other.m_dataId)
-, m_value1(other.m_value1)
-, m_value2(other.m_value2)
-, m_oldcode(other.m_oldcode)
-, m_olddataId(other.m_olddataId)
-, m_oldvalue1(other.m_oldvalue1)
-, m_oldvalue2(other.m_oldvalue2) {}
-Effect& Effect::operator=(const Effect& other) {
-  IModifiable::operator=(other);
-  m_code = other.m_code;
-  m_dataId = other.m_dataId;
-  m_value1 = other.m_value1;
-  m_value2 = other.m_value2;
-  m_oldcode = other.m_oldcode;
-  m_olddataId = other.m_olddataId;
-  m_oldvalue1 = other.m_oldvalue1;
-  m_oldvalue2 = other.m_oldvalue2;
-  return *this;
-}
-Effect::Effect(Effect&& other) noexcept
-: IModifiable(std::move(other))
-, m_code(other.m_code)
-, m_dataId(other.m_dataId)
-, m_value1(other.m_value1)
-, m_value2(other.m_value2)
-, m_oldcode(other.m_oldcode)
-, m_olddataId(other.m_olddataId)
-, m_oldvalue1(other.m_oldvalue1)
-, m_oldvalue2(other.m_oldvalue2) {}
-Effect& Effect::operator=(Effect&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_code = other.m_code;
-  m_dataId = other.m_dataId;
-  m_value1 = other.m_value1;
-  m_value2 = other.m_value2;
-  m_oldcode = other.m_oldcode;
-  m_olddataId = other.m_olddataId;
-  m_oldvalue1 = other.m_oldvalue1;
-  m_oldvalue2 = other.m_oldvalue2;
-  return *this;
-}
-
 EffectCode Effect::code() const { return m_code; }
 void Effect::setCode(const EffectCode code) {
   MODIFIABLE_SET_OLD_VALUE(code);

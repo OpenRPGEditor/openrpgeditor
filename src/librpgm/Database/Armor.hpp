@@ -10,10 +10,6 @@ class Armor final : public IModifiable {
 
 public:
   Armor() = default;
-  Armor(const Armor& other);
-  Armor& operator=(const Armor& other);
-  Armor(Armor&& other) noexcept;
-  Armor& operator=(Armor&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

@@ -12,10 +12,6 @@ class Actor final : public IModifiable {
 
 public:
   Actor() = default;
-  Actor(const Actor& other);
-  Actor& operator=(const Actor& other);
-  Actor(Actor&& other) noexcept;
-  Actor& operator=(Actor&& other) noexcept;
 
   /**
    *

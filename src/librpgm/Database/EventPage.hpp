@@ -17,10 +17,6 @@ class EventCondition final : public IModifiable {
 
 public:
   EventCondition() = default;
-  EventCondition(const EventCondition& other);
-  EventCondition& operator=(const EventCondition& other);
-  EventCondition(EventCondition&& other) noexcept;
-  EventCondition& operator=(EventCondition&& other) noexcept;
   bool operator==(const EventCondition& other) const;
 
   int actorId() const;
@@ -131,10 +127,6 @@ class EventImage final : public IModifiable {
 
 public:
   EventImage() = default;
-  EventImage(const EventImage& other);
-  EventImage& operator=(const EventImage& other);
-  EventImage(EventImage&& other) noexcept;
-  EventImage& operator=(EventImage&& other) noexcept;
   bool operator==(const EventImage& other) const;
 
   int tileId() const;

@@ -21,10 +21,6 @@ public:
 
   public:
     Color() = default;
-    Color(const Color& other);
-    Color& operator=(const Color& other);
-    Color(Color&& other) noexcept;
-    Color& operator=(Color&& other) noexcept;
 
     /**
      *
@@ -107,10 +103,6 @@ public:
 
   public:
     FramePart() = default;
-    FramePart(const FramePart& other);
-    FramePart& operator=(const FramePart& other);
-    FramePart(FramePart&& other) noexcept;
-    FramePart& operator=(FramePart&& other) noexcept;
 
     /**
      *
@@ -266,10 +258,6 @@ public:
 
   public:
     Timing() = default;
-    Timing(const Timing& other);
-    Timing& operator=(const Timing& other);
-    Timing(Timing&& other) noexcept;
-    Timing& operator=(Timing&& other) noexcept;
 
     Color& flashColor();
     const Color& flashColor() const;
@@ -326,10 +314,6 @@ public:
   };
 
   Animation() = default;
-  Animation(const Animation& other);
-  Animation& operator=(const Animation& other);
-  Animation(Animation&& other) noexcept;
-  Animation& operator=(Animation&& other) noexcept;
 
   /**
    *

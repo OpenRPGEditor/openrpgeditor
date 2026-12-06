@@ -12,10 +12,6 @@ class Messages final : public IModifiable {
 
 public:
   Messages() = default;
-  Messages(const Messages& other);
-  Messages& operator=(const Messages& other);
-  Messages(Messages&& other) noexcept;
-  Messages& operator=(Messages&& other) noexcept;
 
   const std::string& actionFailure();
   void setActionFailure(const std::string&);

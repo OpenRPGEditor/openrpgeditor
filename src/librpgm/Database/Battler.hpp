@@ -8,10 +8,6 @@ class Battler final : public IModifiable {
 
 public:
   Battler() = default;
-  Battler(const Battler& other);
-  Battler& operator=(const Battler& other);
-  Battler(Battler&& other) noexcept;
-  Battler& operator=(Battler&& other) noexcept;
 
   int actorId() const;
   void setActorId(int actorId);

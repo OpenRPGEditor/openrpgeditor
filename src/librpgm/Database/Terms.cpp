@@ -1,53 +1,5 @@
 #include "Database/Terms.hpp"
 
-Terms::Terms(const Terms& other)
-: IModifiable(other)
-, m_basic(other.m_basic)
-, m_commands(other.m_commands)
-, m_messages(other.m_messages)
-, m_params(other.m_params)
-, m_oldbasic(other.m_oldbasic)
-, m_oldcommands(other.m_oldcommands)
-, m_oldmessages(other.m_oldmessages)
-, m_oldparams(other.m_oldparams) {}
-
-Terms& Terms::operator=(const Terms& other) {
-  IModifiable::operator=(other);
-  m_basic = other.m_basic;
-  m_commands = other.m_commands;
-  m_messages = other.m_messages;
-  m_params = other.m_params;
-  m_oldbasic = other.m_oldbasic;
-  m_oldcommands = other.m_oldcommands;
-  m_oldmessages = other.m_oldmessages;
-  m_oldparams = other.m_oldparams;
-  return *this;
-}
-
-Terms::Terms(Terms&& other) noexcept
-: IModifiable(std::move(other))
-, m_basic(std::move(other.m_basic))
-, m_commands(std::move(other.m_commands))
-, m_messages(std::move(other.m_messages))
-, m_params(std::move(other.m_params))
-, m_oldbasic(std::move(other.m_oldbasic))
-, m_oldcommands(std::move(other.m_oldcommands))
-, m_oldmessages(std::move(other.m_oldmessages))
-, m_oldparams(std::move(other.m_oldparams)) {}
-
-Terms& Terms::operator=(Terms&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_basic = std::move(other.m_basic);
-  m_commands = std::move(other.m_commands);
-  m_messages = std::move(other.m_messages);
-  m_params = std::move(other.m_params);
-  m_oldbasic = std::move(other.m_oldbasic);
-  m_oldcommands = std::move(other.m_oldcommands);
-  m_oldmessages = std::move(other.m_oldmessages);
-  m_oldparams = std::move(other.m_oldparams);
-  return *this;
-}
-
 std::vector<std::optional<std::string>>& Terms::basic() { return m_basic; }
 const std::vector<std::optional<std::string>>& Terms::basic() const { return m_basic; }
 void Terms::setBasic(std::vector<std::optional<std::string>>& value) {

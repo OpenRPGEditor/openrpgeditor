@@ -19,10 +19,6 @@ public:
   };
 
   Template() = default;
-  Template(const Template& other);
-  Template& operator=(const Template& other);
-  Template(Template&& other) noexcept;
-  Template& operator=(Template&& other) noexcept;
   Template(const int id, const std::string_view name, const std::string_view note, const TemplateType type, const std::string_view commands, const std::vector<int>& parameters)
   : m_id(id)
   , m_name(name)

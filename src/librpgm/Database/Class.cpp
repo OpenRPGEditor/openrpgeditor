@@ -1,25 +1,5 @@
 ﻿#include "Database/Class.hpp"
 
-Class::Learning::Learning(const Learning& other)
-: IModifiable(other)
-, m_level(other.m_level)
-, m_note(other.m_note)
-, m_skillId(other.m_skillId) {}
-
-Class::Learning& Class::Learning::operator=(const Learning& other) {
-  IModifiable::operator=(other);
-  m_level = other.m_level;
-  m_note = other.m_note;
-  m_skillId = other.m_skillId;
-  return *this;
-}
-
-Class::Learning::Learning(Learning&& other) noexcept
-: IModifiable(other)
-, m_level(other.m_level)
-, m_note(std::move(other.m_note))
-, m_skillId(other.m_skillId) {}
-
 int Class::Learning::level() const { return m_level; }
 void Class::Learning::setLevel(const int level) {
   MODIFIABLE_SET_OLD_VALUE(level);
@@ -82,90 +62,6 @@ rpgmutils::signal<void(Class::Learning*, int)>& Class::Learning::skillIdModified
     m_skillIdModified.emplace();
   }
   return *m_skillIdModified;
-}
-
-Class::Learning& Class::Learning::operator=(Learning&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_level = other.m_level;
-  m_note = std::move(other.m_note);
-  m_skillId = other.m_skillId;
-  return *this;
-}
-
-Class::Class(const Class& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_expParams(other.m_expParams)
-, m_traits(other.m_traits)
-, m_learnings(other.m_learnings)
-, m_name(other.m_name)
-, m_note(other.m_note)
-, m_params(other.m_params)
-, m_oldid(other.m_oldid)
-, m_oldexpParams(other.m_oldexpParams)
-, m_oldtraits(other.m_oldtraits)
-, m_oldlearnings(other.m_oldlearnings)
-, m_oldname(other.m_oldname)
-, m_oldnote(other.m_oldnote)
-, m_oldparams(other.m_oldparams)
-, m_isValid(other.m_isValid) {}
-
-Class& Class::operator=(const Class& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_expParams = other.m_expParams;
-  m_traits = other.m_traits;
-  m_learnings = other.m_learnings;
-  m_name = other.m_name;
-  m_note = other.m_note;
-  m_params = other.m_params;
-  m_oldid = other.m_oldid;
-  m_oldexpParams = other.m_oldexpParams;
-  m_oldtraits = other.m_oldtraits;
-  m_oldlearnings = other.m_oldlearnings;
-  m_oldname = other.m_oldname;
-  m_oldnote = other.m_oldnote;
-  m_oldparams = other.m_oldparams;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Class::Class(Class&& other) noexcept
-: IModifiable(other)
-, m_id(other.m_id)
-, m_expParams(std::move(other.m_expParams))
-, m_traits(std::move(other.m_traits))
-, m_learnings(std::move(other.m_learnings))
-, m_name(std::move(other.m_name))
-, m_note(std::move(other.m_note))
-, m_params(std::move(other.m_params))
-, m_oldid(other.m_oldid)
-, m_oldexpParams(std::move(other.m_oldexpParams))
-, m_oldtraits(std::move(other.m_oldtraits))
-, m_oldlearnings(std::move(other.m_oldlearnings))
-, m_oldname(std::move(other.m_oldname))
-, m_oldnote(std::move(other.m_oldnote))
-, m_oldparams(std::move(other.m_oldparams))
-, m_isValid(other.m_isValid) {}
-
-Class& Class::operator=(Class&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_expParams = std::move(other.m_expParams);
-  m_traits = std::move(other.m_traits);
-  m_learnings = std::move(other.m_learnings);
-  m_name = std::move(other.m_name);
-  m_note = std::move(other.m_note);
-  m_params = std::move(other.m_params);
-  m_oldid = other.m_oldid;
-  m_oldexpParams = std::move(other.m_oldexpParams);
-  m_oldtraits = std::move(other.m_oldtraits);
-  m_oldlearnings = std::move(other.m_oldlearnings);
-  m_oldname = std::move(other.m_oldname);
-  m_oldnote = std::move(other.m_oldnote);
-  m_oldparams = std::move(other.m_oldparams);
-  m_isValid = other.m_isValid;
-  return *this;
 }
 
 int Class::id() const { return m_id; }

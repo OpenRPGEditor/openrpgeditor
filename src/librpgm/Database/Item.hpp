@@ -12,10 +12,6 @@ public:
   friend void from_json(const nlohmann::ordered_json& json, Item& item);
 
   Item() = default;
-  Item(const Item& other);
-  Item& operator=(const Item& other);
-  Item(Item&& other) noexcept;
-  Item& operator=(Item&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

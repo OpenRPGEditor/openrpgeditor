@@ -1,59 +1,5 @@
 ﻿#include "Database/CommonEvent.hpp"
 
-CommonEvent::CommonEvent(const CommonEvent& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_name(other.m_name)
-, m_commands(other.m_commands)
-, m_switchId(other.m_switchId)
-, m_trigger(other.m_trigger)
-, m_oldid(other.m_oldid)
-, m_oldname(other.m_oldname)
-, m_oldcommands(other.m_oldcommands)
-, m_oldswitchId(other.m_oldswitchId)
-, m_oldtrigger(other.m_oldtrigger) {}
-CommonEvent& CommonEvent::operator=(const CommonEvent& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_name = other.m_name;
-  m_commands = other.m_commands;
-  m_switchId = other.m_switchId;
-  m_trigger = other.m_trigger;
-  m_oldid = other.m_oldid;
-  m_oldname = other.m_oldname;
-  m_oldcommands = other.m_oldcommands;
-  m_oldswitchId = other.m_oldswitchId;
-  m_oldtrigger = other.m_oldtrigger;
-  return *this;
-}
-CommonEvent::CommonEvent(CommonEvent&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_name(std::move(other.m_name))
-, m_commands(std::move(other.m_commands))
-, m_switchId(other.m_switchId)
-, m_trigger(other.m_trigger)
-, m_oldid(other.m_oldid)
-, m_oldname(std::move(other.m_oldname))
-, m_oldcommands(std::move(other.m_oldcommands))
-, m_oldswitchId(other.m_oldswitchId)
-, m_oldtrigger(other.m_oldtrigger) {}
-
-CommonEvent& CommonEvent::operator=(CommonEvent&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_name = std::move(other.m_name);
-  m_commands = std::move(other.m_commands);
-  m_switchId = other.m_switchId;
-  m_trigger = other.m_trigger;
-  m_oldid = other.m_oldid;
-  m_oldname = std::move(other.m_oldname);
-  m_oldcommands = std::move(other.m_oldcommands);
-  m_oldswitchId = other.m_oldswitchId;
-  m_oldtrigger = other.m_oldtrigger;
-  return *this;
-}
-
 [[nodiscard]] int CommonEvent::id() const { return m_id; }
 void CommonEvent::setId(const int id) { m_id = id; }
 

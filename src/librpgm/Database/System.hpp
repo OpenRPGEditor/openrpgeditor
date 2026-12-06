@@ -17,10 +17,6 @@ public:
 
   public:
     Motion() = default;
-    Motion(const Motion& other);
-    Motion& operator=(const Motion& other);
-    Motion(Motion&& other) noexcept;
-    Motion& operator=(Motion&& other) noexcept;
 
     MotionType type() const;
     void setType(MotionType value);
@@ -46,10 +42,6 @@ public:
     std::optional<rpgmutils::signal<void(Motion*, MotionImage)>> m_weaponImageIdModified;
   };
   System() = default;
-  System(const System& other);
-  System& operator=(const System& other);
-  System(System&& other) noexcept;
-  System& operator=(System&& other) noexcept;
 
   Vehicle& airship();
   const Vehicle& airship() const;

@@ -11,10 +11,6 @@ class Trait final : public IModifiable {
 
 public:
   Trait() = default;
-  Trait(const Trait& trait);
-  Trait& operator=(const Trait& trait);
-  Trait(Trait&& trait) noexcept;
-  Trait& operator=(Trait&& trait) noexcept;
 
   TraitCode code() const;
   void setCode(TraitCode code);

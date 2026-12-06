@@ -11,10 +11,6 @@ public:
   friend void to_json(nlohmann::ordered_json& to, const MovementRoute& route);
   friend void from_json(const nlohmann::ordered_json& to, MovementRoute& route);
   MovementRoute() = default;
-  MovementRoute(const MovementRoute&);
-  MovementRoute& operator=(const MovementRoute&);
-  MovementRoute(MovementRoute&&) noexcept;
-  MovementRoute& operator=(MovementRoute&&) noexcept;
 
   TrackedVector<std::shared_ptr<IEventCommand>>& list();
   const TrackedVector<std::shared_ptr<IEventCommand>>& list() const;

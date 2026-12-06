@@ -14,10 +14,6 @@ class Skill final : public IModifiable {
 
 public:
   Skill() = default;
-  Skill(const Skill& other);
-  Skill& operator=(const Skill& other);
-  Skill(Skill&& other) noexcept;
-  Skill& operator=(Skill&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

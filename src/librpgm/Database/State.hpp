@@ -10,10 +10,6 @@ class State final : public IModifiable {
 
 public:
   State() = default;
-  State(const State& other);
-  State& operator=(const State& other);
-  State(State&& other) noexcept;
-  State& operator=(State&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

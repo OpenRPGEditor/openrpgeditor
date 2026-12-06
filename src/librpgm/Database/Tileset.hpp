@@ -20,10 +20,6 @@ public:
   };
 
   Tileset() = default;
-  Tileset(const Tileset& other);
-  Tileset& operator=(const Tileset& other);
-  Tileset(Tileset&& other) noexcept;
-  Tileset& operator=(Tileset&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

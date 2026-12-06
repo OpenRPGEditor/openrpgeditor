@@ -16,10 +16,6 @@ public:
 
   public:
     Learning() = default;
-    Learning(const Learning& other);
-    Learning& operator=(const Learning& other);
-    Learning(Learning&& other) noexcept;
-    Learning& operator=(Learning&& other) noexcept;
 
     int level() const;
     void setLevel(int level);
@@ -52,10 +48,6 @@ public:
   };
 
   Class() = default;
-  Class(const Class& other);
-  Class& operator=(const Class& other);
-  Class(Class&& other) noexcept;
-  Class& operator=(Class&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(const int id);

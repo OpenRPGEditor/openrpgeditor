@@ -10,10 +10,6 @@ class Vehicle final : public IModifiable {
 
 public:
   Vehicle() = default;
-  Vehicle(const Vehicle& other);
-  Vehicle& operator=(const Vehicle& other);
-  Vehicle(Vehicle&& other) noexcept;
-  Vehicle& operator=(Vehicle&& other) noexcept;
 
   Audio& bgm();
   const Audio& bgm() const;

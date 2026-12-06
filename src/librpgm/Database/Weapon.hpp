@@ -11,10 +11,6 @@ class Weapon final : public IModifiable {
 
 public:
   Weapon() = default;
-  Weapon(const Weapon& other);
-  Weapon& operator=(const Weapon& other);
-  Weapon(Weapon&& other) noexcept;
-  Weapon& operator=(Weapon&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

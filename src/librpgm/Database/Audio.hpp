@@ -12,10 +12,6 @@ class Audio final : public IModifiable {
 
 public:
   Audio() = default;
-  Audio(const Audio& other);
-  Audio& operator=(const Audio& other);
-  Audio(Audio&& other) noexcept;
-  Audio& operator=(Audio&& other) noexcept;
 
   const std::string& name() const;
   void setName(const std::string& name);

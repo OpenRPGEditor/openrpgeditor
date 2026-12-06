@@ -10,10 +10,6 @@ class Effect final : public IModifiable {
 
 public:
   Effect() = default;
-  Effect(const Effect& other);
-  Effect& operator=(const Effect& other);
-  Effect(Effect&& other) noexcept;
-  Effect& operator=(Effect&& other) noexcept;
 
   EffectCode code() const;
   void setCode(EffectCode code);

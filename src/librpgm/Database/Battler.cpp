@@ -1,44 +1,5 @@
 #include "Database/Battler.hpp"
 
-Battler::Battler(const Battler& other)
-: IModifiable(other)
-, m_actorId(other.m_actorId)
-, m_equips(other.m_equips)
-, m_level(other.m_level)
-, m_oldactorId(other.m_oldactorId)
-, m_oldequips(other.m_oldequips)
-, m_oldlevel(other.m_oldlevel) {}
-
-Battler& Battler::operator=(const Battler& other) {
-  IModifiable::operator=(other);
-  m_actorId = other.m_actorId;
-  m_equips = other.m_equips;
-  m_level = other.m_level;
-  m_oldactorId = other.m_oldactorId;
-  m_oldequips = other.m_oldequips;
-  m_oldlevel = other.m_oldlevel;
-  return *this;
-}
-
-Battler::Battler(Battler&& other) noexcept
-: IModifiable(std::move(other))
-, m_actorId(other.m_actorId)
-, m_equips(std::move(other.m_equips))
-, m_level(other.m_level)
-, m_oldactorId(other.m_oldactorId)
-, m_oldequips(std::move(other.m_oldequips))
-, m_oldlevel(other.m_oldlevel) {}
-
-Battler& Battler::operator=(Battler&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_actorId = other.m_actorId;
-  m_equips = std::move(other.m_equips);
-  m_level = other.m_level;
-  m_oldactorId = other.m_oldactorId;
-  m_oldequips = std::move(other.m_oldequips);
-  m_oldlevel = other.m_oldlevel;
-  return *this;
-}
 int Battler::actorId() const { return m_actorId; }
 void Battler::setActorId(int actorId) {
   MODIFIABLE_SET_OLD_VALUE(actorId);

@@ -1,54 +1,6 @@
 ﻿#include "Database/Troop.hpp"
 #include "Database/CommandParser.hpp"
 
-Troop::Member::Member(const Member& other)
-: IModifiable(other)
-, m_enemyId(other.m_enemyId)
-, m_x(other.m_x)
-, m_y(other.m_y)
-, m_hidden(other.m_hidden)
-, m_oldenemyId(other.m_oldenemyId)
-, m_oldx(other.m_oldx)
-, m_oldy(other.m_oldy)
-, m_oldhidden(other.m_oldhidden) {}
-
-Troop::Member& Troop::Member::operator=(const Member& other) {
-  IModifiable::operator=(other);
-  m_enemyId = other.m_enemyId;
-  m_x = other.m_x;
-  m_y = other.m_y;
-  m_hidden = other.m_hidden;
-  m_oldenemyId = other.m_oldenemyId;
-  m_oldx = other.m_oldx;
-  m_oldy = other.m_oldy;
-  m_oldhidden = other.m_oldhidden;
-  return *this;
-}
-
-Troop::Member::Member(Member&& other) noexcept
-: IModifiable(std::move(other))
-, m_enemyId(other.m_enemyId)
-, m_x(other.m_x)
-, m_y(other.m_y)
-, m_hidden(other.m_hidden)
-, m_oldenemyId(other.m_oldenemyId)
-, m_oldx(other.m_oldx)
-, m_oldy(other.m_oldy)
-, m_oldhidden(other.m_oldhidden) {}
-
-Troop::Member& Troop::Member::operator=(Member&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_enemyId = other.m_enemyId;
-  m_x = other.m_x;
-  m_y = other.m_y;
-  m_hidden = other.m_hidden;
-  m_oldenemyId = other.m_oldenemyId;
-  m_oldx = other.m_oldx;
-  m_oldy = other.m_oldy;
-  m_oldhidden = other.m_oldhidden;
-  return *this;
-}
-
 int Troop::Member::enemyId() const { return m_enemyId; }
 void Troop::Member::setEnemyId(int value) {
   if (m_enemyId == value) {
@@ -138,117 +90,6 @@ rpgmutils::signal<void(Troop::Member*, bool)>& Troop::Member::hiddenModified() {
     m_hiddenModified.emplace();
   }
   return *m_hiddenModified;
-}
-
-Troop::Conditions::Conditions(const Conditions& other)
-: IModifiable(other)
-, m_actorHp(other.m_actorHp)
-, m_actorId(other.m_actorId)
-, m_actorValid(other.m_actorValid)
-, m_enemyIndex(other.m_enemyIndex)
-, m_enemyHp(other.m_enemyHp)
-, m_enemyValid(other.m_enemyValid)
-, m_switchId(other.m_switchId)
-, m_switchValid(other.m_switchValid)
-, m_turnA(other.m_turnA)
-, m_turnB(other.m_turnB)
-, m_turnEnding(other.m_turnEnding)
-, m_turnValid(other.m_turnValid)
-, m_oldactorHp(other.m_oldactorHp)
-, m_oldactorId(other.m_oldactorId)
-, m_oldactorValid(other.m_oldactorValid)
-, m_oldenemyIndex(other.m_oldenemyIndex)
-, m_oldenemyHp(other.m_oldenemyHp)
-, m_oldenemyValid(other.m_oldenemyValid)
-, m_oldswitchId(other.m_oldswitchId)
-, m_oldswitchValid(other.m_oldswitchValid)
-, m_oldturnA(other.m_oldturnA)
-, m_oldturnB(other.m_oldturnB)
-, m_oldturnEnding(other.m_oldturnEnding)
-, m_oldturnValid(other.m_oldturnValid) {}
-
-Troop::Conditions& Troop::Conditions::operator=(const Conditions& other) {
-  IModifiable::operator=(other);
-  m_actorHp = other.m_actorHp;
-  m_actorId = other.m_actorId;
-  m_actorValid = other.m_actorValid;
-  m_enemyIndex = other.m_enemyIndex;
-  m_enemyHp = other.m_enemyHp;
-  m_enemyValid = other.m_enemyValid;
-  m_switchId = other.m_switchId;
-  m_switchValid = other.m_switchValid;
-  m_turnA = other.m_turnA;
-  m_turnB = other.m_turnB;
-  m_turnEnding = other.m_turnEnding;
-  m_turnValid = other.m_turnValid;
-  m_oldactorHp = other.m_oldactorHp;
-  m_oldactorId = other.m_oldactorId;
-  m_oldactorValid = other.m_oldactorValid;
-  m_oldenemyIndex = other.m_oldenemyIndex;
-  m_oldenemyHp = other.m_oldenemyHp;
-  m_oldenemyValid = other.m_oldenemyValid;
-  m_oldswitchId = other.m_oldswitchId;
-  m_oldswitchValid = other.m_oldswitchValid;
-  m_oldturnA = other.m_oldturnA;
-  m_oldturnB = other.m_oldturnB;
-  m_oldturnEnding = other.m_oldturnEnding;
-  m_oldturnValid = other.m_oldturnValid;
-  return *this;
-}
-
-Troop::Conditions::Conditions(Conditions&& other) noexcept
-: IModifiable(std::move(other))
-, m_actorHp(other.m_actorHp)
-, m_actorId(other.m_actorId)
-, m_actorValid(other.m_actorValid)
-, m_enemyIndex(other.m_enemyIndex)
-, m_enemyHp(other.m_enemyHp)
-, m_enemyValid(other.m_enemyValid)
-, m_switchId(other.m_switchId)
-, m_switchValid(other.m_switchValid)
-, m_turnA(other.m_turnA)
-, m_turnB(other.m_turnB)
-, m_turnEnding(other.m_turnEnding)
-, m_turnValid(other.m_turnValid)
-, m_oldactorHp(other.m_oldactorHp)
-, m_oldactorId(other.m_oldactorId)
-, m_oldactorValid(other.m_oldactorValid)
-, m_oldenemyIndex(other.m_oldenemyIndex)
-, m_oldenemyHp(other.m_oldenemyHp)
-, m_oldenemyValid(other.m_oldenemyValid)
-, m_oldswitchId(other.m_oldswitchId)
-, m_oldswitchValid(other.m_oldswitchValid)
-, m_oldturnA(other.m_oldturnA)
-, m_oldturnB(other.m_oldturnB)
-, m_oldturnEnding(other.m_oldturnEnding)
-, m_oldturnValid(other.m_oldturnValid) {}
-Troop::Conditions& Troop::Conditions::operator=(Conditions&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_actorHp = other.m_actorHp;
-  m_actorId = other.m_actorId;
-  m_actorValid = other.m_actorValid;
-  m_enemyIndex = other.m_enemyIndex;
-  m_enemyHp = other.m_enemyHp;
-  m_enemyValid = other.m_enemyValid;
-  m_switchId = other.m_switchId;
-  m_switchValid = other.m_switchValid;
-  m_turnA = other.m_turnA;
-  m_turnB = other.m_turnB;
-  m_turnEnding = other.m_turnEnding;
-  m_turnValid = other.m_turnValid;
-  m_oldactorHp = other.m_oldactorHp;
-  m_oldactorId = other.m_oldactorId;
-  m_oldactorValid = other.m_oldactorValid;
-  m_oldenemyIndex = other.m_oldenemyIndex;
-  m_oldenemyHp = other.m_oldenemyHp;
-  m_oldenemyValid = other.m_oldenemyValid;
-  m_oldswitchId = other.m_oldswitchId;
-  m_oldswitchValid = other.m_oldswitchValid;
-  m_oldturnA = other.m_oldturnA;
-  m_oldturnB = other.m_oldturnB;
-  m_oldturnEnding = other.m_oldturnEnding;
-  m_oldturnValid = other.m_oldturnValid;
-  return *this;
 }
 
 int Troop::Conditions::actorHp() const { return m_actorHp; }
@@ -510,44 +351,6 @@ rpgmutils::signal<void(Troop::Conditions*, bool)>& Troop::Conditions::turnValidM
   return *m_turnValidModified;
 }
 
-Troop::Page::Page(const Page& other)
-: IModifiable(other)
-, m_conditions(other.m_conditions)
-, m_list(other.m_list)
-, m_span(other.m_span)
-, m_oldconditions(other.m_oldconditions)
-, m_oldlist(other.m_oldlist)
-, m_oldspan(other.m_oldspan) {}
-Troop::Page& Troop::Page::operator=(const Page& other) {
-  IModifiable::operator=(other);
-  m_conditions = other.m_conditions;
-  m_list = other.m_list;
-  m_span = other.m_span;
-  m_oldconditions = other.m_oldconditions;
-  m_oldlist = other.m_oldlist;
-  m_oldspan = other.m_oldspan;
-  return *this;
-}
-Troop::Page::Page(Page&& other) noexcept
-: IModifiable(std::move(other))
-, m_conditions(std::move(other.m_conditions))
-, m_list(std::move(other.m_list))
-, m_span(other.m_span)
-, m_oldconditions(std::move(other.m_oldconditions))
-, m_oldlist(std::move(other.m_oldlist))
-, m_oldspan(other.m_oldspan) {}
-
-Troop::Page& Troop::Page::operator=(Page&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_conditions = std::move(other.m_conditions);
-  m_list = std::move(other.m_list);
-  m_span = other.m_span;
-  m_oldconditions = std::move(other.m_oldconditions);
-  m_oldlist = std::move(other.m_oldlist);
-  m_oldspan = other.m_oldspan;
-  return *this;
-}
-
 Troop::Conditions& Troop::Page::conditions() { return m_conditions; }
 const Troop::Conditions& Troop::Page::conditions() const { return m_conditions; }
 void Troop::Page::setConditions(const Conditions& value) {
@@ -624,58 +427,6 @@ rpgmutils::signal<void(Troop::Page*, int)>& Troop::Page::spanModified() {
     m_spanModified.emplace();
   }
   return *m_spanModified;
-}
-
-Troop::Troop(const Troop& other)
-: IModifiable(other)
-, m_id(other.m_id)
-, m_members(other.m_members)
-, m_name(other.m_name)
-, m_pages(other.m_pages)
-, m_oldid(other.m_oldid)
-, m_oldmembers(other.m_oldmembers)
-, m_oldname(other.m_oldname)
-, m_oldpages(other.m_oldpages)
-, m_isValid(other.m_isValid) {}
-
-Troop& Troop::operator=(const Troop& other) {
-  IModifiable::operator=(other);
-  m_id = other.m_id;
-  m_members = other.m_members;
-  m_name = other.m_name;
-  m_pages = other.m_pages;
-  m_oldid = other.m_oldid;
-  m_oldmembers = other.m_oldmembers;
-  m_oldname = other.m_oldname;
-  m_oldpages = other.m_oldpages;
-  m_isValid = other.m_isValid;
-  return *this;
-}
-
-Troop::Troop(Troop&& other) noexcept
-: IModifiable(std::move(other))
-, m_id(other.m_id)
-, m_members(std::move(other.m_members))
-, m_name(std::move(other.m_name))
-, m_pages(std::move(other.m_pages))
-, m_oldid(other.m_oldid)
-, m_oldmembers(std::move(other.m_oldmembers))
-, m_oldname(std::move(other.m_oldname))
-, m_oldpages(std::move(other.m_oldpages))
-, m_isValid(other.m_isValid) {}
-
-Troop& Troop::operator=(Troop&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_id = other.m_id;
-  m_members = std::move(other.m_members);
-  m_name = std::move(other.m_name);
-  m_pages = std::move(other.m_pages);
-  m_oldid = other.m_oldid;
-  m_oldmembers = std::move(other.m_oldmembers);
-  m_oldname = std::move(other.m_oldname);
-  m_oldpages = std::move(other.m_oldpages);
-  m_isValid = other.m_isValid;
-  return *this;
 }
 
 Troop::Member* Troop::member(const int index) {

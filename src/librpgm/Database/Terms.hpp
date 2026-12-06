@@ -12,10 +12,6 @@ class Terms final : public IModifiable {
 
 public:
   Terms() = default;
-  Terms(const Terms& other);
-  Terms& operator=(const Terms& other);
-  Terms(Terms&& other) noexcept;
-  Terms& operator=(Terms&& other) noexcept;
 
   std::vector<std::optional<std::string>>& basic();
   const std::vector<std::optional<std::string>>& basic() const;

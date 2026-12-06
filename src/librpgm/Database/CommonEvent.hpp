@@ -11,10 +11,6 @@ class CommonEvent final : public IModifiable {
 
 public:
   CommonEvent() = default;
-  CommonEvent(const CommonEvent& other);
-  CommonEvent& operator=(const CommonEvent& other);
-  CommonEvent(CommonEvent&& other) noexcept;
-  CommonEvent& operator=(CommonEvent&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

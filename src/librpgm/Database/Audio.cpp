@@ -1,48 +1,5 @@
 #include "Database/Audio.hpp"
 
-Audio::Audio(const Audio& other)
-: IModifiable(other)
-, m_name(other.m_name)
-, m_pan(other.m_pan)
-, m_pitch(other.m_pitch)
-, m_volume(other.m_volume)
-, m_oldname(other.m_oldname)
-, m_oldpan(other.m_oldpan)
-, m_oldvolume(other.m_oldvolume) {}
-
-Audio& Audio::operator=(const Audio& other) {
-  m_name = other.m_name;
-  m_pan = other.m_pan;
-  m_pitch = other.m_pitch;
-  m_volume = other.m_volume;
-  m_oldname = other.m_oldname;
-  m_oldpan = other.m_oldpan;
-  m_oldvolume = other.m_oldvolume;
-  return *this;
-}
-
-Audio::Audio(Audio&& other) noexcept
-: IModifiable(std::move(other))
-, m_name(std::move(other.m_name))
-, m_pan(other.m_pan)
-, m_pitch(other.m_pitch)
-, m_volume(other.m_volume)
-, m_oldname(std::move(other.m_oldname))
-, m_oldpan(other.m_oldpan)
-, m_oldvolume(other.m_oldvolume) {}
-
-Audio& Audio::operator=(Audio&& other) noexcept {
-  IModifiable::operator=(std::move(other));
-  m_name = std::move(other.m_name);
-  m_pan = other.m_pan;
-  m_pitch = other.m_pitch;
-  m_volume = other.m_volume;
-  m_oldname = std::move(other.m_oldname);
-  m_oldpan = other.m_oldpan;
-  m_oldvolume = other.m_oldvolume;
-  return *this;
-}
-
 const std::string& Audio::name() const { return m_name; }
 void Audio::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);

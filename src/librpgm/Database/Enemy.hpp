@@ -19,10 +19,6 @@ public:
 
   public:
     Action() = default;
-    Action(const Action& other);
-    Action& operator=(const Action& other);
-    Action(Action&& other) noexcept;
-    Action& operator=(Action&& other) noexcept;
     float conditionParam1() const;
     void setConditionParam1(float conditionParam1);
 
@@ -74,10 +70,6 @@ public:
 
   public:
     DropItem() = default;
-    DropItem(const DropItem& other);
-    DropItem& operator=(const DropItem& other);
-    DropItem(DropItem&& other) noexcept;
-    DropItem& operator=(DropItem&& other) noexcept;
 
     int dataId() const;
     void setDataId(int dataId);
@@ -110,10 +102,6 @@ public:
   };
 
   Enemy() = default;
-  Enemy(const Enemy& other);
-  Enemy& operator=(const Enemy& other);
-  Enemy(Enemy&& other) noexcept;
-  Enemy& operator=(Enemy&& other) noexcept;
 
   [[nodiscard]] int id() const;
   void setId(int id);

@@ -16,10 +16,6 @@ public:
 
   public:
     Member() = default;
-    Member(const Member& other);
-    Member& operator=(const Member& other);
-    Member(Member&& other) noexcept;
-    Member& operator=(Member&& other) noexcept;
 
     int enemyId() const;
     void setEnemyId(int value);
@@ -67,10 +63,6 @@ public:
 
   public:
     Conditions() = default;
-    Conditions(const Conditions& other);
-    Conditions& operator=(const Conditions& other);
-    Conditions(Conditions&& other) noexcept;
-    Conditions& operator=(Conditions&& other) noexcept;
 
     int actorHp() const;
     void setActorHp(int value);
@@ -176,10 +168,6 @@ public:
 
   public:
     Page() = default;
-    Page(const Page& other);
-    Page& operator=(const Page& other);
-    Page(Page&& other) noexcept;
-    Page& operator=(Page&& other) noexcept;
 
     Conditions& conditions();
     const Conditions& conditions() const;
@@ -220,10 +208,6 @@ public:
   };
 
   Troop() = default;
-  Troop(const Troop& other);
-  Troop& operator=(const Troop& other);
-  Troop(Troop&& other) noexcept;
-  Troop& operator=(Troop&& other) noexcept;
 
   Member* member(int index);
   const Member* member(int index) const;

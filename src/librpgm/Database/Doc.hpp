@@ -11,10 +11,6 @@ public:
   friend void from_json(const nlohmann::ordered_json& j, Doc& templ);
 
   Doc() = default;
-  Doc(const Doc& other);
-  Doc& operator=(const Doc& other);
-  Doc(Doc&& other) noexcept;
-  Doc& operator=(Doc&& other) noexcept;
   Doc(std::vector<std::string> texts, std::vector<std::string> names)
   : m_texts(texts)
   , m_names(names) {}

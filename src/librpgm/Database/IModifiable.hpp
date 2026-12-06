@@ -51,10 +51,10 @@
 class IModifiable {
 public:
   IModifiable() = default;
-  IModifiable(const IModifiable& other);
-  IModifiable& operator=(const IModifiable& other);
-  IModifiable(IModifiable&& other) noexcept;
-  IModifiable& operator=(IModifiable&& other) noexcept;
+  IModifiable(const IModifiable&) = default;
+  IModifiable& operator=(const IModifiable&) = default;
+  IModifiable(IModifiable&&) noexcept = default;
+  IModifiable& operator=(IModifiable&&) noexcept = default;
   virtual ~IModifiable() = default;
 
   /**

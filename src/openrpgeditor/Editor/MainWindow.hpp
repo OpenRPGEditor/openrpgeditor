@@ -190,7 +190,7 @@ private:
   void drawCloseRequest();
   void finishClose();
   void openProject(const std::string& filePath, const std::string& basePath);
-  void createProject(const std::string& projectName, bool isMZ, bool copyExample);
+  void createProject(const std::string& projectName, const std::string& gameTitle, bool isMZ, bool copyExample);
   void drawCreateNewProjectPopup();
   void drawTileDebugger();
   void handleKeyboardShortcuts();

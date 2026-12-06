@@ -627,11 +627,11 @@ void MainWindow::drawCreateNewProjectPopup() {
   if (const auto [closed, confirmed] = m_createNewProject.draw(); closed && confirmed) {
     // The open project is closed first, asking to save it, and the new one is created once it's gone
     requestClose([this, projectName = std::string(m_createNewProject.projectName()), isMZ = m_createNewProject.projectType() == CreateNewProjectDialog::ProjectType::RPGMZ,
-                  copyExample = m_createNewProject.copyExample()] { createProject(projectName, isMZ, copyExample); });
+                  gameTitle = std::string(m_createNewProject.gameTitle()), copyExample = m_createNewProject.copyExample()] { createProject(projectName, gameTitle, isMZ, copyExample); });
   }
 }
 
-void MainWindow::createProject(const std::string& projectName, const bool isMZ, const bool copyExampleProject) {
+void MainWindow::createProject(const std::string& projectName, const std::string& gameTitle, const bool isMZ, const bool copyExampleProject) {
   static constexpr std::array<std::string_view, 24> directoryList{{
       "data"sv,           "editor"sv,      "fonts"sv,      "audio/bgm"sv,      "audio/bgs"sv,    "audio/me"sv,      "audio/se"sv,       "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
       "img/characters"sv, "img/enemies"sv, "img/faces"sv,  "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,     "img/tilesets"sv,     "img/titles1"sv,
@@ -683,6 +683,31 @@ void MainWindow::createProject(const std::string& projectName, const bool isMZ, 
           }
         }
       }
+    }
+
+    // The example's System.json and package.json have its own title, the new project gets the one that was entered
+    if (!gameTitle.empty()) {
+      const auto setTitle = [](const std::filesystem::path& path, const auto& apply) {
+        if (!exists(path)) {
+          return;
+        }
+        nlohmann::ordered_json json;
+        if (std::ifstream file(path); file.good()) {
+          json = nlohmann::ordered_json::parse(file, nullptr, false);
+        }
+        if (json.is_object()) {
+          apply(json);
+          if (std::ofstream file(path); file.good()) {
+            file << json.dump(4);
+          }
+        }
+      };
+      setTitle(projectPath / "data/System.json", [&gameTitle](nlohmann::ordered_json& system) { system["gameTitle"] = gameTitle; });
+      setTitle(projectPath / "package.json", [&gameTitle](nlohmann::ordered_json& package) {
+        if (package.contains("window") && package["window"].is_object()) {
+          package["window"]["title"] = gameTitle;
+        }
+      });
     }
 
     load(projectFilePath.generic_string(), projectPath.generic_string());

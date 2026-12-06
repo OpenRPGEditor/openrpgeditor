@@ -85,6 +85,7 @@ MainWindow::MainWindow()
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
   m_dockLayout.setCentralWidget("###mapeditor");
+  setupToolBars();
   m_dockLayout.addDockWidget(ImGui::DockArea::Left, "###events", .20f);
   m_dockLayout.tabifyDockWidget("###events", "###tilesets");
   m_dockLayout.splitDockWidget("###events", "###maps", ImGuiDir_Down, .60f);
@@ -350,165 +351,88 @@ void MainWindow::openProject(const std::string& filePath, const std::string& bas
   requestClose([this, filePath, basePath] { load(filePath, basePath); });
 }
 
-void MainWindow::drawToolbar() {
-  m_toolbarSize = ImGui::GetFrameHeightWithSpacing();
-  m_toolbarButtonSize = ImGui::GetFrameHeightWithSpacing();
-  const auto ButtonSize = ImVec2{m_toolbarButtonSize, m_toolbarButtonSize};
-  const ImGuiViewport* viewport = ImGui::GetMainViewport();
-  ImGui::SetNextWindowPos(viewport->Pos + ImVec2{ImGui::GetStyle().FramePadding.x, viewport->Pos.y + m_menuBarHeight + ImGui::GetStyle().FramePadding.y * 3});
-  ImGui::SetNextWindowSize(ImVec2{viewport->Size.x - ImGui::GetStyle().FramePadding.x * 2, m_toolbarSize + (ImGui::GetStyle().ItemSpacing.y * 2) + (ImGui::GetStyle().FramePadding.y * 2)});
-  ImGui::SetNextWindowViewport(viewport->ID);
+namespace {
+bool experimentalFeaturesEnabled() {
+#ifndef DEBUG
+  return SettingsManager::instance().getValue<bool>("enableExperimentalFeatures", false);
+#else
+  return true;
+#endif
+}
 
-  if (ImGui::Begin("##ore_toolbar", nullptr,
-                   ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
-                       ImGuiWindowFlags_NoBringToFrontOnFocus)) {
-    if (ImGui::IsWindowAppearing()) {
-      ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    }
-    ORE_DISABLE_EXPERIMENTAL_BEGIN();
-    if (ImGui::Button(ICON_FA_FILE, ButtonSize)) {
-      handleCreateNewProject();
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("New Project"), trNOOP("Creates a new project. [EXPERIMENTAL]"));
-    }
-    ORE_DISABLE_EXPERIMENTAL_END();
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_FOLDER_OPEN, ButtonSize)) {
-      handleOpenFile();
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Open Project"), trNOOP("Opens an existing project."));
-    }
-    ImGui::SameLine();
-    ORE_DISABLE_EXPERIMENTAL_BEGIN();
-    ImGui::BeginDisabled(!m_database);
-    if (ImGui::Button(ICON_FA_FLOPPY_DISK, ButtonSize)) {
-      save();
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::IsItemHovered()) {
-      ImGui::ActionTooltip(trNOOP("Save Project"), trNOOP("Saves the project. [EXPERIMENTAL]"));
-    }
-    ORE_DISABLE_EXPERIMENTAL_END();
-
-    ORE_CHECK_EXPERIMENTAL_BEGIN()
-    for (const auto& button : m_toolbarButtons[ToolbarCategory::File]) {
-      ImGui::SameLine();
-      if (ImGui::Button(button.id().c_str())) {
-        button.callOnClicked();
-      }
-    }
-    ORE_CHECK_EXPERIMENTAL_END()
-
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_SCISSORS, ButtonSize)) {}
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_COPY, ButtonSize)) {}
-    ImGui::SameLine();
-    if (ImGui::Button(ICON_FA_PASTE, ButtonSize)) {}
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!m_undoStack.hasCommands());
-    {
-      if (ImGui::Button(ICON_FA_ARROW_ROTATE_LEFT, ButtonSize)) {
-        handleUndo();
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!m_redoStack.hasCommands());
-    {
-      if (ImGui::Button(ICON_FA_ARROW_ROTATE_RIGHT, ButtonSize)) {
-        handleRedo();
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_editMode == EditMode::Map);
-    {
-      if (ImGui::Button(ICON_FA_MAP, ButtonSize)) {
-        enterMapEditMode();
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Map"), trNOOP("Switch to Map Edit mode."));
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_editMode == EditMode::Event);
-    {
-      if (ImGui::Button(ICON_FA_CHESS_PAWN, ButtonSize)) {
-        enterEventEditMode();
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Event"), trNOOP("Switch to Event Edit mode."));
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::Button(m_mapEditor.prisonMode() ? ICON_FA_EYE : ICON_FA_EYE_SLASH, ButtonSize)) {
-      m_mapEditor.setPrisonMode(!m_mapEditor.prisonMode());
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Game Preview"), trNOOP("Toggles Game Preview mode."));
-    }
-    ImGui::SameLine();
-    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Pencil);
-    {
-      if (ImGui::Button(ICON_FA_PENCIL, ButtonSize)) {
-        setDrawTool(DrawTool::Pencil);
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Rectangle);
-    {
-      if (ImGui::Button(ICON_FA_SQUARE, ButtonSize)) {
-        setDrawTool(DrawTool::Rectangle);
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Flood_Fill);
-    {
-      if (ImGui::Button(ICON_FA_BUCKET, ButtonSize)) {
-        setDrawTool(DrawTool::Flood_Fill);
-      }
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Shadow_Pen);
-    {
-      if (ImGui::Button(ICON_FA_PEN, ButtonSize)) {
-        setDrawTool(DrawTool::Shadow_Pen);
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"));
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(editMode() != EditMode::Map || m_drawTool == DrawTool::Eraser);
-    {
-      if (ImGui::Button(ICON_FA_ERASER, ButtonSize)) {
-        setDrawTool(DrawTool::Eraser);
-      }
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::ActionTooltip(trNOOP("Eraser"), trNOOP("Erases tiles at a given point"));
-    }
-    ImGui::EndDisabled();
+const char* toolBarId(const ToolbarCategory category) {
+  switch (category) {
+  case ToolbarCategory::File:
+    return "file";
+  case ToolbarCategory::UI:
+    return "mode";
+  case ToolbarCategory::MapOperation:
+    return "draw";
   }
-  ImGui::End();
+  return "file";
+}
+} // namespace
+
+void MainWindow::setupToolBars() {
+  auto& file = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "file", trNOOP("File"));
+  file.addAction({.text = ICON_FA_FILE,
+                  .toolTipTitle = trNOOP("New Project"),
+                  .toolTip = trNOOP("Creates a new project. [EXPERIMENTAL]"),
+                  .triggered = [this] { handleCreateNewProject(); },
+                  .enabled = experimentalFeaturesEnabled});
+  file.addAction({.text = ICON_FA_FOLDER_OPEN, .toolTipTitle = trNOOP("Open Project"), .toolTip = trNOOP("Opens an existing project."), .triggered = [this] { handleOpenFile(); }});
+  file.addAction({.text = ICON_FA_FLOPPY_DISK,
+                  .toolTipTitle = trNOOP("Save Project"),
+                  .toolTip = trNOOP("Saves the project. [EXPERIMENTAL]"),
+                  .triggered = [this] { save(); },
+                  .enabled = [this] { return experimentalFeaturesEnabled() && m_database; }});
+
+  auto& edit = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "edit", trNOOP("Edit"));
+  edit.addAction({.text = ICON_FA_SCISSORS, .toolTipTitle = trNOOP("Cut")});
+  edit.addAction({.text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
+  edit.addAction({.text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
+  edit.addSeparator();
+  edit.addAction({.text = ICON_FA_ARROW_ROTATE_LEFT, .toolTipTitle = trNOOP("Undo"), .triggered = [this] { handleUndo(); }, .enabled = [this] { return m_undoStack.hasCommands(); }});
+  edit.addAction({.text = ICON_FA_ARROW_ROTATE_RIGHT, .toolTipTitle = trNOOP("Redo"), .triggered = [this] { handleRedo(); }, .enabled = [this] { return m_redoStack.hasCommands(); }});
+
+  auto& mode = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "mode", trNOOP("Mode"));
+  mode.addAction({.text = ICON_FA_MAP,
+                  .toolTipTitle = trNOOP("Map"),
+                  .toolTip = trNOOP("Switch to Map Edit mode."),
+                  .triggered = [this] { enterMapEditMode(); },
+                  .checked = [this] { return m_editMode == EditMode::Map; }});
+  mode.addAction({.text = ICON_FA_CHESS_PAWN,
+                  .toolTipTitle = trNOOP("Event"),
+                  .toolTip = trNOOP("Switch to Event Edit mode."),
+                  .triggered = [this] { enterEventEditMode(); },
+                  .checked = [this] { return m_editMode == EditMode::Event; }});
+  mode.addAction({.text = ICON_FA_EYE,
+                  .toolTipTitle = trNOOP("Game Preview"),
+                  .toolTip = trNOOP("Toggles Game Preview mode."),
+                  .triggered = [this] { m_mapEditor.togglePrisonMode(); },
+                  .checked = [this] { return m_mapEditor.prisonMode(); }});
+
+  auto& draw = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
+  const auto addTool = [this, &draw](const char* icon, const char* title, const char* toolTip, const DrawTool tool) {
+    draw.addAction({.text = icon,
+                    .toolTipTitle = title,
+                    .toolTip = toolTip,
+                    .triggered = [this, tool] { setDrawTool(tool); },
+                    .enabled = [this] { return m_editMode == EditMode::Map; },
+                    .checked = [this, tool] { return m_drawTool == tool; }});
+  };
+  addTool(ICON_FA_PENCIL, trNOOP("Pencil"), "", DrawTool::Pencil);
+  addTool(ICON_FA_SQUARE, trNOOP("Rectangle"), "", DrawTool::Rectangle);
+  addTool(ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
+  addTool(ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
+  addTool(ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
+}
+
+void MainWindow::clearToolbarButtons() {
+  for (const auto& toolBar : m_toolBars.toolBars()) {
+    toolBar->removeActions([](const ImGui::ToolBarAction& action) { return action.id.starts_with("plugin:"); });
+  }
+  m_toolbarButtons.clear();
 }
 
 void MainWindow::drawQueueStatus(const bool closing) {
@@ -564,28 +488,34 @@ void MainWindow::draw() {
     updateTitle();
   }
 
-  ImGuiViewport* viewport = ImGui::GetMainViewport();
-  ImGui::SetNextWindowPos(viewport->Pos + ImVec2(0, m_menuBarHeight + m_toolbarSize));
-  ImGui::SetNextWindowSize(viewport->Size - ImVec2(0, m_menuBarHeight + m_toolbarSize));
+  bool playTestRunning = false;
+  if (m_playTestProcess) {
+    playTestRunning = !m_playTestProcess->exec();
+    if (!playTestRunning) {
+      m_playTestProcess.reset();
+    }
+  }
+
+  // The menu, toolbars and anything else along the edges take their space out of the viewport's work area, and the dock
+  // space gets what's left
+  ImGui::BeginDisabled(playTestRunning);
+  drawMenu();
+  m_toolBars.drawTopArea();
+  m_toolBars.drawSideAreas();
+  ImGui::EndDisabled();
+
+  ImGuiViewportP* viewport = static_cast<ImGuiViewportP*>(ImGui::GetMainViewport());
+  const ImRect workRect = viewport->GetBuildWorkRect();
+  ImGui::SetNextWindowPos(workRect.Min);
+  ImGui::SetNextWindowSize(workRect.GetSize());
   ImGui::SetNextWindowViewport(viewport->ID);
 
   if (ImGui::Begin("MasterDockSpace", nullptr,
-                   ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground)) {
-    // Save off menu bar height for later.
-    m_menuBarHeight = ImGui::GetCurrentWindow()->MenuBarHeight;
     m_dockLayout.dockSpace();
-    bool playTestRunning = false;
-    if (m_playTestProcess) {
-      playTestRunning = !m_playTestProcess->exec();
-      if (!playTestRunning) {
-        m_playTestProcess.reset();
-      }
-    }
 
     ImGui::BeginDisabled(playTestRunning);
-    drawToolbar();
-    drawMenu();
     m_settingsDialog.draw();
     m_eventSearcher.draw();
     m_libLCF->draw();
@@ -1050,6 +980,13 @@ void MainWindow::drawMenu() {
       ImGui::EndMenu();
     }
 
+    if (ImGui::BeginMenu(trNOOP("View"))) {
+      if (ImGui::BeginMenu(trNOOP("Toolbars"))) {
+        m_toolBars.drawToolBarsMenu();
+        ImGui::EndMenu();
+      }
+      ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu(trNOOP("Tools"))) {
       if (ImGui::MenuItem(trNOOP("Settings"), "F8")) {
         m_settingsDialog.setOpen(true);
@@ -1321,7 +1258,12 @@ void MainWindow::updateTitle() {
   }
 }
 // TODO: Rewrite toolbar plugin interface
-void MainWindow::addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func) { m_toolbarButtons[category].emplace_back(id, category, func); }
+void MainWindow::addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func) {
+  auto button = m_toolbarButtons.emplace_back(std::make_shared<ToolbarButton>(id, category, func));
+  if (auto* toolBar = m_toolBars.toolBar(toolBarId(category))) {
+    toolBar->addAction({.id = "plugin:" + id, .text = id, .triggered = [button] { button->callOnClicked(); }, .visible = experimentalFeaturesEnabled});
+  }
+}
 
 void MainWindow::loadTransientSettings() {
   if (m_transientSettingsLoaded) {

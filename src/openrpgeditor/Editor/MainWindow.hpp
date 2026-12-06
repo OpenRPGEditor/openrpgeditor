@@ -7,6 +7,7 @@
 #include "Editor/EventEditor.hpp"
 #include "Editor/EventListView.hpp"
 #include "Editor/ImGuiExt/DockLayout.hpp"
+#include "Editor/ImGuiExt/ToolBar.hpp"
 #include "Editor/Managers/NWJSVersionManager.hpp"
 #include "Editor/MapEditor.hpp"
 #include "Editor/MapListView.hpp"
@@ -60,7 +61,10 @@ public:
   public:
     ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func);
     ~ToolbarButton();
+    ToolbarButton(const ToolbarButton&) = delete;
+    ToolbarButton& operator=(const ToolbarButton&) = delete;
     const std::string& id() const { return m_id; }
+    ToolbarCategory category() const { return m_category; }
 
     void callOnClicked() const;
 
@@ -177,8 +181,8 @@ public:
 
   void preRender() { m_mapEditor.preRender(); }
 
-  /* TODO: Proper toolbar manager */
-  void clearToolbarButtons() { m_toolbarButtons.clear(); }
+  void clearToolbarButtons();
+  [[nodiscard]] ImGui::ToolBarManager& toolBars() { return m_toolBars; }
 
 private:
   void onDatabaseReady();
@@ -186,7 +190,7 @@ private:
   void updateTitle();
 
   void drawMenu();
-  void drawToolbar();
+  void setupToolBars();
   void drawQueueStatus(bool closing);
   void drawCloseRequest();
   void finishClose();
@@ -212,7 +216,9 @@ private:
   bool m_isModified = false;
   bool m_transientSettingsLoaded = false;
 
-  std::unordered_map<ToolbarCategory, std::vector<ToolbarButton>> m_toolbarButtons;
+  // Buttons added by scripts, each one is an action on the toolbar for its category
+  std::vector<std::shared_ptr<ToolbarButton>> m_toolbarButtons;
+  ImGui::ToolBarManager m_toolBars{"MainWindow"};
   CreateNewProjectDialog m_createNewProject = CreateNewProjectDialog("Create New Project");
   AboutDialog m_aboutDialog;
   JSONInspector m_jsonInspector;
@@ -228,7 +234,6 @@ private:
   bool m_showAboutWindow{};
   bool m_showTileDebug{false};
 
-  float m_menuBarHeight{};
   bool m_titleNeedsUpdate{false};
   bool m_layoutResetRequested{false};
 
@@ -248,8 +253,6 @@ private:
   // Set by the file dialog, which may call back from another thread, and opened from draw()
   std::mutex m_projectToOpenMutex;
   std::optional<std::pair<std::string, std::string>> m_projectToOpen;
-  float m_toolbarButtonSize{};
-  float m_toolbarSize = 32;
   static MainWindow* m_instance;
   // Bump the version whenever the default layout changes, saved layouts from older versions are replaced by it
   // Version 2 reserved the central area for the map editor and the database editor

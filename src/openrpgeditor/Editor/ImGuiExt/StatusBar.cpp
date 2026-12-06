@@ -22,13 +22,15 @@ void StatusBar::clearMessage() {
   m_messageExpires = -1.0;
 }
 
-void StatusBar::addWidget(const char* id, std::function<void(float width)> draw, const float stretch) {
+void StatusBar::addWidget(const char* id, std::function<void(float width)> draw, const float stretch, std::function<bool()> visible) {
   // Normal widgets go before the permanent ones, which keeps them in the order they're drawn in
   const auto it = std::ranges::find_if(m_widgets, &Widget::permanent);
-  m_widgets.insert(it, {.id = id, .draw = std::move(draw), .stretch = stretch});
+  m_widgets.insert(it, {.id = id, .draw = std::move(draw), .stretch = stretch, .visible = std::move(visible)});
 }
 
-void StatusBar::addPermanentWidget(const char* id, std::function<void(float width)> draw) { m_widgets.push_back({.id = id, .draw = std::move(draw), .permanent = true}); }
+void StatusBar::addPermanentWidget(const char* id, std::function<void(float width)> draw, std::function<bool()> visible) {
+  m_widgets.push_back({.id = id, .draw = std::move(draw), .permanent = true, .visible = std::move(visible)});
+}
 
 void StatusBar::removeWidget(const std::string_view id) {
   std::erase_if(m_widgets, [id](const Widget& widget) { return widget.id == id; });
@@ -60,7 +62,7 @@ void StatusBar::draw() {
       AlignTextToFramePadding();
       TextUnformatted(m_message.c_str());
     } else {
-      for (const auto& widget : m_widgets | std::views::filter([](const Widget& w) { return !w.permanent; })) {
+      for (const auto& widget : m_widgets | std::views::filter([](const Widget& w) { return !w.permanent && w.isVisible(); })) {
         PushID(widget.id.c_str());
         const float width = layout.addWidget(widget.stretch);
         stretched |= widget.stretch > 0.f;
@@ -72,7 +74,7 @@ void StatusBar::draw() {
       layout.addStretch();
     }
     bool first = true;
-    for (const auto& widget : m_widgets | std::views::filter(&Widget::permanent)) {
+    for (const auto& widget : m_widgets | std::views::filter([](const Widget& w) { return w.permanent && w.isVisible(); })) {
       if (!first) {
         layout.addWidget();
         SeparatorEx(ImGuiSeparatorFlags_Vertical);

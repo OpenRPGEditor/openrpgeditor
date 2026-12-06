@@ -16,6 +16,10 @@ namespace ImGui {
  * on the right and are always shown. A widget is a function that draws it, so anything can be put in the status bar. It's
  * passed the width the layout gives it, which is 0 for widgets without a stretch.
  *
+ * The status bar is a horizontal layout, so the items a widget draws are already put next to each other. Widgets mustn't
+ * call SameLine(), which breaks the layout. A widget with a @p visible function is left out, along with the separator
+ * next to it, while that returns false.
+ *
  * The status bar takes its space out of the viewport's work area, so it has to be drawn before anything that's laid out
  * in it.
  */
@@ -38,11 +42,11 @@ public:
    * Adds a widget on the left. A widget with a @p stretch takes up the space that's left over, shared with the other
    * stretched widgets by their stretch.
    */
-  void addWidget(const char* id, std::function<void(float width)> draw, float stretch = 0.f);
+  void addWidget(const char* id, std::function<void(float width)> draw, float stretch = 0.f, std::function<bool()> visible = {});
   /**
    * Adds a widget on the right, after the permanent widgets that are already there.
    */
-  void addPermanentWidget(const char* id, std::function<void(float width)> draw);
+  void addPermanentWidget(const char* id, std::function<void(float width)> draw, std::function<bool()> visible = {});
   void removeWidget(std::string_view id);
 
   [[nodiscard]] bool isVisible() const { return m_visible; }
@@ -56,6 +60,9 @@ private:
     std::function<void(float width)> draw;
     float stretch{0.f};
     bool permanent{false};
+    std::function<bool()> visible;
+
+    [[nodiscard]] bool isVisible() const { return !visible || visible(); }
   };
 
   std::string m_id;

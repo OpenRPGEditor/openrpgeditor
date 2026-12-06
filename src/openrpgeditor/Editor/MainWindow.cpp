@@ -483,44 +483,42 @@ void MainWindow::drawQueueStatus() {
 }
 
 void MainWindow::setupStatusBar() {
-  m_statusBar.addWidget("cursor", [this](float) {
-    if (m_mapEditor.map()) {
-      ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted(m_mapEditor.cursorInfo().c_str());
-    }
-  });
+  m_statusBar.addWidget(
+      "cursor",
+      [this](float) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(m_mapEditor.cursorInfo().c_str());
+      },
+      0.f, [this] { return m_mapEditor.map() != nullptr; });
 
   // Loading and saving, which used to be a window of its own
-  m_statusBar.addPermanentWidget("file_queue", [this](float) {
-    if (!FileQueue::instance().hasTasks() || isClosing()) {
-      return;
-    }
-    std::string message;
-    if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
-      message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-    } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
-      message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-    }
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(message.c_str());
-    ImGui::SameLine();
-    ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetDPIScaledValue(150), 0}, "");
-    ImGui::SameLine();
-    if (ImGui::SmallButton(trNOOP("Cancel"))) {
-      const bool loading = FileQueue::instance().operationType() == ISerializable::Operation::Read;
-      FileQueue::instance().reset();
-      // If we haven't finished loading the database, close the project
-      if (loading && (!m_databaseEditor || !m_databaseEditor->isReady())) {
-        close();
-      }
-    }
-  });
+  m_statusBar.addPermanentWidget(
+      "file_queue",
+      [this](float) {
+        std::string message;
+        if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
+          message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+        } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
+          message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+        }
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(message.c_str());
+        ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetDPIScaledValue(150), 0}, "");
+        if (ImGui::SmallButton(trNOOP("Cancel"))) {
+          const bool loading = FileQueue::instance().operationType() == ISerializable::Operation::Read;
+          FileQueue::instance().reset();
+          // If we haven't finished loading the database, close the project
+          if (loading && (!m_databaseEditor || !m_databaseEditor->isReady())) {
+            close();
+          }
+        }
+      },
+      [this] { return FileQueue::instance().hasTasks() && !isClosing(); });
 
   m_statusBar.addPermanentWidget("map_scale", [this](float) {
     ImGui::BeginDisabled(!m_mapEditor.map());
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(trNOOP("Scale:"));
-    ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
     if (float scale = m_mapEditor.zoom(); ImGui::SliderFloat("##map_scale", &scale, 0.25f, 4.f, "%.02f")) {
       m_mapEditor.setScale(static_cast<float>(static_cast<int>(scale * 4)) / 4);

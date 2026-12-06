@@ -624,6 +624,17 @@ target_link_libraries(
 )
 target_compile_definitions(orecore PUBLIC GETTEXT_DOMAIN="${GETTEXT_DOMAIN}" GETTEXT_OUTPUT_DIR="${GETTEXT_OUTPUT_DIR}" PUBLIC ORE_DISABLE_SCRIPTING=0)
 
+# Play-test game debugger (Game > Game Debugger). It only ever talks to
+# play-tests started by the editor and adds nothing to deployed games.
+option(ORE_GAME_DEBUGGER "Build the play-test game debugger" ON)
+if (ORE_GAME_DEBUGGER)
+    add_subdirectory(Editor/GameDebugger)
+    target_link_libraries(orecore PUBLIC oregamedebugger)
+    target_compile_definitions(orecore PUBLIC ORE_GAME_DEBUGGER=1)
+else ()
+    target_compile_definitions(orecore PUBLIC ORE_GAME_DEBUGGER=0)
+endif ()
+
 # Define set of OS specific files to include
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_sources(orecore PRIVATE Platform/Windows/Resources.cpp)

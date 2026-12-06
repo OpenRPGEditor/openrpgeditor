@@ -630,6 +630,10 @@ void MainWindow::draw() {
     EditorPluginManager::instance().callDraws();
 
     ImGui::EndDisabled();
+#if ORE_GAME_DEBUGGER
+    // After EndDisabled: the debugger stays usable while the game runs.
+    drawGameDebugger();
+#endif
     if (playTestRunning) {
       ImGui::GetWindowDrawList()->AddRectFilled({0, 0}, ImGui::GetWindowSize(), IM_COL32(0, 0, 0, 191));
 
@@ -1091,8 +1095,22 @@ void MainWindow::drawMenu() {
     if (ImGui::BeginMenu(trNOOP("Game"))) {
       if (ImGui::MenuItem(trNOOP("Play Test"), "Ctrl+R", false,
                           NWJSVersionManager::instance().nwjsForCurrentPlatformAvailable() && DatabaseEditor::instance() && DatabaseEditor::instance()->isReady() && !m_playTestProcess)) {
-        m_playTestProcess.emplace(Process(NWJSVersionManager::instance().nwjsPathForCurrentPlatform(), {"--remote-debugging-port=9222", Database::instance()->basePath.generic_string(), "test"}));
+        startPlayTest();
       }
+#if ORE_GAME_DEBUGGER
+      if (ImGui::MenuItem(trNOOP("Game Debugger"), nullptr, m_gameDebugger && m_gameDebuggerOpen)) {
+        if (m_gameDebugger && m_gameDebuggerOpen) {
+          m_gameDebuggerOpen = false;
+        } else {
+          openGameDebugger(m_playTestPort);
+        }
+      }
+      ImGui::SetItemTooltip("%s", trNOOP("Shows and edits the running play-test: switches, variables, the map, the game state and its console."));
+      bool openOnPlayTest = SettingsManager::instance().getValue("openGameDebuggerOnPlayTest", true);
+      if (ImGui::MenuItem(trNOOP("Open Game Debugger on Play Test"), nullptr, &openOnPlayTest)) {
+        SettingsManager::instance().setValue("openGameDebuggerOnPlayTest", openOnPlayTest);
+      }
+#endif
       ImGui::Separator();
       if (ImGui::MenuItem(trNOOP("Open Folder"), nullptr, false, DatabaseEditor::instance() && DatabaseEditor::instance()->isReady())) {
         SDL_OpenURL(std::format("file://{}", m_database->basePath.generic_string()).c_str());
@@ -1367,3 +1385,48 @@ void MainWindow::RegisterBindings() {
   r = engine->RegisterGlobalFunction("void addToolbarButton(const string& in, ToolbarCategory category, ToolBarButtonClicked @const cb)", asFUNCTION(AddToolbarButton), asCALL_GENERIC);
   assert(r >= 0);
 }
+
+void MainWindow::startPlayTest() {
+  const auto& basePath = Database::instance()->basePath;
+  std::uint16_t port = 9222;
+#if ORE_GAME_DEBUGGER
+  // NW.js lets a port in package.json's "chromium-args" override the command line, so attach to that one.
+  if (const auto projectPort = DebuggerApp::projectDebugPort(basePath)) {
+    port = *projectPort;
+  }
+  m_playTestPort = port;
+#endif
+  m_playTestProcess.emplace(Process(NWJSVersionManager::instance().nwjsPathForCurrentPlatform(), {std::format("--remote-debugging-port={}", port), basePath.generic_string(), "test"}));
+#if ORE_GAME_DEBUGGER
+  if (SettingsManager::instance().getValue("openGameDebuggerOnPlayTest", true)) {
+    openGameDebugger(port);
+  }
+#endif
+}
+
+#if ORE_GAME_DEBUGGER
+void MainWindow::openGameDebugger(const std::uint16_t port) {
+  const DebuggerApp::Fonts fonts{App::APP->getMainFont(), App::APP->getMonoFont()};
+  if (!m_gameDebugger) {
+    m_gameDebugger = std::make_unique<DebuggerApp>(DebuggerApp::Options{.debugPort = port, .hosted = true}, fonts);
+  } else if (m_gameDebugger->port() != port || m_playTestProcess) {
+    m_gameDebugger->attachTo(port); // A new play-test: start over on its port
+  }
+  m_gameDebuggerOpen = true;
+}
+
+void MainWindow::drawGameDebugger() {
+  if (!m_gameDebugger) {
+    return;
+  }
+  if (!m_gameDebuggerOpen) {
+    m_gameDebugger.reset(); // Closed: detach from the game
+    return;
+  }
+  m_gameDebugger->setFonts({App::APP->getMainFont(), App::APP->getMonoFont()});
+  m_gameDebugger->update();
+  if (!m_gameDebugger->draw(&m_gameDebuggerOpen)) {
+    m_gameDebugger.reset();
+  }
+}
+#endif

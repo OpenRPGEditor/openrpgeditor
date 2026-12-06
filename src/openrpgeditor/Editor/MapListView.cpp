@@ -1,4 +1,5 @@
 #include "Editor/MapListView.hpp"
+#include "Editor/Undo/DatabaseUndoCommands.hpp"
 
 #include "Application.hpp"
 #include "Database/MapInfos.hpp"
@@ -131,7 +132,10 @@ void MapListView::drawDeleteMessage() {
           const int deleteMap = m_selectedMapId;
           m_parent->setMap(*m_mapInfos->map(info->parentId()));
           ImGui::CloseCurrentPopup();
+          auto before = MapListChangeCommand::capture(deleteMap);
+          const std::string name = before ? before->name() : std::string{};
           m_mapInfos->deleteMap(deleteMap);
+          m_parent->databaseUndoStack().push(std::make_unique<MapListChangeCommand>(trFormat("Delete Map {:03} {}", deleteMap, name), deleteMap, std::move(before), std::nullopt));
           m_deleteMapRequested = false;
         } else if (ret == 1) {
           m_deleteMapRequested = false;
@@ -188,6 +192,10 @@ void MapListView::recursiveDrawTree(MapInfo& in) {
   if (ImGui::BeginDragDropTarget()) {
     if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("##orpg_dnd_mapinfo")) {
       if (const auto* src = static_cast<MapInfo*>(payload->Data)) {
+        // Recorded once the tree has been rebuilt with the map's new place
+        if (!m_treeBefore) {
+          m_treeBefore = MapTreeCommand::capture();
+        }
         // Are we trying to put our parent into ourselves?
         if (in.parentId() != src->id()) {
           // Nope, we can just safely set the parent id without worry
@@ -284,6 +292,8 @@ void MapListView::draw() {
         map->setParallaxLoopY(m_newMapDialog.parallaxLoopY());
         map->setParallaxSx(m_newMapDialog.parallaxSy());
         map->setParallaxShow(m_newMapDialog.parallaxShow());
+        m_parent->databaseUndoStack().push(
+            std::make_unique<MapListChangeCommand>(trFormat("New Map {:03} {}", mapInfo->id(), mapInfo->name()), mapInfo->id(), std::nullopt, MapListChangeCommand::capture(mapInfo->id())));
         m_parent->setMap(*mapInfo);
       }
 
@@ -297,6 +307,11 @@ void MapListView::draw() {
     m_mapInfos->buildTree(true);
     m_mapInfos->rebuildOrdering();
     m_mapTreeStale = false;
+    if (m_treeBefore) {
+      m_mapInfos->setModified();
+      m_parent->databaseUndoStack().push(std::make_unique<MapTreeCommand>(tr("Move Map"), std::move(*m_treeBefore), MapTreeCommand::capture()));
+      m_treeBefore.reset();
+    }
 #if PRINT_MAP_ORDERING
     orderingPrinted = false;
 #endif

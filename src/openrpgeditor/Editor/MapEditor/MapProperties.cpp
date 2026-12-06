@@ -1,4 +1,5 @@
 #include "Editor/MapEditor/MapProperties.hpp"
+#include "Editor/Undo/MapUndoCommands.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
@@ -81,6 +82,14 @@ void MapProperties::drawPickers() {
   }
 }
 void MapProperties::applyChanges() {
+  auto before = MapPropertiesCommand::capture(m_mapInfo->id());
+  applyProperties();
+  if (auto after = MapPropertiesCommand::capture(m_mapInfo->id()); after.map != before.map || after.name != before.name) {
+    MainWindow::instance()->mapUndoStack(m_mapInfo->id()).push(std::make_unique<MapPropertiesCommand>(m_mapInfo->id(), std::move(before), std::move(after)));
+  }
+}
+
+void MapProperties::applyProperties() {
   m_mapInfo->setName(m_dialogId);
   Map* map = m_mapInfo->map();
   map->setDisplayName(m_displayName);

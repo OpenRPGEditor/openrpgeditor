@@ -4,6 +4,8 @@
 #include "Editor/Undo/UndoCommand.hpp"
 
 #include <cstddef>
+#include <nlohmann/json.hpp>
+
 #include <optional>
 #include <utility>
 #include <vector>
@@ -117,4 +119,33 @@ private:
 
   int m_mapId;
   std::vector<Change> m_changes;
+};
+
+/**
+ * The map properties dialog's changes: everything about the map but its events, including its size and so its tiles,
+ * and the map's name in the map list.
+ */
+class MapPropertiesCommand final : public UndoCommand {
+public:
+  struct State {
+    nlohmann::ordered_json map;
+    std::string name;
+  };
+
+  MapPropertiesCommand(int mapId, State before, State after);
+
+  /**
+   * The properties of @p mapId as they are now.
+   */
+  static State capture(int mapId);
+
+  void undo() override { apply(m_before); }
+  void redo() override { apply(m_after); }
+
+private:
+  void apply(const State& state) const;
+
+  int m_mapId;
+  State m_before;
+  State m_after;
 };

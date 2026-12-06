@@ -115,55 +115,63 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
 
   const auto outerThickness = ImGui::GetDPIScaledValue(2.0f);
   const auto innerThickness = ImGui::GetDPIScaledValue(1.5f);
-  const auto contraction = ImGui::GetDPIScaledSize(4, 4);
 
-  if (mapScale > 0.5f) {
-    if (m_mapEditor->prisonMode() || m_event->id() == 0 || (((!hasCharacterSheet || !m_characterSheet) && !isTile) && !m_mapEditor->prisonMode())) {
-      win->DrawList->AddRectFilled(evMin + contraction, evMax - contraction, bgColor);
-    }
+  // A tile image comes from the tileset of the event's own map (MV: maps[mapId].tilesetId), which can
+  // differ from the map that was current when the page was set up, or change afterwards.
+  if (isTile && m_mapEditor->map() && m_mapEditor->map()->tilesetId() != m_sheetTilesetId) {
+    m_sheetTilesetId = m_mapEditor->map()->tilesetId();
+    m_characterSheet = CharacterSheet(page()->image().characterName(), page()->image().tileId(), m_sheetTilesetId);
+  }
 
-    if (hasCharacterSheet && !isTile && m_characterSheet) {
-      if (!m_mapEditor->prisonMode() && m_event->id() != 0) {
+  // MV's EventPanel: a box inset 4 px into the tile at 100%, scaling with the map zoom (jailed mode
+  // and the player start). Game preview keeps its fixed inset for events without an image.
+  const bool jailed = m_mapEditor->prisonMode() || m_event->id() == 0;
+  const bool boxed = jailed || ((!hasCharacterSheet || !m_characterSheet) && !isTile);
+  const ImVec2 inset = jailed ? ImVec2{4.f * mapScale, 4.f * mapScale} : ImGui::GetDPIScaledSize(4, 4);
+  const ImVec2 boxMin = evMin + inset;
+  const ImVec2 boxMax = evMax - inset;
+  if (boxed && (jailed || mapScale > 0.5f)) {
+    win->DrawList->AddRectFilled(boxMin, boxMax, bgColor);
+  }
+
+  if (!jailed) {
+    // Game preview: the sprite as the game draws it.
+    if (mapScale > 0.5f) {
+      if (hasCharacterSheet && !isTile && m_characterSheet) {
         auto [min, max] = m_characterSheet.getRectForCharacter(characterIndex, pattern(), direction);
 
         evMin.x -= ((static_cast<float>(m_characterSheet.characterWidth()) - m_mapEditor->tileSize()) / 2.f) * mapScale;
         evMax.x += ((static_cast<float>(m_characterSheet.characterWidth()) - m_mapEditor->tileSize()) / 2.f) * mapScale;
         evMin.y -= (static_cast<float>(m_characterSheet.characterHeight()) - m_mapEditor->tileSize()) * mapScale;
         win->DrawList->AddImage(m_characterSheet.texture(), evMin, evMax, min, max, imageColor);
-      } else {
-        auto [min, max] = m_characterSheet.getRectForCharacter(characterIndex, m_originalPattern, direction);
-
-        if (m_characterSheet.characterWidth() == 72) {
-          min.xr() *= m_characterSheet.texture().width();
-          max.xr() *= m_characterSheet.texture().width();
-          min.xr() += 16;
-          max.xr() -= 16;
-          min.xr() /= m_characterSheet.texture().width();
-          max.xr() /= m_characterSheet.texture().width();
-        }
-
-        if (m_characterSheet.characterHeight() == 96) {
-          min.yr() *= m_characterSheet.texture().height();
-          max.yr() *= m_characterSheet.texture().height();
-          min.yr() += 24;
-          max.yr() -= 32;
-          min.yr() /= m_characterSheet.texture().height();
-          max.yr() /= m_characterSheet.texture().height();
-        }
-        win->DrawList->AddImage(m_characterSheet, evMin + contraction, evMax - contraction, min, max, imageColor);
-      }
-    } else if (m_mapEditor->map() && isTile) {
-      const auto& [min, max] = m_characterSheet.getRectForTile(page()->image().tileId());
-      if (m_mapEditor->prisonMode()) {
-        win->DrawList->AddImage(m_characterSheet, evMin + contraction, evMax - contraction, min, max, imageColor);
-      } else {
+      } else if (m_mapEditor->map() && isTile && m_characterSheet) {
+        const auto& [min, max] = m_characterSheet.getRectForTile(page()->image().tileId());
         win->DrawList->AddImage(m_characterSheet, evMin, evMax, min, max, imageColor);
       }
     }
+  } else if (eventS >= 16.f && m_characterSheet && (isTile || hasCharacterSheet)) {
+    // MV's EventImageClip: one frame at its own size (times the map zoom), centred on the tile and
+    // clipped to the inside of the box. The frame is cropped, never scaled down to fit.
+    SimpleRect uv;
+    ImVec2 frameSize;
+    if (isTile) {
+      uv = m_characterSheet.getRectForTile(page()->image().tileId());
+      frameSize = {48.f, 48.f};
+    } else {
+      uv = m_characterSheet.getRectForCharacter(characterIndex, m_originalPattern, direction);
+      frameSize = {static_cast<float>(m_characterSheet.characterWidth()), static_cast<float>(m_characterSheet.characterHeight())};
+    }
+    const ImVec2 centre = (evMin + evMax) * 0.5f;
+    const ImVec2 half = frameSize * mapScale * 0.5f;
+    const ImVec2 border{ImGui::GetDPIScaledValue(1.f), ImGui::GetDPIScaledValue(1.f)};
+    win->DrawList->PushClipRect(boxMin + border, boxMax - border, true);
+    win->DrawList->AddImage(m_characterSheet, centre - half, centre + half, uv.min, uv.max, imageColor);
+    win->DrawList->PopClipRect();
   }
-  if (m_mapEditor->prisonMode() || m_event->id() == 0 || (((!hasCharacterSheet || !m_characterSheet) && !isTile) && !m_mapEditor->prisonMode())) {
-    win->DrawList->AddRect(evMin + contraction, evMax - contraction, outlineCol, 0, 0, outerThickness);
-    win->DrawList->AddRect(evMin + contraction, evMax - contraction, borderCol, 0, 0, innerThickness);
+
+  if (boxed) {
+    win->DrawList->AddRect(boxMin, boxMax, outlineCol, 0, 0, outerThickness);
+    win->DrawList->AddRect(boxMin, boxMax, borderCol, 0, 0, innerThickness);
   }
 }
 

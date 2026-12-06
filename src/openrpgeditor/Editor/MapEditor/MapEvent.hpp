@@ -17,6 +17,7 @@ public:
   void setupPageSettings() {
     if (page()) {
       m_characterSheet = CharacterSheet(page()->image().characterName(), page()->image().tileId());
+      m_sheetTilesetId = -1; // Tile images are reloaded from this event's map's tileset when drawn
       if (m_originalDirection != page()->image().direction()) {
         m_originalDirection = page()->image().direction();
         m_prelockDirection = Direction::Retain;
@@ -270,6 +271,7 @@ protected:
 private:
   MapEditor* m_mapEditor = nullptr;
   CharacterSheet m_characterSheet;
+  int m_sheetTilesetId{-1}; // Tileset m_characterSheet's tile image was loaded from
   uint32_t m_spriteId = mSpriteId++;
   int m_page{0};
   double m_x{0};

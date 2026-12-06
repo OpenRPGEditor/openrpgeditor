@@ -7,7 +7,9 @@
 struct CharacterSheet {
   CharacterSheet() = default;
 
-  explicit CharacterSheet(std::string_view sheetName, int tileId = 0);
+  // tilesetId: the tileset a tile image (tileId > 0) comes from, i.e. the tileset of the event's own map.
+  // -1 uses the tileset of the current map.
+  explicit CharacterSheet(std::string_view sheetName, int tileId = 0, int tilesetId = -1);
 
   int characterWidth() const;
 

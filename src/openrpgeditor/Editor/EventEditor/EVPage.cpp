@@ -160,7 +160,7 @@ void EVPage::drawPickers() {
 
 void EVPage::drawSettings() {
   {
-    ImGui::HBoxLayout layout("##event_page_name_row", {-FLT_MIN, 0}, 1.f);
+    ImGui::HBoxLayout layout("##event_page_name_row", {ImGui::GetContentRegionAvail().x, 0}, 1.f);
     const float width = layout.addWidget(1.f);
     GroupBox nameGroup(trNOOP("Page Name"), "##event_page_name_group", {std::max(width, ImGui::GetDPIScaledValue(150.f)), 0});
     if (nameGroup.begin()) {
@@ -180,17 +180,17 @@ void EVPage::drawSettings() {
   drawConditions();
 
   {
-    ImGui::HBoxLayout layout("##event_page_image_movement_row", {-FLT_MIN, 0}, 0.f);
+    ImGui::HBoxLayout layout("##event_page_image_movement_row", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
     layout.addWidget();
     drawImage();
     drawAutonomousMovement(layout.addWidget(1.f));
   }
   {
-    ImGui::HBoxLayout layout("##event_page_options_row", {-FLT_MIN, 0}, 0.f);
+    ImGui::HBoxLayout layout("##event_page_options_row", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
     layout.addWidget();
     drawOptions();
     const float width = layout.addWidget(1.f);
-    ImGui::VBoxLayout column("##event_page_priority_trigger_column", {width > 0.f ? width : -FLT_MIN, 0});
+    ImGui::VBoxLayout column("##event_page_priority_trigger_column", {width, 0});
     drawPriorityAndTrigger(width);
   }
 }

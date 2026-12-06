@@ -102,7 +102,7 @@ std::tuple<bool, bool> EventEditor::draw() {
 }
 
 void EventEditor::drawHeader() {
-  ImGui::HBoxLayout layout("##event_editor_header", {-FLT_MIN, 0}, 1.f);
+  ImGui::HBoxLayout layout("##event_editor_header", {ImGui::GetContentRegionAvail().x, 0}, 1.f);
   layout.addWidget();
   GroupBox nameGroup(trNOOP("Name"), "##orpg_event_editor_event_name_group", {ImGui::GetDPIScaledValue(200), 0});
   if (nameGroup.begin()) {

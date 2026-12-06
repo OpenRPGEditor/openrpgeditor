@@ -431,6 +431,7 @@ std::tuple<bool, bool> Dialog_SetMovementRoute::draw() {
             m_selected = m_route->addCommand(m_movementRouteDialog->getCommand(), m_selected);
           } else {
             m_route->list().at(m_selected) = m_movementRouteDialog->getCommand();
+            m_route->list().touch();
           }
           m_isNewEntry = true;
         }

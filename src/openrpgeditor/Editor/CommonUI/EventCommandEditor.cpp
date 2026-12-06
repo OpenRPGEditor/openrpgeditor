@@ -741,6 +741,8 @@ void EventCommandEditor::drawCommandDialog() {
     }
     if (closed) {
       if (confirmed) {
+        // The dialog changed the command in place, which the list can't see
+        m_commands->touch();
         if (m_isNewEntry) {
           std::vector<std::shared_ptr<IEventCommand>> cmds = m_commandDialog->getBatchCommands();
           if (cmds.empty()) {

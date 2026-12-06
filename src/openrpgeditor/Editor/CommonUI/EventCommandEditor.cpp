@@ -469,6 +469,46 @@ void EventCommandEditor::setupTableHeader() {
   ImGui::TableHeadersRow();
 }
 
+int EventCommandEditor::blockEnd(const int n) const {
+  // The block runs to the first command after it that's its partner, the same as collapsing finds
+  const auto& cmd = m_commands->at(n);
+  int end = n + 1;
+  while (end < static_cast<int>(m_commands->size()) - 1 && !cmd->isPartner(m_commands->at(end)->code(), m_commands->at(end)->indent())) {
+    ++end;
+  }
+  return end;
+}
+
+void EventCommandEditor::drawBlockGuides(std::vector<BlockGuide>& guides, const int n, const bool hasButton) const {
+  // Called after the collapse column's button or spacer, which is the last item
+  const ImVec2 itemMin = ImGui::GetItemRectMin();
+  const ImVec2 itemMax = ImGui::GetItemRectMax();
+  ImDrawList* drawList = ImGui::GetWindowDrawList();
+  const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+  const float thickness = ImGui::GetDPIScaledValue(1.5f);
+
+  // A block ending here has its line drawn down from its button, ending at the button of a partner that has one or
+  // turning towards the command otherwise
+  std::erase_if(guides, [&](const BlockGuide& guide) {
+    if (guide.end != n) {
+      return false;
+    }
+    if (hasButton) {
+      drawList->AddLine({guide.x, guide.top}, {guide.x, itemMin.y}, color, thickness);
+    } else {
+      const float middle = IM_TRUNC((itemMin.y + itemMax.y) / 2) + 0.5f;
+      drawList->AddLine({guide.x, guide.top}, {guide.x, middle}, color, thickness);
+      drawList->AddLine({guide.x, middle}, {itemMax.x, middle}, color, thickness);
+    }
+    return true;
+  });
+
+  // An open block starts a line below its button
+  if (const auto& cmd = m_commands->at(n); hasButton && !cmd->isCollapsed()) {
+    guides.push_back({IM_TRUNC((itemMin.x + itemMax.x) / 2) + 0.5f, itemMax.y, blockEnd(n)});
+  }
+}
+
 void EventCommandEditor::setupTableColors() {
   ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.37f, 0.37f, 0.37f, 0.43f));
   ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.37f, 0.37f, 0.37f, 0.78f));
@@ -543,6 +583,7 @@ void EventCommandEditor::draw() {
           maxWidth = std::max(maxWidth, ImGui::CalcItemSize(ImGui::CalcTextSize(cmd->stringRep(*Database::instance(), false).c_str()), 0.f, 0.f).x);
         }
 
+        std::vector<BlockGuide> blockGuides;
         for (int n = 0; n < m_commands->size(); n++) {
           if (!m_commands->at(n)) {
             continue;
@@ -661,7 +702,8 @@ void EventCommandEditor::draw() {
             auto size = ImGui::CalcTextSize("+");
             size.x = size.y;
             size = ImGui::CalcItemSize(size, 0, 0);
-            if (const auto cmd = m_commands->at(n); cmd->collapsable()) {
+            const auto cmd = m_commands->at(n);
+            if (cmd->collapsable()) {
               if (ImGui::Button(std::format("{}##orpg_command_collapse_btn_{}", cmd->isCollapsed() ? "+" : "-", n).c_str(), size)) {
                 cmd->setCollapsed(!cmd->isCollapsed());
               }
@@ -670,6 +712,7 @@ void EventCommandEditor::draw() {
               ImGui::Dummy(size);
             }
             ImGui::PopStyleVar();
+            drawBlockGuides(blockGuides, n, cmd->collapsable());
           }
           if (ImGui::TableNextColumn()) {
             for (const auto& s : str) {

@@ -37,7 +37,7 @@ protected:
   void acceptValues() override;
   void restoreValues() override;
   [[nodiscard]] bool hasUntrackedChanges() const override;
-  void clearUntrackedChanges() override;
+  void clearUntrackedChanges(std::uint64_t savedAt) override;
 
 private:
   MovementRoute(const MovementRoute& other, int)

@@ -86,7 +86,7 @@ void MovementRoute::restoreValues() {
 
 bool MovementRoute::hasUntrackedChanges() const { return m_list.is_dirty(); }
 
-void MovementRoute::clearUntrackedChanges() { m_list.clear_dirty(); }
+void MovementRoute::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(MovementRoute*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& MovementRoute::listModified() {
   if (!m_listModified) {

@@ -32,6 +32,7 @@ add_library(
         Database/Damage.cpp
         Database/Database.cpp
         Database/Database.hpp
+        Database/EditStamp.hpp
         Database/Effect.cpp
         Database/Enemies.cpp
         Database/Enemies.hpp

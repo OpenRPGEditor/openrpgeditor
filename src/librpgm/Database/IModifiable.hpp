@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Database/EditStamp.hpp"
 #include "Globals.hpp"
 #include "Utils/SignalSlot.hpp"
 
@@ -86,8 +87,11 @@ public:
 
   /**
    * Marks this object and its children as saved, accepting any pending edits.
+   *
+   * Saves are written in the background from a snapshot, so @p savedAt is the EditStamp::current() the snapshot was
+   * taken at. Objects edited after it keep their unsaved state, those edits aren't in what was written.
    */
-  void markSaved();
+  void markSaved(std::uint64_t savedAt = EditStamp::current());
 
   bool signalsDisabled() const { return m_signalsDisabled; }
   void disableSignals() { m_signalsDisabled = true; }
@@ -145,9 +149,9 @@ protected:
   [[nodiscard]] virtual bool hasUntrackedChanges() const { return false; }
 
   /**
-   * Clears the changes hasUntrackedChanges() reports, called by markSaved().
+   * Clears the changes hasUntrackedChanges() reports that were made up to @p savedAt, called by markSaved().
    */
-  virtual void clearUntrackedChanges() {}
+  virtual void clearUntrackedChanges(std::uint64_t savedAt) {}
 
 private:
   template <typename T>
@@ -180,5 +184,7 @@ private:
   bool m_hasPendingChanges{false};
   // Accepted edits since the last save
   bool m_hasUnsavedChanges{false};
+  // When the object was last edited, see EditStamp
+  std::uint64_t m_lastEdit{0};
   bool m_signalsDisabled{false};
 };

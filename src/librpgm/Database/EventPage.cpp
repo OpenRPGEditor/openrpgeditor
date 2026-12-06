@@ -771,7 +771,7 @@ void EventPage::restoreValues() {
 
 bool EventPage::hasUntrackedChanges() const { return m_list.is_dirty(); }
 
-void EventPage::clearUntrackedChanges() { m_list.clear_dirty(); }
+void EventPage::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(EventPage*, EventCondition)>& EventPage::conditionsModified() {
   if (!m_conditionsModified) {

@@ -25,6 +25,7 @@ bool IModifiable::hasPendingChanges() const {
 
 void IModifiable::setModified() {
   m_hasPendingChanges = true;
+  m_lastEdit = EditStamp::next();
   if (!signalsDisabled()) {
     emit_signal(modified(), this);
     emit_signal(anyModified(), this);
@@ -45,10 +46,13 @@ void IModifiable::restoreOriginal() {
   m_hasPendingChanges = false;
 }
 
-void IModifiable::markSaved() {
-  forEachChild([](IModifiable& child) { child.markSaved(); });
+void IModifiable::markSaved(const std::uint64_t savedAt) {
+  forEachChild([savedAt](IModifiable& child) { child.markSaved(savedAt); });
+  clearUntrackedChanges(savedAt);
+  if (m_lastEdit > savedAt) {
+    return;
+  }
   acceptValues();
-  clearUntrackedChanges();
   m_hasPendingChanges = false;
   m_hasUnsavedChanges = false;
 }

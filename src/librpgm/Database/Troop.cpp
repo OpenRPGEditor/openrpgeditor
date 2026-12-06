@@ -408,7 +408,7 @@ void Troop::Page::restoreValues() {
 
 bool Troop::Page::hasUntrackedChanges() const { return m_list.is_dirty(); }
 
-void Troop::Page::clearUntrackedChanges() { m_list.clear_dirty(); }
+void Troop::Page::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(Troop::Page*, const Troop::Conditions&)>& Troop::Page::conditionsModified() {
   if (!m_conditionsModified) {

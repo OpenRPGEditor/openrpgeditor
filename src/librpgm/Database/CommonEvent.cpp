@@ -76,7 +76,7 @@ void CommonEvent::restoreValues() {
 
 bool CommonEvent::hasUntrackedChanges() const { return m_commands.is_dirty(); }
 
-void CommonEvent::clearUntrackedChanges() { m_commands.clear_dirty(); }
+void CommonEvent::clearUntrackedChanges(const std::uint64_t savedAt) { m_commands.clear_dirty(savedAt); }
 
 rpgmutils::signal<void(CommonEvent*, int)>& CommonEvent::idModified() {
   if (!m_idModified) {

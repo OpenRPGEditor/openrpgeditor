@@ -159,78 +159,81 @@ void Database::serializeProject() {
     return;
   }
 
+  // The files are written in the background from copies taken now, edits made meanwhile stay unsaved
+  const auto savedAt = EditStamp::current();
+
   serializeSettings();
   if (gameConstants->generateJS) {
     gameConstants->generateConstantsJS(basePath / "js/Constants.js");
   }
 
-  FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>(*commonEvents, "data/CommonEvents.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    commonEvents->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>(*commonEvents, "data/CommonEvents.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    commonEvents->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("CommonEvents saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<SystemSerializer>(*system, "data/System.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    system->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<SystemSerializer>(*system, "data/System.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    system->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("System saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<MapInfosSerializer>(*mapInfos, "data/MapInfos.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    mapInfos->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<MapInfosSerializer>(*mapInfos, "data/MapInfos.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    mapInfos->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("MapInfos saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<ActorsSerializer>(*actors, "data/Actors.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    actors->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<ActorsSerializer>(*actors, "data/Actors.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    actors->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Actors saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<ClassesSerializer>(*classes, "data/Classes.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    classes->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<ClassesSerializer>(*classes, "data/Classes.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    classes->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Classes saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<SkillsSerializer>(*skills, "data/Skills.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    skills->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<SkillsSerializer>(*skills, "data/Skills.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    skills->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Skills saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<ItemsSerializer>(*items, "data/Items.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    items->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<ItemsSerializer>(*items, "data/Items.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    items->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Items saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<WeaponsSerializer>(*weapons, "data/Weapons.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    weapons->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<WeaponsSerializer>(*weapons, "data/Weapons.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    weapons->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Weapons saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<ArmorsSerializer>(*armors, "data/Armors.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    armors->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<ArmorsSerializer>(*armors, "data/Armors.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    armors->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Armors saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<EnemiesSerializer>(*enemies, "data/Enemies.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    enemies->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<EnemiesSerializer>(*enemies, "data/Enemies.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    enemies->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Enemies saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<TroopsSerializer>(*troops, "data/Troops.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    troops->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<TroopsSerializer>(*troops, "data/Troops.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    troops->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Troops saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<StatesSerializer>(*states, "data/States.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    states->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<StatesSerializer>(*states, "data/States.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    states->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("States saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>(*animations, "data/Animations.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    animations->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>(*animations, "data/Animations.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    animations->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Animations saved");
   });
-  FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>(*tilesets, "data/Tilesets.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    tilesets->markSaved();
+  FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>(*tilesets, "data/Tilesets.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+    tilesets->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Tilesets saved");
   });
@@ -246,11 +249,11 @@ void Database::serializeProject() {
 
     if (map->isMapModified()) {
       FileQueue::instance().enqueue(std::make_shared<MapSerializer>(map->map()->clone(), map->id(), std::format("data/Map{:03}.json", map->id())),
-                                    [this](const std::shared_ptr<ISerializable>& serializer) {
+                                    [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
                                       int mapId = std::dynamic_pointer_cast<MapSerializer>(serializer)->mapId();
                                       // The map counts as saved once its own file is written, not with MapInfos.json
                                       if (MapInfo* info = mapInfos->map(mapId); info && info->mapLoaded()) {
-                                        info->map()->markSaved();
+                                        info->map()->markSaved(savedAt);
                                         emit_signal(databaseModified());
                                       }
                                       RPGM_INFO("Map{:03} saved", mapId);

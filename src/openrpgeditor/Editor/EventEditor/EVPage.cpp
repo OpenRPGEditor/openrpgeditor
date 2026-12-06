@@ -162,10 +162,15 @@ void EVPage::drawSettings() {
   {
     ImGui::HBoxLayout layout("##event_page_name_row", {-FLT_MIN, 0}, 1.f);
     const float width = layout.addWidget(1.f);
-    if (ImGui::LabelOverLineEdit("##event_page_name_edit", trNOOP("Page Name:"), m_pageNameBuf, 4096, std::max(width, ImGui::GetDPIScaledValue(150.f)),
-                                 trNOOP("Page names are an Open RPG Editor addition and will not be viewable in RPG Maker MV/MZ"), ImGuiInputTextFlags_None)) {
-      m_page->setName(m_pageNameBuf);
+    GroupBox nameGroup(trNOOP("Page Name"), "##event_page_name_group", {std::max(width, ImGui::GetDPIScaledValue(150.f)), 0});
+    if (nameGroup.begin()) {
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (ImGui::InputText("##event_page_name_edit", m_pageNameBuf, sizeof(m_pageNameBuf))) {
+        m_page->setName(m_pageNameBuf);
+      }
+      ImGui::SetItemTooltip("%s", trNOOP("Page names are an Open RPG Editor addition and will not be viewable in RPG Maker MV/MZ"));
     }
+    nameGroup.end();
     layout.addWidget();
     if (ImGui::Button(trNOOP("Clear Page"))) {
       m_page->clear();

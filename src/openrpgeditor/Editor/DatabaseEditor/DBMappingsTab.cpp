@@ -497,44 +497,41 @@ void DBMappingsTab::drawVariables() {
 }
 void DBMappingsTab::drawNameEditor(const char* id, std::string& name, const bool enabled, const std::function<void(const std::string&)>& setName) {
   GroupBox group(trNOOP("Name"), std::format("{}_group", id), {-FLT_MIN, 0});
-  if (!group.begin()) {
-    group.end();
-    return;
-  }
-
-  ImGui::BeginDisabled(!enabled);
-  ImGui::HBoxLayout layout(std::format("{}_layout", id).c_str(), {ImGui::GetContentRegionAvail().x, 0});
-  ImGui::SetNextItemWidth(layout.addWidget(1.f));
-  if (ImGui::InputText(id, &name)) {
-    setName(name);
-  }
-  layout.addWidget();
-  ImGui::TextDisabled("(?)");
-  if (ImGui::BeginItemTooltip()) {
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
-    ImGui::TextUnformatted(GetFormattingHelpText().data());
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
-  }
-  // Appends the formatting character, right clicking picks which one
-  layout.addWidget();
-  if (ImGui::Button(std::format("{}##{}_unicode", m_unicodes.at(m_selectedUnicode), id).c_str(), {ImGui::GetFrameHeight(), ImGui::GetFrameHeight()})) {
-    name += m_unicodes.at(m_selectedUnicode);
-    setName(name);
-  }
-  if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-    ImGui::OpenPopup("unicodePopup");
-  }
-  ImGui::EndDisabled();
-
-  if (ImGui::BeginPopup("unicodePopup")) {
-    ImGui::SeparatorText(trNOOP("Unicodes"));
-    for (int i = 0; i < static_cast<int>(m_unicodes.size()); i++) {
-      if (ImGui::Selectable(m_unicodes.at(i).data())) {
-        m_selectedUnicode = i;
-      }
+  if (group.begin()) {
+    ImGui::BeginDisabled(!enabled);
+    ImGui::HBoxLayout layout(std::format("{}_layout", id).c_str(), {ImGui::GetContentRegionAvail().x, 0});
+    ImGui::SetNextItemWidth(layout.addWidget(1.f));
+    if (ImGui::InputText(id, &name)) {
+      setName(name);
     }
-    ImGui::EndPopup();
+    layout.addWidget();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::BeginItemTooltip()) {
+      ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
+      ImGui::TextUnformatted(GetFormattingHelpText().data());
+      ImGui::PopTextWrapPos();
+      ImGui::EndTooltip();
+    }
+    // Appends the formatting character, right clicking picks which one
+    layout.addWidget();
+    if (ImGui::Button(std::format("{}##{}_unicode", m_unicodes.at(m_selectedUnicode), id).c_str(), {ImGui::GetFrameHeight(), ImGui::GetFrameHeight()})) {
+      name += m_unicodes.at(m_selectedUnicode);
+      setName(name);
+    }
+    if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+      ImGui::OpenPopup("unicodePopup");
+    }
+    ImGui::EndDisabled();
+
+    if (ImGui::BeginPopup("unicodePopup")) {
+      ImGui::SeparatorText(trNOOP("Unicodes"));
+      for (int i = 0; i < static_cast<int>(m_unicodes.size()); i++) {
+        if (ImGui::Selectable(m_unicodes.at(i).data())) {
+          m_selectedUnicode = i;
+        }
+      }
+      ImGui::EndPopup();
+    }
   }
   group.end();
 }

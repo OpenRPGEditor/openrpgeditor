@@ -136,49 +136,46 @@ void DBCommonEventsTab::selectCommonEvent(CommonEvent* commonEvent) {
 
 void DBCommonEventsTab::drawGeneralSettings() {
   GroupBox group(trNOOP("General Settings"), "##orpg_commonevents_general_settings", {-FLT_MIN, 0});
-  if (!group.begin()) {
-    group.end();
-    return;
-  }
-
-  // Name, Trigger and Switch side by side like the MV editor, each in a group box titled with what it is
-  ImGui::HBoxLayout layout("##orpg_commonevents_general_settings_layout", {ImGui::GetContentRegionAvail().x, 0});
-  GroupBox nameGroup(trNOOP("Name"), "##orpg_commonevents_name_group", {layout.addWidget(2.f), 0});
-  if (nameGroup.begin()) {
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (std::string name = m_selectedCommonEvent->name(); ImGui::InputText("##orpg_commonevents_editor_commonevents_commonevent_name", &name)) {
-      m_selectedCommonEvent->setName(name);
+  if (group.begin()) {
+    // Name, Trigger and Switch side by side like the MV editor, each in a group box titled with what it is
+    ImGui::HBoxLayout layout("##orpg_commonevents_general_settings_layout", {ImGui::GetContentRegionAvail().x, 0});
+    GroupBox nameGroup(trNOOP("Name"), "##orpg_commonevents_name_group", {layout.addWidget(2.f), 0});
+    if (nameGroup.begin()) {
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (std::string name = m_selectedCommonEvent->name(); ImGui::InputText("##orpg_commonevents_editor_commonevents_commonevent_name", &name)) {
+        m_selectedCommonEvent->setName(name);
+      }
     }
-  }
-  nameGroup.end();
+    nameGroup.end();
 
-  GroupBox triggerGroup(trNOOP("Trigger"), "##orpg_commonevents_trigger_group", {layout.addWidget(1.f), 0});
-  if (triggerGroup.begin()) {
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (CommonEventTriggerType trigger = m_selectedCommonEvent->trigger(); DBWidgets::EnumCombo("##orpg_commonevents_editor_trigger_combo", trigger)) {
-      m_selectedCommonEvent->setTrigger(trigger);
+    GroupBox triggerGroup(trNOOP("Trigger"), "##orpg_commonevents_trigger_group", {layout.addWidget(1.f), 0});
+    if (triggerGroup.begin()) {
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (CommonEventTriggerType trigger = m_selectedCommonEvent->trigger(); DBWidgets::EnumCombo("##orpg_commonevents_editor_trigger_combo", trigger)) {
+        m_selectedCommonEvent->setTrigger(trigger);
+      }
     }
-  }
-  triggerGroup.end();
+    triggerGroup.end();
 
-  GroupBox switchGroup(trNOOP("Switch"), "##orpg_commonevents_switch_group", {layout.addWidget(1.f), 0});
-  if (switchGroup.begin()) {
-    // Only events that run automatically wait on a switch
-    const bool hasSwitch = m_selectedCommonEvent->trigger() != CommonEventTriggerType::None;
-    const std::string text = hasSwitch ? Database::instance()->system->switche(m_selectedCommonEvent->switchId()) : "";
-    ImGui::BeginDisabled(!hasSwitch);
-    if (ImGui::Button(std::format("{}##commonevent_button", text).c_str(), {-FLT_MIN, 0})) {
-      picker.emplace(VariableSwitchPicker::Type::Switch, Database::instance()->system->switches(), m_selectedCommonEvent->switchId());
-      picker->setOpen(true);
+    GroupBox switchGroup(trNOOP("Switch"), "##orpg_commonevents_switch_group", {layout.addWidget(1.f), 0});
+    if (switchGroup.begin()) {
+      // Only events that run automatically wait on a switch
+      const bool hasSwitch = m_selectedCommonEvent->trigger() != CommonEventTriggerType::None;
+      const std::string text = hasSwitch ? Database::instance()->system->switche(m_selectedCommonEvent->switchId()) : "";
+      ImGui::BeginDisabled(!hasSwitch);
+      if (ImGui::Button(std::format("{}##commonevent_button", text).c_str(), {-FLT_MIN, 0})) {
+        picker.emplace(VariableSwitchPicker::Type::Switch, Database::instance()->system->switches(), m_selectedCommonEvent->switchId());
+        picker->setOpen(true);
+      }
+      ImGui::EndDisabled();
     }
-    ImGui::EndDisabled();
-  }
-  switchGroup.end();
+    switchGroup.end();
 
-  layout.addWidget();
-  if (ImGui::Button("▶##orpg_commonevents_preview")) {
-    preview.emplace(m_selectedCommonEvent->id());
-    preview->setOpen(true);
+    layout.addWidget();
+    if (ImGui::Button("▶##orpg_commonevents_preview")) {
+      preview.emplace(m_selectedCommonEvent->id());
+      preview->setOpen(true);
+    }
   }
   group.end();
 }

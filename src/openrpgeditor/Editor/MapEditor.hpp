@@ -81,6 +81,8 @@ struct MapEditor {
   const MainWindow* project() const { return m_parent; }
 
   float zoom() const { return m_mapScale; }
+  // The tile under the cursor and the event on it, for the status bar
+  [[nodiscard]] std::string cursorInfo() const;
 
   Rect mapRect() const {
     if (!map()) {

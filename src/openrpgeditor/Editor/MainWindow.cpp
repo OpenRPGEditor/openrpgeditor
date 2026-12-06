@@ -86,6 +86,7 @@ MainWindow::MainWindow()
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
   m_dockLayout.setCentralWidget("###mapeditor");
   setupToolBars();
+  setupStatusBar();
   m_dockLayout.addDockWidget(ImGui::DockArea::Left, "###events", .20f);
   m_dockLayout.tabifyDockWidget("###events", "###tilesets");
   m_dockLayout.splitDockWidget("###events", "###maps", ImGuiDir_Down, .60f);
@@ -329,7 +330,7 @@ void MainWindow::drawCloseRequest() {
       }
       ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, {.5f, .5f});
       if (ImGui::BeginPopupModal(std::format("{}###saving_project", trNOOP("Saving...")).c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
-        drawQueueStatus(true);
+        drawQueueStatus();
         if (ImGui::Button(trNOOP("Cancel"))) {
           // The project stays open with whatever didn't get saved still unsaved
           FileQueue::instance().reset();
@@ -435,47 +436,73 @@ void MainWindow::clearToolbarButtons() {
   m_toolbarButtons.clear();
 }
 
-void MainWindow::drawQueueStatus(const bool closing) {
+void MainWindow::drawQueueStatus() {
+  ImGui::VBoxLayout mainLayout("##filequeue_status_layout");
   {
-    ImGui::VBoxLayout mainLayout("##filequeue_status_layout");
-    {
-      ImGui::HBoxLayout statusTextLayout("##filequeue_status_text");
-      if (closing) {
-        statusTextLayout.addStretch(0.5f);
-      }
-      std::string message;
-      if (FileQueue::instance().operationType() == ISerializable::Operation::Read && !closing) {
-        message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-      } else if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
-        message = trFormat("Proccessing {0} ({1} of {2}) for constants....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-      } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
-        message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
-      }
-      ImGui::TextUnformatted(message.c_str());
-      if (closing) {
-        statusTextLayout.addStretch(0.5f);
-      }
+    ImGui::HBoxLayout statusTextLayout("##filequeue_status_text");
+    statusTextLayout.addStretch(0.5f);
+    std::string message;
+    if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
+      message = trFormat("Proccessing {0} ({1} of {2}) for constants....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+    } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
+      message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
     }
-    {
-      ImGui::HBoxLayout statusProgressLayout("##filequeue_status_progress");
-      if (closing) {
-        statusProgressLayout.addStretch(0.5f);
-      }
-      ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {-FLT_MIN, 0}, "");
-      if (closing) {
-        statusProgressLayout.addStretch(0.5f);
-      }
-    }
-    if (!closing) {
-      if (ImGui::Button(trNOOP("Cancel"))) {
-        FileQueue::instance().reset();
-        // If we haven't finished loading the database, close the project
-        if (FileQueue::instance().operationType() == ISerializable::Operation::Read && (!m_databaseEditor || !m_databaseEditor->isReady())) {
-          close();
-        }
-      }
-    }
+    ImGui::TextUnformatted(message.c_str());
+    statusTextLayout.addStretch(0.5f);
   }
+  {
+    ImGui::HBoxLayout statusProgressLayout("##filequeue_status_progress");
+    statusProgressLayout.addStretch(0.5f);
+    ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {-FLT_MIN, 0}, "");
+    statusProgressLayout.addStretch(0.5f);
+  }
+}
+
+void MainWindow::setupStatusBar() {
+  m_statusBar.addWidget("cursor", [this](float) {
+    if (m_mapEditor.map()) {
+      ImGui::AlignTextToFramePadding();
+      ImGui::TextUnformatted(m_mapEditor.cursorInfo().c_str());
+    }
+  });
+
+  // Loading and saving, which used to be a window of its own
+  m_statusBar.addPermanentWidget("file_queue", [this](float) {
+    if (!FileQueue::instance().hasTasks() || isClosing()) {
+      return;
+    }
+    std::string message;
+    if (FileQueue::instance().operationType() == ISerializable::Operation::Read) {
+      message = trFormat("Loading {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+    } else if (FileQueue::instance().operationType() == ISerializable::Operation::Write) {
+      message = trFormat("Saving {0} ({1} of {2})....", FileQueue::instance().currentTaskName(), FileQueue::instance().currentTaskNumber(), FileQueue::instance().totalTasks());
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(message.c_str());
+    ImGui::SameLine();
+    ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetDPIScaledValue(150), 0}, "");
+    ImGui::SameLine();
+    if (ImGui::SmallButton(trNOOP("Cancel"))) {
+      const bool loading = FileQueue::instance().operationType() == ISerializable::Operation::Read;
+      FileQueue::instance().reset();
+      // If we haven't finished loading the database, close the project
+      if (loading && (!m_databaseEditor || !m_databaseEditor->isReady())) {
+        close();
+      }
+    }
+  });
+
+  m_statusBar.addPermanentWidget("map_scale", [this](float) {
+    ImGui::BeginDisabled(!m_mapEditor.map());
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(trNOOP("Scale:"));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+    if (float scale = m_mapEditor.zoom(); ImGui::SliderFloat("##map_scale", &scale, 0.25f, 4.f, "%.02f")) {
+      m_mapEditor.setScale(static_cast<float>(static_cast<int>(scale * 4)) / 4);
+    }
+    ImGui::EndDisabled();
+  });
 }
 
 void MainWindow::draw() {
@@ -501,6 +528,7 @@ void MainWindow::draw() {
   ImGui::BeginDisabled(playTestRunning);
   drawMenu();
   m_toolBars.drawTopArea();
+  m_statusBar.draw();
   m_toolBars.drawSideAreas();
   ImGui::EndDisabled();
 
@@ -549,12 +577,8 @@ void MainWindow::draw() {
     NWJSVersionManager::instance().draw();
     EditorPluginManager::instance().draw();
 
-    if (FileQueue::instance().hasTasks() && !isClosing()) {
-      ImGui::Begin(std::format("{}###filequeuestatus", FileQueue::instance().operationType() == ISerializable::Operation::Read ? trNOOP("Loading Project....") : trNOOP("Saving Project....")).c_str(),
-                   nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize);
-      drawQueueStatus(false);
-      ImGui::End();
-    } else if (FileQueue::instance().progress() >= 100.f) {
+    // The status bar shows the progress while there are tasks
+    if ((!FileQueue::instance().hasTasks() || isClosing()) && FileQueue::instance().progress() >= 100.f) {
       FileQueue::instance().reset();
     }
 
@@ -984,6 +1008,9 @@ void MainWindow::drawMenu() {
       if (ImGui::BeginMenu(trNOOP("Toolbars"))) {
         m_toolBars.drawToolBarsMenu();
         ImGui::EndMenu();
+      }
+      if (bool visible = m_statusBar.isVisible(); ImGui::MenuItem(trNOOP("Status Bar"), nullptr, &visible)) {
+        m_statusBar.setVisible(visible);
       }
       ImGui::EndMenu();
     }

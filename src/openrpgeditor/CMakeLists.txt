@@ -429,6 +429,8 @@ add_library(
         Editor/Graphics/ParallaxTexture.hpp
         Editor/ImGuiExt/DockLayout.cpp
         Editor/ImGuiExt/DockLayout.hpp
+        Editor/ImGuiExt/StatusBar.cpp
+        Editor/ImGuiExt/StatusBar.hpp
         Editor/ImGuiExt/ToolBar.cpp
         Editor/ImGuiExt/ToolBar.hpp
         Editor/ImGuiExt/ImGuiParsedText.cpp

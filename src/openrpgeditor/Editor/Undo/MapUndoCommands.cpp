@@ -6,6 +6,7 @@
 #include "Editor/MainWindow.hpp"
 #include "Editor/MapEditor.hpp"
 
+#include <algorithm>
 #include <format>
 
 namespace MapUndo {
@@ -21,13 +22,14 @@ Map* map(const int mapId) {
   return info->map();
 }
 
-void refresh(const int mapId) {
+void refresh(const int mapId, const bool eventsChanged) {
   MainWindow* window = MainWindow::instance();
   if (!window || !window->currentMapInfo() || window->currentMapInfo()->id() != mapId) {
     return;
   }
-  // The selected event may have been replaced or removed
-  window->mapEditor()->setSelectedEvent(nullptr);
+  if (eventsChanged) {
+    window->mapEditor()->setSelectedEvent(nullptr);
+  }
   window->mapEditor()->refreshTiles();
 }
 } // namespace MapUndo
@@ -64,4 +66,57 @@ void EventMoveCommand::apply(const int x, const int y) const {
     event->setX(x);
     event->setY(y);
   }
+}
+
+EventsSnapshotCommand::EventsSnapshotCommand(std::string text, const int mapId, std::vector<std::optional<Event>> before, std::vector<std::optional<Event>> after)
+: UndoCommand(std::move(text))
+, m_mapId(mapId)
+, m_before(std::move(before))
+, m_after(std::move(after)) {}
+
+std::vector<std::optional<Event>> EventsSnapshotCommand::copyEvents(const Map& map) {
+  std::vector<std::optional<Event>> events;
+  events.reserve(map.events().size());
+  for (const auto& event : map.events()) {
+    events.emplace_back(event ? std::optional(event->clone()) : std::nullopt);
+  }
+  return events;
+}
+
+void EventsSnapshotCommand::apply(const std::vector<std::optional<Event>>& events) const {
+  if (Map* map = MapUndo::map(m_mapId)) {
+    map->restoreEvents(events);
+    MapUndo::refresh(m_mapId);
+  }
+}
+
+TileChangeCommand::TileChangeCommand(std::string text, const int mapId, std::vector<Change> changes)
+: UndoCommand(std::move(text))
+, m_mapId(mapId)
+, m_changes(std::move(changes)) {}
+
+std::vector<TileChangeCommand::Change> TileChangeCommand::diff(const std::vector<std::optional<int>>& before, const std::vector<std::optional<int>>& after) {
+  std::vector<Change> changes;
+  const std::size_t count = std::min(before.size(), after.size());
+  for (std::size_t i = 0; i < count; ++i) {
+    // An unset tile and tile 0 are both empty
+    if (before[i].value_or(0) != after[i].value_or(0)) {
+      changes.push_back({i, before[i], after[i]});
+    }
+  }
+  return changes;
+}
+
+void TileChangeCommand::apply(const bool after) const {
+  Map* map = MapUndo::map(m_mapId);
+  if (!map) {
+    return;
+  }
+  std::vector<std::pair<std::size_t, std::optional<int>>> tiles;
+  tiles.reserve(m_changes.size());
+  for (const auto& change : m_changes) {
+    tiles.emplace_back(change.index, after ? change.after : change.before);
+  }
+  map->restoreTiles(tiles);
+  MapUndo::refresh(m_mapId, false);
 }

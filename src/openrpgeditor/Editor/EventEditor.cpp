@@ -1,5 +1,7 @@
 #include "Editor/EventEditor.hpp"
 #include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/MainWindow.hpp"
+#include "Editor/Undo/MapUndoCommands.hpp"
 #include <misc/cpp/imgui_stdlib.h>
 
 #include <ImGuiNotify.hpp>
@@ -50,6 +52,7 @@ void EventEditor::apply() {
   if (before == after) {
     return;
   }
+  Event previous = m_event->clone();
   if (m_event->name() != m_working->name()) {
     m_event->setName(m_working->name());
   }
@@ -63,6 +66,13 @@ void EventEditor::apply() {
   }
   m_event->setPages(pages);
   m_event->renderer()->setPage(std::clamp(m_selectedPage, 0, std::max(0, m_event->pageCount() - 1)));
+
+  // The editor edits events on the map that's open
+  if (MapInfo* info = MainWindow::instance()->currentMapInfo(); info && info->mapLoaded() && info->map()->event(m_event->id()) == m_event) {
+    MainWindow::instance()
+        ->mapUndoStack(info->id())
+        .push(std::make_unique<EventChangeCommand>(trFormat("Edit {}", Database::eventNameAndId(m_event)), info->id(), m_event->id(), std::move(previous), m_event->clone()));
+  }
 }
 
 std::tuple<bool, bool> EventEditor::draw() {

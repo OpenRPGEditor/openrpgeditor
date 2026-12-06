@@ -1,6 +1,8 @@
 #include "Editor/TemplateEditor/Dialog/TemplatesEvent.hpp"
 #include "Database/Templates.hpp"
 #include "Editor/Application.hpp"
+#include "Editor/MainWindow.hpp"
+#include "Editor/Undo/MapUndoCommands.hpp"
 #include <misc/cpp/imgui_stdlib.h>
 
 #include "imgui.h"
@@ -102,7 +104,15 @@ void TemplatesEvent::draw() {
         if (m_id != m_event->id()) {
           m_event->setId(m_id);
         }
+        // A template can be put where an event already is, which moves the events after it, so every event is
+        // recorded
+        auto before = EventsSnapshotCommand::copyEvents(*m_map);
         m_map->createEventFromTemplate(*m_event);
+        if (MapInfo* info = MainWindow::instance()->currentMapInfo(); info && info->mapLoaded() && info->map() == m_map) {
+          MainWindow::instance()
+              ->mapUndoStack(info->id())
+              .push(std::make_unique<EventsSnapshotCommand>(trFormat("Insert Template {}", m_event->name()), info->id(), std::move(before), EventsSnapshotCommand::copyEvents(*m_map)));
+        }
         m_hasChanges = true;
         ImGui::CloseCurrentPopup();
       }

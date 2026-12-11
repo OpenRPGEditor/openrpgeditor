@@ -128,7 +128,9 @@ std::tuple<bool, bool> MapProperties::draw() {
   if (beginDialog(trNOOP("Map Properties"))) {
     drawPickers();
     {
-      const auto innerHeight = dialogLayout().layout().addWidget(1.f);
+      // A child of height 0 would fill the rest of the dialog and push the buttons out, so the contents have a height
+      // of their own until the layout has been measured
+      const auto innerHeight = std::max(dialogLayout().layout().addWidget(1.f), ImGui::GetFrameHeightWithSpacing() * 10);
       {
         ImGui::HBoxLayout innerLayout("##map_properties_inner_layout", {-1, 0}, 0.f);
         if (ImGui::BeginChild("##map_properties_inner_left_layout", {ImGui::GetContentRegionAvail().x * 0.75f, innerHeight}, ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders,

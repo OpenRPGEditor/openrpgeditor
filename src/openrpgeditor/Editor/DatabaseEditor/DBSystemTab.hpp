@@ -38,15 +38,15 @@ struct DBSystemTab final : IDBCoreEditorTab<DBSystemTab> {
 
 private:
   static void addAudioRow(const Audio& audio, const std::string& type, AudioType audioType);
-  void drawStartingParty();
+  void drawStartingParty(float height);
   void drawGameTitle();
   void drawVehicleImages();
   void drawOptions();
-  void drawMagicSkills();
+  void drawMagicSkills(float height);
   void drawMusic();
-  void drawSounds();
+  void drawSounds(float height);
   void drawMenuCommands();
-  void drawAttackMotions();
+  void drawAttackMotions(float height);
   void drawStartingPositions();
   void drawTitleScreen();
 

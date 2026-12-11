@@ -147,8 +147,13 @@ void Dialog_ShowText::drawLengthGuideline() const {
   const ImVec2 min = ImGui::GetItemRectMin();
   const ImVec2 max = ImGui::GetItemRectMax();
   const float scale = ImGui::GetFontSize() / MessagePreview::FontSize;
-  const float x = IM_TRUNC(min.x + ImGui::GetStyle().FramePadding.x + MessagePreview::lineWidth(!m_faceImage.empty()) * scale) + 0.5f;
-  if (x >= max.x) {
+  // The text only scrolls sideways while it's being edited, and the line goes with it
+  float scrollX = 0.f;
+  if (const ImGuiInputTextState* state = ImGui::GetInputTextState(ImGui::GetItemID()); state && ImGui::IsItemActive()) {
+    scrollX = state->Scroll.x;
+  }
+  const float x = IM_TRUNC(min.x + ImGui::GetStyle().FramePadding.x + MessagePreview::lineWidth(!m_faceImage.empty()) * scale - scrollX) + 0.5f;
+  if (x <= min.x || x >= max.x) {
     return;
   }
   ImDrawList* drawList = ImGui::GetWindowDrawList();

@@ -37,7 +37,7 @@ struct EventCommandEditor {
     int end;
   };
   [[nodiscard]] int blockEnd(int n) const;
-  void drawBlockGuides(std::vector<BlockGuide>& guides, int n, bool hasButton) const;
+  void drawBlockGuides(std::vector<BlockGuide>& guides, int n, bool hasButton, const ImVec2& buttonPos, const ImVec2& buttonSize, float rowBottom) const;
   void handleClipboardInteraction();
   static void setupTableHeader();
   static void setupTableColors();

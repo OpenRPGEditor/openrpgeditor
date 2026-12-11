@@ -479,34 +479,28 @@ int EventCommandEditor::blockEnd(const int n) const {
   return end;
 }
 
-void EventCommandEditor::drawBlockGuides(std::vector<BlockGuide>& guides, const int n, const bool hasButton) const {
-  // Called after the collapse column's button or spacer, which is the last item
-  const ImVec2 itemMin = ImGui::GetItemRectMin();
-  const ImVec2 itemMax = ImGui::GetItemRectMax();
+void EventCommandEditor::drawBlockGuides(std::vector<BlockGuide>& guides, const int n, const bool hasButton, const ImVec2& buttonPos, const ImVec2& buttonSize, const float rowBottom) const {
   ImDrawList* drawList = ImGui::GetWindowDrawList();
   const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
   const float thickness = ImGui::GetDPIScaledValue(1.5f);
+  const float middle = IM_TRUNC(buttonPos.y + buttonSize.y / 2) + 0.5f;
 
-  // A block ending here has its line drawn down from its button, ending at the button of a partner that has one or
-  // turning towards the command otherwise
-  std::erase_if(guides, [&](const BlockGuide& guide) {
+  // A block ending here stops at the button of a partner that has one, like a branch's Else, and turns towards the
+  // command otherwise, like an End. The others carry on through the row.
+  std::erase_if(guides, [&](BlockGuide& guide) {
     if (guide.end != n) {
+      drawList->AddLine({guide.x, guide.top}, {guide.x, rowBottom}, color, thickness);
+      guide.top = rowBottom;
       return false;
     }
     if (hasButton) {
-      drawList->AddLine({guide.x, guide.top}, {guide.x, itemMin.y}, color, thickness);
+      drawList->AddLine({guide.x, guide.top}, {guide.x, buttonPos.y}, color, thickness);
     } else {
-      const float middle = IM_TRUNC((itemMin.y + itemMax.y) / 2) + 0.5f;
       drawList->AddLine({guide.x, guide.top}, {guide.x, middle}, color, thickness);
-      drawList->AddLine({guide.x, middle}, {itemMax.x, middle}, color, thickness);
+      drawList->AddLine({guide.x, middle}, {guide.x + buttonSize.x / 2, middle}, color, thickness);
     }
     return true;
   });
-
-  // An open block starts a line below its button
-  if (const auto& cmd = m_commands->at(n); hasButton && !cmd->isCollapsed()) {
-    guides.push_back({IM_TRUNC((itemMin.x + itemMax.x) / 2) + 0.5f, itemMax.y, blockEnd(n)});
-  }
 }
 
 void EventCommandEditor::setupTableColors() {
@@ -703,16 +697,29 @@ void EventCommandEditor::draw() {
             size.x = size.y;
             size = ImGui::CalcItemSize(size, 0, 0);
             const auto cmd = m_commands->at(n);
+            // Buttons are stepped in by how deeply their block is nested, so each block's line has a place of its own.
+            // The lines in this row are drawn first so the buttons sit on top of them.
+            const ImVec2 cellPos = ImGui::GetCursorScreenPos();
+            const float step = std::floor(size.x * 0.75f);
+            const ImVec2 buttonPos{cellPos.x + step * static_cast<float>(cmd->indent().value_or(0)), cellPos.y};
+            const float rowBottom = cellPos.y + std::max(height, size.y) + ImGui::GetStyle().CellPadding.y + 1.f;
+            drawBlockGuides(blockGuides, n, cmd->collapsable(), buttonPos, size, rowBottom);
             if (cmd->collapsable()) {
+              ImGui::SetCursorScreenPos(buttonPos);
               if (ImGui::Button(std::format("{}##orpg_command_collapse_btn_{}", cmd->isCollapsed() ? "+" : "-", n).c_str(), size)) {
                 cmd->setCollapsed(!cmd->isCollapsed());
+              }
+              // An open block starts its line below its button
+              if (!cmd->isCollapsed()) {
+                const float x = IM_TRUNC(buttonPos.x + size.x / 2) + 0.5f;
+                ImGui::GetWindowDrawList()->AddLine({x, buttonPos.y + size.y}, {x, rowBottom}, ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGui::GetDPIScaledValue(1.5f));
+                blockGuides.push_back({x, rowBottom, blockEnd(n)});
               }
             } else {
               /* Use a dummy to keep consistent sizing */
               ImGui::Dummy(size);
             }
             ImGui::PopStyleVar();
-            drawBlockGuides(blockGuides, n, cmd->collapsable());
           }
           if (ImGui::TableNextColumn()) {
             for (const auto& s : str) {

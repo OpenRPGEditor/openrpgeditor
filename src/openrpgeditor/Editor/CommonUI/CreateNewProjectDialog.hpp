@@ -1,14 +1,13 @@
 #pragma once
 
 #include "Editor/CommonUI/IDialogController.hpp"
-class CreateNewProjectDialog : public IDialogController {
+class CreateNewProjectDialog : public ITypedDialogController<CreateNewProjectDialog> {
 public:
   enum class ProjectType {
     RPGMV,
     RPGMZ,
   };
-  explicit CreateNewProjectDialog(const std::string_view name)
-  : IDialogController(name) {}
+  CreateNewProjectDialog();
   std::tuple<bool, bool> draw() override;
 
   void setOpen(bool open) override;

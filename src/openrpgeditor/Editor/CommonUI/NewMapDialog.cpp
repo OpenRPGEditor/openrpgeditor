@@ -43,19 +43,18 @@ void NewMapDialog::drawPickers() {
     }
   }
 }
+NewMapDialog::NewMapDialog()
+: ITypedDialogController(68, 30, UndockableRootFlags) {}
+
 std::tuple<bool, bool> NewMapDialog::draw() {
   if (!isOpen()) {
     return {false, false};
   }
-  const auto size = ImGui::GetDPIScaledSize(480, 708);
-  ImGui::SetNextWindowSizeConstraints(size, size);
-  if (ImGui::Begin(std::format("ID:{} - {}###NewMapDialog", m_newMapId, trNOOP("New Map")).c_str(), &m_open,
-                   ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse)) {
+  if (beginDialog(std::format("ID:{} - {}", m_newMapId, trNOOP("New Map")))) {
     drawPickers();
     {
-      ImGui::VBoxLayout mainLayout("##new_map_main_layout", {-1, -1}, 0.f);
-      if (ImGui::BeginChild("##new_map_inner_child", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().FramePadding.y * 2)}, ImGuiChildFlags_NavFlattened,
-                            ImGuiWindowFlags_NoBackground)) {
+      const float height = dialogLayout().layout().addWidget(1.f);
+      if (ImGui::BeginChild("##new_map_inner_child", {-FLT_MIN, height}, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground)) {
         {
           ImGui::VBoxLayout leftColumnLayout("##new_map_main_layout_inner_left", {-1, -1.f}, 0.f);
           GroupBox generalSettingsGroup(trNOOP("General Settings"), "##new_map_general_settings_group", {-1, 0});
@@ -188,7 +187,7 @@ std::tuple<bool, bool> NewMapDialog::draw() {
                 GroupBox loopHorizGroup(trNOOP("Loop Horizontally"), "##loop_horizontally_group", {-1, 0}, &m_parallaxLoopX);
                 if (loopHorizGroup.begin()) {
                   ImGui::SetNextItemWidth(-1);
-                  if (ImGui::SpinInt("##scroll_x_spin", &m_parallaxSx, 1, 100, m_parallaxLoopX ? nullptr: "")) {
+                  if (ImGui::SpinInt("##scroll_x_spin", &m_parallaxSx, 1, 100, m_parallaxLoopX ? nullptr : "")) {
                     m_parallaxSx = std::clamp(m_parallaxSx, -32, 32);
                   }
                   if (m_parallaxLoopX) {
@@ -196,11 +195,11 @@ std::tuple<bool, bool> NewMapDialog::draw() {
                   }
                 }
                 loopHorizGroup.end();
-                
+
                 GroupBox loopVerGroup(trNOOP("Loop Vertically"), "##loop_vertically_group", {-1, 0}, &m_parallaxLoopY);
                 if (loopVerGroup.begin()) {
                   ImGui::SetNextItemWidth(-1);
-                  if (ImGui::SpinInt("##scroll_y_spin", &m_parallaxSy, 1, 100, m_parallaxLoopY ? nullptr: "")) {
+                  if (ImGui::SpinInt("##scroll_y_spin", &m_parallaxSy, 1, 100, m_parallaxLoopY ? nullptr : "")) {
                     m_parallaxSy = std::clamp(m_parallaxSy, -32, 32);
                   }
                   if (m_parallaxLoopY) {
@@ -228,24 +227,13 @@ std::tuple<bool, bool> NewMapDialog::draw() {
         }
       }
       ImGui::EndChild();
-      mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      {
-        ImGui::HBoxLayout buttonLayout("##new_map_button_layout", {-1, 0}, 0.f);
-        buttonLayout.addStretch();
-        if (const auto ret = ImGui::ButtonGroup("##new_map_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
-          m_confirmed = true;
-          setOpen(false);
-          ImGui::CloseCurrentPopup();
-        } else if (ret == 1) {
-          m_confirmed = false;
-          setOpen(false);
-          ImGui::CloseCurrentPopup();
-        }
-      }
+    }
+    if (const auto button = endDialog(); button == DialogLayout::Button::Ok) {
+      m_confirmed = true;
+    } else if (button == DialogLayout::Button::Cancel) {
+      m_confirmed = false;
     }
   }
-  ImGui::End();
 
   return {!m_open, m_confirmed};
 }

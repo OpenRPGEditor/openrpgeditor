@@ -27,8 +27,8 @@ static clip::format OREEventPageFormat = -1;
 
 EventEditor::EventEditor(Event* event)
 : IEventEditor(event)
-, m_dialogBox(std::format("event_editor_{}", event->id()), 120, 30, ImGuiWindowFlags_NoScrollbar) {
-  m_dialogBox.setHasApplyButton(true);
+, ITypedDialogController(120, 30, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings, std::to_string(event->id())) {
+  dialogLayout().setHasApplyButton(true);
 }
 
 void EventEditor::open() {
@@ -88,19 +88,16 @@ std::tuple<bool, bool> EventEditor::draw() {
   }
 
   const std::string title = trFormat("Event {} - ID {}", working().name(), working().id());
-  if (m_dialogBox.begin(title, m_open)) {
+  if (beginDialog(title)) {
     drawTemplatePicker();
     drawHeader();
     drawPages();
     drawLocalization();
-    if (const auto button = m_dialogBox.end(); button == ModalDialog::Button::Ok) {
+    if (const auto button = endDialog(); button == DialogLayout::Button::Ok) {
       apply();
       m_confirmed = true;
-      m_open = false;
-    } else if (button == ModalDialog::Button::Apply) {
+    } else if (button == DialogLayout::Button::Apply) {
       apply();
-    } else if (button == ModalDialog::Button::Cancel) {
-      m_open = false;
     }
   }
   if (!m_open) {
@@ -215,7 +212,7 @@ void EventEditor::drawTemplatePicker() {
 }
 
 void EventEditor::drawPages() {
-  const float height = m_dialogBox.layout().addWidget(1.f);
+  const float height = dialogLayout().layout().addWidget(1.f);
   if (!ImGui::BeginChild("##event_editor_pages", {-FLT_MIN, std::max(height, ImGui::GetFrameHeightWithSpacing() * 10)})) {
     ImGui::EndChild();
     return;

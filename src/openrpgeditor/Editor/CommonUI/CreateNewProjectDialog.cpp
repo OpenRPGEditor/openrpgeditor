@@ -12,7 +12,13 @@
 
 using namespace std::string_view_literals;
 
+CreateNewProjectDialog::CreateNewProjectDialog()
+: ITypedDialogController(80, 8, UndockableRootFlags) {}
+
 void CreateNewProjectDialog::setOpen(bool open) {
+  if (open) {
+    m_confirmed = false;
+  }
   IDialogController::setOpen(open);
   const auto basePath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory", {});
   if (!basePath.empty()) {
@@ -27,17 +33,11 @@ void CreateNewProjectDialog::setOpen(bool open) {
 }
 
 std::tuple<bool, bool> CreateNewProjectDialog::draw() {
-  if (isOpen()) {
-    ImGui::OpenPopup(m_dialogId.c_str());
-  }
-  const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-  ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2{894, 768}, ImGuiCond_Appearing);
-  if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+  if (beginDialog(trNOOP("Create New Project"))) {
+    const auto mvLocation = SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation", {});
+    const auto mzLocation = SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation", {});
     ImGui::BeginGroup();
     {
-      const auto mvLocation = SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation", {});
-      const auto mzLocation = SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation", {});
       if (!mvLocation.empty() || !mzLocation.empty()) {
         ImGui::BeginGroup();
         {
@@ -105,22 +105,13 @@ std::tuple<bool, bool> CreateNewProjectDialog::draw() {
       }
     }
     ImGui::EndGroup();
-    ImGui::BeginGroup();
-    {
-      if (ImGui::Button("OK")) {
-        m_confirmed = true;
-        m_open = false;
-        ImGui::CloseCurrentPopup();
-      }
-      ImGui::SameLine();
-      if (ImGui::Button("Cancel")) {
-        m_confirmed = false;
-        m_open = false;
-        ImGui::CloseCurrentPopup();
-      }
+    // Nothing can be made without RPG Maker's files to make it from
+    dialogLayout().setOkEnabled(!mvLocation.empty() || !mzLocation.empty());
+    if (const auto button = endDialog(); button == DialogLayout::Button::Ok) {
+      m_confirmed = true;
+    } else if (button == DialogLayout::Button::Cancel) {
+      m_confirmed = false;
     }
-    ImGui::EndGroup();
-    ImGui::EndPopup();
   }
 
   return {!m_open, m_confirmed};

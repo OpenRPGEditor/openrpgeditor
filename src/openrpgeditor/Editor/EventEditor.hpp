@@ -3,7 +3,7 @@
 #include "Database/Event.hpp"
 #include "Database/IEventEditor.hpp"
 #include "Database/Template.hpp"
-#include "Editor/CommonUI/ModalDialog.hpp"
+#include "Editor/CommonUI/IDialogController.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventEditor/EVPage.hpp"
 
@@ -13,12 +13,13 @@
 struct MainWindow;
 
 /**
- * The event editor, a ModalDialog like the MV editor's EventEditor.
+ * The event editor, a root level dialog like the MV editor's EventEditor but not modal, so the map and other events can
+ * be looked at and edited while it's open. Each event has an editor of its own.
  *
  * Like the event command dialogs, it edits a copy of the event, which is written back to the event when OK or Apply is
  * clicked and thrown away when the dialog is cancelled. The map keeps showing the event as it was until then.
  */
-class EventEditor final : public IEventEditor {
+class EventEditor final : public IEventEditor, public ITypedDialogController<EventEditor> {
 public:
   bool isOpen() const override { return m_open; }
   void open() override;
@@ -53,7 +54,6 @@ protected:
 
 private:
   std::optional<Event> m_working;
-  ModalDialog m_dialogBox;
   std::optional<TemplatePicker> m_templatePicker;
 
   std::string m_localizationInput;
@@ -63,8 +63,6 @@ private:
   bool m_choiceParsing{true};
 
   int m_selectedPage = 0;
-  bool m_open{false};
-  bool m_confirmed{false};
   bool m_doSwap{false};
   bool m_hasFormat{false};
   int m_swapTarget{-1};

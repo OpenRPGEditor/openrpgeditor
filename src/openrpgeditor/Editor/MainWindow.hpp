@@ -228,7 +228,7 @@ private:
   std::vector<std::shared_ptr<ToolbarButton>> m_toolbarButtons;
   ImGui::ToolBarManager m_toolBars{"MainWindow"};
   ImGui::StatusBar m_statusBar{"MainWindow"};
-  CreateNewProjectDialog m_createNewProject = CreateNewProjectDialog("Create New Project");
+  CreateNewProjectDialog m_createNewProject;
   AboutDialog m_aboutDialog;
   JSONInspector m_jsonInspector;
 

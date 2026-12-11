@@ -6,10 +6,9 @@
 #include <nlohmann/json.hpp>
 #include <vector>
 
-class SettingsDialog final : public IDialogController {
+class SettingsDialog final : public ITypedDialogController<SettingsDialog> {
 public:
-  SettingsDialog()
-  : IDialogController("Settings") {}
+  SettingsDialog();
 
   std::tuple<bool, bool> draw() override;
 
@@ -25,10 +24,11 @@ public:
 private:
   void onValueChanged();
   void onUIRefreshRequested();
+  // Puts back the settings the dialog was opened with
+  void revert();
   nlohmann::ordered_json m_tempSettings;
   std::vector<std::unique_ptr<ISettingsTab>> m_tabs;
   bool m_hasChangedSettings{false};
   bool m_uiRefreshRequested{false};
   bool m_wasUIRefreshRequested{false};
-  bool m_closedHere{false};
 };

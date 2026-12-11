@@ -1,10 +1,9 @@
 #pragma once
 
 #include "Editor/CommonUI/IDialogController.hpp"
-class AboutDialog final : public IDialogController {
+class AboutDialog final : public ITypedDialogController<AboutDialog> {
 public:
-  AboutDialog()
-  : IDialogController("AboutDialog") {}
+  AboutDialog();
   std::tuple<bool, bool> draw() override;
 
 private:

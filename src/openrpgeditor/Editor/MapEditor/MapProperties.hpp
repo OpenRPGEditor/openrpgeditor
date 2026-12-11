@@ -7,10 +7,9 @@
 
 class Map;
 class MapInfo;
-class MapProperties final : public IDialogController {
+class MapProperties final : public ITypedDialogController<MapProperties> {
 public:
-  MapProperties()
-  : IDialogController("Map Properties") {}
+  MapProperties();
 
   void setMapInfo(MapInfo* mapInfo);
   std::tuple<bool, bool> draw() override;

@@ -113,20 +113,24 @@ void MapProperties::applyProperties() {
   map->resize(m_width, m_height);
   map->setEncounterList(m_encounters);
 }
+MapProperties::MapProperties()
+// Resizable to give the map's note room, and remembered as it's often kept docked as a panel
+: ITypedDialogController(120, 30, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_HorizontalScrollbar) {
+  dialogLayout().setHasApplyButton(true);
+  setStaysOpenWhenDocked(true);
+}
+
 std::tuple<bool, bool> MapProperties::draw() {
   if (!m_open || !m_mapInfo || !map()) {
     return {!m_open, m_confirmed};
   }
 
-  const auto separatorHeight = ImGui::GetDPIScaledValue(1.5f);
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(840, 708), {FLT_MAX, FLT_MAX});
-  if (ImGui::Begin(std::format("{}###map_properties", trNOOP("Map Properties")).c_str(), &m_open, ImGuiWindowFlags_HorizontalScrollbar)) {
+  if (beginDialog(trNOOP("Map Properties"))) {
     drawPickers();
     {
-      ImGui::VBoxLayout mainLayout("##map_properties_main_layout", ImGui::GetContentRegionAvail(), 0.f);
+      const auto innerHeight = dialogLayout().layout().addWidget(1.f);
       {
         ImGui::HBoxLayout innerLayout("##map_properties_inner_layout", {-1, 0}, 0.f);
-        const auto innerHeight = ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + separatorHeight);
         if (ImGui::BeginChild("##map_properties_inner_left_layout", {ImGui::GetContentRegionAvail().x * 0.75f, innerHeight}, ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders,
                               ImGuiWindowFlags_NoBackground)) {
           {
@@ -343,28 +347,13 @@ std::tuple<bool, bool> MapProperties::draw() {
         }
         ImGui::EndChild();
       }
-      mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, separatorHeight);
-      {
-        ImGui::HBoxLayout buttonLayout("##map_properties_button_layout");
-        buttonLayout.addStretch();
-        if (const auto ret = ImGui::ButtonGroup("##map_properties_buttons", {trNOOP("OK"), trNOOP("Apply"), trNOOP("Cancel")}, false, {}, {}, {!ImGui::IsWindowDocked(), true, true}); ret == 0) { // OK
-          applyChanges();
-          if (!ImGui::IsWindowDocked()) {
-            setOpen(false);
-          }
-        } else if (ret == 1) { // Apply
-          applyChanges();
-        } else if (ret == 2) { // Cancel
-          setMapInfo(MainWindow::instance()->currentMapInfo());
-          if (!ImGui::IsWindowDocked()) {
-            setOpen(false);
-          }
-        }
-      }
+    }
+    if (const auto button = endDialog(); button == DialogLayout::Button::Ok || button == DialogLayout::Button::Apply) {
+      applyChanges();
+    } else if (button == DialogLayout::Button::Cancel) {
+      setMapInfo(MainWindow::instance()->currentMapInfo());
     }
   }
-  ImGui::End();
 
   return {!m_open, m_confirmed};
 }

@@ -62,6 +62,8 @@ add_library(
         Editor/CommonUI/MessagePreview.hpp
         Editor/CommonUI/ModalDialog.cpp
         Editor/CommonUI/ModalDialog.hpp
+        Editor/CommonUI/DialogLayout.cpp
+        Editor/CommonUI/DialogLayout.hpp
         Editor/CommonUI/EffectsEditor.cpp
         Editor/CommonUI/EffectsEditor.hpp
         Editor/CommonUI/EventCommandDialogs.cpp
@@ -72,6 +74,7 @@ add_library(
         Editor/CommonUI/GameWindowColorPicker.hpp
         Editor/CommonUI/GridAtlasPicker.cpp
         Editor/CommonUI/GridAtlasPicker.hpp
+        Editor/CommonUI/IDialogController.cpp
         Editor/CommonUI/IDialogController.hpp
         Editor/CommonUI/ImagePicker.cpp
         Editor/CommonUI/ImagePicker.hpp

@@ -9,6 +9,7 @@
 
 class NewMapDialog final : public ITypedDialogController<NewMapDialog> {
 public:
+  NewMapDialog();
   void drawPickers();
   std::tuple<bool, bool> draw() override;
 

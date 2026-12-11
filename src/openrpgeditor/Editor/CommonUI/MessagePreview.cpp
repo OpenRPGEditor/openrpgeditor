@@ -261,7 +261,8 @@ void MessagePreview::draw(ImDrawList* drawList, const ImVec2& origin, const floa
 }
 
 TextPreviewDialog::TextPreviewDialog()
-: m_dialog("text_preview_dialog", 90, 34) {}
+// As wide as the text needs to be read, and as tall as the game screen is at that width, which the dialog grows to fit
+: m_dialog("text_preview_dialog", 90, 4) {}
 
 void TextPreviewDialog::open(std::vector<MessagePreview::Message> messages) {
   m_messages = std::move(messages);

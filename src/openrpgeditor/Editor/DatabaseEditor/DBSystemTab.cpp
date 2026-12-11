@@ -10,7 +10,9 @@
 #include <misc/cpp/imgui_stdlib.h>
 #include <orei18n.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 #include <utility>
 
@@ -25,6 +27,16 @@ void DBSystemTab::addAudioRow(const Audio& audio, const std::string& type, Audio
     ImGui::Text("%s", audio.name().c_str());
   }
 }
+
+namespace {
+// The height of one of the @p remaining lists left in a column, sharing what the column has left between them, with
+// enough for a few rows when the column is short
+float fillHeight(const int remaining) {
+  const float spacing = ImGui::GetStyle().ItemSpacing.y;
+  const float share = (ImGui::GetContentRegionAvail().y - spacing * static_cast<float>(remaining - 1)) / static_cast<float>(remaining);
+  return std::max(std::floor(share), ImGui::GetFrameHeightWithSpacing() * 5);
+}
+} // namespace
 
 void DBSystemTab::draw() {
   if (!m_characterPicker) {
@@ -138,69 +150,45 @@ void DBSystemTab::draw() {
     m_characterPicker->setOpen(false);
   }
 
-  if (ImGui::BeginChild("#orpg_system_tab", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {
-    // Like the MV editor: party, general settings, options and magic skills along the top, then the audio, the menu and
-    // motions, and the starting positions and title screen in columns below
-    {
-      ImGui::HBoxLayout top("##orpg_system_top");
-      top.addWidget();
-      drawStartingParty();
-      top.addWidget();
-      {
-        ImGui::VBoxLayout column("##orpg_system_general_column");
-        column.addWidget();
-        drawGameTitle();
-        column.addWidget();
-        drawVehicleImages();
+  if (ImGui::BeginChild("#orpg_system_tab")) {
+    // Three columns sharing the tab's width, each scrolling on its own when the tab is too short for it. Lists take the
+    // height their column has left, so the tab is filled instead of the lists keeping a fixed size.
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float columnWidth = std::floor((ImGui::GetContentRegionAvail().x - spacing * 2) / 3);
+    const auto column = [&](const char* id, const auto& drawColumn) {
+      if (ImGui::BeginChild(id, {columnWidth, 0})) {
+        drawColumn();
       }
-      top.addWidget();
+      ImGui::EndChild();
+    };
+
+    column("##orpg_system_general_column", [&] {
+      drawGameTitle();
+      drawVehicleImages();
+      drawStartingParty(fillHeight(2));
+      drawMagicSkills(fillHeight(1));
+    });
+    ImGui::SameLine();
+    column("##orpg_system_audio_column", [&] {
+      drawMusic();
+      drawSounds(fillHeight(1));
+    });
+    ImGui::SameLine();
+    column("##orpg_system_options_column", [&] {
       drawOptions();
-      top.addWidget();
-      drawMagicSkills();
-    }
-    {
-      ImGui::HBoxLayout bottom("##orpg_system_bottom");
-      bottom.addWidget();
-      {
-        ImGui::VBoxLayout column("##orpg_system_audio_column");
-        column.addWidget();
-        drawMusic();
-        column.addWidget();
-        drawSounds();
-      }
-      bottom.addWidget();
-      {
-        ImGui::VBoxLayout column("##orpg_system_menu_column");
-        column.addWidget();
-        drawMenuCommands();
-        column.addWidget();
-        drawAttackMotions();
-      }
-      bottom.addWidget();
-      {
-        ImGui::VBoxLayout column("##orpg_system_start_column");
-        column.addWidget();
-        drawStartingPositions();
-        column.addWidget();
-        drawTitleScreen();
-      }
-    }
+      drawMenuCommands();
+      drawStartingPositions();
+      drawTitleScreen();
+      drawAttackMotions(fillHeight(1));
+    });
   }
   ImGui::EndChild();
 }
 
-namespace {
-// The size of a list as wide as widthText and rows tall
-ImVec2 listSize(const char* widthText, const int rows) {
-  return {ImGui::CalcTextSize(widthText).x, ImGui::GetTextLineHeight() * static_cast<float>(rows) + ImGui::GetStyle().ItemSpacing.y * static_cast<float>(rows * 2)};
-}
-} // namespace
-
-void DBSystemTab::drawStartingParty() {
-  const ImVec2 tableSize = listSize("ABCDEFGKLMNOPQRSTUVW", 8);
-  GroupBox group(trNOOP("Starting Party"), "##orpg_system_starting_party");
+void DBSystemTab::drawStartingParty(const float height) {
+  GroupBox group(trNOOP("Starting Party"), "##orpg_system_starting_party", {-FLT_MIN, height});
   if (group.begin()) {
-    if (ImGui::BeginTable("##starting_party_list", 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, tableSize)) {
+    if (ImGui::BeginTable("##starting_party_list", 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {
       ImGui::TableSetupColumn("Actor");
       ImGui::TableSetupScrollFreeze(1, 1);
       ImGui::TableHeadersRow();
@@ -243,25 +231,19 @@ void DBSystemTab::drawStartingParty() {
 }
 
 void DBSystemTab::drawGameTitle() {
-  ImGui::HBoxLayout layout("##orpg_system_title_layout");
-  layout.addWidget();
-  GroupBox titleGroup(trNOOP("Game Title"), "##orpg_system_game_title");
-  if (titleGroup.begin()) {
-    ImGui::SetNextItemWidth(ImGui::CalcTextSize("ABCDEFGKLMNOPQRSTUVWXYZ01ABCDEFGKLMNOPQRSTUVWXYZ01").x);
+  GroupBox group(trNOOP("General"), "##orpg_system_general", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##orpg_system_general_form");
+    form.addRow(trNOOP("Game Title"));
     if (std::string title = m_system->gameTitle(); ImGui::InputText("##orpg_system_tab_game_title", &title)) {
       m_system->setGameTitle(title);
     }
-  }
-  titleGroup.end();
-  layout.addWidget();
-  GroupBox currencyGroup(trNOOP("Currency"), "##orpg_system_currency");
-  if (currencyGroup.begin()) {
-    ImGui::SetNextItemWidth(ImGui::CalcTextSize("ABCDEFGKLMNOPQRSTUVWXYZ01").x);
+    form.addRow(trNOOP("Currency"));
     if (std::string currency = m_system->currencyUnit(); ImGui::InputText("##orpg_system_tab_game_currency", &currency)) {
       m_system->setCurrencyUnit(currency);
     }
   }
-  currencyGroup.end();
+  group.end();
 }
 
 void DBSystemTab::drawVehicleImages() {
@@ -269,9 +251,9 @@ void DBSystemTab::drawVehicleImages() {
     m_boatSheet = CharacterSheet(m_system->boat().characterName());
   }
 
-  ImGui::HBoxLayout layout("##orpg_system_vehicles_layout");
-  layout.addWidget();
-  GroupBox group(trNOOP("Vehicle Images"), "##orpg_system_vehicle_images");
+  // The vehicles take the row's width beside the window colour
+  ImGui::HBoxLayout layout("##orpg_system_vehicles_layout", {ImGui::GetContentRegionAvail().x, 0});
+  GroupBox group(trNOOP("Vehicle Images"), "##orpg_system_vehicle_images", {layout.addWidget(1.f), 0});
   if (group.begin()) {
     ImGui::HBoxLayout images("##orpg_system_vehicle_images_layout");
     // Double clicking a vehicle opens the character picker for it
@@ -306,9 +288,11 @@ void DBSystemTab::drawVehicleImages() {
 }
 
 void DBSystemTab::drawOptions() {
-  GroupBox group(trNOOP("Options"), "##orpg_system_options");
-  if (group.begin()) {
+  GroupBox group(trNOOP("Options"), "##orpg_system_options", {-FLT_MIN, 0});
+  if (group.begin() && ImGui::BeginTable("##orpg_system_options_table", 2, ImGuiTableFlags_SizingStretchSame)) {
+    // In two columns, so the group is half as tall
     const auto option = [](const char* label, const bool value, const auto& set) {
+      ImGui::TableNextColumn();
       if (bool checked = value; ImGui::Checkbox(label, &checked)) {
         set(checked);
       }
@@ -320,15 +304,15 @@ void DBSystemTab::drawOptions() {
     option(trNOOP("Knockout by Floor Damage"), m_system->optFloorDeath(), [this](const bool value) { m_system->setOptFloorDeath(value); });
     option(trNOOP("Display TP in Battle"), m_system->optDisplayTp(), [this](const bool value) { m_system->setOptDisplayTp(value); });
     option(trNOOP("EXP for Reserve Members"), m_system->optExtraExp(), [this](const bool value) { m_system->setOptExtraExp(value); });
+    ImGui::EndTable();
   }
   group.end();
 }
 
-void DBSystemTab::drawMagicSkills() {
-  const ImVec2 tableSize = listSize("ABCDEFGKLMNOPQRSTUVW", 8);
-  GroupBox group(trNOOP("[SV] Magic Skills"), "##orpg_system_sv_magic_skills");
+void DBSystemTab::drawMagicSkills(const float height) {
+  GroupBox group(trNOOP("[SV] Magic Skills"), "##orpg_system_sv_magic_skills", {-FLT_MIN, height});
   if (group.begin()) {
-    if (ImGui::BeginTable("##starting_magic_skills_list", 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, tableSize)) {
+    if (ImGui::BeginTable("##starting_magic_skills_list", 1, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {
       ImGui::TableSetupColumn("Skill Type");
       ImGui::TableSetupScrollFreeze(1, 1);
       ImGui::TableHeadersRow();
@@ -372,10 +356,11 @@ void DBSystemTab::drawMagicSkills() {
 }
 
 void DBSystemTab::drawMusic() {
-  const ImVec2 tableSize = listSize("ABCDEFGKLMNOPQRSTUVWABCDEFGKLMNOPQRSTUVW", 8);
-  GroupBox group(trNOOP("Music"), "##orpg_system_music_files");
+  // There are always eight, so the list is as tall as they and its header are
+  const float rowHeight = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2;
+  GroupBox group(trNOOP("Music"), "##orpg_system_music_files", {-FLT_MIN, 0});
   if (group.begin()) {
-    if (ImGui::BeginTable("##system_audio_music_list", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, tableSize)) {
+    if (ImGui::BeginTable("##system_audio_music_list", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, {-FLT_MIN, rowHeight * 9 + 2.f})) {
       ImGui::TableSetupColumn(trNOOP("Type"));
       ImGui::TableSetupColumn(trNOOP("File"));
       ImGui::TableSetupScrollFreeze(2, 1);
@@ -395,11 +380,10 @@ void DBSystemTab::drawMusic() {
   group.end();
 }
 
-void DBSystemTab::drawSounds() {
-  const ImVec2 tableSize = listSize("ABCDEFGKLMNOPQRSTUVWABCDEFGKLMNOPQRSTUVW", 8);
-  GroupBox group(trNOOP("Sounds"), "##orpg_system_sound_files");
+void DBSystemTab::drawSounds(const float height) {
+  GroupBox group(trNOOP("Sounds"), "##orpg_system_sound_files", {-FLT_MIN, height});
   if (group.begin()) {
-    if (ImGui::BeginTable("##system_audio_sound_list", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, tableSize)) {
+    if (ImGui::BeginTable("##system_audio_sound_list", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {
       ImGui::TableSetupColumn(trNOOP("Type"));
       ImGui::TableSetupColumn(trNOOP("File"));
       ImGui::TableSetupScrollFreeze(2, 1);
@@ -416,8 +400,8 @@ void DBSystemTab::drawSounds() {
 }
 
 void DBSystemTab::drawMenuCommands() {
-  GroupBox group(trNOOP("Menu Commands"), "##orpg_system_menu_commands");
-  if (group.begin() && ImGui::BeginTable("##orpg_system_menu_commands_table", 3, ImGuiTableFlags_SizingStretchSame, {listSize("ABCDEFGKLMNOPQRSTUVWABCDEFGKLMNOPQRSTUVW", 0).x, 0})) {
+  GroupBox group(trNOOP("Menu Commands"), "##orpg_system_menu_commands", {-FLT_MIN, 0});
+  if (group.begin() && ImGui::BeginTable("##orpg_system_menu_commands_table", 3, ImGuiTableFlags_SizingStretchSame)) {
     // In the order the MV editor shows them, which isn't the order of menuCommands
     const std::array<std::pair<const char*, int>, 6> commands{{
         {trNOOP("Item"), 0},
@@ -438,11 +422,10 @@ void DBSystemTab::drawMenuCommands() {
   group.end();
 }
 
-void DBSystemTab::drawAttackMotions() {
-  const ImVec2 tableSize = listSize("ABCDEFGKLMNOPQRSTUVWABCDEFGKLMNOPQRSTUVW", 13);
-  GroupBox group(trNOOP("[SV] Attack Motions"), "##orpg_system_sv_attack_motions");
+void DBSystemTab::drawAttackMotions(const float height) {
+  GroupBox group(trNOOP("[SV] Attack Motions"), "##orpg_system_sv_attack_motions", {-FLT_MIN, height});
   if (group.begin()) {
-    if (ImGui::BeginTable("##system_sv_attack_motions_list", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, tableSize)) {
+    if (ImGui::BeginTable("##system_sv_attack_motions_list", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {
       ImGui::TableSetupColumn("Type");
       ImGui::TableSetupColumn("Motion");
       ImGui::TableSetupColumn("Image");
@@ -473,7 +456,7 @@ void DBSystemTab::drawAttackMotions() {
 }
 
 void DBSystemTab::drawStartingPositions() {
-  GroupBox group(trNOOP("Starting Position"), "##orpg_system_start_positions", {ImGui::CalcTextSize("ABCDEFGKLMNOPQRSTUVWXYZABCDEFGKLMNOPQRSTUVWX").x, 0});
+  GroupBox group(trNOOP("Starting Position"), "##orpg_system_start_positions", {-FLT_MIN, 0});
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_system_start_positions_form");
     // TODO: Map position picker
@@ -490,7 +473,7 @@ void DBSystemTab::drawStartingPositions() {
 }
 
 void DBSystemTab::drawTitleScreen() {
-  GroupBox group(trNOOP("Title Screen"), "##orpg_system_title_image", {ImGui::CalcTextSize("ABCDEFGKLMNOPQRSTUVWXYZABCDEFGKLMNOPQRSTUVWX").x, 0});
+  GroupBox group(trNOOP("Title Screen"), "##orpg_system_title_image", {-FLT_MIN, 0});
   if (group.begin()) {
     {
       ImGui::FormLayout form("##orpg_system_title_screen_form");

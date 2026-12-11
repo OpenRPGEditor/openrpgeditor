@@ -86,6 +86,7 @@ void LocationGroup::draw() {
       const std::string text = m_type == static_cast<int>(Type::Direct) ? std::format("{} ({},{})", Database::instance()->mapNameOrId(mapId), m_x, m_y) : "";
       if (ImGui::EllipsesButton(std::format("{}##direct", text).c_str(), {-1, 0})) {
         m_tilePicker.emplace(m_needMapSelection && m_mapId > 0 ? m_mapId : currentMapId(), m_needMapSelection);
+        m_tilePicker->setSelectedTile({m_x, m_y});
         m_tilePicker->setOpen(true);
       }
       ImGui::EndDisabled();

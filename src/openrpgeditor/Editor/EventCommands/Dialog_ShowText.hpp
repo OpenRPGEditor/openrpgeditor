@@ -29,18 +29,23 @@ struct Dialog_ShowText : IEventDialogController {
   std::tuple<bool, bool> draw() override;
 
   std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
-  std::vector<std::shared_ptr<IEventCommand>> getBatchCommands() override {
-    for (auto& commands : m_moreCommands) {
-      std::shared_ptr<IEventCommand> sharedCommand = commands;
-      m_eventCommands.push_back(sharedCommand);
-    }
-    return m_eventCommands;
-  };
+  /**
+   * With batch entry and more than four lines, this command followed by a Show Text command for each four lines after
+   * its own. Otherwise nothing, as the command is all there is.
+   */
+  std::vector<std::shared_ptr<IEventCommand>> getBatchCommands() override;
 
 private:
   void drawPickers();
   void drawLengthGuideline() const;
   void openPreview();
+  /**
+   * The text's lines, four to a message: one message, or with batch entry as many as the lines need. These are the
+   * Show Text commands OK makes, and the messages the preview shows.
+   */
+  [[nodiscard]] std::vector<std::vector<std::string>> messageLines() const;
+  // Makes the command and the commands batch entry adds after it from the text
+  void apply();
   std::string m_faceImage;
   int m_faceIndex;
   TextBackground m_background;
@@ -55,7 +60,6 @@ private:
   std::optional<FacePicker> m_facePicker;
   TextPreviewDialog m_preview;
   std::vector<std::shared_ptr<ShowTextCommand>> m_moreCommands;
-  std::vector<std::shared_ptr<IEventCommand>> m_eventCommands;
 
   bool m_confirmed{false};
   std::shared_ptr<ShowTextCommand> m_command;

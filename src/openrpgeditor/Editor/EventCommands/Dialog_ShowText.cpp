@@ -124,10 +124,7 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
         } else if (ret == 1) {
           // OK
           m_confirmed = true;
-          m_command->faceImage = m_faceImage;
-          m_command->faceIndex = m_faceIndex;
-          m_command->background = m_background;
-          m_command->position = m_position;
+          apply();
           ImGui::CloseCurrentPopup();
           setOpen(false);
         } else if (ret == 2) { // Cancel
@@ -162,8 +159,7 @@ void Dialog_ShowText::drawLengthGuideline() const {
   drawList->PopClipRect();
 }
 
-void Dialog_ShowText::openPreview() {
-  // The text is one message, or with batch entry a message for every four lines
+std::vector<std::vector<std::string>> Dialog_ShowText::messageLines() const {
   std::vector<std::string> lines;
   for (size_t start = 0;;) {
     const size_t end = m_textLine.find('\n', start);
@@ -177,10 +173,60 @@ void Dialog_ShowText::openPreview() {
     lines.resize(MessagePreview::Lines);
   }
 
-  std::vector<MessagePreview::Message> messages;
+  std::vector<std::vector<std::string>> messages;
   for (size_t i = 0; i < lines.size(); i += MessagePreview::Lines) {
+    const auto begin = lines.begin() + static_cast<std::ptrdiff_t>(i);
     const auto end = lines.begin() + static_cast<std::ptrdiff_t>(std::min(lines.size(), i + MessagePreview::Lines));
-    messages.push_back({m_faceImage, m_faceIndex, m_background, m_position, {lines.begin() + static_cast<std::ptrdiff_t>(i), end}});
+    messages.emplace_back(begin, end);
+  }
+  return messages;
+}
+
+void Dialog_ShowText::apply() {
+  const int indent = m_command->indent().value_or(getParentIndent().value_or(0));
+  const auto setText = [indent](ShowTextCommand& command, const std::vector<std::string>& lines) {
+    command.text.clear();
+    for (const auto& line : lines) {
+      auto* next = new NextTextCommand(indent);
+      next->text = line;
+      command.addText(next);
+    }
+  };
+
+  const auto messages = messageLines();
+  m_command->faceImage = m_faceImage;
+  m_command->faceIndex = m_faceIndex;
+  m_command->background = m_background;
+  m_command->position = m_position;
+  setText(*m_command, messages.front());
+
+  // Each four lines after the first are a Show Text command of their own, with the same face, background and position
+  m_moreCommands.clear();
+  for (size_t i = 1; i < messages.size(); ++i) {
+    auto command = std::make_shared<ShowTextCommand>();
+    command->setIndent(indent);
+    command->faceImage = m_faceImage;
+    command->faceIndex = m_faceIndex;
+    command->background = m_background;
+    command->position = m_position;
+    setText(*command, messages[i]);
+    m_moreCommands.emplace_back(std::move(command));
+  }
+}
+
+std::vector<std::shared_ptr<IEventCommand>> Dialog_ShowText::getBatchCommands() {
+  if (m_moreCommands.empty()) {
+    return {};
+  }
+  std::vector<std::shared_ptr<IEventCommand>> commands{m_command};
+  commands.insert(commands.end(), m_moreCommands.begin(), m_moreCommands.end());
+  return commands;
+}
+
+void Dialog_ShowText::openPreview() {
+  std::vector<MessagePreview::Message> messages;
+  for (auto& lines : messageLines()) {
+    messages.push_back({m_faceImage, m_faceIndex, m_background, m_position, std::move(lines)});
   }
   m_preview.open(std::move(messages));
 }

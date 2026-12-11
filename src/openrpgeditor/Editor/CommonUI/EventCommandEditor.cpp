@@ -807,6 +807,13 @@ void EventCommandEditor::drawCommandDialog() {
           }
           m_isNewEntry = false;
         } else {
+          if (m_commandDialog->getCommand()->code() == EventCode::Show_Text) {
+            // With batch entry the lines past the first four are Show Text commands of their own, after the one edited
+            const auto cmds = m_commandDialog->getBatchCommands();
+            for (size_t i = 1; i < cmds.size(); ++i) {
+              m_commands->insert(m_commands->begin() + m_selectedCommand + static_cast<std::ptrdiff_t>(i), cmds[i]);
+            }
+          }
           if (m_commandDialog->getCommand()->code() == EventCode::Show_Choices) {
             std::shared_ptr<ShowChoiceCommand> pointerCmd = std::dynamic_pointer_cast<ShowChoiceCommand>(m_commandDialog->getCommand());
             // std::shared_ptr<ShowChoiceCommand> selectedCmd = std::dynamic_pointer_cast<ShowChoiceCommand>(m_commands->at(m_selectedCommand));

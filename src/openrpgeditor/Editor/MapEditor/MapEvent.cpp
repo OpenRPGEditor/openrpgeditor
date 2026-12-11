@@ -150,7 +150,7 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
       }
     }
   } else if (eventS >= 16.f && m_characterSheet && (isTile || hasCharacterSheet)) {
-    // MV's EventImageClip: one frame at its own size (times the map zoom), centred on the tile and
+    // MV's EventImageClip: one frame at its own size (times the map zoom), centered on the tile and
     // clipped to the inside of the box. The frame is cropped, never scaled down to fit.
     SimpleRect uv;
     ImVec2 frameSize;
@@ -161,11 +161,11 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
       uv = m_characterSheet.getRectForCharacter(characterIndex, m_originalPattern, direction);
       frameSize = {static_cast<float>(m_characterSheet.characterWidth()), static_cast<float>(m_characterSheet.characterHeight())};
     }
-    const ImVec2 centre = (evMin + evMax) * 0.5f;
+    const ImVec2 center = (evMin + evMax) * 0.5f;
     const ImVec2 half = frameSize * mapScale * 0.5f;
     const ImVec2 border{ImGui::GetDPIScaledValue(1.f), ImGui::GetDPIScaledValue(1.f)};
     win->DrawList->PushClipRect(boxMin + border, boxMax - border, true);
-    win->DrawList->AddImage(m_characterSheet, centre - half, centre + half, uv.min, uv.max, imageColor);
+    win->DrawList->AddImage(m_characterSheet, center - half, center + half, uv.min, uv.max, imageColor);
     win->DrawList->PopClipRect();
   }
 

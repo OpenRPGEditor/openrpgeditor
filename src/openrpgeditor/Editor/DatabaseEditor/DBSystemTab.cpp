@@ -251,7 +251,7 @@ void DBSystemTab::drawVehicleImages() {
     m_boatSheet = CharacterSheet(m_system->boat().characterName());
   }
 
-  // The vehicles take the row's width beside the window colour
+  // The vehicles take the row's width beside the window color
   ImGui::HBoxLayout layout("##orpg_system_vehicles_layout", {ImGui::GetContentRegionAvail().x, 0});
   GroupBox group(trNOOP("Vehicle Images"), "##orpg_system_vehicle_images", {layout.addWidget(1.f), 0});
   if (group.begin()) {

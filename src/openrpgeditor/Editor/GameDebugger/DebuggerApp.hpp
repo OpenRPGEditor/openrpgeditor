@@ -35,7 +35,7 @@ public:
     std::vector<std::string> focusWindows;
     // Map zoom at start: 0 fits the map to the panel, otherwise 1 = 100% (48 px tiles).
     float mapZoom = 0.f;
-    bool followPlayer = false; // Keep the player centred when zoomed in
+    bool followPlayer = false; // Keep the player centered when zoomed in
     // Inside Open RPG Editor: one window of its own (a separate OS window) that
     // hosts the panels, instead of taking over the whole viewport.
     bool hosted = false;
@@ -187,7 +187,7 @@ private:
 
   // Map view: m_mapTile == 0 fits the map to the panel, otherwise the tile size
   // in pixels at 100% UI scale. A zoom keeps the tile under the cursor (or the
-  // view's centre) in place: m_mapAnchor* are applied on the next frame.
+  // view's center) in place: m_mapAnchor* are applied on the next frame.
   float m_mapTile = 0.f;
   bool m_mapFollowPlayer = false;
   std::optional<ImVec2> m_mapAnchorTile; // map position (tiles)...

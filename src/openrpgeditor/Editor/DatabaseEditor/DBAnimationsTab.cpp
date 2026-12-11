@@ -211,7 +211,7 @@ void DBAnimationsTab::drawFrame(const ImVec2& canvasMin, const ImVec2& canvasSiz
   if (!m_hideTarget) {
     ImU32 targetColor = IM_COL32(110, 110, 130, 255);
     if (m_targetFlash) {
-      // The target takes on the flash colour, fading over its duration
+      // The target takes on the flash color, fading over its duration
       const auto& [color, remaining, duration] = *m_targetFlash;
       const float t = remaining / duration * static_cast<float>(color[3]) / 255.f;
       targetColor = ImGui::GetColorU32(ImLerp(ImGui::ColorConvertU32ToFloat4(targetColor), ImVec4{color[0] / 255.f, color[1] / 255.f, color[2] / 255.f, 1.f}, t));

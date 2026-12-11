@@ -1014,7 +1014,7 @@ void DebuggerApp::drawMap() {
     drawMapToolbar(fitTile);
     const float tile = m_mapTile > 0.f ? std::max(2.f, std::round(m_mapTile * dpi)) : fitTile;
     const ImVec2 size(tile * m_map.width, tile * m_map.height);
-    // Centred when smaller than the view.
+    // Centered when smaller than the view.
     const ImVec2 pad(std::max(0.f, std::floor((view.x - size.x) * 0.5f)), std::max(0.f, std::floor((view.y - size.y) * 0.5f)));
 
     // Scroll for this frame: keep the zoom anchor in place, or follow the player.
@@ -1194,7 +1194,7 @@ void DebuggerApp::drawMap() {
 }
 
 // Zoom (tile size at 100% UI scale) keeping `anchor` (a point in the view,
-// default its centre) on the same map position.
+// default its center) on the same map position.
 void DebuggerApp::setMapZoom(const float tile, const float fitTile, const std::optional<ImVec2> anchor) {
   const float dpi = uiScale();
   const float current = m_mapTile > 0.f ? m_mapTile * dpi : fitTile;

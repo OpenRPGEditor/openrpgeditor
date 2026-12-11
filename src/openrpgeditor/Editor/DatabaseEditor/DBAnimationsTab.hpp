@@ -42,7 +42,7 @@ public:
   bool isInitialized() const override { return m_animations; }
 
 private:
-  // A flash being shown in the preview: its colour and intensity, and how many game frames it has left of how many
+  // A flash being shown in the preview: its color and intensity, and how many game frames it has left of how many
   struct Flash {
     std::array<int, 4> color;
     float remaining;

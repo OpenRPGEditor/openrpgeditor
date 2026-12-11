@@ -58,6 +58,8 @@ add_library(
         Editor/CommonUI/CreateNewProjectDialog.hpp
         Editor/CommonUI/NewMapDialog.cpp
         Editor/CommonUI/NewMapDialog.hpp
+        Editor/CommonUI/MessagePreview.cpp
+        Editor/CommonUI/MessagePreview.hpp
         Editor/CommonUI/ModalDialog.cpp
         Editor/CommonUI/ModalDialog.hpp
         Editor/CommonUI/EffectsEditor.cpp

@@ -1,6 +1,7 @@
 #include "Editor/EventCommands/Dialog_ShowText.hpp"
 
 #include "Editor/CommonUI/GroupBox.hpp"
+#include "Editor/CommonUI/MessagePreview.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/ImGuiExt/Layouts.hpp"
 #include "Editor/Log.hpp"
@@ -57,6 +58,7 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
           GroupBox textGroupBox(trNOOP("Text"), "##text_group", {-1, 0});
           if (textGroupBox.begin()) {
             ImGui::InputTextMultiline("##show_text_multiline", &m_textLine, ImVec2{ImGui::GetContentRegionAvail().x, (ImGui::GetTextLineHeight() * 4) + (ImGui::GetStyle().FramePadding.y * 2)});
+            drawLengthGuideline();
           }
           textGroupBox.end();
           {
@@ -113,12 +115,12 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
           }
         }
         buttonLayout.addStretch();
-        auto ret = ImGui::ButtonGroup("##show_text_buttons", {trNOOP("Preview..."), trNOOP("OK"), trNOOP("Cancel")}, false, {trNOOP("UNIMPLEMENTED")});
+        auto ret = ImGui::ButtonGroup("##show_text_buttons", {trNOOP("Preview..."), trNOOP("OK"), trNOOP("Cancel")});
         if ((ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_KeypadEnter)) && !m_batchEntry && std::ranges::count(m_textLine, '\n') >= 4) {
           ret = 1;
         }
         if (ret == 0) {
-          // TODO: Implement text preview
+          openPreview();
         } else if (ret == 1) {
           // OK
           m_confirmed = true;
@@ -139,7 +141,47 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
   return std::make_tuple(!m_open, m_confirmed);
 }
 
+void Dialog_ShowText::drawLengthGuideline() const {
+  // A line where the game's message window cuts the text off, which is nearer with a face beside the text. The window's
+  // width is measured in the game's 28 pixel font, so it's scaled to the editor's.
+  const ImVec2 min = ImGui::GetItemRectMin();
+  const ImVec2 max = ImGui::GetItemRectMax();
+  const float scale = ImGui::GetFontSize() / MessagePreview::FontSize;
+  const float x = IM_TRUNC(min.x + ImGui::GetStyle().FramePadding.x + MessagePreview::lineWidth(!m_faceImage.empty()) * scale) + 0.5f;
+  if (x >= max.x) {
+    return;
+  }
+  ImDrawList* drawList = ImGui::GetWindowDrawList();
+  drawList->PushClipRect(min, max, true);
+  drawList->AddLine({x, min.y}, {x, max.y}, ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGui::GetDPIScaledValue(1.f));
+  drawList->PopClipRect();
+}
+
+void Dialog_ShowText::openPreview() {
+  // The text is one message, or with batch entry a message for every four lines
+  std::vector<std::string> lines;
+  for (size_t start = 0;;) {
+    const size_t end = m_textLine.find('\n', start);
+    lines.emplace_back(m_textLine.substr(start, end == std::string::npos ? std::string::npos : end - start));
+    if (end == std::string::npos) {
+      break;
+    }
+    start = end + 1;
+  }
+  if (!m_batchEntry && lines.size() > MessagePreview::Lines) {
+    lines.resize(MessagePreview::Lines);
+  }
+
+  std::vector<MessagePreview::Message> messages;
+  for (size_t i = 0; i < lines.size(); i += MessagePreview::Lines) {
+    const auto end = lines.begin() + static_cast<std::ptrdiff_t>(std::min(lines.size(), i + MessagePreview::Lines));
+    messages.push_back({m_faceImage, m_faceIndex, m_background, m_position, {lines.begin() + static_cast<std::ptrdiff_t>(i), end}});
+  }
+  m_preview.open(std::move(messages));
+}
+
 void Dialog_ShowText::drawPickers() {
+  m_preview.draw();
   if (m_facePicker) {
     if (const auto [closed, confirmed] = m_facePicker->draw(); closed) {
       if (confirmed) {

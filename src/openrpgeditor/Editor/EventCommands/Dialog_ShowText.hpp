@@ -3,6 +3,7 @@
 #include "Database/EventCommands/ShowText.hpp"
 #include "Editor/CommonUI/CharacterPicker.hpp"
 #include "Editor/CommonUI/FacePicker.hpp"
+#include "Editor/CommonUI/MessagePreview.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 #include "Editor/Graphics/CheckerboardTexture.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
@@ -38,6 +39,8 @@ struct Dialog_ShowText : IEventDialogController {
 
 private:
   void drawPickers();
+  void drawLengthGuideline() const;
+  void openPreview();
   std::string m_faceImage;
   int m_faceIndex;
   TextBackground m_background;
@@ -50,6 +53,7 @@ private:
 
   std::optional<FaceSheet> m_faceSheet;
   std::optional<FacePicker> m_facePicker;
+  TextPreviewDialog m_preview;
   std::vector<std::shared_ptr<ShowTextCommand>> m_moreCommands;
   std::vector<std::shared_ptr<IEventCommand>> m_eventCommands;
 

@@ -4,9 +4,9 @@
 #include "Editor/Undo/MapUndoCommands.hpp"
 #include <misc/cpp/imgui_stdlib.h>
 
-#include <ImGuiNotify.hpp>
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Managers/SettingsManager.hpp"
+#include <ImGuiNotify.hpp>
 
 #include "Database/Event.hpp"
 #include "Database/EventPage.hpp"
@@ -93,13 +93,13 @@ std::tuple<bool, bool> EventEditor::draw() {
     drawHeader();
     drawPages();
     drawLocalization();
-    if (const auto button = m_dialogBox.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_dialogBox.end(); button == ModalDialog::Button::Ok) {
       apply();
       m_confirmed = true;
       m_open = false;
-    } else if (button == DialogBox::Button::Apply) {
+    } else if (button == ModalDialog::Button::Apply) {
       apply();
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_open = false;
     }
   }

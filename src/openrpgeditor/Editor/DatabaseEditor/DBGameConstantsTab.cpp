@@ -99,11 +99,11 @@ void DBGameConstantsTab::drawAliasDialog(const GameConstants::Type type) {
     }
 
     m_aliasDialog.setOkEnabled(isValid);
-    if (const auto button = m_aliasDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_aliasDialog.end(); button == ModalDialog::Button::Ok) {
       (*map)[m_selection] = *m_currentAlias;
       m_currentAlias.reset();
       m_aliasDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_currentAlias.reset();
       m_aliasDialogOpen = false;
     }

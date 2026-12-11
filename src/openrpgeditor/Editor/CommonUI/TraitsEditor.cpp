@@ -653,7 +653,7 @@ void TraitsEditor::drawPopup() {
     ImGui::EndGroup();
 
     const auto button = m_dialog.end();
-    if (button == DialogBox::Button::Ok) {
+    if (button == ModalDialog::Button::Ok) {
       if (m_isNewEntry) {
         m_traits->push_back(m_tempTrait);
       }
@@ -662,7 +662,7 @@ void TraitsEditor::drawPopup() {
       // TODO: Undo stack
       m_isNewEntry = false;
       m_dialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       if (!m_isNewEntry) {
         // Restore values to their unmodified state;
         m_selectedTrait->restoreOriginal();

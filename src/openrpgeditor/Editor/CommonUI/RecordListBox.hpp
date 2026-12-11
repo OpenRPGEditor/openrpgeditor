@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 
 #include <functional>
 #include <optional>
@@ -50,7 +50,7 @@ private:
   std::string m_title;
   std::string m_id;
   int m_maximumLimit;
-  DialogBox m_maximumDialog;
+  ModalDialog m_maximumDialog;
   bool m_maximumDialogOpen{false};
   int m_maximum{0};
   bool m_scrollToTop{false};

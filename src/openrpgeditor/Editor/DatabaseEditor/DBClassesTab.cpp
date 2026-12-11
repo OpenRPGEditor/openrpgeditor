@@ -115,10 +115,10 @@ void DBClassesTab::drawExpDialog() {
       ImGui::EndTabBar();
     }
 
-    if (const auto button = m_expDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_expDialog.end(); button == ModalDialog::Button::Ok) {
       m_selectedClass->setExpParams(m_expWorkValues);
       m_expDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_expDialogOpen = false;
     }
   }

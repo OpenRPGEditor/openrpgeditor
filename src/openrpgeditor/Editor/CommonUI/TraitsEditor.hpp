@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Database/Trait.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 
 #include <vector>
@@ -20,7 +20,7 @@ public:
 
 private:
   void drawPopup();
-  DialogBox m_dialog{"traitseditor_dialog", 70, 20, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize};
+  ModalDialog m_dialog{"traitseditor_dialog", 70, 20, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize};
   bool m_dialogOpen{false};
   std::vector<Trait>* m_traits = nullptr;
   Trait* m_selectedTrait = nullptr;

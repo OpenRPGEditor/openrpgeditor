@@ -1,7 +1,7 @@
 #pragma once
 #include "Database/System.hpp"
 #include "DBCommonEventsTab.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/ReferenceSearch.hpp"
 
@@ -59,7 +59,7 @@ private:
     Switches,
     Variables,
   };
-  DialogBox m_maximumDialog{"mappings_change_maximum", 30, 4};
+  ModalDialog m_maximumDialog{"mappings_change_maximum", 30, 4};
   bool m_maximumDialogOpen{false};
   MaximumKind m_maximumKind{MaximumKind::Switches};
   int m_editMaximum{0};

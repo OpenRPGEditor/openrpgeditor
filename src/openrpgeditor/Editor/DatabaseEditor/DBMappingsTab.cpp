@@ -552,7 +552,7 @@ void DBMappingsTab::drawChangeMaximumDialog() {
     }
     group.end();
 
-    if (const auto button = m_maximumDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_maximumDialog.end(); button == ModalDialog::Button::Ok) {
       // Index 0 is unused, so a maximum of N is N + 1 entries
       if (m_maximumKind == MaximumKind::Switches) {
         auto switches = m_system->switches();
@@ -566,7 +566,7 @@ void DBMappingsTab::drawChangeMaximumDialog() {
         m_selectedVariable = std::min(m_selectedVariable, m_editMaximum);
       }
       m_maximumDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_maximumDialogOpen = false;
     }
   }

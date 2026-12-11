@@ -261,13 +261,13 @@ void ActionsEditor::drawPopup() {
     conditionsGroup.end();
 
     const auto button = m_dialog.end();
-    if (button == DialogBox::Button::Ok) {
+    if (button == ModalDialog::Button::Ok) {
       if (m_isNewEntry) {
         m_actions->push_back(m_tempAction);
       }
       m_isNewEntry = false;
       m_dialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       if (!m_isNewEntry) {
         // Restore values to their unmodified state;
         *m_selectedAction = m_tempAction;

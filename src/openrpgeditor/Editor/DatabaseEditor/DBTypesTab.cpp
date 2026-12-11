@@ -132,7 +132,7 @@ void DBTypesTab::drawChangeMaximumDialog() {
     }
     group.end();
 
-    if (const auto button = m_maximumDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_maximumDialog.end(); button == ModalDialog::Button::Ok) {
       // Index 0 of each list is unused, so a maximum of N is N + 1 entries
       const int size = m_editMax + 1;
       switch (m_maxEditType) {
@@ -158,7 +158,7 @@ void DBTypesTab::drawChangeMaximumDialog() {
         break;
       }
       m_maximumDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_maximumDialogOpen = false;
     }
   }

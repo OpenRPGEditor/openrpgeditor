@@ -4,7 +4,7 @@
 #include "Database/Enemies.hpp"
 #include "Database/Skills.hpp"
 #include "Database/States.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 
@@ -22,7 +22,7 @@ struct ActionsEditor {
 
 private:
   void drawPopup();
-  DialogBox m_dialog{"actionseditor_dialog", 70, 20, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize};
+  ModalDialog m_dialog{"actionseditor_dialog", 70, 20, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize};
   bool m_dialogOpen{false};
   std::vector<Enemy::Action>* m_actions = nullptr;
   Enemy::Action* m_selectedAction = nullptr;

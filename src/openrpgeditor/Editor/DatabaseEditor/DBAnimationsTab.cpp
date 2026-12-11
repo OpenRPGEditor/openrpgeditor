@@ -493,7 +493,7 @@ void DBAnimationsTab::drawTimingDialog() {
     }
     flashGroup.end();
 
-    if (const auto button = m_timingDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_timingDialog.end(); button == ModalDialog::Button::Ok) {
       Animation::Color color = m_editTiming.flashColor();
       color.setR(m_colorPicker.r());
       color.setG(m_colorPicker.g());
@@ -513,7 +513,7 @@ void DBAnimationsTab::drawTimingDialog() {
       m_selectedAnimation->setTimings(timings);
       m_selectedTiming = -1;
       m_timingDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_timingDialogOpen = false;
     }
   }

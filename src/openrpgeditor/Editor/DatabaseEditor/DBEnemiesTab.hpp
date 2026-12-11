@@ -5,7 +5,7 @@
 #include "Database/Weapons.hpp"
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/ActionsEditor.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
@@ -47,7 +47,7 @@ private:
   Enemies* m_enemies = nullptr;
   Enemy* m_selectedEnemy{};
   RecordListBox m_enemyList{trNOOP("Enemies"), "##orpg_enemies_list"};
-  DialogBox m_dropDialog{"enemy_drop_dialog", 40, 8};
+  ModalDialog m_dropDialog{"enemy_drop_dialog", 40, 8};
   bool m_dropDialogOpen{false};
   int m_dropSelection{0};
   std::optional<CheckeredCompositeTexture> m_characterButtonTexture;

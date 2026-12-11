@@ -3,7 +3,7 @@
 #include "Database/Event.hpp"
 #include "Database/IEventEditor.hpp"
 #include "Database/Template.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/EventEditor/EVPage.hpp"
 
@@ -13,7 +13,7 @@
 struct MainWindow;
 
 /**
- * The event editor, a DialogBox like the MV editor's EventEditor.
+ * The event editor, a ModalDialog like the MV editor's EventEditor.
  *
  * Like the event command dialogs, it edits a copy of the event, which is written back to the event when OK or Apply is
  * clicked and thrown away when the dialog is cancelled. The map keeps showing the event as it was until then.
@@ -53,7 +53,7 @@ protected:
 
 private:
   std::optional<Event> m_working;
-  DialogBox m_dialogBox;
+  ModalDialog m_dialogBox;
   std::optional<TemplatePicker> m_templatePicker;
 
   std::string m_localizationInput;

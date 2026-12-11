@@ -1,6 +1,6 @@
 #pragma once
 #include "DBCommonEventsTab.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/CommonUI/TraitsEditor.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
@@ -47,7 +47,7 @@ private:
   Classes* m_classes = nullptr;
   Class* m_selectedClass{};
   RecordListBox m_classList{trNOOP("Classes"), "##orpg_classes_list"};
-  DialogBox m_expDialog{"class_exp_curve_dialog", 110, 12};
+  ModalDialog m_expDialog{"class_exp_curve_dialog", 110, 12};
   bool m_expDialogOpen{false};
   TraitsEditor m_traitsEditor;
   std::array<int, 4> m_expWorkValues{};

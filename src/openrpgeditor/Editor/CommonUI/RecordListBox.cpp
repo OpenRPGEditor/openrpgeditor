@@ -90,10 +90,10 @@ std::optional<int> RecordListBox::drawChangeMaximumDialog() {
       ImGui::TextDisabled("%s", trNOOP("Records past the new maximum are removed."));
     }
     group.end();
-    if (const auto button = m_maximumDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_maximumDialog.end(); button == ModalDialog::Button::Ok) {
       result = m_maximum;
       m_maximumDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_maximumDialogOpen = false;
     }
   }

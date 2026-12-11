@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 
 #include <memory>
@@ -20,11 +20,11 @@ public:
       drawPickers();
       drawContents();
       drawButtonBoxAddons(m_dialogBox.beginButtonBox());
-      if (const auto button = m_dialogBox.end(); button == DialogBox::Button::Ok) {
+      if (const auto button = m_dialogBox.end(); button == ModalDialog::Button::Ok) {
         save();
         m_confirmed = true;
         setOpen(false);
-      } else if (button == DialogBox::Button::Cancel) {
+      } else if (button == ModalDialog::Button::Cancel) {
         setOpen(false);
       }
     }
@@ -36,10 +36,10 @@ public:
 protected:
   /**
    * Edits @p command, or a new command if there isn't one. @p id, @p columns and @p rows are passed on to the
-   * DialogBox.
+   * ModalDialog.
    */
   EventCommandDialog(const std::string& name, const std::shared_ptr<Command>& command, const std::string_view id, const float columns, const float rows,
-                     const ImGuiWindowFlags flags = DialogBox::DefaultFlags)
+                     const ImGuiWindowFlags flags = ModalDialog::DefaultFlags)
   : IEventDialogController(name)
   , m_command(command ? command : std::make_shared<Command>())
   , m_dialogBox(id, columns, rows, flags) {}
@@ -64,5 +64,5 @@ protected:
   std::shared_ptr<Command> m_command;
 
 private:
-  DialogBox m_dialogBox;
+  ModalDialog m_dialogBox;
 };

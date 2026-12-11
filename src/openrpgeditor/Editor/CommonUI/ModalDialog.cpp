@@ -1,4 +1,4 @@
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 
@@ -11,18 +11,18 @@
 #include <string>
 #include <vector>
 
-DialogBox::DialogBox(const std::string_view id, const float columns, const float rows, const ImGuiWindowFlags flags)
+ModalDialog::ModalDialog(const std::string_view id, const float columns, const float rows, const ImGuiWindowFlags flags)
 : m_popupId(std::format("###{}", id))
 , m_columns(columns)
 , m_rows(rows)
 , m_flags(flags) {}
 
-ImVec2 DialogBox::sizeFor(const float columns, const float rows) {
+ImVec2 ModalDialog::sizeFor(const float columns, const float rows) {
   const ImGuiStyle& style = ImGui::GetStyle();
   return {(ImGui::CalcTextSize("#").x * columns) + (style.FramePadding.x * 2), (ImGui::GetFrameHeightWithSpacing() * rows) + (style.FramePadding.y * 2)};
 }
 
-bool DialogBox::begin(const std::string_view title, bool& open) {
+bool ModalDialog::begin(const std::string_view title, bool& open) {
   if (open) {
     ImGui::OpenPopup(m_popupId.c_str());
   }
@@ -49,7 +49,7 @@ bool DialogBox::begin(const std::string_view title, bool& open) {
   return true;
 }
 
-ImGui::HBoxLayout& DialogBox::beginButtonBox() {
+ImGui::HBoxLayout& ModalDialog::beginButtonBox() {
   // Keeps the buttons at the bottom, unless a widget already stretches to fill the dialog and shouldn't have to share
   // the space with it
   if (!m_layout->hasStretch()) {
@@ -59,7 +59,7 @@ ImGui::HBoxLayout& DialogBox::beginButtonBox() {
   return m_buttonLayout.emplace("##dialog_box_buttons_layout", ImVec2{-1, 0}, 0.f);
 }
 
-void DialogBox::keepOnScreen() {
+void ModalDialog::keepOnScreen() {
   // A dialog is centered when it opens, but one that grows to fit its contents grows down from there and could end up
   // past the bottom of the screen with its buttons. It's moved back on, up to the top if it's taller than the screen.
   ImGuiWindow* window = ImGui::GetCurrentWindow();
@@ -74,7 +74,7 @@ void DialogBox::keepOnScreen() {
   }
 }
 
-DialogBox::Button DialogBox::end() {
+ModalDialog::Button ModalDialog::end() {
   if (!m_buttonLayout) {
     beginButtonBox();
   }

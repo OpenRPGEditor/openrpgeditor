@@ -11,8 +11,8 @@
 #include "Database/Actors.hpp"
 
 #include "Editor/CommonUI/CharacterPicker.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/RecordListBox.hpp"
 #include <optional>
 #include <orei18n.hpp>
@@ -50,7 +50,7 @@ private:
   Actors* m_actors = nullptr;
   Actor* m_selectedActor{};
   RecordListBox m_actorList{trNOOP("Actors"), "##orpg_actors_list"};
-  DialogBox m_equipDialog{"actor_equipment_dialog", 40, 4};
+  ModalDialog m_equipDialog{"actor_equipment_dialog", 40, 4};
   bool m_showEquipEdit = false;
   int m_selectedEquip = 0;
   int m_chosenDataId = 0;

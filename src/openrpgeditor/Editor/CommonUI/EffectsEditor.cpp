@@ -589,13 +589,13 @@ void EffectsEditor::drawPopup() {
     }
 
     const auto button = m_dialog.end();
-    if (button == DialogBox::Button::Ok) {
+    if (button == ModalDialog::Button::Ok) {
       if (m_isNewEntry) {
         m_effects->push_back(m_tempEffect);
       }
       m_isNewEntry = false;
       m_dialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       if (!m_isNewEntry) {
         // Restore values to their unmodified state;
         *m_selectedEffect = m_tempEffect;

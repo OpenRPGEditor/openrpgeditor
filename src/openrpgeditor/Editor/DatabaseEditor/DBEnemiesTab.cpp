@@ -263,13 +263,13 @@ void DBEnemiesTab::drawDropDialog() {
     }
     probabilityGroup.end();
 
-    if (const auto button = m_dropDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_dropDialog.end(); button == ModalDialog::Button::Ok) {
       auto& drop = m_selectedEnemy->dropItems().at(m_dropIndex);
       drop.setKind(m_dropSelection);
       drop.setDataId(m_dropSelection > 0 ? m_item[m_dropSelection - 1] : 0);
       drop.setDenominator(m_dropDenominator);
       m_dropDialogOpen = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_dropDialogOpen = false;
     }
   }

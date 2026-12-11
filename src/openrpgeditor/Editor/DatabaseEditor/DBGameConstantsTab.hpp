@@ -1,7 +1,7 @@
 #pragma once
 #include "Database/GameConstants.hpp"
 
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/ObjectPicker.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/DatabaseEditor/DBCommonEventsTab.hpp"
@@ -59,6 +59,6 @@ private:
   int m_selection = -1;
   std::optional<std::string> m_currentAlias;
   bool m_openPopup = false;
-  DialogBox m_aliasDialog{"constant_alias_dialog", 50, 4};
+  ModalDialog m_aliasDialog{"constant_alias_dialog", 50, 4};
   bool m_aliasDialogOpen{false};
 };

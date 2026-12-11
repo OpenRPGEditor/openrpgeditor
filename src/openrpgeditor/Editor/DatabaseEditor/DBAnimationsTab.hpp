@@ -3,8 +3,8 @@
 #include "DBCommonEventsTab.hpp"
 #include "Editor/CommonUI/AudioEditor.hpp"
 #include "Editor/CommonUI/ColorFlashPicker.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
 #include "Editor/CommonUI/ImagePicker.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/CommonUI/RecordListBox.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "Editor/Graphics/Texture.hpp"
@@ -84,7 +84,7 @@ private:
 
   // The timings and the dialog that edits them
   int m_selectedTiming{-1};
-  DialogBox m_timingDialog{"animation_timing_dialog", 50, 16};
+  ModalDialog m_timingDialog{"animation_timing_dialog", 50, 16};
   bool m_timingDialogOpen{false};
   int m_editIndex{-1};
   Animation::Timing m_editTiming;

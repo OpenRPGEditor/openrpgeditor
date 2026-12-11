@@ -15,7 +15,7 @@
  * kept at the bottom. Like the MV editor's DialogBoxAddon, widgets can be added to the left of the buttons by drawing
  * them after beginButtonBox().
  */
-class DialogBox {
+class ModalDialog {
 public:
   enum class Button {
     None,
@@ -30,7 +30,7 @@ public:
   /**
    * @p id identifies the dialog's popup. The dialog is at least @p columns characters wide and @p rows lines tall.
    */
-  DialogBox(std::string_view id, float columns, float rows, ImGuiWindowFlags flags = DefaultFlags);
+  ModalDialog(std::string_view id, float columns, float rows, ImGuiWindowFlags flags = DefaultFlags);
 
   /**
    * Adds an Apply button after OK and Cancel, like the MV editor's dialogs that change something in place. Clicking it

@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "DBCommonEventsTab.hpp"
-#include "Editor/CommonUI/DialogBox.hpp"
+#include "Editor/CommonUI/ModalDialog.hpp"
 #include "Editor/DatabaseEditor/IDBEditorTab.hpp"
 #include "imgui.h"
 
@@ -56,6 +56,6 @@ private:
   std::string m_equipmentBuffer;
   int m_editMax{0};
   EditType m_maxEditType{EditType::Element};
-  DialogBox m_maximumDialog{"types_change_maximum", 30, 4};
+  ModalDialog m_maximumDialog{"types_change_maximum", 30, 4};
   bool m_maximumDialogOpen{false};
 };

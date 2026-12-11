@@ -301,10 +301,10 @@ void DBActorsTab::drawEquipmentDialog() {
     }
     group.end();
 
-    if (const auto button = m_equipDialog.end(); button == DialogBox::Button::Ok) {
+    if (const auto button = m_equipDialog.end(); button == ModalDialog::Button::Ok) {
       m_selectedActor->setEquip(m_selectedEquip, m_chosenDataId);
       m_showEquipEdit = false;
-    } else if (button == DialogBox::Button::Cancel) {
+    } else if (button == ModalDialog::Button::Cancel) {
       m_showEquipEdit = false;
     }
   }

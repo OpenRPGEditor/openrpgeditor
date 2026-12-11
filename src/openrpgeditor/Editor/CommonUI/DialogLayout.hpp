@@ -66,9 +66,10 @@ public:
   void setApplyEnabled(const bool enabled) { m_applyEnabled = enabled; }
 
   /**
-   * Centers the next window on the screen when it appears, at the dialog's size and no smaller.
+   * Centers the next window on the screen when it appears, at the dialog's size and no smaller. It stays centered for
+   * the first few frames, while it grows to fit its contents.
    */
-  void setNextWindowGeometry() const;
+  void setNextWindowGeometry();
 
   /**
    * Begins the contents in the current window, which is the dialog's.
@@ -104,6 +105,8 @@ private:
   bool m_okVisible{true};
   bool m_applyEnabled{true};
   ImGuiID m_minimumId{0};
+  // Frames left to keep the dialog centered for, while it grows to fit its contents
+  int m_centeringFrames{0};
   std::optional<ImGui::VBoxLayout> m_layout;
   std::optional<ImGui::HBoxLayout> m_buttonLayout;
 };

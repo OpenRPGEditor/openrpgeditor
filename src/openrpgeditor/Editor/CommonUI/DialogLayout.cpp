@@ -23,7 +23,8 @@ DialogLayout::DialogLayout(const DialogLayout& other)
 , m_hasCancel(other.m_hasCancel)
 , m_okEnabled(other.m_okEnabled)
 , m_okVisible(other.m_okVisible)
-, m_applyEnabled(other.m_applyEnabled) {}
+, m_applyEnabled(other.m_applyEnabled)
+, m_centeringFrames(other.m_centeringFrames) {}
 
 DialogLayout& DialogLayout::operator=(const DialogLayout& other) {
   if (this != &other) {
@@ -35,6 +36,7 @@ DialogLayout& DialogLayout::operator=(const DialogLayout& other) {
     m_okEnabled = other.m_okEnabled;
     m_okVisible = other.m_okVisible;
     m_applyEnabled = other.m_applyEnabled;
+    m_centeringFrames = other.m_centeringFrames;
     m_minimumId = 0;
     m_layout.reset();
     m_buttonLayout.reset();
@@ -47,9 +49,11 @@ ImVec2 DialogLayout::sizeFor(const float columns, const float rows) {
   return {(ImGui::CalcTextSize("#").x * columns) + (style.FramePadding.x * 2), (ImGui::GetFrameHeightWithSpacing() * rows) + (style.FramePadding.y * 2)};
 }
 
-void DialogLayout::setNextWindowGeometry() const {
+void DialogLayout::setNextWindowGeometry() {
   const ImVec2 dialogSize = size();
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+  // A dialog sized to its contents only knows how big they are a frame after it's drawn them, so it grows after it
+  // appears and would grow down from the center. It's kept centered until it has.
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), m_centeringFrames > 0 ? ImGuiCond_Always : ImGuiCond_Appearing, {0.5f, 0.5f});
   ImGui::SetNextWindowSize(dialogSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(dialogSize, {FLT_MAX, FLT_MAX});
 }
@@ -57,6 +61,11 @@ void DialogLayout::setNextWindowGeometry() const {
 void DialogLayout::begin() {
   // Taken outside the layout, which pushes an ID of its own, so end() stores the size where this reads it
   m_minimumId = ImGui::GetID("##dialog_box_minimum");
+  if (ImGui::IsWindowAppearing()) {
+    m_centeringFrames = 3;
+  } else if (m_centeringFrames > 0) {
+    --m_centeringFrames;
+  }
   ImVec2 layoutSize = ImGui::GetContentRegionAvail();
   if ((m_flags & ImGuiWindowFlags_AlwaysAutoResize) && !ImGui::IsWindowDocked()) {
     // An auto-resizing dialog is as big as its layout, so a layout as big as the dialog could never grow past the size

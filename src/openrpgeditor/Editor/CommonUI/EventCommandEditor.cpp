@@ -1,4 +1,6 @@
 #include "Editor/CommonUI/EventCommandEditor.hpp"
+
+#include "Editor/EventCommands/Dialog_ShowText.hpp"
 #include "Editor/ImGuiExt/ImGuiParsedText.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
 
@@ -650,6 +652,7 @@ void EventCommandEditor::draw() {
                   if (m_commands->at(n)->code() != EventCode::Repeat_Above && m_commands->at(n)->code() != EventCode::When_Selected && m_commands->at(n)->code() != EventCode::When_Cancel &&
                       m_commands->at(n)->code() != EventCode::Else && m_commands->at(n)->code() != EventCode::End) {
                     m_commandDialog = CreateCommandDialog(m_commands->at(n)->code(), m_commands->at(n));
+                    setSurroundingMessages(n, n + 1);
                     // TODO: We need to properly handle invalid commands, RPG Maker MV/MZ simply shows an "Undefined" listing in such cases
                     if (m_commandDialog) {
                       if (m_commands->at(n)->code() == EventCode::Conditional_Branch) {
@@ -780,6 +783,30 @@ void EventCommandEditor::draw() {
   }
   ImGui::EndChild();
   handleClipboardInteraction();
+}
+
+void EventCommandEditor::setSurroundingMessages(const int before, const int after) {
+  const auto dialog = std::dynamic_pointer_cast<Dialog_ShowText>(m_commandDialog);
+  if (!dialog || !m_commands || before < 0 || before > static_cast<int>(m_commands->size())) {
+    return;
+  }
+  // The Show Text commands in a row with this one, at its indent, which play as one conversation
+  const auto indent = before < static_cast<int>(m_commands->size()) ? m_commands->at(before)->indent() : std::nullopt;
+  const auto showText = [&](const int i) -> std::shared_ptr<ShowTextCommand> {
+    if (i < 0 || i >= static_cast<int>(m_commands->size()) || m_commands->at(i)->indent() != indent) {
+      return nullptr;
+    }
+    return std::dynamic_pointer_cast<ShowTextCommand>(m_commands->at(i));
+  };
+  std::vector<MessagePreview::Message> messagesBefore;
+  for (int i = before - 1; const auto command = showText(i); --i) {
+    messagesBefore.insert(messagesBefore.begin(), Dialog_ShowText::messageFor(*command));
+  }
+  std::vector<MessagePreview::Message> messagesAfter;
+  for (int i = after; const auto command = showText(i); ++i) {
+    messagesAfter.push_back(Dialog_ShowText::messageFor(*command));
+  }
+  dialog->setSurroundingMessages(std::move(messagesBefore), std::move(messagesAfter));
 }
 
 void EventCommandEditor::drawCommandDialog() {
@@ -1072,6 +1099,8 @@ void EventCommandEditor::drawCommandTab(const EventCommandTab& tab, const std::s
             if ((forMV && Database::instance()->isMV()) || (forMZ && Database::instance()->isMZ())) {
               if (ImGui::Button(label.c_str(), size)) {
                 m_commandDialog = CreateCommandDialog(code);
+                // A new command goes where the selected one is, before it
+                setSurroundingMessages(m_selectedCommand, m_selectedCommand);
                 if (m_commandDialog) {
                   m_commandDialog->setOpen(true);
                 }

@@ -223,12 +223,25 @@ std::vector<std::shared_ptr<IEventCommand>> Dialog_ShowText::getBatchCommands() 
   return commands;
 }
 
+MessagePreview::Message Dialog_ShowText::messageFor(const ShowTextCommand& command) {
+  MessagePreview::Message message{command.faceImage, command.faceIndex, command.background, command.position, {}};
+  for (const auto& next : command.text) {
+    if (next) {
+      message.lines.push_back(next->text);
+    }
+  }
+  return message;
+}
+
 void Dialog_ShowText::openPreview() {
-  std::vector<MessagePreview::Message> messages;
+  // The conversation this message is part of, starting at this one
+  std::vector<MessagePreview::Message> messages = m_messagesBefore;
+  const size_t first = messages.size();
   for (auto& lines : messageLines()) {
     messages.push_back({m_faceImage, m_faceIndex, m_background, m_position, std::move(lines)});
   }
-  m_preview.open(std::move(messages));
+  messages.insert(messages.end(), m_messagesAfter.begin(), m_messagesAfter.end());
+  m_preview.open(std::move(messages), first);
 }
 
 void Dialog_ShowText::drawPickers() {

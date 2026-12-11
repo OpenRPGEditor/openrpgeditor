@@ -71,6 +71,11 @@ private:
 
   std::shared_ptr<IEventDialogController> m_commandDialog;
   TrackedVector<std::shared_ptr<IEventCommand>>* m_commands = nullptr;
+  /**
+   * Gives a Show Text dialog the messages of the Show Text commands in a row before the command at @p before and from
+   * the one at @p after, for its preview.
+   */
+  void setSurroundingMessages(int before, int after);
 
   // Defined in EventCommandDialogs.cpp, which is the only place that needs every dialog
   std::shared_ptr<IEventDialogController> CreateCommandDialog(EventCode code, std::shared_ptr<IEventCommand> cmd = nullptr);

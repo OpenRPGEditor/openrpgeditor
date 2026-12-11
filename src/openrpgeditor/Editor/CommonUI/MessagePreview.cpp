@@ -264,9 +264,9 @@ TextPreviewDialog::TextPreviewDialog()
 // As wide as the text needs to be read, and as tall as the game screen is at that width, which the dialog grows to fit
 : m_dialog("text_preview_dialog", 90, 4) {}
 
-void TextPreviewDialog::open(std::vector<MessagePreview::Message> messages) {
+void TextPreviewDialog::open(std::vector<MessagePreview::Message> messages, const size_t first) {
   m_messages = std::move(messages);
-  m_page = 0;
+  m_page = static_cast<int>(std::min(first, m_messages.empty() ? 0 : m_messages.size() - 1));
   m_open = !m_messages.empty();
 }
 

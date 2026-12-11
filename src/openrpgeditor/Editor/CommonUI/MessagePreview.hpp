@@ -69,7 +69,10 @@ public:
   /**
    * Opens the dialog on @p messages, starting at the first.
    */
-  void open(std::vector<MessagePreview::Message> messages);
+  /**
+   * Opens the preview on @p messages, starting at the one at @p first.
+   */
+  void open(std::vector<MessagePreview::Message> messages, size_t first = 0);
   [[nodiscard]] bool isOpen() const { return m_open; }
   void draw();
 

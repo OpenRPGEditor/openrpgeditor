@@ -35,6 +35,19 @@ struct Dialog_ShowText : IEventDialogController {
    */
   std::vector<std::shared_ptr<IEventCommand>> getBatchCommands() override;
 
+  /**
+   * The messages of the Show Text commands right before and after this one in the command list, which the preview
+   * shows around this one's so the conversation can be read through.
+   */
+  void setSurroundingMessages(std::vector<MessagePreview::Message> before, std::vector<MessagePreview::Message> after) {
+    m_messagesBefore = std::move(before);
+    m_messagesAfter = std::move(after);
+  }
+  /**
+   * The message @p command shows.
+   */
+  [[nodiscard]] static MessagePreview::Message messageFor(const ShowTextCommand& command);
+
 private:
   void drawPickers();
   void drawLengthGuideline() const;
@@ -60,6 +73,8 @@ private:
   std::optional<FacePicker> m_facePicker;
   TextPreviewDialog m_preview;
   std::vector<std::shared_ptr<ShowTextCommand>> m_moreCommands;
+  std::vector<MessagePreview::Message> m_messagesBefore;
+  std::vector<MessagePreview::Message> m_messagesAfter;
 
   bool m_confirmed{false};
   std::shared_ptr<ShowTextCommand> m_command;

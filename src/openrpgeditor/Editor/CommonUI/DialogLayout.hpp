@@ -94,7 +94,7 @@ public:
   Button end();
 
 private:
-  static void keepOnScreen();
+  void keepOnScreen();
 
   float m_columns;
   float m_rows;
@@ -105,6 +105,10 @@ private:
   bool m_okVisible{true};
   bool m_applyEnabled{true};
   ImGuiID m_minimumId{0};
+  // The dialog's size as worked out in its own window, see setNextWindowGeometry()
+  ImVec2 m_size{0.f, 0.f};
+  // The window's size when it was last kept on screen, to only move it back on when it grows
+  ImVec2 m_windowSize{0.f, 0.f};
   // Frames left to keep the dialog centered for, while it grows to fit its contents
   int m_centeringFrames{0};
   std::optional<ImGui::VBoxLayout> m_layout;

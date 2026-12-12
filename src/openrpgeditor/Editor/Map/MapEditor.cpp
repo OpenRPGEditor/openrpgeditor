@@ -131,7 +131,8 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 
   if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
     m_tileCursor.setKeyboardMode();
-  } else if (std::fabs(ImGui::GetIO().MouseDelta.x) > 0.5f || std::fabs(ImGui::GetIO().MouseDelta.y) > 0.5f) {
+  } else if (std::fabs(ImGui::GetIO().MouseDelta.x) > 0.5f || std::fabs(ImGui::GetIO().MouseDelta.y) > 0.5f || ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+    // A click is where the mouse is, even if the keyboard moved the cursor since it last moved
     m_tileCursor.setMouseMode();
   }
 
@@ -151,7 +152,8 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
     m_isMiddleDragging = false;
   }
 
-  if (ImGui::IsWindowHovered() && m_parent->editMode() == EditMode::Map) {
+  // While a stroke goes on it follows the mouse, even if something else has taken the hover
+  if ((ImGui::IsWindowHovered() || m_stroke) && m_parent->editMode() == EditMode::Map) {
     m_tileCursor.update(m_mapScale, map()->width(), map()->height(), Database::instance()->system->tileSize(), win);
   } else if (ImGui::IsWindowHovered() && ImGui::IsMouseDown(ImGuiMouseButton_Left) && (m_parent->editMode() == EditMode::Event || m_movingEvent)) {
     m_tileCursor.update(m_mapScale, map()->width(), map()->height(), Database::instance()->system->tileSize(), win);
@@ -275,7 +277,9 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
   }
 
   const MapToolPoint point = toolPoint(win);
-  if (!m_stroke && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowFocused() && ImGui::IsWindowHovered() && m_tileCursor.visible()) {
+  // Not only once the map has focus: ImGui focuses a window at the end of the frame it's clicked in, so the click that
+  // focuses the map, as after picking tiles, would be lost. Clicks on the scrollbars aren't strokes.
+  if (!m_stroke && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && m_tileCursor.visible()) {
     if (TilePainter::Stamp selection = toolSelection(); !tool->needsSelection() || !selection.cells.empty()) {
       const bool regionMode = m_parent->tilesetPicker().isRegionMode();
       // Everything a stroke changes, until the mouse comes back up, is one step in the map's history

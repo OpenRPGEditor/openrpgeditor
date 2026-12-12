@@ -3,6 +3,9 @@
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui_internal.h"
 
+#include <algorithm>
+#include <cmath>
+
 inline float roundUp(const float numToRound, const float multiple) {
   if (multiple == 0)
     return numToRound;
@@ -89,29 +92,12 @@ void MapCursor::update(float mapScale, int mapWidth, int mapHeight, int tileSize
     if (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) && ImGui::IsKeyDown(ImGuiKey_MouseWheelY)) {
       setCursorPositionFromTilePosition();
     } else {
-      ImVec2 cursorPos = ImGui::GetIO().MousePos - win->ContentRegionRect.Min;
-
-      if (!(cursorPos.x < 0 || cursorPos.y < 0 || cursorPos.x >= ((mapWidth * tileSize) * m_mapScale) || cursorPos.y >= ((m_mapHeight * tileSize) * m_mapScale))) {
-        if (cursorPos.x < 0) {
-          cursorPos.x = 0;
-        }
-        if (cursorPos.x >= ((m_mapWidth * m_tileSize) * m_mapScale)) {
-          cursorPos.x = ((m_mapWidth * m_tileSize) * m_mapScale);
-        }
-
-        if (cursorPos.y < 0) {
-          cursorPos.y = 0;
-        }
-
-        if (cursorPos.y >= (mapHeight * m_tileSize) * m_mapScale) {
-          cursorPos.y = ((mapHeight * m_tileSize) * m_mapScale);
-        }
-        cursorPos.x = alignCoord(cursorPos.x);
-        cursorPos.y = alignCoord(cursorPos.y);
-
-        m_tileX = (static_cast<int>(cursorPos.x) + 1) / static_cast<int>(m_tileSize * m_mapScale);
-        m_tileY = (static_cast<int>(cursorPos.y) + 1) / static_cast<int>(m_tileSize * m_mapScale);
-
+      // The tile under the mouse, worked out in floating point as a tile's size on screen needn't be whole pixels
+      const ImVec2 cursorPos = ImGui::GetIO().MousePos - win->ContentRegionRect.Min;
+      const float cellSize = static_cast<float>(m_tileSize) * m_mapScale;
+      if (cellSize > 0.f && cursorPos.x >= 0.f && cursorPos.y >= 0.f && cursorPos.x < m_mapWidth * cellSize && cursorPos.y < m_mapHeight * cellSize) {
+        m_tileX = std::clamp(static_cast<int>(std::floor(cursorPos.x / cellSize)), 0, m_mapWidth - 1);
+        m_tileY = std::clamp(static_cast<int>(std::floor(cursorPos.y / cellSize)), 0, m_mapHeight - 1);
         setCursorPositionFromTilePosition();
         m_visible = true;
       } else {

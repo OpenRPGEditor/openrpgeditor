@@ -94,7 +94,10 @@ std::tuple<bool, bool> EVPage::draw(bool canDelete, int index) {
     ImGui::EndChild();
     ImGui::SameLine();
     ImGui::BeginChild("##orpg_event_page_commands");
-    { m_commandEditor.draw(); }
+    {
+      m_commandEditor.setEvent(m_parent ? m_parent->event() : nullptr);
+      m_commandEditor.draw();
+    }
     ImGui::EndChild();
     ImGui::EndTabItem();
   }
@@ -340,6 +343,7 @@ void EVPage::drawAutonomousMovement(const float width) {
       }
       m_routeDialog->setOpen(true);
       m_routeDialog->setPage(m_page);
+      m_routeDialog->setEvent(m_parent ? m_parent->event() : nullptr);
     }
     ImGui::EndDisabled();
 

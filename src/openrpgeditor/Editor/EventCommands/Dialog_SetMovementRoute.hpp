@@ -1,11 +1,13 @@
 #pragma once
 #include <utility>
 
+#include "Database/Event.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Database/EventCommands/MovementRoute/Frequency.hpp"
 #include "Database/EventCommands/SetEventLocation.hpp"
 #include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/EventPage.hpp"
+#include "Editor/CommonUI/MovementRoutePreview.hpp"
 #include "Editor/CommonUI/VariableSwitchPicker.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
 
@@ -56,7 +58,17 @@ struct Dialog_SetMovementRoute : IEventDialogController {
     }
   }
 
+  /**
+   * The event whose page or commands the route is in, which "This Event" means, for the preview.
+   */
+  void setEvent(const Event* event) { m_event = event; }
+
 private:
+  // Who the route moves on the current map, as the preview shows them
+  [[nodiscard]] MovementRoutePreview::Character previewCharacter(const Map& map) const;
+
+  const Event* m_event = nullptr;
+  MovementRoutePreview m_preview;
   int m_character{-1};
   int m_selected{0};
   int m_selectedEnd{0};

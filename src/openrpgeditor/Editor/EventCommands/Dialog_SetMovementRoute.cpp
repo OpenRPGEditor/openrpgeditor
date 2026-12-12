@@ -59,7 +59,8 @@ std::tuple<bool, bool> Dialog_SetMovementRoute::draw() {
   }
   ImVec2 center = ImGui::GetMainViewport()->GetCenter();
   ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize({ImGui::GetMainViewport()->Size.x / 2, ImGui::GetMainViewport()->Size.y / 2}, ImGuiCond_Appearing);
+  // Wide enough for the steps, the commands and the route's preview side by side
+  ImGui::SetNextWindowSize({ImGui::GetMainViewport()->Size.x * 0.85f, ImGui::GetMainViewport()->Size.y * 0.7f}, ImGuiCond_Appearing);
   if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open, ImGuiWindowFlags_NoScrollbar)) {
     const auto buttonsSize = ImGui::CalcTextSize("OKCANCEL");
     // Character Selection
@@ -235,7 +236,10 @@ std::tuple<bool, bool> Dialog_SetMovementRoute::draw() {
       }
       ImGui::EndChild();
       ImGui::SameLine();
-      ImGui::BeginChild("##movementroute_inner_right_child");
+      // The commands in three columns of buttons as wide as their longest label, and the preview beside them
+      const ImGuiStyle& style = ImGui::GetStyle();
+      const float commandsWidth = (ImGui::CalcTextSize(trNOOP("Turn 90° Right or Left")).x + style.FramePadding.x * 3 + style.ItemSpacing.x) * 3 + style.WindowPadding.x * 2;
+      ImGui::BeginChild("##movementroute_inner_right_child", {commandsWidth, 0});
       {
         ImGui::SeparatorText("Movement Commands");
         ImGui::BeginGroup();
@@ -400,6 +404,22 @@ std::tuple<bool, bool> Dialog_SetMovementRoute::draw() {
         }
       }
       ImGui::EndChild();
+      ImGui::SameLine();
+      ImGui::BeginChild("##movementroute_preview_child", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
+      {
+        ImGui::SeparatorText(trNOOP("Preview"));
+        const auto* mapInfo = Database::instance()->mapInfos->currentMap();
+        const Map* map = mapInfo ? mapInfo->map() : nullptr;
+        m_preview.setMap(map);
+        if (map) {
+          m_preview.setCharacter(previewCharacter(*map));
+        }
+        // Clicking a tile adds the moves there where the selected step is, as the command buttons do
+        for (const auto& command : m_preview.draw(ImGui::GetContentRegionAvail(), *m_route, m_selected, m_selectedEnd, m_selected)) {
+          m_selected = m_route->addCommand(command, m_selected);
+        }
+      }
+      ImGui::EndChild();
     }
     ImGui::EndChild();
     ImGui::BeginChild("##movementroute_bottom_child");
@@ -503,4 +523,52 @@ void Dialog_SetMovementRoute::handleClipboardInteraction() const {
       m_route->list().erase(m_route->list().begin() + start, m_route->list().begin() + end);
     }
   }
+}
+MovementRoutePreview::Character Dialog_SetMovementRoute::previewCharacter(const Map& map) const {
+  MovementRoutePreview::Character character;
+  character.position = {map.width() / 2, map.height() / 2};
+  character.positionKnown = false;
+
+  // Steps toward or away from the player go by where the game starts them, if that's this map
+  const auto& system = Database::instance()->system;
+  const bool playerStartsHere = system && system->startMapId() == Database::instance()->mapInfos->currentMap()->id();
+  if (playerStartsHere) {
+    character.playerPosition = Point{system->startX(), system->startY()};
+  }
+
+  const auto fromEvent = [&](const Event& event) {
+    character.position = {event.x(), event.y()};
+    character.positionKnown = true;
+    character.eventId = event.id();
+    // The page the route is on, or the event's first
+    const EventPage* page = m_page ? m_page : event.pageCount() > 0 ? event.page(0) : nullptr;
+    if (page) {
+      character.direction = page->image().direction();
+      character.characterName = page->image().characterName();
+      character.characterIndex = page->image().characterIndex();
+      character.speed = static_cast<int>(page->moveSpeed());
+    }
+  };
+
+  const int who = m_isEventRoute ? 0 : m_character;
+  if (who == -1) {
+    // The player starts where the game does if that's this map, and looks like the party's leader
+    if (playerStartsHere) {
+      character.position = {system->startX(), system->startY()};
+      character.positionKnown = true;
+    }
+    if (system && !system->partyMembers().empty()) {
+      if (const auto* actor = Database::instance()->actors->actor(system->partyMembers().front())) {
+        character.characterName = actor->characterName();
+        character.characterIndex = actor->characterIndex();
+      }
+    }
+  } else if (who == 0) {
+    if (m_event) {
+      fromEvent(*m_event);
+    }
+  } else if (const Event* event = const_cast<Map&>(map).event(who)) {
+    fromEvent(*event);
+  }
+  return character;
 }

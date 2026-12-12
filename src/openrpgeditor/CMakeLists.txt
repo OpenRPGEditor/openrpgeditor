@@ -59,6 +59,8 @@ add_library(
         Editor/CommonUI/NewMapDialog.cpp
         Editor/CommonUI/NewMapDialog.hpp
         Editor/CommonUI/MessagePreview.cpp
+        Editor/CommonUI/MovementRoutePreview.cpp
+        Editor/CommonUI/MovementRoutePreview.hpp
         Editor/CommonUI/MessagePreview.hpp
         Editor/CommonUI/ModalDialog.cpp
         Editor/CommonUI/ModalDialog.hpp

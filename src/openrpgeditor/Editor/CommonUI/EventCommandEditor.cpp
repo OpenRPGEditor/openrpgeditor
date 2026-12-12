@@ -1,5 +1,6 @@
 #include "Editor/CommonUI/EventCommandEditor.hpp"
 
+#include "Editor/EventCommands/Dialog_SetMovementRoute.hpp"
 #include "Editor/EventCommands/Dialog_ShowText.hpp"
 #include "Editor/ImGuiExt/ImGuiParsedText.hpp"
 #include "Editor/ImGuiExt/ImGuiUtils.hpp"
@@ -652,7 +653,7 @@ void EventCommandEditor::draw() {
                   if (m_commands->at(n)->code() != EventCode::Repeat_Above && m_commands->at(n)->code() != EventCode::When_Selected && m_commands->at(n)->code() != EventCode::When_Cancel &&
                       m_commands->at(n)->code() != EventCode::Else && m_commands->at(n)->code() != EventCode::End) {
                     m_commandDialog = CreateCommandDialog(m_commands->at(n)->code(), m_commands->at(n));
-                    setSurroundingMessages(n, n + 1);
+                    setDialogContext(n, n + 1);
                     // TODO: We need to properly handle invalid commands, RPG Maker MV/MZ simply shows an "Undefined" listing in such cases
                     if (m_commandDialog) {
                       if (m_commands->at(n)->code() == EventCode::Conditional_Branch) {
@@ -785,7 +786,10 @@ void EventCommandEditor::draw() {
   handleClipboardInteraction();
 }
 
-void EventCommandEditor::setSurroundingMessages(const int before, const int after) {
+void EventCommandEditor::setDialogContext(const int before, const int after) {
+  if (const auto routeDialog = std::dynamic_pointer_cast<Dialog_SetMovementRoute>(m_commandDialog)) {
+    routeDialog->setEvent(m_event);
+  }
   const auto dialog = std::dynamic_pointer_cast<Dialog_ShowText>(m_commandDialog);
   if (!dialog || !m_commands || before < 0 || before > static_cast<int>(m_commands->size())) {
     return;
@@ -1100,7 +1104,7 @@ void EventCommandEditor::drawCommandTab(const EventCommandTab& tab, const std::s
               if (ImGui::Button(label.c_str(), size)) {
                 m_commandDialog = CreateCommandDialog(code);
                 // A new command goes where the selected one is, before it
-                setSurroundingMessages(m_selectedCommand, m_selectedCommand);
+                setDialogContext(m_selectedCommand, m_selectedCommand);
                 if (m_commandDialog) {
                   m_commandDialog->setOpen(true);
                 }

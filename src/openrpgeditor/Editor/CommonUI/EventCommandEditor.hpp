@@ -1,5 +1,7 @@
 #pragma once
 
+class Event;
+
 #include "Database/Globals.hpp"
 #include "Database/TrackedVector.hpp"
 #include "Editor/EventCommands/IEventDialogController.hpp"
@@ -44,6 +46,11 @@ struct EventCommandEditor {
   void handleBlockCollapse(int& n) const;
   void draw();
 
+  /**
+   * The event the commands are on, which "This Event" means in them, or none for common events and troops.
+   */
+  void setEvent(const Event* event) { m_event = event; }
+
   void setCommands(TrackedVector<std::shared_ptr<IEventCommand>>* commands) {
     m_commands = commands;
     m_selectedCommand = -1;
@@ -72,10 +79,12 @@ private:
   std::shared_ptr<IEventDialogController> m_commandDialog;
   TrackedVector<std::shared_ptr<IEventCommand>>* m_commands = nullptr;
   /**
-   * Gives a Show Text dialog the messages of the Show Text commands in a row before the command at @p before and from
-   * the one at @p after, for its preview.
+   * Gives a new command dialog what it can't know on its own: a Show Text dialog the messages of the Show Text commands
+   * in a row before the command at @p before and from the one at @p after, and a Set Movement Route dialog the event,
+   * for their previews.
    */
-  void setSurroundingMessages(int before, int after);
+  void setDialogContext(int before, int after);
+  const Event* m_event = nullptr;
 
   // Defined in EventCommandDialogs.cpp, which is the only place that needs every dialog
   std::shared_ptr<IEventDialogController> CreateCommandDialog(EventCode code, std::shared_ptr<IEventCommand> cmd = nullptr);

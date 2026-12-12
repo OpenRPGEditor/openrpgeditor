@@ -1,26 +1,19 @@
 #pragma once
 #include "Database/EventCommands/MovementRoute/Jump.hpp"
-#include "Editor/Widgets/TextEditor.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
+#include "Editor/Events/Commands/EventCommandDialog.hpp"
 
-struct MainWindow;
-struct Dialog_MovementJump : IEventDialogController {
-  Dialog_MovementJump() = delete;
-  explicit Dialog_MovementJump(const std::string& name, const std::shared_ptr<MovementJumpCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (m_command == nullptr) {
-      m_command.reset(new MovementJumpCommand());
-    }
-    m_jumpX = m_command->x;
-    m_jumpY = m_command->y;
+struct Dialog_MovementJump : EventCommandDialog<MovementJumpCommand> {
+  explicit Dialog_MovementJump(const std::string& name, const std::shared_ptr<MovementJumpCommand>& command = nullptr)
+  : EventCommandDialog(name, command, "MovementJump", 30, 4) {
+    m_x = m_command->x;
+    m_y = m_command->y;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
-  int m_jumpX;
-  int m_jumpY;
-  std::shared_ptr<MovementJumpCommand> m_command;
+  int m_x;
+  int m_y;
 };

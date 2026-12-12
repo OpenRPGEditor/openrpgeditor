@@ -212,7 +212,6 @@ add_library(
         Editor/Events/Commands/Dialog_ChangeWindowColor.hpp
         Editor/Events/Commands/Dialog_Comment.cpp
         Editor/Events/Commands/Dialog_Comment.hpp
-        Editor/Events/Commands/Dialog_CommonEvent.cpp
         Editor/Events/Commands/Dialog_CommonEvent.hpp
         Editor/Events/Commands/Dialog_ConditionalBranch.cpp
         Editor/Events/Commands/Dialog_ConditionalBranch.hpp
@@ -301,6 +300,7 @@ add_library(
         Editor/Events/Commands/Dialog_Wait.hpp
         Editor/Events/Commands/EventCommandDialog.hpp
         Editor/Events/Commands/NoDialogCommand.hpp
+        Editor/Events/Commands/PickerCommandDialog.hpp
         Editor/Events/Commands/Groups/DurationGroup.cpp
         Editor/Events/Commands/Groups/DurationGroup.hpp
         Editor/Events/Commands/Groups/LocationGroup.cpp
@@ -332,9 +332,7 @@ add_library(
         Editor/Events/Commands/MovementRoute/Dialog_MovementJump.hpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementScript.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementScript.hpp
-        Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchOFF.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchOFF.hpp
-        Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchON.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchON.hpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementWait.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementWait.hpp
@@ -513,8 +511,7 @@ add_library(
         Editor/Project/Import/LCF_Importer.hpp
         Editor/Project/Import/LCF_Mapping.cpp
         Editor/Project/Import/LCF_Mapping.hpp
-        Editor/Events/Commands/MovementRoute/Dialogue_MovementPlaySE.cpp
-        Editor/Events/Commands/MovementRoute/Dialogue_MovementPlaySE.hpp
+        Editor/Events/Commands/MovementRoute/Dialog_MovementPlaySE.hpp
         Editor/Widgets/GroupBox.cpp
         Editor/Widgets/GroupBox.hpp
         Editor/Widgets/AudioEditor.cpp

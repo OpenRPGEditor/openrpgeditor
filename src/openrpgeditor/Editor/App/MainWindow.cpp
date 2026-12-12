@@ -1,14 +1,15 @@
 #include "Editor/App/MainWindow.hpp"
 
+#include "Database/ProjectFiles.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/Versions.hpp"
 #include "Editor/App/Application.hpp"
-#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
-#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/Tools/JSONInspector.hpp"
 #include "Editor/Project/Import/LCF_Importer.hpp"
 #include "Editor/Project/Import/LibLCF.hpp"
+#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
+#include "Editor/Tools/JSONInspector.hpp"
+#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #if ORE_GAME_DEBUGGER
 #include "Editor/Tools/GameDebugger/DebuggerApp.hpp"
 #endif
@@ -40,40 +41,6 @@
 #include <string_view>
 
 using namespace std::literals::string_view_literals;
-
-namespace {
-constexpr auto DefaultPackageName = "untitled-game"sv;
-constexpr size_t MaxPackageNameLength = 214;
-
-constexpr bool isPackageNameCharacter(const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~'; }
-
-// package.json names are lowercase, URL safe, don't start with '.' or '_' and are at most 214 characters
-bool isValidPackageName(const std::string_view name) {
-  return !name.empty() && name.size() <= MaxPackageNameLength && name.front() != '.' && name.front() != '_' && std::ranges::all_of(name, isPackageNameCharacter);
-}
-
-// Turns a game title into a package.json name, "My Game!" becomes "my-game"
-std::string packageNameFromTitle(const std::string_view title) {
-  std::string name;
-  for (const char c : title) {
-    if (const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; isPackageNameCharacter(lower)) {
-      name += lower;
-    } else if (!name.empty() && name.back() != '-') {
-      name += '-';
-    }
-  }
-  while (!name.empty() && (name.front() == '.' || name.front() == '_' || name.front() == '-')) {
-    name.erase(name.begin());
-  }
-  if (name.size() > MaxPackageNameLength) {
-    name.resize(MaxPackageNameLength);
-  }
-  while (!name.empty() && name.back() == '-') {
-    name.pop_back();
-  }
-  return name.empty() ? std::string(DefaultPackageName) : name;
-}
-} // namespace
 
 MainWindow* MainWindow::m_instance = nullptr;
 MainWindow::MainWindow()
@@ -121,21 +88,13 @@ bool MainWindow::load(std::string_view filePath, std::string_view basePath) {
   }
   close();
 
-  std::string version;
-  std::ifstream file(filePath.data());
-  std::getline(file, version);
-  Utils::trim(version);
-
-  bool isMZ = false;
-  m_isValid = std::ranges::find(KnownRPGMVVersions, version) != KnownRPGMVVersions.end();
+  const auto projectVersion = ProjectFiles::readVersion(filePath);
+  m_isValid = projectVersion.has_value();
   if (!m_isValid) {
-    m_isValid = std::ranges::find(KnownRPGMZVersions, version) != KnownRPGMZVersions.end();
-    isMZ = true;
-  }
-  if (!m_isValid) {
-    APP_ERROR("Invalid project version {}", version);
+    APP_ERROR("Invalid project version in {}", filePath);
     return false;
   }
+  const auto& [version, isMZ] = *projectVersion;
   APP_INFO("Got project for {}", version);
   FileQueue::instance().reset();
   FileQueue::instance().setBasepath(basePath);
@@ -161,26 +120,7 @@ void MainWindow::save() {
   m_database->serializeProject();
   // What's being saved is where every document's history is clean now
   m_undoGroup.setCleanAll();
-  if (const auto projectPath = m_database->basePath / "package.json"; exists(projectPath)) {
-    nlohmann::ordered_json package;
-    if (std::ifstream file(projectPath); file.good()) {
-      package = nlohmann::ordered_json::parse(file, nullptr, false);
-    }
-
-    if (package.is_object()) {
-      // Names written by older versions could be the game title as is, those aren't valid and get replaced
-      if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
-        package["name"] = packageNameFromTitle(m_database->system->gameTitle());
-      }
-      if (package.contains("window") && package["window"].is_object()) {
-        package["window"]["title"] = m_database->system->gameTitle();
-      }
-
-      if (std::ofstream file(projectPath); file.good()) {
-        file << package.dump(4);
-      }
-    }
-  }
+  ProjectFiles::updatePackage(m_database->basePath, m_database->system->gameTitle());
 }
 
 void MainWindow::close() {
@@ -644,86 +584,34 @@ void MainWindow::drawCreateNewProjectPopup() {
 }
 
 void MainWindow::createProject(const std::string& projectName, const std::string& gameTitle, const bool isMZ, const bool copyExampleProject) {
-  static constexpr std::array<std::string_view, 24> directoryList{{
-      "data"sv,           "editor"sv,      "fonts"sv,      "audio/bgm"sv,      "audio/bgs"sv,    "audio/me"sv,      "audio/se"sv,       "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
-      "img/characters"sv, "img/enemies"sv, "img/faces"sv,  "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,     "img/tilesets"sv,     "img/titles1"sv,
-      "img/titles2"sv,    "js/libs"sv,     "js/plugins"sv, "movies"sv,
-  }};
-
-  // TODO: Add RPGMaker MZ example copy
-  const auto projectPath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName);
-
-  if (create_directories(projectPath)) {
-    for (const auto& directory : directoryList) {
-      create_directories(projectPath / directory);
-    }
-
-    auto projectFilePath = projectPath / (isMZ ? std::filesystem::path("Game.rmmzproject") : std::filesystem::path("Game.rpgproject"));
-    std::ofstream projectFile(projectFilePath);
-    std::string version;
-    if (isMZ) {
-      const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
-      version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
+  ProjectFiles::NewProject project{
+      .directory = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName),
+      .isMZ = isMZ,
+      .gameTitle = gameTitle,
+  };
+  // The version of RPG Maker chosen in Settings, or the newest
+  if (isMZ) {
+    const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
+    project.version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
+  } else {
+    const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
+    project.version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
+  }
+  if (copyExampleProject) {
+    // TODO: Locale, and MZ's choice of core scripts
+    if (!isMZ) {
+      project.example = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
     } else {
-      const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
-      version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
+      // This newdata needs to be lowercase when copying an RPG Maker MZ example project
+      project.example = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
     }
-    projectFile << version << std::endl;
+    project.example.make_preferred();
+  }
+
+  if (const auto projectFile = ProjectFiles::create(project)) {
     FileQueue::instance().reset();
-    FileQueue::instance().setBasepath(projectPath.generic_string());
-    if (copyExampleProject) {
-      // TODO: Locale
-      std::filesystem::path examplePath;
-      if (!isMZ) {
-        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
-      } else {
-        // This newdata needs to be lowercase when copying an RPG Maker MZ example project
-        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
-      }
-      // TODO: MZ corescripts selection
-
-      examplePath.make_preferred();
-      if (exists(examplePath)) {
-        for (const auto& entry : std::filesystem::recursive_directory_iterator(examplePath)) {
-          const auto tmpPath = entry.path().generic_string().substr(examplePath.generic_string().size() + 1);
-          const auto destPath = projectPath / std::filesystem::path(tmpPath);
-          if (entry.is_directory() && !exists(destPath)) {
-            create_directories(destPath);
-          } else if (entry.is_regular_file()) {
-            std::cout << destPath.generic_string() << std::endl;
-            std::filesystem::copy_file(entry.path(), destPath);
-          }
-        }
-      }
-    }
-
-    // The example's System.json and package.json have its own title, the new project gets the one that was entered
-    if (!gameTitle.empty()) {
-      const auto setTitle = [](const std::filesystem::path& path, const auto& apply) {
-        if (!exists(path)) {
-          return;
-        }
-        nlohmann::ordered_json json;
-        if (std::ifstream file(path); file.good()) {
-          json = nlohmann::ordered_json::parse(file, nullptr, false);
-        }
-        if (json.is_object()) {
-          apply(json);
-          if (std::ofstream file(path); file.good()) {
-            file << json.dump(4);
-          }
-        }
-      };
-      setTitle(projectPath / "data/System.json", [&gameTitle](nlohmann::ordered_json& system) { system["gameTitle"] = gameTitle; });
-      setTitle(projectPath / "package.json", [&gameTitle](nlohmann::ordered_json& package) {
-        package["name"] = packageNameFromTitle(gameTitle);
-        if (package.contains("window") && package["window"].is_object()) {
-          package["window"]["title"] = gameTitle;
-        }
-      });
-    }
-
-    load(projectFilePath.generic_string(), projectPath.generic_string());
+    FileQueue::instance().setBasepath(project.directory.generic_string());
+    load(projectFile->generic_string(), project.directory.generic_string());
   }
 }
 

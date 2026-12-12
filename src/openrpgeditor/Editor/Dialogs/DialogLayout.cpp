@@ -160,6 +160,10 @@ DialogLayout::Button DialogLayout::end() {
   if (const auto ret = ImGui::ButtonGroup("##dialog_box_buttons", labels, false, {}, disabled, visible); ret >= 0 && ret < static_cast<int>(buttons.size())) {
     button = buttons[ret];
   }
+  if (m_accepted) {
+    m_accepted = false;
+    button = Button::Ok;
+  }
   m_buttonLayout.reset();
 
   // What the contents need without their stretches, for sizing the layout next frame

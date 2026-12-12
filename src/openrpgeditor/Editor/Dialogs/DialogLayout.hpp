@@ -64,6 +64,11 @@ public:
    * Enables or disables the Apply button, for dialogs with nothing to apply yet. Set it before end() each frame.
    */
   void setApplyEnabled(const bool enabled) { m_applyEnabled = enabled; }
+  /**
+   * Has end() return OK as if it was clicked, for contents that confirm the dialog themselves, like a list's double
+   * click.
+   */
+  void accept() { m_accepted = true; }
 
   /**
    * Centers the next window on the screen when it appears, at the dialog's size and no smaller. It stays centered for
@@ -104,6 +109,7 @@ private:
   bool m_okEnabled{true};
   bool m_okVisible{true};
   bool m_applyEnabled{true};
+  bool m_accepted{false};
   ImGuiID m_minimumId{0};
   // The dialog's size as worked out in its own window, see setNextWindowGeometry()
   ImVec2 m_size{0.f, 0.f};

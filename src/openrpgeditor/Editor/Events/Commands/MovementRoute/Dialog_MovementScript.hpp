@@ -1,31 +1,24 @@
 #pragma once
 #include "Database/EventCommands/MovementRoute/Script.hpp"
+#include "Editor/Events/Commands/EventCommandDialog.hpp"
 #include "Editor/Widgets/TextEditor.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
 
-struct MainWindow;
-struct Dialog_MovementScript : IEventDialogController {
+struct Dialog_MovementScript : EventCommandDialog<MovementScriptCommand> {
   Dialog_MovementScript() = delete;
   explicit Dialog_MovementScript(const std::string& name, const std::shared_ptr<MovementScriptCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , command(cmd) {
-    if (command == nullptr) {
-      command.reset(new MovementScriptCommand());
-    }
-    m_Text = command->script;
-    if (!m_Text.empty()) {
-      m_textEditor.SetText(m_Text);
+  // Resizable, for longer lines
+  : EventCommandDialog(name, cmd, "MovementScript", 110, 8, ImGuiWindowFlags_NoScrollbar) {
+    if (!m_command->script.empty()) {
+      m_textEditor.SetText(m_command->script);
     }
     m_textEditor.SetupJavascript();
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return command; };
+protected:
+  void drawPickers() override { TextEditor::DrawPickers(); }
+  void drawContents() override;
+  void save() override;
 
 private:
   TextEditor m_textEditor;
-  std::string m_Text;
-  bool m_confirmed{false};
-  std::shared_ptr<MovementScriptCommand> command;
-  std::tuple<bool, bool> result;
 };

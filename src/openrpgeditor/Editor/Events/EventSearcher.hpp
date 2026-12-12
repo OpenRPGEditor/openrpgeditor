@@ -9,13 +9,13 @@
 #include "Database/Enemies.hpp"
 #include "Database/Event.hpp"
 #include "Database/Items.hpp"
+#include "Database/ReferenceSearch.hpp"
 #include "Database/Skills.hpp"
 #include "Database/States.hpp"
 #include "Database/Weapons.hpp"
 #include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Widgets/VariableSwitchPicker.hpp"
 #include "imgui.h"
-#include "Editor/Events/ReferenceSearch.hpp"
 
 #include <vector>
 

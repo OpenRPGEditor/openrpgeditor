@@ -252,8 +252,8 @@ bool ScriptMapTool::registerBindings(asIScriptEngine* engine) {
       {"int get_selectionHeight() const property", asFUNCTION(selectionHeight)},
       {"bool get_regionMode() const property", asFUNCTION(regionMode)},
       {"int get_region() const property", asFUNCTION(region)},
-      {"void paint(const array<MapCell>@ cells, int originX, int originY)", asFUNCTION(paint)},
-      {"void erase(const array<MapCell>@ cells)", asFUNCTION(erase)},
+      {"void paint(const array<MapCell>@+ cells, int originX, int originY)", asFUNCTION(paint)},
+      {"void erase(const array<MapCell>@+ cells)", asFUNCTION(erase)},
       {"void drawTile(int x, int y, int layer, int tileId)", asFUNCTION(drawTile)},
       {"bool hasShadow(int quarterX, int quarterY) const", asFUNCTION(hasShadow)},
       {"void setShadow(int quarterX, int quarterY, bool shadow)", asFUNCTION(setShadow)},
@@ -263,8 +263,8 @@ bool ScriptMapTool::registerBindings(asIScriptEngine* engine) {
       {"array<MapCell>@ lineCells(int x0, int y0, int x1, int y1) const", asFUNCTION(lineCells)},
       {"array<MapCell>@ floodCells(int x, int y) const", asFUNCTION(floodCells)},
       {"array<MapCell>@ selectionCells(int x, int y) const", asFUNCTION(selectionCells)},
-      {"void setPreview(const array<MapCell>@ cells)", asFUNCTION(setPreview)},
-      {"void setPreviewQuarters(const array<MapCell>@ quarters)", asFUNCTION(setPreviewQuarters)},
+      {"void setPreview(const array<MapCell>@+ cells)", asFUNCTION(setPreview)},
+      {"void setPreviewQuarters(const array<MapCell>@+ quarters)", asFUNCTION(setPreviewQuarters)},
       {"void clearPreview()", asFUNCTION(clearPreview)},
   };
   for (const auto& [declaration, function] : methods) {

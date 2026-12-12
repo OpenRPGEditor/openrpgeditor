@@ -289,7 +289,7 @@ bool PluginExtensions::registerBindings(asIScriptEngine* engine) {
   global("string textArea(const string &in label, const string &in value, int lines = 4)", asFUNCTION(uiTextArea));
   global("int intField(const string &in label, int value, int min = -2147483648, int max = 2147483647)", asFUNCTION(uiIntField));
   global("bool checkbox(const string &in label, bool value)", asFUNCTION(uiCheckbox));
-  global("int combo(const string &in label, int index, const array<string>@ items)", asFUNCTION(uiCombo));
+  global("int combo(const string &in label, int index, const array<string>@+ items)", asFUNCTION(uiCombo));
   global("bool edited()", asFUNCTION(uiEdited));
   global("bool selectable(const string &in label, bool selected)", asFUNCTION(uiSelectable));
   global("bool button(const string &in label)", asFUNCTION(uiButton));

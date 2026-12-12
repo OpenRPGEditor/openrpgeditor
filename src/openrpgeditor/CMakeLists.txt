@@ -455,6 +455,8 @@ add_library(
         Editor/MapEditor.hpp
         Editor/MapEditor/MapCursor.cpp
         Editor/MapEditor/MapCursor.hpp
+        Editor/MapEditor/GameCharacter.cpp
+        Editor/MapEditor/GameCharacter.hpp
         Editor/MapEditor/MapEvent.cpp
         Editor/MapEditor/MapEvent.hpp
         Editor/MapEditor/MapProperties.cpp

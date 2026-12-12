@@ -190,7 +190,7 @@ void EditorPluginManager::shutdownPluginById(const std::string_view identifier, 
     m_pluginInstanceIdentifierMapping.erase(identifier.data());
     if (dependencies) {
       for (const auto& dependency : m_pluginInfoIdentifierMapping[identifier.data()]->dependencies) {
-        shutdownPluginById(dependency);
+        shutdownPluginById(dependency.identifier);
       }
     }
     plugin->callShutdown();

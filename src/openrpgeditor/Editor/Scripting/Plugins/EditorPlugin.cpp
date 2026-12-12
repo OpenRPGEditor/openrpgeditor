@@ -81,35 +81,3 @@ void EditorPlugin::callShutdown() {
   }
 #endif
 }
-
-void to_json(nlohmann::ordered_json& j, const EditorPlugin::PluginInfo& p) {
-  j = {
-      {"name", p.name},
-      {"author", p.author},
-      {"email", p.email},
-      {"identifier", p.identifier},
-      {"license", p.license},
-      {"version", p.version},
-      {"description", p.description},
-      {"compiled", p.compiled},
-      {"created", p.dateCreated},
-      {"last-modified", p.lastModified},
-      {"main-script", p.mainScript},
-      {"dependencies", p.dependencies},
-  };
-}
-
-void from_json(const nlohmann::ordered_json& j, EditorPlugin::PluginInfo& p) {
-  p.name = j.value("name", p.name);
-  p.author = j.value("author", p.author);
-  p.email = j.value("email", p.email);
-  p.identifier = j.value("identifier", p.identifier);
-  p.license = j.value("license", p.license);
-  p.version = j.value("version", p.version);
-  p.description = j.value("description", p.description);
-  p.compiled = j.value("compiled", p.compiled);
-  p.dateCreated = j.value("created", p.dateCreated);
-  p.lastModified = j.value("last-modified", p.lastModified);
-  p.mainScript = j.value("main-script", p.mainScript);
-  p.dependencies = j.value("dependencies", p.dependencies);
-}

@@ -26,6 +26,9 @@ public:
     updateRenderTexture();
   }
 
+  // Redraws the palette at the new size
+  void setTileSize(int width, int height) override;
+
   void setMode(const Tileset::Mode mode) { m_tilesetMode = mode; }
   Tileset::Mode mode() const { return m_tilesetMode; }
 

@@ -1,7 +1,13 @@
 ﻿#include "Editor/Map/Tilemap/ITileView.hpp"
 
+#include "Database/Database.hpp"
 #include "Editor/App/Application.hpp"
 #include "Editor/Graphics/Texture.hpp"
+
+int ITileView::projectTileSize() {
+  const Database* database = Database::instance();
+  return database && database->system && database->system->tileSize() > 0 ? database->system->tileSize() : 48;
+}
 
 RenderImage ITileView::createRenderTexture(const int width, const int height) {
   RenderImage ri{width, height, false};

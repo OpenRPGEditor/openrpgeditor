@@ -17,6 +17,16 @@ void TilePalette::setTilesetNames(const std::array<std::string, 9> &tilesetNames
   updateRenderTexture();
 }
 
+void TilePalette::setTileSize(const int width, const int height) {
+  if (width == tileWidth() && height == tileHeight()) {
+    return;
+  }
+  ITileView::setTileSize(width, height);
+  m_renderHelper = TileRenderHelper(width, height);
+  updateCursorPixelRect();
+  updateRenderTexture();
+}
+
 void TilePalette::updateRenderTexture() {
   const int width = paletteSize().width() * realTileWidth();
   const int height = paletteSize().height() * realTileHeight();

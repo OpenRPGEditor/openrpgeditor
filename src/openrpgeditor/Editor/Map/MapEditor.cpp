@@ -587,6 +587,8 @@ void MapEditor::draw() {
   if (!m_checkeredBack) {
     m_checkeredBack = CheckerboardTexture(64, 64, CellSizes::_48, 255, 220);
   }
+  // MZ projects can change it in System
+  m_tilemapView.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   if (m_mapInfo != nullptr && m_mapInfo->map() != nullptr && m_tilemapView.map() != m_mapInfo->map()) {
     if (m_mapInfo->id() == Database::instance()->system->startMapId()) {
       const auto& party = Database::instance()->system->partyMembers();

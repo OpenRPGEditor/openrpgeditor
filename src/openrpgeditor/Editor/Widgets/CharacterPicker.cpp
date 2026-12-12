@@ -99,8 +99,8 @@ void CharacterPicker::setTileId(int tileId) {
 }
 
 void CharacterPicker::setCursorPos(Point pos) {
-  m_selectionX = pos.x() * 48;
-  m_selectionY = pos.y() * 48;
+  m_selectionX = pos.x() * ITileView::projectTileSize();
+  m_selectionY = pos.y() * ITileView::projectTileSize();
 }
 
 int CharacterPicker::sheetIndexOf(std::string& str) {

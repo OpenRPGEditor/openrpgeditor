@@ -25,6 +25,7 @@ void TilesetTilePicker::drawPageButton(const std::string_view pageStr, const int
 }
 
 void TilesetTilePicker::draw() {
+  m_palette.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   if (m_map != m_parent->currentMap()) {
     m_map = m_parent->currentMap();
     if (m_map != nullptr) {

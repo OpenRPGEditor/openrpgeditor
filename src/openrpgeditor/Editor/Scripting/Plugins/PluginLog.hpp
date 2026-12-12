@@ -53,6 +53,8 @@ public:
     std::vector<ScriptStackFrame> callStack;
     std::string time;
     int repeats{1};
+    // Unique while the editor runs, so a view can tell entries apart as old ones are dropped
+    std::size_t id{0};
   };
 
   static constexpr std::size_t MaxEntries = 2000;
@@ -89,5 +91,6 @@ private:
   std::deque<Entry> m_entries;
   int m_counts[3]{};
   std::size_t m_revision{0};
+  std::size_t m_nextId{1};
   std::string m_baseDirectory;
 };

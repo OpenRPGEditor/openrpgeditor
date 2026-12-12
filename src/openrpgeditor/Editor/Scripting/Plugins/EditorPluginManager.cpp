@@ -109,7 +109,12 @@ void EditorPluginManager::shutdownAllPlugins() {
 
 void EditorPluginManager::update() {
 #if !ORE_DISABLE_SCRIPTING
-  if (m_host && m_reloadRequested.exchange(false)) {
+  if (!m_host) {
+    return;
+  }
+  // Changes in the Settings dialog take effect straight away
+  m_host->setTimeLimit(std::chrono::seconds(std::clamp(SettingsManager::instance().getValue<int>(TimeLimitSetting, 5), 0, 600)));
+  if (m_reloadRequested.exchange(false)) {
     reload();
   }
 #endif
@@ -599,7 +604,6 @@ void EditorPluginManager::reload() {
     return;
   }
   unloadAll();
-  m_host->setTimeLimit(std::chrono::seconds(std::max(0, SettingsManager::instance().getValue<int>(TimeLimitSetting, 5))));
   m_log.setBaseDirectory(m_directory.generic_string());
   discover();
 
@@ -679,28 +683,32 @@ void EditorPluginManager::callDraws() {
 #endif
 }
 
-void EditorPluginManager::draw() {
-#if !ORE_DISABLE_SCRIPTING
-  if (!m_open) {
-    return;
+std::string EditorPluginManager::saveMetadata(const std::string& identifier, const PluginInfo& edited) {
+  const Plugin* found = plugin(identifier);
+  if (!found || found->builtIn) {
+    return std::format("{} can't be edited", identifier);
   }
-  if (ImGui::Begin(trNOOP("Plugin Manager"), &m_open)) {
-    for (const Plugin& plugin : m_plugins) {
-      ImGui::PushID(plugin.directory.generic_string().c_str());
-      bool enabled = plugin.enabled;
-      ImGui::BeginDisabled(plugin.builtIn || !plugin.manifestError.empty());
-      if (ImGui::Checkbox("##enabled", &enabled)) {
-        setEnabled(plugin.info.identifier, enabled);
-      }
-      ImGui::EndDisabled();
-      ImGui::SameLine();
-      ImGui::Text("%s %s: %s", plugin.info.name.c_str(), plugin.info.version.toString().c_str(), toString(plugin.status));
-      if (!plugin.detail.empty()) {
-        ImGui::SetItemTooltip("%s", plugin.detail.c_str());
-      }
-      ImGui::PopID();
+  const auto metaPath = found->directory / "meta.json";
+  try {
+    nlohmann::ordered_json meta;
+    {
+      std::ifstream file(metaPath);
+      meta = nlohmann::ordered_json::parse(file);
     }
-  }
-  ImGui::End();
-#endif
+    // Only what can be edited, so the file keeps the rest, and its order, as its author wrote it
+    meta["name"] = edited.name;
+    meta["author"] = edited.author;
+    meta["email"] = edited.email;
+    meta["license"] = edited.license;
+    meta["version"] = edited.version.toString();
+    meta["description"] = edited.description;
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    meta["last-modified"] = std::format("{:%FT%T}", std::chrono::zoned_time(std::chrono::current_zone(), now).get_local_time());
+    std::ofstream file(metaPath, std::ios::trunc);
+    if (!(file << meta.dump(4))) {
+      return std::format("Couldn't write {}", metaPath.generic_string());
+    }
+  } catch (const std::exception& e) { return std::format("Couldn't update {}: {}", metaPath.generic_string(), e.what()); }
+  requestReload();
+  return {};
 }

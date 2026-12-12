@@ -96,8 +96,6 @@ public:
 
   // Calls each plugin's onDraw
   void callDraws();
-  void draw();
-  void setOpen(const bool open = true) { m_open = open; }
 
   [[nodiscard]] const std::vector<Plugin>& plugins() const { return m_plugins; }
   [[nodiscard]] const Plugin* plugin(const std::string& identifier) const;
@@ -123,6 +121,13 @@ public:
    * couldn't.
    */
   std::filesystem::path exportBinaryOnly(const std::string& identifier, bool keepDebugInfo, bool compress);
+
+  /**
+   * Writes a plugin's edited name, author, email, license, version and description to its meta.json, updating
+   * last-modified and keeping the rest of the file as it is. The plugins are reloaded with it. Returns why it couldn't,
+   * or nothing.
+   */
+  std::string saveMetadata(const std::string& identifier, const PluginInfo& edited);
 
 private:
   EditorPluginManager();
@@ -158,7 +163,4 @@ private:
   std::mutex m_writtenMutex;
   std::map<std::filesystem::path, std::filesystem::file_time_type> m_written;
   bool m_initialized{false};
-
-  bool m_open{false};
-  std::string m_selectedIdentifier;
 };

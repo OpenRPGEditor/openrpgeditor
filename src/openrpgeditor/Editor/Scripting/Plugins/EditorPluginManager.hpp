@@ -110,6 +110,11 @@ public:
   // The tabs plugins added to the database editor
   [[nodiscard]] std::vector<IDBEditorTab*> databaseTabs() const { return m_extensions ? m_extensions->databaseTabs() : std::vector<IDBEditorTab*>{}; }
 
+  // The editor a plugin added for a game plugin's MZ command, or none
+  [[nodiscard]] const ScriptPluginCommandEditor* pluginCommandEditor(const std::string& pluginName, const std::string& commandName) const {
+    return m_extensions ? m_extensions->pluginCommandEditor(pluginName, commandName) : nullptr;
+  }
+
   /**
    * A project was opened, once its database is ready, or is about to be closed: each loaded plugin's
    * onProjectOpened() or onProjectClosed() is called. A plugin loaded while a project is open has its

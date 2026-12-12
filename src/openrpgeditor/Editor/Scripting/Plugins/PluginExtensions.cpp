@@ -1,5 +1,6 @@
 #include "Editor/Scripting/Plugins/PluginExtensions.hpp"
 
+#include "Database/EventCommands/Plugin.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 
 #include <imgui.h>
@@ -23,6 +24,9 @@ void ScriptDatabaseTab::draw() { m_host.callDrawing(m_object, "void draw()"); }
 void ScriptDatabaseTab::onApplied() { m_host.call(m_object, "void save()"); }
 void ScriptDatabaseTab::onCancelled() { m_host.call(m_object, "void revert()"); }
 
+std::string ScriptPluginCommandEditor::summary(PluginCommandMZ& command) const { return m_host.callString(m_object, "string summary(PluginCommand@ command)", &command); }
+void ScriptPluginCommandEditor::edit(PluginCommandMZ& command) const { m_host.callDrawing(m_object, "void edit(PluginCommand@ command)", &command); }
+
 PluginExtensions::PluginExtensions(PluginHost& host)
 : m_host(host) {
   m_host.setDrawingRecovery([this] { recoverGroupBoxes(); });
@@ -39,6 +43,26 @@ std::vector<IDBEditorTab*> PluginExtensions::databaseTabs() const {
 
 void PluginExtensions::removeExtensionsOf(const std::string& plugin) {
   std::erase_if(m_databaseTabs, [&](const Owned<ScriptDatabaseTab>& tab) { return tab.plugin == plugin; });
+  std::erase_if(m_pluginCommands, [&](const auto& entry) { return entry.second.plugin == plugin; });
+}
+
+const ScriptPluginCommandEditor* PluginExtensions::pluginCommandEditor(const std::string& pluginName, const std::string& commandName) const {
+  const auto it = m_pluginCommands.find({pluginName, commandName});
+  return it == m_pluginCommands.end() ? nullptr : it->second.extension.get();
+}
+
+void PluginExtensions::addPluginCommand(const std::string& pluginName, const std::string& commandName, asIScriptObject* editor) {
+  if (!editor) {
+    return;
+  }
+  ScriptObject object = ScriptObject::adopt(editor);
+  const std::string plugin = PluginHost::runningPlugin();
+  const auto key = std::make_pair(pluginName, commandName);
+  if (const auto it = m_pluginCommands.find(key); it != m_pluginCommands.end() && it->second.plugin != plugin) {
+    m_host.log().add(PluginLog::Level::Warning, PluginLog::Source::Script, plugin, std::format("Replaces the editor {} added for {}: {}", it->second.plugin, pluginName, commandName),
+                     PluginHost::runningLocation());
+  }
+  m_pluginCommands[key] = {plugin, std::make_shared<ScriptPluginCommandEditor>(m_host, std::move(object))};
 }
 
 void PluginExtensions::addDatabaseTab(asIScriptObject* tab) {
@@ -144,6 +168,10 @@ bool uiSelectable(const std::string& label, const bool selected) { return ImGui:
 bool uiButton(const std::string& label) { return ImGui::Button(label.c_str()); }
 void uiSameLine() { ImGui::SameLine(); }
 void uiSeparator() { ImGui::Separator(); }
+
+// PluginCommand: an MZ plugin command, owned by the event it's in
+std::string commandPluginName(const PluginCommandMZ* command) { return command->pluginName; }
+std::string commandName(const PluginCommandMZ* command) { return command->commandName; }
 } // namespace
 
 bool PluginExtensions::registerBindings(asIScriptEngine* engine) {
@@ -184,12 +212,44 @@ bool PluginExtensions::registerBindings(asIScriptEngine* engine) {
     }
   }
 
+  // An MZ plugin command and its arguments, which the editor owns while it's edited. Arguments are strings, as the game
+  // gets them; lists and structs are JSON text.
+  if (r >= 0) {
+    r = engine->RegisterObjectType("PluginCommand", 0, asOBJ_REF | asOBJ_NOCOUNT);
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("PluginCommand", "string get_pluginName() const property", asFUNCTION(commandPluginName), asCALL_CDECL_OBJLAST);
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("PluginCommand", "string get_commandName() const property", asFUNCTION(commandName), asCALL_CDECL_OBJLAST);
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("PluginCommand", "string argument(const string &in name) const", asMETHOD(PluginCommandMZ, argument), asCALL_THISCALL);
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("PluginCommand", "void setArgument(const string &in name, const string &in value)", asMETHOD(PluginCommandMZ, setArgument), asCALL_THISCALL);
+  }
+  // The editor for a game plugin's command: summary() gives the lines shown under it in the command list, and edit()
+  // draws its arguments in the Plugin Command dialog
+  if (r >= 0) {
+    r = engine->RegisterInterface("IScriptablePluginCommand");
+  }
+  for (const char* method : {"string summary(PluginCommand@ command)", "void edit(PluginCommand@ command)"}) {
+    if (r >= 0) {
+      r = engine->RegisterInterfaceMethod("IScriptablePluginCommand", method);
+    }
+  }
+
   // The editor, as plugins reach it: owned by the editor, so scripts never keep it alive or free it
   if (r >= 0) {
     r = engine->RegisterObjectType("Editor", 0, asOBJ_REF | asOBJ_NOCOUNT);
   }
   if (r >= 0) {
     r = engine->RegisterObjectMethod("Editor", "void addDatabaseTab(IScriptableDatabaseTab@ tab)", asMETHOD(PluginExtensions, addDatabaseTab), asCALL_THISCALL);
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("Editor", "void addPluginCommand(const string &in pluginName, const string &in commandName, IScriptablePluginCommand@ editor)",
+                                     asMETHOD(PluginExtensions, addPluginCommand), asCALL_THISCALL);
   }
   if (r >= 0) {
     r = engine->RegisterGlobalProperty("Editor editor", this);

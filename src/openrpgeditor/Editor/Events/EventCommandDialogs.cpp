@@ -126,6 +126,7 @@
 #include "Editor/Events/Commands/Dialog_MovePicture.hpp"
 #include "Editor/Events/Commands/Dialog_NameInputProcessing.hpp"
 #include "Editor/Events/Commands/Dialog_PlayMovie.hpp"
+#include "Editor/Events/Commands/Dialog_PluginCommandMZ.hpp"
 #include "Editor/Events/Commands/Dialog_RecoverAll.hpp"
 #include "Editor/Events/Commands/Dialog_RotatePicture.hpp"
 #include "Editor/Events/Commands/Dialog_Script.hpp"
@@ -412,7 +413,7 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
   case EventCode::Plugin_Command_del_MV:
     return std::make_shared<Dialog_ChangePluginCommand>(DecodeEnumName(code), std::dynamic_pointer_cast<PluginCommandMV>(cmd));
   case EventCode::Plugin_Command_del_MZ:
-    break;
+    return std::make_shared<Dialog_PluginCommandMZ>(DecodeEnumName(code), std::dynamic_pointer_cast<PluginCommandMZ>(cmd));
   case EventCode::Next_PluginMZ_Command:
     break;
   case EventCode::Move_Down:

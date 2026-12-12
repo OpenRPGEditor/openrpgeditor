@@ -406,6 +406,16 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
     case EventCode::Plugin_Command_del_MV:
       ret.emplace_back(new PluginCommandMV(indent, parameters));
       break;
+    case EventCode::Plugin_Command_del_MZ: {
+      auto command = dynamic_cast<PluginCommandMZ*>(ret.emplace_back(new PluginCommandMZ(indent, parameters)).get());
+      while (nextEventCommand() == EventCode::Next_PluginMZ_Command) {
+        ++index;
+        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        command->addLine(new NextPluginCommandMZ(nextIndent, nextParameters));
+      }
+      break;
+    }
     case EventCode::End:
       ret.emplace_back(new EndCommand(indent));
       break;
@@ -608,6 +618,16 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
     case EventCode::Script: {
       auto text = dynamic_cast<ScriptCommand*>(cmd.get());
       for (const auto& next : text->moreScript) {
+        if (!next) {
+          continue;
+        }
+        next->serialize(data.emplace_back(), true, true, oldValues);
+      }
+      break;
+    }
+    case EventCode::Plugin_Command_del_MZ: {
+      auto command = dynamic_cast<PluginCommandMZ*>(cmd.get());
+      for (const auto& next : command->lines) {
         if (!next) {
           continue;
         }

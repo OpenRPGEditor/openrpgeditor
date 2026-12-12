@@ -190,6 +190,8 @@ add_library(
         Editor/Events/Commands/Dialog_ChangePlayerFollowers.hpp
         Editor/Events/Commands/Dialog_ChangePluginCommand.cpp
         Editor/Events/Commands/Dialog_ChangePluginCommand.hpp
+        Editor/Events/Commands/Dialog_PluginCommandMZ.cpp
+        Editor/Events/Commands/Dialog_PluginCommandMZ.hpp
         Editor/Events/Commands/Dialog_ChangeProfile.cpp
         Editor/Events/Commands/Dialog_ChangeProfile.hpp
         Editor/Events/Commands/Dialog_ChangeSaveAccess.cpp

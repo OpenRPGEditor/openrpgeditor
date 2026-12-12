@@ -2,6 +2,7 @@
 
 #include "Database/EventCommands/Plugin.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/Widgets/ImGuiExt/ToolBar.hpp"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -9,6 +10,7 @@
 
 #include <algorithm>
 #include <format>
+#include <set>
 
 ScriptDatabaseTab::ScriptDatabaseTab(PluginHost& host, ScriptObject object, const std::string& plugin)
 : m_host(host)
@@ -27,10 +29,77 @@ void ScriptDatabaseTab::onCancelled() { m_host.call(m_object, "void revert()"); 
 std::string ScriptPluginCommandEditor::summary(PluginCommandMZ& command) const { return m_host.callString(m_object, "string summary(PluginCommand@ command)", &command); }
 void ScriptPluginCommandEditor::edit(PluginCommandMZ& command) const { m_host.callDrawing(m_object, "void edit(PluginCommand@ command)", &command); }
 
+ScriptToolbarAction::~ScriptToolbarAction() {
+  for (asIScriptFunction* function : {m_triggered, m_checked, m_enabled}) {
+    if (function) {
+      function->Release();
+    }
+  }
+}
+
+namespace {
+// The toolbars plugins' actions go on
+constexpr auto MainToolBars = "MainWindow";
+constexpr auto PluginsToolBar = "plugins";
+} // namespace
+
 PluginExtensions::PluginExtensions(PluginHost& host)
 : m_host(host) {
   m_host.setDrawingRecovery([this] { recoverGroupBoxes(); });
   m_host.setAfterDrawing([this](const bool ok) { afterDrawing(ok); });
+}
+
+PluginExtensions::~PluginExtensions() {
+  // The actions hold the plugins' functions, which go with the engine
+  removeToolbarActions(nullptr);
+}
+
+void PluginExtensions::addToolbarAction(const std::string& id, const std::string& icon, const std::string& title, const std::string& toolTip, asIScriptFunction* triggered, asIScriptFunction* checked,
+                                        asIScriptFunction* enabled) {
+  // The handles' references are the action's from here on
+  auto action = std::make_shared<ScriptToolbarAction>(m_host, triggered, checked, enabled);
+  const std::string plugin = PluginHost::runningPlugin();
+  ImGui::ToolBarManager* toolBars = ImGui::ToolBarManager::find(MainToolBars);
+  if (!toolBars || !triggered) {
+    m_host.log().add(PluginLog::Level::Warning, PluginLog::Source::Script, plugin,
+                     triggered ? "editor.addToolbarAction(): the editor's toolbars aren't there" : "editor.addToolbarAction() needs a function to call", PluginHost::runningLocation());
+    return;
+  }
+  // Plugins' action IDs are their own: "plugin:<identifier>.<id>"
+  ImGui::ToolBarAction toolBarAction{
+      .id = std::format("plugin:{}.{}", plugin, id),
+      .category = std::format("Plugin: {}", plugin),
+      .text = icon.empty() ? title : icon,
+      .toolTipTitle = title,
+      .toolTip = toolTip,
+      .triggered = [action] { action->trigger(); },
+  };
+  if (action->hasChecked()) {
+    toolBarAction.checked = [action] { return action->checked(); };
+  }
+  if (action->hasEnabled()) {
+    toolBarAction.enabled = [action] { return action->enabled(); };
+  }
+  const std::string registered = toolBars->registerAction(std::move(toolBarAction)).id;
+  if (ImGui::ToolBar* plugins = toolBars->toolBar(PluginsToolBar)) {
+    plugins->addAction(registered);
+  }
+  m_toolbarActions.emplace(plugin, registered);
+}
+
+void PluginExtensions::removeToolbarActions(const std::string* plugin) {
+  std::set<std::string> ids;
+  for (auto it = m_toolbarActions.begin(); it != m_toolbarActions.end();) {
+    if (!plugin || it->first == *plugin) {
+      ids.insert(it->second);
+      it = m_toolbarActions.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  if (ImGui::ToolBarManager* toolBars = ImGui::ToolBarManager::find(MainToolBars); toolBars && !ids.empty()) {
+    toolBars->removeActions([&](const ImGui::ToolBarAction& action) { return ids.contains(action.id); });
+  }
 }
 
 std::vector<IDBEditorTab*> PluginExtensions::databaseTabs() const {
@@ -44,6 +113,7 @@ std::vector<IDBEditorTab*> PluginExtensions::databaseTabs() const {
 void PluginExtensions::removeExtensionsOf(const std::string& plugin) {
   std::erase_if(m_databaseTabs, [&](const Owned<ScriptDatabaseTab>& tab) { return tab.plugin == plugin; });
   std::erase_if(m_pluginCommands, [&](const auto& entry) { return entry.second.plugin == plugin; });
+  removeToolbarActions(&plugin);
 }
 
 const ScriptPluginCommandEditor* PluginExtensions::pluginCommandEditor(const std::string& pluginName, const std::string& commandName) const {
@@ -250,6 +320,19 @@ bool PluginExtensions::registerBindings(asIScriptEngine* engine) {
   if (r >= 0) {
     r = engine->RegisterObjectMethod("Editor", "void addPluginCommand(const string &in pluginName, const string &in commandName, IScriptablePluginCommand@ editor)",
                                      asMETHOD(PluginExtensions, addPluginCommand), asCALL_THISCALL);
+  }
+  // A toolbar action: the function its button calls, and optionally whether it's shown checked and whether it's enabled
+  if (r >= 0) {
+    r = engine->RegisterFuncdef("void ToolbarCallback()");
+  }
+  if (r >= 0) {
+    r = engine->RegisterFuncdef("bool ToolbarCondition()");
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("Editor",
+                                     "void addToolbarAction(const string &in id, const string &in icon, const string &in title, const string &in toolTip, ToolbarCallback@ triggered, "
+                                     "ToolbarCondition@ checked = null, ToolbarCondition@ enabled = null)",
+                                     asMETHOD(PluginExtensions, addToolbarAction), asCALL_THISCALL);
   }
   if (r >= 0) {
     r = engine->RegisterGlobalProperty("Editor editor", this);

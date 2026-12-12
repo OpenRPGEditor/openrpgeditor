@@ -32,7 +32,8 @@ std::tuple<bool, bool> SettingsDialog::draw() {
   if (beginDialog(trNOOP("Settings"))) {
     if (ImGui::BeginTabBar("##settings_tabbar")) {
       for (const auto& tab : m_tabs) {
-        if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str())) {
+        const ImGuiTabItemFlags flags = m_showTab == tab->id() ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+        if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str(), nullptr, flags)) {
           ImVec2 tmpSize = {-1, ImGui::GetDPIScaledValue(1.5f)};
           ImGui::ItemSize(tmpSize);
           if (ImGui::BeginChild(std::format("##{}", tab->id()).c_str(), {-1, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
@@ -43,6 +44,7 @@ std::tuple<bool, bool> SettingsDialog::draw() {
           ImGui::EndTabItem();
         }
       }
+      m_showTab.clear();
       ImGui::EndTabBar();
     }
 

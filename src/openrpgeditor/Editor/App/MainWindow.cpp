@@ -18,6 +18,7 @@
 #include "Editor/App/Settings/GeneralSettingsTab.hpp"
 #include "Editor/App/Settings/PluginSettingsTab.hpp"
 #include "Editor/App/Settings/RPGMakerLocationAndVersionTab.hpp"
+#include "Editor/App/Settings/ToolBarSettingsTab.hpp"
 #include "Editor/App/Settings/UISettingsTab.hpp"
 #include "Editor/App/Utils.hpp"
 #include "Editor/App/Window.hpp"
@@ -85,6 +86,8 @@ MainWindow::MainWindow()
   m_settingsDialog.addTab(new GeneralSettingsTab());
   m_settingsDialog.addTab(new UISettingsTab());
   m_settingsDialog.addTab(new RPGMakerLocationAndVersionTab());
+  m_settingsDialog.addTab(new ToolBarSettingsTab(m_toolBars));
+  m_toolBars.setCustomizeHandler(trNOOP("Customize Toolbars..."), [this] { m_settingsDialog.showTab("settings_tab_toolbars"); });
 #if !ORE_DISABLE_SCRIPTING
   m_settingsDialog.addTab(new PluginSettingsTab());
   m_pluginManagerDialog.showInLog.connect<&MainWindow::onShowPluginInLog>(this);
@@ -105,46 +108,6 @@ MainWindow::MainWindow()
 }
 
 MainWindow::~MainWindow() { m_instance = nullptr; }
-
-MainWindow::ToolbarButton::ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func)
-: m_id(id)
-, m_category(category)
-, m_func(func) {
-
-  if (func && func->GetFuncType() == asFUNC_DELEGATE) {
-    m_callbackObject = func->GetDelegateObject();
-    m_callbackObjectType = func->GetDelegateObjectType();
-    m_func = func->GetDelegateFunction();
-    ScriptEngine::instance().engine()->AddRefScriptObject(m_callbackObject, m_callbackObjectType);
-    (void)m_func->AddRef();
-    (void)func->Release();
-  } else {
-    m_func = func;
-  }
-}
-
-MainWindow::ToolbarButton::~ToolbarButton() {
-  if (m_func) {
-    if (m_callbackObject && m_callbackObjectType) {
-      ScriptEngine::instance().engine()->ReleaseScriptObject(m_callbackObject, m_callbackObjectType);
-    }
-    (void)m_func->Release();
-  }
-}
-
-void MainWindow::ToolbarButton::callOnClicked() const {
-  if (!m_func) {
-    return;
-  }
-
-  if (const auto ctx = ScriptEngine::instance().prepareContextFromPool(m_func)) {
-    if (m_callbackObject != nullptr) {
-      ctx->SetObject(m_callbackObject);
-    }
-    ScriptEngine::executeCall(ctx);
-    ScriptEngine::instance().returnContextToPool(ctx);
-  }
-}
 
 bool MainWindow::load(std::string_view filePath, std::string_view basePath) {
   if (!std::filesystem::exists(filePath)) {
@@ -376,81 +339,99 @@ bool experimentalFeaturesEnabled() {
 #endif
 }
 
-const char* toolBarId(const ToolbarCategory category) {
-  switch (category) {
-  case ToolbarCategory::File:
-    return "file";
-  case ToolbarCategory::UI:
-    return "mode";
-  case ToolbarCategory::MapOperation:
-    return "draw";
-  }
-  return "file";
-}
 } // namespace
 
 void MainWindow::setupToolBars() {
   auto& file = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "file", trNOOP("File"));
-  file.addAction({.text = ICON_FA_FILE,
+  file.addAction({.id = "file.new",
+                  .category = trNOOP("File"),
+                  .text = ICON_FA_FILE,
                   .toolTipTitle = trNOOP("New Project"),
                   .toolTip = trNOOP("Creates a new project. [EXPERIMENTAL]"),
                   .triggered = [this] { handleCreateNewProject(); },
                   .enabled = experimentalFeaturesEnabled});
-  file.addAction({.text = ICON_FA_FOLDER_OPEN, .toolTipTitle = trNOOP("Open Project"), .toolTip = trNOOP("Opens an existing project."), .triggered = [this] { handleOpenFile(); }});
-  file.addAction({.text = ICON_FA_FLOPPY_DISK,
+  file.addAction(
+      {.id = "file.open", .category = trNOOP("File"), .text = ICON_FA_FOLDER_OPEN, .toolTipTitle = trNOOP("Open Project"), .toolTip = trNOOP("Opens an existing project."), .triggered = [this] {
+         handleOpenFile();
+       }});
+  file.addAction({.id = "file.save",
+                  .category = trNOOP("File"),
+                  .text = ICON_FA_FLOPPY_DISK,
                   .toolTipTitle = trNOOP("Save Project"),
                   .toolTip = trNOOP("Saves the project. [EXPERIMENTAL]"),
                   .triggered = [this] { save(); },
                   .enabled = [this] { return experimentalFeaturesEnabled() && m_database; }});
 
   auto& edit = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "edit", trNOOP("Edit"));
-  edit.addAction({.text = ICON_FA_SCISSORS, .toolTipTitle = trNOOP("Cut")});
-  edit.addAction({.text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
-  edit.addAction({.text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
+  edit.addAction({.id = "edit.cut", .category = trNOOP("Edit"), .text = ICON_FA_SCISSORS, .toolTipTitle = trNOOP("Cut")});
+  edit.addAction({.id = "edit.copy", .category = trNOOP("Edit"), .text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
+  edit.addAction({.id = "edit.paste", .category = trNOOP("Edit"), .text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
   edit.addSeparator();
-  edit.addAction({.text = ICON_FA_ARROW_ROTATE_LEFT, .toolTipTitle = trNOOP("Undo"), .triggered = [this] { handleUndo(); }, .enabled = [this] { return m_undoGroup.canUndo(); }});
-  edit.addAction({.text = ICON_FA_ARROW_ROTATE_RIGHT, .toolTipTitle = trNOOP("Redo"), .triggered = [this] { handleRedo(); }, .enabled = [this] { return m_undoGroup.canRedo(); }});
+  edit.addAction({.id = "edit.undo",
+                  .category = trNOOP("Edit"),
+                  .text = ICON_FA_ARROW_ROTATE_LEFT,
+                  .toolTipTitle = trNOOP("Undo"),
+                  .triggered = [this] { handleUndo(); },
+                  .enabled = [this] { return m_undoGroup.canUndo(); }});
+  edit.addAction({.id = "edit.redo",
+                  .category = trNOOP("Edit"),
+                  .text = ICON_FA_ARROW_ROTATE_RIGHT,
+                  .toolTipTitle = trNOOP("Redo"),
+                  .triggered = [this] { handleRedo(); },
+                  .enabled = [this] { return m_undoGroup.canRedo(); }});
 
   auto& mode = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "mode", trNOOP("Mode"));
-  mode.addAction({.text = ICON_FA_MAP,
+  mode.addAction({.id = "mode.map",
+                  .category = trNOOP("Mode"),
+                  .text = ICON_FA_MAP,
                   .toolTipTitle = trNOOP("Map"),
                   .toolTip = trNOOP("Switch to Map Edit mode."),
                   .triggered = [this] { enterMapEditMode(); },
                   .checked = [this] { return m_editMode == EditMode::Map; }});
-  mode.addAction({.text = ICON_FA_CHESS_PAWN,
+  mode.addAction({.id = "mode.event",
+                  .category = trNOOP("Mode"),
+                  .text = ICON_FA_CHESS_PAWN,
                   .toolTipTitle = trNOOP("Event"),
                   .toolTip = trNOOP("Switch to Event Edit mode."),
                   .triggered = [this] { enterEventEditMode(); },
                   .checked = [this] { return m_editMode == EditMode::Event; }});
-  mode.addAction({.text = ICON_FA_EYE,
+  mode.addAction({.id = "mode.gamePreview",
+                  .category = trNOOP("Mode"),
+                  .text = ICON_FA_EYE,
                   .toolTipTitle = trNOOP("Game Preview"),
                   .toolTip = trNOOP("Toggles Game Preview mode."),
                   .triggered = [this] { m_mapEditor.togglePrisonMode(); },
                   .checked = [this] { return m_mapEditor.prisonMode(); }});
 
   auto& draw = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
-  const auto addTool = [this, &draw](const char* icon, const char* title, const char* toolTip, const DrawTool tool) {
-    draw.addAction({.text = icon,
+  const auto addTool = [this, &draw](const char* id, const char* icon, const char* title, const char* toolTip, const DrawTool tool) {
+    draw.addAction({.id = id,
+                    .category = trNOOP("Drawing Tools"),
+                    .text = icon,
                     .toolTipTitle = title,
                     .toolTip = toolTip,
                     .triggered = [this, tool] { setDrawTool(tool); },
                     .enabled = [this] { return m_editMode == EditMode::Map; },
                     .checked = [this, tool] { return m_drawTool == tool; }});
   };
-  addTool(ICON_FA_PENCIL, trNOOP("Pencil"), "", DrawTool::Pencil);
-  addTool(ICON_FA_SQUARE, trNOOP("Rectangle"), "", DrawTool::Rectangle);
-  addTool(ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
-  addTool(ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
-  addTool(ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
+  addTool("draw.pencil", ICON_FA_PENCIL, trNOOP("Pencil"), "", DrawTool::Pencil);
+  addTool("draw.rectangle", ICON_FA_SQUARE, trNOOP("Rectangle"), "", DrawTool::Rectangle);
+  addTool("draw.floodFill", ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
+  addTool("draw.shadowPen", ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
+  addTool("draw.eraser", ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
 
   auto& game = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "game", trNOOP("Game"));
-  game.addAction({.text = ICON_FA_PLAY,
+  game.addAction({.id = "game.playTest",
+                  .category = trNOOP("Game"),
+                  .text = ICON_FA_PLAY,
                   .toolTipTitle = trNOOP("Play Test"),
                   .toolTip = trNOOP("Runs the game to test it."),
                   .triggered = [this] { startPlayTest(); },
                   .enabled = [this] { return canPlayTest(); }});
 #if ORE_GAME_DEBUGGER
-  game.addAction({.text = ICON_FA_BUG,
+  game.addAction({.id = "game.debugger",
+                  .category = trNOOP("Game"),
+                  .text = ICON_FA_BUG,
                   .toolTipTitle = trNOOP("Game Debugger"),
                   .toolTip = trNOOP("Shows and edits the running play-test: switches, variables, the map, the game state and its console."),
                   .triggered =
@@ -463,13 +444,9 @@ void MainWindow::setupToolBars() {
                       },
                   .checked = [this] { return m_gameDebugger && m_gameDebuggerOpen; }});
 #endif
-}
 
-void MainWindow::clearToolbarButtons() {
-  for (const auto& toolBar : m_toolBars.toolBars()) {
-    toolBar->removeActions([](const ImGui::ToolBarAction& action) { return action.id.starts_with("plugin:"); });
-  }
-  m_toolbarButtons.clear();
+  // Plugins' actions go here, unless the user puts them elsewhere
+  m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "plugins", trNOOP("Plugins"));
 }
 
 void MainWindow::drawQueueStatus() {
@@ -1374,14 +1351,6 @@ void MainWindow::updateTitle() {
     App::APP->getWindow()->setTitle(title);
   }
 }
-// TODO: Rewrite toolbar plugin interface
-void MainWindow::addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func) {
-  auto button = m_toolbarButtons.emplace_back(std::make_shared<ToolbarButton>(id, category, func));
-  if (auto* toolBar = m_toolBars.toolBar(toolBarId(category))) {
-    toolBar->addAction({.id = "plugin:" + id, .text = id, .triggered = [button] { button->callOnClicked(); }, .visible = experimentalFeaturesEnabled});
-  }
-}
-
 void MainWindow::loadTransientSettings() {
   if (m_transientSettingsLoaded) {
     return;
@@ -1393,42 +1362,6 @@ void MainWindow::loadTransientSettings() {
     ImGui::LoadIniSettingsFromMemory(state.c_str(), state.length());
   }
   m_transientSettingsLoaded = true;
-}
-
-void AddToolbarButton(asIScriptGeneric* generic) {
-  const std::string name = *static_cast<std::string*>(generic->GetArgAddress(0));
-  const auto category = static_cast<ToolbarCategory>(generic->GetArgDWord(1));
-  const auto func = static_cast<asIScriptFunction*>(generic->GetArgAddress(2));
-  MainWindow::instance()->addToolbarButton(name, category, func);
-}
-
-void AddCallback(asIScriptFunction* func) {
-  //
-}
-
-template <typename E>
-constexpr void RegisterEnum() {
-  static_assert(std::is_enum_v<E>, "E must be an enum");
-  const auto engine = ScriptEngine::instance().engine();
-
-  const auto enumName = magic_enum::enum_type_name<E>();
-  engine->RegisterEnum(enumName.data());
-
-  for (const auto& v : magic_enum::enum_values<E>()) {
-    int r = engine->RegisterEnumValue(enumName.data(), magic_enum::enum_name(v).data(), static_cast<int>(v));
-    assert(r >= 0);
-  }
-}
-
-void MainWindow::RegisterBindings() {
-  auto engine = ScriptEngine::instance().engine();
-  engine->RegisterEnum("ToolbarCategory");
-  RegisterEnum<ToolbarCategory>();
-
-  int r = engine->RegisterFuncdef("void ToolBarButtonClicked()");
-  assert(r >= 0);
-  r = engine->RegisterGlobalFunction("void addToolbarButton(const string& in, ToolbarCategory category, ToolBarButtonClicked @const cb)", asFUNCTION(AddToolbarButton), asCALL_GENERIC);
-  assert(r >= 0);
 }
 
 bool MainWindow::canPlayTest() const {

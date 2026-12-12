@@ -38,6 +38,27 @@ inline float SpaceAboveNote() {
 }
 
 /**
+ * A record's name, in a text field as wide as it's given.
+ */
+template <typename Record>
+void NameField(Record& record) {
+  if (std::string name = record.name(); ImGui::InputText(std::format("##record_name_{}", record.id()).c_str(), &name)) {
+    record.setName(name);
+  }
+}
+
+/**
+ * A record's description: two lines, as the game's help window shows it.
+ */
+template <typename Record>
+void DescriptionField(Record& record) {
+  if (std::string description = record.description();
+      ImGui::InputTextMultiline(std::format("##record_description_{}", record.id()).c_str(), &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
+    record.setDescription(description);
+  }
+}
+
+/**
  * A record's Note, filling the rest of the space. The text box's ID is the record's, so switching records while
  * editing a note doesn't carry the text over.
  */

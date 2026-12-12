@@ -177,9 +177,7 @@ void DBClassesTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_classes_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedClass->name(); ImGui::InputText("##orpg_classes_editor_actors_actor_name", &name)) {
-      m_selectedClass->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedClass);
     form.addRow(trNOOP("EXP Curve"));
     const auto& params = m_selectedClass->expParams();
     if (ImGui::Button(std::format("[{}, {}, {}, {}]##exp_curve_button", params[0], params[1], params[2], params[3]).c_str(), {-FLT_MIN, 0})) {

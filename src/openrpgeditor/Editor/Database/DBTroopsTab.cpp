@@ -1,13 +1,14 @@
 #include "Editor/Database/DBTroopsTab.hpp"
 #include "Database/Troops.hpp"
 #include "Editor/App/Application.hpp"
+#include "Editor/Database/DBWidgets.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include <misc/cpp/imgui_stdlib.h>
 #include "orei18n.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
 #include <format>
@@ -69,9 +70,7 @@ void DBTroopsTab::drawGeneralSettings() {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(trNOOP("Name"));
     ImGui::SetNextItemWidth(layout.addWidget(1.f));
-    if (std::string name = m_selectedTroop->name(); ImGui::InputText("##orpg_troops_editor_name", &name)) {
-      m_selectedTroop->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedTroop);
     // TODO: Auto-name, Change BG... and Battle Test... aren't implemented yet
     layout.addWidget();
     ImGui::Button(trNOOP("Auto-name"));

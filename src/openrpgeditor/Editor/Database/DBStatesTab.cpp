@@ -64,9 +64,7 @@ void DBStatesTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_states_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedState->name(); ImGui::InputText("##orpg_states_editor_name", &name)) {
-      m_selectedState->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedState);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_states_icon", m_iconTexture, m_iconSheet, m_selectedState->iconIndex(), 38);
     form.addRow(trNOOP("Restriction"));

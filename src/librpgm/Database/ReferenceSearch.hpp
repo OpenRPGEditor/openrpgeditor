@@ -35,6 +35,8 @@ public:
     m_results.clear();
     m_list.clear();
     m_common.clear();
+    m_effects.clear();
+    m_traits.clear();
   }
 
 private:

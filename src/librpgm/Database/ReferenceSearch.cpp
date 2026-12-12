@@ -28,21 +28,10 @@ void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   searchAllEffectsByTarget(targetId, type);
 }
 void ReferenceSearch::findAllReferences(const std::string& text, SearchType type) {
+  // Only commands have text, what an earlier search by ID found elsewhere doesn't apply
   m_results.clear();
-  for (auto& result : m_results) {
-    auto refEvent = result.getEvent();
-    int pageIndex{0};
-    for (auto& page : refEvent.pages()) {
-      int stepIndex{0};
-      for (auto& cmd : page.list()) {
-        if (cmd->hasStringReference(text, type)) {
-          m_list.emplace_back(result.getMapId(), result.getEventId(), cmd, pageIndex, stepIndex);
-        }
-        stepIndex++;
-      }
-      pageIndex++;
-    }
-  }
+  m_effects.clear();
+  m_traits.clear();
   searchAllListsByText(text, type);
   searchAllCommonByText(text, type);
 }

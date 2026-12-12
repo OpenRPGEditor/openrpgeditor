@@ -4,6 +4,7 @@
 
 #include "Database/AutotileUpdater.hpp"
 #include "Database/MapInfos.hpp"
+#include "Database/TilePainter.hpp"
 #include "Editor/Events/EventEditor.hpp"
 #include "Editor/Graphics/ParallaxTexture.hpp"
 #include "Editor/Map/MapCursor.hpp"
@@ -215,6 +216,8 @@ private:
 
   void handleKeyboardShortcuts();
 
+  // The drawing tools' work on the open map, redrawing each tile that changes
+  TilePainter painter();
   // The open map's autotiles, redrawing each tile that changes
   AutotileUpdater autotiles();
   // After drawing at @p point: joins up the autotiles around it, unless regions are being drawn

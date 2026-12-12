@@ -227,6 +227,8 @@ void EventEditor::drawPages() {
       if (i == m_selectedPage && !working().page(i)->editor()->isSelected()) {
         working().page(i)->editor()->select();
       }
+      // The page needs its event for what "This Event" means in its routes and commands
+      static_cast<EVPage*>(working().page(i)->editor())->setParent(this);
       auto [del, selected] = working().page(i)->editor()->draw(working().pageCount() > 1, i);
 
       if (del) {

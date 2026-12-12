@@ -187,9 +187,9 @@ int TilemapView::tileId(const int x, const int y, const int z) const {
   size_t expectedSize = m_map->width() * m_map->height() * z;
 
   if (x < 0 || x >= m_map->width() || y < 0 || y >= m_map->height()) {
-    //RPGM_INFO(std::string("tileId access: x=") + std::to_string(x) + ", y=" + std::to_string(y) + ", z=" + std::to_string(z) + ", width=" + std::to_string(m_map->width()) +
-    //          ", height=" + std::to_string(m_map->height()) + ", layers=" + std::to_string(z) + ", index=" + std::to_string(index) + ", dataSize=" + std::to_string(m_map->data().size()) +
-    //          ", expectedSize=" + std::to_string(expectedSize));
+    // RPGM_INFO(std::string("tileId access: x=") + std::to_string(x) + ", y=" + std::to_string(y) + ", z=" + std::to_string(z) + ", width=" + std::to_string(m_map->width()) +
+    //           ", height=" + std::to_string(m_map->height()) + ", layers=" + std::to_string(z) + ", index=" + std::to_string(index) + ", dataSize=" + std::to_string(m_map->data().size()) +
+    //           ", expectedSize=" + std::to_string(expectedSize));
     return 0;
   }
   return m_map->data()[(z * m_map->height() + y) * m_map->width() + x].value_or(0);
@@ -205,11 +205,10 @@ std::vector<int> TilemapView::layeredTiles(const int x, const int y) const {
 
   return ret;
 }
-std::vector<std::optional<int>> TilemapView::tilesetFlags() const {
-  if (m_tileset) {
-    return m_tileset->flags();
-  }
-  return {};
+const std::vector<std::optional<int>>& TilemapView::tilesetFlags() const {
+  // A reference, as passability is checked for every tile a character might move to
+  static const std::vector<std::optional<int>> NoFlags;
+  return m_tileset ? m_tileset->flags() : NoFlags;
 }
 
 std::vector<int> TilemapView::allTiles(const int x, const int y) const {

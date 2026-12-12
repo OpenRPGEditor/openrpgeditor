@@ -859,7 +859,7 @@ double MapEditor::roundXWithDirection(const double x, const Direction d) { retur
 double MapEditor::roundYWithDirection(const double y, const Direction d) { return roundY(y + (d == Direction::Down ? 1 : d == Direction::Up ? -1 : 0)); }
 
 bool MapEditor::checkLayeredTilesFlags(const double x, const double y, const int bit) const {
-  auto flags = m_tilemapView.tilesetFlags();
+  const auto& flags = m_tilemapView.tilesetFlags();
   return std::ranges::any_of(m_tilemapView.layeredTiles(x, y), [&bit, &flags](const auto& tileId) { return (flags[tileId].value_or(0) & bit) != 0; });
 }
 

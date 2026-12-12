@@ -44,7 +44,7 @@ public:
   void clearDirtyRect() { m_dirtyRect = Rect(); }
   void setDirtyRect(const int x, const int y, const int cols, const int rows) { m_dirtyRect |= Rect(x, y, cols, rows); }
 
-  [[nodiscard]] std::vector<std::optional<int>> tilesetFlags() const;
+  [[nodiscard]] const std::vector<std::optional<int>>& tilesetFlags() const;
   [[nodiscard]] int tileId(int x, int y, int z) const;
   [[nodiscard]] std::vector<int> layeredTiles(int x, int y) const;
   [[nodiscard]] std::vector<int> allTiles(int x, int y) const;

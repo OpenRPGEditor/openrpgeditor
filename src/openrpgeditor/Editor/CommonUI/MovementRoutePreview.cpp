@@ -74,6 +74,9 @@ void MovementRoutePreview::setMap(const Map* map) {
     return;
   }
   m_map = map;
+  m_passage.clear();
+  m_path.clear();
+  m_pathTo = {-1, -1};
   m_startOverride.reset();
   m_scrollToStart = true;
   m_playing = false;
@@ -91,9 +94,51 @@ void MovementRoutePreview::setCharacter(const Character& character) {
   }
 }
 
+uint8_t MovementRoutePreview::directionBit(const Direction d) {
+  switch (d) {
+  case Direction::Down:
+    return 1;
+  case Direction::Left:
+    return 2;
+  case Direction::Right:
+    return 4;
+  case Direction::Up:
+    return 8;
+  default:
+    return 0;
+  }
+}
+
+void MovementRoutePreview::refreshPassage() {
+  m_world.passage = &m_passage;
+  if (!m_map) {
+    m_passage.clear();
+    return;
+  }
+  const size_t count = static_cast<size_t>(m_map->width()) * static_cast<size_t>(m_map->height());
+  if (m_passage.size() == count) {
+    return;
+  }
+  // Tried again next frame until the tileset has loaded
+  if (m_tilemap.tilesetFlags().empty()) {
+    return;
+  }
+  m_passage.assign(count, 0);
+  for (int y = 0; y < m_map->height(); ++y) {
+    for (int x = 0; x < m_map->width(); ++x) {
+      uint8_t bits = 0;
+      for (const Direction d : {Direction::Down, Direction::Left, Direction::Right, Direction::Up}) {
+        if (m_tilemap.isPassable(x, y, static_cast<int>(d))) {
+          bits |= directionBit(d);
+        }
+      }
+      m_passage[static_cast<size_t>(y) * static_cast<size_t>(m_map->width()) + static_cast<size_t>(x)] = bits;
+    }
+  }
+}
+
 void MovementRoutePreview::refreshBlockingEvents() {
   m_world.map = m_map;
-  m_world.tilemap = &m_tilemap;
   m_world.blockingEvents.clear();
   if (!m_map) {
     return;
@@ -113,7 +158,10 @@ void MovementRoutePreview::refreshBlockingEvents() {
 bool MovementRoutePreview::World::isValid(const double x, const double y) const { return map && x >= 0 && y >= 0 && x < map->width() && y < map->height(); }
 
 bool MovementRoutePreview::World::isPassable(const double x, const double y, const Direction d) const {
-  return tilemap && isValid(x, y) && tilemap->isPassable(static_cast<int>(x), static_cast<int>(y), static_cast<int>(d));
+  if (!passage || passage->empty() || !isValid(x, y)) {
+    return false;
+  }
+  return ((*passage)[static_cast<size_t>(y) * static_cast<size_t>(map->width()) + static_cast<size_t>(x)] & directionBit(d)) != 0;
 }
 
 bool MovementRoutePreview::World::isCollidedWithCharacters(const double x, const double y, const GameCharacter&) const {
@@ -288,14 +336,25 @@ void MovementRoutePreview::drawBackdrop(ImDrawList* drawList) {
   const float thickness = std::max(1.f, ImGui::GetDPIScaledValue(1.5f));
   const ImU32 blockedFill = IM_COL32(200, 40, 40, 70);
   const ImU32 blockedLine = IM_COL32(255, 90, 90, 150);
-  for (int y = 0; y < m_map->height(); ++y) {
-    for (int x = 0; x < m_map->width(); ++x) {
+  if (m_passage.empty()) {
+    return;
+  }
+  // Only the tiles in view, as a big map has tens of thousands
+  const ImVec2 clipMin = drawList->GetClipRectMin();
+  const ImVec2 clipMax = drawList->GetClipRectMax();
+  const int firstX = std::max(0, static_cast<int>(std::floor((clipMin.x - m_origin.x) / tile)));
+  const int firstY = std::max(0, static_cast<int>(std::floor((clipMin.y - m_origin.y) / tile)));
+  const int lastX = std::min(m_map->width() - 1, static_cast<int>(std::floor((clipMax.x - m_origin.x) / tile)));
+  const int lastY = std::min(m_map->height() - 1, static_cast<int>(std::floor((clipMax.y - m_origin.y) / tile)));
+  for (int y = firstY; y <= lastY; ++y) {
+    for (int x = firstX; x <= lastX; ++x) {
       const ImVec2 min = m_origin + ImVec2{static_cast<float>(x) * tile, static_cast<float>(y) * tile};
       const ImVec2 max = min + ImVec2{tile, tile};
-      const bool down = m_tilemap.isPassable(x, y, 2);
-      const bool left = m_tilemap.isPassable(x, y, 4);
-      const bool right = m_tilemap.isPassable(x, y, 6);
-      const bool up = m_tilemap.isPassable(x, y, 8);
+      const uint8_t bits = m_passage[static_cast<size_t>(y) * static_cast<size_t>(m_map->width()) + static_cast<size_t>(x)];
+      const bool down = (bits & directionBit(Direction::Down)) != 0;
+      const bool left = (bits & directionBit(Direction::Left)) != 0;
+      const bool right = (bits & directionBit(Direction::Right)) != 0;
+      const bool up = (bits & directionBit(Direction::Up)) != 0;
       if (!down && !left && !right && !up) {
         drawList->AddRectFilled(min, max, blockedFill);
         const ImVec2 inset{tile * 0.3f, tile * 0.3f};
@@ -501,6 +560,7 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
   }
   m_tilemap.setMap(m_map);
   m_tilemap.render();
+  refreshPassage();
   m_world.player = m_character.playerPosition;
   simulate(route);
 
@@ -542,7 +602,14 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
     const Point hoveredTile{static_cast<int>(std::floor((ImGui::GetMousePos().x - m_origin.x) / tile)), static_cast<int>(std::floor((ImGui::GetMousePos().y - m_origin.y) / tile))};
     // New moves go where the selected step is, so they start from where the character is before it
     const State& from = m_states[std::clamp(insertAt, 0, static_cast<int>(m_states.size()) - 1)];
-    const auto path = isValid(hoveredTile) ? findPath(from.position, hoveredTile, from.through) : std::vector<Direction>{};
+    // Searched for again only when the tile or where it starts from changes, not every frame
+    if (hoveredTile != m_pathTo || from.position != m_pathFrom || from.through != m_pathThrough) {
+      m_pathTo = hoveredTile;
+      m_pathFrom = from.position;
+      m_pathThrough = from.through;
+      m_path = isValid(hoveredTile) ? findPath(from.position, hoveredTile, from.through) : std::vector<Direction>{};
+    }
+    const auto& path = m_path;
     const ImVec2 min = m_origin + ImVec2{static_cast<float>(hoveredTile.x()) * tile, static_cast<float>(hoveredTile.y()) * tile};
     drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 160), 0.f, 0, ImGui::GetDPIScaledValue(1.f));
 

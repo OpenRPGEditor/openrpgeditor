@@ -90,7 +90,8 @@ private:
   class World final : public ICharacterWorld {
   public:
     const Map* map{nullptr};
-    const TilemapView* tilemap{nullptr};
+    // The sides of each tile that can be crossed, a bit for each direction, worked out once for the map
+    const std::vector<uint8_t>* passage{nullptr};
     std::vector<Point> blockingEvents;
     std::optional<Point> player;
     [[nodiscard]] bool isValid(double x, double y) const override;
@@ -107,6 +108,11 @@ private:
   [[nodiscard]] State stateOf(const GameCharacter& character) const;
   void simulate(const MovementRoute& route);
   void refreshBlockingEvents();
+  /**
+   * Works out which sides of each tile can be crossed, once the map's tileset has loaded.
+   */
+  void refreshPassage();
+  [[nodiscard]] static uint8_t directionBit(Direction d);
   [[nodiscard]] bool isValid(const Point& point) const;
   [[nodiscard]] std::vector<Direction> findPath(const Point& from, const Point& to, bool through) const;
   [[nodiscard]] float tileSize() const;
@@ -134,6 +140,12 @@ private:
   bool m_scrollToStart{true};
 
   World m_world;
+  std::vector<uint8_t> m_passage;
+  // The way to the hovered tile, kept until the tile or where it starts from changes
+  Point m_pathFrom{-1, -1};
+  Point m_pathTo{-1, -1};
+  bool m_pathThrough{false};
+  std::vector<Direction> m_path;
   // Playback: the character following a copy of the route, frame by frame
   bool m_playing{false};
   GameCharacter m_player;

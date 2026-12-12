@@ -419,6 +419,8 @@ add_library(
         Editor/Widgets/ImGuiExt/TextParser.cpp
         Editor/Widgets/ImGuiExt/TextParser.hpp
         Editor/Map/MapEditor.cpp
+        Editor/Map/RegionOutline.cpp
+        Editor/Map/RegionOutline.hpp
         Editor/Map/MapEditor.hpp
         Editor/Map/MapCursor.cpp
         Editor/Map/MapCursor.hpp

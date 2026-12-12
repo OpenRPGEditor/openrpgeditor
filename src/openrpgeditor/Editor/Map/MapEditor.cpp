@@ -340,10 +340,15 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
   }
   const float cell = tileSize() * m_mapScale;
   const ImVec2 origin = win->ContentRegionRect.Min;
-  const ImU32 fill = ImGui::GetColorU32(ImGuiCol_Text, 0.25f);
-  const ImU32 border = ImGui::GetColorU32(ImGuiCol_Text, 0.6f);
-  // Cells come row by row, so each run along a row is drawn as one rectangle
-  const auto drawRuns = [&](const std::vector<TilePainter::Cell>& cells, const float size) {
+  // Tinted with the theme's accent, and outlined in black and white as the cursor is, so it stands out on any tiles
+  const ImU32 fill = ImGui::GetColorU32(ImGuiCol_CheckMark, 0.35f);
+  const float outer = ImGui::GetScaledValue(3.f);
+  const float inner = ImGui::GetScaledValue(1.5f);
+  const auto visible = [&](const ImVec2& min, const ImVec2& max) {
+    return max.x >= win->ClipRect.Min.x - outer && min.x <= win->ClipRect.Max.x + outer && max.y >= win->ClipRect.Min.y - outer && min.y <= win->ClipRect.Max.y + outer;
+  };
+  // Cells come row by row, so each run along a row is filled as one rectangle
+  const auto fillRuns = [&](const std::vector<TilePainter::Cell>& cells, const float size) {
     for (size_t i = 0; i < cells.size();) {
       size_t end = i + 1;
       while (end < cells.size() && cells[end].y == cells[i].y && cells[end].x == cells[end - 1].x + 1) {
@@ -351,17 +356,36 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
       }
       const ImVec2 min = origin + ImVec2{cells[i].x * size, cells[i].y * size};
       const ImVec2 max = origin + ImVec2{(cells[end - 1].x + 1) * size, (cells[i].y + 1) * size};
-      if (max.x >= win->ClipRect.Min.x && min.x <= win->ClipRect.Max.x && max.y >= win->ClipRect.Min.y && min.y <= win->ClipRect.Max.y) {
+      if (visible(min, max)) {
         win->DrawList->AddRectFilled(min, max, fill);
       }
       i = end;
     }
   };
-  drawRuns(m_toolPreview.cells, cell);
-  drawRuns(m_toolPreview.quarters, cell / 2.f);
-  for (const auto& [x, y] : m_toolPreview.quarters) {
-    win->DrawList->AddRect(origin + ImVec2{x * cell / 2.f, y * cell / 2.f}, origin + ImVec2{(x + 1) * cell / 2.f, (y + 1) * cell / 2.f}, border);
-  }
+  // The region's edge, whatever its shape; the black's ends reach past the corners so the white is framed there too
+  const auto outline = [&](const std::vector<TilePainter::Cell>& cells, const float size, CachedOutline& cache) {
+    if (cache.cells != cells) {
+      cache.cells = cells;
+      cache.segments = RegionOutline::outline(cells);
+    }
+    const auto& segments = cache.segments;
+    for (const ImU32 color : {IM_COL32_BLACK, IM_COL32_WHITE}) {
+      const float thickness = color == IM_COL32_BLACK ? outer : inner;
+      const float reach = color == IM_COL32_BLACK ? outer / 2.f : 0.f;
+      for (const auto& [x0, y0, x1, y1] : segments) {
+        const ImVec2 along = x0 == x1 ? ImVec2{0.f, reach} : ImVec2{reach, 0.f};
+        const ImVec2 from = origin + ImVec2{x0 * size, y0 * size} - along;
+        const ImVec2 to = origin + ImVec2{x1 * size, y1 * size} + along;
+        if (visible(ImMin(from, to), ImMax(from, to))) {
+          win->DrawList->AddLine(from, to, color, thickness);
+        }
+      }
+    }
+  };
+  fillRuns(m_toolPreview.cells, cell);
+  fillRuns(m_toolPreview.quarters, cell / 2.f);
+  outline(m_toolPreview.cells, cell, m_cellsOutline);
+  outline(m_toolPreview.quarters, cell / 2.f, m_quartersOutline);
 }
 
 void MapEditor::handleKeyboardShortcuts() {

@@ -9,6 +9,7 @@
 #include "Editor/Graphics/ParallaxTexture.hpp"
 #include "Editor/Map/MapCursor.hpp"
 #include "Editor/Map/MapProperties.hpp"
+#include "Editor/Map/RegionOutline.hpp"
 #include "Editor/Map/Tilemap/TilemapView.hpp"
 #include "Editor/Map/Tools/IMapTool.hpp"
 #include "Editor/Project/Templates/Dialog/TemplateName.hpp"
@@ -219,6 +220,13 @@ private:
   // Ends the stroke, as one step in the map's history
   void finishStroke();
   void drawToolPreview(ImGuiWindow* win) const;
+  // The tool's region's outline, kept while the region stays the same, as a flood fill's covers the whole map
+  struct CachedOutline {
+    std::vector<TilePainter::Cell> cells;
+    std::vector<RegionOutline::Segment> segments;
+  };
+  mutable CachedOutline m_cellsOutline;
+  mutable CachedOutline m_quartersOutline;
   // Where the cursor is, for the drawing tools
   [[nodiscard]] MapToolPoint toolPoint(const ImGuiWindow* win) const;
   // What's selected in the tileset

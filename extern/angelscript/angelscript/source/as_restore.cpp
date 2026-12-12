@@ -1666,7 +1666,8 @@ void asCReader::ReadTypeDeclaration(asCTypeInfo *type, int phase, bool *isExtern
 				Error(TXT_INVALID_BYTECODE_d);
 				return;
 			}
-			t->enumType = asCDataType::CreatePrimitive(tt, false);
+			// Const, as the compiler makes it: the lookup for shared enums compares it
+			t->enumType = asCDataType::CreatePrimitive(tt, true);
 
 			int count = SanityCheck(ReadEncodedUInt(), 1000000);
 			bool sharedExists = existingShared.MoveTo(0, type);

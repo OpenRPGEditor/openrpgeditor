@@ -13,6 +13,10 @@ add_library(
         Database/Animations.hpp
         Database/Armor.cpp
         Database/Armor.hpp
+        Database/AutotileUpdater.cpp
+        Database/AutotileUpdater.hpp
+        Database/TilePainter.cpp
+        Database/TilePainter.hpp
         Database/Armors.cpp
         Database/Armors.hpp
         Database/Audio.cpp

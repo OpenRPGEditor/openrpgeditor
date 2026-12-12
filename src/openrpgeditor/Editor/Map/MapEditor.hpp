@@ -2,16 +2,18 @@
 
 #include "Editor/Graphics/CheckerboardTexture.hpp"
 
+#include "Database/AutotileUpdater.hpp"
 #include "Database/MapInfos.hpp"
-#include "Editor/Widgets/ObjectPicker.hpp"
+#include "Database/TilePainter.hpp"
 #include "Editor/Events/EventEditor.hpp"
 #include "Editor/Graphics/ParallaxTexture.hpp"
 #include "Editor/Map/MapCursor.hpp"
 #include "Editor/Map/MapProperties.hpp"
-#include "OREMath/Rect.hpp"
+#include "Editor/Map/Tilemap/TilemapView.hpp"
 #include "Editor/Project/Templates/Dialog/TemplateName.hpp"
 #include "Editor/Project/Templates/Dialog/TemplatesEvent.hpp"
-#include "Editor/Map/Tilemap/TilemapView.hpp"
+#include "Editor/Widgets/ObjectPicker.hpp"
+#include "OREMath/Rect.hpp"
 
 struct MainWindow;
 struct Map;
@@ -214,31 +216,13 @@ private:
 
   void handleKeyboardShortcuts();
 
-  void updateAllAutotiles();
-
-  void updateAutotilesInRect(const Rect& rect, int layer);
-
-  void updateAutotile(const Point& point, int layer, int flags);
-
+  // The drawing tools' work on the open map, redrawing each tile that changes
+  TilePainter painter();
+  // The open map's autotiles, redrawing each tile that changes
+  AutotileUpdater autotiles();
+  // After drawing at @p point: joins up the autotiles around it, unless regions are being drawn
   void updateAutotilesAroundPoint(const Point& point, int layer);
-
-  void updateShadowData(const Point& point);
-
-  int updateFloorTypeAutotile(const Point& point, int layer, int flags) const;
-
-  int updateWallTypeAutotile(const Point& point, int layer, int flags) const;
-
-  int updateWaterfallTypeAutotile(const Point& point, int layer, int flags) const;
-
-  int makeDirectionBit(const Point& nextPos, int tileId, int layer, int flags, bool skipBorder) const;
-
-  bool isGroundTile(const Point& p, int layer) const;
-
-  bool isShadowingTile(const Point& p, int layer) const;
-
-  bool isSameKindTile(const Point& p, int layer, int tileId) const;
-
-  bool isWallOrRoofTile(const Point& p, int layer) const;
+  void updateAllAutotiles();
 
   MainWindow* m_parent;
   MapInfo* m_mapInfo = nullptr;

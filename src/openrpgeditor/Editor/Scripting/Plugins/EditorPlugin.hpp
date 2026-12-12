@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Editor/Scripting/Plugins/PluginInfo.hpp"
+
 #include <filesystem>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -10,24 +12,7 @@ class asIScriptModule;
 class asIScriptObject;
 class EditorPlugin {
 public:
-  struct PluginInfo {
-    friend void to_json(nlohmann::ordered_json& j, const PluginInfo& p);
-    friend void from_json(const nlohmann::ordered_json& j, PluginInfo& p);
-    std::string name;
-    std::string author;
-    std::string email;
-    std::string identifier;
-    std::string license;
-    std::string description;
-    bool compiled;
-    std::string dateCreated;
-    std::string lastModified;
-    std::string mainScript;
-    std::string version;
-    std::vector<std::string> dependencies;
-
-    std::unordered_map<std::filesystem::path, std::filesystem::path> files; // absolute->relative
-  };
+  using PluginInfo = ::PluginInfo;
 
   EditorPlugin() = default;
 

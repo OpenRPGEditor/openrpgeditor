@@ -1,5 +1,7 @@
 #include "scriptbuilder.h"
 #include <vector>
+#include <cstdlib>
+#include <cstdio>
 #include <assert.h>
 #ifdef _WIN32
 #include <windows.h> // MultiByteToWideChar()
@@ -136,23 +138,39 @@ int CScriptBuilder::BuildModule()
 
 void CScriptBuilder::DefineWord(const char *word)
 {
-	string sword = word;
-	if( definedWords.find(sword) == definedWords.end() )
-	{
-		definedWords.insert(sword);
-	}
+	DefineWord(word, "");
 }
 
-void CScriptBuilder::UnDefineWord(const char* word) {
-  std::string sword = word;
-  if (definedWords.find(sword) != definedWords.end()) {
-    definedWords.erase(definedWords.find(sword));
-  }
+void CScriptBuilder::DefineWord(const char *word, const char *value)
+{
+	SMacro macro;
+	macro.value = value ? value : "";
+	applicationWords[word] = macro;
+	definedWords[word] = macro;
+}
+
+void CScriptBuilder::UnDefineWord(const char *word)
+{
+	applicationWords.erase(word);
+	definedWords.erase(word);
+}
+
+bool CScriptBuilder::IsWordDefined(const char *word, string *outValue) const
+{
+	map<string, SMacro>::const_iterator it = definedWords.find(word);
+	if( it == definedWords.end() )
+		return false;
+	if( outValue )
+		*outValue = it->second.value;
+	return true;
 }
 
 void CScriptBuilder::ClearAll()
 {
 	includedScripts.clear();
+
+	// What the previous module's scripts defined doesn't carry over
+	definedWords = applicationWords;
 
 #if AS_PROCESS_METADATA == 1
 	currentClass = "";
@@ -255,118 +273,12 @@ int CScriptBuilder::ProcessScriptSection(const char *script, unsigned int length
 	else
 		modifiedScript = script;
 
-	// First perform the checks for #if directives to exclude code that shouldn't be compiled
+	// First run the preprocessor: conditional compilation, macros, and the directives other than #include and
+	// #pragma, which are handled below
+	if( Preprocess(sectionname, lineOffset) < 0 )
+		return -1;
+
 	unsigned int pos = 0;
-	int nested = 0;
-  int line = 0;
-	while( pos < modifiedScript.size() )
-	{
-		asUINT len = 0;
-		asETokenClass t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-		if( t == asTC_UNKNOWN && modifiedScript[pos] == '#' && (pos + 1 < modifiedScript.size()) )
-		{
-			int start = pos++;
-
-			// Is this an #if directive?
-			t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-
-			string token;
-			token.assign(&modifiedScript[pos], len);
-
-			pos += len;
-
-		  if (token == "if" || token == "ifndef" || token == "ifdef")
-			{
-				t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-				if( t == asTC_WHITESPACE )
-				{
-					pos += len;
-					t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-				}
-
-				if( t == asTC_IDENTIFIER )
-				{
-					string word;
-					word.assign(&modifiedScript[pos], len);
-
-					// Overwrite the #if directive with space characters to avoid compiler error
-					pos += len;
-					OverwriteCode(start, pos-start);
-
-					// Has this identifier been defined by the application or not?
-					if( definedWords.find(word) == definedWords.end() && token != "ifndef" )
-					{
-						// Exclude all the code until and including the #endif
-						pos = ExcludeCode(pos);
-					}
-					else
-					{
-						nested++;
-					}
-				}
-			}
-		  else if (token == "define")
-		  {
-			  t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-			  if (t == asTC_WHITESPACE)
-			  {
-			    pos += len;
-			    t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-			  }
-			  if (t == asTC_IDENTIFIER)
-        {
-			    std::string word;
-			    word.assign(&modifiedScript[pos], len);
-			    if (definedWords.find(word) == definedWords.end())
-			    {
-			      DefineWord(word.c_str());
-			    }
-			    else
-			    {
-			      std::string msg = "Redefinition of " + std::string(word);
-			      engine->WriteMessage(sectionname, line, 0, asMSGTYPE_WARNING, msg.c_str());
-			    }
-			  }
-			  pos += len;
-			  // Overwrite the #if directive with space characters to avoid compiler error
-			  OverwriteCode(start, pos - start);
-			}
-			else if( token == "endif")
-			{
-				// Only remove the #endif if there was a matching #if
-				if( nested > 0 )
-				{
-					OverwriteCode(start, pos-start);
-					nested--;
-				}
-			} else if (token == "undef") {
-			  t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-			  if (t == asTC_WHITESPACE) {
-			    pos += len;
-			    t = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
-			  }
-			  if (t == asTC_IDENTIFIER) {
-			    std::string word;
-			    word.assign(&modifiedScript[pos], len);
-			    if (definedWords.find(word) != definedWords.end())
-			      UnDefineWord(word.c_str());
-			    else {
-			      std::string msg = "Unable to undefine " + std::string(word) + " it is not defined";
-			      engine->WriteMessage(sectionname, line, 0, asMSGTYPE_WARNING, msg.c_str());
-			    }
-			  } else {
-			    engine->WriteMessage(sectionname, line, 0, asMSGTYPE_ERROR, "Invalid value for #undef");
-			    return -1;
-			  }
-			  // Overwrite the #if directive with space characters to avoid compiler error
-			  pos += len;
-			  OverwriteCode(start, pos - start);
-			}
-		}
-		else
-			pos += len;
-	  line++;
-	}
 
 #if AS_PROCESS_METADATA == 1
 	// Preallocate memory
@@ -377,7 +289,6 @@ int CScriptBuilder::ProcessScriptSection(const char *script, unsigned int length
 
 	// Then check for meta data and pre-processor directives
 	pos = 0;
-  line = 0;
 	while( pos < modifiedScript.size() )
 	{
 		asUINT len = 0;
@@ -567,7 +478,7 @@ int CScriptBuilder::ProcessScriptSection(const char *script, unsigned int length
 						if (p != string::npos)
 						{
 							string str = "Invalid file name for #include; it contains a line-break: '" + includefile.substr(0, p) + "'";
-							engine->WriteMessage(sectionname, line, p - pos, asMSGTYPE_ERROR, str.c_str());
+							engine->WriteMessage(sectionname, LineOfPosition(start) + lineOffset, 1, asMSGTYPE_ERROR, str.c_str());
 						}
 						else
 						{
@@ -583,15 +494,14 @@ int CScriptBuilder::ProcessScriptSection(const char *script, unsigned int length
 				{
 					// Read until the end of the line
 					pos += len;
-				  unsigned int col = 0;
-					for (; pos < modifiedScript.size() && modifiedScript[pos] != '\n'; pos++, col++);
+					for (; pos < modifiedScript.size() && modifiedScript[pos] != '\n'; pos++);
 
 					// Call the pragma callback
 					string pragmaText(&modifiedScript[start + 7], pos - start - 7);
 					int r = pragmaCallback ? pragmaCallback(pragmaText, *this, pragmaParam) : -1;
 					if (r < 0)
 					{
-						engine->WriteMessage(sectionname, line, col, asMSGTYPE_ERROR, "Invalid #pragma directive");
+						engine->WriteMessage(sectionname, LineOfPosition(start) + lineOffset, 1, asMSGTYPE_ERROR, "Invalid #pragma directive");
 						return r;
 					}
 
@@ -618,7 +528,6 @@ int CScriptBuilder::ProcessScriptSection(const char *script, unsigned int length
 		{
 			pos = SkipStatement(pos);
 		}
-	  line++;
 	}
 
 	// Build the actual script
@@ -1298,6 +1207,1039 @@ string GetCurrentDir()
 #else
 	return "";
 #endif
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+// Preprocessor
+//
+// Runs over a script section before anything else looks at it. Directives are lines whose first token is '#'; a line
+// ending with a backslash continues on the next one.
+//
+//   #if expr, #elif expr        conditional compilation on an expression, see EvaluateCondition
+//   #ifdef W, #ifndef W         whether a word is defined
+//   #elifdef W, #elifndef W     the same, as the next branch of a conditional
+//   #else, #endif
+//   #define W                   defines a word, true in conditions
+//   #define W value             a word replaced by its value wherever it's used
+//   #define F(a, b) value       a macro taking arguments; #a in the value is the argument a as a string
+//   #undef W
+//   #error text, #warning text  reports text; #error fails the build
+//
+// __LINE__ and __FILE__ are replaced by the line number and the section's name. #include and #pragma are left for the
+// pass that follows. Excluded code and directives are replaced by blanks, keeping every line break where it was, so
+// the compiler's line numbers still match the file.
+//---------------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+string BlankOut(const string &code)
+{
+	string blank(code);
+	for( size_t n = 0; n < blank.size(); n++ )
+		if( blank[n] != '\n' )
+			blank[n] = ' ';
+	return blank;
+}
+
+int CountLineBreaks(const string &text, size_t start = 0, size_t end = string::npos)
+{
+	if( end > text.size() )
+		end = text.size();
+	int count = 0;
+	for( size_t n = start; n < end; n++ )
+		if( text[n] == '\n' )
+			count++;
+	return count;
+}
+
+string Trim(const string &text)
+{
+	size_t start = text.find_first_not_of(" \t\r\n");
+	if( start == string::npos )
+		return "";
+	size_t end = text.find_last_not_of(" \t\r\n");
+	return text.substr(start, end - start + 1);
+}
+
+bool IsIdentifierStart(char c)
+{
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+bool IsIdentifierChar(char c)
+{
+	return IsIdentifierStart(c) || (c >= '0' && c <= '9');
+}
+
+// Reads an identifier at pos, skipping blanks before it; empty if there's none
+string ReadIdentifier(const string &text, size_t &pos)
+{
+	while( pos < text.size() && (text[pos] == ' ' || text[pos] == '\t') )
+		pos++;
+	size_t start = pos;
+	if( pos < text.size() && IsIdentifierStart(text[pos]) )
+		while( pos < text.size() && IsIdentifierChar(text[pos]) )
+			pos++;
+	return text.substr(start, pos - start);
+}
+
+string Quote(const string &text)
+{
+	string quoted = "\"";
+	for( size_t n = 0; n < text.size(); n++ )
+	{
+		if( text[n] == '"' || text[n] == '\\' )
+			quoted += '\\';
+		quoted += text[n];
+	}
+	return quoted + "\"";
+}
+
+string ToString(asINT64 value)
+{
+	char buffer[32];
+	snprintf(buffer, sizeof(buffer), "%lld", (long long)value);
+	return buffer;
+}
+
+struct SToken
+{
+	asETokenClass type;
+	string        text;
+};
+
+// The tokens of a piece of code, without whitespace and comments
+vector<SToken> Tokenize(asIScriptEngine *engine, const string &code)
+{
+	vector<SToken> tokens;
+	size_t pos = 0;
+	while( pos < code.size() )
+	{
+		asUINT len = 0;
+		asETokenClass type = engine->ParseToken(&code[pos], code.size() - pos, &len);
+		if( len == 0 )
+			len = 1;
+		if( type != asTC_WHITESPACE && type != asTC_COMMENT )
+		{
+			SToken token;
+			token.type = type;
+			token.text = code.substr(pos, len);
+			tokens.push_back(token);
+		}
+		pos += len;
+	}
+	return tokens;
+}
+
+// A directive's text without its comments, its whitespace collapsed
+string StripComments(asIScriptEngine *engine, const string &text)
+{
+	string result;
+	size_t pos = 0;
+	bool space = false;
+	while( pos < text.size() )
+	{
+		asUINT len = 0;
+		asETokenClass type = engine->ParseToken(&text[pos], text.size() - pos, &len);
+		if( len == 0 )
+			len = 1;
+		if( type == asTC_WHITESPACE || type == asTC_COMMENT )
+			space = true;
+		else
+		{
+			if( space && !result.empty() )
+				result += ' ';
+			space = false;
+			result.append(text, pos, len);
+		}
+		pos += len;
+	}
+	return result;
+}
+
+// Evaluates #if expressions: a recursive descent parser over the expression's tokens, with C's operators and
+// precedence, AngelScript's and, or, xor, not and ^^, and strings, which can only be compared with == and !=
+class CConditionParser
+{
+public:
+	CConditionParser(const vector<SToken> &tokens) : tokens(tokens), pos(0) {}
+
+	bool Parse(asINT64 &result, string &error)
+	{
+		SValue value;
+		if( !Conditional(value) || !RequireNumber(value) )
+		{
+			error = this->error;
+			return false;
+		}
+		if( pos < tokens.size() )
+		{
+			error = "Unexpected '" + tokens[pos].text + "' in the condition";
+			return false;
+		}
+		result = value.number;
+		return true;
+	}
+
+private:
+	struct SValue
+	{
+		SValue() : isString(false), number(0) {}
+		bool    isString;
+		asINT64 number;
+		string  text;
+	};
+
+	const vector<SToken> &tokens;
+	size_t                pos;
+	string                error;
+
+	bool Peek(const char *a, const char *b = 0) const
+	{
+		return pos < tokens.size() && (tokens[pos].text == a || (b && tokens[pos].text == b));
+	}
+
+	bool Fail(const string &message)
+	{
+		if( error.empty() )
+			error = message;
+		return false;
+	}
+
+	bool RequireNumber(const SValue &value)
+	{
+		return value.isString ? Fail("A string can only be compared with == or != in a condition") : true;
+	}
+
+	static SValue Number(asINT64 number)
+	{
+		SValue value;
+		value.number = number;
+		return value;
+	}
+
+	bool Conditional(SValue &result)
+	{
+		if( !LogicalOr(result) )
+			return false;
+		if( !Peek("?") )
+			return true;
+		pos++;
+		SValue whenTrue, whenFalse;
+		if( !RequireNumber(result) || !Conditional(whenTrue) )
+			return false;
+		if( !Peek(":") )
+			return Fail("Expected ':' in the condition");
+		pos++;
+		if( !Conditional(whenFalse) )
+			return false;
+		result = result.number ? whenTrue : whenFalse;
+		return true;
+	}
+
+	bool LogicalOr(SValue &result)
+	{
+		if( !LogicalXor(result) )
+			return false;
+		while( Peek("||", "or") )
+		{
+			pos++;
+			SValue right;
+			if( !RequireNumber(result) || !LogicalXor(right) || !RequireNumber(right) )
+				return false;
+			result = Number((result.number || right.number) ? 1 : 0);
+		}
+		return true;
+	}
+
+	bool LogicalXor(SValue &result)
+	{
+		if( !LogicalAnd(result) )
+			return false;
+		while( Peek("^^", "xor") )
+		{
+			pos++;
+			SValue right;
+			if( !RequireNumber(result) || !LogicalAnd(right) || !RequireNumber(right) )
+				return false;
+			result = Number(((result.number != 0) != (right.number != 0)) ? 1 : 0);
+		}
+		return true;
+	}
+
+	bool LogicalAnd(SValue &result)
+	{
+		if( !BitOr(result) )
+			return false;
+		while( Peek("&&", "and") )
+		{
+			pos++;
+			SValue right;
+			if( !RequireNumber(result) || !BitOr(right) || !RequireNumber(right) )
+				return false;
+			result = Number((result.number && right.number) ? 1 : 0);
+		}
+		return true;
+	}
+
+	bool BitOr(SValue &result)
+	{
+		if( !BitXor(result) )
+			return false;
+		while( Peek("|") )
+		{
+			pos++;
+			SValue right;
+			if( !RequireNumber(result) || !BitXor(right) || !RequireNumber(right) )
+				return false;
+			result = Number(result.number | right.number);
+		}
+		return true;
+	}
+
+	bool BitXor(SValue &result)
+	{
+		if( !BitAnd(result) )
+			return false;
+		while( Peek("^") )
+		{
+			pos++;
+			SValue right;
+			if( !RequireNumber(result) || !BitAnd(right) || !RequireNumber(right) )
+				return false;
+			result = Number(result.number ^ right.number);
+		}
+		return true;
+	}
+
+	bool BitAnd(SValue &result)
+	{
+		if( !Equality(result) )
+			return false;
+		while( Peek("&") )
+		{
+			pos++;
+			SValue right;
+			if( !RequireNumber(result) || !Equality(right) || !RequireNumber(right) )
+				return false;
+			result = Number(result.number & right.number);
+		}
+		return true;
+	}
+
+	bool Equality(SValue &result)
+	{
+		if( !Relational(result) )
+			return false;
+		while( Peek("==", "!=") )
+		{
+			bool equal = tokens[pos++].text == "==";
+			SValue right;
+			if( !Relational(right) )
+				return false;
+			if( result.isString != right.isString )
+				return Fail("A string can only be compared with another string");
+			bool same = result.isString ? result.text == right.text : result.number == right.number;
+			result = Number(same == equal ? 1 : 0);
+		}
+		return true;
+	}
+
+	bool Relational(SValue &result)
+	{
+		if( !Shift(result) )
+			return false;
+		while( Peek("<", "<=") || Peek(">", ">=") )
+		{
+			string op = tokens[pos++].text;
+			SValue right;
+			if( !RequireNumber(result) || !Shift(right) || !RequireNumber(right) )
+				return false;
+			bool value = op == "<" ? result.number < right.number : op == "<=" ? result.number <= right.number : op == ">" ? result.number > right.number : result.number >= right.number;
+			result = Number(value ? 1 : 0);
+		}
+		return true;
+	}
+
+	bool Shift(SValue &result)
+	{
+		if( !Additive(result) )
+			return false;
+		while( Peek("<<", ">>") )
+		{
+			bool left = tokens[pos++].text == "<<";
+			SValue right;
+			if( !RequireNumber(result) || !Additive(right) || !RequireNumber(right) )
+				return false;
+			if( right.number < 0 || right.number > 63 )
+				return Fail("Shift by a negative number or by more than 63 bits in the condition");
+			result = Number(left ? (asINT64)((asQWORD)result.number << right.number) : result.number >> right.number);
+		}
+		return true;
+	}
+
+	bool Additive(SValue &result)
+	{
+		if( !Multiplicative(result) )
+			return false;
+		while( Peek("+", "-") )
+		{
+			bool add = tokens[pos++].text == "+";
+			SValue right;
+			if( !RequireNumber(result) || !Multiplicative(right) || !RequireNumber(right) )
+				return false;
+			result = Number(add ? result.number + right.number : result.number - right.number);
+		}
+		return true;
+	}
+
+	bool Multiplicative(SValue &result)
+	{
+		if( !Unary(result) )
+			return false;
+		while( Peek("*", "/") || Peek("%") )
+		{
+			string op = tokens[pos++].text;
+			SValue right;
+			if( !RequireNumber(result) || !Unary(right) || !RequireNumber(right) )
+				return false;
+			if( op != "*" && right.number == 0 )
+				return Fail("Division by zero in the condition");
+			result = Number(op == "*" ? result.number * right.number : op == "/" ? result.number / right.number : result.number % right.number);
+		}
+		return true;
+	}
+
+	bool Unary(SValue &result)
+	{
+		if( Peek("!", "not") || Peek("~") || Peek("-", "+") )
+		{
+			string op = tokens[pos++].text;
+			if( !Unary(result) || !RequireNumber(result) )
+				return false;
+			if( op == "!" || op == "not" )
+				result = Number(result.number ? 0 : 1);
+			else if( op == "~" )
+				result = Number(~result.number);
+			else if( op == "-" )
+				result = Number(-result.number);
+			return true;
+		}
+		return Primary(result);
+	}
+
+	bool Primary(SValue &result)
+	{
+		if( pos >= tokens.size() )
+			return Fail("The condition ends too soon");
+		const SToken &token = tokens[pos++];
+		if( token.text == "(" )
+		{
+			if( !Conditional(result) )
+				return false;
+			if( !Peek(")") )
+				return Fail("Expected ')' in the condition");
+			pos++;
+			return true;
+		}
+		if( token.text == "true" || token.text == "false" )
+		{
+			result = Number(token.text == "true" ? 1 : 0);
+			return true;
+		}
+		if( token.type == asTC_VALUE && (token.text[0] == '"' || token.text[0] == '\'') )
+		{
+			// Strings, including heredoc strings
+			size_t quotes = token.text.compare(0, 3, "\"\"\"") == 0 ? 3 : 1;
+			string text = token.text.substr(quotes, token.text.size() - 2 * quotes);
+			result.isString = true;
+			result.text.clear();
+			for( size_t n = 0; n < text.size(); n++ )
+			{
+				if( text[n] == '\\' && quotes == 1 && n + 1 < text.size() )
+				{
+					char c = text[++n];
+					result.text += c == 'n' ? '\n' : c == 't' ? '\t' : c;
+				}
+				else
+					result.text += text[n];
+			}
+			return true;
+		}
+		if( token.type == asTC_VALUE )
+			return ParseNumber(token.text, result);
+		return Fail("Unexpected '" + token.text + "' in the condition");
+	}
+
+	bool ParseNumber(const string &text, SValue &result)
+	{
+		// Digit separators, as in 1'000'000
+		string digits;
+		for( size_t n = 0; n < text.size(); n++ )
+			if( text[n] != '\'' )
+				digits += text[n];
+		int base = 10;
+		size_t start = 0;
+		if( digits.size() > 2 && digits[0] == '0' )
+		{
+			char prefix = (char)tolower(digits[1]);
+			if( prefix == 'x' ) base = 16;
+			else if( prefix == 'b' ) base = 2;
+			else if( prefix == 'o' ) base = 8;
+			else if( prefix == 'd' ) base = 10;
+			if( prefix == 'x' || prefix == 'b' || prefix == 'o' || prefix == 'd' )
+				start = 2;
+		}
+		const char *begin = digits.c_str() + start;
+		char *end = 0;
+		asQWORD value = strtoull(begin, &end, base);
+		if( end == begin || *end != '\0' )
+			return Fail("'" + text + "' isn't a whole number; conditions only use whole numbers");
+		result = Number((asINT64)value);
+		return true;
+	}
+};
+} // namespace
+
+int CScriptBuilder::LineOfPosition(unsigned int pos) const
+{
+	return CountLineBreaks(modifiedScript, 0, pos) + 1;
+}
+
+void CScriptBuilder::PreprocessorMessage(const char *sectionname, int line, asEMsgType type, const string &message)
+{
+	engine->WriteMessage(sectionname, line, 1, type, message.c_str());
+}
+
+int CScriptBuilder::Preprocess(const char *sectionname, int lineOffset)
+{
+	string out;
+	out.reserve(modifiedScript.size());
+	vector<SCondition> conditions;
+	set<string> expanding;
+	int errors = 0;
+
+	int line = 1;
+	unsigned int pos = 0;
+	unsigned int chunkStart = 0;
+	int chunkLine = 1;
+	bool atLineStart = true;
+
+	while( true )
+	{
+		bool atEnd = pos >= modifiedScript.size();
+		bool directive = !atEnd && atLineStart && modifiedScript[pos] == '#';
+
+		if( atEnd || directive )
+		{
+			// The code since the last directive: expanded if it's compiled, blanked out if it isn't
+			string chunk = modifiedScript.substr(chunkStart, pos - chunkStart);
+			bool active = conditions.empty() || conditions.back().active;
+			out += active ? ExpandMacros(chunk, sectionname, chunkLine + lineOffset, expanding, errors) : BlankOut(chunk);
+		}
+		if( atEnd )
+			break;
+
+		if( directive )
+		{
+			// The directive runs to the end of the line, and on to the next lines while they end with a backslash
+			unsigned int end = pos;
+			string text;
+			int continued = 0;
+			while( true )
+			{
+				size_t lineEnd = modifiedScript.find('\n', end);
+				if( lineEnd == string::npos )
+					lineEnd = modifiedScript.size();
+				string segment = modifiedScript.substr(end, lineEnd - end);
+				if( !segment.empty() && segment[segment.size() - 1] == '\r' )
+					segment.erase(segment.size() - 1);
+				if( !segment.empty() && segment[segment.size() - 1] == '\\' && lineEnd < modifiedScript.size() )
+				{
+					text += segment.substr(0, segment.size() - 1) + " ";
+					end = (unsigned int)lineEnd + 1;
+					continued++;
+					continue;
+				}
+				text += segment;
+				end = (unsigned int)lineEnd;
+				break;
+			}
+
+			size_t namePos = 1;
+			string name = ReadIdentifier(text, namePos);
+			bool active = conditions.empty() || conditions.back().active;
+			bool passOn = name == "include" || name == "pragma" || (text.size() > 1 && text[1] == '!');
+			if( passOn )
+			{
+				// #include, #pragma and #! lines are for the next pass, which only sees the compiled ones
+				string original = modifiedScript.substr(pos, end - pos);
+				out += active ? original : BlankOut(original);
+			}
+			else
+			{
+				if( PreprocessDirective(text.substr(1), sectionname, line + lineOffset, conditions) < 0 )
+					errors++;
+				out += BlankOut(modifiedScript.substr(pos, end - pos));
+			}
+
+			line += continued;
+			pos = end;
+			chunkStart = pos;
+			chunkLine = line;
+			atLineStart = false;
+			continue;
+		}
+
+		asUINT len = 0;
+		asETokenClass type = engine->ParseToken(&modifiedScript[pos], modifiedScript.size() - pos, &len);
+		if( len == 0 )
+			len = 1;
+		int breaks = CountLineBreaks(modifiedScript, pos, pos + len);
+		line += breaks;
+		// Comments count as whitespace, as they do in C: a directive can follow one on its line
+		if( type == asTC_WHITESPACE || type == asTC_COMMENT )
+		{
+			if( breaks > 0 )
+				atLineStart = true;
+		}
+		else
+			atLineStart = false;
+		pos += len;
+	}
+
+	for( size_t n = 0; n < conditions.size(); n++ )
+	{
+		char buffer[64];
+		snprintf(buffer, sizeof(buffer), "#if on line %d has no #endif", conditions[n].line);
+		PreprocessorMessage(sectionname, conditions[n].line, asMSGTYPE_ERROR, buffer);
+		errors++;
+	}
+
+	modifiedScript = out;
+	return errors > 0 ? -1 : 0;
+}
+
+int CScriptBuilder::PreprocessDirective(const string &directive, const char *sectionname, int line, vector<SCondition> &conditions)
+{
+	size_t pos = 0;
+	string name = ReadIdentifier(directive, pos);
+	string rest = directive.substr(pos);
+	bool active = conditions.empty() || conditions.back().active;
+
+	// Conditionals are followed even in excluded code, to find where the exclusion ends
+	if( name == "if" || name == "ifdef" || name == "ifndef" )
+	{
+		SCondition condition;
+		condition.line = line;
+		condition.parentActive = active;
+		condition.seenElse = false;
+		bool result = false;
+		int r = 0;
+		if( active )
+		{
+			if( name == "if" )
+			{
+				if( !EvaluateCondition(StripComments(engine, rest), sectionname, line, result) )
+					r = -1;
+			}
+			else
+			{
+				size_t wordPos = 0;
+				string word = ReadIdentifier(rest, wordPos);
+				if( word.empty() || !Trim(StripComments(engine, rest.substr(wordPos))).empty() )
+				{
+					PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#" + name + " takes one word");
+					r = -1;
+				}
+				result = IsWordDefined(word.c_str()) == (name == "ifdef");
+			}
+		}
+		condition.active = active && result;
+		condition.taken = condition.active;
+		conditions.push_back(condition);
+		return r;
+	}
+	if( name == "elif" || name == "elifdef" || name == "elifndef" )
+	{
+		if( conditions.empty() )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#" + name + " without #if");
+			return -1;
+		}
+		SCondition &condition = conditions.back();
+		if( condition.seenElse )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#" + name + " after #else");
+			return -1;
+		}
+		condition.active = false;
+		if( condition.parentActive && !condition.taken )
+		{
+			bool result = false;
+			if( name == "elif" )
+			{
+				if( !EvaluateCondition(StripComments(engine, rest), sectionname, line, result) )
+					return -1;
+			}
+			else
+			{
+				size_t wordPos = 0;
+				string word = ReadIdentifier(rest, wordPos);
+				if( word.empty() )
+				{
+					PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#" + name + " takes one word");
+					return -1;
+				}
+				result = IsWordDefined(word.c_str()) == (name == "elifdef");
+			}
+			condition.active = result;
+			condition.taken = result;
+		}
+		return 0;
+	}
+	if( name == "else" )
+	{
+		if( conditions.empty() )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#else without #if");
+			return -1;
+		}
+		SCondition &condition = conditions.back();
+		if( condition.seenElse )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "A second #else for the same #if");
+			return -1;
+		}
+		condition.seenElse = true;
+		condition.active = condition.parentActive && !condition.taken;
+		condition.taken = true;
+		return 0;
+	}
+	if( name == "endif" )
+	{
+		if( conditions.empty() )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#endif without #if");
+			return -1;
+		}
+		conditions.pop_back();
+		return 0;
+	}
+
+	// The other directives only take effect in compiled code
+	if( !active )
+		return 0;
+
+	if( name == "define" )
+	{
+		size_t wordPos = 0;
+		string word = ReadIdentifier(rest, wordPos);
+		if( word.empty() )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#define needs a word to define");
+			return -1;
+		}
+		if( word == "defined" || word == "__LINE__" || word == "__FILE__" )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "'" + word + "' can't be defined");
+			return -1;
+		}
+		SMacro macro;
+		// A parenthesis straight after the word starts the parameters; with a space before it, it's the value
+		if( wordPos < rest.size() && rest[wordPos] == '(' )
+		{
+			macro.functionLike = true;
+			size_t close = rest.find(')', wordPos);
+			if( close == string::npos )
+			{
+				PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#define " + word + " has no ')' after its parameters");
+				return -1;
+			}
+			string params = rest.substr(wordPos + 1, close - wordPos - 1);
+			if( !Trim(params).empty() )
+			{
+				size_t start = 0;
+				while( true )
+				{
+					size_t comma = params.find(',', start);
+					string param = Trim(params.substr(start, comma == string::npos ? string::npos : comma - start));
+					size_t check = 0;
+					if( param.empty() || ReadIdentifier(param, check) != param )
+					{
+						PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#define " + word + " has an invalid parameter '" + param + "'");
+						return -1;
+					}
+					for( size_t n = 0; n < macro.params.size(); n++ )
+						if( macro.params[n] == param )
+						{
+							PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#define " + word + " has two parameters named '" + param + "'");
+							return -1;
+						}
+					macro.params.push_back(param);
+					if( comma == string::npos )
+						break;
+					start = comma + 1;
+				}
+			}
+			wordPos = close + 1;
+		}
+		macro.value = Trim(StripComments(engine, rest.substr(wordPos)));
+
+		map<string, SMacro>::iterator existing = definedWords.find(word);
+		if( existing != definedWords.end() && (existing->second.value != macro.value || existing->second.functionLike != macro.functionLike || existing->second.params != macro.params) )
+			PreprocessorMessage(sectionname, line, asMSGTYPE_WARNING, "Redefinition of " + word);
+		definedWords[word] = macro;
+		return 0;
+	}
+	if( name == "undef" )
+	{
+		size_t wordPos = 0;
+		string word = ReadIdentifier(rest, wordPos);
+		if( word.empty() )
+		{
+			PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "Invalid value for #undef");
+			return -1;
+		}
+		if( definedWords.erase(word) == 0 )
+			PreprocessorMessage(sectionname, line, asMSGTYPE_WARNING, "Unable to undefine " + word + " it is not defined");
+		return 0;
+	}
+	if( name == "error" || name == "warning" )
+	{
+		string message = Trim(rest);
+		PreprocessorMessage(sectionname, line, name == "error" ? asMSGTYPE_ERROR : asMSGTYPE_WARNING, message.empty() ? "#" + name : message);
+		return name == "error" ? -1 : 0;
+	}
+	if( name.empty() && Trim(StripComments(engine, rest)).empty() )
+	{
+		// A '#' on its own does nothing
+		return 0;
+	}
+	PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "Unknown preprocessor directive '#" + (name.empty() ? Trim(rest) : name) + "'");
+	return -1;
+}
+
+string CScriptBuilder::ExpandMacros(const string &code, const char *sectionname, int line, set<string> &expanding, int &errors)
+{
+	string result;
+	result.reserve(code.size());
+	size_t pos = 0;
+	while( pos < code.size() )
+	{
+		asUINT len = 0;
+		asETokenClass type = engine->ParseToken(&code[pos], code.size() - pos, &len);
+		if( len == 0 )
+			len = 1;
+
+		if( type == asTC_IDENTIFIER )
+		{
+			string word = code.substr(pos, len);
+			map<string, SMacro>::const_iterator macro = definedWords.find(word);
+			if( word == "__LINE__" )
+			{
+				result += ToString(line);
+				pos += len;
+				continue;
+			}
+			if( word == "__FILE__" )
+			{
+				result += Quote(sectionname);
+				pos += len;
+				continue;
+			}
+			// Words defined without a value are only for conditions, and are left as they are in code
+			if( macro != definedWords.end() && expanding.find(word) == expanding.end() && (macro->second.functionLike || !macro->second.value.empty()) )
+			{
+				if( !macro->second.functionLike )
+				{
+					expanding.insert(word);
+					result += ExpandMacros(macro->second.value, sectionname, line, expanding, errors);
+					expanding.erase(word);
+					pos += len;
+					continue;
+				}
+
+				// A macro with parameters is only used when it's called
+				size_t open = pos + len;
+				while( open < code.size() )
+				{
+					asUINT skip = 0;
+					asETokenClass skipType = engine->ParseToken(&code[open], code.size() - open, &skip);
+					if( skipType != asTC_WHITESPACE && skipType != asTC_COMMENT )
+						break;
+					open += skip;
+				}
+				if( open < code.size() && code[open] == '(' )
+				{
+					// Collect the arguments, split at the commas outside of parentheses
+					vector<string> args;
+					string arg;
+					int depth = 0;
+					size_t p = open + 1;
+					bool closed = false;
+					while( p < code.size() )
+					{
+						asUINT argLen = 0;
+						asETokenClass argType = engine->ParseToken(&code[p], code.size() - p, &argLen);
+						if( argLen == 0 )
+							argLen = 1;
+						string token = code.substr(p, argLen);
+						p += argLen;
+						if( argType == asTC_KEYWORD && (token == "(" || token == "[" || token == "{") )
+							depth++;
+						else if( argType == asTC_KEYWORD && (token == ")" || token == "]" || token == "}") )
+						{
+							if( depth == 0 && token == ")" )
+							{
+								closed = true;
+								break;
+							}
+							depth--;
+						}
+						else if( argType == asTC_KEYWORD && token == "," && depth == 0 )
+						{
+							args.push_back(Trim(arg));
+							arg.clear();
+							continue;
+						}
+						arg += token;
+					}
+					if( !closed )
+					{
+						PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "The call to " + word + " has no ')'");
+						errors++;
+						result += code.substr(pos);
+						break;
+					}
+					if( !(args.empty() && Trim(arg).empty() && macro->second.params.empty()) )
+						args.push_back(Trim(arg));
+					if( args.size() != macro->second.params.size() )
+					{
+						char buffer[128];
+						snprintf(buffer, sizeof(buffer), "%s takes %d argument(s), but is given %d", word.c_str(), (int)macro->second.params.size(), (int)args.size());
+						PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, buffer);
+						errors++;
+						result += code.substr(pos, p - pos);
+						pos = p;
+						continue;
+					}
+
+					// Put the arguments into the value: expanded where a parameter is used, as a string after #
+					string body;
+					const string &value = macro->second.value;
+					size_t v = 0;
+					while( v < value.size() )
+					{
+						asUINT valueLen = 0;
+						asETokenClass valueType = engine->ParseToken(&value[v], value.size() - v, &valueLen);
+						if( valueLen == 0 )
+							valueLen = 1;
+						string token = value.substr(v, valueLen);
+						v += valueLen;
+						if( token == "#" )
+						{
+							size_t namePos = v;
+							string param = ReadIdentifier(value, namePos);
+							size_t n = 0;
+							for( ; n < macro->second.params.size() && macro->second.params[n] != param; n++ );
+							if( !param.empty() && n < args.size() )
+							{
+								body += Quote(args[n]);
+								v = namePos;
+								continue;
+							}
+						}
+						if( valueType == asTC_IDENTIFIER )
+						{
+							size_t n = 0;
+							for( ; n < macro->second.params.size() && macro->second.params[n] != token; n++ );
+							if( n < args.size() )
+							{
+								body += ExpandMacros(args[n], sectionname, line, expanding, errors);
+								continue;
+							}
+						}
+						body += token;
+					}
+
+					expanding.insert(word);
+					result += ExpandMacros(body, sectionname, line, expanding, errors);
+					expanding.erase(word);
+
+					// The call may have taken several lines; the line breaks stay so the lines after it keep their numbers
+					int breaks = CountLineBreaks(code, pos, p);
+					result.append(breaks, '\n');
+					line += breaks;
+					pos = p;
+					continue;
+				}
+			}
+		}
+
+		result.append(code, pos, len);
+		line += CountLineBreaks(code, pos, pos + len);
+		pos += len;
+	}
+	return result;
+}
+
+bool CScriptBuilder::EvaluateCondition(const string &expression, const char *sectionname, int line, bool &outResult)
+{
+	outResult = false;
+	if( Trim(expression).empty() )
+	{
+		PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "#if needs a condition");
+		return false;
+	}
+
+	// defined(W) and defined W first, so the words they name aren't expanded
+	vector<SToken> tokens = Tokenize(engine, expression);
+	string withDefined;
+	for( size_t n = 0; n < tokens.size(); n++ )
+	{
+		if( tokens[n].text == "defined" )
+		{
+			bool parens = n + 1 < tokens.size() && tokens[n + 1].text == "(";
+			size_t word = n + (parens ? 2 : 1);
+			if( word >= tokens.size() || tokens[word].type != asTC_IDENTIFIER || (parens && (word + 1 >= tokens.size() || tokens[word + 1].text != ")")) )
+			{
+				PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, "defined needs a word, as in defined(WORD)");
+				return false;
+			}
+			withDefined += IsWordDefined(tokens[word].text.c_str()) ? " 1" : " 0";
+			n = word + (parens ? 1 : 0);
+			continue;
+		}
+		withDefined += " " + tokens[n].text;
+	}
+
+	// Then macros; a word left is 1 if it's defined without a value, as #if WORD has always meant, and 0 if it isn't
+	int errors = 0;
+	set<string> expanding;
+	string expanded = ExpandMacros(withDefined, sectionname, line, expanding, errors);
+	if( errors > 0 )
+		return false;
+	tokens = Tokenize(engine, expanded);
+	for( size_t n = 0; n < tokens.size(); n++ )
+	{
+		if( tokens[n].type == asTC_IDENTIFIER )
+		{
+			tokens[n].type = asTC_VALUE;
+			tokens[n].text = IsWordDefined(tokens[n].text.c_str()) ? "1" : "0";
+		}
+	}
+
+	asINT64 value = 0;
+	string error;
+	CConditionParser parser(tokens);
+	if( !parser.Parse(value, error) )
+	{
+		PreprocessorMessage(sectionname, line, asMSGTYPE_ERROR, error);
+		return false;
+	}
+	outResult = value != 0;
+	return true;
 }
 
 END_AS_NAMESPACE

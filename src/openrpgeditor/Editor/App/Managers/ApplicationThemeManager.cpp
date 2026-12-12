@@ -1,7 +1,7 @@
 #include "Editor/App/Managers/ApplicationThemeManager.hpp"
 
 #include "Editor/App/ApplicationTheme.hpp"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 using namespace std::string_view_literals;
 

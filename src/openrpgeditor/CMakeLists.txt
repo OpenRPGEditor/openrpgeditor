@@ -404,8 +404,6 @@ add_library(
         Editor/Widgets/ImGuiExt/Layouts.hpp
         Editor/Widgets/ImGuiExt/TextParser.cpp
         Editor/Widgets/ImGuiExt/TextParser.hpp
-        Editor/App/Log.cpp
-        Editor/App/Log.hpp
         Editor/Map/MapEditor.cpp
         Editor/Map/MapEditor.hpp
         Editor/Map/MapCursor.cpp

@@ -10,7 +10,7 @@
 
 #include "Editor/Graphics/GpuTexture.hpp"
 #include "Editor/Graphics/image_loader.h"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <SDL3_image/SDL_image.h>
 

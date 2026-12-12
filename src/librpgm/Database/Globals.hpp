@@ -1,6 +1,6 @@
 #pragma once
-#include "Database/Log.hpp"
 #include "orei18n.hpp"
+#include "Utils/Log.hpp"
 
 #include <optional>
 #include <string>

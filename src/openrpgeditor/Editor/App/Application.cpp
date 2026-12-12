@@ -4,13 +4,13 @@
 
 #include "Editor/App/ProjectInfo.hpp"
 
-#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
-#include "Editor/App/Log.hpp"
 #include "Editor/App/Resources.hpp"
-#include "Editor/Scripting/ScriptEngine.hpp"
-#include "Editor/Project/Sound.hpp"
 #include "Editor/App/Window.hpp"
+#include "Editor/Project/Sound.hpp"
+#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
+#include "Editor/Scripting/ScriptEngine.hpp"
 #include "misc/freetype/imgui_freetype.h"
+#include "Utils/Log.hpp"
 
 #include "Database/Serializable/FileQueue.hpp"
 #include "Editor/App/FirstBoot/ExperimentalWarning.hpp"
@@ -77,6 +77,8 @@ Application::Application() {
   const char* conf_path = SDL_GetPrefPath(COMPANY_NAMESPACE, APP_NAME);
   m_userConfigPath = std::string{conf_path};
   SDL_free((void*)conf_path);
+  // librpgm and the editor log to the one file, beginning with what they logged before now
+  Log::openFile(m_userConfigPath / "ore.log");
 
   Math::seed(1);
   Math::use2kRandom(true);

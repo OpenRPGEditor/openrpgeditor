@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Editor/Project/Directory.hpp"
 #include "Editor/Dialogs/IDialogController.hpp"
 #include "Editor/Graphics/CheckerboardTexture.hpp"
 #include "Editor/Graphics/Image.hpp"
 #include "Editor/Graphics/Texture.hpp"
-#include "Editor/App/Log.hpp"
+#include "Editor/Project/Directory.hpp"
+#include "Utils/Log.hpp"
 
 #include "Database/Globals.hpp"
 #include <set>

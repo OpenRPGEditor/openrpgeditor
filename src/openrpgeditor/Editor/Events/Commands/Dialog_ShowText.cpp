@@ -1,14 +1,14 @@
 #include "Editor/Events/Commands/Dialog_ShowText.hpp"
 #include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
-#include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Events/MessagePreview.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "Utils/Log.hpp"
 
 #include <iostream>
 #include <tuple>

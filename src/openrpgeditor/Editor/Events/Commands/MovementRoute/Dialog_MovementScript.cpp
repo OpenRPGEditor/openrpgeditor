@@ -2,9 +2,9 @@
 #include "Editor/App/Application.hpp"
 
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/App/Log.hpp"
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "Utils/Log.hpp"
 #include <tuple>
 
 std::tuple<bool, bool> Dialog_MovementScript::draw() {

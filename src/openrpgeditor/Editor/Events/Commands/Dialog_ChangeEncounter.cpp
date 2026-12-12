@@ -2,9 +2,9 @@
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "Utils/Log.hpp"
 
 #include <tuple>
 

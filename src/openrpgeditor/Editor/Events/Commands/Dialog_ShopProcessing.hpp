@@ -2,7 +2,7 @@
 #include "Database/EventCommands/ShopProcessing.hpp"
 #include "Editor/Events/Commands/Dialog_ShopProcessing_Goods.hpp"
 #include "Editor/Events/Commands/IEventDialogController.hpp"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 struct Dialog_ShopProcessing : IEventDialogController {
   Dialog_ShopProcessing() = delete;

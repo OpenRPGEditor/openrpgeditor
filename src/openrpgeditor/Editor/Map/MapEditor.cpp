@@ -406,182 +406,21 @@ void MapEditor::handleKeyboardShortcuts() {
   }
 }
 
-void MapEditor::updateAllAutotiles() {
-  const auto rect = mapRect();
-  updateAutotilesInRect(rect, 0);
-  updateAutotilesInRect(rect, 1);
-}
-
-void MapEditor::updateAutotilesInRect(const Rect& rect, const int layer) {
-  for (int y = 0; y < rect.height(); ++y) {
-    for (int x = 0; x < rect.width(); ++x) {
-      int flags = 0x10 | 0x08 | 0x01;
-      if (x != rect.width()) {
-        flags = (x == 0 ? 0x40 | 0x04 | 0x02 : 0xFF);
-      }
-
-      if (y == rect.height()) {
-        flags &= 0x20 | 0x02 | 0x01;
-      } else if (y == 0) {
-        flags &= 0x80 | 0x08 | 0x04;
-      }
-
-      Point p{rect.left() + x, rect.top() + y};
-      if (!isMapPointValid(p)) {
-        break;
-      }
-      updateAutotile(p, layer, flags);
-    }
-  }
-}
-
-void MapEditor::updateAutotile(const Point& point, const int layer, const int flags) {
-  if (isRegionMode() || !isMapPointValid(point)) {
-    return;
-  }
-
-  auto tileId = readMapData(point, layer);
-  if (TileHelper::isFloorTypeAutotile(tileId)) {
-    tileId = updateFloorTypeAutotile(point, layer, flags);
-  } else if (TileHelper::isWallTypeAutotile(tileId)) {
-    tileId = updateWallTypeAutotile(point, layer, flags);
-  } else if (TileHelper::isWaterfallTile(tileId)) {
-    tileId = updateWaterfallTypeAutotile(point, layer, flags);
-  }
-
-  writeMapData(point, layer, tileId);
-
-  if (layer == 0 && (flags & (0x10 | 0x08 | 0x01))) {
-    updateShadowData(point);
-  }
+AutotileUpdater MapEditor::autotiles() {
+  return AutotileUpdater(*map(), [this](const int x, const int y) { m_tilemapView.setTileDirty(x, y); });
 }
 
 void MapEditor::updateAutotilesAroundPoint(const Point& point, const int layer) {
-  updateAutotile(point, layer, 0xFF);
-  updateAutotile(Point{point.x(), point.y() - 1}, layer, 0x80 | 0x08 | 0x04);
-  updateAutotile(Point{point.x() - 1, point.y()}, layer, 0x40 | 0x04 | 0x02);
-  updateAutotile(Point{point.x(), point.y() + 1}, layer, 0x20 | 0x02 | 0x01);
-  updateAutotile(Point{point.x() + 1, point.y()}, layer, 0x10 | 0x08 | 0x01);
-  updateAutotile(Point{point.x() + 1, point.y() - 1}, layer, 0x08);
-  updateAutotile(Point{point.x() - 1, point.y() - 1}, layer, 0x04);
-  updateAutotile(Point{point.x() - 1, point.y() + 1}, layer, 0x02);
-  updateAutotile(Point{point.x() + 1, point.y() + 1}, layer, 0x01);
+  if (map() && !isRegionMode()) {
+    autotiles().updateAround(point.x(), point.y(), layer);
+  }
 }
 
-void MapEditor::updateShadowData(const Point& point) {
-  const int tileId = (isGroundTile(point, 0) && isShadowingTile(Point{point.x() - 1, point.y()}, 0) && isShadowingTile(Point{point.x() - 1, point.y() - 1}, 0)) ? 5 : 0;
-  writeMapData(point, 4, tileId);
+void MapEditor::updateAllAutotiles() {
+  if (map() && !isRegionMode()) {
+    autotiles().updateAll();
+  }
 }
-
-int MapEditor::updateFloorTypeAutotile(const Point& point, const int layer, const int flags) const {
-  const auto tileId = readMapData(point, layer);
-  const auto kind = TileHelper::getAutoTileKind(tileId);
-  const auto shape = TileHelper::getAutoTileShape(tileId);
-  const auto dir = TileHelper::floorShapeToDir(shape);
-  const auto leftTop = makeDirectionBit(Point{point.x() - 1, point.y() - 1}, tileId, layer, flags & 0x01, false);
-  const auto rightTop = makeDirectionBit(Point{point.x() + 1, point.y() - 1}, tileId, layer, flags & 0x02, false);
-  const auto rightBottom = makeDirectionBit(Point{point.x() + 1, point.y() + 1}, tileId, layer, flags & 0x04, false);
-  const auto leftBottom = makeDirectionBit(Point{point.x() - 1, point.y() + 1}, tileId, layer, flags & 0x08, false);
-  const auto leftMiddle = makeDirectionBit(Point{point.x() - 1, point.y()}, tileId, layer, flags & 0x10, false);
-  const auto topMiddle = makeDirectionBit(Point{point.x(), point.y() - 1}, tileId, layer, flags & 0x20, false);
-  const auto rightMiddle = makeDirectionBit(Point{point.x() + 1, point.y()}, tileId, layer, flags & 0x40, false);
-  const auto bottomMiddle = makeDirectionBit(Point{point.x(), point.y() + 1}, tileId, layer, flags & 0x80, false);
-  const auto newShape = TileHelper::floorDirToShape(rightBottom | rightTop | leftTop | leftBottom | leftMiddle | topMiddle | rightMiddle | bottomMiddle | (dir & ~flags));
-
-  return TileHelper::makeAutoTileId(kind, newShape);
-}
-
-int MapEditor::updateWallTypeAutotile(const Point& point, const int layer, const int flags) const {
-  const int tileId = readMapData(point, layer);
-  const int autotileKind = TileHelper::getAutoTileKind(tileId);
-  const int autotileShape = TileHelper::getAutoTileShape(tileId);
-  const int direction = TileHelper::wallShapeToDir(autotileShape);
-
-  const int yCoord = point.y();
-  const int xCoord = point.x();
-
-  int tmpYStart = yCoord;
-  while (isSameKindTile(Point{xCoord, tmpYStart--}, layer, tileId))
-    ;
-
-  int tmpYEnd = yCoord;
-  while (isSameKindTile(Point{xCoord, tmpYEnd++}, layer, tileId))
-    ;
-
-  bool hasSameKindLeft = false;
-  bool hasSameKindRight = false;
-
-  if (isSameKindTile(Point{xCoord - 1, yCoord}, layer, tileId)) {
-    hasSameKindLeft = !isSameKindTile(Point{xCoord - 1, tmpYStart}, layer, tileId) || !isSameKindTile(Point{xCoord - 1, tmpYEnd}, layer, tileId);
-  }
-
-  if (isSameKindTile(Point{xCoord + 1, yCoord}, layer, tileId)) {
-    hasSameKindRight = !isSameKindTile(Point{xCoord + 1, tmpYStart}, layer, tileId) || !isSameKindTile(Point{xCoord + 1, tmpYEnd}, layer, tileId);
-  }
-
-  if (TileHelper::isWallSideTile(tileId)) {
-    if (!hasSameKindLeft) {
-      hasSameKindLeft = !isWallOrRoofTile(Point{xCoord - 1, yCoord}, layer) || !isWallOrRoofTile(Point{xCoord - 1, tmpYStart}, layer) || !isWallOrRoofTile(Point{xCoord - 1, tmpYEnd}, layer);
-    }
-
-    if (!hasSameKindRight) {
-      hasSameKindRight = !isWallOrRoofTile(Point{xCoord + 1, yCoord}, layer) || !isWallOrRoofTile(Point{xCoord + 1, tmpYStart}, layer) || !isWallOrRoofTile(Point{xCoord + 1, tmpYEnd}, layer);
-    }
-  }
-
-  int updatedDirection = (direction & ~flags) & ~0x10;
-  if (!hasSameKindLeft) {
-    updatedDirection = (direction & ~flags) | 0x10;
-  }
-  updatedDirection &= ~0x40;
-  if (!hasSameKindRight) {
-    updatedDirection |= 0x40;
-  }
-
-  const int northDirectionBit = makeDirectionBit(Point{xCoord, yCoord - 1}, tileId, layer, flags & 0x20, true);
-  const int southDirectionBit = makeDirectionBit(Point{xCoord, yCoord + 1}, tileId, layer, flags & 0x80, true);
-
-  const int shape = TileHelper::wallDirToShape(southDirectionBit | northDirectionBit | updatedDirection);
-  return TileHelper::makeAutoTileId(autotileKind, shape);
-}
-
-int MapEditor::updateWaterfallTypeAutotile(const Point& point, const int layer, const int flags) const {
-  const auto tileId = readMapData(point, layer);
-  const auto kind = TileHelper::getAutoTileKind(tileId);
-  const auto shape = TileHelper::getAutoTileShape(tileId);
-  const auto dir = TileHelper::waterfallShapeToDir(shape);
-  const auto x = point.x();
-  const auto y = point.y();
-  const auto left = makeDirectionBit(Point{x - 1, y}, tileId, layer, flags & 0x10, false);
-  const auto right = makeDirectionBit(Point{x + 1, y}, tileId, layer, flags & 0x40, false);
-  return TileHelper::makeAutoTileId(kind, TileHelper::waterfallDirToShape(left | right | (dir & ~flags)));
-}
-
-int MapEditor::makeDirectionBit(const Point& nextPos, const int tileId, const int layer, const int flags, const bool skipBorder) const {
-  int ret = 0;
-  if (flags) {
-    const auto nextTileId = readMapData(nextPos, layer);
-    if (nextTileId < 0) {
-      return 0;
-    }
-    ret = flags;
-    if (!skipBorder) {
-      ret = 0;
-      if (TileHelper::shouldCreateBorder(tileId, nextTileId)) {
-        ret = flags;
-      }
-    }
-  }
-  return ret;
-}
-
-bool MapEditor::isWallOrRoofTile(const Point& p, const int layer) const { return TileHelper::isWallOrRoofTile(readMapData(p, layer)); }
-
-bool MapEditor::isGroundTile(const Point& p, const int layer) const { return TileHelper::isGroundTile(readMapData(p, layer)); }
-
-bool MapEditor::isShadowingTile(const Point& p, const int layer) const { return TileHelper::isShadowingTile(readMapData(p, layer)); }
-
-bool MapEditor::isSameKindTile(const Point& p, const int layer, const int tileId) const { return TileHelper::isSameKindTile(readMapData(p, layer), tileId); }
 
 void MapEditor::draw() {
   if (!m_checkeredBack) {

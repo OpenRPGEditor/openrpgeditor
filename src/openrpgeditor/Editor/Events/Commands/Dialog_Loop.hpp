@@ -2,26 +2,17 @@
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Database/EventCommands/Loop.hpp"
 #include "Database/EventCommands/RepeatAbove.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
+#include "Editor/Events/Commands/NoDialogCommand.hpp"
 
-struct Dialog_Loop : IEventDialogController {
-  Dialog_Loop() = delete;
-  explicit Dialog_Loop(const std::string& name, const std::shared_ptr<LoopCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new LoopCommand());
-    }
-    m_open = false;
-  }
-  std::tuple<bool, bool> draw() override;
-
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; }
+/**
+ * Loop has nothing to set, but adds the loop's body and its Repeat Above with it.
+ */
+struct Dialog_Loop : NoDialogCommand<LoopCommand> {
+  using NoDialogCommand::NoDialogCommand;
 
   std::vector<std::shared_ptr<IEventCommand>> getBatchCommands() override {
     std::vector<std::shared_ptr<IEventCommand>> eventCommands;
-    std::shared_ptr<IEventCommand> sharedCommand = getCommand();
-    eventCommands.push_back(sharedCommand);
+    eventCommands.push_back(getCommand());
     eventCommands.back()->setIndent(getParentIndent().value());
     eventCommands.push_back(std::make_shared<EventDummy>());
     eventCommands.back()->setIndent(getParentIndent().value() + 1);
@@ -29,8 +20,4 @@ struct Dialog_Loop : IEventDialogController {
     eventCommands.back()->setIndent(getParentIndent().value());
     return eventCommands;
   }
-
-private:
-  bool m_confirmed{true};
-  std::shared_ptr<LoopCommand> m_command;
 };

@@ -1,31 +1,24 @@
 #pragma once
 #include "Database/EventCommands/Comment.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
-#include "imgui.h"
+#include "Editor/Events/Commands/EventCommandDialog.hpp"
 
-struct Dialog_Comment : IEventDialogController {
-  Dialog_Comment() = delete;
-  explicit Dialog_Comment(const std::string& name, const std::shared_ptr<CommentCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new CommentCommand());
-    }
+struct Dialog_Comment : EventCommandDialog<CommentCommand> {
+  explicit Dialog_Comment(const std::string& name, const std::shared_ptr<CommentCommand>& command = nullptr)
+  : EventCommandDialog(name, command, "Comment", 40, 8) {
     m_comment = m_command->text;
     for (const auto& next : m_command->nextComments) {
-      if (!next) {
-        continue;
+      if (next) {
+        m_comment += (m_comment.empty() ? "" : "\n") + next->text;
       }
-      m_comment += (m_comment.empty() ? "" : "\n") + next->text;
     }
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
+  // A comment's first line and the five after it
+  static constexpr int MaxLines = 6;
   std::string m_comment;
-  bool m_confirmed{false};
-  std::shared_ptr<CommentCommand> m_command;
-  std::tuple<bool, bool> result;
 };

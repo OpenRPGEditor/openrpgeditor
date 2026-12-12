@@ -41,13 +41,13 @@
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeOpacity.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeSpeed.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementJump.hpp"
+#include "Editor/Events/Commands/MovementRoute/Dialog_MovementPlaySE.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementScript.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchOFF.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchON.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementWait.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui.h"
-#include "Editor/Events/Commands/MovementRoute/Dialogue_MovementPlaySE.hpp"
 
 #include <clip.h>
 #include <tuple>

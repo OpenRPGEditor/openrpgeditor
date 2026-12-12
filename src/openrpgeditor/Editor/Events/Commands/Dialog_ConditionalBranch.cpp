@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_ConditionalBranch.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
@@ -97,16 +98,7 @@ void Dialog_ConditionalBranch::drawDataTab() {
           }
           ImGui::TextUnformatted(trNOOP("is"));
           ImGui::PushItemWidth(-1);
-          if (ImGui::BeginCombo("##conditional_switch_sub_selection", DecodeEnumName(static_cast<ValueControl>(m_switchValue)).c_str())) {
-            for (auto& val : magic_enum::enum_values<ValueControl>()) {
-              if (const bool isSelected = m_switchValue == static_cast<int>(val); ImGui::Selectable(DecodeEnumName(val).c_str(), isSelected)) {
-                m_switchValue = static_cast<int>(val);
-                if (isSelected)
-                  ImGui::SetItemDefaultFocus();
-              }
-            }
-            ImGui::EndCombo();
-          }
+          ImGui::EnumCombo<ValueControl>("##conditional_switch_sub_selection", m_switchValue);
           ImGui::EndDisabled();
         }
         {
@@ -124,17 +116,7 @@ void Dialog_ConditionalBranch::drawDataTab() {
               }
 
               ImGui::PushItemWidth(-1);
-              if (ImGui::BeginCombo("##conditional_variable_sub_selection", DecodeEnumName(magic_enum::enum_value<VariableComparisonType>(m_variableValue)).c_str())) {
-                for (auto& val : magic_enum::enum_values<VariableComparisonType>()) {
-                  if (const bool isSelected = m_variableValue == static_cast<int>(val); ImGui::Selectable(DecodeEnumName(magic_enum::enum_name(val)).c_str(), isSelected)) {
-                    m_variableValue = static_cast<int>(val);
-                    if (isSelected) {
-                      ImGui::SetItemDefaultFocus();
-                    }
-                  }
-                }
-                ImGui::EndCombo();
-              }
+              ImGui::EnumCombo<VariableComparisonType>("##conditional_variable_sub_selection", m_variableValue);
             }
             {
               ImGui::HBoxLayout variableValueLayout("##conditional_branch_data_tab_right_variable_value", {-1, 0}, 0);
@@ -181,16 +163,7 @@ void Dialog_ConditionalBranch::drawDataTab() {
           const auto label = trNOOP("is");
           ImGui::TextUnformatted(label);
           ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * .5f - (ImGui::CalcTextSize(label).x - ImGui::GetStyle().FramePadding.x));
-          if (ImGui::BeginCombo("##conditional_branch_data_tab_self_switch_sub_selection", DecodeEnumName(magic_enum::enum_value<ValueControl>(m_selfSwValue)).c_str())) {
-            for (auto& dir : magic_enum::enum_values<ValueControl>()) {
-              if (const bool isSelected = m_selfSwValue == static_cast<int>(dir); ImGui::Selectable(DecodeEnumName(dir).c_str(), isSelected)) {
-                m_selfSwValue = static_cast<int>(dir);
-                if (isSelected)
-                  ImGui::SetItemDefaultFocus();
-              }
-            }
-            ImGui::EndCombo();
-          }
+          ImGui::EnumCombo<ValueControl>("##conditional_branch_data_tab_self_switch_sub_selection", m_selfSwValue);
           ImGui::EndDisabled();
         }
         ImGui::BeginChild("##conditional_branch_data_tab_right_timer", {-1, 0},
@@ -199,17 +172,7 @@ void Dialog_ConditionalBranch::drawDataTab() {
           ImGui::BeginDisabled(m_conditionType != 3);
           {
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .33f);
-            if (ImGui::BeginCombo("##conditional_branch_timer_comparison", DecodeEnumName(magic_enum::enum_value<TimerComparisonType>(m_timerOperation)).c_str())) {
-              for (auto& dir : magic_enum::enum_values<TimerComparisonType>()) {
-                bool isSelected = m_selfSwValue == static_cast<int>(dir);
-                if (ImGui::Selectable(DecodeEnumName(dir).c_str(), isSelected)) {
-                  m_timerOperation = static_cast<int>(dir);
-                }
-                if (isSelected)
-                  ImGui::SetItemDefaultFocus();
-              }
-              ImGui::EndCombo();
-            }
+            ImGui::EnumCombo<TimerComparisonType>("##conditional_branch_timer_comparison", m_timerOperation);
             ImGui::SameLine();
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .5f);
             // TL-NOTE: Minutes
@@ -399,20 +362,7 @@ void Dialog_ConditionalBranch::drawEntityTab() {
             }
             ImGui::TextUnformatted(label);
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - (ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x));
-            if (ImGui::BeginCombo("##conditional_branch_entity_tab_main_right_direction_selection", m_conditionType != 6 ? "" : DecodeEnumName(static_cast<Direction>(m_characterDirection)).c_str())) {
-              for (auto& dir : magic_enum::enum_values<Direction>()) {
-                if (dir == Direction::Retain) {
-                  continue;
-                }
-
-                if (bool is_selected = m_characterDirection == static_cast<int>(dir); ImGui::Selectable(DecodeEnumName(dir).c_str(), is_selected)) {
-                  m_characterDirection = static_cast<int>(dir);
-                  if (is_selected)
-                    ImGui::SetItemDefaultFocus();
-                }
-              }
-              ImGui::EndCombo();
-            }
+            ImGui::EnumCombo<Direction>("##conditional_branch_entity_tab_main_right_direction_selection", m_characterDirection, m_conditionType != 6 ? "" : nullptr, {Direction::Retain});
           }
           ImGui::EndDisabled();
         }
@@ -422,19 +372,7 @@ void Dialog_ConditionalBranch::drawEntityTab() {
           {
             const auto label = trNOOP("is driven");
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .5f);
-            if (ImGui::BeginCombo("##conditional_branch_entity_tab_main_right_vehicle_location_selection",
-                                  m_conditionType != 13 ? "" : DecodeEnumName(static_cast<VehicleType>(m_vehicleSelection)).c_str())) {
-              for (auto& vehicle : magic_enum::enum_values<VehicleType>()) {
-                const bool isSelected = m_vehicleSelection == static_cast<int>(vehicle);
-                if (ImGui::Selectable(DecodeEnumName(vehicle).c_str(), isSelected)) {
-                  m_vehicleSelection = static_cast<int>(vehicle);
-                }
-                if (isSelected) {
-                  ImGui::SetItemDefaultFocus();
-                }
-              }
-              ImGui::EndCombo();
-            }
+            ImGui::EnumCombo<VehicleType>("##conditional_branch_entity_tab_main_right_vehicle_location_selection", m_vehicleSelection, m_conditionType != 13 ? "" : nullptr);
             ImGui::TextUnformatted(label);
           }
           ImGui::EndDisabled();
@@ -472,18 +410,7 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             ImGui::BeginDisabled(m_conditionType != 7);
             {
               ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .33f);
-              if (ImGui::BeginCombo("##conditional_gold_operation", m_conditionType != 7 ? "" : DecodeEnumName(static_cast<GoldComparisonType>(m_goldOperation)).c_str())) {
-                for (auto& operation : magic_enum::enum_values<GoldComparisonType>()) {
-                  bool isSelected = m_goldOperation == static_cast<int>(operation);
-                  if (ImGui::Selectable(DecodeEnumName(magic_enum::enum_name(operation)).c_str(), isSelected)) {
-                    m_goldOperation = static_cast<int>(operation);
-                  }
-                  if (isSelected) {
-                    ImGui::SetItemDefaultFocus();
-                  }
-                }
-                ImGui::EndCombo();
-              }
+              ImGui::EnumCombo<GoldComparisonType>("##conditional_gold_operation", m_goldOperation, m_conditionType != 7 ? "" : nullptr);
               ImGui::BeginChild("##conditional_gold_value", {-1, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_NavFlattened,
                                 ImGuiWindowFlags_NoBackground);
               {
@@ -540,18 +467,7 @@ void Dialog_ConditionalBranch::drawMiscTab() {
             ImGui::BeginDisabled(m_conditionType != 11);
             {
               ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .33f);
-              if (ImGui::BeginCombo("##conditional_branch_misc_tab_main_left_button_selection",
-                                    m_conditionType != 11 ? "" : DecodeEnumName(magic_enum::enum_value<Button>(m_buttonSelection)).c_str())) {
-                for (auto& button : magic_enum::enum_values<Button>()) {
-                  const bool isSelected = m_buttonSelection == static_cast<int>(button);
-                  if (ImGui::Selectable(DecodeEnumName(button).c_str(), isSelected)) {
-                    m_buttonSelection = static_cast<int>(button);
-                  }
-                  if (isSelected)
-                    ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-              }
+              ImGui::EnumCombo<Button>("##conditional_branch_misc_tab_main_left_button_selection", m_buttonSelection, m_conditionType != 11 ? "" : nullptr);
               ImGui::TextUnformatted(trNOOP("is pressed down"));
             }
             ImGui::EndDisabled();

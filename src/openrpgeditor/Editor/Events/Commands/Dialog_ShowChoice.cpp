@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_ShowChoice.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
@@ -30,34 +31,14 @@ void Dialog_ShowChoice::drawContents() {
     GroupBox windowBackgroundGroup(trNOOP("Background"), "##show_choice_window_background", {ImGui::GetContentRegionAvail().x * .25f, 0.f});
     if (windowBackgroundGroup.begin()) {
       ImGui::SetNextItemWidth(-1);
-      if (ImGui::BeginCombo("##show_choice_window_position_combo", DecodeEnumName(magic_enum::enum_value<TextBackground>(m_background)).c_str())) {
-        for (auto& background : magic_enum::enum_values<TextBackground>()) {
-          bool selected = m_background == static_cast<int>(background);
-          if (ImGui::Selectable(DecodeEnumName(background).c_str(), selected)) {
-            m_background = static_cast<int>(background);
-          }
-          if (selected)
-            ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EnumCombo<TextBackground>("##show_choice_background_combo", m_background);
     }
     windowBackgroundGroup.end();
     configurationLayout.addStretch(0.333f);
     GroupBox windowPositionGroup(trNOOP("Window Position"), "##show_choice_window_position", {ImGui::GetContentRegionAvail().x * .333f, 0.f});
     if (windowPositionGroup.begin()) {
       ImGui::SetNextItemWidth(-1);
-      if (ImGui::BeginCombo("##show_choice_window_position_combo", DecodeEnumName(magic_enum::enum_value<ChoiceWindowPosition>(m_position)).c_str())) {
-        for (auto& position : magic_enum::enum_values<ChoiceWindowPosition>()) {
-          bool selected = m_position == static_cast<int>(position);
-          if (ImGui::Selectable(DecodeEnumName(position).c_str(), selected)) {
-            m_position = static_cast<int>(position);
-          }
-          if (selected)
-            ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EnumCombo<ChoiceWindowPosition>("##show_choice_window_position_combo", m_position);
     }
     windowPositionGroup.end();
     configurationLayout.addStretch(0.333f);

@@ -1,23 +1,17 @@
 #pragma once
-
 #include "Database/EventCommands/MovementRoute/Speed.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
+#include "Editor/Events/Commands/EventCommandDialog.hpp"
 
-struct Dialog_MovementChangeSpeed final : IEventDialogController {
-  Dialog_MovementChangeSpeed() = delete;
-  explicit Dialog_MovementChangeSpeed(const std::string& name, const std::shared_ptr<MovementSpeedCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (m_command == nullptr) {
-      m_command.reset(new MovementSpeedCommand());
-    }
+struct Dialog_MovementChangeSpeed : EventCommandDialog<MovementSpeedCommand> {
+  explicit Dialog_MovementChangeSpeed(const std::string& name, const std::shared_ptr<MovementSpeedCommand>& command = nullptr)
+  : EventCommandDialog(name, command, "MovementChangeSpeed", 20, 4) {
     m_speed = m_command->speed;
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawContents() override;
+  void save() override;
 
 private:
   int m_speed;
-  std::shared_ptr<MovementSpeedCommand> m_command;
 };

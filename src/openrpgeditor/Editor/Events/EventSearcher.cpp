@@ -3,8 +3,9 @@
 #include "Database/EventCommands/Script.hpp"
 #include "Editor/App/MainWindow.hpp"
 #include "Editor/App/Managers/SettingsManager.hpp"
-#include "imgui.h"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
+#include "imgui.h"
 
 void EventSearcher::draw() {
   if (!m_isOpen) {
@@ -91,14 +92,8 @@ void EventSearcher::draw() {
     ImGui::Text("Search By:");
     ImGui::BeginGroup();
     {
-      if (ImGui::BeginCombo("##orpg_search_combobox", DecodeEnumName(static_cast<SearchType>(m_pickedSearchType)).c_str())) {
-        for (auto v : magic_enum::enum_values<SearchType>()) {
-          if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<SearchType>(m_pickedSearchType) == v)) {
-            m_pickedSearchType = static_cast<int>(v);
-            m_valueSelected = false;
-          }
-        }
-        ImGui::EndCombo();
+      if (ImGui::EnumCombo<SearchType>("##orpg_search_combobox", m_pickedSearchType)) {
+        m_valueSelected = false;
       }
       pickedType = static_cast<SearchType>(m_pickedSearchType);
       if (pickedType == SearchType::Variable) { // Variable

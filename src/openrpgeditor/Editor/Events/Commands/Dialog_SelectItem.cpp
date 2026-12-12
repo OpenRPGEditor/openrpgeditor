@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_SelectItem.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -18,18 +19,7 @@ void Dialog_SelectItem::drawContents() {
   GroupBox itemTypeGroupBox(trNOOP("Item Type"), "##input_number_item_type_group_box", {-1, 0});
   if (itemTypeGroupBox.begin()) {
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##input_number_item_type_selection", DecodeEnumName(magic_enum::enum_cast<ItemType>(m_type).value_or(ItemType::Key_Item)).c_str())) {
-      for (const auto& itemType : magic_enum::enum_values<ItemType>()) {
-        bool selected = m_type == static_cast<int>(itemType);
-        if (ImGui::Selectable(DecodeEnumName(itemType).c_str(), selected)) {
-          m_type = static_cast<int>(itemType);
-        }
-        if (selected) {
-          ImGui::SetItemDefaultFocus();
-        }
-      }
-      ImGui::EndCombo();
-    }
+    ImGui::EnumCombo<ItemType>("##input_number_item_type_selection", m_type);
   }
   itemTypeGroupBox.end();
 }

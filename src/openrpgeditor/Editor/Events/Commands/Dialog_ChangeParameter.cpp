@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_ChangeParameter.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -15,17 +16,7 @@ void Dialog_ChangeParameter::drawContents() {
   GroupBox parameterGroupBox(trNOOP("Parameter"), "##change_parameter_parameter_group", {-1, 0});
   if (parameterGroupBox.begin()) {
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##parameter_selection", DecodeEnumName(magic_enum::enum_value<ParameterSource>(m_parameterSource)).c_str())) {
-      for (auto& parameter : magic_enum::enum_values<ParameterSource>()) {
-        bool isSelected = m_parameterSource == static_cast<int>(parameter);
-        if (ImGui::Selectable(DecodeEnumName(parameter).c_str(), isSelected)) {
-          m_parameterSource = static_cast<int>(parameter);
-        }
-        if (isSelected)
-          ImGui::SetItemDefaultFocus();
-      }
-      ImGui::EndCombo();
-    }
+    ImGui::EnumCombo<ParameterSource>("##parameter_selection", m_parameterSource);
   }
   parameterGroupBox.end();
 

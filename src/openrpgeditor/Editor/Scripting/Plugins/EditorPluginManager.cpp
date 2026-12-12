@@ -73,6 +73,7 @@ bool EditorPluginManager::initialize() {
     return true;
   }
   m_host = std::make_unique<PluginHost>(ScriptEngine::instance().engine(), m_log);
+  m_extensions = std::make_unique<PluginExtensions>(*m_host);
   m_debugger = std::make_unique<ScriptDebugger>(*m_host, m_log);
   m_host->setDebugHooks(m_debugger.get());
   // A paused script is shown in frames of its own, as it's paused in the middle of the editor's frame
@@ -101,7 +102,7 @@ bool EditorPluginManager::registerBindings() {
   r = r >= 0 ? engine->RegisterGlobalFunction("void error(const string &in message)", asMETHOD(PluginLog, scriptError), asCALL_THISCALL_ASGLOBAL, &m_log) : r;
   r = r >= 0 ? engine->SetDefaultNamespace("") : r;
   r = r >= 0 ? engine->RegisterGlobalFunction("bool pluginAvailable(const string &in identifier)", asMETHOD(EditorPluginManager, pluginLoaded), asCALL_THISCALL_ASGLOBAL, this) : r;
-  return r >= 0;
+  return r >= 0 && m_extensions->registerBindings(engine);
 }
 
 void EditorPluginManager::shutdownAllPlugins() {
@@ -112,6 +113,7 @@ void EditorPluginManager::shutdownAllPlugins() {
   unloadAll();
   m_host->setDebugHooks(nullptr);
   m_debugger.reset();
+  m_extensions.reset();
   m_host.reset();
 #endif
 }
@@ -382,9 +384,13 @@ void EditorPluginManager::load(Plugin& plugin) {
       return;
     }
     if (!m_host->call(plugin.instance, "void onLoad()")) {
+      m_extensions->removeExtensionsOf(plugin.info.identifier);
       plugin.instance = {};
       fail(plugin, PluginStatus::LoadError, "onLoad failed");
       return;
+    }
+    if (m_projectOpen) {
+      m_host->call(plugin.instance, "void onProjectOpened()");
     }
   }
   plugin.status = PluginStatus::Loaded;
@@ -665,6 +671,7 @@ void EditorPluginManager::unloadAll() {
     Plugin* plugin = find(*it);
     if (plugin && plugin->instance) {
       m_host->call(plugin->instance, "void onUnload()");
+      m_extensions->removeExtensionsOf(plugin->info.identifier);
       plugin->instance = {};
     }
   }
@@ -704,6 +711,29 @@ void EditorPluginManager::updateDebugSources() {
   if (m_debugger) {
     m_debugger->setSources(std::move(sources));
   }
+}
+
+void EditorPluginManager::projectOpened() {
+  m_projectOpen = true;
+  if (!m_host) {
+    return;
+  }
+  for (const std::string& identifier : m_loadOrder) {
+    if (const Plugin* plugin = find(identifier); plugin && plugin->instance) {
+      m_host->call(plugin->instance, "void onProjectOpened()");
+    }
+  }
+}
+
+void EditorPluginManager::projectClosed() {
+  if (m_host && m_projectOpen) {
+    for (auto it = m_loadOrder.rbegin(); it != m_loadOrder.rend(); ++it) {
+      if (const Plugin* plugin = find(*it); plugin && plugin->instance) {
+        m_host->call(plugin->instance, "void onProjectClosed()");
+      }
+    }
+  }
+  m_projectOpen = false;
 }
 
 void EditorPluginManager::callDraws() {

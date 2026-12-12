@@ -8,6 +8,10 @@ shared abstract class EditorPlugin {
   void onLoad() {}
   // Before the plugin goes. What it added to the editor is removed after this.
   void onUnload() {}
+  // A project was opened, once its database is ready; also after onLoad, if a project is open then
+  void onProjectOpened() {}
+  // Before the open project is closed
+  void onProjectClosed() {}
   // Every frame, for windows of the plugin's own
   void onDraw() {}
 }

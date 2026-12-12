@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -94,6 +95,14 @@ public:
   void setTimeLimit(const std::chrono::seconds limit) { m_timeLimit = limit; }
   [[nodiscard]] std::chrono::seconds timeLimit() const { return m_timeLimit; }
 
+  /**
+   * Called when a drawing call fails, before ImGui's state is recovered, for what the editor's widgets began for the
+   * script and must end themselves, like a GroupBox's draw list channels. Asserts and the error tooltip are off.
+   */
+  void setDrawingRecovery(std::function<void()> recovery) { m_drawingRecovery = std::move(recovery); }
+  // Called after every drawing call, whether it failed or not, with which
+  void setAfterDrawing(std::function<void(bool)> afterDrawing) { m_afterDrawing = std::move(afterDrawing); }
+
   // The debugger, or none
   void setDebugHooks(IScriptDebugHooks* hooks) { m_hooks = hooks; }
   /**
@@ -127,6 +136,8 @@ private:
   asIScriptEngine* m_engine;
   PluginLog& m_log;
   IScriptDebugHooks* m_hooks{nullptr};
+  std::function<void()> m_drawingRecovery;
+  std::function<void(bool)> m_afterDrawing;
   std::vector<asIScriptContext*> m_freeContexts;
   std::vector<asIScriptContext*> m_contexts;
 

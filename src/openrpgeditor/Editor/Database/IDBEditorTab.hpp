@@ -37,6 +37,13 @@ public:
   [[nodiscard]] virtual std::optional<UndoRecord> undoRecord() const { return std::nullopt; }
   [[nodiscard]] virtual int getCount() const { return 0; }
 
+  /**
+   * The database editor's OK or Apply, and its Cancel, for tabs that keep their own edits rather than recording them
+   * in the database's history, as plugins' tabs do.
+   */
+  virtual void onApplied() {}
+  virtual void onCancelled() {}
+
   [[nodiscard]] virtual bool isReady() const = 0;
   virtual void initialize() = 0;
   [[nodiscard]] virtual bool isInitialized() const = 0;

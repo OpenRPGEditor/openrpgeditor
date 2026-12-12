@@ -470,6 +470,8 @@ add_library(
         Editor/App/Settings/UISettingsTab.hpp
         Editor/Scripting/Plugins/EditorPluginManager.cpp
         Editor/Scripting/Plugins/EditorPluginManager.hpp
+        Editor/Scripting/Plugins/PluginExtensions.cpp
+        Editor/Scripting/Plugins/PluginExtensions.hpp
         Editor/Scripting/Plugins/PluginHost.cpp
         Editor/Scripting/Plugins/PluginHost.hpp
         Editor/Scripting/Plugins/PluginInfo.cpp

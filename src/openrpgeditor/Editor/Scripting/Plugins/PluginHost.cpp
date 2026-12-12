@@ -294,9 +294,15 @@ bool PluginHost::callDrawing(const ScriptObject& object, const char* declaration
     const bool tooltipOnError = io.ConfigErrorRecoveryEnableTooltip;
     io.ConfigErrorRecoveryEnableAssert = false;
     io.ConfigErrorRecoveryEnableTooltip = false;
+    if (m_drawingRecovery) {
+      m_drawingRecovery();
+    }
     ImGui::ErrorRecoveryTryToRecoverState(&state);
     io.ConfigErrorRecoveryEnableAssert = assertOnError;
     io.ConfigErrorRecoveryEnableTooltip = tooltipOnError;
+  }
+  if (m_afterDrawing) {
+    m_afterDrawing(ok);
   }
   return ok;
 }

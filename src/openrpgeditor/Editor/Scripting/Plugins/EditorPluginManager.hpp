@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/App/DirectoryMonitor.hpp"
+#include "Editor/Scripting/Plugins/PluginExtensions.hpp"
 #include "Editor/Scripting/Plugins/PluginHost.hpp"
 #include "Editor/Scripting/Plugins/PluginInfo.hpp"
 #include "Editor/Scripting/Plugins/PluginLog.hpp"
@@ -106,6 +107,17 @@ public:
 
   [[nodiscard]] PluginLog& log() { return m_log; }
   [[nodiscard]] PluginHost* host() const { return m_host.get(); }
+  // The tabs plugins added to the database editor
+  [[nodiscard]] std::vector<IDBEditorTab*> databaseTabs() const { return m_extensions ? m_extensions->databaseTabs() : std::vector<IDBEditorTab*>{}; }
+
+  /**
+   * A project was opened, once its database is ready, or is about to be closed: each loaded plugin's
+   * onProjectOpened() or onProjectClosed() is called. A plugin loaded while a project is open has its
+   * onProjectOpened() called after its onLoad().
+   */
+  void projectOpened();
+  void projectClosed();
+
   // The script debugger, which only pauses in plugin developer mode
   [[nodiscard]] ScriptDebugger* debugger() const { return m_debugger.get(); }
   [[nodiscard]] const std::filesystem::path& pluginsDirectory() const { return m_directory; }
@@ -158,6 +170,8 @@ private:
   PluginLog m_log;
   std::unique_ptr<PluginHost> m_host;
   std::unique_ptr<ScriptDebugger> m_debugger;
+  std::unique_ptr<PluginExtensions> m_extensions;
+  bool m_projectOpen{false};
   DirectoryMonitor m_directoryMonitor;
   std::filesystem::path m_directory;
   std::filesystem::path m_builtInDirectory;

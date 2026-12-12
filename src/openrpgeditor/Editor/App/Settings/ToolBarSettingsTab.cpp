@@ -20,6 +20,9 @@ constexpr auto NewItemPayload = "ORE_TOOLBAR_NEW_ITEM";
 // One of a toolbar's buttons, by its index
 constexpr auto MovedItemPayload = "ORE_TOOLBAR_MOVED_ITEM";
 
+// An action as the editor lists it: its icon and name, or just its name when its button is the name
+std::string actionLabel(const ImGui::ToolBarAction& action) { return action.text == action.displayName() ? action.text : std::format("{}  {}", action.text, action.displayName()); }
+
 bool matches(const ImGui::ToolBarAction& action, const std::string& search) {
   if (search.empty()) {
     return true;
@@ -33,7 +36,7 @@ void itemLabel(const ImGui::ToolBarManager& toolBars, const std::string& item) {
   if (item == ImGui::ToolBar::Separator) {
     ImGui::TextDisabled("%s", trNOOP("Separator"));
   } else if (const ImGui::ToolBarAction* action = toolBars.action(item)) {
-    ImGui::Text("%s  %s", action->text.c_str(), action->displayName().c_str());
+    ImGui::TextUnformatted(actionLabel(*action).c_str());
   } else {
     // Kept for when it's registered again, such as a plugin's that isn't loaded
     ImGui::TextDisabled("%s %s", item.c_str(), trNOOP("(not available)"));
@@ -65,17 +68,15 @@ void ToolBarSettingsTab::draw() {
   }
   ImGui::ToolBar* toolBar = m_toolBars.toolBar(m_selectedToolBar);
 
-  // The tab sizes itself to what's in it, so the two halves have widths of their own
+  // The Settings dialog sizes itself to its tabs, so the two halves have widths of their own, side by side
   const float half = ImGui::GetFontSize() * 22;
-  ImGui::HBoxLayout layout("##toolbar_editor");
-  layout.addWidget();
   GroupBox actions(trNOOP("Actions"), "##toolbar_editor_actions", {half, 0});
   if (actions.begin()) {
     drawActions(toolBar);
   }
   actions.end();
 
-  layout.addWidget();
+  ImGui::SameLine();
   GroupBox buttons(trNOOP("Toolbar"), "##toolbar_editor_toolbar", {half, 0});
   if (buttons.begin()) {
     drawToolBarChoice();
@@ -138,13 +139,13 @@ void ToolBarSettingsTab::drawActions(ImGui::ToolBar* toolBar) {
       }
       if (!onToolBar && ImGui::BeginDragDropSource()) {
         ImGui::SetDragDropPayload(NewItemPayload, action->id.data(), action->id.size());
-        ImGui::Text("%s  %s", action->text.c_str(), action->displayName().c_str());
+        ImGui::TextUnformatted(actionLabel(*action).c_str());
         ImGui::EndDragDropSource();
       }
       ImGui::SameLine(ImGui::GetStyle().FramePadding.x + ImGui::GetTreeNodeToLabelSpacing());
       // Those on the chosen toolbar already are dimmed: an action goes on a toolbar once
       ImGui::BeginDisabled(onToolBar);
-      ImGui::Text("%s  %s", action->text.c_str(), action->displayName().c_str());
+      ImGui::TextUnformatted(actionLabel(*action).c_str());
       ImGui::EndDisabled();
       ImGui::PopID();
     }
@@ -170,9 +171,11 @@ void ToolBarSettingsTab::drawActions(ImGui::ToolBar* toolBar) {
 void ToolBarSettingsTab::drawToolBarChoice() {
   ImGui::ToolBar* toolBar = m_toolBars.toolBar(m_selectedToolBar);
   ImGui::HBoxLayout row("##toolbar_editor_choice", {-1, 0});
-  row.addWidget(1.f);
+  // The toolbar's name takes what the buttons beside it leave
+  const float nameWidth = row.addWidget(1.f);
+  const float width = nameWidth > 0.f ? nameWidth : ImGui::GetFontSize() * 10;
   if (m_renaming && toolBar) {
-    ImGui::SetNextItemWidth(-1);
+    ImGui::SetNextItemWidth(width);
     if (std::exchange(m_focusRename, false)) {
       ImGui::SetKeyboardFocusHere();
     }
@@ -186,7 +189,7 @@ void ToolBarSettingsTab::drawToolBarChoice() {
       m_renaming = false;
     }
   } else {
-    ImGui::SetNextItemWidth(-1);
+    ImGui::SetNextItemWidth(width);
     if (ImGui::BeginCombo("##toolbar_editor_toolbars", toolBar ? toolBar->title().c_str() : "")) {
       for (const auto& each : m_toolBars.toolBars()) {
         if (ImGui::Selectable(std::format("{}##{}", each->title(), each->id()).c_str(), each->id() == m_selectedToolBar)) {

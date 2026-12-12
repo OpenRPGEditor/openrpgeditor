@@ -12,16 +12,17 @@
 #if ORE_GAME_DEBUGGER
 #include "Editor/Tools/GameDebugger/DebuggerApp.hpp"
 #endif
-#include "Utils/Log.hpp"
 #include "Editor/App/Managers/MapToolsManager.hpp"
 #include "Editor/App/Managers/NotificationCenter.hpp"
 #include "Editor/App/Managers/SettingsManager.hpp"
-#include "Editor/Scripting/ScriptEngine.hpp"
 #include "Editor/App/Settings/GeneralSettingsTab.hpp"
+#include "Editor/App/Settings/PluginSettingsTab.hpp"
 #include "Editor/App/Settings/RPGMakerLocationAndVersionTab.hpp"
 #include "Editor/App/Settings/UISettingsTab.hpp"
 #include "Editor/App/Utils.hpp"
 #include "Editor/App/Window.hpp"
+#include "Editor/Scripting/ScriptEngine.hpp"
+#include "Utils/Log.hpp"
 #include <ImGuiNotify.hpp>
 
 #include "IconsFontAwesome6.h"
@@ -84,6 +85,10 @@ MainWindow::MainWindow()
   m_settingsDialog.addTab(new GeneralSettingsTab());
   m_settingsDialog.addTab(new UISettingsTab());
   m_settingsDialog.addTab(new RPGMakerLocationAndVersionTab());
+#if !ORE_DISABLE_SCRIPTING
+  m_settingsDialog.addTab(new PluginSettingsTab());
+  m_pluginManagerDialog.showInLog.connect<&MainWindow::onShowPluginInLog>(this);
+#endif
 
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
@@ -599,7 +604,10 @@ void MainWindow::draw() {
     ORE_CHECK_DEBUG_END()
 
     NWJSVersionManager::instance().draw();
-    EditorPluginManager::instance().draw();
+#if !ORE_DISABLE_SCRIPTING
+    m_pluginManagerDialog.draw();
+    m_pluginLogDialog.draw();
+#endif
 
     // The status bar shows the progress while there are tasks
     if ((!FileQueue::instance().hasTasks() || isClosing()) && FileQueue::instance().progress() >= 100.f) {
@@ -1073,9 +1081,12 @@ void MainWindow::drawMenu() {
         m_eventSearcher.open();
       }
 #if !ORE_DISABLE_SCRIPTING
-      // if (ImGui::MenuItem(trNOOP("Editor Plugins..."), "F12")) {
-      //   EditorPluginManager::instance().setOpen(true);
-      // }
+      if (ImGui::MenuItem(trNOOP("Plugin Manager..."), "F12")) {
+        m_pluginManagerDialog.setOpen(true);
+      }
+      if (ImGui::MenuItem(trNOOP("Plugin Log..."))) {
+        m_pluginLogDialog.setOpen(true);
+      }
 #endif
 
       if (ImGui::MenuItem(trNOOP("Edit Package Info"), nullptr, false, m_database != std::nullopt && !m_jsonInspector.isOpen())) {
@@ -1247,7 +1258,7 @@ void MainWindow::handleKeyboardShortcuts() {
   }
 #if !ORE_DISABLE_SCRIPTING
   if (ImGui::IsKeyReleased(ImGuiKey_F12)) {
-    EditorPluginManager::instance().setOpen();
+    m_pluginManagerDialog.setOpen(true);
   }
 #endif
 

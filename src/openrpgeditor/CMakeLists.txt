@@ -464,6 +464,8 @@ add_library(
         Editor/Map/Tilemap/TileRenderHelper.hpp
         Editor/Graphics/TileMarker.cpp
         Editor/Graphics/TileMarker.hpp
+        Editor/App/Settings/PluginSettingsTab.cpp
+        Editor/App/Settings/PluginSettingsTab.hpp
         Editor/App/Settings/UISettingsTab.cpp
         Editor/App/Settings/UISettingsTab.hpp
         Editor/Scripting/Plugins/EditorPluginManager.cpp
@@ -474,6 +476,10 @@ add_library(
         Editor/Scripting/Plugins/PluginInfo.hpp
         Editor/Scripting/Plugins/PluginLog.cpp
         Editor/Scripting/Plugins/PluginLog.hpp
+        Editor/Scripting/Plugins/PluginLogDialog.cpp
+        Editor/Scripting/Plugins/PluginLogDialog.hpp
+        Editor/Scripting/Plugins/PluginManagerDialog.cpp
+        Editor/Scripting/Plugins/PluginManagerDialog.hpp
         Editor/Scripting/Plugins/PluginResolver.cpp
         Editor/Scripting/Plugins/PluginResolver.hpp
         Editor/App/DirectoryMonitor.cpp

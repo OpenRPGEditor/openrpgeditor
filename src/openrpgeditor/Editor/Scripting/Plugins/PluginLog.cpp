@@ -47,6 +47,7 @@ void PluginLog::add(Entry entry) {
   }
   const auto now = std::chrono::zoned_time(std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
   entry.time = std::format("{:%H:%M:%S}", now);
+  entry.id = m_nextId++;
   ++m_counts[static_cast<int>(entry.level)];
   // Into the editor's log file too, as PLUGIN, with the plugin and where
   constexpr spdlog::level::level_enum levels[]{spdlog::level::info, spdlog::level::warn, spdlog::level::err};

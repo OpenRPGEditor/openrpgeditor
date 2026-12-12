@@ -89,8 +89,8 @@ public:
    */
   void shutdownAllPlugins();
   /**
-   * Called at the start of each frame: reloads if a plugin's files changed or something asked to, between frames,
-   * when no script is running.
+   * Called each frame, just after ImGui::NewFrame(), so plugins' onLoad and onUnload can use ImGui: reloads if a
+   * plugin's files changed or something asked to, before anything else in the frame runs a script.
    */
   void update();
   void requestReload() { m_reloadRequested = true; }

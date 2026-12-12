@@ -85,6 +85,12 @@ public:
    * didn't end (group boxes, child windows, IDs) is closed again, so the editor's frame carries on.
    */
   bool callDrawing(const ScriptObject& object, const char* declaration, void* objectArgument = nullptr);
+  /**
+   * Calls a function handle a script gave the editor, such as a toolbar action's: a function or a delegate of a method.
+   * callFunction() calls a void(), callCondition() a bool(), returning @p fallback if it failed.
+   */
+  bool callFunction(asIScriptFunction* function);
+  bool callCondition(asIScriptFunction* function, bool fallback);
   std::string callString(const ScriptObject& object, const char* declaration);
   std::string callString(const ScriptObject& object, const char* declaration, void* objectArgument);
 

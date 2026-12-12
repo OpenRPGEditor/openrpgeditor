@@ -54,33 +54,8 @@ enum class DrawTool {
   Eraser,
 };
 
-enum class ToolbarCategory {
-  File,
-  UI,
-  MapOperation,
-};
-
-class asIScriptFunction;
 class MainWindow {
 public:
-  class ToolbarButton {
-  public:
-    ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func);
-    ~ToolbarButton();
-    ToolbarButton(const ToolbarButton&) = delete;
-    ToolbarButton& operator=(const ToolbarButton&) = delete;
-    const std::string& id() const { return m_id; }
-    ToolbarCategory category() const { return m_category; }
-
-    void callOnClicked() const;
-
-  private:
-    std::string m_id;
-    ToolbarCategory m_category;
-    asIScriptFunction* m_func;
-    void* m_callbackObject = nullptr;
-    asITypeInfo* m_callbackObjectType = nullptr;
-  };
   MainWindow();
   ~MainWindow();
 
@@ -179,9 +154,6 @@ public:
     m_mapProperties.setOpen(true);
   }
 
-  void addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func);
-  static void RegisterBindings();
-
   static MainWindow* instance() { return m_instance; }
 
   void loadTransientSettings();
@@ -191,7 +163,6 @@ public:
 
   void preRender() { m_mapEditor.preRender(); }
 
-  void clearToolbarButtons();
   [[nodiscard]] ImGui::ToolBarManager& toolBars() { return m_toolBars; }
   [[nodiscard]] ImGui::StatusBar& statusBar() { return m_statusBar; }
 
@@ -233,7 +204,6 @@ private:
   bool m_transientSettingsLoaded = false;
 
   // Buttons added by scripts, each one is an action on the toolbar for its category
-  std::vector<std::shared_ptr<ToolbarButton>> m_toolbarButtons;
   ImGui::ToolBarManager m_toolBars{"MainWindow"};
   ImGui::StatusBar m_statusBar{"MainWindow"};
   CreateNewProjectDialog m_createNewProject;

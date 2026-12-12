@@ -15,7 +15,33 @@ struct SavedToolBar {
   float order{0.f};
   ImVec2 floatingPos{};
   bool visible{true};
+  // The user's items, if they changed them
+  std::optional<std::vector<std::string>> items;
+  // A toolbar the user made, and its title
+  bool user{false};
+  std::string title;
 };
+
+std::vector<std::string> splitItems(const std::string_view text) {
+  std::vector<std::string> items;
+  std::size_t start = 0;
+  while (start <= text.size()) {
+    const std::size_t comma = std::min(text.find(',', start), text.size());
+    if (comma > start) {
+      items.emplace_back(text.substr(start, comma - start));
+    }
+    start = comma + 1;
+  }
+  return items;
+}
+
+std::string joinItems(const std::vector<std::string>& items) {
+  std::string text;
+  for (const std::string& item : items) {
+    text += (text.empty() ? "" : ",") + item;
+  }
+  return text;
+}
 
 // Saved toolbars by "manager/toolbar", kept for toolbars that don't exist yet so they're written back out unchanged
 std::map<std::string, SavedToolBar> savedToolBars;
@@ -39,6 +65,12 @@ void settingsReadLine(ImGuiContext*, ImGuiSettingsHandler*, void* entry, const c
     saved->floatingPos = {x, y};
   } else if (sscanf(line, "Visible=%d", &i) == 1) {
     saved->visible = i != 0;
+  } else if (const std::string_view view = line; view.starts_with("Items=")) {
+    saved->items = splitItems(view.substr(6));
+  } else if (sscanf(line, "User=%d", &i) == 1) {
+    saved->user = i != 0;
+  } else if (view.starts_with("Title=")) {
+    saved->title = view.substr(6);
   }
 }
 
@@ -54,48 +86,62 @@ void settingsWriteAll(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuf
     manager->saveState();
   }
   for (const auto& [name, saved] : savedToolBars) {
-    buf->appendf("[%s][%s]\nArea=%d\nOrder=%g\nPos=%g,%g\nVisible=%d\n\n", handler->TypeName, name.c_str(), static_cast<int>(saved.area), saved.order, saved.floatingPos.x, saved.floatingPos.y,
+    buf->appendf("[%s][%s]\nArea=%d\nOrder=%g\nPos=%g,%g\nVisible=%d\n", handler->TypeName, name.c_str(), static_cast<int>(saved.area), saved.order, saved.floatingPos.x, saved.floatingPos.y,
                  saved.visible ? 1 : 0);
+    if (saved.items) {
+      buf->appendf("Items=%s\n", joinItems(*saved.items).c_str());
+    }
+    if (saved.user) {
+      buf->appendf("User=1\nTitle=%s\n", saved.title.c_str());
+    }
+    buf->append("\n");
   }
 }
 
 constexpr int areaIndex(const ToolBarArea area) { return static_cast<int>(area); }
 } // namespace
 
-ToolBar::ToolBar(std::string id, std::string title)
-: m_id(std::move(id))
+ToolBar::ToolBar(ToolBarManager& manager, std::string id, std::string title)
+: m_manager(manager)
+, m_id(std::move(id))
 , m_title(std::move(title)) {}
 
 ToolBarAction& ToolBar::addAction(ToolBarAction action) {
-  if (action.id.empty()) {
-    action.id = action.text;
-  }
-  return m_actions.emplace_back(std::move(action));
+  ToolBarAction& registered = m_manager.registerAction(std::move(action));
+  addAction(registered.id);
+  return registered;
 }
 
-void ToolBar::addSeparator() { m_actions.push_back({.separator = true}); }
-
-void ToolBar::removeActions(const std::function<bool(const ToolBarAction&)>& predicate) {
-  std::erase_if(m_actions, [&predicate](const ToolBarAction& action) { return !action.separator && predicate(action); });
-  // Separators only separate actions
-  std::vector<ToolBarAction> actions;
-  for (auto& action : m_actions) {
-    if (action.separator && (actions.empty() || actions.back().separator)) {
-      continue;
-    }
-    actions.push_back(std::move(action));
+void ToolBar::addAction(const std::string_view id) {
+  if (std::ranges::find(m_defaultItems, id) == m_defaultItems.end()) {
+    m_defaultItems.emplace_back(id);
   }
-  if (!actions.empty() && actions.back().separator) {
-    actions.pop_back();
-  }
-  m_actions = std::move(actions);
 }
 
-bool ToolBar::isEmpty() const {
-  return std::ranges::none_of(m_actions, [](const ToolBarAction& action) { return !action.separator; });
+void ToolBar::addSeparator() { m_defaultItems.emplace_back(Separator); }
+
+// Changes go into the saved settings as they're made, so settings restored later don't take them back
+void ToolBar::setItems(std::vector<std::string> items) {
+  m_customItems = std::move(items);
+  m_manager.saveState();
 }
 
-void ToolBar::setVisible(const bool visible) { m_visible = visible; }
+void ToolBar::resetItems() {
+  m_customItems.reset();
+  m_manager.saveState();
+}
+
+void ToolBar::setTitle(std::string title) {
+  m_title = std::move(title);
+  m_manager.saveState();
+}
+
+bool ToolBar::isEmpty() const { return m_manager.shownActions(*this).empty(); }
+
+void ToolBar::setVisible(const bool visible) {
+  m_visible = visible;
+  m_manager.saveState();
+}
 
 ToolBarManager::ToolBarManager(const char* id)
 : m_id(id) {
@@ -104,9 +150,14 @@ ToolBarManager::ToolBarManager(const char* id)
 
 ToolBarManager::~ToolBarManager() { std::erase(managers, this); }
 
+ToolBarManager* ToolBarManager::find(const std::string_view id) {
+  const auto it = std::ranges::find_if(managers, [id](const ToolBarManager* manager) { return manager->m_id == id; });
+  return it == managers.end() ? nullptr : const_cast<ToolBarManager*>(*it);
+}
+
 void ToolBarManager::saveState() const {
   for (const auto& toolBar : m_toolBars) {
-    savedToolBars[savedName(m_id, toolBar->id())] = {toolBar->m_area, toolBar->m_order, toolBar->m_floatingPos, toolBar->m_visible};
+    savedToolBars[savedName(m_id, toolBar->id())] = {toolBar->m_area, toolBar->m_order, toolBar->m_floatingPos, toolBar->m_visible, toolBar->m_customItems, toolBar->m_userToolBar, toolBar->m_title};
   }
 }
 
@@ -122,9 +173,11 @@ void ToolBarManager::registerSettingsHandler() {
   AddSettingsHandler(&handler);
 }
 
-ToolBar& ToolBarManager::addToolBar(const ToolBarArea area, const char* id, const char* title) {
+ToolBar& ToolBarManager::addToolBar(const ToolBarArea area, const char* id, const char* title) { return addToolBarAt(area, id, title); }
+
+ToolBar& ToolBarManager::addToolBarAt(const ToolBarArea area, std::string id, std::string title) {
   IM_ASSERT(!toolBar(id) && "Toolbar IDs have to be unique");
-  auto& toolBar = *m_toolBars.emplace_back(std::make_unique<ToolBar>(id, title));
+  auto& toolBar = *m_toolBars.emplace_back(std::make_unique<ToolBar>(*this, std::move(id), std::move(title)));
   toolBar.m_area = area;
   // New toolbars go after the ones already in the area
   for (const auto& other : m_toolBars) {
@@ -132,13 +185,81 @@ ToolBar& ToolBarManager::addToolBar(const ToolBarArea area, const char* id, cons
       toolBar.m_order = ImMax(toolBar.m_order, other->m_order + 1.f);
     }
   }
-  if (const auto it = savedToolBars.find(savedName(m_id, id)); it != savedToolBars.end()) {
+  if (const auto it = savedToolBars.find(savedName(m_id, toolBar.id())); it != savedToolBars.end()) {
     toolBar.m_area = it->second.area;
     toolBar.m_order = it->second.order;
     toolBar.m_floatingPos = it->second.floatingPos;
     toolBar.m_visible = it->second.visible;
+    toolBar.m_customItems = it->second.items;
   }
   return toolBar;
+}
+
+ToolBar& ToolBarManager::addUserToolBar(std::string title) {
+  std::string id;
+  do {
+    id = std::format("user{}", m_nextUserToolBar++);
+  } while (toolBar(id));
+  ToolBar& added = addToolBarAt(ToolBarArea::Floating, std::move(id), std::move(title));
+  added.m_userToolBar = true;
+  added.m_customItems.emplace();
+  const ImGuiViewport* viewport = GetMainViewport();
+  added.m_floatingPos = viewport->Pos + viewport->Size * .5f;
+  // Saved straight away, so settings read before they're next written don't lose it
+  saveState();
+  MarkIniSettingsDirty();
+  return added;
+}
+
+void ToolBarManager::removeUserToolBar(const std::string_view id) {
+  const auto it = std::ranges::find_if(m_toolBars, [id](const auto& toolBar) { return toolBar->id() == id && toolBar->m_userToolBar; });
+  if (it == m_toolBars.end()) {
+    return;
+  }
+  if (m_drag.toolBar == it->get()) {
+    m_drag = {};
+  }
+  savedToolBars.erase(savedName(m_id, (*it)->id()));
+  m_toolBars.erase(it);
+  MarkIniSettingsDirty();
+}
+
+ToolBarAction& ToolBarManager::registerAction(ToolBarAction action) {
+  if (action.id.empty()) {
+    action.id = action.text;
+  }
+  // Commas separate the items of saved layouts
+  std::ranges::replace(action.id, ',', '_');
+  if (const auto it = std::ranges::find(m_actions, action.id, &ToolBarAction::id); it != m_actions.end()) {
+    *it = std::move(action);
+    return *it;
+  }
+  return m_actions.emplace_back(std::move(action));
+}
+
+void ToolBarManager::removeActions(const std::function<bool(const ToolBarAction&)>& predicate) { std::erase_if(m_actions, predicate); }
+
+const ToolBarAction* ToolBarManager::action(const std::string_view id) const {
+  const auto it = std::ranges::find(m_actions, id, &ToolBarAction::id);
+  return it == m_actions.end() ? nullptr : &*it;
+}
+
+std::vector<const ToolBarAction*> ToolBarManager::shownActions(const ToolBar& toolBar) const {
+  // A null stands for a separator
+  std::vector<const ToolBarAction*> shown;
+  for (const std::string& item : toolBar.items()) {
+    if (item == ToolBar::Separator) {
+      if (!shown.empty() && shown.back()) {
+        shown.push_back(nullptr);
+      }
+    } else if (const ToolBarAction* found = action(item); found && (!found->visible || found->visible())) {
+      shown.push_back(found);
+    }
+  }
+  if (!shown.empty() && !shown.back()) {
+    shown.pop_back();
+  }
+  return shown;
 }
 
 ToolBar* ToolBarManager::toolBar(const std::string_view id) const {
@@ -164,12 +285,21 @@ void ToolBarManager::restoreState() {
     return;
   }
   m_settingsGeneration = settingsGeneration;
+  // The user's own toolbars are made again from what was saved
+  const std::string prefix = m_id + "/";
+  for (const auto& [name, saved] : savedToolBars) {
+    if (saved.user && name.starts_with(prefix) && !toolBar(std::string_view(name).substr(prefix.size()))) {
+      ToolBar& restored = addToolBarAt(saved.area, name.substr(prefix.size()), saved.title);
+      restored.m_userToolBar = true;
+    }
+  }
   for (const auto& toolBar : m_toolBars) {
     if (const auto it = savedToolBars.find(savedName(m_id, toolBar->id())); it != savedToolBars.end()) {
       toolBar->m_area = it->second.area;
       toolBar->m_order = it->second.order;
       toolBar->m_floatingPos = it->second.floatingPos;
       toolBar->m_visible = it->second.visible;
+      toolBar->m_customItems = it->second.items;
     }
   }
 }
@@ -284,17 +414,17 @@ void ToolBarManager::drawToolBar(ToolBar& toolBar, const bool vertical) {
   drawHandle(toolBar, vertical);
 
   const float buttonSize = GetFrameHeightWithSpacing();
-  for (const auto& action : toolBar.m_actions) {
-    if (action.visible && !action.visible()) {
-      continue;
-    }
+  // Called once the toolbar is drawn: what it does may register or remove actions, which the loop is going through
+  std::function<void()> triggered;
+  for (const ToolBarAction* shown : shownActions(toolBar)) {
     if (!vertical) {
       SameLine();
     }
-    if (action.separator) {
+    if (!shown) {
       SeparatorEx(vertical ? ImGuiSeparatorFlags_Horizontal : ImGuiSeparatorFlags_Vertical);
       continue;
     }
+    const ToolBarAction& action = *shown;
 
     PushID(action.id.c_str());
     const bool enabled = !action.enabled || action.enabled();
@@ -305,7 +435,7 @@ void ToolBarManager::drawToolBar(ToolBar& toolBar, const bool vertical) {
       PushStyleColor(ImGuiCol_Button, GetStyleColorVec4(ImGuiCol_ButtonActive));
     }
     if (Button(action.text.c_str(), {width, buttonSize}) && action.triggered) {
-      action.triggered();
+      triggered = action.triggered;
     }
     if (checked) {
       PopStyleColor();
@@ -321,6 +451,9 @@ void ToolBarManager::drawToolBar(ToolBar& toolBar, const bool vertical) {
   EndGroup();
   toolBar.m_rect = ImRect(GetItemRectMin(), GetItemRectMax());
   PopID();
+  if (triggered) {
+    triggered();
+  }
 }
 
 void ToolBarManager::drawHandle(ToolBar& toolBar, const bool vertical) {
@@ -367,9 +500,15 @@ void ToolBarManager::drawToolBarsMenu() {
     if (toolBar->isEmpty()) {
       continue;
     }
-    if (bool visible = toolBar->m_visible; MenuItem(toolBar->m_title.c_str(), nullptr, &visible)) {
+    if (bool visible = toolBar->m_visible; MenuItem(std::format("{}##{}", toolBar->m_title, toolBar->id()).c_str(), nullptr, &visible)) {
       toolBar->setVisible(visible);
       MarkIniSettingsDirty();
+    }
+  }
+  if (m_customize) {
+    Separator();
+    if (MenuItem(m_customizeLabel.c_str())) {
+      m_customize();
     }
   }
 }

@@ -21,6 +21,12 @@ public:
     m_tabs.back()->onUIRefreshRequested.connect<&SettingsDialog::onUIRefreshRequested>(this);
   }
 
+  // Opens the dialog on the tab with this ID
+  void showTab(std::string_view id) {
+    m_showTab = id;
+    setOpen(true);
+  }
+
 private:
   void onValueChanged();
   void onUIRefreshRequested();
@@ -28,6 +34,7 @@ private:
   void revert();
   nlohmann::ordered_json m_tempSettings;
   std::vector<std::unique_ptr<ISettingsTab>> m_tabs;
+  std::string m_showTab;
   bool m_hasChangedSettings{false};
   bool m_uiRefreshRequested{false};
   bool m_wasUIRefreshRequested{false};

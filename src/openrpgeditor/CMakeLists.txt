@@ -468,6 +468,8 @@ add_library(
         Editor/Graphics/TileMarker.hpp
         Editor/App/Settings/PluginSettingsTab.cpp
         Editor/App/Settings/PluginSettingsTab.hpp
+        Editor/App/Settings/ToolBarSettingsTab.cpp
+        Editor/App/Settings/ToolBarSettingsTab.hpp
         Editor/App/Settings/UISettingsTab.cpp
         Editor/App/Settings/UISettingsTab.hpp
         Editor/Scripting/Plugins/EditorPluginManager.cpp

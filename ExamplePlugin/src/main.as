@@ -69,6 +69,9 @@ class ExamplePlugin : EditorPlugin {
         ImVec2 v = ImGui::GetDPIScaledSize(ImVec2(2.f, 2.f));
         log::info(format("X {}, Y {}", v.x, v.y));
 
+        // A button that can go on any toolbar: it starts on the Plugins toolbar, and Customize Toolbars puts it elsewhere
+        editor.addToolbarAction("greet", "", "Say Hello", "Logs a greeting to the Plugin Log", ToolbarCallback(this.greet), ToolbarCondition(this.greeted));
+
         log::info("Loaded");
         json@ j = jsonParseFile("test.json");
 
@@ -89,5 +92,16 @@ class ExamplePlugin : EditorPlugin {
         log::info("Unloaded");
     }
 
+    void greet() {
+        m_greetings++;
+        log::info(format("Hello! ({} so far)", m_greetings));
+    }
+
+    // Shown checked once it's greeted
+    bool greeted() {
+        return m_greetings > 0;
+    }
+
     private bool m_didDraw = false;
+    private int m_greetings = 0;
 }

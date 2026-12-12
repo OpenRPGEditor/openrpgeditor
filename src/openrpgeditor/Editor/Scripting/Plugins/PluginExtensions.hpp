@@ -60,12 +60,42 @@ private:
 };
 
 /**
+ * A toolbar action a plugin added: the functions it gave, which are released when the plugin is unloaded.
+ */
+class ScriptToolbarAction {
+public:
+  ScriptToolbarAction(PluginHost& host, asIScriptFunction* triggered, asIScriptFunction* checked, asIScriptFunction* enabled)
+  : m_host(host)
+  , m_triggered(triggered)
+  , m_checked(checked)
+  , m_enabled(enabled) {}
+  ~ScriptToolbarAction();
+  ScriptToolbarAction(const ScriptToolbarAction&) = delete;
+  ScriptToolbarAction& operator=(const ScriptToolbarAction&) = delete;
+
+  void trigger() const { m_host.callFunction(m_triggered); }
+  [[nodiscard]] bool hasChecked() const { return m_checked; }
+  [[nodiscard]] bool hasEnabled() const { return m_enabled; }
+  [[nodiscard]] bool checked() const { return m_host.callCondition(m_checked, false); }
+  [[nodiscard]] bool enabled() const { return m_host.callCondition(m_enabled, true); }
+
+private:
+  PluginHost& m_host;
+  asIScriptFunction* m_triggered;
+  asIScriptFunction* m_checked;
+  asIScriptFunction* m_enabled;
+};
+
+/**
  * What plugins add to the editor, each kept with the plugin that added it, so it goes when that plugin does. It's the
  * "editor" object in scripts, and keeps the state of the ui:: widgets a script has begun.
  */
 class PluginExtensions {
 public:
   explicit PluginExtensions(PluginHost& host);
+  ~PluginExtensions();
+  PluginExtensions(const PluginExtensions&) = delete;
+  PluginExtensions& operator=(const PluginExtensions&) = delete;
 
   /**
    * Registers the editor's API with the engine, bound to this object and to the plugin log, not to globals:
@@ -75,6 +105,8 @@ public:
    *     editor's values. ui::edited() says whether the last field changed.
    *   - IScriptableDatabaseTab, the interface a plugin's database tab implements
    *   - editor.addDatabaseTab(), which adds one to the database editor
+   *   - editor.addToolbarAction(), which adds an action that can go on any toolbar. It starts on the Plugins toolbar,
+   *     unless the user changed that toolbar's buttons; the toolbar editor puts it anywhere else.
    *   - PluginCommand, an MZ plugin command's arguments, and IScriptablePluginCommand, the interface the editor for one
    *     implements, which editor.addPluginCommand() adds for a game plugin's command
    */
@@ -90,6 +122,8 @@ public:
   // Called from scripts
   void addDatabaseTab(asIScriptObject* tab);
   void addPluginCommand(const std::string& pluginName, const std::string& commandName, asIScriptObject* editor);
+  void addToolbarAction(const std::string& id, const std::string& icon, const std::string& title, const std::string& toolTip, asIScriptFunction* triggered, asIScriptFunction* checked,
+                        asIScriptFunction* enabled);
   bool beginGroupBox(const std::string& title);
   void endGroupBox();
 
@@ -100,6 +134,8 @@ private:
    * open and logs it.
    */
   void recoverGroupBoxes();
+  // Unregisters a plugin's toolbar actions, or every plugin's
+  void removeToolbarActions(const std::string* plugin);
   void afterDrawing(bool ok);
 
   template <typename T>
@@ -116,5 +152,7 @@ private:
   PluginHost& m_host;
   std::vector<Owned<ScriptDatabaseTab>> m_databaseTabs;
   std::map<std::pair<std::string, std::string>, Owned<ScriptPluginCommandEditor>> m_pluginCommands;
+  // The IDs of the toolbar actions plugins added, by plugin
+  std::multimap<std::string, std::string> m_toolbarActions;
   std::vector<OpenGroupBox> m_openGroupBoxes;
 };

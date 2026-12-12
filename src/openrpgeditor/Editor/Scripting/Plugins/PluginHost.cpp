@@ -327,6 +327,29 @@ std::string PluginHost::callString(const ScriptObject& object, const char* decla
   return value;
 }
 
+bool PluginHost::callFunction(asIScriptFunction* function) {
+  if (!function) {
+    return false;
+  }
+  asIScriptContext* context = acquireContext();
+  const bool ok = context->Prepare(function) >= 0 && execute(context);
+  releaseContext(context);
+  return ok;
+}
+
+bool PluginHost::callCondition(asIScriptFunction* function, const bool fallback) {
+  if (!function) {
+    return fallback;
+  }
+  asIScriptContext* context = acquireContext();
+  bool value = fallback;
+  if (context->Prepare(function) >= 0 && execute(context)) {
+    value = context->GetReturnByte() != 0;
+  }
+  releaseContext(context);
+  return value;
+}
+
 std::string PluginHost::runningPlugin() {
   asIScriptContext* context = asGetActiveContext();
   const asIScriptFunction* function = context ? context->GetFunction(0) : nullptr;

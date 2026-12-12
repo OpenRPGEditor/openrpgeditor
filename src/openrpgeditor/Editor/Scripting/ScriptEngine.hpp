@@ -13,7 +13,6 @@ class asIScriptFunction;
 class asIScriptContext;
 struct asSMessageInfo;
 class asITypeInfo;
-class EditorPlugin;
 class ScriptEngine {
 public:
   ~ScriptEngine();

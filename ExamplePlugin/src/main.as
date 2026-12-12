@@ -58,33 +58,36 @@ class TestJSON {
     array<TestChild> m_testArray;
 }
 
-void initialize() {
-    ImVec2 t = ImGui::CalcTextSize("Test");
-    print(LogLevel::Info, format("X {}, Y {}", t.x, t.y));
-    ImVec2 u = ImGui::GetDPIScaledSize(1.f, 1.f);
-    print(LogLevel::Info, format("X {}, Y {}", u.x, u.y));
+// The plugin: the editor creates it once it's loaded, and calls what it overrides
+class ExamplePlugin : EditorPlugin {
+    void onLoad() override {
+        ImVec2 t = ImGui::CalcTextSize("Test");
+        log::info(format("X {}, Y {}", t.x, t.y));
+        ImVec2 u = ImGui::GetDPIScaledSize(1.f, 1.f);
+        log::info(format("X {}, Y {}", u.x, u.y));
 
-    ImVec2 v = ImGui::GetDPIScaledSize(ImVec2(2.f, 2.f));
-    print(LogLevel::Info, format("X {}, Y {}", v.x, v.y));
+        ImVec2 v = ImGui::GetDPIScaledSize(ImVec2(2.f, 2.f));
+        log::info(format("X {}, Y {}", v.x, v.y));
 
-     print(LogLevel::Info, "Initialize");
-     json@ j = jsonParseFile("test.json");
+        log::info("Loaded");
+        json@ j = jsonParseFile("test.json");
 
-     TestJSON test = j is null ? TestJSON() : j;
-     json@ js = test;
-     print(LogLevel::Info, "\n" + js.dump(4));
-     jsonWriteFile(js, "test.json");
-}
-
-bool didDraw = false;
-void draw() {
-    if (!didDraw) {
-        print(LogLevel::Info, "Draw");
-        didDraw = true;
+        TestJSON test = j is null ? TestJSON() : j;
+        json@ js = test;
+        log::info("\n" + js.dump(4));
+        jsonWriteFile(js, "test.json");
     }
-}
 
-void shutdown() {
-    print(LogLevel::Info, "Shutdown");
+    void onDraw() override {
+        if (!m_didDraw) {
+            log::info("Draw");
+            m_didDraw = true;
+        }
+    }
 
+    void onUnload() override {
+        log::info("Unloaded");
+    }
+
+    private bool m_didDraw = false;
 }

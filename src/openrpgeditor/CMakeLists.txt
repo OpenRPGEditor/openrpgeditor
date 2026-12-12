@@ -468,16 +468,19 @@ add_library(
         Editor/App/Settings/UISettingsTab.hpp
         Editor/Scripting/Plugins/EditorPluginManager.cpp
         Editor/Scripting/Plugins/EditorPluginManager.hpp
+        Editor/Scripting/Plugins/PluginHost.cpp
+        Editor/Scripting/Plugins/PluginHost.hpp
         Editor/Scripting/Plugins/PluginInfo.cpp
         Editor/Scripting/Plugins/PluginInfo.hpp
+        Editor/Scripting/Plugins/PluginLog.cpp
+        Editor/Scripting/Plugins/PluginLog.hpp
         Editor/Scripting/Plugins/PluginResolver.cpp
         Editor/Scripting/Plugins/PluginResolver.hpp
         Editor/App/DirectoryMonitor.cpp
         Editor/App/DirectoryMonitor.hpp
         Editor/Scripting/ScriptEngine.cpp
         Editor/Scripting/ScriptEngine.hpp
-        Editor/Scripting/Plugins/EditorPlugin.cpp
-        Editor/Scripting/Plugins/EditorPlugin.hpp
+        Editor/Scripting/ScriptObject.hpp
         Editor/Scripting/ByteCodeStream.cpp
         Editor/Scripting/ByteCodeStream.hpp
         Editor/Scripting/Bindings.cpp

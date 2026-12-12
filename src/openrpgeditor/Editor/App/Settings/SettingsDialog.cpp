@@ -36,7 +36,8 @@ std::tuple<bool, bool> SettingsDialog::draw() {
         if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str(), nullptr, flags)) {
           ImVec2 tmpSize = {-1, ImGui::GetDPIScaledValue(1.5f)};
           ImGui::ItemSize(tmpSize);
-          if (ImGui::BeginChild(std::format("##{}", tab->id()).c_str(), {-1, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
+          // A size of 0 on both axes: a negative one is the space available, which turns sizing to the contents off
+          if (ImGui::BeginChild(std::format("##{}", tab->id()).c_str(), {0, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
                                 ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoBackground)) {
             tab->draw();
           }

@@ -1,6 +1,6 @@
-#include "Editor/Events/ReferenceSearch.hpp"
+#include "Database/ReferenceSearch.hpp"
 
-#include "Editor/App/MainWindow.hpp"
+#include "Database/Database.hpp"
 ReferenceSearch::ReferenceSearch() {}
 void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   m_results.clear();

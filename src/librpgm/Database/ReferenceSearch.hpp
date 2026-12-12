@@ -5,7 +5,11 @@
 #include <string>
 #include <vector>
 
-struct MainWindow;
+/**
+ * Finds where in the project something is used: a switch, variable, actor or other database entry by its ID, or text
+ * such as a script or an audio file's name. It looks through every map's events, their page conditions and commands,
+ * the common events, and the effects and traits of skills and items.
+ */
 class ReferenceSearch {
 public:
   explicit ReferenceSearch();

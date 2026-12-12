@@ -1,124 +1,67 @@
 #include "Editor/Events/Commands/Dialog_ShowText.hpp"
 #include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
-#include "Editor/Events/MessagePreview.hpp"
+#include "Editor/Graphics/FaceSheet.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "misc/cpp/imgui_stdlib.h"
-#include "Utils/Log.hpp"
 
-#include <iostream>
-#include <tuple>
+#include <algorithm>
 
-std::tuple<bool, bool> Dialog_ShowText::draw() {
-  if (isOpen()) {
-    ImGui::OpenPopup("###ShowText");
+void Dialog_ShowText::drawContents() {
+  ImGui::HBoxLayout upperLayout("##show_text_layout_upper", {-1, -1}, 0);
+  GroupBox faceGroupBox(trNOOP("Face"), "##face_group");
+  if (faceGroupBox.begin()) {
+    m_face.draw("##face_button", ImGui::GetDPIScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight()));
   }
-  const auto imageSize = ImGui::GetDPIScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight());
-  m_faceButtonTexture.setSize(imageSize.x, imageSize.y);
+  faceGroupBox.end();
 
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  const auto minimumWidth = ImGui::CalcTextSize("#").x * 60;
-  const auto minimumWindowSize = ImVec2{imageSize.x + minimumWidth + (ImGui::GetStyle().FramePadding.x * 2), imageSize.y + (ImGui::GetTextLineHeight() * 9) + (ImGui::GetStyle().FramePadding.y * 2)};
-  ImGui::SetNextWindowSizeConstraints(minimumWindowSize, {FLT_MAX, FLT_MAX});
-  ImGui::SetNextWindowSize(minimumWindowSize, ImGuiCond_Appearing);
-  if (ImGui::BeginPopupModal(std::format("{}###ShowText", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar)) {
-    drawPickers();
-    if (!m_faceSheet && !m_faceImage.empty()) {
-      m_faceSheet.emplace(m_faceImage);
-      auto offset = m_faceSheet->getFaceRect(m_faceIndex).min;
-      offset.xr() *= m_faceSheet->texture().width();
-      offset.yr() *= m_faceSheet->texture().height();
-      m_faceButtonTexture.setTexturesToComposite({
-          {
-              m_faceSheet->texture(),
-              Point{m_faceSheet->faceWidth(), m_faceSheet->faceHeight()},
-              offset.toPoint(),
-              true,
-          },
-      });
+  ImGui::VBoxLayout textLayout("##show_text_layout_text", {-1, -1}, 0);
+  GroupBox textGroupBox(trNOOP("Text"), "##text_group", {-1, 0});
+  if (textGroupBox.begin()) {
+    ImGui::InputTextMultiline("##show_text_multiline", &m_textLine, ImVec2{ImGui::GetContentRegionAvail().x, (ImGui::GetTextLineHeight() * 4) + (ImGui::GetStyle().FramePadding.y * 2)});
+    drawLengthGuideline();
+  }
+  textGroupBox.end();
+  {
+    ImGui::HBoxLayout windowSettingsLayout("##show_text_window_settings", {-1, -1}, 0);
+    GroupBox backgroundGroup(trNOOP("Background"), "##show_text_background", {ImGui::GetContentRegionAvail().x * .5f, 0});
+    if (backgroundGroup.begin()) {
+      ImGui::SetNextItemWidth(-1);
+      ImGui::EnumCombo("##showtext_background", m_background);
     }
-    {
-      ImGui::VBoxLayout mainLayout("##show_text_layout", ImGui::GetContentRegionAvail(), 0);
-      {
-        ImGui::HBoxLayout upperLayout("##show_text_layout_upper", {-1, -1}, 0);
-        GroupBox faceGroupBox(trNOOP("Face"), "##face_group");
-        if (faceGroupBox.begin()) {
-          if (ImGui::ImageButton("##face_button", m_faceButtonTexture.get(), imageSize)) {
-            m_facePicker.emplace(m_faceImage, m_faceIndex);
-            m_facePicker->setOpen(true);
-          }
-        }
-        faceGroupBox.end();
+    backgroundGroup.end();
+    GroupBox positionGroup(trNOOP("Window Position"), "##show_text_window_position", {ImGui::GetContentRegionAvail().x, 0});
+    if (positionGroup.begin()) {
+      ImGui::SetNextItemWidth(-1);
+      ImGui::EnumCombo("##show_text_windowpos", m_position);
+    }
+    positionGroup.end();
+  }
 
-        {
-          ImGui::VBoxLayout textLayout("##show_text_layout_text", {-1, -1}, 0);
-          GroupBox textGroupBox(trNOOP("Text"), "##text_group", {-1, 0});
-          if (textGroupBox.begin()) {
-            ImGui::InputTextMultiline("##show_text_multiline", &m_textLine, ImVec2{ImGui::GetContentRegionAvail().x, (ImGui::GetTextLineHeight() * 4) + (ImGui::GetStyle().FramePadding.y * 2)});
-            drawLengthGuideline();
-          }
-          textGroupBox.end();
-          {
-            ImGui::HBoxLayout windowSettingsLayout("##show_text_window_settings", {-1, -1}, 0);
-            GroupBox backgroundGroup(trNOOP("Background"), "##show_text_background", {ImGui::GetContentRegionAvail().x * .5f, 0});
-            if (backgroundGroup.begin()) {
-              ImGui::SetNextItemWidth(-1);
-              ImGui::EnumCombo("##showtext_background", m_background);
-            }
-            backgroundGroup.end();
-            GroupBox positionGroup(trNOOP("Window Position"), "##show_text_window_position", {ImGui::GetContentRegionAvail().x, 0});
-            if (positionGroup.begin()) {
-              ImGui::SetNextItemWidth(-1);
-              ImGui::EnumCombo("##show_text_windowpos", m_position);
-            }
-            positionGroup.end();
-          }
-        }
-      }
-      mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      {
-        ImGui::HBoxLayout buttonLayout("##show_text_buttons", {-1, -1}, 0);
-        if (ImGui::Checkbox(trNOOP("Batch Entry"), &m_batchEntry)) {
-          if (!m_batchEntry && std::ranges::count(m_textLine, '\n') >= 4) {
-            int newlineCount = 0;
-            size_t pos = 0;
-            while ((pos = m_textLine.find('\n', pos)) != std::string::npos) {
-              newlineCount++;
-              if (newlineCount == 4) {
-                m_textLine.erase(pos, m_textLine.length() - pos);
-                break;
-              }
-              pos++;
-            }
-          }
-        }
-        buttonLayout.addStretch();
-        auto ret = ImGui::ButtonGroup("##show_text_buttons", {trNOOP("Preview..."), trNOOP("OK"), trNOOP("Cancel")});
-        if ((ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_KeypadEnter)) && !m_batchEntry && std::ranges::count(m_textLine, '\n') >= 4) {
-          ret = 1;
-        }
-        if (ret == 0) {
-          openPreview();
-        } else if (ret == 1) {
-          // OK
-          m_confirmed = true;
-          apply();
-          ImGui::CloseCurrentPopup();
-          setOpen(false);
-        } else if (ret == 2) { // Cancel
-          ImGui::CloseCurrentPopup();
-          setOpen(false);
-        }
+  // Without batch entry a message is four lines, Enter on the fourth confirms it rather than starting a fifth
+  if ((ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_KeypadEnter)) && !m_batchEntry && std::ranges::count(m_textLine, '\n') >= 4) {
+    accept();
+  }
+}
+
+void Dialog_ShowText::drawButtonBoxAddons(ImGui::HBoxLayout& layout) {
+  if (ImGui::Checkbox(trNOOP("Batch Entry"), &m_batchEntry) && !m_batchEntry) {
+    // Back to one message: the lines after its four go
+    int newlineCount = 0;
+    for (size_t pos = 0; (pos = m_textLine.find('\n', pos)) != std::string::npos; ++pos) {
+      if (++newlineCount == 4) {
+        m_textLine.erase(pos);
+        break;
       }
     }
-    ImGui::EndPopup();
   }
-  return std::make_tuple(!m_open, m_confirmed);
+  if (ImGui::Button(trNOOP("Preview..."))) {
+    openPreview();
+  }
 }
 
 void Dialog_ShowText::drawLengthGuideline() const {
@@ -132,7 +75,7 @@ void Dialog_ShowText::drawLengthGuideline() const {
   if (const ImGuiInputTextState* state = ImGui::GetInputTextState(ImGui::GetItemID()); state && ImGui::IsItemActive()) {
     scrollX = state->Scroll.x;
   }
-  const float x = IM_TRUNC(min.x + ImGui::GetStyle().FramePadding.x + MessagePreview::lineWidth(!m_faceImage.empty()) * scale - scrollX) + 0.5f;
+  const float x = IM_TRUNC(min.x + ImGui::GetStyle().FramePadding.x + MessagePreview::lineWidth(!m_face.sheet().empty()) * scale - scrollX) + 0.5f;
   if (x <= min.x || x >= max.x) {
     return;
   }
@@ -165,7 +108,7 @@ std::vector<std::vector<std::string>> Dialog_ShowText::messageLines() const {
   return messages;
 }
 
-void Dialog_ShowText::apply() {
+void Dialog_ShowText::save() {
   const int indent = m_command->indent().value_or(getParentIndent().value_or(0));
   const auto setText = [indent](ShowTextCommand& command, const std::vector<std::string>& lines) {
     command.text.clear();
@@ -177,8 +120,8 @@ void Dialog_ShowText::apply() {
   };
 
   const auto messages = messageLines();
-  m_command->faceImage = m_faceImage;
-  m_command->faceIndex = m_faceIndex;
+  m_command->faceImage = m_face.sheet();
+  m_command->faceIndex = m_face.index();
   m_command->background = m_background;
   m_command->position = m_position;
   setText(*m_command, messages.front());
@@ -188,8 +131,8 @@ void Dialog_ShowText::apply() {
   for (size_t i = 1; i < messages.size(); ++i) {
     auto command = std::make_shared<ShowTextCommand>();
     command->setIndent(indent);
-    command->faceImage = m_faceImage;
-    command->faceIndex = m_faceIndex;
+    command->faceImage = m_face.sheet();
+    command->faceIndex = m_face.index();
     command->background = m_background;
     command->position = m_position;
     setText(*command, messages[i]);
@@ -221,7 +164,7 @@ void Dialog_ShowText::openPreview() {
   std::vector<MessagePreview::Message> messages = m_messagesBefore;
   const size_t first = messages.size();
   for (auto& lines : messageLines()) {
-    messages.push_back({m_faceImage, m_faceIndex, m_background, m_position, std::move(lines)});
+    messages.push_back({m_face.sheet(), m_face.index(), m_background, m_position, std::move(lines)});
   }
   messages.insert(messages.end(), m_messagesAfter.begin(), m_messagesAfter.end());
   m_preview.open(std::move(messages), first);
@@ -229,14 +172,5 @@ void Dialog_ShowText::openPreview() {
 
 void Dialog_ShowText::drawPickers() {
   m_preview.draw();
-  if (m_facePicker) {
-    if (const auto [closed, confirmed] = m_facePicker->draw(); closed) {
-      if (confirmed) {
-        m_faceImage = m_facePicker->selectedSheet();
-        m_faceSheet.reset();
-        m_faceIndex = m_facePicker->faceIndex();
-      }
-      m_facePicker.reset();
-    }
-  }
+  m_face.drawPicker();
 }

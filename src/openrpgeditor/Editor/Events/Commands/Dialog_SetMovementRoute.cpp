@@ -53,417 +53,410 @@
 #include <tuple>
 
 static clip::format OREMovementCommand = -1;
-std::tuple<bool, bool> Dialog_SetMovementRoute::draw() {
-  if (isOpen()) {
-    ImGui::OpenPopup(m_dialogId.c_str());
+void Dialog_SetMovementRoute::setRoute(const MovementRoute& route) {
+  m_editRoute = route.clone();
+  if (m_editRoute.list().empty() || m_editRoute.list().back()->code() != EventCode::Event_Dummy) {
+    m_editRoute.addCommand(std::make_shared<EventDummy>(), static_cast<int>(m_editRoute.list().size()));
   }
-  ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-  ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  // Wide enough for the steps, the commands and the route's preview side by side
-  ImGui::SetNextWindowSize({ImGui::GetMainViewport()->Size.x * 0.85f, ImGui::GetMainViewport()->Size.y * 0.7f}, ImGuiCond_Appearing);
-  if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open, ImGuiWindowFlags_NoScrollbar)) {
-    const auto buttonsSize = ImGui::CalcTextSize("OKCANCEL");
-    // Character Selection
-    ImGui::BeginChild("##movementroute_top_child", {0, ImGui::GetContentRegionAvail().y - (buttonsSize.y + (ImGui::GetStyle().FramePadding.y * 2) + ImGui::GetStyle().ItemSpacing.y)});
+  m_selected = 0;
+  m_selectedEnd = -1;
+}
+
+void Dialog_SetMovementRoute::drawPickers() {
+  if (!m_movementRouteDialog) {
+    return;
+  }
+  if (const auto [closed, confirmed] = m_movementRouteDialog->draw(); closed) {
+    if (confirmed) {
+      if (m_isNewEntry) {
+        m_selected = m_route->addCommand(m_movementRouteDialog->getCommand(), m_selected);
+      } else {
+        m_route->list().at(m_selected) = m_movementRouteDialog->getCommand();
+        m_route->list().touch();
+      }
+    }
+    m_isNewEntry = true;
+    m_movementRouteDialog.reset();
+  }
+}
+
+void Dialog_SetMovementRoute::save() {
+  if (m_isEventRoute) {
+    m_page->setMoveRoute(m_editRoute);
+  } else {
+    m_command->character = m_character;
+    m_command->route = m_editRoute;
+  }
+}
+
+void Dialog_SetMovementRoute::drawContents() {
+  // Everything but the buttons, which are below it
+  const float buttonBoxHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
+  ImGui::BeginChild("##movementroute_top_child", {0, std::max(0.f, ImGui::GetContentRegionAvail().y - buttonBoxHeight)});
+  {
+    m_hasFocus = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows | ImGuiFocusedFlags_NoPopupHierarchy);
+    const auto calc = ImGui::CalcTextSize("#######################");
+    ImGui::BeginChild("##movementroute_inner_left_child", ImVec2{calc.x, 0}, ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders);
     {
-      m_hasFocus = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows | ImGuiFocusedFlags_NoPopupHierarchy);
-      const auto calc = ImGui::CalcTextSize("#######################");
-      ImGui::BeginChild("##movementroute_inner_left_child", ImVec2{calc.x, 0}, ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders);
-      {
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x);
-        ImGui::BeginDisabled(m_isEventRoute);
-        if (ImGui::BeginCombo("##showroute_character", m_isEventRoute ? "" : Database::instance()->eventNameOrId(m_character).c_str())) {
+      ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x);
+      ImGui::BeginDisabled(m_isEventRoute);
+      if (ImGui::BeginCombo("##showroute_character", m_isEventRoute ? "" : Database::instance()->eventNameOrId(m_character).c_str())) {
 
-          if (ImGui::Selectable(trNOOP("Player"), m_character == -1)) {
-            m_character = -1;
-            ImGui::SetItemDefaultFocus();
-          }
-          if (ImGui::Selectable(trNOOP("This Event"), m_character == 0)) {
-            m_character = 0;
-            ImGui::SetItemDefaultFocus();
-          }
-
-          for (auto& dataSource : Database::instance()->mapInfos->currentMap()->map()->events()) {
-            if (!dataSource)
-              continue;
-
-            bool is_selected = m_character == dataSource->id();
-            if (ImGui::Selectable(Database::instance()->instance()->eventNameOrId(dataSource->id()).c_str(), is_selected)) {
-              m_character = dataSource->id();
-              if (is_selected)
-                ImGui::SetItemDefaultFocus();
-            }
-          }
-          ImGui::EndCombo();
+        if (ImGui::Selectable(trNOOP("Player"), m_character == -1)) {
+          m_character = -1;
+          ImGui::SetItemDefaultFocus();
         }
-        ImGui::EndDisabled();
+        if (ImGui::Selectable(trNOOP("This Event"), m_character == 0)) {
+          m_character = 0;
+          ImGui::SetItemDefaultFocus();
+        }
 
-        if (ImGui::BeginTable("##route_commands", 1, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
-                              {ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x, (calc.y + ImGui::GetStyle().ItemSpacing.y) * 16})) {
-          ImGui::TableSetupScrollFreeze(1, 0);
-          ImGui::TableSetupColumn(trNOOP("Step"));
-          ImGui::TableNextRow();
+        // The map's events are only there with a map open
+        MapInfo* mapInfo = Database::instance()->mapInfos->currentMap();
+        Map* currentMap = mapInfo ? mapInfo->map() : nullptr;
+        static const std::vector<std::optional<Event>> NoEvents;
+        for (const auto& dataSource : currentMap ? currentMap->events() : NoEvents) {
+          if (!dataSource)
+            continue;
+
+          bool is_selected = m_character == dataSource->id();
+          if (ImGui::Selectable(Database::instance()->instance()->eventNameOrId(dataSource->id()).c_str(), is_selected)) {
+            m_character = dataSource->id();
+            if (is_selected)
+              ImGui::SetItemDefaultFocus();
+          }
+        }
+        ImGui::EndCombo();
+      }
+      ImGui::EndDisabled();
+
+      if (ImGui::BeginTable("##route_commands", 1, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
+                            {ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x, (calc.y + ImGui::GetStyle().ItemSpacing.y) * 16})) {
+        ImGui::TableSetupScrollFreeze(1, 0);
+        ImGui::TableSetupColumn(trNOOP("Step"));
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+
+        for (int n = 0; n < m_route->list().size(); n++) {
           ImGui::TableNextColumn();
-
-          for (int n = 0; n < m_route->list().size(); n++) {
-            ImGui::TableNextColumn();
-            const bool isSelected = m_selected == n || (m_selectedEnd != -1 && n > m_selected && n <= m_selectedEnd);
-            char text[4096];
-            sprintf(text, "%s##cmd%i", m_route->list().at(n)->stringRep(*Database::instance()).c_str(), n);
-            if (ImGui::SelectableWithBorder(text, isSelected, ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
-              if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
-                if (m_route->list().at(m_selected)->code() == EventCode::Jump) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementJumpCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementJump>(trNOOP("Jump"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Wait_del_Movement) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementWaitCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementWait>(trNOOP("Wait"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Switch_ON) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementSwitchONCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchON>(trNOOP("Switch ON"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Switch_OFF) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementSwitchOFFCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchOFF>(trNOOP("Switch OFF"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Speed) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementSpeedCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementChangeSpeed>(trNOOP("Change Speed"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Frequency) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementFrequencyCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementChangeFrequency>(trNOOP("Change Frequency"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Change_Image) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementChangeImageCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementChangeImage>(trNOOP("Image"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Change_Opacity) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementChangeOpacityCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementChangeOpacity>(trNOOP("Opacity"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Change_Blend_Mode) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementChangeBlendModeCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementChangeBlendMode>(trNOOP("Blend"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Play_SE_del_Movement) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementPlaySECommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementPlaySE>(trNOOP("Play SE"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
-                if (m_route->list().at(m_selected)->code() == EventCode::Script_del_Movement) {
-                  m_isNewEntry = false;
-                  auto movementCmd = std::dynamic_pointer_cast<MovementScriptCommand>(m_route->list().at(m_selected));
-                  m_movementRouteDialog = std::make_shared<Dialog_MovementScript>(trNOOP("Script"), movementCmd);
-                  m_movementRouteDialog->setOpen(true);
-                }
+          const bool isSelected = m_selected == n || (m_selectedEnd != -1 && n > m_selected && n <= m_selectedEnd);
+          char text[4096];
+          sprintf(text, "%s##cmd%i", m_route->list().at(n)->stringRep(*Database::instance()).c_str(), n);
+          if (ImGui::SelectableWithBorder(text, isSelected, ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+            if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
+              if (m_route->list().at(m_selected)->code() == EventCode::Jump) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementJumpCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementJump>(trNOOP("Jump"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
               }
+              if (m_route->list().at(m_selected)->code() == EventCode::Wait_del_Movement) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementWaitCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementWait>(trNOOP("Wait"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Switch_ON) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementSwitchONCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchON>(trNOOP("Switch ON"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Switch_OFF) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementSwitchOFFCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchOFF>(trNOOP("Switch OFF"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Speed) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementSpeedCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementChangeSpeed>(trNOOP("Change Speed"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Frequency) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementFrequencyCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementChangeFrequency>(trNOOP("Change Frequency"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Change_Image) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementChangeImageCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementChangeImage>(trNOOP("Image"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Change_Opacity) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementChangeOpacityCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementChangeOpacity>(trNOOP("Opacity"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Change_Blend_Mode) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementChangeBlendModeCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementChangeBlendMode>(trNOOP("Blend"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Play_SE_del_Movement) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementPlaySECommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementPlaySE>(trNOOP("Play SE"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+              if (m_route->list().at(m_selected)->code() == EventCode::Script_del_Movement) {
+                m_isNewEntry = false;
+                auto movementCmd = std::dynamic_pointer_cast<MovementScriptCommand>(m_route->list().at(m_selected));
+                m_movementRouteDialog = std::make_shared<Dialog_MovementScript>(trNOOP("Script"), movementCmd);
+                m_movementRouteDialog->setOpen(true);
+              }
+            }
 
-              if (!ImGui::IsKeyDown(ImGuiKey_LeftShift) && !ImGui::IsKeyDown(ImGuiKey_RightShift)) {
+            if (!ImGui::IsKeyDown(ImGuiKey_LeftShift) && !ImGui::IsKeyDown(ImGuiKey_RightShift)) {
+              m_selected = n;
+            }
+
+            if (isSelected)
+              ImGui::SetItemDefaultFocus();
+
+            if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) {
+              if (m_selected == -1) {
                 m_selected = n;
               }
-
-              if (isSelected)
-                ImGui::SetItemDefaultFocus();
-
-              if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) {
-                if (m_selected == -1) {
+              if (n < m_selected) {
+                // m_selected = n;
+                if (m_selectedEnd == -1) {
+                  m_selectedEnd = m_selected;
+                  m_selected = n;
+                } else {
                   m_selected = n;
                 }
-                if (n < m_selected) {
-                  // m_selected = n;
-                  if (m_selectedEnd == -1) {
-                    m_selectedEnd = m_selected;
-                    m_selected = n;
-                  } else {
-                    m_selected = n;
-                  }
-                } else {
-                  m_selectedEnd = n;
-                  // m_selected = m_selected;
-                }
               } else {
-                m_selectedEnd = -1;
+                m_selectedEnd = n;
+                // m_selected = m_selected;
               }
+            } else {
+              m_selectedEnd = -1;
             }
           }
-          ImGui::EndTable();
         }
-        handleClipboardInteraction();
-        if (ImGui::IsKeyPressed((ImGuiKey_Delete)) && m_hasFocus) {
-          if (m_route->list().at(m_selected)->code() != EventCode::Event_Dummy) {
-            int start = m_selected;
-            // int end = m_selectedEnd == -1 ? m_selected + 1 : m_selectedEnd + 1;
-            m_route->list().erase(m_route->list().begin() + start, m_route->list().begin() + (start + 1));
-          }
-        }
-        ImGui::TextUnformatted(trNOOP("Options"));
-        bool tmp = m_route->repeat();
-        if (ImGui::Checkbox(trNOOP("Repeat Movements"), &tmp)) {
-          m_route->setRepeat(tmp);
-        }
-        tmp = m_route->skippable();
-        if (ImGui::Checkbox(trNOOP("Skip If Cannot Move"), &tmp)) {
-          m_route->setSkippable(tmp);
-        }
-        tmp = m_route->wait();
-        ImGui::BeginDisabled(m_isEventRoute);
-        if (ImGui::Checkbox(trNOOP("Wait for Completion"), &tmp)) {
-          m_route->setWait(tmp);
-        }
-        ImGui::EndDisabled();
+        ImGui::EndTable();
       }
-      ImGui::EndChild();
-      ImGui::SameLine();
-      // The commands in three columns of buttons as wide as their longest label, and the preview beside them
-      const ImGuiStyle& style = ImGui::GetStyle();
-      const float commandsWidth = (ImGui::CalcTextSize(trNOOP("Turn 90° Right or Left")).x + style.FramePadding.x * 3 + style.ItemSpacing.x) * 3 + style.WindowPadding.x * 2;
-      ImGui::BeginChild("##movementroute_inner_right_child", {commandsWidth, 0});
+      handleClipboardInteraction();
+      if (ImGui::IsKeyPressed((ImGuiKey_Delete)) && m_hasFocus && m_selected >= 0 && m_selected < static_cast<int>(m_route->list().size())) {
+        if (m_route->list().at(m_selected)->code() != EventCode::Event_Dummy) {
+          int start = m_selected;
+          // int end = m_selectedEnd == -1 ? m_selected + 1 : m_selectedEnd + 1;
+          m_route->list().erase(m_route->list().begin() + start, m_route->list().begin() + (start + 1));
+        }
+      }
+      ImGui::TextUnformatted(trNOOP("Options"));
+      bool tmp = m_route->repeat();
+      if (ImGui::Checkbox(trNOOP("Repeat Movements"), &tmp)) {
+        m_route->setRepeat(tmp);
+      }
+      tmp = m_route->skippable();
+      if (ImGui::Checkbox(trNOOP("Skip If Cannot Move"), &tmp)) {
+        m_route->setSkippable(tmp);
+      }
+      tmp = m_route->wait();
+      ImGui::BeginDisabled(m_isEventRoute);
+      if (ImGui::Checkbox(trNOOP("Wait for Completion"), &tmp)) {
+        m_route->setWait(tmp);
+      }
+      ImGui::EndDisabled();
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+    // The commands in three columns of buttons as wide as their longest label, and the preview beside them
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float commandsWidth = (ImGui::CalcTextSize(trNOOP("Turn 90° Right or Left")).x + style.FramePadding.x * 3 + style.ItemSpacing.x) * 3 + style.WindowPadding.x * 2;
+    ImGui::BeginChild("##movementroute_inner_right_child", {commandsWidth, 0});
+    {
+      ImGui::SeparatorText("Movement Commands");
+      ImGui::BeginGroup();
       {
-        ImGui::SeparatorText("Movement Commands");
-        ImGui::BeginGroup();
-        {
-          if (ImGui::Button(trNOOP("Move Down"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveDownCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveLeftCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveRightCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Up"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveUpCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Lower Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveLowerLeftCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Lower Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveLowerRightCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Upper Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveUpperLeftCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move Upper Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveUpperRightCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move at Random"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveAtRandomCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move toward Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveTowardPlayerCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Move away from Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMoveAwayFromPlayerCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("1 Step Forward"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMove1StepForwardCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("1 Step Backward"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementMove1StepBackwardCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Jump..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementJump>(trNOOP("Jump"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Wait..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementWait>(trNOOP("Wait"));
-            m_movementRouteDialog->setOpen(true);
-          }
+        if (ImGui::Button(trNOOP("Move Down"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveDownCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveLeftCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveRightCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Up"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveUpCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Lower Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveLowerLeftCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Lower Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveLowerRightCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Upper Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveUpperLeftCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move Upper Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveUpperRightCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move at Random"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveAtRandomCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move toward Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveTowardPlayerCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Move away from Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMoveAwayFromPlayerCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("1 Step Forward"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMove1StepForwardCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("1 Step Backward"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementMove1StepBackwardCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Jump..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementJump>(trNOOP("Jump"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Wait..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementWait>(trNOOP("Wait"));
+          m_movementRouteDialog->setOpen(true);
+        }
+      }
+      ImGui::EndGroup();
+      ImGui::SameLine();
+      ImGui::BeginGroup();
+      {
+        if (ImGui::Button(trNOOP("Turn Down"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnDownCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnLeftCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnRightCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn Up"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnUpCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn 90° Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurn90DegRightCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn 90° Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurn90DegLeftCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn 180°"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurn180DegCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn 90° Right or Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurn90DegLeftOrRightCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn at Random"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnAtRandomCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn toward Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnTowardPlayerCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Turn away from Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTurnAwayFromPlayerCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Switch ON..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchON>(trNOOP("Switch ON"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Switch OFF..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchOFF>(trNOOP("Switch OFF"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Change Speed..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementChangeSpeed>(trNOOP("Change Speed"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Change Frequency..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementChangeFrequency>(trNOOP("Change Frequency"));
+          m_movementRouteDialog->setOpen(true);
         }
         ImGui::EndGroup();
-        ImGui::SameLine();
-        ImGui::BeginGroup();
-        {
-          if (ImGui::Button(trNOOP("Turn Down"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnDownCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnLeftCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnRightCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn Up"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnUpCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn 90° Right"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurn90DegRightCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn 90° Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurn90DegLeftCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn 180°"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurn180DegCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn 90° Right or Left"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurn90DegLeftOrRightCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn at Random"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnAtRandomCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn toward Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnTowardPlayerCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Turn away from Player"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTurnAwayFromPlayerCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Switch ON..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchON>(trNOOP("Switch ON"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Switch OFF..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementSwitchOFF>(trNOOP("Switch OFF"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Change Speed..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementChangeSpeed>(trNOOP("Change Speed"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Change Frequency..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementChangeFrequency>(trNOOP("Change Frequency"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          ImGui::EndGroup();
-        }
-        ImGui::SameLine();
-        ImGui::BeginGroup();
-        {
-          if (ImGui::Button(trNOOP("Walking Animation ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementWalkingAnimationONCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Walking Animation OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementWalkingAnimationOFFCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Stepping Animation ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementSteppingAnimationONCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Stepping Animation OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementSteppingAnimationOFFCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Direction Fix ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementDirectionFixONCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Direction Fix OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementDirectionFixOFFCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Through ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementThroughONCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Through OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementThroughOFFCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Transparent ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTransparentONCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Transparent OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_selected = m_route->addCommand(std::make_shared<MovementTransparentOFFCommand>(), m_selected);
-          }
-          if (ImGui::Button(trNOOP("Change Image..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementChangeImage>(trNOOP("Image"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Change Opacity..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementChangeOpacity>(trNOOP("Opacity"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Change Blend Mode..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementChangeBlendMode>(trNOOP("Blend"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Play SE..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementPlaySE>(trNOOP("Play SE"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          if (ImGui::Button(trNOOP("Script..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
-            m_movementRouteDialog = std::make_shared<Dialog_MovementScript>(trNOOP("Script"));
-            m_movementRouteDialog->setOpen(true);
-          }
-          ImGui::EndGroup();
-        }
       }
-      ImGui::EndChild();
       ImGui::SameLine();
-      ImGui::BeginChild("##movementroute_preview_child", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
+      ImGui::BeginGroup();
       {
-        ImGui::SeparatorText(trNOOP("Preview"));
-        const auto* mapInfo = Database::instance()->mapInfos->currentMap();
-        const Map* map = mapInfo ? mapInfo->map() : nullptr;
-        m_preview.setMap(map);
-        if (map) {
-          m_preview.setCharacter(previewCharacter(*map));
+        if (ImGui::Button(trNOOP("Walking Animation ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementWalkingAnimationONCommand>(), m_selected);
         }
-        // Clicking a tile adds the moves there where the selected step is, as the command buttons do
-        for (const auto& command : m_preview.draw(ImGui::GetContentRegionAvail(), *m_route, m_selected, m_selectedEnd, m_selected)) {
-          m_selected = m_route->addCommand(command, m_selected);
+        if (ImGui::Button(trNOOP("Walking Animation OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementWalkingAnimationOFFCommand>(), m_selected);
         }
+        if (ImGui::Button(trNOOP("Stepping Animation ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementSteppingAnimationONCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Stepping Animation OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementSteppingAnimationOFFCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Direction Fix ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementDirectionFixONCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Direction Fix OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementDirectionFixOFFCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Through ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementThroughONCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Through OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementThroughOFFCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Transparent ON"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTransparentONCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Transparent OFF"), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_selected = m_route->addCommand(std::make_shared<MovementTransparentOFFCommand>(), m_selected);
+        }
+        if (ImGui::Button(trNOOP("Change Image..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementChangeImage>(trNOOP("Image"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Change Opacity..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementChangeOpacity>(trNOOP("Opacity"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Change Blend Mode..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementChangeBlendMode>(trNOOP("Blend"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Play SE..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementPlaySE>(trNOOP("Play SE"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        if (ImGui::Button(trNOOP("Script..."), ImVec2{(ImGui::GetContentRegionMax().x / 3) - ImGui::GetStyle().FramePadding.x, 0})) {
+          m_movementRouteDialog = std::make_shared<Dialog_MovementScript>(trNOOP("Script"));
+          m_movementRouteDialog->setOpen(true);
+        }
+        ImGui::EndGroup();
       }
-      ImGui::EndChild();
     }
     ImGui::EndChild();
-    ImGui::BeginChild("##movementroute_bottom_child");
+    ImGui::SameLine();
+    ImGui::BeginChild("##movementroute_preview_child", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
     {
-      ImGui::SetCursorPosX(ImGui::GetContentRegionMax().x - (buttonsSize.x + (ImGui::GetStyle().FramePadding.x * 3) + ImGui::GetStyle().ItemSpacing.x));
-      if (ImGui::Button(trNOOP("OK"))) {
-        m_confirmed = true;
-        if (m_isEventRoute) {
-          m_page->setMoveRoute(*m_route);
-        } else {
-          m_command->character = m_character;
-          // m_command->route = m_route;
-        }
-        ImGui::CloseCurrentPopup();
-        setOpen(false);
+      ImGui::SeparatorText(trNOOP("Preview"));
+      const auto* mapInfo = Database::instance()->mapInfos->currentMap();
+      const Map* map = mapInfo ? mapInfo->map() : nullptr;
+      m_preview.setMap(map);
+      if (map) {
+        m_preview.setCharacter(previewCharacter(*map));
       }
-      ImGui::SameLine();
-      if (ImGui::Button(trNOOP("Cancel"))) {
-        ImGui::CloseCurrentPopup();
-        setOpen(false);
+      // Clicking a tile adds the moves there where the selected step is, as the command buttons do
+      for (const auto& command : m_preview.draw(ImGui::GetContentRegionAvail(), *m_route, m_selected, m_selectedEnd, m_selected)) {
+        m_selected = m_route->addCommand(command, m_selected);
       }
     }
     ImGui::EndChild();
-
-    if (m_movementRouteDialog) {
-      if (const auto [closed, confirmed] = m_movementRouteDialog->draw(); closed) {
-        if (confirmed) {
-          if (m_isNewEntry) {
-            m_selected = m_route->addCommand(m_movementRouteDialog->getCommand(), m_selected);
-          } else {
-            m_route->list().at(m_selected) = m_movementRouteDialog->getCommand();
-            m_route->list().touch();
-          }
-          m_isNewEntry = true;
-        }
-        m_movementRouteDialog.reset();
-      }
-    }
-    ImGui::EndPopup();
   }
-
-  return std::make_tuple(!m_open, m_confirmed);
+  ImGui::EndChild();
 }
-void Dialog_SetMovementRoute::handleClipboardInteraction() const {
+
+void Dialog_SetMovementRoute::handleClipboardInteraction() {
   if (!m_hasFocus) {
     return;
   }

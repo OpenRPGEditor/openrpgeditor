@@ -7,55 +7,30 @@
 #include "Database/EventCommands/SetEventLocation.hpp"
 #include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/EventPage.hpp"
+#include "Editor/Events/Commands/EventCommandDialog.hpp"
 #include "Editor/Events/MovementRoutePreview.hpp"
 #include "Editor/Widgets/VariableSwitchPicker.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
 
-struct Dialog_SetMovementRoute : IEventDialogController {
+/**
+ * Set Movement Route, and an event page's Autonomous Movement route. The route is edited as a copy, which OK writes to
+ * the command or the page.
+ */
+struct Dialog_SetMovementRoute : EventCommandDialog<SetMovementRouteCommand> {
   Dialog_SetMovementRoute() = delete;
   explicit Dialog_SetMovementRoute(const std::string& name, const std::shared_ptr<SetMovementRouteCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (cmd == nullptr) {
-      m_command.reset(new SetMovementRouteCommand());
-    }
+  : EventCommandDialog(name, cmd, "SetMovementRoute", 140, 26, ImGuiWindowFlags_NoScrollbar) {
     m_character = m_command->character;
-    m_route = &m_command->route;
-    m_editNodes = m_command->editNodes;
-    if (m_route->list().empty()) {
-      m_route->addCommand(std::make_shared<EventDummy>(), 0);
-    }
+    setRoute(m_command->route);
   }
   explicit Dialog_SetMovementRoute(const std::string& name, EventPage* page)
-  : IEventDialogController(name)
-  , m_page(page) {
-    m_isEventRoute = true;
-    m_route = &m_page->moveRoute();
-    if (m_route->list().empty()) {
-      m_route->addCommand(std::make_shared<EventDummy>(), 0);
-    } else {
-      if (m_route->list().back()->code() != EventCode::Event_Dummy) {
-        m_route->addCommand(std::make_shared<EventDummy>(), m_route->list().size());
-      }
-    }
+  : EventCommandDialog(name, nullptr, "SetMovementRoute", 140, 26, ImGuiWindowFlags_NoScrollbar) {
+    setPage(page);
   }
-  std::tuple<bool, bool> draw() override;
-  void handleClipboardInteraction() const;
-
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
 
   void setPage(EventPage* page) {
     m_page = page;
-    if (!m_page) {
-      m_route = nullptr;
-      m_isEventRoute = false;
-      return;
-    }
-    m_isEventRoute = true;
-    m_route = &m_page->moveRoute();
-    if (m_route->list().empty()) {
-      m_route->addCommand(std::make_shared<EventDummy>(), 0);
-    }
+    m_isEventRoute = m_page != nullptr;
+    setRoute(m_page ? m_page->moveRoute() : MovementRoute{});
   }
 
   /**
@@ -63,7 +38,15 @@ struct Dialog_SetMovementRoute : IEventDialogController {
    */
   void setEvent(const Event* event) { m_event = event; }
 
+protected:
+  void drawPickers() override;
+  void drawContents() override;
+  void save() override;
+
 private:
+  // Starts editing a copy of @p route, ending in the empty step new steps are added before
+  void setRoute(const MovementRoute& route);
+  void handleClipboardInteraction();
   // Who the route moves on the current map, as the preview shows them
   [[nodiscard]] MovementRoutePreview::Character previewCharacter(const Map& map) const;
 
@@ -74,16 +57,12 @@ private:
   int m_selectedEnd{0};
 
   EventPage* m_page = nullptr; // For event routes only
-  MovementRoute* m_route;
-  std::vector<std::shared_ptr<MovementRouteStepCommand>> m_editNodes;
+  MovementRoute m_editRoute;
+  // The route being edited, m_editRoute
+  MovementRoute* m_route{&m_editRoute};
 
-  bool m_confirmed{false};
   bool m_isEventRoute{false};
-  std::shared_ptr<SetMovementRouteCommand> m_command;
   std::shared_ptr<IEventDialogController> m_movementRouteDialog;
-  std::optional<VariableSwitchPicker> picker;
-  std::tuple<bool, bool> result;
   bool m_hasFocus{false};
-
   bool m_isNewEntry{true};
 };

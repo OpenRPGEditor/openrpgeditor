@@ -1,7 +1,7 @@
 #include "Editor/App/Translator/Translator.hpp"
 
 #include "Database/Database.hpp"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <nlohmann/json.hpp>
 

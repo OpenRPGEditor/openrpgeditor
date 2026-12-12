@@ -34,7 +34,7 @@ public:
    */
   explicit TilePainter(Map& map, std::function<void(int x, int y)> changed = {});
 
-  // The Pencil: draws @p stamp at @p x, @p y
+  // The Pencil: draws @p stamp with its top-left cell at @p x, @p y
   void draw(int x, int y, const Stamp& stamp);
   // The Eraser: clears layers 0 to 4 at @p x, @p y
   void erase(int x, int y);

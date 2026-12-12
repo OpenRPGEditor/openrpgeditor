@@ -1,5 +1,6 @@
 #include "Editor/Map/MapProperties.hpp"
 #include "Editor/App/Undo/MapUndoCommands.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -187,18 +188,7 @@ std::tuple<bool, bool> MapProperties::draw() {
                   GroupBox scrollType(trNOOP("Scroll Type"), "##new_map_scroll_type_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
                   if (scrollType.begin()) {
                     ImGui::SetNextItemWidth(-1);
-                    if (ImGui::BeginCombo("##scroll_type_combo", DecodeEnumName(m_scrollType).c_str())) {
-                      for (const auto v : magic_enum::enum_values<ScrollType>()) {
-                        if (ImGui::Selectable(DecodeEnumName(v).c_str(), m_scrollType == v)) {
-                          m_scrollType = v;
-                        }
-
-                        if (v == m_scrollType) {
-                          ImGui::SetItemDefaultFocus();
-                        }
-                      }
-                      ImGui::EndCombo();
-                    }
+                    ImGui::EnumCombo("##scroll_type_combo", m_scrollType);
                   }
                   scrollType.end();
 
@@ -211,7 +201,7 @@ std::tuple<bool, bool> MapProperties::draw() {
                   }
                   encounterStepGroup.end();
                 }
-                ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+                ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
                 {
                   ImGui::HBoxLayout bgmBgsLayout("##new_map_bgm_bgs_layout", {-1, 0}, 0.f);
                   GroupBox bgmGroupBox(trNOOP("Autoplay BGM"), "##bgm_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0}, &m_autoplayBgm);
@@ -287,7 +277,7 @@ std::tuple<bool, bool> MapProperties::draw() {
                     }
                   }
                   loopVerGroup.end();
-                  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+                  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
                   ImGui::SetNextItemWidth(-1);
                   // ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y * 0.70f);
                   ImGui::SizeableCheckbox(trNOOP("Show in the Editor"), &m_parallaxShow, ImGui::GetFrameHeight() * 0.65f);

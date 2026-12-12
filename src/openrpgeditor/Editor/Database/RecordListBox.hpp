@@ -35,6 +35,15 @@ public:
   Result draw(std::span<const int> ids, int count, int selectedId, const std::function<std::string(int)>& label, const std::function<bool(int)>& isHeader = {});
 
   /**
+   * Draws every record, 1 to @p count, in a column of its own down the side of the tab, which the user can widen.
+   * Picking a record calls @p select with its id. Change Maximum calls @p resize with the new number of records, then
+   * @p select with the record that takes the selected one's place: the same one, or the last one if it was removed.
+   * Pointers to records from before @p resize are stale by the time @p select is called, so @p resize should let go
+   * of them.
+   */
+  void drawColumn(int count, int selectedId, const std::function<std::string(int)>& label, const std::function<void(int)>& select, const std::function<void(int)>& resize);
+
+  /**
    * Every id from 1 to @p count, for lists that aren't filtered.
    */
   static std::vector<int> allIds(int count);

@@ -30,9 +30,9 @@
  */
 
 #define NOTIFY_MAX_MSG_LENGTH 4096     // Max message content length
-#define NOTIFY_PADDING_X 20.f          // Bottom-left X padding
-#define NOTIFY_PADDING_Y 20.f          // Bottom-left Y padding
-#define NOTIFY_PADDING_MESSAGE_Y 10.f  // Padding Y between each message
+#define NOTIFY_PADDING_X 20.f          // Bottom-left X padding, at a scale of 1
+#define NOTIFY_PADDING_Y 20.f          // Bottom-left Y padding, at a scale of 1
+#define NOTIFY_PADDING_MESSAGE_Y 10.f  // Padding Y between each message, at a scale of 1
 #define NOTIFY_FADE_IN_OUT_TIME 150    // Fade in and out duration
 #define NOTIFY_DEFAULT_DISMISS 3000    // Auto dismiss after X ms (default, applied only of no data provided in constructors)
 #define NOTIFY_OPACITY 0.8f            // 0-1 Toast opacity
@@ -420,7 +420,9 @@ inline void RenderNotifications() {
 
     // Set notification window position to bottom right corner of the main window, considering the main window size and location in relation to the display
     ImVec2 mainWindowPos = GetMainViewport()->Pos;
-    SetNextWindowPos(ImVec2(mainWindowPos.x + mainWindowSize.x - NOTIFY_PADDING_X, mainWindowPos.y + mainWindowSize.y - NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+    // (OpenRPGEditor) The toasts are in the main window, at the scale of its monitor
+    const float mainScale = GetStyle().FontScaleMain * (GetMainViewport()->DpiScale > 0.f ? GetMainViewport()->DpiScale : 1.f);
+    SetNextWindowPos(ImVec2(mainWindowPos.x + mainWindowSize.x - NOTIFY_PADDING_X * mainScale, mainWindowPos.y + mainWindowSize.y - NOTIFY_PADDING_Y * mainScale - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
 
     // Set notification window flags
     if (!NOTIFY_USE_DISMISS_BUTTON && currentToast->getOnButtonPress() == nullptr) {
@@ -484,7 +486,7 @@ inline void RenderNotifications() {
       PopTextWrapPos();
 
       // Save height for next toasts
-      height += GetWindowHeight() + NOTIFY_PADDING_MESSAGE_Y;
+      height += GetWindowHeight() + NOTIFY_PADDING_MESSAGE_Y * GetStyleScale();
       End();
 
       // Only now that we're done with it

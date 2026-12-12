@@ -16,7 +16,8 @@
 
 namespace {
 // The size of a tile in the game, which the scale is relative to
-constexpr float GameTileSize = 48.f;
+// A tile in the game, in pixels: the project's tile size
+float gameTileSize() { return static_cast<float>(ITileView::projectTileSize()); }
 // The range of the scale, as the map editor's
 constexpr float MinimumScale = 0.25f;
 constexpr float MaximumScale = 4.f;
@@ -43,7 +44,7 @@ const Map* EventTilePicker::currentMap() const {
   return info && m_currentMap > 0 ? info->map(true) : nullptr;
 }
 
-float EventTilePicker::tileSize() const { return std::floor(ImGui::GetDPIScaledValue(GameTileSize * m_scale)); }
+float EventTilePicker::tileSize() const { return std::floor(ImGui::GetScaledValue(gameTileSize() * m_scale)); }
 
 std::tuple<bool, bool> EventTilePicker::draw() {
   if (!m_dialog.begin(tr(m_dialogId), m_open)) {
@@ -70,7 +71,7 @@ std::tuple<bool, bool> EventTilePicker::draw() {
   ImGui::BeginDisabled(!map);
   ImGui::AlignTextToFramePadding();
   ImGui::TextUnformatted(trNOOP("Scale:"));
-  ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+  ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
   if (float scale = m_scale; ImGui::SliderFloat("##event_tile_picker_scale", &scale, MinimumScale, MaximumScale, "%.02f")) {
     m_scale = toQuarterStep(scale);
     m_scrollToSelection = true;
@@ -106,6 +107,7 @@ void EventTilePicker::drawMap(const ImVec2& size) {
   }
 
   // The tiles are rendered as the map editor's, and only redrawn when the map changes
+  m_tilemap.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   m_tilemap.setMap(map);
   m_tilemap.render();
 
@@ -172,7 +174,7 @@ void EventTilePicker::drawMap(const ImVec2& size) {
   drawEvents(*map, drawList, origin, tile);
   drawList->AddImage(m_tilemap.upperTiles().get(), origin, origin + mapSize);
 
-  const float thickness = ImGui::GetDPIScaledValue(1.f);
+  const float thickness = ImGui::GetScaledValue(1.f);
   if (hovered) {
     const ImVec2 min = origin + ImVec2{hoveredTile.x() * tile, hoveredTile.y() * tile};
     drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 96), 0.f, 0, thickness);
@@ -212,7 +214,7 @@ void EventTilePicker::drawEvents(const Map& map, ImDrawList* drawList, const ImV
     } else if (sheet && *sheet) {
       // A character is drawn standing on its tile, as wide and as tall as its frame
       const auto [uvMin, uvMax] = sheet->getRectForCharacter(image.characterIndex(), image.pattern(), image.direction());
-      const float scale = tileSize / GameTileSize;
+      const float scale = tileSize / gameTileSize();
       const float width = static_cast<float>(sheet->characterWidth()) * scale;
       const float height = static_cast<float>(sheet->characterHeight()) * scale;
       const ImVec2 spriteMin{min.x + (tileSize - width) * 0.5f, max.y - height};
@@ -223,7 +225,7 @@ void EventTilePicker::drawEvents(const Map& map, ImDrawList* drawList, const ImV
       // An event without an image is a box, as in the map editor
       const ImVec2 inset{tileSize * 0.1f, tileSize * 0.1f};
       drawList->AddRectFilled(min + inset, max - inset, IM_COL32(0, 0, 0, 127));
-      drawList->AddRect(min + inset, max - inset, IM_COL32(255, 255, 255, 255), 0.f, 0, ImGui::GetDPIScaledValue(1.f));
+      drawList->AddRect(min + inset, max - inset, IM_COL32(255, 255, 255, 255), 0.f, 0, ImGui::GetScaledValue(1.f));
     }
   }
 }

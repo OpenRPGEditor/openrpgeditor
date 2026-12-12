@@ -37,15 +37,15 @@ void ImGui_CalcTextSize_Wrapper_Generic(asIScriptGeneric* gen) {
   *static_cast<ImVec2*>(gen->GetAddressOfReturnLocation()) = ret;
 }
 
-void ImGui_GetDPIScaledSize_Float_Wrapper(asIScriptGeneric* gen) {
+void ImGui_GetScaledSize_Float_Wrapper(asIScriptGeneric* gen) {
   const float width = *static_cast<float*>(gen->GetAddressOfArg(0));
   const float height = *static_cast<float*>(gen->GetAddressOfArg(1));
-  *static_cast<ImVec2*>(gen->GetAddressOfReturnLocation()) = ImGui::GetDPIScaledSize(width, height);
+  *static_cast<ImVec2*>(gen->GetAddressOfReturnLocation()) = ImGui::GetScaledSize(width, height);
 }
 
-void ImGui_GetDPIScaledSize_ImVec_Wrapper(asIScriptGeneric* gen) {
+void ImGui_GetScaledSize_ImVec_Wrapper(asIScriptGeneric* gen) {
   const ImVec2* size = static_cast<ImVec2*>(gen->GetArgAddress(0));
-  *static_cast<ImVec2*>(gen->GetAddressOfReturnLocation()) = ImGui::GetDPIScaledSize(*size);
+  *static_cast<ImVec2*>(gen->GetAddressOfReturnLocation()) = ImGui::GetScaledSize(*size);
 }
 std::string ImGui_GetVersion() { return ImGui::GetVersion(); }
 
@@ -136,11 +136,11 @@ void ImGuiCoreOperationBindings(asIScriptEngine* engine) {
   // assert(r >= 0);
   r = engine->RegisterGlobalFunction("float GetWindowDpiScale()", asFUNCTION(ImGui::GetWindowDpiScale), asCALL_CDECL);
   assert(r >= 0);
-  r = engine->RegisterGlobalFunction("float GetDPIScaledValue(float v)", asFUNCTION(ImGui::GetDPIScaledValue), asCALL_CDECL);
+  r = engine->RegisterGlobalFunction("float GetScaledValue(float v)", asFUNCTION(ImGui::GetScaledValue), asCALL_CDECL);
   assert(r >= 0);
-  r = engine->RegisterGlobalFunction("ImVec2 GetDPIScaledSize(const ImVec2& in size)", asFUNCTION(ImGui_GetDPIScaledSize_ImVec_Wrapper), asCALL_GENERIC);
+  r = engine->RegisterGlobalFunction("ImVec2 GetScaledSize(const ImVec2& in size)", asFUNCTION(ImGui_GetScaledSize_ImVec_Wrapper), asCALL_GENERIC);
   assert(r >= 0);
-  r = engine->RegisterGlobalFunction("ImVec2 GetDPIScaledSize(const float w, const float h)", asFUNCTION(ImGui_GetDPIScaledSize_Float_Wrapper), asCALL_GENERIC);
+  r = engine->RegisterGlobalFunction("ImVec2 GetScaledSize(const float w, const float h)", asFUNCTION(ImGui_GetScaledSize_Float_Wrapper), asCALL_GENERIC);
   assert(r >= 0);
   r = engine->RegisterGlobalFunction("void SetNextWindowPos(const ImVec2&in pos, ImGuiCond cond = 0, const ImVec2&in pivot = ImVec2())", asFUNCTION(ImGui::SetNextWindowPos), asCALL_CDECL);
   assert(r >= 0);

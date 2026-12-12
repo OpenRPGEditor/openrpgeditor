@@ -194,14 +194,6 @@ void DebuggerApp::selectRequestedTabs() {
   }
 }
 
-// Sizes written in 100% units are multiplied by this: the style's DPI scale
-// (standalone, see applyStyle in main.cpp) and, in ORE, the scale of the
-// viewport the window is on (io.ConfigDpiScaleFonts).
-float DebuggerApp::uiScale() {
-  const float viewport = ImGui::GetIO().ConfigDpiScaleFonts ? ImGui::GetCurrentContext()->CurrentDpiScale : 1.f;
-  return ImGui::GetStyle().FontScaleDpi * (viewport > 0.f ? viewport : 1.f);
-}
-
 double DebuggerApp::now() const { return std::chrono::duration<double>(Clock::now() - m_started).count(); }
 
 std::optional<std::uint16_t> DebuggerApp::projectDebugPort(const std::filesystem::path& projectDir) {
@@ -493,7 +485,7 @@ bool DebuggerApp::draw(bool* open) {
     ImGui::SetNextWindowClass(&host);
     const ImGuiViewport* main = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(main->Pos + ImVec2(main->Size.x * 0.08f, main->Size.y * 0.08f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(std::min(main->Size.x * 0.84f, 1600.f * uiScale()), std::min(main->Size.y * 0.84f, 950.f * uiScale())), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(std::min(main->Size.x * 0.84f, 1600.f * ImGui::GetStyleScale()), std::min(main->Size.y * 0.84f, 950.f * ImGui::GetStyleScale())), ImGuiCond_FirstUseEver);
     if (m_bringToFront) {
       m_bringToFront = false;
       ImGui::SetNextWindowFocus();
@@ -794,7 +786,7 @@ void DebuggerApp::drawStateTree() {
                        meta.value("milliseconds", nlohmann::json(0)).dump().c_str(), num(meta, "truncated") > 0 ? ", some values truncated" : "");
   }
 
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * uiScale(), 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * ImGui::GetStyleScale(), 0));
   if (m_dump.is_object() && ImGui::BeginTable("tree", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.55f);
@@ -859,7 +851,7 @@ void DebuggerApp::drawSwitches() {
       rows.push_back(id);
     }
   }
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * uiScale(), 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * ImGui::GetStyleScale(), 0));
   if (ImGui::BeginTable("switches", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp)) {
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed);
@@ -913,7 +905,7 @@ void DebuggerApp::drawVariables() {
       rows.push_back(id);
     }
   }
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * uiScale(), 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * ImGui::GetStyleScale(), 0));
   if (ImGui::BeginTable("variables", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp)) {
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("ID", ImGuiTableColumnFlags_WidthFixed);
@@ -1005,7 +997,7 @@ void DebuggerApp::drawMap() {
   }
 
   const float selectionHeight = m_selectedEvent > 0 ? ImGui::GetContentRegionAvail().y * 0.38f : 0.f;
-  const float dpi = uiScale();
+  const float dpi = ImGui::GetStyleScale();
   const float toolbarHeight = ImGui::GetFrameHeightWithSpacing();
   const ImVec2 view = ImGui::GetContentRegionAvail() - ImVec2(0, selectionHeight + toolbarHeight);
   if (m_map.width > 0 && m_map.height > 0 && view.x > 8 && view.y > 8) {
@@ -1196,7 +1188,7 @@ void DebuggerApp::drawMap() {
 // Zoom (tile size at 100% UI scale) keeping `anchor` (a point in the view,
 // default its center) on the same map position.
 void DebuggerApp::setMapZoom(const float tile, const float fitTile, const std::optional<ImVec2> anchor) {
-  const float dpi = uiScale();
+  const float dpi = ImGui::GetStyleScale();
   const float current = m_mapTile > 0.f ? m_mapTile * dpi : fitTile;
   const float next = std::clamp(tile, 4.f, 48.f * 8.f); // 8% .. 800%
   // From the view as drawn last frame (size, scroll and centring padding).
@@ -1210,7 +1202,7 @@ void DebuggerApp::setMapZoom(const float tile, const float fitTile, const std::o
 }
 
 void DebuggerApp::drawMapToolbar(const float fitTile) {
-  const float dpi = uiScale();
+  const float dpi = ImGui::GetStyleScale();
   const float current = m_mapTile > 0.f ? m_mapTile : fitTile / dpi;
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6 * dpi, 2 * dpi));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2 * dpi, ImGui::GetStyle().ItemSpacing.y));
@@ -1271,7 +1263,7 @@ void DebuggerApp::drawSelection() {
       m_selectedEvent = 0;
       m_selection = nullptr;
     } else if (m_selection.is_object()) {
-      ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * uiScale(), 0));
+      ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * ImGui::GetStyleScale(), 0));
       if (ImGui::BeginTable("selection", 2, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
         ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 0.5f);
         ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.5f);

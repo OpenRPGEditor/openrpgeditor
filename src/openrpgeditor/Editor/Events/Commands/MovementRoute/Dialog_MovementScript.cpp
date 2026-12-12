@@ -1,42 +1,19 @@
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementScript.hpp"
-#include "Editor/App/Application.hpp"
 
+#include "Database/Globals.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/App/Log.hpp"
-#include "imgui.h"
-#include "misc/cpp/imgui_stdlib.h"
-#include <tuple>
 
-std::tuple<bool, bool> Dialog_MovementScript::draw() {
-  TextEditor::DrawPickers();
-  if (isOpen()) {
-    ImGui::OpenPopup(m_dialogId.c_str());
-    // SetOpen(false);
-  }
-  ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-  ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2{ImGui::GetDPIScaledValue(1400), 600}, ImGuiCond_Appearing);
-  if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open)) {
+#include <imgui.h>
 
-    static ImGuiInputTextFlags flags = ImGuiInputTextFlags_AllowTabInput;
-    m_textEditor.DrawPanel("##no_title", false, false, ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y);
-    if (ImGui::Button("OK")) {
-      auto script = m_textEditor.GetText();
-      std::vector<std::string> scripts = splitString(script, '\n');
+namespace {
+// What's below the editor: the separator and the row of buttons
+float buttonBoxHeight() { return ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y; }
+} // namespace
 
-      command->script = scripts.front();
-      ImGui::CloseCurrentPopup();
-      setOpen(false);
-      m_confirmed = true;
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel")) {
-      ImGui::CloseCurrentPopup();
-      setOpen(false);
-    }
+void Dialog_MovementScript::drawContents() { m_textEditor.DrawPanel("TextEditor", false, true, buttonBoxHeight()); }
 
-    ImGui::EndPopup();
-  }
-
-  return std::make_tuple(!m_open, m_confirmed);
+void Dialog_MovementScript::save() {
+  // A route's script is one line, as the game runs it
+  const std::vector<std::string> scripts = splitString(m_textEditor.GetText(), '\n');
+  m_command->script = scripts.empty() ? std::string{} : scripts.front();
 }

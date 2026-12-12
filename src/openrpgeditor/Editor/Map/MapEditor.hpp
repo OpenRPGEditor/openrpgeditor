@@ -2,16 +2,19 @@
 
 #include "Editor/Graphics/CheckerboardTexture.hpp"
 
+#include "Database/AutotileUpdater.hpp"
 #include "Database/MapInfos.hpp"
-#include "Editor/Widgets/ObjectPicker.hpp"
+#include "Database/TilePainter.hpp"
 #include "Editor/Events/EventEditor.hpp"
 #include "Editor/Graphics/ParallaxTexture.hpp"
 #include "Editor/Map/MapCursor.hpp"
 #include "Editor/Map/MapProperties.hpp"
-#include "OREMath/Rect.hpp"
+#include "Editor/Map/Tilemap/TilemapView.hpp"
+#include "Editor/Map/Tools/IMapTool.hpp"
 #include "Editor/Project/Templates/Dialog/TemplateName.hpp"
 #include "Editor/Project/Templates/Dialog/TemplatesEvent.hpp"
-#include "Editor/Map/Tilemap/TilemapView.hpp"
+#include "Editor/Widgets/ObjectPicker.hpp"
+#include "OREMath/Rect.hpp"
 
 struct MainWindow;
 struct Map;
@@ -211,34 +214,25 @@ private:
   void handleEventDrag();
 
   void handleMouseInput(ImGuiWindow* win);
+  // Strokes with the chosen drawing tool, and its preview
+  void handleDrawing(const ImGuiWindow* win);
+  // Ends the stroke, as one step in the map's history
+  void finishStroke();
+  void drawToolPreview(ImGuiWindow* win) const;
+  // Where the cursor is, for the drawing tools
+  [[nodiscard]] MapToolPoint toolPoint(const ImGuiWindow* win) const;
+  // What's selected in the tileset
+  [[nodiscard]] TilePainter::Stamp toolSelection() const;
 
   void handleKeyboardShortcuts();
 
-  void updateAllAutotiles();
-
-  void updateAutotilesInRect(const Rect& rect, int layer);
-
-  void updateAutotile(const Point& point, int layer, int flags);
-
+  // The drawing tools' work on the open map, redrawing each tile that changes
+  TilePainter painter();
+  // The open map's autotiles, redrawing each tile that changes
+  AutotileUpdater autotiles();
+  // After drawing at @p point: joins up the autotiles around it, unless regions are being drawn
   void updateAutotilesAroundPoint(const Point& point, int layer);
-
-  void updateShadowData(const Point& point);
-
-  int updateFloorTypeAutotile(const Point& point, int layer, int flags) const;
-
-  int updateWallTypeAutotile(const Point& point, int layer, int flags) const;
-
-  int updateWaterfallTypeAutotile(const Point& point, int layer, int flags) const;
-
-  int makeDirectionBit(const Point& nextPos, int tileId, int layer, int flags, bool skipBorder) const;
-
-  bool isGroundTile(const Point& p, int layer) const;
-
-  bool isShadowingTile(const Point& p, int layer) const;
-
-  bool isSameKindTile(const Point& p, int layer, int tileId) const;
-
-  bool isWallOrRoofTile(const Point& p, int layer) const;
+  void updateAllAutotiles();
 
   MainWindow* m_parent;
   MapInfo* m_mapInfo = nullptr;
@@ -274,4 +268,20 @@ private:
   // The map's tiles when the current stroke started, for the stroke's undo step
   std::optional<std::vector<std::optional<int>>> m_strokeBefore;
   std::string m_strokeText;
+  std::optional<MapToolStroke> m_stroke;
+  // Kept for the stroke even if a plugin removes it meanwhile
+  std::shared_ptr<IMapTool> m_strokeTool;
+  MapToolPreview m_toolPreview;
+  // What the hover preview was worked out for
+  struct HoverState {
+    const IMapTool* tool{nullptr};
+    MapToolPoint point;
+    bool regionMode{false};
+    TilePainter::Stamp selection;
+    bool operator==(const HoverState& other) const {
+      return tool == other.tool && point == other.point && regionMode == other.regionMode && selection.width == other.selection.width && selection.height == other.selection.height &&
+             selection.cells == other.selection.cells;
+    }
+  };
+  std::optional<HoverState> m_hover;
 };

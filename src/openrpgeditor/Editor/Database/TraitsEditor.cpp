@@ -1,6 +1,7 @@
 #include "Editor/Database/TraitsEditor.hpp"
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "orei18n.hpp"
 
 #include <format>
@@ -254,14 +255,8 @@ void TraitsEditor::drawPopup() {
             ImGui::EndDisabled();
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Debuff_Rate);
             {
-              if (ImGui::BeginCombo("##trait_debuff_rate_combo",
-                                    m_selectedTrait->code() == TraitCode::Debuff_Rate ? DecodeEnumName(static_cast<DebuffSource>(m_selectedTrait->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<DebuffSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<DebuffSource>(m_selectedTrait->dataId()) == v)) {
-                    m_selectedTrait->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId(); ImGui::EnumCombo<DebuffSource>("##trait_debuff_rate_combo", value, m_selectedTrait->code() == TraitCode::Debuff_Rate ? nullptr : "")) {
+                m_selectedTrait->setDataId(value);
               }
               int tmpInt = m_selectedTrait->code() == TraitCode::Debuff_Rate ? static_cast<int>(m_selectedTrait->value() * 100) : 0;
               if (ImGui::SliderInt("##trait_debuff_rate_value", &tmpInt, 0, 100, m_selectedTrait->code() == TraitCode::Debuff_Rate ? "* %d%%" : "")) {
@@ -315,14 +310,8 @@ void TraitsEditor::drawPopup() {
           {
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Parameter);
             {
-              if (ImGui::BeginCombo("##trait_parameter_combo",
-                                    m_selectedTrait->code() == TraitCode::Parameter ? DecodeEnumName(static_cast<ParameterSource>(m_selectedTrait->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<ParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<ParameterSource>(m_selectedTrait->dataId()) == v)) {
-                    m_selectedTrait->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId(); ImGui::EnumCombo<ParameterSource>("##trait_parameter_combo", value, m_selectedTrait->code() == TraitCode::Parameter ? nullptr : "")) {
+                m_selectedTrait->setDataId(value);
               }
               int tmpInt = m_selectedTrait->code() == TraitCode::Parameter ? static_cast<int>(m_selectedTrait->value() * 100) : 0;
               if (ImGui::SliderInt("##trait_parameter_value", &tmpInt, 0, 100, m_selectedTrait->code() == TraitCode::Parameter ? "* %d%%" : "")) {
@@ -332,14 +321,9 @@ void TraitsEditor::drawPopup() {
             ImGui::EndDisabled();
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Ex_daa_Parameter);
             {
-              if (ImGui::BeginCombo("##trait_exparameter_combo",
-                                    m_selectedTrait->code() == TraitCode::Ex_daa_Parameter ? DecodeEnumName(static_cast<EXParameterSource>(m_selectedTrait->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<EXParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<EXParameterSource>(m_selectedTrait->dataId()) == v)) {
-                    m_selectedTrait->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId();
+                  ImGui::EnumCombo<EXParameterSource>("##trait_exparameter_combo", value, m_selectedTrait->code() == TraitCode::Ex_daa_Parameter ? nullptr : "")) {
+                m_selectedTrait->setDataId(value);
               }
               int tmpInt = m_selectedTrait->code() == TraitCode::Ex_daa_Parameter ? static_cast<int>(m_selectedTrait->value() * 100) : 0;
               if (ImGui::SliderInt("##trait_exparameter_value", &tmpInt, 0, 100, m_selectedTrait->code() == TraitCode::Ex_daa_Parameter ? "+ %d%%" : "")) {
@@ -349,14 +333,9 @@ void TraitsEditor::drawPopup() {
             ImGui::EndDisabled();
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Sp_daa_Parameter);
             {
-              if (ImGui::BeginCombo("##trait_spparameter_combo",
-                                    m_selectedTrait->code() == TraitCode::Sp_daa_Parameter ? DecodeEnumName(static_cast<SPParameterSource>(m_selectedTrait->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<SPParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<SPParameterSource>(m_selectedTrait->dataId()) == v)) {
-                    m_selectedTrait->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId();
+                  ImGui::EnumCombo<SPParameterSource>("##trait_spparameter_combo", value, m_selectedTrait->code() == TraitCode::Sp_daa_Parameter ? nullptr : "")) {
+                m_selectedTrait->setDataId(value);
               }
               int tmpInt = m_selectedTrait->code() == TraitCode::Sp_daa_Parameter ? static_cast<int>(m_selectedTrait->value() * 100) : 0;
               if (ImGui::SliderInt("##trait_spparameter_value", &tmpInt, 0, 100, m_selectedTrait->code() == TraitCode::Sp_daa_Parameter ? "* %d%%" : "")) {
@@ -567,13 +546,8 @@ void TraitsEditor::drawPopup() {
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Slot_Type);
             {
               const auto preview = m_selectedTrait->code() == TraitCode::Slot_Type ? DecodeEnumName(static_cast<SlotType>(m_selectedTrait->dataId())) : "";
-              if (ImGui::BeginCombo("##trait_editor_slot_type_combo", preview.c_str())) {
-                for (const auto& type : magic_enum::enum_values<SlotType>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedTrait->dataId() == static_cast<int>(type))) {
-                    m_selectedTrait->setDataId(static_cast<int>(type));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId(); ImGui::EnumCombo<SlotType>("##trait_editor_slot_type_combo", value, preview.c_str())) {
+                m_selectedTrait->setDataId(value);
               }
             }
             ImGui::EndDisabled();
@@ -607,39 +581,24 @@ void TraitsEditor::drawPopup() {
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Special_Flag);
             {
               const auto preview = m_selectedTrait->code() == TraitCode::Special_Flag ? DecodeEnumName(static_cast<SpecialFlag>(m_selectedTrait->dataId())) : "";
-              if (ImGui::BeginCombo("##trait_editor_special_flag_combo", preview.c_str())) {
-                for (const auto& type : magic_enum::enum_values<SpecialFlag>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedTrait->dataId() == static_cast<int>(type))) {
-                    m_selectedTrait->setDataId(static_cast<int>(type));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId(); ImGui::EnumCombo<SpecialFlag>("##trait_editor_special_flag_combo", value, preview.c_str())) {
+                m_selectedTrait->setDataId(value);
               }
             }
             ImGui::EndDisabled();
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Collapse_Effect);
             {
               const auto preview = m_selectedTrait->code() == TraitCode::Collapse_Effect ? DecodeEnumName(static_cast<CollapseEffect>(m_selectedTrait->dataId())) : "";
-              if (ImGui::BeginCombo("##trait_editor_collapse_effect_combo", preview.c_str())) {
-                for (const auto& type : magic_enum::enum_values<CollapseEffect>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedTrait->dataId() == static_cast<int>(type))) {
-                    m_selectedTrait->setDataId(static_cast<int>(type));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId(); ImGui::EnumCombo<CollapseEffect>("##trait_editor_collapse_effect_combo", value, preview.c_str())) {
+                m_selectedTrait->setDataId(value);
               }
             }
             ImGui::EndDisabled();
             ImGui::BeginDisabled(m_selectedTrait->code() != TraitCode::Party_Ability);
             {
               const auto preview = m_selectedTrait->code() == TraitCode::Party_Ability ? DecodeEnumName(static_cast<PartyAbility>(m_selectedTrait->dataId())) : "";
-              if (ImGui::BeginCombo("##trait_editor_party_ability_combo", preview.c_str())) {
-                for (const auto& type : magic_enum::enum_values<PartyAbility>()) {
-                  if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_selectedTrait->dataId() == static_cast<int>(type))) {
-                    m_selectedTrait->setDataId(static_cast<int>(type));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedTrait->dataId(); ImGui::EnumCombo<PartyAbility>("##trait_editor_party_ability_combo", value, preview.c_str())) {
+                m_selectedTrait->setDataId(value);
               }
             }
             ImGui::EndDisabled();

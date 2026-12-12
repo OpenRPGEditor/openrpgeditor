@@ -1,4 +1,6 @@
 #include "Editor/Events/EVPage.hpp"
+#include "Editor/Map/Tilemap/ITileView.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Events/EventEditor.hpp"
@@ -54,7 +56,8 @@ std::tuple<bool, bool> EVPage::draw(bool canDelete, int index) {
     } else {
       m_page->image().setTileId(0);
     }
-    const auto size = !m_characterSheet.isTileSheet() ? Point{m_characterSheet.characterWidth(), m_characterSheet.characterHeight()} : Point{48, 48};
+    const auto size =
+        !m_characterSheet.isTileSheet() ? Point{m_characterSheet.characterWidth(), m_characterSheet.characterHeight()} : Point{ITileView::projectTileSize(), ITileView::projectTileSize()};
     m_actorButton->setTexturesToComposite(
         {{m_characterSheet.texture(), size, {static_cast<int>(min.x() * m_characterSheet.texture().width()), static_cast<int>(min.y() * m_characterSheet.texture().height())}}});
   } else if (!m_characterSheet) {
@@ -86,7 +89,7 @@ std::tuple<bool, bool> EVPage::draw(bool canDelete, int index) {
     drawPickers();
     // The settings can be made wider, but not narrower than they need, where the group boxes would be squeezed and cut
     // off
-    const float minimumWidth = ImGui::GetDPIScaledValue(380);
+    const float minimumWidth = ImGui::GetScaledValue(380);
     ImGui::SetNextWindowSizeConstraints({minimumWidth, 0.f}, {FLT_MAX, FLT_MAX});
     if (ImGui::BeginChild("##event_page_settings_panel", {minimumWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar)) {
       drawSettings();
@@ -169,7 +172,7 @@ void EVPage::drawSettings() {
   {
     ImGui::HBoxLayout layout("##event_page_name_row", {ImGui::GetContentRegionAvail().x, 0}, 1.f);
     const float width = layout.addWidget(1.f);
-    GroupBox nameGroup(trNOOP("Page Name"), "##event_page_name_group", {std::max(width, ImGui::GetDPIScaledValue(150.f)), 0});
+    GroupBox nameGroup(trNOOP("Page Name"), "##event_page_name_group", {std::max(width, ImGui::GetScaledValue(150.f)), 0});
     if (nameGroup.begin()) {
       ImGui::SetNextItemWidth(-FLT_MIN);
       if (ImGui::InputText("##event_page_name_edit", m_pageNameBuf, sizeof(m_pageNameBuf))) {
@@ -326,13 +329,8 @@ void EVPage::drawAutonomousMovement(const float width) {
   if (movementGroup.begin()) {
     ImGui::FormLayout form("##event_page_autonomous_movement_form");
     form.addRow(trNOOP("Type"));
-    if (ImGui::BeginCombo("##event_page_auto_movement_type_combo", DecodeEnumName(m_page->moveType()).c_str())) {
-      for (auto v : magic_enum::enum_values<MoveType>()) {
-        if (ImGui::Selectable(DecodeEnumName(v).c_str(), v == m_page->moveType())) {
-          m_page->setMoveType(v);
-        }
-      }
-      ImGui::EndCombo();
+    if (auto value = m_page->moveType(); ImGui::EnumCombo("##event_page_auto_movement_type_combo", value)) {
+      m_page->setMoveType(value);
     }
 
     form.addRow("##route");
@@ -400,13 +398,8 @@ void EVPage::drawPriorityAndTrigger(const float width) {
   GroupBox priorityGroup(trNOOP("Priority"), "##event_page_priority", size);
   if (priorityGroup.begin()) {
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::BeginCombo("##event_page_auto_priority_type_combo", DecodeEnumName(m_page->priorityType()).c_str())) {
-      for (auto v : magic_enum::enum_values<EventPriority>()) {
-        if (ImGui::Selectable(DecodeEnumName(v).c_str(), v == m_page->priorityType())) {
-          m_page->setPriorityType(v);
-        }
-      }
-      ImGui::EndCombo();
+    if (auto value = m_page->priorityType(); ImGui::EnumCombo("##event_page_auto_priority_type_combo", value)) {
+      m_page->setPriorityType(value);
     }
   }
   priorityGroup.end();
@@ -414,13 +407,8 @@ void EVPage::drawPriorityAndTrigger(const float width) {
   GroupBox triggerGroup(trNOOP("Trigger"), "##event_page_trigger", size);
   if (triggerGroup.begin()) {
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::BeginCombo("##event_page_auto_trigger_type_combo", DecodeEnumName(m_page->trigger()).c_str())) {
-      for (auto v : magic_enum::enum_values<EventTriggerType>()) {
-        if (ImGui::Selectable(DecodeEnumName(v).c_str(), v == m_page->trigger())) {
-          m_page->setTrigger(v);
-        }
-      }
-      ImGui::EndCombo();
+    if (auto value = m_page->trigger(); ImGui::EnumCombo("##event_page_auto_trigger_type_combo", value)) {
+      m_page->setTrigger(value);
     }
   }
   triggerGroup.end();

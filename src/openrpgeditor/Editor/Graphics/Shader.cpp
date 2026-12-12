@@ -1,6 +1,6 @@
 #include "Editor/Graphics/Shader.hpp"
 
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 Shader::Shader(SDL_GPUDevice* device, const std::span<const uint8_t> spirv, const SDL_ShaderCross_ShaderStage stage)
 : m_device(device) {

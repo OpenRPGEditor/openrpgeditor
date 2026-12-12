@@ -360,9 +360,9 @@ int ButtonGroup(const char* id, const std::vector<std::string>& buttons, const b
   return ret;
 }
 
-ImVec2 GetDPIScaledSize(const ImVec2& size) { return size * GetStyle().FontScaleMain; }
+ImVec2 GetScaledSize(const ImVec2& size) { return size * GetStyleScale(); }
 
-float GetDPIScaledValue(const float value) { return value * GetStyle().FontScaleMain; }
+float GetScaledValue(const float value) { return value * GetStyleScale(); }
 
 static bool IsRootOfOpenMenuSet() {
   ImGuiContext& g = *GImGui;

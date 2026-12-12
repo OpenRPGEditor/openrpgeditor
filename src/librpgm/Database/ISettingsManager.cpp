@@ -1,5 +1,5 @@
 #include "Database/ISettingsManager.hpp"
-#include "Database/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <fstream>
 #include <nlohmann/json.hpp>

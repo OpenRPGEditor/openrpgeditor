@@ -1,9 +1,9 @@
 #pragma once
+#include "Database/ReferenceSearch.hpp"
 #include "Database/System.hpp"
 #include "Editor/Database/DBCommonEventsTab.hpp"
-#include "Editor/Dialogs/ModalDialog.hpp"
 #include "Editor/Database/IDBEditorTab.hpp"
-#include "Editor/Events/ReferenceSearch.hpp"
+#include "Editor/Dialogs/ModalDialog.hpp"
 
 #include <functional>
 

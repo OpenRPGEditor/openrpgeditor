@@ -8,9 +8,9 @@
 #include "Editor/App/Application.hpp"
 
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "Utils/Log.hpp"
 
 #include <clip.h>
 #include <list>
@@ -485,7 +485,7 @@ int EventCommandEditor::blockEnd(const int n) const {
 void EventCommandEditor::drawBlockGuides(std::vector<BlockGuide>& guides, const int n, const bool hasButton, const ImVec2& buttonPos, const ImVec2& buttonSize, const float rowBottom) const {
   ImDrawList* drawList = ImGui::GetWindowDrawList();
   const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-  const float thickness = ImGui::GetDPIScaledValue(1.5f);
+  const float thickness = ImGui::GetScaledValue(1.5f);
   const float middle = IM_TRUNC(buttonPos.y + buttonSize.y / 2) + 0.5f;
 
   // A block ending here stops at the button of a partner that has one, like a branch's Else, and turns towards the
@@ -548,7 +548,7 @@ void EventCommandEditor::handleBlockCollapse(int& n) const {
         }
         next = m_commands->at(n + 1);
       }
-      ImGui::SetNextWindowSizeConstraints({}, ImGui::GetDPIScaledSize(640, 640));
+      ImGui::SetNextWindowSizeConstraints({}, ImGui::GetScaledSize(640, 640));
       if (m_hoveringCommand == oldN && !tooltip.empty() && ImGui::BeginTooltipEx(ImGuiTooltipFlags_None, ImGuiWindowFlags_NoScrollbar)) {
         ImGui::TextParsed("%s", std::accumulate(std::next(tooltip.begin()), tooltip.end(), tooltip[0], [](const std::string& a, const std::string& b) { return a + "\n" + b; }).c_str());
         ImGui::EndTooltip();
@@ -716,7 +716,7 @@ void EventCommandEditor::draw() {
               // An open block starts its line below its button
               if (!cmd->isCollapsed()) {
                 const float x = IM_TRUNC(buttonPos.x + size.x / 2) + 0.5f;
-                ImGui::GetWindowDrawList()->AddLine({x, buttonPos.y + size.y}, {x, rowBottom}, ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGui::GetDPIScaledValue(1.5f));
+                ImGui::GetWindowDrawList()->AddLine({x, buttonPos.y + size.y}, {x, rowBottom}, ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGui::GetScaledValue(1.5f));
                 blockGuides.push_back({x, rowBottom, blockEnd(n)});
               }
             } else {
@@ -1395,7 +1395,7 @@ void EventCommandEditor::drawPopup() {
       mainLayout.addStretch();
       {
         ImGui::VBoxLayout lowerLayout("##command_picker_lower", {-1, -1});
-        ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+        ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
         {
           ImGui::HBoxLayout buttonLayout("##buttons", {-1, -1});
           buttonLayout.addStretch();

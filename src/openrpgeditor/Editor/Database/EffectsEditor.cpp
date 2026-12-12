@@ -1,6 +1,7 @@
 #include "Editor/Database/EffectsEditor.hpp"
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "orei18n.hpp"
 
 #include <format>
@@ -384,14 +385,8 @@ void EffectsEditor::drawPopup() {
             // Add_Buff
             ImGui::BeginDisabled(m_selectedEffect->code() != EffectCode::Add_Buff);
             {
-              if (ImGui::BeginCombo("##effect_addbuff_combo",
-                                    m_selectedEffect->code() == EffectCode::Add_Buff ? DecodeEnumName(static_cast<ParameterSource>(m_selectedEffect->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<ParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<ParameterSource>(m_selectedEffect->dataId()) == v)) {
-                    m_selectedEffect->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedEffect->dataId(); ImGui::EnumCombo<ParameterSource>("##effect_addbuff_combo", value, m_selectedEffect->code() == EffectCode::Add_Buff ? nullptr : "")) {
+                m_selectedEffect->setDataId(value);
               }
               int tmpInt = m_selectedEffect->code() == EffectCode::Add_Buff ? m_selectedEffect->value1() : 0;
               ImGui::SetNextItemWidth(230);
@@ -410,14 +405,8 @@ void EffectsEditor::drawPopup() {
             // Add Debuff
             ImGui::BeginDisabled(m_selectedEffect->code() != EffectCode::Add_Debuff);
             {
-              if (ImGui::BeginCombo("##effect_adddebuff_combo",
-                                    m_selectedEffect->code() == EffectCode::Add_Debuff ? DecodeEnumName(static_cast<ParameterSource>(m_selectedEffect->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<ParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<ParameterSource>(m_selectedEffect->dataId()) == v)) {
-                    m_selectedEffect->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedEffect->dataId(); ImGui::EnumCombo<ParameterSource>("##effect_adddebuff_combo", value, m_selectedEffect->code() == EffectCode::Add_Debuff ? nullptr : "")) {
+                m_selectedEffect->setDataId(value);
               }
               int tmpInt = m_selectedEffect->code() == EffectCode::Add_Debuff ? m_selectedEffect->value1() : 0;
               ImGui::SetNextItemWidth(230);
@@ -436,28 +425,17 @@ void EffectsEditor::drawPopup() {
             // Remove Buff
             ImGui::BeginDisabled(m_selectedEffect->code() != EffectCode::Remove_Buff);
             {
-              if (ImGui::BeginCombo("##effect_removebuff_combo",
-                                    m_selectedEffect->code() == EffectCode::Remove_Buff ? DecodeEnumName(static_cast<ParameterSource>(m_selectedEffect->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<ParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<ParameterSource>(m_selectedEffect->dataId()) == v)) {
-                    m_selectedEffect->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedEffect->dataId(); ImGui::EnumCombo<ParameterSource>("##effect_removebuff_combo", value, m_selectedEffect->code() == EffectCode::Remove_Buff ? nullptr : "")) {
+                m_selectedEffect->setDataId(value);
               }
             }
             ImGui::EndDisabled();
             // Remove Debuff
             ImGui::BeginDisabled(m_selectedEffect->code() != EffectCode::Remove_Debuff);
             {
-              if (ImGui::BeginCombo("##effect_removedebuff_combo",
-                                    m_selectedEffect->code() == EffectCode::Remove_Debuff ? DecodeEnumName(static_cast<ParameterSource>(m_selectedEffect->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<ParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<ParameterSource>(m_selectedEffect->dataId()) == v)) {
-                    m_selectedEffect->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedEffect->dataId();
+                  ImGui::EnumCombo<ParameterSource>("##effect_removedebuff_combo", value, m_selectedEffect->code() == EffectCode::Remove_Debuff ? nullptr : "")) {
+                m_selectedEffect->setDataId(value);
               }
             }
             ImGui::EndDisabled();
@@ -521,27 +499,17 @@ void EffectsEditor::drawPopup() {
             // Special_Effect
             ImGui::BeginDisabled(m_selectedEffect->code() != EffectCode::Special_Effect);
             {
-              if (ImGui::BeginCombo("##effect_special_effect_combo",
-                                    m_selectedEffect->code() == EffectCode::Special_Effect ? DecodeEnumName(static_cast<SpecialEffectSource>(m_selectedEffect->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<SpecialEffectSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<SpecialEffectSource>(m_selectedEffect->dataId()) == v)) {
-                    m_selectedEffect->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedEffect->dataId();
+                  ImGui::EnumCombo<SpecialEffectSource>("##effect_special_effect_combo", value, m_selectedEffect->code() == EffectCode::Special_Effect ? nullptr : "")) {
+                m_selectedEffect->setDataId(value);
               }
             }
             ImGui::EndDisabled();
             // Grow
             ImGui::BeginDisabled(m_selectedEffect->code() != EffectCode::Grow);
             {
-              if (ImGui::BeginCombo("##effect_grow_combo", m_selectedEffect->code() == EffectCode::Grow ? DecodeEnumName(static_cast<ParameterSource>(m_selectedEffect->dataId())).c_str() : "")) {
-                for (auto v : magic_enum::enum_values<ParameterSource>()) {
-                  if (ImGui::Selectable(DecodeEnumName(v).c_str(), static_cast<ParameterSource>(m_selectedEffect->dataId()) == v)) {
-                    m_selectedEffect->setDataId(static_cast<int>(v));
-                  }
-                }
-                ImGui::EndCombo();
+              if (int value = m_selectedEffect->dataId(); ImGui::EnumCombo<ParameterSource>("##effect_grow_combo", value, m_selectedEffect->code() == EffectCode::Grow ? nullptr : "")) {
+                m_selectedEffect->setDataId(value);
               }
               int tmpInt = m_selectedEffect->code() == EffectCode::Grow ? m_selectedEffect->value1() : 0;
               ImGui::SetNextItemWidth(230);

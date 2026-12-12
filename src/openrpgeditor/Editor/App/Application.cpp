@@ -1,16 +1,18 @@
 #include "Editor/App/Application.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/MainWindow.hpp"
+#include "Editor/Graphics/Backends/ImGuiPlatform.hpp"
+#include "Editor/Graphics/Backends/ImGuiRenderer.hpp"
 
 #include "Editor/App/ProjectInfo.hpp"
 
-#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
-#include "Editor/App/Log.hpp"
 #include "Editor/App/Resources.hpp"
-#include "Editor/Scripting/ScriptEngine.hpp"
-#include "Editor/Project/Sound.hpp"
 #include "Editor/App/Window.hpp"
+#include "Editor/Project/Sound.hpp"
+#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
+#include "Editor/Scripting/ScriptEngine.hpp"
 #include "misc/freetype/imgui_freetype.h"
+#include "Utils/Log.hpp"
 
 #include "Database/Serializable/FileQueue.hpp"
 #include "Editor/App/FirstBoot/ExperimentalWarning.hpp"
@@ -23,8 +25,6 @@
 #include "Editor/Scripting/Bindings.hpp"
 #include "Utils/JavaMath.hpp"
 
-#include <backends/imgui_impl_sdl3.h>
-#include <backends/imgui_impl_sdlgpu3.h>
 #include "IconsFontAwesome6.h"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -77,6 +77,8 @@ Application::Application() {
   const char* conf_path = SDL_GetPrefPath(COMPANY_NAMESPACE, APP_NAME);
   m_userConfigPath = std::string{conf_path};
   SDL_free((void*)conf_path);
+  // librpgm and the editor log to the one file, beginning with what they logged before now
+  Log::openFile(m_userConfigPath / "ore.log");
 
   Math::seed(1);
   Math::use2kRandom(true);
@@ -104,8 +106,17 @@ Application::Application() {
 }
 
 Application::~Application() {
-  ImGui_ImplSDLGPU3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
+  if (m_pausedContext) {
+    ImGuiContext* editorContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(m_pausedContext);
+    ImGuiRenderer::shutdown();
+    ImGuiPlatform::shutdown();
+    ImGui::DestroyContext(m_pausedContext);
+    ImGui::SetCurrentContext(editorContext);
+    m_pausedContext = nullptr;
+  }
+  ImGuiRenderer::shutdown();
+  ImGuiPlatform::shutdown();
   ImPlot::DestroyContext();
   ImGui::DestroyContext();
 
@@ -116,34 +127,6 @@ Application::~Application() {
   m_renderer.reset();
   AudioDevice::shutdown();
   SDL_Quit();
-}
-
-void Application::updateScale() {
-  ImGui::GetStyle() = ImGuiStyle();
-  updateGuiColors();
-
-  ImGuiStyle& style = ImGui::GetStyle();
-
-  // General window settings
-  style.WindowPadding = ImVec2(6, 6);
-  style.WindowRounding = 3.f;
-  style.FrameRounding = 3.f;
-  style.ScrollbarRounding = 3.f;
-  style.GrabRounding = 3.f;
-  style.TabRounding = 3.f;
-  style.WindowBorderSize = 1.f;
-  style.FrameBorderSize = 1.0f;
-  style.PopupBorderSize = 1.0f;
-  style.PopupRounding = 3.f;
-
-  // Additional styles
-  style.FramePadding = ImVec2(4.0f, 3.f);
-  style.ItemSpacing = ImVec2(4.0f, 3.f);
-  style.IndentSpacing = 10.0f;
-  style.ScrollbarSize = 12.f;
-  style.ScaleAllSizes(SettingsManager::instance().getValue("uiScale", 1.f));
-  // style.CurveTessellationTol = 0.1f;
-  // style.CircleTessellationMaxError = 0.1f;
 }
 
 /* TODO: Convert the fallback style to a custom theme */
@@ -304,11 +287,10 @@ void Application::updateGuiColors() {
   }
 }
 
-void Application::updateFonts() {
+void Application::loadFonts() {
   ImGuiIO& io{ImGui::GetIO()};
-  // ImGUI font
-  const float scale = std::max(SDL_GetWindowPixelDensity(m_window->getNativeWindow()), SDL_GetWindowDisplayScale(m_window->getNativeWindow()));
-  const auto fontSize = 12.f * SettingsManager::instance().getValue("uiScale", 1.f);
+  // Loaded once: ImGui bakes the glyphs at the size and density each window needs as it draws them
+  constexpr auto fontSize = ApplicationThemeManager::kFontSize;
   const std::string font_path{Resources::font_path("MPLUSRounded1c-Medium.ttf").generic_string()};
   const std::string font_path_sinhala{Resources::font_path("NotoSansSinhala-Medium.ttf").generic_string()};
   const std::string font_path_jetbrains{Resources::font_path("JetBrainsMono-Medium.ttf").generic_string()};
@@ -329,7 +311,6 @@ void Application::updateFonts() {
   builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
   builder.BuildRanges(&ranges);
   ImFontConfig config;
-  config.RasterizerDensity = scale;
   io.Fonts->Clear();
   config.MergeMode = false;
   m_mainFont = io.FontDefault = io.Fonts->AddFontFromFileTTF(font_path.c_str(), fontSize, &config, ranges.Data);
@@ -366,11 +347,52 @@ void Application::serializeSettings() {
 }
 
 void Application::initializeImGuiBackends() {
-  ImGui_ImplSDL3_InitForSDLGPU(m_window->getNativeWindow());
-  ImGui_ImplSDLGPU3_InitInfo info;
-  info.Device = m_renderer->device();
-  info.ColorTargetFormat = m_window->swapchainFormat();
-  ImGui_ImplSDLGPU3_Init(&info);
+  ImGuiPlatform::init(m_window->getNativeWindow());
+  ImGuiRenderer::init(m_renderer->device(), m_window->getNativeWindow());
+}
+
+void Application::runPausedFrames(const std::function<bool()>& running, const std::function<void()>& draw, const std::function<void()>& quit) {
+  ImGuiContext* editorContext = ImGui::GetCurrentContext();
+  if (!m_pausedContext) {
+    // The editor's fonts, shared rather than built again; no saved settings, and no viewports of its own
+    m_pausedContext = ImGui::CreateContext(ImGui::GetIO().Fonts);
+    ImGui::SetCurrentContext(m_pausedContext);
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    ImGui::GetIO().ConfigDpiScaleFonts = true;
+    ImGui::GetIO().ConfigDpiScaleStyle = true;
+    initializeImGuiBackends();
+    m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
+  }
+  ImGui::SetCurrentContext(m_pausedContext);
+
+  while (running()) {
+    SDL_Event event{};
+    while (SDL_PollEvent(&event)) {
+      ImGuiPlatform::processEvent(event);
+      if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        quit();
+        stop();
+      }
+    }
+    if (SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MINIMIZED) {
+      SDL_Delay(10);
+      continue;
+    }
+    ImGuiRenderer::newFrame();
+    ImGuiPlatform::newFrame();
+    ImGui::NewFrame();
+    draw();
+    ImGui::Render();
+    renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    m_renderer->endFrame();
+  }
+
+  ImGui::SetCurrentContext(editorContext);
+  ImGui::GetIO().ClearEventsQueue();
+  ImGui::GetIO().ClearInputMouse();
+  ImGui::GetIO().ClearInputKeys();
+  ImGui::ClearActiveID();
 }
 
 void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
@@ -389,7 +411,7 @@ void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
       if (drawData->DisplaySize.x > 0.f && drawData->DisplaySize.y > 0.f) {
         drawData->FramebufferScale = ImVec2(width / drawData->DisplaySize.x, height / drawData->DisplaySize.y);
       }
-      ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commandBuffer);
+      ImGuiRenderer::prepareDrawData(drawData, commandBuffer);
     }
 
     const Color::Rgb rgb = clearColor.rgba();
@@ -400,7 +422,7 @@ void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
     colorTarget.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, nullptr);
     if (drawData) {
-      ImGui_ImplSDLGPU3_RenderDrawData(drawData, commandBuffer, renderPass);
+      ImGuiRenderer::renderDrawData(drawData, commandBuffer, renderPass, m_window->swapchainFormat());
     }
     SDL_EndGPURenderPass(renderPass);
   }
@@ -429,7 +451,9 @@ ExitStatus Application::run() {
   // io.ConfigWindowsMoveFromTitleBarOnly = true;
   io.ConfigInputTrickleEventQueue = false;
   // io.ConfigDockingWithShift = true;
+  // Each window's fonts and style are scaled for the monitor it's on
   io.ConfigDpiScaleFonts = true;
+  io.ConfigDpiScaleStyle = true;
   io.ConfigDpiScaleViewports = true;
   io.IniFilename = nullptr;
 
@@ -440,10 +464,9 @@ ExitStatus Application::run() {
   if (!imguiState.empty()) {
     ImGui::LoadIniSettingsFromMemory(imguiState.c_str(), imguiState.length());
   }
-  updateFonts();
+  loadFonts();
 
   m_running = true;
-  m_requestScaleUpdate = true;
 
   m_mainWindow = std::make_unique<MainWindow>();
   m_themeManager.initialize(std::filesystem::path(m_userConfigPath) / "themes", SDL_GetSystemTheme() == SDL_SYSTEM_THEME_DARK);
@@ -476,19 +499,16 @@ ExitStatus Application::run() {
       NWJSVersionManager::instance().initialize();
     }
 
-    if (m_requestScaleUpdate) {
-      updateFonts();
+    if (std::exchange(m_requestScaleUpdate, false)) {
       m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
-      m_requestScaleUpdate = false;
     }
     DownloadManager::instance().processDownloads();
     ArchiveManager::instance().processJobs();
-    EditorPluginManager::instance().initializeAllPlugins();
 
     SDL_Event event{};
     SDL_PumpEvents();
     while (SDL_PollEvent(&event) == 1) {
-      ImGui_ImplSDL3_ProcessEvent(&event);
+      ImGuiPlatform::processEvent(event);
 
       if (event.type == SDL_EVENT_QUIT) {
         stop();
@@ -509,11 +529,12 @@ ExitStatus Application::run() {
     }
 
     // Start the Dear ImGui frame
-    ImGui_ImplSDLGPU3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    ImGuiRenderer::newFrame();
+    ImGuiPlatform::newFrame();
 
     ImGui::NewFrame();
-    // ImGui::GetCurrentContext()->CurrentDpiScale = std::max(SDL_GetWindowPixelDensity(m_window->getNativeWindow()), SDL_GetWindowDisplayScale(m_window->getNativeWindow()));
+    // Plugins load and unload here, inside the frame, as onLoad and onUnload may use ImGui
+    EditorPluginManager::instance().update();
 
     frameTime += ImGui::GetIO().DeltaTime;
     saveTime += ImGui::GetIO().DeltaTime;
@@ -615,11 +636,6 @@ void Application::onEvent(const SDL_WindowEvent& event) {
     SettingsManager::instance().setValue<bool>("window/maximized", SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MAXIMIZED);
     break;
   }
-  case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-  case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
-    m_requestScaleUpdate = true;
-    break;
-  }
   case SDL_EVENT_WINDOW_MAXIMIZED: {
     SettingsManager::instance().setValue<bool>("window/maximized", SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MAXIMIZED);
     break;
@@ -641,8 +657,8 @@ void Application::onClose() { stop(); }
 void Application::handleCrash(std::string trace) {
   // TODO: Create a dedicated class for this
   // Shutdown normal ImGui
-  ImGui_ImplSDLGPU3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
+  ImGuiRenderer::shutdown();
+  ImGuiPlatform::shutdown();
   ImGui::DestroyContext();
   // The renderer doesn't depend on the window, so a fresh window is all the crash screen needs
   m_window.reset();
@@ -658,13 +674,15 @@ void Application::handleCrash(std::string trace) {
   // io.ConfigWindowsMoveFromTitleBarOnly = true;
   io.ConfigInputTrickleEventQueue = false;
   // io.ConfigDockingWithShift = true;
+  // Each window's fonts and style are scaled for the monitor it's on
   io.ConfigDpiScaleFonts = true;
+  io.ConfigDpiScaleStyle = true;
   io.ConfigDpiScaleViewports = true;
   io.IniFilename = nullptr;
 
   initializeImGuiBackends();
+  loadFonts();
   m_themeManager.applyMainTheme(SettingsManager::instance().getValue<float>("uiScale", 1.f));
-  updateFonts();
 
   SDL_ShowWindow(m_window->getNativeWindow());
   SDL_RaiseWindow(m_window->getNativeWindow());
@@ -674,14 +692,14 @@ void Application::handleCrash(std::string trace) {
   while (!should_exit) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-      ImGui_ImplSDL3_ProcessEvent(&event);
+      ImGuiPlatform::processEvent(event);
       if (event.type == SDL_EVENT_QUIT) {
         should_exit = true;
       }
     }
 
-    ImGui_ImplSDLGPU3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    ImGuiRenderer::newFrame();
+    ImGuiPlatform::newFrame();
     ImGui::NewFrame();
 
     ImGui::SetNextWindowPos(ImVec2(10, 10));

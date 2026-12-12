@@ -2,7 +2,7 @@
 #include "Database/EventCommands/EventDummy.hpp"
 #include "Database/EventCommands/ShowChoice.hpp"
 #include "Editor/Events/Commands/EventCommandDialog.hpp"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 struct Dialog_ShowChoice : EventCommandDialog<ShowChoiceCommand> {
   Dialog_ShowChoice() = delete;

@@ -1,6 +1,7 @@
 #include "Editor/Database/DBClassesTab.hpp"
 
 #include "Editor/App/Application.hpp"
+#include "Editor/Database/DBWidgets.hpp"
 
 #include "Database/Class.hpp"
 #include "Database/RPGEquations.hpp"
@@ -71,10 +72,10 @@ void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) {
   ImGui::PopFont();
 
   const float columnWidth = layout.addWidget(1.f);
-  ImGui::VBoxLayout column("##exp_right_column", {columnWidth > 0.f ? columnWidth : ImGui::GetDPIScaledValue(400.f), tableHeight}, 0.f);
+  ImGui::VBoxLayout column("##exp_right_column", {columnWidth > 0.f ? columnWidth : ImGui::GetScaledValue(400.f), tableHeight}, 0.f);
   // The curve takes what the parameters don't need
   const float plotHeight = column.addWidget(1.f);
-  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, plotHeight > 0.f ? plotHeight : ImGui::GetDPIScaledValue(150.f)}, ImPlotFlags_CanvasOnly)) {
+  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, plotHeight > 0.f ? plotHeight : ImGui::GetScaledValue(150.f)}, ImPlotFlags_CanvasOnly)) {
     ImPlot::SetupAxis(ImAxis_X1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
     ImPlot::SetupAxis(ImAxis_Y1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
     ImPlot::PlotShaded(mode == ExperienceGraphMode::Next ? "##Next" : "##Total", levels.data(), values.data(), count);
@@ -135,22 +136,14 @@ void DBClassesTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_classes_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_classes_editor_classes", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_classes->count());
-      const auto [selected, maximum] = m_classList.draw(ids, m_classes->count(), m_selectedClass ? m_selectedClass->id() : 0, [](const int id) { return Database::instance()->classNameAndId(id); });
-      if (selected) {
-        selectClass(m_classes->classType(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedClass ? m_selectedClass->id() : 1;
-        m_classes->resize(*maximum);
-        // The selected class may have been removed, the last one takes its place
-        m_selectedClass = nullptr;
-        selectClass(m_classes->classType(std::min(id, m_classes->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_classList.drawColumn(
+        m_classes->count(), m_selectedClass ? m_selectedClass->id() : 0, [](const int id) { return Database::instance()->classNameAndId(id); },
+        [this](const int id) { selectClass(m_classes->classType(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedClass = nullptr;
+          m_classes->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_classes_editor_classes_class_properties") && m_selectedClass) {
       if (ImGui::BeginChild("##orpg_classes_class_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -161,16 +154,8 @@ void DBClassesTab::draw() {
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_classes_class_panel_right")) {
-        // The note gets a third of the column, the traits the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_classes_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedClass->note(); ImGui::InputTextMultiline("##orpg_classes_note", &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedClass->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_traitsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedClass);
       }
       ImGui::EndChild();
     }
@@ -192,9 +177,7 @@ void DBClassesTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_classes_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedClass->name(); ImGui::InputText("##orpg_classes_editor_actors_actor_name", &name)) {
-      m_selectedClass->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedClass);
     form.addRow(trNOOP("EXP Curve"));
     const auto& params = m_selectedClass->expParams();
     if (ImGui::Button(std::format("[{}, {}, {}, {}]##exp_curve_button", params[0], params[1], params[2], params[3]).c_str(), {-FLT_MIN, 0})) {
@@ -228,8 +211,8 @@ void DBClassesTab::drawParameterCurves() {
     // readable they go two to a row instead.
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
     const float available = ImGui::GetContentRegionAvail().x;
-    const int columns = (available - spacing * 3) / 4 >= ImGui::GetDPIScaledValue(64.f) ? 4 : 2;
-    const float side = std::clamp(std::floor((available - spacing * static_cast<float>(columns - 1)) / static_cast<float>(columns)), 1.f, ImGui::GetDPIScaledValue(160.f));
+    const int columns = (available - spacing * 3) / 4 >= ImGui::GetScaledValue(64.f) ? 4 : 2;
+    const float side = std::clamp(std::floor((available - spacing * static_cast<float>(columns - 1)) / static_cast<float>(columns)), 1.f, ImGui::GetScaledValue(160.f));
     for (int i = 0; const auto& [name, color, maximum] : curves) {
       if (i % columns != 0) {
         ImGui::SameLine();
@@ -252,7 +235,7 @@ void DBClassesTab::drawParameterCurves() {
 
 void DBClassesTab::drawSkillsToLearn() {
   // Fills the rest of the column, but keeps a few rows visible when the column is short
-  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetDPIScaledValue(150.f));
+  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetScaledValue(150.f));
   GroupBox group(trNOOP("Skills to Learn"), "##orpg_classes_skills_to_learn", {-FLT_MIN, height});
   if (group.begin() &&
       ImGui::BeginTable("##orpg_class_skills_list", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {

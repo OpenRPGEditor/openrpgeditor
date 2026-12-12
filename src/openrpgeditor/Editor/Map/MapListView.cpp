@@ -123,7 +123,7 @@ void MapListView::drawDeleteMessage() {
       ImGui::VBoxLayout mainLayout("##delete_map_main_layout", {-1, -1}, 0.f);
       ImGui::TextUnformatted(trFormat("Are you sure you want to delete map {:03}?\nThis operation cannot be undone.", m_selectedMapId).c_str());
       mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
       {
         ImGui::HBoxLayout buttonLayout("##delete_map_button_layout", {-1, 0}, 0.f);
         buttonLayout.addStretch();

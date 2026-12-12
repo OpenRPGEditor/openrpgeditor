@@ -1,21 +1,15 @@
 #pragma once
 #include "Editor/Database/DBCommonEventsTab.hpp"
-#include "Editor/Widgets/FacePicker.hpp"
-#include "Editor/Database/TraitsEditor.hpp"
 #include "Editor/Database/IDBEditorTab.hpp"
-#include "Editor/Graphics/CharacterSheet.hpp"
-#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
-#include "Editor/Graphics/FaceSheet.hpp"
-#include "Editor/Graphics/SideViewBattlerSheet.hpp"
+#include "Editor/Database/TraitsEditor.hpp"
 
 #include "Database/Actors.hpp"
 
-#include "Editor/Widgets/CharacterPicker.hpp"
-#include "Editor/Widgets/ImagePicker.hpp"
-#include "Editor/Dialogs/ModalDialog.hpp"
 #include "Editor/Database/RecordListBox.hpp"
-#include <optional>
+#include "Editor/Dialogs/ModalDialog.hpp"
+#include "Editor/Widgets/ImageButtons.hpp"
 #include "orei18n.hpp"
+#include <optional>
 
 class DBActorsTab final : public IDBCoreEditorTab<DBActorsTab> {
 public:
@@ -55,14 +49,8 @@ private:
   int m_selectedEquip = 0;
   int m_chosenDataId = 0;
   int m_chosenEquipId = 0;
-  std::optional<FaceSheet> m_faceSheet;
-  std::optional<CharacterSheet> m_characterSheet;
-  std::optional<SideViewBattlerSheet> m_battlerSheet;
-  std::optional<CheckeredCompositeTexture> m_faceButton;
-  std::optional<CheckeredCompositeTexture> m_actorButton;
-  std::optional<CharacterPicker> m_actorPicker;
-  std::optional<CheckeredCompositeTexture> m_battlerButton;
-  std::optional<ImagePicker> m_battlerPicker;
-  std::optional<FacePicker> m_facePicker;
+  FaceImageButton m_face;
+  CharacterImageButton m_character;
+  BattlerImageButton m_battler;
   TraitsEditor m_traitsEditor;
 };

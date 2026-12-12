@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Groups/PicturePositionGroup.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Globals.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -31,18 +32,7 @@ void PicturePositionGroup::draw(const float width) {
     GroupBox originGroup(trNOOP("Origin"), "##origin_group", {-1, 0});
     if (originGroup.begin()) {
       ImGui::SetNextItemWidth(-1.f);
-      if (ImGui::BeginCombo("##origin", DecodeEnumName(magic_enum::enum_value<PictureOrigin>(m_origin)).c_str())) {
-        for (const auto origin : magic_enum::enum_values<PictureOrigin>()) {
-          const bool selected = m_origin == static_cast<int>(origin);
-          if (ImGui::Selectable(DecodeEnumName(origin).c_str(), selected)) {
-            m_origin = static_cast<int>(origin);
-          }
-          if (selected) {
-            ImGui::SetItemDefaultFocus();
-          }
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EnumCombo<PictureOrigin>("##origin", m_origin);
     }
     originGroup.end();
 

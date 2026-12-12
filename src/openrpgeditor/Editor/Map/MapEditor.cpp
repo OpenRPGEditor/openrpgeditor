@@ -32,6 +32,10 @@ void MapEditor::refreshTiles() {
 }
 
 void MapEditor::setMap(MapInfo* info) {
+  // A stroke is on the map it began on
+  finishStroke();
+  m_toolPreview.clear();
+  m_hover.reset();
   if (m_mapInfo && m_mapInfo->mapLoaded()) {
     m_mapInfo->map()->parallaxNameModified().disconnect<&MapEditor::onParallaxNameModified>(this);
   }
@@ -89,12 +93,12 @@ void MapEditor::drawParallax(ImGuiWindow* win) {
 void MapEditor::drawGrid(ImGuiWindow* win) {
   for (int y = tileSize() * m_mapScale; y < (map()->height() * tileSize()) * m_mapScale; y += tileSize() * m_mapScale) {
     win->DrawList->AddLine(win->ContentRegionRect.Min + ImVec2{0.f, static_cast<float>(y)}, win->ContentRegionRect.Min + ImVec2{(map()->width() * tileSize()) * m_mapScale, static_cast<float>(y)},
-                           IM_COL32(10, 10, 10, 240), ImGui::GetDPIScaledValue(1.5f));
+                           IM_COL32(10, 10, 10, 240), ImGui::GetScaledValue(1.5f));
   }
 
   for (int x = tileSize() * m_mapScale; x < (map()->width() * tileSize()) * m_mapScale; x += tileSize() * m_mapScale) {
     win->DrawList->AddLine(win->ContentRegionRect.Min + ImVec2{static_cast<float>(x), 0.f}, win->ContentRegionRect.Min + ImVec2{static_cast<float>(x), (map()->height() * tileSize()) * m_mapScale},
-                           IM_COL32(10, 10, 10, 240), ImGui::GetDPIScaledValue(1.5f));
+                           IM_COL32(10, 10, 10, 240), ImGui::GetScaledValue(1.5f));
   }
 }
 
@@ -228,102 +232,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
     }
   }
 
-  if ((ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseDragging(ImGuiMouseButton_Left)) && m_parent->editMode() == EditMode::Map &&
-      (ImGui::IsWindowFocused() && ImGui::IsWindowHovered()) && map()) {
-    // Everything a stroke changes, until the mouse comes back up, is one step in the map's history
-    if (!m_strokeBefore) {
-      m_strokeBefore = map()->data();
-      m_strokeText = m_parent->drawTool() == DrawTool::Eraser ? tr("Erase Tiles") : m_parent->tilesetPicker().isRegionMode() ? tr("Paint Regions") : tr("Paint Tiles");
-    }
-    // TODO: Figure out proper API for this, I'm not entirely convinced this is the best approach
-    // const auto& tool = MapToolsManager::instance().currentTool();
-    // if (tool) {
-    //   tool->setPalettePenSize(m_parent->tilesetPicker().penSize());
-    //   const auto tileData = tool->execute(-1, m_parent->tilesetPicker().penData());
-    //   for (int y = 0; y < tool->height(); y++) {
-    //     for (int x = 0; x < tool->width(); x++) {
-    //       for (int z = 0; z < 6; ++z) {
-    //         const int tileId = tileData[(z * tool->height() + y) * tool->width() + x];
-    //         if (tileId == -1) {
-    //           continue;
-    //         }
-    //         map()->setTileAt(tileId, m_tileCursor.tileX() + x, m_tileCursor.tileY() + y, z);
-    //         m_tilemapView.setDirtyRect(m_tileCursor.tileX() + x, m_tileCursor.tileY() + y, tool->width(), tool->height());
-    //         if (TileHelper::isAutoTile(tileId)) {
-    //           updateAutotilesAroundPoint({m_tileCursor.tileX() + x, m_tileCursor.tileY() + y}, z);
-    //         }
-    //       }
-    //     }
-    //   }
-    //
-    //   updateAllAutotiles();
-    // }
-
-    const auto& penData = m_parent->tilesetPicker().penData();
-    int layer = -2;
-    if (!penData.empty()) {
-      m_tilemapView.setTileDirty(0, 0);
-      if (m_parent->tilesetPicker().isRegionMode()) {
-        map()->setTileAt(penData[0][0], m_tileCursor.tileX(), m_tileCursor.tileY(), 5);
-      } else {
-        switch (m_parent->drawTool()) {
-        case DrawTool::Pencil: {
-          if (layer == -1) {
-            for (int i = 0; i < 4; ++i) {
-              if (penData[0][i] == -1) {
-                continue;
-              }
-              map()->setTileAt(penData[0][i], m_tileCursor.tileX(), m_tileCursor.tileY(), i);
-              updateAutotilesAroundPoint({m_tileCursor.tileX(), m_tileCursor.tileY()}, i);
-            }
-          } else {
-            const int layerCount = layer == -2 ? 4 : 1;
-            layer = layer == -2 ? 0 : layer;
-            for (int i = 0; i < penData.size(); ++i) {
-              for (int z = layer; z < layerCount; ++z) {
-                if (penData[i][z] == -1) {
-                  continue;
-                }
-                map()->setTileAt(penData[i][z], m_tileCursor.tileX(), m_tileCursor.tileY(), z);
-                if (TileHelper::isAutoTile(penData[i][z])) {
-                  updateAutotilesAroundPoint({m_tileCursor.tileX(), m_tileCursor.tileY()}, z);
-                }
-              }
-            }
-          }
-        } break;
-        case DrawTool::Rectangle:
-          break;
-        case DrawTool::Ellipse:
-          break;
-        case DrawTool::Flood_Fill:
-          break;
-        case DrawTool::Shadow_Pen:
-          break;
-        case DrawTool::Eraser:
-          if (m_parent->tilesetPicker().isRegionMode()) {
-            // Clear region tiles
-            map()->setTileAt(0, m_tileCursor.tileX(), m_tileCursor.tileY(), 5);
-          } else {
-            for (int i = 0; i < 5; ++i) {
-              map()->setTileAt(0, m_tileCursor.tileX(), m_tileCursor.tileY(), i);
-              updateAutotilesAroundPoint({m_tileCursor.tileX(), m_tileCursor.tileY()}, i);
-            }
-          }
-          break;
-        }
-      }
-    }
-  }
-
-  if (m_strokeBefore && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-    if (map()) {
-      if (auto changes = TileChangeCommand::diff(*m_strokeBefore, map()->data()); !changes.empty()) {
-        m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<TileChangeCommand>(m_strokeText, m_mapInfo->id(), std::move(changes)));
-      }
-    }
-    m_strokeBefore.reset();
-  }
+  handleDrawing(win);
 
   if (((m_tileCursor.mode() == MapCursorMode::Keyboard && (ImGui::IsKeyReleased(ImGuiKey_LeftShift)) || ImGui::IsKeyReleased(ImGuiKey_RightShift)) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)) &&
       m_parent->editMode() == EditMode::Event) {
@@ -334,6 +243,120 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
       m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<EventMoveCommand>(m_mapInfo->id(), m_movingEvent->id(), m_movingEventX, m_movingEventY, m_movingEvent->x(), m_movingEvent->y()));
     }
     m_movingEvent = nullptr;
+  }
+}
+
+MapToolPoint MapEditor::toolPoint(const ImGuiWindow* win) const {
+  MapToolPoint point{.x = m_tileCursor.tileX(), .y = m_tileCursor.tileY(), .quarterX = m_tileCursor.tileX() * 2, .quarterY = m_tileCursor.tileY() * 2};
+  if (m_tileCursor.mode() == MapCursorMode::Mouse) {
+    // Which quarter of the tile the mouse is over
+    const float quarterSize = tileSize() * m_mapScale / 2.f;
+    const ImVec2 mouse = ImGui::GetIO().MousePos - win->ContentRegionRect.Min;
+    if (quarterSize > 0.f) {
+      point.quarterX = std::clamp(static_cast<int>(std::floor(mouse.x / quarterSize)), point.x * 2, point.x * 2 + 1);
+      point.quarterY = std::clamp(static_cast<int>(std::floor(mouse.y / quarterSize)), point.y * 2, point.y * 2 + 1);
+    }
+  }
+  return point;
+}
+
+TilePainter::Stamp MapEditor::toolSelection() const {
+  const auto& picker = m_parent->tilesetPicker();
+  return {.width = picker.penSize().width(), .height = picker.penSize().height(), .cells = picker.penData()};
+}
+
+void MapEditor::handleDrawing(const ImGuiWindow* win) {
+  const auto& tool = MapToolsManager::instance().currentTool();
+  if (m_parent->editMode() != EditMode::Map || !map() || !tool) {
+    finishStroke();
+    m_toolPreview.clear();
+    m_hover.reset();
+    return;
+  }
+
+  const MapToolPoint point = toolPoint(win);
+  if (!m_stroke && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowFocused() && ImGui::IsWindowHovered() && m_tileCursor.visible()) {
+    if (TilePainter::Stamp selection = toolSelection(); !tool->needsSelection() || !selection.cells.empty()) {
+      const bool regionMode = m_parent->tilesetPicker().isRegionMode();
+      // Everything a stroke changes, until the mouse comes back up, is one step in the map's history
+      m_strokeBefore = map()->data();
+      m_strokeText = tool->undoText(regionMode);
+      m_strokeTool = tool;
+      m_stroke.emplace(*map(), painter(), std::move(selection), regionMode, point, m_toolPreview);
+      m_hover.reset();
+      tool->begin(*m_stroke);
+    }
+  } else if (m_stroke && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    const MapToolPoint& last = m_stroke->point();
+    const bool moved = m_strokeTool->usesQuarters() ? point.quarterX != last.quarterX || point.quarterY != last.quarterY : point.x != last.x || point.y != last.y;
+    // Strokes go on outside the map, for shapes dragged past its edge, but the cursor stops at it
+    if (moved && m_tileCursor.visible()) {
+      m_stroke->setPoint(point);
+      m_strokeTool->move(*m_stroke);
+    }
+  }
+
+  if (m_stroke && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    finishStroke();
+  }
+
+  if (!m_stroke) {
+    // What a stroke would do from here, worked out again when anything it depends on changes
+    if (!ImGui::IsWindowHovered() || !m_tileCursor.visible()) {
+      m_toolPreview.clear();
+      m_hover.reset();
+    } else if (HoverState state{tool.get(), point, m_parent->tilesetPicker().isRegionMode(), toolSelection()}; !m_hover || *m_hover != state) {
+      MapToolStroke hover(*map(), painter(), state.selection, state.regionMode, point, m_toolPreview);
+      tool->hover(hover);
+      m_hover = std::move(state);
+    }
+  }
+}
+
+void MapEditor::finishStroke() {
+  if (!m_stroke) {
+    return;
+  }
+  m_strokeTool->end(*m_stroke);
+  if (map() && m_strokeBefore) {
+    if (auto changes = TileChangeCommand::diff(*m_strokeBefore, map()->data()); !changes.empty()) {
+      m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<TileChangeCommand>(m_strokeText, m_mapInfo->id(), std::move(changes)));
+    }
+  }
+  m_stroke.reset();
+  m_strokeTool.reset();
+  m_strokeBefore.reset();
+  m_toolPreview.clear();
+  m_hover.reset();
+}
+
+void MapEditor::drawToolPreview(ImGuiWindow* win) const {
+  if (m_toolPreview.empty() || m_parent->editMode() != EditMode::Map) {
+    return;
+  }
+  const float cell = tileSize() * m_mapScale;
+  const ImVec2 origin = win->ContentRegionRect.Min;
+  const ImU32 fill = ImGui::GetColorU32(ImGuiCol_Text, 0.25f);
+  const ImU32 border = ImGui::GetColorU32(ImGuiCol_Text, 0.6f);
+  // Cells come row by row, so each run along a row is drawn as one rectangle
+  const auto drawRuns = [&](const std::vector<TilePainter::Cell>& cells, const float size) {
+    for (size_t i = 0; i < cells.size();) {
+      size_t end = i + 1;
+      while (end < cells.size() && cells[end].y == cells[i].y && cells[end].x == cells[end - 1].x + 1) {
+        ++end;
+      }
+      const ImVec2 min = origin + ImVec2{cells[i].x * size, cells[i].y * size};
+      const ImVec2 max = origin + ImVec2{(cells[end - 1].x + 1) * size, (cells[i].y + 1) * size};
+      if (max.x >= win->ClipRect.Min.x && min.x <= win->ClipRect.Max.x && max.y >= win->ClipRect.Min.y && min.y <= win->ClipRect.Max.y) {
+        win->DrawList->AddRectFilled(min, max, fill);
+      }
+      i = end;
+    }
+  };
+  drawRuns(m_toolPreview.cells, cell);
+  drawRuns(m_toolPreview.quarters, cell / 2.f);
+  for (const auto& [x, y] : m_toolPreview.quarters) {
+    win->DrawList->AddRect(origin + ImVec2{x * cell / 2.f, y * cell / 2.f}, origin + ImVec2{(x + 1) * cell / 2.f, (y + 1) * cell / 2.f}, border);
   }
 }
 
@@ -406,187 +429,32 @@ void MapEditor::handleKeyboardShortcuts() {
   }
 }
 
-void MapEditor::updateAllAutotiles() {
-  const auto rect = mapRect();
-  updateAutotilesInRect(rect, 0);
-  updateAutotilesInRect(rect, 1);
+TilePainter MapEditor::painter() {
+  return TilePainter(*map(), [this](const int x, const int y) { m_tilemapView.setTileDirty(x, y); });
 }
 
-void MapEditor::updateAutotilesInRect(const Rect& rect, const int layer) {
-  for (int y = 0; y < rect.height(); ++y) {
-    for (int x = 0; x < rect.width(); ++x) {
-      int flags = 0x10 | 0x08 | 0x01;
-      if (x != rect.width()) {
-        flags = (x == 0 ? 0x40 | 0x04 | 0x02 : 0xFF);
-      }
-
-      if (y == rect.height()) {
-        flags &= 0x20 | 0x02 | 0x01;
-      } else if (y == 0) {
-        flags &= 0x80 | 0x08 | 0x04;
-      }
-
-      Point p{rect.left() + x, rect.top() + y};
-      if (!isMapPointValid(p)) {
-        break;
-      }
-      updateAutotile(p, layer, flags);
-    }
-  }
-}
-
-void MapEditor::updateAutotile(const Point& point, const int layer, const int flags) {
-  if (isRegionMode() || !isMapPointValid(point)) {
-    return;
-  }
-
-  auto tileId = readMapData(point, layer);
-  if (TileHelper::isFloorTypeAutotile(tileId)) {
-    tileId = updateFloorTypeAutotile(point, layer, flags);
-  } else if (TileHelper::isWallTypeAutotile(tileId)) {
-    tileId = updateWallTypeAutotile(point, layer, flags);
-  } else if (TileHelper::isWaterfallTile(tileId)) {
-    tileId = updateWaterfallTypeAutotile(point, layer, flags);
-  }
-
-  writeMapData(point, layer, tileId);
-
-  if (layer == 0 && (flags & (0x10 | 0x08 | 0x01))) {
-    updateShadowData(point);
-  }
+AutotileUpdater MapEditor::autotiles() {
+  return AutotileUpdater(*map(), [this](const int x, const int y) { m_tilemapView.setTileDirty(x, y); });
 }
 
 void MapEditor::updateAutotilesAroundPoint(const Point& point, const int layer) {
-  updateAutotile(point, layer, 0xFF);
-  updateAutotile(Point{point.x(), point.y() - 1}, layer, 0x80 | 0x08 | 0x04);
-  updateAutotile(Point{point.x() - 1, point.y()}, layer, 0x40 | 0x04 | 0x02);
-  updateAutotile(Point{point.x(), point.y() + 1}, layer, 0x20 | 0x02 | 0x01);
-  updateAutotile(Point{point.x() + 1, point.y()}, layer, 0x10 | 0x08 | 0x01);
-  updateAutotile(Point{point.x() + 1, point.y() - 1}, layer, 0x08);
-  updateAutotile(Point{point.x() - 1, point.y() - 1}, layer, 0x04);
-  updateAutotile(Point{point.x() - 1, point.y() + 1}, layer, 0x02);
-  updateAutotile(Point{point.x() + 1, point.y() + 1}, layer, 0x01);
+  if (map() && !isRegionMode()) {
+    autotiles().updateAround(point.x(), point.y(), layer);
+  }
 }
 
-void MapEditor::updateShadowData(const Point& point) {
-  const int tileId = (isGroundTile(point, 0) && isShadowingTile(Point{point.x() - 1, point.y()}, 0) && isShadowingTile(Point{point.x() - 1, point.y() - 1}, 0)) ? 5 : 0;
-  writeMapData(point, 4, tileId);
+void MapEditor::updateAllAutotiles() {
+  if (map() && !isRegionMode()) {
+    autotiles().updateAll();
+  }
 }
-
-int MapEditor::updateFloorTypeAutotile(const Point& point, const int layer, const int flags) const {
-  const auto tileId = readMapData(point, layer);
-  const auto kind = TileHelper::getAutoTileKind(tileId);
-  const auto shape = TileHelper::getAutoTileShape(tileId);
-  const auto dir = TileHelper::floorShapeToDir(shape);
-  const auto leftTop = makeDirectionBit(Point{point.x() - 1, point.y() - 1}, tileId, layer, flags & 0x01, false);
-  const auto rightTop = makeDirectionBit(Point{point.x() + 1, point.y() - 1}, tileId, layer, flags & 0x02, false);
-  const auto rightBottom = makeDirectionBit(Point{point.x() + 1, point.y() + 1}, tileId, layer, flags & 0x04, false);
-  const auto leftBottom = makeDirectionBit(Point{point.x() - 1, point.y() + 1}, tileId, layer, flags & 0x08, false);
-  const auto leftMiddle = makeDirectionBit(Point{point.x() - 1, point.y()}, tileId, layer, flags & 0x10, false);
-  const auto topMiddle = makeDirectionBit(Point{point.x(), point.y() - 1}, tileId, layer, flags & 0x20, false);
-  const auto rightMiddle = makeDirectionBit(Point{point.x() + 1, point.y()}, tileId, layer, flags & 0x40, false);
-  const auto bottomMiddle = makeDirectionBit(Point{point.x(), point.y() + 1}, tileId, layer, flags & 0x80, false);
-  const auto newShape = TileHelper::floorDirToShape(rightBottom | rightTop | leftTop | leftBottom | leftMiddle | topMiddle | rightMiddle | bottomMiddle | (dir & ~flags));
-
-  return TileHelper::makeAutoTileId(kind, newShape);
-}
-
-int MapEditor::updateWallTypeAutotile(const Point& point, const int layer, const int flags) const {
-  const int tileId = readMapData(point, layer);
-  const int autotileKind = TileHelper::getAutoTileKind(tileId);
-  const int autotileShape = TileHelper::getAutoTileShape(tileId);
-  const int direction = TileHelper::wallShapeToDir(autotileShape);
-
-  const int yCoord = point.y();
-  const int xCoord = point.x();
-
-  int tmpYStart = yCoord;
-  while (isSameKindTile(Point{xCoord, tmpYStart--}, layer, tileId))
-    ;
-
-  int tmpYEnd = yCoord;
-  while (isSameKindTile(Point{xCoord, tmpYEnd++}, layer, tileId))
-    ;
-
-  bool hasSameKindLeft = false;
-  bool hasSameKindRight = false;
-
-  if (isSameKindTile(Point{xCoord - 1, yCoord}, layer, tileId)) {
-    hasSameKindLeft = !isSameKindTile(Point{xCoord - 1, tmpYStart}, layer, tileId) || !isSameKindTile(Point{xCoord - 1, tmpYEnd}, layer, tileId);
-  }
-
-  if (isSameKindTile(Point{xCoord + 1, yCoord}, layer, tileId)) {
-    hasSameKindRight = !isSameKindTile(Point{xCoord + 1, tmpYStart}, layer, tileId) || !isSameKindTile(Point{xCoord + 1, tmpYEnd}, layer, tileId);
-  }
-
-  if (TileHelper::isWallSideTile(tileId)) {
-    if (!hasSameKindLeft) {
-      hasSameKindLeft = !isWallOrRoofTile(Point{xCoord - 1, yCoord}, layer) || !isWallOrRoofTile(Point{xCoord - 1, tmpYStart}, layer) || !isWallOrRoofTile(Point{xCoord - 1, tmpYEnd}, layer);
-    }
-
-    if (!hasSameKindRight) {
-      hasSameKindRight = !isWallOrRoofTile(Point{xCoord + 1, yCoord}, layer) || !isWallOrRoofTile(Point{xCoord + 1, tmpYStart}, layer) || !isWallOrRoofTile(Point{xCoord + 1, tmpYEnd}, layer);
-    }
-  }
-
-  int updatedDirection = (direction & ~flags) & ~0x10;
-  if (!hasSameKindLeft) {
-    updatedDirection = (direction & ~flags) | 0x10;
-  }
-  updatedDirection &= ~0x40;
-  if (!hasSameKindRight) {
-    updatedDirection |= 0x40;
-  }
-
-  const int northDirectionBit = makeDirectionBit(Point{xCoord, yCoord - 1}, tileId, layer, flags & 0x20, true);
-  const int southDirectionBit = makeDirectionBit(Point{xCoord, yCoord + 1}, tileId, layer, flags & 0x80, true);
-
-  const int shape = TileHelper::wallDirToShape(southDirectionBit | northDirectionBit | updatedDirection);
-  return TileHelper::makeAutoTileId(autotileKind, shape);
-}
-
-int MapEditor::updateWaterfallTypeAutotile(const Point& point, const int layer, const int flags) const {
-  const auto tileId = readMapData(point, layer);
-  const auto kind = TileHelper::getAutoTileKind(tileId);
-  const auto shape = TileHelper::getAutoTileShape(tileId);
-  const auto dir = TileHelper::waterfallShapeToDir(shape);
-  const auto x = point.x();
-  const auto y = point.y();
-  const auto left = makeDirectionBit(Point{x - 1, y}, tileId, layer, flags & 0x10, false);
-  const auto right = makeDirectionBit(Point{x + 1, y}, tileId, layer, flags & 0x40, false);
-  return TileHelper::makeAutoTileId(kind, TileHelper::waterfallDirToShape(left | right | (dir & ~flags)));
-}
-
-int MapEditor::makeDirectionBit(const Point& nextPos, const int tileId, const int layer, const int flags, const bool skipBorder) const {
-  int ret = 0;
-  if (flags) {
-    const auto nextTileId = readMapData(nextPos, layer);
-    if (nextTileId < 0) {
-      return 0;
-    }
-    ret = flags;
-    if (!skipBorder) {
-      ret = 0;
-      if (TileHelper::shouldCreateBorder(tileId, nextTileId)) {
-        ret = flags;
-      }
-    }
-  }
-  return ret;
-}
-
-bool MapEditor::isWallOrRoofTile(const Point& p, const int layer) const { return TileHelper::isWallOrRoofTile(readMapData(p, layer)); }
-
-bool MapEditor::isGroundTile(const Point& p, const int layer) const { return TileHelper::isGroundTile(readMapData(p, layer)); }
-
-bool MapEditor::isShadowingTile(const Point& p, const int layer) const { return TileHelper::isShadowingTile(readMapData(p, layer)); }
-
-bool MapEditor::isSameKindTile(const Point& p, const int layer, const int tileId) const { return TileHelper::isSameKindTile(readMapData(p, layer), tileId); }
 
 void MapEditor::draw() {
   if (!m_checkeredBack) {
     m_checkeredBack = CheckerboardTexture(64, 64, CellSizes::_48, 255, 220);
   }
+  // MZ projects can change it in System
+  m_tilemapView.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   if (m_mapInfo != nullptr && m_mapInfo->map() != nullptr && m_tilemapView.map() != m_mapInfo->map()) {
     if (m_mapInfo->id() == Database::instance()->system->startMapId()) {
       const auto& party = Database::instance()->system->partyMembers();
@@ -645,7 +513,7 @@ void MapEditor::draw() {
     }
   }
 
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 240 + ImGui::GetMinimumPanelHeight()), {FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(320, 240 + ImGui::GetMinimumPanelHeight()), {FLT_MAX, FLT_MAX});
   if (ImGui::Begin((tr("Map Editor") + "###mapeditor").c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
     ImGui::BeginChild("##mapcontent_child", ImGui::GetContentRegionAvail(), 0, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav);
     {
@@ -804,6 +672,7 @@ void MapEditor::draw() {
         if (m_prisonMode) {
           // drawGrid(win);
         }
+        drawToolPreview(win);
         if (ImGui::IsWindowHovered() || m_parent->editMode() == EditMode::Event) {
           m_tileCursor.draw(win);
         }

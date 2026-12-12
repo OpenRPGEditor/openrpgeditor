@@ -1,23 +1,26 @@
 #pragma once
 
 #include "angelscript.h"
-#include "Editor/Project/CreateNewProjectDialog.hpp"
 #include "Editor/App/AboutDialog.hpp"
+#include "Editor/App/Managers/NWJSVersionManager.hpp"
+#include "Editor/App/Process.hpp"
+#include "Editor/App/Settings/SettingsDialog.hpp"
+#include "Editor/App/Undo/UndoGroup.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Events/EventEditor.hpp"
 #include "Editor/Events/EventListView.hpp"
+#include "Editor/Events/EventSearcher.hpp"
+#include "Editor/Map/MapEditor.hpp"
+#include "Editor/Map/MapListView.hpp"
+#include "Editor/Project/CreateNewProjectDialog.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Scripting/Plugins/PluginLogDialog.hpp"
+#include "Editor/Scripting/Plugins/PluginManagerDialog.hpp"
+#include "Editor/Scripting/Plugins/ScriptDebuggerDialog.hpp"
+#include "Editor/Tools/JSONInspector.hpp"
 #include "Editor/Widgets/ImGuiExt/DockLayout.hpp"
 #include "Editor/Widgets/ImGuiExt/StatusBar.hpp"
 #include "Editor/Widgets/ImGuiExt/ToolBar.hpp"
-#include "Editor/App/Managers/NWJSVersionManager.hpp"
-#include "Editor/Map/MapEditor.hpp"
-#include "Editor/Map/MapListView.hpp"
-#include "Editor/Project/ResourceManager.hpp"
-#include "Editor/App/Undo/UndoGroup.hpp"
-#include "Editor/Events/EventSearcher.hpp"
-#include "Editor/Tools/JSONInspector.hpp"
-#include "Editor/App/Process.hpp"
-#include "Editor/App/Settings/SettingsDialog.hpp"
 
 #include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Map/TilesetTilePicker.hpp"
@@ -35,6 +38,7 @@
 #include <utility>
 
 class CreateNewProjectDialog;
+class IMapTool;
 class DebuggerApp;
 class LibLCF;
 enum class EditMode {
@@ -42,42 +46,8 @@ enum class EditMode {
   Event,
 };
 
-enum class DrawTool {
-  Pencil,
-  Rectangle,
-  Ellipse,
-  Flood_Fill,
-  Shadow_Pen,
-  Eraser,
-};
-
-enum class ToolbarCategory {
-  File,
-  UI,
-  MapOperation,
-};
-
-class asIScriptFunction;
 class MainWindow {
 public:
-  class ToolbarButton {
-  public:
-    ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func);
-    ~ToolbarButton();
-    ToolbarButton(const ToolbarButton&) = delete;
-    ToolbarButton& operator=(const ToolbarButton&) = delete;
-    const std::string& id() const { return m_id; }
-    ToolbarCategory category() const { return m_category; }
-
-    void callOnClicked() const;
-
-  private:
-    std::string m_id;
-    ToolbarCategory m_category;
-    asIScriptFunction* m_func;
-    void* m_callbackObject = nullptr;
-    asITypeInfo* m_callbackObjectType = nullptr;
-  };
   MainWindow();
   ~MainWindow();
 
@@ -138,8 +108,6 @@ public:
   }
 
   MapEditor* mapEditor() { return &m_mapEditor; }
-  void setDrawTool(DrawTool tool) { m_drawTool = tool; }
-  DrawTool drawTool() const { return m_drawTool; }
 
   MapInfo* currentMapInfo() { return m_mapListView.currentMapInfo(); }
   const MapInfo* currentMapInfo() const { return m_mapListView.currentMapInfo(); }
@@ -176,9 +144,6 @@ public:
     m_mapProperties.setOpen(true);
   }
 
-  void addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func);
-  static void RegisterBindings();
-
   static MainWindow* instance() { return m_instance; }
 
   void loadTransientSettings();
@@ -188,12 +153,13 @@ public:
 
   void preRender() { m_mapEditor.preRender(); }
 
-  void clearToolbarButtons();
   [[nodiscard]] ImGui::ToolBarManager& toolBars() { return m_toolBars; }
   [[nodiscard]] ImGui::StatusBar& statusBar() { return m_statusBar; }
 
 private:
   void onDatabaseReady();
+  void onMapToolAdded(IMapTool* tool);
+  void onMapToolRemoved(IMapTool* tool);
   void onDatabaseModified();
   void updateTitle();
 
@@ -209,6 +175,11 @@ private:
   void drawTileDebugger();
   void handleKeyboardShortcuts();
   SettingsDialog m_settingsDialog;
+  PluginManagerDialog m_pluginManagerDialog{EditorPluginManager::instance()};
+  PluginLogDialog m_pluginLogDialog{EditorPluginManager::instance().log()};
+  ScriptDebuggerDialog m_scriptDebuggerDialog;
+  void onShowPluginInLog(const std::string& identifier) { m_pluginLogDialog.showPlugin(identifier); }
+  void onShowInDebugger(const ScriptLocation& location) { m_scriptDebuggerDialog.showLocation(location); }
   MapListView m_mapListView;
   MapProperties m_mapProperties;
   MapEditor m_mapEditor;
@@ -225,7 +196,6 @@ private:
   bool m_transientSettingsLoaded = false;
 
   // Buttons added by scripts, each one is an action on the toolbar for its category
-  std::vector<std::shared_ptr<ToolbarButton>> m_toolbarButtons;
   ImGui::ToolBarManager m_toolBars{"MainWindow"};
   ImGui::StatusBar m_statusBar{"MainWindow"};
   CreateNewProjectDialog m_createNewProject;
@@ -237,7 +207,6 @@ private:
   std::optional<DatabaseEditor> m_databaseEditor;
 
   EditMode m_editMode = EditMode::Event;
-  DrawTool m_drawTool = DrawTool::Pencil;
 
   bool m_showDemoWindow{};
   bool m_showAboutWindow{};

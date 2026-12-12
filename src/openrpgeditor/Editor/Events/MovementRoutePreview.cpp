@@ -23,7 +23,8 @@
 
 namespace {
 // The size of a tile in the game, which the scale is relative to
-constexpr float GameTileSize = 48.f;
+// A tile in the game, in pixels: the project's tile size
+float gameTileSize() { return static_cast<float>(ITileView::projectTileSize()); }
 constexpr float MinimumScale = 0.25f;
 constexpr float MaximumScale = 4.f;
 
@@ -299,7 +300,7 @@ std::vector<Direction> MovementRoutePreview::findPath(const Point& from, const P
   return path;
 }
 
-float MovementRoutePreview::tileSize() const { return std::floor(ImGui::GetDPIScaledValue(GameTileSize * m_scale)); }
+float MovementRoutePreview::tileSize() const { return std::floor(ImGui::GetScaledValue(gameTileSize() * m_scale)); }
 
 ImVec2 MovementRoutePreview::tileCenter(const Point& point) const {
   const float tile = tileSize();
@@ -333,7 +334,7 @@ void MovementRoutePreview::drawBackdrop(ImDrawList* drawList) {
 
   // Tiles that can't be entered from any side are crossed out, and sides that can't be crossed are marked along their
   // edge, so the passable ground reads at a glance
-  const float thickness = std::max(1.f, ImGui::GetDPIScaledValue(1.5f));
+  const float thickness = std::max(1.f, ImGui::GetScaledValue(1.5f));
   const ImU32 blockedFill = IM_COL32(200, 40, 40, 70);
   const ImU32 blockedLine = IM_COL32(255, 90, 90, 150);
   if (m_passage.empty()) {
@@ -392,7 +393,7 @@ void MovementRoutePreview::drawCharacter(ImDrawList* drawList, const std::string
   const float tile = tileSize();
   if (const CharacterSheet* characterSheet = sheet(characterName)) {
     const auto [uvMin, uvMax] = characterSheet->getRectForCharacter(characterIndex, pattern, direction);
-    const float scale = tile / GameTileSize;
+    const float scale = tile / gameTileSize();
     const ImVec2 size{static_cast<float>(characterSheet->characterWidth()) * scale, static_cast<float>(characterSheet->characterHeight()) * scale};
     const ImVec2 min{center.x - size.x * 0.5f, center.y + tile * 0.5f - size.y - lift};
     drawList->AddImage(characterSheet->texture(), min, min + size, uvMin, uvMax, withAlpha(IM_COL32_WHITE, alpha));
@@ -402,7 +403,7 @@ void MovementRoutePreview::drawCharacter(ImDrawList* drawList, const std::string
   const float radius = tile * 0.3f;
   const ImVec2 c = center - ImVec2{0.f, lift};
   drawList->AddCircleFilled(c, radius, withAlpha(StartColor, alpha));
-  drawList->AddCircle(c, radius, withAlpha(OutlineColor, alpha), 0, ImGui::GetDPIScaledValue(1.5f));
+  drawList->AddCircle(c, radius, withAlpha(OutlineColor, alpha), 0, ImGui::GetScaledValue(1.5f));
   const Point facing = offset(direction);
   const ImVec2 dir{static_cast<float>(facing.x()), static_cast<float>(facing.y())};
   drawArrowHead(drawList, c + dir * radius * 1.4f, dir, radius * 0.7f, withAlpha(OutlineColor, alpha));
@@ -509,7 +510,7 @@ void MovementRoutePreview::drawPlayback(ImDrawList* drawList) {
     m_player.update();
   }
   const ImVec2 center = tileCenter(m_player.realX(), m_player.realY());
-  const float lift = static_cast<float>(m_player.jumpHeight()) * tileSize() / GameTileSize;
+  const float lift = static_cast<float>(m_player.jumpHeight()) * tileSize() / gameTileSize();
   drawCharacter(drawList, m_player.characterName(), m_player.characterIndex(), m_player.direction(), center, m_player.pattern(), lift, 1.f);
   // A route that doesn't repeat ends with the character standing where it finished
   if (!m_player.isMoveRouteForcing() && m_player.isStopping()) {
@@ -529,7 +530,7 @@ void MovementRoutePreview::drawToolbar(const MovementRoute& route) {
   ImGui::AlignTextToFramePadding();
   ImGui::TextUnformatted(trNOOP("Scale:"));
   ImGui::SameLine();
-  ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+  ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
   if (float scale = m_scale; ImGui::SliderFloat("##movement_route_preview_scale", &scale, MinimumScale, MaximumScale, "%.02f")) {
     m_scale = toQuarterStep(scale);
     m_scrollToStart = true;
@@ -558,6 +559,7 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
     ImGui::TextDisabled("%s", trNOOP("The route is previewed on the current map."));
     return added;
   }
+  m_tilemap.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   m_tilemap.setMap(m_map);
   m_tilemap.render();
   refreshPassage();
@@ -611,7 +613,7 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
     }
     const auto& path = m_path;
     const ImVec2 min = m_origin + ImVec2{static_cast<float>(hoveredTile.x()) * tile, static_cast<float>(hoveredTile.y()) * tile};
-    drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 160), 0.f, 0, ImGui::GetDPIScaledValue(1.f));
+    drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 160), 0.f, 0, ImGui::GetScaledValue(1.f));
 
     // The moves a click would add, faintly
     Point p = from.position;

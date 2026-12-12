@@ -27,7 +27,7 @@ public:
   void setDark(const bool isDark) { m_isDark = isDark; }
 
   static std::shared_ptr<ApplicationTheme> loadTheme(const std::filesystem::path& path);
-  static std::shared_ptr<ApplicationTheme> createFromStyle(std::string_view name, ImGuiStyle style = ImGuiStyle(), bool dark = false, bool scaled = false);
+  static std::shared_ptr<ApplicationTheme> createFromStyle(std::string_view name, const ImGuiStyle& style = ImGuiStyle(), bool dark = false);
 
   [[nodiscard]] ImGuiStyle mainStyle() const { return m_mainStyle; }
   [[nodiscard]] CommandEditor commandEditorStyle() const { return m_commandEditor; }

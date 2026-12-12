@@ -29,25 +29,18 @@ void DBItemsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_items_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_items_editor_items", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_items->count());
-      const auto [selected, maximum] = m_itemList.draw(ids, m_items->count(), m_selectedItem ? m_selectedItem->id() : 0, [this](const int id) {
-        const auto* item = m_items->item(id);
-        return std::format("{:04} {}", id, item ? item->name() : "");
-      });
-      if (selected) {
-        selectItem(m_items->item(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedItem ? m_selectedItem->id() : 1;
-        m_items->resize(*maximum);
-        // The selected item may have been removed, the last one takes its place
-        m_selectedItem = nullptr;
-        selectItem(m_items->item(std::min(id, m_items->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_itemList.drawColumn(
+        m_items->count(), m_selectedItem ? m_selectedItem->id() : 0,
+        [this](const int id) {
+          const auto* item = m_items->item(id);
+          return std::format("{:04} {}", id, item ? item->name() : "");
+        },
+        [this](const int id) { selectItem(m_items->item(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedItem = nullptr;
+          m_items->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_items_editor_items_item_properties") && m_selectedItem) {
       if (ImGui::BeginChild("##orpg_items_item_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -59,15 +52,8 @@ void DBItemsTab::draw() {
       if (ImGui::BeginChild("##orpg_items_item_panel_right")) {
         DBWidgets::DamageGroup(m_selectedItem->damage());
         // The note gets a third of what's left, the effects the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_effectsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_items_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedItem->note(); ImGui::InputTextMultiline(std::format("##orpg_database_item_note{}", m_selectedItem->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedItem->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_effectsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedItem);
       }
       ImGui::EndChild();
     }
@@ -91,18 +77,13 @@ void DBItemsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_items_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedItem->name(); ImGui::InputText("##orpg_items_editor_name", &name)) {
-      m_selectedItem->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedItem);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_database_items_image", m_itemButtonTexture, m_itemSheet, m_selectedItem->iconIndex(), 48);
     form.addRow(trNOOP("Description"));
-    if (std::string description = m_selectedItem->description();
-        ImGui::InputTextMultiline("##orpg_database_items_description", &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
-      m_selectedItem->setDescription(description);
-    }
+    DBWidgets::DescriptionField(*m_selectedItem);
     form.addRow(trNOOP("Item Type"));
-    if (auto itype = static_cast<ItemType>(m_selectedItem->itypeId()); DBWidgets::EnumCombo("##orpg_database_items_itype", itype)) {
+    if (auto itype = static_cast<ItemType>(m_selectedItem->itypeId()); ImGui::EnumCombo("##orpg_database_items_itype", itype)) {
       m_selectedItem->setItypeId(static_cast<int>(itype));
     }
     form.addRow(trNOOP("Price"));
@@ -114,11 +95,11 @@ void DBItemsTab::drawGeneralSettings() {
       m_selectedItem->setConsumable(consumable);
     }
     form.addRow(trNOOP("Scope"));
-    if (Scope scope = m_selectedItem->scope(); DBWidgets::EnumCombo("##orpg_database_items_scopelist", scope)) {
+    if (Scope scope = m_selectedItem->scope(); ImGui::EnumCombo("##orpg_database_items_scopelist", scope)) {
       m_selectedItem->setScope(scope);
     }
     form.addRow(trNOOP("Occasion"));
-    if (Occasion occasion = m_selectedItem->occasion(); DBWidgets::EnumCombo("##orpg_database_items_occasionlist", occasion)) {
+    if (Occasion occasion = m_selectedItem->occasion(); ImGui::EnumCombo("##orpg_database_items_occasionlist", occasion)) {
       m_selectedItem->setOccasion(occasion);
     }
   }

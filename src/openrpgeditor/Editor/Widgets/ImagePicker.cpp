@@ -143,14 +143,14 @@ std::tuple<bool, bool> ImagePicker::draw() {
   const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
   ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing);
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(480, 480), {FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(480, 480), {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(std::format("{}###{}", trNOOP("Select an Image"), m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoSavedSettings)) {
     {
       ImGui::VBoxLayout mainLayout("##image_picker_main_layout", ImGui::GetContentRegionAvail(), 0.f);
 
       {
         ImGui::HBoxLayout innerLayout("##image_picker_inner_layout", {-1, 0});
-        const ImVec2 listSize{ImGui::GetDPIScaledValue(200), ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f))};
+        const ImVec2 listSize{ImGui::GetScaledValue(200), ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f))};
         if (!m_images.empty()) {
           if (ImGui::BeginChild("##image_picker_list_left", listSize, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX)) {
             {
@@ -319,7 +319,7 @@ std::tuple<bool, bool> ImagePicker::draw() {
           }
           ImGui::EndChild();
         }
-        if (ImGui::BeginChild("##image_picker_image_panel", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f))}, ImGuiChildFlags_Border,
+        if (ImGui::BeginChild("##image_picker_image_panel", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f))}, ImGuiChildFlags_Border,
                               ImGuiWindowFlags_HorizontalScrollbar)) {
           if (!m_image && m_selectedImage != -1) {
             m_image.emplace(m_selectedImage == -1 ? "" : m_images.at(m_selectedImage), m_pickType, false);
@@ -352,7 +352,7 @@ std::tuple<bool, bool> ImagePicker::draw() {
         ImGui::EndChild();
       }
       mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
       {
         ImGui::HBoxLayout buttonLayout("##image_picker_button_layout", {-1, 0});
         buttonLayout.addStretch();

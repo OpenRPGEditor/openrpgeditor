@@ -37,7 +37,7 @@ std::tuple<bool, bool> ConfirmationDialog::draw() {
       ImGui::VBoxLayout mainLayout("##confirmation_dialog_layout", {-1, -1}, 0.f);
       ImGui::TextUnformatted(m_message.c_str());
       mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
       {
         ImGui::HBoxLayout confirmationLayout("##confirmation_dialog_layout");
         confirmationLayout.addStretch();
@@ -130,7 +130,7 @@ std::tuple<bool, bool> TranslatorDialog::draw() {
   }
 
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(1024, 512), {FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(1024, 512), {FLT_MAX, FLT_MAX});
   const auto buttonSize = ImGui::CalcItemSize({ImGui::GetFontSize(), ImGui::GetFontSize()}, 0.f, 0.f).y + (ImGui::GetStyle().FramePadding.y + ImGui::GetStyle().ItemSpacing.y) * 2;
 
   if (ImGui::Begin(std::format("{}###{}", trNOOP("Translator"), m_dialogId).c_str(), &m_open)) {
@@ -143,7 +143,7 @@ std::tuple<bool, bool> TranslatorDialog::draw() {
           ImGui::VBoxLayout childLayout("##translator_main_child_layout", ImGui::GetContentRegionAvail(), 0.f);
           {
             ImGui::HBoxLayout localeLayout("##translator_translations_locale_and_documents_layout", {-1, 0}, 0.f);
-            GroupBox localesComboGroup(trNOOP("Locales"), "##translator_locales_list_group", {std::max(ImGui::GetContentRegionAvail().x / 3, ImGui::GetDPIScaledValue(150.f)), 0});
+            GroupBox localesComboGroup(trNOOP("Locales"), "##translator_locales_list_group", {std::max(ImGui::GetContentRegionAvail().x / 3, ImGui::GetScaledValue(150.f)), 0});
             if (localesComboGroup.begin()) {
               if (ImGui::BeginListBox("##translator_locales_list", {-1, 0})) {
                 for (const auto locales = Translator::instance().locales(); const auto& locale : locales) {
@@ -164,7 +164,7 @@ std::tuple<bool, bool> TranslatorDialog::draw() {
               ImGui::EndDisabled();
             }
             localesComboGroup.end();
-            GroupBox checkFirstGroup(trNOOP("Check First"), "##translator_check_first_list_group", {std::max(ImGui::GetContentRegionAvail().x / 2, ImGui::GetDPIScaledValue(150.f)), 0.f});
+            GroupBox checkFirstGroup(trNOOP("Check First"), "##translator_check_first_list_group", {std::max(ImGui::GetContentRegionAvail().x / 2, ImGui::GetScaledValue(150.f)), 0.f});
             if (checkFirstGroup.begin()) {
               {
                 ImGui::HBoxLayout checkListLayout("##translator_check_first_list_group_layout", {-1, -1}, 0.f);
@@ -217,7 +217,7 @@ You can use typical regex glob syntax:
               }
             }
             checkFirstGroup.end();
-            GroupBox documentsComboGroup(trNOOP("Documents"), "##translator_documents_list_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetDPIScaledValue(150.f)), 0});
+            GroupBox documentsComboGroup(trNOOP("Documents"), "##translator_documents_list_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetScaledValue(150.f)), 0});
             if (documentsComboGroup.begin()) {
               if (ImGui::BeginListBox("##translator_documents_list", {-1, 0})) {
                 for (const auto& documents = Translator::instance().documentsForLocale(m_currentLocale); const auto& document : documents) {
@@ -305,7 +305,7 @@ You can use typical regex glob syntax:
               }
               ImGui::EndDisabled();
             }
-            ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+            ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
             if (ImGui::BeginChild("##translator_translations_table_child", {ImGui::GetContentRegionAvail().x * .5f, ImGui::GetContentRegionAvail().y}, ImGuiChildFlags_ResizeX,
                                   ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar)) {
               ImGui::BeginDisabled(!m_currentDocument);
@@ -368,7 +368,7 @@ You can use typical regex glob syntax:
                 if (statusGroup.begin()) {
                   const auto state = m_currentDocument ? m_currentDocument->state(m_currentTranslation) : TranslationDocument::State::Unknown;
                   const std::string preview = m_currentDocument && m_currentTranslation != -1 ? DecodeEnumName(state) : "";
-                  ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttonWidth, ImGui::GetDPIScaledValue(100) + buttonWidth));
+                  ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttonWidth, ImGui::GetScaledValue(100) + buttonWidth));
                   const auto oldTextColor = ImGui::GetStyleColorVec4(ImGuiCol_Text);
                   if (m_currentDocument && m_currentTranslation != -1) {
                     ImGui::PushStyleColor(ImGuiCol_Text, kStateColors[static_cast<int>(state)].textColor().toImGuiColor());
@@ -401,9 +401,9 @@ You can use typical regex glob syntax:
                   ImGui::EndDisabled();
                 }
                 statusGroup.end();
-                GroupBox keyGroup(trNOOP("Key"), "##translator_translation_key_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetDPIScaledValue(100.f) + buttonWidth), 0});
+                GroupBox keyGroup(trNOOP("Key"), "##translator_translation_key_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetScaledValue(100.f) + buttonWidth), 0});
                 if (keyGroup.begin()) {
-                  ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttonWidth, ImGui::GetDPIScaledValue(100) + buttonWidth));
+                  ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttonWidth, ImGui::GetScaledValue(100) + buttonWidth));
                   std::string tmp = m_currentDocument && m_currentTranslation != -1 ? m_currentDocument->key(m_currentTranslation) : "";
                   ImGui::InputTextMultiline("##translation_key", &tmp);
                   if (m_currentDocument && m_currentTranslation != -1 && ImGui::IsItemDeactivatedAfterEdit()) {
@@ -420,9 +420,9 @@ You can use typical regex glob syntax:
                   ImGui::EndDisabled();
                 }
                 keyGroup.end();
-                GroupBox valueGroup(trNOOP("Value"), "##translator_translation_value_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetDPIScaledValue(100.f) + buttonWidth), 0});
+                GroupBox valueGroup(trNOOP("Value"), "##translator_translation_value_group", {std::max(ImGui::GetContentRegionAvail().x, ImGui::GetScaledValue(100.f) + buttonWidth), 0});
                 if (valueGroup.begin()) {
-                  ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttonWidth, ImGui::GetDPIScaledValue(100) + buttonWidth));
+                  ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttonWidth, ImGui::GetScaledValue(100) + buttonWidth));
                   std::string tmp = m_currentDocument && m_currentTranslation != -1 ? m_currentDocument->value(m_currentTranslation) : "";
                   ImGui::InputTextMultiline("##translation_value", &tmp);
                   if (m_currentDocument && m_currentTranslation != -1 && ImGui::IsItemDeactivatedAfterEdit()) {
@@ -451,7 +451,7 @@ You can use typical regex glob syntax:
       ImGui::EndChild();
 
       mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
       {
         ImGui::HBoxLayout buttonLayout("##translator_button_layout", {-1, 0}, 0.f);
         buttonLayout.addStretch();

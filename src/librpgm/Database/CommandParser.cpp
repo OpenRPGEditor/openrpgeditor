@@ -13,7 +13,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
   while (index < parser.size()) {
     EventCode code = EventCode::Event_Dummy;
     currentCommand().at("code").get_to(code);
-    const auto parameters = currentCommand().value("parameters", nlohmann::json());
+    const auto parameters = currentCommand().value("parameters", nlohmann::ordered_json());
     const auto indent = currentCommand().value("indent", std::optional<int>{});
 
     // std::cout << "Processing: " << magic_enum::enum_name(code) << " (" << static_cast<int>(code) << ")" << std::endl;
@@ -26,7 +26,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       while (nextEventCommand() == EventCode::Next_Text) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextTextCommand(nextIndent, nextParameters));
       }
       break;
@@ -55,7 +55,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       while (nextEventCommand() == EventCode::Next_Scrolling_Text) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextScrollingTextCommand(nextIndent, nextParameters));
       }
       break;
@@ -65,7 +65,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       while (nextEventCommand() == EventCode::Next_Comment) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextCommentCommand(nextIndent, nextParameters));
       }
       break;
@@ -168,7 +168,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       while (nextEventCommand() == EventCode::Movement_Route_Step) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         route->addStep(new MovementRouteStepCommand(nextIndent, nextParameters));
       }
       break;
@@ -295,7 +295,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       while (nextEventCommand() == EventCode::Shop_Processing_Good) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         shop->addGood(std::make_shared<ShopProcessingGoodCommand>(nextIndent, nextParameters));
       }
       break;
@@ -398,7 +398,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       while (nextEventCommand() == EventCode::Next_Script) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
-        auto nextParameters = currentCommand().value("parameters", nlohmann::json{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         end->addText(new NextScriptCommand(nextIndent, nextParameters));
       }
       break;
@@ -406,6 +406,16 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
     case EventCode::Plugin_Command_del_MV:
       ret.emplace_back(new PluginCommandMV(indent, parameters));
       break;
+    case EventCode::Plugin_Command_del_MZ: {
+      auto command = dynamic_cast<PluginCommandMZ*>(ret.emplace_back(new PluginCommandMZ(indent, parameters)).get());
+      while (nextEventCommand() == EventCode::Next_PluginMZ_Command) {
+        ++index;
+        auto nextIndent = currentCommand().value("indent", std::optional<int>{});
+        auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
+        command->addLine(new NextPluginCommandMZ(nextIndent, nextParameters));
+      }
+      break;
+    }
     case EventCode::End:
       ret.emplace_back(new EndCommand(indent));
       break;
@@ -608,6 +618,16 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
     case EventCode::Script: {
       auto text = dynamic_cast<ScriptCommand*>(cmd.get());
       for (const auto& next : text->moreScript) {
+        if (!next) {
+          continue;
+        }
+        next->serialize(data.emplace_back(), true, true, oldValues);
+      }
+      break;
+    }
+    case EventCode::Plugin_Command_del_MZ: {
+      auto command = dynamic_cast<PluginCommandMZ*>(cmd.get());
+      for (const auto& next : command->lines) {
         if (!next) {
           continue;
         }

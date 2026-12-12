@@ -1,9 +1,9 @@
 #pragma once
 #include "Database/Database.hpp"
 #include "Editor/Project/Directory.hpp"
-#include "Editor/App/Log.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Project/Sound.hpp"
+#include "Utils/Log.hpp"
 
 namespace fs = std::filesystem;
 struct AudioEditor {

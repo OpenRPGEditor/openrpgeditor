@@ -32,17 +32,19 @@ std::tuple<bool, bool> SettingsDialog::draw() {
   if (beginDialog(trNOOP("Settings"))) {
     if (ImGui::BeginTabBar("##settings_tabbar")) {
       for (const auto& tab : m_tabs) {
-        if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str())) {
-          ImVec2 tmpSize = {-1, ImGui::GetDPIScaledValue(1.5f)};
+        const ImGuiTabItemFlags flags = m_showTab == tab->id() ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+        if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str(), nullptr, flags)) {
+          ImVec2 tmpSize = {-1, ImGui::GetScaledValue(1.5f)};
           ImGui::ItemSize(tmpSize);
-          if (ImGui::BeginChild(std::format("##{}", tab->id()).c_str(), {-1, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
-                                ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoBackground)) {
-            tab->draw();
-          }
-          ImGui::EndChild();
+          // Drawn in the dialog itself, which grows to fit a tab's contents. In a child sized to its contents, widgets as wide as
+          // the space available could only be as wide as the contents already were, so group boxes and fields shrank.
+          ImGui::PushID(tab->id().data(), tab->id().data() + tab->id().size());
+          tab->draw();
+          ImGui::PopID();
           ImGui::EndTabItem();
         }
       }
+      m_showTab.clear();
       ImGui::EndTabBar();
     }
 

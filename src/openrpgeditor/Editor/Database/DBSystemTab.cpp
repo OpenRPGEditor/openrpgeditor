@@ -39,45 +39,11 @@ float fillHeight(const int remaining) {
 } // namespace
 
 void DBSystemTab::draw() {
-  if (!m_characterPicker) {
-    m_characterPicker.emplace();
-  }
-
-  if (!m_boatButtonTexture) {
-    m_boatButtonTexture.emplace();
-    m_boatButtonTexture->setSize(ImGui::GetDPIScaledValue(48), ImGui::GetDPIScaledValue(48));
-    if (!m_boatSheet) {
-      m_boatSheet.emplace(m_system->boat().characterName());
-    }
-    const auto& [uv0, uv1] = m_boatSheet->getRectForCharacter(m_system->boat().characterIndex(), 1);
-    Point offset{static_cast<int>(uv0.x() * m_boatSheet->texture().width()), static_cast<int>(uv0.y() * m_boatSheet->texture().height())};
-    m_boatButtonTexture->setTexturesToComposite({{m_boatSheet->texture(), {m_boatSheet->characterWidth(), m_boatSheet->characterHeight()}, offset}});
-  }
-  if (!m_shipButtonTexture) {
-    m_shipButtonTexture.emplace();
-    m_shipButtonTexture->setSize(ImGui::GetDPIScaledValue(48), ImGui::GetDPIScaledValue(48));
-    if (!m_shipSheet) {
-      m_shipSheet.emplace(m_system->ship().characterName());
-    }
-    const auto& [uv0, uv1] = m_shipSheet->getRectForCharacter(m_system->ship().characterIndex(), 1);
-    const Point offset{static_cast<int>(uv0.x() * m_shipSheet->texture().width()), static_cast<int>(uv0.y() * m_shipSheet->texture().height())};
-    m_shipButtonTexture->setTexturesToComposite({{m_shipSheet->texture(), {m_shipSheet->characterWidth(), m_shipSheet->characterHeight()}, offset}});
-  }
-  if (!m_airshipButtonTexture) {
-    m_airshipButtonTexture.emplace();
-    m_airshipButtonTexture->setSize(ImGui::GetDPIScaledValue(48), ImGui::GetDPIScaledValue(48));
-    if (!m_airshipSheet) {
-      m_airshipSheet.emplace(m_system->airship().characterName());
-    }
-    const auto& [uv0, uv1] = m_airshipSheet->getRectForCharacter(m_system->airship().characterIndex(), 1);
-    const Point offset{static_cast<int>(uv0.x() * m_airshipSheet->texture().width()), static_cast<int>(uv0.y() * m_airshipSheet->texture().height())};
-    m_airshipButtonTexture->setTexturesToComposite({{m_airshipSheet->texture(), {m_airshipSheet->characterWidth(), m_airshipSheet->characterHeight()}, offset}});
-  }
   if (!m_gameWindowBackground) {
     m_gameWindowBackground.emplace();
   }
-  if (m_gameWindowBackground->width() != ImGui::GetDPIScaledValue(94) || m_gameWindowBackground->height() != ImGui::GetDPIScaledValue(94)) {
-    m_gameWindowBackground->setSize(ImGui::GetDPIScaledValue(94), ImGui::GetDPIScaledValue(94));
+  if (m_gameWindowBackground->width() != ImGui::GetScaledValue(94) || m_gameWindowBackground->height() != ImGui::GetScaledValue(94)) {
+    m_gameWindowBackground->setSize(ImGui::GetScaledValue(94), ImGui::GetScaledValue(94));
   }
 
   // The pickers come first so what they change shows up in the same frame
@@ -121,33 +87,12 @@ void DBSystemTab::draw() {
     }
   }
 
-  if (const auto& [closed, confirmed] = m_characterPicker->draw(); closed) {
-    if (confirmed && m_currentSheet != nullptr) {
-      if (m_currentSheet == &m_boatSheet.value()) {
-        m_system->boat().setCharacterName(m_characterPicker->selectedSheet());
-        m_system->boat().setCharacterIndex(m_characterPicker->character());
-        m_boatSheet = CharacterSheet(m_system->boat().characterName());
-        const auto& [uv0, uv1] = m_boatSheet->getRectForCharacter(m_system->boat().characterIndex(), 1);
-        const Point offset{static_cast<int>(uv0.x() * m_boatSheet->texture().width()), static_cast<int>(uv0.y() * m_boatSheet->texture().height())};
-        m_boatButtonTexture->setTexturesToComposite({{m_boatSheet->texture(), {m_boatSheet->characterWidth(), m_boatSheet->characterHeight()}, offset}});
-      } else if (m_currentSheet == &m_shipSheet.value()) {
-        m_system->ship().setCharacterName(m_characterPicker->selectedSheet());
-        m_system->ship().setCharacterIndex(m_characterPicker->character());
-        m_shipSheet = CharacterSheet(m_system->ship().characterName());
-        const auto& [uv0, uv1] = m_shipSheet->getRectForCharacter(m_system->ship().characterIndex(), 1);
-        const Point offset{static_cast<int>(uv0.x() * m_shipSheet->texture().width()), static_cast<int>(uv0.y() * m_shipSheet->texture().height())};
-        m_shipButtonTexture->setTexturesToComposite({{m_shipSheet->texture(), {m_shipSheet->characterWidth(), m_shipSheet->characterHeight()}, offset}});
-      } else if (m_currentSheet == &m_airshipSheet.value()) {
-        m_system->airship().setCharacterName(m_characterPicker->selectedSheet());
-        m_system->airship().setCharacterIndex(m_characterPicker->character());
-        m_airshipSheet = CharacterSheet(m_system->airship().characterName());
-        const auto& [uv0, uv1] = m_airshipSheet->getRectForCharacter(m_system->airship().characterIndex(), 1);
-        const Point offset{static_cast<int>(uv0.x() * m_airshipSheet->texture().width()), static_cast<int>(uv0.y() * m_airshipSheet->texture().height())};
-        m_airshipButtonTexture->setTexturesToComposite({{m_airshipSheet->texture(), {m_airshipSheet->characterWidth(), m_airshipSheet->characterHeight()}, offset}});
-      }
-      m_currentSheet = nullptr;
+  // A picked image goes to its vehicle
+  for (auto [button, vehicle] : {std::pair{&m_boatImage, &m_system->boat()}, {&m_shipImage, &m_system->ship()}, {&m_airshipImage, &m_system->airship()}}) {
+    if (button->drawPicker()) {
+      vehicle->setCharacterName(button->sheet());
+      vehicle->setCharacterIndex(button->index());
     }
-    m_characterPicker->setOpen(false);
   }
 
   if (ImGui::BeginChild("#orpg_system_tab")) {
@@ -247,30 +192,27 @@ void DBSystemTab::drawGameTitle() {
 }
 
 void DBSystemTab::drawVehicleImages() {
-  if (!m_boatSheet || m_boatSheet->characterName() != m_system->boat().characterName()) {
-    m_boatSheet = CharacterSheet(m_system->boat().characterName());
-  }
-
   // The vehicles take the row's width beside the window color
   ImGui::HBoxLayout layout("##orpg_system_vehicles_layout", {ImGui::GetContentRegionAvail().x, 0});
   GroupBox group(trNOOP("Vehicle Images"), "##orpg_system_vehicle_images", {layout.addWidget(1.f), 0});
   if (group.begin()) {
     ImGui::HBoxLayout images("##orpg_system_vehicle_images_layout");
-    // Double clicking a vehicle opens the character picker for it
-    const auto vehicle = [&](const char* title, const char* id, CheckeredCompositeTexture& texture, CharacterSheet& sheet, const Vehicle& data) {
+    // Double clicking a vehicle opens the character picker for it. The buttons follow the vehicles, whether they were
+    // picked or a change was undone.
+    const auto vehicle = [&](const char* title, const char* id, CharacterImageButton& button, const Vehicle& data) {
+      if (button.sheet() != data.characterName() || button.index() != data.characterIndex()) {
+        button.set(data.characterName(), data.characterIndex());
+      }
       images.addWidget();
       GroupBox vehicleGroup(title, std::format("{}_group", id));
-      if (vehicleGroup.begin() &&
-          ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), ImVec2(texture.size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick)) {
-        m_currentSheet = &sheet;
-        m_characterPicker->setCharacterInfo(data.characterName(), data.characterIndex());
-        m_characterPicker->setOpen(true);
+      if (vehicleGroup.begin()) {
+        button.draw(id, ImGui::GetScaledSize(48, 48));
       }
       vehicleGroup.end();
     };
-    vehicle(trNOOP("Boat"), "##system_boat_image", *m_boatButtonTexture, *m_boatSheet, m_system->boat());
-    vehicle(trNOOP("Ship"), "##system_ship_image", *m_shipButtonTexture, *m_shipSheet, m_system->ship());
-    vehicle(trNOOP("Airship"), "##system_airship_image", *m_airshipButtonTexture, *m_airshipSheet, m_system->airship());
+    vehicle(trNOOP("Boat"), "##system_boat_image", m_boatImage, m_system->boat());
+    vehicle(trNOOP("Ship"), "##system_ship_image", m_shipImage, m_system->ship());
+    vehicle(trNOOP("Airship"), "##system_airship_image", m_airshipImage, m_system->airship());
   }
   group.end();
 

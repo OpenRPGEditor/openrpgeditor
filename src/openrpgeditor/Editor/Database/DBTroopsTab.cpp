@@ -1,13 +1,14 @@
 #include "Editor/Database/DBTroopsTab.hpp"
 #include "Database/Troops.hpp"
 #include "Editor/App/Application.hpp"
+#include "Editor/Database/DBWidgets.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include <misc/cpp/imgui_stdlib.h>
 #include "orei18n.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
 #include <format>
@@ -18,23 +19,18 @@ void DBTroopsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_troops_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_troops_editor_troops", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_troops->count());
-      const auto [selected, maximum] = m_troopList.draw(ids, m_troops->count(), m_selectedTroop ? m_selectedTroop->id() : 0, [](const int id) { return Database::instance()->troopNameAndId(id); });
-      if (selected) {
-        m_selectedTroop = m_troops->troop(*selected);
-        /* FIXME: Currently causes a crash */
-        // m_troopsEditor.setTroop(m_selectedTroop);
-      }
-      if (maximum) {
-        const int id = m_selectedTroop ? m_selectedTroop->id() : 1;
-        m_troops->resize(*maximum);
-        // The selected troop may have been removed, the last one takes its place
-        m_selectedTroop = m_troops->troop(std::min(id, m_troops->count()));
-      }
-    }
-    ImGui::EndChild();
+    m_troopList.drawColumn(
+        m_troops->count(), m_selectedTroop ? m_selectedTroop->id() : 0, [](const int id) { return Database::instance()->troopNameAndId(id); },
+        [this](const int id) {
+          m_selectedTroop = m_troops->troop(id);
+          /* FIXME: Currently causes a crash */
+          // m_troopsEditor.setTroop(m_selectedTroop);
+        },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedTroop = nullptr;
+          m_troops->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_troops_editor_troops_troop_properties") && m_selectedTroop) {
       drawGeneralSettings();
@@ -74,9 +70,7 @@ void DBTroopsTab::drawGeneralSettings() {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(trNOOP("Name"));
     ImGui::SetNextItemWidth(layout.addWidget(1.f));
-    if (std::string name = m_selectedTroop->name(); ImGui::InputText("##orpg_troops_editor_name", &name)) {
-      m_selectedTroop->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedTroop);
     // TODO: Auto-name, Change BG... and Battle Test... aren't implemented yet
     layout.addWidget();
     ImGui::Button(trNOOP("Auto-name"));
@@ -95,7 +89,7 @@ void DBTroopsTab::drawGeneralSettings() {
     layout.addWidget();
     {
       // TODO: None of these are implemented yet
-      ImGui::VBoxLayout buttons("##orpg_troops_member_buttons", {0, ImGui::GetDPIScaledValue(200.f)});
+      ImGui::VBoxLayout buttons("##orpg_troops_member_buttons", {0, ImGui::GetScaledValue(200.f)});
       buttons.addStretch();
       const float width = ImGui::CalcTextSize("Remove >").x + ImGui::GetStyle().FramePadding.x * 2;
       for (const char* label : {trNOOP("< Add"), trNOOP("Remove >"), trNOOP("Clear"), trNOOP("Align")}) {
@@ -105,7 +99,7 @@ void DBTroopsTab::drawGeneralSettings() {
       buttons.addStretch();
     }
     const float listWidth = layout.addWidget(1.f);
-    if (ImGui::BeginChild("##orpg_enemies_editor_troops_enemies_list", {listWidth > 0 ? listWidth : ImGui::GetDPIScaledValue(200.f), ImGui::GetDPIScaledValue(200.f)}, ImGuiChildFlags_FrameStyle)) {
+    if (ImGui::BeginChild("##orpg_enemies_editor_troops_enemies_list", {listWidth > 0 ? listWidth : ImGui::GetScaledValue(200.f), ImGui::GetScaledValue(200.f)}, ImGuiChildFlags_FrameStyle)) {
       for (auto& enemy : m_enemies->enemies()) {
         if (enemy.id() == 0) {
           continue;

@@ -277,7 +277,7 @@ void TextPreviewDialog::draw() {
 
   if (m_dialog.begin(trNOOP("Preview"), m_open)) {
     // The game screen, scaled to the dialog's width
-    const float width = std::max(ImGui::GetContentRegionAvail().x, ImGui::GetDPIScaledValue(408.f));
+    const float width = std::max(ImGui::GetContentRegionAvail().x, ImGui::GetScaledValue(408.f));
     const float scale = width / MessagePreview::ScreenWidth;
     const ImVec2 size{width, MessagePreview::ScreenHeight * scale};
     const ImVec2 origin = ImGui::GetCursorScreenPos();

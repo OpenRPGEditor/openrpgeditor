@@ -21,22 +21,14 @@ void DBStatesTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_states_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_states_editor_states", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_states->count());
-      const auto [selected, maximum] = m_stateList.draw(ids, m_states->count(), m_selectedState ? m_selectedState->id() : 0, [](const int id) { return Database::instance()->stateNameAndId(id); });
-      if (selected) {
-        selectState(m_states->state(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedState ? m_selectedState->id() : 1;
-        m_states->resize(*maximum);
-        // The selected state may have been removed, the last one takes its place
-        m_selectedState = nullptr;
-        selectState(m_states->state(std::min(id, m_states->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_stateList.drawColumn(
+        m_states->count(), m_selectedState ? m_selectedState->id() : 0, [](const int id) { return Database::instance()->stateNameAndId(id); },
+        [this](const int id) { selectState(m_states->state(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedState = nullptr;
+          m_states->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_states_editor_states_state_properties") && m_selectedState) {
       if (ImGui::BeginChild("##orpg_states_state_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -47,16 +39,8 @@ void DBStatesTab::draw() {
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_states_state_panel_right")) {
-        // The note gets a third of the column, the traits the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_states_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedState->note(); ImGui::InputTextMultiline("##orpg_database_states_note", &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedState->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_traitsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedState);
       }
       ImGui::EndChild();
     }
@@ -80,13 +64,11 @@ void DBStatesTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_states_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedState->name(); ImGui::InputText("##orpg_states_editor_name", &name)) {
-      m_selectedState->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedState);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_states_icon", m_iconTexture, m_iconSheet, m_selectedState->iconIndex(), 38);
     form.addRow(trNOOP("Restriction"));
-    if (StateRestriction restriction = m_selectedState->restriction(); DBWidgets::EnumCombo("##database_state_restriction_combo", restriction)) {
+    if (StateRestriction restriction = m_selectedState->restriction(); ImGui::EnumCombo("##database_state_restriction_combo", restriction)) {
       m_selectedState->setRestriction(restriction);
     }
     form.addRow(trNOOP("Priority"));
@@ -94,11 +76,11 @@ void DBStatesTab::drawGeneralSettings() {
       m_selectedState->setPriority(std::clamp(priority, 0, 100));
     }
     form.addRow(trNOOP("[SV] Motion"));
-    if (StateMotion motion = m_selectedState->motion(); DBWidgets::EnumCombo("##database_state_sv_motion_combo", motion)) {
+    if (StateMotion motion = m_selectedState->motion(); ImGui::EnumCombo("##database_state_sv_motion_combo", motion)) {
       m_selectedState->setMotion(motion);
     }
     form.addRow(trNOOP("[SV] Overlay"));
-    if (StateOverlay overlay = m_selectedState->overlay(); DBWidgets::EnumCombo("##database_state_sv_overlay_combo", overlay)) {
+    if (StateOverlay overlay = m_selectedState->overlay(); ImGui::EnumCombo("##database_state_sv_overlay_combo", overlay)) {
       m_selectedState->setOverlay(overlay);
     }
   }
@@ -117,7 +99,7 @@ void DBStatesTab::drawRemovalConditions() {
 
     ImGui::FormLayout form("##orpg_states_removal_form");
     form.addRow(trNOOP("Auto-removal Timing"));
-    if (AutoRemovalTiming timing = m_selectedState->autoRemovalTiming(); DBWidgets::EnumCombo("##database_state_removal_timing_combo", timing)) {
+    if (AutoRemovalTiming timing = m_selectedState->autoRemovalTiming(); ImGui::EnumCombo("##database_state_removal_timing_combo", timing)) {
       m_selectedState->setAutoRemovalTiming(timing);
     }
     form.addRow(trNOOP("Duration in Turns"));

@@ -1,35 +1,23 @@
 #pragma once
 #include "Database/EventCommands/MovementRoute/ChangeImage.hpp"
-#include "Editor/Widgets/CharacterPicker.hpp"
-#include "Editor/Widgets/TextEditor.hpp"
-#include "Editor/Events/Commands/IEventDialogController.hpp"
-#include "Editor/Graphics/CharacterSheet.hpp"
-#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
+#include "Editor/Events/Commands/EventCommandDialog.hpp"
+#include "Editor/Widgets/ImageButtons.hpp"
 
-struct MainWindow;
-struct Dialog_MovementChangeImage : IEventDialogController {
+struct Dialog_MovementChangeImage : EventCommandDialog<MovementChangeImageCommand> {
   Dialog_MovementChangeImage() = delete;
   explicit Dialog_MovementChangeImage(const std::string& name, const std::shared_ptr<MovementChangeImageCommand>& cmd = nullptr)
-  : IEventDialogController(name)
-  , m_command(cmd) {
-    if (m_command == nullptr) {
-      m_command.reset(new MovementChangeImageCommand());
-    }
-    m_image = m_command->image;
-    m_character = m_command->character;
+  : EventCommandDialog(name, cmd, "MovementChangeImage", 40, 4) {
+    m_image.set(m_command->image, m_command->character);
   }
-  std::tuple<bool, bool> draw() override;
 
-  std::shared_ptr<IEventCommand> getCommand() override { return m_command; };
+protected:
+  void drawPickers() override { m_image.drawPicker(); }
+  void drawContents() override;
+  void save() override {
+    m_command->image = m_image.sheet();
+    m_command->character = m_image.index();
+  }
 
 private:
-  void drawPickers();
-  std::string m_image;
-  int m_character{0};
-
-  std::optional<CharacterSheet> m_characterSheet;
-  CharacterPicker m_characterPicker;
-  CheckeredCompositeTexture m_actorButton;
-
-  std::shared_ptr<MovementChangeImageCommand> m_command;
+  CharacterImageButton m_image;
 };

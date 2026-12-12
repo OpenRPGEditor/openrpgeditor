@@ -99,8 +99,8 @@ void CharacterPicker::setTileId(int tileId) {
 }
 
 void CharacterPicker::setCursorPos(Point pos) {
-  m_selectionX = pos.x() * 48;
-  m_selectionY = pos.y() * 48;
+  m_selectionX = pos.x() * ITileView::projectTileSize();
+  m_selectionY = pos.y() * ITileView::projectTileSize();
 }
 
 int CharacterPicker::sheetIndexOf(std::string& str) {
@@ -144,8 +144,8 @@ std::tuple<bool, bool> CharacterPicker::draw() {
 
   const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
   ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 320), {FLT_MAX, FLT_MAX});
-  ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(320, 320), ImGuiCond_Once);
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(320, 320), {FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSize(ImGui::GetScaledSize(320, 320), ImGuiCond_Once);
   if (ImGui::BeginPopupModal(m_dialogId.c_str(), &m_open)) {
     const auto calc = ImGui::CalcTextSize("OKCANCEL");
     ImGui::BeginChild("##top_child", {0, ImGui::GetContentRegionAvail().y - (calc.y + (ImGui::GetStyle().ItemSpacing.y * 2) + ImGui::GetStyle().FramePadding.y)});

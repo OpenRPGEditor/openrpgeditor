@@ -2466,10 +2466,41 @@ void SetNextAxesToFit() {
 // BeginPlot
 //-----------------------------------------------------------------------------
 
+// (OpenRPGEditor) Plots follow the scale of the window they're in, as ImGui's style does: its main scale times its
+// monitor's DPI scale. The sizes are worked out from the unscaled style, so they don't drift; line and border
+// thicknesses aren't scaled, as ImGui's aren't. Style variables pushed with PushStyleVar() hold off rescaling.
+static void UpdateStyleScale() {
+    ImPlotContext& gp = *GImPlot;
+    if (gp.StyleScale <= 0.0f) {
+        gp.StyleUnscaled = gp.Style;
+        gp.StyleScale = 1.0f;
+    }
+    const float scale = ImGui::GetStyleScale();
+    if (scale <= 0.0f || scale == gp.StyleScale || gp.StyleModifiers.Size > 0)
+        return;
+    const ImPlotStyle& base = gp.StyleUnscaled;
+    ImPlotStyle& style = gp.Style;
+    style.PlotDefaultSize    = ImTrunc(base.PlotDefaultSize * scale);
+    style.PlotMinSize        = ImTrunc(base.PlotMinSize * scale);
+    style.MajorTickLen       = ImTrunc(base.MajorTickLen * scale);
+    style.MinorTickLen       = ImTrunc(base.MinorTickLen * scale);
+    style.PlotPadding        = ImTrunc(base.PlotPadding * scale);
+    style.LabelPadding       = ImTrunc(base.LabelPadding * scale);
+    style.LegendPadding      = ImTrunc(base.LegendPadding * scale);
+    style.LegendInnerPadding = ImTrunc(base.LegendInnerPadding * scale);
+    style.LegendSpacing      = ImTrunc(base.LegendSpacing * scale);
+    style.MousePosPadding    = ImTrunc(base.MousePosPadding * scale);
+    style.AnnotationPadding  = ImTrunc(base.AnnotationPadding * scale);
+    style.DigitalPadding     = ImTrunc(base.DigitalPadding * scale);
+    style.DigitalSpacing     = ImTrunc(base.DigitalSpacing * scale);
+    gp.StyleScale = scale;
+}
+
 bool BeginPlot(const char* title_id, const ImVec2& size, ImPlotFlags flags) {
     IM_ASSERT_USER_ERROR(GImPlot != nullptr, "No current context. Did you call ImPlot::CreateContext() or ImPlot::SetCurrentContext()?");
     ImPlotContext& gp = *GImPlot;
     IM_ASSERT_USER_ERROR(gp.CurrentPlot == nullptr, "Mismatched BeginPlot()/EndPlot()!");
+    UpdateStyleScale();
 
     // FRONT MATTER -----------------------------------------------------------
 
@@ -3480,6 +3511,7 @@ bool BeginSubplots(const char* title, int rows, int cols, const ImVec2& size, Im
     IM_ASSERT_USER_ERROR(GImPlot != nullptr, "No current context. Did you call ImPlot::CreateContext() or ImPlot::SetCurrentContext()?");
     ImPlotContext& gp = *GImPlot;
     IM_ASSERT_USER_ERROR(gp.CurrentSubplot == nullptr, "Mismatched BeginSubplots()/EndSubplots()!");
+    UpdateStyleScale();
     ImGuiContext &G = *GImGui;
     ImGuiWindow * Window = G.CurrentWindow;
     if (Window->SkipItems)

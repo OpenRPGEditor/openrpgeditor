@@ -57,6 +57,13 @@ protected:
   virtual void save() = 0;
 
   /**
+   * Confirms the dialog as OK does, at the end of the frame, for contents that confirm it themselves.
+   */
+  void accept() { m_dialogBox.accept(); }
+  // Enables or disables OK, for contents that can't make a valid command yet. Set it each frame, in drawContents().
+  void setOkEnabled(const bool enabled) { m_dialogBox.setOkEnabled(enabled); }
+
+  /**
    * The layout the contents are drawn in, only valid in drawContents().
    */
   ImGui::VBoxLayout& layout() { return m_dialogBox.layout(); }

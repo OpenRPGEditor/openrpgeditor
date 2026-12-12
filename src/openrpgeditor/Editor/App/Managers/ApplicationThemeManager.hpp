@@ -6,6 +6,9 @@
 class ApplicationTheme;
 class ApplicationThemeManager {
 public:
+  // The size of the UI's text before it's scaled, in points
+  static constexpr float kFontSize = 12.f;
+
   ApplicationThemeManager();
   bool initialize(const std::filesystem::path& themeDir, bool dark);
   void serializeAllThemes() const;

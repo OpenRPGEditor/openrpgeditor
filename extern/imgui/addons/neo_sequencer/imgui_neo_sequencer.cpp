@@ -87,6 +87,30 @@ struct ImGuiNeoSequencerInternalData {
 };
 
 static ImGuiNeoSequencerStyle style; // NOLINT(cert-err58-cpp)
+// (OpenRPGEditor) The style's sizes at a scale of 1, and the scale style is at: sequencers follow the scale of the window
+// they're in, as ImGui's style does, worked out from the unscaled sizes so they don't drift
+static ImGuiNeoSequencerStyle styleUnscaled; // NOLINT(cert-err58-cpp)
+static float styleScale = 0.0f;
+
+static void updateStyleScale() {
+  if (styleScale <= 0.0f) {
+    styleUnscaled = style;
+    styleScale = 1.0f;
+  }
+  const float scale = ImGui::GetStyleScale();
+  if (scale <= 0.0f || scale == styleScale) {
+    return;
+  }
+  style.SequencerRounding = styleUnscaled.SequencerRounding * scale;
+  style.TopBarHeight = styleUnscaled.TopBarHeight * scale;
+  style.ItemSpacing = styleUnscaled.ItemSpacing * scale;
+  style.DepthItemSpacing = styleUnscaled.DepthItemSpacing * scale;
+  style.TopBarSpacing = styleUnscaled.TopBarSpacing * scale;
+  style.CurrentFramePointerSize = styleUnscaled.CurrentFramePointerSize * scale;
+  style.CollidedKeyframeOffset = styleUnscaled.CollidedKeyframeOffset * scale;
+  style.MaxSizePerTick = styleUnscaled.MaxSizePerTick * scale;
+  styleScale = scale;
+}
 
 // Global context stuff
 static bool inSequencer = false;
@@ -702,6 +726,7 @@ ImGuiNeoSequencerStyle& GetNeoSequencerStyle() { return style; }
 bool BeginNeoSequencer(const char* idin, FrameIndexType* frame, FrameIndexType* startFrame, FrameIndexType* endFrame, const ImVec2& size, ImGuiNeoSequencerFlags flags) {
   IM_ASSERT(!inSequencer && "Called when while in other NeoSequencer, that won't work, call End!");
   IM_ASSERT(*startFrame < *endFrame && "Start frame must be smaller than end frame");
+  updateStyleScale();
 
   static char childNameStorage[64];
   snprintf(childNameStorage, sizeof(childNameStorage), "##%s_child_wrapper", idin);

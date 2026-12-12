@@ -2,6 +2,7 @@
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/App/MainWindow.hpp"
 
+#include "Editor/App/Managers/SettingsManager.hpp"
 #include "Editor/Database/DBActorsTab.hpp"
 #include "Editor/Database/DBAnimationsTab.hpp"
 #include "Editor/Database/DBArmorsTab.hpp"
@@ -22,8 +23,8 @@
 #include "Editor/Database/DBTroopsTab.hpp"
 #include "Editor/Database/DBTypesTab.hpp"
 #include "Editor/Database/DBWeaponsTab.hpp"
+#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/Managers/SettingsManager.hpp"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -62,14 +63,27 @@ DatabaseEditor::~DatabaseEditor() {
   }
 }
 
+std::vector<IDBEditorTab*> DatabaseEditor::tabs() const {
+  std::vector<IDBEditorTab*> tabs;
+  for (const auto& tab : m_editorTabs) {
+    tabs.push_back(tab.get());
+  }
+#if !ORE_DISABLE_SCRIPTING
+  for (IDBEditorTab* tab : EditorPluginManager::instance().databaseTabs()) {
+    tabs.push_back(tab);
+  }
+#endif
+  return tabs;
+}
+
 float DatabaseEditor::widestTabName() const {
   float width = 0;
 
-  for (const auto& tab : m_editorTabs) {
+  for (const IDBEditorTab* tab : tabs()) {
     const auto w = ImGui::CalcTextSize(tab->tabName().c_str()).x;
     width = std::max(w, width);
   }
-  return std::max(ImGui::CalcTextSize("#").x * 5, width) + ImGui::GetDPIScaledValue(15);
+  return std::max(ImGui::CalcTextSize("#").x * 5, width) + ImGui::GetScaledValue(15);
 }
 
 void DatabaseEditor::draw() {
@@ -89,17 +103,21 @@ void DatabaseEditor::draw() {
     m_restoreIndex = MainWindow::instance()->databaseUndoStack().index();
   }
 
+  // A plugin's tab goes when the plugin does
+  if (const auto all = tabs(); m_currentTab && std::ranges::find(all, m_currentTab) == all.end()) {
+    m_currentTab = nullptr;
+  }
   if (m_currentTab == nullptr && !m_editorTabs.empty()) {
     m_currentTab = m_editorTabs.front().get();
   }
 
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(800, 720), ImVec2{FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(800, 720), ImVec2{FLT_MAX, FLT_MAX});
   ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5, 0.5});
   if (ImGui::Begin(std::format("{}###databaseeditor", trNOOP("Database")).c_str(), &m_isOpen)) {
     {
       // The tabs fill the window above the separator and buttons
-      const float buttonsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y + ImGui::GetDPIScaledValue(1.5f);
+      const float buttonsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y + ImGui::GetScaledValue(1.5f);
       const ImVec2 contentSize = ImGui::GetContentRegionAvail() - ImVec2{0.f, buttonsHeight};
       ImGui::HBoxLayout mainLayout("##database_editor_main_layout", contentSize, 0);
       // Children given no height fill the window to its bottom, past the buttons, so both columns are given the height
@@ -111,7 +129,7 @@ void DatabaseEditor::draw() {
           ImGui::VBoxLayout tabLayout("##database_editor_tab_layout", ImGui::GetContentRegionAvail(), 0);
           tabLayout.addStretch(0.25f);
           // TODO: Add ability to re-sort tabs
-          for (const auto& tab : m_editorTabs) {
+          for (IDBEditorTab* tab : tabs()) {
             // If the tab is not ready we can simply ignore it for now
             if (!tab->isReady()) {
               continue;
@@ -127,8 +145,8 @@ void DatabaseEditor::draw() {
               ORE_DISABLE_EXPERIMENTAL_BEGIN();
             }
 
-            if (ImGui::SelectableWithBorder(std::format("{}##{}", tab->tabName(), tab->tabId()).c_str(), m_currentTab == tab.get())) {
-              m_currentTab = tab.get();
+            if (ImGui::SelectableWithBorder(std::format("{}##{}", tab->tabName(), tab->tabId()).c_str(), m_currentTab == tab)) {
+              m_currentTab = tab;
             }
 
             if (tab->isExperimental()) {
@@ -155,7 +173,7 @@ void DatabaseEditor::draw() {
 }
 
 void DatabaseEditor::drawButtons() {
-  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
   ImGui::HBoxLayout layout("##database_editor_buttons", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
   layout.addStretch();
   const int button = ImGui::ButtonGroup("##database_editor_button_group", {trNOOP("OK"), trNOOP("Cancel"), trNOOP("Apply")});
@@ -176,6 +194,13 @@ void DatabaseEditor::drawButtons() {
     }
   }
   m_restoreIndex = stack.index();
+  for (IDBEditorTab* tab : tabs()) {
+    if (button == 1) {
+      tab->onCancelled();
+    } else {
+      tab->onApplied();
+    }
+  }
   if (button != 2) {
     m_isOpen = false;
   }

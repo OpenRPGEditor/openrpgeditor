@@ -35,7 +35,9 @@
 #include <map>
 #include <set>
 #include <vector>
-#include <string.h> // _strcmpi
+#include <cstring>
+#include <algorithm>
+#include <cctype>
 
 BEGIN_AS_NAMESPACE
 
@@ -92,10 +94,16 @@ public:
 	// Register the callback for resolving pragma directive
 	void SetPragmaCallback(PRAGMACALLBACK_t callback, void *userParam);
 
-	// Add a pre-processor define for conditional compilation
+	// Add a pre-processor define for conditional compilation. A word defined without a value is true in
+	// #if and #ifdef; one with a value also replaces the word wherever it is used in the scripts, as #define does.
+	// The words the application defines apply to every module this builder builds; the ones scripts define
+	// with #define only apply to the module being built.
 	void DefineWord(const char *word);
-  // Remove a pre-processor define for conditional compilation
-  void UnDefineWord(const char* word);
+	void DefineWord(const char *word, const char *value);
+	// Remove a pre-processor define for conditional compilation
+	void UnDefineWord(const char *word);
+	// Whether a word is defined, and if so its value, for the module being built
+	bool IsWordDefined(const char *word, std::string *outValue = 0) const;
 
 	// Enumerate included script sections
 	unsigned int GetSectionCount() const;
@@ -129,6 +137,37 @@ protected:
 
 	int  ExcludeCode(int start);
 	void OverwriteCode(int start, int len);
+
+	// The preprocessor: conditional compilation, macros and the other directives that are resolved before
+	// #include and #pragma are. Works on modifiedScript, keeping its line breaks where they were.
+	struct SMacro
+	{
+		SMacro() : functionLike(false) {}
+		std::string              value;
+		bool                     functionLike;
+		std::vector<std::string> params;
+	};
+	struct SCondition
+	{
+		int  line;
+		bool parentActive;
+		bool taken;
+		bool active;
+		bool seenElse;
+	};
+	struct SPPValue
+	{
+		SPPValue() : isString(false), number(0) {}
+		bool        isString;
+		asINT64     number;
+		std::string text;
+	};
+	int         Preprocess(const char *sectionname, int lineOffset);
+	int         PreprocessDirective(const std::string &directive, const char *sectionname, int line, std::vector<SCondition> &conditions);
+	std::string ExpandMacros(const std::string &code, const char *sectionname, int line, std::set<std::string> &expanding, int &errors);
+	bool        EvaluateCondition(const std::string &expression, const char *sectionname, int line, bool &outResult);
+	void        PreprocessorMessage(const char *sectionname, int line, asEMsgType type, const std::string &message);
+	int         LineOfPosition(unsigned int pos) const;
 
 	asIScriptEngine           *engine;
 	asIScriptModule           *module;
@@ -201,9 +240,18 @@ protected:
 
 	struct ci_less
 	{
+		static char tolower_impl(char c)
+		{
+			return static_cast<char>(std::tolower(c));
+		}
+		static std::string str_tolower(std::string s)
+		{
+			std::transform(s.begin(), s.end(), s.begin(), tolower_impl);
+			return s;
+		}
 		bool operator()(const std::string &a, const std::string &b) const
 		{
-			return _stricmp(a.c_str(), b.c_str()) < 0;
+			return str_tolower(a) < str_tolower(b);
 		}
 	};
 	std::set<std::string, ci_less> includedScripts;
@@ -211,7 +259,10 @@ protected:
 	std::set<std::string>      includedScripts;
 #endif
 
-	std::set<std::string>      definedWords;
+	// The words the application defined, and those in effect for the module being built: the application's,
+	// changed by the scripts' #define and #undef
+	std::map<std::string, SMacro> applicationWords;
+	std::map<std::string, SMacro> definedWords;
 };
 
 END_AS_NAMESPACE

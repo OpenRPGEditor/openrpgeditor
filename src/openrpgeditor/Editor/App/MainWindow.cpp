@@ -1,27 +1,30 @@
 #include "Editor/App/MainWindow.hpp"
 
+#include "Database/ProjectFiles.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/Versions.hpp"
 #include "Editor/App/Application.hpp"
-#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
-#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/Tools/JSONInspector.hpp"
 #include "Editor/Project/Import/LCF_Importer.hpp"
 #include "Editor/Project/Import/LibLCF.hpp"
+#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
+#include "Editor/Tools/JSONInspector.hpp"
+#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #if ORE_GAME_DEBUGGER
 #include "Editor/Tools/GameDebugger/DebuggerApp.hpp"
 #endif
-#include "Editor/App/Log.hpp"
 #include "Editor/App/Managers/MapToolsManager.hpp"
 #include "Editor/App/Managers/NotificationCenter.hpp"
 #include "Editor/App/Managers/SettingsManager.hpp"
-#include "Editor/Scripting/ScriptEngine.hpp"
 #include "Editor/App/Settings/GeneralSettingsTab.hpp"
+#include "Editor/App/Settings/PluginSettingsTab.hpp"
 #include "Editor/App/Settings/RPGMakerLocationAndVersionTab.hpp"
+#include "Editor/App/Settings/ToolBarSettingsTab.hpp"
 #include "Editor/App/Settings/UISettingsTab.hpp"
 #include "Editor/App/Utils.hpp"
 #include "Editor/App/Window.hpp"
+#include "Editor/Scripting/ScriptEngine.hpp"
+#include "Utils/Log.hpp"
 #include <ImGuiNotify.hpp>
 
 #include "IconsFontAwesome6.h"
@@ -39,40 +42,6 @@
 
 using namespace std::literals::string_view_literals;
 
-namespace {
-constexpr auto DefaultPackageName = "untitled-game"sv;
-constexpr size_t MaxPackageNameLength = 214;
-
-constexpr bool isPackageNameCharacter(const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~'; }
-
-// package.json names are lowercase, URL safe, don't start with '.' or '_' and are at most 214 characters
-bool isValidPackageName(const std::string_view name) {
-  return !name.empty() && name.size() <= MaxPackageNameLength && name.front() != '.' && name.front() != '_' && std::ranges::all_of(name, isPackageNameCharacter);
-}
-
-// Turns a game title into a package.json name, "My Game!" becomes "my-game"
-std::string packageNameFromTitle(const std::string_view title) {
-  std::string name;
-  for (const char c : title) {
-    if (const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; isPackageNameCharacter(lower)) {
-      name += lower;
-    } else if (!name.empty() && name.back() != '-') {
-      name += '-';
-    }
-  }
-  while (!name.empty() && (name.front() == '.' || name.front() == '_' || name.front() == '-')) {
-    name.erase(name.begin());
-  }
-  if (name.size() > MaxPackageNameLength) {
-    name.resize(MaxPackageNameLength);
-  }
-  while (!name.empty() && name.back() == '-') {
-    name.pop_back();
-  }
-  return name.empty() ? std::string(DefaultPackageName) : name;
-}
-} // namespace
-
 MainWindow* MainWindow::m_instance = nullptr;
 MainWindow::MainWindow()
 : m_mapListView(this)
@@ -84,6 +53,14 @@ MainWindow::MainWindow()
   m_settingsDialog.addTab(new GeneralSettingsTab());
   m_settingsDialog.addTab(new UISettingsTab());
   m_settingsDialog.addTab(new RPGMakerLocationAndVersionTab());
+  m_settingsDialog.addTab(new ToolBarSettingsTab(m_toolBars));
+  m_toolBars.setCustomizeHandler(trNOOP("Customize Toolbars..."), [this] { m_settingsDialog.showTab("settings_tab_toolbars"); });
+#if !ORE_DISABLE_SCRIPTING
+  m_settingsDialog.addTab(new PluginSettingsTab());
+  m_pluginManagerDialog.showInLog.connect<&MainWindow::onShowPluginInLog>(this);
+  m_pluginManagerDialog.openInDebugger.connect<&MainWindow::onShowInDebugger>(this);
+  m_pluginLogDialog.locationClicked.connect<&MainWindow::onShowInDebugger>(this);
+#endif
 
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###databaseeditor");
@@ -97,46 +74,32 @@ MainWindow::MainWindow()
   m_instance = this;
 }
 
-MainWindow::~MainWindow() { m_instance = nullptr; }
-
-MainWindow::ToolbarButton::ToolbarButton(const std::string& id, const ToolbarCategory category, asIScriptFunction* func)
-: m_id(id)
-, m_category(category)
-, m_func(func) {
-
-  if (func && func->GetFuncType() == asFUNC_DELEGATE) {
-    m_callbackObject = func->GetDelegateObject();
-    m_callbackObjectType = func->GetDelegateObjectType();
-    m_func = func->GetDelegateFunction();
-    ScriptEngine::instance().engine()->AddRefScriptObject(m_callbackObject, m_callbackObjectType);
-    (void)m_func->AddRef();
-    (void)func->Release();
-  } else {
-    m_func = func;
-  }
+MainWindow::~MainWindow() {
+  MapToolsManager::instance().toolAdded().disconnect(this);
+  MapToolsManager::instance().toolRemoved().disconnect(this);
+  m_instance = nullptr;
 }
 
-MainWindow::ToolbarButton::~ToolbarButton() {
-  if (m_func) {
-    if (m_callbackObject && m_callbackObjectType) {
-      ScriptEngine::instance().engine()->ReleaseScriptObject(m_callbackObject, m_callbackObjectType);
-    }
-    (void)m_func->Release();
-  }
-}
-
-void MainWindow::ToolbarButton::callOnClicked() const {
-  if (!m_func) {
+void MainWindow::onMapToolAdded(IMapTool* tool) {
+  ImGui::ToolBar* draw = m_toolBars.toolBar("draw");
+  if (!draw) {
     return;
   }
+  const std::string id(tool->identifier());
+  const std::string icon = tool->fontIcon();
+  draw->addAction({.id = id,
+                   .category = trNOOP("Drawing Tools"),
+                   .text = icon.empty() ? tool->name() : icon,
+                   .toolTipTitle = tool->name(),
+                   .toolTip = tool->description(),
+                   .triggered = [id] { MapToolsManager::instance().setCurrentTool(id); },
+                   .enabled = [this] { return m_editMode == EditMode::Map; },
+                   .checked = [id] { return MapToolsManager::instance().currentToolId() == id; }});
+}
 
-  if (const auto ctx = ScriptEngine::instance().prepareContextFromPool(m_func)) {
-    if (m_callbackObject != nullptr) {
-      ctx->SetObject(m_callbackObject);
-    }
-    ScriptEngine::executeCall(ctx);
-    ScriptEngine::instance().returnContextToPool(ctx);
-  }
+void MainWindow::onMapToolRemoved(IMapTool* tool) {
+  const std::string id(tool->identifier());
+  m_toolBars.removeActions([&id](const ImGui::ToolBarAction& action) { return action.id == id; });
 }
 
 bool MainWindow::load(std::string_view filePath, std::string_view basePath) {
@@ -151,21 +114,13 @@ bool MainWindow::load(std::string_view filePath, std::string_view basePath) {
   }
   close();
 
-  std::string version;
-  std::ifstream file(filePath.data());
-  std::getline(file, version);
-  Utils::trim(version);
-
-  bool isMZ = false;
-  m_isValid = std::ranges::find(KnownRPGMVVersions, version) != KnownRPGMVVersions.end();
+  const auto projectVersion = ProjectFiles::readVersion(filePath);
+  m_isValid = projectVersion.has_value();
   if (!m_isValid) {
-    m_isValid = std::ranges::find(KnownRPGMZVersions, version) != KnownRPGMZVersions.end();
-    isMZ = true;
-  }
-  if (!m_isValid) {
-    APP_ERROR("Invalid project version {}", version);
+    APP_ERROR("Invalid project version in {}", filePath);
     return false;
   }
+  const auto& [version, isMZ] = *projectVersion;
   APP_INFO("Got project for {}", version);
   FileQueue::instance().reset();
   FileQueue::instance().setBasepath(basePath);
@@ -191,31 +146,16 @@ void MainWindow::save() {
   m_database->serializeProject();
   // What's being saved is where every document's history is clean now
   m_undoGroup.setCleanAll();
-  if (const auto projectPath = m_database->basePath / "package.json"; exists(projectPath)) {
-    nlohmann::ordered_json package;
-    if (std::ifstream file(projectPath); file.good()) {
-      package = nlohmann::ordered_json::parse(file, nullptr, false);
-    }
-
-    if (package.is_object()) {
-      // Names written by older versions could be the game title as is, those aren't valid and get replaced
-      if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
-        package["name"] = packageNameFromTitle(m_database->system->gameTitle());
-      }
-      if (package.contains("window") && package["window"].is_object()) {
-        package["window"]["title"] = m_database->system->gameTitle();
-      }
-
-      if (std::ofstream file(projectPath); file.good()) {
-        file << package.dump(4);
-      }
-    }
-  }
+  ProjectFiles::updatePackage(m_database->basePath, m_database->system->gameTitle());
 }
 
 void MainWindow::close() {
   if (m_database) {
     m_layoutResetRequested = true;
+#if !ORE_DISABLE_SCRIPTING
+    // While plugins can still see the project
+    EditorPluginManager::instance().projectClosed();
+#endif
   }
   FileQueue::instance().reset();
 
@@ -365,81 +305,90 @@ bool experimentalFeaturesEnabled() {
 #endif
 }
 
-const char* toolBarId(const ToolbarCategory category) {
-  switch (category) {
-  case ToolbarCategory::File:
-    return "file";
-  case ToolbarCategory::UI:
-    return "mode";
-  case ToolbarCategory::MapOperation:
-    return "draw";
-  }
-  return "file";
-}
 } // namespace
 
 void MainWindow::setupToolBars() {
   auto& file = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "file", trNOOP("File"));
-  file.addAction({.text = ICON_FA_FILE,
+  file.addAction({.id = "file.new",
+                  .category = trNOOP("File"),
+                  .text = ICON_FA_FILE,
                   .toolTipTitle = trNOOP("New Project"),
                   .toolTip = trNOOP("Creates a new project. [EXPERIMENTAL]"),
                   .triggered = [this] { handleCreateNewProject(); },
                   .enabled = experimentalFeaturesEnabled});
-  file.addAction({.text = ICON_FA_FOLDER_OPEN, .toolTipTitle = trNOOP("Open Project"), .toolTip = trNOOP("Opens an existing project."), .triggered = [this] { handleOpenFile(); }});
-  file.addAction({.text = ICON_FA_FLOPPY_DISK,
+  file.addAction(
+      {.id = "file.open", .category = trNOOP("File"), .text = ICON_FA_FOLDER_OPEN, .toolTipTitle = trNOOP("Open Project"), .toolTip = trNOOP("Opens an existing project."), .triggered = [this] {
+         handleOpenFile();
+       }});
+  file.addAction({.id = "file.save",
+                  .category = trNOOP("File"),
+                  .text = ICON_FA_FLOPPY_DISK,
                   .toolTipTitle = trNOOP("Save Project"),
                   .toolTip = trNOOP("Saves the project. [EXPERIMENTAL]"),
                   .triggered = [this] { save(); },
                   .enabled = [this] { return experimentalFeaturesEnabled() && m_database; }});
 
   auto& edit = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "edit", trNOOP("Edit"));
-  edit.addAction({.text = ICON_FA_SCISSORS, .toolTipTitle = trNOOP("Cut")});
-  edit.addAction({.text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
-  edit.addAction({.text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
+  edit.addAction({.id = "edit.cut", .category = trNOOP("Edit"), .text = ICON_FA_SCISSORS, .toolTipTitle = trNOOP("Cut")});
+  edit.addAction({.id = "edit.copy", .category = trNOOP("Edit"), .text = ICON_FA_COPY, .toolTipTitle = trNOOP("Copy")});
+  edit.addAction({.id = "edit.paste", .category = trNOOP("Edit"), .text = ICON_FA_PASTE, .toolTipTitle = trNOOP("Paste")});
   edit.addSeparator();
-  edit.addAction({.text = ICON_FA_ARROW_ROTATE_LEFT, .toolTipTitle = trNOOP("Undo"), .triggered = [this] { handleUndo(); }, .enabled = [this] { return m_undoGroup.canUndo(); }});
-  edit.addAction({.text = ICON_FA_ARROW_ROTATE_RIGHT, .toolTipTitle = trNOOP("Redo"), .triggered = [this] { handleRedo(); }, .enabled = [this] { return m_undoGroup.canRedo(); }});
+  edit.addAction({.id = "edit.undo",
+                  .category = trNOOP("Edit"),
+                  .text = ICON_FA_ARROW_ROTATE_LEFT,
+                  .toolTipTitle = trNOOP("Undo"),
+                  .triggered = [this] { handleUndo(); },
+                  .enabled = [this] { return m_undoGroup.canUndo(); }});
+  edit.addAction({.id = "edit.redo",
+                  .category = trNOOP("Edit"),
+                  .text = ICON_FA_ARROW_ROTATE_RIGHT,
+                  .toolTipTitle = trNOOP("Redo"),
+                  .triggered = [this] { handleRedo(); },
+                  .enabled = [this] { return m_undoGroup.canRedo(); }});
 
   auto& mode = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "mode", trNOOP("Mode"));
-  mode.addAction({.text = ICON_FA_MAP,
+  mode.addAction({.id = "mode.map",
+                  .category = trNOOP("Mode"),
+                  .text = ICON_FA_MAP,
                   .toolTipTitle = trNOOP("Map"),
                   .toolTip = trNOOP("Switch to Map Edit mode."),
                   .triggered = [this] { enterMapEditMode(); },
                   .checked = [this] { return m_editMode == EditMode::Map; }});
-  mode.addAction({.text = ICON_FA_CHESS_PAWN,
+  mode.addAction({.id = "mode.event",
+                  .category = trNOOP("Mode"),
+                  .text = ICON_FA_CHESS_PAWN,
                   .toolTipTitle = trNOOP("Event"),
                   .toolTip = trNOOP("Switch to Event Edit mode."),
                   .triggered = [this] { enterEventEditMode(); },
                   .checked = [this] { return m_editMode == EditMode::Event; }});
-  mode.addAction({.text = ICON_FA_EYE,
+  mode.addAction({.id = "mode.gamePreview",
+                  .category = trNOOP("Mode"),
+                  .text = ICON_FA_EYE,
                   .toolTipTitle = trNOOP("Game Preview"),
                   .toolTip = trNOOP("Toggles Game Preview mode."),
                   .triggered = [this] { m_mapEditor.togglePrisonMode(); },
                   .checked = [this] { return m_mapEditor.prisonMode(); }});
 
-  auto& draw = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
-  const auto addTool = [this, &draw](const char* icon, const char* title, const char* toolTip, const DrawTool tool) {
-    draw.addAction({.text = icon,
-                    .toolTipTitle = title,
-                    .toolTip = toolTip,
-                    .triggered = [this, tool] { setDrawTool(tool); },
-                    .enabled = [this] { return m_editMode == EditMode::Map; },
-                    .checked = [this, tool] { return m_drawTool == tool; }});
-  };
-  addTool(ICON_FA_PENCIL, trNOOP("Pencil"), "", DrawTool::Pencil);
-  addTool(ICON_FA_SQUARE, trNOOP("Rectangle"), "", DrawTool::Rectangle);
-  addTool(ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
-  addTool(ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
-  addTool(ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
+  m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
+  // The map's drawing tools, plugins' included, each with its button
+  for (const auto& tool : MapToolsManager::instance().tools()) {
+    onMapToolAdded(tool.get());
+  }
+  MapToolsManager::instance().toolAdded().connect<&MainWindow::onMapToolAdded>(this);
+  MapToolsManager::instance().toolRemoved().connect<&MainWindow::onMapToolRemoved>(this);
 
   auto& game = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "game", trNOOP("Game"));
-  game.addAction({.text = ICON_FA_PLAY,
+  game.addAction({.id = "game.playTest",
+                  .category = trNOOP("Game"),
+                  .text = ICON_FA_PLAY,
                   .toolTipTitle = trNOOP("Play Test"),
                   .toolTip = trNOOP("Runs the game to test it."),
                   .triggered = [this] { startPlayTest(); },
                   .enabled = [this] { return canPlayTest(); }});
 #if ORE_GAME_DEBUGGER
-  game.addAction({.text = ICON_FA_BUG,
+  game.addAction({.id = "game.debugger",
+                  .category = trNOOP("Game"),
+                  .text = ICON_FA_BUG,
                   .toolTipTitle = trNOOP("Game Debugger"),
                   .toolTip = trNOOP("Shows and edits the running play-test: switches, variables, the map, the game state and its console."),
                   .triggered =
@@ -452,13 +401,9 @@ void MainWindow::setupToolBars() {
                       },
                   .checked = [this] { return m_gameDebugger && m_gameDebuggerOpen; }});
 #endif
-}
 
-void MainWindow::clearToolbarButtons() {
-  for (const auto& toolBar : m_toolBars.toolBars()) {
-    toolBar->removeActions([](const ImGui::ToolBarAction& action) { return action.id.starts_with("plugin:"); });
-  }
-  m_toolbarButtons.clear();
+  // Plugins' actions go here, unless the user puts them elsewhere
+  m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "plugins", trNOOP("Plugins"));
 }
 
 void MainWindow::drawQueueStatus() {
@@ -504,7 +449,7 @@ void MainWindow::setupStatusBar() {
         }
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(message.c_str());
-        ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetDPIScaledValue(150), 0}, "");
+        ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetScaledValue(150), 0}, "");
         if (ImGui::SmallButton(trNOOP("Cancel"))) {
           const bool loading = FileQueue::instance().operationType() == ISerializable::Operation::Read;
           FileQueue::instance().reset();
@@ -520,7 +465,7 @@ void MainWindow::setupStatusBar() {
     ImGui::BeginDisabled(!m_mapEditor.map());
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(trNOOP("Scale:"));
-    ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+    ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
     if (float scale = m_mapEditor.zoom(); ImGui::SliderFloat("##map_scale", &scale, 0.25f, 4.f, "%.02f")) {
       m_mapEditor.setScale(static_cast<float>(static_cast<int>(scale * 4)) / 4);
     }
@@ -599,7 +544,13 @@ void MainWindow::draw() {
     ORE_CHECK_DEBUG_END()
 
     NWJSVersionManager::instance().draw();
-    EditorPluginManager::instance().draw();
+#if !ORE_DISABLE_SCRIPTING
+    m_pluginManagerDialog.draw();
+    // Locations in the log open the debugger, which is only there in plugin developer mode
+    m_pluginLogDialog.setLocationsClickable(EditorPluginManager::developerMode());
+    m_pluginLogDialog.draw();
+    m_scriptDebuggerDialog.draw();
+#endif
 
     // The status bar shows the progress while there are tasks
     if ((!FileQueue::instance().hasTasks() || isClosing()) && FileQueue::instance().progress() >= 100.f) {
@@ -650,86 +601,34 @@ void MainWindow::drawCreateNewProjectPopup() {
 }
 
 void MainWindow::createProject(const std::string& projectName, const std::string& gameTitle, const bool isMZ, const bool copyExampleProject) {
-  static constexpr std::array<std::string_view, 24> directoryList{{
-      "data"sv,           "editor"sv,      "fonts"sv,      "audio/bgm"sv,      "audio/bgs"sv,    "audio/me"sv,      "audio/se"sv,       "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
-      "img/characters"sv, "img/enemies"sv, "img/faces"sv,  "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,     "img/tilesets"sv,     "img/titles1"sv,
-      "img/titles2"sv,    "js/libs"sv,     "js/plugins"sv, "movies"sv,
-  }};
-
-  // TODO: Add RPGMaker MZ example copy
-  const auto projectPath = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName);
-
-  if (create_directories(projectPath)) {
-    for (const auto& directory : directoryList) {
-      create_directories(projectPath / directory);
-    }
-
-    auto projectFilePath = projectPath / (isMZ ? std::filesystem::path("Game.rmmzproject") : std::filesystem::path("Game.rpgproject"));
-    std::ofstream projectFile(projectFilePath);
-    std::string version;
-    if (isMZ) {
-      const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
-      version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
+  ProjectFiles::NewProject project{
+      .directory = SettingsManager::instance().getValue<std::string>("projectBaseDirectory") / std::filesystem::path(projectName),
+      .isMZ = isMZ,
+      .gameTitle = gameTitle,
+  };
+  // The version of RPG Maker chosen in Settings, or the newest
+  if (isMZ) {
+    const auto v = SettingsManager::instance().getValue("rpgMakerMZVersion", -1);
+    project.version = v != -1 ? KnownRPGMZVersions[v] : KnownRPGMZVersions[KnownRPGMZVersions.size() - 1];
+  } else {
+    const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
+    project.version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
+  }
+  if (copyExampleProject) {
+    // TODO: Locale, and MZ's choice of core scripts
+    if (!isMZ) {
+      project.example = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
     } else {
-      const auto v = SettingsManager::instance().getValue("rpgMakerMVVersion", -1);
-      version = v != -1 ? KnownRPGMVVersions[v] : KnownRPGMVVersions[KnownRPGMVVersions.size() - 1];
+      // This newdata needs to be lowercase when copying an RPG Maker MZ example project
+      project.example = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
     }
-    projectFile << version << std::endl;
+    project.example.make_preferred();
+  }
+
+  if (const auto projectFile = ProjectFiles::create(project)) {
     FileQueue::instance().reset();
-    FileQueue::instance().setBasepath(projectPath.generic_string());
-    if (copyExampleProject) {
-      // TODO: Locale
-      std::filesystem::path examplePath;
-      if (!isMZ) {
-        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMVLocation")) / "NewData";
-      } else {
-        // This newdata needs to be lowercase when copying an RPG Maker MZ example project
-        examplePath = std::filesystem::path(SettingsManager::instance().getValue<std::string>("rpgMakerMZLocation")) / "newdata";
-      }
-      // TODO: MZ corescripts selection
-
-      examplePath.make_preferred();
-      if (exists(examplePath)) {
-        for (const auto& entry : std::filesystem::recursive_directory_iterator(examplePath)) {
-          const auto tmpPath = entry.path().generic_string().substr(examplePath.generic_string().size() + 1);
-          const auto destPath = projectPath / std::filesystem::path(tmpPath);
-          if (entry.is_directory() && !exists(destPath)) {
-            create_directories(destPath);
-          } else if (entry.is_regular_file()) {
-            std::cout << destPath.generic_string() << std::endl;
-            std::filesystem::copy_file(entry.path(), destPath);
-          }
-        }
-      }
-    }
-
-    // The example's System.json and package.json have its own title, the new project gets the one that was entered
-    if (!gameTitle.empty()) {
-      const auto setTitle = [](const std::filesystem::path& path, const auto& apply) {
-        if (!exists(path)) {
-          return;
-        }
-        nlohmann::ordered_json json;
-        if (std::ifstream file(path); file.good()) {
-          json = nlohmann::ordered_json::parse(file, nullptr, false);
-        }
-        if (json.is_object()) {
-          apply(json);
-          if (std::ofstream file(path); file.good()) {
-            file << json.dump(4);
-          }
-        }
-      };
-      setTitle(projectPath / "data/System.json", [&gameTitle](nlohmann::ordered_json& system) { system["gameTitle"] = gameTitle; });
-      setTitle(projectPath / "package.json", [&gameTitle](nlohmann::ordered_json& package) {
-        package["name"] = packageNameFromTitle(gameTitle);
-        if (package.contains("window") && package["window"].is_object()) {
-          package["window"]["title"] = gameTitle;
-        }
-      });
-    }
-
-    load(projectFilePath.generic_string(), projectPath.generic_string());
+    FileQueue::instance().setBasepath(project.directory.generic_string());
+    load(projectFile->generic_string(), project.directory.generic_string());
   }
 }
 
@@ -1073,9 +972,15 @@ void MainWindow::drawMenu() {
         m_eventSearcher.open();
       }
 #if !ORE_DISABLE_SCRIPTING
-      // if (ImGui::MenuItem(trNOOP("Editor Plugins..."), "F12")) {
-      //   EditorPluginManager::instance().setOpen(true);
-      // }
+      if (ImGui::MenuItem(trNOOP("Plugin Manager..."), "F12")) {
+        m_pluginManagerDialog.setOpen(true);
+      }
+      if (ImGui::MenuItem(trNOOP("Plugin Log..."))) {
+        m_pluginLogDialog.setOpen(true);
+      }
+      if (EditorPluginManager::developerMode() && ImGui::MenuItem(trNOOP("Debugger..."))) {
+        m_scriptDebuggerDialog.setOpen(true);
+      }
 #endif
 
       if (ImGui::MenuItem(trNOOP("Edit Package Info"), nullptr, false, m_database != std::nullopt && !m_jsonInspector.isOpen())) {
@@ -1247,7 +1152,7 @@ void MainWindow::handleKeyboardShortcuts() {
   }
 #if !ORE_DISABLE_SCRIPTING
   if (ImGui::IsKeyReleased(ImGuiKey_F12)) {
-    EditorPluginManager::instance().setOpen();
+    m_pluginManagerDialog.setOpen(true);
   }
 #endif
 
@@ -1331,6 +1236,9 @@ void MainWindow::onDatabaseReady() {
   const auto gameTitle =
       Database::instance()->system->gameTitle().empty() ? std::filesystem::path(m_database->projectFilePath).filename().replace_extension().generic_string() : m_database->system->gameTitle();
   App::APP->getWindow()->setTitle(std::format("{} - [{}]", kApplicationTitle, gameTitle));
+#if !ORE_DISABLE_SCRIPTING
+  EditorPluginManager::instance().projectOpened();
+#endif
 }
 
 void MainWindow::onDatabaseModified() {
@@ -1348,14 +1256,6 @@ void MainWindow::updateTitle() {
     App::APP->getWindow()->setTitle(title);
   }
 }
-// TODO: Rewrite toolbar plugin interface
-void MainWindow::addToolbarButton(const std::string& id, ToolbarCategory category, asIScriptFunction* func) {
-  auto button = m_toolbarButtons.emplace_back(std::make_shared<ToolbarButton>(id, category, func));
-  if (auto* toolBar = m_toolBars.toolBar(toolBarId(category))) {
-    toolBar->addAction({.id = "plugin:" + id, .text = id, .triggered = [button] { button->callOnClicked(); }, .visible = experimentalFeaturesEnabled});
-  }
-}
-
 void MainWindow::loadTransientSettings() {
   if (m_transientSettingsLoaded) {
     return;
@@ -1367,42 +1267,6 @@ void MainWindow::loadTransientSettings() {
     ImGui::LoadIniSettingsFromMemory(state.c_str(), state.length());
   }
   m_transientSettingsLoaded = true;
-}
-
-void AddToolbarButton(asIScriptGeneric* generic) {
-  const std::string name = *static_cast<std::string*>(generic->GetArgAddress(0));
-  const auto category = static_cast<ToolbarCategory>(generic->GetArgDWord(1));
-  const auto func = static_cast<asIScriptFunction*>(generic->GetArgAddress(2));
-  MainWindow::instance()->addToolbarButton(name, category, func);
-}
-
-void AddCallback(asIScriptFunction* func) {
-  //
-}
-
-template <typename E>
-constexpr void RegisterEnum() {
-  static_assert(std::is_enum_v<E>, "E must be an enum");
-  const auto engine = ScriptEngine::instance().engine();
-
-  const auto enumName = magic_enum::enum_type_name<E>();
-  engine->RegisterEnum(enumName.data());
-
-  for (const auto& v : magic_enum::enum_values<E>()) {
-    int r = engine->RegisterEnumValue(enumName.data(), magic_enum::enum_name(v).data(), static_cast<int>(v));
-    assert(r >= 0);
-  }
-}
-
-void MainWindow::RegisterBindings() {
-  auto engine = ScriptEngine::instance().engine();
-  engine->RegisterEnum("ToolbarCategory");
-  RegisterEnum<ToolbarCategory>();
-
-  int r = engine->RegisterFuncdef("void ToolBarButtonClicked()");
-  assert(r >= 0);
-  r = engine->RegisterGlobalFunction("void addToolbarButton(const string& in, ToolbarCategory category, ToolBarButtonClicked @const cb)", asFUNCTION(AddToolbarButton), asCALL_GENERIC);
-  assert(r >= 0);
 }
 
 bool MainWindow::canPlayTest() const {

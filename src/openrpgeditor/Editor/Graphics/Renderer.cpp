@@ -1,7 +1,7 @@
 #include "Editor/Graphics/Renderer.hpp"
 
 #include "Editor/Graphics/Shaders/SpriteShaders.hpp"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <SDL3_shadercross/SDL_shadercross.h>
 

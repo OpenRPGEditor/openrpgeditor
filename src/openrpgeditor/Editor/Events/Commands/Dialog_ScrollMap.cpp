@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_ScrollMap.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -15,22 +16,7 @@ void Dialog_ScrollMap::drawContents() {
     GroupBox directionGroup(trNOOP("Direction"), "##scroll_map_direction_group", {ImGui::GetContentRegionAvail().x * .33f, 0.f});
     if (directionGroup.begin()) {
       ImGui::SetNextItemWidth(-1);
-      if (ImGui::BeginCombo("##scroll_map_direction", DecodeEnumName(static_cast<Direction>(m_direction)).c_str())) {
-        for (auto& direction : magic_enum::enum_values<Direction>()) {
-          if (direction == Direction::Retain) {
-            continue;
-          }
-
-          bool selected = m_direction == static_cast<int>(direction);
-          if (ImGui::Selectable(DecodeEnumName(direction).c_str(), selected)) {
-            m_direction = static_cast<int>(direction);
-          }
-          if (selected) {
-            ImGui::SetItemDefaultFocus();
-          }
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EnumCombo<Direction>("##scroll_map_direction", m_direction, nullptr, {Direction::Retain});
     }
     directionGroup.end();
     GroupBox distanceGroup(trNOOP("Distance"), "##scroll_map_distance_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0.f});
@@ -45,17 +31,7 @@ void Dialog_ScrollMap::drawContents() {
     if (speedGroup.begin()) {
       ImGui::SetNextItemWidth(-1);
 
-      if (ImGui::BeginCombo("##scrollmap_speed", DecodeEnumName(static_cast<MovementSpeed>(m_speed)).c_str())) {
-        for (auto& speed : magic_enum::enum_values<MovementSpeed>()) {
-          const auto selected = m_speed == magic_enum::enum_integer(speed);
-          if (ImGui::Selectable(DecodeEnumName(magic_enum::enum_name(speed)).c_str(), selected)) {
-            m_speed = magic_enum::enum_integer(speed);
-          }
-          if (selected)
-            ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EnumCombo<MovementSpeed>("##scrollmap_speed", m_speed);
     }
     speedGroup.end();
   }

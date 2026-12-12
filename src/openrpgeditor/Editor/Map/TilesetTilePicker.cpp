@@ -25,6 +25,7 @@ void TilesetTilePicker::drawPageButton(const std::string_view pageStr, const int
 }
 
 void TilesetTilePicker::draw() {
+  m_palette.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   if (m_map != m_parent->currentMap()) {
     m_map = m_parent->currentMap();
     if (m_map != nullptr) {
@@ -78,9 +79,9 @@ void TilesetTilePicker::draw() {
           const auto rect = m_palette.cursorPixelRect();
           const auto min = static_cast<ImVec2>(rect.topLeft());
           const auto max = static_cast<ImVec2>(rect.bottomRight());
-          const auto contraction = ImGui::GetDPIScaledSize(1.5f, 1.5f);
-          win->DrawList->AddRect(win->ContentRegionRect.Min + (min + contraction), win->ContentRegionRect.Min + (max - contraction), 0xFF000000, 0.f, 0, ImGui::GetDPIScaledValue(2.5f));
-          win->DrawList->AddRect(win->ContentRegionRect.Min + (min + contraction), win->ContentRegionRect.Min + (max - contraction), 0xFFFFFFFF, 0.f, 0, ImGui::GetDPIScaledValue(1.5f));
+          const auto contraction = ImGui::GetScaledSize(1.5f, 1.5f);
+          win->DrawList->AddRect(win->ContentRegionRect.Min + (min + contraction), win->ContentRegionRect.Min + (max - contraction), 0xFF000000, 0.f, 0, ImGui::GetScaledValue(2.5f));
+          win->DrawList->AddRect(win->ContentRegionRect.Min + (min + contraction), win->ContentRegionRect.Min + (max - contraction), 0xFFFFFFFF, 0.f, 0, ImGui::GetScaledValue(1.5f));
         }
       }
     }

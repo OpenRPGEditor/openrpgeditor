@@ -6,14 +6,14 @@
 #include "IconsFontAwesome6.h"
 
 #include "Database/EventCommands/ChangeVictoryME.hpp"
-#include "Editor/Widgets/GroupBox.hpp"
-#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/App/Log.hpp"
 #include "Editor/App/Process.hpp"
 #include "Editor/App/ProjectInfo.hpp"
 #include "Editor/App/StopWatch.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "Utils/Log.hpp"
 
 #include <cstring>
 #include <curl/curl.h>
@@ -206,7 +206,7 @@ void NWJSVersionManager::draw() {
     sw.reset();
     detectInstalledVersions();
   }
-  const auto windowMinSize = ImGui::GetDPIScaledSize(640, 480);
+  const auto windowMinSize = ImGui::GetScaledSize(640, 480);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Once, {0.5f, 0.5f});
   ImGui::SetNextWindowSize(windowMinSize, ImGuiCond_Once);
   ImGui::SetNextWindowSizeConstraints(windowMinSize, {FLT_MAX, FLT_MAX});

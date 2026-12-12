@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_ShowBalloonIcon.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -34,18 +35,7 @@ void Dialog_ShowBalloonIcon::drawContents() {
   GroupBox balloonGroupBox(trNOOP("Balloon Icon"), "##show_balloon_icon_balloon_group_box", {-1, 0});
   if (balloonGroupBox.begin()) {
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##show_balloon_icon_balloon_combo", DecodeEnumName(magic_enum::enum_cast<BalloonIcon>(m_balloonIndex).value_or(BalloonIcon::Exclamation)).c_str())) {
-      for (const auto balloon : magic_enum::enum_values<BalloonIcon>()) {
-        const auto selected = static_cast<int>(balloon) == m_balloonIndex;
-        if (ImGui::Selectable(DecodeEnumName(balloon).c_str(), selected)) {
-          m_balloonIndex = static_cast<int>(balloon);
-        }
-        if (selected) {
-          ImGui::SetItemDefaultFocus();
-        }
-      }
-      ImGui::EndCombo();
-    }
+    ImGui::EnumCombo<BalloonIcon>("##show_balloon_icon_balloon_combo", m_balloonIndex);
   }
   balloonGroupBox.end();
 }

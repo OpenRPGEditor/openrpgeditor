@@ -135,24 +135,17 @@ add_library(
         Editor/Database/DBTypesTab.hpp
         Editor/Database/DBWeaponsTab.cpp
         Editor/Database/DBWeaponsTab.hpp
-        Editor/Events/Commands/Dialog_AbortBattle.cpp
-        Editor/Events/Commands/Dialog_AbortBattle.hpp
+        Editor/Events/Commands/AudioCommandDialog.hpp
         Editor/Events/Commands/Dialog_BattleProcessing.cpp
         Editor/Events/Commands/Dialog_BattleProcessing.hpp
-        Editor/Events/Commands/Dialog_BreakLoop.cpp
-        Editor/Events/Commands/Dialog_BreakLoop.hpp
         Editor/Events/Commands/Dialog_ChangeActorImages.cpp
         Editor/Events/Commands/Dialog_ChangeActorImages.hpp
         Editor/Events/Commands/Dialog_ChangeArmors.cpp
         Editor/Events/Commands/Dialog_ChangeArmors.hpp
         Editor/Events/Commands/Dialog_ChangeBattleBack.cpp
         Editor/Events/Commands/Dialog_ChangeBattleBack.hpp
-        Editor/Events/Commands/Dialog_ChangeBattleBGM.cpp
-        Editor/Events/Commands/Dialog_ChangeBattleBGM.hpp
         Editor/Events/Commands/Dialog_ChangeClass.cpp
         Editor/Events/Commands/Dialog_ChangeClass.hpp
-        Editor/Events/Commands/Dialog_ChangeDefeatME.cpp
-        Editor/Events/Commands/Dialog_ChangeDefeatME.hpp
         Editor/Events/Commands/Dialog_ChangeEncounter.cpp
         Editor/Events/Commands/Dialog_ChangeEncounter.hpp
         Editor/Events/Commands/Dialog_ChangeEnemyHP.cpp
@@ -197,6 +190,8 @@ add_library(
         Editor/Events/Commands/Dialog_ChangePlayerFollowers.hpp
         Editor/Events/Commands/Dialog_ChangePluginCommand.cpp
         Editor/Events/Commands/Dialog_ChangePluginCommand.hpp
+        Editor/Events/Commands/Dialog_PluginCommandMZ.cpp
+        Editor/Events/Commands/Dialog_PluginCommandMZ.hpp
         Editor/Events/Commands/Dialog_ChangeProfile.cpp
         Editor/Events/Commands/Dialog_ChangeProfile.hpp
         Editor/Events/Commands/Dialog_ChangeSaveAccess.cpp
@@ -211,19 +206,14 @@ add_library(
         Editor/Events/Commands/Dialog_ChangeTP.hpp
         Editor/Events/Commands/Dialog_ChangeTransparency.cpp
         Editor/Events/Commands/Dialog_ChangeTransparency.hpp
-        Editor/Events/Commands/Dialog_ChangeVehicleBGM.cpp
-        Editor/Events/Commands/Dialog_ChangeVehicleBGM.hpp
         Editor/Events/Commands/Dialog_ChangeVehicleImage.cpp
         Editor/Events/Commands/Dialog_ChangeVehicleImage.hpp
-        Editor/Events/Commands/Dialog_ChangeVictoryME.cpp
-        Editor/Events/Commands/Dialog_ChangeVictoryME.hpp
         Editor/Events/Commands/Dialog_ChangeWeapons.cpp
         Editor/Events/Commands/Dialog_ChangeWeapons.hpp
         Editor/Events/Commands/Dialog_ChangeWindowColor.cpp
         Editor/Events/Commands/Dialog_ChangeWindowColor.hpp
         Editor/Events/Commands/Dialog_Comment.cpp
         Editor/Events/Commands/Dialog_Comment.hpp
-        Editor/Events/Commands/Dialog_CommonEvent.cpp
         Editor/Events/Commands/Dialog_CommonEvent.hpp
         Editor/Events/Commands/Dialog_ConditionalBranch.cpp
         Editor/Events/Commands/Dialog_ConditionalBranch.hpp
@@ -239,66 +229,33 @@ add_library(
         Editor/Events/Commands/Dialog_EnemyRecoverAll.hpp
         Editor/Events/Commands/Dialog_EnemyTransform.cpp
         Editor/Events/Commands/Dialog_EnemyTransform.hpp
-        Editor/Events/Commands/Dialog_EraseEvent.cpp
-        Editor/Events/Commands/Dialog_EraseEvent.hpp
         Editor/Events/Commands/Dialog_ErasePicture.cpp
         Editor/Events/Commands/Dialog_ErasePicture.hpp
-        Editor/Events/Commands/Dialog_ExitEventProcessing.cpp
-        Editor/Events/Commands/Dialog_ExitEventProcessing.hpp
-        Editor/Events/Commands/Dialog_FadeinScreen.cpp
-        Editor/Events/Commands/Dialog_FadeinScreen.hpp
         Editor/Events/Commands/Dialog_FadeoutBGM.cpp
         Editor/Events/Commands/Dialog_FadeoutBGM.hpp
         Editor/Events/Commands/Dialog_FadeoutBGS.cpp
         Editor/Events/Commands/Dialog_FadeoutBGS.hpp
-        Editor/Events/Commands/Dialog_FadeoutScreen.cpp
-        Editor/Events/Commands/Dialog_FadeoutScreen.hpp
         Editor/Events/Commands/Dialog_FlashScreen.cpp
         Editor/Events/Commands/Dialog_FlashScreen.hpp
         Editor/Events/Commands/Dialog_GameData.cpp
         Editor/Events/Commands/Dialog_GameData.hpp
-        Editor/Events/Commands/Dialog_GameOver.cpp
-        Editor/Events/Commands/Dialog_GameOver.hpp
-        Editor/Events/Commands/Dialog_GatherFollowers.cpp
-        Editor/Events/Commands/Dialog_GatherFollowers.hpp
-        Editor/Events/Commands/Dialog_GetOnOffVehicle.cpp
-        Editor/Events/Commands/Dialog_GetOnOffVehicle.hpp
         Editor/Events/Commands/Dialog_InputNumber.cpp
         Editor/Events/Commands/Dialog_InputNumber.hpp
         Editor/Events/Commands/Dialog_JumpToLabel.cpp
         Editor/Events/Commands/Dialog_JumpToLabel.hpp
         Editor/Events/Commands/Dialog_Label.cpp
         Editor/Events/Commands/Dialog_Label.hpp
-        Editor/Events/Commands/Dialog_Loop.cpp
         Editor/Events/Commands/Dialog_Loop.hpp
         Editor/Events/Commands/Dialog_MovePicture.cpp
         Editor/Events/Commands/Dialog_MovePicture.hpp
         Editor/Events/Commands/Dialog_NameInputProcessing.cpp
         Editor/Events/Commands/Dialog_NameInputProcessing.hpp
-        Editor/Events/Commands/Dialog_OpenMenuScreen.cpp
-        Editor/Events/Commands/Dialog_OpenMenuScreen.hpp
-        Editor/Events/Commands/Dialog_OpenSaveScreen.cpp
-        Editor/Events/Commands/Dialog_OpenSaveScreen.hpp
-        Editor/Events/Commands/Dialog_PlayBGM.cpp
-        Editor/Events/Commands/Dialog_PlayBGM.hpp
-        Editor/Events/Commands/Dialog_PlayBGS.cpp
-        Editor/Events/Commands/Dialog_PlayBGS.hpp
-        Editor/Events/Commands/Dialog_PlayME.cpp
-        Editor/Events/Commands/Dialog_PlayME.hpp
         Editor/Events/Commands/Dialog_PlayMovie.cpp
         Editor/Events/Commands/Dialog_PlayMovie.hpp
-        Editor/Events/Commands/Dialog_PlaySE.cpp
-        Editor/Events/Commands/Dialog_PlaySE.hpp
         Editor/Events/Commands/Dialog_RecoverAll.cpp
         Editor/Events/Commands/Dialog_RecoverAll.hpp
-        Editor/Events/Commands/Dialog_ReplayBGM.cpp
-        Editor/Events/Commands/Dialog_ReplayBGM.hpp
-        Editor/Events/Commands/Dialog_ReturnToTitle.cpp
-        Editor/Events/Commands/Dialog_ReturnToTitle.hpp
         Editor/Events/Commands/Dialog_RotatePicture.cpp
         Editor/Events/Commands/Dialog_RotatePicture.hpp
-        Editor/Events/Commands/Dialog_SaveBGM.cpp
-        Editor/Events/Commands/Dialog_SaveBGM.hpp
         Editor/Events/Commands/Dialog_Script.cpp
         Editor/Events/Commands/Dialog_Script.hpp
         Editor/Events/Commands/Dialog_ScrollMap.cpp
@@ -333,8 +290,6 @@ add_library(
         Editor/Events/Commands/Dialog_ShowScrollingText.hpp
         Editor/Events/Commands/Dialog_ShowText.cpp
         Editor/Events/Commands/Dialog_ShowText.hpp
-        Editor/Events/Commands/Dialog_StopSE.cpp
-        Editor/Events/Commands/Dialog_StopSE.hpp
         Editor/Events/Commands/Dialog_ControlTimer.cpp
         Editor/Events/Commands/Dialog_ControlTimer.hpp
         Editor/Events/Commands/Dialog_TintPicture.cpp
@@ -346,6 +301,8 @@ add_library(
         Editor/Events/Commands/Dialog_Wait.cpp
         Editor/Events/Commands/Dialog_Wait.hpp
         Editor/Events/Commands/EventCommandDialog.hpp
+        Editor/Events/Commands/NoDialogCommand.hpp
+        Editor/Events/Commands/PickerCommandDialog.hpp
         Editor/Events/Commands/Groups/DurationGroup.cpp
         Editor/Events/Commands/Groups/DurationGroup.hpp
         Editor/Events/Commands/Groups/LocationGroup.cpp
@@ -360,6 +317,8 @@ add_library(
         Editor/Events/Commands/Groups/PicturePositionGroup.hpp
         Editor/Events/Commands/Groups/PictureZoomGroup.cpp
         Editor/Events/Commands/Groups/PictureZoomGroup.hpp
+        Editor/Events/Commands/Groups/RangeGroup.cpp
+        Editor/Events/Commands/Groups/RangeGroup.hpp
         Editor/Events/Commands/Groups/TargetActorGroup.cpp
         Editor/Events/Commands/Groups/TargetActorGroup.hpp
         Editor/Events/Commands/IEventDialogController.hpp
@@ -377,9 +336,7 @@ add_library(
         Editor/Events/Commands/MovementRoute/Dialog_MovementJump.hpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementScript.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementScript.hpp
-        Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchOFF.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchOFF.hpp
-        Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchON.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementSwitchON.hpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementWait.cpp
         Editor/Events/Commands/MovementRoute/Dialog_MovementWait.hpp
@@ -400,6 +357,10 @@ add_library(
         Editor/App/FirstBoot/UISettingsPage.hpp
         Editor/App/FirstBoot/WelcomePage.cpp
         Editor/App/FirstBoot/WelcomePage.hpp
+        Editor/Graphics/Backends/ImGuiPlatform.cpp
+        Editor/Graphics/Backends/ImGuiPlatform.hpp
+        Editor/Graphics/Backends/ImGuiRenderer.cpp
+        Editor/Graphics/Backends/ImGuiRenderer.hpp
         Editor/Graphics/CharacterSheet.cpp
         Editor/Graphics/CharacterSheet.hpp
         Editor/Graphics/CheckerboardTexture.cpp
@@ -451,8 +412,6 @@ add_library(
         Editor/Widgets/ImGuiExt/Layouts.hpp
         Editor/Widgets/ImGuiExt/TextParser.cpp
         Editor/Widgets/ImGuiExt/TextParser.hpp
-        Editor/App/Log.cpp
-        Editor/App/Log.hpp
         Editor/Map/MapEditor.cpp
         Editor/Map/MapEditor.hpp
         Editor/Map/MapCursor.cpp
@@ -513,16 +472,39 @@ add_library(
         Editor/Map/Tilemap/TileRenderHelper.hpp
         Editor/Graphics/TileMarker.cpp
         Editor/Graphics/TileMarker.hpp
+        Editor/App/Settings/PluginSettingsTab.cpp
+        Editor/App/Settings/PluginSettingsTab.hpp
+        Editor/App/Settings/ToolBarSettingsTab.cpp
+        Editor/App/Settings/ToolBarSettingsTab.hpp
         Editor/App/Settings/UISettingsTab.cpp
         Editor/App/Settings/UISettingsTab.hpp
         Editor/Scripting/Plugins/EditorPluginManager.cpp
         Editor/Scripting/Plugins/EditorPluginManager.hpp
+        Editor/Scripting/Plugins/PluginExtensions.cpp
+        Editor/Scripting/Plugins/ScriptMapTool.hpp
+        Editor/Scripting/Plugins/ScriptMapTool.cpp
+        Editor/Scripting/Plugins/PluginExtensions.hpp
+        Editor/Scripting/Plugins/PluginHost.cpp
+        Editor/Scripting/Plugins/PluginHost.hpp
+        Editor/Scripting/Plugins/PluginInfo.cpp
+        Editor/Scripting/Plugins/PluginInfo.hpp
+        Editor/Scripting/Plugins/PluginLog.cpp
+        Editor/Scripting/Plugins/PluginLog.hpp
+        Editor/Scripting/Plugins/PluginLogDialog.cpp
+        Editor/Scripting/Plugins/PluginLogDialog.hpp
+        Editor/Scripting/Plugins/PluginManagerDialog.cpp
+        Editor/Scripting/Plugins/PluginManagerDialog.hpp
+        Editor/Scripting/Plugins/PluginResolver.cpp
+        Editor/Scripting/Plugins/PluginResolver.hpp
+        Editor/Scripting/Plugins/ScriptDebugger.cpp
+        Editor/Scripting/Plugins/ScriptDebugger.hpp
+        Editor/Scripting/Plugins/ScriptDebuggerDialog.cpp
+        Editor/Scripting/Plugins/ScriptDebuggerDialog.hpp
         Editor/App/DirectoryMonitor.cpp
         Editor/App/DirectoryMonitor.hpp
         Editor/Scripting/ScriptEngine.cpp
         Editor/Scripting/ScriptEngine.hpp
-        Editor/Scripting/Plugins/EditorPlugin.cpp
-        Editor/Scripting/Plugins/EditorPlugin.hpp
+        Editor/Scripting/ScriptObject.hpp
         Editor/Scripting/ByteCodeStream.cpp
         Editor/Scripting/ByteCodeStream.hpp
         Editor/Scripting/Bindings.cpp
@@ -537,8 +519,6 @@ add_library(
         Editor/Database/DBDocTab.hpp
         Editor/Events/EventSearcher.cpp
         Editor/Events/EventSearcher.hpp
-        Editor/Events/ReferenceSearch.cpp
-        Editor/Events/ReferenceSearch.hpp
         Editor/Database/DBMappingsTab.cpp
         Editor/Database/DBMappingsTab.hpp
         Editor/Events/CommonEventPreviewer.cpp
@@ -558,10 +538,11 @@ add_library(
         Editor/Project/Import/LCF_Importer.hpp
         Editor/Project/Import/LCF_Mapping.cpp
         Editor/Project/Import/LCF_Mapping.hpp
-        Editor/Events/Commands/MovementRoute/Dialogue_MovementPlaySE.cpp
-        Editor/Events/Commands/MovementRoute/Dialogue_MovementPlaySE.hpp
+        Editor/Events/Commands/MovementRoute/Dialog_MovementPlaySE.hpp
         Editor/Widgets/GroupBox.cpp
         Editor/Widgets/GroupBox.hpp
+        Editor/Widgets/ImageButtons.cpp
+        Editor/Widgets/ImageButtons.hpp
         Editor/Widgets/AudioEditor.cpp
         Editor/Widgets/AudioEditor.hpp
         Editor/Map/EventTilePicker.cpp
@@ -579,6 +560,10 @@ add_library(
         Editor/App/Managers/ApplicationThemeManager.hpp
         Editor/App/Managers/MapToolsManager.hpp
         Editor/App/Managers/MapToolsManager.cpp
+        Editor/Map/Tools/IMapTool.hpp
+        Editor/Map/Tools/IMapTool.cpp
+        Editor/Map/Tools/DrawingTools.hpp
+        Editor/Map/Tools/DrawingTools.cpp
         Editor/App/Managers/NWJSVersionManager.cpp
         Editor/App/Managers/NWJSVersionManager.hpp
         Editor/App/Managers/SettingsManager.cpp
@@ -678,10 +663,7 @@ elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 endif ()
 
 add_executable(${NAME} WIN32 MACOSX_BUNDLE Editor/App/Main.cpp Editor/App/ProjectInfo.cpp
-        Editor/App/ProjectInfo.hpp
-        Editor/Map/Tools/IMapTool.hpp
-        Editor/Map/Tools/PenMapTool.hpp
-        Editor/Map/Tools/PenMapTool.cpp)
+        Editor/App/ProjectInfo.hpp)
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL "GCC")
     target_compile_options(${NAME} PRIVATE -Wno-deprecated-enum-enum-conversion)

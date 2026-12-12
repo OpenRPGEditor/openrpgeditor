@@ -17,8 +17,8 @@
 #endif
 
 #include "Editor/App/Application.hpp"
-#include "Editor/App/Log.hpp"
 #include "Editor/App/MainWindow.hpp"
+#include "Utils/Log.hpp"
 
 #if defined(_WIN32) && defined(ZLIB_DEBUG)
 // This is needed due to freetype's gzip not defining these
@@ -69,7 +69,6 @@ void signalHandler(const int signum) {
   if (App::APP) {
     // TODO: Add more cleanup logic
     App::APP->serializeSettings();
-    MainWindow::instance()->clearToolbarButtons();
     EditorPluginManager::instance().shutdownAllPlugins();
     App::APP->handleCrash(std::format("Application received signal {}\n{}", kSignals[signum], trace));
   }

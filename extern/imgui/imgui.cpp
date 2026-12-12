@@ -3488,6 +3488,138 @@ ImGuiStyle& ImGui::GetStyle()
     return GImGui->Style;
 }
 
+// (OpenRPGEditor) Per-window style scaling.
+// The style's sizes are kept for each window at style.FontScaleMain * style.FontScaleDpi, its main scale times its
+// monitor's DPI scale, from the unscaled style. They're worked out from the unscaled style every time the scale
+// changes rather than scaled by the ratio, so going back and forth between monitors doesn't drift. Values pushed with
+// PushStyleVar() are kept, scaled by the ratio, and so are the values they restore when popped.
+
+// The sizes ImGuiStyle::ScaleAllSizes() scales, keep in step with it
+static void CopyStyleSizes(ImGuiStyle& dst, const ImGuiStyle& src)
+{
+    dst.WindowPadding = src.WindowPadding;
+    dst.WindowRounding = src.WindowRounding;
+    dst.WindowMinSize = src.WindowMinSize;
+    dst.WindowBorderHoverPadding = src.WindowBorderHoverPadding;
+    dst.ChildRounding = src.ChildRounding;
+    dst.PopupRounding = src.PopupRounding;
+    dst.FramePadding = src.FramePadding;
+    dst.FrameRounding = src.FrameRounding;
+    dst.ItemSpacing = src.ItemSpacing;
+    dst.ItemInnerSpacing = src.ItemInnerSpacing;
+    dst.CellPadding = src.CellPadding;
+    dst.TouchExtraPadding = src.TouchExtraPadding;
+    dst.IndentSpacing = src.IndentSpacing;
+    dst.ColumnsMinSpacing = src.ColumnsMinSpacing;
+    dst.ScrollbarSize = src.ScrollbarSize;
+    dst.ScrollbarRounding = src.ScrollbarRounding;
+    dst.ScrollbarPadding = src.ScrollbarPadding;
+    dst.GrabMinSize = src.GrabMinSize;
+    dst.GrabRounding = src.GrabRounding;
+    dst.LogSliderDeadzone = src.LogSliderDeadzone;
+    dst.ImageBorderSize = src.ImageBorderSize;
+    dst.TabRounding = src.TabRounding;
+    dst.TabMinWidthBase = src.TabMinWidthBase;
+    dst.TabMinWidthShrink = src.TabMinWidthShrink;
+    dst.TabCloseButtonMinWidthSelected = src.TabCloseButtonMinWidthSelected;
+    dst.TabCloseButtonMinWidthUnselected = src.TabCloseButtonMinWidthUnselected;
+    dst.TabBarOverlineSize = src.TabBarOverlineSize;
+    dst.TreeLinesRounding = src.TreeLinesRounding;
+    dst.SeparatorTextPadding = src.SeparatorTextPadding;
+    dst.DockingSeparatorSize = src.DockingSeparatorSize;
+    dst.DisplayWindowPadding = src.DisplayWindowPadding;
+    dst.DisplaySafeAreaPadding = src.DisplaySafeAreaPadding;
+    dst.MouseCursorScale = src.MouseCursorScale;
+    dst._MainScale = src._MainScale;
+}
+
+// The style variables that are sizes, scaled with the style
+static bool IsStyleVarScaled(ImGuiStyleVar idx)
+{
+    switch (idx)
+    {
+    case ImGuiStyleVar_WindowPadding: case ImGuiStyleVar_WindowRounding: case ImGuiStyleVar_WindowMinSize:
+    case ImGuiStyleVar_ChildRounding: case ImGuiStyleVar_PopupRounding: case ImGuiStyleVar_FramePadding:
+    case ImGuiStyleVar_FrameRounding: case ImGuiStyleVar_ItemSpacing: case ImGuiStyleVar_ItemInnerSpacing:
+    case ImGuiStyleVar_IndentSpacing: case ImGuiStyleVar_CellPadding: case ImGuiStyleVar_ScrollbarSize:
+    case ImGuiStyleVar_ScrollbarRounding: case ImGuiStyleVar_ScrollbarPadding: case ImGuiStyleVar_GrabMinSize:
+    case ImGuiStyleVar_GrabRounding: case ImGuiStyleVar_ImageBorderSize: case ImGuiStyleVar_TabRounding:
+    case ImGuiStyleVar_TabMinWidthBase: case ImGuiStyleVar_TabMinWidthShrink: case ImGuiStyleVar_TabBarOverlineSize:
+    case ImGuiStyleVar_TreeLinesRounding: case ImGuiStyleVar_SeparatorTextPadding: case ImGuiStyleVar_DockingSeparatorSize:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void ImGui::SetUnscaledStyle(const ImGuiStyle& style)
+{
+    ImGuiContext& g = *GImGui;
+    // The fonts are set up apart from the style's sizes
+    const float font_size_base = g.Style.FontSizeBase;
+    const float font_scale_main = g.Style.FontScaleMain;
+    const float font_scale_dpi = g.Style.FontScaleDpi;
+    const float next_font_size_base = g.Style._NextFrameFontSizeBase;
+    g.StyleUnscaled = style;
+    g.StyleUnscaled._MainScale = 1.0f;
+    const ImVector<ImGuiStyleMod> pushed = g.StyleVarStack;
+    g.Style = g.StyleUnscaled;
+    g.Style.FontSizeBase = font_size_base;
+    g.Style.FontScaleMain = font_scale_main;
+    g.Style.FontScaleDpi = font_scale_dpi;
+    g.Style._NextFrameFontSizeBase = next_font_size_base;
+    g.StyleSizesScale = 1.0f;
+    IM_ASSERT(pushed.Size == 0 && "Call SetUnscaledStyle() outside of PushStyleVar()/PopStyleVar() pairs");
+    UpdateStyleScale();
+}
+
+const ImGuiStyle& ImGui::GetUnscaledStyle()
+{
+    ImGuiContext& g = *GImGui;
+    return g.StyleSizesScale > 0.0f ? g.StyleUnscaled : g.Style;
+}
+
+float ImGui::GetStyleScale()
+{
+    ImGuiContext& g = *GImGui;
+    return g.Style.FontScaleMain * g.Style.FontScaleDpi;
+}
+
+void ImGui::UpdateStyleScale()
+{
+    ImGuiContext& g = *GImGui;
+    if (!g.IO.ConfigDpiScaleStyle || g.StyleSizesScale <= 0.0f)
+        return;
+    const float scale = GetStyleScale();
+    if (scale <= 0.0f || scale == g.StyleSizesScale)
+        return;
+    const float ratio = scale / g.StyleSizesScale;
+    ImGuiStyle scaled = g.StyleUnscaled;
+    scaled.ScaleAllSizes(scale);
+
+    // Pushed values: the innermost is what the style has now, the outermost restores the value from the unscaled style
+    ImGuiStyle current = g.Style;
+    CopyStyleSizes(g.Style, scaled);
+    for (int n = 0; n < g.StyleVarStack.Size; n++)
+    {
+        ImGuiStyleMod& mod = g.StyleVarStack[n];
+        if (!IsStyleVarScaled(mod.VarIdx))
+            continue;
+        const ImGuiStyleVarInfo* var_info = GetStyleVarInfo(mod.VarIdx);
+        bool outermost = true;
+        for (int m = 0; m < n && outermost; m++)
+            outermost = g.StyleVarStack[m].VarIdx != mod.VarIdx;
+        const float* exact = (const float*)var_info->GetVarPtr(&scaled);
+        for (ImU32 c = 0; c < var_info->Count; c++)
+            mod.BackupFloat[c] = outermost ? exact[c] : mod.BackupFloat[c] * ratio;
+        const float* was = (const float*)var_info->GetVarPtr(&current);
+        float* now = (float*)var_info->GetVarPtr(&g.Style);
+        for (ImU32 c = 0; c < var_info->Count; c++)
+            now[c] = was[c] * ratio;
+    }
+    g.StyleSizesScale = scale;
+}
+
 ImU32 ImGui::GetColorU32(ImGuiCol idx, float alpha_mul)
 {
     ImGuiStyle& style = GImGui->Style;
@@ -4109,6 +4241,7 @@ ImGuiContext::ImGuiContext(ImFontAtlas* shared_font_atlas)
     Font = NULL;
     FontBaked = NULL;
     FontSize = FontSizeBase = FontBakedScale = CurrentDpiScale = 0.0f;
+    StyleSizesScale = 0.0f;
     FontRasterizerDensity = 1.0f;
     IO.Fonts = shared_font_atlas ? shared_font_atlas : IM_NEW(ImFontAtlas)();
     if (shared_font_atlas == NULL)
@@ -4584,6 +4717,10 @@ static void SetCurrentWindow(ImGuiWindow* window)
             ImGuiViewport* viewport = window->Viewport;
             g.FontRasterizerDensity = (viewport->FramebufferScale.x != 0.0f) ? viewport->FramebufferScale.x : g.IO.DisplayFramebufferScale.x; // == SetFontRasterizerDensity()
         }
+        // (OpenRPGEditor) Fonts and sizes follow the monitor of the window's viewport
+        if (g.IO.ConfigDpiScaleFonts && window->Viewport != NULL && window->Viewport->DpiScale > 0.0f)
+            g.Style.FontScaleDpi = window->Viewport->DpiScale;
+        ImGui::UpdateStyleScale();
         ImGui::UpdateCurrentFontSize(0.0f);
         window->SkipItems = backup_skip_items;
         ImGui::NavUpdateCurrentWindowIsScrollPushableX();
@@ -5222,6 +5359,9 @@ void ImGui::StartMouseMovingWindow(ImGuiWindow* window)
     if (ImGuiDockNode* node = window->DockNodeAsHost)
         if (node->VisibleWindow && (node->VisibleWindow->Flags & ImGuiWindowFlags_NoMove))
             can_move_window = false;
+    // (OpenRPGEditor) The platform moves this window's platform window, as from its title bar, ImGui can't
+    if (window->RootWindowDockTree->ViewportOwned && window->RootWindowDockTree->Viewport && window->RootWindowDockTree->Viewport->PlatformMovesWindow)
+        can_move_window = false;
     if (can_move_window)
         g.MovingWindow = window;
 }
@@ -5568,6 +5708,11 @@ void ImGui::NewFrame()
 
     // Update viewports (after processing input queue, so io.MouseHoveredViewport is set)
     UpdateViewportsNewFrame();
+
+    // (OpenRPGEditor) Until a window begins, what's measured is for the main viewport's monitor
+    if (g.IO.ConfigDpiScaleFonts && g.Viewports.Size > 0 && g.Viewports[0]->DpiScale > 0.0f)
+        g.Style.FontScaleDpi = g.Viewports[0]->DpiScale;
+    UpdateStyleScale();
 
     // Update texture list (collect destroyed textures, etc.)
     UpdateTexturesNewFrame();
@@ -16324,6 +16469,9 @@ static bool ImGui::UpdateTryMergeWindowIntoHostViewport(ImGuiWindow* window, ImG
 {
     ImGuiContext& g = *GImGui;
     if (window->Viewport == viewport)
+        return false;
+    // (OpenRPGEditor) Where the platform moves the window's platform window, ImGui doesn't know where it really is, so it can't tell it's over the host
+    if (window->Viewport && window->Viewport->Window == window && window->Viewport->PlatformMovesWindow)
         return false;
     if ((viewport->Flags & ImGuiViewportFlags_CanHostOtherWindows) == 0)
         return false;

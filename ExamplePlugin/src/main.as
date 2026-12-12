@@ -58,33 +58,76 @@ class TestJSON {
     array<TestChild> m_testArray;
 }
 
-void initialize() {
-    ImVec2 t = ImGui::CalcTextSize("Test");
-    print(LogLevel::Info, format("X {}, Y {}", t.x, t.y));
-    ImVec2 u = ImGui::GetDPIScaledSize(1.f, 1.f);
-    print(LogLevel::Info, format("X {}, Y {}", u.x, u.y));
+// The plugin: the editor creates it once it's loaded, and calls what it overrides
+// A drawing tool: drag out a rectangle, and the selection is drawn on every other tile of it, like a checkerboard
+class CheckerboardTool : MapTool {
+    string name() const override { return "Checkerboard"; }
+    string description() const override { return "Drag to draw the selection on every other tile of a rectangle."; }
+    string undoText() const override { return "Draw Checkerboard"; }
 
-    ImVec2 v = ImGui::GetDPIScaledSize(ImVec2(2.f, 2.f));
-    print(LogLevel::Info, format("X {}, Y {}", v.x, v.y));
+    void begin(MapStroke@ stroke) override { move(stroke); }
+    // Nothing is drawn until the mouse comes up, until then it's shown
+    void move(MapStroke@ stroke) override { stroke.setPreview(cells(stroke)); }
+    void end(MapStroke@ stroke) override {
+        stroke.paint(cells(stroke), stroke.startX, stroke.startY);
+        stroke.clearPreview();
+    }
 
-     print(LogLevel::Info, "Initialize");
-     json@ j = jsonParseFile("test.json");
-
-     TestJSON test = j is null ? TestJSON() : j;
-     json@ js = test;
-     print(LogLevel::Info, "\n" + js.dump(4));
-     jsonWriteFile(js, "test.json");
-}
-
-bool didDraw = false;
-void draw() {
-    if (!didDraw) {
-        print(LogLevel::Info, "Draw");
-        didDraw = true;
+    private array<MapCell>@ cells(MapStroke@ stroke) const {
+        array<MapCell>@ checkered = array<MapCell>();
+        foreach (MapCell cell : stroke.rectangleCells(stroke.startX, stroke.startY, stroke.x, stroke.y)) {
+            if ((cell.x + cell.y - stroke.startX - stroke.startY) % 2 == 0) {
+                checkered.insertLast(cell);
+            }
+        }
+        return checkered;
     }
 }
 
-void shutdown() {
-    print(LogLevel::Info, "Shutdown");
+class ExamplePlugin : EditorPlugin {
+    void onLoad() override {
+        ImVec2 t = ImGui::CalcTextSize("Test");
+        log::info(format("X {}, Y {}", t.x, t.y));
+        ImVec2 u = ImGui::GetScaledSize(1.f, 1.f);
+        log::info(format("X {}, Y {}", u.x, u.y));
 
+        ImVec2 v = ImGui::GetScaledSize(ImVec2(2.f, 2.f));
+        log::info(format("X {}, Y {}", v.x, v.y));
+
+        // A button that can go on any toolbar: it starts on the Plugins toolbar, and Customize Toolbars puts it elsewhere
+        editor.addMapTool("checkerboard", CheckerboardTool());
+        editor.addToolbarAction("greet", "", "Say Hello", "Logs a greeting to the Plugin Log", ToolbarCallback(this.greet), ToolbarCondition(this.greeted));
+
+        log::info("Loaded");
+        json@ j = jsonParseFile("test.json");
+
+        TestJSON test = j is null ? TestJSON() : j;
+        json@ js = test;
+        log::info("\n" + js.dump(4));
+        jsonWriteFile(js, "test.json");
+    }
+
+    void onDraw() override {
+        if (!m_didDraw) {
+            log::info("Draw");
+            m_didDraw = true;
+        }
+    }
+
+    void onUnload() override {
+        log::info("Unloaded");
+    }
+
+    void greet() {
+        m_greetings++;
+        log::info(format("Hello! ({} so far)", m_greetings));
+    }
+
+    // Shown checked once it's greeted
+    bool greeted() {
+        return m_greetings > 0;
+    }
+
+    private bool m_didDraw = false;
+    private int m_greetings = 0;
 }

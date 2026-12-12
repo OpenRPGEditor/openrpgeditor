@@ -535,6 +535,8 @@ add_library(
         Editor/Events/Commands/MovementRoute/Dialog_MovementPlaySE.hpp
         Editor/Widgets/GroupBox.cpp
         Editor/Widgets/GroupBox.hpp
+        Editor/Widgets/ImageButtons.cpp
+        Editor/Widgets/ImageButtons.hpp
         Editor/Widgets/AudioEditor.cpp
         Editor/Widgets/AudioEditor.hpp
         Editor/Map/EventTilePicker.cpp

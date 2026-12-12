@@ -66,6 +66,8 @@ add_library(
         Database/MovementRoute.hpp
         Database/Plugins.cpp
         Database/Plugins.hpp
+        Database/PluginHeader.cpp
+        Database/PluginHeader.hpp
         Database/RPGEquations.cpp
         Database/RPGEquations.hpp
         Database/Serializable/ActorsSerializer.cpp

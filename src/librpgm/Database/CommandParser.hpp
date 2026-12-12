@@ -3,7 +3,7 @@
 #include "Database/TrackedVector.hpp"
 
 struct CommandParser {
-  nlohmann::json parser;
+  nlohmann::ordered_json parser;
   int index = 0;
 
   TrackedVector<std::shared_ptr<IEventCommand>> parse(const nlohmann::ordered_json& data);
@@ -17,5 +17,5 @@ struct CommandParser {
     parser[index + 1].at("code").get_to(ret);
     return ret;
   }
-  nlohmann::json& currentCommand() { return parser[index]; }
+  nlohmann::ordered_json& currentCommand() { return parser[index]; }
 };

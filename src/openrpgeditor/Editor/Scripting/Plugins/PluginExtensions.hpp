@@ -6,9 +6,13 @@
 
 #include <imgui_internal.h>
 
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
+
+struct PluginCommandMZ;
 
 /**
  * A database editor tab written in AngelScript: a script object that implements IScriptableDatabaseTab, standing in
@@ -36,6 +40,26 @@ private:
 };
 
 /**
+ * The editor for an MZ plugin command written in AngelScript: a script object that implements IScriptablePluginCommand.
+ * It draws the arguments in the Plugin Command dialog in place of the form the game plugin's header gives, and writes
+ * the lines shown under the command in the event's command list.
+ */
+class ScriptPluginCommandEditor {
+public:
+  ScriptPluginCommandEditor(PluginHost& host, ScriptObject object)
+  : m_host(host)
+  , m_object(std::move(object)) {}
+
+  // The lines shown under the command, one per line of the text
+  [[nodiscard]] std::string summary(PluginCommandMZ& command) const;
+  void edit(PluginCommandMZ& command) const;
+
+private:
+  PluginHost& m_host;
+  ScriptObject m_object;
+};
+
+/**
  * What plugins add to the editor, each kept with the plugin that added it, so it goes when that plugin does. It's the
  * "editor" object in scripts, and keeps the state of the ui:: widgets a script has begun.
  */
@@ -51,16 +75,21 @@ public:
    *     editor's values. ui::edited() says whether the last field changed.
    *   - IScriptableDatabaseTab, the interface a plugin's database tab implements
    *   - editor.addDatabaseTab(), which adds one to the database editor
+   *   - PluginCommand, an MZ plugin command's arguments, and IScriptablePluginCommand, the interface the editor for one
+   *     implements, which editor.addPluginCommand() adds for a game plugin's command
    */
   bool registerBindings(asIScriptEngine* engine);
 
   [[nodiscard]] std::vector<IDBEditorTab*> databaseTabs() const;
+  // The editor a plugin added for a game plugin's command, or none
+  [[nodiscard]] const ScriptPluginCommandEditor* pluginCommandEditor(const std::string& pluginName, const std::string& commandName) const;
 
   // Removes what a plugin added, after its onUnload
   void removeExtensionsOf(const std::string& plugin);
 
   // Called from scripts
   void addDatabaseTab(asIScriptObject* tab);
+  void addPluginCommand(const std::string& pluginName, const std::string& commandName, asIScriptObject* editor);
   bool beginGroupBox(const std::string& title);
   void endGroupBox();
 
@@ -86,5 +115,6 @@ private:
 
   PluginHost& m_host;
   std::vector<Owned<ScriptDatabaseTab>> m_databaseTabs;
+  std::map<std::pair<std::string, std::string>, Owned<ScriptPluginCommandEditor>> m_pluginCommands;
   std::vector<OpenGroupBox> m_openGroupBoxes;
 };

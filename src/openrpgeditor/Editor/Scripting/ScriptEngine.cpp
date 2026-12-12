@@ -200,7 +200,7 @@ void printGlobalTypedef(const asIScriptEngine* engine, Stream& stream) {
     const std::string_view ns = type->GetNamespace();
     if (not ns.empty())
       stream << std::format("namespace {} {{\n", ns);
-    stream << std::format("typedef {} {};\n", engine->GetTypeDeclaration(type->GetTypedefTypeId()), type->GetName());
+    stream << std::format("typedef {} {};\n", engine->GetTypeDeclaration(type->GetUnderlyingTypeId()), type->GetName());
     if (not ns.empty())
       stream << "}\n";
   }

@@ -18,9 +18,12 @@ void CharacterImageButton::set(const std::string& sheet, const int index) {
 }
 
 bool CharacterImageButton::drawPicker() {
-  if (const auto [closed, confirmed] = m_picker.draw(); closed && confirmed) {
-    m_picker.accept();
-    set(m_picker.selectedSheet(), m_picker.character());
+  if (!m_picker) {
+    return false;
+  }
+  if (const auto [closed, confirmed] = m_picker->draw(); closed && confirmed) {
+    m_picker->accept();
+    set(m_picker->selectedSheet(), m_picker->character());
     return true;
   }
   return false;
@@ -38,8 +41,11 @@ void CharacterImageButton::draw(const char* id, const ImVec2& size, const float 
     }});
   }
   if (imageButton(id, m_texture, size, scale)) {
-    m_picker.setCharacterInfo(m_sheetName, m_index);
-    m_picker.setOpen(true);
+    if (!m_picker) {
+      m_picker.emplace(CharacterPicker::PickerMode::Character);
+    }
+    m_picker->setCharacterInfo(m_sheetName, m_index);
+    m_picker->setOpen(true);
   }
 }
 
@@ -51,9 +57,12 @@ void FaceImageButton::set(const std::string& sheet, const int index) {
 }
 
 bool FaceImageButton::drawPicker() {
-  if (const auto [closed, confirmed] = m_picker.draw(); closed && confirmed) {
-    m_picker.accept();
-    set(m_picker.selectedSheet(), m_picker.faceIndex());
+  if (!m_picker) {
+    return false;
+  }
+  if (const auto [closed, confirmed] = m_picker->draw(); closed && confirmed) {
+    m_picker->accept();
+    set(m_picker->selectedSheet(), m_picker->faceIndex());
     return true;
   }
   return false;
@@ -73,8 +82,11 @@ void FaceImageButton::draw(const char* id, const ImVec2& size, const float scale
     }});
   }
   if (imageButton(id, m_texture, size, scale)) {
-    m_picker.setFaceInfo(m_sheetName, m_index);
-    m_picker.setOpen(true);
+    if (!m_picker) {
+      m_picker.emplace(m_sheetName, m_index);
+    }
+    m_picker->setFaceInfo(m_sheetName, m_index);
+    m_picker->setOpen(true);
   }
 }
 
@@ -85,9 +97,12 @@ void BattlerImageButton::set(const std::string& image) {
 }
 
 bool BattlerImageButton::drawPicker() {
-  if (const auto [closed, confirmed] = m_picker.draw(); closed && confirmed) {
-    m_picker.accept();
-    set(m_picker.selectedImage());
+  if (!m_picker) {
+    return false;
+  }
+  if (const auto [closed, confirmed] = m_picker->draw(); closed && confirmed) {
+    m_picker->accept();
+    set(m_picker->selectedImage());
     return true;
   }
   return false;
@@ -104,7 +119,10 @@ void BattlerImageButton::draw(const char* id, const ImVec2& size, const float sc
     }});
   }
   if (imageButton(id, m_texture, size, scale)) {
-    m_picker.setImageInfo(m_image);
-    m_picker.setOpen(true);
+    if (!m_picker) {
+      m_picker.emplace(ImagePicker::PickerMode::SVBattler, m_image);
+    }
+    m_picker->setImageInfo(m_image);
+    m_picker->setOpen(true);
   }
 }

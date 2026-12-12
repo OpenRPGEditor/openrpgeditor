@@ -63,23 +63,14 @@ void DBAnimationsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_animations_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_animations_editor_animations", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_animations->count());
-      const auto [selected, maximum] =
-          m_animationList.draw(ids, m_animations->count(), m_selectedAnimation ? m_selectedAnimation->id() : 0, [](const int id) { return Database::instance()->animationNameAndId(id); });
-      if (selected) {
-        selectAnimation(m_animations->animation(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedAnimation ? m_selectedAnimation->id() : 1;
-        m_animations->resize(*maximum);
-        // The selected animation may have been removed, the last one takes its place
-        m_selectedAnimation = nullptr;
-        selectAnimation(m_animations->animation(std::min(id, m_animations->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_animationList.drawColumn(
+        m_animations->count(), m_selectedAnimation ? m_selectedAnimation->id() : 0, [](const int id) { return Database::instance()->animationNameAndId(id); },
+        [this](const int id) { selectAnimation(m_animations->animation(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedAnimation = nullptr;
+          m_animations->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_animations_editor_animations_animation_properties") && m_selectedAnimation) {
       updatePlayback();
@@ -129,7 +120,7 @@ void DBAnimationsTab::drawGeneralSettings() {
       }
     }
     form.addRow(trNOOP("Position"));
-    if (Position position = m_selectedAnimation->position(); DBWidgets::EnumCombo("##orpg_animations_position", position)) {
+    if (Position position = m_selectedAnimation->position(); ImGui::EnumCombo("##orpg_animations_position", position)) {
       m_selectedAnimation->setPosition(position);
     }
   }

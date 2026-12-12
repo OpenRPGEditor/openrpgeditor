@@ -151,7 +151,7 @@ void DBCommonEventsTab::drawGeneralSettings() {
     GroupBox triggerGroup(trNOOP("Trigger"), "##orpg_commonevents_trigger_group", {layout.addWidget(1.f), 0});
     if (triggerGroup.begin()) {
       ImGui::SetNextItemWidth(-FLT_MIN);
-      if (CommonEventTriggerType trigger = m_selectedCommonEvent->trigger(); DBWidgets::EnumCombo("##orpg_commonevents_editor_trigger_combo", trigger)) {
+      if (CommonEventTriggerType trigger = m_selectedCommonEvent->trigger(); ImGui::EnumCombo("##orpg_commonevents_editor_trigger_combo", trigger)) {
         m_selectedCommonEvent->setTrigger(trigger);
       }
     }

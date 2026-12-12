@@ -18,23 +18,18 @@ void DBTroopsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_troops_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_troops_editor_troops", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_troops->count());
-      const auto [selected, maximum] = m_troopList.draw(ids, m_troops->count(), m_selectedTroop ? m_selectedTroop->id() : 0, [](const int id) { return Database::instance()->troopNameAndId(id); });
-      if (selected) {
-        m_selectedTroop = m_troops->troop(*selected);
-        /* FIXME: Currently causes a crash */
-        // m_troopsEditor.setTroop(m_selectedTroop);
-      }
-      if (maximum) {
-        const int id = m_selectedTroop ? m_selectedTroop->id() : 1;
-        m_troops->resize(*maximum);
-        // The selected troop may have been removed, the last one takes its place
-        m_selectedTroop = m_troops->troop(std::min(id, m_troops->count()));
-      }
-    }
-    ImGui::EndChild();
+    m_troopList.drawColumn(
+        m_troops->count(), m_selectedTroop ? m_selectedTroop->id() : 0, [](const int id) { return Database::instance()->troopNameAndId(id); },
+        [this](const int id) {
+          m_selectedTroop = m_troops->troop(id);
+          /* FIXME: Currently causes a crash */
+          // m_troopsEditor.setTroop(m_selectedTroop);
+        },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedTroop = nullptr;
+          m_troops->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_troops_editor_troops_troop_properties") && m_selectedTroop) {
       drawGeneralSettings();

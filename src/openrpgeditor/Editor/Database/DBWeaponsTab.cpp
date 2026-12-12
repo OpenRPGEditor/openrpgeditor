@@ -29,25 +29,18 @@ void DBWeaponsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_weapons_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_weapons_editor_weapons", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_weapons->count());
-      const auto [selected, maximum] = m_weaponList.draw(ids, m_weapons->count(), m_selectedWeapon ? m_selectedWeapon->id() : 0, [this](const int id) {
-        const auto* weapon = m_weapons->weapon(id);
-        return std::format("{:04} {}", id, weapon ? weapon->name() : "");
-      });
-      if (selected) {
-        selectWeapon(m_weapons->weapon(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedWeapon ? m_selectedWeapon->id() : 1;
-        m_weapons->resize(*maximum);
-        // The selected weapon may have been removed, the last one takes its place
-        m_selectedWeapon = nullptr;
-        selectWeapon(m_weapons->weapon(std::min(id, m_weapons->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_weaponList.drawColumn(
+        m_weapons->count(), m_selectedWeapon ? m_selectedWeapon->id() : 0,
+        [this](const int id) {
+          const auto* weapon = m_weapons->weapon(id);
+          return std::format("{:04} {}", id, weapon ? weapon->name() : "");
+        },
+        [this](const int id) { selectWeapon(m_weapons->weapon(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedWeapon = nullptr;
+          m_weapons->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_weapons_editor_weapons_weapon_properties") && m_selectedWeapon) {
       if (ImGui::BeginChild("##orpg_weapons_weapon_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -57,16 +50,8 @@ void DBWeaponsTab::draw() {
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_weapons_weapon_panel_right")) {
-        // The note gets a third of the column, the traits the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_weapons_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedWeapon->note(); ImGui::InputTextMultiline(std::format("##orpg_database_weapon_note{}", m_selectedWeapon->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedWeapon->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_traitsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedWeapon);
       }
       ImGui::EndChild();
     }

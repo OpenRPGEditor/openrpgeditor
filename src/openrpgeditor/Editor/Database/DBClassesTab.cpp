@@ -1,6 +1,7 @@
 #include "Editor/Database/DBClassesTab.hpp"
 
 #include "Editor/App/Application.hpp"
+#include "Editor/Database/DBWidgets.hpp"
 
 #include "Database/Class.hpp"
 #include "Database/RPGEquations.hpp"
@@ -135,22 +136,14 @@ void DBClassesTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_classes_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_classes_editor_classes", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_classes->count());
-      const auto [selected, maximum] = m_classList.draw(ids, m_classes->count(), m_selectedClass ? m_selectedClass->id() : 0, [](const int id) { return Database::instance()->classNameAndId(id); });
-      if (selected) {
-        selectClass(m_classes->classType(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedClass ? m_selectedClass->id() : 1;
-        m_classes->resize(*maximum);
-        // The selected class may have been removed, the last one takes its place
-        m_selectedClass = nullptr;
-        selectClass(m_classes->classType(std::min(id, m_classes->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_classList.drawColumn(
+        m_classes->count(), m_selectedClass ? m_selectedClass->id() : 0, [](const int id) { return Database::instance()->classNameAndId(id); },
+        [this](const int id) { selectClass(m_classes->classType(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedClass = nullptr;
+          m_classes->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_classes_editor_classes_class_properties") && m_selectedClass) {
       if (ImGui::BeginChild("##orpg_classes_class_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -161,16 +154,8 @@ void DBClassesTab::draw() {
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_classes_class_panel_right")) {
-        // The note gets a third of the column, the traits the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_classes_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedClass->note(); ImGui::InputTextMultiline("##orpg_classes_note", &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedClass->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_traitsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedClass);
       }
       ImGui::EndChild();
     }

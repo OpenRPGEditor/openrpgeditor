@@ -19,25 +19,18 @@ void DBArmorsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_armors_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_armors_editor_armors", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_armors->count());
-      const auto [selected, maximum] = m_armorList.draw(ids, m_armors->count(), m_selectedArmor ? m_selectedArmor->id() : 0, [this](const int id) {
-        const auto* armor = m_armors->armor(id);
-        return std::format("{:04} {}", id, armor ? armor->name() : "");
-      });
-      if (selected) {
-        selectArmor(m_armors->armor(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedArmor ? m_selectedArmor->id() : 1;
-        m_armors->resize(*maximum);
-        // The selected armor may have been removed, the last one takes its place
-        m_selectedArmor = nullptr;
-        selectArmor(m_armors->armor(std::min(id, m_armors->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_armorList.drawColumn(
+        m_armors->count(), m_selectedArmor ? m_selectedArmor->id() : 0,
+        [this](const int id) {
+          const auto* armor = m_armors->armor(id);
+          return std::format("{:04} {}", id, armor ? armor->name() : "");
+        },
+        [this](const int id) { selectArmor(m_armors->armor(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedArmor = nullptr;
+          m_armors->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_armors_editor_armors_armor_properties") && m_selectedArmor) {
       if (ImGui::BeginChild("##orpg_armors_armor_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -47,16 +40,8 @@ void DBArmorsTab::draw() {
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_armors_armor_panel_right")) {
-        // The note gets a third of the column, the traits the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_armors_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedArmor->note(); ImGui::InputTextMultiline(std::format("##orpg_database_armor_note{}", m_selectedArmor->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedArmor->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_traitsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedArmor);
       }
       ImGui::EndChild();
     }

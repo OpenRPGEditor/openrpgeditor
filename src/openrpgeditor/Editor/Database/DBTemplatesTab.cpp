@@ -1,16 +1,17 @@
 #include "Editor/Database/DBTemplatesTab.hpp"
 #include "Database/Templates.hpp"
-#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/App/MainWindow.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/MainWindow.hpp"
 #include "imgui.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "orei18n.hpp"
 #include <cstring>
 #include <format>
 #include <ImGuiNotify.hpp>
-#include "orei18n.hpp"
 
 void DBTemplatesTab::draw() {
   // TODO: Fix pointer assumptions
@@ -96,29 +97,9 @@ void DBTemplatesTab::draw() {
       if (typeGroup.begin()) {
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::BeginDisabled(m_templateType == 2); // Shouldn't let event templates change
-        if (ImGui::BeginCombo("##orpg_templatetypes_list", DecodeEnumName(magic_enum::enum_name(static_cast<Template::TemplateType>(m_templateType))).c_str())) {
-          int index{0};
-          for (auto& dir : magic_enum::enum_values<Template::TemplateType>()) {
-
-            if (dir == Template::TemplateType::Event) {
-              continue;
-            } // Skip event val
-
-            bool is_selected = m_templateType == static_cast<int>(dir);
-            if (ImGui::Selectable(DecodeEnumName(dir).c_str(), is_selected)) {
-              m_templateType = static_cast<int>(dir);
-              m_currentTemplate = CreateTemplateDialog(static_cast<Template::TemplateType>(m_templateType));
-              if (m_templateType == static_cast<int>(m_templates->templates.at(m_selection).type())) {
-                m_hasChanges = false;
-              } else {
-                m_hasChanges = true;
-              }
-            }
-            if (is_selected)
-              ImGui::SetItemDefaultFocus();
-            index++;
-          }
-          ImGui::EndCombo();
+        if (ImGui::EnumCombo<Template::TemplateType>("##orpg_templatetypes_list", m_templateType, nullptr, {Template::TemplateType::Event})) {
+          m_currentTemplate = CreateTemplateDialog(static_cast<Template::TemplateType>(m_templateType));
+          m_hasChanges = m_templateType != static_cast<int>(m_templates->templates.at(m_selection).type());
         }
         ImGui::EndDisabled();
       }

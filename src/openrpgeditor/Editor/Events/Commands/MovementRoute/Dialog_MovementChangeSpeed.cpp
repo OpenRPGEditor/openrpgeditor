@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeSpeed.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -25,18 +26,7 @@ std::tuple<bool, bool> Dialog_MovementChangeSpeed::draw() {
       if (speedGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
 
-        if (ImGui::BeginCombo("##movement_frequency_selection", DecodeEnumName(static_cast<MovementSpeed>(m_speed)).c_str())) {
-          for (auto& speed : magic_enum::enum_values<MovementSpeed>()) {
-            const auto selected = (m_speed == static_cast<int>(speed));
-            if (ImGui::Selectable(DecodeEnumName(speed).c_str(), selected)) {
-              m_speed = static_cast<int>(speed);
-            }
-            if (selected) {
-              ImGui::SetItemDefaultFocus();
-            }
-          }
-          ImGui::EndCombo();
-        }
+        ImGui::EnumCombo<MovementSpeed>("##movement_frequency_selection", m_speed);
       }
       speedGroup.end();
       mainLayout.addStretch();

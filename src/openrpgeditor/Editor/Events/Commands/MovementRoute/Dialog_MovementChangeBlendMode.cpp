@@ -1,5 +1,6 @@
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeBlendMode.hpp"
 #include "Editor/App/Application.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "imgui.h"
 #include <tuple>
@@ -15,17 +16,7 @@ std::tuple<bool, bool> Dialog_MovementChangeBlendMode::draw() {
 
     ImGui::SeparatorText("Blend");
     ImGui::PushItemWidth((75));
-    if (ImGui::BeginCombo("##showpicture_blendmode", DecodeEnumName(magic_enum::enum_value<Blend>(m_blendMode)).c_str())) {
-      for (auto& blend : magic_enum::enum_values<Blend>()) {
-        bool is_selected = m_blendMode == static_cast<int>(blend);
-        if (ImGui::Selectable(DecodeEnumName(blend).c_str(), is_selected)) {
-          m_blendMode = static_cast<int>(blend);
-          if (is_selected)
-            ImGui::SetItemDefaultFocus();
-        }
-      }
-      ImGui::EndCombo();
-    }
+    ImGui::EnumCombo<Blend>("##showpicture_blendmode", m_blendMode);
 
     if (ImGui::Button("OK")) {
       m_confirmed = true;

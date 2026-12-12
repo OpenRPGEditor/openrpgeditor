@@ -1,5 +1,6 @@
 #include "Editor/Events/Troops/TroopsEVPage.hpp"
 #include "Editor/Events/Troops/TroopsEVEditor.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Globals.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
@@ -165,13 +166,8 @@ std::tuple<bool, bool> TroopsEVPage::draw(bool canDelete, int index) {
   {
     const auto preview = DecodeEnumName(static_cast<Span>(m_page->span()));
     ImGui::SetNextItemWidth(300);
-    if (ImGui::BeginCombo("##trait_editor_party_ability_combo", preview.c_str())) {
-      for (const auto& type : magic_enum::enum_values<Span>()) {
-        if (ImGui::Selectable(DecodeEnumName(type).c_str(), m_page->span() == static_cast<int>(type))) {
-          m_page->setSpan(static_cast<int>(type));
-        }
-      }
-      ImGui::EndCombo();
+    if (int value = m_page->span(); ImGui::EnumCombo<Span>("##trait_editor_party_ability_combo", value, preview.c_str())) {
+      m_page->setSpan(value);
     }
     ImGui::EndGroup();
   }

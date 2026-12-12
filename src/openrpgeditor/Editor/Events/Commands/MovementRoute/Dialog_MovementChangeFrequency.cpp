@@ -1,5 +1,6 @@
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeFrequency.hpp"
 #include "Editor/App/Application.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
@@ -25,18 +26,7 @@ std::tuple<bool, bool> Dialog_MovementChangeFrequency::draw() {
       if (speedGroup.begin()) {
         ImGui::SetNextItemWidth(-1);
 
-        if (ImGui::BeginCombo("##movement_frequency_selection", DecodeEnumName(static_cast<MovementFrequency>(m_frequency)).c_str())) {
-          for (auto& frequency : magic_enum::enum_values<MovementFrequency>()) {
-            const auto selected = (m_frequency == static_cast<int>(frequency));
-            if (ImGui::Selectable(DecodeEnumName(frequency).c_str(), selected)) {
-              m_frequency = static_cast<int>(frequency);
-            }
-            if (selected) {
-              ImGui::SetItemDefaultFocus();
-            }
-          }
-          ImGui::EndCombo();
-        }
+        ImGui::EnumCombo<MovementFrequency>("##movement_frequency_selection", m_frequency);
       }
       speedGroup.end();
       mainLayout.addStretch();

@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Groups/PictureBlendGroup.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Globals.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -24,18 +25,7 @@ void PictureBlendGroup::draw() {
     GroupBox modeGroup(trNOOP("Mode"), "##mode_group", {-1, 0});
     if (modeGroup.begin()) {
       ImGui::SetNextItemWidth(-1);
-      if (ImGui::BeginCombo("##mode", DecodeEnumName(static_cast<Blend>(m_blendMode)).c_str())) {
-        for (const auto blend : magic_enum::enum_values<Blend>()) {
-          const bool selected = m_blendMode == static_cast<int>(blend);
-          if (ImGui::Selectable(DecodeEnumName(blend).c_str(), selected)) {
-            m_blendMode = static_cast<int>(blend);
-          }
-          if (selected) {
-            ImGui::SetItemDefaultFocus();
-          }
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::EnumCombo<Blend>("##mode", m_blendMode);
     }
     modeGroup.end();
   }

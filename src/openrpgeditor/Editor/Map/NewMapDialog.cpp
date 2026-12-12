@@ -1,4 +1,5 @@
 #include "Editor/Map/NewMapDialog.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
@@ -107,18 +108,7 @@ std::tuple<bool, bool> NewMapDialog::draw() {
                 GroupBox scrollType(trNOOP("Scroll Type"), "##new_map_scroll_type_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0});
                 if (scrollType.begin()) {
                   ImGui::SetNextItemWidth(-1);
-                  if (ImGui::BeginCombo("##scroll_type_combo", DecodeEnumName(m_scrollType).c_str())) {
-                    for (const auto v : magic_enum::enum_values<ScrollType>()) {
-                      if (ImGui::Selectable(DecodeEnumName(v).c_str(), m_scrollType == v)) {
-                        m_scrollType = v;
-                      }
-
-                      if (v == m_scrollType) {
-                        ImGui::SetItemDefaultFocus();
-                      }
-                    }
-                    ImGui::EndCombo();
-                  }
+                  ImGui::EnumCombo("##scroll_type_combo", m_scrollType);
                 }
                 scrollType.end();
 

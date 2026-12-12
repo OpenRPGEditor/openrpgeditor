@@ -1,4 +1,5 @@
 #include "Editor/Events/EVPage.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Events/EventEditor.hpp"
@@ -326,13 +327,8 @@ void EVPage::drawAutonomousMovement(const float width) {
   if (movementGroup.begin()) {
     ImGui::FormLayout form("##event_page_autonomous_movement_form");
     form.addRow(trNOOP("Type"));
-    if (ImGui::BeginCombo("##event_page_auto_movement_type_combo", DecodeEnumName(m_page->moveType()).c_str())) {
-      for (auto v : magic_enum::enum_values<MoveType>()) {
-        if (ImGui::Selectable(DecodeEnumName(v).c_str(), v == m_page->moveType())) {
-          m_page->setMoveType(v);
-        }
-      }
-      ImGui::EndCombo();
+    if (auto value = m_page->moveType(); ImGui::EnumCombo("##event_page_auto_movement_type_combo", value)) {
+      m_page->setMoveType(value);
     }
 
     form.addRow("##route");
@@ -400,13 +396,8 @@ void EVPage::drawPriorityAndTrigger(const float width) {
   GroupBox priorityGroup(trNOOP("Priority"), "##event_page_priority", size);
   if (priorityGroup.begin()) {
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::BeginCombo("##event_page_auto_priority_type_combo", DecodeEnumName(m_page->priorityType()).c_str())) {
-      for (auto v : magic_enum::enum_values<EventPriority>()) {
-        if (ImGui::Selectable(DecodeEnumName(v).c_str(), v == m_page->priorityType())) {
-          m_page->setPriorityType(v);
-        }
-      }
-      ImGui::EndCombo();
+    if (auto value = m_page->priorityType(); ImGui::EnumCombo("##event_page_auto_priority_type_combo", value)) {
+      m_page->setPriorityType(value);
     }
   }
   priorityGroup.end();
@@ -414,13 +405,8 @@ void EVPage::drawPriorityAndTrigger(const float width) {
   GroupBox triggerGroup(trNOOP("Trigger"), "##event_page_trigger", size);
   if (triggerGroup.begin()) {
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::BeginCombo("##event_page_auto_trigger_type_combo", DecodeEnumName(m_page->trigger()).c_str())) {
-      for (auto v : magic_enum::enum_values<EventTriggerType>()) {
-        if (ImGui::Selectable(DecodeEnumName(v).c_str(), v == m_page->trigger())) {
-          m_page->setTrigger(v);
-        }
-      }
-      ImGui::EndCombo();
+    if (auto value = m_page->trigger(); ImGui::EnumCombo("##event_page_auto_trigger_type_combo", value)) {
+      m_page->setTrigger(value);
     }
   }
   triggerGroup.end();

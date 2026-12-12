@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_ShowText.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Events/MessagePreview.hpp"
@@ -66,31 +67,13 @@ std::tuple<bool, bool> Dialog_ShowText::draw() {
             GroupBox backgroundGroup(trNOOP("Background"), "##show_text_background", {ImGui::GetContentRegionAvail().x * .5f, 0});
             if (backgroundGroup.begin()) {
               ImGui::SetNextItemWidth(-1);
-              if (ImGui::BeginCombo("##showtext_background", DecodeEnumName(m_background).c_str())) {
-                for (auto& bg : magic_enum::enum_values<TextBackground>()) {
-                  if (ImGui::Selectable(DecodeEnumName(bg).c_str(), m_background == bg)) {
-                    m_background = bg;
-                    if (m_background == bg)
-                      ImGui::SetItemDefaultFocus();
-                  }
-                }
-                ImGui::EndCombo();
-              }
+              ImGui::EnumCombo("##showtext_background", m_background);
             }
             backgroundGroup.end();
             GroupBox positionGroup(trNOOP("Window Position"), "##show_text_window_position", {ImGui::GetContentRegionAvail().x, 0});
             if (positionGroup.begin()) {
               ImGui::SetNextItemWidth(-1);
-              if (ImGui::BeginCombo("##show_text_windowpos", DecodeEnumName(m_position).c_str())) {
-                for (auto& pos : magic_enum::enum_values<TextWindowPosition>()) {
-                  if (ImGui::Selectable(DecodeEnumName(pos).c_str(), m_position == pos)) {
-                    m_position = pos;
-                    if (m_position == pos)
-                      ImGui::SetItemDefaultFocus();
-                  }
-                }
-                ImGui::EndCombo();
-              }
+              ImGui::EnumCombo("##show_text_windowpos", m_position);
             }
             positionGroup.end();
           }

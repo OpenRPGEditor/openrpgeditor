@@ -1,7 +1,7 @@
-#include "Vector4D.hpp"
+#include "OREMath/Vector4D.hpp"
 
-#include "Vector2D.hpp"
-#include "Vector3D.hpp"
+#include "OREMath/Vector2D.hpp"
+#include "OREMath/Vector3D.hpp"
 
 #include <cmath>
 

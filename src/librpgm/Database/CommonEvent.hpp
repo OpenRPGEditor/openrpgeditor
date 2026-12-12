@@ -2,7 +2,7 @@
 
 #include "Database/CommandParser.hpp"
 #include "Database/Globals.hpp"
-#include "EventCommands/EventDummy.hpp"
+#include "Database/EventCommands/EventDummy.hpp"
 
 class CommonEvent final : public IModifiable {
   friend class CommonEventsSerializer;

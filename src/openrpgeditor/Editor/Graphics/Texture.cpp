@@ -1,5 +1,5 @@
 #include "Editor/Graphics/Texture.hpp"
-#include "Editor/Application.hpp"
+#include "Editor/App/Application.hpp"
 #include "Editor/Graphics/image_loader.h"
 
 Texture::Texture(std::string_view filename)

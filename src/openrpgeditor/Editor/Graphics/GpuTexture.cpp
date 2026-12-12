@@ -1,7 +1,7 @@
 #include "Editor/Graphics/GpuTexture.hpp"
 
 #include "Editor/Graphics/Renderer.hpp"
-#include "Editor/Log.hpp"
+#include "Editor/App/Log.hpp"
 
 #include <SDL3/SDL_assert.h>
 

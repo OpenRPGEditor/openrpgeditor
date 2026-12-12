@@ -1,0 +1,229 @@
+#pragma once
+
+#include "Database/Damage.hpp"
+#include "Database/Database.hpp"
+#include "Database/Globals.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ObjectPicker.hpp"
+#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
+#include "Editor/Graphics/IconSheet.hpp"
+#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/Widgets/ImGuiExt/Layouts.hpp"
+
+#include <imgui.h>
+#include <magic_enum/magic_enum.hpp>
+#include <misc/cpp/imgui_stdlib.h>
+#include "orei18n.hpp"
+
+#include <algorithm>
+#include <array>
+#include <optional>
+
+#include <format>
+#include <string>
+#include <vector>
+
+/**
+ * Combos the database tabs share, so every type list and enum picks the same way.
+ */
+namespace DBWidgets {
+
+/**
+ * Picks an index into @p names, one of the type lists in System. Index 0 is shown as None, like the MV editor does.
+ */
+inline bool TypeCombo(const char* id, const std::vector<std::string>& names, int& value) {
+  const auto nameOf = [&](const int index) -> std::string {
+    if (index <= 0 || index >= static_cast<int>(names.size())) {
+      return trNOOP("None");
+    }
+    return names[index];
+  };
+
+  bool changed = false;
+  if (ImGui::BeginCombo(id, nameOf(value).c_str())) {
+    for (int index = 0; index < static_cast<int>(names.size()); ++index) {
+      const bool selected = value == index;
+      if (ImGui::Selectable(std::format("{}##{}", nameOf(index), index).c_str(), selected) && !selected) {
+        value = index;
+        changed = true;
+      }
+      if (selected) {
+        ImGui::SetItemDefaultFocus();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  return changed;
+}
+
+/**
+ * Picks one of the values of the enum @p E, shown by their decoded names.
+ */
+template <typename E>
+bool EnumCombo(const char* id, E& value) {
+  bool changed = false;
+  if (ImGui::BeginCombo(id, DecodeEnumName(value).c_str())) {
+    for (const auto option : magic_enum::enum_values<E>()) {
+      const bool selected = value == option;
+      if (ImGui::Selectable(DecodeEnumName(option).c_str(), selected) && !selected) {
+        value = option;
+        changed = true;
+      }
+      if (selected) {
+        ImGui::SetItemDefaultFocus();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  return changed;
+}
+
+/**
+ * The Damage group of skills and items: type, element, formula, variance and critical hits.
+ */
+inline void DamageGroup(Damage& damage) {
+  GroupBox group(trNOOP("Damage"), "##db_damage_group", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##db_damage_form");
+    form.addRow(trNOOP("Type"));
+    if (DamageType type = damage.type(); EnumCombo("##db_damage_type", type)) {
+      damage.setType(type);
+    }
+    form.addRow(trNOOP("Element"));
+    // -1 uses the element of the attacker's weapon
+    const auto elementName = [](const int id) -> std::string { return id == -1 ? trNOOP("Normal Attack") : id == 0 ? trNOOP("None") : Database::instance()->elementNameOrId(id); };
+    if (ImGui::BeginCombo("##db_damage_element", elementName(damage.elementId()).c_str())) {
+      const int count = static_cast<int>(Database::instance()->system->elements().size());
+      for (int id = -1; id < count; ++id) {
+        const bool selected = damage.elementId() == id;
+        if (ImGui::Selectable(std::format("{}##{}", elementName(id), id).c_str(), selected)) {
+          damage.setElementId(id);
+        }
+        if (selected) {
+          ImGui::SetItemDefaultFocus();
+        }
+      }
+      ImGui::EndCombo();
+    }
+    form.addRow(trNOOP("Formula"));
+    if (std::string formula = damage.formula(); ImGui::InputText("##db_damage_formula", &formula)) {
+      damage.setFormula(formula);
+    }
+    form.addRow(trNOOP("Variance"));
+    if (int variance = damage.variance(); ImGui::SpinInt("##db_damage_variance", &variance, 1, 10, "%d%%")) {
+      damage.setVariance(std::clamp(variance, 0, 100));
+    }
+    form.addRow(trNOOP("Critical Hits"));
+    if (bool critical = damage.critical(); ImGui::Checkbox("##db_damage_critical", &critical)) {
+      damage.setCritical(critical);
+    }
+  }
+  group.end();
+}
+
+/**
+ * The Invocation group of skills and items: speed, success, repeats, TP gain, hit type and animation. The animation
+ * button opens @p animationPicker, which the tab draws and applies.
+ */
+template <typename Usable>
+void InvocationGroup(Usable& usable, std::optional<AnimationPicker>& animationPicker) {
+  GroupBox group(trNOOP("Invocation"), "##db_invocation_group", {-FLT_MIN, 0});
+  if (group.begin()) {
+    ImGui::FormLayout form("##db_invocation_form");
+    form.addRow(trNOOP("Speed"));
+    if (int speed = usable.speed(); ImGui::SpinInt("##db_invocation_speed", &speed)) {
+      usable.setSpeed(std::clamp(speed, -2000, 2000));
+    }
+    form.addRow(trNOOP("Success"));
+    if (int successRate = usable.successRate(); ImGui::SpinInt("##db_invocation_success_rate", &successRate, 1, 10, "%d%%")) {
+      usable.setSuccessRate(std::clamp(successRate, 0, 100));
+    }
+    form.addRow(trNOOP("Repeat"));
+    if (int repeats = usable.repeats(); ImGui::SpinInt("##db_invocation_repeats", &repeats)) {
+      usable.setRepeats(std::clamp(repeats, 1, 9));
+    }
+    form.addRow(trNOOP("TP Gain"));
+    if (int tpGain = usable.tpGain(); ImGui::SpinInt("##db_invocation_tp_gain", &tpGain)) {
+      usable.setTpGain(std::clamp(tpGain, 0, 100));
+    }
+    form.addRow(trNOOP("Hit Type"));
+    if (auto hitType = usable.hitType(); EnumCombo("##db_invocation_hit_type", hitType)) {
+      usable.setHitType(hitType);
+    }
+    form.addRow(trNOOP("Animation"));
+    const int animationId = usable.animationId();
+    const std::string animation = animationId == -1 ? trNOOP("Normal Attack") : animationId == 0 ? trNOOP("None") : Database::instance()->animationName(animationId);
+    if (ImGui::Button(std::format("{}##db_invocation_animation", animation).c_str(), {-FLT_MIN, 0})) {
+      animationPicker = AnimationPicker(Database::instance()->animations->animations(), animationId);
+      animationPicker->setOpen(true);
+    }
+  }
+  group.end();
+}
+
+/**
+ * A record's icon and its index, for the Icon row of a form. @p texture is composited from the icon sheet when it's
+ * empty, so reset it when the icon or the record changes.
+ */
+inline void IconField(const char* id, std::optional<CheckeredCompositeTexture>& texture, std::optional<IconSheet>& sheet, const int iconIndex, const int size) {
+  if (!sheet) {
+    sheet.emplace("IconSheet");
+  }
+  if (!texture) {
+    texture.emplace();
+    texture->setSize(size, size);
+  }
+  if (!texture->hasCompositeTextures()) {
+    const auto& [uv0, uv1] = sheet->rectForId(iconIndex);
+    const Point offset{static_cast<int>(uv0.x() * sheet->texture().width()), static_cast<int>(uv0.y() * sheet->texture().height())};
+    texture->setTexturesToComposite({{sheet->texture(), {sheet->iconWidth(), sheet->iconHeight()}, offset}});
+  }
+  ImGui::ImageButtonEx(ImGui::GetID(id), texture->get(), ImVec2(texture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
+  ImGui::SameLine();
+  ImGui::Text("%d", iconIndex);
+}
+
+/**
+ * The Parameter Changes group of weapons and armors, in two columns in the order the MV editor shows them.
+ */
+template <typename Equipment>
+void ParameterChangesGroup(Equipment& equipment) {
+  struct Parameter {
+    const char* name;
+    int index;
+    int limit;
+  };
+  // The indices are those of params: Max HP, Max MP, Attack, Defense, M.Attack, M.Defense, Agility, Luck
+  const std::array<Parameter, 8> parameters{{
+      {trNOOP("Attack"), 2, 999},
+      {trNOOP("Defense"), 3, 999},
+      {trNOOP("M.Attack"), 4, 999},
+      {trNOOP("M.Defense"), 5, 999},
+      {trNOOP("Agility"), 6, 999},
+      {trNOOP("Luck"), 7, 999},
+      {trNOOP("Max HP"), 0, 9999},
+      {trNOOP("Max MP"), 1, 9999},
+  }};
+
+  GroupBox group(trNOOP("Parameter Changes"), "##db_parameter_changes_group", {-FLT_MIN, 0});
+  if (group.begin() && ImGui::BeginTable("##db_parameter_changes", 4, ImGuiTableFlags_SizingStretchProp)) {
+    ImGui::TableSetupColumn("##label1", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("##value1", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("##label2", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("##value2", ImGuiTableColumnFlags_WidthStretch);
+    for (const auto& [name, index, limit] : parameters) {
+      ImGui::TableNextColumn();
+      ImGui::AlignTextToFramePadding();
+      ImGui::TextUnformatted(name);
+      ImGui::TableNextColumn();
+      ImGui::SetNextItemWidth(-FLT_MIN);
+      if (int value = equipment.param(index); ImGui::SpinInt(std::format("##db_parameter_{}", index).c_str(), &value)) {
+        equipment.setParam(index, std::clamp(value, -limit, limit));
+      }
+    }
+    ImGui::EndTable();
+  }
+  group.end();
+}
+
+} // namespace DBWidgets

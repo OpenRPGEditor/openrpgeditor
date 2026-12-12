@@ -1,5 +1,5 @@
 #pragma once
-#include "MathGlobals.hpp"
+#include "OREMath/MathGlobals.hpp"
 #include <assert.h>
 
 template <int N, int M, typename T>

@@ -1,8 +1,8 @@
 #include "Editor/Graphics/ParallaxTexture.hpp"
 
 #include "Database/Database.hpp"
-#include "Editor/Application.hpp"
-#include "Editor/ResourceManager.hpp"
+#include "Editor/App/Application.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 // TODO: When the new renderer class is implemented replace direct ImGui call with the appropriate delta call
 

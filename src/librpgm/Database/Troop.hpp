@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "Database/EventCommands/IEventCommand.hpp"
-#include "TrackedVector.hpp"
+#include "Database/TrackedVector.hpp"
 
 #include <nlohmann/json.hpp>
 

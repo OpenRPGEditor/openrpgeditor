@@ -2,8 +2,8 @@
 
 #include "Database/Database.hpp"
 #include "Database/Map.hpp"
-#include "Serializable/FileQueue.hpp"
-#include "Serializable/MapSerializer.hpp"
+#include "Database/Serializable/FileQueue.hpp"
+#include "Database/Serializable/MapSerializer.hpp"
 
 #include <fstream>
 

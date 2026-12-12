@@ -1,6 +1,6 @@
 #pragma once
-#include "Point.hpp"
-#include "Size.hpp"
+#include "OREMath/Point.hpp"
+#include "OREMath/Size.hpp"
 
 class Rect {
 public:

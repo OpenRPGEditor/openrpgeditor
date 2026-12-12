@@ -1,6 +1,6 @@
 #include "Editor/Graphics/IconSheet.hpp"
 
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include "OREMath/Size.hpp"
 
 IconSheet::IconSheet(const std::string_view sheetName)

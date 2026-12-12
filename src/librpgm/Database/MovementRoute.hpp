@@ -2,7 +2,7 @@
 
 #include "Database/TrackedVector.hpp"
 #include "nlohmann/json.hpp"
-#include <Database/EventCommands/IEventCommand.hpp>
+#include "Database/EventCommands/IEventCommand.hpp"
 #include <memory>
 
 struct IEventCommand;

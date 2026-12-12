@@ -1,8 +1,8 @@
 #include "Editor/Graphics/GameWindowBackground.hpp"
 
-#include "Editor/Application.hpp"
+#include "Editor/App/Application.hpp"
 
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 
 void GameWindowBackground::update(const int r, const int g, const int b) {

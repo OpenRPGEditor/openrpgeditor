@@ -1,6 +1,6 @@
 #include "Database/Plugins.hpp"
 
-#include "Database.hpp"
+#include "Database/Database.hpp"
 
 #include <fstream>
 #include <iostream>

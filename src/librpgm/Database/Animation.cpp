@@ -1,4 +1,4 @@
-#include "Animation.hpp"
+#include "Database/Animation.hpp"
 
 int Animation::Color::r() const { return m_r; }
 

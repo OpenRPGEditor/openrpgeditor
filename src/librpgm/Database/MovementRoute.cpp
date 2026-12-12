@@ -1,4 +1,4 @@
-#include "MovementRoute.hpp"
+#include "Database/MovementRoute.hpp"
 #include "Database/CommandParser.hpp"
 
 TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() { return m_list; }

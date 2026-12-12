@@ -1,5 +1,5 @@
 ﻿
-#include "Skill.hpp"
+#include "Database/Skill.hpp"
 
 [[nodiscard]] int Skill::id() const { return m_id; }
 void Skill::setId(const int id) {

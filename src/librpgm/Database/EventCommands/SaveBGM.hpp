@@ -1,5 +1,5 @@
 #pragma once
-#include "IEventCommand.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
 struct SaveBGMCommand final : IEventCommand {

@@ -1,8 +1,8 @@
 ﻿#include "Editor/Graphics/RenderImage.hpp"
 
-#include "Editor/Application.hpp"
+#include "Editor/App/Application.hpp"
 #include "Editor/Graphics/Texture.hpp"
-#include "Editor/Log.hpp"
+#include "Editor/App/Log.hpp"
 
 void RenderImage::createTexture() { m_renderImage[m_workBuffer] = std::make_unique<GpuTexture>(*App::APP->getRenderer(), m_pendingWidth, m_pendingHeight, GpuTexture::Format::RGBA8, true); }
 

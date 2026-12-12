@@ -1,5 +1,5 @@
 #include "Editor/Graphics/FaceSheet.hpp"
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 FaceSheet::FaceSheet(const std::string_view sheetName)
 : m_texture(ResourceManager::instance()->loadFaceImage(sheetName)) {}

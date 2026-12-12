@@ -1,6 +1,6 @@
 #include "Editor/Graphics/CharacterSheet.hpp"
 
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 #include "Database/Database.hpp"
 

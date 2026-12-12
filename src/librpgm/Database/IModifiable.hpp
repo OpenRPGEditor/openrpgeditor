@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "Database/EditStamp.hpp"
-#include "Globals.hpp"
+#include "Database/Globals.hpp"
 #include "Utils/SignalSlot.hpp"
 
 #include <functional>

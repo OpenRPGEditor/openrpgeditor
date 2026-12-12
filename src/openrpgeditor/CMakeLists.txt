@@ -482,6 +482,10 @@ add_library(
         Editor/Scripting/Plugins/PluginManagerDialog.hpp
         Editor/Scripting/Plugins/PluginResolver.cpp
         Editor/Scripting/Plugins/PluginResolver.hpp
+        Editor/Scripting/Plugins/ScriptDebugger.cpp
+        Editor/Scripting/Plugins/ScriptDebugger.hpp
+        Editor/Scripting/Plugins/ScriptDebuggerDialog.cpp
+        Editor/Scripting/Plugins/ScriptDebuggerDialog.hpp
         Editor/App/DirectoryMonitor.cpp
         Editor/App/DirectoryMonitor.hpp
         Editor/Scripting/ScriptEngine.cpp

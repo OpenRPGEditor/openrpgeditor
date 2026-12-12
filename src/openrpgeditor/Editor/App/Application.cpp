@@ -106,6 +106,15 @@ Application::Application() {
 }
 
 Application::~Application() {
+  if (m_pausedContext) {
+    ImGuiContext* editorContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(m_pausedContext);
+    ImGui_ImplSDLGPU3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext(m_pausedContext);
+    ImGui::SetCurrentContext(editorContext);
+    m_pausedContext = nullptr;
+  }
   ImGui_ImplSDLGPU3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImPlot::DestroyContext();
@@ -373,6 +382,48 @@ void Application::initializeImGuiBackends() {
   info.Device = m_renderer->device();
   info.ColorTargetFormat = m_window->swapchainFormat();
   ImGui_ImplSDLGPU3_Init(&info);
+}
+
+void Application::runPausedFrames(const std::function<bool()>& running, const std::function<void()>& draw, const std::function<void()>& quit) {
+  ImGuiContext* editorContext = ImGui::GetCurrentContext();
+  if (!m_pausedContext) {
+    // The editor's fonts, shared rather than built again; no saved settings, and no viewports of its own
+    m_pausedContext = ImGui::CreateContext(ImGui::GetIO().Fonts);
+    ImGui::SetCurrentContext(m_pausedContext);
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    initializeImGuiBackends();
+    m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
+  }
+  ImGui::SetCurrentContext(m_pausedContext);
+
+  while (running()) {
+    SDL_Event event{};
+    while (SDL_PollEvent(&event)) {
+      ImGui_ImplSDL3_ProcessEvent(&event);
+      if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        quit();
+        stop();
+      }
+    }
+    if (SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MINIMIZED) {
+      SDL_Delay(10);
+      continue;
+    }
+    ImGui_ImplSDLGPU3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    draw();
+    ImGui::Render();
+    renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    m_renderer->endFrame();
+  }
+
+  ImGui::SetCurrentContext(editorContext);
+  ImGui::GetIO().ClearEventsQueue();
+  ImGui::GetIO().ClearInputMouse();
+  ImGui::GetIO().ClearInputKeys();
+  ImGui::ClearActiveID();
 }
 
 void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {

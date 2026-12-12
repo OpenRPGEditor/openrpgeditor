@@ -5,6 +5,7 @@
 #include "Editor/Scripting/Plugins/PluginInfo.hpp"
 #include "Editor/Scripting/Plugins/PluginLog.hpp"
 #include "Editor/Scripting/Plugins/PluginResolver.hpp"
+#include "Editor/Scripting/Plugins/ScriptDebugger.hpp"
 
 #include <atomic>
 #include <filesystem>
@@ -105,6 +106,8 @@ public:
 
   [[nodiscard]] PluginLog& log() { return m_log; }
   [[nodiscard]] PluginHost* host() const { return m_host.get(); }
+  // The script debugger, which only pauses in plugin developer mode
+  [[nodiscard]] ScriptDebugger* debugger() const { return m_debugger.get(); }
   [[nodiscard]] const std::filesystem::path& pluginsDirectory() const { return m_directory; }
   [[nodiscard]] const std::filesystem::path& builtInPluginsDirectory() const { return m_builtInDirectory; }
 
@@ -148,10 +151,13 @@ private:
   // Notes a file the manager wrote, so the folder watcher doesn't reload for it
   void wrote(const std::filesystem::path& file);
   void onPluginsChanged(const std::filesystem::path& path);
+  // Gives the debugger the files of the loaded plugins, and of those that didn't compile
+  void updateDebugSources();
   bool registerBindings();
 
   PluginLog m_log;
   std::unique_ptr<PluginHost> m_host;
+  std::unique_ptr<ScriptDebugger> m_debugger;
   DirectoryMonitor m_directoryMonitor;
   std::filesystem::path m_directory;
   std::filesystem::path m_builtInDirectory;

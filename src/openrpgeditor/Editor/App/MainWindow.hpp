@@ -16,6 +16,7 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/Plugins/PluginLogDialog.hpp"
 #include "Editor/Scripting/Plugins/PluginManagerDialog.hpp"
+#include "Editor/Scripting/Plugins/ScriptDebuggerDialog.hpp"
 #include "Editor/Tools/JSONInspector.hpp"
 #include "Editor/Widgets/ImGuiExt/DockLayout.hpp"
 #include "Editor/Widgets/ImGuiExt/StatusBar.hpp"
@@ -213,7 +214,9 @@ private:
   SettingsDialog m_settingsDialog;
   PluginManagerDialog m_pluginManagerDialog{EditorPluginManager::instance()};
   PluginLogDialog m_pluginLogDialog{EditorPluginManager::instance().log()};
+  ScriptDebuggerDialog m_scriptDebuggerDialog;
   void onShowPluginInLog(const std::string& identifier) { m_pluginLogDialog.showPlugin(identifier); }
+  void onShowInDebugger(const ScriptLocation& location) { m_scriptDebuggerDialog.showLocation(location); }
   MapListView m_mapListView;
   MapProperties m_mapProperties;
   MapEditor m_mapEditor;

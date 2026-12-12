@@ -200,7 +200,9 @@ bool PluginHost::execute(asIScriptContext* context) {
     m_callStart = std::chrono::steady_clock::now();
   }
   const int result = context->Execute();
-  --m_callDepth;
+  if (--m_callDepth == 0 && m_hooks) {
+    m_hooks->onCallFinished();
+  }
 
   if (result == asEXECUTION_EXCEPTION) {
     const asIScriptFunction* function = context->GetExceptionFunction();

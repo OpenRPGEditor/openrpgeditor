@@ -1,13 +1,11 @@
 #pragma once
 #include "Editor/Database/DBCommonEventsTab.hpp"
-#include "Editor/Widgets/CharacterPicker.hpp"
+#include "Editor/Database/IDBEditorTab.hpp"
+#include "Editor/Graphics/GameWindowBackground.hpp"
+#include "Editor/Widgets/ImageButtons.hpp"
 #include "Editor/Widgets/ImagePicker.hpp"
 #include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Widgets/VariableSwitchPicker.hpp"
-#include "Editor/Database/IDBEditorTab.hpp"
-#include "Editor/Graphics/CharacterSheet.hpp"
-#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
-#include "Editor/Graphics/GameWindowBackground.hpp"
 
 #include "Database/Actor.hpp"
 #include "Database/System.hpp"
@@ -51,15 +49,10 @@ private:
   void drawTitleScreen();
 
   System* m_system{};
-  std::optional<CharacterSheet> m_boatSheet;
-  std::optional<CharacterSheet> m_airshipSheet;
-  std::optional<CharacterSheet> m_shipSheet;
-  CharacterSheet* m_currentSheet = nullptr;
-  std::optional<CharacterPicker> m_characterPicker;
+  CharacterImageButton m_boatImage;
+  CharacterImageButton m_shipImage;
+  CharacterImageButton m_airshipImage;
   std::optional<GameWindowBackground> m_gameWindowBackground = GameWindowBackground(192, 192);
-  std::optional<CheckeredCompositeTexture> m_boatButtonTexture;
-  std::optional<CheckeredCompositeTexture> m_shipButtonTexture;
-  std::optional<CheckeredCompositeTexture> m_airshipButtonTexture;
   std::optional<ActorPicker> m_actorsPicker;
   std::optional<VariableSwitchPicker> m_skillTypePicker;
   std::optional<ImagePicker> m_titleImagePicker;

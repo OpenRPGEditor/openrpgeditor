@@ -536,7 +536,6 @@ ExitStatus Application::run() {
     }
     DownloadManager::instance().processDownloads();
     ArchiveManager::instance().processJobs();
-    EditorPluginManager::instance().update();
 
     SDL_Event event{};
     SDL_PumpEvents();
@@ -566,6 +565,8 @@ ExitStatus Application::run() {
     ImGui_ImplSDL3_NewFrame();
 
     ImGui::NewFrame();
+    // Plugins load and unload here, inside the frame, as onLoad and onUnload may use ImGui
+    EditorPluginManager::instance().update();
     // ImGui::GetCurrentContext()->CurrentDpiScale = std::max(SDL_GetWindowPixelDensity(m_window->getNativeWindow()), SDL_GetWindowDisplayScale(m_window->getNativeWindow()));
 
     frameTime += ImGui::GetIO().DeltaTime;

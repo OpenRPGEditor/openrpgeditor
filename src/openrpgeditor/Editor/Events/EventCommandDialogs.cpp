@@ -1,9 +1,13 @@
 #include "Editor/Events/EventCommandEditor.hpp"
 
+#include "Database/EventCommands/AbortBattle.hpp"
 #include "Database/EventCommands/BattleProcessing.hpp"
+#include "Database/EventCommands/BreakLoop.hpp"
 #include "Database/EventCommands/ChangeActorImage.hpp"
 #include "Database/EventCommands/ChangeArmors.hpp"
+#include "Database/EventCommands/ChangeBattleBGM.hpp"
 #include "Database/EventCommands/ChangeClass.hpp"
+#include "Database/EventCommands/ChangeDefeatME.hpp"
 #include "Database/EventCommands/ChangeEnemyHP.hpp"
 #include "Database/EventCommands/ChangeEnemyMP.hpp"
 #include "Database/EventCommands/ChangeEnemyState.hpp"
@@ -23,17 +27,35 @@
 #include "Database/EventCommands/ChangeState.hpp"
 #include "Database/EventCommands/ChangeTileset.hpp"
 #include "Database/EventCommands/ChangeTP.hpp"
+#include "Database/EventCommands/ChangeVehicleBGM.hpp"
+#include "Database/EventCommands/ChangeVictoryME.hpp"
 #include "Database/EventCommands/ChangeWeapons.hpp"
 #include "Database/EventCommands/CommonEvent.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
 #include "Database/EventCommands/EnemyAppear.hpp"
 #include "Database/EventCommands/EnemyRecoverAll.hpp"
 #include "Database/EventCommands/EnemyTransform.hpp"
+#include "Database/EventCommands/EraseEvent.hpp"
+#include "Database/EventCommands/ExitEventProcessing.hpp"
+#include "Database/EventCommands/FadeinScreen.hpp"
+#include "Database/EventCommands/FadeoutScreen.hpp"
 #include "Database/EventCommands/ForceAction.hpp"
+#include "Database/EventCommands/GameOver.hpp"
+#include "Database/EventCommands/GatherFollowers.hpp"
 #include "Database/EventCommands/GetLocationInfo.hpp"
+#include "Database/EventCommands/GetOnOffVehicle.hpp"
 #include "Database/EventCommands/InputNumber.hpp"
 #include "Database/EventCommands/NameInput.hpp"
+#include "Database/EventCommands/OpenMenu.hpp"
+#include "Database/EventCommands/OpenSave.hpp"
+#include "Database/EventCommands/PlayBGM.hpp"
+#include "Database/EventCommands/PlayBGS.hpp"
+#include "Database/EventCommands/PlayME.hpp"
+#include "Database/EventCommands/PlaySE.hpp"
 #include "Database/EventCommands/RecoverAll.hpp"
+#include "Database/EventCommands/ResumeBGM.hpp"
+#include "Database/EventCommands/ReturnToTitle.hpp"
+#include "Database/EventCommands/SaveBGM.hpp"
 #include "Database/EventCommands/Script.hpp"
 #include "Database/EventCommands/SelectItem.hpp"
 #include "Database/EventCommands/SetEventLocation.hpp"
@@ -43,16 +65,14 @@
 #include "Database/EventCommands/ShowAnimation.hpp"
 #include "Database/EventCommands/ShowBalloonIcon.hpp"
 #include "Database/EventCommands/ShowBattleAnimation.hpp"
+#include "Database/EventCommands/StopSE.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
-#include "Editor/Events/Commands/Dialog_AbortBattle.hpp"
+#include "Editor/Events/Commands/AudioCommandDialog.hpp"
 #include "Editor/Events/Commands/Dialog_BattleProcessing.hpp"
-#include "Editor/Events/Commands/Dialog_BreakLoop.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeActorImages.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeArmors.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeBattleBack.hpp"
-#include "Editor/Events/Commands/Dialog_ChangeBattleBGM.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeClass.hpp"
-#include "Editor/Events/Commands/Dialog_ChangeDefeatME.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeEncounter.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeEnemyHP.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeEnemyMP.hpp"
@@ -82,9 +102,7 @@
 #include "Editor/Events/Commands/Dialog_ChangeTileset.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeTP.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeTransparency.hpp"
-#include "Editor/Events/Commands/Dialog_ChangeVehicleBGM.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeVehicleImage.hpp"
-#include "Editor/Events/Commands/Dialog_ChangeVictoryME.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeWeapons.hpp"
 #include "Editor/Events/Commands/Dialog_ChangeWindowColor.hpp"
 #include "Editor/Events/Commands/Dialog_Comment.hpp"
@@ -97,35 +115,19 @@
 #include "Editor/Events/Commands/Dialog_EnemyAppear.hpp"
 #include "Editor/Events/Commands/Dialog_EnemyRecoverAll.hpp"
 #include "Editor/Events/Commands/Dialog_EnemyTransform.hpp"
-#include "Editor/Events/Commands/Dialog_EraseEvent.hpp"
 #include "Editor/Events/Commands/Dialog_ErasePicture.hpp"
-#include "Editor/Events/Commands/Dialog_ExitEventProcessing.hpp"
-#include "Editor/Events/Commands/Dialog_FadeinScreen.hpp"
 #include "Editor/Events/Commands/Dialog_FadeoutBGM.hpp"
 #include "Editor/Events/Commands/Dialog_FadeoutBGS.hpp"
-#include "Editor/Events/Commands/Dialog_FadeoutScreen.hpp"
 #include "Editor/Events/Commands/Dialog_FlashScreen.hpp"
-#include "Editor/Events/Commands/Dialog_GameOver.hpp"
-#include "Editor/Events/Commands/Dialog_GatherFollowers.hpp"
-#include "Editor/Events/Commands/Dialog_GetOnOffVehicle.hpp"
 #include "Editor/Events/Commands/Dialog_InputNumber.hpp"
 #include "Editor/Events/Commands/Dialog_JumpToLabel.hpp"
 #include "Editor/Events/Commands/Dialog_Label.hpp"
 #include "Editor/Events/Commands/Dialog_Loop.hpp"
 #include "Editor/Events/Commands/Dialog_MovePicture.hpp"
 #include "Editor/Events/Commands/Dialog_NameInputProcessing.hpp"
-#include "Editor/Events/Commands/Dialog_OpenMenuScreen.hpp"
-#include "Editor/Events/Commands/Dialog_OpenSaveScreen.hpp"
-#include "Editor/Events/Commands/Dialog_PlayBGM.hpp"
-#include "Editor/Events/Commands/Dialog_PlayBGS.hpp"
-#include "Editor/Events/Commands/Dialog_PlayME.hpp"
 #include "Editor/Events/Commands/Dialog_PlayMovie.hpp"
-#include "Editor/Events/Commands/Dialog_PlaySE.hpp"
 #include "Editor/Events/Commands/Dialog_RecoverAll.hpp"
-#include "Editor/Events/Commands/Dialog_ReplayBGM.hpp"
-#include "Editor/Events/Commands/Dialog_ReturnToTitle.hpp"
 #include "Editor/Events/Commands/Dialog_RotatePicture.hpp"
-#include "Editor/Events/Commands/Dialog_SaveBGM.hpp"
 #include "Editor/Events/Commands/Dialog_Script.hpp"
 #include "Editor/Events/Commands/Dialog_ScrollMap.hpp"
 #include "Editor/Events/Commands/Dialog_SelectItem.hpp"
@@ -142,12 +144,22 @@
 #include "Editor/Events/Commands/Dialog_ShowPicture.hpp"
 #include "Editor/Events/Commands/Dialog_ShowScrollingText.hpp"
 #include "Editor/Events/Commands/Dialog_ShowText.hpp"
-#include "Editor/Events/Commands/Dialog_StopSE.hpp"
 #include "Editor/Events/Commands/Dialog_TintPicture.hpp"
 #include "Editor/Events/Commands/Dialog_TintScreen.hpp"
 #include "Editor/Events/Commands/Dialog_TransferPlayer.hpp"
 #include "Editor/Events/Commands/Dialog_Wait.hpp"
 #include "Editor/Events/Commands/IEventDialogController.hpp"
+#include "Editor/Events/Commands/NoDialogCommand.hpp"
+
+// The sound commands' dialogs are the AudioEditor, on the sound each command keeps
+using Dialog_ChangeBattleBGM = AudioCommandDialog<ChangeBattleBGMCommand, AudioEditor::AudioType::BGM, &ChangeBattleBGMCommand::bgm>;
+using Dialog_ChangeDefeatME = AudioCommandDialog<ChangeDefeatMECommand, AudioEditor::AudioType::ME, &ChangeDefeatMECommand::me>;
+using Dialog_ChangeVehicleBGM = AudioCommandDialog<ChangeVehicleBGMCommand, AudioEditor::AudioType::BGM, &ChangeVehicleBGMCommand::bgm>;
+using Dialog_ChangeVictoryME = AudioCommandDialog<ChangeVictoryMECommand, AudioEditor::AudioType::ME, &ChangeVictoryMECommand::me>;
+using Dialog_PlayBGM = AudioCommandDialog<PlayBGMCommand, AudioEditor::AudioType::BGM, &PlayBGMCommand::bgm>;
+using Dialog_PlayBGS = AudioCommandDialog<PlayBGSCommand, AudioEditor::AudioType::BGS, &PlayBGSCommand::bgs>;
+using Dialog_PlayME = AudioCommandDialog<PlayMECommand, AudioEditor::AudioType::ME, &PlayMECommand::me>;
+using Dialog_PlaySE = AudioCommandDialog<PlaySECommand, AudioEditor::AudioType::SE, &PlaySECommand::audio>;
 
 std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(EventCode code, std::shared_ptr<IEventCommand> cmd) {
   switch (code) {
@@ -190,9 +202,9 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
   case EventCode::Repeat_Above:
     break;
   case EventCode::Break_Loop:
-    return std::make_shared<Dialog_BreakLoop>(DecodeEnumName(code), std::dynamic_pointer_cast<BreakLoopCommand>(cmd));
+    return std::make_shared<NoDialogCommand<BreakLoopCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<BreakLoopCommand>(cmd));
   case EventCode::Exit_Event_Processing:
-    return std::make_shared<Dialog_ExitEventProcessing>(DecodeEnumName(code), std::dynamic_pointer_cast<ExitEventProcessingCommand>(cmd));
+    return std::make_shared<NoDialogCommand<ExitEventProcessingCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<ExitEventProcessingCommand>(cmd));
   case EventCode::Common_Event:
     return std::make_shared<Dialog_CommonEvent>(DecodeEnumName(code), std::dynamic_pointer_cast<CommonEventCommand>(cmd));
   case EventCode::Label:
@@ -248,7 +260,7 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
   case EventCode::Movement_Route_Step:
     break;
   case EventCode::Get_on_fwsl_off_Vehicle:
-    return std::make_shared<Dialog_GetOnOffVehicle>(DecodeEnumName(code), std::dynamic_pointer_cast<GetOnOffVehicleCommand>(cmd));
+    return std::make_shared<NoDialogCommand<GetOnOffVehicleCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<GetOnOffVehicleCommand>(cmd));
   case EventCode::Change_Transparency:
     return std::make_shared<Dialog_ChangeTransparency>(DecodeEnumName(code), std::dynamic_pointer_cast<ChangeTransparencyCommand>(cmd));
   case EventCode::Show_Animation:
@@ -256,15 +268,15 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
   case EventCode::Show_Balloon_Icon:
     return std::make_shared<Dialog_ShowBalloonIcon>(DecodeEnumName(code), std::dynamic_pointer_cast<ShowBalloonIconCommand>(cmd));
   case EventCode::Erase_Event:
-    return std::make_shared<Dialog_EraseEvent>(DecodeEnumName(code), std::dynamic_pointer_cast<EraseEventCommand>(cmd));
+    return std::make_shared<NoDialogCommand<EraseEventCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<EraseEventCommand>(cmd));
   case EventCode::Change_Player_Followers:
     return std::make_shared<Dialog_ChangePlayerFollowers>(DecodeEnumName(code), std::dynamic_pointer_cast<ChangePlayerFollowersCommand>(cmd));
   case EventCode::Gather_Followers:
-    return std::make_shared<Dialog_GatherFollowers>(DecodeEnumName(code), std::dynamic_pointer_cast<GatherFollowersCommand>(cmd));
+    return std::make_shared<NoDialogCommand<GatherFollowersCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<GatherFollowersCommand>(cmd));
   case EventCode::Fadeout_Screen:
-    return std::make_shared<Dialog_FadeoutScreen>(DecodeEnumName(code), std::dynamic_pointer_cast<FadeoutScreenCommand>(cmd));
+    return std::make_shared<NoDialogCommand<FadeoutScreenCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<FadeoutScreenCommand>(cmd));
   case EventCode::Fadein_Screen:
-    return std::make_shared<Dialog_FadeinScreen>(DecodeEnumName(code), std::dynamic_pointer_cast<FadeinScreenCommand>(cmd));
+    return std::make_shared<NoDialogCommand<FadeinScreenCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<FadeinScreenCommand>(cmd));
   case EventCode::Tint_Screen:
     return std::make_shared<Dialog_TintScreen>(DecodeEnumName(code), std::dynamic_pointer_cast<TintScreenCommand>(cmd));
   case EventCode::Flash_Screen:
@@ -290,9 +302,9 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
   case EventCode::Fadeout_BGM:
     return std::make_shared<Dialog_FadeoutBGM>(DecodeEnumName(code), std::dynamic_pointer_cast<FadeoutBGM>(cmd));
   case EventCode::Save_BGM:
-    return std::make_shared<Dialog_SaveBGM>(DecodeEnumName(code), std::dynamic_pointer_cast<SaveBGMCommand>(cmd));
+    return std::make_shared<NoDialogCommand<SaveBGMCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<SaveBGMCommand>(cmd));
   case EventCode::Resume_BGM:
-    return std::make_shared<Dialog_ReplayBGM>(DecodeEnumName(code), std::dynamic_pointer_cast<ResumeBGMCommand>(cmd));
+    return std::make_shared<NoDialogCommand<ResumeBGMCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<ResumeBGMCommand>(cmd));
   case EventCode::Play_BGS:
     return std::make_shared<Dialog_PlayBGS>(DecodeEnumName(code), std::dynamic_pointer_cast<PlayBGSCommand>(cmd));
   case EventCode::Fadeout_BGS:
@@ -302,7 +314,7 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
   case EventCode::Play_SE:
     return std::make_shared<Dialog_PlaySE>(DecodeEnumName(code), std::dynamic_pointer_cast<PlaySECommand>(cmd));
   case EventCode::Stop_SE:
-    return std::make_shared<Dialog_StopSE>(DecodeEnumName(code), std::dynamic_pointer_cast<StopSECommand>(cmd));
+    return std::make_shared<NoDialogCommand<StopSECommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<StopSECommand>(cmd));
   case EventCode::Play_Movie:
     return std::make_shared<Dialog_PlayMovie>(DecodeEnumName(code), std::dynamic_pointer_cast<PlayMovieCommand>(cmd));
   case EventCode::Change_Map_Display_Name:
@@ -384,15 +396,15 @@ std::shared_ptr<IEventDialogController> EventCommandEditor::CreateCommandDialog(
     // std::dynamic_pointer_cast<ForceActionCommand>(cmd));
     break;
   case EventCode::Abort_Battle:
-    return std::make_shared<Dialog_AbortBattle>(DecodeEnumName(code), std::dynamic_pointer_cast<AbortBattleCommand>(cmd));
+    return std::make_shared<NoDialogCommand<AbortBattleCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<AbortBattleCommand>(cmd));
   case EventCode::Open_Menu_Screen:
-    return std::make_shared<Dialog_OpenMenuScreen>(DecodeEnumName(code), std::dynamic_pointer_cast<OpenMenuCommand>(cmd));
+    return std::make_shared<NoDialogCommand<OpenMenuCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<OpenMenuCommand>(cmd));
   case EventCode::Open_Save_Screen:
-    return std::make_shared<Dialog_OpenSaveScreen>(DecodeEnumName(code), std::dynamic_pointer_cast<OpenSaveCommand>(cmd));
+    return std::make_shared<NoDialogCommand<OpenSaveCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<OpenSaveCommand>(cmd));
   case EventCode::Game_Over:
-    return std::make_shared<Dialog_GameOver>(DecodeEnumName(code), std::dynamic_pointer_cast<GameOverCommand>(cmd));
+    return std::make_shared<NoDialogCommand<GameOverCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<GameOverCommand>(cmd));
   case EventCode::Return_To_Title_Screen:
-    return std::make_shared<Dialog_ReturnToTitle>(DecodeEnumName(code), std::dynamic_pointer_cast<ReturnToTitleCommand>(cmd));
+    return std::make_shared<NoDialogCommand<ReturnToTitleCommand>>(DecodeEnumName(code), std::dynamic_pointer_cast<ReturnToTitleCommand>(cmd));
   case EventCode::Script:
     return std::make_shared<Dialog_Script>(DecodeEnumName(code), std::dynamic_pointer_cast<ScriptCommand>(cmd));
   case EventCode::Next_Script:

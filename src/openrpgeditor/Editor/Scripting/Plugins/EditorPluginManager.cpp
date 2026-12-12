@@ -73,6 +73,13 @@ bool EditorPluginManager::initialize() {
     return true;
   }
   m_host = std::make_unique<PluginHost>(ScriptEngine::instance().engine(), m_log);
+  m_debugger = std::make_unique<ScriptDebugger>(*m_host, m_log);
+  m_host->setDebugHooks(m_debugger.get());
+  // A paused script is shown in frames of its own, as it's paused in the middle of the editor's frame
+  m_debugger->setPauseHandler([debugger = m_debugger.get()] {
+    App::APP->runPausedFrames([debugger] { return debugger->isPaused(); }, [debugger] { debugger->drawPaused(); }, [debugger] { debugger->resume(ScriptDebugger::Action::Stop); });
+  });
+  m_debugger->setEnabled(developerMode());
   if (!registerBindings()) {
     return false;
   }
@@ -103,6 +110,8 @@ void EditorPluginManager::shutdownAllPlugins() {
     return;
   }
   unloadAll();
+  m_host->setDebugHooks(nullptr);
+  m_debugger.reset();
   m_host.reset();
 #endif
 }
@@ -113,6 +122,9 @@ void EditorPluginManager::update() {
     return;
   }
   // Changes in the Settings dialog take effect straight away
+  if (const bool developer = developerMode(); developer != m_debugger->enabled()) {
+    m_debugger->setEnabled(developer);
+  }
   m_host->setTimeLimit(std::chrono::seconds(std::clamp(SettingsManager::instance().getValue<int>(TimeLimitSetting, 5), 0, 600)));
   if (m_reloadRequested.exchange(false)) {
     reload();
@@ -644,6 +656,7 @@ void EditorPluginManager::reload() {
     loaded += plugin.status == PluginStatus::Loaded;
   }
   m_log.add(PluginLog::Level::Info, PluginLog::Source::Resolve, "", std::format("Loaded {} of {} plugins", loaded, m_plugins.size()));
+  updateDebugSources();
 }
 
 void EditorPluginManager::unloadAll() {
@@ -668,6 +681,29 @@ void EditorPluginManager::unloadAll() {
   }
   m_loadOrder.clear();
   m_host->engine()->GarbageCollect();
+  updateDebugSources();
+}
+
+void EditorPluginManager::updateDebugSources() {
+  std::vector<DebugSource> sources;
+  for (const std::string& identifier : m_loadOrder) {
+    if (const Plugin* plugin = find(identifier); plugin && plugin->status == PluginStatus::Loaded) {
+      for (const std::string& section : plugin->sections) {
+        sources.push_back({identifier, section});
+      }
+    }
+  }
+  // Plugins that didn't compile too, as their errors are in their files
+  for (const Plugin& plugin : m_plugins) {
+    if (plugin.status == PluginStatus::CompileError) {
+      for (const std::string& section : plugin.sections) {
+        sources.push_back({plugin.info.identifier, section});
+      }
+    }
+  }
+  if (m_debugger) {
+    m_debugger->setSources(std::move(sources));
+  }
 }
 
 void EditorPluginManager::callDraws() {

@@ -21,6 +21,8 @@ public:
   virtual void onLine(asIScriptContext* context) = 0;
   // When a script throws, before the call stack unwinds
   virtual void onException(asIScriptContext* context) = 0;
+  // When the editor's call into a plugin has finished, with what the plugin called back into scripts
+  virtual void onCallFinished() = 0;
 };
 
 /**

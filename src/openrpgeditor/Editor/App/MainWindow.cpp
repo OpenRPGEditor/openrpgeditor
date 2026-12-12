@@ -88,6 +88,8 @@ MainWindow::MainWindow()
 #if !ORE_DISABLE_SCRIPTING
   m_settingsDialog.addTab(new PluginSettingsTab());
   m_pluginManagerDialog.showInLog.connect<&MainWindow::onShowPluginInLog>(this);
+  m_pluginManagerDialog.openInDebugger.connect<&MainWindow::onShowInDebugger>(this);
+  m_pluginLogDialog.locationClicked.connect<&MainWindow::onShowInDebugger>(this);
 #endif
 
   m_dockLayout.addDockWidget(ImGui::DockArea::Center, "###mapeditor");
@@ -606,7 +608,10 @@ void MainWindow::draw() {
     NWJSVersionManager::instance().draw();
 #if !ORE_DISABLE_SCRIPTING
     m_pluginManagerDialog.draw();
+    // Locations in the log open the debugger, which is only there in plugin developer mode
+    m_pluginLogDialog.setLocationsClickable(EditorPluginManager::developerMode());
     m_pluginLogDialog.draw();
+    m_scriptDebuggerDialog.draw();
 #endif
 
     // The status bar shows the progress while there are tasks
@@ -1086,6 +1091,9 @@ void MainWindow::drawMenu() {
       }
       if (ImGui::MenuItem(trNOOP("Plugin Log..."))) {
         m_pluginLogDialog.setOpen(true);
+      }
+      if (EditorPluginManager::developerMode() && ImGui::MenuItem(trNOOP("Debugger..."))) {
+        m_scriptDebuggerDialog.setOpen(true);
       }
 #endif
 

@@ -1,43 +1,34 @@
 #pragma once
 
-#include "Database/Troops.hpp"
-#include "Editor/Events/Troops/TroopsEVEditor.hpp"
+#include "Database/Troop.hpp"
 #include "Editor/Events/Troops/TroopsEVPage.hpp"
 
+#include <memory>
+#include <optional>
 #include <vector>
 
-struct MainWindow;
+/**
+ * A troop's battle event: its pages as tabs, with buttons to copy, paste, delete and clear them.
+ */
+class TroopsEVEditor {
+public:
+  void setTroop(Troop* troop);
+  void draw();
 
-struct TroopsEVEditor {
-  explicit TroopsEVEditor(Troop* troop)
-  : m_troop(troop) {
-    if (m_troop) {
-      for (auto& page : troop->pages()) {
-        m_pages.emplace_back(this, &page, m_troop->id());
-      }
-      m_id = troop->id();
-    }
-  }
-  void fixupPages();
-
-  bool draw();
-
-  Troop* event() { return m_troop; }
-  const Troop* event() const { return m_troop; }
-
-  void setTroop(Troop* troop) {
-    m_troop = troop;
-    fixupPages();
-  }
-
-  int id() const { return m_id; }
+  // A copy of a page, with copies of its commands rather than the commands themselves
+  [[nodiscard]] static Troop::Page copyPage(const Troop::Page& page);
+  // A new page, as the editor makes them: no conditions, and no commands but the list's end
+  [[nodiscard]] static Troop::Page newPage();
 
 private:
-  Troop* m_troop = nullptr;
-  int m_id = 0;
-  std::vector<TroopsEVPage> m_pages;
-  int m_selectedPage = 0;
-  bool m_isOpen = true;
-  bool m_erased{false};
-  int m_erasedIdx{-1};
+  void drawPageButtons();
+
+  Troop* m_troop{nullptr};
+  // One per page of the troop's
+  std::vector<std::unique_ptr<TroopsEVPage>> m_pages;
+  int m_selectedPage{0};
+  // A page to select in the tabs on the next frame, as when it's been added
+  std::optional<int> m_selectPage;
+  // Copied pages can be pasted into any troop
+  static std::optional<Troop::Page> s_copiedPage;
 };

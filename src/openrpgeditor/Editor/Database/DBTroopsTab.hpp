@@ -4,11 +4,11 @@
 #include "Database/Enemy.hpp"
 #include "Database/Troops.hpp"
 #include "Editor/Database/DBCommonEventsTab.hpp"
-#include "Editor/Database/RecordListBox.hpp"
 #include "Editor/Database/IDBEditorTab.hpp"
-#include "Editor/Graphics/CharacterSheet.hpp"
-#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
+#include "Editor/Database/RecordListBox.hpp"
+#include "Editor/Database/TroopPreview.hpp"
 #include "Editor/Events/Troops/TroopsEVEditor.hpp"
+#include "Editor/Widgets/ImagePicker.hpp"
 
 #include "orei18n.hpp"
 
@@ -30,26 +30,25 @@ struct DBTroopsTab final : IDBCoreEditorTab<DBTroopsTab> {
     }
     m_troops = &Database::instance()->troops.value();
     m_enemies = &Database::instance()->enemies.value();
-    /* FIXME: Currently causes a crash */
-    // m_troopsEditor.setTroop(m_troops->troop(1));
-    // m_selectedTroop = m_troops->troop(1);
   }
 
   bool isInitialized() const override { return m_troops && m_enemies; }
 
 private:
+  void selectTroop(Troop* troop);
   void drawGeneralSettings();
+  void drawMembers();
+  void drawBattlebackPicker();
+  // Lines the troop's enemies up across the screen
+  void alignMembers();
+  void addMember(int enemyId);
 
   Troops* m_troops = nullptr;
   Troop* m_selectedTroop{};
   RecordListBox m_troopList{trNOOP("Troops"), "##orpg_troops_list"};
   Enemies* m_enemies = nullptr;
   Enemy* m_selectedEnemy{};
-  int m_selectedPage = 0;
-  std::vector<TroopsEVPage> m_pages;
-
-  std::optional<CheckeredCompositeTexture> m_characterButtonTexture;
-  std::optional<CharacterSheet> m_characterSheet;
-
-  TroopsEVEditor m_troopsEditor{nullptr};
+  TroopPreview m_preview;
+  std::optional<ImagePicker> m_battlebackPicker;
+  TroopsEVEditor m_troopsEditor;
 };

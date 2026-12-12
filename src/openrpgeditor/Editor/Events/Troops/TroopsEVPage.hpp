@@ -1,31 +1,25 @@
 #pragma once
-#include "Editor/Widgets/CharacterPicker.hpp"
+#include "Database/Troop.hpp"
 #include "Editor/Events/EventCommandEditor.hpp"
 #include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Widgets/VariableSwitchPicker.hpp"
-#include "Editor/Graphics/CharacterSheet.hpp"
 
-struct TroopsEVEditor;
-struct TroopsEVPage {
-  TroopsEVPage(TroopsEVEditor* parent, Troop::Page* page, int m_troopId);
+#include <optional>
 
-  /* Returns true when closed, closing is the equivelant of deleting */
-  std::tuple<bool, bool> draw(bool canDelete, int index);
-
-  void clearPage();
-
-  void setPage(Troop::Page* page, int pageIndex) {
-    m_page = page;
-    m_commandEditor.setCommands(&m_page->list());
-  }
-  void setParent(TroopsEVEditor* parent) { m_parent = parent; }
+/**
+ * One of a troop's battle event pages: when it runs (its conditions and span) above its commands. The page is found by
+ * its index each frame, as the troop's pages move when pages are added, deleted, pasted or undone.
+ */
+class TroopsEVPage {
+public:
+  void draw(Troop& troop, int index);
 
 private:
-  TroopsEVEditor* m_parent;
-  Troop::Page* m_page;
-  char m_pageNameBuf[4096];
+  void drawPickers(Troop::Page& page);
+  void drawConditions(const Troop& troop, Troop::Page& page);
+
   EventCommandEditor m_commandEditor;
+  const void* m_boundCommands{nullptr};
   std::optional<ActorPicker> m_actorPicker;
-  std::optional<VariableSwitchPicker> picker;
-  int m_page_id;
+  std::optional<VariableSwitchPicker> m_switchPicker;
 };

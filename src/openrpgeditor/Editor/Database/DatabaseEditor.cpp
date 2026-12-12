@@ -2,6 +2,7 @@
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/App/MainWindow.hpp"
 
+#include "Editor/App/Managers/SettingsManager.hpp"
 #include "Editor/Database/DBActorsTab.hpp"
 #include "Editor/Database/DBAnimationsTab.hpp"
 #include "Editor/Database/DBArmorsTab.hpp"
@@ -22,8 +23,8 @@
 #include "Editor/Database/DBTroopsTab.hpp"
 #include "Editor/Database/DBTypesTab.hpp"
 #include "Editor/Database/DBWeaponsTab.hpp"
+#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/Managers/SettingsManager.hpp"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -62,10 +63,23 @@ DatabaseEditor::~DatabaseEditor() {
   }
 }
 
+std::vector<IDBEditorTab*> DatabaseEditor::tabs() const {
+  std::vector<IDBEditorTab*> tabs;
+  for (const auto& tab : m_editorTabs) {
+    tabs.push_back(tab.get());
+  }
+#if !ORE_DISABLE_SCRIPTING
+  for (IDBEditorTab* tab : EditorPluginManager::instance().databaseTabs()) {
+    tabs.push_back(tab);
+  }
+#endif
+  return tabs;
+}
+
 float DatabaseEditor::widestTabName() const {
   float width = 0;
 
-  for (const auto& tab : m_editorTabs) {
+  for (const IDBEditorTab* tab : tabs()) {
     const auto w = ImGui::CalcTextSize(tab->tabName().c_str()).x;
     width = std::max(w, width);
   }
@@ -89,6 +103,10 @@ void DatabaseEditor::draw() {
     m_restoreIndex = MainWindow::instance()->databaseUndoStack().index();
   }
 
+  // A plugin's tab goes when the plugin does
+  if (const auto all = tabs(); m_currentTab && std::ranges::find(all, m_currentTab) == all.end()) {
+    m_currentTab = nullptr;
+  }
   if (m_currentTab == nullptr && !m_editorTabs.empty()) {
     m_currentTab = m_editorTabs.front().get();
   }
@@ -111,7 +129,7 @@ void DatabaseEditor::draw() {
           ImGui::VBoxLayout tabLayout("##database_editor_tab_layout", ImGui::GetContentRegionAvail(), 0);
           tabLayout.addStretch(0.25f);
           // TODO: Add ability to re-sort tabs
-          for (const auto& tab : m_editorTabs) {
+          for (IDBEditorTab* tab : tabs()) {
             // If the tab is not ready we can simply ignore it for now
             if (!tab->isReady()) {
               continue;
@@ -127,8 +145,8 @@ void DatabaseEditor::draw() {
               ORE_DISABLE_EXPERIMENTAL_BEGIN();
             }
 
-            if (ImGui::SelectableWithBorder(std::format("{}##{}", tab->tabName(), tab->tabId()).c_str(), m_currentTab == tab.get())) {
-              m_currentTab = tab.get();
+            if (ImGui::SelectableWithBorder(std::format("{}##{}", tab->tabName(), tab->tabId()).c_str(), m_currentTab == tab)) {
+              m_currentTab = tab;
             }
 
             if (tab->isExperimental()) {
@@ -176,6 +194,13 @@ void DatabaseEditor::drawButtons() {
     }
   }
   m_restoreIndex = stack.index();
+  for (IDBEditorTab* tab : tabs()) {
+    if (button == 1) {
+      tab->onCancelled();
+    } else {
+      tab->onApplied();
+    }
+  }
   if (button != 2) {
     m_isOpen = false;
   }

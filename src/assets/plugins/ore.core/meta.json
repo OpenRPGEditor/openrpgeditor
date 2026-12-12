@@ -3,7 +3,7 @@
     "author": "OpenRPGEditor",
     "license": "MIT",
     "identifier": "ore.core",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "type": "library",
     "description": "The core of the plugin API: EditorPlugin, the class every plugin extends, and helpers every plugin can use. Every plugin links against it.",
     "compiled": false,

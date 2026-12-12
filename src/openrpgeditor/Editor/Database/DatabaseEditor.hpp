@@ -40,6 +40,8 @@ public:
   static DatabaseEditor* instance() { return m_instance; }
 
   float widestTabName() const;
+  // The editor's own tabs, then those plugins added
+  [[nodiscard]] std::vector<IDBEditorTab*> tabs() const;
 
 private:
   static DatabaseEditor* m_instance;

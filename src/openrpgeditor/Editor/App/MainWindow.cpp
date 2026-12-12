@@ -223,6 +223,10 @@ void MainWindow::save() {
 void MainWindow::close() {
   if (m_database) {
     m_layoutResetRequested = true;
+#if !ORE_DISABLE_SCRIPTING
+    // While plugins can still see the project
+    EditorPluginManager::instance().projectClosed();
+#endif
   }
   FileQueue::instance().reset();
 
@@ -1350,6 +1354,9 @@ void MainWindow::onDatabaseReady() {
   const auto gameTitle =
       Database::instance()->system->gameTitle().empty() ? std::filesystem::path(m_database->projectFilePath).filename().replace_extension().generic_string() : m_database->system->gameTitle();
   App::APP->getWindow()->setTitle(std::format("{} - [{}]", kApplicationTitle, gameTitle));
+#if !ORE_DISABLE_SCRIPTING
+  EditorPluginManager::instance().projectOpened();
+#endif
 }
 
 void MainWindow::onDatabaseModified() {

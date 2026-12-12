@@ -485,7 +485,7 @@ ExitStatus Application::run() {
     }
     DownloadManager::instance().processDownloads();
     ArchiveManager::instance().processJobs();
-    EditorPluginManager::instance().initializeAllPlugins();
+    EditorPluginManager::instance().update();
 
     SDL_Event event{};
     SDL_PumpEvents();

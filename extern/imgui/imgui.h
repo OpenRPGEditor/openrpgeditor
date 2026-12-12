@@ -401,6 +401,9 @@ namespace ImGui
     IMGUI_API ImGuiIO&      GetIO();                                    // access the ImGuiIO structure (mouse/keyboard/gamepad inputs, time, various configuration options/flags)
     IMGUI_API ImGuiPlatformIO& GetPlatformIO();                         // access the ImGuiPlatformIO structure (mostly hooks/functions to connect to platform/renderer and OS Clipboard, IME etc.)
     IMGUI_API ImGuiStyle&   GetStyle();                                 // access the Style structure (colors, sizes). Always use PushStyleColor(), PushStyleVar() to modify style mid-frame!
+    IMGUI_API void          SetUnscaledStyle(const ImGuiStyle& style);   // (OpenRPGEditor) set the style with its sizes at a scale of 1, as a theme gives them. With io.ConfigDpiScaleStyle each window gets them scaled by GetStyleScale(). The font fields (FontSizeBase, FontScaleMain, FontScaleDpi) are kept as they are.
+    IMGUI_API const ImGuiStyle& GetUnscaledStyle();                     // (OpenRPGEditor) the style as given to SetUnscaledStyle(), sizes at a scale of 1, for editing or saving a theme.
+    IMGUI_API float         GetStyleScale();                            // (OpenRPGEditor) the scale for the current window: style.FontScaleMain * style.FontScaleDpi, its main scale times its monitor's DPI scale. Multiply sizes given at a scale of 1 by it.
     IMGUI_API void          NewFrame();                                 // start a new Dear ImGui frame, you can submit any command from this point until Render()/EndFrame().
     IMGUI_API void          EndFrame();                                 // ends the Dear ImGui frame. automatically called by Render(). If you don't need to render data (skipping rendering) you may call EndFrame() without Render()... but you'll have wasted CPU already! If you don't need to render, better to not create any windows and not call NewFrame() at all!
     IMGUI_API void          Render();                                   // ends the Dear ImGui frame, finalize the draw data. You can then get call GetDrawData().
@@ -2483,7 +2486,8 @@ struct ImGuiIO
 
     // DPI/Scaling options
     // This may keep evolving during 1.92.x releases. Expect some turbulence.
-    bool        ConfigDpiScaleFonts;            // = false          // [EXPERIMENTAL] Automatically overwrite style.FontScaleDpi when Monitor DPI changes. This will scale fonts but _NOT_ scale sizes/padding for now.
+    bool        ConfigDpiScaleFonts;            // = false          // Set style.FontScaleDpi to the DPI scale of each window's viewport as the window begins, so fonts follow the monitor each window is on. (OpenRPGEditor)
+    bool        ConfigDpiScaleStyle;            // = false          // Scale the style's sizes (padding, spacing, rounding, scrollbars...) for each window by style.FontScaleMain * style.FontScaleDpi, from the unscaled style given to SetUnscaledStyle(). With ConfigDpiScaleFonts, sizes follow the monitor like fonts do. (OpenRPGEditor)
     bool        ConfigDpiScaleViewports;        // = false          // [EXPERIMENTAL] Scale Dear ImGui and Platform Windows when Monitor DPI changes.
 
     // Miscellaneous options

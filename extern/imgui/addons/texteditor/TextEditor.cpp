@@ -625,36 +625,38 @@ void TextEditor::renderPanScrollIndicator() {
 		auto drawList = ImGui::GetWindowDrawList();
 		auto center =ImGui::GetWindowPos() + ImGui::GetWindowSize() / 2.0f;
 		static constexpr int alpha = 160;
-		drawList->AddCircleFilled(center, 20.0f, IM_COL32(255, 255, 255, alpha));
-		drawList->AddCircle(center, 5.0f, IM_COL32(0, 0, 0, alpha), 0, 2.0f);
+		// (OpenRPGEditor) Sized for the window's scale
+		const float scale = ImGui::GetStyleScale();
+		drawList->AddCircleFilled(center, 20.0f * scale, IM_COL32(255, 255, 255, alpha));
+		drawList->AddCircle(center, 5.0f * scale, IM_COL32(0, 0, 0, alpha), 0, 2.0f * scale);
 
 		drawList->AddTriangle(
-			ImVec2(center.x - 15.0f, center.y),
-			ImVec2(center.x - 8.0f, center.y - 4.0f),
-			ImVec2(center.x - 8.0f, center.y + 4.0f),
+			ImVec2(center.x - 15.0f * scale, center.y),
+			ImVec2(center.x - 8.0f * scale, center.y - 4.0f * scale),
+			ImVec2(center.x - 8.0f * scale, center.y + 4.0f * scale),
 			IM_COL32(0, 0, 0, alpha),
-			2.0f);
+			2.0f * scale);
 
 		drawList->AddTriangle(
-			ImVec2(center.x + 15.0f, center.y),
-			ImVec2(center.x + 8.0f, center.y - 4.0f),
-			ImVec2(center.x + 8.0f, center.y + 4.0f),
+			ImVec2(center.x + 15.0f * scale, center.y),
+			ImVec2(center.x + 8.0f * scale, center.y - 4.0f * scale),
+			ImVec2(center.x + 8.0f * scale, center.y + 4.0f * scale),
 			IM_COL32(0, 0, 0, alpha),
-			2.0f);
+			2.0f * scale);
 
 		drawList->AddTriangle(
-			ImVec2(center.x, center.y - 15.0f),
-			ImVec2(center.x - 4.0f, center.y - 8.0f),
-			ImVec2(center.x + 4.0f, center.y - 8.0f),
+			ImVec2(center.x, center.y - 15.0f * scale),
+			ImVec2(center.x - 4.0f * scale, center.y - 8.0f * scale),
+			ImVec2(center.x + 4.0f * scale, center.y - 8.0f * scale),
 			IM_COL32(0, 0, 0, alpha),
-			2.0f);
+			2.0f * scale);
 
 		drawList->AddTriangle(
-			ImVec2(center.x, center.y + 15.0f),
-			ImVec2(center.x - 4.0f, center.y + 8.0f),
-			ImVec2(center.x + 4.0f, center.y + 8.0f),
+			ImVec2(center.x, center.y + 15.0f * scale),
+			ImVec2(center.x - 4.0f * scale, center.y + 8.0f * scale),
+			ImVec2(center.x + 4.0f * scale, center.y + 8.0f * scale),
 			IM_COL32(0, 0, 0, alpha),
-			2.0f);
+			2.0f * scale);
 	}
 }
 
@@ -4161,9 +4163,11 @@ void TextEditor::renderFindReplace(ImVec2 pos, float width) {
 		auto currentScreenPosition = ImGui::GetCursorScreenPos();
 
 		// calculate sizes
-		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 4.0f));
+		// (OpenRPGEditor) Sized for the window's scale
+		const float scale = ImGui::GetStyleScale();
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 4.0f) * scale);
 		auto& style = ImGui::GetStyle();
-		auto fieldWidth = 250.0f;
+		auto fieldWidth = 250.0f * scale;
 
 		auto button1Width = ImGui::CalcTextSize(findButtonLabel.c_str()).x + style.ItemSpacing.x * 2.0f;
 		auto button2Width = ImGui::CalcTextSize(findAllButtonLabel.c_str()).x + style.ItemSpacing.x * 2.0f;

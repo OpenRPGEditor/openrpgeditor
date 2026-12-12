@@ -1283,6 +1283,8 @@ struct ImPlotContext {
 
     // Style and Colormaps
     ImPlotStyle                 Style;
+    ImPlotStyle                 StyleUnscaled;      // (OpenRPGEditor) Style's sizes at a scale of 1, taken from Style the first time a plot begins
+    float                       StyleScale = 0.0f;  // (OpenRPGEditor) The scale Style's sizes are at, ImGui::GetStyleScale() when the last plot began
     ImVector<ImGuiColorMod>     ColorModifiers;
     ImVector<ImGuiStyleMod>     StyleModifiers;
     ImPlotColormapData          ColormapData;

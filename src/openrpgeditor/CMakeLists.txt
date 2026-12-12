@@ -317,6 +317,8 @@ add_library(
         Editor/Events/Commands/Groups/PicturePositionGroup.hpp
         Editor/Events/Commands/Groups/PictureZoomGroup.cpp
         Editor/Events/Commands/Groups/PictureZoomGroup.hpp
+        Editor/Events/Commands/Groups/RangeGroup.cpp
+        Editor/Events/Commands/Groups/RangeGroup.hpp
         Editor/Events/Commands/Groups/TargetActorGroup.cpp
         Editor/Events/Commands/Groups/TargetActorGroup.hpp
         Editor/Events/Commands/IEventDialogController.hpp

@@ -2,255 +2,179 @@
 
 #include "Database/Database.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Utils/Log.hpp"
+
 #include <imgui.h>
-#include <imgui_internal.h>
 
-std::tuple<bool, bool> Dialog_GameData::draw() {
-  if (isOpen()) {
-    ImGui::OpenPopup("###GameData");
+#include <format>
+
+Dialog_GameData::Dialog_GameData(const std::string& name, const int type, const int rawSource, const int value, const int troopId)
+: EventCommandDialog(name, nullptr, "GameData", 48, 11, ImGuiWindowFlags_NoResize)
+, m_troopId(troopId)
+, m_type(type) {
+  m_enemyBox.setTroopId(m_troopId);
+  m_actorBox.setup(1);
+  switch (static_cast<GameDataType>(m_type)) {
+  case GameDataType::Item:
+    m_itemBox.setup(value);
+    break;
+  case GameDataType::Weapon:
+    m_weaponBox.setup(value);
+    break;
+  case GameDataType::Armor:
+    m_armorBox.setup(value);
+    break;
+  case GameDataType::Actor:
+    m_actorSource = rawSource;
+    m_actorBox.setup(value);
+    break;
+  case GameDataType::Enemy:
+    m_enemySource = rawSource;
+    m_enemyBox.setup(value);
+    break;
+  case GameDataType::Character:
+    m_characterSource = rawSource;
+    m_characterValue = value;
+    break;
+  case GameDataType::Party:
+    m_partyValue = value;
+    break;
+  case GameDataType::Other:
+    m_otherValue = value;
+    break;
   }
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  const auto maxSize = ImVec2{(ImGui::CalcTextSize("#").x * 48) + (ImGui::GetStyle().FramePadding.x * 2), (ImGui::GetFrameHeightWithSpacing() * 11) + (ImGui::GetStyle().FramePadding.y * 2)};
-  ImGui::SetNextWindowSize(maxSize, ImGuiCond_Appearing);
-  ImGui::SetNextWindowSizeConstraints(maxSize, {FLT_MAX, FLT_MAX});
-
-  if (ImGui::BeginPopupModal(std::format("{}###GameData", m_dialogId).c_str(), &m_open, ImGuiWindowFlags_NoResize)) {
-    drawPickers();
-    {
-      ImGui::VBoxLayout mainLayout("##game_data_main_layout", ImGui::GetContentRegionAvail(), 0);
-      GroupBox gameDataGroup("", "##game_data_group_box", {-1, 0});
-      if (gameDataGroup.begin()) {
-        {
-          ImGui::HBoxLayout innerLayout("##game_data_inner_layout");
-          {
-            ImGui::VBoxLayout innerRadiosLayout("##game_data_inner_radios", {-1, -1}, 0);
-            ImGui::RadioButton(trNOOP("Item"), &m_type, 0);
-            ImGui::RadioButton(trNOOP("Weapon"), &m_type, 1);
-            ImGui::RadioButton(trNOOP("Armor"), &m_type, 2);
-            ImGui::RadioButton(trNOOP("Actor"), &m_type, 3);
-            ImGui::RadioButton(trNOOP("Enemy"), &m_type, 4);
-            ImGui::RadioButton(trNOOP("Character"), &m_type, 5);
-            ImGui::RadioButton(trNOOP("Party"), &m_type, 6);
-            ImGui::RadioButton(trNOOP("Other"), &m_type, 7);
-          }
-          {
-            ImGui::VBoxLayout innerValuesLayout("##game_data_inner_values", {-1, -1}, 0);
-            {
-              ImGui::HBoxLayout valuesItemLayout("##game_data_inner_values_item");
-              ImGui::BeginDisabled(m_type != 0);
-              {
-                m_itemBox.draw(ImGui::GetContentRegionAvail().x * .55f);
-                ImGui::TextUnformatted(trNOOP("(Possession Count)"));
-              }
-              ImGui::EndDisabled();
-            }
-            {
-              ImGui::HBoxLayout valuesWeaponLayout("##game_data_inner_values_weapon");
-              ImGui::BeginDisabled(m_type != 1);
-              {
-                m_weaponBox.draw(ImGui::GetContentRegionAvail().x * .55f);
-                ImGui::TextUnformatted(trNOOP("(Possession Count)"));
-              }
-              ImGui::EndDisabled();
-            }
-            {
-              ImGui::HBoxLayout valuesArmorLayout("##game_data_inner_values_armor");
-              ImGui::BeginDisabled(m_type != 2);
-              {
-                m_armorBox.draw(ImGui::GetContentRegionAvail().x * .55f);
-                ImGui::TextUnformatted(trNOOP("(Possession Count)"));
-              }
-              ImGui::EndDisabled();
-            }
-            {
-              ImGui::HBoxLayout valuesActorLayout("##game_data_inner_values_actor");
-              ImGui::BeginDisabled(m_type != 3);
-              {
-                ImGui::PushID("##game_data_actor_id");
-                if (ImGui::EllipsesButton(m_type != 3 ? "" : Database::instance()->actorNameAndId(m_actorValue).c_str(), ImVec2{ImGui::GetContentRegionAvail().x * .55f, 0})) {
-                  m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_actorValue);
-                  m_actorPicker->setOpen(true);
-                }
-                ImGui::PopID();
-                ImGui::SetNextItemWidth(-1);
-                if (ImGui::BeginCombo("##game_data_actor_combo", m_type != 3 ? "" : DecodeEnumName(static_cast<ActorDataSource>(m_actorSource)).c_str())) {
-                  for (auto dataSource : ActorData) {
-                    const bool isSelected = m_actorSource == static_cast<int>(dataSource);
-                    if (ImGui::Selectable(DecodeEnumName(dataSource).c_str(), isSelected)) {
-                      m_actorSource = static_cast<int>(dataSource);
-                    }
-                    if (isSelected) {
-                      ImGui::SetItemDefaultFocus();
-                    }
-                  }
-                  ImGui::EndCombo();
-                }
-              }
-              ImGui::EndDisabled();
-            }
-            {
-              ImGui::HBoxLayout valuesEnemyLayout("##game_data_inner_values_enemy");
-              ImGui::BeginDisabled(m_type != 4);
-              {
-                m_enemyBox.draw(ImGui::GetContentRegionAvail().x * .55f);
-                ImGui::SetNextItemWidth(-1);
-                if (ImGui::BeginCombo("##game_data_enemy_source_combo", m_type != 4 ? "" : DecodeEnumName(static_cast<EnemyDataSource>(m_enemySource)).c_str())) {
-                  for (auto dataSource : EnemyData) {
-                    const bool isSelected = m_enemySource == static_cast<int>(dataSource);
-                    if (ImGui::Selectable(DecodeEnumName(dataSource).c_str(), isSelected)) {
-                      m_enemySource = static_cast<int>(dataSource);
-                    }
-                    if (isSelected) {
-                      ImGui::SetItemDefaultFocus();
-                    }
-                  }
-                  ImGui::EndCombo();
-                }
-              }
-              ImGui::EndDisabled();
-            }
-
-            {
-              ImGui::HBoxLayout valuesCharacterLayout("##game_data_inner_values_character");
-              ImGui::BeginDisabled(m_type != 5);
-              {
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
-                const auto preview = m_type != 5 ? "" : Database::instance()->eventNameOrId(m_characterValue);
-                if (ImGui::BeginCombo("##game_data_character_list", preview.c_str())) {
-                  for (int i = -1; i < static_cast<int>(Database::instance()->mapInfos->currentMap()->map()->events().size()); ++i) {
-                    if (i > 0 && !Database::instance()->mapInfos->currentMap()->map()->event(i)) {
-                      continue;
-                    }
-
-                    if (ImGui::Selectable(Database::instance()->eventNameOrId(i).c_str(), i == m_characterValue)) {
-                      m_characterValue = i;
-                    }
-                  }
-                  ImGui::EndCombo();
-                }
-                ImGui::SetNextItemWidth(-1);
-                if (ImGui::BeginCombo("##game_data_enemy_source_combo", m_type != 5 ? "" : DecodeEnumName(static_cast<CharacterDataSource>(m_characterSource)).c_str())) {
-                  for (auto dataSource : CharacterData) {
-                    const bool isSelected = m_characterSource == static_cast<int>(dataSource);
-                    if (ImGui::Selectable(DecodeEnumName(dataSource).c_str(), isSelected)) {
-                      m_characterSource = static_cast<int>(dataSource);
-                    }
-                    if (isSelected) {
-                      ImGui::SetItemDefaultFocus();
-                    }
-                  }
-                  ImGui::EndCombo();
-                }
-              }
-              ImGui::EndDisabled();
-            }
-            {
-              ImGui::HBoxLayout valuesPartyLayout("##game_data_inner_values_party");
-              ImGui::BeginDisabled(m_type != 6);
-              {
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
-                if (ImGui::BeginCombo("##game_data_party", m_type != 6 ? "" : std::format("Member #{}", m_partyValue + 1).c_str())) {
-                  for (int n = 0; n < 8; n++) {
-                    const bool isSelected = m_partyValue == n;
-                    if (ImGui::Selectable(std::format("Member #{}", n + 1).c_str(), isSelected)) {
-                      m_partyValue = n;
-                    }
-                    if (isSelected)
-                      ImGui::SetItemDefaultFocus();
-                  }
-                  ImGui::EndCombo();
-                }
-                ImGui::TextUnformatted(trNOOP("(Actor ID)"));
-              }
-              ImGui::EndDisabled();
-            }
-            {
-              ImGui::HBoxLayout valuesOtherLayout("##game_data_inner_values_other");
-              ImGui::BeginDisabled(m_type != 7);
-              {
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .55f);
-                if (ImGui::BeginCombo("##game_data_other", m_type != 7 ? "" : DecodeEnumName(static_cast<OtherDataSource>(m_otherValue)).c_str())) {
-                  for (auto dataSource : OtherSource) {
-                    const bool isSelected = m_otherValue == static_cast<int>(dataSource);
-                    if (ImGui::Selectable(DecodeEnumName(dataSource).c_str(), isSelected)) {
-                      m_otherValue = static_cast<int>(dataSource);
-                    }
-                    if (isSelected) {
-                      ImGui::SetItemDefaultFocus();
-                    }
-                  }
-                  ImGui::EndCombo();
-                }
-              }
-              ImGui::EndDisabled();
-            }
-          }
-        }
-      }
-      gameDataGroup.end();
-      mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
-      {
-        ImGui::HBoxLayout buttonLayout("##game_data_button_layout", {-1, -1}, 0);
-        buttonLayout.addStretch();
-        if (const auto ret = ImGui::ButtonGroup("##game_data_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
-          m_confirmed = true;
-          m_command.gameData.type = static_cast<GameDataType>(m_type);
-          switch (static_cast<GameDataType>(m_type)) {
-          case GameDataType::Item:
-            m_command.gameData.value = m_itemBox.id();
-            break;
-          case GameDataType::Weapon:
-            m_command.gameData.value = m_weaponBox.id();
-            break;
-          case GameDataType::Armor:
-            m_command.gameData.value = m_armorBox.id();
-            break;
-          case GameDataType::Actor:
-            m_command.gameData.rawSource = m_actorSource;
-            m_command.gameData.value = m_actorValue;
-            break;
-          case GameDataType::Enemy:
-            m_command.gameData.rawSource = m_enemySource;
-            m_command.gameData.value = m_enemyBox.member();
-            break;
-          case GameDataType::Character:
-            m_command.gameData.rawSource = m_characterSource;
-            m_command.gameData.value = m_characterValue;
-            break;
-          case GameDataType::Party:
-            m_command.gameData.value = m_partyValue;
-            break;
-          case GameDataType::Other:
-            m_command.gameData.otherSource = static_cast<OtherDataSource>(m_otherValue);
-            break;
-          default:
-            m_command.gameData.rawSource = 0;
-            m_command.gameData.value = 0;
-            break;
-          }
-          ImGui::CloseCurrentPopup();
-          setOpen(false);
-        } else if (ret == 1) {
-          setOpen(false);
-        }
-      }
-    }
-    ImGui::EndPopup();
-  }
-  return std::make_tuple(!m_open, m_confirmed);
 }
 
-void Dialog_GameData::drawPickers() {
-  if (m_actorPicker) {
-    if (const auto [closed, confirmed] = m_actorPicker->draw(); closed) {
-      if (confirmed) {
-        m_actorSource = m_actorPicker->selection();
+void Dialog_GameData::drawContents() {
+  GroupBox gameDataGroup("", "##game_data_group_box", {-1, 0});
+  if (!gameDataGroup.begin()) {
+    gameDataGroup.end();
+    return;
+  }
+  {
+    ImGui::HBoxLayout innerLayout("##game_data_inner_layout");
+    {
+      ImGui::VBoxLayout innerRadiosLayout("##game_data_inner_radios", {-1, -1}, 0);
+      for (const auto& [label, type] : {std::pair{trNOOP("Item"), GameDataType::Item},
+                                        {trNOOP("Weapon"), GameDataType::Weapon},
+                                        {trNOOP("Armor"), GameDataType::Armor},
+                                        {trNOOP("Actor"), GameDataType::Actor},
+                                        {trNOOP("Enemy"), GameDataType::Enemy},
+                                        {trNOOP("Character"), GameDataType::Character},
+                                        {trNOOP("Party"), GameDataType::Party},
+                                        {trNOOP("Other"), GameDataType::Other}}) {
+        ImGui::RadioButton(label, &m_type, static_cast<int>(type));
       }
-      m_actorPicker.reset();
     }
+    ImGui::VBoxLayout innerValuesLayout("##game_data_inner_values", {-1, -1}, 0);
+    // Each row is only filled in for the type that's chosen
+    const auto row = [this](const char* id, const GameDataType type, const auto& draw) {
+      ImGui::HBoxLayout rowLayout(id);
+      const bool chosen = m_type == static_cast<int>(type);
+      ImGui::BeginDisabled(!chosen);
+      draw(chosen, ImGui::GetContentRegionAvail().x * .55f);
+      ImGui::EndDisabled();
+    };
+    row("##game_data_item", GameDataType::Item, [this](bool, const float width) {
+      m_itemBox.draw(width);
+      ImGui::TextUnformatted(trNOOP("(Possession Count)"));
+    });
+    row("##game_data_weapon", GameDataType::Weapon, [this](bool, const float width) {
+      m_weaponBox.draw(width);
+      ImGui::TextUnformatted(trNOOP("(Possession Count)"));
+    });
+    row("##game_data_armor", GameDataType::Armor, [this](bool, const float width) {
+      m_armorBox.draw(width);
+      ImGui::TextUnformatted(trNOOP("(Possession Count)"));
+    });
+    row("##game_data_actor", GameDataType::Actor, [this](const bool chosen, const float width) {
+      m_actorBox.draw(width);
+      ImGui::SetNextItemWidth(-1);
+      ImGui::EnumCombo<ActorDataSource>("##game_data_actor_source", m_actorSource, chosen ? nullptr : "");
+    });
+    row("##game_data_enemy", GameDataType::Enemy, [this](const bool chosen, const float width) {
+      m_enemyBox.draw(width);
+      ImGui::SetNextItemWidth(-1);
+      ImGui::EnumCombo<EnemyDataSource>("##game_data_enemy_source", m_enemySource, chosen ? nullptr : "");
+    });
+    row("##game_data_character", GameDataType::Character, [this](const bool chosen, const float width) {
+      ImGui::SetNextItemWidth(width);
+      if (ImGui::BeginCombo("##game_data_character_list", chosen ? Database::instance()->eventNameOrId(m_characterValue).c_str() : "")) {
+        // The player, this event, and the events of the map that's open, if there is one
+        MapInfo* mapInfo = Database::instance()->mapInfos->currentMap();
+        Map* map = mapInfo ? mapInfo->map() : nullptr;
+        const int count = map ? static_cast<int>(map->events().size()) : 1;
+        for (int i = -1; i < count; ++i) {
+          if (i > 0 && !map->event(i)) {
+            continue;
+          }
+          if (ImGui::Selectable(Database::instance()->eventNameOrId(i).c_str(), i == m_characterValue)) {
+            m_characterValue = i;
+          }
+        }
+        ImGui::EndCombo();
+      }
+      ImGui::SetNextItemWidth(-1);
+      ImGui::EnumCombo<CharacterDataSource>("##game_data_character_source", m_characterSource, chosen ? nullptr : "");
+    });
+    row("##game_data_party", GameDataType::Party, [this](const bool chosen, const float width) {
+      ImGui::SetNextItemWidth(width);
+      if (ImGui::BeginCombo("##game_data_party", chosen ? trFormat("Member #{}", m_partyValue + 1).c_str() : "")) {
+        for (int n = 0; n < 8; n++) {
+          const bool isSelected = m_partyValue == n;
+          if (ImGui::Selectable(trFormat("Member #{}", n + 1).c_str(), isSelected)) {
+            m_partyValue = n;
+          }
+          if (isSelected) {
+            ImGui::SetItemDefaultFocus();
+          }
+        }
+        ImGui::EndCombo();
+      }
+      ImGui::TextUnformatted(trNOOP("(Actor ID)"));
+    });
+    row("##game_data_other", GameDataType::Other, [this](const bool chosen, const float width) {
+      ImGui::SetNextItemWidth(width);
+      ImGui::EnumCombo<OtherDataSource>("##game_data_other", m_otherValue, chosen ? nullptr : "");
+    });
+  }
+  gameDataGroup.end();
+}
+
+void Dialog_GameData::save() {
+  auto& gameData = m_command->gameData;
+  gameData.type = static_cast<GameDataType>(m_type);
+  gameData.rawSource = 0;
+  gameData.value = 0;
+  switch (gameData.type) {
+  case GameDataType::Item:
+    gameData.value = m_itemBox.id();
+    break;
+  case GameDataType::Weapon:
+    gameData.value = m_weaponBox.id();
+    break;
+  case GameDataType::Armor:
+    gameData.value = m_armorBox.id();
+    break;
+  case GameDataType::Actor:
+    gameData.rawSource = m_actorSource;
+    gameData.value = m_actorBox.id();
+    break;
+  case GameDataType::Enemy:
+    gameData.rawSource = m_enemySource;
+    gameData.value = m_enemyBox.member();
+    break;
+  case GameDataType::Character:
+    gameData.rawSource = m_characterSource;
+    gameData.value = m_characterValue;
+    break;
+  case GameDataType::Party:
+    gameData.value = m_partyValue;
+    break;
+  case GameDataType::Other:
+    gameData.otherSource = static_cast<OtherDataSource>(m_otherValue);
+    break;
   }
 }

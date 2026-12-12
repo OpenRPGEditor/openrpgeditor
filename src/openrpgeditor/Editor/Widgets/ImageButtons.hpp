@@ -26,7 +26,7 @@ public:
   [[nodiscard]] int index() const { return m_index; }
 
   bool drawPicker();
-  void draw(const char* id, const ImVec2& size);
+  void draw(const char* id, const ImVec2& size, float scale = 1.f);
 
 private:
   std::string m_sheetName;
@@ -44,7 +44,7 @@ public:
   [[nodiscard]] int index() const { return m_index; }
 
   bool drawPicker();
-  void draw(const char* id, const ImVec2& size);
+  void draw(const char* id, const ImVec2& size, float scale = 1.f);
 
 private:
   std::string m_sheetName;
@@ -61,7 +61,7 @@ public:
   [[nodiscard]] const std::string& image() const { return m_image; }
 
   bool drawPicker();
-  void draw(const char* id, const ImVec2& size);
+  void draw(const char* id, const ImVec2& size, float scale = 1.f);
 
 private:
   std::string m_image;

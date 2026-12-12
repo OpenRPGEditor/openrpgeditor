@@ -67,12 +67,6 @@ void DBActorsTab::selectActor(Actor* actor) {
   }
   m_selectedActor = actor;
   m_selectedEquip = 0;
-  m_faceSheet.reset();
-  m_characterSheet.reset();
-  m_battlerSheet.reset();
-  m_faceButton.reset();
-  m_actorButton.reset();
-  m_battlerButton.reset();
   m_traitsEditor.setTraits(actor ? &actor->traits() : nullptr);
 }
 
@@ -117,89 +111,35 @@ void DBActorsTab::drawGeneralSettings() {
 }
 
 void DBActorsTab::drawImages() {
-  if (!m_faceSheet) {
-    m_faceSheet.emplace(m_selectedActor->faceName());
+  // The buttons follow the actor, whether it was picked, another actor was selected, or a change was undone
+  if (m_face.sheet() != m_selectedActor->faceName() || m_face.index() != m_selectedActor->faceIndex()) {
+    m_face.set(m_selectedActor->faceName(), m_selectedActor->faceIndex());
   }
-  if (!m_characterSheet) {
-    m_characterSheet.emplace(m_selectedActor->characterName());
+  if (m_character.sheet() != m_selectedActor->characterName() || m_character.index() != m_selectedActor->characterIndex()) {
+    m_character.set(m_selectedActor->characterName(), m_selectedActor->characterIndex());
   }
-  if (!m_battlerSheet) {
-    m_battlerSheet.emplace(m_selectedActor->battlerName());
-  }
-  if (!m_faceButton) {
-    m_faceButton.emplace();
-    m_faceButton->setSize(144, 144);
-  }
-  if (!m_actorButton) {
-    m_actorButton.emplace();
-    m_actorButton->setSize(144, 144);
-  }
-  if (!m_battlerButton) {
-    m_battlerButton.emplace();
-    m_battlerButton->setSize(144, 144);
-  }
-
-  if (!m_faceButton->hasCompositeTextures()) {
-    const auto [min, max] = m_faceSheet->getFaceRect(m_selectedActor->faceIndex());
-    m_faceButton->setTexturesToComposite({{m_faceSheet->texture(),
-                                           {m_faceSheet->faceWidth(), m_faceSheet->faceWidth()},
-                                           {static_cast<int>(min.x() * m_faceSheet->texture().width()), static_cast<int>(min.y() * m_faceSheet->texture().height())}}});
-  }
-  if (!m_actorButton->hasCompositeTextures()) {
-    const auto [min, max] = m_characterSheet->getRectForCharacter(m_selectedActor->characterIndex(), 1);
-    m_actorButton->setTexturesToComposite({{m_characterSheet->texture(),
-                                            {m_characterSheet->characterWidth(), m_characterSheet->characterHeight()},
-                                            {static_cast<int>(min.x() * m_characterSheet->texture().width()), static_cast<int>(min.y() * m_characterSheet->texture().height())}}});
-  }
-  if (!m_battlerButton->hasCompositeTextures()) {
-    const auto [_, frames] = m_battlerSheet->getAction(SideViewActionType::StepForward);
-    m_battlerButton->setTexturesToComposite({{m_battlerSheet->texture(),
-                                              {m_battlerSheet->characterWidth(), m_battlerSheet->characterHeight()},
-                                              {static_cast<int>(frames[1].min.x() * m_battlerSheet->texture().width()), static_cast<int>(frames[1].min.y() * m_battlerSheet->texture().height())}}});
+  if (m_battler.image() != m_selectedActor->battlerName()) {
+    m_battler.set(m_selectedActor->battlerName());
   }
 
   // The three images share the row, shrinking to fit when it's narrower than they are. Double clicking an image opens its
   // picker.
-  const auto imageButton = [](const char* title, const char* id, CheckeredCompositeTexture& texture, const float width) {
+  const auto imageGroup = [](const char* title, const char* id, const float width, auto& button) {
     GroupBox group(title, std::format("{}_group", id), {width, 0});
-    bool pressed = false;
     if (group.begin()) {
-      ImVec2 size{texture.size()};
-      if (width > 0.f) {
-        const float fit = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x * 2;
-        size *= std::clamp(fit / size.x, 0.1f, 1.f);
-      }
-      pressed = ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), size, {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
+      constexpr float ImageSize = 144.f;
+      const float fit = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x * 2;
+      button.draw(id, ImVec2{ImageSize, ImageSize}, width > 0.f ? std::clamp(fit / ImageSize, 0.1f, 1.f) : 1.f);
     }
     group.end();
-    return pressed;
   };
 
   GroupBox group(trNOOP("Images"), "##orpg_actors_images", {-FLT_MIN, 0});
   if (group.begin()) {
     ImGui::HBoxLayout layout("##orpg_actors_images_layout", {ImGui::GetContentRegionAvail().x, 0});
-    if (imageButton(trNOOP("Face"), "##orpg_actors_face_image", *m_faceButton, layout.addWidget(1.f))) {
-      if (!m_facePicker) {
-        m_facePicker.emplace(m_selectedActor->faceName(), m_selectedActor->faceIndex());
-      } else {
-        m_facePicker->setFaceInfo(m_selectedActor->faceName(), m_selectedActor->faceIndex());
-      }
-      m_facePicker->setOpen(true);
-    }
-    if (imageButton(trNOOP("Character"), "##orpg_actors_character_image", *m_actorButton, layout.addWidget(1.f))) {
-      if (!m_actorPicker) {
-        m_actorPicker.emplace(CharacterPicker::PickerMode::Character);
-      }
-      m_actorPicker->setCharacterInfo(m_selectedActor->characterName(), m_selectedActor->characterIndex());
-      m_actorPicker->setOpen(true);
-    }
-    if (imageButton(trNOOP("[SV] Battler"), "##orpg_actors_battler_image", *m_battlerButton, layout.addWidget(1.f))) {
-      if (!m_battlerPicker) {
-        m_battlerPicker.emplace(ImagePicker::PickerMode::SVBattler, m_selectedActor->battlerName());
-      }
-      m_battlerPicker->setImageInfo(m_selectedActor->battlerName());
-      m_battlerPicker->setOpen(true);
-    }
+    imageGroup(trNOOP("Face"), "##orpg_actors_face_image", layout.addWidget(1.f), m_face);
+    imageGroup(trNOOP("Character"), "##orpg_actors_character_image", layout.addWidget(1.f), m_character);
+    imageGroup(trNOOP("[SV] Battler"), "##orpg_actors_battler_image", layout.addWidget(1.f), m_battler);
   }
   group.end();
 }
@@ -298,38 +238,16 @@ void DBActorsTab::drawPickers() {
   if (!m_selectedActor) {
     return;
   }
-  if (m_actorPicker) {
-    if (const auto& [closed, confirmed] = m_actorPicker->draw(); closed) {
-      if (confirmed) {
-        m_selectedActor->setCharacterName(m_actorPicker->selectedSheet());
-        m_selectedActor->setCharacterIndex(m_actorPicker->character());
-        m_actorButton.reset();
-        m_characterSheet.reset();
-        m_actorPicker->accept();
-      }
-    }
+  if (m_character.drawPicker()) {
+    m_selectedActor->setCharacterName(m_character.sheet());
+    m_selectedActor->setCharacterIndex(m_character.index());
   }
-
-  if (m_battlerPicker) {
-    if (const auto& [closed, confirmed] = m_battlerPicker->draw(); closed) {
-      if (confirmed) {
-        m_selectedActor->setBattlerName(m_battlerPicker->selectedImage());
-        m_battlerButton.reset();
-        m_battlerSheet.reset();
-        m_battlerPicker->accept();
-      }
-    }
+  if (m_battler.drawPicker()) {
+    m_selectedActor->setBattlerName(m_battler.image());
   }
-  if (m_facePicker) {
-    if (const auto& [closed, confirmed] = m_facePicker->draw(); closed) {
-      if (confirmed) {
-        m_selectedActor->setFaceName(m_facePicker->selectedSheet());
-        m_selectedActor->setFaceIndex(m_facePicker->faceIndex());
-        m_faceButton.reset();
-        m_faceSheet.reset();
-        m_facePicker->accept();
-      }
-    }
+  if (m_face.drawPicker()) {
+    m_selectedActor->setFaceName(m_face.sheet());
+    m_selectedActor->setFaceIndex(m_face.index());
   }
 }
 

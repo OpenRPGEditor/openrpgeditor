@@ -4,9 +4,9 @@
 
 namespace {
 // Double clicking opens the picker, as in the MV editor
-bool imageButton(const char* id, CheckeredCompositeTexture& texture, const ImVec2& size) {
+bool imageButton(const char* id, CheckeredCompositeTexture& texture, const ImVec2& size, const float scale) {
   texture.setSize(size.x, size.y);
-  return ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), size, {0.f, 0.f}, {1.f, 1.f}, {0.f, 0.f, 0.f, 0.f}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
+  return ImGui::ImageButtonEx(ImGui::GetID(id), texture.get(), size * scale, {0.f, 0.f}, {1.f, 1.f}, {0.f, 0.f, 0.f, 0.f}, {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick);
 }
 } // namespace
 
@@ -26,7 +26,7 @@ bool CharacterImageButton::drawPicker() {
   return false;
 }
 
-void CharacterImageButton::draw(const char* id, const ImVec2& size) {
+void CharacterImageButton::draw(const char* id, const ImVec2& size, const float scale) {
   if (!m_sheet && !m_sheetName.empty() && !m_texture.hasCompositeTextures()) {
     m_sheet.emplace(m_sheetName);
     // The character standing still, facing down
@@ -37,7 +37,7 @@ void CharacterImageButton::draw(const char* id, const ImVec2& size) {
         {static_cast<int>(min.x() * m_sheet->texture().width()), static_cast<int>(min.y() * m_sheet->texture().height())},
     }});
   }
-  if (imageButton(id, m_texture, size)) {
+  if (imageButton(id, m_texture, size, scale)) {
     m_picker.setCharacterInfo(m_sheetName, m_index);
     m_picker.setOpen(true);
   }
@@ -59,7 +59,7 @@ bool FaceImageButton::drawPicker() {
   return false;
 }
 
-void FaceImageButton::draw(const char* id, const ImVec2& size) {
+void FaceImageButton::draw(const char* id, const ImVec2& size, const float scale) {
   if (!m_sheet && !m_sheetName.empty() && !m_texture.hasCompositeTextures()) {
     m_sheet.emplace(m_sheetName);
     auto offset = m_sheet->getFaceRect(m_index).min;
@@ -72,7 +72,7 @@ void FaceImageButton::draw(const char* id, const ImVec2& size) {
         true,
     }});
   }
-  if (imageButton(id, m_texture, size)) {
+  if (imageButton(id, m_texture, size, scale)) {
     m_picker.setFaceInfo(m_sheetName, m_index);
     m_picker.setOpen(true);
   }
@@ -93,7 +93,7 @@ bool BattlerImageButton::drawPicker() {
   return false;
 }
 
-void BattlerImageButton::draw(const char* id, const ImVec2& size) {
+void BattlerImageButton::draw(const char* id, const ImVec2& size, const float scale) {
   if (!m_sheet && !m_image.empty() && !m_texture.hasCompositeTextures()) {
     m_sheet.emplace(m_image);
     const auto [_, frames] = m_sheet->getAction(SideViewActionType::StepForward);
@@ -103,7 +103,7 @@ void BattlerImageButton::draw(const char* id, const ImVec2& size) {
         {static_cast<int>(frames[1].min.x() * m_sheet->texture().width()), static_cast<int>(frames[1].min.y() * m_sheet->texture().height())},
     }});
   }
-  if (imageButton(id, m_texture, size)) {
+  if (imageButton(id, m_texture, size, scale)) {
     m_picker.setImageInfo(m_image);
     m_picker.setOpen(true);
   }

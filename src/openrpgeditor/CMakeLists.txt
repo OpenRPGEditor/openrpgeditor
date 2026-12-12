@@ -511,8 +511,6 @@ add_library(
         Editor/Database/DBDocTab.hpp
         Editor/Events/EventSearcher.cpp
         Editor/Events/EventSearcher.hpp
-        Editor/Events/ReferenceSearch.cpp
-        Editor/Events/ReferenceSearch.hpp
         Editor/Database/DBMappingsTab.cpp
         Editor/Database/DBMappingsTab.hpp
         Editor/Events/CommonEventPreviewer.cpp

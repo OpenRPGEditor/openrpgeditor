@@ -16,14 +16,18 @@ void TilePainter::write(const int x, const int y, const int layer, const int til
 }
 
 void TilePainter::draw(const int x, const int y, const Stamp& stamp) {
-  for (const auto& cell : stamp.cells) {
+  // Laid out from @p x, @p y as it was selected in the tileset
+  for (int index = 0; index < static_cast<int>(stamp.cells.size()); ++index) {
+    const int cellX = x + (stamp.width > 0 ? index % stamp.width : 0);
+    const int cellY = y + (stamp.width > 0 ? index / stamp.width : 0);
+    const auto& cell = stamp.cells[index];
     for (int layer = 0; layer < 4; ++layer) {
       if (cell[layer] == -1) {
         continue;
       }
-      write(x, y, layer, cell[layer]);
+      write(cellX, cellY, layer, cell[layer]);
       if (TileHelper::isAutoTile(cell[layer])) {
-        m_autotiles.updateAround(x, y, layer);
+        m_autotiles.updateAround(cellX, cellY, layer);
       }
     }
   }

@@ -266,7 +266,11 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
       const int x = m_tileCursor.tileX();
       const int y = m_tileCursor.tileY();
       if (m_parent->tilesetPicker().isRegionMode()) {
-        painter.drawRegion(x, y, penData[0][0]);
+        if (m_parent->drawTool() == DrawTool::Eraser) {
+          painter.eraseRegion(x, y);
+        } else {
+          painter.drawRegion(x, y, penData[0][0]);
+        }
       } else {
         switch (m_parent->drawTool()) {
         case DrawTool::Pencil: {

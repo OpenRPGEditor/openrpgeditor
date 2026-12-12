@@ -260,56 +260,27 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
     // }
 
     const auto& penData = m_parent->tilesetPicker().penData();
-    int layer = -2;
     if (!penData.empty()) {
       m_tilemapView.setTileDirty(0, 0);
+      TilePainter painter = this->painter();
+      const int x = m_tileCursor.tileX();
+      const int y = m_tileCursor.tileY();
       if (m_parent->tilesetPicker().isRegionMode()) {
-        map()->setTileAt(penData[0][0], m_tileCursor.tileX(), m_tileCursor.tileY(), 5);
+        painter.drawRegion(x, y, penData[0][0]);
       } else {
         switch (m_parent->drawTool()) {
         case DrawTool::Pencil: {
-          if (layer == -1) {
-            for (int i = 0; i < 4; ++i) {
-              if (penData[0][i] == -1) {
-                continue;
-              }
-              map()->setTileAt(penData[0][i], m_tileCursor.tileX(), m_tileCursor.tileY(), i);
-              updateAutotilesAroundPoint({m_tileCursor.tileX(), m_tileCursor.tileY()}, i);
-            }
-          } else {
-            const int layerCount = layer == -2 ? 4 : 1;
-            layer = layer == -2 ? 0 : layer;
-            for (int i = 0; i < penData.size(); ++i) {
-              for (int z = layer; z < layerCount; ++z) {
-                if (penData[i][z] == -1) {
-                  continue;
-                }
-                map()->setTileAt(penData[i][z], m_tileCursor.tileX(), m_tileCursor.tileY(), z);
-                if (TileHelper::isAutoTile(penData[i][z])) {
-                  updateAutotilesAroundPoint({m_tileCursor.tileX(), m_tileCursor.tileY()}, z);
-                }
-              }
-            }
-          }
+          const auto& size = m_parent->tilesetPicker().penSize();
+          painter.draw(x, y, {.width = size.width(), .height = size.height(), .cells = penData});
         } break;
         case DrawTool::Rectangle:
-          break;
         case DrawTool::Ellipse:
-          break;
         case DrawTool::Flood_Fill:
-          break;
         case DrawTool::Shadow_Pen:
+          // Not done yet
           break;
         case DrawTool::Eraser:
-          if (m_parent->tilesetPicker().isRegionMode()) {
-            // Clear region tiles
-            map()->setTileAt(0, m_tileCursor.tileX(), m_tileCursor.tileY(), 5);
-          } else {
-            for (int i = 0; i < 5; ++i) {
-              map()->setTileAt(0, m_tileCursor.tileX(), m_tileCursor.tileY(), i);
-              updateAutotilesAroundPoint({m_tileCursor.tileX(), m_tileCursor.tileY()}, i);
-            }
-          }
+          painter.erase(x, y);
           break;
         }
       }
@@ -404,6 +375,10 @@ void MapEditor::handleKeyboardShortcuts() {
       }
     }
   }
+}
+
+TilePainter MapEditor::painter() {
+  return TilePainter(*map(), [this](const int x, const int y) { m_tilemapView.setTileDirty(x, y); });
 }
 
 AutotileUpdater MapEditor::autotiles() {

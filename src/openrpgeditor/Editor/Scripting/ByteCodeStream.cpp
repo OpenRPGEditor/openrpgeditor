@@ -4,36 +4,42 @@
 
 #include <athena/Compression.hpp>
 
-ByteCodeWriter::ByteCodeWriter(const std::string& filepath)
-: FileWriter(filepath) {}
+ByteCodeWriter::ByteCodeWriter(const std::string& filepath, const bool compress)
+: FileWriter(filepath)
+, m_compress(compress) {}
+
 ByteCodeWriter::~ByteCodeWriter() {
+  const auto data = m_writer.data();
+  const auto length = static_cast<uint32_t>(m_writer.length());
   writeUint32Big('ASC\0');
-  writeUint32Little(m_writer.length());
-  auto data = m_writer.data();
+  writeUint32Little(length);
 
-  // std::unique_ptr<atUint8[]> compData(new atUint8[m_writer.length() * 2]);
-  // auto compLen = m_writer.length() * 2;
-  // compLen = athena::io::Compression::compressZlib(data, m_writer.length(), compData.get(), compLen);
-  // if (compLen > 0 && compLen < m_writer.length()) {
-  //   const auto realLen = ROUND_UP_32(compLen);
-  //   writeUint32Little(realLen);
-  //   std::unique_ptr<atUint8[]> realData(new atUint8[realLen]);
-  //   athena::utility::fillRandom(realData.get(), realLen);
-  //   memcpy(realData.get(), compData.get(), compLen);
-  //   std::unique_ptr<atUint8[]> sha1(getSha1(realData.get(), realLen));
-  //   FileWriter::writeUBytes(sha1.get(), 20);
-  //   FileWriter::writeUBytes(realData.get(), realLen);
-  //   return;
-  // }
+  if (m_compress && length > 0) {
+    // zlib's worst case is a little larger than what it's given
+    const uint32_t capacity = length + length / 8 + length / 64 + 64;
+    std::unique_ptr<uint8_t[]> compressed(new uint8_t[capacity]);
+    const int32_t compressedLength = athena::io::Compression::compressZlib(data, length, compressed.get(), capacity);
+    // Kept only if it's smaller. The compressed length is stored as it is; the reader pads it to 32 bytes itself.
+    if (compressedLength > 0 && static_cast<uint32_t>(compressedLength) < length) {
+      writeUint32Little(static_cast<uint32_t>(compressedLength));
+      writeData(compressed.get(), static_cast<uint32_t>(compressedLength));
+      return;
+    }
+  }
 
+  // A compressed length of 0 says the data isn't compressed
   writeUint32Little(0);
-  const auto realLen = ROUND_UP_32(m_writer.length());
-  std::unique_ptr<uint8_t[]> realData(new uint8_t[realLen]);
-  athena::utility::fillRandom(realData.get(), realLen);
-  memcpy(realData.get(), data, m_writer.length());
-  std::unique_ptr<uint8_t[]> sha1(getSha1(realData.get(), realLen));
+  writeData(data, length);
+}
+
+void ByteCodeWriter::writeData(const uint8_t* data, const uint32_t length) {
+  const auto paddedLength = ROUND_UP_32(length);
+  std::unique_ptr<uint8_t[]> padded(new uint8_t[paddedLength]);
+  athena::utility::fillRandom(padded.get(), paddedLength);
+  memcpy(padded.get(), data, length);
+  std::unique_ptr<uint8_t[]> sha1(getSha1(padded.get(), paddedLength));
   FileWriter::writeUBytes(sha1.get(), 20);
-  FileWriter::writeUBytes(realData.get(), realLen);
+  FileWriter::writeUBytes(padded.get(), paddedLength);
 }
 
 int ByteCodeWriter::Write(const void* ptr, const asUINT size) {
@@ -65,9 +71,9 @@ ByteCodeReader::ByteCodeReader(const std::string& filepath)
     realLen = ROUND_UP_32(uncompLen);
   }
 
-  uint8_t* data = new uint8_t[realLen];
-  FileReader::readUBytesToBuf(data, realLen);
-  std::unique_ptr<uint8_t[]> calculatedHash(getSha1(data, realLen));
+  std::unique_ptr<uint8_t[]> data(new uint8_t[realLen]);
+  FileReader::readUBytesToBuf(data.get(), realLen);
+  std::unique_ptr<uint8_t[]> calculatedHash(getSha1(data.get(), realLen));
 
   if (memcmp(sha1Hash.get(), calculatedHash.get(), 20) != 0) {
     setError();
@@ -75,16 +81,14 @@ ByteCodeReader::ByteCodeReader(const std::string& filepath)
   }
 
   if (compLen != 0) {
-    const auto byteCode(new uint8_t[uncompLen]);
-    if (auto outSize = athena::io::Compression::decompressZlib(data, compLen, byteCode, uncompLen); outSize != uncompLen) {
+    std::unique_ptr<uint8_t[]> byteCode(new uint8_t[uncompLen]);
+    if (const auto outSize = athena::io::Compression::decompressZlib(data.get(), compLen, byteCode.get(), uncompLen); outSize != static_cast<int32_t>(uncompLen)) {
       setError();
       return;
     }
-
-    m_reader.setData(byteCode, uncompLen, true);
-    delete[] data;
+    m_reader.setData(byteCode.release(), uncompLen, true);
   } else {
-    m_reader.setData(data, uncompLen, true);
+    m_reader.setData(data.release(), uncompLen, true);
   }
 }
 

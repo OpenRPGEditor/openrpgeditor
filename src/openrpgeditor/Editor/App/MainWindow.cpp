@@ -1075,13 +1075,12 @@ void MainWindow::handleKeyboardShortcuts() {
 
   /* Edit Menu */
   // A text field being edited has its own undo, and a modal dialog edits something that isn't in the history yet
+  // Global shortcuts, so a window with focus that has undo of its own, as the movement route dialog does, takes them
   const bool undoAllowed = !ImGui::GetIO().WantTextInput && !ImGui::GetTopMostPopupModal();
-  if (undoAllowed && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && !(ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
-      ImGui::IsKeyPressed(ImGuiKey_Z)) {
+  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal | ImGuiInputFlags_Repeat) && undoAllowed) {
     handleUndo();
   }
-  if (undoAllowed && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
-      ImGui::IsKeyPressed(ImGuiKey_Z)) {
+  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal | ImGuiInputFlags_Repeat) && undoAllowed) {
     handleRedo();
   }
   /* TODO Clipboard */

@@ -1,4 +1,5 @@
 #include "Editor/Events/Commands/Dialog_SetMovementRoute.hpp"
+#include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
 #include "Database/EventCommands/MovementRoute/DirectionFixOFF.hpp"
 #include "Database/EventCommands/MovementRoute/DirectionFixON.hpp"
@@ -50,6 +51,9 @@
 #include "imgui.h"
 
 #include <clip.h>
+
+#include <algorithm>
+#include <format>
 #include <tuple>
 
 static clip::format OREMovementCommand = -1;
@@ -60,6 +64,59 @@ void Dialog_SetMovementRoute::setRoute(const MovementRoute& route) {
   }
   m_selected = 0;
   m_selectedEnd = -1;
+  m_history.reset(stateKey(), currentState());
+}
+
+std::string Dialog_SetMovementRoute::stateKey() const {
+  nlohmann::ordered_json steps;
+  CommandParser::serialize(steps, m_editRoute.list(), true);
+  return std::format("{}|{}|{}|{}|{}", steps.dump(), m_editRoute.repeat(), m_editRoute.skippable(), m_editRoute.wait(), m_character);
+}
+
+Dialog_SetMovementRoute::EditState Dialog_SetMovementRoute::currentState() const {
+  // Copies of the steps, as they're edited in place
+  return {m_editRoute.clone(), m_character, m_selected, m_selectedEnd};
+}
+
+void Dialog_SetMovementRoute::restore(const EditState& state) {
+  m_editRoute = state.route.clone();
+  m_character = state.character;
+  const int last = static_cast<int>(m_editRoute.list().size()) - 1;
+  m_selected = std::clamp(state.selected, 0, std::max(last, 0));
+  m_selectedEnd = state.selectedEnd > m_selected && state.selectedEnd <= last ? state.selectedEnd : -1;
+}
+
+void Dialog_SetMovementRoute::recordHistory() { m_history.record(stateKey(), currentState()); }
+
+void Dialog_SetMovementRoute::undo() {
+  if (const EditState* state = m_history.undo()) {
+    restore(*state);
+  }
+}
+
+void Dialog_SetMovementRoute::redo() {
+  if (const EditState* state = m_history.redo()) {
+    restore(*state);
+  }
+}
+
+void Dialog_SetMovementRoute::drawButtonBoxAddons(ImGui::HBoxLayout& layout) {
+  // Not while a step's own dialog is open, as it edits a step undoing could take away
+  const bool editingStep = m_movementRouteDialog != nullptr;
+  layout.addWidget();
+  ImGui::BeginDisabled(editingStep || !m_history.canUndo());
+  if (ImGui::Button(trNOOP("Undo"))) {
+    undo();
+  }
+  ImGui::SetItemTooltip("%s", trNOOP("Ctrl+Z"));
+  ImGui::EndDisabled();
+  layout.addWidget();
+  ImGui::BeginDisabled(editingStep || !m_history.canRedo());
+  if (ImGui::Button(trNOOP("Redo"))) {
+    redo();
+  }
+  ImGui::SetItemTooltip("%s", trNOOP("Ctrl+Shift+Z or Ctrl+Y"));
+  ImGui::EndDisabled();
 }
 
 void Dialog_SetMovementRoute::drawPickers() {
@@ -90,6 +147,19 @@ void Dialog_SetMovementRoute::save() {
 }
 
 void Dialog_SetMovementRoute::drawContents() {
+  // What changed last frame, by the buttons, the steps' dialogs, the keys or the preview, is a step to undo
+  recordHistory();
+  // While the dialog has focus these are its own, rather than the editor's, which undo changes to the project
+  if (!m_movementRouteDialog) {
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteFocused | ImGuiInputFlags_Repeat)) {
+      undo();
+    }
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, ImGuiInputFlags_RouteFocused | ImGuiInputFlags_Repeat) ||
+        ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteFocused | ImGuiInputFlags_Repeat)) {
+      redo();
+    }
+  }
+
   // Everything but the buttons, which are below it
   const float buttonBoxHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
   ImGui::BeginChild("##movementroute_top_child", {0, std::max(0.f, ImGui::GetContentRegionAvail().y - buttonBoxHeight)});

@@ -7,6 +7,7 @@
 #include "Database/EventCommands/SetEventLocation.hpp"
 #include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/EventPage.hpp"
+#include "Editor/App/Undo/SnapshotHistory.hpp"
 #include "Editor/Events/Commands/EventCommandDialog.hpp"
 #include "Editor/Events/MovementRoutePreview.hpp"
 #include "Editor/Widgets/VariableSwitchPicker.hpp"
@@ -41,11 +42,29 @@ struct Dialog_SetMovementRoute : EventCommandDialog<SetMovementRouteCommand> {
 protected:
   void drawPickers() override;
   void drawContents() override;
+  void drawButtonBoxAddons(ImGui::HBoxLayout& layout) override;
   void save() override;
 
 private:
+  // What undo and redo go back and forth between: the route, with copies of its steps, who it moves, and the steps
+  // that were selected
+  struct EditState {
+    MovementRoute route;
+    int character{-1};
+    int selected{0};
+    int selectedEnd{-1};
+  };
+
   // Starts editing a copy of @p route, ending in the empty step new steps are added before
   void setRoute(const MovementRoute& route);
+  // Tells the route's states apart: its steps and options, and who it moves
+  [[nodiscard]] std::string stateKey() const;
+  [[nodiscard]] EditState currentState() const;
+  void restore(const EditState& state);
+  // Keeps the route as it is now in the undo history, if it changed
+  void recordHistory();
+  void undo();
+  void redo();
   void handleClipboardInteraction();
   // Who the route moves on the current map, as the preview shows them
   [[nodiscard]] MovementRoutePreview::Character previewCharacter(const Map& map) const;
@@ -65,4 +84,5 @@ private:
   std::shared_ptr<IEventDialogController> m_movementRouteDialog;
   bool m_hasFocus{false};
   bool m_isNewEntry{true};
+  SnapshotHistory<EditState> m_history;
 };

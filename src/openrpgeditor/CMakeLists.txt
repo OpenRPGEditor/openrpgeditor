@@ -469,6 +469,7 @@ add_library(
         Editor/App/Undo/UndoGroup.hpp
         Editor/App/Undo/UndoRecord.hpp
         Editor/App/Undo/UndoStack.cpp
+        Editor/App/Undo/SnapshotHistory.hpp
         Editor/App/Undo/UndoStack.hpp
         Editor/App/Window.cpp
         Editor/App/Window.hpp

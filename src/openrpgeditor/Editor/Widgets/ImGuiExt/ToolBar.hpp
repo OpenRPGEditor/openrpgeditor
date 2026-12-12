@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,11 +20,17 @@ enum class ToolBarArea {
 };
 
 /**
- * A button on a ToolBar, like a QAction. Only @p text is needed, everything else is optional.
+ * Something a toolbar button does, like a QAction. Actions are registered with a ToolBarManager, and toolbars list them
+ * by ID, so any action can go on any toolbar. Only @p text is needed, everything else is optional.
  */
 struct ToolBarAction {
-  // Identifies the action in its toolbar, defaults to the text
+  /**
+   * Identifies the action, and where it is in saved toolbar layouts, so it should stay the same between versions.
+   * Defaults to the text. Can't contain a comma.
+   */
   std::string id;
+  // What the toolbar editor lists it under, such as "File" or "Plugins"
+  std::string category;
   // Shown on the button, usually an icon
   std::string text;
   std::string toolTipTitle;
@@ -35,28 +42,54 @@ struct ToolBarAction {
   std::function<bool()> checked;
   // When set, the action is hidden while this returns false
   std::function<bool()> visible;
-  bool separator{false};
+
+  // The name the toolbar editor shows
+  [[nodiscard]] const std::string& displayName() const { return toolTipTitle.empty() ? id : toolTipTitle; }
 };
 
+class ToolBarManager;
+
 /**
- * A group of actions that can be docked in one of the main window's toolbar areas or float on its own, like a QToolBar.
- * Actions can be added and removed at any time, so plugins can extend the editor's toolbars or add their own.
+ * A group of buttons that can be docked in one of the main window's toolbar areas or float on its own, like a
+ * QToolBar.
+ *
+ * A toolbar is a list of action IDs and separators. The list it's set up with is its default; the user can change it
+ * in the toolbar editor, and their list is saved and used in its place until it's reset. An ID whose action isn't
+ * registered, such as one of a plugin that isn't loaded, keeps its place but isn't drawn.
  */
 class ToolBar {
 public:
-  ToolBar(std::string id, std::string title);
+  // Stands for a separator in a toolbar's items
+  static constexpr std::string_view Separator = "|";
+
+  ToolBar(ToolBarManager& manager, std::string id, std::string title);
 
   const std::string& id() const { return m_id; }
   const std::string& title() const { return m_title; }
+  void setTitle(std::string title);
 
-  ToolBarAction& addAction(ToolBarAction action);
-  void addSeparator();
   /**
-   * Removes every action @p predicate returns true for, separators that end up next to each other or at either end are
-   * removed with them.
+   * Registers @p action with the manager and adds it to the end of this toolbar's default items, unless it's there
+   * already.
    */
-  void removeActions(const std::function<bool(const ToolBarAction&)>& predicate);
-  [[nodiscard]] const std::vector<ToolBarAction>& actions() const { return m_actions; }
+  ToolBarAction& addAction(ToolBarAction action);
+  // Adds an action registered with the manager, by ID, to the end of the default items
+  void addAction(std::string_view id);
+  void addSeparator();
+
+  // The action IDs and separators shown, in order
+  [[nodiscard]] const std::vector<std::string>& items() const { return m_customItems ? *m_customItems : m_defaultItems; }
+  [[nodiscard]] const std::vector<std::string>& defaultItems() const { return m_defaultItems; }
+  // Replaces the default items with the user's
+  void setItems(std::vector<std::string> items);
+  // Goes back to the default items
+  void resetItems();
+  [[nodiscard]] bool hasCustomItems() const { return m_customItems.has_value(); }
+
+  // A toolbar the user made in the toolbar editor, rather than one the editor sets up
+  [[nodiscard]] bool isUserToolBar() const { return m_userToolBar; }
+
+  // Whether it has no action that can be drawn
   [[nodiscard]] bool isEmpty() const;
 
   [[nodiscard]] bool isVisible() const { return m_visible; }
@@ -67,9 +100,12 @@ public:
 private:
   friend class ToolBarManager;
 
+  ToolBarManager& m_manager;
   std::string m_id;
   std::string m_title;
-  std::vector<ToolBarAction> m_actions;
+  std::vector<std::string> m_defaultItems;
+  std::optional<std::vector<std::string>> m_customItems;
+  bool m_userToolBar{false};
   bool m_visible{true};
   ToolBarArea m_area{ToolBarArea::Top};
   // Position in the area, lower is further left or up
@@ -108,9 +144,34 @@ public:
    */
   static void registerSettingsHandler();
 
+  // The manager with this ID, such as "MainWindow", if there is one
+  [[nodiscard]] static ToolBarManager* find(std::string_view id);
+
   ToolBar& addToolBar(ToolBarArea area, const char* id, const char* title);
   [[nodiscard]] ToolBar* toolBar(std::string_view id) const;
   [[nodiscard]] const std::vector<std::unique_ptr<ToolBar>>& toolBars() const { return m_toolBars; }
+  /**
+   * Adds a toolbar of the user's, from the toolbar editor, floating near the middle of the screen. It's saved and
+   * restored with the rest.
+   */
+  ToolBar& addUserToolBar(std::string title);
+  // Removes a toolbar of the user's
+  void removeUserToolBar(std::string_view id);
+
+  /**
+   * Registers an action, so toolbars can show it. Registering an ID again replaces the action, keeping its place in
+   * every toolbar.
+   */
+  ToolBarAction& registerAction(ToolBarAction action);
+  // Unregisters every action @p predicate returns true for. Toolbars keep their places, for if they're registered again.
+  void removeActions(const std::function<bool(const ToolBarAction&)>& predicate);
+  [[nodiscard]] const ToolBarAction* action(std::string_view id) const;
+  [[nodiscard]] const std::vector<ToolBarAction>& actions() const { return m_actions; }
+  /**
+   * What a toolbar draws: its items whose actions are registered and visible, without separators next to each other or
+   * at either end. A null stands for a separator.
+   */
+  [[nodiscard]] std::vector<const ToolBarAction*> shownActions(const ToolBar& toolBar) const;
 
   void drawTopArea();
   /**
@@ -119,9 +180,15 @@ public:
   void drawSideAreas();
 
   /**
-   * Menu items to show and hide each toolbar, for a View menu.
+   * Menu items to show and hide each toolbar, for a View menu and the toolbars' context menu, and Customize Toolbars if
+   * there's a toolbar editor to open.
    */
   void drawToolBarsMenu();
+  // The menu item that opens the toolbar editor, and what it does
+  void setCustomizeHandler(std::string label, std::function<void()> customize) {
+    m_customizeLabel = std::move(label);
+    m_customize = std::move(customize);
+  }
 
   /**
    * Writes where the toolbars are to the saved settings, which is done whenever ImGui's settings are saved.
@@ -146,8 +213,14 @@ private:
   [[nodiscard]] float thickness() const;
   void restoreState();
 
+  ToolBar& addToolBarAt(ToolBarArea area, std::string id, std::string title);
+
   std::string m_id;
   std::vector<std::unique_ptr<ToolBar>> m_toolBars;
+  std::vector<ToolBarAction> m_actions;
+  int m_nextUserToolBar{1};
+  std::string m_customizeLabel;
+  std::function<void()> m_customize;
   Drag m_drag;
   // The space each area has, even while it's empty, for dropping toolbars in
   ImRect m_dropZones[3];

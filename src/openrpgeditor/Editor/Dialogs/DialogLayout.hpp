@@ -100,6 +100,8 @@ public:
 
 private:
   void keepOnScreen();
+  // The size of the screen the current window is on: the monitor's work area, or the editor's window it's in
+  [[nodiscard]] static ImVec2 screenSize();
 
   float m_columns;
   float m_rows;
@@ -113,6 +115,8 @@ private:
   ImGuiID m_minimumId{0};
   // The dialog's size as worked out in its own window, see setNextWindowGeometry()
   ImVec2 m_size{0.f, 0.f};
+  // The screen the dialog was on last frame, see screenSize()
+  ImVec2 m_screenSize{0.f, 0.f};
   // The window's size when it was last kept on screen, to only move it back on when it grows
   ImVec2 m_windowSize{0.f, 0.f};
   // Frames left to keep the dialog centered for, while it grows to fit its contents

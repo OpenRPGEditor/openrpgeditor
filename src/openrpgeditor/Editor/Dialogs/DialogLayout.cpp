@@ -25,7 +25,8 @@ DialogLayout::DialogLayout(const DialogLayout& other)
 , m_okVisible(other.m_okVisible)
 , m_applyEnabled(other.m_applyEnabled)
 , m_centeringFrames(other.m_centeringFrames)
-, m_size(other.m_size) {}
+, m_size(other.m_size)
+, m_screenSize(other.m_screenSize) {}
 
 DialogLayout& DialogLayout::operator=(const DialogLayout& other) {
   if (this != &other) {
@@ -39,6 +40,7 @@ DialogLayout& DialogLayout::operator=(const DialogLayout& other) {
     m_applyEnabled = other.m_applyEnabled;
     m_centeringFrames = other.m_centeringFrames;
     m_size = other.m_size;
+    m_screenSize = other.m_screenSize;
     m_windowSize = {};
     m_minimumId = 0;
     m_layout.reset();
@@ -55,13 +57,28 @@ ImVec2 DialogLayout::sizeFor(const float columns, const float rows) {
 void DialogLayout::setNextWindowGeometry() {
   // The size the dialog worked out in its own window last frame, as fonts are scaled for the monitor a window is on and
   // the window this is called from can be on another. Before then, the best guess is the one from here.
-  // No bigger than the screen, so a dialog asking for more rows than fit, at a large UI scale, keeps its buttons on it
-  const ImVec2 dialogSize = ImMin(m_size.x > 0.f ? m_size : size(), ImGui::GetMainViewport()->WorkSize);
+  // No bigger than the screen it was on last frame, so a dialog asking for more rows than fit, at a large UI scale, keeps
+  // its buttons on it. The screen is only known inside the window, until then it's the editor's window.
+  const ImVec2 dialogSize = ImMin(m_size.x > 0.f ? m_size : size(), m_screenSize.x > 0.f ? m_screenSize : ImGui::GetMainViewport()->WorkSize);
   // A dialog sized to its contents only knows how big they are a frame after it's drawn them, so it grows after it
   // appears and would grow down from the center. It's kept centered until it has.
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), m_centeringFrames > 0 ? ImGuiCond_Always : ImGuiCond_Appearing, {0.5f, 0.5f});
   ImGui::SetNextWindowSize(dialogSize, ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints(dialogSize, {FLT_MAX, FLT_MAX});
+}
+
+ImVec2 DialogLayout::screenSize() {
+  // A dialog in a viewport of its own, outside the editor's window, is as big as that viewport, so it's the monitor's
+  // work area that limits it. One in the editor's window is limited by the window.
+  const auto* viewport = static_cast<ImGuiViewportP*>(ImGui::GetWindowViewport());
+  if (viewport->Window == ImGui::GetCurrentWindow()->RootWindow) {
+    const ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
+    if (viewport->PlatformMonitor >= 0 && viewport->PlatformMonitor < platform.Monitors.Size) {
+      return platform.Monitors[viewport->PlatformMonitor].WorkSize;
+    }
+    return ImGui::GetMainViewport()->WorkSize;
+  }
+  return viewport->WorkSize;
 }
 
 void DialogLayout::begin() {
@@ -75,6 +92,7 @@ void DialogLayout::begin() {
   // Whole pixels, so the window's size doesn't change with how a fraction rounds from one frame to the next
   const ImVec2 dialogSize = size();
   m_size = {ImCeil(dialogSize.x), ImCeil(dialogSize.y)};
+  m_screenSize = screenSize();
   ImVec2 layoutSize = ImGui::GetContentRegionAvail();
   if ((m_flags & ImGuiWindowFlags_AlwaysAutoResize) && !ImGui::IsWindowDocked()) {
     // An auto-resizing dialog is as big as its layout, so a layout as big as the dialog could never grow past the size
@@ -82,7 +100,7 @@ void DialogLayout::begin() {
     // dialog was asked to be, or as big as its contents were last frame if they need more.
     const ImGuiStyle& style = ImGui::GetStyle();
     // No bigger than the screen the dialog is on, or the buttons would be laid out past its bottom edge
-    const ImVec2 requested = ImMin(m_size, ImGui::GetWindowViewport()->WorkSize) - style.WindowPadding * 2 - ImVec2{0.f, ImGui::GetCurrentWindow()->TitleBarHeight};
+    const ImVec2 requested = ImMin(m_size, m_screenSize) - style.WindowPadding * 2 - ImVec2{0.f, ImGui::GetCurrentWindow()->TitleBarHeight};
     const ImGuiStorage* storage = ImGui::GetStateStorage();
     layoutSize = ImMax(requested, ImVec2{storage->GetFloat(m_minimumId), storage->GetFloat(m_minimumId + 1)});
   }

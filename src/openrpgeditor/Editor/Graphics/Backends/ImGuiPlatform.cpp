@@ -724,7 +724,10 @@ void createWindow(ImGuiViewport* viewport) {
 
   SDL_WindowFlags flags = SDL_WINDOW_HIDDEN;
   flags |= SDL_GetWindowFlags(bd->window) & SDL_WINDOW_HIGH_PIXEL_DENSITY;
-  flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : SDL_WINDOW_RESIZABLE;
+  // Resizable even without decorations: SDL otherwise gives the window a fixed size, which on Wayland has the
+  // compositor refuse to resize it from its edges, and ImGui can't either, as the edges are the compositor's
+  flags |= SDL_WINDOW_RESIZABLE;
+  flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
 
   const ImGuiWindow* imguiWindow = viewportWindow(viewport);
   const bool tooltip = imguiWindow && (imguiWindow->Flags & ImGuiWindowFlags_Tooltip);

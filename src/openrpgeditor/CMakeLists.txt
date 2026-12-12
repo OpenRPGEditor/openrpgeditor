@@ -464,16 +464,35 @@ add_library(
         Editor/Map/Tilemap/TileRenderHelper.hpp
         Editor/Graphics/TileMarker.cpp
         Editor/Graphics/TileMarker.hpp
+        Editor/App/Settings/PluginSettingsTab.cpp
+        Editor/App/Settings/PluginSettingsTab.hpp
         Editor/App/Settings/UISettingsTab.cpp
         Editor/App/Settings/UISettingsTab.hpp
         Editor/Scripting/Plugins/EditorPluginManager.cpp
         Editor/Scripting/Plugins/EditorPluginManager.hpp
+        Editor/Scripting/Plugins/PluginExtensions.cpp
+        Editor/Scripting/Plugins/PluginExtensions.hpp
+        Editor/Scripting/Plugins/PluginHost.cpp
+        Editor/Scripting/Plugins/PluginHost.hpp
+        Editor/Scripting/Plugins/PluginInfo.cpp
+        Editor/Scripting/Plugins/PluginInfo.hpp
+        Editor/Scripting/Plugins/PluginLog.cpp
+        Editor/Scripting/Plugins/PluginLog.hpp
+        Editor/Scripting/Plugins/PluginLogDialog.cpp
+        Editor/Scripting/Plugins/PluginLogDialog.hpp
+        Editor/Scripting/Plugins/PluginManagerDialog.cpp
+        Editor/Scripting/Plugins/PluginManagerDialog.hpp
+        Editor/Scripting/Plugins/PluginResolver.cpp
+        Editor/Scripting/Plugins/PluginResolver.hpp
+        Editor/Scripting/Plugins/ScriptDebugger.cpp
+        Editor/Scripting/Plugins/ScriptDebugger.hpp
+        Editor/Scripting/Plugins/ScriptDebuggerDialog.cpp
+        Editor/Scripting/Plugins/ScriptDebuggerDialog.hpp
         Editor/App/DirectoryMonitor.cpp
         Editor/App/DirectoryMonitor.hpp
         Editor/Scripting/ScriptEngine.cpp
         Editor/Scripting/ScriptEngine.hpp
-        Editor/Scripting/Plugins/EditorPlugin.cpp
-        Editor/Scripting/Plugins/EditorPlugin.hpp
+        Editor/Scripting/ScriptObject.hpp
         Editor/Scripting/ByteCodeStream.cpp
         Editor/Scripting/ByteCodeStream.hpp
         Editor/Scripting/Bindings.cpp

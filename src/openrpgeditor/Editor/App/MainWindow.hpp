@@ -1,23 +1,26 @@
 #pragma once
 
 #include "angelscript.h"
-#include "Editor/Project/CreateNewProjectDialog.hpp"
 #include "Editor/App/AboutDialog.hpp"
+#include "Editor/App/Managers/NWJSVersionManager.hpp"
+#include "Editor/App/Process.hpp"
+#include "Editor/App/Settings/SettingsDialog.hpp"
+#include "Editor/App/Undo/UndoGroup.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Events/EventEditor.hpp"
 #include "Editor/Events/EventListView.hpp"
+#include "Editor/Events/EventSearcher.hpp"
+#include "Editor/Map/MapEditor.hpp"
+#include "Editor/Map/MapListView.hpp"
+#include "Editor/Project/CreateNewProjectDialog.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Scripting/Plugins/PluginLogDialog.hpp"
+#include "Editor/Scripting/Plugins/PluginManagerDialog.hpp"
+#include "Editor/Scripting/Plugins/ScriptDebuggerDialog.hpp"
+#include "Editor/Tools/JSONInspector.hpp"
 #include "Editor/Widgets/ImGuiExt/DockLayout.hpp"
 #include "Editor/Widgets/ImGuiExt/StatusBar.hpp"
 #include "Editor/Widgets/ImGuiExt/ToolBar.hpp"
-#include "Editor/App/Managers/NWJSVersionManager.hpp"
-#include "Editor/Map/MapEditor.hpp"
-#include "Editor/Map/MapListView.hpp"
-#include "Editor/Project/ResourceManager.hpp"
-#include "Editor/App/Undo/UndoGroup.hpp"
-#include "Editor/Events/EventSearcher.hpp"
-#include "Editor/Tools/JSONInspector.hpp"
-#include "Editor/App/Process.hpp"
-#include "Editor/App/Settings/SettingsDialog.hpp"
 
 #include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Map/TilesetTilePicker.hpp"
@@ -209,6 +212,11 @@ private:
   void drawTileDebugger();
   void handleKeyboardShortcuts();
   SettingsDialog m_settingsDialog;
+  PluginManagerDialog m_pluginManagerDialog{EditorPluginManager::instance()};
+  PluginLogDialog m_pluginLogDialog{EditorPluginManager::instance().log()};
+  ScriptDebuggerDialog m_scriptDebuggerDialog;
+  void onShowPluginInLog(const std::string& identifier) { m_pluginLogDialog.showPlugin(identifier); }
+  void onShowInDebugger(const ScriptLocation& location) { m_scriptDebuggerDialog.showLocation(location); }
   MapListView m_mapListView;
   MapProperties m_mapProperties;
   MapEditor m_mapEditor;

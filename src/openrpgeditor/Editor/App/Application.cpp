@@ -106,6 +106,15 @@ Application::Application() {
 }
 
 Application::~Application() {
+  if (m_pausedContext) {
+    ImGuiContext* editorContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(m_pausedContext);
+    ImGui_ImplSDLGPU3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext(m_pausedContext);
+    ImGui::SetCurrentContext(editorContext);
+    m_pausedContext = nullptr;
+  }
   ImGui_ImplSDLGPU3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImPlot::DestroyContext();
@@ -375,6 +384,48 @@ void Application::initializeImGuiBackends() {
   ImGui_ImplSDLGPU3_Init(&info);
 }
 
+void Application::runPausedFrames(const std::function<bool()>& running, const std::function<void()>& draw, const std::function<void()>& quit) {
+  ImGuiContext* editorContext = ImGui::GetCurrentContext();
+  if (!m_pausedContext) {
+    // The editor's fonts, shared rather than built again; no saved settings, and no viewports of its own
+    m_pausedContext = ImGui::CreateContext(ImGui::GetIO().Fonts);
+    ImGui::SetCurrentContext(m_pausedContext);
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    initializeImGuiBackends();
+    m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
+  }
+  ImGui::SetCurrentContext(m_pausedContext);
+
+  while (running()) {
+    SDL_Event event{};
+    while (SDL_PollEvent(&event)) {
+      ImGui_ImplSDL3_ProcessEvent(&event);
+      if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        quit();
+        stop();
+      }
+    }
+    if (SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MINIMIZED) {
+      SDL_Delay(10);
+      continue;
+    }
+    ImGui_ImplSDLGPU3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    draw();
+    ImGui::Render();
+    renderFrame(Color(0, 0, 0), ImGui::GetDrawData());
+    m_renderer->endFrame();
+  }
+
+  ImGui::SetCurrentContext(editorContext);
+  ImGui::GetIO().ClearEventsQueue();
+  ImGui::GetIO().ClearInputMouse();
+  ImGui::GetIO().ClearInputKeys();
+  ImGui::ClearActiveID();
+}
+
 void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
   SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_renderer->device());
   SDL_GPUTexture* swapchainTexture = nullptr;
@@ -485,7 +536,6 @@ ExitStatus Application::run() {
     }
     DownloadManager::instance().processDownloads();
     ArchiveManager::instance().processJobs();
-    EditorPluginManager::instance().initializeAllPlugins();
 
     SDL_Event event{};
     SDL_PumpEvents();
@@ -515,6 +565,8 @@ ExitStatus Application::run() {
     ImGui_ImplSDL3_NewFrame();
 
     ImGui::NewFrame();
+    // Plugins load and unload here, inside the frame, as onLoad and onUnload may use ImGui
+    EditorPluginManager::instance().update();
     // ImGui::GetCurrentContext()->CurrentDpiScale = std::max(SDL_GetWindowPixelDensity(m_window->getNativeWindow()), SDL_GetWindowDisplayScale(m_window->getNativeWindow()));
 
     frameTime += ImGui::GetIO().DeltaTime;

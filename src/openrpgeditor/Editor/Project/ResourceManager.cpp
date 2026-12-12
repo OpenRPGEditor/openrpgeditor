@@ -5,6 +5,7 @@
 #include "SDL3/SDL.h"
 #include "Utils/Log.hpp"
 #include <exception>
+#include <format>
 #include <iostream>
 #include <SDL3/SDL_hints.h>
 namespace fs = std::filesystem;
@@ -68,7 +69,7 @@ SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return 
 
 SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound((m_mePath / path.data()).replace_extension(".ogg")); }
 
-Texture ResourceManager::loadTexture(std::filesystem::path path) {
+Texture ResourceManager::loadTexture(std::filesystem::path path, int hue) {
 #ifndef _WIN32
   auto pathStr = path.generic_string();
   auto pos = pathStr.find('\\');
@@ -84,12 +85,14 @@ Texture ResourceManager::loadTexture(std::filesystem::path path) {
     return {};
   }
 
-  if (m_loadedTextures.contains(path.generic_string())) {
-    return m_loadedTextures[path.generic_string()];
+  hue = ((hue % 360) + 360) % 360;
+  const std::string key = hue != 0 ? std::format("{}#hue={}", path.generic_string(), hue) : path.generic_string();
+  if (const auto it = m_loadedTextures.find(key); it != m_loadedTextures.end()) {
+    return it->second;
   }
 
-  const Texture ret(path.generic_string());
-  m_loadedTextures[path.generic_string()] = ret;
+  const Texture ret(path.generic_string(), hue);
+  m_loadedTextures[key] = ret;
   return ret;
 }
 
@@ -103,7 +106,7 @@ Texture ResourceManager::loadBattlebacks2Image(const std::string_view path) { re
 
 Texture ResourceManager::loadCharacterImage(const std::string_view path) { return loadTexture((m_charactersPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadEnemyImage(const std::string_view path) { return loadTexture((m_enemiesPath / path).replace_extension(".png")); }
+Texture ResourceManager::loadEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_enemiesPath / path).replace_extension(".png"), hue); }
 
 Texture ResourceManager::loadFaceImage(const std::string_view path) { return loadTexture((m_facesPath / path).replace_extension(".png")); }
 
@@ -112,7 +115,7 @@ Texture ResourceManager::loadParallaxImage(const std::string_view path) { return
 Texture ResourceManager::loadPictureImage(const std::string_view path) { return loadTexture((m_picturesPath / path).replace_extension(".png")); }
 
 Texture ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture((m_sv_actorsPath / path).replace_extension(".png")); }
-Texture ResourceManager::loadSVEnemyImage(const std::string_view path) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png")); }
+Texture ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png"), hue); }
 Texture ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture((m_systemPath / path).replace_extension(".png")); }
 Texture ResourceManager::loadTilesetImage(const std::string_view path) { return loadTexture((m_tilesetsPath / path).replace_extension(".png")); }
 

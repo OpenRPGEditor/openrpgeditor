@@ -2,8 +2,8 @@
 #include "Editor/App/Application.hpp"
 #include "Editor/Graphics/image_loader.h"
 
-Texture::Texture(std::string_view filename)
-: m_texture(LoadTextureFromFile(filename.data(), *App::APP->getRenderer())) {
+Texture::Texture(std::string_view filename, const int hue)
+: m_texture(LoadTextureFromFile(filename.data(), *App::APP->getRenderer(), hue)) {
   setFilter(Nearest);
 }
 

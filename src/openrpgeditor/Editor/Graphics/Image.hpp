@@ -13,11 +13,14 @@ struct Image {
     Animation,
     SVBattler,
     Window,
+    Enemy,
+    SVEnemy,
   };
 
   Image() = delete;
 
-  explicit Image(std::string_view imageName, Mode pickType, bool secondImage);
+  // @p hue turns an enemy's hue by that many degrees, as the game does
+  explicit Image(std::string_view imageName, Mode pickType, bool secondImage, int hue = 0);
   int imageWidth() const;
   int imageHeight() const;
   std::string imageName() const;

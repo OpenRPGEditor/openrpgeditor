@@ -6,6 +6,7 @@
 class GpuTexture;
 class Renderer;
 
-std::shared_ptr<GpuTexture> LoadTextureFromFile(const char* filename, Renderer& renderer);
+// @p hue turns the image's hue by that many degrees, as RPG Maker tints enemies
+std::shared_ptr<GpuTexture> LoadTextureFromFile(const char* filename, Renderer& renderer, int hue = 0);
 
 #endif // IMAGE_LOADER

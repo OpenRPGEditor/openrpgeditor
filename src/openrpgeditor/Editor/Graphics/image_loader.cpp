@@ -9,12 +9,13 @@
 #endif
 
 #include "Editor/Graphics/GpuTexture.hpp"
+#include "Editor/Graphics/HueRotation.hpp"
 #include "Editor/Graphics/image_loader.h"
 #include "Utils/Log.hpp"
 
 #include <SDL3_image/SDL_image.h>
 
-std::shared_ptr<GpuTexture> LoadTextureFromFile(const char* filename, Renderer& renderer) {
+std::shared_ptr<GpuTexture> LoadTextureFromFile(const char* filename, Renderer& renderer, const int hue) {
   const auto surface = IMG_Load(filename);
   if (!surface) {
     APP_ERROR("Failed to load image '{}': reason: {}\n", filename, SDL_GetError());
@@ -33,10 +34,11 @@ std::shared_ptr<GpuTexture> LoadTextureFromFile(const char* filename, Renderer& 
     return nullptr;
   }
   // The GPU expects tightly packed rows
-  if (convertedSurface->pitch != convertedSurface->w * 4) {
-    std::vector<uint8_t> pixels(convertedSurface->w * convertedSurface->h * 4);
+  if (convertedSurface->pitch != convertedSurface->w * 4 || hue % 360 != 0) {
+    std::vector<uint8_t> pixels(static_cast<size_t>(convertedSurface->w) * convertedSurface->h * 4);
     SDL_ConvertPixels(convertedSurface->w, convertedSurface->h, convertedSurface->format, convertedSurface->pixels, convertedSurface->pitch, SDL_PIXELFORMAT_ABGR8888, pixels.data(),
                       convertedSurface->w * 4);
+    rotateHue(pixels, hue);
     texture->upload(pixels.data());
   } else {
     texture->upload(convertedSurface->pixels);

@@ -30,6 +30,6 @@ public:
   void setFilter(FilterType filterType);
 
 private:
-  explicit Texture(std::string_view filename);
+  explicit Texture(std::string_view filename, int hue = 0);
   std::shared_ptr<GpuTexture> m_texture;
 };

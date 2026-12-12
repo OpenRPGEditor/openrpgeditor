@@ -19,9 +19,10 @@ void DBEnemiesTab::draw() {
     return;
   }
 
-  // The dialog comes first so what it changes shows up in the same frame
+  // The dialogs come first so what they change shows up in the same frame
   if (m_selectedEnemy) {
     drawDropDialog();
+    drawImagePicker();
   }
 
   if (ImGui::BeginChild("#orpg_enemies_editor")) {
@@ -67,21 +68,21 @@ void DBEnemiesTab::selectEnemy(Enemy* enemy) {
   m_selectedEnemy = enemy;
   m_traitsEditor.setTraits(enemy ? &enemy->traits() : nullptr);
   m_actionsEditor.setActions(enemy ? &enemy->actions() : nullptr);
-  // The battler is loaded again for the new enemy
-  m_characterSheet.reset();
-  m_characterButtonTexture.reset();
+}
+
+void DBEnemiesTab::drawImagePicker() {
+  if (m_image.drawPicker()) {
+    m_selectedEnemy->setBattlerName(m_image.image());
+    m_selectedEnemy->setBattlerHue(m_image.hue());
+  }
 }
 
 void DBEnemiesTab::drawGeneralSettings() {
-  if (!m_characterSheet) {
-    m_characterSheet.emplace(m_selectedEnemy->battlerName());
-  }
-  if (!m_characterButtonTexture) {
-    m_characterButtonTexture.emplace();
-    m_characterButtonTexture->setSize(340, 200);
-    const auto& [uv0, uv1] = m_characterSheet->getRectForCharacter(m_selectedEnemy->battlerHue());
-    const Point offset{static_cast<int>(uv0.x() * m_characterSheet->texture().width()), static_cast<int>(uv0.y() * m_characterSheet->texture().height())};
-    m_characterButtonTexture->setTexturesToComposite({{m_characterSheet->texture(), {m_characterSheet->characterWidth(), m_characterSheet->characterHeight()}, offset}});
+  // The button follows the enemy, whether it was picked, another enemy was selected, a change was undone, or the
+  // battles were switched between front and side view
+  const bool sideView = Database::instance()->system->optSideView();
+  if (m_image.image() != m_selectedEnemy->battlerName() || m_image.hue() != m_selectedEnemy->battlerHue() || m_image.sideView() != sideView) {
+    m_image.set(m_selectedEnemy->battlerName(), m_selectedEnemy->battlerHue(), sideView);
   }
 
   GroupBox group(trNOOP("General Settings"), "##orpg_enemies_general_settings", {-FLT_MIN, 0});
@@ -91,8 +92,7 @@ void DBEnemiesTab::drawGeneralSettings() {
       form.addRow(trNOOP("Name"));
       DBWidgets::NameField(*m_selectedEnemy);
       form.addRow(trNOOP("Image"));
-      ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_enemies_image"), m_characterButtonTexture->get(), ImVec2(m_characterButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
-                           ImGuiButtonFlags_PressedOnDoubleClick);
+      m_image.draw("##orpg_database_enemies_image", ImGui::GetScaledSize(340, 200));
     }
 
     struct Parameter {

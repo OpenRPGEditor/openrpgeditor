@@ -127,9 +127,9 @@ void DBActorsTab::drawImages() {
   const auto imageGroup = [](const char* title, const char* id, const float width, auto& button) {
     GroupBox group(title, std::format("{}_group", id), {width, 0});
     if (group.begin()) {
-      constexpr float ImageSize = 144.f;
+      const float imageSize = ImGui::GetScaledValue(144.f);
       const float fit = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().FramePadding.x * 2;
-      button.draw(id, ImVec2{ImageSize, ImageSize}, width > 0.f ? std::clamp(fit / ImageSize, 0.1f, 1.f) : 1.f);
+      button.draw(id, ImVec2{imageSize, imageSize}, width > 0.f ? std::clamp(fit / imageSize, 0.1f, 1.f) : 1.f);
     }
     group.end();
   };

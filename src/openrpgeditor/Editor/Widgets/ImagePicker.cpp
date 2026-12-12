@@ -8,6 +8,8 @@
 
 #include "IconsFontAwesome6.h"
 
+#include <algorithm>
+
 ImagePicker::ImagePicker(PickerMode mode, const std::string_view imageName, const std::string_view image2Name)
 : m_checkerboardTexture(864, 768) {
   m_pickType = mode;
@@ -60,6 +62,13 @@ ImagePicker::ImagePicker(PickerMode mode, const std::string_view imageName, cons
     m_images = m_imageDir.value().getDirectoryContents();
     m_folderDir = m_imageDir.value().getDirectories();
     break;
+  case PickerMode::Enemy:
+  case PickerMode::SVEnemy:
+    m_imageDir.emplace(m_pickType == PickerMode::Enemy ? "img/enemies/" : "img/sv_enemies/", ".png", std::string(imageName));
+
+    m_images = m_imageDir.value().getDirectoryContents();
+    m_folderDir = m_imageDir.value().getDirectories();
+    break;
   default:
     break;
   }
@@ -88,7 +97,7 @@ void ImagePicker::setImageInfo(const std::string_view imageName, const std::stri
   }
   if (!image2Name.empty()) {
     bool found = false;
-    for (int i = 0; i < m_images_2[i].size(); ++i) {
+    for (int i = 0; i < m_images_2.size(); ++i) {
       if (m_images_2[i] == image2Name) {
         found = true;
         m_selectedImage2 = i;
@@ -100,6 +109,16 @@ void ImagePicker::setImageInfo(const std::string_view imageName, const std::stri
     }
   } else {
     m_selectedImage2 = -1;
+  }
+}
+
+void ImagePicker::setHue(const int hue) {
+  // 0 to 360 as in the game's data, where 360 is the same as 0
+  const int clamped = std::clamp(hue, 0, 360);
+  if (clamped != m_hue) {
+    m_hue = clamped;
+    // Shown again with the new hue
+    m_image.reset();
   }
 }
 
@@ -224,7 +243,7 @@ std::tuple<bool, bool> ImagePicker::draw() {
                   m_image.emplace(m_selectedImage == -1             ? ""
                                   : m_imageDir->isParentDirectory() ? m_images.at(m_selectedImage)
                                                                     : m_imageDir->getPathPrefix() + '/' + m_images.at(m_selectedImage),
-                                  m_pickType, false);
+                                  m_pickType, false, m_hue);
                 }
                 ImGui::SetItemTooltip("%s", sheet.c_str());
                 if (m_selectedImage == i) {
@@ -319,10 +338,12 @@ std::tuple<bool, bool> ImagePicker::draw() {
           }
           ImGui::EndChild();
         }
-        if (ImGui::BeginChild("##image_picker_image_panel", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f))}, ImGuiChildFlags_Border,
-                              ImGuiWindowFlags_HorizontalScrollbar)) {
+        ImGui::BeginGroup();
+        const float hueHeight = hasHue() ? ImGui::GetFrameHeightWithSpacing() : 0.f;
+        if (ImGui::BeginChild("##image_picker_image_panel", {-1, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f) + hueHeight)},
+                              ImGuiChildFlags_Border, ImGuiWindowFlags_HorizontalScrollbar)) {
           if (!m_image && m_selectedImage != -1) {
-            m_image.emplace(m_selectedImage == -1 ? "" : m_images.at(m_selectedImage), m_pickType, false);
+            m_image.emplace(selectedImage(), m_pickType, false, m_hue);
           }
           if (!m_image2 && m_selectedImage2 != -1) {
             m_image2.emplace(m_selectedImage2 == -1 ? "" : m_images_2.at(m_selectedImage2), m_pickType, true);
@@ -350,6 +371,16 @@ std::tuple<bool, bool> ImagePicker::draw() {
           }
         }
         ImGui::EndChild();
+        if (hasHue()) {
+          ImGui::AlignTextToFramePadding();
+          ImGui::TextUnformatted(trNOOP("Hue"));
+          ImGui::SameLine();
+          ImGui::SetNextItemWidth(-FLT_MIN);
+          if (int hue = m_hue; ImGui::SliderInt("##image_picker_hue", &hue, 0, 360)) {
+            setHue(hue);
+          }
+        }
+        ImGui::EndGroup();
       }
       mainLayout.addStretch();
       ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));

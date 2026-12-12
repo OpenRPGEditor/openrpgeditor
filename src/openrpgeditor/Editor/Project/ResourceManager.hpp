@@ -27,12 +27,13 @@ public:
   Texture loadBattlebacks1Image(std::string_view path);
   Texture loadBattlebacks2Image(std::string_view path);
   Texture loadCharacterImage(std::string_view path);
-  Texture loadEnemyImage(std::string_view path);
+  // An enemy's battler, its hue turned by @p hue degrees as the game does
+  Texture loadEnemyImage(std::string_view path, int hue = 0);
   Texture loadFaceImage(std::string_view path);
   Texture loadParallaxImage(std::string_view path);
   Texture loadPictureImage(std::string_view path);
   Texture loadSVActorImage(std::string_view path);
-  Texture loadSVEnemyImage(std::string_view path);
+  Texture loadSVEnemyImage(std::string_view path, int hue = 0);
   Texture loadSystemImage(std::string_view path);
   Texture loadTilesetImage(std::string_view path);
   Texture loadTitle1Image(std::string_view path);
@@ -51,8 +52,8 @@ public:
 private:
   ResourceManager() = default;
   static SoundBuffer loadSound(std::filesystem::path path);
-  Texture loadTexture(std::filesystem::path path);
-  std::map<std::string, Texture> m_loadedTextures{}; // Path -> texture
+  Texture loadTexture(std::filesystem::path path, int hue = 0);
+  std::map<std::string, Texture> m_loadedTextures{}; // Path, and hue if turned -> texture
   std::map<std::string, Texture> m_editorTextures{}; // Path -> texture
   std::filesystem::path m_basePath{};
   std::filesystem::path m_dataPath{};

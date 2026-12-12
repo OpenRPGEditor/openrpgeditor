@@ -1,8 +1,10 @@
 #pragma once
 
 #include "Editor/Graphics/CharacterSheet.hpp"
+#include "Editor/Graphics/CheckerboardTexture.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
 #include "Editor/Graphics/FaceSheet.hpp"
+#include "Editor/Graphics/Image.hpp"
 #include "Editor/Graphics/SideViewBattlerSheet.hpp"
 #include "Editor/Widgets/CharacterPicker.hpp"
 #include "Editor/Widgets/FacePicker.hpp"
@@ -15,7 +17,8 @@
 
 /**
  * Buttons showing an image from the project, as the MV editor's image boxes do: double clicking one opens the picker
- * for it. drawPicker() is drawn before the dialog's contents, and returns true when a pick changed the image.
+ * for it. drawPicker() is drawn before the dialog's contents, and returns true when a pick changed the image. draw()
+ * takes the button's size scaled for the window, as with ImGui::GetScaledSize(), and a further scale to shrink it by.
  *
  * The pickers are made the first time they're opened, as they list the project's folders: a button can be made before
  * the project is loaded, as the database editor's are.
@@ -70,5 +73,26 @@ private:
   std::string m_image;
   std::optional<SideViewBattlerSheet> m_sheet;
   CheckeredCompositeTexture m_texture;
+  std::optional<ImagePicker> m_picker;
+};
+
+// An enemy's battler, tinted by its hue, fitted into the button: the front view's, or the side view's when the game's
+// battles are in side view
+class EnemyImageButton {
+public:
+  void set(const std::string& image, int hue, bool sideView);
+  [[nodiscard]] const std::string& image() const { return m_image; }
+  [[nodiscard]] int hue() const { return m_hue; }
+  [[nodiscard]] bool sideView() const { return m_sideView; }
+
+  bool drawPicker();
+  void draw(const char* id, const ImVec2& size, float scale = 1.f);
+
+private:
+  std::string m_image;
+  int m_hue{0};
+  bool m_sideView{false};
+  std::optional<Image> m_texture;
+  CheckerboardTexture m_checkerboard;
   std::optional<ImagePicker> m_picker;
 };

@@ -2,7 +2,7 @@
 
 #include "Editor/Project/ResourceManager.hpp"
 
-Image::Image(const std::string_view imageName, const Mode pickType, const bool secondImage = false) {
+Image::Image(const std::string_view imageName, const Mode pickType, const bool secondImage, const int hue) {
   if (imageName.empty()) {
     return;
   }
@@ -38,6 +38,12 @@ Image::Image(const std::string_view imageName, const Mode pickType, const bool s
     break;
   case Mode::Window:
     m_imageTexture = ResourceManager::instance()->loadSystemImage("Window.png");
+    break;
+  case Mode::Enemy:
+    m_imageTexture = ResourceManager::instance()->loadEnemyImage(imageName, hue);
+    break;
+  case Mode::SVEnemy:
+    m_imageTexture = ResourceManager::instance()->loadSVEnemyImage(imageName, hue);
     break;
   }
   m_imageName = imageName;

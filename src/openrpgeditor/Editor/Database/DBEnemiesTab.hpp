@@ -3,14 +3,13 @@
 #include "Database/Enemies.hpp"
 #include "Database/Items.hpp"
 #include "Database/Weapons.hpp"
-#include "Editor/Database/DBCommonEventsTab.hpp"
 #include "Editor/Database/ActionsEditor.hpp"
-#include "Editor/Dialogs/ModalDialog.hpp"
+#include "Editor/Database/DBCommonEventsTab.hpp"
+#include "Editor/Database/IDBEditorTab.hpp"
 #include "Editor/Database/RecordListBox.hpp"
 #include "Editor/Database/TraitsEditor.hpp"
-#include "Editor/Database/IDBEditorTab.hpp"
-#include "Editor/Graphics/CharacterSheet.hpp"
-#include "Editor/Graphics/CheckeredCompositeTexture.hpp"
+#include "Editor/Dialogs/ModalDialog.hpp"
+#include "Editor/Widgets/ImageButtons.hpp"
 
 #include "orei18n.hpp"
 
@@ -42,6 +41,7 @@ private:
   void drawGeneralSettings();
   void drawRewards();
   void drawDropDialog();
+  void drawImagePicker();
   std::string getDropString(int dropIndex, int kindId) const;
 
   Enemies* m_enemies = nullptr;
@@ -50,8 +50,7 @@ private:
   ModalDialog m_dropDialog{"enemy_drop_dialog", 40, 8};
   bool m_dropDialogOpen{false};
   int m_dropSelection{0};
-  std::optional<CheckeredCompositeTexture> m_characterButtonTexture;
-  std::optional<CharacterSheet> m_characterSheet;
+  EnemyImageButton m_image;
   TraitsEditor m_traitsEditor;
   ActionsEditor m_actionsEditor;
   std::optional<ItemPicker> item_picker;

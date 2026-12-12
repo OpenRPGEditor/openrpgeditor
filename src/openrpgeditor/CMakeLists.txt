@@ -377,6 +377,8 @@ add_library(
         Editor/Graphics/GpuBuffer.hpp
         Editor/Graphics/GpuTexture.cpp
         Editor/Graphics/GpuTexture.hpp
+        Editor/Graphics/HueRotation.cpp
+        Editor/Graphics/HueRotation.hpp
         Editor/Graphics/IconSheet.cpp
         Editor/Graphics/IconSheet.hpp
         Editor/Graphics/Image.cpp

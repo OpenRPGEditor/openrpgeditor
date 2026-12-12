@@ -26,6 +26,11 @@ struct ImagePicker : ITypedDialogController<ImagePicker> {
   }
   void setImageInfo(std::string_view imageName, std::string_view image2Name = {});
 
+  // Enemies' images are tinted: the hue, in degrees, is chosen with them
+  [[nodiscard]] bool hasHue() const { return m_pickType == PickerMode::Enemy || m_pickType == PickerMode::SVEnemy; }
+  [[nodiscard]] int hue() const { return m_hue; }
+  void setHue(int hue);
+
   PickerMode mode() const { return m_pickType; }
 
 private:
@@ -37,6 +42,7 @@ private:
   std::vector<std::string> m_folderDir_2;
   PickerMode m_pickType;
   CheckerboardTexture m_checkerboardTexture{};
+  int m_hue{0};
   int m_selectedImage{-1};
   int m_selectedImage2{-1};
   int m_selectedFolder{-1};

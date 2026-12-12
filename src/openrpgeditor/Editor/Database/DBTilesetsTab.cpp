@@ -114,6 +114,7 @@ void DBTilesetsTab::drawImages() {
 }
 
 void DBTilesetsTab::drawViewer() {
+  m_palette.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   // The palette is painted from the tileset's sheets like the map editor's, and the flags are drawn over its tiles
   if (m_paletteNames != m_selectedTileset->tilesetNames() || m_paletteMode != m_selectedTileset->mode()) {
     m_paletteNames = m_selectedTileset->tilesetNames();

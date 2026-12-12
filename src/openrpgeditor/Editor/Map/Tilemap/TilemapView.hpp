@@ -31,6 +31,8 @@ public:
   void setTileset(const Tileset* tileset);
   void renderCharacter(EventPriority priority, const RectF& src, const RectF& dst, const Texture& tex);
   void render();
+  // Redraws the whole map at the new size
+  void setTileSize(int width, int height) override;
 
   [[nodiscard]] const RenderImage& lowerTiles() const { return m_lowerTiles; }
   [[nodiscard]] const RenderImage& belowCharacterEvents() const { return m_belowCharacterEvents; }

@@ -17,6 +17,19 @@ void TilemapView::setMap(const Map* map) {
   m_frameDelay = 2;
 }
 
+void TilemapView::setTileSize(const int width, const int height) {
+  if (width == tileWidth() && height == tileHeight()) {
+    return;
+  }
+  ITileView::setTileSize(width, height);
+  m_renderHelper = TileRenderHelper(width, height);
+  if (m_map) {
+    createRenderImages();
+    setDirtyRect(0, 0, m_map->width() + 1, m_map->height() + 1);
+    m_frameDelay = 2;
+  }
+}
+
 void TilemapView::setTileset(const Tileset* tileset) {
   if (tileset == m_tileset) {
     return;

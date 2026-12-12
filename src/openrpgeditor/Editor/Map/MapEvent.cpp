@@ -1,4 +1,5 @@
 #include "Editor/Map/MapEvent.hpp"
+#include "Editor/Map/Tilemap/ITileView.hpp"
 
 #include "Editor/App/MainWindow.hpp"
 #include "Editor/Map/MapEditor.hpp"
@@ -144,7 +145,7 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
     ImVec2 frameSize;
     if (isTile) {
       uv = m_characterSheet.getRectForTile(page()->image().tileId());
-      frameSize = {48.f, 48.f};
+      frameSize = {static_cast<float>(ITileView::projectTileSize()), static_cast<float>(ITileView::projectTileSize())};
     } else {
       uv = m_characterSheet.getRectForCharacter(characterIndex, m_originalPattern, direction);
       frameSize = {static_cast<float>(m_characterSheet.characterWidth()), static_cast<float>(m_characterSheet.characterHeight())};

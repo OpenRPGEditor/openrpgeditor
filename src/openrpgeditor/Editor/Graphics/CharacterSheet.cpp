@@ -1,4 +1,5 @@
 #include "Editor/Graphics/CharacterSheet.hpp"
+#include "Editor/Map/Tilemap/ITileView.hpp"
 
 #include "Editor/Project/ResourceManager.hpp"
 
@@ -61,8 +62,9 @@ SimpleRect CharacterSheet::getRectForTile(const int tileId) const {
     return {};
   }
 
-  const int CharacterSpriteWidth = 48;
-  const int CharacterSpriteHeight = 48;
+  // Tiles in the tileset's sheets are the project's tile size
+  const int CharacterSpriteWidth = ITileView::projectTileSize();
+  const int CharacterSpriteHeight = ITileView::projectTileSize();
 
   // Use 256-tile pages, assuming 16x16 tiles per page
   int tileX = fmod(floorf(tileId / 128), 2) * 8 + tileId % 8;

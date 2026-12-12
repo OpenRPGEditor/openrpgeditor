@@ -13,8 +13,6 @@ add_library(imgui STATIC
         imstb_rectpack.h imstb_textedit.h imstb_truetype.h
         misc/cpp/imgui_stdlib.cpp misc/cpp/imgui_stdlib.h
         misc/freetype/imgui_freetype.cpp misc/freetype/imgui_freetype.h
-        backends/imgui_impl_sdl3.cpp backends/imgui_impl_sdl3.h
-        backends/imgui_impl_sdlgpu3.cpp backends/imgui_impl_sdlgpu3.h
         backends/imgui_impl_sdlgpu3_shaders.h
         addons/implot/implot.cpp addons/implot/implot.h
         addons/implot/implot_internal.h addons/implot/implot_items.cpp

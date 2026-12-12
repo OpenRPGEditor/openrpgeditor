@@ -5359,6 +5359,9 @@ void ImGui::StartMouseMovingWindow(ImGuiWindow* window)
     if (ImGuiDockNode* node = window->DockNodeAsHost)
         if (node->VisibleWindow && (node->VisibleWindow->Flags & ImGuiWindowFlags_NoMove))
             can_move_window = false;
+    // (OpenRPGEditor) The platform moves this window's platform window, as from its title bar, ImGui can't
+    if (window->RootWindowDockTree->ViewportOwned && window->RootWindowDockTree->Viewport && window->RootWindowDockTree->Viewport->PlatformMovesWindow)
+        can_move_window = false;
     if (can_move_window)
         g.MovingWindow = window;
 }
@@ -16466,6 +16469,9 @@ static bool ImGui::UpdateTryMergeWindowIntoHostViewport(ImGuiWindow* window, ImG
 {
     ImGuiContext& g = *GImGui;
     if (window->Viewport == viewport)
+        return false;
+    // (OpenRPGEditor) Where the platform moves the window's platform window, ImGui doesn't know where it really is, so it can't tell it's over the host
+    if (window->Viewport && window->Viewport->Window == window && window->Viewport->PlatformMovesWindow)
         return false;
     if ((viewport->Flags & ImGuiViewportFlags_CanHostOtherWindows) == 0)
         return false;

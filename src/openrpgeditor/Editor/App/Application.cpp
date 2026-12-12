@@ -1,6 +1,8 @@
 #include "Editor/App/Application.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/MainWindow.hpp"
+#include "Editor/Graphics/Backends/ImGuiPlatform.hpp"
+#include "Editor/Graphics/Backends/ImGuiRenderer.hpp"
 
 #include "Editor/App/ProjectInfo.hpp"
 
@@ -23,8 +25,6 @@
 #include "Editor/Scripting/Bindings.hpp"
 #include "Utils/JavaMath.hpp"
 
-#include <backends/imgui_impl_sdl3.h>
-#include <backends/imgui_impl_sdlgpu3.h>
 #include "IconsFontAwesome6.h"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -109,14 +109,14 @@ Application::~Application() {
   if (m_pausedContext) {
     ImGuiContext* editorContext = ImGui::GetCurrentContext();
     ImGui::SetCurrentContext(m_pausedContext);
-    ImGui_ImplSDLGPU3_Shutdown();
-    ImGui_ImplSDL3_Shutdown();
+    ImGuiRenderer::shutdown();
+    ImGuiPlatform::shutdown();
     ImGui::DestroyContext(m_pausedContext);
     ImGui::SetCurrentContext(editorContext);
     m_pausedContext = nullptr;
   }
-  ImGui_ImplSDLGPU3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
+  ImGuiRenderer::shutdown();
+  ImGuiPlatform::shutdown();
   ImPlot::DestroyContext();
   ImGui::DestroyContext();
 
@@ -377,11 +377,8 @@ void Application::serializeSettings() {
 }
 
 void Application::initializeImGuiBackends() {
-  ImGui_ImplSDL3_InitForSDLGPU(m_window->getNativeWindow());
-  ImGui_ImplSDLGPU3_InitInfo info;
-  info.Device = m_renderer->device();
-  info.ColorTargetFormat = m_window->swapchainFormat();
-  ImGui_ImplSDLGPU3_Init(&info);
+  ImGuiPlatform::init(m_window->getNativeWindow());
+  ImGuiRenderer::init(m_renderer->device(), m_window->getNativeWindow());
 }
 
 void Application::runPausedFrames(const std::function<bool()>& running, const std::function<void()>& draw, const std::function<void()>& quit) {
@@ -400,7 +397,7 @@ void Application::runPausedFrames(const std::function<bool()>& running, const st
   while (running()) {
     SDL_Event event{};
     while (SDL_PollEvent(&event)) {
-      ImGui_ImplSDL3_ProcessEvent(&event);
+      ImGuiPlatform::processEvent(event);
       if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
         quit();
         stop();
@@ -410,8 +407,8 @@ void Application::runPausedFrames(const std::function<bool()>& running, const st
       SDL_Delay(10);
       continue;
     }
-    ImGui_ImplSDLGPU3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    ImGuiRenderer::newFrame();
+    ImGuiPlatform::newFrame();
     ImGui::NewFrame();
     draw();
     ImGui::Render();
@@ -442,7 +439,7 @@ void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
       if (drawData->DisplaySize.x > 0.f && drawData->DisplaySize.y > 0.f) {
         drawData->FramebufferScale = ImVec2(width / drawData->DisplaySize.x, height / drawData->DisplaySize.y);
       }
-      ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commandBuffer);
+      ImGuiRenderer::prepareDrawData(drawData, commandBuffer);
     }
 
     const Color::Rgb rgb = clearColor.rgba();
@@ -453,7 +450,7 @@ void Application::renderFrame(const Color& clearColor, ImDrawData* drawData) {
     colorTarget.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, nullptr);
     if (drawData) {
-      ImGui_ImplSDLGPU3_RenderDrawData(drawData, commandBuffer, renderPass);
+      ImGuiRenderer::renderDrawData(drawData, commandBuffer, renderPass, m_window->swapchainFormat());
     }
     SDL_EndGPURenderPass(renderPass);
   }
@@ -540,7 +537,7 @@ ExitStatus Application::run() {
     SDL_Event event{};
     SDL_PumpEvents();
     while (SDL_PollEvent(&event) == 1) {
-      ImGui_ImplSDL3_ProcessEvent(&event);
+      ImGuiPlatform::processEvent(event);
 
       if (event.type == SDL_EVENT_QUIT) {
         stop();
@@ -561,8 +558,8 @@ ExitStatus Application::run() {
     }
 
     // Start the Dear ImGui frame
-    ImGui_ImplSDLGPU3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    ImGuiRenderer::newFrame();
+    ImGuiPlatform::newFrame();
 
     ImGui::NewFrame();
     // Plugins load and unload here, inside the frame, as onLoad and onUnload may use ImGui
@@ -695,8 +692,8 @@ void Application::onClose() { stop(); }
 void Application::handleCrash(std::string trace) {
   // TODO: Create a dedicated class for this
   // Shutdown normal ImGui
-  ImGui_ImplSDLGPU3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
+  ImGuiRenderer::shutdown();
+  ImGuiPlatform::shutdown();
   ImGui::DestroyContext();
   // The renderer doesn't depend on the window, so a fresh window is all the crash screen needs
   m_window.reset();
@@ -728,14 +725,14 @@ void Application::handleCrash(std::string trace) {
   while (!should_exit) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-      ImGui_ImplSDL3_ProcessEvent(&event);
+      ImGuiPlatform::processEvent(event);
       if (event.type == SDL_EVENT_QUIT) {
         should_exit = true;
       }
     }
 
-    ImGui_ImplSDLGPU3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
+    ImGuiRenderer::newFrame();
+    ImGuiPlatform::newFrame();
     ImGui::NewFrame();
 
     ImGui::SetNextWindowPos(ImVec2(10, 10));

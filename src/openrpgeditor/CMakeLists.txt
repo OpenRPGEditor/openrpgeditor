@@ -357,6 +357,10 @@ add_library(
         Editor/App/FirstBoot/UISettingsPage.hpp
         Editor/App/FirstBoot/WelcomePage.cpp
         Editor/App/FirstBoot/WelcomePage.hpp
+        Editor/Graphics/Backends/ImGuiPlatform.cpp
+        Editor/Graphics/Backends/ImGuiPlatform.hpp
+        Editor/Graphics/Backends/ImGuiRenderer.cpp
+        Editor/Graphics/Backends/ImGuiRenderer.hpp
         Editor/Graphics/CharacterSheet.cpp
         Editor/Graphics/CharacterSheet.hpp
         Editor/Graphics/CheckerboardTexture.cpp

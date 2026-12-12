@@ -44,7 +44,7 @@ const Map* EventTilePicker::currentMap() const {
   return info && m_currentMap > 0 ? info->map(true) : nullptr;
 }
 
-float EventTilePicker::tileSize() const { return std::floor(ImGui::GetDPIScaledValue(gameTileSize() * m_scale)); }
+float EventTilePicker::tileSize() const { return std::floor(ImGui::GetScaledValue(gameTileSize() * m_scale)); }
 
 std::tuple<bool, bool> EventTilePicker::draw() {
   if (!m_dialog.begin(tr(m_dialogId), m_open)) {
@@ -71,7 +71,7 @@ std::tuple<bool, bool> EventTilePicker::draw() {
   ImGui::BeginDisabled(!map);
   ImGui::AlignTextToFramePadding();
   ImGui::TextUnformatted(trNOOP("Scale:"));
-  ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+  ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
   if (float scale = m_scale; ImGui::SliderFloat("##event_tile_picker_scale", &scale, MinimumScale, MaximumScale, "%.02f")) {
     m_scale = toQuarterStep(scale);
     m_scrollToSelection = true;
@@ -174,7 +174,7 @@ void EventTilePicker::drawMap(const ImVec2& size) {
   drawEvents(*map, drawList, origin, tile);
   drawList->AddImage(m_tilemap.upperTiles().get(), origin, origin + mapSize);
 
-  const float thickness = ImGui::GetDPIScaledValue(1.f);
+  const float thickness = ImGui::GetScaledValue(1.f);
   if (hovered) {
     const ImVec2 min = origin + ImVec2{hoveredTile.x() * tile, hoveredTile.y() * tile};
     drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 96), 0.f, 0, thickness);
@@ -225,7 +225,7 @@ void EventTilePicker::drawEvents(const Map& map, ImDrawList* drawList, const ImV
       // An event without an image is a box, as in the map editor
       const ImVec2 inset{tileSize * 0.1f, tileSize * 0.1f};
       drawList->AddRectFilled(min + inset, max - inset, IM_COL32(0, 0, 0, 127));
-      drawList->AddRect(min + inset, max - inset, IM_COL32(255, 255, 255, 255), 0.f, 0, ImGui::GetDPIScaledValue(1.f));
+      drawList->AddRect(min + inset, max - inset, IM_COL32(255, 255, 255, 255), 0.f, 0, ImGui::GetScaledValue(1.f));
     }
   }
 }

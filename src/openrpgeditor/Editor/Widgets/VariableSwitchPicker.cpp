@@ -38,8 +38,8 @@ std::tuple<bool, bool> VariableSwitchPicker::draw() {
 
   const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
   ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(1024, 960), ImGuiCond_Appearing);
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 240), {FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSize(ImGui::GetScaledSize(1024, 960), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(320, 240), {FLT_MAX, FLT_MAX});
   if (ImGui::BeginPopupModal(title.c_str(), &m_open, ImGuiWindowFlags_NoSavedSettings)) {
     {
       ImGui::VBoxLayout mainLayout("##variable_switch_picker_main_layout", {-1, -1}, 0);
@@ -121,7 +121,7 @@ std::tuple<bool, bool> VariableSwitchPicker::draw() {
         ImGui::EndTable();
       }
       mainLayout.addStretch();
-      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+      ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
       {
         ImGui::HBoxLayout buttonLayout("##variable_switch_picker_button_layout", {-1, 0}, 0);
         buttonLayout.addStretch();

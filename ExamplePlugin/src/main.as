@@ -88,10 +88,10 @@ class ExamplePlugin : EditorPlugin {
     void onLoad() override {
         ImVec2 t = ImGui::CalcTextSize("Test");
         log::info(format("X {}, Y {}", t.x, t.y));
-        ImVec2 u = ImGui::GetDPIScaledSize(1.f, 1.f);
+        ImVec2 u = ImGui::GetScaledSize(1.f, 1.f);
         log::info(format("X {}, Y {}", u.x, u.y));
 
-        ImVec2 v = ImGui::GetDPIScaledSize(ImVec2(2.f, 2.f));
+        ImVec2 v = ImGui::GetScaledSize(ImVec2(2.f, 2.f));
         log::info(format("X {}, Y {}", v.x, v.y));
 
         // A button that can go on any toolbar: it starts on the Plugins toolbar, and Customize Toolbars puts it elsewhere

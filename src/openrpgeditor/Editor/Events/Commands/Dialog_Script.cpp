@@ -7,7 +7,7 @@
 
 namespace {
 // What's below the editor: the separator and the row of buttons
-float buttonBoxHeight() { return ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y; }
+float buttonBoxHeight() { return ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y; }
 } // namespace
 
 void Dialog_Script::drawContents() { m_textEditor.DrawPanel("TextEditor", false, true, buttonBoxHeight()); }

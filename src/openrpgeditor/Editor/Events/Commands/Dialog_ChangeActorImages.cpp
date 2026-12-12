@@ -43,7 +43,7 @@ void Dialog_ChangeActorImages::drawContents() {
   }
   actorGroupBox.end();
 
-  const ImVec2 imageSize = ImGui::GetDPIScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight());
+  const ImVec2 imageSize = ImGui::GetScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight());
   GroupBox imagesGroup(trNOOP("Images"), "##change_actor_images_images_group", {-1, 0});
   if (imagesGroup.begin()) {
     ImGui::HBoxLayout imagesLayout("##change_actor_images_images_layout", {-1, 0}, 0);

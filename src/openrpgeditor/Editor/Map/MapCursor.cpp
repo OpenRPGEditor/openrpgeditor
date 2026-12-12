@@ -127,10 +127,10 @@ void MapCursor::draw(ImGuiWindow* win) {
   }
 
   const auto tileSizef = static_cast<float>(m_tileSize);
-  const auto outerThickness = ImGui::GetDPIScaledValue(2.0f);
-  const auto innerThickness = ImGui::GetDPIScaledValue(1.5f);
+  const auto outerThickness = ImGui::GetScaledValue(2.0f);
+  const auto innerThickness = ImGui::GetScaledValue(1.5f);
   /* Contract the size a bit so that the cursor appears inside the tile cell */
-  const ImVec2 cursorContraction = ImGui::GetDPIScaledSize(1.5, 1.5);
+  const ImVec2 cursorContraction = ImGui::GetScaledSize(1.5, 1.5);
   /* Actually render the cursor, two unfilled rectangles: One a bit thicker for the outline, and one thinner for the white accent */
   const auto cursorPos = m_cursorPos + win->ContentRegionRect.Min;
   win->DrawList->AddRect(cursorPos + (ImVec2{0.f, 0.f} * m_mapScale) + cursorContraction, cursorPos + (ImVec2{tileSizef, tileSizef} * m_mapScale) - cursorContraction, 0xFF000000, 0.f, 0,

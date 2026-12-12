@@ -91,7 +91,7 @@ void Dialog_SetMovementRoute::save() {
 
 void Dialog_SetMovementRoute::drawContents() {
   // Everything but the buttons, which are below it
-  const float buttonBoxHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetDPIScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
+  const float buttonBoxHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetScaledValue(1.5f) + ImGui::GetStyle().ItemSpacing.y;
   ImGui::BeginChild("##movementroute_top_child", {0, std::max(0.f, ImGui::GetContentRegionAvail().y - buttonBoxHeight)});
   {
     m_hasFocus = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows | ImGuiFocusedFlags_NoPopupHierarchy);

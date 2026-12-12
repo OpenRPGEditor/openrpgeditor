@@ -111,7 +111,7 @@ std::tuple<bool, bool> EventEditor::draw() {
 void EventEditor::drawHeader() {
   ImGui::HBoxLayout layout("##event_editor_header", {ImGui::GetContentRegionAvail().x, 0}, 1.f);
   layout.addWidget();
-  GroupBox nameGroup(trNOOP("Name"), "##orpg_event_editor_event_name_group", {ImGui::GetDPIScaledValue(200), 0});
+  GroupBox nameGroup(trNOOP("Name"), "##orpg_event_editor_event_name_group", {ImGui::GetScaledValue(200), 0});
   if (nameGroup.begin()) {
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (std::string name = working().name(); ImGui::InputText("##orpg_event_editor_event_name", &name)) {
@@ -120,7 +120,7 @@ void EventEditor::drawHeader() {
   }
   nameGroup.end();
   layout.addWidget();
-  GroupBox noteGroup(trNOOP("Note"), "##orpg_event_editor_event_note_group", {ImGui::GetDPIScaledValue(200), 0});
+  GroupBox noteGroup(trNOOP("Note"), "##orpg_event_editor_event_note_group", {ImGui::GetScaledValue(200), 0});
   if (noteGroup.begin()) {
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (std::string note = working().note(); ImGui::InputText("##orpg_event_editor_event_note", &note)) {
@@ -291,7 +291,7 @@ void EventEditor::drawPages() {
 
 void EventEditor::drawLocalization() {
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(750, 650), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImGui::GetScaledSize(750, 650), ImGuiCond_Appearing);
   if (ImGui::BeginPopupModal("Localization", NULL, ImGuiWindowFlags_NoScrollbar)) {
     ImGui::TextUnformatted(m_maxLocaleLines == 0 ? trNOOP("No text found") : std::format("{} / {} keys required", m_localeLinesRequired, m_maxLocaleLines).c_str());
     if (ImGui::InputTextMultiline("##orpg_eventeditor_localization_multiline", &m_localizationInput,

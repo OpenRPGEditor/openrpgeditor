@@ -113,7 +113,7 @@ ImGui::HBoxLayout& DialogLayout::beginButtonBox() {
   if (!m_layout->hasStretch()) {
     m_layout->addStretch();
   }
-  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
   return m_buttonLayout.emplace("##dialog_box_buttons_layout", ImVec2{-1, 0}, 0.f);
 }
 

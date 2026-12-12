@@ -300,7 +300,7 @@ std::vector<Direction> MovementRoutePreview::findPath(const Point& from, const P
   return path;
 }
 
-float MovementRoutePreview::tileSize() const { return std::floor(ImGui::GetDPIScaledValue(gameTileSize() * m_scale)); }
+float MovementRoutePreview::tileSize() const { return std::floor(ImGui::GetScaledValue(gameTileSize() * m_scale)); }
 
 ImVec2 MovementRoutePreview::tileCenter(const Point& point) const {
   const float tile = tileSize();
@@ -334,7 +334,7 @@ void MovementRoutePreview::drawBackdrop(ImDrawList* drawList) {
 
   // Tiles that can't be entered from any side are crossed out, and sides that can't be crossed are marked along their
   // edge, so the passable ground reads at a glance
-  const float thickness = std::max(1.f, ImGui::GetDPIScaledValue(1.5f));
+  const float thickness = std::max(1.f, ImGui::GetScaledValue(1.5f));
   const ImU32 blockedFill = IM_COL32(200, 40, 40, 70);
   const ImU32 blockedLine = IM_COL32(255, 90, 90, 150);
   if (m_passage.empty()) {
@@ -403,7 +403,7 @@ void MovementRoutePreview::drawCharacter(ImDrawList* drawList, const std::string
   const float radius = tile * 0.3f;
   const ImVec2 c = center - ImVec2{0.f, lift};
   drawList->AddCircleFilled(c, radius, withAlpha(StartColor, alpha));
-  drawList->AddCircle(c, radius, withAlpha(OutlineColor, alpha), 0, ImGui::GetDPIScaledValue(1.5f));
+  drawList->AddCircle(c, radius, withAlpha(OutlineColor, alpha), 0, ImGui::GetScaledValue(1.5f));
   const Point facing = offset(direction);
   const ImVec2 dir{static_cast<float>(facing.x()), static_cast<float>(facing.y())};
   drawArrowHead(drawList, c + dir * radius * 1.4f, dir, radius * 0.7f, withAlpha(OutlineColor, alpha));
@@ -530,7 +530,7 @@ void MovementRoutePreview::drawToolbar(const MovementRoute& route) {
   ImGui::AlignTextToFramePadding();
   ImGui::TextUnformatted(trNOOP("Scale:"));
   ImGui::SameLine();
-  ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+  ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
   if (float scale = m_scale; ImGui::SliderFloat("##movement_route_preview_scale", &scale, MinimumScale, MaximumScale, "%.02f")) {
     m_scale = toQuarterStep(scale);
     m_scrollToStart = true;
@@ -613,7 +613,7 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
     }
     const auto& path = m_path;
     const ImVec2 min = m_origin + ImVec2{static_cast<float>(hoveredTile.x()) * tile, static_cast<float>(hoveredTile.y()) * tile};
-    drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 160), 0.f, 0, ImGui::GetDPIScaledValue(1.f));
+    drawList->AddRect(min, min + ImVec2{tile, tile}, IM_COL32(255, 255, 255, 160), 0.f, 0, ImGui::GetScaledValue(1.f));
 
     // The moves a click would add, faintly
     Point p = from.position;

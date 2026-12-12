@@ -33,7 +33,7 @@ namespace DBWidgets {
  * How much height what goes above a tab's Note box gets: the note takes a third of what's left, and at least 150.
  */
 inline float SpaceAboveNote() {
-  const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
+  const float noteHeight = std::max(ImGui::GetScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
   return ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y;
 }
 

@@ -15,12 +15,12 @@ std::tuple<bool, bool> AudioEditor::draw(const std::string_view title, const std
   }
 
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImGui::GetDPIScaledSize(640, 800), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImGui::GetScaledSize(640, 800), ImGuiCond_Appearing);
   if (ImGui::BeginPopupModal(std::format("{}###{}", title, className).c_str(), &m_open, ImGuiWindowFlags_HorizontalScrollbar)) {
     {
       ImGui::HBoxLayout mainLayout("##audioRenderer_layout", ImGui::GetContentRegionAvail());
       if (ImGui::BeginTable("##bgm_audio_contents", 1, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY,
-                            {ImGui::GetContentRegionAvail().x - ImGui::GetDPIScaledValue(132), ImGui::GetContentRegionAvail().y})) {
+                            {ImGui::GetContentRegionAvail().x - ImGui::GetScaledValue(132), ImGui::GetContentRegionAvail().y})) {
 
         ImGui::TableSetupScrollFreeze(1, 0);
         ImGui::TableSetupColumn(trNOOP("File"));
@@ -115,7 +115,7 @@ std::tuple<bool, bool> AudioEditor::draw(const std::string_view title, const std
         }
         ImGui::EndChild();
         controlsLayout.addStretch();
-        ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5));
+        ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5));
         {
           ImGui::HBoxLayout buttonLayout("##audioRenderer_confirm", {-1, -1});
           buttonLayout.addStretch(0.5f);

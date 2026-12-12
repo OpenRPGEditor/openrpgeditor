@@ -42,8 +42,8 @@ void DBSystemTab::draw() {
   if (!m_gameWindowBackground) {
     m_gameWindowBackground.emplace();
   }
-  if (m_gameWindowBackground->width() != ImGui::GetDPIScaledValue(94) || m_gameWindowBackground->height() != ImGui::GetDPIScaledValue(94)) {
-    m_gameWindowBackground->setSize(ImGui::GetDPIScaledValue(94), ImGui::GetDPIScaledValue(94));
+  if (m_gameWindowBackground->width() != ImGui::GetScaledValue(94) || m_gameWindowBackground->height() != ImGui::GetScaledValue(94)) {
+    m_gameWindowBackground->setSize(ImGui::GetScaledValue(94), ImGui::GetScaledValue(94));
   }
 
   // The pickers come first so what they change shows up in the same frame
@@ -206,7 +206,7 @@ void DBSystemTab::drawVehicleImages() {
       images.addWidget();
       GroupBox vehicleGroup(title, std::format("{}_group", id));
       if (vehicleGroup.begin()) {
-        button.draw(id, ImGui::GetDPIScaledSize(48, 48));
+        button.draw(id, ImGui::GetScaledSize(48, 48));
       }
       vehicleGroup.end();
     };

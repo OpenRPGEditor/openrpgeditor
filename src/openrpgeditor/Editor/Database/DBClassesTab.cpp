@@ -72,10 +72,10 @@ void DBClassesTab::drawExperienceGraph(const ExperienceGraphMode mode) {
   ImGui::PopFont();
 
   const float columnWidth = layout.addWidget(1.f);
-  ImGui::VBoxLayout column("##exp_right_column", {columnWidth > 0.f ? columnWidth : ImGui::GetDPIScaledValue(400.f), tableHeight}, 0.f);
+  ImGui::VBoxLayout column("##exp_right_column", {columnWidth > 0.f ? columnWidth : ImGui::GetScaledValue(400.f), tableHeight}, 0.f);
   // The curve takes what the parameters don't need
   const float plotHeight = column.addWidget(1.f);
-  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, plotHeight > 0.f ? plotHeight : ImGui::GetDPIScaledValue(150.f)}, ImPlotFlags_CanvasOnly)) {
+  if (ImPlot::BeginPlot("EXP Curve", {-FLT_MIN, plotHeight > 0.f ? plotHeight : ImGui::GetScaledValue(150.f)}, ImPlotFlags_CanvasOnly)) {
     ImPlot::SetupAxis(ImAxis_X1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
     ImPlot::SetupAxis(ImAxis_Y1, nullptr, ImPlotAxisFlags_NoDecorations | ImPlotAxisFlags_AutoFit);
     ImPlot::PlotShaded(mode == ExperienceGraphMode::Next ? "##Next" : "##Total", levels.data(), values.data(), count);
@@ -211,8 +211,8 @@ void DBClassesTab::drawParameterCurves() {
     // readable they go two to a row instead.
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
     const float available = ImGui::GetContentRegionAvail().x;
-    const int columns = (available - spacing * 3) / 4 >= ImGui::GetDPIScaledValue(64.f) ? 4 : 2;
-    const float side = std::clamp(std::floor((available - spacing * static_cast<float>(columns - 1)) / static_cast<float>(columns)), 1.f, ImGui::GetDPIScaledValue(160.f));
+    const int columns = (available - spacing * 3) / 4 >= ImGui::GetScaledValue(64.f) ? 4 : 2;
+    const float side = std::clamp(std::floor((available - spacing * static_cast<float>(columns - 1)) / static_cast<float>(columns)), 1.f, ImGui::GetScaledValue(160.f));
     for (int i = 0; const auto& [name, color, maximum] : curves) {
       if (i % columns != 0) {
         ImGui::SameLine();
@@ -235,7 +235,7 @@ void DBClassesTab::drawParameterCurves() {
 
 void DBClassesTab::drawSkillsToLearn() {
   // Fills the rest of the column, but keeps a few rows visible when the column is short
-  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetDPIScaledValue(150.f));
+  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetScaledValue(150.f));
   GroupBox group(trNOOP("Skills to Learn"), "##orpg_classes_skills_to_learn", {-FLT_MIN, height});
   if (group.begin() &&
       ImGui::BeginTable("##orpg_class_skills_list", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {

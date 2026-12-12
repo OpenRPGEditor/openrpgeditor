@@ -142,7 +142,7 @@ void DBTilesetsTab::drawViewer() {
           if (!cellHovered) {
             continue;
           }
-          drawList->AddRect(cellMin, cellMin + ImVec2{cellSize, cellSize}, IM_COL32_WHITE, 0.f, 0, ImGui::GetDPIScaledValue(1.5f));
+          drawList->AddRect(cellMin, cellMin + ImVec2{cellSize, cellSize}, IM_COL32_WHITE, 0.f, 0, ImGui::GetScaledValue(1.5f));
           // Left click goes forward through the flag's states and right click goes back. For the four direction
           // passage the edge clicked is the direction changed, and the middle changes them all.
           const bool left = ImGui::IsMouseClicked(ImGuiMouseButton_Left);

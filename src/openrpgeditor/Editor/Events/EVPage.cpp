@@ -89,7 +89,7 @@ std::tuple<bool, bool> EVPage::draw(bool canDelete, int index) {
     drawPickers();
     // The settings can be made wider, but not narrower than they need, where the group boxes would be squeezed and cut
     // off
-    const float minimumWidth = ImGui::GetDPIScaledValue(380);
+    const float minimumWidth = ImGui::GetScaledValue(380);
     ImGui::SetNextWindowSizeConstraints({minimumWidth, 0.f}, {FLT_MAX, FLT_MAX});
     if (ImGui::BeginChild("##event_page_settings_panel", {minimumWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_HorizontalScrollbar)) {
       drawSettings();
@@ -172,7 +172,7 @@ void EVPage::drawSettings() {
   {
     ImGui::HBoxLayout layout("##event_page_name_row", {ImGui::GetContentRegionAvail().x, 0}, 1.f);
     const float width = layout.addWidget(1.f);
-    GroupBox nameGroup(trNOOP("Page Name"), "##event_page_name_group", {std::max(width, ImGui::GetDPIScaledValue(150.f)), 0});
+    GroupBox nameGroup(trNOOP("Page Name"), "##event_page_name_group", {std::max(width, ImGui::GetScaledValue(150.f)), 0});
     if (nameGroup.begin()) {
       ImGui::SetNextItemWidth(-FLT_MIN);
       if (ImGui::InputText("##event_page_name_edit", m_pageNameBuf, sizeof(m_pageNameBuf))) {

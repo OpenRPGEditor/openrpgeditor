@@ -15,7 +15,7 @@ void Dialog_ShowText::drawContents() {
   ImGui::HBoxLayout upperLayout("##show_text_layout_upper", {-1, -1}, 0);
   GroupBox faceGroupBox(trNOOP("Face"), "##face_group");
   if (faceGroupBox.begin()) {
-    m_face.draw("##face_button", ImGui::GetDPIScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight()));
+    m_face.draw("##face_button", ImGui::GetScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight()));
   }
   faceGroupBox.end();
 
@@ -81,7 +81,7 @@ void Dialog_ShowText::drawLengthGuideline() const {
   }
   ImDrawList* drawList = ImGui::GetWindowDrawList();
   drawList->PushClipRect(min, max, true);
-  drawList->AddLine({x, min.y}, {x, max.y}, ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGui::GetDPIScaledValue(1.f));
+  drawList->AddLine({x, min.y}, {x, max.y}, ImGui::GetColorU32(ImGuiCol_TextDisabled), ImGui::GetScaledValue(1.f));
   drawList->PopClipRect();
 }
 

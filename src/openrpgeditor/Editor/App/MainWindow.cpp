@@ -449,7 +449,7 @@ void MainWindow::setupStatusBar() {
         }
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(message.c_str());
-        ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetDPIScaledValue(150), 0}, "");
+        ImGui::ProgressBar(FileQueue::instance().progress() / 100.f, {ImGui::GetScaledValue(150), 0}, "");
         if (ImGui::SmallButton(trNOOP("Cancel"))) {
           const bool loading = FileQueue::instance().operationType() == ISerializable::Operation::Read;
           FileQueue::instance().reset();
@@ -465,7 +465,7 @@ void MainWindow::setupStatusBar() {
     ImGui::BeginDisabled(!m_mapEditor.map());
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(trNOOP("Scale:"));
-    ImGui::SetNextItemWidth(ImGui::GetDPIScaledValue(120));
+    ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
     if (float scale = m_mapEditor.zoom(); ImGui::SliderFloat("##map_scale", &scale, 0.25f, 4.f, "%.02f")) {
       m_mapEditor.setScale(static_cast<float>(static_cast<int>(scale * 4)) / 4);
     }

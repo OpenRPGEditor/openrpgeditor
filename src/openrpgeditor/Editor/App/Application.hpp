@@ -30,7 +30,6 @@ public:
   void serializeSettings();
   explicit Application();
   ~Application();
-  void updateScale();
   void updateGuiColors();
   void requestScaleUpdate() { m_requestScaleUpdate = true; }
 
@@ -67,7 +66,7 @@ public:
   void handleCrash(std::string trace);
 
 private:
-  void updateFonts();
+  void loadFonts();
   void initializeImGuiBackends();
   void renderFrame(const Color& clearColor, ImDrawData* drawData);
   ExitStatus m_exitStatus{ExitStatus::Success};

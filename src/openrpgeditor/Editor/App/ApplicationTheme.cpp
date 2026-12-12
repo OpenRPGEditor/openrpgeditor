@@ -1,5 +1,4 @@
 #include "Editor/App/ApplicationTheme.hpp"
-#include "Editor/App/Managers/SettingsManager.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -194,13 +193,8 @@ std::shared_ptr<ApplicationTheme> ApplicationTheme::loadTheme(const std::filesys
   return std::make_shared<ApplicationTheme>(theme);
 }
 
-std::shared_ptr<ApplicationTheme> ApplicationTheme::createFromStyle(const std::string_view name, ImGuiStyle style, const bool dark, const bool scaled) {
+std::shared_ptr<ApplicationTheme> ApplicationTheme::createFromStyle(const std::string_view name, const ImGuiStyle& style, const bool dark) {
   ApplicationTheme theme;
-
-  if (scaled) {
-    style.ScaleAllSizes(1.f / SettingsManager::instance().getValue<float>("uiScale", 1.f));
-  }
-
   theme.m_isDark = dark;
   theme.m_themeName = name;
   theme.m_mainStyle = style;

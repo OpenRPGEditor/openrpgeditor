@@ -206,7 +206,7 @@ void NWJSVersionManager::draw() {
     sw.reset();
     detectInstalledVersions();
   }
-  const auto windowMinSize = ImGui::GetDPIScaledSize(640, 480);
+  const auto windowMinSize = ImGui::GetScaledSize(640, 480);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Once, {0.5f, 0.5f});
   ImGui::SetNextWindowSize(windowMinSize, ImGuiCond_Once);
   ImGui::SetNextWindowSizeConstraints(windowMinSize, {FLT_MAX, FLT_MAX});

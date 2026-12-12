@@ -93,12 +93,12 @@ void MapEditor::drawParallax(ImGuiWindow* win) {
 void MapEditor::drawGrid(ImGuiWindow* win) {
   for (int y = tileSize() * m_mapScale; y < (map()->height() * tileSize()) * m_mapScale; y += tileSize() * m_mapScale) {
     win->DrawList->AddLine(win->ContentRegionRect.Min + ImVec2{0.f, static_cast<float>(y)}, win->ContentRegionRect.Min + ImVec2{(map()->width() * tileSize()) * m_mapScale, static_cast<float>(y)},
-                           IM_COL32(10, 10, 10, 240), ImGui::GetDPIScaledValue(1.5f));
+                           IM_COL32(10, 10, 10, 240), ImGui::GetScaledValue(1.5f));
   }
 
   for (int x = tileSize() * m_mapScale; x < (map()->width() * tileSize()) * m_mapScale; x += tileSize() * m_mapScale) {
     win->DrawList->AddLine(win->ContentRegionRect.Min + ImVec2{static_cast<float>(x), 0.f}, win->ContentRegionRect.Min + ImVec2{static_cast<float>(x), (map()->height() * tileSize()) * m_mapScale},
-                           IM_COL32(10, 10, 10, 240), ImGui::GetDPIScaledValue(1.5f));
+                           IM_COL32(10, 10, 10, 240), ImGui::GetScaledValue(1.5f));
   }
 }
 
@@ -513,7 +513,7 @@ void MapEditor::draw() {
     }
   }
 
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(320, 240 + ImGui::GetMinimumPanelHeight()), {FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(320, 240 + ImGui::GetMinimumPanelHeight()), {FLT_MAX, FLT_MAX});
   if (ImGui::Begin((tr("Map Editor") + "###mapeditor").c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
     ImGui::BeginChild("##mapcontent_child", ImGui::GetContentRegionAvail(), 0, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav);
     {

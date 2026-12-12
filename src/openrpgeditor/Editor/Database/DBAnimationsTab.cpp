@@ -76,7 +76,7 @@ void DBAnimationsTab::draw() {
       updatePlayback();
       drawGeneralSettings();
       // The preview gets what the timings don't need
-      const float timingsHeight = std::max(ImGui::GetDPIScaledValue(200.f), ImGui::GetContentRegionAvail().y / 3);
+      const float timingsHeight = std::max(ImGui::GetScaledValue(200.f), ImGui::GetContentRegionAvail().y / 3);
       drawPreview(ImGui::GetContentRegionAvail().y - timingsHeight - ImGui::GetStyle().ItemSpacing.y);
       drawTimings(timingsHeight);
     }
@@ -126,7 +126,7 @@ void DBAnimationsTab::drawGeneralSettings() {
 }
 
 void DBAnimationsTab::drawPreview(const float height) {
-  GroupBox group(trNOOP("Preview"), "##orpg_animations_preview", {-FLT_MIN, std::max(height, ImGui::GetDPIScaledValue(150.f))});
+  GroupBox group(trNOOP("Preview"), "##orpg_animations_preview", {-FLT_MIN, std::max(height, ImGui::GetScaledValue(150.f))});
   if (!group.begin()) {
     group.end();
     return;

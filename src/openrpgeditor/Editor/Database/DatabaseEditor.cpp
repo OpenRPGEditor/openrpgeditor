@@ -83,7 +83,7 @@ float DatabaseEditor::widestTabName() const {
     const auto w = ImGui::CalcTextSize(tab->tabName().c_str()).x;
     width = std::max(w, width);
   }
-  return std::max(ImGui::CalcTextSize("#").x * 5, width) + ImGui::GetDPIScaledValue(15);
+  return std::max(ImGui::CalcTextSize("#").x * 5, width) + ImGui::GetScaledValue(15);
 }
 
 void DatabaseEditor::draw() {
@@ -111,13 +111,13 @@ void DatabaseEditor::draw() {
     m_currentTab = m_editorTabs.front().get();
   }
 
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetDPIScaledSize(800, 720), ImVec2{FLT_MAX, FLT_MAX});
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(800, 720), ImVec2{FLT_MAX, FLT_MAX});
   ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5, 0.5});
   if (ImGui::Begin(std::format("{}###databaseeditor", trNOOP("Database")).c_str(), &m_isOpen)) {
     {
       // The tabs fill the window above the separator and buttons
-      const float buttonsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y + ImGui::GetDPIScaledValue(1.5f);
+      const float buttonsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y + ImGui::GetScaledValue(1.5f);
       const ImVec2 contentSize = ImGui::GetContentRegionAvail() - ImVec2{0.f, buttonsHeight};
       ImGui::HBoxLayout mainLayout("##database_editor_main_layout", contentSize, 0);
       // Children given no height fill the window to its bottom, past the buttons, so both columns are given the height
@@ -173,7 +173,7 @@ void DatabaseEditor::draw() {
 }
 
 void DatabaseEditor::drawButtons() {
-  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+  ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
   ImGui::HBoxLayout layout("##database_editor_buttons", {ImGui::GetContentRegionAvail().x, 0}, 0.f);
   layout.addStretch();
   const int button = ImGui::ButtonGroup("##database_editor_button_group", {trNOOP("OK"), trNOOP("Cancel"), trNOOP("Apply")});

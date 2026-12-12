@@ -47,7 +47,7 @@ void DBEnemiesTab::draw() {
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_enemies_enemy_panel_right")) {
         // Action patterns and traits share the column above the note
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 4);
+        const float noteHeight = std::max(ImGui::GetScaledValue(150.f), ImGui::GetContentRegionAvail().y / 4);
         const float listHeight = (ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y * 2) / 2;
         m_actionsEditor.draw({-FLT_MIN, listHeight});
         m_traitsEditor.draw({-FLT_MIN, listHeight});

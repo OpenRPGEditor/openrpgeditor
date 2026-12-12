@@ -201,24 +201,14 @@ void ApplicationThemeManager::applyMainTheme(const float uiScale) {
   if (!m_currentTheme) {
     m_currentTheme = m_isSystemDark ? m_defaultDarkTheme : m_defaultLightTheme;
   }
-  ImGui::GetStyle() = m_currentTheme->mainStyle();
-  ImGui::GetStyle().ScaleAllSizes(uiScale);
-  ImGui::GetStyle().FontSizeBase = 12.f * uiScale;
-  ImGui::GetStyle().FontScaleMain = uiScale;
-  ImGui::GetStyle().FontScaleDpi = 1.f;
-  // This is a hack
-  ImGui::GetStyle()._MainScale = uiScale;
-  ImGui::GetStyle()._NextFrameFontSizeBase = 12.f * uiScale;
+  // The theme's sizes are unscaled: ImGui scales them, and the fonts, for the UI scale and for the monitor each window is on
+  ImGuiStyle& style = ImGui::GetStyle();
+  style.FontSizeBase = kFontSize;
+  style.FontScaleMain = uiScale;
+  ImGui::SetUnscaledStyle(m_currentTheme->mainStyle());
 }
 
 void ApplicationThemeManager::restoreDefaultTheme(const float uiScale) {
   m_currentTheme = m_isSystemDark ? m_defaultDarkTheme : m_defaultLightTheme;
-  ImGui::GetStyle() = m_currentTheme->mainStyle();
-  ImGui::GetStyle().ScaleAllSizes(uiScale);
-  ImGui::GetStyle().FontSizeBase = 12.f * uiScale;
-  ImGui::GetStyle().FontScaleMain = uiScale;
-  ImGui::GetStyle().FontScaleDpi = 1.f;
-  // This is a hack
-  ImGui::GetStyle()._MainScale = uiScale;
-  ImGui::GetStyle()._NextFrameFontSizeBase = 12.f * uiScale;
+  applyMainTheme(uiScale);
 }

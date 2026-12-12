@@ -93,7 +93,7 @@ void DBTemplatesTab::draw() {
       }
       nameGroup.end();
       layout.addWidget();
-      GroupBox typeGroup(trNOOP("Type"), "##orpg_templates_type_group", {ImGui::GetDPIScaledValue(200.f), 0});
+      GroupBox typeGroup(trNOOP("Type"), "##orpg_templates_type_group", {ImGui::GetScaledValue(200.f), 0});
       if (typeGroup.begin()) {
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::BeginDisabled(m_templateType == 2); // Shouldn't let event templates change
@@ -108,7 +108,7 @@ void DBTemplatesTab::draw() {
 
     GroupBox noteGroup(trNOOP("Note"), "##orpg_templates_note_group", {-FLT_MIN, 0});
     if (noteGroup.begin()) {
-      ImGui::InputTextMultiline("##orpg_templates_note_input", &m_templateNote, {-FLT_MIN, ImGui::GetDPIScaledValue(150.f)});
+      ImGui::InputTextMultiline("##orpg_templates_note_input", &m_templateNote, {-FLT_MIN, ImGui::GetScaledValue(150.f)});
     }
     noteGroup.end();
 

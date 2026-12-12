@@ -51,7 +51,7 @@ void Dialog_ChangeVehicleImage::drawContents() {
   if (imageGroup.begin()) {
     ImGui::HBoxLayout imageLayout("##change_vehicle_image_image_layout", {ImGui::GetContentRegionAvail().x, 0}, 0);
     imageLayout.addStretch(0.5f);
-    m_image.draw("##char_image", ImGui::GetDPIScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight()));
+    m_image.draw("##char_image", ImGui::GetScaledSize(FaceSheet::faceWidth(), FaceSheet::faceHeight()));
     imageLayout.addStretch(0.5f);
   }
   imageGroup.end();

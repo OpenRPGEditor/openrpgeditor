@@ -102,8 +102,8 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
   auto evMin = ImVec2{eventX, eventY};
   auto evMax = ImVec2{(eventX + eventS), (eventY + eventS)};
 
-  const auto outerThickness = ImGui::GetDPIScaledValue(2.0f);
-  const auto innerThickness = ImGui::GetDPIScaledValue(1.5f);
+  const auto outerThickness = ImGui::GetScaledValue(2.0f);
+  const auto innerThickness = ImGui::GetScaledValue(1.5f);
 
   // A tile image comes from the tileset of the event's own map (MV: maps[mapId].tilesetId), which can
   // differ from the map that was current when the page was set up, or change afterwards.
@@ -116,7 +116,7 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
   // and the player start). Game preview keeps its fixed inset for events without an image.
   const bool jailed = m_mapEditor->prisonMode() || m_event->id() == 0;
   const bool boxed = jailed || ((!hasCharacterSheet || !m_characterSheet) && !isTile);
-  const ImVec2 inset = jailed ? ImVec2{4.f * mapScale, 4.f * mapScale} : ImGui::GetDPIScaledSize(4, 4);
+  const ImVec2 inset = jailed ? ImVec2{4.f * mapScale, 4.f * mapScale} : ImGui::GetScaledSize(4, 4);
   const ImVec2 boxMin = evMin + inset;
   const ImVec2 boxMax = evMax - inset;
   if (boxed && (jailed || mapScale > 0.5f)) {
@@ -152,7 +152,7 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
     }
     const ImVec2 center = (evMin + evMax) * 0.5f;
     const ImVec2 half = frameSize * mapScale * 0.5f;
-    const ImVec2 border{ImGui::GetDPIScaledValue(1.f), ImGui::GetDPIScaledValue(1.f)};
+    const ImVec2 border{ImGui::GetScaledValue(1.f), ImGui::GetScaledValue(1.f)};
     win->DrawList->PushClipRect(boxMin + border, boxMax - border, true);
     win->DrawList->AddImage(m_characterSheet, center - half, center + half, uv.min, uv.max, imageColor);
     win->DrawList->PopClipRect();

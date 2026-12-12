@@ -172,7 +172,7 @@ void ActionsEditor::drawPopup() {
     GroupBox conditionsGroup(trNOOP("Conditions"), "##action_conditions", {-FLT_MIN, 0});
     if (conditionsGroup.begin() && ImGui::BeginTable("##action_conditions_table", 2, ImGuiTableFlags_SizingFixedFit)) {
       ImGui::TableSetupColumn("##type", ImGuiTableColumnFlags_WidthFixed);
-      ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthFixed, ImGui::GetDPIScaledValue(320));
+      ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthFixed, ImGui::GetScaledValue(320));
       const ActionCondition current = m_selectedAction->conditionType();
       // A radio button picks the condition, and the controls for its parameters are next to it
       const auto row = [&](const char* label, const ActionCondition type, const float param1, const float param2, const auto& drawValue) {

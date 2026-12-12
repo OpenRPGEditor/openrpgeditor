@@ -129,34 +129,6 @@ Application::~Application() {
   SDL_Quit();
 }
 
-void Application::updateScale() {
-  ImGui::GetStyle() = ImGuiStyle();
-  updateGuiColors();
-
-  ImGuiStyle& style = ImGui::GetStyle();
-
-  // General window settings
-  style.WindowPadding = ImVec2(6, 6);
-  style.WindowRounding = 3.f;
-  style.FrameRounding = 3.f;
-  style.ScrollbarRounding = 3.f;
-  style.GrabRounding = 3.f;
-  style.TabRounding = 3.f;
-  style.WindowBorderSize = 1.f;
-  style.FrameBorderSize = 1.0f;
-  style.PopupBorderSize = 1.0f;
-  style.PopupRounding = 3.f;
-
-  // Additional styles
-  style.FramePadding = ImVec2(4.0f, 3.f);
-  style.ItemSpacing = ImVec2(4.0f, 3.f);
-  style.IndentSpacing = 10.0f;
-  style.ScrollbarSize = 12.f;
-  style.ScaleAllSizes(SettingsManager::instance().getValue("uiScale", 1.f));
-  // style.CurveTessellationTol = 0.1f;
-  // style.CircleTessellationMaxError = 0.1f;
-}
-
 /* TODO: Convert the fallback style to a custom theme */
 void Application::updateGuiColors() {
   return;
@@ -315,11 +287,10 @@ void Application::updateGuiColors() {
   }
 }
 
-void Application::updateFonts() {
+void Application::loadFonts() {
   ImGuiIO& io{ImGui::GetIO()};
-  // ImGUI font
-  const float scale = std::max(SDL_GetWindowPixelDensity(m_window->getNativeWindow()), SDL_GetWindowDisplayScale(m_window->getNativeWindow()));
-  const auto fontSize = 12.f * SettingsManager::instance().getValue("uiScale", 1.f);
+  // Loaded once: ImGui bakes the glyphs at the size and density each window needs as it draws them
+  constexpr auto fontSize = ApplicationThemeManager::kFontSize;
   const std::string font_path{Resources::font_path("MPLUSRounded1c-Medium.ttf").generic_string()};
   const std::string font_path_sinhala{Resources::font_path("NotoSansSinhala-Medium.ttf").generic_string()};
   const std::string font_path_jetbrains{Resources::font_path("JetBrainsMono-Medium.ttf").generic_string()};
@@ -340,7 +311,6 @@ void Application::updateFonts() {
   builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
   builder.BuildRanges(&ranges);
   ImFontConfig config;
-  config.RasterizerDensity = scale;
   io.Fonts->Clear();
   config.MergeMode = false;
   m_mainFont = io.FontDefault = io.Fonts->AddFontFromFileTTF(font_path.c_str(), fontSize, &config, ranges.Data);
@@ -389,6 +359,8 @@ void Application::runPausedFrames(const std::function<bool()>& running, const st
     ImGui::SetCurrentContext(m_pausedContext);
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    ImGui::GetIO().ConfigDpiScaleFonts = true;
+    ImGui::GetIO().ConfigDpiScaleStyle = true;
     initializeImGuiBackends();
     m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
   }
@@ -479,7 +451,9 @@ ExitStatus Application::run() {
   // io.ConfigWindowsMoveFromTitleBarOnly = true;
   io.ConfigInputTrickleEventQueue = false;
   // io.ConfigDockingWithShift = true;
+  // Each window's fonts and style are scaled for the monitor it's on
   io.ConfigDpiScaleFonts = true;
+  io.ConfigDpiScaleStyle = true;
   io.ConfigDpiScaleViewports = true;
   io.IniFilename = nullptr;
 
@@ -490,10 +464,9 @@ ExitStatus Application::run() {
   if (!imguiState.empty()) {
     ImGui::LoadIniSettingsFromMemory(imguiState.c_str(), imguiState.length());
   }
-  updateFonts();
+  loadFonts();
 
   m_running = true;
-  m_requestScaleUpdate = true;
 
   m_mainWindow = std::make_unique<MainWindow>();
   m_themeManager.initialize(std::filesystem::path(m_userConfigPath) / "themes", SDL_GetSystemTheme() == SDL_SYSTEM_THEME_DARK);
@@ -526,10 +499,8 @@ ExitStatus Application::run() {
       NWJSVersionManager::instance().initialize();
     }
 
-    if (m_requestScaleUpdate) {
-      updateFonts();
+    if (std::exchange(m_requestScaleUpdate, false)) {
       m_themeManager.applyMainTheme(SettingsManager::instance().getValue("uiScale", 1.f));
-      m_requestScaleUpdate = false;
     }
     DownloadManager::instance().processDownloads();
     ArchiveManager::instance().processJobs();
@@ -564,7 +535,6 @@ ExitStatus Application::run() {
     ImGui::NewFrame();
     // Plugins load and unload here, inside the frame, as onLoad and onUnload may use ImGui
     EditorPluginManager::instance().update();
-    // ImGui::GetCurrentContext()->CurrentDpiScale = std::max(SDL_GetWindowPixelDensity(m_window->getNativeWindow()), SDL_GetWindowDisplayScale(m_window->getNativeWindow()));
 
     frameTime += ImGui::GetIO().DeltaTime;
     saveTime += ImGui::GetIO().DeltaTime;
@@ -666,11 +636,6 @@ void Application::onEvent(const SDL_WindowEvent& event) {
     SettingsManager::instance().setValue<bool>("window/maximized", SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MAXIMIZED);
     break;
   }
-  case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-  case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
-    m_requestScaleUpdate = true;
-    break;
-  }
   case SDL_EVENT_WINDOW_MAXIMIZED: {
     SettingsManager::instance().setValue<bool>("window/maximized", SDL_GetWindowFlags(m_window->getNativeWindow()) & SDL_WINDOW_MAXIMIZED);
     break;
@@ -709,13 +674,15 @@ void Application::handleCrash(std::string trace) {
   // io.ConfigWindowsMoveFromTitleBarOnly = true;
   io.ConfigInputTrickleEventQueue = false;
   // io.ConfigDockingWithShift = true;
+  // Each window's fonts and style are scaled for the monitor it's on
   io.ConfigDpiScaleFonts = true;
+  io.ConfigDpiScaleStyle = true;
   io.ConfigDpiScaleViewports = true;
   io.IniFilename = nullptr;
 
   initializeImGuiBackends();
+  loadFonts();
   m_themeManager.applyMainTheme(SettingsManager::instance().getValue<float>("uiScale", 1.f));
-  updateFonts();
 
   SDL_ShowWindow(m_window->getNativeWindow());
   SDL_RaiseWindow(m_window->getNativeWindow());

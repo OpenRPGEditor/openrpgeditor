@@ -89,7 +89,7 @@ void DBTroopsTab::drawGeneralSettings() {
     layout.addWidget();
     {
       // TODO: None of these are implemented yet
-      ImGui::VBoxLayout buttons("##orpg_troops_member_buttons", {0, ImGui::GetDPIScaledValue(200.f)});
+      ImGui::VBoxLayout buttons("##orpg_troops_member_buttons", {0, ImGui::GetScaledValue(200.f)});
       buttons.addStretch();
       const float width = ImGui::CalcTextSize("Remove >").x + ImGui::GetStyle().FramePadding.x * 2;
       for (const char* label : {trNOOP("< Add"), trNOOP("Remove >"), trNOOP("Clear"), trNOOP("Align")}) {
@@ -99,7 +99,7 @@ void DBTroopsTab::drawGeneralSettings() {
       buttons.addStretch();
     }
     const float listWidth = layout.addWidget(1.f);
-    if (ImGui::BeginChild("##orpg_enemies_editor_troops_enemies_list", {listWidth > 0 ? listWidth : ImGui::GetDPIScaledValue(200.f), ImGui::GetDPIScaledValue(200.f)}, ImGuiChildFlags_FrameStyle)) {
+    if (ImGui::BeginChild("##orpg_enemies_editor_troops_enemies_list", {listWidth > 0 ? listWidth : ImGui::GetScaledValue(200.f), ImGui::GetScaledValue(200.f)}, ImGuiChildFlags_FrameStyle)) {
       for (auto& enemy : m_enemies->enemies()) {
         if (enemy.id() == 0) {
           continue;

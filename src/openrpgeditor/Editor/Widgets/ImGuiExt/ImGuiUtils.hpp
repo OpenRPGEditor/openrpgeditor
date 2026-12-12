@@ -23,10 +23,14 @@ void ActionTooltip(const char* action, const char* fmt, ...);
 int ButtonGroup(const char* id, const std::vector<std::string>& buttons, bool isVertical = false, const std::vector<std::string>& tooltips = {}, const std::vector<bool>& disabled = {},
                 const std::vector<bool>& visible = {});
 
-ImVec2 GetDPIScaledSize(const ImVec2& size);
-inline ImVec2 GetDPIScaledSize(const float w, const float h) { return GetDPIScaledSize(ImVec2(w, h)); }
-
-float GetDPIScaledValue(float value);
+/**
+ * A size or length in the UI's unscaled units, scaled as the current window's style is: by the UI scale and the DPI of
+ * the monitor the window is on. Outside of a window, for the main window. Use it for fixed sizes, as of a list or a
+ * column; anything from the style or the font is already scaled.
+ */
+ImVec2 GetScaledSize(const ImVec2& size);
+inline ImVec2 GetScaledSize(const float w, const float h) { return GetScaledSize(ImVec2(w, h)); }
+float GetScaledValue(float value);
 bool MenuItemNoCheck(const char* label, const char* icon, const char* shortcut = NULL, bool selected = false, bool enabled = true);
 
 float GetMinimumPanelHeight();

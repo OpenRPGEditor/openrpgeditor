@@ -121,7 +121,7 @@ std::tuple<bool, bool> NewMapDialog::draw() {
                 }
                 encounterStepGroup.end();
               }
-              ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+              ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
               {
                 ImGui::HBoxLayout bgmBgsLayout("##new_map_bgm_bgs_layout", {-1, 0}, 0.f);
                 GroupBox bgmGroupBox(trNOOP("Autoplay BGM"), "##bgm_group", {ImGui::GetContentRegionAvail().x * 0.5f, 0}, &m_autoplayBgm);
@@ -197,7 +197,7 @@ std::tuple<bool, bool> NewMapDialog::draw() {
                   }
                 }
                 loopVerGroup.end();
-                ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetDPIScaledValue(1.5f));
+                ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ImGui::GetScaledValue(1.5f));
                 parallaxBackgroundLayout.addStretch(0.75f);
                 ImGui::SetNextItemWidth(-1);
                 ImGui::PushStyleVarY(ImGuiStyleVar_FramePadding, ImGui::GetStyle().FramePadding.y * 0.70f);

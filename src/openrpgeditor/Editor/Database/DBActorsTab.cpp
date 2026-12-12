@@ -146,7 +146,7 @@ void DBActorsTab::drawImages() {
 
 void DBActorsTab::drawInitialEquipment() {
   // Fills the rest of the column, but keeps a few rows visible when the column is short
-  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetDPIScaledValue(150.f));
+  const float height = std::max(ImGui::GetContentRegionAvail().y, ImGui::GetScaledValue(150.f));
   GroupBox group(trNOOP("Initial Equipment"), "##orpg_actors_initial_equipment", {-FLT_MIN, height});
   if (group.begin() &&
       ImGui::BeginTable("##orpg_actors_actor_init_equip", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, {-FLT_MIN, -FLT_MIN})) {

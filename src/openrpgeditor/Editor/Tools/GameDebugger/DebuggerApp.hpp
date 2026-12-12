@@ -133,7 +133,6 @@ private:
   void drawConsole();
   void drawEventLog();
   void selectRequestedTabs();
-  static float uiScale();
   void setupDockLayout();
   bool beginPanel(const char* title, const char* id);
   static std::string panelId(const std::string& id);

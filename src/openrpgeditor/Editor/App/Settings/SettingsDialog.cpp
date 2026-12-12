@@ -34,7 +34,7 @@ std::tuple<bool, bool> SettingsDialog::draw() {
       for (const auto& tab : m_tabs) {
         const ImGuiTabItemFlags flags = m_showTab == tab->id() ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
         if (ImGui::BeginTabItem(std::format("{}###{}", tab->title(), tab->id()).c_str(), nullptr, flags)) {
-          ImVec2 tmpSize = {-1, ImGui::GetDPIScaledValue(1.5f)};
+          ImVec2 tmpSize = {-1, ImGui::GetScaledValue(1.5f)};
           ImGui::ItemSize(tmpSize);
           // Drawn in the dialog itself, which grows to fit a tab's contents. In a child sized to its contents, widgets as wide as
           // the space available could only be as wide as the contents already were, so group boxes and fields shrank.

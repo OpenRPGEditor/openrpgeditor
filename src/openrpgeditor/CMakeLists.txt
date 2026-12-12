@@ -88,6 +88,10 @@ add_library(
         Editor/Map/TilesetTilePicker.hpp
         Editor/Database/RecordListBox.cpp
         Editor/Database/RecordListBox.hpp
+        Editor/Database/TroopLayout.cpp
+        Editor/Database/TroopLayout.hpp
+        Editor/Database/TroopPreview.cpp
+        Editor/Database/TroopPreview.hpp
         Editor/Database/TraitsEditor.cpp
         Editor/Database/TraitsEditor.hpp
         Editor/Database/TroopMemberBox.cpp

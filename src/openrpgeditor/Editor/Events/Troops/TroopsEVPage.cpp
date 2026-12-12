@@ -1,182 +1,153 @@
 #include "Editor/Events/Troops/TroopsEVPage.hpp"
-#include "Editor/Events/Troops/TroopsEVEditor.hpp"
-#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
+#include "Database/Database.hpp"
 #include "Database/Globals.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/App/MainWindow.hpp"
+#include "orei18n.hpp"
 
+#include <imgui.h>
+
+#include <algorithm>
 #include <format>
-#include <string>
 
-#include "imgui.h"
+namespace {
+// The most enemies a troop has, which the enemy condition picks from
+constexpr int MaxTroopMembers = 8;
+} // namespace
 
-TroopsEVPage::TroopsEVPage(TroopsEVEditor* parent, Troop::Page* page, const int troopId)
-: m_parent(parent)
-, m_page(page)
-, m_pageNameBuf{}
-, m_page_id(0) {
-  m_commandEditor.setCommands(&m_page->list());
-  m_commandEditor.setTroopId(troopId);
+void TroopsEVPage::draw(Troop& troop, const int index) {
+  Troop::Page& page = troop.pages()[index];
+  // Bound again whenever the page's commands moved
+  if (m_boundCommands != &page.list()) {
+    m_commandEditor.setCommands(&page.list());
+    m_commandEditor.setTroopId(troop.id());
+    m_boundCommands = &page.list();
+  }
+
+  drawPickers(page);
+  drawConditions(troop, page);
+  m_commandEditor.draw();
 }
 
-std::tuple<bool, bool> TroopsEVPage::draw(bool canDelete, int index) {
-
-  // return std::make_tuple(false, true);
-  bool open = true;
-  m_page_id = index + 1;
-
+void TroopsEVPage::drawPickers(Troop::Page& page) {
   if (m_actorPicker) {
     if (const auto [closed, confirmed] = m_actorPicker->draw(); closed) {
-      if (closed) {
-        if (confirmed) {
-          m_page->conditions().setActorId(m_actorPicker->selection());
-        }
-        m_actorPicker.reset();
-      }
-    }
-  }
-  if (picker) {
-    auto [closed, confirmed] = picker->draw();
-    if (closed) {
       if (confirmed) {
-        m_page->conditions().setSwitchId(m_actorPicker->selection());
+        page.conditions().setActorId(m_actorPicker->selection());
       }
-      picker.reset();
+      m_actorPicker.reset();
     }
   }
+  if (m_switchPicker) {
+    if (const auto [closed, confirmed] = m_switchPicker->draw(); closed) {
+      if (confirmed) {
+        page.conditions().setSwitchId(m_switchPicker->selection());
+      }
+      m_switchPicker.reset();
+    }
+  }
+}
 
-  ImGui::BeginChild("##orpg_troops_panel_bottom_commands", ImVec2{0, ImGui::GetContentRegionMax().y - 250});
-  {
-    m_commandEditor.draw();
-    ImGui::EndChild();
-  }
-  ImGui::BeginGroup();
-  {
-    bool tmp = m_page->conditions().turnValid();
-    if (ImGui::Checkbox("Turn", &tmp)) {
-      m_page->conditions().setTurnValid(tmp);
-    }
-    ImGui::EndGroup();
-  }
-  ImGui::BeginGroup();
-  {
-    bool tmp = m_page->conditions().turnEnding();
-    if (ImGui::Checkbox("Turn End", &tmp)) {
-      m_page->conditions().setTurnEnding(tmp);
-    }
-    tmp = m_page->conditions().enemyValid();
-    if (ImGui::Checkbox("Enemy HP", &tmp)) {
-      m_page->conditions().setEnemyValid(tmp);
-    }
-    tmp = m_page->conditions().actorValid();
-    if (ImGui::Checkbox("Actor HP", &tmp)) {
-      m_page->conditions().setActorValid(tmp);
-    }
-    tmp = m_page->conditions().switchValid();
-    if (ImGui::Checkbox("Switch", &tmp)) {
-      m_page->conditions().setSwitchValid(tmp);
-    }
-    ImGui::EndGroup();
-  }
-  ImGui::SameLine();
-  // ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 100);
-  ImGui::BeginGroup();
-  {
-    ImGui::BeginDisabled(!m_page->conditions().turnEnding());
-    {
-      ImGui::SetNextItemWidth(150);
-      int tmp = m_page->conditions().turnA();
-      if (ImGui::InputInt("##orpg_troops_panel_conditions_turnA", &tmp)) {
-        m_page->conditions().setTurnA(std::clamp(tmp, 0, 9999));
+void TroopsEVPage::drawConditions(const Troop& troop, Troop::Page& page) {
+  Troop::Conditions& conditions = page.conditions();
+  GroupBox group(trNOOP("Conditions"), "##orpg_troop_page_conditions", {-FLT_MIN, 0});
+  if (group.begin() && ImGui::BeginTable("##orpg_troop_page_conditions_table", 2, ImGuiTableFlags_SizingStretchProp)) {
+    ImGui::TableSetupColumn("##condition", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
+    // A condition's checkbox, and its settings, which are only editable while it's checked
+    const auto condition = [](const char* label, const bool valid, const auto& setValid) {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      if (bool checked = valid; ImGui::Checkbox(label, &checked)) {
+        setValid(checked);
       }
-      ImGui::SameLine();
-      ImGui::SetNextItemWidth(150);
-      tmp = m_page->conditions().turnB();
-      if (ImGui::InputInt("##orpg_troops_panel_conditions_turnB", &tmp)) {
-        m_page->conditions().setTurnB(std::clamp(tmp, 0, 9999));
-      }
+      ImGui::TableNextColumn();
+    };
+    const float fieldWidth = ImGui::GetScaledValue(90.f);
+
+    condition(trNOOP("Turn"), conditions.turnValid(), [&](const bool v) { conditions.setTurnValid(v); });
+    ImGui::BeginDisabled(!conditions.turnValid());
+    ImGui::SetNextItemWidth(fieldWidth);
+    if (int value = conditions.turnA(); ImGui::InputInt("##turn_a", &value)) {
+      conditions.setTurnA(std::clamp(value, 0, 9999));
     }
+    ImGui::SameLine();
+    ImGui::TextUnformatted("+");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(fieldWidth);
+    if (int value = conditions.turnB(); ImGui::InputInt("##turn_b", &value)) {
+      conditions.setTurnB(std::clamp(value, 0, 9999));
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted("* X");
     ImGui::EndDisabled();
-    // Enemy condition
-    ImGui::BeginDisabled(!m_page->conditions().enemyValid());
-    {
-      ImGui::SetNextItemWidth(150);
-      std::string title = "#" + std::to_string(m_page->conditions().enemyIndex() + 1) + " " +
-                          std::string((m_parent->event()->members().size() <= m_page->conditions().enemyIndex())
-                                          ? "?"
-                                          : Database::instance()->enemyNameOrId(m_parent->event()->members().at(m_page->conditions().enemyIndex()).enemyId()));
 
-      if (ImGui::BeginCombo("##orpg_troops_panel_conditions_enemylist", m_page->conditions().enemyValid() ? title.c_str() : "")) {
-        for (int i = 0; i < 8; ++i) {
-          std::string text =
-              "#" + std::to_string(i + 1) + " " + std::string((m_parent->event()->members().size() <= i) ? "?" : Database::instance()->enemyNameOrId(m_parent->event()->members().at(i).enemyId()));
-          if (ImGui::Selectable(text.c_str(), i == m_page->conditions().enemyIndex())) {
-            m_page->conditions().setEnemyIndex(i);
+    condition(trNOOP("Enemy HP"), conditions.enemyValid(), [&](const bool v) { conditions.setEnemyValid(v); });
+    ImGui::BeginDisabled(!conditions.enemyValid());
+    {
+      const auto enemyLabel = [&troop](const int i) {
+        const auto& members = troop.members();
+        return std::format("#{} {}", i + 1, i < static_cast<int>(members.size()) ? Database::instance()->enemyNameOrId(members[i].enemyId()) : "?");
+      };
+      ImGui::SetNextItemWidth(fieldWidth * 2);
+      if (ImGui::BeginCombo("##enemy_index", enemyLabel(conditions.enemyIndex()).c_str())) {
+        for (int i = 0; i < MaxTroopMembers; ++i) {
+          if (ImGui::Selectable(enemyLabel(i).c_str(), i == conditions.enemyIndex())) {
+            conditions.setEnemyIndex(i);
           }
         }
         ImGui::EndCombo();
       }
       ImGui::SameLine();
-      ImGui::SetNextItemWidth(150);
-      int tmp = m_page->conditions().enemyHp();
-      if (ImGui::SliderInt("##orpg_troops_panel_conditions_enemyhp", &tmp, 0, 100, m_page->conditions().enemyValid() ? " %d%%" : "")) {
-        m_page->conditions().setEnemyHp(tmp);
+      ImGui::SetNextItemWidth(fieldWidth);
+      if (int value = conditions.enemyHp(); ImGui::SliderInt("##enemy_hp", &value, 0, 100, "%d%%")) {
+        conditions.setEnemyHp(value);
       }
       ImGui::SameLine();
-      ImGui::Text("or below");
+      ImGui::TextUnformatted(trNOOP("or below"));
     }
     ImGui::EndDisabled();
-    // Actor condition
-    ImGui::BeginDisabled(!m_page->conditions().actorValid());
-    {
-      if (ImGui::Button(std::string(std::format("{}##orpg_troops_conditions_actor_page_{}",
-                                                m_page->conditions().actorValid() ? Database::instance()->actorNameOrId(m_page->conditions().actorId()) : "", m_page_id))
-                            .c_str(),
-                        {(150), 0})) {
-        m_actorPicker = ActorPicker(Database::instance()->actors->actorList(), m_page->conditions().actorId());
-        m_actorPicker->setOpen(true);
-      }
-      ImGui::SameLine();
-      ImGui::SetNextItemWidth(150);
-      int tmp = m_page->conditions().actorHp();
-      if (ImGui::SliderInt("##orpg_troops_panel_conditions_actorhp", &tmp, 0, 100, m_page->conditions().actorId() > 0 ? " %d%%" : "")) {
-        m_page->conditions().setActorHp(tmp);
-      }
-      ImGui::SameLine();
-      ImGui::Text("or below");
+
+    condition(trNOOP("Actor HP"), conditions.actorValid(), [&](const bool v) { conditions.setActorValid(v); });
+    ImGui::BeginDisabled(!conditions.actorValid());
+    if (ImGui::Button(std::format("{}##actor", Database::instance()->actorNameOrId(conditions.actorId())).c_str(), {fieldWidth * 2, 0})) {
+      m_actorPicker.emplace(Database::instance()->actors->actorList(), conditions.actorId());
+      m_actorPicker->setOpen(true);
     }
-    ImGui::EndDisabled();
-    // Switch condition
-    ImGui::BeginDisabled(!m_page->conditions().switchValid());
-    {
-      if (ImGui::Button(std::string(std::format("{}##orpg_troops_conditions_switch_page_{}",
-                                                m_page->conditions().switchValid() ? Database::instance()->switchNameOrId(m_page->conditions().switchId()) : "", m_page_id))
-                            .c_str(),
-                        ImVec2{(150), 0})) {
-        picker.emplace(VariableSwitchPicker::Type::Switch, Database::instance()->system->switches(), m_page->conditions().switchId());
-        picker->setOpen(true);
-      }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(fieldWidth);
+    if (int value = conditions.actorHp(); ImGui::SliderInt("##actor_hp", &value, 0, 100, "%d%%")) {
+      conditions.setActorHp(value);
     }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(trNOOP("or below"));
     ImGui::EndDisabled();
+
+    condition(trNOOP("Switch"), conditions.switchValid(), [&](const bool v) { conditions.setSwitchValid(v); });
+    ImGui::BeginDisabled(!conditions.switchValid());
+    if (ImGui::Button(std::format("{}##switch", Database::instance()->switchNameOrId(conditions.switchId())).c_str(), {fieldWidth * 2, 0})) {
+      m_switchPicker.emplace(VariableSwitchPicker::Type::Switch, Database::instance()->system->switches(), conditions.switchId());
+      m_switchPicker->setOpen(true);
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(trNOOP("is ON"));
+    ImGui::EndDisabled();
+
+    condition(trNOOP("Turn End"), conditions.turnEnding(), [&](const bool v) { conditions.setTurnEnding(v); });
+
+    // How often the page runs once its conditions are met
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(trNOOP("Span"));
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth(fieldWidth * 2);
+    if (int value = page.span(); ImGui::EnumCombo<Span>("##span", value, DecodeEnumName(static_cast<Span>(page.span())).c_str())) {
+      page.setSpan(value);
+    }
+    ImGui::EndTable();
   }
-  ImGui::EndGroup();
-
-  ImGui::BeginGroup();
-  {
-    const auto preview = DecodeEnumName(static_cast<Span>(m_page->span()));
-    ImGui::SetNextItemWidth(300);
-    if (int value = m_page->span(); ImGui::EnumCombo<Span>("##trait_editor_party_ability_combo", value, preview.c_str())) {
-      m_page->setSpan(value);
-    }
-    ImGui::EndGroup();
-  }
-
-  open ^= 1;
-  return std::make_tuple(open, true);
-}
-
-void TroopsEVPage::clearPage() {
-  m_page->list().clear();
-  m_page->list().emplace_back(new EventDummy())->setIndent(0);
+  group.end();
 }

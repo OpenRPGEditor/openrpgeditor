@@ -74,7 +74,33 @@ MainWindow::MainWindow()
   m_instance = this;
 }
 
-MainWindow::~MainWindow() { m_instance = nullptr; }
+MainWindow::~MainWindow() {
+  MapToolsManager::instance().toolAdded().disconnect(this);
+  MapToolsManager::instance().toolRemoved().disconnect(this);
+  m_instance = nullptr;
+}
+
+void MainWindow::onMapToolAdded(IMapTool* tool) {
+  ImGui::ToolBar* draw = m_toolBars.toolBar("draw");
+  if (!draw) {
+    return;
+  }
+  const std::string id(tool->identifier());
+  const std::string icon = tool->fontIcon();
+  draw->addAction({.id = id,
+                   .category = trNOOP("Drawing Tools"),
+                   .text = icon.empty() ? tool->name() : icon,
+                   .toolTipTitle = tool->name(),
+                   .toolTip = tool->description(),
+                   .triggered = [id] { MapToolsManager::instance().setCurrentTool(id); },
+                   .enabled = [this] { return m_editMode == EditMode::Map; },
+                   .checked = [id] { return MapToolsManager::instance().currentToolId() == id; }});
+}
+
+void MainWindow::onMapToolRemoved(IMapTool* tool) {
+  const std::string id(tool->identifier());
+  m_toolBars.removeActions([&id](const ImGui::ToolBarAction& action) { return action.id == id; });
+}
 
 bool MainWindow::load(std::string_view filePath, std::string_view basePath) {
   if (!std::filesystem::exists(filePath)) {
@@ -343,22 +369,13 @@ void MainWindow::setupToolBars() {
                   .triggered = [this] { m_mapEditor.togglePrisonMode(); },
                   .checked = [this] { return m_mapEditor.prisonMode(); }});
 
-  auto& draw = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
-  const auto addTool = [this, &draw](const char* id, const char* icon, const char* title, const char* toolTip, const DrawTool tool) {
-    draw.addAction({.id = id,
-                    .category = trNOOP("Drawing Tools"),
-                    .text = icon,
-                    .toolTipTitle = title,
-                    .toolTip = toolTip,
-                    .triggered = [this, tool] { setDrawTool(tool); },
-                    .enabled = [this] { return m_editMode == EditMode::Map; },
-                    .checked = [this, tool] { return m_drawTool == tool; }});
-  };
-  addTool("draw.pencil", ICON_FA_PENCIL, trNOOP("Pencil"), "", DrawTool::Pencil);
-  addTool("draw.rectangle", ICON_FA_SQUARE, trNOOP("Rectangle"), "", DrawTool::Rectangle);
-  addTool("draw.floodFill", ICON_FA_BUCKET, trNOOP("Flood Fill"), "", DrawTool::Flood_Fill);
-  addTool("draw.shadowPen", ICON_FA_PEN, trNOOP("Shadow Pen"), trNOOP("Adds or removes shadows of walls"), DrawTool::Shadow_Pen);
-  addTool("draw.eraser", ICON_FA_ERASER, trNOOP("Eraser"), trNOOP("Erases tiles at a given point"), DrawTool::Eraser);
+  m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "draw", trNOOP("Drawing Tools"));
+  // The map's drawing tools, plugins' included, each with its button
+  for (const auto& tool : MapToolsManager::instance().tools()) {
+    onMapToolAdded(tool.get());
+  }
+  MapToolsManager::instance().toolAdded().connect<&MainWindow::onMapToolAdded>(this);
+  MapToolsManager::instance().toolRemoved().connect<&MainWindow::onMapToolRemoved>(this);
 
   auto& game = m_toolBars.addToolBar(ImGui::ToolBarArea::Top, "game", trNOOP("Game"));
   game.addAction({.id = "game.playTest",

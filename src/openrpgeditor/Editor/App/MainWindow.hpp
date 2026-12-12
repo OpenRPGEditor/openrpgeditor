@@ -38,20 +38,12 @@
 #include <utility>
 
 class CreateNewProjectDialog;
+class IMapTool;
 class DebuggerApp;
 class LibLCF;
 enum class EditMode {
   Map,
   Event,
-};
-
-enum class DrawTool {
-  Pencil,
-  Rectangle,
-  Ellipse,
-  Flood_Fill,
-  Shadow_Pen,
-  Eraser,
 };
 
 class MainWindow {
@@ -116,8 +108,6 @@ public:
   }
 
   MapEditor* mapEditor() { return &m_mapEditor; }
-  void setDrawTool(DrawTool tool) { m_drawTool = tool; }
-  DrawTool drawTool() const { return m_drawTool; }
 
   MapInfo* currentMapInfo() { return m_mapListView.currentMapInfo(); }
   const MapInfo* currentMapInfo() const { return m_mapListView.currentMapInfo(); }
@@ -168,6 +158,8 @@ public:
 
 private:
   void onDatabaseReady();
+  void onMapToolAdded(IMapTool* tool);
+  void onMapToolRemoved(IMapTool* tool);
   void onDatabaseModified();
   void updateTitle();
 
@@ -215,7 +207,6 @@ private:
   std::optional<DatabaseEditor> m_databaseEditor;
 
   EditMode m_editMode = EditMode::Event;
-  DrawTool m_drawTool = DrawTool::Pencil;
 
   bool m_showDemoWindow{};
   bool m_showAboutWindow{};

@@ -550,6 +550,10 @@ add_library(
         Editor/App/Managers/ApplicationThemeManager.hpp
         Editor/App/Managers/MapToolsManager.hpp
         Editor/App/Managers/MapToolsManager.cpp
+        Editor/Map/Tools/IMapTool.hpp
+        Editor/Map/Tools/IMapTool.cpp
+        Editor/Map/Tools/DrawingTools.hpp
+        Editor/Map/Tools/DrawingTools.cpp
         Editor/App/Managers/NWJSVersionManager.cpp
         Editor/App/Managers/NWJSVersionManager.hpp
         Editor/App/Managers/SettingsManager.cpp
@@ -649,10 +653,7 @@ elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 endif ()
 
 add_executable(${NAME} WIN32 MACOSX_BUNDLE Editor/App/Main.cpp Editor/App/ProjectInfo.cpp
-        Editor/App/ProjectInfo.hpp
-        Editor/Map/Tools/IMapTool.hpp
-        Editor/Map/Tools/PenMapTool.hpp
-        Editor/Map/Tools/PenMapTool.cpp)
+        Editor/App/ProjectInfo.hpp)
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL "GCC")
     target_compile_options(${NAME} PRIVATE -Wno-deprecated-enum-enum-conversion)

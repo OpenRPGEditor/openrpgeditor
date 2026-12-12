@@ -91,6 +91,8 @@ public:
    */
   bool callFunction(asIScriptFunction* function);
   bool callCondition(asIScriptFunction* function, bool fallback);
+  // Calls a method that returns a bool, returning @p fallback if it failed
+  bool callBool(const ScriptObject& object, const char* declaration, bool fallback);
   std::string callString(const ScriptObject& object, const char* declaration);
   std::string callString(const ScriptObject& object, const char* declaration, void* objectArgument);
 

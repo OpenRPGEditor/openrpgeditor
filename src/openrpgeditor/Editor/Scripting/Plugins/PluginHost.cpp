@@ -307,6 +307,16 @@ bool PluginHost::callDrawing(const ScriptObject& object, const char* declaration
   return ok;
 }
 
+bool PluginHost::callBool(const ScriptObject& object, const char* declaration, const bool fallback) {
+  asIScriptContext* context = acquireContext();
+  bool value = fallback;
+  if (prepareMethod(context, object, declaration) && execute(context)) {
+    value = context->GetReturnByte() != 0;
+  }
+  releaseContext(context);
+  return value;
+}
+
 std::string PluginHost::callString(const ScriptObject& object, const char* declaration) {
   asIScriptContext* context = acquireContext();
   std::string value;

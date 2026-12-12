@@ -1,6 +1,7 @@
 // ore.core: the core of the plugin API, a library every plugin links against.
 //
-// Everything here is shared, so the editor and every plugin see the same EditorPlugin class and the same helpers.
+// Everything here is shared, so the editor and every plugin see the same EditorPlugin and MapTool classes and the same
+// helpers.
 
 // The class a plugin extends. The editor creates the plugin's class once, and calls what it overrides.
 shared abstract class EditorPlugin {
@@ -14,6 +15,33 @@ shared abstract class EditorPlugin {
   void onProjectClosed() {}
   // Every frame, for windows of the plugin's own
   void onDraw() {}
+}
+
+// The class a drawing tool extends, added with editor.addMapTool(). Override what the tool does differently: by
+// default it draws nothing, needs something selected in the tileset, moves a tile at a time and shows the selection
+// under the cursor. The stroke only works during the call it's given to.
+shared abstract class MapTool : IScriptableMapTool {
+  // Shown on its button and in the Draw menu; its icon is a character from the editor's icon font
+  string name() const { return "Map Tool"; }
+  string description() const { return ""; }
+  string icon() const { return ""; }
+  // What a stroke is called in the map's history, the editor's "Paint Tiles" if empty
+  string undoText() const { return ""; }
+  // Strokes are ignored without a selection, unless this is false
+  bool needsSelection() const { return true; }
+  // Whether move() is called each quarter of a tile, as for shadows, instead of each tile
+  bool usesQuarters() const { return false; }
+
+  // When the mouse goes down on the map
+  void begin(MapStroke@ stroke) {}
+  // Each time the cursor moves to another tile during a stroke
+  void move(MapStroke@ stroke) {}
+  // When the mouse comes up; everything the stroke changed is one step in the map's history
+  void end(MapStroke@ stroke) {}
+  // Between strokes, each time the cursor moves: what a stroke would draw from here
+  void hover(MapStroke@ stroke) {
+    stroke.setPreview(stroke.selectionCells(stroke.x, stroke.y));
+  }
 }
 
 namespace core {

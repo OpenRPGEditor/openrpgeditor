@@ -13,6 +13,7 @@
 #include <vector>
 
 struct PluginCommandMZ;
+class ScriptMapTool;
 
 /**
  * A database editor tab written in AngelScript: a script object that implements IScriptableDatabaseTab, standing in
@@ -109,6 +110,8 @@ public:
    *     unless the user changed that toolbar's buttons; the toolbar editor puts it anywhere else.
    *   - PluginCommand, an MZ plugin command's arguments, and IScriptablePluginCommand, the interface the editor for one
    *     implements, which editor.addPluginCommand() adds for a game plugin's command
+   *   - MapStroke, MapCell and IScriptableMapTool, the interface a drawing tool implements, which editor.addMapTool()
+   *     adds to the Drawing Tools toolbar and the Draw menu; see ScriptMapTool
    */
   bool registerBindings(asIScriptEngine* engine);
 
@@ -122,6 +125,7 @@ public:
   // Called from scripts
   void addDatabaseTab(asIScriptObject* tab);
   void addPluginCommand(const std::string& pluginName, const std::string& commandName, asIScriptObject* editor);
+  void addMapTool(const std::string& id, asIScriptObject* tool);
   void addToolbarAction(const std::string& id, const std::string& icon, const std::string& title, const std::string& toolTip, asIScriptFunction* triggered, asIScriptFunction* checked,
                         asIScriptFunction* enabled);
   bool beginGroupBox(const std::string& title);
@@ -136,6 +140,8 @@ private:
   void recoverGroupBoxes();
   // Unregisters a plugin's toolbar actions, or every plugin's
   void removeToolbarActions(const std::string* plugin);
+  // Removes a plugin's drawing tools, or every plugin's
+  void removeMapTools(const std::string* plugin);
   void afterDrawing(bool ok);
 
   template <typename T>
@@ -154,5 +160,7 @@ private:
   std::map<std::pair<std::string, std::string>, Owned<ScriptPluginCommandEditor>> m_pluginCommands;
   // The IDs of the toolbar actions plugins added, by plugin
   std::multimap<std::string, std::string> m_toolbarActions;
+  // The drawing tools plugins added, by plugin
+  std::multimap<std::string, std::shared_ptr<ScriptMapTool>> m_mapTools;
   std::vector<OpenGroupBox> m_openGroupBoxes;
 };

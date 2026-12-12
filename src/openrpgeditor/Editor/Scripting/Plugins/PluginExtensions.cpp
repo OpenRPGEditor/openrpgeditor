@@ -1,6 +1,8 @@
 #include "Editor/Scripting/Plugins/PluginExtensions.hpp"
 
 #include "Database/EventCommands/Plugin.hpp"
+#include "Editor/App/Managers/MapToolsManager.hpp"
+#include "Editor/Scripting/Plugins/ScriptMapTool.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/ToolBar.hpp"
 
@@ -50,8 +52,9 @@ PluginExtensions::PluginExtensions(PluginHost& host)
 }
 
 PluginExtensions::~PluginExtensions() {
-  // The actions hold the plugins' functions, which go with the engine
+  // The actions and tools hold the plugins' functions and objects, which go with the engine
   removeToolbarActions(nullptr);
+  removeMapTools(nullptr);
 }
 
 void PluginExtensions::addToolbarAction(const std::string& id, const std::string& icon, const std::string& title, const std::string& toolTip, asIScriptFunction* triggered, asIScriptFunction* checked,
@@ -102,6 +105,35 @@ void PluginExtensions::removeToolbarActions(const std::string* plugin) {
   }
 }
 
+void PluginExtensions::addMapTool(const std::string& id, asIScriptObject* tool) {
+  if (!tool) {
+    return;
+  }
+  // The handle's reference is the tool's from here on
+  ScriptObject object = ScriptObject::adopt(tool);
+  const std::string plugin = PluginHost::runningPlugin();
+  // Plugins' tool IDs are their own, as their toolbar actions' are
+  auto mapTool = std::make_shared<ScriptMapTool>(m_host, std::move(object), std::format("plugin:{}.{}", plugin, id));
+  if (!MapToolsManager::instance().registerMapTool(mapTool)) {
+    m_host.log().add(PluginLog::Level::Warning, PluginLog::Source::Script, plugin, std::format("editor.addMapTool(): there's a tool with the ID {} already", id), PluginHost::runningLocation());
+    return;
+  }
+  m_mapTools.emplace(plugin, std::move(mapTool));
+}
+
+void PluginExtensions::removeMapTools(const std::string* plugin) {
+  for (auto it = m_mapTools.begin(); it != m_mapTools.end();) {
+    if (!plugin || it->first == *plugin) {
+      MapToolsManager::instance().removeMapTool(it->second->identifier());
+      // A stroke that's going on keeps the tool, but not the plugin's object
+      it->second->detach();
+      it = m_mapTools.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
 std::vector<IDBEditorTab*> PluginExtensions::databaseTabs() const {
   std::vector<IDBEditorTab*> tabs;
   for (const auto& tab : m_databaseTabs) {
@@ -114,6 +146,7 @@ void PluginExtensions::removeExtensionsOf(const std::string& plugin) {
   std::erase_if(m_databaseTabs, [&](const Owned<ScriptDatabaseTab>& tab) { return tab.plugin == plugin; });
   std::erase_if(m_pluginCommands, [&](const auto& entry) { return entry.second.plugin == plugin; });
   removeToolbarActions(&plugin);
+  removeMapTools(&plugin);
 }
 
 const ScriptPluginCommandEditor* PluginExtensions::pluginCommandEditor(const std::string& pluginName, const std::string& commandName) const {
@@ -310,6 +343,10 @@ bool PluginExtensions::registerBindings(asIScriptEngine* engine) {
     }
   }
 
+  if (r >= 0 && !ScriptMapTool::registerBindings(engine)) {
+    r = -1;
+  }
+
   // The editor, as plugins reach it: owned by the editor, so scripts never keep it alive or free it
   if (r >= 0) {
     r = engine->RegisterObjectType("Editor", 0, asOBJ_REF | asOBJ_NOCOUNT);
@@ -320,6 +357,9 @@ bool PluginExtensions::registerBindings(asIScriptEngine* engine) {
   if (r >= 0) {
     r = engine->RegisterObjectMethod("Editor", "void addPluginCommand(const string &in pluginName, const string &in commandName, IScriptablePluginCommand@ editor)",
                                      asMETHOD(PluginExtensions, addPluginCommand), asCALL_THISCALL);
+  }
+  if (r >= 0) {
+    r = engine->RegisterObjectMethod("Editor", "void addMapTool(const string &in id, IScriptableMapTool@ tool)", asMETHOD(PluginExtensions, addMapTool), asCALL_THISCALL);
   }
   // A toolbar action: the function its button calls, and optionally whether it's shown checked and whether it's enabled
   if (r >= 0) {

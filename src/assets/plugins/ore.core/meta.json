@@ -5,9 +5,9 @@
     "identifier": "ore.core",
     "version": "1.0.0",
     "type": "library",
-    "description": "The core of the plugin API: EditorPlugin, the class every plugin extends, and helpers every plugin can use. Every plugin links against it.",
+    "description": "The core of the plugin API: EditorPlugin, the class every plugin extends, MapTool, the class drawing tools extend, and helpers every plugin can use. Every plugin links against it.",
     "compiled": false,
     "created": "2026-12-11T21:00:00",
-    "last-modified": "2026-12-11T21:00:00",
+    "last-modified": "2026-12-12T09:00:00",
     "main-script": "main"
 }

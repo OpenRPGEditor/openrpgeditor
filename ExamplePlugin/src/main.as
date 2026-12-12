@@ -59,6 +59,31 @@ class TestJSON {
 }
 
 // The plugin: the editor creates it once it's loaded, and calls what it overrides
+// A drawing tool: drag out a rectangle, and the selection is drawn on every other tile of it, like a checkerboard
+class CheckerboardTool : MapTool {
+    string name() const override { return "Checkerboard"; }
+    string description() const override { return "Drag to draw the selection on every other tile of a rectangle."; }
+    string undoText() const override { return "Draw Checkerboard"; }
+
+    void begin(MapStroke@ stroke) override { move(stroke); }
+    // Nothing is drawn until the mouse comes up, until then it's shown
+    void move(MapStroke@ stroke) override { stroke.setPreview(cells(stroke)); }
+    void end(MapStroke@ stroke) override {
+        stroke.paint(cells(stroke), stroke.startX, stroke.startY);
+        stroke.clearPreview();
+    }
+
+    private array<MapCell>@ cells(MapStroke@ stroke) const {
+        array<MapCell>@ checkered = array<MapCell>();
+        foreach (MapCell cell : stroke.rectangleCells(stroke.startX, stroke.startY, stroke.x, stroke.y)) {
+            if ((cell.x + cell.y - stroke.startX - stroke.startY) % 2 == 0) {
+                checkered.insertLast(cell);
+            }
+        }
+        return checkered;
+    }
+}
+
 class ExamplePlugin : EditorPlugin {
     void onLoad() override {
         ImVec2 t = ImGui::CalcTextSize("Test");
@@ -70,6 +95,7 @@ class ExamplePlugin : EditorPlugin {
         log::info(format("X {}, Y {}", v.x, v.y));
 
         // A button that can go on any toolbar: it starts on the Plugins toolbar, and Customize Toolbars puts it elsewhere
+        editor.addMapTool("checkerboard", CheckerboardTool());
         editor.addToolbarAction("greet", "", "Say Hello", "Logs a greeting to the Plugin Log", ToolbarCallback(this.greet), ToolbarCondition(this.greeted));
 
         log::info("Loaded");

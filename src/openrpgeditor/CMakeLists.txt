@@ -475,6 +475,8 @@ add_library(
         Editor/Scripting/Plugins/EditorPluginManager.cpp
         Editor/Scripting/Plugins/EditorPluginManager.hpp
         Editor/Scripting/Plugins/PluginExtensions.cpp
+        Editor/Scripting/Plugins/ScriptMapTool.hpp
+        Editor/Scripting/Plugins/ScriptMapTool.cpp
         Editor/Scripting/Plugins/PluginExtensions.hpp
         Editor/Scripting/Plugins/PluginHost.cpp
         Editor/Scripting/Plugins/PluginHost.hpp

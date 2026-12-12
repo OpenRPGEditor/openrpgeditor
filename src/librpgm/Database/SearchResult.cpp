@@ -1,4 +1,4 @@
-#include "SearchResult.hpp"
+#include "Database/SearchResult.hpp"
 SearchResult::SearchResult(int commonId, int step) {
   m_commonEventId = commonId;
   m_step = step;

@@ -1,6 +1,6 @@
 #include "Editor/Graphics/Image.hpp"
 
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 Image::Image(const std::string_view imageName, const Mode pickType, const bool secondImage = false) {
   if (imageName.empty()) {

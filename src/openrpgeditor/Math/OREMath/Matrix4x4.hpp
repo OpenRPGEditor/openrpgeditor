@@ -1,9 +1,9 @@
 #pragma once
-#include "GenericMatrix.hpp"
-#include "MathGlobals.hpp"
-#include "Rect.hpp"
-#include "Vector3D.hpp"
-#include "Vector4D.hpp"
+#include "OREMath/GenericMatrix.hpp"
+#include "OREMath/MathGlobals.hpp"
+#include "OREMath/Rect.hpp"
+#include "OREMath/Vector3D.hpp"
+#include "OREMath/Vector4D.hpp"
 
 class Matrix4x4 {
 public:

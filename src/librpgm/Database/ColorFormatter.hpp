@@ -1,7 +1,7 @@
 #ifndef COLOR_FORMATTER_H
 #define COLOR_FORMATTER_H
 
-#include "Globals.hpp"
+#include "Database/Globals.hpp"
 
 #include <string>
 

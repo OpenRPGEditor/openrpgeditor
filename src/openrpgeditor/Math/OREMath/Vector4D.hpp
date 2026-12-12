@@ -1,6 +1,6 @@
 #pragma once
-#include "MathGlobals.hpp"
-#include "Point.hpp"
+#include "OREMath/MathGlobals.hpp"
+#include "OREMath/Point.hpp"
 
 class Matrix4x4;
 

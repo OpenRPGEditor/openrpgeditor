@@ -1,4 +1,4 @@
-﻿#include "Enemy.hpp"
+﻿#include "Database/Enemy.hpp"
 
 float Enemy::Action::conditionParam1() const { return m_conditionParam1; }
 void Enemy::Action::setConditionParam1(const float conditionParam1) {

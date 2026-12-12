@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "CheckerboardTexture.hpp"
+#include "Editor/Graphics/CheckerboardTexture.hpp"
 #include "Editor/Graphics/Texture.hpp"
 #include "OREMath/Point.hpp"
 

@@ -1,6 +1,6 @@
 #include "Database/TileHelper.hpp"
 
-#include "Globals.hpp"
+#include "Database/Globals.hpp"
 
 #include <array>
 #include <cmath>

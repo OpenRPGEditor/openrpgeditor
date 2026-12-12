@@ -1,0 +1,97 @@
+#include "Editor/Events/Commands/Dialog_ShopProcessing_Goods.hpp"
+
+#include "Database/Database.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
+#include "Editor/Widgets/ImGuiExt/Layouts.hpp"
+#include <imgui.h>
+#include <imgui_internal.h>
+
+#include <tuple>
+void Dialog_ShopProcessing_Goods::drawContents() {
+  GroupBox merchandiseGroupBox(trNOOP("Merchandise"), "##shop_processing_goods_merchandise_group", {-1, 0});
+  if (merchandiseGroupBox.begin()) {
+    {
+      ImGui::HBoxLayout merchandiseLayout("##shop_processing_goods_merchandise_group_main_layout", {-1, 0}, 0);
+      {
+        ImGui::VBoxLayout merchandiseLeftLayout("##shop_processing_goods_merchandise_group_left_layout", {-1, 0}, 0);
+        for (const auto type : magic_enum::enum_values<ShopType>()) {
+          ImGui::RadioButton(DecodeEnumName(type).c_str(), &m_typeSelection, static_cast<int>(type));
+        }
+      }
+      {
+        ImGui::VBoxLayout merchandiseRightLayout("##shop_processing_goods_merchandise_group_right_layout", {-1, 0}, 0);
+        ImGui::BeginDisabled(m_typeSelection != 0);
+        { m_itemBox.draw(); }
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(m_typeSelection != 1);
+        { m_weaponBox.draw(); }
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(m_typeSelection != 2);
+        { m_armorBox.draw(); }
+        ImGui::EndDisabled();
+      }
+    }
+  }
+  merchandiseGroupBox.end();
+  GroupBox priceGroupBox(trNOOP("Price"), "##shop_processing_goods_price_group", {-1, 0});
+  if (priceGroupBox.begin()) {
+    {
+      ImGui::HBoxLayout priceLayout("##shop_processing_goods_price_group_main_layout", {-1, 0}, 0);
+      {
+        ImGui::VBoxLayout priceLeftLayout("##shop_processing_goods_price_group_left_layout", {-1, 0}, 0);
+        for (const auto type : magic_enum::enum_values<PriceType>()) {
+          ImGui::RadioButton(DecodeEnumName(type).c_str(), &m_priceOperation, static_cast<int>(type));
+        }
+      }
+      {
+        ImGui::VBoxLayout priceRightLayout("##shop_processing_goods_price_group_right_layout", {-1, 0}, 0);
+        ImGui::Dummy({0, ImGui::GetFrameHeightWithSpacing()});
+        ImGui::BeginChild("##price_input", {-1, 0}, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_NavFlattened,
+                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+        {
+          ImGui::BeginDisabled(m_priceOperation != 1);
+          ImGui::SetNextItemWidth(-1);
+          if (ImGui::SpinInt("##shop_processing_price", &m_priceConstant, 1, 100, m_priceOperation != 1 ? "" : nullptr)) {
+            m_priceConstant = std::clamp(m_priceConstant, 0, 999999);
+          }
+          ImGui::EndDisabled();
+        }
+        ImGui::EndChild();
+      }
+    }
+  }
+  priceGroupBox.end();
+}
+
+void Dialog_ShopProcessing_Goods::save() {
+  m_command->type = static_cast<ShopType>(m_typeSelection);
+  m_command->priceType = static_cast<PriceType>(m_priceOperation);
+  switch (m_command->type) {
+  case ShopType::Armor:
+    m_command->id = m_armorBox.id();
+    break;
+  case ShopType::Weapon:
+    m_command->id = m_weaponBox.id();
+    break;
+  case ShopType::Item:
+    m_command->id = m_itemBox.id();
+    break;
+  }
+
+  if (m_command->priceType == PriceType::Standard) {
+    switch (m_command->type) {
+    case ShopType::Armor:
+      m_command->price = Database::instance()->armors->armor(m_command->id)->price();
+      break;
+    case ShopType::Weapon:
+      m_command->price = Database::instance()->weapons->weapon(m_command->id)->price();
+      break;
+    case ShopType::Item:
+      m_command->price = Database::instance()->items->item(m_command->id)->price();
+      break;
+    }
+  } else {
+    m_command->price = m_priceConstant;
+  }
+}

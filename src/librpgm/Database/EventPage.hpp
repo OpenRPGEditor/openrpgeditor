@@ -4,7 +4,7 @@
 #include "Database/Globals.hpp"
 #include "Database/IPageEditor.hpp"
 #include "Database/MovementRoute.hpp"
-#include "TrackedVector.hpp"
+#include "Database/TrackedVector.hpp"
 
 #include <string>
 #include <vector>

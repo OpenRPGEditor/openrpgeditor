@@ -1,8 +1,8 @@
 
-#include "Vector2D.hpp"
+#include "OREMath/Vector2D.hpp"
 
-#include "Vector3D.hpp"
-#include "Vector4D.hpp"
+#include "OREMath/Vector3D.hpp"
+#include "OREMath/Vector4D.hpp"
 
 Vector2D::Vector2D(const Vector3D& vector)
 : m_x(vector.m_x)

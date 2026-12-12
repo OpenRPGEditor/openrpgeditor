@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Math/OREMath/Point.hpp>
+#include "OREMath/Point.hpp"
 
 struct SimpleRect {
   PointF min;

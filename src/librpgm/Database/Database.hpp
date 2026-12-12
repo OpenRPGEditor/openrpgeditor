@@ -20,8 +20,8 @@
 #include "Database/Tilesets.hpp"
 #include "Database/Troops.hpp"
 #include "Database/Weapons.hpp"
-#include "ISettingsManager.hpp"
-#include "Locales.hpp"
+#include "Database/ISettingsManager.hpp"
+#include "Database/Locales.hpp"
 #include "Utils/SignalSlot.hpp"
 
 #include <string_view>

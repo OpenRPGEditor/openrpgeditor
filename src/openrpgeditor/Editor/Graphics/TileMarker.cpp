@@ -1,6 +1,6 @@
 #include "Editor/Graphics/TileMarker.hpp"
 
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 TileMarker::TileMarker(TileFlags flags, int pageIndex, int width, int height) {
   m_pageIndex = pageIndex;

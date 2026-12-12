@@ -1,5 +1,5 @@
 #include "Editor/Graphics/SideViewBattlerSheet.hpp"
-#include "Editor/ResourceManager.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 struct SVMotion {
   int index;

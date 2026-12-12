@@ -1,4 +1,4 @@
-#include "Locales.hpp"
+#include "Database/Locales.hpp"
 #include "Database/Database.hpp"
 
 #include <format>

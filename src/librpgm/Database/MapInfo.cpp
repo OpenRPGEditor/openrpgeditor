@@ -1,6 +1,6 @@
 ﻿#include "Database/MapInfo.hpp"
 #include "Database/Serializable/MapSerializer.hpp"
-#include "Serializable/FileQueue.hpp"
+#include "Database/Serializable/FileQueue.hpp"
 
 Map* MapInfo::map(const bool loadSync) {
   if (!m_map) {

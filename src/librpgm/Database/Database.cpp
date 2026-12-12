@@ -15,8 +15,8 @@
 #include "Database/Serializable/TilesetsSerializer.hpp"
 #include "Database/Serializable/TroopsSerializer.hpp"
 #include "Database/Serializable/WeaponsSerializer.hpp"
-#include "Serializable/MapInfosSerializer.hpp"
-#include "Serializable/MapSerializer.hpp"
+#include "Database/Serializable/MapInfosSerializer.hpp"
+#include "Database/Serializable/MapSerializer.hpp"
 
 Database* Database::m_instance = nullptr;
 

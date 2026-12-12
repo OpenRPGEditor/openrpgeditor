@@ -1,5 +1,5 @@
 #include "Editor/Graphics/CheckerboardTexture.hpp"
-#include "Editor/Application.hpp"
+#include "Editor/App/Application.hpp"
 
 #include <vector>
 

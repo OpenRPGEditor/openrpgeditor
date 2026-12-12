@@ -1,6 +1,6 @@
 #pragma once
 #include "imgui.h"
-#include "MathGlobals.hpp"
+#include "OREMath/MathGlobals.hpp"
 
 #include <algorithm>
 #include <cmath>

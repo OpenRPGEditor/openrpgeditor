@@ -1,4 +1,4 @@
-#include "Editor/Resources.hpp"
+#include "Editor/App/Resources.hpp"
 
 #include <SDL3/SDL.h>
 

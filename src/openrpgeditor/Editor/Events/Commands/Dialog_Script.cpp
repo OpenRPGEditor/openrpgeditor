@@ -47,17 +47,13 @@ std::tuple<bool, bool> Dialog_Script::draw() {
         buttonLayout.addStretch();
         if (const auto ret = ImGui::ButtonGroup("##script_buttons", {trNOOP("OK"), trNOOP("Cancel")}); ret == 0) {
           const auto script = m_textEditor.GetText();
-          std::vector<std::string> scripts = splitString(script, '\n');
-
-          m_command->script = scripts.front();
-          if (scripts.size() > 1) {
-            m_command->moreScript.clear();
-            m_command->moreScript.reserve(scripts.size());
-            for (auto str = std::next(scripts.begin()); str != scripts.end(); ++str) {
-              m_command->moreScript.emplace_back(std::make_shared<NextScriptCommand>())->script = *str;
-              m_command->moreScript.back()->setIndent(m_command->indent().value());
-            }
-            m_command->moreScript.shrink_to_fit();
+          const std::vector<std::string> scripts = splitString(script, '\n');
+          // The first line is the command's, the rest replace its continuation lines, if it still has any
+          m_command->script = scripts.empty() ? std::string{} : scripts.front();
+          m_command->moreScript.clear();
+          for (size_t i = 1; i < scripts.size(); ++i) {
+            m_command->moreScript.emplace_back(std::make_shared<NextScriptCommand>())->script = scripts[i];
+            m_command->moreScript.back()->setIndent(m_command->indent().value());
           }
           ImGui::CloseCurrentPopup();
           setOpen(false);

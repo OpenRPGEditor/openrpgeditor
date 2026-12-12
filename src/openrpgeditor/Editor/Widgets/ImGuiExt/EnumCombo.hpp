@@ -11,8 +11,8 @@
 
 namespace ImGui {
 /**
- * A combo box of an enum's values, shown by their names, as DecodeEnumName gives them. Returns true when a value is
- * chosen, even the one already selected.
+ * A combo box of an enum's values, shown by their names, as DecodeEnumName gives them. Returns true when another value
+ * is chosen.
  *
  * The box shows the selected value's name, or @p preview when it's given: an empty one for a value that doesn't apply.
  * The values in @p hidden aren't offered, like Direction::Retain where a direction must be given.
@@ -27,7 +27,8 @@ bool EnumCombo(const char* id, Enum& value, const char* preview = nullptr, const
         continue;
       }
       const bool selected = option == value;
-      if (Selectable(DecodeEnumName(option).c_str(), selected)) {
+      // Picking the option that's already chosen isn't a change
+      if (Selectable(DecodeEnumName(option).c_str(), selected) && !selected) {
         value = option;
         chosen = true;
       }

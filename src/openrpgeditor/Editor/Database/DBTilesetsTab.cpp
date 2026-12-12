@@ -34,22 +34,14 @@ void DBTilesetsTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_tilesets_editor", {0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_tilesets_editor_tilesets", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_tilesets->count());
-      const auto [selected, maximum] =
-          m_tilesetList.draw(ids, m_tilesets->count(), m_selectedTileset ? m_selectedTileset->id() : 0, [](const int id) { return Database::instance()->tilesetNameAndId(id); });
-      if (selected) {
-        m_selectedTileset = m_tilesets->tileset(*selected);
-      }
-      if (maximum) {
-        const int id = m_selectedTileset ? m_selectedTileset->id() : 1;
-        m_tilesets->resize(*maximum);
-        // The selected tileset may have been removed, the last one takes its place
-        m_selectedTileset = m_tilesets->tileset(std::min(id, m_tilesets->count()));
-      }
-    }
-    ImGui::EndChild();
+    m_tilesetList.drawColumn(
+        m_tilesets->count(), m_selectedTileset ? m_selectedTileset->id() : 0, [](const int id) { return Database::instance()->tilesetNameAndId(id); },
+        [this](const int id) { m_selectedTileset = m_tilesets->tileset(id); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedTileset = nullptr;
+          m_tilesets->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_tilesets_editor_tilesets_tileset_properties", {0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse) && m_selectedTileset) {
       if (ImGui::BeginChild("##orpg_tilesets_tileset_panel_left", {ImGui::GetContentRegionAvail().x / 4, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -62,13 +54,7 @@ void DBTilesetsTab::draw() {
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_tilesets_tileset_panel_right")) {
         drawFlags();
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_tilesets_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedTileset->note(); ImGui::InputTextMultiline("##orpg_database_tilesets_note", &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedTileset->setNote(note);
-          }
-        }
-        noteGroup.end();
+        DBWidgets::NoteGroup(*m_selectedTileset);
       }
       ImGui::EndChild();
     }
@@ -86,7 +72,7 @@ void DBTilesetsTab::drawGeneralSettings() {
       m_selectedTileset->setName(name);
     }
     form.addRow(trNOOP("Mode"));
-    if (Tileset::Mode mode = m_selectedTileset->mode(); DBWidgets::EnumCombo("##orpg_tilesets_tileset_mode", mode)) {
+    if (Tileset::Mode mode = m_selectedTileset->mode(); ImGui::EnumCombo("##orpg_tilesets_tileset_mode", mode)) {
       m_selectedTileset->setMode(mode);
     }
   }

@@ -2,10 +2,10 @@
 #include "Editor/Scripting/ScriptEngine.hpp"
 
 #include "Editor/Scripting/Bindings.hpp"
-#include "Editor/App/Log.hpp"
 #include "Editor/Scripting/ByteCodeStream.hpp"
 #include "scriptany/scriptany.h"
 #include "scriptdictionary/scriptdictionary.h"
+#include "Utils/Log.hpp"
 
 #include <angelscript.h>
 #include <scriptbuilder/scriptbuilder.h>
@@ -57,28 +57,10 @@ std::vector<std::string> splitByDoubleColons(const std::string& str) {
   return result;
 }
 
-void PrintString(int level, std::string fmt, ...) {
-  va_list args;
-  int size = 100;
-  std::string str;
-
-  while (true) {
-    str.resize(size);
-    va_start(args, fmt);
-    int n = vsnprintf(const_cast<char*>(str.c_str()), size, fmt.c_str(), args);
-    va_end(args);
-    if (n > -1 && n < size) {
-      str.resize(n);
-      break;
-    }
-    if (n > -1) {
-      size = n + 1;
-    } else {
-      size *= 2;
-    }
-  }
-
-  APP_INFO(str);
+// print(LogLevel, message): logged as SCRIPT, at the level the script gave
+void PrintString(const int level, const std::string& message) {
+  constexpr spdlog::level::level_enum levels[]{spdlog::level::debug, spdlog::level::info, spdlog::level::warn, spdlog::level::err, spdlog::level::critical};
+  Log::logger(Log::Source::Script).log(levels[std::clamp(level, 0, 4)], "{}", message);
 }
 
 namespace {

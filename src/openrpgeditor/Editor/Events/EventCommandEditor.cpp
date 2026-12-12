@@ -8,9 +8,9 @@
 #include "Editor/App/Application.hpp"
 
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
-#include "Editor/App/Log.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "Utils/Log.hpp"
 
 #include <clip.h>
 #include <list>

@@ -1,6 +1,6 @@
 #include "Database/Serializable/FileQueue.hpp"
 
-#include "Database/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <cstdlib>
 #include <filesystem>

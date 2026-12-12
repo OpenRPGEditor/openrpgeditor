@@ -1,10 +1,9 @@
 #include "Editor/Project/ResourceManager.hpp"
 
-#include "Editor/App/Log.hpp"
 #include "Editor/App/Resources.hpp"
 #include "Editor/App/Utils.hpp"
-#include "Editor/App/Resources.hpp"
 #include "SDL3/SDL.h"
+#include "Utils/Log.hpp"
 #include <exception>
 #include <iostream>
 #include <SDL3/SDL_hints.h>

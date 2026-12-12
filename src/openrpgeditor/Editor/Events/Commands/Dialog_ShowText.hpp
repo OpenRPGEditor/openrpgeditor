@@ -1,14 +1,14 @@
 #pragma once
 #include "Database/EventCommands/Plugin.hpp"
 #include "Database/EventCommands/ShowText.hpp"
-#include "Editor/Widgets/CharacterPicker.hpp"
-#include "Editor/Widgets/FacePicker.hpp"
-#include "Editor/Events/MessagePreview.hpp"
 #include "Editor/Events/Commands/IEventDialogController.hpp"
+#include "Editor/Events/MessagePreview.hpp"
 #include "Editor/Graphics/CheckerboardTexture.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
 #include "Editor/Graphics/FaceSheet.hpp"
-#include "Editor/App/Log.hpp"
+#include "Editor/Widgets/CharacterPicker.hpp"
+#include "Editor/Widgets/FacePicker.hpp"
+#include "Utils/Log.hpp"
 
 struct Dialog_ShowText : IEventDialogController {
   Dialog_ShowText() = delete;

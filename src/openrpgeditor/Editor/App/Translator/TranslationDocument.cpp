@@ -1,7 +1,7 @@
 #include "Editor/App/Translator/TranslationDocument.hpp"
 
-#include "Editor/App/Log.hpp"
 #include "Editor/App/Translator/Translator.hpp"
+#include "Utils/Log.hpp"
 
 #include "Database/Database.hpp"
 #include <ranges>

@@ -54,8 +54,6 @@ add_library(
         Database/Item.hpp
         Database/Items.cpp
         Database/Items.hpp
-        Database/Log.cpp
-        Database/Log.hpp
         Database/Map.cpp
         Database/Map.hpp
         Database/MapInfo.cpp
@@ -145,6 +143,8 @@ add_library(
         Database/IPageEditor.hpp
         Database/IEventEditor.cpp
         Utils/JavaMath.cpp
+        Utils/Log.cpp
+        Utils/Log.hpp
         Utils/JavaMath.hpp
         Database/Docs.cpp
         Database/Docs.hpp
@@ -165,7 +165,7 @@ target_include_directories(
         librpgm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} nlohmann)
 target_compile_features(librpgm PRIVATE cxx_std_20)
 target_link_libraries(
-        librpgm PRIVATE nlohmann_json::nlohmann_json spdlog::spdlog_header_only PUBLIC magic_enum)
+        librpgm PRIVATE nlohmann_json::nlohmann_json PUBLIC spdlog::spdlog_header_only magic_enum)
 if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(librpgm PRIVATE /utf-8)
 endif ()

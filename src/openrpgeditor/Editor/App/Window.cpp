@@ -1,5 +1,5 @@
 #include "Editor/App/Window.hpp"
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <nlohmann/json.hpp>
 #include <SDL3/SDL.h>

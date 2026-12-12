@@ -1,8 +1,8 @@
 #pragma once
 #include "Database/EventCommands/PlayMovie.hpp"
-#include "Editor/Project/Directory.hpp"
 #include "Editor/Events/Commands/IEventDialogController.hpp"
-#include "Editor/App/Log.hpp"
+#include "Editor/Project/Directory.hpp"
+#include "Utils/Log.hpp"
 
 namespace fs = std::filesystem;
 struct Dialog_PlayMovie : IEventDialogController {

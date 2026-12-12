@@ -1,12 +1,12 @@
 #pragma once
 #include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
-#include "Editor/Widgets/TextEditor.hpp"
-#include "Editor/Widgets/VariableSwitchPicker.hpp"
+#include "Editor/App/Utils.hpp"
 #include "Editor/Events/Commands/Dialog_GameData.hpp"
 #include "Editor/Events/Commands/IEventDialogController.hpp"
-#include "Editor/App/Log.hpp"
-#include "Editor/App/Utils.hpp"
+#include "Editor/Widgets/TextEditor.hpp"
+#include "Editor/Widgets/VariableSwitchPicker.hpp"
+#include "Utils/Log.hpp"
 
 struct Dialog_ControlVariables : IEventDialogController {
   Dialog_ControlVariables() = delete;

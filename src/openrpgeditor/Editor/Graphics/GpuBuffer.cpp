@@ -1,6 +1,6 @@
 #include "Editor/Graphics/GpuBuffer.hpp"
 
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 
 #include <algorithm>
 #include <cstring>

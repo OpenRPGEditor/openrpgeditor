@@ -12,7 +12,7 @@
 #if ORE_GAME_DEBUGGER
 #include "Editor/Tools/GameDebugger/DebuggerApp.hpp"
 #endif
-#include "Editor/App/Log.hpp"
+#include "Utils/Log.hpp"
 #include "Editor/App/Managers/MapToolsManager.hpp"
 #include "Editor/App/Managers/NotificationCenter.hpp"
 #include "Editor/App/Managers/SettingsManager.hpp"

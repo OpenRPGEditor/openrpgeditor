@@ -75,16 +75,11 @@ void DBWeaponsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_weapons_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedWeapon->name(); ImGui::InputText("##orpg_weapons_editor_name", &name)) {
-      m_selectedWeapon->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedWeapon);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_database_weapons_image", m_itemButtonTexture, m_itemSheet, m_selectedWeapon->iconIndex(), 38);
     form.addRow(trNOOP("Description"));
-    if (std::string description = m_selectedWeapon->description();
-        ImGui::InputTextMultiline("##orpg_database_weapons_description", &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
-      m_selectedWeapon->setDescription(description);
-    }
+    DBWidgets::DescriptionField(*m_selectedWeapon);
     form.addRow(trNOOP("Weapon Type"));
     if (int wtypeId = m_selectedWeapon->wtypeId(); DBWidgets::TypeCombo("##orpg_database_weapons_wtype", Database::instance()->system->weaponTypes(), wtypeId)) {
       m_selectedWeapon->setWtypeId(wtypeId);

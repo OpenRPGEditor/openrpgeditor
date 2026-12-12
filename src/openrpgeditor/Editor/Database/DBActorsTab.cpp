@@ -81,9 +81,7 @@ void DBActorsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_actors_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedActor->name(); ImGui::InputText("##orpg_actors_editor_actors_actor_name", &name)) {
-      m_selectedActor->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedActor);
     form.addRow(trNOOP("Nickname"));
     if (std::string nickname = m_selectedActor->nickname(); ImGui::InputText("##orpg_actors_editor_actors_actor_nickname", &nickname)) {
       m_selectedActor->setNickname(nickname);

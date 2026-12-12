@@ -65,16 +65,11 @@ void DBArmorsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_armors_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedArmor->name(); ImGui::InputText("##orpg_armors_editor_name", &name)) {
-      m_selectedArmor->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedArmor);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_database_armors_image", m_itemButtonTexture, m_itemSheet, m_selectedArmor->iconIndex(), 38);
     form.addRow(trNOOP("Description"));
-    if (std::string description = m_selectedArmor->description();
-        ImGui::InputTextMultiline("##orpg_database_armors_description", &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
-      m_selectedArmor->setDescription(description);
-    }
+    DBWidgets::DescriptionField(*m_selectedArmor);
     form.addRow(trNOOP("Armor Type"));
     if (int atypeId = m_selectedArmor->atypeId(); DBWidgets::TypeCombo("##orpg_database_armors_atype", Database::instance()->system->armorTypes(), atypeId)) {
       m_selectedArmor->setAtypeId(atypeId);

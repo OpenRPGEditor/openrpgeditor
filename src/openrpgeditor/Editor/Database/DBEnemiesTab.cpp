@@ -89,9 +89,7 @@ void DBEnemiesTab::drawGeneralSettings() {
     {
       ImGui::FormLayout form("##orpg_enemies_general_settings_form");
       form.addRow(trNOOP("Name"));
-      if (std::string name = m_selectedEnemy->name(); ImGui::InputText(std::format("##orpg_enemies_editor_name{}", m_selectedEnemy->id()).c_str(), &name)) {
-        m_selectedEnemy->setName(name);
-      }
+      DBWidgets::NameField(*m_selectedEnemy);
       form.addRow(trNOOP("Image"));
       ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_enemies_image"), m_characterButtonTexture->get(), ImVec2(m_characterButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
                            ImGuiButtonFlags_PressedOnDoubleClick);

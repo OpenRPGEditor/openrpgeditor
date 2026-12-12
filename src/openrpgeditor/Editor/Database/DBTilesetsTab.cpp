@@ -68,9 +68,7 @@ void DBTilesetsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_tilesets_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedTileset->name(); ImGui::InputText("##orpg_tilesets_tileset_name", &name)) {
-      m_selectedTileset->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedTileset);
     form.addRow(trNOOP("Mode"));
     if (Tileset::Mode mode = m_selectedTileset->mode(); ImGui::EnumCombo("##orpg_tilesets_tileset_mode", mode)) {
       m_selectedTileset->setMode(mode);

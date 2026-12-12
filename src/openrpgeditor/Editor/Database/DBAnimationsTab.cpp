@@ -102,9 +102,7 @@ void DBAnimationsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_animations_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedAnimation->name(); ImGui::InputText("##orpg_animations_editor_name", &name)) {
-      m_selectedAnimation->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedAnimation);
     form.addRow(trNOOP("Images"));
     {
       ImGui::HBoxLayout layout("##orpg_animations_images_layout", {ImGui::GetContentRegionAvail().x, 0});

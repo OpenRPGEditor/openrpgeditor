@@ -77,16 +77,11 @@ void DBItemsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_items_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedItem->name(); ImGui::InputText("##orpg_items_editor_name", &name)) {
-      m_selectedItem->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedItem);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_database_items_image", m_itemButtonTexture, m_itemSheet, m_selectedItem->iconIndex(), 48);
     form.addRow(trNOOP("Description"));
-    if (std::string description = m_selectedItem->description();
-        ImGui::InputTextMultiline("##orpg_database_items_description", &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
-      m_selectedItem->setDescription(description);
-    }
+    DBWidgets::DescriptionField(*m_selectedItem);
     form.addRow(trNOOP("Item Type"));
     if (auto itype = static_cast<ItemType>(m_selectedItem->itypeId()); ImGui::EnumCombo("##orpg_database_items_itype", itype)) {
       m_selectedItem->setItypeId(static_cast<int>(itype));

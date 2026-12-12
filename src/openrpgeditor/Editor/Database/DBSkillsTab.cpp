@@ -80,16 +80,11 @@ void DBSkillsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_skills_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedSkill->name(); ImGui::InputText(std::format("##orpg_skills_editor_skills_skill_name_{}", m_selectedSkill->id()).c_str(), &name)) {
-      m_selectedSkill->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedSkill);
     form.addRow(trNOOP("Icon"));
     DBWidgets::IconField("##orpg_database_items_image", m_iconButtonTexture, m_itemSheet, m_selectedSkill->iconIndex(), 56);
     form.addRow(trNOOP("Description"));
-    if (std::string description = m_selectedSkill->description(); ImGui::InputTextMultiline(std::format("##orpg_database_skills_description_{}", m_selectedSkill->id()).c_str(), &description,
-                                                                                            {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
-      m_selectedSkill->setDescription(description);
-    }
+    DBWidgets::DescriptionField(*m_selectedSkill);
     form.addRow(trNOOP("Skill Type"));
     if (int stypeId = m_selectedSkill->stypeId();
         DBWidgets::TypeCombo(std::format("##orpg_database_skills_skilltype_{}", m_selectedSkill->id()).c_str(), Database::instance()->system->skillTypes(), stypeId)) {

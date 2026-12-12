@@ -3,12 +3,13 @@
 #include "Database/Damage.hpp"
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
-#include "Editor/Widgets/GroupBox.hpp"
-#include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Graphics/CheckeredCompositeTexture.hpp"
 #include "Editor/Graphics/IconSheet.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
+#include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
+#include "Editor/Widgets/ObjectPicker.hpp"
 
 #include <imgui.h>
 #include <magic_enum/magic_enum.hpp>
@@ -24,9 +25,53 @@
 #include <vector>
 
 /**
- * Combos the database tabs share, so every type list and enum picks the same way.
+ * Widgets the database tabs share, so every type list, Note box and the like works the same way.
  */
 namespace DBWidgets {
+
+/**
+ * How much height what goes above a tab's Note box gets: the note takes a third of what's left, and at least 150.
+ */
+inline float SpaceAboveNote() {
+  const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
+  return ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y;
+}
+
+/**
+ * A record's name, in a text field as wide as it's given.
+ */
+template <typename Record>
+void NameField(Record& record) {
+  if (std::string name = record.name(); ImGui::InputText(std::format("##record_name_{}", record.id()).c_str(), &name)) {
+    record.setName(name);
+  }
+}
+
+/**
+ * A record's description: two lines, as the game's help window shows it.
+ */
+template <typename Record>
+void DescriptionField(Record& record) {
+  if (std::string description = record.description();
+      ImGui::InputTextMultiline(std::format("##record_description_{}", record.id()).c_str(), &description, {-FLT_MIN, ImGui::GetTextLineHeight() * 2 + ImGui::GetStyle().FramePadding.y * 2})) {
+    record.setDescription(description);
+  }
+}
+
+/**
+ * A record's Note, filling the rest of the space. The text box's ID is the record's, so switching records while
+ * editing a note doesn't carry the text over.
+ */
+template <typename Record>
+void NoteGroup(Record& record) {
+  GroupBox group(trNOOP("Note"), "##record_note_group", {-FLT_MIN, -FLT_MIN});
+  if (group.begin()) {
+    if (std::string note = record.note(); ImGui::InputTextMultiline(std::format("##record_note_{}", record.id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
+      record.setNote(note);
+    }
+  }
+  group.end();
+}
 
 /**
  * Picks an index into @p names, one of the type lists in System. Index 0 is shown as None, like the MV editor does.
@@ -57,28 +102,6 @@ inline bool TypeCombo(const char* id, const std::vector<std::string>& names, int
 }
 
 /**
- * Picks one of the values of the enum @p E, shown by their decoded names.
- */
-template <typename E>
-bool EnumCombo(const char* id, E& value) {
-  bool changed = false;
-  if (ImGui::BeginCombo(id, DecodeEnumName(value).c_str())) {
-    for (const auto option : magic_enum::enum_values<E>()) {
-      const bool selected = value == option;
-      if (ImGui::Selectable(DecodeEnumName(option).c_str(), selected) && !selected) {
-        value = option;
-        changed = true;
-      }
-      if (selected) {
-        ImGui::SetItemDefaultFocus();
-      }
-    }
-    ImGui::EndCombo();
-  }
-  return changed;
-}
-
-/**
  * The Damage group of skills and items: type, element, formula, variance and critical hits.
  */
 inline void DamageGroup(Damage& damage) {
@@ -86,7 +109,7 @@ inline void DamageGroup(Damage& damage) {
   if (group.begin()) {
     ImGui::FormLayout form("##db_damage_form");
     form.addRow(trNOOP("Type"));
-    if (DamageType type = damage.type(); EnumCombo("##db_damage_type", type)) {
+    if (DamageType type = damage.type(); ImGui::EnumCombo("##db_damage_type", type)) {
       damage.setType(type);
     }
     form.addRow(trNOOP("Element"));
@@ -147,7 +170,7 @@ void InvocationGroup(Usable& usable, std::optional<AnimationPicker>& animationPi
       usable.setTpGain(std::clamp(tpGain, 0, 100));
     }
     form.addRow(trNOOP("Hit Type"));
-    if (auto hitType = usable.hitType(); EnumCombo("##db_invocation_hit_type", hitType)) {
+    if (auto hitType = usable.hitType(); ImGui::EnumCombo("##db_invocation_hit_type", hitType)) {
       usable.setHitType(hitType);
     }
     form.addRow(trNOOP("Animation"));

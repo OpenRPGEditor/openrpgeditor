@@ -1,13 +1,14 @@
 #include "Editor/Database/DBEnemiesTab.hpp"
 #include "Database/Enemies.hpp"
 #include "Editor/App/Application.hpp"
+#include "Editor/Database/DBWidgets.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include <misc/cpp/imgui_stdlib.h>
 #include "orei18n.hpp"
+#include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
 #include <array>
@@ -24,25 +25,18 @@ void DBEnemiesTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_enemies_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_enemies_editor_enemies", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_enemies->count());
-      const auto [selected, maximum] = m_enemyList.draw(ids, m_enemies->count(), m_selectedEnemy ? m_selectedEnemy->id() : 0, [this](const int id) {
-        const auto* enemy = m_enemies->enemy(id);
-        return std::format("{:04} {}", id, enemy ? enemy->name() : "");
-      });
-      if (selected) {
-        selectEnemy(m_enemies->enemy(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedEnemy ? m_selectedEnemy->id() : 1;
-        m_enemies->resize(*maximum);
-        // The selected enemy may have been removed, the last one takes its place
-        m_selectedEnemy = nullptr;
-        selectEnemy(m_enemies->enemy(std::min(id, m_enemies->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_enemyList.drawColumn(
+        m_enemies->count(), m_selectedEnemy ? m_selectedEnemy->id() : 0,
+        [this](const int id) {
+          const auto* enemy = m_enemies->enemy(id);
+          return std::format("{:04} {}", id, enemy ? enemy->name() : "");
+        },
+        [this](const int id) { selectEnemy(m_enemies->enemy(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedEnemy = nullptr;
+          m_enemies->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_enemies_editor_enemies_enemy_properties") && m_selectedEnemy) {
       if (ImGui::BeginChild("##orpg_enemies_enemy_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -57,13 +51,7 @@ void DBEnemiesTab::draw() {
         const float listHeight = (ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y * 2) / 2;
         m_actionsEditor.draw({-FLT_MIN, listHeight});
         m_traitsEditor.draw({-FLT_MIN, listHeight});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_enemies_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          if (std::string note = m_selectedEnemy->note(); ImGui::InputTextMultiline(std::format("##orpg_database_enemies_note{}", m_selectedEnemy->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedEnemy->setNote(note);
-          }
-        }
-        noteGroup.end();
+        DBWidgets::NoteGroup(*m_selectedEnemy);
       }
       ImGui::EndChild();
     }
@@ -101,9 +89,7 @@ void DBEnemiesTab::drawGeneralSettings() {
     {
       ImGui::FormLayout form("##orpg_enemies_general_settings_form");
       form.addRow(trNOOP("Name"));
-      if (std::string name = m_selectedEnemy->name(); ImGui::InputText(std::format("##orpg_enemies_editor_name{}", m_selectedEnemy->id()).c_str(), &name)) {
-        m_selectedEnemy->setName(name);
-      }
+      DBWidgets::NameField(*m_selectedEnemy);
       form.addRow(trNOOP("Image"));
       ImGui::ImageButtonEx(ImGui::GetID("##orpg_database_enemies_image"), m_characterButtonTexture->get(), ImVec2(m_characterButtonTexture->size()), {0.f, 0.f}, {1.f, 1.f}, {}, {1.f, 1.f, 1.f, 1.f},
                            ImGuiButtonFlags_PressedOnDoubleClick);

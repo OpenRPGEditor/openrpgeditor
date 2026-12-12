@@ -1,5 +1,6 @@
 #include "Editor/Database/DBActorsTab.hpp"
 #include "Database/Class.hpp"
+#include "Editor/Database/DBWidgets.hpp"
 
 #include "Editor/Widgets/CharacterPicker.hpp"
 #include "Editor/Widgets/GroupBox.hpp"
@@ -28,24 +29,18 @@ void DBActorsTab::draw() {
   drawEquipmentDialog();
 
   if (ImGui::BeginChild("##orpg_actors_editor")) {
-    const float listWidth = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
-    if (ImGui::BeginChild("##orpg_actors_editor_actors", {listWidth, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
-      const auto ids = RecordListBox::allIds(m_actors->count());
-      const auto [selected, maximum] = m_actorList.draw(ids, m_actors->count(), m_selectedActor ? m_selectedActor->id() : 0, [this](const int id) {
-        const auto* actor = m_actors->actor(id);
-        return std::format("{}{}", Database::instance()->actorNameAndId(id), actor && actor->isModified() ? "*" : "");
-      });
-      if (selected) {
-        selectActor(m_actors->actor(*selected));
-      }
-      if (maximum) {
-        const int id = m_selectedActor ? m_selectedActor->id() : 1;
-        m_actors->resize(*maximum);
-        // The selected actor may have been removed, the last one takes its place
-        selectActor(m_actors->actor(std::min(id, m_actors->count())));
-      }
-    }
-    ImGui::EndChild();
+    m_actorList.drawColumn(
+        m_actors->count(), m_selectedActor ? m_selectedActor->id() : 0,
+        [this](const int id) {
+          const auto* actor = m_actors->actor(id);
+          return std::format("{}{}", Database::instance()->actorNameAndId(id), actor && actor->isModified() ? "*" : "");
+        },
+        [this](const int id) { selectActor(m_actors->actor(id)); },
+        [this](const int maximum) {
+          // Its records move when they're resized
+          m_selectedActor = nullptr;
+          m_actors->resize(maximum);
+        });
     ImGui::SameLine();
     if (ImGui::BeginChild("##orpg_actors_editor_actors_actor_properties") && m_selectedActor) {
       if (ImGui::BeginChild("##orpg_actors_actor_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
@@ -56,17 +51,8 @@ void DBActorsTab::draw() {
       ImGui::EndChild();
       ImGui::SameLine();
       if (ImGui::BeginChild("##orpg_actors_actors_panel_right")) {
-        // The note gets a third of the column, the traits the rest
-        const float noteHeight = std::max(ImGui::GetDPIScaledValue(150.f), ImGui::GetContentRegionAvail().y / 3);
-        m_traitsEditor.draw({-FLT_MIN, ImGui::GetContentRegionAvail().y - noteHeight - ImGui::GetStyle().ItemSpacing.y});
-        GroupBox noteGroup(trNOOP("Note"), "##orpg_actors_note_group", {-FLT_MIN, -FLT_MIN});
-        if (noteGroup.begin()) {
-          std::string note = m_selectedActor->note();
-          if (ImGui::InputTextMultiline(std::format("##orpg_database_actor_note{}", m_selectedActor->id()).c_str(), &note, {-FLT_MIN, -FLT_MIN})) {
-            m_selectedActor->setNote(note);
-          }
-        }
-        noteGroup.end();
+        m_traitsEditor.draw({-FLT_MIN, DBWidgets::SpaceAboveNote()});
+        DBWidgets::NoteGroup(*m_selectedActor);
       }
       ImGui::EndChild();
     }
@@ -95,9 +81,7 @@ void DBActorsTab::drawGeneralSettings() {
   if (group.begin()) {
     ImGui::FormLayout form("##orpg_actors_general_settings_form");
     form.addRow(trNOOP("Name"));
-    if (std::string name = m_selectedActor->name(); ImGui::InputText("##orpg_actors_editor_actors_actor_name", &name)) {
-      m_selectedActor->setName(name);
-    }
+    DBWidgets::NameField(*m_selectedActor);
     form.addRow(trNOOP("Nickname"));
     if (std::string nickname = m_selectedActor->nickname(); ImGui::InputText("##orpg_actors_editor_actors_actor_nickname", &nickname)) {
       m_selectedActor->setNickname(nickname);

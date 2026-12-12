@@ -75,6 +75,24 @@ RecordListBox::Result RecordListBox::draw(const std::span<const int> ids, const 
   return result;
 }
 
+void RecordListBox::drawColumn(const int count, const int selectedId, const std::function<std::string(int)>& label, const std::function<void(int)>& select, const std::function<void(int)>& resize) {
+  // Wide enough for a name of about 22 characters to begin with
+  const float width = ImGui::CalcTextSize("ABCDEFGHIJKLMNOPQRSTUV").x + ImGui::GetStyle().ItemSpacing.x * 2;
+  if (ImGui::BeginChild(std::format("{}_column", m_id).c_str(), {width, 0}, ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar)) {
+    const auto ids = allIds(count);
+    const auto [selected, maximum] = draw(ids, count, selectedId, label);
+    if (selected) {
+      select(*selected);
+    }
+    if (maximum) {
+      const int id = selectedId > 0 ? selectedId : 1;
+      resize(*maximum);
+      select(std::min(id, *maximum));
+    }
+  }
+  ImGui::EndChild();
+}
+
 std::optional<int> RecordListBox::drawChangeMaximumDialog() {
   std::optional<int> result;
   if (!m_maximumDialogOpen) {

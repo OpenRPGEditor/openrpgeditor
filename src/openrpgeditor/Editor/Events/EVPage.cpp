@@ -1,4 +1,5 @@
 #include "Editor/Events/EVPage.hpp"
+#include "Editor/Map/Tilemap/ITileView.hpp"
 #include "Editor/Widgets/ImGuiExt/EnumCombo.hpp"
 
 #include "Editor/Widgets/GroupBox.hpp"
@@ -55,7 +56,8 @@ std::tuple<bool, bool> EVPage::draw(bool canDelete, int index) {
     } else {
       m_page->image().setTileId(0);
     }
-    const auto size = !m_characterSheet.isTileSheet() ? Point{m_characterSheet.characterWidth(), m_characterSheet.characterHeight()} : Point{48, 48};
+    const auto size =
+        !m_characterSheet.isTileSheet() ? Point{m_characterSheet.characterWidth(), m_characterSheet.characterHeight()} : Point{ITileView::projectTileSize(), ITileView::projectTileSize()};
     m_actorButton->setTexturesToComposite(
         {{m_characterSheet.texture(), size, {static_cast<int>(min.x() * m_characterSheet.texture().width()), static_cast<int>(min.y() * m_characterSheet.texture().height())}}});
   } else if (!m_characterSheet) {

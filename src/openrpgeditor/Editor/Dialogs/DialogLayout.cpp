@@ -55,7 +55,8 @@ ImVec2 DialogLayout::sizeFor(const float columns, const float rows) {
 void DialogLayout::setNextWindowGeometry() {
   // The size the dialog worked out in its own window last frame, as fonts are scaled for the monitor a window is on and
   // the window this is called from can be on another. Before then, the best guess is the one from here.
-  const ImVec2 dialogSize = m_size.x > 0.f ? m_size : size();
+  // No bigger than the screen, so a dialog asking for more rows than fit, at a large UI scale, keeps its buttons on it
+  const ImVec2 dialogSize = ImMin(m_size.x > 0.f ? m_size : size(), ImGui::GetMainViewport()->WorkSize);
   // A dialog sized to its contents only knows how big they are a frame after it's drawn them, so it grows after it
   // appears and would grow down from the center. It's kept centered until it has.
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), m_centeringFrames > 0 ? ImGuiCond_Always : ImGuiCond_Appearing, {0.5f, 0.5f});
@@ -80,7 +81,8 @@ void DialogLayout::begin() {
     // the dialog started at and anything below that was cut off, the buttons included. The layout is as big as the
     // dialog was asked to be, or as big as its contents were last frame if they need more.
     const ImGuiStyle& style = ImGui::GetStyle();
-    const ImVec2 requested = m_size - style.WindowPadding * 2 - ImVec2{0.f, ImGui::GetCurrentWindow()->TitleBarHeight};
+    // No bigger than the screen the dialog is on, or the buttons would be laid out past its bottom edge
+    const ImVec2 requested = ImMin(m_size, ImGui::GetWindowViewport()->WorkSize) - style.WindowPadding * 2 - ImVec2{0.f, ImGui::GetCurrentWindow()->TitleBarHeight};
     const ImGuiStorage* storage = ImGui::GetStateStorage();
     layoutSize = ImMax(requested, ImVec2{storage->GetFloat(m_minimumId), storage->GetFloat(m_minimumId + 1)});
   }

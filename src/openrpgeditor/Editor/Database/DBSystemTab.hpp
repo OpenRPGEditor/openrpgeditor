@@ -21,6 +21,8 @@ enum class AudioType {
 class System;
 struct DBSystemTab final : IDBCoreEditorTab<DBSystemTab> {
   void draw() override;
+  // Wide enough for its three columns, see columnWidth()
+  [[nodiscard]] ImVec2 minimumSize() const override;
 
   [[nodiscard]] std::string tabName() const override { return tr("System"); }
   [[nodiscard]] std::optional<UndoRecord> undoRecord() const override;

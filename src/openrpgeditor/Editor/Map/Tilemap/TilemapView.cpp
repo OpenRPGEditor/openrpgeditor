@@ -77,7 +77,9 @@ void TilemapView::setOverlay(const std::vector<std::optional<int>>* overlay, con
 }
 
 void TilemapView::render() {
-  if (!m_map || !m_tileset || (m_frameDelay <= 0 && m_dirtyRect.isNull())) {
+  // What's changed, and what changed at the last render, which the buffer drawn on now hasn't had drawn yet
+  const Rect region = m_dirtyRect | m_carriedDirtyRect;
+  if (!m_map || !m_tileset || (m_frameDelay <= 0 && region.isNull())) {
     return;
   }
 
@@ -90,7 +92,7 @@ void TilemapView::render() {
   m_rendering = m_overlay && m_overlay->size() == m_map->data().size();
   for (int y = 0; y < m_map->height(); ++y) {
     for (int x = 0; x < m_map->width(); ++x) {
-      if (!isTileDirty(x, y)) {
+      if (!region.contains(x, y)) {
         continue;
       }
       dirtyTiles.emplace_back(x * realTileWidth(), y * realTileHeight(), realTileWidth(), realTileHeight());
@@ -149,6 +151,7 @@ void TilemapView::render() {
       }
       m_debugTexture.unlock();
     }
+    m_carriedDirtyRect = m_dirtyRect;
     clearDirtyRect();
   }
 }

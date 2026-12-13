@@ -83,6 +83,9 @@ void TilemapView::render() {
 
   m_lowerTileIds.clear();
   m_upperTileIds.clear();
+  // Each dirty tile is cleared in both layers before it's drawn again: what was drawn there before, as a tool's
+  // preview or an erased tile, would show through the transparent parts of what's there now, or where nothing is
+  std::vector<RectF> dirtyTiles;
   // The overlay's tiles, if there's one the size of the map's
   m_rendering = m_overlay && m_overlay->size() == m_map->data().size();
   for (int y = 0; y < m_map->height(); ++y) {
@@ -90,18 +93,16 @@ void TilemapView::render() {
       if (!isTileDirty(x, y)) {
         continue;
       }
+      dirtyTiles.emplace_back(x * realTileWidth(), y * realTileHeight(), realTileWidth(), realTileHeight());
       paintTiles(0, 0, x, y);
     }
   }
   m_rendering = false;
 
-  if (!m_lowerTileIds.empty()) {
+  if (!dirtyTiles.empty()) {
     m_lowerTiles.lock();
-    // First clear
-    for (const auto& [x, y, _] : m_upperTileIds) {
-      float dx = x;
-      float dy = y;
-      m_renderHelper.clearRect(m_lowerTiles, {dx, dy, realTileWidth(), realTileHeight()});
+    for (const auto& rect : dirtyTiles) {
+      m_renderHelper.clearRect(m_lowerTiles, rect);
     }
     // Now render all the tiles
     for (const auto& [x, y, id] : m_lowerTileIds) {
@@ -117,13 +118,10 @@ void TilemapView::render() {
     }
     m_lowerTiles.unlock();
   }
-  if (!m_upperTileIds.empty()) {
+  if (!dirtyTiles.empty()) {
     if (m_upperTiles.lock()) {
-      // First clear
-      for (const auto& [x, y, _] : m_upperTileIds) {
-        float dx = x;
-        float dy = y;
-        m_renderHelper.clearRect(m_upperTiles, {dx, dy, realTileWidth(), realTileHeight()});
+      for (const auto& rect : dirtyTiles) {
+        m_renderHelper.clearRect(m_upperTiles, rect);
       }
 
       // Now render all the tiles

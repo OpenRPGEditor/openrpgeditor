@@ -106,61 +106,44 @@ void TilemapView::renderTiles(RenderImage& target, const std::vector<std::option
 }
 
 void TilemapView::render() {
-  // What's changed, and what changed at the last render, which the buffer drawn on now hasn't had drawn yet
-  const Rect region = m_dirtyRect | m_carriedDirtyRect;
-  if (!m_map || !m_tileset || (m_frameDelay <= 0 && region.isNull())) {
+  if (!m_map || !m_tileset || (m_frameDelay <= 0 && m_dirtyRect.isNull())) {
     return;
   }
 
+  // Any change redraws the whole map: drawing only the changed tiles into images kept between frames left tiles behind
+  // that weren't drawn again, and the GPU redraws a map faster than the dirty tiles were worked out
   m_lowerTileIds.clear();
   m_upperTileIds.clear();
-  // Each dirty tile is cleared in both layers before it's drawn again: what was drawn there before, as a tool's
-  // preview or an erased tile, would show through the transparent parts of what's there now, or where nothing is
-  std::vector<RectF> dirtyTiles;
   for (int y = 0; y < m_map->height(); ++y) {
     for (int x = 0; x < m_map->width(); ++x) {
-      if (!region.contains(x, y)) {
-        continue;
-      }
-      dirtyTiles.emplace_back(x * realTileWidth(), y * realTileHeight(), realTileWidth(), realTileHeight());
       paintTiles(0, 0, x, y);
     }
   }
 
-  if (!dirtyTiles.empty()) {
-    m_lowerTiles.lock();
-    for (const auto& rect : dirtyTiles) {
-      m_renderHelper.clearRect(m_lowerTiles, rect);
-    }
-    // Now render all the tiles
+  const RectF whole{0.f, 0.f, m_map->width() * realTileWidth(), m_map->height() * realTileHeight()};
+  if (m_lowerTiles.lock()) {
+    m_renderHelper.clearRect(m_lowerTiles, whole);
     for (const auto& [x, y, id] : m_lowerTileIds) {
-      float dx = x;
-      float dy = y;
+      const RectF rect{static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()};
       if (id < 0) {
-        m_renderHelper.drawShadowTile(m_lowerTiles, {dx, dy, realTileWidth(), realTileHeight()}, std::abs(id));
+        m_renderHelper.drawShadowTile(m_lowerTiles, rect, std::abs(id));
       } else if (id >= tableEdgeVirtualId) {
-        m_renderHelper.drawTile(m_lowerTiles, {dx, dy, realTileWidth(), realTileHeight()}, id - tableEdgeVirtualId, m_tilesetTextures, true);
+        m_renderHelper.drawTile(m_lowerTiles, rect, id - tableEdgeVirtualId, m_tilesetTextures, true);
       } else {
-        m_renderHelper.drawTile(m_lowerTiles, {dx, dy, realTileWidth(), realTileHeight()}, id, m_tilesetTextures, false);
+        m_renderHelper.drawTile(m_lowerTiles, rect, id, m_tilesetTextures, false);
       }
     }
     m_lowerTiles.unlock();
   }
-  if (!dirtyTiles.empty()) {
-    if (m_upperTiles.lock()) {
-      for (const auto& rect : dirtyTiles) {
-        m_renderHelper.clearRect(m_upperTiles, rect);
-      }
-
-      // Now render all the tiles
-      for (const auto& [x, y, id] : m_upperTileIds) {
-        float dx = x;
-        float dy = y;
-        m_renderHelper.drawTile(m_upperTiles, {dx, dy, realTileWidth(), realTileHeight()}, id, m_tilesetTextures, false);
-      }
-      m_upperTiles.unlock();
+  if (m_upperTiles.lock()) {
+    m_renderHelper.clearRect(m_upperTiles, whole);
+    for (const auto& [x, y, id] : m_upperTileIds) {
+      m_renderHelper.drawTile(m_upperTiles, {static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()}, id, m_tilesetTextures, false);
     }
+    m_upperTiles.unlock();
   }
+  m_lowerTileIds.clear();
+  m_upperTileIds.clear();
 
   if (m_frameDelay > 0) {
     m_frameDelay--;
@@ -177,7 +160,6 @@ void TilemapView::render() {
       }
       m_debugTexture.unlock();
     }
-    m_carriedDirtyRect = m_dirtyRect;
     clearDirtyRect();
   }
 }

@@ -64,12 +64,6 @@ public:
   [[nodiscard]] bool isPassable(const int x, const int y, const int d) const { return checkPassage(x, y, (1 << (d / 2 - 1)) & 0x0f); }
 
 private:
-  /**
-   * What was drawn at the last render, drawn again at the next: the layers are double buffered, each render drawing on
-   * the buffer that isn't shown and then showing it, so what's drawn has to be drawn on both, or the other buffer still
-   * has what was there before when it's shown.
-   */
-  Rect m_carriedDirtyRect;
   // Tiles read in place of the map's within m_overlayArea while m_rendering, for renderTiles()
   const std::vector<std::optional<int>>* m_overlay{nullptr};
   Rect m_overlayArea;

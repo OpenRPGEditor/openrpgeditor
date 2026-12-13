@@ -111,7 +111,8 @@ void DatabaseEditor::draw() {
     m_currentTab = m_editorTabs.front().get();
   }
 
-  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(800, 720), ImVec2{FLT_MAX, FLT_MAX});
+  // The tabs scroll when the window is smaller than they are, so the window can be made small
+  ImGui::SetNextWindowSizeConstraints(ImGui::GetScaledSize(480, 360), ImVec2{FLT_MAX, FLT_MAX});
   ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size / 2, ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5, 0.5});
   if (ImGui::Begin(std::format("{}###databaseeditor", trNOOP("Database")).c_str(), &m_isOpen)) {
@@ -158,8 +159,21 @@ void DatabaseEditor::draw() {
       }
       ImGui::EndChild();
       if (m_currentTab) {
-        if (ImGui::BeginChild("##orpg_database_editor_tab", {0.f, contentSize.y}, 0, ImGuiWindowFlags_NoBackground)) {
-          m_currentTab->draw();
+        // The tab is laid out at its minimum size or larger, in a child that scrolls when the window is smaller than
+        // that. A tab without a minimum of its own gets the room it had when the window couldn't be smaller than 800 by
+        // 720: that size less the window's frame, title, tab list and buttons.
+        const ImVec2 visible{ImGui::GetContentRegionAvail().x, contentSize.y};
+        const ImVec2 fallback = ImGui::GetScaledSize(800, 720) - (ImGui::GetWindowSize() - visible);
+        ImVec2 minimum = m_currentTab->minimumSize();
+        minimum.x = minimum.x > 0.f ? minimum.x : fallback.x;
+        minimum.y = minimum.y > 0.f ? minimum.y : fallback.y;
+        if (ImGui::BeginChild("##orpg_database_editor_tab", {0.f, contentSize.y}, 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar)) {
+          // The contents don't scroll themselves, so the wheel scrolls the tab unless it's over a list that scrolls
+          if (ImGui::BeginChild("##orpg_database_editor_tab_contents", ImMax(ImGui::GetContentRegionAvail(), minimum), 0,
+                                ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+            m_currentTab->draw();
+          }
+          ImGui::EndChild();
         }
         ImGui::EndChild();
       }

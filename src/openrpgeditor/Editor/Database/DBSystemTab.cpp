@@ -36,7 +36,12 @@ float fillHeight(const int remaining) {
   const float share = (ImGui::GetContentRegionAvail().y - spacing * static_cast<float>(remaining - 1)) / static_cast<float>(remaining);
   return std::max(std::floor(share), ImGui::GetFrameHeightWithSpacing() * 5);
 }
+
+// The narrowest one of the tab's three columns is laid out at
+float minimumColumnWidth() { return std::floor(ImGui::GetFontSize() * 22); }
 } // namespace
+
+ImVec2 DBSystemTab::minimumSize() const { return {minimumColumnWidth() * 3 + ImGui::GetStyle().ItemSpacing.x * 2, 0.f}; }
 
 void DBSystemTab::draw() {
   if (!m_gameWindowBackground) {
@@ -97,10 +102,11 @@ void DBSystemTab::draw() {
   }
 
   if (ImGui::BeginChild("#orpg_system_tab")) {
-    // Three columns sharing the tab's width, each scrolling on its own when the tab is too short for it. Lists take the
+    // Three columns sharing the tab's width, but no narrower than minimumColumnWidth(), each scrolling on its own when
+    // the tab is too short for it. Lists take the
     // height their column has left, so the tab is filled instead of the lists keeping a fixed size.
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float columnWidth = std::floor((ImGui::GetContentRegionAvail().x - spacing * 2) / 3);
+    const float columnWidth = std::max(std::floor((ImGui::GetContentRegionAvail().x - spacing * 2) / 3), minimumColumnWidth());
     const auto column = [&](const char* id, const auto& drawColumn) {
       if (ImGui::BeginChild(id, {columnWidth, 0})) {
         drawColumn();

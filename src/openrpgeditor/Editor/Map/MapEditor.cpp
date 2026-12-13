@@ -727,7 +727,7 @@ void MapEditor::draw() {
         const auto mapSize = ImVec2{mapW, mapH};
         ImGui::Dummy(mapSize);
 
-        win->DrawList->AddImage(static_cast<ImTextureID>(m_checkeredBack), win->WorkRect.Min, win->WorkRect.Min + mapSize);
+        win->DrawList->AddImage(static_cast<ImTextureID>(m_checkeredBack), win->ContentRegionRect.Min, win->ContentRegionRect.Min + mapSize);
 
         // Not for the right click that cancelled a stroke, which opens it as it comes up
         const bool contextMenuAllowed = !m_rightClickCancelled;
@@ -815,14 +815,26 @@ void MapEditor::draw() {
 
         drawParallax(win);
         const auto size = ImVec2{map()->width() * m_tilemapView.realTileWidth(), map()->height() * m_tilemapView.realTileHeight()} * m_mapScale;
-        win->DrawList->AddImage(m_tilemapView.lowerTiles().get(), win->WorkRect.Min + ImVec2{0, 0}, win->WorkRect.Min + size);
-        if (prisonMode()) {
-          win->DrawList->AddImage(m_tilemapView.upperTiles().get(), win->WorkRect.Min + ImVec2{0, 0}, win->WorkRect.Min + size);
+        // Everything on the map is placed from the same origin: WorkRect's is rounded to whole pixels and the events'
+        // and cursor's isn't, so layers placed from each would be apart by a fraction of a pixel
+        const ImVec2 origin = win->ContentRegionRect.Min;
+        const auto drawUpperTiles = [&] { win->DrawList->AddImage(m_tilemapView.upperTiles().get(), origin, origin + size); };
+        win->DrawList->AddImage(m_tilemapView.lowerTiles().get(), origin, origin + size);
+        // While editing the upper tiles are under every event, so all of them can be seen. In game preview they're
+        // layered as the game layers them, above events below or the same as characters and below those above them.
+        constexpr int UpperTilesZ = 4;
+        bool upperTilesDrawn = prisonMode();
+        if (upperTilesDrawn) {
+          drawUpperTiles();
         }
 
         for (const auto sortedEvents = prisonMode() ? map()->getSorted() : map()->getRenderSorted(); const auto& event : sortedEvents) {
           if (!event) {
             continue;
+          }
+          if (!upperTilesDrawn && event->renderer()->screenZ() > UpperTilesZ) {
+            drawUpperTiles();
+            upperTilesDrawn = true;
           }
 
           const auto evX = (event->renderer()->x() * tileSize()) * m_mapScale;
@@ -833,7 +845,7 @@ void MapEditor::draw() {
             ImGui::SetScrollY((win->ContentRegionRect.Min.y / 2) + (evY - (win->ContentRegionRect.Max.y / 2)));
             m_hasScrolled = true;
           }
-          const auto min = win->ContentRegionRect.Min + ImVec2{static_cast<float>(evX), static_cast<float>(evY)};
+          const auto min = origin + ImVec2{static_cast<float>(evX), static_cast<float>(evY)};
           const auto max = min + ImVec2{tileSize, tileSize};
           const bool isHovered = event->x() == tileCellX() && event->y() == tileCellY();
           const bool updateOnly =
@@ -844,8 +856,8 @@ void MapEditor::draw() {
           }
         }
 
-        if (!m_prisonMode) {
-          win->DrawList->AddImage(m_tilemapView.upperTiles().get(), win->ContentRegionRect.Min + ImVec2{0, 0}, win->ContentRegionRect.Min + size);
+        if (!upperTilesDrawn) {
+          drawUpperTiles();
         }
 
         if (m_prisonMode) {

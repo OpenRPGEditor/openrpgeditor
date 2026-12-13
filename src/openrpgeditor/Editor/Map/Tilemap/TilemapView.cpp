@@ -187,7 +187,8 @@ void TilemapView::paintTiles(const int startX, const int startY, const int x, co
   int tileId2 = tileId(mx, my, 2);
   int tileId3 = tileId(mx, my, 3);
   int shadowBits = tileId(mx, my, 4);
-  int upperTileId1 = tileId(mx, std::max(my - 1, 0), 4);
+  // The tile above on layer 1, for the edge a table casts on the tile below it; nothing above the map's top row
+  int upperTileId1 = tileId(mx, my - 1, 1);
 
   if (isHigherTile(tileId0)) {
     m_upperTileIds.emplace_back(dx, dy, tileId0);

@@ -4676,6 +4676,7 @@ ImGuiWindow::ImGuiWindow(ImGuiContext* ctx, const char* name) : DrawListInst(NUL
     MoveId = GetID("#MOVE");
     TabId = GetID("#TAB");
     ScrollTarget = ImVec2(FLT_MAX, FLT_MAX);
+    ScrollTargetRatio = ImVec2(FLT_MAX, FLT_MAX);
     ScrollTargetCenterRatio = ImVec2(0.5f, 0.5f);
     AutoFitFramesX = AutoFitFramesY = -1;
     AutoPosLastDirection = ImGuiDir_None;
@@ -7939,12 +7940,22 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         {
             window->ScrollTarget.x = g.NextWindowData.ScrollVal.x;
             window->ScrollTargetCenterRatio.x = 0.0f;
+            window->ScrollTargetRatio.x = FLT_MAX;
         }
         if (g.NextWindowData.ScrollVal.y >= 0.0f)
         {
             window->ScrollTarget.y = g.NextWindowData.ScrollVal.y;
             window->ScrollTargetCenterRatio.y = 0.0f;
+            window->ScrollTargetRatio.y = FLT_MAX;
         }
+    }
+    // [OpenRPGEditor]
+    if (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasScrollRatio)
+    {
+        if (g.NextWindowData.ScrollRatioVal.x >= 0.0f)
+            SetScrollRatioX(window, g.NextWindowData.ScrollRatioVal.x);
+        if (g.NextWindowData.ScrollRatioVal.y >= 0.0f)
+            SetScrollRatioY(window, g.NextWindowData.ScrollRatioVal.y);
     }
     if (g.NextWindowData.HasFlags & ImGuiNextWindowDataFlags_HasContentSize)
         window->ContentSizeExplicit = g.NextWindowData.ContentSizeVal;
@@ -8403,6 +8414,7 @@ bool ImGui::Begin(const char* name, bool* p_open, ImGuiWindowFlags flags)
         // Apply scrolling
         window->Scroll = CalcNextScrollFromScrollTargetAndClamp(window);
         window->ScrollTarget = ImVec2(FLT_MAX, FLT_MAX);
+        window->ScrollTargetRatio = ImVec2(FLT_MAX, FLT_MAX);
         window->DecoInnerSizeX1 = window->DecoInnerSizeY1 = 0.0f;
 
         // DRAWING
@@ -9195,6 +9207,14 @@ void ImGui::SetNextWindowContentSize(const ImVec2& size)
     ImGuiContext& g = *GImGui;
     g.NextWindowData.HasFlags |= ImGuiNextWindowDataFlags_HasContentSize;
     g.NextWindowData.ContentSizeVal = ImTrunc(size);
+}
+
+// [OpenRPGEditor]
+void ImGui::SetNextWindowScrollRatio(const ImVec2& ratio)
+{
+    ImGuiContext& g = *GImGui;
+    g.NextWindowData.HasFlags |= ImGuiNextWindowDataFlags_HasScrollRatio;
+    g.NextWindowData.ScrollRatioVal = ratio;
 }
 
 void ImGui::SetNextWindowScroll(const ImVec2& scroll)
@@ -12446,7 +12466,12 @@ static ImVec2 CalcNextScrollFromScrollTargetAndClamp(ImGuiWindow* window)
     ImVec2 decoration_size(window->DecoOuterSizeX1 + window->DecoInnerSizeX1 + window->DecoOuterSizeX2, window->DecoOuterSizeY1 + window->DecoInnerSizeY1 + window->DecoOuterSizeY2);
     for (int axis = 0; axis < 2; axis++)
     {
-        if (window->ScrollTarget[axis] < FLT_MAX)
+        // [OpenRPGEditor] A fraction of the range as it is now, which may have changed since it was asked for
+        if (window->ScrollTargetRatio[axis] < FLT_MAX)
+        {
+            scroll[axis] = ImClamp(window->ScrollTargetRatio[axis], 0.0f, 1.0f) * window->ScrollMax[axis];
+        }
+        else if (window->ScrollTarget[axis] < FLT_MAX)
         {
             float center_ratio = window->ScrollTargetCenterRatio[axis];
             float scroll_target = window->ScrollTarget[axis];
@@ -12579,6 +12604,7 @@ void ImGui::SetScrollX(ImGuiWindow* window, float scroll_x)
     window->ScrollTarget.x = scroll_x;
     window->ScrollTargetCenterRatio.x = 0.0f;
     window->ScrollTargetEdgeSnapDist.x = 0.0f;
+    window->ScrollTargetRatio.x = FLT_MAX;
 }
 
 void ImGui::SetScrollY(ImGuiWindow* window, float scroll_y)
@@ -12586,6 +12612,78 @@ void ImGui::SetScrollY(ImGuiWindow* window, float scroll_y)
     window->ScrollTarget.y = scroll_y;
     window->ScrollTargetCenterRatio.y = 0.0f;
     window->ScrollTargetEdgeSnapDist.y = 0.0f;
+    window->ScrollTargetRatio.y = FLT_MAX;
+}
+
+// [OpenRPGEditor] Scrolling as a fraction of the scroll range, worked out at the next Begin() against the window's
+// content size then, so it lands at the same fraction of the range after the content size changes.
+void ImGui::SetScrollRatioX(ImGuiWindow* window, float ratio_x)
+{
+    window->ScrollTargetRatio.x = ratio_x;
+    window->ScrollTarget.x = FLT_MAX;
+    window->ScrollTargetEdgeSnapDist.x = 0.0f;
+}
+
+void ImGui::SetScrollRatioY(ImGuiWindow* window, float ratio_y)
+{
+    window->ScrollTargetRatio.y = ratio_y;
+    window->ScrollTarget.y = FLT_MAX;
+    window->ScrollTargetEdgeSnapDist.y = 0.0f;
+}
+
+void ImGui::SetScrollRatioX(float ratio_x)
+{
+    ImGuiContext& g = *GImGui;
+    SetScrollRatioX(g.CurrentWindow, ratio_x);
+}
+
+void ImGui::SetScrollRatioY(float ratio_y)
+{
+    ImGuiContext& g = *GImGui;
+    SetScrollRatioY(g.CurrentWindow, ratio_y);
+}
+
+float ImGui::GetScrollRatioX()
+{
+    ImGuiWindow* window = GImGui->CurrentWindow;
+    return window->ScrollMax.x > 0.0f ? window->Scroll.x / window->ScrollMax.x : 0.0f;
+}
+
+float ImGui::GetScrollRatioY()
+{
+    ImGuiWindow* window = GImGui->CurrentWindow;
+    return window->ScrollMax.y > 0.0f ? window->Scroll.y / window->ScrollMax.y : 0.0f;
+}
+
+// [OpenRPGEditor] Scrolls the current window now, moving where its contents are laid out from along with it, so what's
+// submitted after this frame is drawn scrolled. Pending targets on the axes it sets are dropped, as this replaces them.
+// It's only clamped at 0: the far end is clamped at the next Begin(), against the content size the window has then.
+void ImGui::SetScrollNow(const ImVec2& scroll)
+{
+    ImGuiContext& g = *GImGui;
+    ImGuiWindow* window = g.CurrentWindow;
+    IM_ASSERT(window->DC.CursorMaxPos.x == window->DC.CursorStartPos.x && window->DC.CursorMaxPos.y == window->DC.CursorStartPos.y && "Call SetScrollNow() before submitting the window's contents.");
+    ImVec2 next_scroll = window->Scroll;
+    for (int axis = 0; axis < 2; axis++)
+    {
+        if (scroll[axis] < 0.0f)
+            continue;
+        next_scroll[axis] = ImRound64(scroll[axis]);
+        window->ScrollTarget[axis] = FLT_MAX;
+        window->ScrollTargetRatio[axis] = FLT_MAX;
+    }
+    const ImVec2 delta = next_scroll - window->Scroll;
+    if (delta.x == 0.0f && delta.y == 0.0f)
+        return;
+    window->Scroll = next_scroll;
+    window->DC.CursorPos -= delta;
+    window->DC.CursorPosPrevLine -= delta;
+    window->DC.CursorStartPos -= delta;
+    window->DC.CursorMaxPos -= delta;
+    window->DC.IdealMaxPos -= delta;
+    window->ContentRegionRect.Translate(-delta);
+    window->WorkRect.Translate(-delta);
+    window->ParentWorkRect.Translate(-delta);
 }
 
 void ImGui::SetScrollX(float scroll_x)

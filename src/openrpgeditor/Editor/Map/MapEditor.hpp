@@ -219,6 +219,8 @@ private:
   void handleDrawing(const ImGuiWindow* win);
   // Ends the stroke, as one step in the map's history
   void finishStroke();
+  // Ends the stroke without drawing anything, taking back what it drew
+  void cancelStroke();
   void drawToolPreview(ImGuiWindow* win) const;
   // The tool's region's outline, kept while the region stays the same, as a flood fill's covers the whole map
   struct CachedOutline {
@@ -292,6 +294,9 @@ private:
     }
   };
   std::optional<HoverState> m_hover;
+  // The frame the map last handled drawing, to tell when it missed frames, as when it wasn't shown
+  int m_lastDrawingFrame{-1};
+  bool m_rightClickCancelled{false};
 
   /**
    * The tiles a tool's preview would draw, shown in place of the map's: the preview painted on a copy of the map's

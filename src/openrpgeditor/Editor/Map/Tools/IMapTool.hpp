@@ -135,6 +135,9 @@ public:
 
   virtual void begin(MapToolStroke& stroke) {}
   virtual void move(MapToolStroke& stroke) {}
+  // The stroke was cancelled, with Escape or a right click, or as the map stopped being drawn: end() isn't called, and
+  // the map editor takes back what the stroke drew
+  virtual void cancel(MapToolStroke& stroke) {}
   virtual void end(MapToolStroke& stroke) {}
   // Shows what a stroke would draw from where the cursor is; the selection's cells, by default
   virtual void hover(MapToolStroke& stroke);

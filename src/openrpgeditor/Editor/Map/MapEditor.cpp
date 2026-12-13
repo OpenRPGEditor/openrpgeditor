@@ -277,6 +277,17 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
     return;
   }
 
+  // A stroke is cancelled with Escape or a right click, and when the map missed frames, as it couldn't see the mouse
+  // then: the button may have gone up and down again since
+  const int frame = ImGui::GetFrameCount();
+  const bool missedFrames = m_lastDrawingFrame >= 0 && frame - m_lastDrawingFrame > 1;
+  m_lastDrawingFrame = frame;
+  if (m_stroke && (missedFrames || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(ImGuiMouseButton_Right))) {
+    // A right click that cancels doesn't open the context menu as well
+    m_rightClickCancelled = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+    cancelStroke();
+  }
+
   const MapToolPoint point = toolPoint(win);
   // Not only once the map has focus: ImGui focuses a window at the end of the frame it's clicked in, so the click that
   // focuses the map, as after picking tiles, would be lost. Clicks on the scrollbars aren't strokes.
@@ -380,6 +391,24 @@ void MapEditor::updateGhost() {
   m_ghostArea = changed;
   m_tilemapView.setOverlay(&m_ghostMap->data(), changed);
   m_ghostKey = std::move(key);
+}
+
+void MapEditor::cancelStroke() {
+  if (!m_stroke) {
+    return;
+  }
+  m_strokeTool->cancel(*m_stroke);
+  // What it drew as it went, as the Pencil does, goes back to what was there
+  if (map() && m_strokeBefore && map()->data() != *m_strokeBefore) {
+    map()->setData(*m_strokeBefore);
+    refreshTiles();
+  }
+  m_stroke.reset();
+  m_strokeTool.reset();
+  m_strokeBefore.reset();
+  m_toolPreview.clear();
+  m_hover.reset();
+  clearGhost();
 }
 
 void MapEditor::finishStroke() {
@@ -653,7 +682,12 @@ void MapEditor::draw() {
 
         win->DrawList->AddImage(static_cast<ImTextureID>(m_checkeredBack), win->WorkRect.Min, win->WorkRect.Min + mapSize);
 
-        if (ImGui::BeginPopupContextWindow()) {
+        // Not for the right click that cancelled a stroke, which opens it as it comes up
+        const bool contextMenuAllowed = !m_rightClickCancelled;
+        if (m_rightClickCancelled && !ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+          m_rightClickCancelled = false;
+        }
+        if (contextMenuAllowed && ImGui::BeginPopupContextWindow()) {
           if (ImGui::MenuItem(trNOOP("Change event id..."))) {}
           ImGui::SeparatorText("Templates");
           ImGui::BeginDisabled(m_selectedEvent);

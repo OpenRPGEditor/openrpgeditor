@@ -36,6 +36,7 @@ void MapEditor::setMap(MapInfo* info) {
   finishStroke();
   m_toolPreview.clear();
   m_hover.reset();
+  clearGhost();
   if (m_mapInfo && m_mapInfo->mapLoaded()) {
     m_mapInfo->map()->parallaxNameModified().disconnect<&MapEditor::onParallaxNameModified>(this);
   }
@@ -276,6 +277,17 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
     return;
   }
 
+  // A stroke is cancelled with Escape or a right click, and when the map missed frames, as it couldn't see the mouse
+  // then: the button may have gone up and down again since
+  const int frame = ImGui::GetFrameCount();
+  const bool missedFrames = m_lastDrawingFrame >= 0 && frame - m_lastDrawingFrame > 1;
+  m_lastDrawingFrame = frame;
+  if (m_stroke && (missedFrames || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(ImGuiMouseButton_Right))) {
+    // A right click that cancels doesn't open the context menu as well
+    m_rightClickCancelled = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+    cancelStroke();
+  }
+
   const MapToolPoint point = toolPoint(win);
   // Not only once the map has focus: ImGui focuses a window at the end of the frame it's clicked in, so the click that
   // focuses the map, as after picking tiles, would be lost. Clicks on the scrollbars aren't strokes.
@@ -315,6 +327,132 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
       m_hover = std::move(state);
     }
   }
+  updateGhost();
+}
+
+void MapEditor::clearGhost() {
+  m_ghostKey.reset();
+  m_ghostCells.clear();
+}
+
+bool MapEditor::ghostIsStale() const {
+  const Map* current = map();
+  if (!current || !m_ghostMap || current->data().size() != m_ghostBase.size() || current->width() != m_ghostMap->width() || current->height() != m_ghostMap->height()) {
+    return true;
+  }
+  // The area, and the tiles next to it, which autotiles join up with
+  const int width = current->width();
+  const int height = current->height();
+  const int layers = width * height > 0 ? static_cast<int>(m_ghostBase.size()) / (width * height) : 0;
+  const auto& data = current->data();
+  for (int z = 0; z < layers; ++z) {
+    for (int y = std::max(0, m_ghostArea.top() - 1); y <= std::min(height - 1, m_ghostArea.bottom() + 1); ++y) {
+      for (int x = std::max(0, m_ghostArea.left() - 1); x <= std::min(width - 1, m_ghostArea.right() + 1); ++x) {
+        const size_t index = (static_cast<size_t>(z) * height + y) * width + x;
+        if (data[index] != m_ghostBase[index]) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+void MapEditor::updateGhost() {
+  // Only previews that say how they'd be drawn, on the map's tiles
+  if (!map() || m_parent->editMode() != EditMode::Map || !m_toolPreview.paintOrigin || m_toolPreview.cells.empty()) {
+    clearGhost();
+    return;
+  }
+  GhostKey key{m_toolPreview.cells, *m_toolPreview.paintOrigin, m_stroke ? m_stroke->isRegionMode() : m_parent->tilesetPicker().isRegionMode(), m_stroke ? m_stroke->selection() : toolSelection()};
+  if (m_ghostKey && *m_ghostKey == key && !ghostIsStale()) {
+    return;
+  }
+
+  Map& current = *map();
+  if (!m_ghostMap) {
+    m_ghostMap.emplace();
+  }
+  m_ghostMap->setWidth(current.width());
+  m_ghostMap->setHeight(current.height());
+  m_ghostMap->setTilesetId(current.tilesetId());
+  m_ghostMap->setData(current.data());
+  m_ghostBase = current.data();
+
+  // Painted as the tool would, keeping the cells it changes
+  std::vector<TilePainter::Cell> changed;
+  {
+    MapToolPreview unused;
+    const MapToolPoint origin{key.origin.x, key.origin.y, key.origin.x * 2, key.origin.y * 2};
+    MapToolStroke ghost(*m_ghostMap, TilePainter(*m_ghostMap, [&changed](const int x, const int y) { changed.push_back({x, y}); }), key.selection, key.regionMode, origin, unused);
+    ghost.paint(key.cells, key.origin.x, key.origin.y);
+  }
+  std::ranges::sort(changed, [](const TilePainter::Cell& a, const TilePainter::Cell& b) { return std::tie(a.y, a.x) < std::tie(b.y, b.x); });
+  changed.erase(std::unique(changed.begin(), changed.end()), changed.end());
+  std::erase_if(changed, [&](const TilePainter::Cell& c) { return c.x < 0 || c.y < 0 || c.x >= current.width() || c.y >= current.height(); });
+  m_ghostCells = std::move(changed);
+  m_ghostKey = std::move(key);
+  if (m_ghostCells.empty()) {
+    return;
+  }
+
+  // Their area, drawn whole into an image of its own, so nothing from before is left in it
+  Rect area;
+  for (const auto& [x, y] : m_ghostCells) {
+    area |= Rect(x, y, 1, 1);
+  }
+  m_ghostArea = area;
+  const int width = static_cast<int>(area.width() * m_tilemapView.realTileWidth());
+  const int height = static_cast<int>(area.height() * m_tilemapView.realTileHeight());
+  if (!m_ghostImage || m_ghostImage.gpuTexture()->width() != width || m_ghostImage.gpuTexture()->height() != height) {
+    m_ghostImage = RenderImage(width, height, false);
+    m_ghostImage.setFilterMode(RenderImage::FilterMode::Nearest);
+  }
+  m_tilemapView.renderTiles(m_ghostImage, m_ghostMap->data(), area);
+}
+
+void MapEditor::drawGhost(ImGuiWindow* win) const {
+  if (m_ghostCells.empty() || !m_ghostImage || m_parent->editMode() != EditMode::Map) {
+    return;
+  }
+  // Each run of changed cells along a row, from its part of the image
+  const float cell = tileSize() * m_mapScale;
+  const ImVec2 origin = win->ContentRegionRect.Min;
+  const ImVec2 areaSize{static_cast<float>(m_ghostArea.width()), static_cast<float>(m_ghostArea.height())};
+  for (size_t i = 0; i < m_ghostCells.size();) {
+    size_t end = i + 1;
+    while (end < m_ghostCells.size() && m_ghostCells[end].y == m_ghostCells[i].y && m_ghostCells[end].x == m_ghostCells[end - 1].x + 1) {
+      ++end;
+    }
+    const auto& first = m_ghostCells[i];
+    const auto& last = m_ghostCells[end - 1];
+    const ImVec2 min = origin + ImVec2{first.x * cell, first.y * cell};
+    const ImVec2 max = origin + ImVec2{(last.x + 1) * cell, (last.y + 1) * cell};
+    if (max.x >= win->ClipRect.Min.x && min.x <= win->ClipRect.Max.x && max.y >= win->ClipRect.Min.y && min.y <= win->ClipRect.Max.y) {
+      const ImVec2 uv0{(first.x - m_ghostArea.left()) / areaSize.x, (first.y - m_ghostArea.top()) / areaSize.y};
+      const ImVec2 uv1{(last.x + 1 - m_ghostArea.left()) / areaSize.x, (last.y + 1 - m_ghostArea.top()) / areaSize.y};
+      win->DrawList->AddImage(static_cast<ImTextureID>(m_ghostImage), min, max, uv0, uv1);
+    }
+    i = end;
+  }
+}
+
+void MapEditor::cancelStroke() {
+  if (!m_stroke) {
+    return;
+  }
+  m_strokeTool->cancel(*m_stroke);
+  // What it drew as it went, as the Pencil does, goes back to what was there
+  if (map() && m_strokeBefore && map()->data() != *m_strokeBefore) {
+    map()->setData(*m_strokeBefore);
+    refreshTiles();
+  }
+  m_stroke.reset();
+  m_strokeTool.reset();
+  m_strokeBefore.reset();
+  m_toolPreview.clear();
+  m_hover.reset();
+  clearGhost();
 }
 
 void MapEditor::finishStroke() {
@@ -332,6 +470,7 @@ void MapEditor::finishStroke() {
   m_strokeBefore.reset();
   m_toolPreview.clear();
   m_hover.reset();
+  clearGhost();
 }
 
 void MapEditor::drawToolPreview(ImGuiWindow* win) const {
@@ -340,10 +479,16 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
   }
   const float cell = tileSize() * m_mapScale;
   const ImVec2 origin = win->ContentRegionRect.Min;
-  const ImU32 fill = ImGui::GetColorU32(ImGuiCol_Text, 0.25f);
-  const ImU32 border = ImGui::GetColorU32(ImGuiCol_Text, 0.6f);
-  // Cells come row by row, so each run along a row is drawn as one rectangle
-  const auto drawRuns = [&](const std::vector<TilePainter::Cell>& cells, const float size) {
+  // Outlined in black and white as the cursor is, so it stands out on any tiles, and tinted with the theme's accent
+  // where the tiles it would draw aren't shown
+  const ImU32 fill = ImGui::GetColorU32(ImGuiCol_CheckMark, 0.35f);
+  const float outer = ImGui::GetScaledValue(3.f);
+  const float inner = ImGui::GetScaledValue(1.5f);
+  const auto visible = [&](const ImVec2& min, const ImVec2& max) {
+    return max.x >= win->ClipRect.Min.x - outer && min.x <= win->ClipRect.Max.x + outer && max.y >= win->ClipRect.Min.y - outer && min.y <= win->ClipRect.Max.y + outer;
+  };
+  // Cells come row by row, so each run along a row is filled as one rectangle
+  const auto fillRuns = [&](const std::vector<TilePainter::Cell>& cells, const float size) {
     for (size_t i = 0; i < cells.size();) {
       size_t end = i + 1;
       while (end < cells.size() && cells[end].y == cells[i].y && cells[end].x == cells[end - 1].x + 1) {
@@ -351,17 +496,39 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
       }
       const ImVec2 min = origin + ImVec2{cells[i].x * size, cells[i].y * size};
       const ImVec2 max = origin + ImVec2{(cells[end - 1].x + 1) * size, (cells[i].y + 1) * size};
-      if (max.x >= win->ClipRect.Min.x && min.x <= win->ClipRect.Max.x && max.y >= win->ClipRect.Min.y && min.y <= win->ClipRect.Max.y) {
+      if (visible(min, max)) {
         win->DrawList->AddRectFilled(min, max, fill);
       }
       i = end;
     }
   };
-  drawRuns(m_toolPreview.cells, cell);
-  drawRuns(m_toolPreview.quarters, cell / 2.f);
-  for (const auto& [x, y] : m_toolPreview.quarters) {
-    win->DrawList->AddRect(origin + ImVec2{x * cell / 2.f, y * cell / 2.f}, origin + ImVec2{(x + 1) * cell / 2.f, (y + 1) * cell / 2.f}, border);
+  // The region's edge, whatever its shape; the black's ends reach past the corners so the white is framed there too
+  const auto outline = [&](const std::vector<TilePainter::Cell>& cells, const float size, CachedOutline& cache) {
+    if (cache.cells != cells) {
+      cache.cells = cells;
+      cache.segments = RegionOutline::outline(cells);
+    }
+    const auto& segments = cache.segments;
+    for (const ImU32 color : {IM_COL32_BLACK, IM_COL32_WHITE}) {
+      const float thickness = color == IM_COL32_BLACK ? outer : inner;
+      const float reach = color == IM_COL32_BLACK ? outer / 2.f : 0.f;
+      for (const auto& [x0, y0, x1, y1] : segments) {
+        const ImVec2 along = x0 == x1 ? ImVec2{0.f, reach} : ImVec2{reach, 0.f};
+        const ImVec2 from = origin + ImVec2{x0 * size, y0 * size} - along;
+        const ImVec2 to = origin + ImVec2{x1 * size, y1 * size} + along;
+        if (visible(ImMin(from, to), ImMax(from, to))) {
+          win->DrawList->AddLine(from, to, color, thickness);
+        }
+      }
+    }
+  };
+  // The tiles that would be drawn are shown in place where there's a ghost; anything else is tinted
+  if (m_ghostCells.empty()) {
+    fillRuns(m_toolPreview.cells, cell);
   }
+  fillRuns(m_toolPreview.quarters, cell / 2.f);
+  outline(m_toolPreview.cells, cell, m_cellsOutline);
+  outline(m_toolPreview.quarters, cell / 2.f, m_quartersOutline);
 }
 
 void MapEditor::handleKeyboardShortcuts() {
@@ -559,7 +726,12 @@ void MapEditor::draw() {
 
         win->DrawList->AddImage(static_cast<ImTextureID>(m_checkeredBack), win->WorkRect.Min, win->WorkRect.Min + mapSize);
 
-        if (ImGui::BeginPopupContextWindow()) {
+        // Not for the right click that cancelled a stroke, which opens it as it comes up
+        const bool contextMenuAllowed = !m_rightClickCancelled;
+        if (m_rightClickCancelled && !ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+          m_rightClickCancelled = false;
+        }
+        if (contextMenuAllowed && ImGui::BeginPopupContextWindow()) {
           if (ImGui::MenuItem(trNOOP("Change event id..."))) {}
           ImGui::SeparatorText("Templates");
           ImGui::BeginDisabled(m_selectedEvent);
@@ -676,6 +848,7 @@ void MapEditor::draw() {
         if (m_prisonMode) {
           // drawGrid(win);
         }
+        drawGhost(win);
         drawToolPreview(win);
         if (ImGui::IsWindowHovered() || m_parent->editMode() == EditMode::Event) {
           m_tileCursor.draw(win);

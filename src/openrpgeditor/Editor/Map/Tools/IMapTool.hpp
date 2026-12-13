@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Database/TilePainter.hpp"
+
 #include "Editor/Graphics/Texture.hpp"
+#include <optional>
 
 #include <string>
 #include <string_view>
@@ -24,16 +26,19 @@ struct MapToolPoint {
 
 /**
  * What a tool shows on the map before anything is drawn: the tiles it would change, and the quarters of tiles for
- * shadows. The map editor highlights them.
+ * shadows. The map editor outlines them. When the cells would be drawn with the selection, lined up from
+ * paintOrigin, the editor shows the tiles they'd get, autotiles joined up; otherwise it highlights them.
  */
 struct MapToolPreview {
   std::vector<TilePainter::Cell> cells;
   std::vector<TilePainter::Cell> quarters;
+  std::optional<TilePainter::Cell> paintOrigin;
 
   [[nodiscard]] bool empty() const { return cells.empty() && quarters.empty(); }
   void clear() {
     cells.clear();
     quarters.clear();
+    paintOrigin.reset();
   }
 };
 
@@ -75,6 +80,8 @@ public:
 
   // What's shown on the map, replacing what was
   void setPreview(std::vector<TilePainter::Cell> cells);
+  // Shows @p cells with the tiles paint() would give them, the selection lined up from @p originX, @p originY
+  void setPaintPreview(std::vector<TilePainter::Cell> cells, int originX, int originY);
   void setPreviewQuarters(std::vector<TilePainter::Cell> quarters);
   void clearPreview() { m_preview.clear(); }
   [[nodiscard]] const MapToolPreview& preview() const { return m_preview; }
@@ -128,6 +135,9 @@ public:
 
   virtual void begin(MapToolStroke& stroke) {}
   virtual void move(MapToolStroke& stroke) {}
+  // The stroke was cancelled, with Escape or a right click, or as the map stopped being drawn: end() isn't called, and
+  // the map editor takes back what the stroke drew
+  virtual void cancel(MapToolStroke& stroke) {}
   virtual void end(MapToolStroke& stroke) {}
   // Shows what a stroke would draw from where the cursor is; the selection's cells, by default
   virtual void hover(MapToolStroke& stroke);

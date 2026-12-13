@@ -9,6 +9,7 @@
 #include "Editor/Graphics/ParallaxTexture.hpp"
 #include "Editor/Map/MapCursor.hpp"
 #include "Editor/Map/MapProperties.hpp"
+#include "Editor/Map/RegionOutline.hpp"
 #include "Editor/Map/Tilemap/TilemapView.hpp"
 #include "Editor/Map/Tools/IMapTool.hpp"
 #include "Editor/Project/Templates/Dialog/TemplateName.hpp"
@@ -218,7 +219,16 @@ private:
   void handleDrawing(const ImGuiWindow* win);
   // Ends the stroke, as one step in the map's history
   void finishStroke();
+  // Ends the stroke without drawing anything, taking back what it drew
+  void cancelStroke();
   void drawToolPreview(ImGuiWindow* win) const;
+  // The tool's region's outline, kept while the region stays the same, as a flood fill's covers the whole map
+  struct CachedOutline {
+    std::vector<TilePainter::Cell> cells;
+    std::vector<RegionOutline::Segment> segments;
+  };
+  mutable CachedOutline m_cellsOutline;
+  mutable CachedOutline m_quartersOutline;
   // Where the cursor is, for the drawing tools
   [[nodiscard]] MapToolPoint toolPoint(const ImGuiWindow* win) const;
   // What's selected in the tileset
@@ -284,4 +294,36 @@ private:
     }
   };
   std::optional<HoverState> m_hover;
+  // The frame the map last handled drawing, to tell when it missed frames, as when it wasn't shown
+  int m_lastDrawingFrame{-1};
+  bool m_rightClickCancelled{false};
+
+  /**
+   * The tiles a tool's preview would draw, shown over the map's: the preview painted on a copy of the map's tiles, as
+   * the tool would, its changed cells drawn into an image of their own, redrawn whole when the preview changes. The
+   * map and its images aren't touched.
+   */
+  void updateGhost();
+  void clearGhost();
+  void drawGhost(ImGuiWindow* win) const;
+  // Whether the map's tiles in or next to what the ghost changed are no longer what it was painted on
+  [[nodiscard]] bool ghostIsStale() const;
+  struct GhostKey {
+    std::vector<TilePainter::Cell> cells;
+    TilePainter::Cell origin;
+    bool regionMode{false};
+    TilePainter::Stamp selection;
+    bool operator==(const GhostKey& other) const {
+      return cells == other.cells && origin == other.origin && regionMode == other.regionMode && selection.width == other.selection.width && selection.height == other.selection.height &&
+             selection.cells == other.selection.cells;
+    }
+  };
+  std::optional<GhostKey> m_ghostKey;
+  std::optional<Map> m_ghostMap;
+  // The map's tiles the ghost was painted on
+  std::vector<std::optional<int>> m_ghostBase;
+  // The cells it changes, row by row, and the area they're in, which the image has
+  std::vector<TilePainter::Cell> m_ghostCells;
+  Rect m_ghostArea;
+  RenderImage m_ghostImage;
 };

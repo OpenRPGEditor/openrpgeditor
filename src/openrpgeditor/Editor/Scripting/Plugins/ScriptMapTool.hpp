@@ -52,6 +52,7 @@ public:
   void begin(MapToolStroke& stroke) override { call("void begin(MapStroke@ stroke)", stroke); }
   void move(MapToolStroke& stroke) override { call("void move(MapStroke@ stroke)", stroke); }
   void end(MapToolStroke& stroke) override { call("void end(MapStroke@ stroke)", stroke); }
+  void cancel(MapToolStroke& stroke) override { call("void cancel(MapStroke@ stroke)", stroke); }
   void hover(MapToolStroke& stroke) override { call("void hover(MapStroke@ stroke)", stroke); }
 
   // Lets the script object go when its plugin is unloaded, a stroke that's going on carries on without it

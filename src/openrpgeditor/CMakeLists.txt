@@ -419,6 +419,8 @@ add_library(
         Editor/Widgets/ImGuiExt/TextParser.cpp
         Editor/Widgets/ImGuiExt/TextParser.hpp
         Editor/Map/MapEditor.cpp
+        Editor/Map/RegionOutline.cpp
+        Editor/Map/RegionOutline.hpp
         Editor/Map/MapEditor.hpp
         Editor/Map/MapCursor.cpp
         Editor/Map/MapCursor.hpp
@@ -469,6 +471,7 @@ add_library(
         Editor/App/Undo/UndoGroup.hpp
         Editor/App/Undo/UndoRecord.hpp
         Editor/App/Undo/UndoStack.cpp
+        Editor/App/Undo/SnapshotHistory.hpp
         Editor/App/Undo/UndoStack.hpp
         Editor/App/Window.cpp
         Editor/App/Window.hpp

@@ -66,8 +66,8 @@ class CheckerboardTool : MapTool {
     string undoText() const override { return "Draw Checkerboard"; }
 
     void begin(MapStroke@ stroke) override { move(stroke); }
-    // Nothing is drawn until the mouse comes up, until then it's shown
-    void move(MapStroke@ stroke) override { stroke.setPreview(cells(stroke)); }
+    // Nothing is drawn until the mouse comes up, until then it's shown with the tiles it'll get
+    void move(MapStroke@ stroke) override { stroke.setPaintPreview(cells(stroke), stroke.startX, stroke.startY); }
     void end(MapStroke@ stroke) override {
         stroke.paint(cells(stroke), stroke.startX, stroke.startY);
         stroke.clearPreview();

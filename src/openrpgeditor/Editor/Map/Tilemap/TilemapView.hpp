@@ -31,6 +31,13 @@ public:
   void setTileset(const Tileset* tileset);
   void renderCharacter(EventPriority priority, const RectF& src, const RectF& dst, const Texture& tex);
   void render();
+
+  /**
+   * Draws @p area's tiles from @p data, tile data the size of the map's, on @p target from its top left, as the map's
+   * own are drawn: for a drawing tool's preview of tiles that aren't the map's yet. The lower and upper layers are drawn
+   * together, and the map's own images aren't touched.
+   */
+  void renderTiles(RenderImage& target, const std::vector<std::optional<int>>& data, const Rect& area);
   // Redraws the whole map at the new size
   void setTileSize(int width, int height) override;
 
@@ -57,6 +64,18 @@ public:
   [[nodiscard]] bool isPassable(const int x, const int y, const int d) const { return checkPassage(x, y, (1 << (d / 2 - 1)) & 0x0f); }
 
 private:
+  /**
+   * What was drawn at the last render, drawn again at the next: the layers are double buffered, each render drawing on
+   * the buffer that isn't shown and then showing it, so what's drawn has to be drawn on both, or the other buffer still
+   * has what was there before when it's shown.
+   */
+  Rect m_carriedDirtyRect;
+  // Tiles read in place of the map's within m_overlayArea while m_rendering, for renderTiles()
+  const std::vector<std::optional<int>>* m_overlay{nullptr};
+  Rect m_overlayArea;
+  // Whether render() is reading the tiles, which is when the overlay's are read in place of the map's
+  mutable bool m_rendering{false};
+
   struct TileInfo {
     int x;
     int y;

@@ -64,29 +64,73 @@ void TilemapView::renderCharacter(EventPriority priority, const RectF& src, cons
 }
 constexpr int tableEdgeVirtualId = 10000;
 
+void TilemapView::renderTiles(RenderImage& target, const std::vector<std::optional<int>>& data, const Rect& area) {
+  if (!m_map || !m_tileset || data.size() != m_map->data().size() || !area.isValid()) {
+    return;
+  }
+  // The area's tiles as render() would draw them, read from the data, placed from the target's top left
+  m_lowerTileIds.clear();
+  m_upperTileIds.clear();
+  m_overlay = &data;
+  m_overlayArea = area;
+  m_rendering = true;
+  for (int y = std::max(area.top(), 0); y <= std::min(area.bottom(), m_map->height() - 1); ++y) {
+    for (int x = std::max(area.left(), 0); x <= std::min(area.right(), m_map->width() - 1); ++x) {
+      paintTiles(area.left(), area.top(), x - area.left(), y - area.top());
+    }
+  }
+  m_rendering = false;
+  m_overlay = nullptr;
+  m_overlayArea = Rect{};
+
+  if (!target.lock()) {
+    return;
+  }
+  m_renderHelper.clearRect(target, {0.f, 0.f, area.width() * realTileWidth(), area.height() * realTileHeight()});
+  for (const auto& [x, y, id] : m_lowerTileIds) {
+    const RectF rect{static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()};
+    if (id < 0) {
+      m_renderHelper.drawShadowTile(target, rect, std::abs(id));
+    } else if (id >= tableEdgeVirtualId) {
+      m_renderHelper.drawTile(target, rect, id - tableEdgeVirtualId, m_tilesetTextures, true);
+    } else {
+      m_renderHelper.drawTile(target, rect, id, m_tilesetTextures, false);
+    }
+  }
+  for (const auto& [x, y, id] : m_upperTileIds) {
+    m_renderHelper.drawTile(target, {static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()}, id, m_tilesetTextures, false);
+  }
+  target.unlock();
+  m_lowerTileIds.clear();
+  m_upperTileIds.clear();
+}
+
 void TilemapView::render() {
-  if (!m_map || !m_tileset || (m_frameDelay <= 0 && m_dirtyRect.isNull())) {
+  // What's changed, and what changed at the last render, which the buffer drawn on now hasn't had drawn yet
+  const Rect region = m_dirtyRect | m_carriedDirtyRect;
+  if (!m_map || !m_tileset || (m_frameDelay <= 0 && region.isNull())) {
     return;
   }
 
   m_lowerTileIds.clear();
   m_upperTileIds.clear();
+  // Each dirty tile is cleared in both layers before it's drawn again: what was drawn there before, as a tool's
+  // preview or an erased tile, would show through the transparent parts of what's there now, or where nothing is
+  std::vector<RectF> dirtyTiles;
   for (int y = 0; y < m_map->height(); ++y) {
     for (int x = 0; x < m_map->width(); ++x) {
-      if (!isTileDirty(x, y)) {
+      if (!region.contains(x, y)) {
         continue;
       }
+      dirtyTiles.emplace_back(x * realTileWidth(), y * realTileHeight(), realTileWidth(), realTileHeight());
       paintTiles(0, 0, x, y);
     }
   }
 
-  if (!m_lowerTileIds.empty()) {
+  if (!dirtyTiles.empty()) {
     m_lowerTiles.lock();
-    // First clear
-    for (const auto& [x, y, _] : m_upperTileIds) {
-      float dx = x;
-      float dy = y;
-      m_renderHelper.clearRect(m_lowerTiles, {dx, dy, realTileWidth(), realTileHeight()});
+    for (const auto& rect : dirtyTiles) {
+      m_renderHelper.clearRect(m_lowerTiles, rect);
     }
     // Now render all the tiles
     for (const auto& [x, y, id] : m_lowerTileIds) {
@@ -102,13 +146,10 @@ void TilemapView::render() {
     }
     m_lowerTiles.unlock();
   }
-  if (!m_upperTileIds.empty()) {
+  if (!dirtyTiles.empty()) {
     if (m_upperTiles.lock()) {
-      // First clear
-      for (const auto& [x, y, _] : m_upperTileIds) {
-        float dx = x;
-        float dy = y;
-        m_renderHelper.clearRect(m_upperTiles, {dx, dy, realTileWidth(), realTileHeight()});
+      for (const auto& rect : dirtyTiles) {
+        m_renderHelper.clearRect(m_upperTiles, rect);
       }
 
       // Now render all the tiles
@@ -136,6 +177,7 @@ void TilemapView::render() {
       }
       m_debugTexture.unlock();
     }
+    m_carriedDirtyRect = m_dirtyRect;
     clearDirtyRect();
   }
 }
@@ -205,7 +247,8 @@ int TilemapView::tileId(const int x, const int y, const int z) const {
     //           ", expectedSize=" + std::to_string(expectedSize));
     return 0;
   }
-  return m_map->data()[(z * m_map->height() + y) * m_map->width() + x].value_or(0);
+  const auto& data = m_rendering && m_overlayArea.contains(x, y) ? *m_overlay : m_map->data();
+  return data[(z * m_map->height() + y) * m_map->width() + x].value_or(0);
 }
 
 std::vector<int> TilemapView::layeredTiles(const int x, const int y) const {

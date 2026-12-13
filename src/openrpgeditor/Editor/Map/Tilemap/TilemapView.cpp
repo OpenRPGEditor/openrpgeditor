@@ -88,7 +88,7 @@ void TilemapView::renderTiles(RenderImage& target, const std::vector<std::option
   }
   m_renderHelper.clearRect(target, {0.f, 0.f, area.width() * realTileWidth(), area.height() * realTileHeight()});
   for (const auto& [x, y, id] : m_lowerTileIds) {
-    const RectF rect{x, y, realTileWidth(), realTileHeight()};
+    const RectF rect{static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()};
     if (id < 0) {
       m_renderHelper.drawShadowTile(target, rect, std::abs(id));
     } else if (id >= tableEdgeVirtualId) {
@@ -98,7 +98,7 @@ void TilemapView::renderTiles(RenderImage& target, const std::vector<std::option
     }
   }
   for (const auto& [x, y, id] : m_upperTileIds) {
-    m_renderHelper.drawTile(target, {x, y, realTileWidth(), realTileHeight()}, id, m_tilesetTextures, false);
+    m_renderHelper.drawTile(target, {static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()}, id, m_tilesetTextures, false);
   }
   target.unlock();
   m_lowerTileIds.clear();

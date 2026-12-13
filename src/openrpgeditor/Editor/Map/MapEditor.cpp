@@ -66,6 +66,55 @@ void MapEditor::drawParallax(ImGuiWindow* win) {
   m_parallaxTexture.draw(win->DrawList, origin, origin + size, m_mapScale);
 }
 
+void MapEditor::drawCursor(ImGuiWindow* win) const {
+  if (!m_tilemapView.hasCursor()) {
+    return;
+  }
+  // A black outline with a white one inside it, a little inside the tile
+  const RectF rect = m_tilemapView.cursorPixelRect();
+  const ImVec2 inset = ImGui::GetScaledSize(1.5f, 1.5f);
+  const ImVec2 min = win->ContentRegionRect.Min + ImVec2{rect.left(), rect.top()} + inset;
+  const ImVec2 max = win->ContentRegionRect.Min + ImVec2{rect.right(), rect.bottom()} - inset;
+  win->DrawList->AddRect(min, max, IM_COL32_BLACK, 0.f, 0, ImGui::GetScaledValue(2.f));
+  win->DrawList->AddRect(min, max, IM_COL32_WHITE, 0.f, 0, ImGui::GetScaledValue(1.5f));
+}
+
+void MapEditor::zoomTo(ImGuiWindow* win, const float scale, const ImVec2& anchor) {
+  const float next = std::clamp(std::round(scale * 4.f) / 4.f, 0.25f, 4.f);
+  if (next == m_mapScale || m_mapScale <= 0.f) {
+    return;
+  }
+  // The map grows or shrinks around its top left, so what's at the anchor moves by how much further from it it is now;
+  // scrolling by as much keeps it in place. Applied now, so this frame's drawn at the new scale and scroll together.
+  const ImVec2 point = anchor / m_mapScale;
+  ImGui::SetScrollNow(ImMax(win->Scroll + point * (next - m_mapScale), ImVec2{0.f, 0.f}));
+  m_mapScale = next;
+  m_tilemapView.setDisplayScale(next);
+}
+
+void MapEditor::keepCursorInView(ImGuiWindow* win) {
+  if (!m_tilemapView.hasCursor()) {
+    return;
+  }
+  // The view, in pixels from the map's top left, scrolled as little as keeps the cursor a few tiles in from its edges,
+  // or as far as the view has room for
+  const RectF cursor = m_tilemapView.cursorPixelRect();
+  const ImVec2 view = win->InnerRect.GetSize() - win->WindowPadding * 2.f;
+  const ImVec2 tile{m_tilemapView.displayTileWidth(), m_tilemapView.displayTileHeight()};
+  ImVec2 scroll = win->Scroll;
+  for (int axis = 0; axis < 2; ++axis) {
+    const float low = axis == 0 ? cursor.left() : cursor.top();
+    const float high = axis == 0 ? cursor.right() : cursor.bottom();
+    const float margin = std::clamp((view[axis] - tile[axis]) * 0.5f, 0.f, tile[axis] * 3.f);
+    if (low - margin < scroll[axis]) {
+      scroll[axis] = low - margin;
+    } else if (high + margin > scroll[axis] + view[axis]) {
+      scroll[axis] = high + margin - view[axis];
+    }
+  }
+  ImGui::SetScrollNow(ImMax(scroll, ImVec2{0.f, 0.f}));
+}
+
 void MapEditor::drawGrid(ImGuiWindow* win) {
   for (int y = tileSize() * m_mapScale; y < (map()->height() * tileSize()) * m_mapScale; y += tileSize() * m_mapScale) {
     win->DrawList->AddLine(win->ContentRegionRect.Min + ImVec2{0.f, static_cast<float>(y)}, win->ContentRegionRect.Min + ImVec2{(map()->width() * tileSize()) * m_mapScale, static_cast<float>(y)},
@@ -89,8 +138,8 @@ void MapEditor::handleEventDrag() {
 
     const auto it = std::ranges::find_if(map()->events(), [&](const std::optional<Event>& e) { return e && e->x() == tileCellX() && e->y() == tileCellY() && &e.value() != m_movingEvent; });
 
-    m_movingEvent->setX(m_tileCursor.tileX());
-    m_movingEvent->setY(m_tileCursor.tileY());
+    m_movingEvent->setX(tileCellX());
+    m_movingEvent->setY(tileCellY());
     // if (it != map()->events().end()) {
     //   m_movingEvent->setX(oldX);
     //   m_movingEvent->setY(oldY);
@@ -103,13 +152,15 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
   //   map()->data[(tileCellY() * map()->width) + tileCellX()] = 2086;
   //   updateAutotilesAroundPoint(Point{tileCellX(), tileCellY()}, 0);
   // }
-  const bool wasCursorVisible = m_tileCursor.visible();
-
-  if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
-    m_tileCursor.setKeyboardMode();
-  } else if (std::fabs(ImGui::GetIO().MouseDelta.x) > 0.5f || std::fabs(ImGui::GetIO().MouseDelta.y) > 0.5f || ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-    // A click is where the mouse is, even if the keyboard moved the cursor since it last moved
-    m_tileCursor.setMouseMode();
+  const bool hovered = ImGui::IsWindowHovered();
+  // The arrow keys move the cursor a tile at a time while the map has focus, and the view follows it
+  if (ImGui::IsWindowFocused()) {
+    const int dx = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
+    const int dy = (ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : 0);
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_UpArrow) || ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
+      m_tilemapView.onCursorMoved(dx, dy);
+      keepCursorInView(win);
+    }
   }
 
   static bool m_isMiddleDragging = false;
@@ -128,28 +179,23 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
     m_isMiddleDragging = false;
   }
 
-  // While a stroke goes on it follows the mouse, even if something else has taken the hover
-  if ((ImGui::IsWindowHovered() || m_stroke) && m_parent->editMode() == EditMode::Map) {
-    m_tileCursor.update(m_mapScale, map()->width(), map()->height(), Database::instance()->system->tileSize(), win);
-  } else if (ImGui::IsWindowHovered() && ImGui::IsMouseDown(ImGuiMouseButton_Left) && (m_parent->editMode() == EditMode::Event || m_movingEvent)) {
-    m_tileCursor.update(m_mapScale, map()->width(), map()->height(), Database::instance()->system->tileSize(), win);
-    handleEventDrag();
-  } else if (m_scaleChanged || m_tileCursor.mode() == MapCursorMode::Keyboard) {
-    m_tileCursor.update(m_mapScale, map()->width(), map()->height(), Database::instance()->system->tileSize(), win);
+  // The mouse takes the cursor back from the keyboard when it moves or clicks. While a stroke goes on the cursor follows
+  // the mouse even if something else has taken the hover; in event mode it follows a click or drag.
+  const bool keyboard = m_tilemapView.cursorMode() == TilemapView::CursorMode::Keyboard;
+  const bool mouseMoved = std::fabs(ImGui::GetIO().MouseDelta.x) > 0.5f || std::fabs(ImGui::GetIO().MouseDelta.y) > 0.5f || ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+  const bool eventDrag = hovered && ImGui::IsMouseDown(ImGuiMouseButton_Left) && (m_parent->editMode() == EditMode::Event || m_movingEvent);
+  if ((!keyboard || mouseMoved) && (((hovered || m_stroke) && m_parent->editMode() == EditMode::Map) || eventDrag)) {
+    const ImVec2 mouse = ImGui::GetIO().MousePos - win->ContentRegionRect.Min;
+    m_tilemapView.onCursorHovered({mouse.x, mouse.y});
+  }
+  if (eventDrag || m_tilemapView.cursorMode() == TilemapView::CursorMode::Keyboard) {
     handleEventDrag();
   }
 
-  if (m_scaleChanged && ImGui::IsWindowHovered()) {
-    ImGui::SetScrollX((win->ContentRegionRect.Min.x / 2) + ((m_tileCursor.absoluteX() * m_mapScale) - (win->ContentRegionRect.Max.x / 2)));
-    ImGui::SetScrollY((win->ContentRegionRect.Min.y / 2) + ((m_tileCursor.absoluteY() * m_mapScale) - (win->ContentRegionRect.Max.y / 2)));
-    m_tileCursor.setVisible(wasCursorVisible);
-    m_scaleChanged = false;
-  }
-
-  if (m_parent->editMode() == EditMode::Event && m_tileCursor.mode() == MapCursorMode::Keyboard && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
+  if (m_parent->editMode() == EditMode::Event && m_tilemapView.cursorMode() == TilemapView::CursorMode::Keyboard && (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) &&
       (!m_movingEvent || !m_selectedEvent)) {
-    const auto events = map()->eventsAt(m_tileCursor.tileX(), m_tileCursor.tileY());
-    m_selectedEvent = map()->eventAt(m_tileCursor.tileX(), m_tileCursor.tileY());
+    const auto events = map()->eventsAt(tileCellX(), tileCellY());
+    m_selectedEvent = map()->eventAt(tileCellX(), tileCellY());
     if (m_selectedEvent && m_selectedEvent->id() == 0) {
       m_selectedEvent = nullptr;
     }
@@ -158,19 +204,20 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
       m_movingEventX = m_movingEvent->x();
       m_movingEventY = m_movingEvent->y();
     }
-  } else if (m_parent->editMode() == EditMode::Event && m_tileCursor.mode() == MapCursorMode::Keyboard && (ImGui::IsKeyReleased(ImGuiKey_LeftShift) || ImGui::IsKeyReleased(ImGuiKey_RightShift))) {
+  } else if (m_parent->editMode() == EditMode::Event && m_tilemapView.cursorMode() == TilemapView::CursorMode::Keyboard &&
+             (ImGui::IsKeyReleased(ImGuiKey_LeftShift) || ImGui::IsKeyReleased(ImGuiKey_RightShift))) {
     if (m_movingEvent) {
-      m_movingEvent->setX(m_tileCursor.tileX());
-      m_movingEvent->setY(m_tileCursor.tileY());
+      m_movingEvent->setX(tileCellX());
+      m_movingEvent->setY(tileCellY());
     }
   }
 
-  if (m_selectedEvent && !m_movingEvent && m_selectedEvent->x() != m_tileCursor.tileX() && m_selectedEvent->y() != m_tileCursor.tileY()) {
+  if (m_selectedEvent && !m_movingEvent && m_selectedEvent->x() != tileCellX() && m_selectedEvent->y() != tileCellY()) {
     m_selectedEvent = nullptr;
   }
 
   if ((ImGui::IsMouseClicked(ImGuiMouseButton_Left) && m_parent->editMode() == EditMode::Event && (m_movingEvent || m_selectedEvent))) {
-    auto event = map()->eventAt(m_tileCursor.tileX(), m_tileCursor.tileY());
+    auto event = map()->eventAt(tileCellX(), tileCellY());
     if (event == nullptr) {
       m_movingEvent = nullptr;
       m_selectedEvent = nullptr;
@@ -181,7 +228,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
   }
 
   if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && m_parent->editMode() == EditMode::Event && m_movingEvent == nullptr) {
-    m_selectedEvent = map()->eventAt(m_tileCursor.tileX(), m_tileCursor.tileY());
+    m_selectedEvent = map()->eventAt(tileCellX(), tileCellY());
     if (m_selectedEvent && m_selectedEvent->id() == 0) {
       m_selectedEvent = nullptr;
     }
@@ -212,7 +259,8 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 
   handleDrawing(win);
 
-  if (((m_tileCursor.mode() == MapCursorMode::Keyboard && (ImGui::IsKeyReleased(ImGuiKey_LeftShift)) || ImGui::IsKeyReleased(ImGuiKey_RightShift)) || ImGui::IsMouseReleased(ImGuiMouseButton_Left)) &&
+  if (((m_tilemapView.cursorMode() == TilemapView::CursorMode::Keyboard && (ImGui::IsKeyReleased(ImGuiKey_LeftShift)) || ImGui::IsKeyReleased(ImGuiKey_RightShift)) ||
+       ImGui::IsMouseReleased(ImGuiMouseButton_Left)) &&
       m_parent->editMode() == EditMode::Event) {
     /* If we have a selected actor, and it's no longer in its original location, push it onto the undo stack
      * as an operation
@@ -225,8 +273,8 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
 }
 
 MapToolPoint MapEditor::toolPoint(const ImGuiWindow* win) const {
-  MapToolPoint point{.x = m_tileCursor.tileX(), .y = m_tileCursor.tileY(), .quarterX = m_tileCursor.tileX() * 2, .quarterY = m_tileCursor.tileY() * 2};
-  if (m_tileCursor.mode() == MapCursorMode::Mouse) {
+  MapToolPoint point{.x = tileCellX(), .y = tileCellY(), .quarterX = tileCellX() * 2, .quarterY = tileCellY() * 2};
+  if (m_tilemapView.cursorMode() == TilemapView::CursorMode::Mouse) {
     // Which quarter of the tile the mouse is over
     const float quarterSize = tileSize() * m_mapScale / 2.f;
     const ImVec2 mouse = ImGui::GetIO().MousePos - win->ContentRegionRect.Min;
@@ -266,7 +314,7 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
   const MapToolPoint point = toolPoint(win);
   // Not only once the map has focus: ImGui focuses a window at the end of the frame it's clicked in, so the click that
   // focuses the map, as after picking tiles, would be lost. Clicks on the scrollbars aren't strokes.
-  if (!m_stroke && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && m_tileCursor.visible()) {
+  if (!m_stroke && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && m_tilemapView.hasCursor()) {
     if (TilePainter::Stamp selection = toolSelection(); !tool->needsSelection() || !selection.cells.empty()) {
       const bool regionMode = m_parent->tilesetPicker().isRegionMode();
       // Everything a stroke changes, until the mouse comes back up, is one step in the map's history
@@ -281,7 +329,7 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
     const MapToolPoint& last = m_stroke->point();
     const bool moved = m_strokeTool->usesQuarters() ? point.quarterX != last.quarterX || point.quarterY != last.quarterY : point.x != last.x || point.y != last.y;
     // Strokes go on outside the map, for shapes dragged past its edge, but the cursor stops at it
-    if (moved && m_tileCursor.visible()) {
+    if (moved && m_tilemapView.hasCursor()) {
       m_stroke->setPoint(point);
       m_strokeTool->move(*m_stroke);
     }
@@ -293,7 +341,7 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
 
   if (!m_stroke) {
     // What a stroke would do from here, worked out again when anything it depends on changes
-    if (!ImGui::IsWindowHovered() || !m_tileCursor.visible()) {
+    if (!ImGui::IsWindowHovered() || !m_tilemapView.hasCursor()) {
       m_toolPreview.clear();
       m_hover.reset();
     } else if (HoverState state{tool.get(), point, m_parent->tilesetPicker().isRegionMode(), toolSelection()}; !m_hover || *m_hover != state) {
@@ -666,31 +714,36 @@ void MapEditor::draw() {
   if (ImGui::Begin((tr("Map Editor") + "###mapeditor").c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
     ImGui::BeginChild("##mapcontent_child", ImGui::GetContentRegionAvail(), 0, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav);
     {
-      if (ImGui::IsWindowHovered()) {
-        // Keep mapScale to a quarter step
-        if (ImGui::IsKeyDown(ImGuiKey_MouseWheelY) && ImGui::IsKeyDown(ImGuiKey_LeftCtrl)) {
-          m_mapScale += ImGui::GetIO().MouseWheel * 0.25f;
-          m_scaleChanged = true;
+      // Zooms come before anything's drawn in the map's window, so they're drawn scrolled to where they keep the view
+      ImGuiWindow* contentWindow = ImGui::GetCurrentWindow();
+      m_tilemapView.setDisplayScale(m_mapScale);
+      if (map() && ImGui::IsWindowHovered() && ImGui::GetIO().KeyCtrl && ImGui::GetIO().MouseWheel != 0.f) {
+        // Around the mouse, so what's under it stays there
+        zoomTo(contentWindow, m_mapScale + ImGui::GetIO().MouseWheel * 0.25f, ImGui::GetIO().MousePos - contentWindow->ContentRegionRect.Min);
+      }
+      if (m_requestedScale) {
+        // Around the cursor while it's shown, or the middle of the view
+        ImVec2 anchor = contentWindow->Scroll + (contentWindow->InnerRect.GetSize() - contentWindow->WindowPadding * 2.f) * 0.5f;
+        if (m_tilemapView.hasCursor()) {
+          const RectF cursor = m_tilemapView.cursorPixelRect();
+          anchor = ImVec2{(cursor.left() + cursor.right()) * 0.5f, (cursor.top() + cursor.bottom()) * 0.5f};
         }
-
-        m_mapScale = roundToNearestQuarter(m_mapScale);
-        m_mapScale = std::clamp(m_mapScale, .25f, 4.f);
+        if (map()) {
+          zoomTo(contentWindow, *m_requestedScale, anchor);
+        }
+        m_requestedScale.reset();
       }
 
-      // Keep mapScale to a quarter step
-      if (m_scaleChanged) {
-        m_tileCursor.update(m_mapScale, map()->width(), map()->height(), Database::instance()->system->tileSize(), ImGui::GetCurrentWindow());
-      }
       // We don't want to align the scroll position while the cursor is in keyboard mode otherwise the view won't track the tile cursor
       if (map()) {
         const float mapW = (m_tempMapWidth * tileSize()) * m_mapScale;
         const float mapH = (m_tempMapHeight * tileSize()) * m_mapScale;
 
-        if (m_checkeredBack.width() != mapW && m_scaleChanged) {
+        if (m_checkeredBack.width() != mapW) {
           m_checkeredBack.setWidth(mapW);
         }
 
-        if (m_checkeredBack.height() != mapH && m_scaleChanged) {
+        if (m_checkeredBack.height() != mapH) {
           m_checkeredBack.setHeight(mapH);
         }
 
@@ -814,7 +867,7 @@ void MapEditor::draw() {
 
           const auto evX = (event->renderer()->x() * tileSize()) * m_mapScale;
           const auto evY = (event->renderer()->y() * tileSize()) * m_mapScale;
-          const auto tileSize = m_tileCursor.tileSize() * m_mapScale;
+          const auto tileSize = this->tileSize() * m_mapScale;
           if (m_selectedEvent == event && !m_hasScrolled) {
             ImGui::SetScrollX((win->ContentRegionRect.Min.x / 2) + (evX - (win->ContentRegionRect.Max.x / 2)));
             ImGui::SetScrollY((win->ContentRegionRect.Min.y / 2) + (evY - (win->ContentRegionRect.Max.y / 2)));
@@ -841,25 +894,12 @@ void MapEditor::draw() {
         drawGhost(win);
         drawToolPreview(win);
         if (ImGui::IsWindowHovered() || m_parent->editMode() == EditMode::Event) {
-          m_tileCursor.draw(win);
+          drawCursor(win);
         }
 
         // ORE_CHECK_DEBUG_BEGIN()
         // win->DrawList->AddImage(m_tilemapView.debugTexture().get(), win->WorkRect.Min + ImVec2{0, 0}, win->WorkRect.Min + size);
         // ORE_CHECK_DEBUG_END()
-
-        // if (m_tileCursor.mode() != MapCursorMode::Keyboard && !m_scaleChanged) {
-        //   static float tempX = win->Scroll.x;
-        //   if (fabs(win->Scroll.x - tempX) > (m_tileCursor.tileSize() * m_mapScale) / 2 || !ImGui::IsKeyDown(ImGuiKey_MouseWheelX)) {
-        //     win->Scroll.x = m_tileCursor.alignCoord(win->Scroll.x + (m_tileCursor.tileSize() * m_mapScale) / 2);
-        //     tempX = win->Scroll.x;
-        //   }
-        //   static float tempY = win->Scroll.y;
-        //   if (fabs(win->Scroll.y - tempY) > (m_tileCursor.tileSize() * m_mapScale) / 2 || !ImGui::IsKeyDown(ImGuiKey_MouseWheelY)) {
-        //     win->Scroll.y = m_tileCursor.alignCoord(win->Scroll.y + (m_tileCursor.tileSize() * m_mapScale) / 2);
-        //     tempY = win->Scroll.y;
-        //   }
-        // }
       }
     }
     ImGui::EndChild();
@@ -869,9 +909,9 @@ void MapEditor::draw() {
 
 std::string MapEditor::cursorInfo() const {
   // TL-NOTE: The braces denote the tile ID x and y positions, they get replaced at runtime with those values
-  std::string info = trFormat("Tile {}, ({}, {})", m_tilemapView.tileId(m_tileCursor.tileX(), m_tileCursor.tileY(), 0), m_tileCursor.tileX(), m_tileCursor.tileY());
+  std::string info = trFormat("Tile {}, ({}, {})", m_tilemapView.tileId(tileCellX(), tileCellY(), 0), tileCellX(), tileCellY());
   if (map()) {
-    if (const auto ev = std::ranges::find_if(map()->events(), [&](const std::optional<Event>& e) { return e && e->id() != 0 && m_tileCursor.tileX() == e->x() && m_tileCursor.tileY() == e->y(); });
+    if (const auto ev = std::ranges::find_if(map()->events(), [&](const std::optional<Event>& e) { return e && e->id() != 0 && tileCellX() == e->x() && tileCellY() == e->y(); });
         ev != map()->events().end()) {
       info += std::format(" {} ({:03})", (*ev)->name(), (*ev)->id());
     }

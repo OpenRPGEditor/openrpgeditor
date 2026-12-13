@@ -32,6 +32,53 @@ public:
   void renderCharacter(EventPriority priority, const RectF& src, const RectF& dst, const Texture& tex);
   void render();
 
+  // The map's cursor, as TilePalette has its: the tile it's on, as a rect, and that rect in pixels at the scale the map
+  // is shown at. It follows the mouse while that's over the map, or moves a tile at a time from the keyboard, and keeps
+  // the last tile it was on while it's hidden, so the keyboard picks up from there.
+  enum class CursorMode {
+    Mouse,
+    Keyboard,
+  };
+
+  /**
+   * The scale the map is shown at, which cursorPixelRect() and the points the cursor is moved to are at.
+   */
+  void setDisplayScale(float scale);
+  [[nodiscard]] float displayScale() const { return m_displayScale; }
+  // A tile's size as the map is shown
+  [[nodiscard]] float displayTileWidth() const { return static_cast<float>(tileWidth()) * m_displayScale; }
+  [[nodiscard]] float displayTileHeight() const { return static_cast<float>(tileHeight()) * m_displayScale; }
+  /**
+   * The tile at @p point, in pixels from the map's top left as it's shown.
+   */
+  [[nodiscard]] Point displayPointToTilePoint(const PointF& point) const;
+
+  void setCursorRect(const Rect& rect);
+  void eraseCursor() { setCursorRect({}); }
+  [[nodiscard]] bool hasCursor() const { return m_cursorRect.isValid(); }
+  [[nodiscard]] Rect cursorRect() const { return m_cursorRect; }
+  [[nodiscard]] RectF cursorPixelRect() const { return m_cursorPixelRect; }
+  /**
+   * The tile the cursor is on, or was last on while it's hidden.
+   */
+  [[nodiscard]] Point cursorPoint() const { return m_cursorPoint; }
+  /**
+   * Puts the cursor on the tile at @p point, kept within the map.
+   */
+  void setCursorPoint(const Point& point);
+  [[nodiscard]] CursorMode cursorMode() const { return m_cursorMode; }
+
+  /**
+   * The mouse is over the map at @p point, in pixels from its top left as it's shown: the cursor goes to the tile
+   * there, or is hidden when that's off the map. The cursor follows the mouse from then on.
+   */
+  void onCursorHovered(const PointF& point);
+  /**
+   * Moves the cursor by @p dx and @p dy tiles, from where it was last if it's hidden, kept within the map. The
+   * cursor follows the keyboard from then on.
+   */
+  void onCursorMoved(int dx, int dy);
+
   /**
    * Draws @p area's tiles from @p data, tile data the size of the map's, on @p target from its top left, as the map's
    * own are drawn: for a drawing tool's preview of tiles that aren't the map's yet. The lower and upper layers are drawn
@@ -100,4 +147,11 @@ private:
   std::vector<TileInfo> m_upperTileIds;
   int m_frameDelay;
   int m_animationFrame{0};
+  float m_displayScale{1.f};
+  Rect m_cursorRect;
+  RectF m_cursorPixelRect;
+  Point m_cursorPoint;
+  CursorMode m_cursorMode{CursorMode::Mouse};
+
+  void updateCursorPixelRect();
 };

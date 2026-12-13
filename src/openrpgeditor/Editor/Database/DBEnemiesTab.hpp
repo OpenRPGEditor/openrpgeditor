@@ -17,6 +17,7 @@ class Enemies;
 class DBEnemiesTab final : public IDBCoreEditorTab<DBEnemiesTab> {
 public:
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_enemies->enemy(index)->name(); }
   int getCount() const override { return m_enemies->count(); }

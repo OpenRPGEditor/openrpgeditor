@@ -14,6 +14,7 @@ class Items;
 class DBItemsTab final : public IDBCoreEditorTab<DBItemsTab> {
 public:
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_items->item(index)->name(); }
   int getCount() const override { return m_items->count(); }

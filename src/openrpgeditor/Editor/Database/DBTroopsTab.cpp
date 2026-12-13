@@ -45,7 +45,7 @@ void DBTroopsTab::draw() {
           m_troops->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_troops_editor_troops_troop_properties") && m_selectedTroop) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_troops_editor_troops_troop_properties") && m_selectedTroop) {
       drawGeneralSettings();
       GroupBox eventGroup(trNOOP("Battle Event"), "##orpg_troops_battle_event", {-FLT_MIN, -FLT_MIN});
       if (eventGroup.begin()) {
@@ -53,7 +53,7 @@ void DBTroopsTab::draw() {
       }
       eventGroup.end();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

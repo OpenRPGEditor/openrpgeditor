@@ -42,7 +42,7 @@ void DBItemsTab::draw() {
           m_items->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_items_editor_items_item_properties") && m_selectedItem) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_items_editor_items_item_properties") && m_selectedItem) {
       if (ImGui::BeginChild("##orpg_items_item_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         DBWidgets::InvocationGroup(*m_selectedItem, m_animationPicker);
@@ -57,7 +57,7 @@ void DBItemsTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

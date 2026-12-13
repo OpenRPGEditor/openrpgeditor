@@ -15,6 +15,7 @@
 class DBTilesetsTab final : public IDBCoreEditorTab<DBTilesetsTab> {
 public:
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_tilesets->tileset(index)->name(); }
   int getCount() const override { return m_tilesets->count(); }

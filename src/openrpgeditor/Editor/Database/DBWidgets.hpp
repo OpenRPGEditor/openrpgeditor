@@ -30,6 +30,33 @@
 namespace DBWidgets {
 
 /**
+ * How much smaller than its minimum size the database editor's current tab is, set by the editor each frame for
+ * BeginPropertiesPanel().
+ */
+inline ImVec2 TabShortfall{0.f, 0.f};
+
+/**
+ * Begins a record tab's properties panel, beside its list: the panel fills the rest of the tab and scrolls when the tab
+ * is smaller than its minimum size, while the list stays put. The properties should only be drawn when this returns
+ * true, and EndPropertiesPanel() always follows.
+ */
+inline bool BeginPropertiesPanel(const char* id) {
+  ImGui::PushID(id);
+  const bool open = ImGui::BeginChild("##properties_panel", {0.f, 0.f}, 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar);
+  // The contents are what the panel would have had at the tab's minimum size, and don't scroll themselves, so the wheel
+  // scrolls the panel unless it's over a list that scrolls
+  const ImVec2 avail = ImGui::GetContentRegionAvail();
+  const ImVec2 size{avail.x + TabShortfall.x, avail.y + TabShortfall.y};
+  return ImGui::BeginChild("##properties_contents", size, 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse) && open;
+}
+
+inline void EndPropertiesPanel() {
+  ImGui::EndChild();
+  ImGui::EndChild();
+  ImGui::PopID();
+}
+
+/**
  * How much height what goes above a tab's Note box gets: the note takes a third of what's left, and at least 150.
  */
 inline float SpaceAboveNote() {

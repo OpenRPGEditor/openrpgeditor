@@ -39,7 +39,7 @@ void DBEnemiesTab::draw() {
           m_enemies->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_enemies_editor_enemies_enemy_properties") && m_selectedEnemy) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_enemies_editor_enemies_enemy_properties") && m_selectedEnemy) {
       if (ImGui::BeginChild("##orpg_enemies_enemy_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         drawRewards();
@@ -56,7 +56,7 @@ void DBEnemiesTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

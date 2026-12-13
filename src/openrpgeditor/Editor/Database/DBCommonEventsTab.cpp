@@ -66,7 +66,7 @@ void DBCommonEventsTab::draw() {
     }
     ImGui::EndChild();
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_commonevents_editor_commonevents_commonevent_properties") && m_selectedCommonEvent) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_commonevents_editor_commonevents_commonevent_properties") && m_selectedCommonEvent) {
       drawGeneralSettings();
       GroupBox contentsGroup(trNOOP("Contents"), "##orpg_commonevents_contents", {-FLT_MIN, -FLT_MIN});
       if (contentsGroup.begin()) {
@@ -74,7 +74,7 @@ void DBCommonEventsTab::draw() {
       }
       contentsGroup.end();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

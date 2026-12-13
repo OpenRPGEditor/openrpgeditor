@@ -22,6 +22,7 @@ class Animations;
 class DBAnimationsTab final : public IDBCoreEditorTab<DBAnimationsTab> {
 public:
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_animations->animation(index)->name(); }
   int getCount() const override { return m_animations->count(); }

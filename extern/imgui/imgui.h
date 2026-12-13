@@ -486,6 +486,7 @@ namespace ImGui
     IMGUI_API void          SetNextWindowCollapsed(bool collapsed, ImGuiCond cond = 0);                 // set next window collapsed state. call before Begin()
     IMGUI_API void          SetNextWindowFocus();                                                       // set next window to be focused / top-most. call before Begin()
     IMGUI_API void          SetNextWindowScroll(const ImVec2& scroll);                                  // set next window scrolling value (use < 0.0f to not affect a given axis).
+    IMGUI_API void          SetNextWindowScrollRatio(const ImVec2& ratio);                              // [OpenRPGEditor] set next window scrolling as a fraction of its scroll range, 0.0f to 1.0f (use < 0.0f to not affect a given axis), worked out against the content size it has at Begin().
     IMGUI_API void          SetNextWindowBgAlpha(float alpha);                                          // set next window background color alpha. helper to easily override the Alpha component of ImGuiCol_WindowBg/ChildBg/PopupBg. you may also use ImGuiWindowFlags_NoBackground.
     IMGUI_API void          SetNextWindowViewport(ImGuiID viewport_id);                                 // set next window viewport
     IMGUI_API void          SetWindowPos(const ImVec2& pos, ImGuiCond cond = 0);                        // (not recommended) set current window position - call within Begin()/End(). prefer using SetNextWindowPos(), as this may incur tearing and side-effects.
@@ -504,6 +505,11 @@ namespace ImGui
     IMGUI_API float         GetScrollY();                                                   // get scrolling amount [0 .. GetScrollMaxY()]
     IMGUI_API void          SetScrollX(float scroll_x);                                     // set scrolling amount [0 .. GetScrollMaxX()]
     IMGUI_API void          SetScrollY(float scroll_y);                                     // set scrolling amount [0 .. GetScrollMaxY()]
+    IMGUI_API void          SetScrollRatioX(float ratio_x);                                 // [OpenRPGEditor] set scrolling as a fraction of the scroll range [0.0f .. 1.0f], worked out at the next Begin() against the content size the window has then, so it holds across a change of content size (e.g. a zoom).
+    IMGUI_API void          SetScrollRatioY(float ratio_y);                                 // [OpenRPGEditor] "
+    IMGUI_API float         GetScrollRatioX();                                              // [OpenRPGEditor] get scrolling as a fraction of the scroll range [0.0f .. 1.0f], 0.0f when the window can't scroll.
+    IMGUI_API float         GetScrollRatioY();                                              // [OpenRPGEditor] "
+    IMGUI_API void          SetScrollNow(const ImVec2& scroll);                             // [OpenRPGEditor] set scrolling amount now (use < 0.0f to not affect a given axis), so what's submitted after it this frame is drawn scrolled, rather than at the next Begin(). Call before submitting the window's contents. Not clamped to GetScrollMaxX/Y(), which are last frame's: the next Begin() clamps it to the content size it has then. The scrollbars follow at the next frame.
     IMGUI_API float         GetScrollMaxX();                                                // get maximum scrolling amount ~~ ContentSize.x - WindowSize.x - DecorationsSize.x
     IMGUI_API float         GetScrollMaxY();                                                // get maximum scrolling amount ~~ ContentSize.y - WindowSize.y - DecorationsSize.y
     IMGUI_API void          SetScrollHereX(float center_x_ratio = 0.5f);                    // adjust scrolling amount to make current cursor position visible. center_x_ratio=0.0: left, 0.5: center, 1.0: right. When using to make a "default/current item" visible, consider using SetItemDefaultFocus() instead.

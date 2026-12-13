@@ -47,6 +47,7 @@ void DBSystemTab::draw() {
   }
 
   // The pickers come first so what they change shows up in the same frame
+  m_windowColorDialog.draw();
   if (m_actorsPicker) {
     if (const auto [closed, confirmed] = m_actorsPicker->draw(); closed && confirmed) {
       if (m_selectedActor == -1) {
@@ -223,7 +224,7 @@ void DBSystemTab::drawVehicleImages() {
     if (ImGui::ImageButtonEx(ImGui::GetID("##game_window_background_button"), *m_gameWindowBackground,
                              ImVec2{static_cast<float>(m_gameWindowBackground->width()), static_cast<float>(m_gameWindowBackground->height())}, ImVec2{0.f, 0.f}, ImVec2{1.f, 1.f}, {},
                              {1.f, 1.f, 1.f, 1.f}, ImGuiButtonFlags_PressedOnDoubleClick)) {
-      // TODO: GameWindowColorPickerDialog imp
+      m_windowColorDialog.open(m_system);
     }
   }
   colorGroup.end();

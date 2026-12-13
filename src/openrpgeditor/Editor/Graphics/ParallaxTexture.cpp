@@ -1,80 +1,74 @@
 #include "Editor/Graphics/ParallaxTexture.hpp"
 
-#include "Database/Database.hpp"
-#include "Editor/App/Application.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 
-// TODO: When the new renderer class is implemented replace direct ImGui call with the appropriate delta call
+#include <cmath>
 
-#include <imgui.h>
+namespace {
+// The game's frame rate, which its scroll speeds are per frame of
+constexpr float GameFramesPerSecond = 60.f;
+} // namespace
 
-void ParallaxTexture::setTexture(const std::string_view path) {
-  m_texture = ResourceManager::instance()->loadParallaxImage(path);
-  update();
+void ParallaxTexture::setName(const std::string_view name) {
+  if (name == m_name && m_texture) {
+    return;
+  }
+  m_name = name;
+  m_zero = name.starts_with('!');
+  m_offset = {0.f, 0.f};
+  m_texture = name.empty() ? Texture() : ResourceManager::instance()->loadParallaxImage(name);
 }
 
-int ParallaxTexture::pixelWidth() const { return m_size.width() * Database::instance()->system->tileSize(); }
-int ParallaxTexture::pixelHeight() const { return m_size.height() * Database::instance()->system->tileSize(); }
+void ParallaxTexture::setScroll(const int x, const int y) {
+  m_scrollX = x;
+  m_scrollY = y;
+}
 
-void ParallaxTexture::update() const {
-  if (!m_texture || (!m_renderTexture && m_workDone)) {
+void ParallaxTexture::setLoop(const bool x, const bool y) {
+  if (!x) {
+    m_offset.x = 0.f;
+  }
+  if (!y) {
+    m_offset.y = 0.f;
+  }
+  m_loopX = x;
+  m_loopY = y;
+}
+
+void ParallaxTexture::setScrolling(const bool scrolling) {
+  m_scrolling = scrolling;
+  if (!scrolling) {
+    m_offset = {0.f, 0.f};
+  }
+}
+
+void ParallaxTexture::update(const float deltaTime) {
+  if (!m_scrolling || !m_texture) {
     return;
   }
-
-  if (!m_renderTexture) {
-    m_renderTexture = std::make_unique<GpuTexture>(*App::APP->getRenderer(), pixelWidth(), pixelHeight(), GpuTexture::Format::RGBA8, true);
-  }
-
-  if (m_updateScrolling) {
-    m_frameTime += ImGui::GetIO().DeltaTime;
-    if (m_loopX) {
-      m_scrollPosition.xr() += m_scroll.x() * ImGui::GetIO().DeltaTime;
+  // Game_Map moves a looping parallax by speed / tile width / 2 tiles a frame, and draws it from that many tiles times
+  // the tile width, halved unless it moves with the map: speed / 2 or speed / 4 pixels a frame
+  const float pixelsPerSpeed = (m_zero ? 0.5f : 0.25f) * GameFramesPerSecond * deltaTime;
+  const auto advance = [&](float& offset, const bool loop, const int speed, const int size) {
+    if (loop && size > 0) {
+      offset = std::fmod(offset + speed * pixelsPerSpeed, static_cast<float>(size));
     }
-    if (m_loopY) {
-      m_scrollPosition.yr() += m_scroll.y() * ImGui::GetIO().DeltaTime;
-    }
+  };
+  advance(m_offset.x, m_loopX, m_scrollX, m_texture.width());
+  advance(m_offset.y, m_loopY, m_scrollY, m_texture.height());
+}
 
-    if (m_scrollPosition.x() < 0) {
-      m_scrollPosition.xr() = width();
-    } else if (m_scrollPosition.x() > width()) {
-      m_scrollPosition.xr() = 0;
-    }
-
-    if (m_scrollPosition.y() < 0) {
-      m_scrollPosition.yr() = height();
-    } else if (m_scrollPosition.y() > height()) {
-      m_scrollPosition.yr() = 0;
-    }
-
-    if (m_frameTime >= 1.f / 60.f) {
-      m_workDone = false;
-      m_frameTime = 0.f;
-    }
-  } else {
-    m_frameTime = 0.f;
-  }
-
-  if (m_workDone) {
+void ParallaxTexture::draw(ImDrawList* drawList, const ImVec2& min, const ImVec2& max, const float scale) const {
+  if (!m_texture || m_texture.width() <= 0 || m_texture.height() <= 0 || scale <= 0.f) {
     return;
   }
-  auto* renderer = App::APP->getRenderer();
-  const GpuTexture& texture = *m_texture.gpuTexture();
-  renderer->beginTarget(*m_renderTexture);
-
-  if (m_updateScrolling && (m_loopX || m_loopY)) {
-    const float sx = m_scrollPosition.x() * Database::instance()->system->tileSize();
-    const float sy = m_scrollPosition.y() * Database::instance()->system->tileSize();
-    for (float y = -pixelHeight(); y <= pixelHeight(); y += m_texture.height()) {
-      for (float x = -pixelWidth(); x <= pixelWidth(); x += m_texture.width()) {
-        const RectF dst{x + sx, y + sy, static_cast<float>(m_texture.width()), static_cast<float>(m_texture.height())};
-        renderer->drawTexture(texture, RectF(0, 0, m_texture.width(), m_texture.height()), dst);
-      }
-    }
-  } else {
-    const RectF dst{0, 0, static_cast<float>(pixelWidth()), static_cast<float>(pixelHeight())};
-    renderer->drawTextureTiled(texture, RectF(0, 0, m_texture.width(), m_texture.height()), dst);
+  // Tiled across the map by its sampler
+  if (GpuTexture* texture = m_texture.gpuTexture(); texture->wrap() != GpuTexture::Wrap::Repeat) {
+    texture->setWrap(GpuTexture::Wrap::Repeat);
   }
-
-  renderer->endTarget();
-  m_workDone = true;
+  // The image starts at the map's top left, moved along by how far it's scrolled, and repeats across the rest
+  const ImVec2 size{static_cast<float>(m_texture.width()), static_cast<float>(m_texture.height())};
+  const ImVec2 uv0{m_offset.x / size.x, m_offset.y / size.y};
+  const ImVec2 uv1{uv0.x + (max.x - min.x) / scale / size.x, uv0.y + (max.y - min.y) / scale / size.y};
+  drawList->AddImage(m_texture, min, max, uv0, uv1);
 }

@@ -24,6 +24,14 @@ public:
     Linear,
   };
 
+  // What's sampled outside the texture, past a texture coordinate of 0 or 1
+  enum class Wrap {
+    // The texture again, so a quad with coordinates past 1 tiles it
+    Repeat,
+    // Its edge pixels
+    Clamp,
+  };
+
   GpuTexture(Renderer& renderer, int width, int height, Format format = Format::RGBA8, bool renderTarget = false);
   ~GpuTexture();
 
@@ -38,6 +46,9 @@ public:
 
   [[nodiscard]] Filter filter() const { return m_filter; }
   void setFilter(Filter filter);
+
+  [[nodiscard]] Wrap wrap() const { return m_wrap; }
+  void setWrap(Wrap wrap);
 
   [[nodiscard]] const SDL_GPUTextureSamplerBinding& binding() const { return *m_binding; }
 
@@ -61,4 +72,5 @@ private:
   int m_height{0};
   bool m_renderTarget{false};
   Filter m_filter{Filter::Linear};
+  Wrap m_wrap{Wrap::Repeat};
 };

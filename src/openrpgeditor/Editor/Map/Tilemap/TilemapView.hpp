@@ -49,6 +49,12 @@ public:
   [[nodiscard]] const RenderImage& debugTexture() const { return m_debugTexture; }
 
   [[nodiscard]] bool isTileDirty(int x, int y) const { return m_dirtyRect.contains({x, y}); }
+  /**
+   * Which step of their animation A1 tiles are drawn at, see TileRenderHelper::setAnimationFrame(). The map's drawn
+   * again when it changes.
+   */
+  void setAnimationFrame(int frame);
+  [[nodiscard]] int animationFrame() const { return m_animationFrame; }
   void setTileDirty(const int x, const int y) { m_dirtyRect |= Rect(x, y, 1, 1); }
   void clearDirtyRect() { m_dirtyRect = Rect(); }
   void setDirtyRect(const int x, const int y, const int cols, const int rows) { m_dirtyRect |= Rect(x, y, cols, rows); }
@@ -93,4 +99,5 @@ private:
   std::vector<TileInfo> m_lowerTileIds;
   std::vector<TileInfo> m_upperTileIds;
   int m_frameDelay;
+  int m_animationFrame{0};
 };

@@ -15,15 +15,14 @@ uint32_t packColor(const Color& color) {
   return Color::red(rgb) | (Color::green(rgb) << 8) | (Color::blue(rgb) << 16) | (Color::alpha(rgb) << 24);
 }
 
-SDL_GPUSampler* createSampler(SDL_GPUDevice* device, const SDL_GPUFilter filter) {
+SDL_GPUSampler* createSampler(SDL_GPUDevice* device, const SDL_GPUFilter filter, const SDL_GPUSamplerAddressMode addressMode) {
   SDL_GPUSamplerCreateInfo info{};
   info.min_filter = filter;
   info.mag_filter = filter;
   info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
-  // The editor has always sampled textures with wrapping enabled so that tiled draws work without extra geometry
-  info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
-  info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
-  info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+  info.address_mode_u = addressMode;
+  info.address_mode_v = addressMode;
+  info.address_mode_w = addressMode;
   return SDL_CreateGPUSampler(device, &info);
 }
 } // namespace
@@ -48,8 +47,13 @@ Renderer::Renderer() {
   m_vertexShader = std::make_unique<Shader>(m_device, kSpriteVertexSpirv, SDL_SHADERCROSS_SHADERSTAGE_VERTEX);
   m_fragmentShader = std::make_unique<Shader>(m_device, kSpriteFragmentSpirv, SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT);
   m_vertexBuffer = std::make_unique<GpuBuffer>(m_device, SDL_GPU_BUFFERUSAGE_VERTEX);
-  m_nearestSampler = createSampler(m_device, SDL_GPU_FILTER_NEAREST);
-  m_linearSampler = createSampler(m_device, SDL_GPU_FILTER_LINEAR);
+  // Textures repeat unless they ask otherwise, as the editor has always sampled them
+  for (const auto filter : {GpuTexture::Filter::Nearest, GpuTexture::Filter::Linear}) {
+    for (const auto wrap : {GpuTexture::Wrap::Repeat, GpuTexture::Wrap::Clamp}) {
+      m_samplers[static_cast<int>(filter)][static_cast<int>(wrap)] = createSampler(m_device, filter == GpuTexture::Filter::Nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR,
+                                                                                   wrap == GpuTexture::Wrap::Repeat ? SDL_GPU_SAMPLERADDRESSMODE_REPEAT : SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE);
+    }
+  }
 
   constexpr uint32_t white = 0xFFFFFFFF;
   m_whiteTexture = std::make_unique<GpuTexture>(*this, 1, 1);
@@ -78,14 +82,17 @@ Renderer::~Renderer() {
     m_vertexBuffer.reset();
     m_vertexShader.reset();
     m_fragmentShader.reset();
-    SDL_ReleaseGPUSampler(m_device, m_nearestSampler);
-    SDL_ReleaseGPUSampler(m_device, m_linearSampler);
+    for (const auto& samplers : m_samplers) {
+      for (SDL_GPUSampler* sampler : samplers) {
+        SDL_ReleaseGPUSampler(m_device, sampler);
+      }
+    }
     SDL_DestroyGPUDevice(m_device);
   }
   SDL_ShaderCross_Quit();
 }
 
-SDL_GPUSampler* Renderer::sampler(const GpuTexture::Filter filter) const { return filter == GpuTexture::Filter::Nearest ? m_nearestSampler : m_linearSampler; }
+SDL_GPUSampler* Renderer::sampler(const GpuTexture::Filter filter, const GpuTexture::Wrap wrap) const { return m_samplers[static_cast<int>(filter)][static_cast<int>(wrap)]; }
 
 void Renderer::addTexture(GpuTexture* texture) { m_textures.insert(texture); }
 

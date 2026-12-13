@@ -37,9 +37,6 @@ void MapEditor::setMap(MapInfo* info) {
   m_toolPreview.clear();
   m_hover.reset();
   clearGhost();
-  if (m_mapInfo && m_mapInfo->mapLoaded()) {
-    m_mapInfo->map()->parallaxNameModified().disconnect<&MapEditor::onParallaxNameModified>(this);
-  }
   m_tilemapView.setMap(nullptr);
   m_mapInfo = info;
   m_parallaxTexture = ParallaxTexture();
@@ -50,45 +47,23 @@ void MapEditor::setMap(MapInfo* info) {
 
 int MapEditor::tileSize() const { return Database::instance()->system->tileSize(); }
 
-void MapEditor::onParallaxNameModified(Map* info, const std::string& name) { m_parallaxTexture.setTexture(name); }
-
 void MapEditor::drawParallax(ImGuiWindow* win) {
-  if (!map()) {
-    return;
-  }
-
-  if (map()->parallaxShow() && !map()->parallaxName().empty() && !m_parallaxTexture) {
-    m_parallaxTexture = ParallaxTexture(map()->parallaxName(), {map()->width(), map()->height()}, {map()->parallaxSx(), map()->parallaxSy()}, map()->parallaxLoopX(), map()->parallaxLoopY());
-    map()->parallaxNameModified().connect<&MapEditor::onParallaxNameModified>(this);
-    // m_parallaxTexture.enableUpdates();
-  } else if (map() && (!map()->parallaxShow() || map()->parallaxName().empty())) {
+  // "Show in the Editor" is only for editing: the game always shows it, so game preview does too
+  if (!map() || map()->parallaxName().empty() || (m_prisonMode && !map()->parallaxShow())) {
     m_parallaxTexture = ParallaxTexture();
-  }
-
-  if (!m_parallaxTexture) {
     return;
   }
 
-  if (m_prisonMode != !m_parallaxTexture.areUpdatesEnabled()) {
-    m_parallaxTexture.setUpdatesEnabled(!m_prisonMode);
-  }
+  // It follows the map's settings as they're changed, and scrolls in game preview as it would in the game
+  m_parallaxTexture.setName(map()->parallaxName());
+  m_parallaxTexture.setScroll(map()->parallaxSx(), map()->parallaxSy());
+  m_parallaxTexture.setLoop(map()->parallaxLoopX(), map()->parallaxLoopY());
+  m_parallaxTexture.setScrolling(!m_prisonMode);
+  m_parallaxTexture.update(ImGui::GetIO().DeltaTime);
 
-  if (m_parallaxTexture.width() != map()->width() || m_parallaxTexture.height() != map()->height()) {
-    m_parallaxTexture.setSize(map()->width(), map()->height());
-  }
-
-  if (m_parallaxTexture.scroll().x() != map()->parallaxSx() || m_parallaxTexture.scroll().y() != map()->parallaxSy()) {
-    m_parallaxTexture.setScroll(map()->parallaxSx(), map()->parallaxSy());
-  }
-
-  if (m_parallaxTexture.loopX() != map()->parallaxLoopX() || m_parallaxTexture.loopY() != map()->parallaxLoopY()) {
-    m_parallaxTexture.setLoopX(map()->parallaxLoopX());
-    m_parallaxTexture.setLoopY(map()->parallaxLoopY());
-  }
-
-  // TODO: Proper parallax implementation
-  win->DrawList->AddImage(static_cast<ImTextureID>(m_parallaxTexture), win->ContentRegionRect.Min + ImVec2{0.f, 0.f},
-                          win->ContentRegionRect.Min + (ImVec2{static_cast<float>(m_parallaxTexture.pixelWidth()), static_cast<float>(m_parallaxTexture.pixelHeight())} * m_mapScale));
+  const ImVec2 origin = win->ContentRegionRect.Min;
+  const ImVec2 size = ImVec2{static_cast<float>(map()->width() * tileSize()), static_cast<float>(map()->height() * tileSize())} * m_mapScale;
+  m_parallaxTexture.draw(win->DrawList, origin, origin + size, m_mapScale);
 }
 
 void MapEditor::drawGrid(ImGuiWindow* win) {
@@ -626,6 +601,9 @@ void MapEditor::draw() {
   }
   // MZ projects can change it in System
   m_tilemapView.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
+  // Game preview animates water and waterfalls as the game does: a step every 30 of its frames at 60 a second, so twice
+  // a second. They hold still while the map's being edited.
+  m_tilemapView.setAnimationFrame(m_prisonMode ? 0 : static_cast<int>(ImGui::GetTime() * 2.0));
   if (m_mapInfo != nullptr && m_mapInfo->map() != nullptr && m_tilemapView.map() != m_mapInfo->map()) {
     if (m_mapInfo->id() == Database::instance()->system->startMapId()) {
       const auto& party = Database::instance()->system->partyMembers();
@@ -724,7 +702,7 @@ void MapEditor::draw() {
         const auto mapSize = ImVec2{mapW, mapH};
         ImGui::Dummy(mapSize);
 
-        win->DrawList->AddImage(static_cast<ImTextureID>(m_checkeredBack), win->WorkRect.Min, win->WorkRect.Min + mapSize);
+        win->DrawList->AddImage(static_cast<ImTextureID>(m_checkeredBack), win->ContentRegionRect.Min, win->ContentRegionRect.Min + mapSize);
 
         // Not for the right click that cancelled a stroke, which opens it as it comes up
         const bool contextMenuAllowed = !m_rightClickCancelled;
@@ -812,14 +790,26 @@ void MapEditor::draw() {
 
         drawParallax(win);
         const auto size = ImVec2{map()->width() * m_tilemapView.realTileWidth(), map()->height() * m_tilemapView.realTileHeight()} * m_mapScale;
-        win->DrawList->AddImage(m_tilemapView.lowerTiles().get(), win->WorkRect.Min + ImVec2{0, 0}, win->WorkRect.Min + size);
-        if (prisonMode()) {
-          win->DrawList->AddImage(m_tilemapView.upperTiles().get(), win->WorkRect.Min + ImVec2{0, 0}, win->WorkRect.Min + size);
+        // Everything on the map is placed from the same origin: WorkRect's is rounded to whole pixels and the events'
+        // and cursor's isn't, so layers placed from each would be apart by a fraction of a pixel
+        const ImVec2 origin = win->ContentRegionRect.Min;
+        const auto drawUpperTiles = [&] { win->DrawList->AddImage(m_tilemapView.upperTiles().get(), origin, origin + size); };
+        win->DrawList->AddImage(m_tilemapView.lowerTiles().get(), origin, origin + size);
+        // While editing the upper tiles are under every event, so all of them can be seen. In game preview they're
+        // layered as the game layers them, above events below or the same as characters and below those above them.
+        constexpr int UpperTilesZ = 4;
+        bool upperTilesDrawn = prisonMode();
+        if (upperTilesDrawn) {
+          drawUpperTiles();
         }
 
         for (const auto sortedEvents = prisonMode() ? map()->getSorted() : map()->getRenderSorted(); const auto& event : sortedEvents) {
           if (!event) {
             continue;
+          }
+          if (!upperTilesDrawn && event->renderer()->screenZ() > UpperTilesZ) {
+            drawUpperTiles();
+            upperTilesDrawn = true;
           }
 
           const auto evX = (event->renderer()->x() * tileSize()) * m_mapScale;
@@ -830,7 +820,7 @@ void MapEditor::draw() {
             ImGui::SetScrollY((win->ContentRegionRect.Min.y / 2) + (evY - (win->ContentRegionRect.Max.y / 2)));
             m_hasScrolled = true;
           }
-          const auto min = win->ContentRegionRect.Min + ImVec2{static_cast<float>(evX), static_cast<float>(evY)};
+          const auto min = origin + ImVec2{static_cast<float>(evX), static_cast<float>(evY)};
           const auto max = min + ImVec2{tileSize, tileSize};
           const bool isHovered = event->x() == tileCellX() && event->y() == tileCellY();
           const bool updateOnly =
@@ -841,8 +831,8 @@ void MapEditor::draw() {
           }
         }
 
-        if (!m_prisonMode) {
-          win->DrawList->AddImage(m_tilemapView.upperTiles().get(), win->ContentRegionRect.Min + ImVec2{0, 0}, win->ContentRegionRect.Min + size);
+        if (!upperTilesDrawn) {
+          drawUpperTiles();
         }
 
         if (m_prisonMode) {

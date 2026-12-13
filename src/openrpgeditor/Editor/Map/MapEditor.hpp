@@ -292,4 +292,28 @@ private:
     }
   };
   std::optional<HoverState> m_hover;
+
+  /**
+   * The tiles a tool's preview would draw, shown in place of the map's: the preview painted on a copy of the map's
+   * tiles, which the map's view renders where they differ. The map itself isn't touched.
+   */
+  void updateGhost();
+  void clearGhost();
+  // Whether the map's tiles in or next to what the ghost changed are no longer what it was painted on
+  [[nodiscard]] bool ghostIsStale() const;
+  struct GhostKey {
+    std::vector<TilePainter::Cell> cells;
+    TilePainter::Cell origin;
+    bool regionMode{false};
+    TilePainter::Stamp selection;
+    bool operator==(const GhostKey& other) const {
+      return cells == other.cells && origin == other.origin && regionMode == other.regionMode && selection.width == other.selection.width && selection.height == other.selection.height &&
+             selection.cells == other.selection.cells;
+    }
+  };
+  std::optional<GhostKey> m_ghostKey;
+  std::optional<Map> m_ghostMap;
+  // The map's tiles the ghost was painted on
+  std::vector<std::optional<int>> m_ghostBase;
+  Rect m_ghostArea;
 };

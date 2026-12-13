@@ -31,6 +31,14 @@ public:
   void setTileset(const Tileset* tileset);
   void renderCharacter(EventPriority priority, const RectF& src, const RectF& dst, const Texture& tex);
   void render();
+
+  /**
+   * Tiles to render in place of the map's within @p area, as a drawing tool's preview: tile data the size of the map's,
+   * with the preview drawn in, or nullptr for the map's own. Only rendering uses them, everything else goes by the
+   * map. The area's tiles are marked dirty when it's set and when it's taken away.
+   */
+  void setOverlay(const std::vector<std::optional<int>>* overlay, const Rect& area = {});
+  [[nodiscard]] const std::vector<std::optional<int>>* overlay() const { return m_overlay; }
   // Redraws the whole map at the new size
   void setTileSize(int width, int height) override;
 
@@ -57,6 +65,11 @@ public:
   [[nodiscard]] bool isPassable(const int x, const int y, const int d) const { return checkPassage(x, y, (1 << (d / 2 - 1)) & 0x0f); }
 
 private:
+  const std::vector<std::optional<int>>* m_overlay{nullptr};
+  Rect m_overlayArea;
+  // Whether render() is reading the tiles, which is when the overlay's are read in place of the map's
+  mutable bool m_rendering{false};
+
   struct TileInfo {
     int x;
     int y;

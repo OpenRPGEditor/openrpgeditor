@@ -44,8 +44,8 @@ std::vector<TilePainter::Cell> ShapeMapTool::cells(const MapToolStroke& stroke) 
   return m_shape == Shape::Rectangle ? TilePainter::rectangleCells(startX, startY, x, y) : TilePainter::ellipseCells(startX, startY, x, y);
 }
 
-// Nothing is drawn until the stroke ends, until then it's shown
-void ShapeMapTool::move(MapToolStroke& stroke) { stroke.setPreview(cells(stroke)); }
+// Nothing is drawn until the stroke ends, until then it's shown, lined up as it'll be drawn
+void ShapeMapTool::move(MapToolStroke& stroke) { stroke.setPaintPreview(cells(stroke), std::min(stroke.start().x, stroke.point().x), std::min(stroke.start().y, stroke.point().y)); }
 
 void ShapeMapTool::end(MapToolStroke& stroke) {
   // The pattern lines up from the shape's top-left
@@ -65,7 +65,7 @@ void FloodFillMapTool::begin(MapToolStroke& stroke) {
 
 void FloodFillMapTool::hover(MapToolStroke& stroke) {
   const auto& [x, y, quarterX, quarterY] = stroke.point();
-  stroke.setPreview(TilePainter::floodCells(stroke.map(), x, y, stroke.isRegionMode()));
+  stroke.setPaintPreview(TilePainter::floodCells(stroke.map(), x, y, stroke.isRegionMode()), x, y);
 }
 
 std::string ShadowPenMapTool::name() const { return tr("Shadow Pen"); }

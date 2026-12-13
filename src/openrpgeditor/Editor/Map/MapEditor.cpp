@@ -36,6 +36,7 @@ void MapEditor::setMap(MapInfo* info) {
   finishStroke();
   m_toolPreview.clear();
   m_hover.reset();
+  clearGhost();
   if (m_mapInfo && m_mapInfo->mapLoaded()) {
     m_mapInfo->map()->parallaxNameModified().disconnect<&MapEditor::onParallaxNameModified>(this);
   }
@@ -315,6 +316,70 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
       m_hover = std::move(state);
     }
   }
+  updateGhost();
+}
+
+void MapEditor::clearGhost() {
+  if (m_ghostKey) {
+    m_tilemapView.setOverlay(nullptr);
+  }
+  m_ghostKey.reset();
+}
+
+bool MapEditor::ghostIsStale() const {
+  const Map* current = map();
+  if (!current || !m_ghostMap || current->data().size() != m_ghostBase.size() || current->width() != m_ghostMap->width() || current->height() != m_ghostMap->height()) {
+    return true;
+  }
+  // The area, and the tiles next to it, which autotiles join up with
+  const int width = current->width();
+  const int height = current->height();
+  const int layers = width * height > 0 ? static_cast<int>(m_ghostBase.size()) / (width * height) : 0;
+  const auto& data = current->data();
+  for (int z = 0; z < layers; ++z) {
+    for (int y = std::max(0, m_ghostArea.top() - 1); y <= std::min(height - 1, m_ghostArea.bottom() + 1); ++y) {
+      for (int x = std::max(0, m_ghostArea.left() - 1); x <= std::min(width - 1, m_ghostArea.right() + 1); ++x) {
+        const size_t index = (static_cast<size_t>(z) * height + y) * width + x;
+        if (data[index] != m_ghostBase[index]) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+void MapEditor::updateGhost() {
+  // Only previews that say how they'd be drawn, on the map's tiles
+  if (!map() || m_parent->editMode() != EditMode::Map || !m_toolPreview.paintOrigin || m_toolPreview.cells.empty()) {
+    clearGhost();
+    return;
+  }
+  GhostKey key{m_toolPreview.cells, *m_toolPreview.paintOrigin, m_stroke ? m_stroke->isRegionMode() : m_parent->tilesetPicker().isRegionMode(), m_stroke ? m_stroke->selection() : toolSelection()};
+  if (m_ghostKey && *m_ghostKey == key && !ghostIsStale()) {
+    return;
+  }
+
+  Map& current = *map();
+  if (!m_ghostMap) {
+    m_ghostMap.emplace();
+  }
+  m_ghostMap->setWidth(current.width());
+  m_ghostMap->setHeight(current.height());
+  m_ghostMap->setTilesetId(current.tilesetId());
+  m_ghostMap->setData(current.data());
+  m_ghostBase = current.data();
+
+  // Painted as the tool would, the tiles it changes kept to be rendered from the copy
+  Rect changed;
+  MapToolPreview unused;
+  const MapToolPoint origin{key.origin.x, key.origin.y, key.origin.x * 2, key.origin.y * 2};
+  MapToolStroke ghost(*m_ghostMap, TilePainter(*m_ghostMap, [&changed](const int x, const int y) { changed |= Rect(x, y, 1, 1); }), key.selection, key.regionMode, origin, unused);
+  ghost.paint(key.cells, key.origin.x, key.origin.y);
+
+  m_ghostArea = changed;
+  m_tilemapView.setOverlay(&m_ghostMap->data(), changed);
+  m_ghostKey = std::move(key);
 }
 
 void MapEditor::finishStroke() {
@@ -332,6 +397,7 @@ void MapEditor::finishStroke() {
   m_strokeBefore.reset();
   m_toolPreview.clear();
   m_hover.reset();
+  clearGhost();
 }
 
 void MapEditor::drawToolPreview(ImGuiWindow* win) const {
@@ -340,7 +406,8 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
   }
   const float cell = tileSize() * m_mapScale;
   const ImVec2 origin = win->ContentRegionRect.Min;
-  // Tinted with the theme's accent, and outlined in black and white as the cursor is, so it stands out on any tiles
+  // Outlined in black and white as the cursor is, so it stands out on any tiles, and tinted with the theme's accent
+  // where the tiles it would draw aren't shown
   const ImU32 fill = ImGui::GetColorU32(ImGuiCol_CheckMark, 0.35f);
   const float outer = ImGui::GetScaledValue(3.f);
   const float inner = ImGui::GetScaledValue(1.5f);
@@ -382,7 +449,10 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
       }
     }
   };
-  fillRuns(m_toolPreview.cells, cell);
+  // The tiles that would be drawn are shown in place where there's a ghost; anything else is tinted
+  if (!m_ghostKey) {
+    fillRuns(m_toolPreview.cells, cell);
+  }
   fillRuns(m_toolPreview.quarters, cell / 2.f);
   outline(m_toolPreview.cells, cell, m_cellsOutline);
   outline(m_toolPreview.quarters, cell / 2.f, m_quartersOutline);

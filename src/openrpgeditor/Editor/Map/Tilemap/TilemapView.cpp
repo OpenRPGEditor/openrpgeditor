@@ -64,6 +64,18 @@ void TilemapView::renderCharacter(EventPriority priority, const RectF& src, cons
 }
 constexpr int tableEdgeVirtualId = 10000;
 
+void TilemapView::setOverlay(const std::vector<std::optional<int>>* overlay, const Rect& area) {
+  // What was shown and what will be, rendered again
+  if (m_overlay && m_overlayArea.isValid()) {
+    setDirtyRect(m_overlayArea.x(), m_overlayArea.y(), m_overlayArea.width(), m_overlayArea.height());
+  }
+  m_overlay = overlay;
+  m_overlayArea = overlay ? area : Rect{};
+  if (m_overlay && m_overlayArea.isValid()) {
+    setDirtyRect(m_overlayArea.x(), m_overlayArea.y(), m_overlayArea.width(), m_overlayArea.height());
+  }
+}
+
 void TilemapView::render() {
   if (!m_map || !m_tileset || (m_frameDelay <= 0 && m_dirtyRect.isNull())) {
     return;
@@ -71,6 +83,8 @@ void TilemapView::render() {
 
   m_lowerTileIds.clear();
   m_upperTileIds.clear();
+  // The overlay's tiles, if there's one the size of the map's
+  m_rendering = m_overlay && m_overlay->size() == m_map->data().size();
   for (int y = 0; y < m_map->height(); ++y) {
     for (int x = 0; x < m_map->width(); ++x) {
       if (!isTileDirty(x, y)) {
@@ -79,6 +93,7 @@ void TilemapView::render() {
       paintTiles(0, 0, x, y);
     }
   }
+  m_rendering = false;
 
   if (!m_lowerTileIds.empty()) {
     m_lowerTiles.lock();
@@ -205,7 +220,8 @@ int TilemapView::tileId(const int x, const int y, const int z) const {
     //           ", expectedSize=" + std::to_string(expectedSize));
     return 0;
   }
-  return m_map->data()[(z * m_map->height() + y) * m_map->width() + x].value_or(0);
+  const auto& data = m_rendering && m_overlayArea.contains(x, y) ? *m_overlay : m_map->data();
+  return data[(z * m_map->height() + y) * m_map->width() + x].value_or(0);
 }
 
 std::vector<int> TilemapView::layeredTiles(const int x, const int y) const {

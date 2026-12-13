@@ -33,11 +33,18 @@ void MapToolStroke::erase(const std::vector<TilePainter::Cell>& cells) {
 void MapToolStroke::setPreview(std::vector<TilePainter::Cell> cells) {
   m_preview.cells = std::move(cells);
   m_preview.quarters.clear();
+  m_preview.paintOrigin.reset();
+}
+
+void MapToolStroke::setPaintPreview(std::vector<TilePainter::Cell> cells, const int originX, const int originY) {
+  setPreview(std::move(cells));
+  m_preview.paintOrigin = TilePainter::Cell{originX, originY};
 }
 
 void MapToolStroke::setPreviewQuarters(std::vector<TilePainter::Cell> quarters) {
   m_preview.cells.clear();
   m_preview.quarters = std::move(quarters);
+  m_preview.paintOrigin.reset();
 }
 
 std::vector<TilePainter::Cell> MapToolStroke::selectionCells(const int x, const int y) const {
@@ -49,4 +56,5 @@ std::vector<TilePainter::Cell> MapToolStroke::selectionCells(const int x, const 
 
 std::string IMapTool::undoText(const bool regionMode) const { return regionMode ? tr("Paint Regions") : tr("Paint Tiles"); }
 
-void IMapTool::hover(MapToolStroke& stroke) { stroke.setPreview(stroke.selectionCells(stroke.point().x, stroke.point().y)); }
+// What a click would draw, as the Pencil does
+void IMapTool::hover(MapToolStroke& stroke) { stroke.setPaintPreview(stroke.selectionCells(stroke.point().x, stroke.point().y), stroke.point().x, stroke.point().y); }

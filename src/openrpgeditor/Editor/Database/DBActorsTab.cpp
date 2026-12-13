@@ -42,7 +42,7 @@ void DBActorsTab::draw() {
           m_actors->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_actors_editor_actors_actor_properties") && m_selectedActor) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_actors_editor_actors_actor_properties") && m_selectedActor) {
       if (ImGui::BeginChild("##orpg_actors_actor_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         drawImages();
@@ -56,7 +56,7 @@ void DBActorsTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

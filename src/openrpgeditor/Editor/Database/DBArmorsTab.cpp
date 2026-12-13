@@ -32,7 +32,7 @@ void DBArmorsTab::draw() {
           m_armors->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_armors_editor_armors_armor_properties") && m_selectedArmor) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_armors_editor_armors_armor_properties") && m_selectedArmor) {
       if (ImGui::BeginChild("##orpg_armors_armor_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         DBWidgets::ParameterChangesGroup(*m_selectedArmor);
@@ -45,7 +45,7 @@ void DBArmorsTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

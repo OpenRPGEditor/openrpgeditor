@@ -40,11 +40,17 @@ public:
   [[nodiscard]] virtual int getCount() const { return 0; }
 
   /**
-   * The smallest the tab is laid out at, in pixels at the current scale; the database editor scrolls the tab when its
-   * window is smaller. A size of 0 along either direction is the editor's default, the room the tabs had when its window
+   * The smallest the tab is laid out at, in pixels at the current scale; the database editor scrolls the tab, or its
+   * properties panel, when its window is smaller. A size of 0 along either direction is the editor's default, the room the tabs had when its window
    * couldn't be made smaller than 800 by 720.
    */
   [[nodiscard]] virtual ImVec2 minimumSize() const { return {}; }
+
+  /**
+   * Whether the tab's properties go in a DBWidgets::BeginPropertiesPanel() beside its list, which scrolls on its own
+   * so the list doesn't. Otherwise the editor scrolls the whole tab.
+   */
+  [[nodiscard]] virtual bool hasPropertiesPanel() const { return false; }
 
   /**
    * The database editor's OK or Apply, and its Cancel, for tabs that keep their own edits rather than recording them

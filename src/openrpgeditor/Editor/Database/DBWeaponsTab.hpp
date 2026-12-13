@@ -13,6 +13,7 @@
 class Weapons;
 struct DBWeaponsTab final : IDBCoreEditorTab<DBWeaponsTab> {
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_weapons->weapon(index)->name(); }
 

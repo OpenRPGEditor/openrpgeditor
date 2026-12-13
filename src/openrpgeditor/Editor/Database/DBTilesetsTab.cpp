@@ -43,7 +43,7 @@ void DBTilesetsTab::draw() {
           m_tilesets->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_tilesets_editor_tilesets_tileset_properties", {0, 0}, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse) && m_selectedTileset) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_tilesets_editor_tilesets_tileset_properties") && m_selectedTileset) {
       if (ImGui::BeginChild("##orpg_tilesets_tileset_panel_left", {ImGui::GetContentRegionAvail().x / 4, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         drawImages();
@@ -58,7 +58,7 @@ void DBTilesetsTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

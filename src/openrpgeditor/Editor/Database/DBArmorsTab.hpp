@@ -11,6 +11,7 @@
 
 struct DBArmorsTab final : public IDBCoreEditorTab<DBArmorsTab> {
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_armors->armor(index)->name(); }
   int getCount() const override { return m_armors->count(); }

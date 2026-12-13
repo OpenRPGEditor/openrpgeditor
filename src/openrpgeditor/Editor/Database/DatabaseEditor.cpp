@@ -1,6 +1,7 @@
 #include "Editor/Database/DatabaseEditor.hpp"
-#include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/App/MainWindow.hpp"
+#include "Editor/Database/DBWidgets.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
 
 #include "Editor/App/Managers/SettingsManager.hpp"
 #include "Editor/Database/DBActorsTab.hpp"
@@ -159,23 +160,33 @@ void DatabaseEditor::draw() {
       }
       ImGui::EndChild();
       if (m_currentTab) {
-        // The tab is laid out at its minimum size or larger, in a child that scrolls when the window is smaller than
-        // that. A tab without a minimum of its own gets the room it had when the window couldn't be smaller than 800 by
-        // 720: that size less the window's frame, title, tab list and buttons.
+        // The tab is laid out at its minimum size or larger, scrolling when the window is smaller than that: a record
+        // tab scrolls its properties panel, so its list stays put, and any other tab scrolls as a whole. A tab without a
+        // minimum of its own gets the room it had when the window couldn't be smaller than 800 by 720: that size less
+        // the window's frame, title, tab list and buttons.
         const ImVec2 visible{ImGui::GetContentRegionAvail().x, contentSize.y};
         const ImVec2 fallback = ImGui::GetScaledSize(800, 720) - (ImGui::GetWindowSize() - visible);
         ImVec2 minimum = m_currentTab->minimumSize();
         minimum.x = minimum.x > 0.f ? minimum.x : fallback.x;
         minimum.y = minimum.y > 0.f ? minimum.y : fallback.y;
-        if (ImGui::BeginChild("##orpg_database_editor_tab", {0.f, contentSize.y}, 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar)) {
-          // The contents don't scroll themselves, so the wheel scrolls the tab unless it's over a list that scrolls
-          if (ImGui::BeginChild("##orpg_database_editor_tab_contents", ImMax(ImGui::GetContentRegionAvail(), minimum), 0,
-                                ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        if (m_currentTab->hasPropertiesPanel()) {
+          DBWidgets::TabShortfall = ImMax(minimum - visible, ImVec2{0.f, 0.f});
+          if (ImGui::BeginChild("##orpg_database_editor_tab", {0.f, contentSize.y}, 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
             m_currentTab->draw();
           }
           ImGui::EndChild();
+        } else {
+          DBWidgets::TabShortfall = {0.f, 0.f};
+          if (ImGui::BeginChild("##orpg_database_editor_tab", {0.f, contentSize.y}, 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar)) {
+            // The contents don't scroll themselves, so the wheel scrolls the tab unless it's over a list that scrolls
+            if (ImGui::BeginChild("##orpg_database_editor_tab_contents", ImMax(ImGui::GetContentRegionAvail(), minimum), 0,
+                                  ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+              m_currentTab->draw();
+            }
+            ImGui::EndChild();
+          }
+          ImGui::EndChild();
         }
-        ImGui::EndChild();
       }
       // Finished edits to the record the tab is showing become steps in the database's history
       m_undoTracker.update(m_currentTab ? m_currentTab->undoRecord() : std::nullopt, MainWindow::instance()->databaseUndoStack());

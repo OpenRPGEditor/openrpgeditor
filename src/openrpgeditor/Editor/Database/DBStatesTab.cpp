@@ -30,7 +30,7 @@ void DBStatesTab::draw() {
           m_states->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_states_editor_states_state_properties") && m_selectedState) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_states_editor_states_state_properties") && m_selectedState) {
       if (ImGui::BeginChild("##orpg_states_state_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         drawRemovalConditions();
@@ -44,7 +44,7 @@ void DBStatesTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

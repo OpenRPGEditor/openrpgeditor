@@ -43,7 +43,7 @@ void DBSkillsTab::draw() {
           m_skills->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_skills_editor_skills_skill_properties") && m_selectedSkill) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_skills_editor_skills_skill_properties") && m_selectedSkill) {
       if (ImGui::BeginChild("##orpg_skills_skill_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         DBWidgets::InvocationGroup(*m_selectedSkill, m_animationPicker);
@@ -60,7 +60,7 @@ void DBSkillsTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

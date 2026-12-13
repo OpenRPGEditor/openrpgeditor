@@ -145,7 +145,7 @@ void DBClassesTab::draw() {
           m_classes->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_classes_editor_classes_class_properties") && m_selectedClass) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_classes_editor_classes_class_properties") && m_selectedClass) {
       if (ImGui::BeginChild("##orpg_classes_class_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         drawParameterCurves();
@@ -159,7 +159,7 @@ void DBClassesTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

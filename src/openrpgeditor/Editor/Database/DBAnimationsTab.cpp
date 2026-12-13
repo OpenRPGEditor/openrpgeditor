@@ -72,7 +72,7 @@ void DBAnimationsTab::draw() {
           m_animations->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_animations_editor_animations_animation_properties") && m_selectedAnimation) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_animations_editor_animations_animation_properties") && m_selectedAnimation) {
       updatePlayback();
       drawGeneralSettings();
       // The preview gets what the timings don't need
@@ -80,7 +80,7 @@ void DBAnimationsTab::draw() {
       drawPreview(ImGui::GetContentRegionAvail().y - timingsHeight - ImGui::GetStyle().ItemSpacing.y);
       drawTimings(timingsHeight);
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

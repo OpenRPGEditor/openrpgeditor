@@ -42,7 +42,7 @@ void DBWeaponsTab::draw() {
           m_weapons->resize(maximum);
         });
     ImGui::SameLine();
-    if (ImGui::BeginChild("##orpg_weapons_editor_weapons_weapon_properties") && m_selectedWeapon) {
+    if (DBWidgets::BeginPropertiesPanel("##orpg_weapons_editor_weapons_weapon_properties") && m_selectedWeapon) {
       if (ImGui::BeginChild("##orpg_weapons_weapon_panel_left", {ImGui::GetContentRegionAvail().x / 2, 0.f}, ImGuiChildFlags_ResizeX)) {
         drawGeneralSettings();
         DBWidgets::ParameterChangesGroup(*m_selectedWeapon);
@@ -55,7 +55,7 @@ void DBWeaponsTab::draw() {
       }
       ImGui::EndChild();
     }
-    ImGui::EndChild();
+    DBWidgets::EndPropertiesPanel();
   }
   ImGui::EndChild();
 }

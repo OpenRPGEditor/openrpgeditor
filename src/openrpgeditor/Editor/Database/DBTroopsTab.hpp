@@ -15,6 +15,7 @@
 class Troops;
 struct DBTroopsTab final : IDBCoreEditorTab<DBTroopsTab> {
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_troops->troop(index)->name(); }
   int getCount() const override { return m_troops->count(); }

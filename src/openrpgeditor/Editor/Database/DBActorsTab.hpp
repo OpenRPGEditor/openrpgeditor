@@ -14,6 +14,7 @@
 class DBActorsTab final : public IDBCoreEditorTab<DBActorsTab> {
 public:
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_actors->actor(index)->name(); }
   int getCount() const override { return m_actors->count(); }

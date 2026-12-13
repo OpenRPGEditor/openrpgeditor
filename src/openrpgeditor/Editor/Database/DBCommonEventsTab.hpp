@@ -12,6 +12,7 @@
 class DBCommonEventsTab final : public IDBCoreEditorTab<DBCommonEventsTab> {
 public:
   void draw() override;
+  [[nodiscard]] bool hasPropertiesPanel() const override { return true; }
 
   std::string objectName(const int index) const override { return m_events->event(index)->name(); }
   int getCount() const override { return m_events->count(); }

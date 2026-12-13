@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Database/DBCommonEventsTab.hpp"
 #include "Editor/Database/IDBEditorTab.hpp"
+#include "Editor/Database/WindowColorDialog.hpp"
 #include "Editor/Graphics/GameWindowBackground.hpp"
 #include "Editor/Widgets/ImageButtons.hpp"
 #include "Editor/Widgets/ImagePicker.hpp"
@@ -53,6 +54,7 @@ private:
   CharacterImageButton m_shipImage;
   CharacterImageButton m_airshipImage;
   std::optional<GameWindowBackground> m_gameWindowBackground = GameWindowBackground(192, 192);
+  WindowColorDialog m_windowColorDialog;
   std::optional<ActorPicker> m_actorsPicker;
   std::optional<VariableSwitchPicker> m_skillTypePicker;
   std::optional<ImagePicker> m_titleImagePicker;

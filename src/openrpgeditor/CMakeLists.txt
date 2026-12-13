@@ -127,6 +127,8 @@ add_library(
         Editor/Database/DBStatesTab.hpp
         Editor/Database/DBSystemTab.cpp
         Editor/Database/DBSystemTab.hpp
+        Editor/Database/WindowColorDialog.cpp
+        Editor/Database/WindowColorDialog.hpp
         Editor/Database/DBTemplatesTab.cpp
         Editor/Database/DBTemplatesTab.hpp
         Editor/Database/DBTermsTab.cpp

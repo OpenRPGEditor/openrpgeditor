@@ -331,10 +331,8 @@ void MapEditor::handleDrawing(const ImGuiWindow* win) {
 }
 
 void MapEditor::clearGhost() {
-  if (m_ghostKey) {
-    m_tilemapView.setOverlay(nullptr);
-  }
   m_ghostKey.reset();
+  m_ghostCells.clear();
 }
 
 bool MapEditor::ghostIsStale() const {
@@ -381,16 +379,62 @@ void MapEditor::updateGhost() {
   m_ghostMap->setData(current.data());
   m_ghostBase = current.data();
 
-  // Painted as the tool would, the tiles it changes kept to be rendered from the copy
-  Rect changed;
-  MapToolPreview unused;
-  const MapToolPoint origin{key.origin.x, key.origin.y, key.origin.x * 2, key.origin.y * 2};
-  MapToolStroke ghost(*m_ghostMap, TilePainter(*m_ghostMap, [&changed](const int x, const int y) { changed |= Rect(x, y, 1, 1); }), key.selection, key.regionMode, origin, unused);
-  ghost.paint(key.cells, key.origin.x, key.origin.y);
-
-  m_ghostArea = changed;
-  m_tilemapView.setOverlay(&m_ghostMap->data(), changed);
+  // Painted as the tool would, keeping the cells it changes
+  std::vector<TilePainter::Cell> changed;
+  {
+    MapToolPreview unused;
+    const MapToolPoint origin{key.origin.x, key.origin.y, key.origin.x * 2, key.origin.y * 2};
+    MapToolStroke ghost(*m_ghostMap, TilePainter(*m_ghostMap, [&changed](const int x, const int y) { changed.push_back({x, y}); }), key.selection, key.regionMode, origin, unused);
+    ghost.paint(key.cells, key.origin.x, key.origin.y);
+  }
+  std::ranges::sort(changed, [](const TilePainter::Cell& a, const TilePainter::Cell& b) { return std::tie(a.y, a.x) < std::tie(b.y, b.x); });
+  changed.erase(std::unique(changed.begin(), changed.end()), changed.end());
+  std::erase_if(changed, [&](const TilePainter::Cell& c) { return c.x < 0 || c.y < 0 || c.x >= current.width() || c.y >= current.height(); });
+  m_ghostCells = std::move(changed);
   m_ghostKey = std::move(key);
+  if (m_ghostCells.empty()) {
+    return;
+  }
+
+  // Their area, drawn whole into an image of its own, so nothing from before is left in it
+  Rect area;
+  for (const auto& [x, y] : m_ghostCells) {
+    area |= Rect(x, y, 1, 1);
+  }
+  m_ghostArea = area;
+  const int width = static_cast<int>(area.width() * m_tilemapView.realTileWidth());
+  const int height = static_cast<int>(area.height() * m_tilemapView.realTileHeight());
+  if (!m_ghostImage || m_ghostImage.gpuTexture()->width() != width || m_ghostImage.gpuTexture()->height() != height) {
+    m_ghostImage = RenderImage(width, height, false);
+    m_ghostImage.setFilterMode(RenderImage::FilterMode::Nearest);
+  }
+  m_tilemapView.renderTiles(m_ghostImage, m_ghostMap->data(), area);
+}
+
+void MapEditor::drawGhost(ImGuiWindow* win) const {
+  if (m_ghostCells.empty() || !m_ghostImage || m_parent->editMode() != EditMode::Map) {
+    return;
+  }
+  // Each run of changed cells along a row, from its part of the image
+  const float cell = tileSize() * m_mapScale;
+  const ImVec2 origin = win->ContentRegionRect.Min;
+  const ImVec2 areaSize{static_cast<float>(m_ghostArea.width()), static_cast<float>(m_ghostArea.height())};
+  for (size_t i = 0; i < m_ghostCells.size();) {
+    size_t end = i + 1;
+    while (end < m_ghostCells.size() && m_ghostCells[end].y == m_ghostCells[i].y && m_ghostCells[end].x == m_ghostCells[end - 1].x + 1) {
+      ++end;
+    }
+    const auto& first = m_ghostCells[i];
+    const auto& last = m_ghostCells[end - 1];
+    const ImVec2 min = origin + ImVec2{first.x * cell, first.y * cell};
+    const ImVec2 max = origin + ImVec2{(last.x + 1) * cell, (last.y + 1) * cell};
+    if (max.x >= win->ClipRect.Min.x && min.x <= win->ClipRect.Max.x && max.y >= win->ClipRect.Min.y && min.y <= win->ClipRect.Max.y) {
+      const ImVec2 uv0{(first.x - m_ghostArea.left()) / areaSize.x, (first.y - m_ghostArea.top()) / areaSize.y};
+      const ImVec2 uv1{(last.x + 1 - m_ghostArea.left()) / areaSize.x, (last.y + 1 - m_ghostArea.top()) / areaSize.y};
+      win->DrawList->AddImage(static_cast<ImTextureID>(m_ghostImage), min, max, uv0, uv1);
+    }
+    i = end;
+  }
 }
 
 void MapEditor::cancelStroke() {
@@ -479,7 +523,7 @@ void MapEditor::drawToolPreview(ImGuiWindow* win) const {
     }
   };
   // The tiles that would be drawn are shown in place where there's a ghost; anything else is tinted
-  if (!m_ghostKey) {
+  if (m_ghostCells.empty()) {
     fillRuns(m_toolPreview.cells, cell);
   }
   fillRuns(m_toolPreview.quarters, cell / 2.f);
@@ -804,6 +848,7 @@ void MapEditor::draw() {
         if (m_prisonMode) {
           // drawGrid(win);
         }
+        drawGhost(win);
         drawToolPreview(win);
         if (ImGui::IsWindowHovered() || m_parent->editMode() == EditMode::Event) {
           m_tileCursor.draw(win);

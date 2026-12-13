@@ -299,11 +299,13 @@ private:
   bool m_rightClickCancelled{false};
 
   /**
-   * The tiles a tool's preview would draw, shown in place of the map's: the preview painted on a copy of the map's
-   * tiles, which the map's view renders where they differ. The map itself isn't touched.
+   * The tiles a tool's preview would draw, shown over the map's: the preview painted on a copy of the map's tiles, as
+   * the tool would, its changed cells drawn into an image of their own, redrawn whole when the preview changes. The
+   * map and its images aren't touched.
    */
   void updateGhost();
   void clearGhost();
+  void drawGhost(ImGuiWindow* win) const;
   // Whether the map's tiles in or next to what the ghost changed are no longer what it was painted on
   [[nodiscard]] bool ghostIsStale() const;
   struct GhostKey {
@@ -320,5 +322,8 @@ private:
   std::optional<Map> m_ghostMap;
   // The map's tiles the ghost was painted on
   std::vector<std::optional<int>> m_ghostBase;
+  // The cells it changes, row by row, and the area they're in, which the image has
+  std::vector<TilePainter::Cell> m_ghostCells;
   Rect m_ghostArea;
+  RenderImage m_ghostImage;
 };

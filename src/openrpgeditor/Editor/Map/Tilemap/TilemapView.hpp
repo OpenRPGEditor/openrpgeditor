@@ -33,12 +33,11 @@ public:
   void render();
 
   /**
-   * Tiles to render in place of the map's within @p area, as a drawing tool's preview: tile data the size of the map's,
-   * with the preview drawn in, or nullptr for the map's own. Only rendering uses them, everything else goes by the
-   * map. The area's tiles are marked dirty when it's set and when it's taken away.
+   * Draws @p area's tiles from @p data, tile data the size of the map's, on @p target from its top left, as the map's
+   * own are drawn: for a drawing tool's preview of tiles that aren't the map's yet. The lower and upper layers are drawn
+   * together, and the map's own images aren't touched.
    */
-  void setOverlay(const std::vector<std::optional<int>>* overlay, const Rect& area = {});
-  [[nodiscard]] const std::vector<std::optional<int>>* overlay() const { return m_overlay; }
+  void renderTiles(RenderImage& target, const std::vector<std::optional<int>>& data, const Rect& area);
   // Redraws the whole map at the new size
   void setTileSize(int width, int height) override;
 
@@ -71,6 +70,7 @@ private:
    * has what was there before when it's shown.
    */
   Rect m_carriedDirtyRect;
+  // Tiles read in place of the map's within m_overlayArea while m_rendering, for renderTiles()
   const std::vector<std::optional<int>>* m_overlay{nullptr};
   Rect m_overlayArea;
   // Whether render() is reading the tiles, which is when the overlay's are read in place of the map's

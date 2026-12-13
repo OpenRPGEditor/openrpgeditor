@@ -1,5 +1,7 @@
 ﻿#include "Editor/Map/Tilemap/TileRenderHelper.hpp"
 
+#include <array>
+
 #include "Database/TileHelper.hpp"
 #include "Editor/Graphics/RenderImage.hpp"
 #include "OREMath/Color.hpp"
@@ -151,13 +153,17 @@ void TileRenderHelper::drawAutoTile(RenderImage& painter, const RectF& rect, int
   const auto& table = autoTileTable[shape];
   const int w1 = m_tileWidth / 2;
   const int h1 = m_tileHeight / 2;
+  // An animated tile is read from further along its sheet for the frame it's at, as RPG Maker's tilemap does
+  static constexpr std::array WaterSurfaceIndex{0, 1, 2, 1};
+  const float animationX = animX * WaterSurfaceIndex[m_animationFrame % 4] * m_tileWidth;
+  const float animationY = animY * (m_animationFrame % 3) * m_tileHeight;
 
   for (int i = 0; i < 4; i++) {
     const int qsx = table[i][0];
     const int qsy = table[i][1];
 
-    const float sx1 = (bx * 2 + qsx) * w1;
-    const float sy1 = (by * 2 + qsy) * h1;
+    const float sx1 = (bx * 2 + qsx) * w1 + animationX;
+    const float sy1 = (by * 2 + qsy) * h1 + animationY;
     const float dx1 = dx + (i % 2) * w1;
     float dy1 = dy + static_cast<int>(floor(i / 2)) * h1;
     if (isTable && (qsy == 1 || qsy == 5)) {
@@ -169,8 +175,8 @@ void TileRenderHelper::drawAutoTile(RenderImage& painter, const RectF& rect, int
         qsx2 = fmod(4 - qsx, 4);
       }
 
-      const int sx2 = (bx * 2 + qsx2) * w1;
-      const int sy2 = (by * 2 + qsy2) * h1;
+      const int sx2 = static_cast<int>((bx * 2 + qsx2) * w1 + animationX);
+      const int sy2 = static_cast<int>((by * 2 + qsy2) * h1 + animationY);
       painter.drawImage({dx1, dy1, static_cast<float>(w1), static_cast<float>(h1)}, images[setNumber], {sx2, sy2, w1, h1}); //, tileId, sx2, sy2, dx1, dy1, w1, h1, animX, animY);
       dy1 += h1 / 2;
       painter.drawImage({dx1, dy1 + h1 / 2, static_cast<float>(w1), static_cast<float>(h1 / 2)}, images[setNumber],

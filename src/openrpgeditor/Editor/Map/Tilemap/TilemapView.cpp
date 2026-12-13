@@ -17,6 +17,16 @@ void TilemapView::setMap(const Map* map) {
   m_frameDelay = 2;
 }
 
+void TilemapView::setAnimationFrame(const int frame) {
+  if (frame == m_animationFrame) {
+    return;
+  }
+  m_animationFrame = frame;
+  if (m_map) {
+    setDirtyRect(0, 0, m_map->width(), m_map->height());
+  }
+}
+
 void TilemapView::setTileSize(const int width, const int height) {
   if (width == tileWidth() && height == tileHeight()) {
     return;
@@ -86,6 +96,7 @@ void TilemapView::renderTiles(RenderImage& target, const std::vector<std::option
   if (!target.lock()) {
     return;
   }
+  m_renderHelper.setAnimationFrame(m_animationFrame);
   m_renderHelper.clearRect(target, {0.f, 0.f, area.width() * realTileWidth(), area.height() * realTileHeight()});
   for (const auto& [x, y, id] : m_lowerTileIds) {
     const RectF rect{static_cast<float>(x), static_cast<float>(y), realTileWidth(), realTileHeight()};
@@ -120,6 +131,7 @@ void TilemapView::render() {
     }
   }
 
+  m_renderHelper.setAnimationFrame(m_animationFrame);
   const RectF whole{0.f, 0.f, m_map->width() * realTileWidth(), m_map->height() * realTileHeight()};
   if (m_lowerTiles.lock()) {
     m_renderHelper.clearRect(m_lowerTiles, whole);

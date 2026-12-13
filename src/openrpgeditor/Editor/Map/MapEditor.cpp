@@ -626,6 +626,9 @@ void MapEditor::draw() {
   }
   // MZ projects can change it in System
   m_tilemapView.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
+  // Game preview animates water and waterfalls as the game does: a step every 30 of its frames at 60 a second, so twice
+  // a second. They hold still while the map's being edited.
+  m_tilemapView.setAnimationFrame(m_prisonMode ? 0 : static_cast<int>(ImGui::GetTime() * 2.0));
   if (m_mapInfo != nullptr && m_mapInfo->map() != nullptr && m_tilemapView.map() != m_mapInfo->map()) {
     if (m_mapInfo->id() == Database::instance()->system->startMapId()) {
       const auto& party = Database::instance()->system->partyMembers();

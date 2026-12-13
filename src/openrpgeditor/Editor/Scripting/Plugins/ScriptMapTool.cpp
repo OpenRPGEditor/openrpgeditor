@@ -198,6 +198,11 @@ void setPreview(const CScriptArray* cells, const ScriptMapStroke* self) {
     stroke->setPreview(cellsOf(cells));
   }
 }
+void setPaintPreview(const CScriptArray* cells, const int originX, const int originY, const ScriptMapStroke* self) {
+  if (MapToolStroke* stroke = self->stroke()) {
+    stroke->setPaintPreview(cellsOf(cells), originX, originY);
+  }
+}
 void setPreviewQuarters(const CScriptArray* quarters, const ScriptMapStroke* self) {
   if (MapToolStroke* stroke = self->stroke()) {
     stroke->setPreviewQuarters(cellsOf(quarters));
@@ -264,6 +269,7 @@ bool ScriptMapTool::registerBindings(asIScriptEngine* engine) {
       {"array<MapCell>@ floodCells(int x, int y) const", asFUNCTION(floodCells)},
       {"array<MapCell>@ selectionCells(int x, int y) const", asFUNCTION(selectionCells)},
       {"void setPreview(const array<MapCell>@+ cells)", asFUNCTION(setPreview)},
+      {"void setPaintPreview(const array<MapCell>@+ cells, int originX, int originY)", asFUNCTION(setPaintPreview)},
       {"void setPreviewQuarters(const array<MapCell>@+ quarters)", asFUNCTION(setPreviewQuarters)},
       {"void clearPreview()", asFUNCTION(clearPreview)},
   };
@@ -278,7 +284,7 @@ bool ScriptMapTool::registerBindings(asIScriptEngine* engine) {
     r = engine->RegisterInterface("IScriptableMapTool");
   }
   for (const char* method : {"string name() const", "string description() const", "string icon() const", "string undoText() const", "bool needsSelection() const", "bool usesQuarters() const",
-                             "void begin(MapStroke@ stroke)", "void move(MapStroke@ stroke)", "void end(MapStroke@ stroke)", "void hover(MapStroke@ stroke)"}) {
+                             "void begin(MapStroke@ stroke)", "void move(MapStroke@ stroke)", "void end(MapStroke@ stroke)", "void cancel(MapStroke@ stroke)", "void hover(MapStroke@ stroke)"}) {
     if (r >= 0) {
       r = engine->RegisterInterfaceMethod("IScriptableMapTool", method);
     }

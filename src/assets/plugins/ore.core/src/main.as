@@ -38,9 +38,12 @@ shared abstract class MapTool : IScriptableMapTool {
   void move(MapStroke@ stroke) {}
   // When the mouse comes up; everything the stroke changed is one step in the map's history
   void end(MapStroke@ stroke) {}
-  // Between strokes, each time the cursor moves: what a stroke would draw from here
+  // When the stroke is cancelled, with Escape or a right click, instead of end(): the editor takes back what it drew
+  void cancel(MapStroke@ stroke) {}
+  // Between strokes, each time the cursor moves: what a stroke would draw from here, shown with the tiles it'd get.
+  // setPreview() highlights cells that aren't drawn with the selection, as an eraser's.
   void hover(MapStroke@ stroke) {
-    stroke.setPreview(stroke.selectionCells(stroke.x, stroke.y));
+    stroke.setPaintPreview(stroke.selectionCells(stroke.x, stroke.y), stroke.x, stroke.y);
   }
 }
 

@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include <array>
 #include <memory>
 #include <unordered_set>
 #include <utility>
@@ -32,7 +33,7 @@ public:
 
   [[nodiscard]] bool isValid() const { return m_device != nullptr; }
   [[nodiscard]] SDL_GPUDevice* device() const { return m_device; }
-  [[nodiscard]] SDL_GPUSampler* sampler(GpuTexture::Filter filter) const;
+  [[nodiscard]] SDL_GPUSampler* sampler(GpuTexture::Filter filter, GpuTexture::Wrap wrap = GpuTexture::Wrap::Repeat) const;
 
   void beginTarget(GpuTexture& target);
   void endTarget();
@@ -96,8 +97,8 @@ private:
   std::unique_ptr<Shader> m_vertexShader;
   std::unique_ptr<Shader> m_fragmentShader;
   std::unique_ptr<GpuBuffer> m_vertexBuffer;
-  SDL_GPUSampler* m_nearestSampler{nullptr};
-  SDL_GPUSampler* m_linearSampler{nullptr};
+  // By filter, then wrap
+  std::array<std::array<SDL_GPUSampler*, 2>, 2> m_samplers{};
   std::unique_ptr<GpuTexture> m_whiteTexture;
 
   std::vector<std::pair<SDL_GPUColorTargetBlendState, SDL_GPUGraphicsPipeline*>> m_pipelines;

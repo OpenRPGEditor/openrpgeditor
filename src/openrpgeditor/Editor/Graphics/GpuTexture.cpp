@@ -36,7 +36,7 @@ GpuTexture::GpuTexture(Renderer& renderer, const int width, const int height, co
     APP_ERROR("Failed to create {}x{} texture: {}", width, height, SDL_GetError());
     return;
   }
-  m_binding->sampler = m_renderer->sampler(m_filter);
+  m_binding->sampler = m_renderer->sampler(m_filter, m_wrap);
 
   if (renderTarget) {
     // Start out transparent rather than with whatever was in memory
@@ -63,7 +63,14 @@ void GpuTexture::release() {
 void GpuTexture::setFilter(const Filter filter) {
   m_filter = filter;
   if (m_renderer) {
-    m_binding->sampler = m_renderer->sampler(filter);
+    m_binding->sampler = m_renderer->sampler(m_filter, m_wrap);
+  }
+}
+
+void GpuTexture::setWrap(const Wrap wrap) {
+  m_wrap = wrap;
+  if (m_renderer) {
+    m_binding->sampler = m_renderer->sampler(m_filter, m_wrap);
   }
 }
 

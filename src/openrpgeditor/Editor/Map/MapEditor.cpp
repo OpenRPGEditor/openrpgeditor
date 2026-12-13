@@ -37,9 +37,6 @@ void MapEditor::setMap(MapInfo* info) {
   m_toolPreview.clear();
   m_hover.reset();
   clearGhost();
-  if (m_mapInfo && m_mapInfo->mapLoaded()) {
-    m_mapInfo->map()->parallaxNameModified().disconnect<&MapEditor::onParallaxNameModified>(this);
-  }
   m_tilemapView.setMap(nullptr);
   m_mapInfo = info;
   m_parallaxTexture = ParallaxTexture();
@@ -50,45 +47,23 @@ void MapEditor::setMap(MapInfo* info) {
 
 int MapEditor::tileSize() const { return Database::instance()->system->tileSize(); }
 
-void MapEditor::onParallaxNameModified(Map* info, const std::string& name) { m_parallaxTexture.setTexture(name); }
-
 void MapEditor::drawParallax(ImGuiWindow* win) {
-  if (!map()) {
-    return;
-  }
-
-  if (map()->parallaxShow() && !map()->parallaxName().empty() && !m_parallaxTexture) {
-    m_parallaxTexture = ParallaxTexture(map()->parallaxName(), {map()->width(), map()->height()}, {map()->parallaxSx(), map()->parallaxSy()}, map()->parallaxLoopX(), map()->parallaxLoopY());
-    map()->parallaxNameModified().connect<&MapEditor::onParallaxNameModified>(this);
-    // m_parallaxTexture.enableUpdates();
-  } else if (map() && (!map()->parallaxShow() || map()->parallaxName().empty())) {
+  // "Show in the Editor" is only for editing: the game always shows it, so game preview does too
+  if (!map() || map()->parallaxName().empty() || (m_prisonMode && !map()->parallaxShow())) {
     m_parallaxTexture = ParallaxTexture();
-  }
-
-  if (!m_parallaxTexture) {
     return;
   }
 
-  if (m_prisonMode != !m_parallaxTexture.areUpdatesEnabled()) {
-    m_parallaxTexture.setUpdatesEnabled(!m_prisonMode);
-  }
+  // It follows the map's settings as they're changed, and scrolls in game preview as it would in the game
+  m_parallaxTexture.setName(map()->parallaxName());
+  m_parallaxTexture.setScroll(map()->parallaxSx(), map()->parallaxSy());
+  m_parallaxTexture.setLoop(map()->parallaxLoopX(), map()->parallaxLoopY());
+  m_parallaxTexture.setScrolling(!m_prisonMode);
+  m_parallaxTexture.update(ImGui::GetIO().DeltaTime);
 
-  if (m_parallaxTexture.width() != map()->width() || m_parallaxTexture.height() != map()->height()) {
-    m_parallaxTexture.setSize(map()->width(), map()->height());
-  }
-
-  if (m_parallaxTexture.scroll().x() != map()->parallaxSx() || m_parallaxTexture.scroll().y() != map()->parallaxSy()) {
-    m_parallaxTexture.setScroll(map()->parallaxSx(), map()->parallaxSy());
-  }
-
-  if (m_parallaxTexture.loopX() != map()->parallaxLoopX() || m_parallaxTexture.loopY() != map()->parallaxLoopY()) {
-    m_parallaxTexture.setLoopX(map()->parallaxLoopX());
-    m_parallaxTexture.setLoopY(map()->parallaxLoopY());
-  }
-
-  // TODO: Proper parallax implementation
-  win->DrawList->AddImage(static_cast<ImTextureID>(m_parallaxTexture), win->ContentRegionRect.Min + ImVec2{0.f, 0.f},
-                          win->ContentRegionRect.Min + (ImVec2{static_cast<float>(m_parallaxTexture.pixelWidth()), static_cast<float>(m_parallaxTexture.pixelHeight())} * m_mapScale));
+  const ImVec2 origin = win->ContentRegionRect.Min;
+  const ImVec2 size = ImVec2{static_cast<float>(map()->width() * tileSize()), static_cast<float>(map()->height() * tileSize())} * m_mapScale;
+  m_parallaxTexture.draw(win->DrawList, origin, origin + size, m_mapScale);
 }
 
 void MapEditor::drawGrid(ImGuiWindow* win) {

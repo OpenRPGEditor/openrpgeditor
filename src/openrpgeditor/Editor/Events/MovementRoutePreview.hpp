@@ -150,5 +150,4 @@ private:
   bool m_playing{false};
   GameCharacter m_player;
   MovementRoute m_playRoute;
-  float m_playFrames{0.f};
 };

@@ -595,6 +595,8 @@ add_library(
 
         Editor/App/StopWatch.cpp
         Editor/App/StopWatch.hpp
+        Editor/App/GameClock.cpp
+        Editor/App/GameClock.hpp
         Editor/App/Process.cpp
         Editor/App/Process.hpp
         Editor/Tools/JSONInspector.cpp

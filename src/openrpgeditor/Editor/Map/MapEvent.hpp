@@ -119,7 +119,6 @@ private:
   EventTriggerType m_trigger{EventTriggerType::Action_Button};
   bool m_prisonMode{false};
 
-  float m_lastFrameTime = 0.f;
   void onModified(IModifiable*) { setupPageSettings(); }
 
   bool m_signalConnected{false};

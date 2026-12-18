@@ -7,7 +7,6 @@
 #include "Database/TilePainter.hpp"
 #include "Editor/Events/EventEditor.hpp"
 #include "Editor/Graphics/ParallaxTexture.hpp"
-#include "Editor/Map/MapCursor.hpp"
 #include "Editor/Map/MapProperties.hpp"
 #include "Editor/Map/RegionOutline.hpp"
 #include "Editor/Map/Tilemap/TilemapView.hpp"
@@ -17,14 +16,15 @@
 #include "Editor/Widgets/ObjectPicker.hpp"
 #include "OREMath/Rect.hpp"
 
+#include <optional>
+
 struct MainWindow;
 struct Map;
 struct MapInfo;
 
 struct MapEditor {
   MapEditor(MainWindow* parent)
-  : m_parent(parent)
-  , m_tileCursor(this) {}
+  : m_parent(parent) {}
 
   void draw();
 
@@ -32,22 +32,14 @@ struct MapEditor {
 
   void clearLayers() {}
 
-  void scale(float scale) {
-    m_mapScale += scale;
-    m_scaleChanged = true;
-  }
+  // Zooms in or out by @p scale, around the cursor or the middle of the view
+  void scale(const float scale) { m_requestedScale = m_requestedScale.value_or(m_mapScale) + scale; }
+  void setScale(const float scale) { m_requestedScale = scale; }
 
-  void setScale(float scale) {
-    if (scale != m_mapScale) {
-      m_scaleChanged = true;
-    }
-    m_mapScale = scale;
-  }
-
-  int tileCellX() const { return m_tileCursor.tileX(); }
-  int tileCellY() const { return m_tileCursor.tileY(); }
-  int tileAbsoluteX() const { return m_tileCursor.absoluteX(); }
-  int tileAbsoluteY() const { return m_tileCursor.absoluteY(); }
+  int tileCellX() const { return m_tilemapView.cursorPoint().x(); }
+  int tileCellY() const { return m_tilemapView.cursorPoint().y(); }
+  int tileAbsoluteX() const { return tileCellX() * tileSize(); }
+  int tileAbsoluteY() const { return tileCellY() * tileSize(); }
 
   int tileSize() const;
 
@@ -64,7 +56,7 @@ struct MapEditor {
     }
     m_selectedEvent = event;
     if (m_selectedEvent) {
-      m_tileCursor.setPosition(event->x(), event->y());
+      m_tilemapView.setCursorPoint({event->x(), event->y()});
       m_hasScrolled = false;
     }
   }
@@ -209,6 +201,11 @@ struct MapEditor {
 
 private:
   void drawParallax(ImGuiWindow* win);
+  void drawCursor(ImGuiWindow* win) const;
+  // Zooms to @p scale, keeping what's at @p anchor, in pixels from the map's top left as it's shown, where it is
+  void zoomTo(ImGuiWindow* win, float scale, const ImVec2& anchor);
+  // Scrolls so the keyboard's cursor is a few tiles in from the edge of the view
+  void keepCursorInView(ImGuiWindow* win);
 
   void drawGrid(ImGuiWindow* win);
 
@@ -247,11 +244,11 @@ private:
   MainWindow* m_parent;
   MapInfo* m_mapInfo = nullptr;
   float m_mapScale = 1.f;
-  bool m_scaleChanged = false;
+  // A zoom asked for from outside the map's window, made when it's next drawn
+  std::optional<float> m_requestedScale;
   double m_initialScrollX = 0.0;
   double m_initialScrollY = 0.0;
   bool m_initialScrollSet = false;
-  MapCursor m_tileCursor;
 
   int m_tileId{};
   ParallaxTexture m_parallaxTexture;

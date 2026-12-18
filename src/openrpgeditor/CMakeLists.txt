@@ -424,8 +424,6 @@ add_library(
         Editor/Map/RegionOutline.cpp
         Editor/Map/RegionOutline.hpp
         Editor/Map/MapEditor.hpp
-        Editor/Map/MapCursor.cpp
-        Editor/Map/MapCursor.hpp
         Editor/Map/GameCharacter.cpp
         Editor/Map/GameCharacter.hpp
         Editor/Map/MapEvent.cpp

@@ -1,7 +1,10 @@
 #include "Editor/Map/Tilemap/TilemapView.hpp"
+
 #include "Database/Database.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include <algorithm>
+#include <cmath>
 
 void TilemapView::setMap(const Map* map) {
   if (map == m_map) {
@@ -12,9 +15,69 @@ void TilemapView::setMap(const Map* map) {
     return;
   }
   setTileset(Database::instance()->tilesets->tileset(map->tilesetId()));
+  // The cursor starts over on another map, at a tile that's on it
+  eraseCursor();
+  m_cursorPoint = {std::clamp(m_cursorPoint.x(), 0, std::max(m_map->width() - 1, 0)), std::clamp(m_cursorPoint.y(), 0, std::max(m_map->height() - 1, 0))};
   createRenderImages();
   setDirtyRect(0, 0, m_map->width() + 1, m_map->height() + 1);
   m_frameDelay = 2;
+}
+
+void TilemapView::setDisplayScale(const float scale) {
+  if (scale == m_displayScale) {
+    return;
+  }
+  m_displayScale = scale;
+  updateCursorPixelRect();
+}
+
+Point TilemapView::displayPointToTilePoint(const PointF& point) const {
+  if (displayTileWidth() <= 0.f || displayTileHeight() <= 0.f) {
+    return {};
+  }
+  return {static_cast<int>(std::floor(point.x() / displayTileWidth())), static_cast<int>(std::floor(point.y() / displayTileHeight()))};
+}
+
+void TilemapView::setCursorRect(const Rect& rect) {
+  if (rect == m_cursorRect) {
+    return;
+  }
+  m_cursorRect = rect;
+  if (m_cursorRect.isValid()) {
+    m_cursorPoint = m_cursorRect.topLeft();
+  }
+  updateCursorPixelRect();
+}
+
+void TilemapView::updateCursorPixelRect() {
+  m_cursorPixelRect = m_cursorRect.isValid() ? RectF{m_cursorRect.left() * displayTileWidth(), m_cursorRect.top() * displayTileHeight(), m_cursorRect.width() * displayTileWidth(),
+                                                     m_cursorRect.height() * displayTileHeight()}
+                                             : RectF{};
+}
+
+void TilemapView::setCursorPoint(const Point& point) {
+  if (!m_map || m_map->width() <= 0 || m_map->height() <= 0) {
+    return;
+  }
+  setCursorRect({std::clamp(point.x(), 0, m_map->width() - 1), std::clamp(point.y(), 0, m_map->height() - 1), 1, 1});
+}
+
+void TilemapView::onCursorHovered(const PointF& point) {
+  m_cursorMode = CursorMode::Mouse;
+  if (!m_map) {
+    eraseCursor();
+    return;
+  }
+  if (const Point tile = displayPointToTilePoint(point); tile.x() >= 0 && tile.y() >= 0 && tile.x() < m_map->width() && tile.y() < m_map->height()) {
+    setCursorRect({tile.x(), tile.y(), 1, 1});
+  } else {
+    eraseCursor();
+  }
+}
+
+void TilemapView::onCursorMoved(const int dx, const int dy) {
+  m_cursorMode = CursorMode::Keyboard;
+  setCursorPoint({m_cursorPoint.x() + dx, m_cursorPoint.y() + dy});
 }
 
 void TilemapView::setAnimationFrame(const int frame) {

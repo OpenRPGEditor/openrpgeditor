@@ -46,18 +46,19 @@ protected:
   void save() override;
 
 private:
-  // What undo and redo go back and forth between: the route, with copies of its steps, who it moves, and the steps
-  // that were selected
+  // What undo and redo go back and forth between: the route, with copies of its steps, who it moves, the steps that
+  // were selected, and the tile the preview was set to start from
   struct EditState {
     MovementRoute route;
     int character{-1};
+    std::optional<Point> start;
     int selected{0};
     int selectedEnd{-1};
   };
 
   // Starts editing a copy of @p route, ending in the empty step new steps are added before
   void setRoute(const MovementRoute& route);
-  // Tells the route's states apart: its steps and options, and who it moves
+  // Tells the route's states apart: its steps and options, who it moves, and where the preview starts
   [[nodiscard]] std::string stateKey() const;
   [[nodiscard]] EditState currentState() const;
   void restore(const EditState& state);

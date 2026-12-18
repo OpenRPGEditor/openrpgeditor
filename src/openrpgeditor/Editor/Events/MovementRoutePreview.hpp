@@ -18,6 +18,7 @@
 class Map;
 class MovementRoute;
 struct IEventCommand;
+struct ImGuiWindow;
 
 /**
  * A simplified view of a movement route on its map, for building routes: the map dimmed, with the tiles a character
@@ -50,6 +51,9 @@ public:
 
   void setMap(const Map* map);
   void setCharacter(const Character& character);
+  // The tile set with Set start, which the preview starts from rather than where the character is, if there's one
+  [[nodiscard]] const std::optional<Point>& startOverride() const { return m_startOverride; }
+  void setStartOverride(const std::optional<Point>& start);
 
   // What the preview was asked for by a click
   struct Result {
@@ -141,7 +145,25 @@ private:
   void drawHoveredStep(ImDrawList* drawList, const Step& step);
   void drawCharacter(ImDrawList* drawList, const std::string& characterName, int characterIndex, Direction direction, const ImVec2& center, int pattern, float lift, float alpha);
   void drawPlayback(ImDrawList* drawList);
+  // What a click on the map does
+  enum class Tool {
+    // Selects the step clicked, as clicking it in the list does
+    Select,
+    // Adds the moves that walk to the tile clicked
+    WalkTo,
+    // Starts the preview from the tile clicked
+    SetStart,
+  };
+
   void drawToolbar(const MovementRoute& route);
+  void drawToolButton(const char* label, Tool tool, const char* tooltip);
+  void drawLegend() const;
+  void drawStatus(const MovementRoute& route) const;
+  /**
+   * Zooms the map's view @p view to @p scale, keeping what's at @p anchor, in pixels from the map's top left, where it
+   * is on screen.
+   */
+  void zoomTo(ImGuiWindow* view, float scale, const ImVec2& anchor);
   void startPlayback(const MovementRoute& route);
 
   const Map* m_map{nullptr};
@@ -155,6 +177,11 @@ private:
   ImVec2 m_origin;
   float m_scale{1.f};
   bool m_scrollToStart{true};
+  // Zooms from the toolbar, made when the map's view is next drawn
+  std::optional<float> m_requestedScale;
+  bool m_fitRequested{false};
+  // The tool a click uses, kept between the dialogs it's opened in
+  static inline Tool s_tool{Tool::Select};
 
   World m_world;
   std::vector<uint8_t> m_passage;

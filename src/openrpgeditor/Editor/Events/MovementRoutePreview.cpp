@@ -14,6 +14,8 @@
 #include "Editor/App/GameClock.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 
+#include "IconsFontAwesome6.h"
+
 #include <imgui_internal.h>
 #include "orei18n.hpp"
 
@@ -99,6 +101,14 @@ void MovementRoutePreview::setMap(const Map* map) {
   m_scrollToStart = true;
   m_playing = false;
   refreshBlockingEvents();
+}
+
+void MovementRoutePreview::setStartOverride(const std::optional<Point>& start) {
+  if (m_startOverride == start) {
+    return;
+  }
+  m_startOverride = start;
+  m_scrollToStart = true;
 }
 
 void MovementRoutePreview::setCharacter(const Character& character) {
@@ -618,25 +628,175 @@ void MovementRoutePreview::drawPlayback(ImDrawList* drawList) {
   }
 }
 
+void MovementRoutePreview::drawToolButton(const char* label, const Tool tool, const char* tooltip) {
+  // The tool in use is shown pressed
+  const bool active = s_tool == tool;
+  if (active) {
+    ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+  }
+  if (ImGui::Button(label)) {
+    s_tool = tool;
+  }
+  if (active) {
+    ImGui::PopStyleColor();
+  }
+  ImGui::SetItemTooltip("%s", tooltip);
+}
+
 void MovementRoutePreview::drawToolbar(const MovementRoute& route) {
-  if (ImGui::Button(m_playing ? trNOOP("Stop") : trNOOP("Play"))) {
+  // Puts what's next on the same line, or the next when there isn't room for it
+  const auto next = [](const char* label) {
+    const float width = ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.f;
+    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x < width) {
+      ImGui::NewLine();
+    }
+  };
+  const auto gap = [] {
+    ImGui::SameLine();
+    ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
+  };
+
+  // What a click on the map does
+  drawToolButton(std::format("{} {}", ICON_FA_ARROW_POINTER, trNOOP("Select")).c_str(), Tool::Select,
+                 trNOOP("Click a step on the map to select it in the list.\nShift+click selects from the selected step to it."));
+  const std::string walk = std::format("{} {}", ICON_FA_PERSON_WALKING, trNOOP("Walk to"));
+  next(walk.c_str());
+  drawToolButton(walk.c_str(), Tool::WalkTo, trNOOP("Click a tile to add the moves that walk there,\nbefore the selected step."));
+  const std::string start = std::format("{} {}", ICON_FA_LOCATION_DOT, trNOOP("Set start"));
+  next(start.c_str());
+  drawToolButton(start.c_str(), Tool::SetStart, trNOOP("Click a tile to preview the route from there.\nOnly the preview moves: where the character is doesn't change."));
+
+  // Playback
+  gap();
+  const std::string play = m_playing ? std::format("{} {}", ICON_FA_STOP, trNOOP("Stop")) : std::format("{} {}", ICON_FA_PLAY, trNOOP("Play"));
+  next(play.c_str());
+  if (ImGui::Button(play.c_str())) {
     if (m_playing) {
       m_playing = false;
     } else {
       startPlayback(route);
     }
   }
-  ImGui::SameLine();
+  ImGui::SetItemTooltip("%s", trNOOP("Plays the route back with the character, at the game's speed"));
+
+  // The view
+  gap();
+  next(ICON_FA_MAGNIFYING_GLASS_MINUS);
+  ImGui::BeginDisabled(m_scale <= MinimumScale);
+  if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_MINUS)) {
+    m_requestedScale = m_scale - 0.25f;
+  }
+  ImGui::EndDisabled();
+  ImGui::SetItemTooltip("%s", trNOOP("Zoom out (Ctrl+mouse wheel)"));
+  ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
   ImGui::AlignTextToFramePadding();
-  ImGui::TextUnformatted(trNOOP("Scale:"));
-  ImGui::SameLine();
-  ImGui::SetNextItemWidth(ImGui::GetScaledValue(120));
-  if (float scale = m_scale; ImGui::SliderFloat("##movement_route_preview_scale", &scale, MinimumScale, MaximumScale, "%.02f")) {
-    m_scale = toQuarterStep(scale);
+  ImGui::Text("%d%%", static_cast<int>(std::round(m_scale * 100.f)));
+  ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
+  ImGui::BeginDisabled(m_scale >= MaximumScale);
+  if (ImGui::Button(ICON_FA_MAGNIFYING_GLASS_PLUS)) {
+    m_requestedScale = m_scale + 0.25f;
+  }
+  ImGui::EndDisabled();
+  ImGui::SetItemTooltip("%s", trNOOP("Zoom in (Ctrl+mouse wheel)"));
+  ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
+  if (ImGui::Button(ICON_FA_EXPAND)) {
+    m_fitRequested = true;
+  }
+  ImGui::SetItemTooltip("%s", trNOOP("Zoom to fit the whole map"));
+
+  // Where it starts
+  gap();
+  next(ICON_FA_CROSSHAIRS);
+  if (ImGui::Button(ICON_FA_CROSSHAIRS)) {
     m_scrollToStart = true;
   }
-  ImGui::SameLine();
-  ImGui::AlignTextToFramePadding();
+  ImGui::SetItemTooltip("%s", trNOOP("Go to where the route starts"));
+  ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
+  ImGui::BeginDisabled(!m_startOverride);
+  if (ImGui::Button(ICON_FA_ROTATE_LEFT)) {
+    setStartOverride(std::nullopt);
+  }
+  ImGui::EndDisabled();
+  ImGui::SetItemTooltip("%s", trNOOP("Start from where the character is again, rather than the tile set with Set start"));
+
+  // What the marks mean
+  gap();
+  next(ICON_FA_CIRCLE_INFO);
+  if (ImGui::Button(ICON_FA_CIRCLE_INFO)) {
+    ImGui::OpenPopup("##movement_route_preview_legend");
+  }
+  ImGui::SetItemTooltip("%s", trNOOP("What the marks on the map mean"));
+  if (ImGui::BeginPopup("##movement_route_preview_legend")) {
+    drawLegend();
+    ImGui::EndPopup();
+  }
+}
+
+void MovementRoutePreview::drawLegend() const {
+  // Each mark as the map draws it, small, with what it means
+  const float size = ImGui::GetFrameHeight() * 1.25f;
+  const float width = std::max(2.f, size * 0.08f);
+  const auto item = [&](const char* text, const auto& sample) {
+    const ImVec2 min = ImGui::GetCursorScreenPos();
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    drawList->AddRectFilled(min, min + ImVec2{size, size}, IM_COL32(40, 40, 40, 255), size * 0.1f);
+    sample(drawList, min, min + ImVec2{size * 0.5f, size * 0.5f});
+    ImGui::Dummy({size, size});
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(text);
+  };
+  item(trNOOP("A move, toward the tile it goes to"), [&](ImDrawList* d, const ImVec2& min, const ImVec2& c) {
+    const ImVec2 from{min.x + size * 0.15f, c.y}, to{min.x + size * 0.85f, c.y};
+    d->AddLine(from, to - ImVec2{size * 0.15f, 0.f}, PathColor, width);
+    drawArrowHead(d, to, to - from, size * 0.25f, PathColor);
+  });
+  item(trNOOP("A jump, landing where the dot is"), [&](ImDrawList* d, const ImVec2& min, const ImVec2&) {
+    const ImVec2 from{min.x + size * 0.15f, min.y + size * 0.8f}, to{min.x + size * 0.85f, min.y + size * 0.8f};
+    d->AddBezierQuadratic(from, (from + to) * 0.5f - ImVec2{0.f, size * 0.9f}, to, PathColor, width);
+    d->AddCircleFilled(to, size * 0.1f, PathColor);
+  });
+  item(trNOOP("A turn, the way it then faces"), [&](ImDrawList* d, const ImVec2&, const ImVec2& c) { drawArrowHead(d, c + ImVec2{size * 0.2f, 0.f}, {1.f, 0.f}, size * 0.3f, PathColor); });
+  item(trNOOP("A move that's blocked, where it stops"), [&](ImDrawList* d, const ImVec2&, const ImVec2& c) {
+    const float r = size * 0.2f;
+    d->AddLine(c - ImVec2{r, r}, c + ImVec2{r, r}, BlockedColor, width * 1.4f);
+    d->AddLine(c + ImVec2{-r, r}, c + ImVec2{r, -r}, BlockedColor, width * 1.4f);
+  });
+  item(trNOOP("Decided in the game, such as a random move"), [&](ImDrawList* d, const ImVec2&, const ImVec2& c) {
+    d->AddCircleFilled(c, size * 0.3f, UnknownColor);
+    const ImVec2 textSize = ImGui::CalcTextSize("?");
+    d->AddText(c - textSize * 0.5f, IM_COL32_BLACK, "?");
+  });
+  item(trNOOP("A wait"), [&](ImDrawList* d, const ImVec2&, const ImVec2& c) {
+    const float r = size * 0.25f;
+    d->AddCircle(c, r, PathColor, 0, width * 0.8f);
+    d->AddLine(c, c - ImVec2{0.f, r * 0.7f}, PathColor, width * 0.8f);
+    d->AddLine(c, c + ImVec2{r * 0.5f, 0.f}, PathColor, width * 0.8f);
+  });
+  item(trNOOP("Where the route starts"),
+       [&](ImDrawList* d, const ImVec2& min, const ImVec2&) { d->AddRect(min + ImVec2{size * 0.15f, size * 0.15f}, min + ImVec2{size * 0.85f, size * 0.85f}, StartColor, 0.f, 0, width); });
+  item(trNOOP("The selected steps"), [&](ImDrawList* d, const ImVec2& min, const ImVec2& c) {
+    const ImVec2 from{min.x + size * 0.15f, c.y}, to{min.x + size * 0.85f, c.y};
+    d->AddLine(from, to - ImVec2{size * 0.15f, 0.f}, SelectedColor, width * 1.6f);
+    drawArrowHead(d, to, to - from, size * 0.25f, SelectedColor);
+  });
+  item(trNOOP("A tile that can't be entered"), [&](ImDrawList* d, const ImVec2& min, const ImVec2&) {
+    d->AddRectFilled(min, min + ImVec2{size, size}, IM_COL32(200, 40, 40, 70));
+    const ImVec2 inset{size * 0.3f, size * 0.3f};
+    d->AddLine(min + inset, min + ImVec2{size, size} - inset, IM_COL32(255, 90, 90, 150), width);
+    d->AddLine(ImVec2{min.x + inset.x, min.y + size - inset.y}, ImVec2{min.x + size - inset.x, min.y + inset.y}, IM_COL32(255, 90, 90, 150), width);
+  });
+  item(trNOOP("A side of a tile that can't be crossed"),
+       [&](ImDrawList* d, const ImVec2& min, const ImVec2&) { d->AddRectFilled(min, ImVec2{min.x + size, min.y + width * 1.5f}, IM_COL32(255, 90, 90, 150)); });
+  item(trNOOP("An event in the way"), [&](ImDrawList* d, const ImVec2& min, const ImVec2&) {
+    const ImVec2 inset{size * 0.15f, size * 0.15f};
+    d->AddRectFilled(min + inset, min + ImVec2{size, size} - inset, IM_COL32(200, 40, 40, 90), size * 0.1f);
+    d->AddRect(min + inset, min + ImVec2{size, size} - inset, IM_COL32(255, 90, 90, 150), size * 0.1f, 0, width);
+  });
+}
+
+void MovementRoutePreview::drawStatus(const MovementRoute& route) const {
   const State& end = m_states.back();
   const auto blocked = std::ranges::count_if(m_steps, [](const Step& step) { return step.kind == StepKind::Blocked; });
   const auto unknown = std::ranges::count_if(m_steps, [](const Step& step) { return step.kind == StepKind::Unknown; });
@@ -651,6 +811,18 @@ void MovementRoutePreview::drawToolbar(const MovementRoute& route) {
     status += std::format(", {}", trNOOP("repeats"));
   }
   ImGui::TextUnformatted(status.c_str());
+}
+
+void MovementRoutePreview::zoomTo(ImGuiWindow* view, const float scale, const ImVec2& anchor) {
+  const float before = tileSize();
+  m_scale = toQuarterStep(scale);
+  const float after = tileSize();
+  if (before <= 0.f || after == before) {
+    return;
+  }
+  // The map grows or shrinks from its top left, so what's at the anchor moves by as much further from it as it's now
+  // scaled; scrolling as far keeps it in place, in the frame the zoom's made in
+  ImGui::SetScrollNow(ImMax(view->Scroll + anchor * (after / before - 1.f), ImVec2{0.f, 0.f}));
 }
 
 MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, const MovementRoute& route, const int selectedBegin, const int selectedEnd, const int insertAt) {
@@ -669,35 +841,52 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
 
   drawToolbar(route);
 
-  const ImGuiWindowFlags scrollFlags = ImGui::GetIO().KeyCtrl ? ImGuiWindowFlags_NoScrollWithMouse : ImGuiWindowFlags_None;
-  if (!ImGui::BeginChild("##movement_route_preview_map", {size.x, std::max(size.y - ImGui::GetFrameHeightWithSpacing(), ImGui::GetFrameHeight() * 4)}, ImGuiChildFlags_Borders,
-                         ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav | scrollFlags)) {
+  // The map takes what's left of the height, less two lines under it for what's going on
+  const float below = ImGui::GetTextLineHeightWithSpacing() * 2.f;
+  const float height = std::max(ImGui::GetContentRegionAvail().y - below, ImGui::GetFrameHeight() * 4);
+  if (!ImGui::BeginChild("##movement_route_preview_map", {size.x, height}, ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav)) {
     ImGui::EndChild();
     return result;
   }
 
-  m_origin = ImGui::GetCursorScreenPos();
+  // Zooms and jumps to the start come before the map's drawn, so the frame they're made in is drawn at the new scale and
+  // scroll together
+  ImGuiWindow* view = ImGui::GetCurrentWindow();
+  const ImVec2 viewSize = view->InnerRect.GetSize() - view->WindowPadding * 2.f;
   // Ctrl and the mouse wheel zoom as in the map editor, keeping the point under the mouse where it is
   if (const float wheel = ImGui::GetIO().MouseWheel; wheel != 0.f && ImGui::GetIO().KeyCtrl && ImGui::IsWindowHovered()) {
-    if (const float scale = toQuarterStep(m_scale + (wheel > 0.f ? 0.25f : -0.25f)); scale != m_scale) {
-      const ImVec2 mouse = ImGui::GetMousePos();
-      const ImVec2 inMap = (mouse - m_origin) * (scale / m_scale);
-      const ImVec2 inView = mouse - m_origin - ImVec2{ImGui::GetScrollX(), ImGui::GetScrollY()};
-      m_scale = scale;
-      ImGui::SetScrollX(inMap.x - inView.x);
-      ImGui::SetScrollY(inMap.y - inView.y);
-    }
+    zoomTo(view, m_scale + (wheel > 0.f ? 0.25f : -0.25f), ImGui::GetMousePos() - ImGui::GetCursorScreenPos());
   }
+  // The toolbar's zoom keeps the middle of the view where it is
+  if (m_requestedScale) {
+    zoomTo(view, *m_requestedScale, view->Scroll + viewSize * 0.5f);
+    m_requestedScale.reset();
+  }
+  if (m_fitRequested) {
+    // The largest zoom the whole map fits at, then the start in view
+    const float unit = ImGui::GetScaledValue(gameTileSize());
+    const float fit = std::min(viewSize.x / (unit * static_cast<float>(m_map->width())), viewSize.y / (unit * static_cast<float>(m_map->height())));
+    m_scale = std::clamp(std::floor(fit * 4.f) / 4.f, MinimumScale, MaximumScale);
+    m_scrollToStart = true;
+    m_fitRequested = false;
+  }
+  if (m_scrollToStart) {
+    const float startTile = tileSize();
+    const ImVec2 start = (ImVec2{static_cast<float>(m_states.front().position.x()), static_cast<float>(m_states.front().position.y())} + ImVec2{0.5f, 0.5f}) * startTile;
+    ImGui::SetScrollNow(ImMax(start - viewSize * 0.5f, ImVec2{0.f, 0.f}));
+    m_scrollToStart = false;
+  }
+  m_origin = ImGui::GetCursorScreenPos();
 
   const float tile = tileSize();
   const ImVec2 mapSize{static_cast<float>(m_map->width()) * tile, static_cast<float>(m_map->height()) * tile};
-  ImGui::InvisibleButton("##movement_route_preview_canvas", mapSize, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+  ImGui::InvisibleButton("##movement_route_preview_canvas", mapSize, ImGuiButtonFlags_MouseButtonLeft);
   const bool hovered = ImGui::IsItemHovered();
   ImDrawList* drawList = ImGui::GetWindowDrawList();
 
   drawBackdrop(drawList);
   // A step's mark under the mouse is picked before the tile under it, so steps can be selected from the map
-  const std::optional<int> hoveredStep = hovered ? stepAt(ImGui::GetMousePos()) : std::nullopt;
+  const std::optional<int> hoveredStep = hovered && s_tool == Tool::Select ? stepAt(ImGui::GetMousePos()) : std::nullopt;
   if (hoveredStep) {
     drawHoveredStep(drawList, m_steps[*hoveredStep]);
   }
@@ -707,6 +896,7 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
   }
 
   if (hovered && hoveredStep) {
+    ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     if (ImGui::BeginItemTooltip()) {
       ImGui::Text("%s %d: %s", trNOOP("Step"), *hoveredStep + 1, route.list().at(*hoveredStep)->stringRep(*Database::instance()).c_str());
       ImGui::TextDisabled("%s", trNOOP("Click to select, Shift+click to select up to it"));
@@ -716,7 +906,19 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
       result.selectStep = *hoveredStep;
       result.extendSelection = ImGui::GetIO().KeyShift;
     }
-  } else if (hovered) {
+  } else if (hovered && s_tool == Tool::SetStart) {
+    const Point hoveredTile{static_cast<int>(std::floor((ImGui::GetMousePos().x - m_origin.x) / tile)), static_cast<int>(std::floor((ImGui::GetMousePos().y - m_origin.y) / tile))};
+    if (isValid(hoveredTile)) {
+      // Where the preview would start, as the start is drawn
+      const ImVec2 min = m_origin + ImVec2{static_cast<float>(hoveredTile.x()) * tile, static_cast<float>(hoveredTile.y()) * tile};
+      drawList->AddRect(min, min + ImVec2{tile, tile}, withAlpha(StartColor, 0.8f), 0.f, 0, std::max(2.f, tile * 0.08f));
+      ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+      if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+        // Only the preview starts there; the character's own position is untouched
+        m_startOverride = hoveredTile;
+      }
+    }
+  } else if (hovered && s_tool == Tool::WalkTo) {
     const Point hoveredTile{static_cast<int>(std::floor((ImGui::GetMousePos().x - m_origin.x) / tile)), static_cast<int>(std::floor((ImGui::GetMousePos().y - m_origin.y) / tile))};
     // New moves go where the selected step is, so they start from where the character is before it
     const State& from = m_states[std::clamp(insertAt, 0, static_cast<int>(m_states.size()) - 1)];
@@ -739,15 +941,15 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
       p = next;
     }
 
+    if (!path.empty()) {
+      ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    }
     if (ImGui::BeginItemTooltip()) {
       ImGui::Text("(%d, %d)", hoveredTile.x(), hoveredTile.y());
-      if (hoveredTile == from.position) {
-        ImGui::TextDisabled("%s", trNOOP("Right click to start the preview here"));
-      } else if (path.empty()) {
-        ImGui::TextDisabled("%s", trNOOP("Can't be reached from here"));
+      if (path.empty()) {
+        ImGui::TextDisabled("%s", hoveredTile == from.position ? trNOOP("The character's already here") : trNOOP("Can't be reached from here"));
       } else {
         ImGui::TextDisabled("%s", std::format("{} {}", trNOOP("Click to add moves:"), path.size()).c_str());
-        ImGui::TextDisabled("%s", trNOOP("Right click to start the preview here"));
       }
       ImGui::EndTooltip();
     }
@@ -772,22 +974,25 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
         }
       }
     }
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && isValid(hoveredTile)) {
-      // Only the preview starts there; the character's own position is untouched
-      m_startOverride = hoveredTile;
-    }
-  }
-
-  if (m_scrollToStart) {
-    const ImVec2 center = tileCenter(m_states.front().position) - m_origin;
-    ImGui::SetScrollX(center.x - ImGui::GetWindowWidth() * 0.5f);
-    ImGui::SetScrollY(center.y - ImGui::GetWindowHeight() * 0.5f);
-    m_scrollToStart = false;
   }
   ImGui::EndChild();
 
+  // Where the route goes, and what a click on the map does now
+  drawStatus(route);
   if (!m_character.positionKnown && !m_startOverride) {
-    ImGui::TextDisabled("%s", trNOOP("Where the character starts isn't known here: right click a tile to start from it."));
+    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "%s", trNOOP("Where the character starts isn't known here: use Set start to pick a tile to start from."));
+  } else {
+    switch (s_tool) {
+    case Tool::Select:
+      ImGui::TextDisabled("%s", trNOOP("Select: click a step on the map to select it."));
+      break;
+    case Tool::WalkTo:
+      ImGui::TextDisabled("%s", trNOOP("Walk to: click a tile to add the moves that get there."));
+      break;
+    case Tool::SetStart:
+      ImGui::TextDisabled("%s", trNOOP("Set start: click a tile to preview the route from there."));
+      break;
+    }
   }
   return result;
 }

@@ -35,7 +35,6 @@
 
 #include <algorithm>
 #include <array>
-#include <clip.h>
 #include <fstream>
 #include <mutex>
 #include <string_view>

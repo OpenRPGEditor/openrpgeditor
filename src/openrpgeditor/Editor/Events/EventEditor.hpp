@@ -77,7 +77,6 @@ private:
 
   int m_selectedPage = 0;
   bool m_doSwap{false};
-  bool m_hasFormat{false};
   int m_swapTarget{-1};
   int m_swapDestination{-1};
 };

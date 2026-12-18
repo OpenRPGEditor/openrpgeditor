@@ -6,13 +6,13 @@
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 
 #include "Editor/App/Application.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 
 #include "Editor/Widgets/ImGuiExt/Layouts.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "Utils/Log.hpp"
 
-#include <clip.h>
 #include <list>
 
 #include "Database/CommandParser.hpp"
@@ -35,7 +35,6 @@
 #include <optional>
 #include <vector>
 
-static clip::format RPGMVEventCommandFormat = -1;
 
 void insertValue(std::string& indentPad, const std::string& val, const std::string& delim) {
   auto pos = indentPad.find(delim);
@@ -43,18 +42,6 @@ void insertValue(std::string& indentPad, const std::string& val, const std::stri
     indentPad.replace(pos, 2, val);
   }
 }
-static bool isNestable(const std::shared_ptr<IEventCommand>& selectedCmd) {
-  return selectedCmd->code() == EventCode::Conditional_Branch || selectedCmd->code() == EventCode::Else || selectedCmd->code() == EventCode::Loop || selectedCmd->code() == EventCode::If_Win ||
-         selectedCmd->code() == EventCode::If_Lose || selectedCmd->code() == EventCode::If_Escape || selectedCmd->code() == EventCode::Show_Choices ||
-         selectedCmd->code() == EventCode::When_Selected || selectedCmd->code() == EventCode::When_Cancel;
-}
-
-static bool isNestableEnd(const std::shared_ptr<IEventCommand>& selectedCmd) {
-  return selectedCmd->code() == EventCode::Repeat_Above || selectedCmd->code() == EventCode::End || selectedCmd->code() == EventCode::End_del_Battle_Processing ||
-         selectedCmd->code() == EventCode::End_del_ShowChoices || selectedCmd->code() == EventCode::Else || selectedCmd->code() == EventCode::If_Lose || selectedCmd->code() == EventCode::If_Escape ||
-         selectedCmd->code() == EventCode::When_Selected || selectedCmd->code() == EventCode::When_Cancel;
-}
-
 static bool conditionalBranchHasElse(const TrackedVector<std::shared_ptr<IEventCommand>>& commands, const int branchIndex) {
   const auto& branch = commands.at(branchIndex);
   for (int i = branchIndex + 1; i < commands.size(); ++i) {
@@ -391,67 +378,40 @@ void EventCommandEditor::handleClipboardInteraction() {
     return;
   }
 
-  if (RPGMVEventCommandFormat == -1) {
-    RPGMVEventCommandFormat = clip::register_format("application/ore-EventCommand");
-  }
-  if (ImGui::IsKeyPressed(ImGuiKey_V) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
-    clip::lock l;
-    if (l.is_convertible(RPGMVEventCommandFormat)) {
-      auto len = l.get_data_length(RPGMVEventCommandFormat);
-      std::string cmd;
-      cmd.resize(len);
-      if (l.get_data(RPGMVEventCommandFormat, cmd.data(), len)) {
-        nlohmann::ordered_json cmdJson = nlohmann::ordered_json::parse(cmd);
-        CommandParser parser;
-        auto commands = parser.parse(cmdJson);
-        int curIndent = m_selectedCommand > 0 ? *m_commands->at(m_selectedCommand)->indent() : 0;
-        int nestedCount = 0;
-        if (isNestable(commands[0])) {
-          ++nestedCount;
-        }
-
+  if (ImGui::IsKeyPressed(ImGuiKey_V, false) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
+    // Copied here, in MV or in MZ
+    if (const auto cmdJson = ClipboardManager::instance().get(ClipboardManager::Kind::EventCommand);
+        cmdJson && cmdJson->is_array() && m_selectedCommand >= 0 && m_selectedCommand < static_cast<int>(m_commands->size())) {
+      CommandParser parser;
+      auto commands = parser.parse(*cmdJson);
+      if (!commands.empty() && commands.front()) {
+        // As MV and MZ do, the commands keep their indents relative to the first, which takes the indent where they go
+        const int offset = m_commands->at(m_selectedCommand)->indent().value_or(0) - commands.front()->indent().value_or(0);
         for (auto& command : commands) {
-          if (!command->indent()) {
-            command->setIndent(0);
-          }
-          if (isNestableEnd(command)) {
-            if (nestedCount > 0 && curIndent > 0) {
-              curIndent--;
-            }
-            nestedCount--;
-          }
-          command->setIndent(curIndent);
-          if (isNestable(command)) {
-            curIndent++;
-            nestedCount++;
-          }
+          command->setIndent(std::max(0, command->indent().value_or(0) + offset));
         }
         m_commands->insert(m_commands->begin() + m_selectedCommand, commands.begin(), commands.end());
       }
     }
   }
-  if (m_selectedCommand != -1 && ImGui::IsKeyPressed(ImGuiKey_C) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
-    clip::lock l;
+  if (m_selectedCommand != -1 && ImGui::IsKeyPressed(ImGuiKey_C, false) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
     const int start = m_selectedCommand;
     const int end = m_selectedEnd == -1 ? m_selectedCommand + 1 : m_selectedEnd + 1;
     const auto collected = collectSelection(*m_commands, start, end);
     TrackedVector<std::shared_ptr<IEventCommand>> commands(collected.begin(), collected.end());
     nlohmann::ordered_json cmdJson;
     CommandParser::serialize(cmdJson, commands);
-    auto v = cmdJson.dump();
-    l.set_data(RPGMVEventCommandFormat, v.data(), v.size());
+    ClipboardManager::instance().set(ClipboardManager::Kind::EventCommand, cmdJson);
   }
-  if (m_selectedCommand != -1 && ImGui::IsKeyPressed(ImGuiKey_X) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
+  if (m_selectedCommand != -1 && ImGui::IsKeyPressed(ImGuiKey_X, false) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
     const int cutStart = m_selectedCommand;
     if (m_commands->at(cutStart)->code() != EventCode::Event_Dummy) {
-      clip::lock l;
       const int end = m_selectedEnd == -1 ? cutStart + 1 : m_selectedEnd + 1;
       const auto collected = collectSelection(*m_commands, cutStart, end);
       TrackedVector<std::shared_ptr<IEventCommand>> commands(collected.begin(), collected.end());
       nlohmann::ordered_json cmdJson;
       CommandParser::serialize(cmdJson, commands);
-      auto v = cmdJson.dump();
-      l.set_data(RPGMVEventCommandFormat, v.data(), v.size());
+      ClipboardManager::instance().set(ClipboardManager::Kind::EventCommand, cmdJson);
       if (m_commands->at(cutStart)->isParent() && m_commands->at(cutStart)->code() != EventCode::Label) {
         m_selectedCommand = cutStart;
         blockSelect(m_selectedCommand, true);

@@ -10,20 +10,19 @@
 #include "Database/EventParser.hpp"
 #include "Utils/JavaMath.hpp"
 
+#include "Editor/App/Managers/ClipboardManager.hpp"
+#include "Editor/App/Managers/MapToolsManager.hpp"
+#include "Editor/App/Translator/Translator.hpp"
+#include "Editor/Map/Tilemap/TilemapView.hpp"
+#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
-#include "Editor/App/Managers/MapToolsManager.hpp"
-#include "Editor/Map/Tilemap/TilemapView.hpp"
-#include "Editor/App/Translator/Translator.hpp"
 
 #include "Editor/App/Undo/MapUndoCommands.hpp"
 
-#include <clip.h>
 
 #include <format>
 
-static clip::format OREMapEventFormat = -1;
 
 void MapEditor::refreshTiles() {
   if (map()) {
@@ -565,26 +564,15 @@ void MapEditor::handleKeyboardShortcuts() {
     }
   }
   if (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) {
-    if (ImGui::IsKeyPressed(ImGuiKey_C)) {
-      if (OREMapEventFormat == -1) {
-        OREMapEventFormat = clip::register_format("application/ore-MapEvent");
-      }
+    // Once a press, without the key repeating
+    if (ImGui::IsKeyPressed(ImGuiKey_C, false)) {
       if (ImGui::IsWindowFocused() && selectedEvent()) {
-        clip::lock l;
-        nlohmann::ordered_json pageJson = *m_selectedEvent;
-        auto v = pageJson.dump();
-        l.set_data(OREMapEventFormat, v.data(), v.size());
+        ClipboardManager::instance().set(ClipboardManager::Kind::Event, *m_selectedEvent);
       }
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_X)) {
-      if (OREMapEventFormat == -1) {
-        OREMapEventFormat = clip::register_format("application/ore-MapEvent");
-      }
+    if (ImGui::IsKeyPressed(ImGuiKey_X, false)) {
       if (ImGui::IsWindowFocused() && selectedEvent()) {
-        clip::lock l;
-        nlohmann::ordered_json pageJson = *m_selectedEvent;
-        auto v = pageJson.dump();
-        l.set_data(OREMapEventFormat, v.data(), v.size());
+        ClipboardManager::instance().set(ClipboardManager::Kind::Event, *m_selectedEvent);
 
         m_parent->mapUndoStack(m_mapInfo->id())
             .push(std::make_unique<EventChangeCommand>(trFormat("Cut {}", Database::eventNameAndId(selectedEvent())), m_mapInfo->id(), selectedEvent()->id(), selectedEvent()->clone(), std::nullopt));
@@ -592,28 +580,25 @@ void MapEditor::handleKeyboardShortcuts() {
         setSelectedEvent(nullptr);
       }
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_V)) {
-      if (OREMapEventFormat == -1) {
-        OREMapEventFormat = clip::register_format("application/ore-MapEvent");
-      }
-      if (ImGui::IsWindowFocused() && !selectedEvent() && selectedEvent() == nullptr) {
-        clip::lock l;
-        if (l.is_convertible(OREMapEventFormat)) {
-          auto len = l.get_data_length(OREMapEventFormat);
-          std::string page;
-          page.resize(len);
-          if (l.get_data(OREMapEventFormat, page.data(), len)) {
-            // Parse from clipboard
-            nlohmann::ordered_json pageJson = nlohmann::ordered_json::parse(page);
-            Event pastedEvent = pageJson.get<Event>();
-
-            // Set properties
-            pastedEvent.setId(map()->findOrMakeFreeId());
-            pastedEvent.setX(tileCellX());
-            pastedEvent.setY(tileCellY());
+    if (ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+      // As in MV and MZ, onto a tile with no event
+      if (ImGui::IsWindowFocused() && !selectedEvent() && !map()->eventAt(tileCellX(), tileCellY())) {
+        // An event copied here, in MV or in MZ; MV and MZ also copy where a vehicle or the party starts, as its name, which
+        // isn't an event
+        if (const auto json = ClipboardManager::instance().get(ClipboardManager::Kind::Event); json && json->is_object()) {
+          std::optional<Event> pastedEvent;
+          try {
+            pastedEvent = json->get<Event>();
+          } catch (const nlohmann::json::exception&) {
+            // Something else's JSON under the type; there's no event to paste
+          }
+          if (pastedEvent) {
+            pastedEvent->setId(map()->findOrMakeFreeId());
+            pastedEvent->setX(tileCellX());
+            pastedEvent->setY(tileCellY());
 
             // Pasting goes into a free slot, so it's the one event that changes
-            const Event* pasted = map()->createEventFromTemplate(pastedEvent);
+            const Event* pasted = map()->createEventFromTemplate(*pastedEvent);
             m_parent->mapUndoStack(m_mapInfo->id())
                 .push(std::make_unique<EventChangeCommand>(trFormat("Paste {}", Database::eventNameAndId(pasted)), m_mapInfo->id(), pasted->id(), std::nullopt, pasted->clone()));
           }

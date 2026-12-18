@@ -1,7 +1,8 @@
 #include "Editor/Events/EventEditor.hpp"
-#include "Editor/Widgets/GroupBox.hpp"
 #include "Editor/App/MainWindow.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/Undo/MapUndoCommands.hpp"
+#include "Editor/Widgets/GroupBox.hpp"
 #include <misc/cpp/imgui_stdlib.h>
 
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
@@ -21,9 +22,7 @@
 #include "imgui_internal.h"
 
 #include "Database/EventCommands/ShowChoice.hpp"
-#include <clip.h>
 
-static clip::format OREEventPageFormat = -1;
 
 EventEditor::EventEditor(Event* event)
 : IEventEditor(event)
@@ -127,10 +126,6 @@ void EventEditor::apply() {
 }
 
 std::tuple<bool, bool> EventEditor::draw() {
-  if (OREEventPageFormat == -1) {
-    OREEventPageFormat = clip::register_format("application/ore-EventPage");
-  }
-
   if (!m_event || !m_open) {
     return {!m_open, m_confirmed};
   }
@@ -194,27 +189,19 @@ void EventEditor::drawHeader() {
 
   layout.addWidget();
   if (ImGui::Button(trNOOP("Copy\nEvent Page"))) {
-    clip::lock l;
-    nlohmann::ordered_json pageJson = *working().page(m_selectedPage);
-    auto v = pageJson.dump();
-    l.set_data(OREEventPageFormat, v.data(), v.size());
-    m_hasFormat = true;
+    ClipboardManager::instance().set(ClipboardManager::Kind::EventPage, *working().page(m_selectedPage));
   }
   layout.addWidget();
-  ImGui::BeginDisabled(!m_hasFormat);
+  // A page copied here, in MV or in MZ
+  ImGui::BeginDisabled(!ClipboardManager::instance().has(ClipboardManager::Kind::EventPage));
   if (ImGui::Button(trNOOP("Paste\nEvent Page"))) {
-    clip::lock l;
-    if (l.is_convertible(OREEventPageFormat)) {
-      auto len = l.get_data_length(OREEventPageFormat);
-      std::string page;
-      page.resize(len);
-      if (l.get_data(OREEventPageFormat, page.data(), len)) {
-        nlohmann::ordered_json pageJson = nlohmann::ordered_json::parse(page);
-        EventPage pastedPage = pageJson.get<EventPage>();
-        working().addPage(pastedPage);
+    if (const auto json = ClipboardManager::instance().get(ClipboardManager::Kind::EventPage); json && json->is_object()) {
+      try {
+        working().addPage(json->get<EventPage>());
+      } catch (const nlohmann::json::exception&) {
+        // Something else's JSON under the type; there's no page to paste
       }
     }
-    m_hasFormat = false;
   }
   ImGui::EndDisabled();
   layout.addWidget();

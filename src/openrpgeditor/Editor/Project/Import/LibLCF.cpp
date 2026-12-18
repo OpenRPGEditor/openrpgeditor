@@ -87,7 +87,7 @@
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TintScreen.hpp"
 #include "Database/EventCommands/Wait.hpp"
-#include <clip.h>
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include <imgui.h>
 #include <lcf/reader_util.h>
 #include <SDL3/SDL_dialog.h>
@@ -464,8 +464,7 @@ void LibLCF::draw() {
               ImGui::TextUnformatted(std::format("{} ({})", ToString(m_lcf.database()->switches.at(pair.first - 1).name), pair.first).c_str());
               if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-                  clip::lock l;
-                  l.set_data(clip::text_format(), m_lcf.database()->switches.at(pair.first - 1).name.c_str(), m_lcf.database()->switches.at(pair.first - 1).name.size());
+                  ClipboardManager::instance().setText(std::string_view(m_lcf.database()->switches.at(pair.first - 1).name.c_str(), m_lcf.database()->switches.at(pair.first - 1).name.size()));
                 }
               }
               ImGui::PopID();
@@ -505,8 +504,7 @@ void LibLCF::draw() {
               ImGui::TextUnformatted(std::format("{} ({})", ToString(m_lcf.database()->variables.at(pair.first - 1).name), pair.first).c_str());
               if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-                  clip::lock l;
-                  l.set_data(clip::text_format(), m_lcf.database()->variables.at(pair.first - 1).name.c_str(), m_lcf.database()->variables.at(pair.first - 1).name.size());
+                  ClipboardManager::instance().setText(std::string_view(m_lcf.database()->variables.at(pair.first - 1).name.c_str(), m_lcf.database()->variables.at(pair.first - 1).name.size()));
                 }
               }
               ImGui::PopID();
@@ -546,8 +544,7 @@ void LibLCF::draw() {
               ImGui::TextUnformatted(std::format("{} ({})", ToString(m_lcf.database()->commonevents.at(key - 1).name), key).c_str());
               if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-                  clip::lock l;
-                  l.set_data(clip::text_format(), m_lcf.database()->commonevents.at(key - 1).name.c_str(), m_lcf.database()->commonevents.at(key - 1).name.size());
+                  ClipboardManager::instance().setText(std::string_view(m_lcf.database()->commonevents.at(key - 1).name.c_str(), m_lcf.database()->commonevents.at(key - 1).name.size()));
                 }
               }
               ImGui::PopID();
@@ -652,8 +649,7 @@ void LibLCF::draw() {
               ImGui::TextUnformatted(pair.first.c_str());
               if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-                  clip::lock l;
-                  l.set_data(clip::text_format(), pair.first.c_str(), pair.first.size());
+                  ClipboardManager::instance().setText(std::string_view(pair.first.c_str(), pair.first.size()));
                 }
               }
               ImGui::PopID();
@@ -681,8 +677,7 @@ void LibLCF::draw() {
               ImGui::TextUnformatted(key.c_str());
               if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-                  clip::lock l;
-                  l.set_data(clip::text_format(), key.c_str(), key.size());
+                  ClipboardManager::instance().setText(std::string_view(key.c_str(), key.size()));
                 }
               }
               ImGui::PopID();
@@ -710,8 +705,7 @@ void LibLCF::draw() {
               ImGui::TextUnformatted(key.c_str());
               if (ImGui::IsItemHovered()) {
                 if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-                  clip::lock l;
-                  l.set_data(clip::text_format(), key.c_str(), key.size());
+                  ClipboardManager::instance().setText(std::string_view(key.c_str(), key.size()));
                 }
               }
               ImGui::PopID();

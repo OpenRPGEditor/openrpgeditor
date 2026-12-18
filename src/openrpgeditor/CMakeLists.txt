@@ -567,6 +567,8 @@ add_library(
         Editor/App/Managers/DownloadManager.hpp
         Editor/App/Managers/ApplicationThemeManager.cpp
         Editor/App/Managers/ApplicationThemeManager.hpp
+        Editor/App/Managers/ClipboardManager.cpp
+        Editor/App/Managers/ClipboardManager.hpp
         Editor/App/Managers/MapToolsManager.hpp
         Editor/App/Managers/MapToolsManager.cpp
         Editor/Map/Tools/IMapTool.hpp
@@ -604,7 +606,6 @@ add_library(
 target_include_directories(
         orecore
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-        ${clip_SOURCE_DIR}
         ${athena_SOURCE_DIR}/include
         ${cpuid_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/extern/angelscript/angelscript/include
@@ -628,7 +629,6 @@ target_link_libraries(
         nlohmann_json::nlohmann_json
         librpgm
         freetype
-        clip
         SDL3_mixer::SDL3_mixer
         oremath
         libcurl

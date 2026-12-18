@@ -14,12 +14,6 @@ FetchContent_Declare(
 #)
 
 FetchContent_Declare(
-        clip
-        GIT_REPOSITORY "https://github.com/dacap/clip.git"
-        GIT_TAG main
-)
-
-FetchContent_Declare(
         SDL3
         GIT_REPOSITORY "https://github.com/libsdl-org/SDL.git"
         #GIT_TAG release-3.2.24
@@ -196,7 +190,6 @@ FetchContent_MakeAvailable(
         spdlog
         json
         magic_enum
-        clip
         curl
         liblcf
         cpuid

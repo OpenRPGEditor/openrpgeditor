@@ -51,11 +51,21 @@ public:
   void setMap(const Map* map);
   void setCharacter(const Character& character);
 
+  // What the preview was asked for by a click
+  struct Result {
+    // Moves to add before the step new moves go at, from a click on a tile
+    std::vector<std::shared_ptr<IEventCommand>> added;
+    // A step clicked on the map, to select
+    std::optional<int> selectStep;
+    // Whether the selection's to run from what's selected to that step, rather than being only it, as with Shift
+    bool extendSelection{false};
+  };
+
   /**
-   * Draws the preview at @p size for @p route, with the steps from @p selectedBegin to @p selectedEnd highlighted, and
-   * returns the moves to add before @p insertAt when a tile is clicked.
+   * Draws the preview at @p size for @p route, with the steps from @p selectedBegin to @p selectedEnd highlighted.
+   * Clicking a step selects it, and clicking a tile adds the moves that get there before @p insertAt.
    */
-  std::vector<std::shared_ptr<IEventCommand>> draw(const ImVec2& size, const MovementRoute& route, int selectedBegin, int selectedEnd, int insertAt);
+  Result draw(const ImVec2& size, const MovementRoute& route, int selectedBegin, int selectedEnd, int insertAt);
 
 private:
   // Where the character is and how it moves, as each step leaves it
@@ -122,6 +132,13 @@ private:
 
   void drawBackdrop(ImDrawList* drawList);
   void drawRoute(ImDrawList* drawList, int selectedBegin, int selectedEnd);
+  /**
+   * The step whose mark on the map is nearest @p point, in screen pixels, if one's close enough to be what's pointed at.
+   */
+  [[nodiscard]] std::optional<int> stepAt(const ImVec2& point) const;
+  // Where a step's mark is drawn, for drawing it hovered and finding what's under the mouse
+  [[nodiscard]] float distanceToStep(const Step& step, const ImVec2& point) const;
+  void drawHoveredStep(ImDrawList* drawList, const Step& step);
   void drawCharacter(ImDrawList* drawList, const std::string& characterName, int characterIndex, Direction direction, const ImVec2& center, int pattern, float lift, float alpha);
   void drawPlayback(ImDrawList* drawList);
   void drawToolbar(const MovementRoute& route);

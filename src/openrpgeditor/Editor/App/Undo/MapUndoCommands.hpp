@@ -26,6 +26,11 @@ Map* map(int mapId);
  * selected event is deselected, since it may have been replaced or removed.
  */
 void refresh(int mapId, bool eventsChanged = true);
+/**
+ * Selects the event with @p eventId on the map editor, scrolling to it, when it's showing the map with @p mapId, as an
+ * event undo or redo brings back is the one being worked on.
+ */
+void select(int mapId, int eventId);
 } // namespace MapUndo
 
 /**

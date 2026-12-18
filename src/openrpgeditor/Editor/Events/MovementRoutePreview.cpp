@@ -866,7 +866,8 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
     // The largest zoom the whole map fits at, then the start in view
     const float unit = ImGui::GetScaledValue(gameTileSize());
     const float fit = std::min(viewSize.x / (unit * static_cast<float>(m_map->width())), viewSize.y / (unit * static_cast<float>(m_map->height())));
-    m_scale = std::clamp(std::floor(fit * 4.f) / 4.f, MinimumScale, MaximumScale);
+    // To the 5% below, so the map fills the view rather than the quarter below, which can leave half of it empty
+    m_scale = std::clamp(std::floor(fit * 20.f) / 20.f, MinimumScale, MaximumScale);
     m_scrollToStart = true;
     m_fitRequested = false;
   }
@@ -876,10 +877,13 @@ MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, cons
     ImGui::SetScrollNow(ImMax(start - viewSize * 0.5f, ImVec2{0.f, 0.f}));
     m_scrollToStart = false;
   }
-  m_origin = ImGui::GetCursorScreenPos();
-
   const float tile = tileSize();
   const ImVec2 mapSize{static_cast<float>(m_map->width()) * tile, static_cast<float>(m_map->height()) * tile};
+  // A map smaller than the view sits in its middle, as after zooming to fit it
+  const ImVec2 margin = ImMax((viewSize - mapSize) * 0.5f, ImVec2{0.f, 0.f});
+  ImGui::SetCursorPos(ImGui::GetCursorPos() + ImTrunc(margin));
+  m_origin = ImGui::GetCursorScreenPos();
+
   ImGui::InvisibleButton("##movement_route_preview_canvas", mapSize, ImGuiButtonFlags_MouseButtonLeft);
   const bool hovered = ImGui::IsItemHovered();
   ImDrawList* drawList = ImGui::GetWindowDrawList();

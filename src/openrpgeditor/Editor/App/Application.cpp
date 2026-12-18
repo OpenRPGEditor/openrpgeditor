@@ -61,9 +61,6 @@ Application::Application() {
 #if !defined(WIN32) && !defined(APPLE)
   // We want the compositor to be enabled
   SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
-  /* TODO This needs fixes before we can switch to wayland, for now force x11 */
-  // SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland");
-  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11");
 #endif
 
   const unsigned int init_flags{SDL_INIT_VIDEO | SDL_INIT_GAMEPAD};

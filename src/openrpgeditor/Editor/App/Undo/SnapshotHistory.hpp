@@ -56,6 +56,8 @@ public:
 
   [[nodiscard]] int index() const { return m_index; }
   [[nodiscard]] int count() const { return static_cast<int>(m_snapshots.size()); }
+  // The current snapshot, for keeping what its key leaves out, like a selection, up to date; nullptr if there's none
+  State* current() { return m_snapshots.empty() ? nullptr : &m_snapshots[m_index].state; }
   void setLimit(const int limit) { m_limit = std::max(limit, 1); }
 
 private:

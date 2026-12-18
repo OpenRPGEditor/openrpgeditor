@@ -89,7 +89,16 @@ void Dialog_SetMovementRoute::restore(const EditState& state) {
   m_selectedEnd = state.selectedEnd > m_selected && state.selectedEnd <= last ? state.selectedEnd : -1;
 }
 
-void Dialog_SetMovementRoute::recordHistory() { m_history.record(stateKey(), currentState()); }
+void Dialog_SetMovementRoute::recordHistory() {
+  if (m_history.record(stateKey(), currentState())) {
+    return;
+  }
+  // The selection isn't a change to undo, but undoing one goes back to what was selected just before it
+  if (EditState* state = m_history.current()) {
+    state->selected = m_selected;
+    state->selectedEnd = m_selectedEnd;
+  }
+}
 
 void Dialog_SetMovementRoute::undo() {
   if (const EditState* state = m_history.undo()) {

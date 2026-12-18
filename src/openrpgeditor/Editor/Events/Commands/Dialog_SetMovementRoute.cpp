@@ -36,6 +36,7 @@
 #include "Database/EventCommands/MovementRoute/TurnUp.hpp"
 #include "Database/EventCommands/MovementRoute/WalkingAnimationOFF.hpp"
 #include "Database/EventCommands/MovementRoute/WalkingAnimationON.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeBlendMode.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeFrequency.hpp"
 #include "Editor/Events/Commands/MovementRoute/Dialog_MovementChangeImage.hpp"
@@ -50,13 +51,10 @@
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 #include "imgui.h"
 
-#include <clip.h>
-
 #include <algorithm>
 #include <format>
 #include <tuple>
 
-static clip::format OREMovementCommand = -1;
 void Dialog_SetMovementRoute::setRoute(const MovementRoute& route) {
   m_editRoute = route.clone();
   if (m_editRoute.list().empty() || m_editRoute.list().back()->code() != EventCode::Event_Dummy) {
@@ -548,62 +546,41 @@ void Dialog_SetMovementRoute::drawContents() {
 }
 
 void Dialog_SetMovementRoute::handleClipboardInteraction() {
-  if (!m_hasFocus) {
+  if (!m_hasFocus || m_selected < 0 || m_selected >= static_cast<int>(m_route->list().size())) {
     return;
   }
-  if (OREMovementCommand == -1) {
-    OREMovementCommand = clip::register_format("application/ore-MovementCommand");
-  }
-  if (ImGui::IsKeyPressed(ImGuiKey_V) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
-
-    clip::lock l;
-    if (l.is_convertible(OREMovementCommand)) {
-      auto len = l.get_data_length(OREMovementCommand);
-      std::string cmd;
-      cmd.resize(len);
-      if (l.get_data(OREMovementCommand, cmd.data(), len)) {
-        nlohmann::ordered_json cmdJson = nlohmann::ordered_json::parse(cmd);
-        CommandParser parser;
-        auto commands = parser.parse(cmdJson);
-        int curIndent = m_selected > 0 ? *m_route->list().at(m_selected)->indent() : 0;
-        int nestedCount = 0;
-
-        for (auto& command : commands) {
-          if (!command->indent()) {
-            command->setIndent(0);
-          }
-
-          command->setIndent(curIndent);
-        }
-        m_route->list().insert(m_route->list().begin() + m_selected, commands.begin(), commands.end());
-      }
-    }
-
-  } else if (ImGui::IsKeyPressed(ImGuiKey_C) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
-    clip::lock l;
-    int start = m_selected;
-    int end = m_selectedEnd == -1 ? m_selected + 1 : m_selectedEnd + 1;
-    if (m_route->list().at(end - 1)->code() == EventCode::Event_Dummy) {
-      end -= 1; // We don't want to copy or cut a dummy
-    }
+  const bool ctrl = ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl);
+  // The selected steps, as MV and MZ copy them, without the end of the route
+  const auto selection = [&] {
+    const int end = m_selectedEnd == -1 ? m_selected + 1 : m_selectedEnd + 1;
+    const int last = m_route->list().at(end - 1)->code() == EventCode::Event_Dummy ? end - 1 : end;
+    return std::pair{m_selected, last};
+  };
+  const auto copy = [&](const int start, const int end) {
     TrackedVector<std::shared_ptr<IEventCommand>> commands(m_route->list().begin() + start, m_route->list().begin() + end);
-    nlohmann::ordered_json cmdJson;
-    CommandParser::serialize(cmdJson, commands);
-    auto v = cmdJson.dump();
-    l.set_data(OREMovementCommand, v.data(), v.size());
-  } else if (ImGui::IsKeyPressed(ImGuiKey_X) && (ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl))) {
-    if (m_route->list().at(m_selected)->code() != EventCode::Event_Dummy) {
-      clip::lock l;
-      int start = m_selected;
-      int end = m_selectedEnd == -1 ? m_selected + 1 : m_selectedEnd + 1;
-      if (m_route->list().at(end - 1)->code() == EventCode::Event_Dummy) {
-        end -= 1; // We don't want to copy or cut a dummy
+    nlohmann::ordered_json json;
+    CommandParser::serialize(json, commands, true);
+    ClipboardManager::instance().set(ClipboardManager::Kind::MovementCommand, json);
+  };
+
+  if (ctrl && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+    // Copied here, in MV or in MZ
+    if (const auto json = ClipboardManager::instance().get(ClipboardManager::Kind::MovementCommand); json && json->is_array()) {
+      CommandParser parser;
+      auto commands = parser.parse(*json);
+      const int indent = m_route->list().at(m_selected)->indent().value_or(0);
+      for (auto& command : commands) {
+        command->setIndent(indent);
       }
-      TrackedVector<std::shared_ptr<IEventCommand>> commands(m_route->list().begin() + start, m_route->list().begin() + end);
-      nlohmann::ordered_json cmdJson;
-      CommandParser::serialize(cmdJson, commands);
-      auto v = cmdJson.dump();
-      l.set_data(OREMovementCommand, v.data(), v.size());
+      m_route->list().insert(m_route->list().begin() + m_selected, commands.begin(), commands.end());
+    }
+  } else if (ctrl && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+    if (const auto [start, end] = selection(); end > start) {
+      copy(start, end);
+    }
+  } else if (ctrl && ImGui::IsKeyPressed(ImGuiKey_X, false)) {
+    if (const auto [start, end] = selection(); end > start) {
+      copy(start, end);
       m_route->list().erase(m_route->list().begin() + start, m_route->list().begin() + end);
     }
   }

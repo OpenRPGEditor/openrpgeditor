@@ -60,6 +60,22 @@ constexpr ImU32 BlockedColor = IM_COL32(255, 80, 80, 255);
 constexpr ImU32 UnknownColor = IM_COL32(220, 150, 255, 255);
 constexpr ImU32 StartColor = IM_COL32(90, 220, 120, 255);
 
+// How far along from its tile to the next a move's arrow reaches
+constexpr float MoveArrowReach = 0.82f;
+
+// The control point of a jump's arc, higher the farther it goes
+ImVec2 jumpControl(const ImVec2& from, const ImVec2& to, const float tile) {
+  const float distance = std::sqrt(ImLengthSqr(to - from));
+  return (from + to) * 0.5f - ImVec2{0.f, std::max(tile * 0.8f, distance * 0.5f)};
+}
+
+float distanceToSegment(const ImVec2& point, const ImVec2& a, const ImVec2& b) {
+  const ImVec2 ab = b - a;
+  const float lengthSqr = ImLengthSqr(ab);
+  const float t = lengthSqr > 0.f ? std::clamp(ImDot(point - a, ab) / lengthSqr, 0.f, 1.f) : 0.f;
+  return std::sqrt(ImLengthSqr(point - (a + ab * t)));
+}
+
 void drawArrowHead(ImDrawList* drawList, const ImVec2& tip, const ImVec2& direction, const float size, const ImU32 color) {
   const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y);
   if (length <= 0.f) {
@@ -432,7 +448,7 @@ void MovementRoutePreview::drawRoute(ImDrawList* drawList, const int selectedBeg
     switch (step.kind) {
     case StepKind::Move: {
       // Stops short of the tile's center, so consecutive moves read as separate arrows
-      const ImVec2 tip = from + (to - from) * 0.82f;
+      const ImVec2 tip = from + (to - from) * MoveArrowReach;
       drawList->AddLine(from, tip, OutlineColor, lineWidth + 2.f);
       drawList->AddLine(from, tip, color, lineWidth);
       drawArrowHead(drawList, tip + (to - from) * 0.1f, to - from, tile * 0.22f, color);
@@ -440,8 +456,7 @@ void MovementRoutePreview::drawRoute(ImDrawList* drawList, const int selectedBeg
     }
     case StepKind::Jump: {
       // An arc over whatever's between, higher the farther it goes
-      const float distance = std::sqrt(ImLengthSqr(to - from));
-      const ImVec2 control = (from + to) * 0.5f - ImVec2{0.f, std::max(tile * 0.8f, distance * 0.5f)};
+      const ImVec2 control = jumpControl(from, to, tile);
       drawList->AddBezierQuadratic(from, control, to, OutlineColor, lineWidth + 2.f);
       drawList->AddBezierQuadratic(from, control, to, color, lineWidth);
       drawList->AddCircleFilled(to, tile * 0.12f, color);
@@ -491,6 +506,92 @@ void MovementRoutePreview::drawRoute(ImDrawList* drawList, const int selectedBeg
       drawList->AddRect(min, min + ImVec2{tile, tile}, SelectedColor, 0.f, 0, width);
     }
   }
+}
+
+float MovementRoutePreview::distanceToStep(const Step& step, const ImVec2& point) const {
+  // Where drawRoute() draws each kind of step's mark
+  const float tile = tileSize();
+  const ImVec2 from = tileCenter(step.before.position);
+  const ImVec2 to = tileCenter(step.after.position);
+  switch (step.kind) {
+  case StepKind::Move:
+    return distanceToSegment(point, from, from + (to - from) * (MoveArrowReach + 0.1f));
+  case StepKind::Jump: {
+    // The arc, as a few straight pieces
+    const ImVec2 control = jumpControl(from, to, tile);
+    float nearest = FLT_MAX;
+    ImVec2 last = from;
+    for (int i = 1; i <= 12; ++i) {
+      const float t = static_cast<float>(i) / 12.f;
+      const ImVec2 next = from * ((1.f - t) * (1.f - t)) + control * (2.f * (1.f - t) * t) + to * (t * t);
+      nearest = std::min(nearest, distanceToSegment(point, last, next));
+      last = next;
+    }
+    return nearest;
+  }
+  case StepKind::Blocked:
+    return std::sqrt(ImLengthSqr(point - (from + (tileCenter(step.target) - from) * 0.5f)));
+  case StepKind::Turn: {
+    const Point facing = offset(step.after.direction);
+    return std::sqrt(ImLengthSqr(point - (from + ImVec2{static_cast<float>(facing.x()), static_cast<float>(facing.y())} * tile * 0.45f)));
+  }
+  case StepKind::Unknown:
+    return std::sqrt(ImLengthSqr(point - (from + ImVec2{tile * 0.25f, -tile * 0.25f})));
+  case StepKind::Wait:
+    return std::sqrt(ImLengthSqr(point - (from + ImVec2{-tile * 0.25f, -tile * 0.25f})));
+  case StepKind::None:
+    break;
+  }
+  return FLT_MAX;
+}
+
+std::optional<int> MovementRoutePreview::stepAt(const ImVec2& point) const {
+  // Within about a fifth of a tile of a mark, or a few pixels when the map's zoomed out
+  const float reach = std::max(tileSize() * 0.2f, ImGui::GetScaledValue(5.f));
+  std::optional<int> nearest;
+  float nearestDistance = reach;
+  for (const Step& step : m_steps) {
+    // Later steps are drawn over earlier ones, so a tie goes to the later
+    if (const float distance = distanceToStep(step, point); distance <= nearestDistance) {
+      nearest = step.index;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+void MovementRoutePreview::drawHoveredStep(ImDrawList* drawList, const Step& step) {
+  // A white glow under the step's mark, so what a click would select stands out
+  const float tile = tileSize();
+  const float width = std::max(2.f, tile * 0.08f) * 3.f;
+  const ImU32 glow = IM_COL32(255, 255, 255, 150);
+  const ImVec2 from = tileCenter(step.before.position);
+  const ImVec2 to = tileCenter(step.after.position);
+  switch (step.kind) {
+  case StepKind::Move:
+    drawList->AddLine(from, from + (to - from) * (MoveArrowReach + 0.1f), glow, width);
+    break;
+  case StepKind::Jump:
+    drawList->AddBezierQuadratic(from, jumpControl(from, to, tile), to, glow, width);
+    break;
+  case StepKind::Blocked:
+  case StepKind::Turn:
+  case StepKind::Unknown:
+  case StepKind::Wait: {
+    const Point facing = offset(step.after.direction);
+    const ImVec2 at = step.kind == StepKind::Blocked   ? from + (tileCenter(step.target) - from) * 0.5f
+                      : step.kind == StepKind::Turn    ? from + ImVec2{static_cast<float>(facing.x()), static_cast<float>(facing.y())} * tile * 0.45f
+                      : step.kind == StepKind::Unknown ? from + ImVec2{tile * 0.25f, -tile * 0.25f}
+                                                       : from + ImVec2{-tile * 0.25f, -tile * 0.25f};
+    drawList->AddCircleFilled(at, tile * 0.28f, glow);
+    break;
+  }
+  case StepKind::None:
+    break;
+  }
+  // And the tile it ends on
+  const ImVec2 min = m_origin + ImVec2{static_cast<float>(step.after.position.x()) * tile, static_cast<float>(step.after.position.y()) * tile};
+  drawList->AddRect(min, min + ImVec2{tile, tile}, glow, 0.f, 0, std::max(1.f, width / 3.f));
 }
 
 void MovementRoutePreview::startPlayback(const MovementRoute& route) {
@@ -552,11 +653,12 @@ void MovementRoutePreview::drawToolbar(const MovementRoute& route) {
   ImGui::TextUnformatted(status.c_str());
 }
 
-std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImVec2& size, const MovementRoute& route, const int selectedBegin, const int selectedEnd, const int insertAt) {
-  std::vector<std::shared_ptr<IEventCommand>> added;
+MovementRoutePreview::Result MovementRoutePreview::draw(const ImVec2& size, const MovementRoute& route, const int selectedBegin, const int selectedEnd, const int insertAt) {
+  Result result;
+  auto& added = result.added;
   if (!m_map) {
     ImGui::TextDisabled("%s", trNOOP("The route is previewed on the current map."));
-    return added;
+    return result;
   }
   m_tilemap.setTileSize(ITileView::projectTileSize(), ITileView::projectTileSize());
   m_tilemap.setMap(m_map);
@@ -571,7 +673,7 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
   if (!ImGui::BeginChild("##movement_route_preview_map", {size.x, std::max(size.y - ImGui::GetFrameHeightWithSpacing(), ImGui::GetFrameHeight() * 4)}, ImGuiChildFlags_Borders,
                          ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNav | scrollFlags)) {
     ImGui::EndChild();
-    return added;
+    return result;
   }
 
   m_origin = ImGui::GetCursorScreenPos();
@@ -594,12 +696,27 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
   ImDrawList* drawList = ImGui::GetWindowDrawList();
 
   drawBackdrop(drawList);
+  // A step's mark under the mouse is picked before the tile under it, so steps can be selected from the map
+  const std::optional<int> hoveredStep = hovered ? stepAt(ImGui::GetMousePos()) : std::nullopt;
+  if (hoveredStep) {
+    drawHoveredStep(drawList, m_steps[*hoveredStep]);
+  }
   drawRoute(drawList, selectedBegin, selectedEnd);
   if (m_playing) {
     drawPlayback(drawList);
   }
 
-  if (hovered) {
+  if (hovered && hoveredStep) {
+    if (ImGui::BeginItemTooltip()) {
+      ImGui::Text("%s %d: %s", trNOOP("Step"), *hoveredStep + 1, route.list().at(*hoveredStep)->stringRep(*Database::instance()).c_str());
+      ImGui::TextDisabled("%s", trNOOP("Click to select, Shift+click to select up to it"));
+      ImGui::EndTooltip();
+    }
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+      result.selectStep = *hoveredStep;
+      result.extendSelection = ImGui::GetIO().KeyShift;
+    }
+  } else if (hovered) {
     const Point hoveredTile{static_cast<int>(std::floor((ImGui::GetMousePos().x - m_origin.x) / tile)), static_cast<int>(std::floor((ImGui::GetMousePos().y - m_origin.y) / tile))};
     // New moves go where the selected step is, so they start from where the character is before it
     const State& from = m_states[std::clamp(insertAt, 0, static_cast<int>(m_states.size()) - 1)];
@@ -672,5 +789,5 @@ std::vector<std::shared_ptr<IEventCommand>> MovementRoutePreview::draw(const ImV
   if (!m_character.positionKnown && !m_startOverride) {
     ImGui::TextDisabled("%s", trNOOP("Where the character starts isn't known here: right click a tile to start from it."));
   }
-  return added;
+  return result;
 }

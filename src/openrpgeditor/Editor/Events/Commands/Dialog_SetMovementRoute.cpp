@@ -210,6 +210,10 @@ void Dialog_SetMovementRoute::drawContents() {
         for (int n = 0; n < m_route->list().size(); n++) {
           ImGui::TableNextColumn();
           const bool isSelected = m_selected == n || (m_selectedEnd != -1 && n > m_selected && n <= m_selectedEnd);
+          if (m_scrollToSelected && n == m_selected) {
+            ImGui::SetScrollHereY();
+            m_scrollToSelected = false;
+          }
           char text[4096];
           sprintf(text, "%s##cmd%i", m_route->list().at(n)->stringRep(*Database::instance()).c_str(), n);
           if (ImGui::SelectableWithBorder(text, isSelected, ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
@@ -516,9 +520,14 @@ void Dialog_SetMovementRoute::drawContents() {
       if (map) {
         m_preview.setCharacter(previewCharacter(*map));
       }
-      // Clicking a tile adds the moves there where the selected step is, as the command buttons do
-      for (const auto& command : m_preview.draw(ImGui::GetContentRegionAvail(), *m_route, m_selected, m_selectedEnd, m_selected)) {
+      // Clicking a tile adds the moves there where the selected step is, as the command buttons do, and clicking a step
+      // selects it as clicking it in the list does
+      const auto preview = m_preview.draw(ImGui::GetContentRegionAvail(), *m_route, m_selected, m_selectedEnd, m_selected);
+      for (const auto& command : preview.added) {
         m_selected = m_route->addCommand(command, m_selected);
+      }
+      if (preview.selectStep) {
+        selectStep(*preview.selectStep, preview.extendSelection);
       }
     }
     ImGui::EndChild();
@@ -587,6 +596,22 @@ void Dialog_SetMovementRoute::handleClipboardInteraction() {
     }
   }
 }
+void Dialog_SetMovementRoute::selectStep(const int step, const bool extend) {
+  // As clicking it in the list does: on its own, or with Shift from what's selected to it
+  if (!extend || m_selected < 0) {
+    m_selected = step;
+    m_selectedEnd = -1;
+  } else if (step < m_selected) {
+    if (m_selectedEnd == -1) {
+      m_selectedEnd = m_selected;
+    }
+    m_selected = step;
+  } else {
+    m_selectedEnd = step > m_selected ? step : -1;
+  }
+  m_scrollToSelected = true;
+}
+
 MovementRoutePreview::Character Dialog_SetMovementRoute::previewCharacter(const Map& map) const {
   MovementRoutePreview::Character character;
   character.position = {map.width() / 2, map.height() / 2};

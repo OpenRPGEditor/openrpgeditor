@@ -68,12 +68,16 @@ private:
   void handleClipboardInteraction();
   // Who the route moves on the current map, as the preview shows them
   [[nodiscard]] MovementRoutePreview::Character previewCharacter(const Map& map) const;
+  // Selects @p step as clicking it in the list does, or from what's selected to it when @p extend is set
+  void selectStep(int step, bool extend);
 
   const Event* m_event = nullptr;
   MovementRoutePreview m_preview;
   int m_character{-1};
   int m_selected{0};
   int m_selectedEnd{0};
+  // The list scrolls to the selected step at its next draw, after it's picked on the map
+  bool m_scrollToSelected{false};
 
   EventPage* m_page = nullptr; // For event routes only
   MovementRoute m_editRoute;

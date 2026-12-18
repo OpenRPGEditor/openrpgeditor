@@ -1065,8 +1065,9 @@ void MainWindow::handleKeyboardShortcuts() {
     handleOpenFile();
   }
 
-  if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && ImGui::IsKeyPressed(ImGuiKey_S)) {
-    // TODO: implement saving
+  // As File > Save Project does, which a modal dialog keeps out of reach, as its changes aren't in the project yet
+  if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal) && !ImGui::GetTopMostPopupModal()) {
+    save();
   }
 
   if ((ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl)) && ImGui::IsKeyPressed(ImGuiKey_Q)) {

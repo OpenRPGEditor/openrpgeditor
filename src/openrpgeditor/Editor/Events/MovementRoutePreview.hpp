@@ -51,6 +51,9 @@ public:
 
   void setMap(const Map* map);
   void setCharacter(const Character& character);
+  // The tile set with Set start, which the preview starts from rather than where the character is, if there's one
+  [[nodiscard]] const std::optional<Point>& startOverride() const { return m_startOverride; }
+  void setStartOverride(const std::optional<Point>& start);
 
   // What the preview was asked for by a click
   struct Result {

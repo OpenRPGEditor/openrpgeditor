@@ -103,6 +103,14 @@ void MovementRoutePreview::setMap(const Map* map) {
   refreshBlockingEvents();
 }
 
+void MovementRoutePreview::setStartOverride(const std::optional<Point>& start) {
+  if (m_startOverride == start) {
+    return;
+  }
+  m_startOverride = start;
+  m_scrollToStart = true;
+}
+
 void MovementRoutePreview::setCharacter(const Character& character) {
   if (m_character.position != character.position || m_character.positionKnown != character.positionKnown) {
     m_scrollToStart = true;
@@ -707,8 +715,7 @@ void MovementRoutePreview::drawToolbar(const MovementRoute& route) {
   ImGui::SameLine(0.f, ImGui::GetStyle().ItemInnerSpacing.x);
   ImGui::BeginDisabled(!m_startOverride);
   if (ImGui::Button(ICON_FA_ROTATE_LEFT)) {
-    m_startOverride.reset();
-    m_scrollToStart = true;
+    setStartOverride(std::nullopt);
   }
   ImGui::EndDisabled();
   ImGui::SetItemTooltip("%s", trNOOP("Start from where the character is again, rather than the tile set with Set start"));

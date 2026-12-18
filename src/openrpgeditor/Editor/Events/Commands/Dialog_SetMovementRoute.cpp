@@ -70,17 +70,20 @@ void Dialog_SetMovementRoute::setRoute(const MovementRoute& route) {
 std::string Dialog_SetMovementRoute::stateKey() const {
   nlohmann::ordered_json steps;
   CommandParser::serialize(steps, m_editRoute.list(), true);
-  return std::format("{}|{}|{}|{}|{}", steps.dump(), m_editRoute.repeat(), m_editRoute.skippable(), m_editRoute.wait(), m_character);
+  const auto& start = m_preview.startOverride();
+  return std::format("{}|{}|{}|{}|{}|{}", steps.dump(), m_editRoute.repeat(), m_editRoute.skippable(), m_editRoute.wait(), m_character,
+                     start ? std::format("{},{}", start->x(), start->y()) : std::string{"-"});
 }
 
 Dialog_SetMovementRoute::EditState Dialog_SetMovementRoute::currentState() const {
   // Copies of the steps, as they're edited in place
-  return {m_editRoute.clone(), m_character, m_selected, m_selectedEnd};
+  return {m_editRoute.clone(), m_character, m_preview.startOverride(), m_selected, m_selectedEnd};
 }
 
 void Dialog_SetMovementRoute::restore(const EditState& state) {
   m_editRoute = state.route.clone();
   m_character = state.character;
+  m_preview.setStartOverride(state.start);
   const int last = static_cast<int>(m_editRoute.list().size()) - 1;
   m_selected = std::clamp(state.selected, 0, std::max(last, 0));
   m_selectedEnd = state.selectedEnd > m_selected && state.selectedEnd <= last ? state.selectedEnd : -1;

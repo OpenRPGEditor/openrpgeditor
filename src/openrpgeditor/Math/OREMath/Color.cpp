@@ -486,6 +486,7 @@ Color Color::convertTo(const Spec spec) const {
   case Spec::Cmyk:
     return toCmyk();
   default:
+    break;
   }
 
   return Color();

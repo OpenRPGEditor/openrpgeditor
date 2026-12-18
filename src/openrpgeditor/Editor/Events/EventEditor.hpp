@@ -3,9 +3,10 @@
 #include "Database/Event.hpp"
 #include "Database/IEventEditor.hpp"
 #include "Database/Template.hpp"
+#include "Editor/App/Undo/SnapshotHistory.hpp"
 #include "Editor/Dialogs/IDialogController.hpp"
-#include "Editor/Widgets/ObjectPicker.hpp"
 #include "Editor/Events/EVPage.hpp"
+#include "Editor/Widgets/ObjectPicker.hpp"
 
 #include <optional>
 #include <vector>
@@ -43,6 +44,17 @@ private:
   void drawTemplatePicker();
   // Writes the copy being edited back to the event
   void apply();
+  // The undo history of the copy being edited: a snapshot after each change, keyed by the event serialized
+  struct EditState {
+    Event event;
+    int selectedPage{0};
+  };
+  [[nodiscard]] std::string stateKey();
+  void recordHistory();
+  void undo();
+  void redo();
+  void restore(const EditState& state);
+  void drawUndoButtons();
   Event& working() { return *m_working; }
 
 protected:
@@ -54,6 +66,7 @@ protected:
 
 private:
   std::optional<Event> m_working;
+  SnapshotHistory<EditState> m_history;
   std::optional<TemplatePicker> m_templatePicker;
 
   std::string m_localizationInput;

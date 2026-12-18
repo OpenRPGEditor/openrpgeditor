@@ -733,6 +733,14 @@ void MapEditor::draw() {
         }
         m_requestedScale.reset();
       }
+      // An event picked from outside the map, as from the event list, is brought to the middle of the view
+      if (m_selectedEvent && !m_hasScrolled && map()) {
+        const ImVec2 view = contentWindow->InnerRect.GetSize() - contentWindow->WindowPadding * 2.f;
+        const ImVec2 tile{m_tilemapView.displayTileWidth(), m_tilemapView.displayTileHeight()};
+        const ImVec2 center = ImVec2{static_cast<float>(m_selectedEvent->x()), static_cast<float>(m_selectedEvent->y())} * tile + tile * 0.5f;
+        ImGui::SetScrollNow(ImMax(center - view * 0.5f, ImVec2{0.f, 0.f}));
+        m_hasScrolled = true;
+      }
 
       // We don't want to align the scroll position while the cursor is in keyboard mode otherwise the view won't track the tile cursor
       if (map()) {
@@ -868,11 +876,6 @@ void MapEditor::draw() {
           const auto evX = (event->renderer()->x() * tileSize()) * m_mapScale;
           const auto evY = (event->renderer()->y() * tileSize()) * m_mapScale;
           const auto tileSize = this->tileSize() * m_mapScale;
-          if (m_selectedEvent == event && !m_hasScrolled) {
-            ImGui::SetScrollX((win->ContentRegionRect.Min.x / 2) + (evX - (win->ContentRegionRect.Max.x / 2)));
-            ImGui::SetScrollY((win->ContentRegionRect.Min.y / 2) + (evY - (win->ContentRegionRect.Max.y / 2)));
-            m_hasScrolled = true;
-          }
           const auto min = origin + ImVec2{static_cast<float>(evX), static_cast<float>(evY)};
           const auto max = min + ImVec2{tileSize, tileSize};
           const bool isHovered = event->x() == tileCellX() && event->y() == tileCellY();

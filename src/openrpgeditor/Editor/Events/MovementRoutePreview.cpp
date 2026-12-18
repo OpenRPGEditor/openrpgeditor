@@ -11,6 +11,7 @@
 #include "Database/EventCommands/MovementRoute/Wait.hpp"
 #include "Database/Map.hpp"
 #include "Database/MovementRoute.hpp"
+#include "Editor/App/GameClock.hpp"
 #include "Editor/Widgets/ImGuiExt/ImGuiUtils.hpp"
 
 #include <imgui_internal.h>
@@ -499,14 +500,12 @@ void MovementRoutePreview::startPlayback(const MovementRoute& route) {
   setUp(m_player);
   m_player.setWalkAnime(true);
   m_player.forceMoveRoute(&m_playRoute);
-  m_playFrames = 0.f;
   m_playing = true;
 }
 
 void MovementRoutePreview::drawPlayback(ImDrawList* drawList) {
-  // The character runs the route frame by frame at the game's 60 frames a second, as it does on the map editor
-  m_playFrames += ImGui::GetIO().DeltaTime * 60.f;
-  for (; m_playFrames >= 1.f; m_playFrames -= 1.f) {
+  // The character runs the route a game frame at a time, on the clock events in game preview run on
+  for (int frame = 0; frame < GameClock::frames(); ++frame) {
     m_player.update();
   }
   const ImVec2 center = tileCenter(m_player.realX(), m_player.realY());

@@ -1,4 +1,6 @@
 #include "Editor/Map/MapEvent.hpp"
+
+#include "Editor/App/GameClock.hpp"
 #include "Editor/Map/Tilemap/ITileView.hpp"
 
 #include "Editor/App/MainWindow.hpp"
@@ -52,11 +54,9 @@ void MapEvent::draw(const float mapScale, const bool isHovered, const bool selec
   }
 
   if (!m_mapEditor->prisonMode() && m_event->id() != 0) {
-    m_lastFrameTime += 1.f * ImGui::GetIO().DeltaTime;
-    /* Only process event logic once every frame at 60FPS */
-    if (m_lastFrameTime >= (1.f / 60.f)) {
+    // Once for each of the game's frames, at its fixed 60 a second, whatever the editor's frame rate
+    for (int frame = 0; frame < GameClock::frames(); ++frame) {
       update();
-      m_lastFrameTime = 0.f;
     }
   }
 

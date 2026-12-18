@@ -32,6 +32,16 @@ void refresh(const int mapId, const bool eventsChanged) {
   }
   window->mapEditor()->refreshTiles();
 }
+
+void select(const int mapId, const int eventId) {
+  MainWindow* window = MainWindow::instance();
+  if (!window || !window->currentMapInfo() || window->currentMapInfo()->id() != mapId) {
+    return;
+  }
+  if (Map* shown = map(mapId)) {
+    window->mapEditor()->setSelectedEvent(shown->event(eventId));
+  }
+}
 } // namespace MapUndo
 
 EventChangeCommand::EventChangeCommand(std::string text, const int mapId, const int eventId, std::optional<Event> before, std::optional<Event> after)
@@ -45,6 +55,10 @@ void EventChangeCommand::apply(const std::optional<Event>& event) const {
   if (Map* map = MapUndo::map(m_mapId)) {
     map->restoreEvent(m_eventId, event);
     MapUndo::refresh(m_mapId);
+    // A deleted event brought back, or a new one made again, is selected, as it was when it was deleted or made
+    if (event) {
+      MapUndo::select(m_mapId, m_eventId);
+    }
   }
 }
 

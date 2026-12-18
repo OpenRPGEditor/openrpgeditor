@@ -36,8 +36,59 @@ void EventEditor::open() {
     m_working.emplace(m_event->clone());
     m_selectedPage = std::clamp(m_selectedPage, 0, std::max(0, m_working->pageCount() - 1));
     m_confirmed = false;
+    m_history.reset(stateKey(), {m_working->clone(), m_selectedPage});
   }
   m_open = true;
+}
+
+std::string EventEditor::stateKey() {
+  // The event as it would be saved: which page is selected isn't an edit
+  nlohmann::ordered_json json;
+  EventParser::serialize(json, *m_working);
+  return json.dump();
+}
+
+void EventEditor::recordHistory() {
+  // Not while something's being dragged or typed in, so a drag or a word typed is one step
+  if (!m_working || ImGui::IsAnyItemActive()) {
+    return;
+  }
+  if (std::string key = stateKey(); m_history.differs(key)) {
+    m_history.record(std::move(key), {m_working->clone(), m_selectedPage});
+  }
+}
+
+void EventEditor::restore(const EditState& state) {
+  // The pages are new, and their editors with them
+  m_working.emplace(state.event.clone());
+  m_selectedPage = std::clamp(state.selectedPage, 0, std::max(0, m_working->pageCount() - 1));
+}
+
+void EventEditor::undo() {
+  if (const EditState* state = m_history.undo()) {
+    restore(*state);
+  }
+}
+
+void EventEditor::redo() {
+  if (const EditState* state = m_history.redo()) {
+    restore(*state);
+  }
+}
+
+void EventEditor::drawUndoButtons() {
+  ImGui::BeginDisabled(!m_history.canUndo());
+  if (ImGui::Button(trNOOP("Undo"))) {
+    undo();
+  }
+  ImGui::SetItemTooltip("%s", trNOOP("Ctrl+Z"));
+  ImGui::EndDisabled();
+  ImGui::BeginDisabled(!m_history.canRedo());
+  if (ImGui::Button(trNOOP("Redo"))) {
+    redo();
+  }
+  ImGui::SetItemTooltip("%s", trNOOP("Ctrl+Shift+Z or Ctrl+Y"));
+  ImGui::EndDisabled();
 }
 
 void EventEditor::apply() {
@@ -89,6 +140,18 @@ std::tuple<bool, bool> EventEditor::draw() {
 
   const std::string title = trFormat("Event {} - ID {}", working().name(), working().id());
   if (beginDialog(title)) {
+    // What changed last frame is a step to undo
+    recordHistory();
+    // While the editor has focus these are its own, rather than the map's; a text field being typed in keeps its own
+    if (!ImGui::GetIO().WantTextInput) {
+      if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteFocused | ImGuiInputFlags_Repeat)) {
+        undo();
+      }
+      if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, ImGuiInputFlags_RouteFocused | ImGuiInputFlags_Repeat) ||
+          ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteFocused | ImGuiInputFlags_Repeat)) {
+        redo();
+      }
+    }
     drawTemplatePicker();
     drawHeader();
     drawPages();
@@ -137,7 +200,6 @@ void EventEditor::drawHeader() {
     l.set_data(OREEventPageFormat, v.data(), v.size());
     m_hasFormat = true;
   }
-  /* TODO: Undo/Clipboard stack */
   layout.addWidget();
   ImGui::BeginDisabled(!m_hasFormat);
   if (ImGui::Button(trNOOP("Paste\nEvent Page"))) {
@@ -155,6 +217,10 @@ void EventEditor::drawHeader() {
     m_hasFormat = false;
   }
   ImGui::EndDisabled();
+  layout.addWidget();
+  ImGui::BeginGroup();
+  drawUndoButtons();
+  ImGui::EndGroup();
   layout.addWidget();
   if (ImGui::Button(trNOOP("Save as\nTemplate"))) {
     m_templatePicker = TemplatePicker(Database::instance()->templates->templateList(Template::TemplateType::Event), 0);

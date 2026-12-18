@@ -37,6 +37,8 @@ public:
     return true;
   }
 
+  // Whether @p key differs from the current snapshot's, so a state that's costly to copy needn't be until it's kept
+  [[nodiscard]] bool differs(const std::string& key) const { return m_snapshots.empty() || m_snapshots[m_index].key != key; }
   [[nodiscard]] bool canUndo() const { return m_index > 0; }
   [[nodiscard]] bool canRedo() const { return m_index + 1 < static_cast<int>(m_snapshots.size()); }
 

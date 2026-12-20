@@ -22,16 +22,19 @@ endif()
 check_animation(1 2 5) # Hit Physical, sprites
 check_animation(3 2 4) # Hit Fire, ring
 check_animation(6 2 4) # Slash Physical, tracks
+check_animation(42 8 24) # Heal One 2, textured sphere
+check_animation(53 8 24) # Powerup 3, shield
+check_animation(55 8 24) # Powerdown 2, untextured models with subtractive particles
 check_animation(60 8 16) # Blind, subtractive particles
 check_animation(15 6 8) # Pierce Thunder, mixed geometry crossing the camera
 
 if(SPRITES)
-    # Heal One 2 includes models. Reject the complete effect before drawing.
-    set(image "${CMAKE_CURRENT_BINARY_DIR}/unsupported-model.ppm")
+    # Cure One 1 uses a non-default material. Reject the complete effect.
+    set(image "${CMAKE_CURRENT_BINARY_DIR}/unsupported-material.ppm")
     file(REMOVE "${image}")
-    execute_process(COMMAND "${EDITOR}" --animation=42 --effect-sprites --snapshot "${image}" "${PROJECT}"
+    execute_process(COMMAND "${EDITOR}" --animation=45 --effect-sprites --snapshot "${image}" "${PROJECT}"
         RESULT_VARIABLE result TIMEOUT 30)
     if(NOT result MATCHES "^[1-9][0-9]*$" OR EXISTS "${image}")
-        message(FATAL_ERROR "Portable renderer accepted or partially drew a model effect")
+        message(FATAL_ERROR "Portable renderer accepted or partially drew an unsupported material")
     endif()
 endif()

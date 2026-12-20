@@ -26,6 +26,8 @@
     "icons/editor/events.svg",
     "icons/editor/layers.svg",
     "icons/editor/map.svg",
+    "icons/editor/map-sheet.svg",
+    "icons/editor/package.svg",
     "icons/commands/1-step-backward.svg",
     "icons/commands/1-step-forward.svg",
     "icons/commands/abort-battle.svg",

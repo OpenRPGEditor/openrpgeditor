@@ -58,7 +58,14 @@ callback. Call `setEditing(true)` to open the embedded designer. Passing
 
 Open a plugin with `--plugin path/to/main.as` or pass `--layout form.json`
 for a standalone form. Combine them to give a script a separate layout.
-Use `--design` to start in the designer. The Plugins menu switches between
-editing and preview, and saves edits to the provided layout file.
+Choose **Tools → Layout Designer** to build a dialog in its own window.
+Use `--layout-designer` to start with a blank form or add `--layout form.json`
+to edit an existing file. The designer follows the editor's scale and theme.
+In developer builds, **Tools → Edit Running Form** starts from a live form.
+Changes appear in the running editor. Save explicitly to write a file.
+
+With `--plugin`, add `--design` to start in the embedded plugin designer.
+The Plugins menu switches between editing and preview, and saves edits to
+the provided layout file.
 Scripts can query `editor::mapName()`, `editor::width()` and `editor::height()`.
 The Debug menu opens tile data and plugin diagnostics in separate windows.

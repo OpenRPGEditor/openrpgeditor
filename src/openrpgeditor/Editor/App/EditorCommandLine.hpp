@@ -28,7 +28,8 @@ struct EditorCommandLine {
     args.add({"--project-fonts", "Use the current project’s fonts for missing characters"});
     args.add({"--plugin", "Run an editor plugin", "FILE"});
     args.add({"--layout", "Load a UI layout", "FILE"});
-    args.add({"--design", "Open the layout designer"});
+    args.add({"--design", "Design a form or edit the supplied plugin layout"});
+    args.add({"--layout-designer", "Open a separate designer window, optionally with --layout FILE"});
     args.add({"--plugin-editor", "Open the plugin editor"});
     args.add({"--game-debug", "Open the game debugger"});
     args.add({"--debug-windows", "Open the debug tools"});

@@ -215,7 +215,7 @@ MoveRouteDialog::MoveRouteDialog()
   m_insert = emplaceChild<PushButton>();
   m_insert->clicked.connect([this] {
     const int code = m_choices->currentRow() + 1;
-    insertSteps(Json::array({{{"code", code}, {"parameters", defaults(code)}}}));
+    insertCommand(code, firstStep(), {});
   });
   m_parameters = emplaceChild<ScriptEditor>();
   m_parameters->textChanged.connect([this](std::string_view text) {
@@ -276,6 +276,21 @@ MoveRouteDialog::MoveRouteDialog()
         m_route[keys[i]] = checked;
     });
   }
+  m_placement = emplaceChild<ListWidget>();
+  m_placement->setObjectName("placeMovement");
+  m_placement->setVisible(false);
+  m_preview->placementRequested.connect([this](int before, std::vector<int> path, Vec2 point) {
+    m_before = before;
+    m_approach = std::move(path);
+    const auto area = contentsRect();
+    const float width = util::min(268.f, area.width);
+    const float height = util::min(12 * m_placement->rowHeight() + 2, area.height);
+    m_placement->setGeometry({util::clamp(point.x, area.x, area.right() - width), util::clamp(point.y, area.y, area.bottom() - height), width, height});
+    m_placement->setVisible(true);
+    m_placement->setCurrentRow(m_choices->currentRow());
+    m_placement->scrollToRow(m_placement->currentRow());
+    m_placement->clearHover();
+  });
   m_buttons[0] = emplaceChild<PushButton>();
   m_buttons[1] = emplaceChild<PushButton>();
   m_buttons[0]->clicked.connect([this] { accept(); });
@@ -304,9 +319,11 @@ void MoveRouteDialog::translate() {
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
   const int choice = m_choices->currentRow();
-  m_choices->clear();
-  for (size_t i = 1; i < names.size(); ++i)
-    m_choices->addItem(tr(names[i]), ResourceManager::instance()->loadEditorTexture(commandIconPath(int(i))));
+  for (auto* list : {m_choices, m_placement}) {
+    list->clear();
+    for (size_t i = 1; i < names.size(); ++i)
+      list->addItem(tr(names[i]), ResourceManager::instance()->loadEditorTexture(commandIconPath(int(i))));
+  }
   m_choices->setCurrentRow(util::max(0, choice));
   if (isOpen()) {
     for (int i = 0; i < m_commands->count(); ++i)
@@ -380,6 +397,7 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
   m_togglePreview->setChecked(false);
   populateTargets();
   previewTarget();
+  m_placement->setVisible(false);
   m_route = route;
   auto& list = m_route["list"];
   if (list.empty() || codeOf(list.back()) != 0)
@@ -581,7 +599,46 @@ void MoveRouteDialog::restore(bool redo) {
   m_redo->setEnabled(m_revision + 1 < m_history.size());
 }
 
-void MoveRouteDialog::insertSteps(const Json& steps) {
+void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>& path) {
+  if (code < 1 || code >= int(names.size()) || before < 0 || before >= m_commands->count())
+    return;
+  auto steps = Json::array();
+  for (int move : path)
+    steps.push_back({{"code", move}, {"parameters", Json::array()}});
+  steps.push_back({{"code", code}, {"parameters", defaults(code)}});
+  insertSteps(steps, before);
+}
+
+bool MoveRouteDialog::handlePlacement(const render::InputEvent& event) {
+  if (!m_placement->isVisible())
+    return false;
+  using enum render::InputEventType;
+  const Vec2 point{event.x, event.y};
+  if (event.type == FocusLost || event.type == KeyEscape || (event.type == MouseDown && (!m_placement->geometry().contains(point) || event.button != 1))) {
+    m_placement->setVisible(false);
+    return true;
+  }
+  if (m_placement->handleScrollBarEvent(event))
+    return true;
+  if (event.type == MouseMove)
+    m_placement->handleMouseMove(point);
+  if (event.type == MouseWheel)
+    m_placement->handleWheel(event.y, m_pointer);
+  const int last = m_placement->count() - 1;
+  if (event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd) {
+    const int row = event.type == KeyHome ? 0 : event.type == KeyEnd ? last : m_placement->currentRow() + (event.type == KeyUp ? -1 : 1);
+    m_placement->setCurrentRow(util::clamp(row, 0, last));
+  }
+  if (event.type == KeyEnter || (event.type == MouseDown && event.button == 1 && m_placement->handleClick(point))) {
+    m_placement->setVisible(false);
+    const int row = m_placement->currentRow();
+    m_choices->setCurrentRow(row);
+    insertCommand(row + 1, m_before, m_approach);
+  }
+  return true;
+}
+
+void MoveRouteDialog::insertSteps(const Json& steps, int before) {
   if (!steps.is_array() || steps.empty())
     return;
   for (const auto& step : steps) {
@@ -590,11 +647,11 @@ void MoveRouteDialog::insertSteps(const Json& steps) {
       return;
   }
   record();
-  const int row = firstStep();
+  const int row = before < 0 ? firstStep() : before;
   auto& list = m_route["list"];
   list.insert(list.begin() + row, steps.begin(), steps.end());
   refresh(row);
-  selectStep(row + int(steps.size()) - 1, true);
+  selectStep(row + int(steps.size()) - 1, before < 0);
   record();
 }
 
@@ -639,6 +696,8 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
     return;
   if (event.type == MouseMove)
     m_pointer = {event.x, event.y};
+  if (handlePlacement(event))
+    return;
   if (m_preview->isVisible()) {
     if (event.type == MouseDown)
       syncPreview();

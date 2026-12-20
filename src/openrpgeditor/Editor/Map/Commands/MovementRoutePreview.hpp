@@ -58,6 +58,7 @@ public:
   }
   glacier::Signal<int, bool> stepSelected;
   glacier::Signal<std::vector<int>> movesRequested;
+  glacier::Signal<int, std::vector<int>, Vec> placementRequested;
 
   bool handle(const glacier::render::InputEvent& e) {
     using enum glacier::render::InputEventType;
@@ -104,9 +105,12 @@ public:
       return true;
     }
     if (e.type == MouseUp && e.button == m_down && m_down) {
+      const bool place = m_down == 3 && !m_drag && inside;
       const bool choose = m_down == 1 && !m_drag && inside;
       m_down = 0;
-      if (choose)
+      if (place)
+        requestPlacement();
+      else if (choose)
         click(e.shift);
       return true;
     }
@@ -151,7 +155,7 @@ public:
                          : m_setting                  ? tr("Click the starting tile.")
                          : m_playing                  ? trFormat("Step {} of {}", m_frameIndex + 1, m_path.steps.size())
                          : !m_path.known && !m_origin ? tr("Choose a start or click to add moves.")
-                                                      : tr("Click to add moves. Drag to pan.");
+                                                      : tr("Click to move. Right-click to insert. Drag to pan.");
     renderer.drawText({g.x + 7, g.bottom() - 22}, message, m_unreachable ? palette.warning : palette.textSecondary);
     renderer.popClipRect();
   }
@@ -260,6 +264,31 @@ private:
       t *= .45f / std::max(1.f, std::hypot(b.x - a.x, b.y - a.y) / m_tile);
     return {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t) - lift};
   }
+  void requestPlacement() {
+    const auto point = tileAt(m_pointer);
+    if (!m_path.inside(point))
+      return;
+    m_unreachable = false;
+    m_setting = false;
+    m_playing = false;
+    // Prefer the selected visit when a route crosses the same tile repeatedly.
+    int nearest = -1;
+    for (int i = 0; i <= int(m_path.steps.size()); ++i) {
+      if (m_path.stateAt(i).at == point && (nearest < 0 || std::abs(i - m_insert) < std::abs(nearest - m_insert)))
+        nearest = i;
+    }
+    if (nearest >= 0) {
+      placementRequested.emit(nearest, {}, m_pointer);
+      return;
+    }
+    auto moves = m_path.pathTo(m_insert, point);
+    if (moves.empty()) {
+      m_unreachable = true;
+      return;
+    }
+    placementRequested.emit(m_insert, std::move(moves), m_pointer);
+  }
+
   void click(bool shift) {
     const auto point = tileAt(m_pointer);
     if (!m_path.inside(point))

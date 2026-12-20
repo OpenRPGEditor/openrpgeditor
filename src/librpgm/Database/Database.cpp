@@ -1,6 +1,9 @@
 #include "Database/Database.hpp"
 #include "Database/EditStamp.hpp"
+#include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
+#include <algorithm>
+#include <limits>
 
 #include "Database/Serializable/FileQueue.hpp"
 
@@ -89,9 +92,67 @@ Database::~Database() {
   IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
 }
 
+namespace {
+using ExtensionJson = nlohmann::ordered_json;
+bool integer(const ExtensionJson& value) { return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
+bool validConstants(const ExtensionJson& object) {
+  const ExtensionJson known = GameConstants{};
+  for (const auto& [key, value] : object.items()) {
+    if (!known.contains(key))
+      continue;
+    if (key == "generateJS") {
+      if (!value.is_boolean())
+        return false;
+    } else {
+      if (!value.is_array())
+        return false;
+      for (const auto& pair : value)
+        if (!pair.is_array() || pair.size() != 2 || !integer(pair[0]) || !pair[1].is_string())
+          return false;
+    }
+  }
+  return true;
+}
+bool validTopic(const ExtensionJson& topic) {
+  for (auto key : {"names", "texts"}) {
+    if (!topic.contains(key) || !topic[key].is_array() || !std::ranges::all_of(topic[key], [](const ExtensionJson& text) { return text.is_string(); }))
+      return false;
+  }
+  return topic["names"].size() == topic["texts"].size();
+}
+bool validTemplate(const ExtensionJson& entry) {
+  for (auto key : {"name", "note", "commands"})
+    if (entry.contains(key) && !entry[key].is_string())
+      return false;
+  if (entry.contains("id") && !integer(entry["id"]))
+    return false;
+  if (entry.contains("type") && (!integer(entry["type"]) || entry["type"] < 0 || entry["type"] > 3))
+    return false;
+  return !entry.contains("parameters") || (entry["parameters"].is_array() && std::ranges::all_of(entry["parameters"], integer));
+}
+
+template <class T>
+std::optional<T> readExtension(const std::filesystem::path& path, const char* key, bool (*valid)(const ExtensionJson&)) {
+  rpgm::SettingsFile file;
+  ExtensionJson object;
+  if (!file.read(path, object))
+    return std::nullopt;
+  if (!file.existed())
+    return T{};
+  const auto it = object.find(key);
+  if (it == object.end() || !it->is_array() || !std::ranges::all_of(*it, [valid](const auto& item) { return item.is_object() && valid(item); }))
+    return std::nullopt;
+  return object.get<T>();
+}
+} // namespace
+
 void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
-  config.load(basePath / "editor/config.json");
-  (void)TransientSettingsManager::instance().load(basePath / ".ore/transient.json");
+  const bool extensions = rpgm::projectExtensionsEnabled(basePath);
+  config.clear();
+  if (extensions && !config.load(basePath / "oreconfig/config.json"))
+    RPGM_WARN("Could not load project settings");
+  if (!TransientSettingsManager::instance().loadProject(basePath))
+    RPGM_WARN("Could not load workspace settings");
 
   auto enqueue = [this](auto reader, FileQueue::TaskCallback ready) {
     if (documents)
@@ -209,41 +270,59 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
     RPGM_INFO("System definitions loaded");
   });
 
-  RPGM_INFO("Queue Map001 localization file...");
-  locales = Locales();
-  locales->loadMap(basePath / "locales/en/Map0001.json");
-  emit_signal(localesLoaded());
-
   RPGM_INFO("Loading Plugins...");
   plugins = Plugins::load(basePath / "js/plugins.js");
   emit_signal(pluginsLoaded());
-  RPGM_INFO("Loading GameConstants");
-  gameConstants = GameConstants::load(basePath / "data/Constants.json");
-  emit_signal(gameConstantsLoaded());
-  RPGM_INFO("Loading Templates");
-  templates = Templates::load(basePath / "data/Templates.json");
-  emit_signal(templatesLoaded());
 
-  RPGM_INFO("Loading Documentation");
-  docs = Docs::load(basePath / "editor/Documentation.json");
+  gameConstants.reset();
+  templates.reset();
+  docs.reset();
+  locales.reset();
+  m_constantsSource.clear();
+  m_constantsFile = {};
+  if (!extensions)
+    return;
+
+  locales.emplace();
+  locales->loadMap(basePath / "locales/en/Map0001.json");
+  emit_signal(localesLoaded());
+  if (m_constantsFile.read(basePath / "data/Constants.json", m_constantsSource) && validConstants(m_constantsSource))
+    gameConstants = m_constantsSource.get<GameConstants>();
+  else
+    RPGM_WARN("Invalid game constants");
+  emit_signal(gameConstantsLoaded());
+  templates = readExtension<Templates>(basePath / "data/Templates.json", "templates", validTemplate);
+  if (!templates)
+    RPGM_WARN("Invalid templates");
+  emit_signal(templatesLoaded());
+  docs = readExtension<Docs>(basePath / "oreconfig/Documentation.json", "docs", validTopic);
+  if (!docs)
+    RPGM_WARN("Invalid documentation");
   emit_signal(docsLoaded());
+}
+
+bool Database::serializeSettings() {
+  bool success = true;
+  if (rpgm::projectExtensionsEnabled(basePath))
+    success = config.serialize(basePath / "oreconfig/config.json");
+  auto& workspace = TransientSettingsManager::instance();
+  if (workspace.isDirty() && !workspace.saveProject(basePath))
+    success = false;
+  return success;
 }
 
 void Database::serializeProject() {
   if (m_references)
     return;
-  if (!actors || !classes || !skills || !items || !weapons || !armors || !enemies || !troops || !states || !animations || !tilesets || !commonEvents || !system || !mapInfos || !plugins ||
-      !gameConstants || !docs || !templates || !locales) {
+  if (!actors || !classes || !skills || !items || !weapons || !armors || !enemies || !troops || !states || !animations || !tilesets || !commonEvents || !system || !mapInfos || !plugins) {
     return;
   }
 
   // The files are written in the background from copies taken now, edits made meanwhile stay unsaved
   const auto savedAt = EditStamp::current();
 
-  serializeSettings();
-  if (gameConstants->generateJS) {
-    gameConstants->generateConstantsJS(basePath / "js/Constants.js");
-  }
+  if (!serializeSettings())
+    RPGM_WARN("Could not save project settings");
 
   FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>(*commonEvents, "data/CommonEvents.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     commonEvents->markSaved(savedAt);
@@ -318,7 +397,16 @@ void Database::serializeProject() {
 
   /* TODO: Implement Serializers */
   plugins->serialize(basePath / "js/plugins.js");
-  gameConstants->serialize(basePath / "data/Constants.json");
+  if (gameConstants && rpgm::projectExtensionsEnabled(basePath)) {
+    auto constants = m_constantsSource;
+    if (!constants.is_object())
+      constants = ExtensionJson::object();
+    constants.update(ExtensionJson(*gameConstants));
+    if (!m_constantsFile.write(basePath / "data/Constants.json", constants))
+      RPGM_WARN("Could not save game constants");
+    else if (gameConstants->generateJS)
+      gameConstants->generateConstantsJS(basePath / "js/Constants.js");
+  }
 
   for (const auto& map : mapInfos->mapInfos()) {
     if (!map) {
@@ -341,7 +429,17 @@ void Database::serializeProject() {
 }
 
 void Database::createEmptyProject(const std::string_view gameTitle, const std::string_view locale) {
-  gameConstants.emplace();
+  if (!TransientSettingsManager::instance().loadProject(basePath))
+    RPGM_WARN("Could not load workspace settings");
+  config.clear();
+  gameConstants.reset();
+  templates.reset();
+  docs.reset();
+  locales.reset();
+  m_constantsFile = {};
+  m_constantsSource.clear();
+  if (rpgm::projectExtensionsEnabled(basePath))
+    gameConstants.emplace();
   commonEvents.emplace();
   system.emplace();
   system->setGameTitle(gameTitle.data());

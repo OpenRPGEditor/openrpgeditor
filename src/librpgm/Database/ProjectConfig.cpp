@@ -1,79 +1,106 @@
 #include "Database/ProjectConfig.hpp"
+#include "Database/ProjectExtensions.hpp"
 
-#include <fstream>
+#include <limits>
 
 ProjectConfig* ProjectConfig::m_instance = nullptr;
-
 ProjectConfig::ProjectConfig() { m_instance = this; }
+ProjectConfig::~ProjectConfig() {
+  if (m_instance == this)
+    m_instance = nullptr;
+}
+void ProjectConfig::clear() {
+  m_settings = nlohmann::ordered_json::object();
+  mapStateList.clear();
+  m_file = {};
+  m_valid = true;
+}
 bool ProjectConfig::load(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return file && loadFromJson(nlohmann::ordered_json::parse(file, nullptr, false));
+  clear();
+  nlohmann::ordered_json data;
+  if (!m_file.read(path, data)) {
+    m_valid = false;
+    return false;
+  }
+  return loadFromJson(data);
 }
 bool ProjectConfig::loadFromJson(const nlohmann::ordered_json& parser) {
+  m_valid = false;
+  mapStateList.clear();
+  m_settings = nlohmann::ordered_json::object();
   if (!parser.is_object())
     return false;
-  const auto it = parser.find("mapStateList");
-  if (it == parser.end())
-    return true;
-  if (!it->is_array())
-    return false;
-  for (const auto& pair : *it)
-    if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_number_integer())
+  std::map<int, MapStateType> states;
+  if (auto it = parser.find("mapStateList"); it != parser.end()) {
+    if (!it->is_array())
       return false;
-  it->get_to(mapStateList);
+    for (const auto& pair : *it) {
+      if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_number_integer() || pair[0] < 0 || pair[0] > std::numeric_limits<int>::max() || pair[1] < 0 ||
+          pair[1] > int(MapStateType::LowPriority))
+        return false;
+      if (!states.emplace(pair[0].get<int>(), MapStateType(pair[1].get<int>())).second)
+        return false;
+    }
+  }
+  mapStateList = std::move(states);
+  m_settings = parser;
+  m_valid = true;
   return true;
 }
-void ProjectConfig::serialize(const std::filesystem::path& path) {
-  std::error_code error;
-  if (!path.parent_path().empty())
-    std::filesystem::create_directories(path.parent_path(), error);
-  if (error)
-    return;
-
-  if (std::ofstream f(path); f.is_open()) {
-    f << serializeToJson().dump(4);
-  }
+bool ProjectConfig::serialize(const std::filesystem::path& path) {
+  if (!m_valid || path.parent_path().filename() != "oreconfig" || !rpgm::projectExtensionsEnabled(path.parent_path().parent_path()))
+    return false;
+  for (const auto& [id, state] : mapStateList)
+    if (id < 0 || state < MapStateType::None || state > MapStateType::LowPriority)
+      return false;
+  return m_file.write(path, serializeToJson());
 }
-
-nlohmann::ordered_json ProjectConfig::serializeToJson() {
-  return {
-      {"mapStateList", mapStateList}, //
-  };
+nlohmann::ordered_json ProjectConfig::serializeToJson() const {
+  auto result = m_settings;
+  if (result.contains("mapStateList") || !mapStateList.empty())
+    result["mapStateList"] = mapStateList;
+  return result;
 }
 
 TransientConfig* TransientConfig::m_instance = nullptr;
-
 TransientConfig::TransientConfig() { m_instance = this; }
-
+TransientConfig::~TransientConfig() {
+  if (m_instance == this)
+    m_instance = nullptr;
+}
 bool TransientConfig::load(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return file && loadFromJson(nlohmann::ordered_json::parse(file, nullptr, false));
+  nlohmann::ordered_json data;
+  if (!m_file.read(path, data)) {
+    imguiState.clear();
+    m_settings = nlohmann::ordered_json::object();
+    m_valid = false;
+    return false;
+  }
+  return loadFromJson(data);
 }
 bool TransientConfig::loadFromJson(const nlohmann::ordered_json& parser) {
+  m_valid = false;
+  imguiState.clear();
+  m_settings = nlohmann::ordered_json::object();
   if (!parser.is_object())
     return false;
-  const auto it = parser.find("imguiState");
-  if (it == parser.end())
-    return true;
-  if (!it->is_string())
-    return false;
-  it->get_to(imguiState);
+  if (auto it = parser.find("imguiState"); it != parser.end()) {
+    if (!it->is_string())
+      return false;
+    it->get_to(imguiState);
+  }
+  m_settings = parser;
+  m_valid = true;
   return true;
 }
-void TransientConfig::serialize(const std::filesystem::path& path) {
-  std::error_code error;
-  if (!path.parent_path().empty())
-    std::filesystem::create_directories(path.parent_path(), error);
-  if (error)
-    return;
-
-  if (std::ofstream f(path); f.is_open()) {
-    f << serializeToJson().dump(4);
-  }
+bool TransientConfig::serialize(const std::filesystem::path& path) {
+  if (!m_valid || (!m_file.existed() && !rpgm::projectExtensionsEnabled(path.parent_path().parent_path())))
+    return false;
+  return m_file.write(path, serializeToJson());
 }
-
-nlohmann::ordered_json TransientConfig::serializeToJson() {
-  return {
-      {"imguiState", imguiState},
-  };
+nlohmann::ordered_json TransientConfig::serializeToJson() const {
+  auto result = m_settings;
+  if (result.contains("imguiState") || !imguiState.empty())
+    result["imguiState"] = imguiState;
+  return result;
 }

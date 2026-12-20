@@ -67,10 +67,7 @@ struct Database {
 
   void serializeProject();
 
-  void serializeSettings() {
-    config.serialize(basePath / "editor/config.json");
-    (void)TransientSettingsManager::instance().save(basePath / ".ore/transient.json");
-  }
+  bool serializeSettings();
 
   void createEmptyProject(std::string_view gameTitle, std::string_view locale);
 
@@ -560,5 +557,7 @@ private:
   rpgmutils::signal<void()> m_localesLoaded;
   rpgmutils::signal<void()> m_databaseModified;
 
+  rpgm::SettingsFile m_constantsFile;
+  nlohmann::ordered_json m_constantsSource;
   static Database* m_instance;
 };

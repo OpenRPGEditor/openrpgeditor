@@ -386,6 +386,11 @@ endif()
 list(APPEND editor_targets ore_animation_timeline_test)
 add_test(NAME animation_timeline COMMAND ore_animation_timeline_test)
 
+add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)
+target_link_libraries(ore_project_settings_test PRIVATE librpgm)
+list(APPEND editor_targets ore_project_settings_test)
+add_test(NAME project_settings COMMAND ore_project_settings_test)
+
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)

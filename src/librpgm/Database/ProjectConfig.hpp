@@ -1,35 +1,42 @@
 #pragma once
 
 #include "Database/Globals.hpp"
-#include "nlohmann/json.hpp"
-
-#include <deque>
+#include "Database/ISettingsManager.hpp"
+#include <map>
 
 struct ProjectConfig {
-
   ProjectConfig();
+  ~ProjectConfig();
+  void clear();
   bool load(const std::filesystem::path& path);
   bool loadFromJson(const nlohmann::ordered_json& parser);
-  void serialize(const std::filesystem::path& path);
-  nlohmann::ordered_json serializeToJson();
+  bool serialize(const std::filesystem::path& path);
+  [[nodiscard]] nlohmann::ordered_json serializeToJson() const;
   std::map<int, MapStateType> mapStateList;
 
   [[nodiscard]] static ProjectConfig* instance() { return m_instance; }
 
 private:
   static ProjectConfig* m_instance;
+  rpgm::SettingsFile m_file;
+  nlohmann::ordered_json m_settings = nlohmann::ordered_json::object();
+  bool m_valid{true};
 };
 
 struct TransientConfig {
   TransientConfig();
+  ~TransientConfig();
   bool load(const std::filesystem::path& path);
   bool loadFromJson(const nlohmann::ordered_json& parser);
-  void serialize(const std::filesystem::path& path);
-  nlohmann::ordered_json serializeToJson();
+  bool serialize(const std::filesystem::path& path);
+  [[nodiscard]] nlohmann::ordered_json serializeToJson() const;
   std::string imguiState;
 
   [[nodiscard]] static TransientConfig* instance() { return m_instance; }
 
 private:
   static TransientConfig* m_instance;
+  rpgm::SettingsFile m_file;
+  nlohmann::ordered_json m_settings = nlohmann::ordered_json::object();
+  bool m_valid{true};
 };

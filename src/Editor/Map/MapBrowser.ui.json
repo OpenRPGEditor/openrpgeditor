@@ -1,0 +1,45 @@
+{
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 28,
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "searchMaps",
+          "placeholder": "Search maps by name or ID",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "previousMap",
+          "text": "↑",
+          "width": 28
+        },
+        {
+          "type": "PushButton",
+          "id": "nextMap",
+          "text": "↓",
+          "width": 28
+        },
+        {
+          "type": "PushButton",
+          "id": "clearSearch",
+          "text": "×",
+          "width": 28
+        }
+      ]
+    },
+    {
+      "type": "MapTree",
+      "baseClass": "TreeView",
+      "id": "maps",
+      "stretch": 1
+    }
+  ]
+}

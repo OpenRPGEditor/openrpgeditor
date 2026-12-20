@@ -358,6 +358,10 @@
     {
       "path": "../Editor/App/FirstBoot/FirstBootExtensions.ui.json",
       "alias": "layouts/FirstBootExtensions.json"
+    },
+    {
+      "path": "../Editor/Map/MapBrowser.ui.json",
+      "alias": "layouts/MapBrowser.json"
     }
   ]
 }

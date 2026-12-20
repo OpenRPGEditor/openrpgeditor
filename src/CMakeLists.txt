@@ -5,6 +5,7 @@ add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
+    Editor/Map/MapBrowser.cpp
     Editor/Project/ProjectFonts.cpp
     Editor/Project/ProjectMigration.cpp
     Editor/Map/Commands/CommandDocument.cpp

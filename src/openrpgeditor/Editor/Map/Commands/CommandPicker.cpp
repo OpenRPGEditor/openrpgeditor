@@ -1,5 +1,7 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 
 namespace editor {
@@ -33,6 +35,9 @@ CommandPicker::CommandPicker(Caption caption)
       for (int code : column) {
         auto* button = emplaceChild<PushButton>();
         button->setObjectName("command" + std::to_string(code));
+        button->setIcon(ResourceManager::instance()->loadEditorTexture(commandIconPath(code)));
+        button->setIconSize({18, 18});
+        button->setTextAlignment(Alignment::Leading);
         button->clicked.connect([this, code, button] {
           if (button->isVisible() && isOpen()) {
             m_selection = code;

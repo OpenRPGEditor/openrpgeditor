@@ -47,10 +47,12 @@ public:
     m_guides.clear();
     m_buttons.clear();
     m_levels.clear();
+    m_icons.clear();
     m_pressed = -1;
   }
   void append(std::string step, bool foldable, bool collapsed, int level) {
     m_levels.push_back(glacier::util::clamp(level, 0, 12));
+    m_icons.emplace_back();
     addRow({std::move(step), {}});
     if (foldable) {
       m_buttons.emplace_back(std::make_unique<FoldButton>(collapsed, m_side));
@@ -65,18 +67,20 @@ public:
     const auto r = rowRect(row);
     return {r.x + axis(m_levels[row]) - m_side / 2, r.y + (r.height - m_side) / 2, m_side, m_side};
   }
-  void setCommand(std::vector<TextRun> runs, bool elbow) {
+  [[nodiscard]] const glacier::Image& commandIcon(int row) const { return m_icons[row]; }
+  void setCommand(std::vector<TextRun> runs, glacier::Image icon) {
+    m_icons.back() = std::move(icon);
     const int row = rowCount() - 1;
     if (runs.empty())
       return;
     // Librpgm emits indentation and a command marker before its formatted runs.
-    // Reserve that marker's space for the fold control or the closing elbow.
+    // Replace the marker with the command icon, keeping the fold column separate.
     auto& prefix = runs.front().text;
     prefix.erase(0, prefix.find_first_not_of(' '));
-    const bool corner = elbow || m_buttons[row];
-    if (corner && (prefix.starts_with("◆") || prefix.starts_with("：")))
+
+    if (!m_icons.back().isNull() && (prefix.starts_with("◆") || prefix.starts_with("：")))
       prefix.erase(0, 3);
-    runs.front().leadingSpace = axis(m_levels[row]) - m_stepWidth - 6 + (corner ? m_side / 2 + 4 : -m_side / 2 + 1);
+    runs.front().leadingSpace = axis(m_levels[row]) - m_stepWidth - 6 + m_side / 2 + 4 + m_side + 5;
     setCellRuns(row, 1, std::move(runs));
   }
   bool handleFold(const glacier::render::InputEvent& e) {
@@ -154,6 +158,8 @@ protected:
         renderer.drawLine({x + 5, end}, {target, end}, color, 1.5f);
     }
     for (int row = first; row < last; ++row) {
+      const auto fold = buttonRect(row);
+      renderer.drawImage({fold.right() + 4, fold.y, m_side, m_side}, m_icons[row]);
       if (auto& button = m_buttons[row]) {
         button->setGeometry(buttonRect(row));
         button->setHovered(hoveredRow() == row && buttonRect(row).contains(m_pointer));
@@ -185,6 +191,7 @@ private:
     return -1;
   }
   std::vector<int> m_levels;
+  std::vector<glacier::Image> m_icons;
   float axis(int level) const { return m_stepWidth + 5 + m_side / 2 + m_indent * level; }
   float m_stepWidth = 58;
   float m_side = 16;

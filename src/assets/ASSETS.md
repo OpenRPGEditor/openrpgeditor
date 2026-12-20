@@ -17,3 +17,11 @@ The [Map, Events and Layers toolbar SVGs](icons/editor) are original
 designs by GlacierUI contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The [RPG Maker MZ toolbar](https://rpgmakerofficial.com/product/MZ_help-en/01_03.html)
 informed the choice of symbols.
+
+## Event command icons
+
+The [event and movement command icons](icons/commands) are original vector
+drawings by OpenRPGEditor contributors, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The event list
+and command picker use the same symbols. A red creature marks an enemy
+command, a lock marks access settings and a note marks soundtrack changes.

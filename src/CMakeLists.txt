@@ -407,6 +407,11 @@ target_link_libraries(ore_rpg_equations_test PRIVATE librpgm)
 list(APPEND editor_targets ore_rpg_equations_test)
 add_test(NAME rpg_equations COMMAND ore_rpg_equations_test)
 
+add_executable(ore_class_parameters_test ../tests/ClassParametersTest.cpp)
+target_link_libraries(ore_class_parameters_test PRIVATE librpgm)
+list(APPEND editor_targets ore_class_parameters_test)
+add_test(NAME class_parameters COMMAND ore_class_parameters_test)
+
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)

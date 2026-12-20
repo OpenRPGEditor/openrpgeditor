@@ -69,7 +69,7 @@ void Class::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
-   emit_signal(idModified(), this, id);
+    emit_signal(idModified(), this, id);
   }
   setModified();
 }
@@ -79,13 +79,14 @@ void Class::setExpParams(const std::array<int, 4>& expParams) {
   MODIFIABLE_SET_OLD_VALUE(expParams);
   m_expParams = expParams;
   if (!signalsDisabled()) {
-   emit_signal( expParamsModified(), this, expParams);
+    emit_signal(expParamsModified(), this, expParams);
   }
   setModified();
 }
 
 void Class::setExpParam(const int index, const int value) {
-  assert(index >= 0 && index < m_expParams.size());
+  if (index < 0 || static_cast<size_t>(index) >= m_expParams.size())
+    return;
   MODIFIABLE_SET_OLD_VALUE(expParams);
   m_expParams[index] = value;
   if (!signalsDisabled()) {
@@ -240,8 +241,23 @@ void from_json(const nlohmann::ordered_json& from, Class::Learning& learning) {
 }
 
 void to_json(nlohmann::ordered_json& to, const Class& cls) {
+  auto curves = cls.m_sourceParams;
+  for (size_t i = 0; i < curves.size(); ++i) {
+    auto& row = curves[i];
+    const auto& levels = cls.m_params[i];
+    if (row.empty())
+      row.resize(levels.size() + 1, 0);
+    for (size_t level = 1; level <= levels.size(); ++level) {
+      if (level >= row.size()) {
+        if (levels[level - 1] == 0)
+          continue;
+        row.resize(level + 1);
+      }
+      row[level] = levels[level - 1];
+    }
+  }
   to = {
-      {"id", cls.m_id}, {"expParams", cls.m_expParams}, {"traits", cls.m_traits}, {"learnings", cls.m_learnings}, {"name", cls.m_name}, {"note", cls.m_note}, {"params", cls.m_params},
+      {"id", cls.m_id}, {"expParams", cls.m_expParams}, {"traits", cls.m_traits}, {"learnings", cls.m_learnings}, {"name", cls.m_name}, {"note", cls.m_note}, {"params", std::move(curves)},
   };
 }
 
@@ -252,5 +268,19 @@ void from_json(const nlohmann::ordered_json& from, Class& cls) {
   cls.m_learnings = from.value("learnings", cls.m_learnings);
   cls.m_name = from.value("name", cls.m_name);
   cls.m_note = from.value("note", cls.m_note);
-  cls.m_params = from.value("params", cls.m_params);
+  if (const auto params = from.find("params"); params != from.end() && params->is_array()) {
+    cls.m_params = {};
+    cls.m_sourceParams = {};
+    for (size_t i = 0; i < cls.m_params.size() && i < params->size(); ++i) {
+      const auto& input = (*params)[i];
+      if (!input.is_array())
+        continue;
+      auto& source = cls.m_sourceParams[i];
+      for (const auto& entry : input)
+        source.push_back(entry.is_number_integer() ? entry.get<int>() : 0);
+      auto& levels = cls.m_params[i];
+      for (size_t level = 1; level < source.size() && level <= levels.size(); ++level)
+        levels[level - 1] = source[level];
+    }
+  }
 }

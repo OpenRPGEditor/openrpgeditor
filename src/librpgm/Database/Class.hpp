@@ -70,6 +70,7 @@ public:
   [[nodiscard]] const std::string& note() const;
   void setNote(const std::string& note);
 
+  // Levels 1..99 use indices 0..98. The engine reserves JSON slot zero.
   [[nodiscard]] const std::array<std::array<int, 99>, 8>& params() const;
   void setParams(const std::array<std::array<int, 99>, 8>& params);
 
@@ -97,7 +98,9 @@ private:
   std::vector<Learning> m_learnings;
   std::string m_name;
   std::string m_note;
-  std::array<std::array<int, 99>, 8> m_params;
+  std::array<std::array<int, 99>, 8> m_params{};
+  // Keep the engine sentinel, any plugin levels, and original short rows.
+  std::array<std::vector<int>, 8> m_sourceParams;
 
   std::optional<int> m_oldid;
   std::optional<std::array<int, 4>> m_oldexpParams; // Base, Extra, Acceleration A, Acceleration B

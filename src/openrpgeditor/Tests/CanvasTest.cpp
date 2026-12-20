@@ -2,6 +2,12 @@
 #include "Editor/Map/MapViewport.hpp"
 
 int main() {
+  editor::MapTiles tiles;
+  tiles.flags.resize(8192);
+  tiles.flags[2816] = 0x80;
+  tiles.flags[20] = 0x90;
+  if (!tiles.isTable(2816) || tiles.isTable(20) || !tiles.isUpper(20) || tiles.isUpper(2816) || tiles.isUpper(-1) || tiles.isUpper(8192))
+    return 9;
   editor::Project project;
   project.title = "Fortress";
   project.maps = {{7, "Tower", 5, 2}, {5, "Castle", 0, 1}, {9, "Tower", 0, 3}};

@@ -44,6 +44,7 @@ Theme editorTheme() {
 class MapCanvas final : public Widget, public editor::MapState {
 public:
   bool grid = true;
+  bool prisonMode = true;
   int selected = 0;
   bool events = true;
   using Tool = editor::MapDocument::Tool;
@@ -118,27 +119,57 @@ public:
     const float tile = tiles.tileSize;
     const Rect map{origin.x, origin.y, w * tile, h * tile};
     using namespace std::chrono;
-    const int frame = int(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count() / 500 % 12);
+    const int frame = prisonMode ? 0 : int(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count() / 500 % 12);
     const int firstX = int((view.x - map.x) / tile);
     const int firstY = int((view.y - map.y) / tile);
     const int lastX = util::min(w, int(std::ceil((view.right() - map.x) / tile)));
     const int lastY = util::min(h, int(std::ceil((view.bottom() - map.y) / tile)));
-    for (int y = firstY; y < lastY; ++y) {
-      for (int x = firstX; x < lastX; ++x) {
-        const int i = y * w + x;
-        Rect cell{map.x + i % w * tile, map.y + i / w * tile, tile, tile};
-        for (int layer = 0; layer < 4; ++layer) {
-          if (layer == 2) {
-            for (int q = 0; q < 4; ++q) {
-              if (layers[4 * document.count + i] & (1 << q)) {
-                renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
+    const auto paintTiles = [&](bool upper) {
+      for (int y = firstY; y < lastY; ++y) {
+        for (int x = firstX; x < lastX; ++x) {
+          const int i = y * w + x;
+          Rect cell{map.x + i % w * tile, map.y + i / w * tile, tile, tile};
+          for (int layer = 0; layer < 4; ++layer) {
+            if (!upper && layer == 2) {
+              for (int q = 0; q < 4; ++q) {
+                if (layers[4 * document.count + i] & (1 << q)) {
+                  renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
+                }
               }
+              if (y > 0)
+                tiles.paintTableEdge(renderer, cell, layers[document.count + i - w], layers[i], layers[document.count + i]);
             }
+            const auto id = layers[layer * document.count + i];
+            if (tiles.isUpper(id) == upper)
+              tiles.paint(renderer, cell, id, frame);
           }
-          tiles.paint(renderer, cell, layers[layer * document.count + i], frame);
         }
       }
+    };
+    paintTiles(false);
+    // Prison mode keeps every event accessible above roof tiles while editing.
+    if (prisonMode)
+      paintTiles(true);
+    std::vector<int> order;
+    for (int i = 0; i < int(actors.size()); ++i)
+      order.push_back(i);
+    std::ranges::sort(order, {}, [&](int i) { return actors[i].order(); });
+    bool upperDrawn = prisonMode;
+    for (int i : order) {
+      const auto& actor = actors[i];
+      if (!upperDrawn && actor.priority > 1) {
+        paintTiles(true);
+        upperDrawn = true;
+      }
+      if (!events)
+        continue;
+      Rect r{map.x + actor.x * tile, map.y + actor.y * tile, tile, tile};
+      renderer.drawRect(r, Color::fromHex(0x173046, .85f), i == selected ? Color::fromHex(0xffc34b) : Color::fromHex(0xffffff), 3, i == selected ? 3 : 1);
+      auto label = std::to_string(actor.id);
+      renderer.drawText(util::centerTextInRect(r, renderer.measureText(label), 0, 0), label, Color::fromHex(0xffffff));
     }
+    if (!upperDrawn)
+      paintTiles(true);
     if (!events) {
       constexpr std::array colors{0x8b58cb, 0x1979ca, 0xd46a33, 0x29845b, 0xb43265, 0x46608f};
       for (int i = 0; i < document.count; ++i) {
@@ -162,15 +193,6 @@ public:
       for (int y = 1; y < h; ++y) {
         renderer.drawRectFilled({map.x, map.y + y * tile, map.width, 1}, line);
       }
-    }
-    if (!events) {
-      return;
-    }
-    for (int i = 0; i < int(actors.size()); ++i) {
-      Rect r{map.x + actors[i].x * tile, map.y + actors[i].y * tile, tile, tile};
-      renderer.drawRect(r, Color::fromHex(0x173046, .85f), i == selected ? Color::fromHex(0xffc34b) : Color::fromHex(0xffffff), 3, i == selected ? 3 : 1);
-      auto label = std::to_string(actors[i].id);
-      renderer.drawText(util::centerTextInRect(r, renderer.measureText(label), 0, 0), label, Color::fromHex(0xffffff));
     }
   }
 };
@@ -329,6 +351,10 @@ int main(int argc, char** argv) {
     draw->addAction(action);
   }
   auto* view = menu.addMenu("&View");
+  Action previewLayers("Game Layer Preview");
+  previewLayers.setCheckable(true);
+  view->addAction(&previewLayers);
+  previewLayers.triggered.connect([&](bool checked) { canvas.prisonMode = !checked; });
   Action showProperties("Map Properties");
   view->addAction(&showProperties);
   showProperties.triggered.connect([&](bool) {

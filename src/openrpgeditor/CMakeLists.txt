@@ -39,7 +39,7 @@ add_executable(ore_bindings_test Tests/BindingsTest.cpp)
 target_link_libraries(ore_bindings_test PRIVATE ore_script)
 add_test(NAME script_bindings COMMAND ore_bindings_test)
 
-add_executable(ore_canvas_test Tests/CanvasTest.cpp)
+add_executable(ore_canvas_test Tests/CanvasTest.cpp Editor/Map/Tilemap/MapTiles.cpp)
 target_link_libraries(ore_canvas_test PRIVATE ore_project)
 add_test(NAME map_canvas COMMAND ore_canvas_test)
 

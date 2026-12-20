@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- OpenRPGEditor contributors | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ -->
+  <rect x="4" y="8" width="16" height="14" rx="2" fill="#ffd06b" stroke="#263c58" stroke-width="1.35"/>
+  <rect x="9" y="13" width="6" height="9" rx="1" fill="#f49a4c" stroke="#263c58" stroke-width="1.35"/>
+  <path d="M4 3h16l3 6Q20 14 16 10Q12 14 8 10Q4 14 1 9Z" fill="#fa7980" stroke="#263c58" stroke-width="1.35" stroke-linejoin="round"/>
+  <path d="M9 4 8 9m7-5 1 5" fill="none" stroke="#f3f7ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

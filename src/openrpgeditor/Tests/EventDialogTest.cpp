@@ -1,4 +1,6 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
@@ -278,9 +280,13 @@ int main() {
   original["pages"][0]["list"] = branches;
   dialog.open(original, 20, 20);
   frame();
-  auto* table = dynamic_cast<TableView*>(dialog.findChild("commands"));
+  auto* table = dynamic_cast<editor::CommandView*>(dialog.findChild("commands"));
   if (!table || table->rowCount() != 8)
     return 20;
+  editor::CommandPicker commandPicker([](int code) { return std::to_string(code); });
+  auto* messageButton = dynamic_cast<PushButton*>(commandPicker.findChild("command101"));
+  if (!messageButton || !messageButton->icon().isScalable() || !table->commandIcon(0).isScalable())
+    return 96;
   const auto guide = table->rowRect(1);
   dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
   dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);

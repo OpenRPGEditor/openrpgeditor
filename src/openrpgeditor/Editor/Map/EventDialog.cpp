@@ -1,4 +1,6 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -369,7 +371,7 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
     for (const auto& run : line.runs)
       runs.push_back({run.text, run.rgb ? std::optional(Color::fromHex(*run.rgb)) : std::nullopt});
     const int type = number(command, "code", 0);
-    m_commands->setCommand(std::move(runs), !line.step || type == 404 || type == 412 || type == 413 || type == 604);
+    m_commands->setCommand(std::move(runs), ResourceManager::instance()->loadEditorTexture(commandIconPath(type)));
     if (collapsed)
       row = end;
   }

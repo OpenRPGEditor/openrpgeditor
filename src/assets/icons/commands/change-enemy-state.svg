@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- OpenRPGEditor contributors | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ -->
+  <g transform="translate(0 0) scale(0.82)">
+    <path d="M12 1 22 12 12 23 2 12Z" fill="#b398ed" stroke="#263c58" stroke-width="1.35" stroke-linejoin="round"/>
+    <path d="M12 8v5m0 3v.1" fill="none" stroke="#263c58" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(9 9) scale(0.63)">
+    <path d="M3 10 2 3l7 4q3-1 6 0l7-4-1 7q5 12-9 12T3 10Z" fill="#fa7980" stroke="#263c58" stroke-width="1.35" stroke-linejoin="round"/>
+    <path d="M6 12l3 2m9-2-3 2M10 18h4" fill="none" stroke="#263c58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

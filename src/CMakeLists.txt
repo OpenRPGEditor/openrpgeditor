@@ -6,6 +6,7 @@ add_library(ore_project STATIC
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Project/ProjectFonts.cpp
+    Editor/Project/ProjectMigration.cpp
     Editor/Map/Commands/CommandDocument.cpp
     Editor/Picker/AudioPicker.cpp
     Editor/Picker/ImagePicker.cpp
@@ -390,6 +391,11 @@ add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)
 target_link_libraries(ore_project_settings_test PRIVATE librpgm)
 list(APPEND editor_targets ore_project_settings_test)
 add_test(NAME project_settings COMMAND ore_project_settings_test)
+
+add_executable(ore_project_migration_test ../tests/ProjectMigrationTest.cpp)
+target_link_libraries(ore_project_migration_test PRIVATE ore_project)
+list(APPEND editor_targets ore_project_migration_test)
+add_test(NAME project_migration COMMAND ore_project_migration_test)
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

@@ -26,6 +26,7 @@
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
+#include "Editor/Project/ProjectMigration.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
@@ -1382,13 +1383,31 @@ int main(int argc, char** argv) {
     const int initialIndex = next.initialMapIndex();
     next.revealMap(initialIndex);
     const auto result = initialMap.load(next, next.maps[initialIndex]);
+    const auto root = next.data.parent_path();
+    const bool migrate = interactive && editor::hasLegacyProjectSettings(root);
+    if (migrate && !result.hasErrors()) {
+      const auto resolution = editor::migrateProjectSettings(root, [&](const auto& relative) {
+        using enum editor::SettingsChoice;
+        auto choice = Cancel;
+        editor::NoticeDialog prompt;
+        const auto name = relative.generic_u8string();
+        prompt.askToMerge(std::string(name.begin(), name.end()), [&] { choice = UseCurrent; }, [&] { choice = UsePrevious; });
+        return prompt.exec(renderer, theme) ? choice : Cancel;
+      });
+      if (resolution != editor::MigrationResult::Completed) {
+        ResourceManager::instance()->setBasepath(project.data.parent_path().string());
+        if (resolution == editor::MigrationResult::Cancelled)
+          return {};
+        return tr("Could not merge editor into oreconfig. Check permissions, links and external changes.");
+      }
+    }
     progress.show(20, tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
     if (result.hasErrors() || !tileEditor.loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
     }
-    if (interactive && !next.extensionsEnabled && (editor::hasLegacyProjectSettings(next.data.parent_path()) || uiSettings.settings().value("projectExtensions") == "1")) {
+    if (migrate || (interactive && !next.extensionsEnabled && uiSettings.settings().value("projectExtensions") == "1")) {
       next.extensionsEnabled = editor::enableProjectExtensions(next.data.parent_path());
       if (!next.extensionsEnabled)
         notify(Toast::Warning, tr("Could not enable ORE features. Check permissions for the oreconfig folder."));
@@ -1431,7 +1450,7 @@ int main(int argc, char** argv) {
     if (!hasProject() || project.extensionsEnabled || !canChangeProject())
       return;
     const auto root = project.data.parent_path();
-    notice.show(tr("Enable ORE features?"), tr("Enable optional features and reopen this project?"), tr("This creates oreconfig or renames an existing ORE editor folder."), [&, root] {
+    notice.askToEnableExtensions([&, root] {
       if (root != project.data.parent_path() || !canChangeProject())
         return;
       if (!editor::enableProjectExtensions(root)) {

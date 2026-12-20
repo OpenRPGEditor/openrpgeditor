@@ -8,6 +8,9 @@ class NoticeDialog final : public glacier::Dialog {
 public:
   NoticeDialog();
   void show(std::string title, std::string summary, std::string detail, std::function<void()> confirm = {}, glacier::Image icon = {});
+  void askToEnableExtensions(std::function<void()> enable);
+  void askToMerge(std::string file, std::function<void()> current, std::function<void()> previous);
+  bool exec(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard);
   void askToSave(std::string project, std::function<void()> save, std::function<void()> discard);
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

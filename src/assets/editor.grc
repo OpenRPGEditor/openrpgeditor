@@ -478,6 +478,10 @@
     {
       "path": "../Editor/Project/MigrationWarning.ui.json",
       "alias": "layouts/MigrationWarning.json"
+    },
+    {
+      "path": "../Editor/Map/RegionEditor.ui.json",
+      "alias": "layouts/RegionEditor.json"
     }
   ]
 }

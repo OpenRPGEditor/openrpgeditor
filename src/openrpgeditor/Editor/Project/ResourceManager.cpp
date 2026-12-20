@@ -134,7 +134,24 @@ Image ResourceManager::loadPictureImage(const std::string_view path) { return lo
 Image ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture((m_sv_actorsPath / path).replace_extension(".png")); }
 Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png"), hue); }
 Image ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture((m_systemPath / path).replace_extension(".png")); }
-Image ResourceManager::loadTilesetImage(const std::string_view path) { return loadTexture((m_tilesetsPath / path).replace_extension(".png")).withFilter(glacier::render::TextureFilter::Nearest); }
+Image ResourceManager::loadTilesetImage(const std::string_view path) {
+  if (path.empty() || !validSheetName(path))
+    return {};
+  std::string relative(path);
+  std::replace(relative.begin(), relative.end(), '\\', '/');
+  auto file = m_tilesetsPath;
+  for (const auto& part : std::filesystem::path(relative)) {
+    file /= part;
+    std::error_code ec;
+    if (std::filesystem::is_symlink(file, ec))
+      return {};
+  }
+  file.replace_extension(".png");
+  std::error_code ec;
+  if (std::filesystem::is_symlink(file, ec))
+    return {};
+  return loadTexture(file).withFilter(glacier::render::TextureFilter::Nearest);
+}
 
 Image ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture((m_titles1Path / path).replace_extension(".png")); }
 

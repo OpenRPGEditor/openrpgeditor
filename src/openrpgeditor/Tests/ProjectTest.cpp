@@ -6,6 +6,9 @@ int main(int argc, char** argv) {
   if (argc != 2)
     return 2;
   using namespace editor;
+  if (!ResourceManager::validSheetName("ElfForest\\00_A1") || !ResourceManager::validSheetName("folder/sheet") || ResourceManager::validSheetName("../sheet") ||
+      ResourceManager::validSheetName("a\\..\\sheet") || ResourceManager::validSheetName("/sheet") || ResourceManager::validSheetName("C:\\sheet"))
+    return 88;
   const fs::path root = argv[1];
   auto data = root / "data";
   fs::create_directories(data);

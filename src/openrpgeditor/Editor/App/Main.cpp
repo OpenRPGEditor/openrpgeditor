@@ -384,6 +384,7 @@ int main(int argc, char** argv) {
   bool fileDialog = false;
   render::RendererConfig config{};
   int page = 0;
+  int itemId = 0;
   for (int i = 1; i < argc; ++i) {
     std::string_view arg = argv[i];
     if (arg == "--snapshot" && i + 1 < argc)
@@ -410,7 +411,12 @@ int main(int argc, char** argv) {
       gameDebug = true;
     else if (arg == "--debug-windows")
       debug = true;
-    else if (arg == "--tileset-view")
+    else if (arg.starts_with("--item=")) {
+      const auto end = arg.data() + arg.size();
+      const auto result = std::from_chars(arg.data() + 7, end, itemId);
+      if (result.ec != std::errc{} || result.ptr != end || itemId < 1)
+        return 2;
+    } else if (arg == "--tileset-view")
       page = 2;
     else if (arg == "--regions")
       page = 1;
@@ -1197,6 +1203,11 @@ int main(int argc, char** argv) {
       show(0);
   });
   show(page);
+  if (argc > 1 && std::string_view(argv[1]) == "--items") {
+    show(2);
+    if (!tileEditor.showItems(itemId))
+      notice.show(tr("Items"), tr("Could not load Items.json."), {});
+  }
   if (argc > 1 && std::string_view(argv[1]) == "--actors") {
     show(2);
     tileEditor.showActors(true);
@@ -1313,7 +1324,7 @@ int main(int argc, char** argv) {
     removeEvent.setEnabled(editingEvents && selectedId() > 0);
     newEvent.setEnabled(editingEvents && canvas.cursorCell >= 0 && selectedId() == 0);
     refreshHistoryActions();
-    status.setSections(editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.showingActors() ? tr("Actors") : tr("Tilesets"), fps}
+    status.setSections(editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.categoryTitle(), fps}
                                     : std::vector<std::string>{std::format("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
                                                                !canvas.prisonMode ? "Game Preview"
                                                                : canvas.events    ? "Events"

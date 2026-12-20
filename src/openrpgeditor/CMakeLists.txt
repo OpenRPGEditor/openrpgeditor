@@ -37,6 +37,7 @@ add_executable(OpenRPGEditor
     Editor/Map/EventPageExtras.cpp
     Editor/Map/EventImageBox.cpp
     Editor/Map/MoveRouteDialog.cpp
+    Editor/Database/ItemEditor.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor ../assets/editor.grc)
@@ -189,7 +190,11 @@ set_target_properties(ore_asbuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT
 target_link_libraries(ore_asbuild PRIVATE ore_plugin_ui)
 add_test(NAME plugin_compiler COMMAND ${CMAKE_COMMAND}
     -DASBUILD=$<TARGET_FILE:ore_asbuild> -P ${CMAKE_CURRENT_SOURCE_DIR}/Tests/AsBuildTest.cmake)
-set(editor_targets ore_asbuild ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug ore_game_debug_test ore_plugin_editor_test ore_package_test ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
+add_executable(ore_item_editor_test Tests/ItemEditorTest.cpp Editor/Database/ItemEditor.cpp Editor/Widgets/HeaderedGroupBox.cpp)
+target_include_directories(ore_item_editor_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_item_editor_test PRIVATE Glacier::UI nlohmann_json::nlohmann_json glacier_example_assets)
+add_test(NAME item_editor COMMAND ore_item_editor_test)
+set(editor_targets ore_item_editor_test ore_asbuild ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug ore_game_debug_test ore_plugin_editor_test ore_package_test ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     target_link_libraries(OpenRPGEditor PRIVATE Effekseer)
     add_executable(ore_effect_test Tests/EffectTest.cpp)

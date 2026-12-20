@@ -462,6 +462,10 @@
     {
       "path": "../Editor/Database/CommonEventRecord.ui.json",
       "alias": "layouts/CommonEventRecord.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectTemplates.ui.json",
+      "alias": "layouts/ProjectTemplates.json"
     }
   ]
 }

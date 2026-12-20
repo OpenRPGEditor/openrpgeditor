@@ -56,10 +56,8 @@ std::string DecodeEnumName(std::string_view str) {
   return tr(result);
 }
 
-std::string UndectorateEnumName(std::string_view str) {
-  if (str.size() <= 0) {
-    return "UNKNOWN_ENUM";
-  }
+namespace {
+std::string stripEnumDecorations(std::string_view str) {
   std::string result(str);
 
   /* NOTE: If you add any new encodings make sure
@@ -92,10 +90,24 @@ std::string UndectorateEnumName(std::string_view str) {
   if (!result.empty() && result.front() == '_')
     result.erase(0, 1);
 
-  /* Add new encodings *before* this or it will clobber them */
-  ReplaceStr(result, "_", " ");
+  return result;
+}
+} // namespace
 
+std::string UndectorateEnumName(std::string_view str) {
+  if (str.empty())
+    return "UNKNOWN_ENUM";
+  auto result = stripEnumDecorations(str);
+  ReplaceStr(result, "_", " ");
   return tr(result);
+}
+
+std::string EnumIdentifier(std::string_view str) {
+  if (str.empty())
+    return {};
+  auto result = stripEnumDecorations(str);
+  std::erase_if(result, [](char c) { return c == '_' || c == ' '; });
+  return result;
 }
 
 std::vector<std::string> splitString(const std::string& str, char delimiter) {

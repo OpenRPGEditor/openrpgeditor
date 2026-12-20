@@ -10,20 +10,8 @@
 
 namespace editor {
 std::string CommandTheme::operation(int code) {
-  auto name = magic_enum::enum_name(static_cast<EventCode>(code));
-  if (name.empty())
-    return "CommandUnknown";
-  std::string selector = "Command";
-  while (!name.empty()) {
-    if (name.starts_with("_del_")) {
-      name.remove_prefix(5);
-      continue;
-    }
-    if (name.front() != '_')
-      selector += name.front();
-    name.remove_prefix(1);
-  }
-  return selector;
+  const auto name = EnumIdentifier(static_cast<EventCode>(code));
+  return name.empty() ? "CommandUnknown" : "Command" + name;
 }
 
 using Json = nlohmann::ordered_json;

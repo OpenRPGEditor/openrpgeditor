@@ -149,6 +149,10 @@ void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame
   static constexpr std::array water{0, 1, 2, 1};
   bx += animX * water[frame % 4];
   by += animY * (frame % 3);
+  // The native shader selects one of the four source patches per fragment.
+  // Raised tables composite two samples, so keep those on the layered path.
+  if (tileSize % 2 == 0 && !isTable(tileId) && painter.drawAtlasPatches(rect, images[setNumber], int(bx * tileSize), int(by * tileSize), tileSize / 2, (*autoTileTable)[shape]))
+    return;
   for (int i = 0; i < 4; ++i) {
     const auto [x, y] = (*autoTileTable)[shape][i];
     Rect dest{rect.x + (i % 2) * rect.width / 2, rect.y + (i / 2) * rect.height / 2, rect.width / 2, rect.height / 2};

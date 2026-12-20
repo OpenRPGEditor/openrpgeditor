@@ -240,6 +240,34 @@ inline bool testEventCommandForm() {
   if (form.command()["parameters"] != Json::array({11, "ok", 2}))
     return false;
   form.setMZ(false);
+  form.open({{"code", 123}, {"parameters", {"C", 1}}});
+  form.layout(wide);
+  auto* letterChoice = dynamic_cast<ComboBox*>(form.findChild("selfLetter"));
+  if (!letterChoice || letterChoice->currentIndex() != 2 || !off->isChecked())
+    return false;
+  letterChoice->setCurrentIndex(3);
+  on->click();
+  if (form.command()["parameters"] != Json::array({"D", 0}))
+    return false;
+  form.open({{"code", 124}, {"parameters", {1}}});
+  form.layout(wide);
+  auto* start = dynamic_cast<RadioButton*>(form.findChild("timerStart"));
+  auto* stop = dynamic_cast<RadioButton*>(form.findChild("timerStop"));
+  auto* min = dynamic_cast<SpinBox*>(form.findChild("timerMinutes"));
+  auto* sec = dynamic_cast<SpinBox*>(form.findChild("timerSeconds"));
+  if (!start || !stop || !min || !sec || !stop->isChecked() || min->isEnabled() || sec->isEnabled() || form.command()["parameters"] != Json::array({1}))
+    return false;
+  start->click();
+  min->setValue(99);
+  sec->setValue(59);
+  if (form.command()["parameters"] != Json::array({0, 5999}))
+    return false;
+  stop->click();
+  if (form.command()["parameters"] != Json::array({1}))
+    return false;
+  start->click();
+  if (form.command()["parameters"] != Json::array({0, 5999}))
+    return false;
   form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);

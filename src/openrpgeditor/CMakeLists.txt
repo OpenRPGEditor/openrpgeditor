@@ -27,6 +27,7 @@ add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp
     Editor/App/NoticeDialog.cpp
+    Editor/App/Toasts.cpp
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Scripting/Plugins/PluginEditor.cpp
@@ -301,6 +302,12 @@ else()
 endif()
 list(APPEND editor_targets ore_first_boot_test)
 add_test(NAME first_boot COMMAND ore_first_boot_test)
+
+add_executable(ore_toasts_test Tests/ToastsTest.cpp Editor/App/Toasts.cpp)
+target_include_directories(ore_toasts_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_toasts_test PRIVATE Glacier::UI)
+list(APPEND editor_targets ore_toasts_test)
+add_test(NAME toasts COMMAND ore_toasts_test)
 
 list(APPEND editor_targets ore_atomic_test ore_cell_animation_test)
 add_executable(ore_database_pages_test Tests/DatabasePagesTest.cpp Editor/Database/DatabasePages.cpp)

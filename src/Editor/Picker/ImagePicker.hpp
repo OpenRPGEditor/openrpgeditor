@@ -5,6 +5,7 @@
 
 namespace editor {
 struct MapTiles;
+
 class ImagePicker final : public glacier::Dialog {
 public:
   using Loader = std::function<glacier::Image(std::string_view)>;
@@ -12,12 +13,27 @@ public:
   // Directory is relative to the project's img/ directory. Loader receives the relative engine key without an extension.
   void open(std::string directory, std::string selected = {}, Loader loader = {});
   void openPair(std::string directory1, std::string directory2, std::string selected1 = {}, std::string selected2 = {});
-  [[nodiscard]] const std::string& selectedImage2() const { return m_front.selected; }
+
+  [[nodiscard]] const std::string& selectedImage2() const {
+    return m_front.selected;
+  }
+
   void openFace(std::string selected, int index);
-  [[nodiscard]] int faceIndex() const { return m_faceIndex; }
+
+  [[nodiscard]] int faceIndex() const {
+    return m_faceIndex;
+  }
+
   void openCharacter(const nlohmann::ordered_json& image, const MapTiles* tiles = nullptr);
-  [[nodiscard]] const std::string& selectedImage() const { return m_back.selected; }
-  [[nodiscard]] const nlohmann::ordered_json& image() const { return m_image; }
+
+  [[nodiscard]] const std::string& selectedImage() const {
+    return m_back.selected;
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json& image() const {
+    return m_image;
+  }
+
   bool handle(const glacier::render::InputEvent& event);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
@@ -29,6 +45,7 @@ private:
     bool folder{};
     std::filesystem::path file;
   };
+
   struct Layer {
     MediaDirectory directory;
     glacier::ListWidget* names{};
@@ -40,6 +57,7 @@ private:
     std::string original;
     Loader loader;
   };
+
   bool loadForm();
   void setup(bool paired);
   void filter(Layer& layer);

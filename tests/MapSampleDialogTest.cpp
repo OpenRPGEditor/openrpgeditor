@@ -4,17 +4,20 @@
 #include <fstream>
 
 int main(int argc, char** argv) {
-  using namespace glacier;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   namespace fs = std::filesystem;
-  if (argc != 2)
+  if (argc != 2) {
     return 1;
+  }
+
   const fs::path base = argv[1];
   const auto samples = base / "samplemaps";
   std::error_code ec;
   fs::create_directories(samples, ec);
-  if (ec)
+  if (ec) {
     return 2;
+  }
+
   auto first = editor::MapOperations::create(8, 6);
   first["displayName"] = "Forest";
   const auto last = editor::MapOperations::create(13, 10);
@@ -24,81 +27,115 @@ int main(int argc, char** argv) {
   std::ofstream(samples / "Map0000.json") << last;
   const auto project = base / "project" / "data";
   fs::create_directories(project, ec);
-  if (ec)
+  if (ec) {
     return 3;
+  }
+
   std::ofstream(project / "Map001.json") << last;
   std::ofstream(project / "MapInfos.json") << "[]";
-  const Rect area{0, 0, 800, 600};
+  const glacier::Rect area{0, 0, 800, 600};
   editor::MapSampleDialog dialog;
   int accepted = 0;
-  dialog.accepted.connect([&] { ++accepted; });
+  dialog.accepted.connect([&] {
+    ++accepted;
+  });
+
   dialog.open(base);
   dialog.layout(area);
-  if (!dialog.isOpen() || dialog.name() != "Forest" || dialog.map() != first)
+  if (!dialog.isOpen() || dialog.name() != "Forest" || dialog.map() != first) {
     return 4;
+  }
+
   dialog.handle({.type = KeyDown}, area);
   dialog.handle({.type = KeyEnter}, area);
-  if (!dialog.isOpen() || !dialog.map().is_null() || accepted != 0)
+  if (!dialog.isOpen() || !dialog.map().is_null() || accepted != 0) {
     return 5;
+  }
+
   dialog.handle({.type = KeyEnd}, area);
   dialog.handle({.type = KeyEnter}, area);
-  if (dialog.isOpen() || dialog.name() != "Map003" || dialog.map() != last || accepted != 1)
+  if (dialog.isOpen() || dialog.name() != "Map003" || dialog.map() != last || accepted != 1) {
     return 6;
+  }
+
   dialog.open(project);
   dialog.layout(area);
-  if (!dialog.map().is_null())
+  if (!dialog.map().is_null()) {
     return 7;
+  }
+
   dialog.handle({.type = KeyEscape}, area);
-  if (dialog.isOpen() || accepted != 1)
+  if (dialog.isOpen() || accepted != 1) {
     return 8;
+  }
+
   dialog.open(samples);
   dialog.layout(area);
-  const auto controls = FocusChain(dialog).tabStops();
-  if (controls.empty())
+  const auto controls = glacier::FocusChain(dialog).tabStops();
+  if (controls.empty()) {
     return 9;
-  const auto* list = dynamic_cast<ListWidget*>(controls.front());
-  if (!list || list->count() != 3 || dialog.map() != first)
+  }
+
+  const auto* list = dynamic_cast<glacier::ListWidget*>(controls.front());
+  if (!list || list->count() != 3 || dialog.map() != first) {
     return 10;
+  }
+
   const auto bounds = list->geometry();
-  render::InputEvent click{.type = MouseDown};
+  glacier::render::InputEvent click{.type = MouseDown};
   click.x = bounds.x + 15;
   click.y = bounds.y + 2.5f * list->rowHeight();
   click.button = 1;
   click.clicks = 2;
   dialog.handle(click, area);
-  if (dialog.isOpen() || accepted != 2 || dialog.map() != last)
+  if (dialog.isOpen() || accepted != 2 || dialog.map() != last) {
     return 11;
+  }
 
   // An optional index supplies the labels, never a map path or executable code.
   const auto loose = base / "loose";
   fs::create_directories(loose / "resources/maps", ec);
   fs::create_directories(loose / "resources/qml/Map", ec);
-  if (ec)
+  if (ec) {
     return 12;
+  }
+
   std::ofstream(loose / "resources/maps/Map001.json") << first;
   std::ofstream(loose / "resources/maps/Map003.json") << last;
   const auto index = loose / "resources/qml/Map/Dialog_MapLoader.qml";
   std::ofstream(index) << R"(property var mapNames: [qsTr("North", "Zone"), qsTr("East"), qsTr("South"),])";
   dialog.open(loose);
   dialog.layout(area);
-  if (list->count() != 2 || list->currentText() != "North" || dialog.name() != "Forest")
+  if (list->count() != 2 || list->currentText() != "North" || dialog.name() != "Forest") {
     return 13;
+  }
+
   dialog.handle({.type = KeyEnd}, area);
-  if (dialog.name() != "South" || dialog.map() != last)
+  if (dialog.name() != "South" || dialog.map() != last) {
     return 14;
+  }
+
   const auto explicitIndex = base / "names.qml";
   std::ofstream(explicitIndex) << R"(property var sampleMapData: [[0, qsTr("Village","Zone")], [0, qsTr("Tower")], [1, qsTr("Tower \"B\"","Zone")]])";
-  if (!dialog.loadSampleNames(explicitIndex) || dialog.name() != "Tower \"B\"" || list->currentRow() != 1 || !list->currentText().starts_with("    "))
+  if (!dialog.loadSampleNames(explicitIndex) || dialog.name() != "Tower \"B\"" || list->currentRow() != 1 || !list->currentText().starts_with("    ")) {
     return 15;
+  }
+
   std::ofstream(explicitIndex) << R"(property var mapNames: [qsTr("one")])";
-  if (dialog.loadSampleNames(explicitIndex) || dialog.name() != "Tower \"B\"")
+  if (dialog.loadSampleNames(explicitIndex) || dialog.name() != "Tower \"B\"") {
     return 16;
+  }
+
   std::ofstream(explicitIndex) << R"(property var mapNames: [qsTr("one"), run(), qsTr("three")])";
-  if (dialog.loadSampleNames(explicitIndex))
+  if (dialog.loadSampleNames(explicitIndex)) {
     return 17;
+  }
+
   fs::create_symlink(index, base / "linked.qml", ec);
-  if (!ec && dialog.loadSampleNames(base / "linked.qml"))
+  if (!ec && dialog.loadSampleNames(base / "linked.qml")) {
     return 18;
+  }
+
   dialog.reject();
   return 0;
 }

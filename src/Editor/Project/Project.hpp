@@ -45,13 +45,17 @@ struct Project {
   std::string title;
   fs::path projectFile;
   bool extensionsEnabled{};
+
   [[nodiscard]] std::string displayTitle() const {
-    if (!title.empty())
+    if (!title.empty()) {
       return title;
+    }
+
     const auto name = projectFile.empty() ? data.parent_path().lexically_normal().filename() : projectFile.stem();
     const auto text = name.u8string();
     return std::string(text.begin(), text.end());
   }
+
   int tileSize{};
   std::vector<MapEntry> maps;
   int editMapId{};
@@ -62,22 +66,32 @@ struct Project {
   }
 
   [[nodiscard]] int initialMapIndex() const {
-    if (const int index = indexOfMap(editMapId); index >= 0)
+    if (const int index = indexOfMap(editMapId); index >= 0) {
       return index;
-    if (maps.empty())
+    }
+
+    if (maps.empty()) {
       return -1;
+    }
+
     // The array is indexed by ID. The editor order is independent of it.
-    const auto first = std::ranges::min_element(maps, {}, [](const MapEntry& map) { return std::pair{map.parentId != 0, map.order}; });
+    const auto first = std::ranges::min_element(maps, {}, [](const MapEntry& map) {
+      return std::pair{map.parentId != 0, map.order};
+    });
+
     return int(first - maps.begin());
   }
 
   void revealMap(int index) {
     for (size_t remaining = maps.size(); index >= 0 && index < int(maps.size()) && remaining > 0; --remaining) {
-      if (maps[index].parentId <= 0)
+      if (maps[index].parentId <= 0) {
         break;
+      }
+
       index = indexOfMap(maps[index].parentId);
-      if (index >= 0)
+      if (index >= 0) {
         maps[index].expanded = true;
+      }
     }
   }
 
@@ -91,6 +105,7 @@ struct Project {
       *this = std::move(next);
       ResourceManager::instance()->setBasepath(data.parent_path().string());
     }
+
     return result;
   }
 
@@ -105,6 +120,7 @@ struct Project {
         diagnostics.error("Unsupported project version");
         return diagnostics;
       }
+
       projectFile = path;
       path = path.parent_path();
     }
@@ -116,18 +132,22 @@ struct Project {
       diagnostics.error("Invalid System.json");
       return diagnostics;
     }
+
     title = system["gameTitle"].get<std::string>();
     if (projectFile.empty()) {
       const auto marker = path / ((system.contains("advanced") || system.contains("tileSize")) ? "Game.rmmzproject" : "Game.rpgproject");
-      if (fs::is_regular_file(marker, ec))
+      if (fs::is_regular_file(marker, ec)) {
         projectFile = marker;
+      }
     }
+
     extensionsEnabled = projectExtensionsEnabled(path);
     tileSize = system.value("tileSize", 48);
     if (tileSize <= 0) {
       diagnostics.error("Invalid tile size");
       return diagnostics;
     }
+
     const bool haveSets = documents->value(data / "Tilesets.json").is_array();
     maps.clear();
     editMapId = system.contains("editMapId") && system["editMapId"].is_number_integer() ? system["editMapId"].get<int>() : 0;
@@ -136,28 +156,42 @@ struct Project {
       diagnostics.error("Invalid map index or tileset database");
       return diagnostics;
     }
+
     for (const auto& [index, item] : info.items()) {
-      if (item.is_null())
+      if (item.is_null()) {
         continue;
+      }
+
       if (!item.is_object() || !item.contains("id") || !item["id"].is_number_integer() || !item.contains("name") || !item["name"].is_string()) {
         diagnostics.error("Invalid record at MapInfos.json index {}", index);
         continue;
       }
-      const auto integer = [&](const char* key) { return item.contains(key) && item[key].is_number_integer() ? item[key].get<int>() : 0; };
-      const auto offset = [&](const char* key) { return item.contains(key) && item[key].is_number() ? item[key].get<float>() : 0.f; };
+
+      const auto integer = [&](const char* key) {
+        return item.contains(key) && item[key].is_number_integer() ? item[key].get<int>() : 0;
+      };
+
+      const auto offset = [&](const char* key) {
+        return item.contains(key) && item[key].is_number() ? item[key].get<float>() : 0.f;
+      };
+
       maps.push_back({item.at("id"), item.at("name"), integer("parentId"), integer("order"), offset("scrollX"), offset("scrollY"),
                       item.contains("expanded") && item["expanded"].is_boolean() && item["expanded"].get<bool>()});
     }
+
     if (maps.empty()) {
       diagnostics.error("The project contains no maps");
       return diagnostics;
     }
+
     // Share the worker's inputs with the typed readers and the database tabs.
     // Animation and common event lists use their lightweight name indexes.
     if (!diagnostics.hasErrors()) {
-      for (const auto* name : {"Actors.json", "Items.json", "Classes.json", "States.json", "Skills.json", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json"})
+      for (const auto* name : {"Actors.json", "Items.json", "Classes.json", "States.json", "Skills.json", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json"}) {
         (void)documents->open(data / name);
+      }
     }
+
     return diagnostics;
   }
 };
@@ -170,8 +204,13 @@ struct MapState {
   Json source;
 
 private:
-  [[nodiscard]] fs::path projectRoot() const { return path.parent_path().parent_path(); }
-  [[nodiscard]] fs::path regionFile() const { return projectRoot() / "oreconfig" / std::format("Regions{:03}.json", entry.id); }
+  [[nodiscard]] fs::path projectRoot() const {
+    return path.parent_path().parent_path();
+  }
+
+  [[nodiscard]] fs::path regionFile() const {
+    return projectRoot() / "oreconfig" / std::format("Regions{:03}.json", entry.id);
+  }
 
   struct EventChange {
     int id;
@@ -179,6 +218,7 @@ private:
     Json after;
     size_t previousSize;
   };
+
   Json m_events;
   bool m_eventsModified{};
   std::optional<EventChange> m_preview;
@@ -193,41 +233,65 @@ public:
 
   void resetMotion() {
     motion = routes;
-    for (size_t i = 0; i < motion.size(); ++i)
+    for (size_t i = 0; i < motion.size(); ++i) {
       motion[i].start(actors[i]);
+    }
   }
 
   bool passage(int x, int y, int bit) const {
-    const auto flag = [&](int id) { return id >= 0 && size_t(id) < tiles.flags.size() ? tiles.flags[id] : 0x10u; };
+    const auto flag = [&](int id) {
+      return id >= 0 && size_t(id) < tiles.flags.size() ? tiles.flags[id] : 0x10u;
+    };
+
     for (size_t i = 0; i < motion.size(); ++i) {
-      if (motion[i].x != x || motion[i].y != y || motion[i].through || actors[i].priority != 0 || graphics[i].tileId <= 0)
+      if (motion[i].x != x || motion[i].y != y || motion[i].through || actors[i].priority != 0 || graphics[i].tileId <= 0) {
         continue;
+      }
+
       const auto mask = flag(graphics[i].tileId);
-      if (!(mask & 16))
+      if (!(mask & 16)) {
         return !(mask & bit);
+      }
     }
+
     for (int i = 3; i >= 0; --i) {
       const auto mask = flag(layers[i].cells()[y * document.width + x]);
-      if (!(mask & 16))
+      if (!(mask & 16)) {
         return !(mask & bit);
+      }
     }
+
     return false;
   }
 
   bool canStep(size_t index, int x, int y, int dx, int dy) const {
-    const auto inside = [&](int a, int b) { return a >= 0 && b >= 0 && a < document.width && b < document.height; };
-    if (!inside(x, y) || !inside(x + dx, y + dy))
+    const auto inside = [&](int a, int b) {
+      return a >= 0 && b >= 0 && a < document.width && b < document.height;
+    };
+
+    if (!inside(x, y) || !inside(x + dx, y + dy)) {
       return false;
-    if (motion[index].through)
+    }
+
+    if (motion[index].through) {
       return true;
-    if (dx && dy)
+    }
+
+    if (dx && dy) {
       return (canStep(index, x, y, dx, 0) && canStep(index, x + dx, y, 0, dy)) || (canStep(index, x, y, 0, dy) && canStep(index, x, y + dy, dx, 0));
+    }
+
     const int bit = dx > 0 ? 4 : dx < 0 ? 2 : dy > 0 ? 1 : 8;
-    if (!passage(x, y, bit) || !passage(x + dx, y + dy, 8 / bit))
+    if (!passage(x, y, bit) || !passage(x + dx, y + dy, 8 / bit)) {
       return false;
-    for (size_t i = 0; i < motion.size(); ++i)
-      if (i != index && !motion[i].through && actors[i].priority == 1 && motion[i].x == x + dx && motion[i].y == y + dy)
+    }
+
+    for (size_t i = 0; i < motion.size(); ++i) {
+      if (i != index && !motion[i].through && actors[i].priority == 1 && motion[i].x == x + dx && motion[i].y == y + dy) {
         return false;
+      }
+    }
+
     return true;
   }
 
@@ -235,7 +299,11 @@ public:
     const bool player = !actors.empty() && actors.front().id == 0;
     for (size_t i = 0; i < motion.size(); ++i) {
       auto& state = motion[i];
-      state.tick([&](int dx, int dy) { return canStep(i, state.x, state.y, dx, dy); }, player ? motion.front().x : -1, player ? motion.front().y : -1);
+      state.tick(
+          [&](int dx, int dy) {
+            return canStep(i, state.x, state.y, dx, dy);
+          },
+          player ? motion.front().x : -1, player ? motion.front().y : -1);
       auto& graphic = graphics[i];
       graphic.direction = state.direction;
       graphic.stepping = state.stepping;
@@ -249,6 +317,7 @@ public:
   std::string tileset;
 
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
+
   glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false, const Json* prepared = nullptr) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     regions = RegionDefinitions{};
@@ -259,24 +328,28 @@ public:
       diagnostics.error("No project loaded");
       return diagnostics;
     }
+
     rpgm::DatabaseDocuments::Input input;
-    if (prepared)
+    if (prepared) {
       source = *prepared;
-    else {
+    } else {
       input = reload ? rpgm::DatabaseDocuments::read(path) : documents->open(path);
       source = input ? input->value() : Json{};
     }
+
     if (!source.is_object() || !source["width"].is_number_integer() || !source["height"].is_number_integer() || !source["tilesetId"].is_number_integer() || !source["events"].is_array() ||
         !source["data"].is_array()) {
       diagnostics.error("Invalid map file {}", path.string());
       return diagnostics;
     }
+
     const int w = source.at("width");
     const int h = source.at("height");
     if (w < 1 || h < 1 || w > 256 || h > 256 || source.at("data").size() != 6 * w * h) {
       diagnostics.error("Invalid map dimensions");
       return diagnostics;
     }
+
     // Native MZ maps can carry extra flags in the upper bits of shadow cells.
     const auto& data = source.at("data");
     const std::size_t plane = w * h;
@@ -291,12 +364,15 @@ public:
         diagnostics.error("Invalid tile");
         return diagnostics;
       }
+
       cells.push_back(static_cast<std::uint16_t>(cell.get<std::int32_t>()));
     }
+
     for (int i = 0; i < 5; ++i) {
       const auto begin = cells.begin() + i * w * h;
       layers[i].reset(w, h, MapDocument::Layer(begin, begin + w * h));
     }
+
     document.reset(w, h, MapDocument::Layer(cells.begin() + 5 * w * h, cells.end()));
     actors.clear();
     graphics.clear();
@@ -318,23 +394,30 @@ public:
       actors.push_back({0, system["startX"].get<int>(), system["startY"].get<int>()});
       auto& route = routes.emplace_back();
       auto& graphic = graphics.emplace_back();
-      if (database.is_array() && leader > 0 && size_t(leader) < database.size())
+      if (database.is_array() && leader > 0 && size_t(leader) < database.size()) {
         graphic = EventGraphic::loadImage(database[leader]);
+      }
+
       route.direction = graphic.initialDirection;
     }
+
     for (size_t i = 1; i < events.size(); ++i) {
-      if (!events[i].is_object())
+      if (!events[i].is_object()) {
         continue;
+      }
+
       const auto& event = events[i];
       if (!event.contains("x") || !event.contains("y") || !event["x"].is_number_integer() || !event["y"].is_number_integer() || (event.contains("name") && !event["name"].is_string())) {
         diagnostics.error("Invalid event");
         return diagnostics;
       }
+
       actors.emplace_back();
       graphics.emplace_back();
       routes.emplace_back();
       decodeEvent(int(actors.size()) - 1, int(i), event);
     }
+
     resetMotion();
     const auto id = source["tilesetId"].get<size_t>();
     const auto& sets = documents->value(project.data / "Tilesets.json");
@@ -342,33 +425,44 @@ public:
       diagnostics.error("Invalid tileset index");
       return diagnostics;
     }
+
     const auto& set = sets[id];
     if (!set.contains("name") || !set["name"].is_string() || !set.contains("tilesetNames") || !set["tilesetNames"].is_array() || set["tilesetNames"].size() != 9) {
       diagnostics.error("Invalid tileset");
       return diagnostics;
     }
-    for (const auto& sheet : set["tilesetNames"])
+
+    for (const auto& sheet : set["tilesetNames"]) {
       if (!sheet.is_string()) {
         diagnostics.error("Invalid tileset sheet");
         return diagnostics;
       }
+    }
+
     tileset = set.at("name");
     tiles.tileSize = project.tileSize;
     tiles.flags.clear();
     if (set.contains("flags") && set["flags"].is_array()) {
-      for (const auto& flag : set["flags"])
+      for (const auto& flag : set["flags"]) {
         tiles.flags.push_back(flag.is_number_integer() ? flag.get<unsigned>() : 0);
+      }
     }
+
     for (size_t i = 0; i < tiles.images.size(); ++i) {
       const std::string name = set.at("tilesetNames").at(i);
       if (!name.empty() && ResourceManager::validSheetName(name)) {
         tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
       }
     }
-    if (reload && input)
+
+    if (reload && input) {
       documents->publish(path, input);
-    if (project.extensionsEnabled && !regions.open(regionFile(), map.id))
+    }
+
+    if (project.extensionsEnabled && !regions.open(regionFile(), map.id)) {
       diagnostics.warning("{}", regions.error());
+    }
+
     return diagnostics;
   }
 
@@ -382,7 +476,10 @@ private:
     if (event.contains("pages") && event["pages"].is_array() && !event["pages"].empty()) {
       const auto& page = event["pages"].front();
       graphic = EventGraphic::load(page);
-      const auto integer = [&](const char* key, int fallback) { return page.contains(key) && page[key].is_number_integer() ? page[key].get<int>() : fallback; };
+      const auto integer = [&](const char* key, int fallback) {
+        return page.contains(key) && page[key].is_number_integer() ? page[key].get<int>() : fallback;
+      };
+
       route.direction = graphic.initialDirection;
       route.type = glacier::util::clamp(integer("moveType", 0), 0, 3);
       route.speed = glacier::util::clamp(integer("moveSpeed", 3), 1, 6);
@@ -396,22 +493,29 @@ private:
         route.skip = data.contains("skippable") && data["skippable"] == true;
         if (data.contains("list") && data["list"].is_array()) {
           for (const auto& item : data["list"]) {
-            if (!item.contains("code") || !item["code"].is_number_integer())
+            if (!item.contains("code") || !item["code"].is_number_integer()) {
               continue;
+            }
+
             const auto args = item.find("parameters");
             const int value = args != item.end() && args->is_array() && !args->empty() && args->front().is_number_integer() ? args->front().get<int>() : 0;
             route.route.push_back({item["code"].get<int>(), value});
           }
         }
       }
-      if (page.contains("priorityType") && page["priorityType"].is_number_integer())
+
+      if (page.contains("priorityType") && page["priorityType"].is_number_integer()) {
         actor.priority = page["priorityType"].get<int>();
-      if (page.contains("through") && page["through"].is_boolean())
+      }
+
+      if (page.contains("through") && page["through"].is_boolean()) {
         actor.through = page["through"].get<bool>();
+      }
     }
 
     actors[row] = actor;
   }
+
   void applyEvent(const EventChange& change, bool reverse) {
     const auto& next = reverse ? change.before : change.after;
     const int id = change.id;
@@ -425,17 +529,22 @@ private:
         graphics.erase(graphics.begin() + row);
         routes.erase(routes.begin() + row);
       }
-      if (reverse)
-        while (m_events.size() > change.previousSize)
+
+      if (reverse) {
+        while (m_events.size() > change.previousSize) {
           m_events.erase(m_events.end() - 1);
+        }
+      }
     } else {
       if (!exists) {
         actors.emplace(it);
         graphics.emplace(graphics.begin() + row);
         routes.emplace(routes.begin() + row);
       }
+
       decodeEvent(row, id, next);
     }
+
     m_eventsModified = m_events != source.at("events");
     resetMotion();
   }
@@ -445,23 +554,39 @@ public:
     const auto it = std::ranges::lower_bound(actors, id, {}, &rpgm::EventState::id);
     return it != actors.end() && it->id == id ? int(it - actors.begin()) : -1;
   }
+
   int eventAt(int x, int y) const {
-    for (int row = int(actors.size()) - 1; row >= 0; --row)
-      if (actors[row].id > 0 && actors[row].x == x && actors[row].y == y)
+    for (int row = int(actors.size()) - 1; row >= 0; --row) {
+      if (actors[row].id > 0 && actors[row].x == x && actors[row].y == y) {
         return row;
+      }
+    }
+
     return -1;
   }
+
   int nextEventId() const {
     int id = 1;
-    while (size_t(id) < m_events.size() && !m_events[id].is_null())
+    while (size_t(id) < m_events.size() && !m_events[id].is_null()) {
       ++id;
+    }
+
     return id;
   }
-  const Json& eventData(int id) const { return m_events.at(id); }
-  std::string eventName(const rpgm::EventState& actor) const { return actor.id == 0 ? "Player Start" : eventData(actor.id).value("name", ""); }
+
+  const Json& eventData(int id) const {
+    return m_events.at(id);
+  }
+
+  std::string eventName(const rpgm::EventState& actor) const {
+    return actor.id == 0 ? "Player Start" : eventData(actor.id).value("name", "");
+  }
+
   bool editEvent(int id, Json next) {
-    if (m_preview || !previewEvent(id, std::move(next)))
+    if (m_preview || !previewEvent(id, std::move(next))) {
       return false;
+    }
+
     finishEventPreview(true);
     return true;
   }
@@ -469,58 +594,85 @@ public:
   // Apply updates the live map while retaining a single provisional command.
   // Existing undo and redo branches remain intact until the user accepts.
   bool previewEvent(int id, Json next) {
-    if (m_preview && m_preview->id != id)
+    if (m_preview && m_preview->id != id) {
       return false;
-    if (id <= 0)
+    }
+
+    if (id <= 0) {
       return false;
+    }
+
     const bool existing = eventRow(id) >= 0;
-    if (!existing && (id != nextEventId() || next.is_null()))
+    if (!existing && (id != nextEventId() || next.is_null())) {
       return false;
+    }
+
     if (!next.is_null()) {
       if (!next.is_object() || !next.contains("x") || !next.contains("y") || !next["x"].is_number_integer() || !next["y"].is_number_integer() || next["x"] < 0 || next["y"] < 0 ||
-          next["x"] >= document.width || next["y"] >= document.height || (next.contains("name") && !next["name"].is_string()) || (next.contains("pages") && !next["pages"].is_array()))
+          next["x"] >= document.width || next["y"] >= document.height || (next.contains("name") && !next["name"].is_string()) || (next.contains("pages") && !next["pages"].is_array())) {
         return false;
+      }
+
       next["id"] = id;
     }
-    if (existing && next == m_events[id])
+
+    if (existing && next == m_events[id]) {
       return true;
-    if (!m_preview)
+    }
+
+    if (!m_preview) {
       m_preview = EventChange{id, existing ? m_events[id] : Json(nullptr), std::move(next), m_events.size()};
-    else
+    } else {
       m_preview->after = std::move(next);
+    }
+
     applyEvent(*m_preview, false);
     return true;
   }
 
   bool finishEventPreview(bool accept) {
-    if (!m_preview)
+    if (!m_preview) {
       return false;
+    }
+
     if (!accept || m_preview->before == m_preview->after) {
       applyEvent(*m_preview, true);
     } else {
-      if (m_eventUndo.size() == 128)
+      if (m_eventUndo.size() == 128) {
         m_eventUndo.pop_front();
+      }
+
       m_eventUndo.push_back(std::move(*m_preview));
       m_eventRedo.clear();
     }
+
     m_preview.reset();
     return true;
   }
+
   bool moveEvent(int row, int x, int y) {
-    if (row < 0 || row >= int(actors.size()) || actors[row].id == 0)
+    if (row < 0 || row >= int(actors.size()) || actors[row].id == 0) {
       return false;
+    }
+
     const int id = actors[row].id;
     auto data = eventData(id);
     data["x"] = x;
     data["y"] = y;
     return editEvent(id, std::move(data));
   }
-  bool canUndoEvent(bool redo = false) const { return !m_preview && !(redo ? m_eventRedo : m_eventUndo).empty(); }
+
+  bool canUndoEvent(bool redo = false) const {
+    return !m_preview && !(redo ? m_eventRedo : m_eventUndo).empty();
+  }
+
   int undoEvent(bool redo = false) {
     auto& from = redo ? m_eventRedo : m_eventUndo;
     auto& to = redo ? m_eventUndo : m_eventRedo;
-    if (!canUndoEvent(redo))
+    if (!canUndoEvent(redo)) {
       return -1;
+    }
+
     applyEvent(from.back(), !redo);
     to.push_back(std::move(from.back()));
     from.pop_back();
@@ -528,26 +680,35 @@ public:
   }
 
   bool reloadRegions(bool enabled) {
-    if (regions.isModified())
+    if (regions.isModified()) {
       return false;
+    }
+
     regions = RegionDefinitions{};
-    if (!enabled)
+    if (!enabled) {
       return true;
+    }
+
     return projectExtensionsEnabled(projectRoot()) && regions.open(regionFile(), entry.id);
   }
 
-  [[nodiscard]] bool isModified() const { return regions.isModified() || m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified); }
+  [[nodiscard]] bool isModified() const {
+    return regions.isModified() || m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified);
+  }
 
   Json updated() const {
     auto result = source;
     result["events"] = m_events;
     for (const auto& actor : actors) {
-      if (actor.id == 0)
+      if (actor.id == 0) {
         continue;
+      }
+
       auto& event = result["events"][actor.id];
       event["x"] = actor.x;
       event["y"] = actor.y;
     }
+
     auto& data = result["data"];
     for (int layer = 0; layer < 6; ++layer) {
       const auto& cells = layer == 5 ? document.cells() : layers[layer].cells();
@@ -561,6 +722,7 @@ public:
         }
       }
     }
+
     return result;
   }
 
@@ -569,8 +731,9 @@ public:
     source = std::move(next);
     m_eventsModified = false;
     document.checkpoint();
-    for (auto& layer : layers)
+    for (auto& layer : layers) {
       layer.checkpoint();
+    }
   }
 
   glacier::DiagnosticBag save() {
@@ -579,6 +742,7 @@ public:
       diagnostics.error("Map changed on disk. Reload before saving.");
       return diagnostics;
     }
+
     std::unique_ptr<RegionDefinitions::Pending> metadata;
     if (regions.isModified()) {
       if (!projectExtensionsEnabled(projectRoot()) || !(metadata = regions.stage(regionFile(), entry.id))) {
@@ -586,6 +750,7 @@ public:
         return diagnostics;
       }
     }
+
     auto next = updated();
     if (!metadata || next != source) {
       const auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
@@ -594,18 +759,25 @@ public:
         diagnostics.error("Cannot write {}", path.string());
         return diagnostics;
       }
+
       if (readFile(path) != source || !output.commit()) {
         diagnostics.error("Cannot replace {}. Check for external changes.", path.string());
         return diagnostics;
       }
-      if (documents)
+
+      if (documents) {
         documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, bytes));
+      }
+
       checkpoint(std::move(next));
     }
+
     // Both files are staged before changing the map. A later metadata
     // conflict leaves the region edits dirty and the map checkpoint intact.
-    if (metadata && (!projectExtensionsEnabled(projectRoot()) || !regions.commit(*metadata)))
+    if (metadata && (!projectExtensionsEnabled(projectRoot()) || !regions.commit(*metadata))) {
       diagnostics.error("Cannot replace {}. Check for external changes.", regionFile().string());
+    }
+
     return diagnostics;
   }
 };

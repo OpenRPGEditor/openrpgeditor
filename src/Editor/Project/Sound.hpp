@@ -20,9 +20,16 @@ public:
   explicit SoundBuffer(const std::filesystem::path& path);
 
   explicit operator bool() const;
-  [[nodiscard]] bool isShared() const noexcept { return m_audio.use_count() > 1; }
+
+  [[nodiscard]] bool isShared() const noexcept {
+    return m_audio.use_count() > 1;
+  }
+
   [[nodiscard]] bool operator==(const SoundBuffer&) const noexcept = default;
-  [[nodiscard]] int channels() const { return m_channels; }
+
+  [[nodiscard]] int channels() const {
+    return m_channels;
+  }
 
 private:
   friend class Sound;
@@ -53,13 +60,19 @@ public:
    * 0 to 100, like RPG Maker.
    */
   void setVolume(float volume);
-  [[nodiscard]] float volume() const { return m_volume; }
+
+  [[nodiscard]] float volume() const {
+    return m_volume;
+  }
 
   /**
    * Playback rate, so 1 is normal and 0.5 is an octave lower and half the speed, like RPG Maker's pitch / 100.
    */
   void setPitch(float pitch);
-  [[nodiscard]] float pitch() const { return m_pitch; }
+
+  [[nodiscard]] float pitch() const {
+    return m_pitch;
+  }
 
   /**
    * -1 is fully left and 1 fully right.

@@ -39,7 +39,10 @@ struct EditorCommandLine {
     args.add({"--effect-sprites", "Preview unlit MZ sprites with Glacier instead of the full OpenGL effect renderer"});
     args.add({"--animation-frame", "Capture frame 0 to 3600 (default 5)", "N"});
     args.add({"--item", "Select the item with this ID in Items", "ID"});
-    const auto view = [this](std::string_view name, std::string description) { args.add({std::string(name), std::move(description), "", false, "view"}); };
+    const auto view = [this](std::string_view name, std::string description) {
+      args.add({std::string(name), std::move(description), "", false, "view"});
+    };
+
     view("--about", "Show the About dialog");
     view("--settings", "Open interface settings");
     view("--fonts", "Open font settings");
@@ -47,43 +50,69 @@ struct EditorCommandLine {
     view("--regions", "Edit map regions");
     view("--directions", "Edit tileset passage directions");
     view("--event", "Open the event editor");
-    for (const auto mode : databaseModes)
+    for (const auto mode : databaseModes) {
       view(mode, "Open the " + std::string(mode.substr(2)) + " database page");
-    for (const auto mode : packageModes)
+    }
+
+    for (const auto mode : packageModes) {
       view(mode, "Open the " + std::string(mode + 2) + " settings page");
+    }
   }
 
   bool parse(int argc, const char* const* argv) {
-    if (!args.parse(argc, argv))
+    if (!args.parse(argc, argv)) {
       return fail(args.error());
-    if (args.has("--help"))
+    }
+
+    if (args.has("--help")) {
       return true;
+    }
+
     constexpr int last = std::numeric_limits<int>::max();
     if (!args.integer("--item", itemId, 1, last) || !args.integer("--animation", animation, 1, last) || !args.integer("--animation-frame", animationFrame, 0, 3600) ||
-        !args.integer("--first-boot", setupPage, 1, 6))
+        !args.integer("--first-boot", setupPage, 1, 6)) {
       return fail(args.error());
-    for (size_t i = 0; i < databaseModes.size(); ++i)
-      if (args.has(databaseModes[i]))
+    }
+
+    for (size_t i = 0; i < databaseModes.size(); ++i) {
+      if (args.has(databaseModes[i])) {
         category = int(i);
-    for (size_t i = 0; i < packageModes.size(); ++i)
-      if (args.has(packageModes[i]))
+      }
+    }
+
+    for (size_t i = 0; i < packageModes.size(); ++i) {
+      if (args.has(packageModes[i])) {
         packagePage = int(i);
+      }
+    }
+
     if (itemId) {
       if (!args.has("--items")) {
         const auto withItems = std::ranges::find(databaseModes, "--items");
-        if (!args.selected("view").empty())
+        if (!args.selected("view").empty()) {
           return fail("--item requires the Items page");
+        }
+
         category = int(withItems - databaseModes.begin());
       }
     }
-    if (args.has("--effect-sprites") && !animation)
+
+    if (args.has("--effect-sprites") && !animation) {
       return fail("--effect-sprites requires --animation");
-    if (args.has("--animation-frame") && !animation)
+    }
+
+    if (args.has("--animation-frame") && !animation) {
       return fail("--animation-frame requires --animation");
-    if (args.positional().empty() && (args.has("--profile") || args.has("--smoke") || animation))
+    }
+
+    if (args.positional().empty() && (args.has("--profile") || args.has("--smoke") || animation)) {
       return fail("Provide a project folder or game file for automated runs and animation previews");
-    if (args.has("--profile") && args.has("--snapshot"))
+    }
+
+    if (args.has("--profile") && args.has("--snapshot")) {
       return fail("Use --profile or --snapshot separately");
+    }
+
     return true;
   }
 

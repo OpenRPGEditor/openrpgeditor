@@ -16,7 +16,13 @@ namespace ore::script {
 class PluginMapTools {
 public:
   using Cell = TilePainter::Cell;
-  enum class Phase { Begin, Move, End, Cancel, Hover };
+  enum class Phase {
+    Begin,
+    Move,
+    End,
+    Cancel,
+    Hover
+  };
 
   struct Tool {
     std::string id;

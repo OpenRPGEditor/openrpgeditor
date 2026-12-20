@@ -10,13 +10,21 @@
 namespace editor {
 struct MapState;
 class MovementRoutePreview;
+
 class MoveRouteDialog final : public glacier::Dialog {
 public:
   MoveRouteDialog();
   void setContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page);
   void open(const nlohmann::ordered_json& route, std::optional<int> target = {});
-  [[nodiscard]] int target() const { return m_targetId; }
-  [[nodiscard]] const nlohmann::ordered_json& route() const { return m_route; }
+
+  [[nodiscard]] int target() const {
+    return m_targetId;
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json& route() const {
+    return m_route;
+  }
+
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
@@ -65,12 +73,14 @@ private:
   void restore(bool redo);
   int firstStep() const;
   int pastStep() const;
+
   struct Revision {
     nlohmann::ordered_json route;
     int row{};
     int anchor{};
     int target{};
   };
+
   std::deque<Revision> m_history;
   size_t m_revision{};
   int m_anchor{};

@@ -18,7 +18,11 @@ public:
   static constexpr int Height = 624;
   static constexpr int TicksPerFrame = 4;
   bool load(const std::filesystem::path& project, const nlohmann::ordered_json& record);
-  [[nodiscard]] int frameCount() const noexcept { return static_cast<int>(m_frames.size()); }
+
+  [[nodiscard]] int frameCount() const noexcept {
+    return static_cast<int>(m_frames.size());
+  }
+
   [[nodiscard]] std::span<const std::uint8_t> render(int index, glacier::Color background, bool mirror = false);
 
 private:
@@ -28,6 +32,7 @@ private:
     std::vector<std::uint8_t> pixels;
     bool load(const std::filesystem::path& project, std::string name, int hue);
   };
+
   struct Cell {
     int pattern;
     int x;

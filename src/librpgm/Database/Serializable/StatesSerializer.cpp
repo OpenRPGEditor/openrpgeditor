@@ -21,8 +21,10 @@ void StatesSerializer::serialize(std::ofstream& os) const {
 
 void StatesSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.states().clear();
   m_data.states().reserve(data.size());
   m_data.disableSignals();
@@ -37,8 +39,10 @@ void StatesSerializer::deserialize(std::ifstream& is) {
     } else {
       state.m_id = i;
     }
+
     ++i;
     state.enableSignals();
   }
+
   m_data.enableSignals();
 }

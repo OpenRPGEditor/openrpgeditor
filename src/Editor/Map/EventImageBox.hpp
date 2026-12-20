@@ -12,12 +12,22 @@ public:
 
   explicit EventImageBox(glacier::Widget* parent = nullptr);
   void setPage(nlohmann::ordered_json* page);
-  void setTiles(const MapTiles* tiles) { m_tiles = tiles; }
-  [[nodiscard]] bool pickerOpen() const { return m_editor.isOpen(); }
+
+  void setTiles(const MapTiles* tiles) {
+    m_tiles = tiles;
+  }
+
+  [[nodiscard]] bool pickerOpen() const {
+    return m_editor.isOpen();
+  }
+
   bool handle(const glacier::render::InputEvent& event);
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void setGeometry(const glacier::Rect& rect) override;
-  [[nodiscard]] glacier::Size sizeHint() const override { return {144, 166}; }
+
+  [[nodiscard]] glacier::Size sizeHint() const override {
+    return {144, 166};
+  }
 
 private:
   void updatePreview(CheckerboardButton& button, const EventGraphic& graphic);

@@ -8,16 +8,35 @@ namespace editor {
 class ShowTextForm final : public glacier::Widget {
 public:
   explicit ShowTextForm(glacier::Widget* parent = nullptr);
-  bool ready() const { return m_ready; }
+
+  bool ready() const {
+    return m_ready;
+  }
+
   void reset(std::string text);
   void load(const nlohmann::ordered_json& parameters, bool mz);
   void setFace(std::string name, int index);
-  [[nodiscard]] std::string_view text() const { return m_dialogue->text(); }
-  [[nodiscard]] bool edited() const { return text() != m_original; }
+
+  [[nodiscard]] std::string_view text() const {
+    return m_dialogue->text();
+  }
+
+  [[nodiscard]] bool edited() const {
+    return text() != m_original;
+  }
+
   [[nodiscard]] bool multiplePages() const;
-  [[nodiscard]] const nlohmann::ordered_json& parameters() const { return m_parameters; }
+
+  [[nodiscard]] const nlohmann::ordered_json& parameters() const {
+    return m_parameters;
+  }
+
   void focusText();
-  bool singleLine(const glacier::Widget* field) const { return field == m_speaker; }
+
+  bool singleLine(const glacier::Widget* field) const {
+    return field == m_speaker;
+  }
+
   bool handlePopup(const glacier::render::InputEvent& event);
   void hidePopups();
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;

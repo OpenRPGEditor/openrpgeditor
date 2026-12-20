@@ -22,6 +22,7 @@ std::string ShakeScreenCommand::stringRep(const Database& db, const bool colored
   if (waitForCompletion) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Shake Screen") + colon.data() +
          std::format("{}, {}, {}", power, speed, db.framesText(duration)) + ColorFormatter::popColor(colored) + suffix;
 }

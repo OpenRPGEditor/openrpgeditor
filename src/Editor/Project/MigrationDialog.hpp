@@ -9,7 +9,11 @@ namespace editor {
 class MigrationDialog final : public glacier::Dialog {
 public:
   explicit MigrationDialog(std::span<const SettingsConflict> conflicts);
-  [[nodiscard]] bool ready() const { return m_ready; }
+
+  [[nodiscard]] bool ready() const {
+    return m_ready;
+  }
+
   [[nodiscard]] glacier::Widget* control(std::string_view id) const;
   [[nodiscard]] bool collect(std::span<SettingsDecision> decisions) const;
   void layout(glacier::Rect viewport);
@@ -17,12 +21,14 @@ public:
 
 private:
   using Side = glacier::LineDiff::Side;
+
   struct Draft {
     SettingsDecision decision;
     std::vector<std::optional<Side>> changes;
     int selected{};
     bool valid{true};
   };
+
   bool setup();
   void chooseAll(SettingsChoice choice);
   void review();

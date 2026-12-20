@@ -4,24 +4,30 @@
 #include "glacier/layout/VBoxLayout.hpp"
 
 namespace editor {
-using namespace glacier;
 using Json = nlohmann::ordered_json;
-VariableOperandForm::VariableOperandForm(Widget* parent)
-: Widget(parent) {
-  auto* layout = setLayout<VBoxLayout>();
+
+VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
+: glacier::Widget(parent) {
+  auto* layout = setLayout<glacier::VBoxLayout>();
   layout->setMargins({});
-  auto* content = emplaceChild<JsonLayout>();
+  auto* content = emplaceChild<glacier::JsonLayout>();
   layout->addWidget(content);
   content->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
   FormBindings form(*content, "VariableOperandForm");
-  if (!form.load<generated::VariableOperandForm>())
+  if (!form.load<glacier::generated::VariableOperandForm>()) {
     return;
+  }
+
   static constexpr std::array operations{"opSet", "opAdd", "opSub", "opMul", "opDiv", "opMod"};
   static constexpr std::array sources{"useConstant", "useVariable", "useRandom", "useGameData", "useScript"};
-  for (size_t i = 0; i < operations.size(); ++i)
+  for (size_t i = 0; i < operations.size(); ++i) {
     form.bind(m_operations[i], operations[i]);
-  for (size_t i = 0; i < sources.size(); ++i)
+  }
+
+  for (size_t i = 0; i < sources.size(); ++i) {
     form.bind(m_sources[i], sources[i]);
+  }
+
   form.bind(m_constant, "constant");
   form.bind(m_id, "operandId");
   form.bind(m_minimum, "minimum");
@@ -31,41 +37,59 @@ VariableOperandForm::VariableOperandForm(Widget* parent)
   form.bind(m_property, "propertyId");
   form.bind(m_script, "expression");
   form.bind(m_pick, "chooseVariable");
-  if (!form.valid())
+  if (!form.valid()) {
     return;
+  }
+
   m_ready = true;
-  m_script->setSizePolicy(SizePolicy::ignored());
-  for (auto* spin : {m_constant, m_minimum, m_maximum})
+  m_script->setSizePolicy(glacier::SizePolicy::ignored());
+  for (auto* spin : {m_constant, m_minimum, m_maximum}) {
     spin->setRange(-99999999, 99999999);
+  }
+
   m_id->setRange(1, 9999);
   m_data->setRange(-1, 9999);
   m_property->setRange(0, 9999);
-  for (size_t i = 0; i < operations.size(); ++i)
+  for (size_t i = 0; i < operations.size(); ++i) {
     m_operations[i]->toggled.connect([this, i](bool checked) {
       if (checked) {
         m_operation = i;
-        if (!m_loading)
+        if (!m_loading) {
           changed.emit();
+        }
       }
     });
-  for (size_t i = 0; i < sources.size(); ++i)
+  }
+
+  for (size_t i = 0; i < sources.size(); ++i) {
     m_sources[i]->toggled.connect([this, i](bool checked) {
       if (checked) {
         select(i);
-        if (!m_loading)
+        if (!m_loading) {
           changed.emit();
+        }
       }
     });
-  m_pick->clicked.connect([this] { chooseVariable.emit(); });
+  }
+
+  m_pick->clicked.connect([this] {
+    chooseVariable.emit();
+  });
+
   auto notify = [this](auto) {
-    if (!m_loading)
+    if (!m_loading) {
       changed.emit();
+    }
   };
-  for (auto* spin : {m_constant, m_minimum, m_maximum, m_id, m_data, m_property})
+
+  for (auto* spin : {m_constant, m_minimum, m_maximum, m_id, m_data, m_property}) {
     spin->valueChanged.connect(notify);
+  }
+
   m_category->currentIndexChanged.connect(notify);
   m_script->textChanged.connect(notify);
 }
+
 void VariableOperandForm::select(size_t operand) {
   m_operand = operand;
   m_constant->setEnabled(operand == 0);
@@ -78,19 +102,24 @@ void VariableOperandForm::select(size_t operand) {
   m_property->setEnabled(operand == 3);
   m_script->setEnabled(operand == 4);
 }
+
 void VariableOperandForm::translate(bool mz) {
   const bool loading = m_loading;
   m_loading = true;
   const int index = m_category->currentIndex();
-  std::vector<std::string> categories{tr("Item"), tr("Weapon"), tr("Armor"), tr("Actor"), tr("Enemy"), tr("Character"), tr("Party"), tr("Other")};
-  if (mz || index == 8)
-    categories.push_back(tr("Last"));
+  std::vector<std::string> categories{glacier::tr("Item"),  glacier::tr("Weapon"),    glacier::tr("Armor"), glacier::tr("Actor"),
+                                      glacier::tr("Enemy"), glacier::tr("Character"), glacier::tr("Party"), glacier::tr("Other")};
+  if (mz || index == 8) {
+    categories.push_back(glacier::tr("Last"));
+  }
+
   m_category->setItems(std::move(categories));
   m_category->setCurrentIndex(index);
-  m_data->setToolTip(tr("Data ID"));
-  m_property->setToolTip(tr("Property ID"));
+  m_data->setToolTip(glacier::tr("Data ID"));
+  m_property->setToolTip(glacier::tr("Property ID"));
   m_loading = loading;
 }
+
 void VariableOperandForm::load(const Json& args, bool named, bool mz) {
   m_loading = true;
   m_operation = args[2].get<int>();
@@ -110,9 +139,13 @@ void VariableOperandForm::load(const Json& args, bool named, bool mz) {
   m_script->setText(m_operand == 4 ? args[4].get<std::string>() : std::string{});
   m_loading = false;
 }
+
 void VariableOperandForm::write(Json& args) const {
   // Replace only the active operand. Preserve any trailing plugin fields.
-  const auto length = [](int mode) { return mode == 2 ? 6u : mode == 3 ? 7u : 5u; };
+  const auto length = [](int mode) {
+    return mode == 2 ? 6u : mode == 3 ? 7u : 5u;
+  };
+
   Json next = Json::array({args[0], args[1], m_operation, m_operand});
   switch (m_operand) {
   case 0:
@@ -134,8 +167,11 @@ void VariableOperandForm::write(Json& args) const {
     next.push_back(std::string(m_script->text()));
     break;
   }
-  for (size_t i = length(args[3].get<int>()); i < args.size(); ++i)
+
+  for (size_t i = length(args[3].get<int>()); i < args.size(); ++i) {
     next.push_back(args[i]);
+  }
+
   args = std::move(next);
 }
 } // namespace editor

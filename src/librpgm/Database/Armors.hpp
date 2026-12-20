@@ -5,9 +5,17 @@
 
 class Armors final : public IModifiable {
 public:
-  Armors() { m_armors.emplace_back(); }
-  [[nodiscard]] std::vector<Armor>& armors() { return m_armors; }
-  [[nodiscard]] const std::vector<Armor>& armors() const { return m_armors; }
+  Armors() {
+    m_armors.emplace_back();
+  }
+
+  [[nodiscard]] std::vector<Armor>& armors() {
+    return m_armors;
+  }
+
+  [[nodiscard]] const std::vector<Armor>& armors() const {
+    return m_armors;
+  }
 
   [[nodiscard]] Armor* armor(const int id) {
     for (auto& armor : m_armors) {
@@ -15,6 +23,7 @@ public:
         return &armor;
       }
     }
+
     return nullptr;
   }
 
@@ -28,9 +37,17 @@ public:
     return nullptr;
   }
 
-  std::vector<Armor>& armorList() { return m_armors; }
-  const std::vector<Armor>& armorList() const { return m_armors; }
-  int count() const { return m_armors.size() - 1; }
+  std::vector<Armor>& armorList() {
+    return m_armors;
+  }
+
+  const std::vector<Armor>& armorList() const {
+    return m_armors;
+  }
+
+  int count() const {
+    return m_armors.size() - 1;
+  }
 
   void resize(int newSize) {
     ++newSize;
@@ -41,6 +58,7 @@ public:
         m_armors[i].setId(i);
       }
     }
+
     setModified();
   }
 

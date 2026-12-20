@@ -13,10 +13,22 @@ public:
   [[nodiscard]] bool open(const std::filesystem::path& packageFile);
   // Only call after the user confirms recovery of a validated project.
   [[nodiscard]] bool regenerate(std::string_view title, bool mz, int width, int height);
-  [[nodiscard]] bool malformed() const noexcept { return m_malformed; }
-  [[nodiscard]] bool exists() const noexcept { return m_original.has_value(); }
-  [[nodiscard]] const nlohmann::ordered_json& document() const noexcept { return m_document; }
-  [[nodiscard]] const std::string& error() const noexcept { return m_error; }
+
+  [[nodiscard]] bool malformed() const noexcept {
+    return m_malformed;
+  }
+
+  [[nodiscard]] bool exists() const noexcept {
+    return m_original.has_value();
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json& document() const noexcept {
+    return m_document;
+  }
+
+  [[nodiscard]] const std::string& error() const noexcept {
+    return m_error;
+  }
 
   // Edit a copy of document() to keep extensions and the original key order.
   [[nodiscard]] bool validate(const nlohmann::ordered_json& candidate);

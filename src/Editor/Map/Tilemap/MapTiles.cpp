@@ -3,7 +3,6 @@
 #include <cmath>
 
 namespace editor {
-using namespace glacier;
 namespace {
 constexpr std::array<std::array<std::array<int, 2>, 4>, 48> FloorAutoTileTable{{
     {{{2, 4}, {1, 4}, {2, 3}, {1, 3}}}, {{{2, 0}, {1, 4}, {2, 3}, {1, 3}}}, {{{2, 4}, {3, 0}, {2, 3}, {1, 3}}}, {{{2, 0}, {3, 0}, {2, 3}, {1, 3}}}, {{{2, 4}, {1, 4}, {2, 3}, {3, 1}}},
@@ -44,27 +43,43 @@ constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WaterfallAutoTileTab
 } // namespace
 
 int MapTiles::sheet(int id) {
-  if (!TileHelper::isVisibleTile(id))
+  if (!TileHelper::isVisibleTile(id)) {
     return -1;
-  if (!TileHelper::isAutoTile(id))
+  }
+
+  if (!TileHelper::isAutoTile(id)) {
     return TileHelper::isTileA5(id) ? 4 : 5 + id / 256;
-  if (TileHelper::isTileA1(id))
+  }
+
+  if (TileHelper::isTileA1(id)) {
     return 0;
-  if (TileHelper::isTileA2(id))
+  }
+
+  if (TileHelper::isTileA2(id)) {
     return 1;
-  if (TileHelper::isTileA3(id))
+  }
+
+  if (TileHelper::isTileA3(id)) {
     return 2;
+  }
+
   return 3;
 }
 
-bool MapTiles::isUpper(int id) const { return id > 0 && size_t(id) < flags.size() && (flags[id] & 0x10); }
+bool MapTiles::isUpper(int id) const {
+  return id > 0 && size_t(id) < flags.size() && (flags[id] & 0x10);
+}
 
-bool MapTiles::isTable(int id) const { return TileHelper::isTileA2(id) && size_t(id) < flags.size() && (flags[id] & 0x80); }
+bool MapTiles::isTable(int id) const {
+  return TileHelper::isTileA2(id) && size_t(id) < flags.size() && (flags[id] & 0x80);
+}
 
-void MapTiles::paintTableEdge(render::Renderer& painter, Rect rect, int above, int base, int overlay) const {
+void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect rect, int above, int base, int overlay) const {
   const auto& image = images[1];
-  if (!isTable(above) || isTable(overlay) || TileHelper::isShadowingTile(base) || image.isNull())
+  if (!isTable(above) || isTable(overlay) || TileHelper::isShadowingTile(base) || image.isNull()) {
     return;
+  }
+
   const int kind = TileHelper::getAutoTileKind(above);
   const auto& shape = FloorAutoTileTable[TileHelper::getAutoTileShape(above)];
   const float w = float(tileSize) / image.width();
@@ -77,23 +92,27 @@ void MapTiles::paintTableEdge(render::Renderer& painter, Rect rect, int above, i
   }
 }
 
-void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame) const {
+void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame) const {
   if (!TileHelper::isVisibleTile(tileId)) {
     return;
   }
-  auto draw = [&](int index, Rect dest, float x, float y, float size, float height = 0.f) {
+
+  auto draw = [&](int index, glacier::Rect dest, float x, float y, float size, float height = 0.f) {
     if (index >= int(images.size()) || images[index].isNull()) {
       return;
     }
+
     const auto& image = images[index];
     const float w = float(tileSize) / image.width();
     const float h = float(tileSize) / image.height();
     painter.drawImageRegion(dest, image, {x * w, y * h, size * w, (height > 0 ? height : size) * h});
   };
+
   if (!TileHelper::isAutoTile(tileId)) {
     draw(TileHelper::isTileA5(tileId) ? 4 : 5 + tileId / 256, rect, (tileId / 128 % 2) * 8 + tileId % 8, tileId / 8 % 16, 1);
     return;
   }
+
   const auto* autoTileTable = &FloorAutoTileTable;
   const int kind = TileHelper::getAutoTileKind(tileId);
   const float tx = kind % 8;
@@ -153,11 +172,13 @@ void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame
   const int shape = TileHelper::getAutoTileShape(tileId);
   // The native shader selects one of the four source patches per fragment.
   // Raised tables composite two samples, so keep those on the layered path.
-  if (tileSize % 2 == 0 && !isTable(tileId) && painter.drawAtlasPatches(rect, images[setNumber], int(bx * tileSize), int(by * tileSize), tileSize / 2, (*autoTileTable)[shape]))
+  if (tileSize % 2 == 0 && !isTable(tileId) && painter.drawAtlasPatches(rect, images[setNumber], int(bx * tileSize), int(by * tileSize), tileSize / 2, (*autoTileTable)[shape])) {
     return;
+  }
+
   for (int i = 0; i < 4; ++i) {
     const auto [x, y] = (*autoTileTable)[shape][i];
-    Rect dest{rect.x + (i % 2) * rect.width / 2, rect.y + (i / 2) * rect.height / 2, rect.width / 2, rect.height / 2};
+    glacier::Rect dest{rect.x + (i % 2) * rect.width / 2, rect.y + (i / 2) * rect.height / 2, rect.width / 2, rect.height / 2};
     if (isTable(tileId) && (y == 1 || y == 5)) {
       // A table keeps the floor underneath its raised lip.
       const int floorX = y == 1 ? (4 - x) % 4 : x;

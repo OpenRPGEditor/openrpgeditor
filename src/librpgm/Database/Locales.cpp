@@ -19,30 +19,38 @@ void from_json(const nlohmann::ordered_json& j, std::unordered_map<std::string, 
     }
   }
 }
+
 std::vector<std::pair<std::string, std::string>> Locales::load(const std::filesystem::path& path) {
   if (std::ifstream file(path); file.is_open()) {
     nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
-    if (!data.is_object())
+    if (!data.is_object()) {
       return {};
+    }
+
     std::vector<std::pair<std::string, std::string>> ret;
     // data.get_to(ret);
     // return ret;
 
     // Iterate through the JSON object and insert key-value pairs into the vector
     for (auto& el : data.items()) {
-      if (!el.value().is_string())
+      if (!el.value().is_string()) {
         return {};
+      }
+
       ret.emplace_back(el.key(), el.value().get<std::string>());
     }
+
     return ret;
   }
 
   return {};
 }
+
 void Locales::loadMap(const std::filesystem::path& path) {
   m_currentPath = path;
   locales = load(path);
 }
+
 bool Locales::serialize(const std::filesystem::path& path) const {
   std::ofstream file(path);
   if (file.is_open()) {
@@ -53,10 +61,16 @@ bool Locales::serialize(const std::filesystem::path& path) const {
     }
 
     file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
-    if (!file.flush())
+    if (!file.flush()) {
       return false;
+    }
+
     return true;
   }
+
   return false;
 }
-void Locales::saveCurrentLocale() { serialize(m_currentPath); }
+
+void Locales::saveCurrentLocale() {
+  serialize(m_currentPath);
+}

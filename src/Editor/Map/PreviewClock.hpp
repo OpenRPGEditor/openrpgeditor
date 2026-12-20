@@ -23,7 +23,9 @@ public:
     }
   }
 
-  [[nodiscard]] std::int64_t frame() const { return m_frame; }
+  [[nodiscard]] std::int64_t frame() const {
+    return m_frame;
+  }
 
 private:
   Clock::time_point m_start = Clock::now();

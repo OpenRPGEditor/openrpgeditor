@@ -16,6 +16,7 @@ struct ColorFormatter {
     std::string text;
     std::optional<std::uint32_t> rgb;
   };
+
   static std::vector<Run> runs(std::string_view text);
   static std::string getColorCode(EventCode command, bool color = true);
   static std::string popColor(bool color = true);

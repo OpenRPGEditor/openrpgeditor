@@ -31,6 +31,7 @@ const char* toString(const PluginStatus status) {
   case PluginStatus::LoadError:
     return "Load error";
   }
+
   return "?";
 }
 
@@ -56,8 +57,12 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
     if (resolution.status != PluginStatus::Ready) {
       continue;
     }
+
     std::vector<PluginDependency> dependencies = candidate.info->dependencies;
-    const bool listsCore = std::ranges::any_of(dependencies, [](const PluginDependency& d) { return d.identifier == CoreLibraryIdentifier; });
+    const bool listsCore = std::ranges::any_of(dependencies, [](const PluginDependency& d) {
+      return d.identifier == CoreLibraryIdentifier;
+    });
+
     if (candidate.info->type == PluginInfo::Type::Plugin && !listsCore && candidate.info->identifier != CoreLibraryIdentifier) {
       dependencies.insert(dependencies.begin(), PluginDependency{CoreLibraryIdentifier, *VersionRange::parse("*"), false});
     }
@@ -67,6 +72,7 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
         fail(resolution, PluginStatus::DependencyCycle, "depends on itself");
         break;
       }
+
       const auto found = byIdentifier.find(dependency.identifier);
       const std::string wanted = dependency.range.text() == "*" ? dependency.identifier : std::format("{} {}", dependency.identifier, dependency.range.text());
       std::string problem;
@@ -100,17 +106,20 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
         if (resolution.status != PluginStatus::Ready) {
           continue;
         }
+
         for (auto it = resolution.links.begin(); it != resolution.links.end();) {
           const PluginResolution& target = result.plugins[it->identifier];
           if (!isFailure(target.status)) {
             ++it;
             continue;
           }
+
           if (it->optional) {
             resolution.notes.push_back(std::format("Optional dependency left out: {} can't be loaded ({})", it->identifier, toString(target.status)));
             it = resolution.links.erase(it);
             continue;
           }
+
           fail(resolution, PluginStatus::Blocked, std::format("Needs {}, which can't be loaded ({})", it->identifier, toString(target.status)));
           changed = true;
           break;
@@ -118,11 +127,17 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
       }
     }
   };
+
   propagateFailures();
 
   // 3. Find cycles: a depth-first search, where reaching a plugin still on the path closes a cycle
   {
-    enum class Mark { None, OnPath, Done };
+    enum class Mark {
+      None,
+      OnPath,
+      Done
+    };
+
     std::map<std::string, Mark> marks;
     std::vector<std::string> path;
     std::map<std::string, std::string> cycles; // identifier -> the cycle it's on
@@ -133,12 +148,14 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
         if (result.plugins[link.identifier].status != PluginStatus::Ready) {
           continue;
         }
+
         if (marks[link.identifier] == Mark::OnPath) {
           const auto start = std::ranges::find(path, link.identifier);
           std::string cycle;
           for (auto it = start; it != path.end(); ++it) {
             cycle += *it + " -> ";
           }
+
           cycle += link.identifier;
           for (auto it = start; it != path.end(); ++it) {
             cycles.try_emplace(*it, cycle);
@@ -147,17 +164,21 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
           visit(link.identifier);
         }
       }
+
       path.pop_back();
       marks[identifier] = Mark::Done;
     };
+
     for (const auto& [identifier, resolution] : result.plugins) {
       if (resolution.status == PluginStatus::Ready && marks[identifier] == Mark::None) {
         visit(identifier);
       }
     }
+
     for (const auto& [identifier, cycle] : cycles) {
       fail(result.plugins[identifier], PluginStatus::DependencyCycle, std::format("Dependency cycle: {}", cycle));
     }
+
     propagateFailures();
   }
 
@@ -168,15 +189,18 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
       if (!needed.insert(identifier).second) {
         return;
       }
+
       for (const PluginLink& link : result.plugins[identifier].links) {
         need(link.identifier);
       }
     };
+
     for (const auto& [identifier, resolution] : result.plugins) {
       if (resolution.status == PluginStatus::Ready && byIdentifier[identifier]->info->type == PluginInfo::Type::Plugin) {
         need(identifier);
       }
     }
+
     for (auto& [identifier, resolution] : result.plugins) {
       if (resolution.status == PluginStatus::Ready && !needed.contains(identifier)) {
         resolution.status = PluginStatus::NotNeeded;
@@ -194,17 +218,20 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
       if (resolution.status != PluginStatus::Ready) {
         continue;
       }
+
       waitingOn[identifier] = static_cast<int>(resolution.links.size());
       for (const PluginLink& link : resolution.links) {
         usedBy[link.identifier].push_back(identifier);
       }
     }
+
     std::priority_queue<std::string, std::vector<std::string>, std::greater<>> ready;
     for (const auto& [identifier, count] : waitingOn) {
       if (count == 0) {
         ready.push(identifier);
       }
     }
+
     while (!ready.empty()) {
       std::string identifier = ready.top();
       ready.pop();
@@ -213,8 +240,10 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
           ready.push(user);
         }
       }
+
       result.loadOrder.push_back(std::move(identifier));
     }
   }
+
   return result;
 }

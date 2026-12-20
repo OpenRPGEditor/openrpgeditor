@@ -62,10 +62,12 @@ inline std::vector<DatabaseSection> databaseSections(int category, bool mz, bool
             {tr("Traits"), {"traits"}},
             {tr("Note"), {"note"}}};
   case 9:
-    if (!mz || cells)
+    if (!mz || cells) {
       return {{tr("General Settings"), {"name", "animation1Name", "animation1Hue", "animation2Name", "animation2Hue", "position"}},
               {tr("Frames"), {"frames"}},
               {tr("Sound and Flash Timing"), {"timings"}}};
+    }
+
     return {{tr("General Settings"), {"name", "effectName", "displayType", "scale", "speed", "rotation", "offsetX", "offsetY", "offsetZ"}},
             {tr("Sound Timing"), {"soundTimings"}},
             {tr("Flash Timing"), {"flashTimings"}}};

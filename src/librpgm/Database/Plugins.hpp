@@ -32,6 +32,7 @@ struct Plugins {
       std::string off;
       std::vector<std::pair<std::string, std::string>> options;
     };
+
     std::string pluginHelp;
     std::string pluginDesc;
     std::string pluginAuthor;

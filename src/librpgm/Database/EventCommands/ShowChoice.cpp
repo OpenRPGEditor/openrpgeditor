@@ -9,6 +9,7 @@ ShowChoiceCommand::ShowChoiceCommand(const std::optional<int>& _indent, const nl
   } else {
     defaultType = 0;
   }
+
   if (parameters.size() > 3) {
     parameters.at(3).get_to(positionType);
   } else {
@@ -32,6 +33,7 @@ void ShowChoiceCommand::serializeParameters(nlohmann::ordered_json& out) const {
   if (defaultType != 0 || positionType != ChoiceWindowPosition::Right || background != TextBackground::Window) {
     out.push_back(defaultType);
   }
+
   if (positionType != ChoiceWindowPosition::Right || background != TextBackground::Window) {
     out.push_back(positionType);
   }
@@ -48,8 +50,10 @@ std::string ShowChoiceCommand::stringRep(const Database& db, const bool colored)
 
   std::string choiceList;
   for (size_t i = 0; i < choices.size(); ++i) {
-    if (i)
+    if (i) {
       choiceList += ", ";
+    }
+
     choiceList += choices[i];
   }
 

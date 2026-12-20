@@ -3,15 +3,25 @@
 #include <cstdint>
 
 namespace editor {
-enum class Mode { Passage, Direction, Ladder, Bush, Counter, Damage, Terrain };
+enum class Mode {
+  Passage,
+  Direction,
+  Ladder,
+  Bush,
+  Counter,
+  Damage,
+  Terrain
+};
 
 constexpr int directionAt(float x, float y) {
   if (x < 1.f / 3) {
     return 2;
   }
+
   if (x > 2.f / 3) {
     return 4;
   }
+
   return y < 1.f / 3 ? 8 : y > 2.f / 3 ? 1 : 0;
 }
 
@@ -26,6 +36,7 @@ constexpr std::uint16_t changeFlag(std::uint16_t flags, Mode mode, bool reverse,
     if (direction) {
       return flags ^ direction;
     }
+
     return (flags & 15) == 15 ? flags & ~15 : flags | 15;
   case Mode::Terrain:
     return (flags & 0xfff) | ((((flags >> 12) + (reverse ? 7 : 1)) % 8) << 12);

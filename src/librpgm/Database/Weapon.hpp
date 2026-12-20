@@ -58,8 +58,13 @@ public:
   rpgmutils::signal<void(Weapon*, int)>& priceModified();
   rpgmutils::signal<void(Weapon*, int)>& wtypeIdModified();
 
-  [[nodiscard]] bool isValid() const { return m_isValid; }
-  void setValid(const bool isValid) { m_isValid = isValid; }
+  [[nodiscard]] bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(const bool isValid) {
+    m_isValid = isValid;
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;

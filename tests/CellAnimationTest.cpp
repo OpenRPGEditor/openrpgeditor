@@ -8,7 +8,6 @@
 #include <source_location>
 
 namespace {
-using namespace editor;
 namespace fs = std::filesystem;
 using Json = nlohmann::ordered_json;
 
@@ -31,12 +30,13 @@ void sheet(const fs::path& path, bool alternate) {
     rgba[pixel * 4 + channel] = 255;
     rgba[pixel * 4 + 3] = 255;
   }
+
   check(png_image_write_to_file(&image, path.string().c_str(), 0, rgba.data(), 0, nullptr));
   png_image_free(&image);
 }
 
 std::uint32_t pixel(std::span<const std::uint8_t> pixels, int x, int y) {
-  const auto offset = ((y + CellAnimation::Height / 2) * CellAnimation::Width + x + CellAnimation::Width / 2) * 4;
+  const auto offset = ((y + editor::CellAnimation::Height / 2) * editor::CellAnimation::Width + x + editor::CellAnimation::Width / 2) * 4;
   return (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
 }
 } // namespace
@@ -49,19 +49,24 @@ int main(int argc, char** argv) {
     check(records.is_array());
     int count = 0;
     for (const auto& record : records) {
-      if (animationType(record) != AnimationType::Cells)
+      if (editor::animationType(record) != editor::AnimationType::Cells) {
         continue;
-      CellAnimation animation;
+      }
+
+      editor::CellAnimation animation;
       if (!animation.load(root, record)) {
         std::fprintf(stderr, "Could not open animation %d\n", record.value("id", -1));
         return 2;
       }
+
       check(!animation.render(animation.frameCount() / 2, glacier::Color{}).empty());
       ++count;
     }
+
     std::printf("Rendered %d cell animations\n", count);
     return count ? 0 : 1;
   }
+
   std::error_code ec;
   const auto scratch = fs::temp_directory_path(ec);
   check(!ec);
@@ -78,10 +83,10 @@ int main(int argc, char** argv) {
     [[100,128,0,100,0,0,255,0]]]
   })",
                             nullptr, false);
-  check(animationType(nullptr) == AnimationType::Unknown);
-  check(animationType(Json{{"effectName", "Hit"}}) == AnimationType::Effekseer);
-  check(animationType(record) == AnimationType::Cells);
-  CellAnimation animation;
+  check(editor::animationType(nullptr) == editor::AnimationType::Unknown);
+  check(editor::animationType(Json{{"effectName", "Hit"}}) == editor::AnimationType::Effekseer);
+  check(editor::animationType(record) == editor::AnimationType::Cells);
+  editor::CellAnimation animation;
   check(animation.load(root, record) && animation.frameCount() == 6);
   const auto black = glacier::Color::fromHex(0);
   check(animation.render(6, black).empty());

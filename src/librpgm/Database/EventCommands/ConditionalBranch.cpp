@@ -19,6 +19,7 @@ ConditionalBranchCommand::ConditionalBranchCommand(const std::optional<int>& ind
     } else {
       parameters.at(3).get_to(variable.otherId);
     }
+
     parameters.at(4).get_to(variable.comparison);
     break;
   }
@@ -41,6 +42,7 @@ ConditionalBranchCommand::ConditionalBranchCommand(const std::optional<int>& ind
       if (parameters.size() > 3 && parameters.at(3).is_string()) {
         parameters.at(3).get_to(name);
       }
+
       break;
     case ActorConditionType::Class:
     case ActorConditionType::Skill:
@@ -52,6 +54,7 @@ ConditionalBranchCommand::ConditionalBranchCommand(const std::optional<int>& ind
     default:
       break;
     }
+
     break;
   }
   case ConditionType::Enemy: {
@@ -60,6 +63,7 @@ ConditionalBranchCommand::ConditionalBranchCommand(const std::optional<int>& ind
     if (enemy.type == EnemyConditionType::State) {
       parameters.at(3).get_to(enemy.stateId);
     }
+
     break;
   }
   case ConditionType::Character: {
@@ -117,6 +121,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
     } else {
       out.push_back(variable.otherId);
     }
+
     out.push_back(variable.comparison);
     break;
   }
@@ -139,6 +144,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
       if (!name.empty()) {
         out.push_back(name);
       }
+
       break;
     case ActorConditionType::Class:
     case ActorConditionType::Skill:
@@ -150,6 +156,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
     default:
       break;
     }
+
     break;
   }
   case ConditionType::Enemy: {
@@ -158,6 +165,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
     if (enemy.type == EnemyConditionType::State) {
       out.push_back(enemy.stateId);
     }
+
     break;
   }
   case ConditionType::Character: {
@@ -182,7 +190,10 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
   }
   case ConditionType::Button: {
     std::string buttonText = magic_enum::enum_name(button).data();
-    std::ranges::transform(buttonText, buttonText.begin(), [](const char c) { return std::tolower(c); });
+    std::ranges::transform(buttonText, buttonText.begin(), [](const char c) {
+      return std::tolower(c);
+    });
+
     out.push_back(buttonText);
     break;
   }
@@ -213,17 +224,21 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     } else {
       other = std::to_string(variable.otherId);
     }
+
     var = var.empty() ? std::format("#{:04}", variable.id) : var;
     return conditionalFormat(std::format("{} {} {}", var, DecodeEnumName(variable.comparison), other), colored);
   }
+
   if (type == ConditionType::Switch) {
     // TL-NOTE: Equivalence, a == b
     return conditionalFormat(trFormat("{0} is {1}", db.switchNameOrId(globalSwitch.switchIdx), DecodeEnumName(globalSwitch.checkIfOn)), colored);
   }
+
   if (type == ConditionType::Self_Switch) {
     // TL-NOTE: Equivalence, a == b
     return conditionalFormat(trFormat("Self Switch {0} is {1}", selfSw, DecodeEnumName(selfSwitch.checkIfOn)), colored);
   }
+
   if (type == ConditionType::Timer) {
     std::string min;
     std::string sec;
@@ -235,9 +250,11 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
       min = "0";
       sec = std::to_string(timer.sec);
     }
+
     // TL-NOTE: Comparison operator, minutes, seconds
     return conditionalFormat(trFormat("Timer {0} {1} min {2} sec", DecodeEnumName(timer.comparison), min, sec), colored);
   }
+
   if (type == ConditionType::Actor) {
     const auto act = db.actorNameOrId(actor.id);
     switch (actor.type) {
@@ -264,50 +281,64 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     }
     }
   }
+
   if (type == ConditionType::Enemy) {
     auto name = db.troopMemberName(m_troopId, enemy.id);
     if (enemy.id >= 0) {
       name = std::format("#{} {}", enemy.id + 1, name);
     }
+
     if (enemy.type == EnemyConditionType::State) {
       return conditionalFormat(trFormat("{0} is affected by {1}", name, db.stateNameOrId(enemy.stateId)), colored);
     }
+
     return conditionalFormat(trFormat("{0} is appeared", name), colored);
   }
+
   if (type == ConditionType::Character) {
     std::string name = db.eventNameOrId(character.id);
     return conditionalFormat(trFormat("{0} is facing {1}", name, DecodeEnumName(character.facing)), colored);
   }
+
   if (type == ConditionType::Vehicle) {
     return conditionalFormat(trFormat("{0} is driven", DecodeEnumName(vehicle.id)), colored);
   }
+
   if (type == ConditionType::Gold) {
     return conditionalFormat(trFormat("Gold {0} {1}", DecodeEnumName(gold.type), gold.value), colored);
   }
+
   if (type == ConditionType::Item) {
     return conditionalFormat(trFormat("Party has {0}", db.itemNameOrId(item.id)), colored);
   }
+
   if (type == ConditionType::Weapon) {
     std::string ret = conditionalFormat(trFormat("Party has {0}", db.weaponNameOrId(equip.equipId)), colored);
     if (equip.includeEquipment) {
       ret += ColorFormatter::getColor(FormatColor::Gray, colored) + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);
     }
+
     return ret;
   }
+
   if (type == ConditionType::Armor) {
     std::string ret = conditionalFormat(trFormat("Party has {0}", db.armorNameOrId(equip.equipId)), colored);
     if (equip.includeEquipment) {
       ret += ColorFormatter::getColor(FormatColor::Gray, colored) + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);
     }
+
     return ret;
   }
+
   if (type == ConditionType::Button) {
     return conditionalFormat(trFormat("Button [{0}] is pressed down", DecodeEnumName(button)), colored);
   }
+
   if (type == ConditionType::Script) {
     std::string tmpScript = script;
     std::ranges::replace(tmpScript, '\n', ' ');
     return conditionalFormat(tr("Script") + ": " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
   }
+
   return conditionalFormat(tr("Unknown condition"), colored);
 }

@@ -8,6 +8,7 @@ public:
   explicit MapSerializer(const std::string_view filename, const int mapId)
   : ITypedSerializable(filename)
   , m_mapId(mapId) {}
+
   MapSerializer(const Map& map, const int mapId, const std::string_view filename)
   : ITypedSerializable(map, filename)
   , m_mapId(mapId) {}
@@ -15,7 +16,9 @@ public:
   void serialize(std::ofstream& os) const override;
   void deserialize(std::ifstream& is) override;
 
-  [[nodiscard]] int mapId() const { return m_mapId; }
+  [[nodiscard]] int mapId() const {
+    return m_mapId;
+  }
 
 private:
   int m_mapId = 0;

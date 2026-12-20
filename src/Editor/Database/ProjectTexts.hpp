@@ -17,7 +17,13 @@ public:
 
 private:
   using Json = DatabasePages::Json;
-  enum class TopicAction { Add, Remove, Up, Down };
+  enum class TopicAction {
+    Add,
+    Remove,
+    Up,
+    Down
+  };
+
   bool setupDocumentation();
   void showTopics();
   void showTopic();

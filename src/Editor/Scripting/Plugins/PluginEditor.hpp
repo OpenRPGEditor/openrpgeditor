@@ -15,11 +15,27 @@ public:
   bool run();
   bool loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics) const;
   [[nodiscard]] bool modified() const;
-  [[nodiscard]] int projectCount() const { return int(m_projects.size()); }
-  [[nodiscard]] glacier::ScriptEditor& script() { return m_script; }
-  [[nodiscard]] glacier::LayoutEditor& designer() { return m_design; }
-  [[nodiscard]] ore::script::PluginUi& preview() { return m_runtime; }
-  [[nodiscard]] std::string_view status() const { return m_status.text(); }
+
+  [[nodiscard]] int projectCount() const {
+    return int(m_projects.size());
+  }
+
+  [[nodiscard]] glacier::ScriptEditor& script() {
+    return m_script;
+  }
+
+  [[nodiscard]] glacier::LayoutEditor& designer() {
+    return m_design;
+  }
+
+  [[nodiscard]] ore::script::PluginUi& preview() {
+    return m_runtime;
+  }
+
+  [[nodiscard]] std::string_view status() const {
+    return m_status.text();
+  }
+
   void setGeometry(const glacier::Rect& area) override;
   bool handleEvent(const glacier::render::InputEvent& event);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -33,7 +49,13 @@ private:
     std::string identifier;
     std::string author;
   };
-  enum class Mode { Script, Design, Preview };
+
+  enum class Mode {
+    Script,
+    Design,
+    Preview
+  };
+
   static bool describe(const Path& file, Project& result);
   bool read(Project project);
   bool fail(std::string message);

@@ -1,11 +1,12 @@
 #pragma once
 
+#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/TrackedVector.hpp"
 #include "nlohmann/json.hpp"
-#include "Database/EventCommands/IEventCommand.hpp"
 #include <memory>
 
 struct IEventCommand;
+
 class MovementRoute final : public IModifiable {
 public:
   friend void to_json(nlohmann::ordered_json& to, const MovementRoute& route);
@@ -24,8 +25,13 @@ public:
 
   int addCommand(const std::shared_ptr<IEventCommand>& command, int position);
 
-  MovementRoute clone() const { return MovementRoute(*this, 1); }
-  bool operator==(const MovementRoute& other) const { return m_list == other.m_list && m_repeat == other.m_repeat && m_skippable == other.m_skippable && m_wait == other.m_wait; }
+  MovementRoute clone() const {
+    return MovementRoute(*this, 1);
+  }
+
+  bool operator==(const MovementRoute& other) const {
+    return m_list == other.m_list && m_repeat == other.m_repeat && m_skippable == other.m_skippable && m_wait == other.m_wait;
+  }
 
   rpgmutils::signal<void(MovementRoute*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& listModified();
   rpgmutils::signal<void(MovementRoute*, bool)>& repeatModified();

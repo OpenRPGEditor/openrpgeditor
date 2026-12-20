@@ -23,7 +23,10 @@ struct PendingSave {
 // teardown. If the process dies after stage(), its record survives for recovery.
 class AtomicFile {
 public:
-  enum class Mode { Replace, Create };
+  enum class Mode {
+    Replace,
+    Create
+  };
 
   explicit AtomicFile(std::filesystem::path destination);
   ~AtomicFile();

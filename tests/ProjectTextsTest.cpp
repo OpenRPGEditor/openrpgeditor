@@ -4,11 +4,12 @@
 #include <fstream>
 
 int main(int argc, char** argv) {
-  using namespace glacier;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   namespace fs = std::filesystem;
+
   struct Fixture {
     fs::path directory;
+
     ~Fixture() {
       if (!directory.empty()) {
         std::error_code ec;
@@ -16,102 +17,152 @@ int main(int argc, char** argv) {
       }
     }
   } fixture;
+
   fs::path root;
-  if (argc > 1)
+  if (argc > 1) {
     root = argv[1];
-  else {
+  } else {
     std::error_code ec;
     root = fs::temp_directory_path(ec) / std::format("ore-texts-{}", std::chrono::steady_clock::now().time_since_epoch().count());
-    if (ec || !fs::create_directory(root, ec))
+    if (ec || !fs::create_directory(root, ec)) {
       return 20;
+    }
+
     fixture.directory = root;
-    for (auto child : {"data", "oreconfig", "locales/en", "locales/ja"})
-      if (!fs::create_directories(root / child, ec))
+    for (auto child : {"data", "oreconfig", "locales/en", "locales/ja"}) {
+      if (!fs::create_directories(root / child, ec)) {
         return 21;
+      }
+    }
+
     std::ofstream(root / "data/MapInfos.json") << R"([null,{"name":"Inn"},{"name":"Dock"}])";
     std::ofstream(root / "oreconfig/Documentation.json") << R"({"docs":[{"names":["Notes"],"texts":["~Inn"],"plugin":true}]})";
     std::ofstream(root / "locales/en/Map0001.json") << R"({"first":"First","second":"Second","third":"Third"})";
     std::ofstream(root / "locales/ja/Map0001.json") << R"({"third":"三","first":"一","last":"四"})";
   }
-  Application app("Project texts test");
-  render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 1280, .initialHeight = 840});
-  auto theme = Theme::glacier();
+
+  glacier::Application app("Project texts test");
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 1280, .initialHeight = 840});
+  auto theme = glacier::Theme::glacier();
   editor::DatabasePages pages;
   pages.setDirectory(root / "data");
   editor::ProjectTexts panel(pages);
-  const Rect area{0, 0, 680, 480};
+  const glacier::Rect area{0, 0, 680, 480};
   panel.setGeometry(area);
   auto draw = [&] {
     renderer.beginFrame(theme);
     panel.render(renderer, theme);
     renderer.endFrame(false);
   };
-  auto item = [&](std::string_view id) { return dynamic_cast<Widget*>(panel.findChild(id)); };
+
+  auto item = [&](std::string_view id) {
+    return dynamic_cast<glacier::Widget*>(panel.findChild(id));
+  };
+
   auto click = [&](std::string_view id) {
     auto* widget = item(id);
-    if (!widget || !widget->isVisible() || !widget->isEnabled())
+    if (!widget || !widget->isVisible() || !widget->isEnabled()) {
       return false;
+    }
+
     const auto b = widget->geometry();
-    if (b.width < 1 || b.height < 1 || b.bottom() > area.bottom() + 1 || b.right() > area.right() + 1)
+    if (b.width < 1 || b.height < 1 || b.bottom() > area.bottom() + 1 || b.right() > area.right() + 1) {
       return false;
-    auto center = util::rectCenter(b);
-    for (auto type : {MouseDown, MouseUp})
+    }
+
+    auto center = glacier::util::rectCenter(b);
+    for (auto type : {MouseDown, MouseUp}) {
       panel.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, area);
+    }
+
     return true;
   };
-  if (!pages.select(18))
+
+  if (!pages.select(18)) {
     return 2;
+  }
+
   panel.refresh();
   draw();
   const auto doc = pages.document();
-  if (!click("addTopic"))
+  if (!click("addTopic")) {
     return 3;
+  }
+
   draw();
-  if (!click("source") || !panel.handle({.type = TextInput, .text = "## Heading\nText\n/##"}, area))
+  if (!click("source") || !panel.handle({.type = TextInput, .text = "## Heading\nText\n/##"}, area)) {
     return 4;
-  auto* headings = dynamic_cast<ListWidget*>(item("headings"));
-  if (!headings || headings->count() != 1 || !click("applyTopic"))
+  }
+
+  auto* headings = dynamic_cast<glacier::ListWidget*>(item("headings"));
+  if (!headings || headings->count() != 1 || !click("applyTopic")) {
     return 5;
+  }
+
   draw();
-  if (!click("topicUp") || !click("topicDown") || !click("removeTopic") || pages.document() != doc)
+  if (!click("topicUp") || !click("topicDown") || !click("removeTopic") || pages.document() != doc) {
     return 6;
-  if (!pages.select(19))
+  }
+
+  if (!pages.select(19)) {
     return 7;
+  }
+
   panel.refresh();
   draw();
-  auto* table = dynamic_cast<TableView*>(item("strings"));
-  auto* maps = dynamic_cast<ComboBox*>(item("maps"));
-  auto* left = dynamic_cast<ScriptEditor*>(item("left"));
-  auto* right = dynamic_cast<ScriptEditor*>(item("right"));
-  if (!table || !left || !right || !maps || maps->items().size() < 2 || !table->rowCount())
+  auto* table = dynamic_cast<glacier::TableView*>(item("strings"));
+  auto* maps = dynamic_cast<glacier::ComboBox*>(item("maps"));
+  auto* left = dynamic_cast<glacier::ScriptEditor*>(item("left"));
+  auto* right = dynamic_cast<glacier::ScriptEditor*>(item("right"));
+  if (!table || !left || !right || !maps || maps->items().size() < 2 || !table->rowCount()) {
     return 8;
-  if (argc == 1 && (table->rowCount() != 4 || left->text() != "First" || right->text() != "一"))
+  }
+
+  if (argc == 1 && (table->rowCount() != 4 || left->text() != "First" || right->text() != "一")) {
     return 22;
+  }
+
   const auto english = pages.document();
   const auto* jp = pages.localeDocument("ja", 1);
-  if (!jp || pages.document() != english)
+  if (!jp || pages.document() != english) {
     return 9;
+  }
+
   const auto japanese = *jp;
-  if (!click("right") || !panel.handle({.type = TextInput, .text = "日本語"}, area) || pages.document() == japanese || pages.file().parent_path().filename() != "ja")
+  if (!click("right") || !panel.handle({.type = TextInput, .text = "日本語"}, area) || pages.document() == japanese || pages.file().parent_path().filename() != "ja") {
     return 10;
+  }
+
   const auto translated = pages.document();
   maps->setCurrentIndex(1);
   maps->setCurrentIndex(0);
   draw();
-  if (pages.document() != translated || !pages.undo() || pages.document() != japanese)
+  if (pages.document() != translated || !pages.undo() || pages.document() != japanese) {
     return 11;
+  }
+
   panel.refresh();
-  if (!click("left") || !click("insert") || pages.document() == english || !pages.undo() || pages.document() != english)
+  if (!click("left") || !click("insert") || pages.document() == english || !pages.undo() || pages.document() != english) {
     return 12;
-  if (!click("newKey") || !panel.handle({.type = TextInput, .text = "scene/a~b"}, area) || !click("addKey"))
+  }
+
+  if (!click("newKey") || !panel.handle({.type = TextInput, .text = "scene/a~b"}, area) || !click("addKey")) {
     return 13;
+  }
+
   draw();
-  if (!pages.document().contains("scene/a~b") || !click("left") || !panel.handle({.type = TextInput, .text = "New"}, area) || pages.document()["scene/a~b"] != "New")
+  if (!pages.document().contains("scene/a~b") || !click("left") || !panel.handle({.type = TextInput, .text = "New"}, area) || pages.document()["scene/a~b"] != "New") {
     return 14;
-  if (!click("missing") || !click("next") || !click("previous"))
+  }
+
+  if (!click("missing") || !click("next") || !click("previous")) {
     return 15;
+  }
+
   panel.filter("scene/a~b", true);
-  if (table->rowCount() != 1 || !click("removeKey") || pages.document() != english)
+  if (table->rowCount() != 1 || !click("removeKey") || pages.document() != english) {
     return 16;
+  }
+
   return pages.isModified() ? 17 : 0;
 }

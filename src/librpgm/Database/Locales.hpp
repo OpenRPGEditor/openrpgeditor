@@ -16,5 +16,6 @@ public:
 
   std::filesystem::path m_currentPath;
 };
+
 void to_json(nlohmann::ordered_json& j, const std::pair<std::string, std::string>& templ);
 void from_json(const nlohmann::ordered_json& j, std::pair<std::string, std::string>& templ);

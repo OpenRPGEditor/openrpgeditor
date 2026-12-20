@@ -1,43 +1,58 @@
 #include "Database/Effect.hpp"
 
-EffectCode Effect::code() const { return m_code; }
+EffectCode Effect::code() const {
+  return m_code;
+}
+
 void Effect::setCode(const EffectCode code) {
   MODIFIABLE_SET_OLD_VALUE(code);
   m_code = code;
   if (!signalsDisabled()) {
-   emit_signal(codeModified(), this, code);
+    emit_signal(codeModified(), this, code);
   }
+
   setModified();
 }
 
-int Effect::dataId() const { return m_dataId; }
+int Effect::dataId() const {
+  return m_dataId;
+}
+
 void Effect::setDataId(const int dataId) {
   MODIFIABLE_SET_OLD_VALUE(dataId);
   m_dataId = dataId;
   if (!signalsDisabled()) {
-   emit_signal(dataIdModified(), this, m_dataId);
+    emit_signal(dataIdModified(), this, m_dataId);
   }
+
   setModified();
 }
 
-float Effect::value1() const { return m_value1; }
+float Effect::value1() const {
+  return m_value1;
+}
+
 void Effect::setValue1(const float value1) {
   MODIFIABLE_SET_OLD_VALUE(value1);
   m_value1 = value1;
   if (!signalsDisabled()) {
-   emit_signal(value1Modified(), this, m_value1);
+    emit_signal(value1Modified(), this, m_value1);
   }
+
   setModified();
 }
 
-int Effect::value2() const { return m_value2; }
+int Effect::value2() const {
+  return m_value2;
+}
 
 void Effect::setValue2(const int value2) {
   MODIFIABLE_SET_OLD_VALUE(value2);
   m_value2 = value2;
   if (!signalsDisabled()) {
-   emit_signal(value2Modified(), this, m_value2);
+    emit_signal(value2Modified(), this, m_value2);
   }
+
   setModified();
 }
 
@@ -59,6 +74,7 @@ rpgmutils::signal<void(Effect*, EffectCode)>& Effect::codeModified() {
   if (!m_codeModified) {
     m_codeModified.emplace();
   }
+
   return *m_codeModified;
 }
 
@@ -66,6 +82,7 @@ rpgmutils::signal<void(Effect*, int)>& Effect::dataIdModified() {
   if (!m_dataIdModified) {
     m_dataIdModified.emplace();
   }
+
   return *m_dataIdModified;
 }
 
@@ -73,6 +90,7 @@ rpgmutils::signal<void(Effect*, float)>& Effect::value1Modified() {
   if (!m_value1Modified) {
     m_value1Modified.emplace();
   }
+
   return *m_value1Modified;
 }
 
@@ -80,6 +98,7 @@ rpgmutils::signal<void(Effect*, int)>& Effect::value2Modified() {
   if (!m_value2Modified) {
     m_value2Modified.emplace();
   }
+
   return *m_value2Modified;
 }
 

@@ -13,6 +13,7 @@ public:
   ProjectFonts(glacier::FontManager& fonts, glacier::DiagnosticBag& diagnostics)
   : m_fonts(fonts)
   , m_diagnostics(diagnostics) {}
+
   ~ProjectFonts();
   ProjectFonts(const ProjectFonts&) = delete;
   ProjectFonts& operator=(const ProjectFonts&) = delete;

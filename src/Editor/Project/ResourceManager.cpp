@@ -23,33 +23,49 @@ namespace {
 // Project records store extensionless names, including names like town.v2.
 // Accept explicit extensions from the editor without replacing a dotted stem.
 fs::path assetPath(const fs::path& root, std::string_view name, std::string_view extension) {
-  if (root.empty() || name.empty() || name.find(':') != name.npos || name.find('\0') != name.npos)
+  if (root.empty() || name.empty() || name.find(':') != name.npos || name.find('\0') != name.npos) {
     return {};
+  }
+
   std::string relative(name);
   std::ranges::replace(relative, '\\', '/');
   const fs::path asset(relative);
-  if (asset.has_root_path() || !asset.has_filename() || asset.filename() == ".")
+  if (asset.has_root_path() || !asset.has_filename() || asset.filename() == ".") {
     return {};
+  }
+
   auto file = root;
   for (const auto& segment : asset.parent_path()) {
-    if (segment == ".")
+    if (segment == ".") {
       continue;
-    if (!ResourceManager::validSheetName(segment.generic_string()))
+    }
+
+    if (!ResourceManager::validSheetName(segment.generic_string())) {
       return {};
+    }
+
     file /= segment;
     std::error_code ec;
-    if (fs::is_symlink(file, ec) || ec)
+    if (fs::is_symlink(file, ec) || ec) {
       return {};
+    }
   }
+
   const auto leaf = asset.filename();
-  if (!ResourceManager::validSheetName(leaf.generic_string()))
+  if (!ResourceManager::validSheetName(leaf.generic_string())) {
     return {};
+  }
+
   file /= leaf;
-  if (leaf.extension() != extension)
+  if (leaf.extension() != extension) {
     file += extension;
+  }
+
   std::error_code ec;
-  if (fs::is_symlink(file, ec) || ec)
+  if (fs::is_symlink(file, ec) || ec) {
     return {};
+  }
+
   return file;
 }
 
@@ -64,13 +80,17 @@ std::optional<FileKey> identify(fs::path& path) {
 #ifdef _WIN32
   path.make_preferred();
   const auto handle = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE | FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (handle == INVALID_HANDLE_VALUE)
+  if (handle == INVALID_HANDLE_VALUE) {
     return {};
+  }
+
   BY_HANDLE_FILE_INFORMATION info{};
   const bool valid = GetFileType(handle) == FILE_TYPE_DISK && GetFileInformationByHandle(handle, &info) && !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
   CloseHandle(handle);
-  if (!valid)
+  if (!valid) {
     return {};
+  }
+
   const auto size = (std::uint64_t(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
   return FileKey{std::format("{}:{}:{}:{}:{}:{}", info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow, info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime, size),
                  size};
@@ -80,9 +100,11 @@ std::optional<FileKey> identify(fs::path& path) {
     std::replace(name.begin(), name.end(), '\\', '/');
     path = std::move(name);
   }
+
   struct stat info{};
-  if (::stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode))
+  if (::stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) {
     return {};
+  }
 #ifdef __APPLE__
   const auto changed = info.st_mtimespec;
 #else
@@ -95,11 +117,13 @@ std::optional<FileKey> identify(fs::path& path) {
 
 struct ResourceManager::Cache {
   using Payload = std::variant<Image, SoundBuffer>;
+
   struct Entry {
     std::string key;
     Payload payload;
     std::size_t bytes;
   };
+
   std::mutex mutex;
   CacheLimits limits;
   CacheStats stats;
@@ -118,18 +142,31 @@ struct ResourceManager::Cache {
     auto it = recent.end();
     while (it != recent.begin() && (releaseProject || stats.entries > limits.entries || stats.bytes > limits.bytes)) {
       --it;
-      if (releaseProject && it->key.starts_with(":/"))
+      if (releaseProject && it->key.starts_with(":/")) {
         continue;
-      if (std::visit([](const auto& resource) { return resource.isShared(); }, it->payload))
+      }
+
+      if (std::visit(
+              [](const auto& resource) {
+                return resource.isShared();
+              },
+              it->payload)) {
         continue;
+      }
+
       const auto victim = it++;
       erase(victim);
     }
   }
 
-  static bool valid(const Image& image) { return !image.isNull(); }
+  static bool valid(const Image& image) {
+    return !image.isNull();
+  }
+
   // An audio device restart invalidates every old mixer handle.
-  static bool valid(const SoundBuffer& sound) { return bool(sound); }
+  static bool valid(const SoundBuffer& sound) {
+    return bool(sound);
+  }
 
   // The caller holds mutex through lookup and decode. A second request
   // for an in-flight file always receives the first request's handle.
@@ -144,14 +181,20 @@ struct ResourceManager::Cache {
         trim();
         return resource;
       }
+
       erase(it);
     }
+
     ++stats.misses;
     auto resource = decode();
-    if (!valid(resource))
+    if (!valid(resource)) {
       return {};
-    if constexpr (std::is_same_v<T, Image>)
+    }
+
+    if constexpr (std::is_same_v<T, Image>) {
       cost = resource.rgba8().size();
+    }
+
     recent.push_front({key, resource, cost});
     index.emplace(key, recent.begin());
     stats.bytes += cost;
@@ -163,6 +206,7 @@ struct ResourceManager::Cache {
 
 ResourceManager::ResourceManager()
 : m_cache(std::make_unique<Cache>()) {}
+
 ResourceManager::~ResourceManager() = default;
 
 void ResourceManager::setCacheLimits(CacheLimits limits) {
@@ -170,18 +214,22 @@ void ResourceManager::setCacheLimits(CacheLimits limits) {
   m_cache->limits = limits;
   m_cache->trim();
 }
+
 void ResourceManager::trimCache() {
   std::scoped_lock lock(m_cache->mutex);
   m_cache->trim();
 }
+
 ResourceManager::CacheStats ResourceManager::cacheStats() const {
   std::scoped_lock lock(m_cache->mutex);
   return m_cache->stats;
 }
 
 void ResourceManager::setBasepath(const std::string_view basepath) {
-  if (!m_basePath.empty() && m_basePath == basepath)
+  if (!m_basePath.empty() && m_basePath == basepath) {
     return;
+  }
+
   m_basePath = basepath;
   m_dataPath = m_basePath / "data";
   m_audioPath = m_basePath / "audio";
@@ -211,34 +259,60 @@ void ResourceManager::setBasepath(const std::string_view basepath) {
 
 SoundBuffer ResourceManager::loadSound(fs::path path) const {
   const auto file = identify(path);
-  if (!file)
+  if (!file) {
     return {};
+  }
+
   std::scoped_lock lock(m_cache->mutex);
   // The mixer streams compressed files. Charge their on-disk size.
-  return m_cache->get<SoundBuffer>("audio:" + file->id, [&] { return SoundBuffer(path); }, file->size);
+  return m_cache->get<SoundBuffer>(
+      "audio:" + file->id,
+      [&] {
+        return SoundBuffer(path);
+      },
+      file->size);
 }
 
-SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound(assetPath(m_bgmPath, path, ".ogg")); }
+SoundBuffer ResourceManager::loadBGM(const std::string_view path) const {
+  return loadSound(assetPath(m_bgmPath, path, ".ogg"));
+}
 
-SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound(assetPath(m_bgsPath, path, ".ogg")); }
+SoundBuffer ResourceManager::loadBGS(const std::string_view path) const {
+  return loadSound(assetPath(m_bgsPath, path, ".ogg"));
+}
 
-SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound(assetPath(m_sePath, path, ".ogg")); }
+SoundBuffer ResourceManager::loadSE(const std::string_view path) const {
+  return loadSound(assetPath(m_sePath, path, ".ogg"));
+}
 
-SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound(assetPath(m_mePath, path, ".ogg")); }
+SoundBuffer ResourceManager::loadME(const std::string_view path) const {
+  return loadSound(assetPath(m_mePath, path, ".ogg"));
+}
 
 Image ResourceManager::loadTexture(fs::path path, int hue) {
   const auto file = identify(path);
-  if (!file)
+  if (!file) {
     return {};
+  }
+
   std::scoped_lock lock(m_cache->mutex);
-  const auto original = [&] { return m_cache->get<Image>(file->id, [&] { return Image::loadPNG(path.string()); }); };
+  const auto original = [&] {
+    return m_cache->get<Image>(file->id, [&] {
+      return Image::loadPNG(path.string());
+    });
+  };
+
   hue = ((hue % 360) + 360) % 360;
-  if (!hue)
+  if (!hue) {
     return original();
+  }
+
   return m_cache->get<Image>(std::format("{}:hue:{}", file->id, hue), [&] {
     const auto source = original();
-    if (source.isNull())
+    if (source.isNull()) {
       return Image{};
+    }
+
     const auto rgba = source.rgba8();
     std::vector<std::uint8_t> pixels(rgba.begin(), rgba.end());
     rotateHue(pixels, hue);
@@ -246,43 +320,80 @@ Image ResourceManager::loadTexture(fs::path path, int hue) {
   });
 }
 
-Image ResourceManager::loadImage(const std::string_view path) { return loadTexture(assetPath(m_imgPath, path, ".png")); }
+Image ResourceManager::loadImage(const std::string_view path) {
+  return loadTexture(assetPath(m_imgPath, path, ".png"));
+}
 
-Image ResourceManager::loadAnimationImage(const std::string_view path) { return loadTexture(assetPath(m_animationsPath, path, ".png")); }
+Image ResourceManager::loadAnimationImage(const std::string_view path) {
+  return loadTexture(assetPath(m_animationsPath, path, ".png"));
+}
 
-Image ResourceManager::loadBattlebacks1Image(const std::string_view path) { return loadTexture(assetPath(m_battlebacks1Path, path, ".png")); }
+Image ResourceManager::loadBattlebacks1Image(const std::string_view path) {
+  return loadTexture(assetPath(m_battlebacks1Path, path, ".png"));
+}
 
-Image ResourceManager::loadBattlebacks2Image(const std::string_view path) { return loadTexture(assetPath(m_battlebacks2Path, path, ".png")); }
+Image ResourceManager::loadBattlebacks2Image(const std::string_view path) {
+  return loadTexture(assetPath(m_battlebacks2Path, path, ".png"));
+}
 
-Image ResourceManager::loadCharacterImage(const std::string_view path) { return loadTexture(assetPath(m_charactersPath, path, ".png")); }
+Image ResourceManager::loadCharacterImage(const std::string_view path) {
+  return loadTexture(assetPath(m_charactersPath, path, ".png"));
+}
 
-Image ResourceManager::loadEnemyImage(const std::string_view path, const int hue) { return loadTexture(assetPath(m_enemiesPath, path, ".png"), hue); }
+Image ResourceManager::loadEnemyImage(const std::string_view path, const int hue) {
+  return loadTexture(assetPath(m_enemiesPath, path, ".png"), hue);
+}
 
-Image ResourceManager::loadFaceImage(const std::string_view path) { return loadTexture(assetPath(m_facesPath, path, ".png")); }
+Image ResourceManager::loadFaceImage(const std::string_view path) {
+  return loadTexture(assetPath(m_facesPath, path, ".png"));
+}
 
-Image ResourceManager::loadParallaxImage(const std::string_view path) { return loadTexture(assetPath(m_parallaxesPath, path, ".png")); }
+Image ResourceManager::loadParallaxImage(const std::string_view path) {
+  return loadTexture(assetPath(m_parallaxesPath, path, ".png"));
+}
 
-Image ResourceManager::loadPictureImage(const std::string_view path) { return loadTexture(assetPath(m_picturesPath, path, ".png")); }
+Image ResourceManager::loadPictureImage(const std::string_view path) {
+  return loadTexture(assetPath(m_picturesPath, path, ".png"));
+}
 
-Image ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture(assetPath(m_sv_actorsPath, path, ".png")); }
-Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture(assetPath(m_sv_enemiesPath, path, ".png"), hue); }
-Image ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture(assetPath(m_systemPath, path, ".png")); }
+Image ResourceManager::loadSVActorImage(const std::string_view path) {
+  return loadTexture(assetPath(m_sv_actorsPath, path, ".png"));
+}
+
+Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) {
+  return loadTexture(assetPath(m_sv_enemiesPath, path, ".png"), hue);
+}
+
+Image ResourceManager::loadSystemImage(const std::string_view path) {
+  return loadTexture(assetPath(m_systemPath, path, ".png"));
+}
+
 Image ResourceManager::loadTilesetImage(const std::string_view path) {
-  if (path.empty() || !validSheetName(path))
+  if (path.empty() || !validSheetName(path)) {
     return {};
+  }
+
   return loadTexture(assetPath(m_tilesetsPath, path, ".png")).withFilter(glacier::render::TextureFilter::Nearest);
 }
 
-Image ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture(assetPath(m_titles1Path, path, ".png")); }
+Image ResourceManager::loadTitle1Image(const std::string_view path) {
+  return loadTexture(assetPath(m_titles1Path, path, ".png"));
+}
 
-Image ResourceManager::loadTitle2Image(const std::string_view path) { return loadTexture(assetPath(m_titles2Path, path, ".png")); }
+Image ResourceManager::loadTitle2Image(const std::string_view path) {
+  return loadTexture(assetPath(m_titles2Path, path, ".png"));
+}
 
 Image ResourceManager::loadTileMarkers(const int width, const int height) {
   auto atlas = loadEditorTexture("icons/tilemarkers.svg");
-  if (width <= 0 || height <= 0)
+  if (width <= 0 || height <= 0) {
     return atlas;
-  if (width > 2048 || height > 2048)
+  }
+
+  if (width > 2048 || height > 2048) {
     return {};
+  }
+
   return atlas.rasterized(width * 4, height * 5);
 }
 
@@ -291,7 +402,9 @@ Image ResourceManager::loadEditorTexture(std::string_view path, std::optional<gl
   const bool svg = file.ends_with(".svg");
   const auto key = svg && tint ? file + "#" + std::to_string(tint->toABGR32()) : file;
   std::scoped_lock lock(m_cache->mutex);
-  return m_cache->get<Image>(key, [&] { return svg ? Image::loadSVG(file, tint) : Image::loadPNG(file); });
+  return m_cache->get<Image>(key, [&] {
+    return svg ? Image::loadSVG(file, tint) : Image::loadPNG(file);
+  });
 }
 
 std::vector<std::string> ResourceManager::getDirectoryContents(const std::string& directoryPath, const std::string_view filter) const {
@@ -308,8 +421,10 @@ std::vector<std::string> ResourceManager::getDirectoryContents(const std::string
     const auto path = filename.generic_string();
     fileNames.emplace_back(path);
   }
+
   return fileNames;
 }
+
 std::vector<std::string> ResourceManager::getDirectories(const std::string& directoryPath) const {
   std::vector<std::string> fileNames;
   std::error_code error;
@@ -318,8 +433,10 @@ std::vector<std::string> ResourceManager::getDirectories(const std::string& dire
     if (!entry.is_directory(error)) {
       continue;
     }
+
     const auto path = entry.path().filename().generic_string();
     fileNames.emplace_back(path);
   }
+
   return fileNames;
 }

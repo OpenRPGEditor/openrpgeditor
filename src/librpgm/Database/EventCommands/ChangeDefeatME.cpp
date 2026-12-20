@@ -7,7 +7,9 @@ ChangeDefeatMECommand::ChangeDefeatMECommand(const std::optional<int>& indent, c
   parameters.at(0).get_to(me);
 }
 
-void ChangeDefeatMECommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(me); }
+void ChangeDefeatMECommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(me);
+}
 
 std::string ChangeDefeatMECommand::stringRep(const Database& db, const bool colored) const {
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Defeat ME") + colon.data() + db.audioText(me) + ColorFormatter::popColor(colored);

@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/RecordCommands.hpp"
+
 namespace editor {
 class TemplateEditor final : public glacier::Widget {
 public:

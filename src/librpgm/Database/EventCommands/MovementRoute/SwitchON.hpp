@@ -7,7 +7,11 @@ struct MovementSwitchONCommand final : IMovementRouteStep {
   MovementSwitchONCommand() = default;
   explicit MovementSwitchONCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
   ~MovementSwitchONCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Switch_ON; }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Switch_ON;
+  }
+
   int id{1};
 
   void serializeParameters(nlohmann::ordered_json& out) const override;
@@ -16,15 +20,22 @@ struct MovementSwitchONCommand final : IMovementRouteStep {
     if (type == SearchType::Switch) {
       return targetId == id;
     }
+
     return false;
   };
+
   bool setReference(int targetId, int newId, SearchType type) override {
     if (hasReference(targetId, type)) {
       id = newId;
       return true;
     }
+
     return false;
   }
+
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
-  std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<MovementSwitchONCommand>(*this); }
+
+  std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<MovementSwitchONCommand>(*this);
+  }
 };

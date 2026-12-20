@@ -21,8 +21,10 @@ void TilesetsSerializer::serialize(std::ofstream& os) const {
 
 void TilesetsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.tilesets().clear();
   m_data.tilesets().reserve(data.size());
 
@@ -35,6 +37,7 @@ void TilesetsSerializer::deserialize(std::ifstream& is) {
     } else {
       tileset.m_id = i;
     }
+
     ++i;
   }
 }

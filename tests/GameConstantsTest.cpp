@@ -9,7 +9,6 @@
 #include <source_location>
 
 namespace {
-using namespace glacier;
 namespace fs = std::filesystem;
 using Json = editor::DatabasePages::Json;
 
@@ -22,6 +21,7 @@ void require(bool passed, std::source_location location = std::source_location::
 
 struct Fixture {
   fs::path path;
+
   ~Fixture() {
     std::error_code ec;
     fs::remove_all(path, ec);
@@ -29,7 +29,7 @@ struct Fixture {
 };
 
 void exercise() {
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-constants-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));
@@ -43,33 +43,41 @@ void exercise() {
   editor::DatabasePages pages;
   pages.setDirectory(root / "data");
   editor::GameConstants editor(pages);
-  const Rect area{15, 24, 960, 625};
+  const glacier::Rect area{15, 24, 960, 625};
   editor.setGeometry(area);
   const auto open = [&](int page) {
     require(pages.select(page));
     editor.refresh();
   };
+
   const auto find = [&]<class T>(std::string_view name) {
     auto* widget = dynamic_cast<T*>(editor.findChild(name));
     require(widget != nullptr);
     return widget;
   };
-  const auto click = [&](Rect rect) {
-    const auto p = util::rectCenter(rect);
+
+  const auto click = [&](glacier::Rect rect) {
+    const auto p = glacier::util::rectCenter(rect);
     require(area.contains(p));
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       editor.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, area);
+    }
   };
+
   const auto read = [](const auto& path) {
     std::ifstream input(path);
     return std::string(std::istreambuf_iterator<char>(input), {});
   };
+
   open(12);
   require(pages.set("/variables/1", "Edited */ entry"));
   open(15);
-  auto* table = find.operator()<TableView>("entries");
-  auto* alias = find.operator()<LineEdit>("alias");
-  const auto press = [&](std::string_view id) { click(find.operator()<PushButton>(id)->geometry()); };
+  auto* table = find.operator()<glacier::TableView>("entries");
+  auto* alias = find.operator()<glacier::LineEdit>("alias");
+  const auto press = [&](std::string_view id) {
+    click(find.operator()<glacier::PushButton>(id)->geometry());
+  };
+
   require(table->rowCount() == 2 && alias->text() == "ONE");
   editor.filter("Edited", true);
   require(table->rowCount() == 1);
@@ -98,11 +106,11 @@ void exercise() {
   require(Json::parse(read(json), nullptr, false)["other"]["keep"] == 23);
   press("generate");
   require(read(js).contains("const VAR_2_BATS = 1;") && read(js).contains("Edited * / entry"));
-  auto* tabs = find.operator()<TabWidget>("sections");
+  auto* tabs = find.operator()<glacier::TabWidget>("sections");
   tabs->setCurrentIndex(1);
   press("add");
   press("apply");
-  click(find.operator()<CheckBox>("generateJS")->geometry());
+  click(find.operator()<glacier::CheckBox>("generateJS")->geometry());
   require(pages.document().value("generateJS", false));
   open(12);
   require(pages.save());
@@ -123,4 +131,7 @@ void exercise() {
   require(read(js).contains("const VAR_NEW_NAME = 1;"));
 }
 } // namespace
-int main() { exercise(); }
+
+int main() {
+  exercise();
+}

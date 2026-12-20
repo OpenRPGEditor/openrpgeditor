@@ -26,6 +26,7 @@ struct Preferences {
     ProjectFontFallback,
     Count
   };
+
   std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false, false};
   int buttonSize = glacier::ToolBar::kDefaultButtonSize;
   int scale = 100;
@@ -53,11 +54,13 @@ struct SettingsUi {
   std::array<glacier::RadioButton*, 4> alignment{};
   glacier::SpinBox* buttonSize{};
   glacier::SpinBox* scale{};
+
   struct FontControls {
     glacier::PushButton* family{};
     glacier::SpinBox* size{};
     glacier::PushButton* reset{};
   };
+
   std::array<FontControls, 2> fonts;
   glacier::DialogButtonBox box;
   glacier::DialogButtonBox::Buttons footer{};

@@ -25,6 +25,7 @@ std::string ChangeItemsCommand::stringRep(const Database& db, const bool colored
   } else {
     operandStr = std::format("{{{}}}", db.variableNameOrId(operand));
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Items") + colon.data() + itemName + " " + DecodeEnumName(operation) + " " + operandStr +
          ColorFormatter::popColor(colored);
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include <format>
 #include <nlohmann/json.hpp>
+
 namespace editor {
 inline nlohmann::ordered_json defaultEventPage() {
   using Json = nlohmann::ordered_json;
@@ -31,6 +32,7 @@ inline nlohmann::ordered_json defaultEventPage() {
           {"trigger", 0},
           {"walkAnime", true}};
 }
+
 inline nlohmann::ordered_json defaultEvent(int id, int x, int y) {
   return {{"id", id}, {"name", std::format("EV{:03}", id)}, {"note", ""}, {"pages", nlohmann::ordered_json::array({defaultEventPage()})}, {"x", x}, {"y", y}};
 }

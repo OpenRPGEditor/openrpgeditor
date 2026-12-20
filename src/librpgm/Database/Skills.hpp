@@ -10,6 +10,7 @@ public:
         return &skill;
       }
     }
+
     return nullptr;
   }
 
@@ -23,10 +24,17 @@ public:
     return nullptr;
   }
 
-  std::vector<Skill>& skills() { return m_skills; }
-  const std::vector<Skill>& skills() const { return m_skills; }
+  std::vector<Skill>& skills() {
+    return m_skills;
+  }
 
-  int count() const { return m_skills.size() - 1; }
+  const std::vector<Skill>& skills() const {
+    return m_skills;
+  }
+
+  int count() const {
+    return m_skills.size() - 1;
+  }
 
   void resize(int newSize) {
     ++newSize;

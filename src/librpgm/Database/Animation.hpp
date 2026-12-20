@@ -321,17 +321,20 @@ public:
     struct Rotation {
       double x{}, y{}, z{};
     };
+
     struct FlashTiming {
       int frame{};
       int duration{};
       std::array<int, 4> color{};
       nlohmann::ordered_json source;
     };
+
     struct SoundTiming {
       int frame{};
       std::optional<Audio> se;
       nlohmann::ordered_json source;
     };
+
     int displayType{};
     std::string effectName;
     int offsetX{}, offsetY{};
@@ -343,7 +346,11 @@ public:
   };
 
   Animation() = default;
-  [[nodiscard]] const std::optional<Effect>& effect() const { return m_effect; }
+
+  [[nodiscard]] const std::optional<Effect>& effect() const {
+    return m_effect;
+  }
+
   void setEffect(std::optional<Effect> effect);
   [[nodiscard]] bool read(const nlohmann::ordered_json& record);
 
@@ -512,13 +519,17 @@ public:
    *
    * @return
    */
-  bool isValid() const { return m_isValid; }
+  bool isValid() const {
+    return m_isValid;
+  }
 
   /**
    *
    * @param valid
    */
-  void setValid(const bool valid) { m_isValid = valid; }
+  void setValid(const bool valid) {
+    m_isValid = valid;
+  }
 
   // SIGNALS
   rpgmutils::signal<void(Animation*, int)>& idModified();

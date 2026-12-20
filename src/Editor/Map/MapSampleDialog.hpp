@@ -41,7 +41,12 @@ private:
   std::vector<std::filesystem::path> m_files;
   rpgm::DatabaseDocuments::Input m_selected;
   bool m_ready{};
-  enum class Browse { None, Folder, Names };
+  enum class Browse {
+    None,
+    Folder,
+    Names
+  };
+
   Browse m_request{};
   bool m_selectingNames{};
   bool m_showingLibrary{};

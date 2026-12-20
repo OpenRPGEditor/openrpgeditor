@@ -10,13 +10,16 @@
 
 namespace {
 namespace fs = std::filesystem;
+
 struct Fixture {
   fs::path path;
+
   ~Fixture() {
     std::error_code ec;
     fs::remove_all(path, ec);
   }
 };
+
 std::vector<uint8_t> screenshot() {
   png_image png{};
   png.version = PNG_IMAGE_VERSION;
@@ -25,11 +28,15 @@ std::vector<uint8_t> screenshot() {
   png.format = PNG_FORMAT_RGBA;
   const uint8_t pixels[]{255, 0, 0, 255, 0, 255, 0, 255};
   size_t bytes{};
-  if (!png_image_write_to_memory(&png, nullptr, &bytes, 0, pixels, 0, nullptr))
+  if (!png_image_write_to_memory(&png, nullptr, &bytes, 0, pixels, 0, nullptr)) {
     return {};
+  }
+
   std::vector<uint8_t> result(bytes);
-  if (!png_image_write_to_memory(&png, result.data(), &bytes, 0, pixels, 0, nullptr))
+  if (!png_image_write_to_memory(&png, result.data(), &bytes, 0, pixels, 0, nullptr)) {
     return {};
+  }
+
   result.resize(bytes);
   return result;
 }
@@ -44,17 +51,15 @@ std::vector<uint8_t> screenshot() {
   } while (false)
 
 int main() {
-  using namespace glacier;
-  using namespace editor;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto base = fs::temp_directory_path(ec) / ("ore-preset-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   CHECK(!ec && fs::create_directory(base, ec));
   Fixture cleanup{base};
   const auto config = base / "settings";
   const auto folder = config / "presets/maps";
-  MapPresetStore store(config);
-  auto map = MapOperations::create(13, 10, 7);
+  editor::MapPresetStore store(config);
+  auto map = editor::MapOperations::create(13, 10, 7);
   map["displayName"] = "Forest";
   map["foreign"] = {{"retained", true}};
   const auto png = screenshot();
@@ -62,13 +67,15 @@ int main() {
   CHECK(!store.save(map, "  ", "", true, png) && !store.save({}, "Name", "", true, png));
   CHECK(!store.save(map, "Name", "", true, {}) && !store.save(map, "Name", "", true, std::span(png).first(10)));
   CHECK(!fs::exists(config));
-  constexpr Rect area{0, 0, 800, 600};
-  const auto click = [&](auto& dialog, Widget* button) {
-    const auto point = util::rectCenter(button->geometry());
-    for (auto event : {MouseMove, MouseDown, MouseUp})
+  constexpr glacier::Rect area{0, 0, 800, 600};
+  const auto click = [&](auto& dialog, glacier::Widget* button) {
+    const auto point = glacier::util::rectCenter(button->geometry());
+    for (auto event : {MouseMove, MouseDown, MouseUp}) {
       dialog.handle({.type = event, .x = point.x, .y = point.y, .button = 1}, area);
+    }
   };
-  SaveMapPresetDialog save(store);
+
+  editor::SaveMapPresetDialog save(store);
   CHECK(!save.open(map, "Name", true, {}));
   CHECK(save.open(map, "Forest", true, png));
   save.layout(area);
@@ -76,15 +83,15 @@ int main() {
   CHECK(!save.isOpen() && !fs::exists(config));
   CHECK(save.open(map, "", true, png));
   save.layout(area);
-  auto* name = dynamic_cast<LineEdit*>(save.findChild("name"));
-  auto* description = dynamic_cast<LineEdit*>(save.findChild("description"));
-  auto* ok = dynamic_cast<PushButton*>(save.findChild("ok"));
+  auto* name = dynamic_cast<glacier::LineEdit*>(save.findChild("name"));
+  auto* description = dynamic_cast<glacier::LineEdit*>(save.findChild("description"));
+  auto* ok = dynamic_cast<glacier::PushButton*>(save.findChild("ok"));
   CHECK(name && description && ok && !ok->isEnabled());
   name->setText("森の道");
   description->setText("Along the river");
   CHECK(ok->isEnabled());
   click(save, ok);
-  CHECK(!save.isOpen() && save.result() == DialogCode::Accepted);
+  CHECK(!save.isOpen() && save.result() == glacier::DialogCode::Accepted);
   const auto first = store.entries();
   CHECK(first.size() == 1 && first[0].name == "森の道" && first[0].description == "Along the river" && first[0].mz);
   CHECK(first[0].width == 13 && first[0].height == 10 && first[0].tilesetId == 7);
@@ -92,16 +99,16 @@ int main() {
   CHECK(loaded && loaded->map == map && loaded->preview.width() == 2 && loaded->preview.height() == 1);
   const auto location = folder / first.front().id;
   CHECK(fs::is_regular_file(location / "map.json") && fs::is_regular_file(location / "metadata.json") && fs::is_regular_file(location / "preview.png"));
-  MapSampleDialog load(store);
+  editor::MapSampleDialog load(store);
   load.open();
   load.layout(area);
   CHECK(load.isOpen() && load.name() == "森の道" && load.map() == map);
   load.handle({.type = KeyEnter}, area);
-  CHECK(!load.isOpen() && load.result() == DialogCode::Accepted && load.map() == map);
+  CHECK(!load.isOpen() && load.result() == glacier::DialogCode::Accepted && load.map() == map);
   load.open(base);
   load.layout(area);
   CHECK(load.map().is_null());
-  auto* library = dynamic_cast<PushButton*>(load.findChild("library"));
+  auto* library = dynamic_cast<glacier::PushButton*>(load.findChild("library"));
   CHECK(library && library->isEnabled());
   click(load, library);
   CHECK(load.name() == "森の道" && load.map() == map);
@@ -114,7 +121,7 @@ int main() {
   CHECK(!store.load(forged));
   CHECK(fs::create_directory(folder / ".pending-map-123", ec));
   CHECK(store.entries().size() == 3);
-  std::ofstream(location / "map.json") << MapOperations::create(14, 10, 7);
+  std::ofstream(location / "map.json") << editor::MapOperations::create(14, 10, 7);
   CHECK(!store.load(first.front()));
   std::ofstream(location / "map.json") << map;
   std::ofstream(location / "preview.png") << "incomplete";
@@ -124,8 +131,9 @@ int main() {
   CHECK(fs::create_directory(base / "alternate", ec));
   fs::create_directory_symlink(folder, base / "alternate/presets", ec);
   if (!ec) {
-    MapPresetStore unsafe(base / "alternate");
+    editor::MapPresetStore unsafe(base / "alternate");
     CHECK(!unsafe.save(map, "x", "", false, png) && unsafe.entries().empty() && !fs::exists(folder / "maps"));
   }
+
   return 0;
 }

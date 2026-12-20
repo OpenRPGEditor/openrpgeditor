@@ -19,8 +19,10 @@ struct EventGraphic {
   int pattern{1};
 
   void tick(bool walking = false) {
-    if (!walking && !stepping && pattern == initialPattern)
+    if (!walking && !stepping && pattern == initialPattern) {
       return;
+    }
+
     animationCount += walking ? 1.5f : 1.f;
     if (animationCount >= animationWait) {
       animationCount = 0;
@@ -33,39 +35,52 @@ struct EventGraphic {
     animationCount = 0;
   }
 
-  [[nodiscard]] int shiftY() const { return objectCharacter || tileId > 0 ? 0 : 6; }
+  [[nodiscard]] int shiftY() const {
+    return objectCharacter || tileId > 0 ? 0 : 6;
+  }
 
   static EventGraphic load(const nlohmann::ordered_json& page) {
     const auto it = page.find("image");
     auto graphic = it == page.end() ? EventGraphic{} : loadImage(*it);
     graphic.stepping = page.contains("stepAnime") && page["stepAnime"] == true;
-    if (page.contains("moveSpeed") && page["moveSpeed"].is_number_integer())
+    if (page.contains("moveSpeed") && page["moveSpeed"].is_number_integer()) {
       graphic.animationWait = (9 - glacier::util::clamp(page["moveSpeed"].get<int>(), 1, 6)) * 3;
+    }
+
     return graphic;
   }
 
   static EventGraphic loadImage(const nlohmann::ordered_json& image) {
     EventGraphic result;
-    if (!image.is_object())
+    if (!image.is_object()) {
       return result;
+    }
+
     const auto number = [&](const char* name, int fallback) {
       const auto value = image.find(name);
       return value != image.end() && value->is_number_integer() ? value->get<int>() : fallback;
     };
+
     result.tileId = number("tileId", 0);
-    if (result.tileId > 0 || !image.contains("characterName") || !image["characterName"].is_string())
+    if (result.tileId > 0 || !image.contains("characterName") || !image["characterName"].is_string()) {
       return result;
+    }
+
     const auto& name = image["characterName"].get_ref<const std::string&>();
-    if (name.empty() || !ResourceManager::validSheetName(name))
+    if (name.empty() || !ResourceManager::validSheetName(name)) {
       return result;
+    }
+
     const auto prefix = ResourceManager::characterPrefix(name);
     result.objectCharacter = prefix.contains('!');
     const bool single = prefix.contains('$');
     const int index = single ? 0 : number("characterIndex", 0);
     const int pattern = number("pattern", 1);
     const int direction = number("direction", 2);
-    if (index < 0 || index > 7 || pattern < 0 || pattern > 2 || direction < 2 || direction > 8 || direction % 2)
+    if (index < 0 || index > 7 || pattern < 0 || pattern > 2 || direction < 2 || direction > 8 || direction % 2) {
       return result;
+    }
+
     result.initialDirection = result.direction = direction;
     result.initialPattern = result.pattern = pattern;
     const float columns = single ? 3.f : 12.f;
@@ -80,8 +95,11 @@ struct EventGraphic {
       tiles.paint(renderer, cell, tileId, frame);
       return;
     }
-    if (sheet.isNull())
+
+    if (sheet.isNull()) {
       return;
+    }
+
     const float zoom = cell.width / tiles.tileSize;
     const float width = sheet.width() * source.width * zoom;
     const float height = sheet.height() * source.height * zoom;
@@ -93,17 +111,19 @@ struct EventGraphic {
   }
 
   void paintJailed(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, bool selected) const {
-    using namespace glacier;
     const float pixel = renderer.pixelSize();
-    const auto snap = [pixel](float v) { return std::round(v / pixel) * pixel; };
+    const auto snap = [pixel](float v) {
+      return std::round(v / pixel) * pixel;
+    };
+
     const float inset = 4.f * cell.width / tiles.tileSize;
     const float side = snap(cell.width - 2 * inset);
-    const Rect box{snap(cell.x + inset), snap(cell.y + inset), side, side};
-    const float radius = util::min(4.f, side / 4);
+    const glacier::Rect box{snap(cell.x + inset), snap(cell.y + inset), side, side};
+    const float radius = glacier::util::min(4.f, side / 4);
     const bool detailed = side >= 10 * pixel;
-    renderer.drawRectFilled(box, Color::fromHex(selected ? 0x9c2222 : 0x000000, .5f), radius);
+    renderer.drawRectFilled(box, glacier::Color::fromHex(selected ? 0x9c2222 : 0x000000, .5f), radius);
     if (cell.width >= 16 && (tileId > 0 || !sheet.isNull())) {
-      renderer.pushClipRect(box.inset(Margins::uniform(detailed ? 3 * pixel : pixel)));
+      renderer.pushClipRect(box.inset(glacier::Margins::uniform(detailed ? 3 * pixel : pixel)));
       if (tileId > 0) {
         tiles.paint(renderer, cell, tileId, 0);
       } else {
@@ -113,18 +133,23 @@ struct EventGraphic {
         const float height = sheet.height() * source.height * zoom;
         renderer.drawImageRegion({cell.x + (cell.width - width) / 2, cell.y + (cell.height - height) / 2, width, height}, sheet, source);
       }
+
       renderer.popClipRect();
     }
-    const auto black = Color::fromHex(0x000000);
-    const auto ring = [&](int offset, Color color) {
+
+    const auto black = glacier::Color::fromHex(0x000000);
+    const auto ring = [&](int offset, glacier::Color color) {
       const float distance = offset * pixel;
-      renderer.drawRectBorderGradient(box.inset(Margins::uniform(distance)), color, color, pixel, util::max(0.f, radius - distance));
+      renderer.drawRectBorderGradient(box.inset(glacier::Margins::uniform(distance)), color, color, pixel, glacier::util::max(0.f, radius - distance));
     };
-    if (detailed)
+
+    if (detailed) {
       ring(-2, black);
-    const auto gray = Color::fromHex(0x808080);
+    }
+
+    const auto gray = glacier::Color::fromHex(0x808080);
     ring(-1, detailed ? gray : black);
-    const auto white = Color::fromHex(0xffffff);
+    const auto white = glacier::Color::fromHex(0xffffff);
     ring(0, white);
     if (detailed) {
       ring(1, gray);

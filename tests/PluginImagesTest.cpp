@@ -18,7 +18,7 @@
 
 namespace {
 namespace fs = std::filesystem;
-using namespace ore::script;
+
 bool writePng(const fs::path& path, unsigned width, unsigned height) {
   png_image image{};
   image.version = PNG_IMAGE_VERSION;
@@ -27,53 +27,76 @@ bool writePng(const fs::path& path, unsigned width, unsigned height) {
   image.format = PNG_FORMAT_RGBA;
   std::vector<uint8_t> pixels(PNG_IMAGE_SIZE(image), 128);
   png_alloc_size_t count{};
-  if (!png_image_write_to_memory(&image, nullptr, &count, 0, pixels.data(), 0, nullptr))
+  if (!png_image_write_to_memory(&image, nullptr, &count, 0, pixels.data(), 0, nullptr)) {
     return false;
+  }
+
   std::vector<uint8_t> bytes(count);
-  if (!png_image_write_to_memory(&image, bytes.data(), &count, 0, pixels.data(), 0, nullptr))
+  if (!png_image_write_to_memory(&image, bytes.data(), &count, 0, pixels.data(), 0, nullptr)) {
     return false;
+  }
+
   std::ofstream file(path, std::ios::binary);
   file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(count));
   return file.good();
 }
+
 int exampleTest(const fs::path& plugin) {
   std::error_code error;
   const auto src = plugin / "src";
   fs::create_directories(src, error);
-  for (const auto* file : {"main.as", "snowman.as"})
-    if (!fs::copy_file(fs::path(ORE_EXAMPLE) / file, src / file, fs::copy_options::overwrite_existing, error))
+  for (const auto* file : {"main.as", "snowman.as"}) {
+    if (!fs::copy_file(fs::path(ORE_EXAMPLE) / file, src / file, fs::copy_options::overwrite_existing, error)) {
       return 80;
+    }
+  }
+
   const auto file = src / "main.as";
   std::ifstream input(file);
   const std::string source(std::istreambuf_iterator<char>{input}, {});
   std::vector<std::string> log;
   {
-    PluginUi panel;
-    panel.setLogger([&](std::string_view text) { log.emplace_back(text); });
+    ore::script::PluginUi panel;
+    panel.setLogger([&](std::string_view text) {
+      log.emplace_back(text);
+    });
+
     std::string bytecode;
-    if (!panel.compileScript(source, file.string(), bytecode) || bytecode.empty())
+    if (!panel.compileScript(source, file.string(), bytecode) || bytecode.empty()) {
       return 81;
-    if (!panel.loadScript(source, {}, plugin, file) || !panel.source().empty())
+    }
+
+    if (!panel.loadScript(source, {}, plugin, file) || !panel.source().empty()) {
       return 82;
+    }
+
     const auto icon = panel.actionImage("art/icon.PNG");
-    if (icon.isNull() || icon != panel.actionImage("art/icon.PNG") || !panel.actionImage("../art/icon.PNG").isNull())
+    if (icon.isNull() || icon != panel.actionImage("art/icon.PNG") || !panel.actionImage("../art/icon.PNG").isNull()) {
       return 92;
+    }
+
     panel.drawPlugin();
     panel.drawPlugin();
     const auto actions = panel.actions();
-    if (actions.size() != 1 || actions.front().checked || !panel.trigger("greet") || !panel.actions().front().checked || !panel.trigger("greet"))
+    if (actions.size() != 1 || actions.front().checked || !panel.trigger("greet") || !panel.actions().front().checked || !panel.trigger("greet")) {
       return 83;
-    if (panel.mapTools().size() != 2)
+    }
+
+    if (panel.mapTools().size() != 2) {
       return 84;
-    PluginMapTools::Stroke stroke;
+    }
+
+    ore::script::PluginMapTools::Stroke stroke;
     stroke.mapWidth = stroke.mapHeight = 50;
     stroke.startX = stroke.startY = 20;
     stroke.x = stroke.y = 22;
     stroke.hasSelection = true;
-    PluginMapTools::Tool tool;
-    if (!panel.describeTool("checkerboard", tool) || tool.undoText != "Draw Checkerboard" || !panel.stroke("checkerboard", PluginMapTools::Phase::Begin, stroke) || stroke.preview.size() != 5 ||
-        !panel.stroke("checkerboard", PluginMapTools::Phase::End, stroke) || stroke.paint.size() != 5)
+    ore::script::PluginMapTools::Tool tool;
+    if (!panel.describeTool("checkerboard", tool) || tool.undoText != "Draw Checkerboard" || !panel.stroke("checkerboard", ore::script::PluginMapTools::Phase::Begin, stroke) ||
+        stroke.preview.size() != 5 || !panel.stroke("checkerboard", ore::script::PluginMapTools::Phase::End, stroke) || stroke.paint.size() != 5) {
       return 85;
+    }
+
     editor::PluginBrush brush;
     brush.select(&panel, tool);
     editor::MapDocument layer;
@@ -85,30 +108,46 @@ int exampleTest(const fs::path& plugin) {
       move.leftButtonHeld = true;
       brush.handle(move, 66, layer, 100, false);
     };
+
     drag();
     int preview = 0;
-    brush.preview(100, [&](int, int, int value) { preview += value == 100; });
+    brush.preview(100, [&](int, int, int value) {
+      preview += value == 100;
+    });
+
     brush.cancel();
-    if (preview != 5 || layer.isModified() || layer.canUndo())
+    if (preview != 5 || layer.isModified() || layer.canUndo()) {
       return 88;
+    }
+
     drag();
     brush.handle({.type = MouseDown, .button = 3}, 66, layer, 100, false);
-    if (brush.drawing() || layer.canUndo())
+    if (brush.drawing() || layer.canUndo()) {
       return 94;
+    }
+
     drag();
     brush.handle({.type = MouseUp, .button = 1}, -1, layer, 200, false);
-    if (layer.undoText() != "Draw Checkerboard" || std::ranges::count(layer.cells(), 100) != 5)
+    if (layer.undoText() != "Draw Checkerboard" || std::ranges::count(layer.cells(), 100) != 5) {
       return 89;
+    }
+
     layer.undo();
-    if (layer.isModified() || !layer.canRedo())
+    if (layer.isModified() || !layer.canRedo()) {
       return 90;
+    }
+
     layer.redo();
-    if (layer.cells()[33] != 100 || layer.cells()[1] != 0)
+    if (layer.cells()[33] != 100 || layer.cells()[1] != 0) {
       return 91;
-    if (!panel.stroke("snowman", PluginMapTools::Phase::Hover, stroke) || stroke.preview.empty() || !panel.stroke("snowman", PluginMapTools::Phase::End, stroke) || stroke.paint.empty() ||
-        stroke.erase.empty())
+    }
+
+    if (!panel.stroke("snowman", ore::script::PluginMapTools::Phase::Hover, stroke) || stroke.preview.empty() || !panel.stroke("snowman", ore::script::PluginMapTools::Phase::End, stroke) ||
+        stroke.paint.empty() || stroke.erase.empty()) {
       return 86;
+    }
   }
+
   return log == std::vector<std::string>{"Loaded", "Draw", "Hello! (1 so far)", "Hello! (2 so far)", "Unloaded"} ? 0 : 87;
 }
 
@@ -136,10 +175,12 @@ int translationsTest(const fs::path& plugin) {
     void form(){ ui::label("title",title); }
     bool save(){return ui::setArgument("",tr("Ready"));}
   )";
-  PluginUi panel;
+  ore::script::PluginUi panel;
   std::string bytecode;
-  if (!panel.compileScript(script, "translations.as", bytecode) || bytecode.empty())
+  if (!panel.compileScript(script, "translations.as", bytecode) || bytecode.empty()) {
     return 24;
+  }
+
   std::ofstream(plugin / "de.json") << R"({"Base":"Grundlage","Ready":"Bereit"})";
   std::ofstream(plugin / "bad.json") << R"({"de":{"Ready":"partial","error":false}})";
   // A single GNU MO entry, Ready -> Pret. Native byte order is supported.
@@ -151,10 +192,14 @@ int translationsTest(const fs::path& plugin) {
     "fr": "fr.mo"
   })";
   if (!panel.loadScript(script, {}, plugin) || panel.view().value("title") != "Fertig" || panel.view().value("protected") != "Fertig" || panel.view().value("locale") != "de-AT.UTF-8" ||
-      panel.view().value("fallback") != "Grundlage")
+      panel.view().value("fallback") != "Grundlage") {
     return 25;
-  if (panel.view().value("formatted") != "{B} = A" || panel.view().value("broken") != "Hello World" || panel.view().value("triple") != "1 2 3")
+  }
+
+  if (panel.view().value("formatted") != "{B} = A" || panel.view().value("broken") != "Hello World" || panel.view().value("triple") != "1 2 3") {
     return 26;
+  }
+
   std::ofstream(plugin / "coordinates.as") << R"(
 #ifdef ORE_EDITOR
 string coordinates() {
@@ -163,54 +208,75 @@ string coordinates() {
 }
 #endif
 )";
-  PluginUi included;
+  ore::script::PluginUi included;
   if (!included.loadScript(R"(#include "coordinates.as"
 void buildUi() { ui::label("position", coordinates()); })",
                            {}, plugin) ||
-      included.view().value("position") != "X 12, Y -4")
+      included.view().value("position") != "X 12, Y -4") {
     return 71;
+  }
 
-  PluginUi independent;
-  if (!independent.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})") || independent.view().value("text") != "Ready" || glacier::tr("Ready") != "Ready")
+  ore::script::PluginUi independent;
+  if (!independent.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})") || independent.view().value("text") != "Ready" || glacier::tr("Ready") != "Ready") {
     return 27;
+  }
+
   host.setLocale("de_CH");
-  if (panel.view().value("title") != "Bereit")
+  if (panel.view().value("title") != "Bereit") {
     return 28;
+  }
+
   // An already loaded plugin and its command editor keep the same snapshot.
   std::ofstream(plugin / "translations.json") << R"({"de":"../outside.json"})";
-  PluginUi child;
+  ore::script::PluginUi child;
   auto command = nlohmann::ordered_json::parse(R"({"code":356,"parameters":["Art"]})", nullptr, false);
-  if (!panel.openCommandEditor(command, child) || child.view().value("title") != "Bereit")
+  if (!panel.openCommandEditor(command, child) || child.view().value("title") != "Bereit") {
     return 29;
+  }
+
   host.setLocale("fr");
-  if (child.view().value("title") != "Pret" || !child.applyCommandEditor(command) || command["parameters"][0] != "Art Pret")
+  if (child.view().value("title") != "Pret" || !child.applyCommandEditor(command) || command["parameters"][0] != "Art Pret") {
     return 30;
+  }
+
   host.setPseudoTranslationEnabled(true);
-  if (panel.view().value("title") != "Pret" || panel.view().value("ordinary") != glacier::tr("Other") || glacier::tr("Other") == "Other")
+  if (panel.view().value("title") != "Pret" || panel.view().value("ordinary") != glacier::tr("Other") || glacier::tr("Other") == "Other") {
     return 31;
+  }
+
   host.setPseudoTranslationEnabled(false);
   host.setLocale("de");
-  if (!panel.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})", {}, plugin) || panel.view().value("text") != "Ready")
+  if (!panel.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})", {}, plugin) || panel.view().value("text") != "Ready") {
     return 32;
+  }
+
   std::ofstream(plugin / "alternative.json") << R"({"de":{"Ready":"Bestätigt"}})";
-  if (!panel.loadScript(R"(void buildUi(){if(ui::loadTranslations("alternative.json"))ui::label("text",tr("Ready"));})", {}, plugin) || panel.view().value("text") != "Bestätigt")
+  if (!panel.loadScript(R"(void buildUi(){if(ui::loadTranslations("alternative.json"))ui::label("text",tr("Ready"));})", {}, plugin) || panel.view().value("text") != "Bestätigt") {
     return 33;
+  }
+
   return 0;
 }
 
 int exercise(const fs::path& plugin, const fs::path& project) {
   std::error_code ec;
   fs::create_directories(plugin / "art", ec);
-  if (ec || !writePng(plugin / "art" / "icon.PNG", 16, 11) || !writePng(plugin / "wide.png", 4097, 1) || !writePng(plugin / "many.png", 2049, 2048))
+  if (ec || !writePng(plugin / "art" / "icon.PNG", 16, 11) || !writePng(plugin / "wide.png", 4097, 1) || !writePng(plugin / "many.png", 2049, 2048)) {
     return 1;
+  }
+
   glacier::DiagnosticBag diagnostics([](const auto&) {});
-  auto image = PluginImages::load(plugin, "art/icon.PNG", diagnostics);
-  if (image.isNull() || image.width() != 16 || image.height() != 11 || diagnostics.hasErrors())
+  auto image = ore::script::PluginImages::load(plugin, "art/icon.PNG", diagnostics);
+  if (image.isNull() || image.width() != 16 || image.height() != 11 || diagnostics.hasErrors()) {
     return 2;
+  }
+
   glacier::PushButton button("Test");
   button.setIcon(image);
-  if (button.icon() != image)
+  if (button.icon() != image) {
     return 3;
+  }
+
   std::ofstream(plugin / "invalid.png") << R"(<svg><image href="file:///outside"/></svg>)";
   std::ofstream(plugin / ".settings", std::ios::binary).write("a\0b", 3);
   std::ofstream(plugin / "empty");
@@ -218,46 +284,70 @@ int exercise(const fs::path& plugin, const fs::path& project) {
   for (auto name : {"invalid.png", "wide.png", "many.png", "large.png", "missing.png", "art/icon.svg", "art/../art/icon.PNG", "art//icon.PNG", "C:/icon.png", "art/icon.PNG:stream",
                     "file:///art/icon.PNG", ":/assets/icon.png", "art\\icon.PNG"}) {
     diagnostics.clear();
-    if (!PluginImages::load(plugin, name, diagnostics).isNull() || !diagnostics.hasErrors())
+    if (!ore::script::PluginImages::load(plugin, name, diagnostics).isNull() || !diagnostics.hasErrors()) {
       return 4;
+    }
   }
+
   std::string data;
-  if (!PluginFiles::read(plugin, ".settings", data, diagnostics, 3) || data != std::string("a\0b", 3))
+  if (!ore::script::PluginFiles::read(plugin, ".settings", data, diagnostics, 3) || data != std::string("a\0b", 3)) {
     return 5;
-  if (PluginFiles::read(plugin, ".settings", data, diagnostics, 2) || !data.empty() || !PluginFiles::read(plugin, "empty", data, diagnostics, 0) || !data.empty())
+  }
+
+  if (ore::script::PluginFiles::read(plugin, ".settings", data, diagnostics, 2) || !data.empty() || !ore::script::PluginFiles::read(plugin, "empty", data, diagnostics, 0) || !data.empty()) {
     return 6;
-  if (PluginFiles::read({}, "empty", data, diagnostics) || PluginFiles::read(plugin / "art", "icon.PNG", data, diagnostics) ||
-      PluginFiles::read(plugin, std::string("empty\0.png", 10), data, diagnostics))
+  }
+
+  if (ore::script::PluginFiles::read({}, "empty", data, diagnostics) || ore::script::PluginFiles::read(plugin / "art", "icon.PNG", data, diagnostics) ||
+      ore::script::PluginFiles::read(plugin, std::string("empty\0.png", 10), data, diagnostics)) {
     return 7;
+  }
+
   fs::create_directories(project / "data", ec);
   std::ofstream(project / "data" / "Map001.json") << "map";
-  if (!PluginFiles::readProject(project, "data/Map001.json", data, diagnostics) || data != "map" || PluginFiles::read(project, "data/Map001.json", data, diagnostics))
+  if (!ore::script::PluginFiles::readProject(project, "data/Map001.json", data, diagnostics) || data != "map" || ore::script::PluginFiles::read(project, "data/Map001.json", data, diagnostics)) {
     return 8;
-  if (PluginFiles::readProject({}, "empty", data, diagnostics) || PluginFiles::readProject(project, "data/../../empty", data, diagnostics) ||
-      PluginFiles::readProject(project, (plugin / "empty").string(), data, diagnostics))
+  }
+
+  if (ore::script::PluginFiles::readProject({}, "empty", data, diagnostics) || ore::script::PluginFiles::readProject(project, "data/../../empty", data, diagnostics) ||
+      ore::script::PluginFiles::readProject(project, (plugin / "empty").string(), data, diagnostics)) {
     return 9;
+  }
+
   fs::create_directory_symlink(project, plugin / "escape", ec);
-  if (!ec && PluginFiles::read(plugin, "escape/data/Map001.json", data, diagnostics))
+  if (!ec && ore::script::PluginFiles::read(plugin, "escape/data/Map001.json", data, diagnostics)) {
     return 10;
+  }
+
   fs::create_symlink(plugin / "art" / "icon.PNG", project / "icon.png", ec);
-  if (!ec && PluginFiles::readProject(project, "icon.png", data, diagnostics))
+  if (!ec && ore::script::PluginFiles::readProject(project, "icon.png", data, diagnostics)) {
     return 11;
+  }
+
   fs::create_hard_link(project / "data" / "Map001.json", plugin / "external", ec);
-  if (!ec && PluginFiles::read(plugin, "external", data, diagnostics))
+  if (!ec && ore::script::PluginFiles::read(plugin, "external", data, diagnostics)) {
     return 12;
+  }
+
   fs::remove(plugin / "external", ec);
 #ifndef _WIN32
-  if (::mkfifo((plugin / "pipe").c_str(), 0600) || PluginFiles::read(plugin, "pipe", data, diagnostics))
+  if (::mkfifo((plugin / "pipe").c_str(), 0600) || ore::script::PluginFiles::read(plugin, "pipe", data, diagnostics)) {
     return 13;
+  }
 #endif
   fs::create_directories(plugin / "src", ec);
   const auto main = plugin / "src" / "main.as";
   std::ofstream(main) << "";
-  if (PluginUi::directoryForScript(main) != plugin)
+  if (ore::script::PluginUi::directoryForScript(main) != plugin) {
     return 17;
-  PluginUi panel;
+  }
+
+  ore::script::PluginUi panel;
   auto active = project;
-  panel.setProjectRootProvider([&active] { return active; });
+  panel.setProjectRootProvider([&active] {
+    return active;
+  });
+
   const auto script = R"(
     void buildUi() {
       ui::registerMvCommand("Art", "open", "save");
@@ -277,26 +367,37 @@ int exercise(const fs::path& plugin, const fs::path& project) {
       return project::lastReadSucceeded() && plugin::lastReadSucceeded() && ui::setArgument("",name);
     }
   )";
-  if (!panel.loadScript(script, {}, plugin) || panel.view().value("test") != "map")
+  if (!panel.loadScript(script, {}, plugin) || panel.view().value("test") != "map") {
     return 18;
-  const auto hasIcon = [](PluginUi& ui) {
+  }
+
+  const auto hasIcon = [](ore::script::PluginUi& ui) {
     auto* button = dynamic_cast<glacier::PushButton*>(ui.view().widget("art"));
     return button && button->icon().width() == 16;
   };
-  if (!hasIcon(panel) || !panel.loadLayout(R"([{"type":"PushButton","id":"art"}])") || !hasIcon(panel))
+
+  if (!hasIcon(panel) || !panel.loadLayout(R"([{"type":"PushButton","id":"art"}])") || !hasIcon(panel)) {
     return 19;
+  }
+
   auto command = nlohmann::ordered_json::parse(R"({"code":356,"parameters":["Art"]})", nullptr, false);
-  PluginUi child;
-  if (!panel.openCommandEditor(command, child) || !hasIcon(child))
+  ore::script::PluginUi child;
+  if (!panel.openCommandEditor(command, child) || !hasIcon(child)) {
     return 20;
+  }
+
   active = project / "second";
   fs::create_directories(active / "data", ec);
   std::ofstream(active / "data" / "Map001.json") << "second";
-  if (!child.applyCommandEditor(command) || command["parameters"][0] != "Art second")
+  if (!child.applyCommandEditor(command) || command["parameters"][0] != "Art second") {
     return 21;
+  }
+
   active.clear();
-  if (child.applyCommandEditor(command))
+  if (child.applyCommandEditor(command)) {
     return 22;
+  }
+
   if (!panel.loadScript(R"(
     void buildUi(){
       plugin::readFile("../.settings");
@@ -306,36 +407,45 @@ int exercise(const fs::path& plugin, const fs::path& project) {
     }
   )",
                         {}, plugin) ||
-      !panel.view().widget("status"))
+      !panel.view().widget("status")) {
     return 23;
+  }
+
   return translationsTest(plugin);
 }
 } // namespace
+
 int main() {
   std::error_code ec;
   const auto name = std::format("ore-plugin-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   const auto root = fs::temp_directory_path(ec) / name;
-  if (ec || !fs::create_directory(root, ec))
+  if (ec || !fs::create_directory(root, ec)) {
     return 14;
+  }
 #ifdef __linux__
-  if (setenv("XDG_CONFIG_HOME", root.c_str(), 1) != 0 || setenv("XDG_DATA_HOME", root.c_str(), 1) != 0)
+  if (setenv("XDG_CONFIG_HOME", root.c_str(), 1) != 0 || setenv("XDG_DATA_HOME", root.c_str(), 1) != 0) {
     return 15;
+  }
 #endif
   const auto plugin = glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins" / name;
-  if (!fs::create_directories(plugin, ec))
+  if (!fs::create_directories(plugin, ec)) {
     return 16;
+  }
+
   int result = exercise(plugin, root / "project");
-  if (!result)
+  if (!result) {
     result = exampleTest(plugin);
+  }
 #ifdef __linux__
   if (!result) {
-    const auto linked = PluginPaths::user() / name;
+    const auto linked = ore::script::PluginPaths::user() / name;
     fs::create_directories(linked.parent_path(), ec);
     fs::create_directory_symlink(plugin, linked, ec);
-    if (ec || PluginUi::directoryForScript(linked / "src/main.as") != linked)
+    if (ec || ore::script::PluginUi::directoryForScript(linked / "src/main.as") != linked) {
       result = 93;
-    else
+    } else {
       result = exampleTest(linked);
+    }
   }
 #endif
   fs::remove_all(plugin, ec);

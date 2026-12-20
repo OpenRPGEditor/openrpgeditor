@@ -9,13 +9,17 @@
 
 class Actors final : public IModifiable {
 public:
-  Actors() { m_actors.emplace_back(); }
+  Actors() {
+    m_actors.emplace_back();
+  }
+
   [[nodiscard]] Actor* actor(const int id) {
     for (auto& actor : m_actors) {
       if (actor.id() == id && actor.isValid()) {
         return &actor;
       }
     }
+
     return nullptr;
   }
 
@@ -33,6 +37,7 @@ public:
     if (hasTestActor()) {
       ++newSize;
     }
+
     const int oldSize = m_actors.size();
     m_actors.resize(newSize);
     if (newSize > oldSize) {
@@ -40,16 +45,27 @@ public:
         m_actors[i].setId(i);
       }
     }
+
     setModified();
   }
 
   bool hasTestActor() const {
-    return std::ranges::find_if(m_actors, [](const auto& act) { return act.id() == 0; }) != m_actors.end();
+    return std::ranges::find_if(m_actors, [](const auto& act) {
+             return act.id() == 0;
+           }) != m_actors.end();
   }
-  int count() const { return m_actors.size() - 1; }
 
-  std::vector<Actor>& actorList() { return m_actors; }
-  const std::vector<Actor>& actorList() const { return m_actors; }
+  int count() const {
+    return m_actors.size() - 1;
+  }
+
+  std::vector<Actor>& actorList() {
+    return m_actors;
+  }
+
+  const std::vector<Actor>& actorList() const {
+    return m_actors;
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;

@@ -51,8 +51,13 @@ public:
   rpgmutils::signal<void(Tileset*, const std::string&)>& noteModified();
   rpgmutils::signal<void(Tileset*, const std::array<std::string, 9>&)>& tilesetNamesModified();
 
-  [[nodiscard]] bool isValid() const { return m_isValid; }
-  void setValid(const bool isValid) { m_isValid = isValid; }
+  [[nodiscard]] bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(const bool isValid) {
+    m_isValid = isValid;
+  }
 
 protected:
   void acceptValues() override;
@@ -92,5 +97,6 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& j, const Tileset& tileset);
 void from_json(const nlohmann::ordered_json& j, Tileset& tileset);

@@ -5,6 +5,7 @@
 
 namespace editor {
 class DatabasePages;
+
 class SystemRecords final : public glacier::Widget {
 public:
   explicit SystemRecords(DatabasePages& pages);

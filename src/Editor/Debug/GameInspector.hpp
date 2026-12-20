@@ -89,14 +89,33 @@ public:
   // are awaited). Works once connected, even while the library is reloading.
   bool evaluate(std::string_view expression, ResponseHandler handler = {});
 
-  [[nodiscard]] State state() const { return m_state; }
-  [[nodiscard]] bool isReady() const { return m_state == State::Ready; }
-  [[nodiscard]] const std::string& lastError() const { return m_lastError; }
+  [[nodiscard]] State state() const {
+    return m_state;
+  }
 
-  void setReadyHandler(ReadyHandler handler) { m_onReady = std::move(handler); }
-  void setEventHandler(EventHandler handler) { m_onEvent = std::move(handler); }
-  void setConsoleHandler(ConsoleHandler handler) { m_onConsole = std::move(handler); }
-  void setDisconnectHandler(DisconnectHandler handler) { m_onDisconnect = std::move(handler); }
+  [[nodiscard]] bool isReady() const {
+    return m_state == State::Ready;
+  }
+
+  [[nodiscard]] const std::string& lastError() const {
+    return m_lastError;
+  }
+
+  void setReadyHandler(ReadyHandler handler) {
+    m_onReady = std::move(handler);
+  }
+
+  void setEventHandler(EventHandler handler) {
+    m_onEvent = std::move(handler);
+  }
+
+  void setConsoleHandler(ConsoleHandler handler) {
+    m_onConsole = std::move(handler);
+  }
+
+  void setDisconnectHandler(DisconnectHandler handler) {
+    m_onDisconnect = std::move(handler);
+  }
 
 private:
   using Clock = std::chrono::steady_clock;

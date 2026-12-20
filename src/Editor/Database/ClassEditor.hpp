@@ -7,6 +7,7 @@ namespace editor {
 class DatabasePages;
 class EffectList;
 class EffectChoices;
+
 class ClassEditor final : public glacier::Widget {
 public:
   explicit ClassEditor(DatabasePages& pages, std::shared_ptr<EffectChoices> choices = {});

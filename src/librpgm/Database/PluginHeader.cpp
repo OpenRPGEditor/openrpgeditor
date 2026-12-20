@@ -12,6 +12,7 @@ std::string trimmed(std::string_view text) {
   if (first == std::string_view::npos) {
     return {};
   }
+
   const auto last = text.find_last_not_of(" \t\r\n");
   return std::string(text.substr(first, last - first + 1));
 }
@@ -22,6 +23,7 @@ std::optional<double> number(const std::string& text) {
   if (error != std::errc{} || end == text.data()) {
     return std::nullopt;
   }
+
   return value;
 }
 
@@ -40,6 +42,7 @@ std::vector<Block> commentBlocks(const std::string_view source) {
     if (end == std::string_view::npos) {
       break;
     }
+
     const std::string_view comment = source.substr(position + 2, end - position - 2);
     position = end + 2;
     // The opening runs to the end of its line: ":", ":ja", "~struct~Name:" or "~struct~Name:ja"
@@ -51,6 +54,7 @@ std::vector<Block> commentBlocks(const std::string_view source) {
       if (colon == std::string::npos) {
         continue;
       }
+
       block.structName = opening.substr(8, colon - 8);
       block.language = opening.substr(colon + 1);
     } else if (opening.starts_with(':')) {
@@ -58,6 +62,7 @@ std::vector<Block> commentBlocks(const std::string_view source) {
     } else {
       continue;
     }
+
     // Each line without its leading " * "
     std::istringstream lines{std::string(comment.substr(lineEnd))};
     std::string line;
@@ -71,14 +76,18 @@ std::vector<Block> commentBlocks(const std::string_view source) {
           view.remove_prefix(1);
         }
       }
+
       if (!view.empty() && view.back() == '\r') {
         view.remove_suffix(1);
       }
+
       block.text += view;
       block.text += '\n';
     }
+
     blocks.push_back(std::move(block));
   }
+
   return blocks;
 }
 
@@ -99,9 +108,11 @@ std::vector<std::pair<std::string, std::string>> tags(const std::string& text) {
       result.back().second += line;
     }
   }
+
   for (auto& [tag, value] : result) {
     value = tag == "help" ? value : trimmed(value);
   }
+
   return result;
 }
 
@@ -140,6 +151,7 @@ bool setParameterTag(PluginHeaderParameter& parameter, const std::string& tag, c
   } else {
     return false;
   }
+
   return true;
 }
 
@@ -152,6 +164,7 @@ std::vector<PluginHeaderParameter> structParameters(const std::string& text) {
       setParameterTag(parameters.back(), tag, value);
     }
   }
+
   return parameters;
 }
 
@@ -161,26 +174,39 @@ const Block* pick(const std::vector<const Block*>& blocks, const std::string_vie
     const auto it = std::ranges::find_if(blocks, matches);
     return it == blocks.end() ? nullptr : *it;
   };
-  if (const Block* block = withLanguage([&](const Block* b) { return b->language.size() >= 2 && locale.starts_with(b->language); })) {
+
+  if (const Block* block = withLanguage([&](const Block* b) {
+        return b->language.size() >= 2 && locale.starts_with(b->language);
+      })) {
     return block;
   }
-  if (const Block* block = withLanguage([](const Block* b) { return b->language.empty(); })) {
+
+  if (const Block* block = withLanguage([](const Block* b) {
+        return b->language.empty();
+      })) {
     return block;
   }
-  if (const Block* block = withLanguage([](const Block* b) { return b->language == "en"; })) {
+
+  if (const Block* block = withLanguage([](const Block* b) {
+        return b->language == "en";
+      })) {
     return block;
   }
+
   return blocks.empty() ? nullptr : blocks.front();
 }
 } // namespace
 
-std::string PluginHeaderParameter::baseType() const { return isList() ? type.substr(0, type.size() - 2) : type; }
+std::string PluginHeaderParameter::baseType() const {
+  return isList() ? type.substr(0, type.size() - 2) : type;
+}
 
 std::string PluginHeaderParameter::structName() const {
   const std::string base = baseType();
   if (base.starts_with("struct<") && base.ends_with('>')) {
     return base.substr(7, base.size() - 8);
   }
+
   return {};
 }
 
@@ -197,11 +223,13 @@ PluginHeader PluginHeader::parse(const std::string_view source, const std::strin
       structs[block.structName].push_back(&block);
     }
   }
+
   for (const auto& [name, candidates] : structs) {
     if (const Block* block = pick(candidates, locale)) {
       header.structs[name] = structParameters(block->text);
     }
   }
+
   const Block* block = pick(main, locale);
   if (!block) {
     return header;
@@ -239,6 +267,7 @@ PluginHeader PluginHeader::parse(const std::string_view source, const std::strin
       command->description = value;
     }
   }
+
   return header;
 }
 
@@ -247,11 +276,15 @@ std::optional<PluginHeader> PluginHeader::load(const std::filesystem::path& file
   if (!stream) {
     return std::nullopt;
   }
+
   const std::string source((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
   return parse(source, locale);
 }
 
 const PluginHeaderCommand* PluginHeader::command(const std::string_view name) const {
-  const auto it = std::ranges::find_if(commands, [&](const PluginHeaderCommand& c) { return c.name == name; });
+  const auto it = std::ranges::find_if(commands, [&](const PluginHeaderCommand& c) {
+    return c.name == name;
+  });
+
   return it == commands.end() ? nullptr : &*it;
 }

@@ -1,66 +1,96 @@
 ﻿#include "Database/Actor.hpp"
 
-int Actor::id() const { return m_id; }
+int Actor::id() const {
+  return m_id;
+}
+
 void Actor::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
     emit_signal(idModified(), this, id);
   }
+
   setModified();
 }
 
-const std::string& Actor::battlerName() const { return m_battlerName; }
+const std::string& Actor::battlerName() const {
+  return m_battlerName;
+}
+
 void Actor::setBattlerName(const std::string& battlerName) {
   MODIFIABLE_SET_OLD_VALUE(battlerName);
   m_battlerName = battlerName;
   if (!signalsDisabled()) {
     emit_signal(battlerNameModified(), this, m_battlerName);
   }
+
   setModified();
 }
-int Actor::characterIndex() const { return m_characterIndex; }
+
+int Actor::characterIndex() const {
+  return m_characterIndex;
+}
+
 void Actor::setCharacterIndex(const int characterIndex) {
   MODIFIABLE_SET_OLD_VALUE(characterIndex);
   m_characterIndex = characterIndex;
   if (!signalsDisabled()) {
     emit_signal(characterIndexModified(), this, m_characterIndex);
   }
+
   setModified();
 }
-const std::string& Actor::characterName() const { return m_characterName; }
+
+const std::string& Actor::characterName() const {
+  return m_characterName;
+}
+
 void Actor::setCharacterName(const std::string& characterName) {
   MODIFIABLE_SET_OLD_VALUE(characterName);
   m_characterName = characterName;
   if (!signalsDisabled()) {
     emit_signal(characterNameModified(), this, m_characterName);
   }
+
   setModified();
 }
-int Actor::classId() const { return m_classId; }
+
+int Actor::classId() const {
+  return m_classId;
+}
+
 void Actor::setClassId(const int classId) {
   MODIFIABLE_SET_OLD_VALUE(classId);
   m_classId = classId;
   if (!signalsDisabled()) {
     emit_signal(classIdModified(), this, m_classId);
   }
+
   setModified();
 }
-const std::vector<int>& Actor::equips() const { return m_equips; }
+
+const std::vector<int>& Actor::equips() const {
+  return m_equips;
+}
+
 void Actor::setEquips(const std::vector<int>& equips) {
   MODIFIABLE_SET_OLD_VALUE(equips);
   m_equips = equips;
   if (!signalsDisabled()) {
     emit_signal(equipsModified(), this, m_equips);
   }
+
   setModified();
 }
+
 void Actor::addEquip(const int equip) {
   MODIFIABLE_SET_OLD_VALUE(equips);
   m_equips.push_back(equip);
   if (!signalsDisabled()) {
     emit_signal(equipAdded(), this, m_equips.size() - 1, equip);
   }
+
   setModified();
 }
 
@@ -70,10 +100,12 @@ void Actor::setEquip(const int index, const int equip) {
   if (m_equips.size() <= index) {
     m_equips.resize(m_equips.size() + (index + 1 - m_equips.size()));
   }
+
   m_equips[index] = equip;
   if (!signalsDisabled()) {
     emit_signal(equipAdded(), this, index, index);
   }
+
   setModified();
 }
 
@@ -85,36 +117,49 @@ void Actor::removeEquip(const int index) {
   if (!signalsDisabled()) {
     emit_signal(equipRemoved(), this, index, oldEquip);
   }
+
   setModified();
 }
 
-int Actor::faceIndex() const { return m_faceIndex; }
+int Actor::faceIndex() const {
+  return m_faceIndex;
+}
+
 void Actor::setFaceIndex(const int faceIndex) {
   MODIFIABLE_SET_OLD_VALUE(faceIndex);
   m_faceIndex = faceIndex;
   if (!signalsDisabled()) {
     emit_signal(faceIndexModified(), this, m_faceIndex);
   }
+
   setModified();
 }
 
-const std::string& Actor::faceName() const { return m_faceName; }
+const std::string& Actor::faceName() const {
+  return m_faceName;
+}
+
 void Actor::setFaceName(const std::string& faceName) {
   MODIFIABLE_SET_OLD_VALUE(faceName);
   m_faceName = faceName;
   if (!signalsDisabled()) {
     emit_signal(faceNameModified(), this, m_faceName);
   }
+
   setModified();
 }
 
-std::vector<Trait>& Actor::traits() { return m_traits; }
+std::vector<Trait>& Actor::traits() {
+  return m_traits;
+}
+
 void Actor::setTraits(const std::vector<Trait>& traits) {
   MODIFIABLE_SET_OLD_VALUE(traits);
   m_traits = traits;
   if (!signalsDisabled()) {
     emit_signal(traitsModified(), this, m_traits);
   }
+
   setModified();
 }
 
@@ -124,36 +169,52 @@ Trait& Actor::trait(const int index) {
   return m_traits[index];
 }
 
-int Actor::initialLevel() const { return m_initialLevel; }
+int Actor::initialLevel() const {
+  return m_initialLevel;
+}
+
 void Actor::setInitialLevel(const int initialLevel) {
   MODIFIABLE_SET_OLD_VALUE(initialLevel);
   m_initialLevel = initialLevel;
   if (!signalsDisabled()) {
     emit_signal(initialLevelModified(), this, m_initialLevel);
   }
+
   setModified();
 }
 
-int Actor::maxLevel() const { return m_maxLevel; }
+int Actor::maxLevel() const {
+  return m_maxLevel;
+}
+
 void Actor::setMaxLevel(const int maxLevel) {
   MODIFIABLE_SET_OLD_VALUE(maxLevel);
   m_maxLevel = maxLevel;
   if (!signalsDisabled()) {
     emit_signal(maxLevelModified(), this, m_maxLevel);
   }
+
   setModified();
 }
 
-const std::string& Actor::name() const { return m_name; }
+const std::string& Actor::name() const {
+  return m_name;
+}
+
 void Actor::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, m_name);
   }
+
   setModified();
 }
-const std::string& Actor::nickname() const { return m_nickname; }
+
+const std::string& Actor::nickname() const {
+  return m_nickname;
+}
+
 void Actor::setNickname(const std::string& nickname) {
   MODIFIABLE_SET_OLD_VALUE(nickname);
   m_nickname = nickname;
@@ -161,37 +222,52 @@ void Actor::setNickname(const std::string& nickname) {
   if (!signalsDisabled()) {
     emit_signal(nicknameModified(), this, m_nickname);
   }
+
   setModified();
 }
 
-const std::string& Actor::note() const { return m_note; }
+const std::string& Actor::note() const {
+  return m_note;
+}
+
 void Actor::setNote(const std::string& note) {
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
     emit_signal(noteModified(), this, m_note);
   }
+
   setModified();
 }
 
-const std::string& Actor::profile() const { return m_profile; }
+const std::string& Actor::profile() const {
+  return m_profile;
+}
+
 void Actor::setProfile(const std::string& profile) {
   MODIFIABLE_SET_OLD_VALUE(profile);
   m_profile = profile;
   if (!signalsDisabled()) {
     emit_signal(profileModified(), this, m_profile);
   }
+
   setModified();
 }
 
-bool Actor::isValid() const { return m_isValid; }
-void Actor::setValid(const bool valid) { m_isValid = valid; }
+bool Actor::isValid() const {
+  return m_isValid;
+}
+
+void Actor::setValid(const bool valid) {
+  m_isValid = valid;
+}
 
 /* Signals */
 rpgmutils::signal<void(Actor* actor, int newId)>& Actor::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
 
@@ -199,6 +275,7 @@ rpgmutils::signal<void(Actor* actor, const std::string& name)>& Actor::battlerNa
   if (!m_battlerNameModified) {
     m_battlerNameModified.emplace();
   }
+
   return *m_battlerNameModified;
 }
 
@@ -214,6 +291,7 @@ rpgmutils::signal<void(Actor* actor, const std::string& name)>& Actor::character
   if (!m_characterNameModified) {
     m_characterNameModified.emplace();
   }
+
   return *m_characterNameModified;
 }
 
@@ -229,6 +307,7 @@ rpgmutils::signal<void(Actor* actor, const std::vector<int>& newEquips)>& Actor:
   if (!m_equipsModified) {
     m_equipsModified.emplace();
   }
+
   return *m_equipsModified;
 }
 
@@ -236,6 +315,7 @@ rpgmutils::signal<void(Actor* actor, int index, int newEquip)>& Actor::equipAdde
   if (!m_equipAdded) {
     m_equipAdded.emplace();
   }
+
   return *m_equipAdded;
 }
 
@@ -243,6 +323,7 @@ rpgmutils::signal<void(Actor* actor, int index, int newEquip)>& Actor::equipModi
   if (!m_equipModified) {
     m_equipModified.emplace();
   }
+
   return *m_equipModified;
 }
 
@@ -250,6 +331,7 @@ rpgmutils::signal<void(Actor* actor, int index, int newEquip)>& Actor::equipRemo
   if (!m_equipRemoved) {
     m_equipRemoved.emplace();
   }
+
   return *m_equipRemoved;
 }
 
@@ -265,6 +347,7 @@ rpgmutils::signal<void(Actor* actor, const std::string& newFaceName)>& Actor::fa
   if (!m_faceNameModified) {
     m_faceNameModified.emplace();
   }
+
   return *m_faceNameModified;
 }
 
@@ -272,6 +355,7 @@ rpgmutils::signal<void(Actor* actor, const std::vector<Trait>& newTraits)>& Acto
   if (!m_traitsModified) {
     m_traitsModified.emplace();
   }
+
   return *m_traitsModified;
 }
 
@@ -279,6 +363,7 @@ rpgmutils::signal<void(Actor* actor, const Trait& trait)>& Actor::traitAdded() {
   if (!m_traitAdded) {
     m_traitAdded.emplace();
   }
+
   return *m_traitAdded;
 }
 
@@ -286,6 +371,7 @@ rpgmutils::signal<void(Actor* actor, int newInitialLevel)>& Actor::initialLevelM
   if (!m_initialLevelModified) {
     m_initialLevelModified.emplace();
   }
+
   return *m_initialLevelModified;
 }
 
@@ -293,6 +379,7 @@ rpgmutils::signal<void(Actor* actor, int newMaxLevel)>& Actor::maxLevelModified(
   if (!m_maxLevelModified) {
     m_maxLevelModified.emplace();
   }
+
   return *m_maxLevelModified;
 }
 
@@ -300,6 +387,7 @@ rpgmutils::signal<void(Actor* actor, const std::string& newName)>& Actor::nameMo
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
 
@@ -307,6 +395,7 @@ rpgmutils::signal<void(Actor* actor, const std::string& newNickname)>& Actor::ni
   if (!m_nicknameModified) {
     m_nicknameModified.emplace();
   }
+
   return *m_nicknameModified;
 }
 
@@ -314,6 +403,7 @@ rpgmutils::signal<void(Actor* actor, const std::string& newNote)>& Actor::noteMo
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
+
   return *m_noteModified;
 }
 
@@ -321,10 +411,13 @@ rpgmutils::signal<void(Actor* actor, const std::string& newProfile)>& Actor::pro
   if (!m_profileModified) {
     m_profileModified.emplace();
   }
+
   return *m_profileModified;
 }
 
-void Actor::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+void Actor::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_traits);
+}
 
 void Actor::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
@@ -381,6 +474,7 @@ void to_json(nlohmann::ordered_json& to, const Actor& actor) {
       {"profile", actor.m_profile},
   };
 }
+
 void from_json(const nlohmann::ordered_json& from, Actor& actor) {
   actor.m_id = from.value("id", actor.m_id);
   actor.m_battlerName = from.value("battlerName", actor.m_battlerName);

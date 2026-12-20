@@ -8,11 +8,17 @@ namespace editor::debug {
 class PaneLayout final : public glacier::Layout {
 public:
   using Arrange = std::function<void(const glacier::Rect&)>;
+
   PaneLayout(glacier::Widget* owner, Arrange arrange)
   : Layout(owner)
   , m_arrange(std::move(arrange)) {}
+
   void addWidget(glacier::Widget*) override {}
-  glacier::Size sizeHint() const override { return {}; }
+
+  glacier::Size sizeHint() const override {
+    return {};
+  }
+
   void setGeometry(const glacier::Rect& bounds) override {
     m_arrange(bounds);
     markClean();
@@ -32,12 +38,15 @@ public:
     factory().registerType<glacier::DoubleSpinBox>("DoubleSpinBox");
   }
 
-  glacier::WidgetFactory& factory() { return m_view->factory(); }
+  glacier::WidgetFactory& factory() {
+    return m_view->factory();
+  }
 #if ORE_COMPILE_LAYOUTS
   void load(const glacier::LayoutDefinition& form) {
     glacier::DiagnosticBag diagnostics;
-    if (!m_view->load(form, diagnostics))
+    if (!m_view->load(form, diagnostics)) {
       fail();
+    }
   }
 #else
   void load(std::string_view path) {
@@ -53,26 +62,32 @@ public:
   template <typename T>
   T* get(std::string_view id) {
     if (!m_error) {
-      if (auto* control = dynamic_cast<T*>(m_view->widget(id)))
+      if (auto* control = dynamic_cast<T*>(m_view->widget(id))) {
         return control;
+      }
+
       glacier::DiagnosticBag diagnostics;
       diagnostics.error("{}", glacier::trFormat("Missing or invalid debugger control {}", id));
       fail();
     }
+
     // Keep bindings safe when an external form is incomplete. Only the error
     // label is visible and no substitute controls participate in input.
     return m_view->emplaceChild<T>();
   }
 
   void arrange(PaneLayout::Arrange arrange) {
-    if (!m_error)
+    if (!m_error) {
       m_view->rootWidget()->setLayout<PaneLayout>(std::move(arrange));
+    }
   }
+
   void setGeometry(const glacier::Rect& bounds) {
-    if (m_error)
+    if (m_error) {
       m_error->setGeometry(bounds);
-    else
+    } else {
       m_view->setGeometry(bounds);
+    }
   }
 
 private:
@@ -81,6 +96,7 @@ private:
     m_view->setEnabled(false);
     m_error = m_view->parentWidget()->emplaceChild<glacier::Label>(glacier::tr("Debugger form unavailable."));
   }
+
   glacier::JsonLayout* m_view;
   glacier::Label* m_error{};
 };

@@ -22,24 +22,33 @@ public:
       fail("Expected Marshal 4.8");
     } else {
       m_document.root = readValue(0);
-      if (!failed() && remaining() != 0)
+      if (!failed() && remaining() != 0) {
         fail("Trailing bytes");
+      }
     }
 
     if (failed()) {
       m_document.root = 0;
       m_document.values.clear();
     }
+
     return std::move(m_document);
   }
 
 private:
-  [[nodiscard]] bool failed() const { return !m_document.error.empty(); }
-  [[nodiscard]] size_t remaining() const { return m_input.size() - m_document.offset; }
+  [[nodiscard]] bool failed() const {
+    return !m_document.error.empty();
+  }
+
+  [[nodiscard]] size_t remaining() const {
+    return m_input.size() - m_document.offset;
+  }
 
   Index fail(const char* message) {
-    if (!failed())
+    if (!failed()) {
       m_document.error = message;
+    }
+
     return 0;
   }
 
@@ -48,6 +57,7 @@ private:
       fail("Truncated Marshal stream");
       return 0;
     }
+
     return m_input[m_document.offset++];
   }
 
@@ -56,24 +66,33 @@ private:
     // Otherwise its magnitude counts little-endian bytes and its sign
     // determines how the result is extended beyond those bytes.
     const int prefix = std::bit_cast<int8_t>(readByte());
-    if (prefix > 4)
+    if (prefix > 4) {
       return prefix - 5;
-    if (prefix < -4)
+    }
+
+    if (prefix < -4) {
       return prefix + 5;
+    }
 
     const int byteCount = prefix < 0 ? -prefix : prefix;
     int64_t result = 0;
-    for (int i = 0; i < byteCount; ++i)
+    for (int i = 0; i < byteCount; ++i) {
       result |= int64_t{readByte()} << (i * 8);
-    if (prefix < 0)
+    }
+
+    if (prefix < 0) {
       result -= int64_t{1} << (byteCount * 8);
+    }
+
     return result;
   }
 
   size_t readLength(size_t width) {
     const auto count = readPackedInteger();
-    if (count < 0 || static_cast<size_t>(count) > remaining() / width)
+    if (count < 0 || static_cast<size_t>(count) > remaining() / width) {
       return fail("Invalid Marshal length");
+    }
+
     return static_cast<size_t>(count) * width;
   }
 
@@ -86,8 +105,10 @@ private:
 
   Index readReference(const std::vector<Index>& table) {
     const auto id = readPackedInteger();
-    if (id < 0 || static_cast<size_t>(id) >= table.size())
+    if (id < 0 || static_cast<size_t>(id) >= table.size()) {
       return fail("Invalid Marshal reference");
+    }
+
     return table[static_cast<size_t>(id)];
   }
 
@@ -114,21 +135,27 @@ private:
 
     // Build separately because reading a child may relocate the value arena.
     // Nested lengths are untrusted. Grow as we consume actual items.
-    for (size_t i = 0; i < count && !failed(); ++i)
+    for (size_t i = 0; i < count && !failed(); ++i) {
       entries.push_back(readValue(depth + 1));
+    }
+
     return entries;
   }
 
   Index readAttributes(size_t depth) {
     const auto wrapped = readValue(depth + 1);
-    if (failed())
+    if (failed()) {
       return 0;
+    }
+
     auto attributes = readEntries(depth, 2);
     auto& destination = m_document.values[wrapped].attributes;
-    if (destination.empty())
+    if (destination.empty()) {
       destination = std::move(attributes);
-    else
+    } else {
       destination.insert(destination.end(), attributes.begin(), attributes.end());
+    }
+
     return wrapped;
   }
 
@@ -142,12 +169,15 @@ private:
   Index readInstance(Kind kind, size_t depth) {
     const auto index = addObject(kind);
     const auto symbol = readValue(depth + 1);
-    if (failed() || m_document.values[symbol].kind != Kind::Symbol)
+    if (failed() || m_document.values[symbol].kind != Kind::Symbol) {
       return fail("Expected a class symbol");
+    }
 
     const auto& name = m_document.values[symbol].bytes;
-    if (name.size() > MaxClassName || name.size() > MaxBytes - m_classNameBytes)
+    if (name.size() > MaxClassName || name.size() > MaxBytes - m_classNameBytes) {
       return fail("Marshal class name limit exceeded");
+    }
+
     m_classNameBytes += name.size();
     m_document.values[index].name = name;
 
@@ -157,13 +187,16 @@ private:
       auto fields = readEntries(depth, 2);
       m_document.values[index].entries = std::move(fields);
     }
+
     return index;
   }
 
   Index readBignum() {
     const auto sign = readByte();
-    if (sign != '+' && sign != '-')
+    if (sign != '+' && sign != '-') {
       return fail("Invalid bignum sign");
+    }
+
     const auto index = addObject(Kind::Bignum);
     auto& value = m_document.values[index];
     value.number = sign == '-' ? -1 : 1;
@@ -172,8 +205,10 @@ private:
   }
 
   Index readValue(size_t depth) {
-    if (depth > MaxDepth || m_itemsRead == MaxItems)
+    if (depth > MaxDepth || m_itemsRead == MaxItems) {
       return fail("Marshal nesting or item limit exceeded");
+    }
+
     ++m_itemsRead;
 
     const auto tag = readByte();
@@ -235,5 +270,7 @@ private:
 };
 } // namespace
 
-Document read(std::span<const uint8_t> data) { return Reader(data).read(); }
+Document read(std::span<const uint8_t> data) {
+  return Reader(data).read();
+}
 } // namespace rubymarshal

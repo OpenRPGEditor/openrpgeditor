@@ -9,49 +9,72 @@
 namespace editor {
 using glacier::tr;
 using glacier::trFormat;
+
 namespace {
 using Input = rpgm::DatabaseDocuments::Input;
 using Payload = std::shared_ptr<const Json>;
 using States = std::map<int, MapStateType>;
 using Branches = std::map<int, std::vector<int>>;
 using Drop = MapTreeDocument::Drop;
+
 const Json& field(const Json& value, std::string_view key) {
   static const Json empty;
   const auto item = value.find(key);
   return item == value.end() ? empty : *item;
 }
+
 int integer(const Json& value, std::string_view key) {
   const auto& n = field(value, key);
   return n.is_number_integer() && n >= 0 && n <= std::numeric_limits<int>::max() ? n.get<int>() : 0;
 }
-bool existsAt(const Json& index, int id) { return id > 0 && size_t(id) < index.size() && index[id].is_object(); }
+
+bool existsAt(const Json& index, int id) {
+  return id > 0 && size_t(id) < index.size() && index[id].is_object();
+}
+
 bool validMap(const Json& value) {
   int w = integer(value, "width"), h = integer(value, "height");
   const auto& data = field(value, "data");
-  if (!w || !h || w > 256 || h > 256 || !integer(value, "tilesetId") || !field(value, "events").is_array() || !data.is_array() || data.size() != size_t(6 * w * h))
+  if (!w || !h || w > 256 || h > 256 || !integer(value, "tilesetId") || !field(value, "events").is_array() || !data.is_array() || data.size() != size_t(6 * w * h)) {
     return false;
+  }
+
   const auto stride = size_t(w * h);
   for (size_t i = 0; i < data.size(); ++i) {
     const auto& cell = data[i];
-    if (!cell.is_number_integer())
+    if (!cell.is_number_integer()) {
       return false;
+    }
+
     if (i / stride == 4) {
-      if (cell < std::numeric_limits<int32_t>::min() || cell > std::numeric_limits<int32_t>::max())
+      if (cell < std::numeric_limits<int32_t>::min() || cell > std::numeric_limits<int32_t>::max()) {
         return false;
-    } else if (cell < 0 || cell > 65535)
+      }
+    } else if (cell < 0 || cell > 65535) {
       return false;
+    }
   }
+
   return true;
 }
+
 Branches children(const Json& index) {
   Branches result;
-  for (const auto& row : index)
-    if (row.is_object())
+  for (const auto& row : index) {
+    if (row.is_object()) {
       result[integer(row, "parentId")].push_back(integer(row, "id"));
-  for (auto& [parent, ids] : result)
-    std::ranges::stable_sort(ids, {}, [&](int id) { return integer(index[id], "order"); });
+    }
+  }
+
+  for (auto& [parent, ids] : result) {
+    std::ranges::stable_sort(ids, {}, [&](int id) {
+      return integer(index[id], "order");
+    });
+  }
+
   return result;
 }
+
 // Iterative preorder keeps IDs stable even for deeply nested projects.
 bool order(Json& index, const Branches& tree) {
   std::vector<int> stack{0};
@@ -60,39 +83,58 @@ bool order(Json& index, const Branches& tree) {
   while (!stack.empty()) {
     int parent = stack.back();
     stack.pop_back();
-    if (parent)
+    if (parent) {
       index[parent]["order"] = ++rank;
+    }
+
     auto it = tree.find(parent);
-    if (it == tree.end())
+    if (it == tree.end()) {
       continue;
+    }
+
     for (auto child : it->second) {
-      if (!existsAt(index, child) || !visited.insert(child).second)
+      if (!existsAt(index, child) || !visited.insert(child).second) {
         return false;
+      }
+
       index[child]["parentId"] = parent;
     }
+
     stack.insert(stack.end(), it->second.rbegin(), it->second.rend());
   }
-  if (size_t(std::ranges::count_if(index, [](const auto& item) { return item.is_object(); })) != visited.size())
+
+  if (size_t(std::ranges::count_if(index, [](const auto& item) {
+        return item.is_object();
+      })) != visited.size()) {
     return false;
+  }
+
   return true;
 }
+
 struct Snapshot {
   Json index;
   States states;
   std::map<int, Payload> edits;
   int current{};
 };
+
 bool missing(const fs::path& path) {
   std::error_code ec;
   return fs::symlink_status(path, ec).type() == fs::file_type::not_found;
 }
 } // namespace
+
 struct MapTreeDocument::Impl {
   Project* project{};
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
   Input indexSource, systemSource;
   Json normalized;
-  const Json& savedIndex() const { return normalized.is_null() ? indexSource->value() : normalized; }
+
+  const Json& savedIndex() const {
+    return normalized.is_null() ? indexSource->value() : normalized;
+  }
+
   std::map<int, Input> originals;
   std::map<int, Input> saved;
   Snapshot now;
@@ -103,80 +145,131 @@ struct MapTreeDocument::Impl {
   bool configValid{};
   bool dirty{};
   std::string error;
+
   bool fail(std::string text) {
     error = std::move(text);
     return false;
   }
-  bool ready() const { return project && documents && documents == project->documents; }
-  fs::path path(int id) const { return project->data / std::format("Map{:03}.json", id); }
-  fs::path configPath() const { return project->data.parent_path() / "oreconfig/config.json"; }
-  bool extensions() const { return ready() && project->extensionsEnabled && projectExtensionsEnabled(project->data.parent_path()); }
-  bool member(int id) const { return ready() && existsAt(now.index, id); }
+
+  bool ready() const {
+    return project && documents && documents == project->documents;
+  }
+
+  fs::path path(int id) const {
+    return project->data / std::format("Map{:03}.json", id);
+  }
+
+  fs::path configPath() const {
+    return project->data.parent_path() / "oreconfig/config.json";
+  }
+
+  bool extensions() const {
+    return ready() && project->extensionsEnabled && projectExtensionsEnabled(project->data.parent_path());
+  }
+
+  bool member(int id) const {
+    return ready() && existsAt(now.index, id);
+  }
+
   const Json* payload(int id) const {
-    if (auto it = now.edits.find(id); it != now.edits.end())
+    if (auto it = now.edits.find(id); it != now.edits.end()) {
       return it->second.get();
-    if (auto it = originals.find(id); it != originals.end() && it->second)
+    }
+
+    if (auto it = originals.find(id); it != originals.end() && it->second) {
       return &it->second->value();
+    }
+
     return nullptr;
   }
+
   bool changed(int id) const {
-    if (!member(id))
+    if (!member(id)) {
       return false;
+    }
+
     auto value = payload(id);
-    if (!value)
+    if (!value) {
       return false;
+    }
+
     auto old = saved.find(id);
     return old == saved.end() || !old->second || old->second->value() != *value;
   }
+
   void remember(int id) {
-    if (originals.contains(id))
+    if (originals.contains(id)) {
       return;
+    }
+
     auto input = documents->find(path(id));
     originals.emplace(id, input);
     saved.emplace(id, input);
   }
+
   void updateDirty() {
-    dirty = now.index != savedIndex() || now.states != savedStates || std::ranges::any_of(originals, [&](const auto& entry) { return changed(entry.first); });
+    dirty = now.index != savedIndex() || now.states != savedStates || std::ranges::any_of(originals, [&](const auto& entry) {
+              return changed(entry.first);
+            });
   }
+
   void pullView() {
     for (auto& map : project->maps) {
-      if (!member(map.id))
+      if (!member(map.id)) {
         continue;
+      }
+
       auto& item = now.index[map.id];
       const auto offset = [&](const char* key, float value) {
         const auto& old = field(item, key);
-        if (std::isfinite(value) && value != (old.is_number() ? old.get<float>() : 0.f))
+        if (std::isfinite(value) && value != (old.is_number() ? old.get<float>() : 0.f)) {
           item[key] = value;
+        }
       };
+
       offset("scrollX", map.scrollX);
       offset("scrollY", map.scrollY);
-      if (map.expanded != (field(item, "expanded") == true))
+      if (map.expanded != (field(item, "expanded") == true)) {
         item["expanded"] = map.expanded;
+      }
     }
   }
+
   bool writable() {
     auto db = project->database;
-    if (db && db->mapInfos && (db->mapInfos->isModified() || db->mapInfos->hasModifiedMaps()))
+    if (db && db->mapInfos && (db->mapInfos->isModified() || db->mapInfos->hasModifiedMaps())) {
       return fail(tr("Save pending database map edits first."));
-    if (db && configValid && db->config.mapStateList != now.states)
+    }
+
+    if (db && configValid && db->config.mapStateList != now.states) {
       return fail(tr("Map states changed in another editor."));
+    }
+
     return true;
   }
+
   // Keep typed consumers on the same hierarchy without loading map files or
   // destroying any resident maps that survived the operation.
   void syncIndex(MapInfos& index) {
     index.setCurrentMap(nullptr);
     auto& rows = index.mapInfos();
     rows.resize(now.index.size());
-    if (!rows[0])
+    if (!rows[0]) {
       rows[0].emplace();
-    for (size_t i = 1; i < rows.size(); ++i)
-      if (!now.index[i].is_object())
+    }
+
+    for (size_t i = 1; i < rows.size(); ++i) {
+      if (!now.index[i].is_object()) {
         rows[i].reset();
+      }
+    }
+
     for (const auto& map : project->maps) {
       auto& row = rows[map.id];
-      if (!row)
+      if (!row) {
         row.emplace();
+      }
+
       from_json(Json{{"id", map.id}, {"name", map.name}}, *row);
       row->setOrder(map.order);
       row->setExpanded(map.expanded);
@@ -184,50 +277,72 @@ struct MapTreeDocument::Impl {
       row->setScrollX(map.scrollX);
       row->setScrollY(map.scrollY);
     }
+
     index.connectSignals();
     index.buildTree(true);
     index.setCurrentMap(index.map(now.current));
   }
+
   void sync() {
     auto& maps = project->maps;
     maps.clear();
     for (const auto& item : now.index) {
-      if (!item.is_object())
+      if (!item.is_object()) {
         continue;
+      }
+
       const auto offset = [&](const char* key) {
         const auto& n = field(item, key);
         return n.is_number() ? n.get<float>() : 0.f;
       };
+
       maps.push_back({integer(item, "id"), item["name"].get<std::string>(), integer(item, "parentId"), integer(item, "order"), offset("scrollX"), offset("scrollY"), field(item, "expanded") == true});
     }
+
     project->editMapId = now.current;
     if (auto db = project->database) {
-      if (db->mapInfos)
+      if (db->mapInfos) {
         syncIndex(*db->mapInfos);
-      if (db->system)
+      }
+
+      if (db->system) {
         db->system->setEditMapId(now.current);
-      if (configValid)
+      }
+
+      if (configValid) {
         db->config.mapStateList = now.states;
+      }
     }
+
     updateDirty();
     error.clear();
   }
+
   bool accept(Snapshot next) {
-    if (next.index == now.index && next.states == now.states && next.current == now.current && next.edits == now.edits)
+    if (next.index == now.index && next.states == now.states && next.current == now.current && next.edits == now.edits) {
       return false;
-    if (!writable())
+    }
+
+    if (!writable()) {
       return false;
-    if (past.size() >= 64)
+    }
+
+    if (past.size() >= 64) {
       past.pop_front();
+    }
+
     past.push_back(std::move(now));
     now = std::move(next);
     future.clear();
     sync();
     return true;
   }
+
   bool restore(std::deque<Snapshot>& from, std::deque<Snapshot>& to) {
-    if (!ready() || from.empty() || !writable())
+    if (!ready() || from.empty() || !writable()) {
       return false;
+    }
+
     pullView();
     to.push_back(std::move(now));
     now = std::move(from.back());
@@ -236,42 +351,64 @@ struct MapTreeDocument::Impl {
     return true;
   }
 };
+
 MapTreeDocument::MapTreeDocument()
 : m(std::make_unique<Impl>()) {}
+
 MapTreeDocument::~MapTreeDocument() = default;
-void MapTreeDocument::reset() { m = std::make_unique<Impl>(); }
-const std::string& MapTreeDocument::error() const { return m->error; }
+
+void MapTreeDocument::reset() {
+  m = std::make_unique<Impl>();
+}
+
+const std::string& MapTreeDocument::error() const {
+  return m->error;
+}
+
 bool MapTreeDocument::open(Project& project) {
   reset();
   auto docs = project.documents;
-  if (!docs || docs->directory() != project.data.lexically_normal())
+  if (!docs || docs->directory() != project.data.lexically_normal()) {
     return m->fail(tr("Open a project first."));
+  }
+
   auto index = docs->find(project.data / "MapInfos.json");
   auto system = docs->find(project.data / "System.json");
-  if (!index || !system || !system->value().is_object() || !index->value().is_array() || index->value().empty() || !index->value()[0].is_null())
+  if (!index || !system || !system->value().is_object() || !index->value().is_array() || index->value().empty() || !index->value()[0].is_null()) {
     return m->fail(tr("Map index or system data is missing."));
+  }
+
   auto& items = index->value();
   // Some tools serialize sparse IDs densely. Keep the source unchanged
   // until the first index edit, and address records by ID throughout.
   Json indexed = Json::array();
   indexed[items.size() - 1] = nullptr;
   for (size_t i = 1; i < items.size(); ++i) {
-    if (items[i].is_null())
+    if (items[i].is_null()) {
       continue;
+    }
+
     int id = integer(items[i], "id");
-    if (!id || (id > 999 && size_t(id) >= items.size()) || existsAt(indexed, id) || !field(items[i], "name").is_string())
+    if (!id || (id > 999 && size_t(id) >= items.size()) || existsAt(indexed, id) || !field(items[i], "name").is_string()) {
       return m->fail(tr("Invalid map index."));
+    }
+
     indexed[id] = items[i];
   }
+
   auto checked = indexed;
-  if (!order(checked, children(indexed)))
+  if (!order(checked, children(indexed))) {
     return m->fail(tr("Invalid map hierarchy."));
+  }
+
   m->project = &project;
   m->documents = docs;
   m->systemSource = system;
   m->indexSource = index;
-  if (indexed != items)
+  if (indexed != items) {
     m->normalized = indexed;
+  }
+
   m->now.index = std::move(indexed);
   m->now.current = project.editMapId;
   if (m->extensions()) {
@@ -282,50 +419,79 @@ bool MapTreeDocument::open(Project& project) {
       m->configValid = ProjectConfig::readStates(m->settings, m->now.states);
     }
   }
+
   m->savedStates = m->now.states;
   return true;
 }
-const Json* MapTreeDocument::info(int id) const { return m->member(id) ? &m->now.index[id] : nullptr; }
+
+const Json* MapTreeDocument::info(int id) const {
+  return m->member(id) ? &m->now.index[id] : nullptr;
+}
+
 const Json* MapTreeDocument::map(int id) {
-  if (!info(id))
+  if (!info(id)) {
     return nullptr;
-  if (auto pending = m->payload(id))
+  }
+
+  if (auto pending = m->payload(id)) {
     return pending;
+  }
+
   auto source = m->documents->open(m->path(id));
   if (!source || !validMap(source->value())) {
     m->fail(trFormat("Cannot read map {}.", id));
     return nullptr;
   }
+
   return &source->value();
 }
+
 int MapTreeDocument::nextId() const {
-  if (!m->ready())
+  if (!m->ready()) {
     return 0;
+  }
+
   for (int id = 1; id <= 999; ++id) {
-    if (m->member(id) || !missing(m->path(id)) || m->documents->find(m->path(id)))
+    if (m->member(id) || !missing(m->path(id)) || m->documents->find(m->path(id))) {
       continue;
-    if (m->extensions() && !missing(m->configPath().parent_path() / std::format("Regions{:03}.json", id)))
+    }
+
+    if (m->extensions() && !missing(m->configPath().parent_path() / std::format("Regions{:03}.json", id))) {
       continue;
+    }
+
     return id;
   }
+
   return 0;
 }
+
 bool MapTreeDocument::canMove(int id, int target, Drop where) const {
-  if (!info(id) || id == target || (!target && where != Drop::Into) || (target && !info(target)))
+  if (!info(id) || id == target || (!target && where != Drop::Into) || (target && !info(target))) {
     return false;
+  }
+
   int parent = target;
   for (size_t step = 0; parent > 0; ++step) {
-    if (step >= m->now.index.size() || !info(parent))
+    if (step >= m->now.index.size() || !info(parent)) {
       return false;
-    if (parent == id)
+    }
+
+    if (parent == id) {
       return step == 1 && where == Drop::Into;
+    }
+
     parent = integer(*info(parent), "parentId");
   }
+
   return true;
 }
+
 bool MapTreeDocument::move(int id, int target, Drop where) {
-  if (!canMove(id, target, where))
+  if (!canMove(id, target, where)) {
     return m->fail(tr("A map cannot be moved there."));
+  }
+
   m->pullView();
   auto next = m->now;
   auto& index = next.index;
@@ -337,63 +503,84 @@ bool MapTreeDocument::move(int id, int target, Drop where) {
     // Promote the immediate child into the old slot before reparenting.
     std::erase(tree[id], target);
     std::ranges::replace(siblings, id, target);
-  } else
+  } else {
     std::erase(siblings, id);
+  }
+
   if (where == Drop::Into) {
     tree[target].push_back(id);
-    if (target)
+    if (target) {
       index[target]["expanded"] = true;
+    }
   } else {
     auto& list = tree[originalTarget];
     auto at = std::ranges::find(list, target);
-    if (at == list.end())
+    if (at == list.end()) {
       return false;
+    }
+
     list.insert(at + (where == Drop::After), id);
   }
-  if (!order(index, tree))
+
+  if (!order(index, tree)) {
     return m->fail(tr("Invalid map hierarchy."));
+  }
+
   return m->accept(std::move(next));
 }
+
 int MapTreeDocument::insert(int parentId, Json item, Json value) {
   if ((parentId && !info(parentId)) || !item.is_object() || !field(item, "name").is_string() || !validMap(value)) {
     m->fail(tr("Invalid map or parent."));
     return 0;
   }
+
   int id = nextId();
   if (id <= 0) {
     m->fail(tr("No free map ID."));
     return 0;
   }
+
   m->pullView();
   auto next = m->now;
   auto tree = children(next.index);
   tree[parentId].push_back(id);
   item["id"] = id;
-  if (!item.contains("expanded"))
+  if (!item.contains("expanded")) {
     item["expanded"] = false;
+  }
+
   next.index[id] = std::move(item);
-  if (parentId)
+  if (parentId) {
     next.index[parentId]["expanded"] = true;
+  }
+
   if (!order(next.index, tree)) {
     m->fail(tr("Invalid map hierarchy."));
     return 0;
   }
+
   next.edits[id] = std::make_shared<Json>(std::move(value));
   next.current = id;
   m->remember(id);
   return m->accept(std::move(next)) ? id : 0;
 }
+
 bool MapTreeDocument::erase(int id) {
-  if (!info(id) || m->project->maps.size() <= 1)
+  if (!info(id) || m->project->maps.size() <= 1) {
     return m->fail(tr("The last map cannot be deleted."));
+  }
+
   m->pullView();
   auto next = m->now;
   auto tree = children(next.index);
   int parent = integer(next.index[id], "parentId");
   auto& siblings = tree[parent];
   auto where = std::ranges::find(siblings, id);
-  if (where == siblings.end())
+  if (where == siblings.end()) {
     return false;
+  }
+
   auto position = siblings.erase(where);
   auto& promoted = tree[id];
   siblings.insert(position, promoted.begin(), promoted.end());
@@ -401,144 +588,232 @@ bool MapTreeDocument::erase(int id) {
   // Leave the map file untouched. Unknown data and external references
   // survive, and nextId() never reuses a file that still exists.
   next.index[id] = nullptr;
-  if (!order(next.index, tree))
+  if (!order(next.index, tree)) {
     return m->fail(tr("Invalid map hierarchy."));
-  if (next.current == id)
+  }
+
+  if (next.current == id) {
     next.current = parent ? parent : tree[0].front();
+  }
+
   next.edits.erase(id);
   next.states.erase(id);
   return m->accept(std::move(next));
 }
+
 bool MapTreeDocument::edit(int id, Json details, Json data) {
-  if (!info(id) || !details.is_object() || !validMap(data))
+  if (!info(id) || !details.is_object() || !validMap(data)) {
     return m->fail(tr("Invalid map data."));
+  }
+
   auto previous = map(id);
-  if (!previous)
+  if (!previous) {
     return false;
+  }
+
   m->pullView();
   auto next = m->now;
   auto& item = next.index[id];
-  for (const auto& [key, value] : details.items())
-    if (key != "id" && key != "order" && key != "parentId")
+  for (const auto& [key, value] : details.items()) {
+    if (key != "id" && key != "order" && key != "parentId") {
       item[key] = value;
-  if (!field(item, "name").is_string())
+    }
+  }
+
+  if (!field(item, "name").is_string()) {
     return m->fail(tr("Invalid map name."));
-  for (const auto& [key, value] : previous->items())
-    if (!data.contains(key))
+  }
+
+  for (const auto& [key, value] : previous->items()) {
+    if (!data.contains(key)) {
       data[key] = value;
+    }
+  }
+
   if (*previous != data) {
     m->remember(id);
     next.edits[id] = std::make_shared<Json>(std::move(data));
   }
+
   return m->accept(std::move(next));
 }
+
 MapStateType MapTreeDocument::state(int id) const {
   auto it = m->now.states.find(id);
   return info(id) && it != m->now.states.end() ? it->second : MapStateType::None;
 }
+
 bool MapTreeDocument::setState(int id, MapStateType state) {
-  if (!info(id) || !m->configValid || !m->extensions() || state < MapStateType::None || state > MapStateType::LowPriority)
+  if (!info(id) || !m->configValid || !m->extensions() || state < MapStateType::None || state > MapStateType::LowPriority) {
     return m->fail(tr("Map states require writable project settings."));
-  if (this->state(id) == state)
+  }
+
+  if (this->state(id) == state) {
     return false;
+  }
+
   m->pullView();
   auto next = m->now;
-  if (state == MapStateType::None)
+  if (state == MapStateType::None) {
     next.states.erase(id);
-  else
+  } else {
     next.states[id] = state;
+  }
+
   return m->accept(std::move(next));
 }
+
 bool MapTreeDocument::setExpanded(int id, bool expanded) {
-  if (!info(id))
+  if (!info(id)) {
     return false;
+  }
+
   int position = m->project->indexOfMap(id);
-  if (position < 0 || !m->writable())
+  if (position < 0 || !m->writable()) {
     return false;
-  if (auto db = m->project->database; db && db->mapInfos)
-    if (auto row = db->mapInfos->map(id))
+  }
+
+  if (auto db = m->project->database; db && db->mapInfos) {
+    if (auto row = db->mapInfos->map(id)) {
       row->setExpanded(expanded);
+    }
+  }
+
   m->now.index[id]["expanded"] = expanded;
   m->project->maps[position].expanded = expanded;
   return true;
 }
+
 bool MapTreeDocument::setCurrent(int id) {
-  if (!info(id))
+  if (!info(id)) {
     return false;
-  if (auto db = m->project->database; db && db->mapInfos)
+  }
+
+  if (auto db = m->project->database; db && db->mapInfos) {
     db->mapInfos->setCurrentMap(db->mapInfos->map(id));
+  }
+
   m->now.current = m->project->editMapId = id;
-  if (auto db = m->project->database; db && db->system)
+  if (auto db = m->project->database; db && db->system) {
     db->system->setEditMapId(id);
+  }
+
   return true;
 }
-bool MapTreeDocument::mapModified(int id) const { return m->changed(id); }
-bool MapTreeDocument::canUndo() const { return m->ready() && !m->past.empty(); }
-bool MapTreeDocument::canRedo() const { return m->ready() && !m->future.empty(); }
-bool MapTreeDocument::undo() { return m->restore(m->past, m->future); }
-bool MapTreeDocument::redo() { return m->restore(m->future, m->past); }
-bool MapTreeDocument::isModified() const { return m->ready() && m->dirty; }
+
+bool MapTreeDocument::mapModified(int id) const {
+  return m->changed(id);
+}
+
+bool MapTreeDocument::canUndo() const {
+  return m->ready() && !m->past.empty();
+}
+
+bool MapTreeDocument::canRedo() const {
+  return m->ready() && !m->future.empty();
+}
+
+bool MapTreeDocument::undo() {
+  return m->restore(m->past, m->future);
+}
+
+bool MapTreeDocument::redo() {
+  return m->restore(m->future, m->past);
+}
+
+bool MapTreeDocument::isModified() const {
+  return m->ready() && m->dirty;
+}
+
 bool MapTreeDocument::load(MapState& target, int id) {
   auto data = map(id);
-  if (!data)
+  if (!data) {
     return false;
+  }
+
   int position = m->project->indexOfMap(id);
-  if (position < 0)
+  if (position < 0) {
     return m->fail(tr("Map index changed in another editor."));
+  }
+
   MapState next;
   auto result = next.load(*m->project, m->project->maps[position], false, data);
-  if (result.hasErrors())
+  if (result.hasErrors()) {
     return m->fail(std::string(result.lastError()));
-  if (!next.regions.error().empty())
+  }
+
+  if (!next.regions.error().empty()) {
     m->error = next.regions.error();
+  }
+
   target = std::move(next);
   return true;
 }
+
 bool MapTreeDocument::capture(const MapState& canvas) {
   int id = canvas.entry.id;
-  if (!info(id) || canvas.documents != m->documents || canvas.path != m->path(id))
+  if (!info(id) || canvas.documents != m->documents || canvas.path != m->path(id)) {
     return m->fail(tr("The map is outside this project."));
+  }
+
   auto original = map(id);
-  if (!original)
+  if (!original) {
     return false;
+  }
+
   auto next = canvas.updated();
-  if (next == *original)
+  if (next == *original) {
     return true;
+  }
+
   // Properties can change while painting. Only carry them forward if both
   // editors agree on the canvas extent, event objects and tile grid.
   if (*original != canvas.source) {
     for (auto key : {"width", "height", "data", "events"}) {
       const auto& current = field(*original, key);
-      if (current != field(canvas.source, key) && current != field(next, key))
+      if (current != field(canvas.source, key) && current != field(next, key)) {
         return m->fail(tr("Reload the current map before saving."));
+      }
     }
+
     auto merged = *original;
     merged["events"] = std::move(next["events"]);
     merged["data"] = std::move(next["data"]);
     next = std::move(merged);
-    if (next == *original)
+    if (next == *original) {
       return true;
+    }
   }
+
   return edit(id, Json::object(), std::move(next));
 }
+
 bool MapTreeDocument::save(MapState* canvas) {
-  if (!m->ready())
+  if (!m->ready()) {
     return m->fail(tr("Open a project first."));
-  if (!m->writable())
+  }
+
+  if (!m->writable()) {
     return false;
+  }
+
   m->error.clear();
   if (canvas && canvas->isModified()) {
-    if (!capture(*canvas))
+    if (!capture(*canvas)) {
       return false;
+    }
   }
+
   auto& project = *m->project;
   m->pullView();
+
   struct Pending {
     int id;
     fs::path path;
     Input source;
     Input next;
     rpgm::AtomicFile output;
+
     Pending(int id, fs::path file, Input source, const Json& value)
     : id(id)
     , path(std::move(file))
@@ -546,86 +821,121 @@ bool MapTreeDocument::save(MapState* canvas) {
     , next(std::make_shared<rpgm::JsonTransaction>(value, value.dump(-1, ' ', false, Json::error_handler_t::replace)))
     , output(path) {}
   };
+
   std::deque<Pending> pending;
   auto prepare = [&](int id, const fs::path& file, Input source, const Json& value) {
     auto& item = pending.emplace_back(id, file, std::move(source), value);
     std::optional<std::string_view> original;
-    if (item.source)
+    if (item.source) {
       original = item.source->source();
+    }
+
     auto current = m->documents->find(file);
-    if ((current != item.source && (!current || !item.source || current->source() != item.source->source())) || !item.output.stageChecked(item.next->source(), original))
+    if ((current != item.source && (!current || !item.source || current->source() != item.source->source())) || !item.output.stageChecked(item.next->source(), original)) {
       return m->fail(trFormat("Cannot stage {}. Check for external changes before saving.", file.filename().string()));
+    }
+
     return true;
   };
+
   // Stage and conflict-check every document before publishing. Maps precede
   // their index so an interrupted creation never points at an absent map.
-  for (auto& [id, source] : m->saved)
-    if (m->changed(id) && !prepare(id, m->path(id), source, *m->payload(id)))
+  for (auto& [id, source] : m->saved) {
+    if (m->changed(id) && !prepare(id, m->path(id), source, *m->payload(id))) {
       return false;
-  if (m->now.index != m->savedIndex() && !prepare(0, project.data / "MapInfos.json", m->indexSource, m->now.index))
+    }
+  }
+
+  if (m->now.index != m->savedIndex() && !prepare(0, project.data / "MapInfos.json", m->indexSource, m->now.index)) {
     return false;
+  }
+
   auto systemPath = project.data / "System.json";
   auto latest = m->documents->find(systemPath);
-  if (!latest)
+  if (!latest) {
     return m->fail(tr("System data unavailable."));
+  }
+
   if (m->now.current != integer(m->systemSource->value(), "editMapId")) {
     int existing = integer(latest->value(), "editMapId");
-    if (existing != m->now.current && existing != integer(m->systemSource->value(), "editMapId"))
+    if (existing != m->now.current && existing != integer(m->systemSource->value(), "editMapId")) {
       return m->fail(tr("The current map changed in another editor."));
+    }
+
     if (existing != m->now.current) {
       auto system = latest->value();
       system["editMapId"] = m->now.current;
-      if (!prepare(-1, systemPath, latest, system))
+      if (!prepare(-1, systemPath, latest, system)) {
         return false;
-    } else
+      }
+    } else {
       m->systemSource = latest;
+    }
   }
+
   std::unique_ptr<RegionDefinitions::Pending> metadata;
   if (canvas && canvas->regions.isModified()) {
     int id = canvas->entry.id;
-    if (!m->extensions() || !(metadata = canvas->regions.stage(m->configPath().parent_path() / std::format("Regions{:03}.json", id), id)))
+    if (!m->extensions() || !(metadata = canvas->regions.stage(m->configPath().parent_path() / std::format("Regions{:03}.json", id), id))) {
       return m->fail(tr("Cannot stage region definitions."));
+    }
   }
+
   if (m->now.states != m->savedStates) {
-    if (!m->configValid || !m->extensions())
+    if (!m->configValid || !m->extensions()) {
       return m->fail(tr("Project extensions are disabled or read-only."));
+    }
+
     auto path = m->configPath();
     if (project.database) {
       auto& config = project.database->config;
-      if (config.mapStateList != m->now.states || !config.serialize(path))
+      if (config.mapStateList != m->now.states || !config.serialize(path)) {
         return m->fail(tr("Project settings changed outside the editor."));
+      }
     } else {
       m->settings["mapStateList"] = m->now.states;
-      if (!m->configFile.write(path, m->settings))
+      if (!m->configFile.write(path, m->settings)) {
         return m->fail(tr("Cannot save project settings. Check for external changes."));
+      }
     }
+
     m->savedStates = m->now.states;
   }
+
   for (auto& item : pending) {
     if (!item.output.commit(item.source ? rpgm::AtomicFile::Mode::Replace : rpgm::AtomicFile::Mode::Create)) {
       m->dirty = true;
       return m->fail(trFormat("Cannot replace {}. Check for external changes.", item.path.filename().string()));
     }
+
     m->documents->publish(item.path, item.next);
-    if (item.id > 0)
+    if (item.id > 0) {
       m->saved[item.id] = item.next;
-    else if (!item.id) {
+    } else if (!item.id) {
       m->indexSource = item.next;
       m->normalized = nullptr;
-    } else
+    } else {
       m->systemSource = item.next;
+    }
   }
+
   if (canvas && m->member(canvas->entry.id) && canvas->isModified()) {
-    if (auto value = m->payload(canvas->entry.id))
+    if (auto value = m->payload(canvas->entry.id)) {
       canvas->checkpoint(*value);
-    else
+    } else {
       canvas->checkpoint(canvas->updated());
-    if (int position = project.indexOfMap(canvas->entry.id); position >= 0)
+    }
+
+    if (int position = project.indexOfMap(canvas->entry.id); position >= 0) {
       canvas->entry = project.maps[position];
+    }
   }
+
   m->updateDirty();
-  if (metadata && (!m->extensions() || !canvas->regions.commit(*metadata)))
+  if (metadata && (!m->extensions() || !canvas->regions.commit(*metadata))) {
     return m->fail(tr("Cannot save region definitions."));
+  }
+
   return true;
 }
 } // namespace editor

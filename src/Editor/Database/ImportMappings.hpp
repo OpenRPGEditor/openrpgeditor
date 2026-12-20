@@ -8,6 +8,7 @@ struct Group {
   const char* title;
   const char* catalogue;
 };
+
 inline constexpr std::array groups{
     Group{"variable_mapping", trNoop("Variables"), "variables"}, Group{"switch_mapping", trNoop("Switches"), "switches"},      Group{"common_mapping", trNoop("Common Events"), "commonEvents"},
     Group{"actor_mapping", trNoop("Actors"), "actors"},          Group{"state_mapping", trNoop("States"), "states"},           Group{"image_mapping", trNoop("Images"), nullptr},

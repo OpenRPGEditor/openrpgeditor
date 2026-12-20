@@ -9,61 +9,102 @@
 // assigning a typed representation. Keep trailing engine/plugin extensions.
 [[nodiscard]] inline bool validCommandParameters(int code, const nlohmann::ordered_json& parameters) {
   using Json = nlohmann::ordered_json;
-  if (!parameters.is_array())
+  if (!parameters.is_array()) {
     return false;
-  const auto integer = [](const Json& value) { return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); };
-  enum Field { Integer, Boolean, String, Object, Array, Unused };
+  }
+
+  const auto integer = [](const Json& value) {
+    return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
+  };
+
+  enum Field {
+    Integer,
+    Boolean,
+    String,
+    Object,
+    Array,
+    Unused
+  };
+
   const auto has = [&](std::initializer_list<Field> fields) {
-    if (parameters.size() < fields.size())
+    if (parameters.size() < fields.size()) {
       return false;
+    }
+
     size_t index = 0;
     for (const auto field : fields) {
       const auto& value = parameters[index++];
       switch (field) {
       case Integer:
-        if (!integer(value))
+        if (!integer(value)) {
           return false;
+        }
+
         break;
       case Boolean:
-        if (!value.is_boolean())
+        if (!value.is_boolean()) {
           return false;
+        }
+
         break;
       case String:
-        if (!value.is_string())
+        if (!value.is_string()) {
           return false;
+        }
+
         break;
       case Object:
-        if (!value.is_object())
+        if (!value.is_object()) {
           return false;
+        }
+
         break;
       case Array:
-        if (!value.is_array())
+        if (!value.is_array()) {
           return false;
+        }
+
         break;
       case Unused:
         break;
       }
     }
+
     return true;
   };
+
   const auto audio = [&](const Json& value) {
-    if (!value.is_object() || !value.contains("name") || !value["name"].is_string())
+    if (!value.is_object() || !value.contains("name") || !value["name"].is_string()) {
       return false;
-    for (auto key : {"pan", "pitch", "volume"})
-      if (value.contains(key) && !integer(value[key]))
+    }
+
+    for (auto key : {"pan", "pitch", "volume"}) {
+      if (value.contains(key) && !integer(value[key])) {
         return false;
+      }
+    }
+
     return true;
   };
-  const auto color = [&](const Json& value, size_t count) { return value.is_array() && value.size() >= count && std::ranges::all_of(value, integer); };
+
+  const auto color = [&](const Json& value, size_t count) {
+    return value.is_array() && value.size() >= count && std::ranges::all_of(value, integer);
+  };
+
   const auto movement = [&](const Json& step) {
-    if (!step.is_object() || !step.contains("code") || !integer(step["code"]) || (step.contains("indent") && !integer(step["indent"])))
+    if (!step.is_object() || !step.contains("code") || !integer(step["code"]) || (step.contains("indent") && !integer(step["indent"]))) {
       return false;
+    }
+
     const int movementCode = step["code"].get<int>();
-    if (movementCode < 0 || movementCode > 45)
+    if (movementCode < 0 || movementCode > 45) {
       return false;
+    }
+
     const auto args = step.find("parameters");
     return validCommandParameters(movementCode, args == step.end() ? Json::array() : *args);
   };
+
   if (code >= 1 && code <= 45) {
     switch (code) {
     case 14:
@@ -86,6 +127,7 @@
       return true;
     }
   }
+
   switch (code) {
   case 0:
   case 112:
@@ -117,15 +159,24 @@
   case 101:
     return has({String, Integer, Integer, Integer}) && (parameters.size() < 5 || parameters[4].is_string());
   case 102:
-    if (!has({Array, Integer}) || parameters[0].empty() || !std::ranges::all_of(parameters[0], [](const Json& value) { return value.is_string(); }))
+    if (!has({Array, Integer}) || parameters[0].empty() || !std::ranges::all_of(parameters[0], [](const Json& value) {
+          return value.is_string();
+        })) {
       return false;
-    for (size_t i = 2; i < 5 && i < parameters.size(); ++i)
-      if (!integer(parameters[i]))
+    }
+
+    for (size_t i = 2; i < 5 && i < parameters.size(); ++i) {
+      if (!integer(parameters[i])) {
         return false;
+      }
+    }
+
     return true;
   case 111: {
-    if (!has({Integer}))
+    if (!has({Integer})) {
       return false;
+    }
+
     switch (parameters[0].get<int>()) {
     case 0:
     case 3:
@@ -137,8 +188,10 @@
     case 2:
       return has({Integer, String, Integer});
     case 4:
-      if (!has({Integer, Integer, Integer}))
+      if (!has({Integer, Integer, Integer})) {
         return false;
+      }
+
       switch (parameters[2].get<int>()) {
       case 0:
         return true;
@@ -169,8 +222,10 @@
     }
   }
   case 122: {
-    if (!has({Integer, Integer, Integer, Integer}))
+    if (!has({Integer, Integer, Integer, Integer})) {
       return false;
+    }
+
     switch (parameters[3].get<int>()) {
     case 0:
     case 1:
@@ -200,12 +255,17 @@
   case 138:
     return has({Array}) && color(parameters[0], 3);
   case 205: {
-    if (!has({Integer, Object}))
+    if (!has({Integer, Object})) {
       return false;
+    }
+
     const auto& route = parameters[1];
-    for (auto key : {"repeat", "skippable", "wait"})
-      if (route.contains(key) && !route[key].is_boolean())
+    for (auto key : {"repeat", "skippable", "wait"}) {
+      if (route.contains(key) && !route[key].is_boolean()) {
         return false;
+      }
+    }
+
     const auto list = route.find("list");
     return list != route.end() && list->is_array() && !list->empty() && std::ranges::all_of(*list, movement);
   }

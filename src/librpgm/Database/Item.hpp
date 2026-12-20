@@ -86,8 +86,13 @@ public:
   rpgmutils::signal<void(Item*, int)>& successRateModified();
   rpgmutils::signal<void(Item*, int)>& tpGainModified();
 
-  [[nodiscard]] bool isValid() const { return m_isValid; }
-  void setValid(const bool valid) { m_isValid = valid; }
+  [[nodiscard]] bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(const bool valid) {
+    m_isValid = valid;
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -161,5 +166,6 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& json, const Item& item);
 void from_json(const nlohmann::ordered_json& json, Item& item);

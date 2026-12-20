@@ -5,6 +5,10 @@ MovementScriptCommand::MovementScriptCommand(const std::optional<int>& indent, c
   parameters.at(0).get_to(script);
 }
 
-void MovementScriptCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(script); }
+void MovementScriptCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(script);
+}
 
-std::string MovementScriptCommand::stringRep(const Database& db, const bool colored) const { return symbol(code()) + DecodeEnumName(code()) + colon.data() + script; }
+std::string MovementScriptCommand::stringRep(const Database& db, const bool colored) const {
+  return symbol(code()) + DecodeEnumName(code()) + colon.data() + script;
+}

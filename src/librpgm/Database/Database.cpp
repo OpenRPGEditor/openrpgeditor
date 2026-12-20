@@ -28,27 +28,35 @@ Database* Database::m_instance = nullptr;
 namespace rpgm {
 DatabaseDocuments* activeDocuments(const std::filesystem::path& directory) {
   const auto* db = Database::instance();
-  if (!db || !db->documents || db->documents->directory() != directory.lexically_normal())
+  if (!db || !db->documents || db->documents->directory() != directory.lexically_normal()) {
     return nullptr;
+  }
+
   return db->documents.get();
 }
 
 void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_view name) {
-  if (!activeDocuments(file.parent_path()))
+  if (!activeDocuments(file.parent_path())) {
     return;
+  }
+
   auto& db = *Database::instance();
   const auto sync = [&](auto& rows) {
     // Both serializers preserve null slots. A filtered view's row number
     // can differ from the source slot.
-    if (slot >= rows.size() || !rows[slot].isValid() || rows[slot].name() == name)
+    if (slot >= rows.size() || !rows[slot].isValid() || rows[slot].name() == name) {
       return;
+    }
+
     const EditStamp::Loading loading;
     rows[slot].setName(std::string(name));
   };
-  if (db.actors && file.filename() == "Actors.json")
+
+  if (db.actors && file.filename() == "Actors.json") {
     sync(db.actors->actorList());
-  else if (db.items && file.filename() == "Items.json")
+  } else if (db.items && file.filename() == "Items.json") {
     sync(db.items->items());
+  }
 }
 
 std::shared_ptr<Database> openDatabase(const std::shared_ptr<DatabaseDocuments>& documents, const std::filesystem::path& marker, bool mz, const nlohmann::ordered_json* events) {
@@ -56,8 +64,10 @@ std::shared_ptr<Database> openDatabase(const std::shared_ptr<DatabaseDocuments>&
   const auto root = directory.parent_path();
   auto version = ProjectFiles::readVersion(marker);
   std::string number = version ? version->version : std::string{};
-  if (auto space = number.find(' '); space != std::string::npos)
+  if (auto space = number.find(' '); space != std::string::npos) {
     number.erase(0, space + 1);
+  }
+
   auto db = std::make_shared<Database>(root.string(), marker.string(), number, mz, Database::Purpose::CommandFormatting);
   db->documents = documents;
   auto& queue = FileQueue::instance();
@@ -73,12 +83,16 @@ Database::Database(const std::string_view _projectBasePath, const std::string_vi
 , projectFilePath(_projectFilePath)
 , basePath(_projectBasePath)
 , m_isMZ(isMZ) {
-  if (purpose == Purpose::CommandFormatting)
+  if (purpose == Purpose::CommandFormatting) {
     m_references.emplace();
+  }
+
   // Initialize the queue before a static Database could register its destructor.
   auto& files = FileQueue::instance();
-  if (m_instance)
+  if (m_instance) {
     files.reset();
+  }
+
   m_instance = this;
   IModifiable::anyModified().connect<&Database::onAnyModifiableModified>(this);
 }
@@ -89,45 +103,71 @@ Database::~Database() {
     FileQueue::instance().reset();
     m_instance = nullptr;
   }
+
   IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
 }
 
 namespace {
 using ExtensionJson = nlohmann::ordered_json;
-bool integer(const ExtensionJson& value) { return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max(); }
+
+bool integer(const ExtensionJson& value) {
+  return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
+}
+
 bool validConstants(const ExtensionJson& object) {
   const ExtensionJson known = GameConstants{};
   for (const auto& [key, value] : object.items()) {
-    if (!known.contains(key))
+    if (!known.contains(key)) {
       continue;
+    }
+
     if (key == "generateJS") {
-      if (!value.is_boolean())
+      if (!value.is_boolean()) {
         return false;
+      }
     } else {
-      if (!value.is_array())
+      if (!value.is_array()) {
         return false;
-      for (const auto& pair : value)
-        if (!pair.is_array() || pair.size() != 2 || !integer(pair[0]) || !pair[1].is_string())
+      }
+
+      for (const auto& pair : value) {
+        if (!pair.is_array() || pair.size() != 2 || !integer(pair[0]) || !pair[1].is_string()) {
           return false;
+        }
+      }
     }
   }
+
   return true;
 }
+
 bool validTopic(const ExtensionJson& topic) {
   for (auto key : {"names", "texts"}) {
-    if (!topic.contains(key) || !topic[key].is_array() || !std::ranges::all_of(topic[key], [](const ExtensionJson& text) { return text.is_string(); }))
+    if (!topic.contains(key) || !topic[key].is_array() || !std::ranges::all_of(topic[key], [](const ExtensionJson& text) {
+          return text.is_string();
+        })) {
       return false;
+    }
   }
+
   return topic["names"].size() == topic["texts"].size();
 }
+
 bool validTemplate(const ExtensionJson& entry) {
-  for (auto key : {"name", "note", "commands"})
-    if (entry.contains(key) && !entry[key].is_string())
+  for (auto key : {"name", "note", "commands"}) {
+    if (entry.contains(key) && !entry[key].is_string()) {
       return false;
-  if (entry.contains("id") && !integer(entry["id"]))
+    }
+  }
+
+  if (entry.contains("id") && !integer(entry["id"])) {
     return false;
-  if (entry.contains("type") && (!integer(entry["type"]) || entry["type"] < 0 || entry["type"] > 3))
+  }
+
+  if (entry.contains("type") && (!integer(entry["type"]) || entry["type"] < 0 || entry["type"] > 3)) {
     return false;
+  }
+
   return !entry.contains("parameters") || (entry["parameters"].is_array() && std::ranges::all_of(entry["parameters"], integer));
 }
 
@@ -135,13 +175,21 @@ template <class T>
 std::optional<T> readExtension(const std::filesystem::path& path, const char* key, bool (*valid)(const ExtensionJson&)) {
   rpgm::SettingsFile file;
   ExtensionJson object;
-  if (!file.read(path, object))
+  if (!file.read(path, object)) {
     return std::nullopt;
-  if (!file.existed())
+  }
+
+  if (!file.existed()) {
     return T{};
+  }
+
   const auto it = object.find(key);
-  if (it == object.end() || !it->is_array() || !std::ranges::all_of(*it, [valid](const auto& item) { return item.is_object() && valid(item); }))
+  if (it == object.end() || !it->is_array() || !std::ranges::all_of(*it, [valid](const auto& item) {
+        return item.is_object() && valid(item);
+      })) {
     return std::nullopt;
+  }
+
   return object.get<T>();
 }
 } // namespace
@@ -149,16 +197,22 @@ std::optional<T> readExtension(const std::filesystem::path& path, const char* ke
 void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
   const bool extensions = rpgm::projectExtensionsEnabled(basePath);
   config.clear();
-  if (extensions && !config.load(basePath / "oreconfig/config.json"))
+  if (extensions && !config.load(basePath / "oreconfig/config.json")) {
     RPGM_WARN("Could not load project settings");
-  if (!TransientSettingsManager::instance().loadProject(basePath))
+  }
+
+  if (!TransientSettingsManager::instance().loadProject(basePath)) {
     RPGM_WARN("Could not load workspace settings");
+  }
 
   auto enqueue = [this](auto reader, FileQueue::TaskCallback ready) {
-    if (documents)
+    if (documents) {
       reader->setInput(documents->find(basePath / reader->filepath()));
+    }
+
     FileQueue::instance().enqueue(reader, ready);
   };
+
   RPGM_INFO("Queue MapInfo definitions for load...");
   enqueue(std::make_shared<MapInfosSerializer>("data/MapInfos.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
     mapInfos = std::dynamic_pointer_cast<MapInfosSerializer>(serializer)->data();
@@ -235,11 +289,21 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
     // Event commands need names, never animation frames, terrain flags or
     // nested command lists. Keep these indexes out of the editable collections.
     auto& queue = FileQueue::instance();
-    queue.enqueueRecordNames("data/Animations.json", [this](auto names) { m_references->animations = std::move(names); });
-    if (!rpgm::indexRecordNames(tilesetsIndex, m_references->tilesets))
-      queue.enqueueRecordNames("data/Tilesets.json", [this](auto names) { m_references->tilesets = std::move(names); });
-    if (!rpgm::indexRecordNames(eventsIndex, m_references->commonEvents))
-      queue.enqueueRecordNames("data/CommonEvents.json", [this](auto names) { m_references->commonEvents = std::move(names); });
+    queue.enqueueRecordNames("data/Animations.json", [this](auto names) {
+      m_references->animations = std::move(names);
+    });
+
+    if (!rpgm::indexRecordNames(tilesetsIndex, m_references->tilesets)) {
+      queue.enqueueRecordNames("data/Tilesets.json", [this](auto names) {
+        m_references->tilesets = std::move(names);
+      });
+    }
+
+    if (!rpgm::indexRecordNames(eventsIndex, m_references->commonEvents)) {
+      queue.enqueueRecordNames("data/CommonEvents.json", [this](auto names) {
+        m_references->commonEvents = std::move(names);
+      });
+    }
   } else {
     RPGM_INFO("Queue Animation definitions for load...");
     enqueue(std::make_shared<AnimationsSerializer>("data/Animations.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
@@ -280,40 +344,53 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   locales.reset();
   m_constantsSource.clear();
   m_constantsFile = {};
-  if (!extensions)
+  if (!extensions) {
     return;
+  }
 
   locales.emplace();
   locales->loadMap(basePath / "locales/en/Map0001.json");
   emit_signal(localesLoaded());
-  if (m_constantsFile.read(basePath / "data/Constants.json", m_constantsSource) && validConstants(m_constantsSource))
+  if (m_constantsFile.read(basePath / "data/Constants.json", m_constantsSource) && validConstants(m_constantsSource)) {
     gameConstants = m_constantsSource.get<GameConstants>();
-  else
+  } else {
     RPGM_WARN("Invalid game constants");
+  }
+
   emit_signal(gameConstantsLoaded());
   templates = readExtension<Templates>(basePath / "data/Templates.json", "templates", validTemplate);
-  if (!templates)
+  if (!templates) {
     RPGM_WARN("Invalid templates");
+  }
+
   emit_signal(templatesLoaded());
   docs = readExtension<Docs>(basePath / "oreconfig/Documentation.json", "docs", validTopic);
-  if (!docs)
+  if (!docs) {
     RPGM_WARN("Invalid documentation");
+  }
+
   emit_signal(docsLoaded());
 }
 
 bool Database::serializeSettings() {
   bool success = true;
-  if (rpgm::projectExtensionsEnabled(basePath))
+  if (rpgm::projectExtensionsEnabled(basePath)) {
     success = config.serialize(basePath / "oreconfig/config.json");
+  }
+
   auto& workspace = TransientSettingsManager::instance();
-  if (workspace.isDirty() && !workspace.saveProject(basePath))
+  if (workspace.isDirty() && !workspace.saveProject(basePath)) {
     success = false;
+  }
+
   return success;
 }
 
 void Database::serializeProject() {
-  if (m_references)
+  if (m_references) {
     return;
+  }
+
   if (!actors || !classes || !skills || !items || !weapons || !armors || !enemies || !troops || !states || !animations || !tilesets || !commonEvents || !system || !mapInfos || !plugins) {
     return;
   }
@@ -321,74 +398,88 @@ void Database::serializeProject() {
   // The files are written in the background from copies taken now, edits made meanwhile stay unsaved
   const auto savedAt = EditStamp::current();
 
-  if (!serializeSettings())
+  if (!serializeSettings()) {
     RPGM_WARN("Could not save project settings");
+  }
 
   FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>(*commonEvents, "data/CommonEvents.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     commonEvents->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("CommonEvents saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<SystemSerializer>(*system, "data/System.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     system->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("System saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<MapInfosSerializer>(*mapInfos, "data/MapInfos.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     mapInfos->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("MapInfos saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<ActorsSerializer>(*actors, "data/Actors.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     actors->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Actors saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<ClassesSerializer>(*classes, "data/Classes.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     classes->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Classes saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<SkillsSerializer>(*skills, "data/Skills.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     skills->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Skills saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<ItemsSerializer>(*items, "data/Items.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     items->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Items saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<WeaponsSerializer>(*weapons, "data/Weapons.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     weapons->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Weapons saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<ArmorsSerializer>(*armors, "data/Armors.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     armors->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Armors saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<EnemiesSerializer>(*enemies, "data/Enemies.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     enemies->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Enemies saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<TroopsSerializer>(*troops, "data/Troops.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     troops->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Troops saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<StatesSerializer>(*states, "data/States.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     states->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("States saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>(*animations, "data/Animations.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     animations->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Animations saved");
   });
+
   FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>(*tilesets, "data/Tilesets.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     tilesets->markSaved(savedAt);
     emit_signal(databaseModified());
@@ -399,13 +490,16 @@ void Database::serializeProject() {
   plugins->serialize(basePath / "js/plugins.js");
   if (gameConstants && rpgm::projectExtensionsEnabled(basePath)) {
     auto constants = m_constantsSource;
-    if (!constants.is_object())
+    if (!constants.is_object()) {
       constants = ExtensionJson::object();
+    }
+
     constants.update(ExtensionJson(*gameConstants));
-    if (!m_constantsFile.write(basePath / "data/Constants.json", constants))
+    if (!m_constantsFile.write(basePath / "data/Constants.json", constants)) {
       RPGM_WARN("Could not save game constants");
-    else if (gameConstants->generateJS)
+    } else if (gameConstants->generateJS) {
       gameConstants->generateConstantsJS(basePath / "js/Constants.js");
+    }
   }
 
   for (const auto& map : mapInfos->mapInfos()) {
@@ -422,6 +516,7 @@ void Database::serializeProject() {
                                         info->map()->markSaved(savedAt);
                                         emit_signal(databaseModified());
                                       }
+
                                       RPGM_INFO("Map{:03} saved", mapId);
                                     });
     }
@@ -429,8 +524,10 @@ void Database::serializeProject() {
 }
 
 void Database::createEmptyProject(const std::string_view gameTitle, const std::string_view locale) {
-  if (!TransientSettingsManager::instance().loadProject(basePath))
+  if (!TransientSettingsManager::instance().loadProject(basePath)) {
     RPGM_WARN("Could not load workspace settings");
+  }
+
   config.clear();
   gameConstants.reset();
   templates.reset();
@@ -438,8 +535,10 @@ void Database::createEmptyProject(const std::string_view gameTitle, const std::s
   locales.reset();
   m_constantsFile = {};
   m_constantsSource.clear();
-  if (rpgm::projectExtensionsEnabled(basePath))
+  if (rpgm::projectExtensionsEnabled(basePath)) {
     gameConstants.emplace();
+  }
+
   commonEvents.emplace();
   system.emplace();
   system->setGameTitle(gameTitle.data());

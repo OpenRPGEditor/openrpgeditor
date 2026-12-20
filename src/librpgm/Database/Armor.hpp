@@ -112,5 +112,6 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& out, const Armor& armor);
 void from_json(const nlohmann::ordered_json& from, Armor& armor);

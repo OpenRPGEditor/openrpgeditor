@@ -14,6 +14,7 @@ void to_json(nlohmann::ordered_json& json, const GameConstants& constants) {
       {"generateJS", constants.generateJS},
   };
 }
+
 void from_json(const nlohmann::ordered_json& json, GameConstants& constants) {
   constants.variables = json.value("variables", constants.variables);
   constants.switches = json.value("switches", constants.switches);
@@ -36,20 +37,30 @@ void from_json(const nlohmann::ordered_json& json, GameConstants& constants) {
 GameConstants GameConstants::load(const std::filesystem::path& path) {
   if (std::ifstream file(path); file.is_open()) {
     nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
-    if (!data.is_object())
+    if (!data.is_object()) {
       return {};
+    }
+
     for (const auto& [key, entries] : data.items()) {
       if (key == "generateJS") {
-        if (!entries.is_boolean())
+        if (!entries.is_boolean()) {
           return {};
+        }
+
         continue;
       }
-      if (!entries.is_array())
+
+      if (!entries.is_array()) {
         return {};
-      for (const auto& pair : entries)
-        if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_string())
+      }
+
+      for (const auto& pair : entries) {
+        if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_string()) {
           return {};
+        }
+      }
     }
+
     GameConstants ret;
     data.get_to(ret);
     return ret;
@@ -63,10 +74,13 @@ bool GameConstants::serialize(const std::filesystem::path& path) {
   if (file.is_open()) {
     const nlohmann::ordered_json data = *this;
     file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
-    if (!file.flush())
+    if (!file.flush()) {
       return false;
+    }
+
     return true;
   }
+
   return false;
 }
 
@@ -102,6 +116,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
         alias, Database::instance()->system->variable(id), id);
     file << std::format("const VAR_{} = {};\n", alias, id);
   }
+
   file << "\n/* -----------------SWITCHES------------------ */\n";
   for (const auto& [id, alias] : switches) {
     file << std::format(
@@ -114,6 +129,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
         alias, Database::instance()->system->switche(id), id);
     file << std::format("const SW_{} = {};\n", alias, id);
   }
+
   file << "\n/* ------------------ACTORS------------------- */\n";
   for (const auto& [id, alias] : actors) {
     auto act = Database::instance()->actors->actor(id);
@@ -225,6 +241,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
     file << " */\n";
     file << std::format("const WPN_{} = {};\n", alias, id);
   }
+
   file << "\n/* ------------------ARMORS------------------- */\n";
   for (const auto& [id, alias] : armors) {
     auto arm = Database::instance()->armors->armor(id);
@@ -244,6 +261,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
     file << " */\n";
     file << std::format("const ARM_{} = {};\n", alias, id);
   }
+
   file << "\n/* ------------------ENEMIES------------------ */\n";
   for (const auto& [id, alias] : enemies) {
     auto enm = Database::instance()->enemies->enemy(id);
@@ -264,6 +282,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
     file << " */\n";
     file << std::format("const ENM_{} = {};\n", alias, id);
   }
+
   file << "\n/* ------------------TROOPS------------------- */\n";
   for (const auto& [id, alias] : troops) {
     auto trp = Database::instance()->troops->troop(id);
@@ -277,6 +296,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
         alias, trp->name(), id);
     file << std::format("const TRP_{} = {};\n", alias, id);
   }
+
   file << "\n/* ------------------STATES------------------- */\n";
   for (const auto& [id, alias] : states) {
     auto sta = Database::instance()->states->state(id);
@@ -297,6 +317,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
     file << " */\n";
     file << std::format("const STA_{} = {};\n", alias, id);
   }
+
   file << "\n/* -----------------ANIMATIONS------------------ */\n";
   for (const auto& [id, alias] : animations) {
     auto tls = Database::instance()->animations->animation(id);
@@ -310,6 +331,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
         alias, tls->name(), id);
     file << std::format("const ANM_{} = {};\n", alias, id);
   }
+
   file << "\n/* -----------------TILESETS------------------ */\n";
   for (const auto& [id, alias] : tilesets) {
     auto tls = Database::instance()->tilesets->tileset(id);
@@ -348,8 +370,10 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
   file << "\n/* -------------------MAPS-------------------- */\n";
   for (const auto& [id, alias] : maps) {
     auto mapInfo = Database::instance()->mapInfos->map(id);
-    if (!mapInfo)
+    if (!mapInfo) {
       continue;
+    }
+
     file << std::format(
         "\n"
         "/*\n"
@@ -367,6 +391,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
     file << " */\n";
     file << std::format("const MAP_{} = {};\n", alias, id);
   }
+
   return true;
 }
 
@@ -374,37 +399,68 @@ bool GameConstants::isValidName(const Type type, const int id, const std::string
   if (constant.empty()) {
     return false;
   }
+
   switch (type) {
   case Type::Variable:
-    return std::ranges::find_if(variables, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == variables.end();
+    return std::ranges::find_if(variables, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == variables.end();
   case Type::Switch:
-    return std::ranges::find_if(switches, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == switches.end();
+    return std::ranges::find_if(switches, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == switches.end();
   case Type::Actor:
-    return std::ranges::find_if(actors, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == actors.end();
+    return std::ranges::find_if(actors, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == actors.end();
   case Type::Class:
-    return std::ranges::find_if(classes, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == classes.end();
+    return std::ranges::find_if(classes, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == classes.end();
   case Type::Skill:
-    return std::ranges::find_if(skills, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == skills.end();
+    return std::ranges::find_if(skills, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == skills.end();
   case Type::Item:
-    return std::ranges::find_if(items, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == items.end();
+    return std::ranges::find_if(items, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == items.end();
   case Type::Weapon:
-    return std::ranges::find_if(weapons, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == weapons.end();
+    return std::ranges::find_if(weapons, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == weapons.end();
   case Type::Armor:
-    return std::ranges::find_if(armors, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == armors.end();
+    return std::ranges::find_if(armors, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == armors.end();
   case Type::Enemy:
-    return std::ranges::find_if(enemies, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == enemies.end();
+    return std::ranges::find_if(enemies, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == enemies.end();
   case Type::Troop:
-    return std::ranges::find_if(troops, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == troops.end();
+    return std::ranges::find_if(troops, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == troops.end();
   case Type::State:
-    return std::ranges::find_if(states, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == states.end();
+    return std::ranges::find_if(states, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == states.end();
   case Type::Animation:
-    return std::ranges::find_if(animations, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == animations.end();
+    return std::ranges::find_if(animations, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == animations.end();
   case Type::Tileset:
-    return std::ranges::find_if(tilesets, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == tilesets.end();
+    return std::ranges::find_if(tilesets, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == tilesets.end();
   case Type::CommonEvent:
-    return std::ranges::find_if(commonEvents, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == commonEvents.end();
+    return std::ranges::find_if(commonEvents, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == commonEvents.end();
   case Type::Map:
-    return std::ranges::find_if(maps, [&constant, id](const auto& v) { return v.first != id && v.second == constant; }) == maps.end();
+    return std::ranges::find_if(maps, [&constant, id](const auto& v) {
+             return v.first != id && v.second == constant;
+           }) == maps.end();
   }
 
   return false;

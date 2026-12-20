@@ -8,8 +8,15 @@ class PackageDialog final : public glacier::Dialog {
 public:
   PackageDialog();
   bool open(const std::filesystem::path& project, int page = 0);
-  bool ready() const { return m_ready; }
-  const std::string& error() const { return m_model.error(); }
+
+  bool ready() const {
+    return m_ready;
+  }
+
+  const std::string& error() const {
+    return m_model.error();
+  }
+
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 

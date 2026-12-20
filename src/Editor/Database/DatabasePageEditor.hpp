@@ -16,6 +16,7 @@ class ClassEditor;
 class GameConstants;
 class ProjectTexts;
 class SystemRecords;
+
 class DatabasePageEditor final : public glacier::Widget {
 public:
   explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
@@ -27,34 +28,49 @@ public:
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
   void setGroupedObjects(bool grouped);
-  [[nodiscard]] bool groupedObjects() const { return m_groupedObjects; }
+
+  [[nodiscard]] bool groupedObjects() const {
+    return m_groupedObjects;
+  }
+
   bool editingEffects() const;
   void pollPopups();
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   bool handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   void filter(std::string_view text, bool byName);
   bool handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
-  std::string_view name() const { return m_name; }
-  DatabasePages& pages() { return m_pages; }
+
+  std::string_view name() const {
+    return m_name;
+  }
+
+  DatabasePages& pages() {
+    return m_pages;
+  }
 
 private:
   using Json = nlohmann::ordered_json;
   using Path = Json::json_pointer;
+
   // The Advanced view edits the same document and history as each dedicated form.
   template <class T>
   void usePanel(T* panel) {
     m_panel = panel;
     panel->setVisible(true);
-    m_input = [panel](const glacier::render::InputEvent& event, glacier::Rect viewport) { return panel->handle(event, viewport); };
+    m_input = [panel](const glacier::render::InputEvent& event, glacier::Rect viewport) {
+      return panel->handle(event, viewport);
+    };
+
     m_showPanel = [this, panel](std::string path) {
-      if constexpr (requires { panel->setRecord(path); })
+      if constexpr (requires { panel->setRecord(path); }) {
         panel->setRecord(std::move(path));
-      else {
+      } else {
         panel->filter(m_query, m_byName);
         panel->refresh();
       }
     };
   }
+
   void choosePanel();
   void showRecord(int row);
   EffectList* activeEffects() const;

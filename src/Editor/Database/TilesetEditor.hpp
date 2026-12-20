@@ -20,65 +20,125 @@ public:
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent&);
   glacier::Signal<bool> finished;
   glacier::Signal<int> battleTestRequested;
-  void setGroupedObjects(bool grouped) { m_databasePage->setGroupedObjects(grouped); }
+
+  void setGroupedObjects(bool grouped) {
+    m_databasePage->setGroupedObjects(grouped);
+  }
+
   void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
+
   void checkpoint() {
     m_checkpoint = m_sets;
     m_tilesetsModified = false;
   }
-  [[nodiscard]] bool isModified() const { return m_databasePage->pages().isModified() || m_items->isModified() || m_tilesetsModified || m_actors->document().isModified(); }
+
+  [[nodiscard]] bool isModified() const {
+    return m_databasePage->pages().isModified() || m_items->isModified() || m_tilesetsModified || m_actors->document().isModified();
+  }
+
   ObjectPicker::Commit editNames(bool variables, ObjectPicker::Objects& names) {
-    if (!m_databasePage->pages().readNames(variables, names))
+    if (!m_databasePage->pages().readNames(variables, names)) {
       return {};
+    }
+
     return [this, variables](const auto& before, const auto& after) {
-      if (!m_databasePage->pages().setNames(variables, before, after))
+      if (!m_databasePage->pages().setNames(variables, before, after)) {
         return false;
-      if (showingPage() && m_databasePage->pages().file().filename() == "System.json")
+      }
+
+      if (showingPage() && m_databasePage->pages().file().filename() == "System.json") {
         m_databasePage->refresh();
+      }
+
       return true;
     };
   }
+
   void showCategory(int category);
   [[nodiscard]] bool categoryAvailable(int category) const;
-  bool showingPage() const { return !showingItems() && !showingActors() && m_category != 10; }
-  void showActors(bool actors) { showCategory(actors ? 0 : 10); }
+
+  bool showingPage() const {
+    return !showingItems() && !showingActors() && m_category != 10;
+  }
+
+  void showActors(bool actors) {
+    showCategory(actors ? 0 : 10);
+  }
+
   bool showItems(int id = 0) {
-    if (!m_categories[3]->isEnabled())
+    if (!m_categories[3]->isEnabled()) {
       return false;
+    }
+
     showCategory(3);
     return !id || m_items->selectItem(id);
   }
-  [[nodiscard]] bool showingItems() const { return m_category == 3; }
+
+  [[nodiscard]] bool showingItems() const {
+    return m_category == 3;
+  }
+
   [[nodiscard]] std::string categoryTitle() const;
-  [[nodiscard]] bool showingActors() const { return m_category == 0; }
-  [[nodiscard]] const std::string& error() const { return m_error; }
+
+  [[nodiscard]] bool showingActors() const {
+    return m_category == 0;
+  }
+
+  [[nodiscard]] const std::string& error() const {
+    return m_error;
+  }
+
   bool reload();
+
   void pollPopups() {
     m_kind->pollPopupEvents();
     m_actors->pollPopups();
     m_items->pollPopups();
     m_databasePage->pollPopups();
   }
+
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
     m_kind->renderPopup(renderer, theme);
     m_actors->renderPopups(renderer, theme);
     m_items->renderPopups(renderer, theme);
   }
+
   void selectMode(Mode mode);
   void selectSet(int index);
   void undo(bool redo = false);
-  bool canUndo() const { return showingPage() ? m_databasePage->pages().canUndo() : showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty(); }
-  bool canRedo() const { return showingPage() ? m_databasePage->pages().canRedo() : showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty(); }
+
+  bool canUndo() const {
+    return showingPage() ? m_databasePage->pages().canUndo() : showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty();
+  }
+
+  bool canRedo() const {
+    return showingPage() ? m_databasePage->pages().canRedo() : showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty();
+  }
+
   bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, const rpgm::JsonTransaction* snapshot = nullptr);
   void bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events);
-  const std::filesystem::path& directory() const { return m_directory; }
+
+  const std::filesystem::path& directory() const {
+    return m_directory;
+  }
+
   bool save(const std::filesystem::path& file);
   [[nodiscard]] std::string_view name() const;
-  [[nodiscard]] int setCount() const { return int(m_sets.size()); }
-  [[nodiscard]] std::uint16_t flag(int id) const { return m_sets[m_selected].flags.at(id); }
-  [[nodiscard]] glacier::Rect grid() const { return m_grid; }
+
+  [[nodiscard]] int setCount() const {
+    return int(m_sets.size());
+  }
+
+  [[nodiscard]] std::uint16_t flag(int id) const {
+    return m_sets[m_selected].flags.at(id);
+  }
+
+  [[nodiscard]] glacier::Rect grid() const {
+    return m_grid;
+  }
+
   void edit(int id, bool reverse, int direction);
 
 protected:
@@ -94,11 +154,13 @@ private:
     std::array<std::string, 9> sheets{};
     std::vector<std::uint16_t> flags = std::vector<std::uint16_t>(8192);
   };
+
   struct Change {
     int set;
     int base;
     std::vector<std::uint16_t> previous;
   };
+
   void refreshRecords();
   void retranslate();
   glacier::ScopedConnection m_translation;
@@ -115,10 +177,12 @@ private:
   Mode m_mode = Mode::Passage;
   glacier::Image m_atlas;
   std::array<glacier::Image, 9> m_sheets;
+
   struct PaletteRow {
     int sheet;
     int row;
   };
+
   std::vector<PaletteRow> m_rows;
   std::vector<Set> m_checkpoint;
   bool m_tilesetsModified{};

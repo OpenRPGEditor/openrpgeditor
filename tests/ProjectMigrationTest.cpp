@@ -6,13 +6,16 @@
 
 namespace {
 namespace fs = std::filesystem;
+
 struct TemporaryProject {
   fs::path path;
+
   ~TemporaryProject() {
     std::error_code ec;
     fs::remove_all(path, ec);
   }
 };
+
 std::string read(const fs::path& file) {
   std::ifstream input(file, std::ios::binary);
   return {std::istreambuf_iterator<char>(input), {}};
@@ -28,8 +31,7 @@ std::string read(const fs::path& file) {
   } while (false)
 
 int main() {
-  using namespace editor;
-  using enum MigrationResult;
+  using enum editor::MigrationResult;
   std::error_code error;
   TemporaryProject game{fs::temp_directory_path(error) / ("ore-migration-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))};
   CHECK(!error);
@@ -37,10 +39,10 @@ int main() {
   const auto old = root / "editor";
   const auto current = root / "oreconfig";
   CHECK(fs::create_directories(root / "data", error));
-  CHECK(migrateProjectSettings(root, {}) == Completed && !fs::exists(current));
+  CHECK(editor::migrateProjectSettings(root, {}) == Completed && !fs::exists(current));
   CHECK(fs::create_directories(old / "names", error));
   std::ofstream(old / "names/ja") << "old";
-  CHECK(migrateProjectSettings(root, {}) == Completed && !fs::exists(old));
+  CHECK(editor::migrateProjectSettings(root, {}) == Completed && !fs::exists(old));
   CHECK(read(current / "names/ja") == "old");
   CHECK(fs::create_directories(old / "names", error));
   CHECK(fs::create_directories(old / "extra/maps", error));
@@ -52,18 +54,20 @@ int main() {
   std::ofstream(old / "config.json") << "other";
   std::ofstream(current / "config.json.editor.bak") << "saved";
   int conflicts = 0;
-  CHECK(migrateProjectSettings(root, [&](const auto&) { return ++conflicts == 2 ? SettingsChoice::Cancel : SettingsChoice::UseCurrent; }) == Cancelled);
+  CHECK(editor::migrateProjectSettings(root, [&](const auto&) {
+          return ++conflicts == 2 ? editor::SettingsChoice::Cancel : editor::SettingsChoice::UseCurrent;
+        }) == Cancelled);
   CHECK(conflicts == 2 && read(old / "extra/maps/file") == "move" && !fs::exists(current / "extra"));
   CHECK(read(old / "names/ja") == "new text" && read(current / "names/ja") == "old");
-  CHECK(migrateProjectSettings(root, [&](const auto&) {
+  CHECK(editor::migrateProjectSettings(root, [&](const auto&) {
           std::ofstream(current / "raced") << "another writer";
-          return SettingsChoice::UseCurrent;
+          return editor::SettingsChoice::UseCurrent;
         }) == Failed);
   CHECK(read(old / "config.json") == "other");
   conflicts = 0;
-  CHECK(migrateProjectSettings(root, [&](const auto& path) {
+  CHECK(editor::migrateProjectSettings(root, [&](const auto& path) {
           ++conflicts;
-          return path == "config.json" ? SettingsChoice::UseCurrent : SettingsChoice::UsePrevious;
+          return path == "config.json" ? editor::SettingsChoice::UseCurrent : editor::SettingsChoice::UsePrevious;
         }) == Completed);
   CHECK(!fs::exists(old) && conflicts == 2);
   CHECK(read(current / "names/ja") == "new text" && read(current / "names/ja.oreconfig.bak") == "old");
@@ -72,7 +76,9 @@ int main() {
   CHECK(read(current / "extra/maps/file") == "move");
   CHECK(fs::create_directories(old / "config.json", error));
   std::ofstream(old / "config.json/part") << "nested";
-  CHECK(migrateProjectSettings(root, [](const auto&) { return SettingsChoice::UseCurrent; }) == Completed);
+  CHECK(editor::migrateProjectSettings(root, [](const auto&) {
+          return editor::SettingsChoice::UseCurrent;
+        }) == Completed);
   CHECK(read(current / "config.json.editor.bak.3/part") == "nested");
 
   // A review can be cancelled after several decisions, including mixed text.
@@ -82,33 +88,37 @@ int main() {
   std::ofstream(old / "names/ja") << "text";
   std::ofstream(old / "names/unique") << "keep";
   std::ofstream(current / "names/local") << "local";
-  CHECK(mergeProjectSettings(root, [](auto, auto picks) {
-          picks[0].choice = SettingsChoice::UsePrevious;
+  CHECK(editor::mergeProjectSettings(root, [](auto, auto picks) {
+          picks[0].choice = editor::SettingsChoice::UsePrevious;
           return false;
         }) == Cancelled);
   CHECK(!fs::exists(current / "names/unique") && read(current / "config.json") == R"({"x":1,"y":3})");
-  CHECK(mergeProjectSettings(root, [](auto, auto picks) {
-          picks[0] = {SettingsChoice::Combine, true, "{"};
-          picks[1].choice = SettingsChoice::UseCurrent;
+  CHECK(editor::mergeProjectSettings(root, [](auto, auto picks) {
+          picks[0] = {editor::SettingsChoice::Combine, true, "{"};
+          picks[1].choice = editor::SettingsChoice::UseCurrent;
           return true;
         }) == Failed);
   CHECK(!fs::exists(current / "config.json.oreconfig.bak"));
   // Simulate a writer which retained both the timestamp and byte count.
   const auto saved = fs::last_write_time(old / "names/ja", error);
   CHECK(!error);
-  CHECK(mergeProjectSettings(root, [&](auto, auto picks) {
+  CHECK(editor::mergeProjectSettings(root, [&](auto, auto picks) {
           std::ofstream(old / "names/ja") << "edit";
           fs::last_write_time(old / "names/ja", saved, error);
-          for (auto& pick : picks)
-            pick.choice = SettingsChoice::UsePrevious;
+          for (auto& pick : picks) {
+            pick.choice = editor::SettingsChoice::UsePrevious;
+          }
+
           return true;
         }) == Failed);
   CHECK(!error && read(old / "names/ja") == "edit" && read(current / "names/ja") == "new text");
-  CHECK(mergeProjectSettings(root, [](auto files, auto picks) {
-          if (files.size() != 2 || files[0].relative != "config.json" || files[0].comparison != Comparison::Text || files[1].relative != "names/ja")
+  CHECK(editor::mergeProjectSettings(root, [](auto files, auto picks) {
+          if (files.size() != 2 || files[0].relative != "config.json" || files[0].comparison != editor::Comparison::Text || files[1].relative != "names/ja") {
             return false;
-          picks[0] = {SettingsChoice::Combine, true, R"({"x":1,"y":4})"};
-          picks[1] = {SettingsChoice::UsePrevious, false, {}};
+          }
+
+          picks[0] = {editor::SettingsChoice::Combine, true, R"({"x":1,"y":4})"};
+          picks[1] = {editor::SettingsChoice::UsePrevious, false, {}};
           return true;
         }) == Completed);
   CHECK(!fs::exists(old) && read(current / "config.json") == R"({"x":1,"y":4})");
@@ -120,11 +130,13 @@ int main() {
   std::ofstream(old / "names") << "replace folder";
   std::ofstream(old / "data.bin", std::ios::binary).write("a\0b", 3);
   std::ofstream(current / "data.bin") << "binary";
-  CHECK(mergeProjectSettings(root, [](auto files, auto picks) {
-          if (files.size() != 2 || files[0].comparison != Comparison::WholeFiles || files[1].comparison != Comparison::Directory || !files[1].currentFolder)
+  CHECK(editor::mergeProjectSettings(root, [](auto files, auto picks) {
+          if (files.size() != 2 || files[0].comparison != editor::Comparison::WholeFiles || files[1].comparison != editor::Comparison::Directory || !files[1].currentFolder) {
             return false;
-          picks[0].choice = SettingsChoice::UseCurrent;
-          picks[1].choice = SettingsChoice::UsePrevious;
+          }
+
+          picks[0].choice = editor::SettingsChoice::UseCurrent;
+          picks[1].choice = editor::SettingsChoice::UsePrevious;
           return true;
         }) == Completed);
   CHECK(!fs::exists(old) && read(current / "names") == "replace folder" && read(current / "names.oreconfig.bak/unique") == "keep");
@@ -133,8 +145,9 @@ int main() {
   CHECK(fs::create_directory(old, error));
   fs::create_directory_symlink(root / "data", old / "link", error);
   if (!error) {
-    CHECK(migrateProjectSettings(root, {}) == Failed);
+    CHECK(editor::migrateProjectSettings(root, {}) == Failed);
     CHECK(fs::is_symlink(old / "link") && !fs::exists(current / "link"));
   }
+
   return 0;
 }

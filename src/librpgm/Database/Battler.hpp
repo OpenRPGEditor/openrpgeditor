@@ -24,7 +24,9 @@ public:
   rpgmutils::signal<void(Battler*, int, int)>& equipModified();
   rpgmutils::signal<void(Battler*, int)>& levelModified();
 
-  bool operator==(const Battler& other) const { return m_actorId == other.m_actorId && m_equips == other.m_equips && m_level == other.m_level; }
+  bool operator==(const Battler& other) const {
+    return m_actorId == other.m_actorId && m_equips == other.m_equips && m_level == other.m_level;
+  }
 
 protected:
   void acceptValues() override;

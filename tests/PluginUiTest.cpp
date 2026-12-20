@@ -7,13 +7,18 @@
 namespace {
 struct Host {
   std::string value;
-  void record(const std::string& text) { value = text; }
+
+  void record(const std::string& text) {
+    value = text;
+  }
 };
 
 bool click(ore::script::PluginUi& panel, const std::string& id) {
   auto* button = panel.view().widget(id);
-  if (!button)
+  if (!button) {
     return false;
+  }
+
   const auto bounds = button->geometry();
   glacier::render::InputEvent event;
   event.type = glacier::render::InputEventType::MouseDown;
@@ -39,22 +44,36 @@ int main() {
       ui::setValue("name", "Done");
     }
   )";
-  if (!panel.loadScript(script, [&](ore::script::Bindings& api) { api.scope("host").method("record", host, &Host::record); }))
+  if (!panel.loadScript(script, [&](ore::script::Bindings& api) {
+        api.scope("host").method("record", host, &Host::record);
+      })) {
     return 1;
-  if (!click(panel, "run") || host.value != "run/save/Apply/Map" || panel.view().value("name") != "Done")
+  }
+
+  if (!click(panel, "run") || host.value != "run/save/Apply/Map" || panel.view().value("name") != "Done") {
     return 2;
+  }
 
   // Both compilation failures and invalid designs leave the previous panel and handlers in place.
-  if (panel.loadScript("void buildUi() {") || !panel.diagnostics().hasErrors() || panel.loadLayout("{bad"))
+  if (panel.loadScript("void buildUi() {") || !panel.diagnostics().hasErrors() || panel.loadLayout("{bad")) {
     return 3;
-  if (!click(panel, "run") || host.value != "run/save/Apply/Done")
+  }
+
+  if (!click(panel, "run") || host.value != "run/save/Apply/Done") {
     return 4;
-  if (!panel.setEditing(true) || panel.editor().setSource("{bad") || panel.setEditing(false) || !panel.isEditing())
+  }
+
+  if (!panel.setEditing(true) || panel.editor().setSource("{bad") || panel.setEditing(false) || !panel.isEditing()) {
     return 5;
-  if (!panel.editor().setSource(R"([{"type":"Label","id":"name","text":"Town"},{"type":"PushButton","id":"run","text":"Go"}])") || !panel.setEditing(false))
+  }
+
+  if (!panel.editor().setSource(R"([{"type":"Label","id":"name","text":"Town"},{"type":"PushButton","id":"run","text":"Go"}])") || !panel.setEditing(false)) {
     return 6;
-  if (!click(panel, "run") || host.value != "run/clicked/Go/Town")
+  }
+
+  if (!click(panel, "run") || host.value != "run/clicked/Go/Town") {
     return 7;
+  }
 
   if (!panel.loadScript(R"(
     void buildUi() {
@@ -69,14 +88,22 @@ int main() {
       if (id == "run")
         ui::setValue("result", ui::value("enabled") + "/" + ui::value("field"));
     }
-  )"))
+  )")) {
     return 8;
-  if (!click(panel, "run") || panel.view().value("result") != "true/Text")
+  }
+
+  if (!click(panel, "run") || panel.view().value("result") != "true/Text") {
     return 9;
-  if (panel.loadScript("void buildUi() { ui::beginRow(); }") || !panel.diagnostics().hasErrors())
+  }
+
+  if (panel.loadScript("void buildUi() { ui::beginRow(); }") || !panel.diagnostics().hasErrors()) {
     return 10;
-  if (panel.loadScript("void buildUi() { while (true) {} }") || !panel.diagnostics().hasErrors())
+  }
+
+  if (panel.loadScript("void buildUi() { while (true) {} }") || !panel.diagnostics().hasErrors()) {
     return 11;
+  }
+
   using Json = nlohmann::ordered_json;
   ore::script::PluginUi form;
   form.setGeometry({0, 0, 400, 300});
@@ -109,43 +136,73 @@ int main() {
       if(id=="run")host::record(state);
     }
   )";
-  if (!panel.loadScript(commands, [&](ore::script::Bindings& api) { api.scope("host").method("record", host, &Host::record); }))
+  if (!panel.loadScript(commands, [&](ore::script::Bindings& api) {
+        api.scope("host").method("record", host, &Host::record);
+      })) {
     return 12;
+  }
+
   Json mv{{"code", 356}, {"indent", 2}, {"parameters", Json::array({"Move  out  7", "extra"})}};
   const auto original = mv;
-  if (!panel.openCommandEditor(mv, form) || form.view().value("tail") != " out  7" || !click(form, "run") || host.value != "fresh")
+  if (!panel.openCommandEditor(mv, form) || form.view().value("tail") != " out  7" || !click(form, "run") || host.value != "fresh") {
     return 13;
-  if (!form.view().setValue("tail", "in 2") || mv != original || !form.applyCommandEditor(mv) || mv["parameters"] != Json::array({"Move in 2", "extra"}))
+  }
+
+  if (!form.view().setValue("tail", "in 2") || mv != original || !form.applyCommandEditor(mv) || mv["parameters"] != Json::array({"Move in 2", "extra"})) {
     return 14;
-  if (!panel.openCommandEditor(mv, form) || form.view().value("run") != "fresh" || form.view().value("tail") != "in 2")
+  }
+
+  if (!panel.openCommandEditor(mv, form) || form.view().value("run") != "fresh" || form.view().value("tail") != "in 2") {
     return 15;
+  }
+
   ore::script::PluginUi other;
-  if (!other.loadScript(script, [&](ore::script::Bindings& api) { api.scope("host").method("record", host, &Host::record); }) || other.openCommandEditor(mv, form) || form.applyCommandEditor(mv))
+  if (!other.loadScript(script,
+                        [&](ore::script::Bindings& api) {
+                          api.scope("host").method("record", host, &Host::record);
+                        }) ||
+      other.openCommandEditor(mv, form) || form.applyCommandEditor(mv)) {
     return 16;
+  }
+
   for (auto name : {"MoveX", "move", "Other Move", "Fail", "Bad"}) {
     mv["parameters"][0] = name;
-    if (panel.openCommandEditor(mv, form))
+    if (panel.openCommandEditor(mv, form)) {
       return 17;
+    }
   }
+
   mv["parameters"][0] = "Hang";
-  if (!panel.openCommandEditor(mv, form) || form.applyCommandEditor(mv) || mv["parameters"][0] != "Hang" || !form.diagnostics().hasErrors())
+  if (!panel.openCommandEditor(mv, form) || form.applyCommandEditor(mv) || mv["parameters"][0] != "Hang" || !form.diagnostics().hasErrors()) {
     return 18;
+  }
+
   Json mz{{"code", 357}, {"parameters", Json::array({"Weather", "Move", "Display", {{"speed", "7"}, {"extra", {{"key", true}}}}})}};
   const auto untouched = mz;
-  if (!panel.openCommandEditor(mz, form) || form.view().value("speed") != "7" || !form.view().setValue("speed", "cancel") || form.applyCommandEditor(mz) || mz != untouched)
+  if (!panel.openCommandEditor(mz, form) || form.view().value("speed") != "7" || !form.view().setValue("speed", "cancel") || form.applyCommandEditor(mz) || mz != untouched) {
     return 19;
-  if (!form.view().setValue("speed", "12") || !form.applyCommandEditor(mz) || mz["parameters"][3]["speed"] != "12" || mz["parameters"][3]["extra"] != untouched["parameters"][3]["extra"])
+  }
+
+  if (!form.view().setValue("speed", "12") || !form.applyCommandEditor(mz) || mz["parameters"][3]["speed"] != "12" || mz["parameters"][3]["extra"] != untouched["parameters"][3]["extra"]) {
     return 20;
+  }
+
   for (int i = 0; i < 2; ++i) {
     auto mismatch = mz;
     mismatch["parameters"][i] = "Other";
-    if (form.applyCommandEditor(mismatch) || panel.openCommandEditor(mismatch, form))
+    if (form.applyCommandEditor(mismatch) || panel.openCommandEditor(mismatch, form)) {
       return 21;
+    }
   }
+
   mz["parameters"][3] = nullptr;
-  if (panel.openCommandEditor(mz, form) || panel.openCommandEditor(original, panel))
+  if (panel.openCommandEditor(mz, form) || panel.openCommandEditor(original, panel)) {
     return 22;
-  if (panel.loadScript(R"(void buildUi(){ui::registerMvCommand("A","f","g");ui::registerMvCommand("A","f","g");})") || !panel.openCommandEditor(original, form))
+  }
+
+  if (panel.loadScript(R"(void buildUi(){ui::registerMvCommand("A","f","g");ui::registerMvCommand("A","f","g");})") || !panel.openCommandEditor(original, form)) {
     return 23;
+  }
+
   return 0;
 }

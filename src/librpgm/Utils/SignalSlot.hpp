@@ -27,15 +27,20 @@ template <typename... Args>
 class signal<void(Args...)> {
 public:
   signal() = default;
+
   signal(const signal&) {}
+
   signal& operator=(const signal& other) {
     if (this != &other) {
       m_slots.clear();
     }
+
     return *this;
   }
+
   signal(signal&& other) noexcept
   : m_slots(std::move(other.m_slots)) {}
+
   signal& operator=(signal&& other) noexcept {
     m_slots = std::move(other.m_slots);
     return *this;
@@ -53,25 +58,31 @@ public:
         return;
       }
     }
+
     m_slots.push_back(slot);
   }
 
   template <auto Method, typename T>
   void disconnect(T* instance) {
-    remove([slot = Slot{instance, &call<Method, T>}](const Slot& existing) { return existing == slot; });
+    remove([slot = Slot{instance, &call<Method, T>}](const Slot& existing) {
+      return existing == slot;
+    });
   }
 
   /**
    * Disconnects everything connected to @p instance.
    */
   void disconnect(const void* instance) {
-    remove([instance](const Slot& existing) { return existing.instance == instance; });
+    remove([instance](const Slot& existing) {
+      return existing.instance == instance;
+    });
   }
 
   void fire(Args... args) {
     if (m_firing) {
       return;
     }
+
     FiringScope scope(*this);
     // Slots connected while firing are called too, so check the size every time
     for (std::size_t i = 0; i < m_slots.size(); ++i) {
@@ -82,7 +93,9 @@ public:
     }
   }
 
-  [[nodiscard]] bool is_empty() const { return m_slots.empty(); }
+  [[nodiscard]] bool is_empty() const {
+    return m_slots.empty();
+  }
 
 private:
   using Function = void (*)(void*, Args...);
@@ -104,13 +117,18 @@ private:
     : m_signal(signal) {
       m_signal.m_firing = true;
     }
+
     ~FiringScope() {
       m_signal.m_firing = false;
       if (m_signal.m_hasRemovedSlots) {
-        std::erase_if(m_signal.m_slots, [](const Slot& slot) { return slot.function == nullptr; });
+        std::erase_if(m_signal.m_slots, [](const Slot& slot) {
+          return slot.function == nullptr;
+        });
+
         m_signal.m_hasRemovedSlots = false;
       }
     }
+
     FiringScope(const FiringScope&) = delete;
     FiringScope& operator=(const FiringScope&) = delete;
 
@@ -123,6 +141,7 @@ private:
       std::erase_if(m_slots, predicate);
       return;
     }
+
     // Erasing now would shift the slots fire() hasn't reached yet
     for (Slot& slot : m_slots) {
       if (slot.function && predicate(slot)) {

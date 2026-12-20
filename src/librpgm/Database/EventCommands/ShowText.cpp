@@ -7,7 +7,9 @@ NextTextCommand::NextTextCommand(const std::optional<int>& _indent, const nlohma
   parameters.at(0).get_to(text);
 }
 
-void NextTextCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(text); }
+void NextTextCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(text);
+}
 
 ShowTextCommand::ShowTextCommand(const std::optional<int>& _indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(_indent) {
@@ -34,7 +36,9 @@ std::string ShowTextCommand::stringRep(const Database& db, const bool colored) c
     if (!ret.empty()) {
       ret += "\n";
     }
+
     ret += indentText(indent()) + symbol(t->code()) + ColorFormatter::getColorCode(t->code(), colored) + std::string(name.length(), ' ') + colon.data() + t->text + ColorFormatter::popColor(colored);
   }
+
   return ret;
 }

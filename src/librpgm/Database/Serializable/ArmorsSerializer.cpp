@@ -22,8 +22,10 @@ void ArmorsSerializer::serialize(std::ofstream& os) const {
 
 void ArmorsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.armors().clear();
   m_data.armors().reserve(data.size());
   m_data.disableSignals();
@@ -37,7 +39,9 @@ void ArmorsSerializer::deserialize(std::ifstream& is) {
     } else {
       armor.m_id = i;
     }
+
     ++i;
   }
+
   m_data.enableSignals();
 }

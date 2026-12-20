@@ -5,11 +5,16 @@
 
 namespace editor {
 struct MapState;
+
 class RegionEditor final : public glacier::Dialog {
 public:
   RegionEditor();
   bool open(MapState& map, int selectedRegion);
-  [[nodiscard]] int selectedRegion() const { return m_selected; }
+
+  [[nodiscard]] int selectedRegion() const {
+    return m_selected;
+  }
+
   void layout(glacier::Rect area);
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -20,6 +25,7 @@ private:
     int count{};
     int first{-1};
   };
+
   bool setup();
   void filter();
   void select(int row);

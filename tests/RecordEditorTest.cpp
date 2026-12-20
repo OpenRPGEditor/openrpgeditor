@@ -8,10 +8,11 @@
 #include <cstdlib>
 #include <fstream>
 #include <source_location>
+
 namespace {
-using namespace glacier;
 namespace fs = std::filesystem;
 using Json = editor::DatabasePages::Json;
+
 void require(bool passed, std::source_location line = std::source_location::current()) {
   if (!passed) {
     std::fprintf(stderr, "Record editor test failed at %u\n", line.line());
@@ -19,8 +20,9 @@ void require(bool passed, std::source_location line = std::source_location::curr
   }
 }
 } // namespace
+
 int main() {
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-records-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));
@@ -41,49 +43,71 @@ int main() {
   pages.setDirectory(data);
   require(pages.select(2));
   editor::RecordEditor view(pages);
-  const Rect bounds{0, 0, 710, 625};
+  const glacier::Rect bounds{0, 0, 710, 625};
   view.setGeometry(bounds);
   view.setRecord("/1");
   const auto find = [&]<class T>(std::string_view id) {
     for (auto& item : view.children()) {
-      auto* layout = dynamic_cast<JsonLayout*>(item.get());
-      if (layout && layout->isVisible())
-        if (auto* w = dynamic_cast<T*>(layout->widget(id)))
+      auto* layout = dynamic_cast<glacier::JsonLayout*>(item.get());
+      if (layout && layout->isVisible()) {
+        if (auto* w = dynamic_cast<T*>(layout->widget(id))) {
           return w;
+        }
+      }
     }
+
     require(false);
     return static_cast<T*>(nullptr);
   };
+
   const auto click = [&](std::string_view id) {
-    auto p = util::rectCenter(find.operator()<Widget>(id)->geometry());
+    auto p = glacier::util::rectCenter(find.operator()<glacier::Widget>(id)->geometry());
     require(bounds.contains(p));
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       view.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, bounds);
+    }
   };
-  const auto spin = [&](std::string_view id) { return find.operator()<SpinBox>(id); };
-  const auto combo = [&](std::string_view id) { return find.operator()<ComboBox>(id); };
-  const auto button = [&](std::string_view id) { return find.operator()<PushButton>(id); };
+
+  const auto spin = [&](std::string_view id) {
+    return find.operator()<glacier::SpinBox>(id);
+  };
+
+  const auto combo = [&](std::string_view id) {
+    return find.operator()<glacier::ComboBox>(id);
+  };
+
+  const auto button = [&](std::string_view id) {
+    return find.operator()<glacier::PushButton>(id);
+  };
+
   const auto open = [&](int category) {
     require(pages.select(category));
     view.setRecord("/1");
   };
-  const auto record = [&]() -> const Json& { return pages.document()[1]; };
+
+  const auto record = [&]() -> const Json& {
+    return pages.document()[1];
+  };
+
   require(!pages.isModified());
   require(combo("scope")->currentIndex() == 14 && combo("damage/elementId")->currentIndex() == 0 && combo("stypeId")->currentText() == "Magic");
   combo("damage/type")->setCurrentIndex(0);
-  require(!find.operator()<LineEdit>("damage/formula")->isEnabled() && record()["damage"]["formula"] == "a.atk*2");
+  require(!find.operator()<glacier::LineEdit>("damage/formula")->isEnabled() && record()["damage"]["formula"] == "a.atk*2");
   combo("damage/type")->setCurrentIndex(1);
   combo("damage/elementId")->setCurrentIndex(3);
   require(record()["damage"]["elementId"] == 2);
-  find.operator()<LineEdit>("damage/formula")->setText("a.atk * 3");
+  find.operator()<glacier::LineEdit>("damage/formula")->setText("a.atk * 3");
   require(record()["damage"]["formula"] == "a.atk * 3" && record()["damage"]["plugin"] == 42);
   combo("templates")->setCurrentIndex(1);
   require(record()["message1"] == "%1 casts %2!" && !record().contains("templates"));
-  find.operator()<LineEdit>("message1")->setText(" %1 casts %2! ");
+  find.operator()<glacier::LineEdit>("message1")->setText(" %1 casts %2! ");
   spin("speed")->setValue(-5000);
   require(record()["speed"] == -2000);
   int icon = -1;
-  view.iconRequested.connect([&](int id) { icon = id; });
+  view.iconRequested.connect([&](int id) {
+    icon = id;
+  });
+
   click("iconIndex");
   require(icon == 7);
   view.setIcon(40);
@@ -91,9 +115,12 @@ int main() {
   view.effects()->changed.emit(Json::array({{{"code", 11}, {"dataId", 0}, {"value1", 0.25}, {"value2", 5}}}));
   require(record()["effects"][0]["value2"] == 5);
   std::string kind;
-  view.objectRequested.connect([&](std::string type, int) { kind = type; });
+  view.objectRequested.connect([&](std::string type, int) {
+    kind = type;
+  });
+
   open(4);
-  require(find.operator()<Widget>("weaponTypeRow")->isVisible() && !find.operator()<Widget>("armorTypeRow")->isVisible());
+  require(find.operator()<glacier::Widget>("weaponTypeRow")->isVisible() && !find.operator()<glacier::Widget>("armorTypeRow")->isVisible());
   combo("wtypeId")->setCurrentIndex(2);
   spin("params/2")->setValue(-45);
   require(record()["wtypeId"] == 2 && record()["params"][2] == -45);
@@ -105,12 +132,15 @@ int main() {
   open(5);
   view.setObject(5);
   require(!record().contains("animationId"));
-  require(!find.operator()<Widget>("weaponTypeRow")->isVisible() && find.operator()<Widget>("armorTypeRow")->isVisible());
+  require(!find.operator()<glacier::Widget>("weaponTypeRow")->isVisible() && find.operator()<glacier::Widget>("armorTypeRow")->isVisible());
   combo("etypeId")->setCurrentIndex(1);
   combo("atypeId")->setCurrentIndex(1);
   require(record()["etypeId"] == 3 && record()["atypeId"] == 1);
   open(6);
-  view.imageRequested.connect([&](std::string folder, std::string) { kind = folder; });
+  view.imageRequested.connect([&](std::string folder, std::string) {
+    kind = folder;
+  });
+
   click("battlerName");
   require(kind == "sv_enemies");
   view.setImage("Raven");
@@ -161,8 +191,11 @@ int main() {
   view.setObject(9);
   require(record()["switchId"] == 9);
   std::string command;
-  view.commandRequested.connect([&](std::string path, int index) { command = std::format("{}/{}", path, index); });
-  auto* list = find.operator()<TableView>("list");
+  view.commandRequested.connect([&](std::string path, int index) {
+    command = std::format("{}/{}", path, index);
+  });
+
+  auto* list = find.operator()<glacier::TableView>("list");
   list->setFocused(true);
   list->setSelectedRow(-1);
   view.handle({.type = KeyEnter}, bounds);
@@ -192,13 +225,16 @@ int main() {
   auto openPicker = [&](int page, std::string_view id) {
     host.open(page);
     require(!host.editingEffects());
-    auto* pickerButton = dynamic_cast<PushButton*>(host.findChild(id));
+    auto* pickerButton = dynamic_cast<glacier::PushButton*>(host.findChild(id));
     require(pickerButton && pickerButton->isEnabled());
-    const auto center = util::rectCenter(pickerButton->geometry());
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    const auto center = glacier::util::rectCenter(pickerButton->geometry());
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       host.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, center);
+    }
+
     require(host.editingEffects());
   };
+
   openPicker(2, "iconIndex");
   openPicker(4, "animationId");
   openPicker(6, "battlerName");
@@ -213,11 +249,11 @@ int main() {
   host.open(11);
   require(host.pages().set("/1/switchId", 1));
   host.refresh();
-  require(dynamic_cast<PushButton*>(host.findChild("switchId"))->text() == "Edited");
+  require(dynamic_cast<glacier::PushButton*>(host.findChild("switchId"))->text() == "Edited");
   require(host.pages().undo());
   require(host.pages().setNames(false, changed, names));
   host.open(11);
-  auto* commands = dynamic_cast<TableView*>(host.findChild("list"));
+  auto* commands = dynamic_cast<glacier::TableView*>(host.findChild("list"));
   require(commands && !host.editingEffects());
   commands->setFocused(true);
   commands->setSelectedRow(0);

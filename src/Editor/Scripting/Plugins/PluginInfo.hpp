@@ -36,14 +36,25 @@ public:
   static std::optional<VersionRange> parse(std::string_view text);
 
   [[nodiscard]] bool contains(const Version& version) const;
-  [[nodiscard]] const std::string& text() const { return m_text; }
+
+  [[nodiscard]] const std::string& text() const {
+    return m_text;
+  }
 
 private:
-  enum class Op { Equal, Less, LessEqual, Greater, GreaterEqual };
+  enum class Op {
+    Equal,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual
+  };
+
   struct Comparator {
     Op op;
     Version version;
   };
+
   std::vector<Comparator> m_comparators;
   std::string m_text{"*"};
 };
@@ -109,7 +120,10 @@ struct PluginInfo {
   // Legacy conversion leaves the identifier empty on failure.
   static PluginInfo fromJson(const nlohmann::ordered_json& json);
   friend void to_json(nlohmann::ordered_json& json, const PluginInfo& info);
-  friend void from_json(const nlohmann::ordered_json& json, PluginInfo& info) { info = fromJson(json); }
+
+  friend void from_json(const nlohmann::ordered_json& json, PluginInfo& info) {
+    info = fromJson(json);
+  }
 };
 
 /**

@@ -11,11 +11,24 @@ class MapPropertiesDialog final : public glacier::Dialog {
 public:
   MapPropertiesDialog();
   void open(const Project& project, std::string name, const nlohmann::ordered_json& data = nullptr);
-  void setGroupedObjects(bool grouped) { m_grouped = grouped; }
+
+  void setGroupedObjects(bool grouped) {
+    m_grouped = grouped;
+  }
+
   // The owner validates the draft before resizing map data or changing the tree.
-  void setValidator(std::function<bool()> validator) { m_validator = std::move(validator); }
-  [[nodiscard]] const nlohmann::ordered_json& result() const { return m_map; }
-  [[nodiscard]] const std::string& name() const { return m_name; }
+  void setValidator(std::function<bool()> validator) {
+    m_validator = std::move(validator);
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json& result() const {
+    return m_map;
+  }
+
+  [[nodiscard]] const std::string& name() const {
+    return m_name;
+  }
+
   void layout(glacier::Rect area);
   void handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;

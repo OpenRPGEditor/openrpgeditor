@@ -7,7 +7,9 @@ CommonEventCommand::CommonEventCommand(const std::optional<int>& indent, const n
   parameters.at(0).get_to(event);
 }
 
-void CommonEventCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(event); }
+void CommonEventCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(event);
+}
 
 std::string CommonEventCommand::stringRep(const Database& db, const bool colored) const {
   const auto eventName = db.commonEventNameOrId(event);

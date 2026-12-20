@@ -5,6 +5,7 @@
 
 namespace editor {
 class DatabasePages;
+
 class GameConstants final : public glacier::Widget {
 public:
   explicit GameConstants(DatabasePages& pages);

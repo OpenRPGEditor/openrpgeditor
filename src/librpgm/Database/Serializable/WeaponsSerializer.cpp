@@ -22,8 +22,10 @@ void WeaponsSerializer::serialize(std::ofstream& os) const {
 
 void WeaponsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.weapons().clear();
   m_data.weapons().reserve(data.size());
 
@@ -36,6 +38,7 @@ void WeaponsSerializer::deserialize(std::ifstream& is) {
     } else {
       weapon.m_id = i;
     }
+
     ++i;
   }
 }

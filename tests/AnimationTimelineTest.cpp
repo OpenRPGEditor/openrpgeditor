@@ -13,8 +13,10 @@
 
 namespace {
 namespace fs = std::filesystem;
+
 struct TestProject {
   fs::path root;
+
   ~TestProject() {
     std::error_code ec;
     fs::remove_all(root, ec);
@@ -22,8 +24,7 @@ struct TestProject {
 };
 
 int editorIntegration() {
-  using namespace glacier;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   using Json = nlohmann::ordered_json;
   std::error_code ec;
   const auto temp = fs::temp_directory_path(ec);
@@ -45,16 +46,17 @@ int editorIntegration() {
   pages.setDirectory(data);
   view.open(9);
   auto* timeline = dynamic_cast<editor::AnimationTimeline*>(view.findChild("animationTimeline"));
-  auto* value = dynamic_cast<LineEdit*>(view.findChild("value"));
-  auto* records = dynamic_cast<TableView*>(view.findChild("records"));
-  auto* fields = dynamic_cast<TreeView*>(view.findChild("fields"));
+  auto* value = dynamic_cast<glacier::LineEdit*>(view.findChild("value"));
+  auto* records = dynamic_cast<glacier::TableView*>(view.findChild("records"));
+  auto* fields = dynamic_cast<glacier::TreeView*>(view.findChild("fields"));
   CHECK(timeline && timeline->isVisible() && value && records && fields);
   const auto g = timeline->geometry();
   CHECK(records->geometry().bottom() < g.y && fields->geometry().bottom() < g.y && g.bottom() <= view.geometry().bottom());
-  auto send = [&](render::InputEventType type, int frame, int clicks = 1) {
-    Vec2 p{g.x + 124.5f + 13 * frame, g.y + 78};
+  auto send = [&](glacier::render::InputEventType type, int frame, int clicks = 1) {
+    glacier::Vec2 p{g.x + 124.5f + 13 * frame, g.y + 78};
     return view.handle({.type = type, .x = p.x, .y = p.y, .button = 1, .clicks = clicks, .leftButtonHeld = type != MouseUp}, p);
   };
+
   CHECK(send(MouseDown, 0));
   CHECK(fields->rowLabel(fields->selectedRow()) == "Frame" && value->text() == "0");
   CHECK(send(MouseMove, 5) && !pages.currentModified());
@@ -69,7 +71,7 @@ int editorIntegration() {
   CHECK(pages.document()[1]["soundTimings"].size() == 2);
   CHECK(view.handle({.type = KeyDelete}, {}));
   CHECK(pages.document()[1]["soundTimings"].size() == 1);
-  auto row = util::rectCenter(records->rowRect(1));
+  auto row = glacier::util::rectCenter(records->rowRect(1));
   CHECK(view.handle({.type = MouseDown, .x = row.x, .y = row.y, .button = 1}, row));
   CHECK(timeline->frame() == 0 && !timeline->addKey(1));
   CHECK(send(MouseDown, 2, 2));
@@ -85,25 +87,32 @@ int editorIntegration() {
   const auto system = data / "System.json";
   std::ofstream(system) << R"({"title1Name":"Sky","title2Name":"Frame","battleback1Name":"Grass","battleback2Name":"Forest","gameTitle":"Test","custom":42})";
   view.open(12);
-  auto* advanced = dynamic_cast<CheckBox*>(view.findChild("advanced"));
+  auto* advanced = dynamic_cast<glacier::CheckBox*>(view.findChild("advanced"));
   CHECK(advanced && advanced->isVisible() && !advanced->isChecked() && !fields->isVisible());
   advanced->click();
   CHECK(fields->isVisible());
-  auto* images = dynamic_cast<PushButton*>(view.findChild("add"));
+  auto* images = dynamic_cast<glacier::PushButton*>(view.findChild("add"));
   CHECK(images && !images->isEnabled());
   std::vector<std::string> request;
-  view.imagePairRequested.connect([&](auto directory1, auto directory2, auto first, auto second) { request = {directory1, directory2, first, second}; });
+  view.imagePairRequested.connect([&](auto directory1, auto directory2, auto first, auto second) {
+    request = {directory1, directory2, first, second};
+  });
+
   auto choose = [&](std::string_view label) {
     request.clear();
     for (int row = 0; row < fields->rowCount(); ++row) {
-      if (fields->rowLabel(row) != label)
+      if (fields->rowLabel(row) != label) {
         continue;
+      }
+
       fields->setSelectedRow(row);
-      const auto pos = util::rectCenter(images->geometry());
+      const auto pos = glacier::util::rectCenter(images->geometry());
       return view.handle({.type = MouseDown, .x = pos.x, .y = pos.y, .button = 1}, pos);
     }
+
     return false;
   };
+
   CHECK(choose("Title2 Name"));
   CHECK(request == std::vector<std::string>({"titles1", "titles2", "Sky", "Frame"}));
   CHECK(!pages.isModified());
@@ -139,10 +148,12 @@ int main(int argc, char** argv) {
     record[key] = std::move(data);
     timeline.setRecord(record);
   });
+
   timeline.setRecord(record);
   auto mouse = [&](glacier::render::InputEventType type, int frame, float y, int clicks = 1) {
     return timeline.handleEvent({.type = type, .x = 124.5f + 13 * frame, .y = y, .button = 1, .clicks = clicks});
   };
+
   CHECK(mouse(MouseDown, 0, 80));
   CHECK(mouse(MouseMove, 3, 80));
   CHECK(timeline.frame() == 3 && edits == 0);
@@ -200,8 +211,10 @@ int main(int argc, char** argv) {
     auto animations = Json::parse(file, nullptr, false);
     CHECK(animations.is_array());
     for (const auto& animation : animations) {
-      if (!animation.is_object())
+      if (!animation.is_object()) {
         continue;
+      }
+
       record = animation;
       timeline.setRecord(record);
       timeline.setFrame(0);
@@ -210,5 +223,6 @@ int main(int argc, char** argv) {
       CHECK(record == animation);
     }
   }
+
   return 0;
 }

@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <source_location>
+
 namespace {
 void require(bool ok, std::source_location loc = std::source_location::current()) {
   if (!ok) {
@@ -10,15 +11,19 @@ void require(bool ok, std::source_location loc = std::source_location::current()
   }
 }
 } // namespace
+
 int main() {
   using Json = nlohmann::ordered_json;
   auto params = Json::array();
   for (int i = 0; i < 8; ++i) {
     auto row = Json::array({-i});
-    for (int level = 1; level <= (i == 1 ? 98 : i == 2 ? 107 : 99); ++level)
+    for (int level = 1; level <= (i == 1 ? 98 : i == 2 ? 107 : 99); ++level) {
       row.push_back(level + i * 100);
+    }
+
     params.push_back(row);
   }
+
   Class record;
   from_json(Json{{"params", params}}, record);
   require(record.params()[0].front() == 1 && record.params()[0].back() == 99);

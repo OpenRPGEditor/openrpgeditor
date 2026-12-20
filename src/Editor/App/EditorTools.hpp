@@ -21,23 +21,45 @@ public:
   void projectClosed();
   bool openDebuggers();
   bool openDesigner(const std::filesystem::path& layout = {}, bool newDocument = false);
-  [[nodiscard]] glacier::DesignerWindow* designer() const { return m_designer.get(); }
+
+  [[nodiscard]] glacier::DesignerWindow* designer() const {
+    return m_designer.get();
+  }
+
   // Defer application exit until the separate designer has accepted closing.
   // updateDesigner returns true once, to resume that exit request.
   bool requestDesignerClose();
   bool updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme);
-  void setProjectAvailable(bool available) { m_tileDebug.setEnabled(available && m_tileInfo); }
+
+  void setProjectAvailable(bool available) {
+    m_tileDebug.setEnabled(available && m_tileInfo);
+  }
+
   bool openPluginEditor();
   bool openPluginManager();
-  void startInstalledPlugins(const std::filesystem::path& explicitPlugin) { m_manager.startInstalled(explicitPlugin); }
+
+  void startInstalledPlugins(const std::filesystem::path& explicitPlugin) {
+    m_manager.startInstalled(explicitPlugin);
+  }
+
   bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
-    for (auto& [path, plugin] : m_managed)
-      if (plugin.runtime.openCommandEditor(command, target))
+    for (auto& [path, plugin] : m_managed) {
+      if (plugin.runtime.openCommandEditor(command, target)) {
         return true;
+      }
+    }
+
     return m_editor.preview().openCommandEditor(command, target) || m_plugin.openCommandEditor(command, target);
   }
-  glacier::Action& pluginDebuggerAction() noexcept { return m_pluginDebug; }
-  glacier::Menu* debugMenu() const { return m_debugMenu; }
+
+  glacier::Action& pluginDebuggerAction() noexcept {
+    return m_pluginDebug;
+  }
+
+  glacier::Menu* debugMenu() const {
+    return m_debugMenu;
+  }
+
   void update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell);
 
 private:
@@ -45,20 +67,31 @@ private:
   void showPlugin(bool edit);
   void bindEditor(ore::script::Bindings& api);
   void updateTileInfo(int cell);
-  std::string mapName() const { return m_map.entry.name; }
-  int width() const { return m_map.document.width; }
-  int height() const { return m_map.document.height; }
+
+  std::string mapName() const {
+    return m_map.entry.name;
+  }
+
+  int width() const {
+    return m_map.document.width;
+  }
+
+  int height() const {
+    return m_map.document.height;
+  }
 
   struct PluginActions {
     size_t revision{};
     std::vector<std::unique_ptr<glacier::Action>> tools;
     std::vector<std::unique_ptr<glacier::Action>> commands;
   };
+
   struct ManagedPlugin {
     ore::script::PluginUi runtime;
     PluginActions actions;
     std::unique_ptr<ToolWindow> panel;
   };
+
   std::map<std::filesystem::path, ManagedPlugin> m_managed;
   std::vector<std::filesystem::path> m_pendingStops;
   PluginActions m_scriptActions;

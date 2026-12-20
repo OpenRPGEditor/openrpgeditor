@@ -1,8 +1,8 @@
 #include "Editor/Logging/Log.hpp"
 #include "Utils/Log.hpp"
 
-#include <spdlog/sinks/ostream_sink.h>
 #include <spdlog/sinks/dist_sink.h>
+#include <spdlog/sinks/ostream_sink.h>
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 
@@ -37,6 +37,7 @@ struct Logging {
       loggers[i]->set_level(level);
       loggers[i]->flush_on(spdlog::level::warn);
     }
+
     // spdlog::info() and the like log as the editor
     spdlog::set_default_logger(loggers[static_cast<std::size_t>(Source::APP)]);
   }
@@ -71,10 +72,13 @@ std::string_view identifier(const Source source) {
   case Source::Count:
     break;
   }
+
   return "?";
 }
 
-spdlog::logger& logger(const Source source) { return *logging().loggers[static_cast<std::size_t>(source)]; }
+spdlog::logger& logger(const Source source) {
+  return *logging().loggers[static_cast<std::size_t>(source)];
+}
 
 bool openFile(const std::filesystem::path& file) {
   Logging& state = logging();
@@ -83,19 +87,26 @@ bool openFile(const std::filesystem::path& file) {
     state.sinks->remove_sink(state.file);
     state.file.reset();
   }
+
   state.stream.close();
   state.stream.clear();
   std::error_code error;
-  if (file.has_parent_path())
+  if (file.has_parent_path()) {
     std::filesystem::create_directories(file.parent_path(), error);
+  }
+
   state.stream.open(file, std::ios::trunc);
   if (!state.stream) {
     logger(Source::APP).error("Couldn't open the log file {}", file.string());
     return false;
   }
-  if (state.early)
-    for (const auto& line : state.early->last_formatted())
+
+  if (state.early) {
+    for (const auto& line : state.early->last_formatted()) {
       state.stream << line;
+    }
+  }
+
   state.path = file;
   state.file = std::make_shared<spdlog::sinks::ostream_sink_mt>(state.stream);
   state.file->set_pattern(FilePattern);
@@ -104,6 +115,7 @@ bool openFile(const std::filesystem::path& file) {
     state.sinks->remove_sink(state.early);
     state.early.reset();
   }
+
   return true;
 }
 

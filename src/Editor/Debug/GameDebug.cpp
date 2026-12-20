@@ -25,48 +25,69 @@
 #include <set>
 
 namespace editor {
-using namespace glacier;
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
-enum Tab { Overview, Switches, Variables, Events, Console, Log };
+
+enum Tab {
+  Overview,
+  Switches,
+  Variables,
+  Events,
+  Console,
+  Log
+};
+
 constexpr const char* titles[] = {trNoop("Overview"), trNoop("Switches"), trNoop("Variables"), trNoop("Map Events"), trNoop("Console"), trNoop("Event Log")};
 
 Json read(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary);
-  if (!file)
+  if (!file) {
     return {};
+  }
+
   auto json = Json::parse(file, nullptr, false);
   return json.is_discarded() ? Json{} : json;
 }
+
 const Json& field(const Json& object, const char* key) {
   static const Json empty;
   const auto it = object.find(key);
   return it == object.end() ? empty : *it;
 }
+
 std::string display(const Json& value) {
-  if (value.is_string())
+  if (value.is_string()) {
     return value.get<std::string>();
+  }
+
   return value.is_null() ? "" : value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
+
 int asPort(std::string_view value) {
   int port = 0;
   auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), port);
   return ec == std::errc{} && end == value.data() + value.size() && port >= 1 && port <= 65535 ? port : 0;
 }
+
 int projectPort(const std::filesystem::path& data) {
   const auto args = display(field(read(data.parent_path() / "package.json"), "chromium-args"));
   constexpr std::string_view flag = "--remote-debugging-port=";
   auto start = args.find(flag);
   if (start != std::string::npos) {
     start += flag.size();
-    if (int p = asPort(std::string_view(args).substr(start, args.find_first_not_of("0123456789", start) - start)))
+    if (int p = asPort(std::string_view(args).substr(start, args.find_first_not_of("0123456789", start) - start))) {
       return p;
+    }
   }
+
   return 9222;
 }
+
 bool matches(std::string_view text, std::string_view term) {
-  return term.empty() || std::search(text.begin(), text.end(), term.begin(), term.end(), [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }) != text.end();
+  return term.empty() || std::search(text.begin(), text.end(), term.begin(), term.end(), [](unsigned char a, unsigned char b) {
+                           return std::tolower(a) == std::tolower(b);
+                         }) != text.end();
 }
 #if ORE_GAME_DEBUGGER
 constexpr const char* kMapScript = R"JS((function () {
@@ -115,72 +136,88 @@ constexpr std::string_view eventSnapshot = R"JS((function(){
 })())JS";
 #endif
 } // namespace
+
 struct GameDebugPanel::Impl {
-  explicit Impl(Widget& owner)
+  explicit Impl(glacier::Widget& owner)
   : form(owner) {}
+
   debug::DebugForm form;
-  Widget* connection{};
-  Label* status{};
-  Label* summary{};
-  Label* detail{};
-  LineEdit* port{};
-  LineEdit* filter{};
-  LineEdit* value{};
-  PushButton* connect{};
-  PushButton* refresh{};
-  PushButton* apply{};
-  PushButton* clear{};
-  PushButton* copy{};
-  TabWidget* tabs{};
-  TableView* grid{};
-  TableView* overview{};
-  TableView* output{};
-  TabWidget* side{};
-  TabWidget* bottom{};
-  Label* heading{};
-  Label* stateHeading{};
-  Label* mapHeading{};
-  Label* count{};
-  CheckBox* follow{};
+  glacier::Widget* connection{};
+  glacier::Label* status{};
+  glacier::Label* summary{};
+  glacier::Label* detail{};
+  glacier::LineEdit* port{};
+  glacier::LineEdit* filter{};
+  glacier::LineEdit* value{};
+  glacier::PushButton* connect{};
+  glacier::PushButton* refresh{};
+  glacier::PushButton* apply{};
+  glacier::PushButton* clear{};
+  glacier::PushButton* copy{};
+  glacier::TabWidget* tabs{};
+  glacier::TableView* grid{};
+  glacier::TableView* overview{};
+  glacier::TableView* output{};
+  glacier::TabWidget* side{};
+  glacier::TabWidget* bottom{};
+  glacier::Label* heading{};
+  glacier::Label* stateHeading{};
+  glacier::Label* mapHeading{};
+  glacier::Label* count{};
+  glacier::CheckBox* follow{};
   DebugMap* map{};
   DebugState* tree{};
-  Widget* activePane{};
+  glacier::Widget* activePane{};
   bool wide{};
   bool pendingMap{};
   bool pendingSelection{};
   bool pendingDump{};
+
   void updateLog() {
-    if (!wide)
+    if (!wide) {
       return;
+    }
+
     const auto& lines = bottom->currentIndex() == 0 ? console : log;
     output->clearRows();
-    for (auto it = lines.rbegin(); it != lines.rend(); ++it)
+    for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
       output->addRow({it->first, it->second});
-    count->setText(trFormat("{} lines", lines.size()));
-    if (follow->isChecked() && !lines.empty())
+    }
+
+    count->setText(glacier::trFormat("{} lines", lines.size()));
+    if (follow->isChecked() && !lines.empty()) {
       output->setSelectedRow(int(lines.size()) - 1);
+    }
   }
+
   void updateOverview() {
     overview->clearRows();
-    auto row = [this](const char* name, std::string text) { overview->addRow({tr(name), std::move(text)}); };
+    auto row = [this](const char* name, std::string text) {
+      overview->addRow({glacier::tr(name), std::move(text)});
+    };
+
     if (!live()) {
       row(trNoop("Game"), display(field(system, "gameTitle")));
       row(trNoop("Start map"), display(field(system, "startMapId")));
       return;
     }
+
     const auto& player = field(state, "player");
     row(trNoop("Scene"), display(field(state, "scene")));
     row(trNoop("Map"), display(field(state, "mapId")));
     row(trNoop("Player"), std::format("{}, {}", display(field(player, "x")), display(field(player, "y"))));
     row(trNoop("Gold"), display(field(state, "gold")));
-    row(trNoop("Play time"), trFormat("{} s", display(field(state, "playtime"))));
+    row(trNoop("Play time"), glacier::trFormat("{} s", display(field(state, "playtime"))));
     row(trNoop("Frame"), display(field(state, "frameCount")));
     const auto& party = field(state, "party");
-    if (party.is_array())
-      for (const auto& actor : party)
-        overview->addRow({display(field(actor, "name")), trFormat("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+    if (party.is_array()) {
+      for (const auto& actor : party) {
+        overview->addRow({display(field(actor, "name")), glacier::trFormat("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+      }
+    }
   }
-  Vec2 pointer{};
+
+  glacier::Vec2 pointer{};
   Json system;
   Json maps;
   Json state;
@@ -193,7 +230,7 @@ struct GameDebugPanel::Impl {
   std::vector<int> ids;
   bool dirty = true;
   bool changing = false;
-  ScopedConnection language;
+  glacier::ScopedConnection language;
 #if ORE_GAME_DEBUGGER
   ws::GameInspector inspector;
   Clock::time_point nextState{};
@@ -203,7 +240,10 @@ struct GameDebugPanel::Impl {
   std::array<bool, 2> valuePending{};
 #endif
 
-  int tab() const { return tabs->currentIndex(); }
+  int tab() const {
+    return tabs->currentIndex();
+  }
+
   bool live() const {
 #if ORE_GAME_DEBUGGER
     return inspector.isReady();
@@ -211,6 +251,7 @@ struct GameDebugPanel::Impl {
     return false;
 #endif
   }
+
   bool active() const {
 #if ORE_GAME_DEBUGGER
     return inspector.state() != ws::GameInspector::State::Idle;
@@ -218,34 +259,46 @@ struct GameDebugPanel::Impl {
     return false;
 #endif
   }
-  void message(std::string text) { status->setText(std::move(text)); }
+
+  void message(std::string text) {
+    status->setText(std::move(text));
+  }
+
   void append(Lines& lines, std::string_view kind, std::string_view text) {
     lines.emplace_front(kind, text.substr(0, 4096));
-    if (lines.size() > 500)
+    if (lines.size() > 500) {
       lines.pop_back();
-    if (wide)
+    }
+
+    if (wide) {
       updateLog();
-    if ((&lines == &console && tab() == Console) || (&lines == &log && tab() == Log))
+    }
+
+    if ((&lines == &console && tab() == Console) || (&lines == &log && tab() == Log)) {
       dirty = true;
+    }
   }
+
   void labels() {
-    side->setTabText(0, tr("Switches"));
-    side->setTabText(1, tr("Variables"));
-    bottom->setTabText(0, tr("Console"));
-    bottom->setTabText(1, tr("Event Log"));
-    connect->setText(active() ? tr("Detach") : tr("Attach"));
+    side->setTabText(0, glacier::tr("Switches"));
+    side->setTabText(1, glacier::tr("Variables"));
+    bottom->setTabText(0, glacier::tr("Console"));
+    bottom->setTabText(1, glacier::tr("Event Log"));
+    connect->setText(active() ? glacier::tr("Detach") : glacier::tr("Attach"));
     port->setEnabled(!active());
     refresh->setEnabled(live());
-    filter->setPlaceholderText(tr("Filter rows"));
-    value->setPlaceholderText(tr("Number"));
-    for (size_t i = 0; i < std::size(titles); ++i)
-      tabs->setTabText(int(i), tr(i == Events && !live() ? trNoop("Maps") : titles[i]));
+    filter->setPlaceholderText(glacier::tr("Filter rows"));
+    value->setPlaceholderText(glacier::tr("Number"));
+    for (size_t i = 0; i < std::size(titles); ++i) {
+      tabs->setTabText(int(i), glacier::tr(i == Events && !live() ? trNoop("Maps") : titles[i]));
+    }
 #if !ORE_GAME_DEBUGGER
     connect->setEnabled(false);
     port->setEnabled(false);
 #endif
     dirty = true;
   }
+
   void offline() {
     state = events = Json{};
     pendingMap = pendingSelection = pendingDump = false;
@@ -256,13 +309,14 @@ struct GameDebugPanel::Impl {
 #if ORE_GAME_DEBUGGER
     statePending = eventsPending = false;
     valuePending = {};
-    message(tr("Project data only. Connect to a local play-test to edit values."));
+    message(glacier::tr("Project data only. Connect to a local play-test to edit values."));
 #else
     message(tr("Project data only. This build has no live inspector."));
 #endif
     labels();
     rebuild(true);
   }
+
   struct Property {
     int id;
     std::string path;
@@ -270,16 +324,22 @@ struct GameDebugPanel::Impl {
     bool nested;
     size_t end{};
   };
-  TreeView* properties{};
+
+  glacier::TreeView* properties{};
   std::vector<Property> entries;
   std::vector<size_t> visible;
   std::set<std::string> expanded;
   bool modified{};
-  bool propertyPage() const { return tab() == Switches || tab() == Variables; }
+
+  bool propertyPage() const {
+    return tab() == Switches || tab() == Variables;
+  }
+
   const Property* property() const {
     const int row = properties->selectedRow();
     return row >= 0 && row < int(visible.size()) ? &entries[visible[row]] : nullptr;
   }
+
   void indexProperties() {
     visible.clear();
     for (size_t i = 0; i < entries.size();) {
@@ -288,37 +348,44 @@ struct GameDebugPanel::Impl {
       i = expanded.contains(entry.path) ? i + 1 : entry.end;
     }
   }
-  void addProperty(TreeNode& node, int id, const std::string& path, const std::string& name, const Json& v, bool nested) {
+
+  void addProperty(glacier::TreeNode& node, int id, const std::string& path, const std::string& name, const Json& v, bool nested) {
     const auto index = entries.size();
     entries.push_back({id, path, debug::editable(v) ? v : Json{}, nested});
     node.expanded = expanded.contains(path);
     const bool object = v.is_object() && !v.contains("__type") && !v.contains("__ref");
     std::string text;
-    if (v.is_array())
-      text = trFormat("Array({})", v.size());
-    else if (object)
-      text = v.contains("__class") ? display(field(v, "__class")) : trFormat("Object({})", v.size());
-    else if (v.is_object())
+    if (v.is_array()) {
+      text = glacier::trFormat("Array({})", v.size());
+    } else if (object) {
+      text = v.contains("__class") ? display(field(v, "__class")) : glacier::trFormat("Object({})", v.size());
+    } else if (v.is_object()) {
       text = display(field(v, v.contains("__ref") ? "__ref" : "__type"));
-    else if (!nested && v.is_null())
+    } else if (!nested && v.is_null()) {
       text = "—";
-    else if (!nested && tab() == Switches && v.is_boolean())
-      text = v == true ? tr("ON") : tr("OFF");
-    else
+    } else if (!nested && tab() == Switches && v.is_boolean()) {
+      text = v == true ? glacier::tr("ON") : glacier::tr("OFF");
+    } else {
       text = v.dump(-1, ' ', false, Json::error_handler_t::replace);
+    }
+
     node.columns = {name, std::move(text)};
     node.columnColors = {std::nullopt, debug::color(v)};
     if (!object && !v.is_array()) {
       entries[index].end = entries.size();
       return;
     }
+
     for (const auto& [key, child] : v.items()) {
-      if (key == "__class")
+      if (key == "__class") {
         continue;
+      }
+
       const auto label = v.is_array() ? "[" + key + "]" : key;
       const auto suffix = v.is_array() ? label : "[" + Json(key).dump() + "]";
       addProperty(node.children.emplace_back(), id, path + suffix, label, child, true);
     }
+
     entries[index].end = entries.size();
   }
 
@@ -327,47 +394,60 @@ struct GameDebugPanel::Impl {
     const int first = reset ? 0 : properties->firstVisibleRow();
     changing = true;
     properties->clear();
-    properties->setHeaders({tr("ID"), tr("Name"), tr("Value")});
+    properties->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Value")});
     entries.clear();
     const int index = tab() - Switches;
     const auto& labels = names[index];
     const auto& data = values[index];
-    const size_t count = util::max(labels.is_array() ? labels.size() : size_t{}, data.is_array() ? data.size() : size_t{});
+    const size_t count = glacier::util::max(labels.is_array() ? labels.size() : size_t{}, data.is_array() ? data.size() : size_t{});
     for (size_t i = 1; i < count; ++i) {
       const auto id = std::format("{:04}", i);
       const auto name = labels.is_array() && i < labels.size() ? display(labels[i]) : std::string{};
       Json v;
       if (data.is_array()) {
-        if (index == 1)
+        if (index == 1) {
           v = debug::variable(data, int(i));
-        else if (i >= data.size() || data[i].is_null() || field(data[i], "__type") == "undefined")
+        } else if (i >= data.size() || data[i].is_null() || field(data[i], "__type") == "undefined") {
           v = false;
-        else
+        } else {
           v = data[i];
+        }
       }
+
       const auto term = filter->text();
-      if (!matches(id, term) && !matches(name, term) && !matches(display(v), term) && !(v.is_boolean() && matches(v == true ? tr("ON") : tr("OFF"), term)))
+      if (!matches(id, term) && !matches(name, term) && !matches(display(v), term) && !(v.is_boolean() && matches(v == true ? glacier::tr("ON") : glacier::tr("OFF"), term))) {
         continue;
+      }
+
       const auto path = std::format("{}._data[{}]", index ? "$gameVariables" : "$gameSwitches", i);
       addProperty(properties->addRootItem(id), int(i), path, name, v, false);
     }
+
     indexProperties();
     if (!visible.empty()) {
-      const auto it = std::ranges::find_if(visible, [&](size_t i) { return entries[i].path == previous; });
+      const auto it = std::ranges::find_if(visible, [&](size_t i) {
+        return entries[i].path == previous;
+      });
+
       properties->setSelectedRow(it == visible.end() ? 0 : int(it - visible.begin()));
       const int top = it == visible.end() ? 0 : first;
       properties->scrollToRow(top);
-      properties->scrollToRow(util::min(int(visible.size()) - 1, top + properties->visibleRowCount() - 1));
+      properties->scrollToRow(glacier::util::min(int(visible.size()) - 1, top + properties->visibleRowCount() - 1));
     }
+
     changing = false;
     selection(!property() || previous != property()->path || !modified);
   }
+
   int selected() const {
-    if (propertyPage())
+    if (propertyPage()) {
       return property() ? property()->id : -1;
+    }
+
     int row = grid->selectedRow();
     return row >= 0 && row < int(ids.size()) ? ids[row] : -1;
   }
+
   void selection(bool reset) {
     const int id = selected();
     const auto* entry = propertyPage() ? property() : nullptr;
@@ -375,7 +455,7 @@ struct GameDebugPanel::Impl {
     const bool toggle = editable && entry->scalar.is_boolean();
     apply->setVisible(propertyPage());
     apply->setEnabled(editable);
-    apply->setText(tab() == Switches ? tr("Toggle switch") : toggle ? tr("Toggle") : tr("Set variable"));
+    apply->setText(tab() == Switches ? glacier::tr("Toggle switch") : toggle ? glacier::tr("Toggle") : glacier::tr("Set variable"));
     value->setVisible(tab() == Variables || (editable && !toggle));
     value->setEnabled(editable && !toggle);
     clear->setVisible(wide || tab() == Console || tab() == Log);
@@ -384,27 +464,36 @@ struct GameDebugPanel::Impl {
       value->setText(editable && !toggle ? display(entry->scalar) : "");
       modified = false;
     }
+
     std::string text;
-    if (entry)
+    if (entry) {
       text = entry->path + "   " + std::string(properties->cellText(properties->selectedRow(), 1)) + "   " + std::string(properties->cellText(properties->selectedRow(), 2));
-    else if (id >= 0) {
+    } else if (id >= 0) {
       for (int col = 0; col < grid->columnCount(); ++col) {
-        if (col)
+        if (col) {
           text += "   ";
+        }
+
         text += grid->cellText(grid->selectedRow(), col);
       }
     }
+
     detail->setText(text);
   }
+
   void rebuild(bool reset = false) {
     const int previous = reset ? -1 : selected();
     const auto& player = field(state, "player");
     auto title = display(live() ? field(state, "title") : field(system, "gameTitle"));
-    if (live())
-      title += std::format("    {}    {} {}    ({}, {})", display(field(state, "scene")), tr("Map"), display(field(state, "mapId")), display(field(player, "x")), display(field(player, "y")));
+    if (live()) {
+      title += std::format("    {}    {} {}    ({}, {})", display(field(state, "scene")), glacier::tr("Map"), display(field(state, "mapId")), display(field(player, "x")), display(field(player, "y")));
+    }
+
     summary->setText(title);
-    if (wide)
+    if (wide) {
       updateOverview();
+    }
+
     grid->setVisible(!propertyPage());
     properties->setVisible(propertyPage());
     if (propertyPage()) {
@@ -412,18 +501,24 @@ struct GameDebugPanel::Impl {
       dirty = false;
       return;
     }
+
     std::vector<int> newIds;
     std::vector<std::vector<std::string>> rows;
     auto add = [&](int id, std::vector<std::string> row) {
-      if (!std::ranges::any_of(row, [&](const std::string& cell) { return matches(cell, filter->text()); }))
+      if (!std::ranges::any_of(row, [&](const std::string& cell) {
+            return matches(cell, filter->text());
+          })) {
         return;
+      }
+
       newIds.push_back(id);
       rows.push_back(std::move(row));
     };
+
     grid->setFirstColumnWidth(wide ? 62 : 100);
     const int page = tab();
     if (page == Overview) {
-      grid->setHeaders({tr("Property"), tr("Value")});
+      grid->setHeaders({glacier::tr("Property"), glacier::tr("Value")});
       grid->setFirstColumnWidth(190);
       if (live()) {
         int id = 0;
@@ -433,13 +528,17 @@ struct GameDebugPanel::Impl {
                                   {"frameCount", trNoop("Frame")},
                                   {"mapId", trNoop("Map ID")},
                                   {"playtime", trNoop("Seconds played")},
-                                  {"gold", trNoop("Gold")}})
-          add(id++, {tr(label), display(field(state, key))});
-        add(id++, {tr("Player"), display(player)});
+                                  {"gold", trNoop("Gold")}}) {
+          add(id++, {glacier::tr(label), display(field(state, key))});
+        }
+
+        add(id++, {glacier::tr("Player"), display(player)});
         const auto& party = field(state, "party");
-        if (party.is_array())
-          for (const auto& actor : party)
-            add(id++, {display(field(actor, "name")), trFormat("Level {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+        if (party.is_array()) {
+          for (const auto& actor : party) {
+            add(id++, {display(field(actor, "name")), glacier::trFormat("Level {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+          }
+        }
       } else {
         int id = 0;
         for (auto [key, label] : {std::pair{"gameTitle", trNoop("Game title")},
@@ -447,48 +546,64 @@ struct GameDebugPanel::Impl {
                                   {"startX", trNoop("Start X")},
                                   {"startY", trNoop("Start Y")},
                                   {"currencyUnit", trNoop("Currency")},
-                                  {"partyMembers", trNoop("Starting party")}})
-          add(id++, {tr(label), display(field(system, key))});
+                                  {"partyMembers", trNoop("Starting party")}}) {
+          add(id++, {glacier::tr(label), display(field(system, key))});
+        }
       }
     } else if (page == Events) {
-      grid->setHeaders(live() ? std::vector<std::string>{tr("ID"), tr("Event"), tr("Position"), tr("Page"), tr("Status")} : std::vector<std::string>{tr("Map ID"), tr("Map"), tr("Parent ID")});
+      grid->setHeaders(live() ? std::vector<std::string>{glacier::tr("ID"), glacier::tr("Event"), glacier::tr("Position"), glacier::tr("Page"), glacier::tr("Status")}
+                              : std::vector<std::string>{glacier::tr("Map ID"), glacier::tr("Map"), glacier::tr("Parent ID")});
       const auto& list = live() ? events : maps;
       int id = 0;
-      if (list.is_array())
+      if (list.is_array()) {
         for (const auto& event : list) {
-          if (!event.is_object())
+          if (!event.is_object()) {
             continue;
+          }
+
           const auto name = display(field(event, "name"));
           const auto number = display(field(event, "id"));
-          if (live())
+          if (live()) {
             add(id++, {number, name, display(field(event, "x")) + ", " + display(field(event, "y")), display(field(event, "page")),
-                       field(event, "erased") == true    ? tr("Erased")
-                       : field(event, "running") == true ? tr("Running")
-                                                         : tr("Idle")});
-          else
+                       field(event, "erased") == true    ? glacier::tr("Erased")
+                       : field(event, "running") == true ? glacier::tr("Running")
+                                                         : glacier::tr("Idle")});
+          } else {
             add(id++, {number, name, display(field(event, "parentId"))});
+          }
         }
+      }
     } else {
-      grid->setHeaders({tr("Type"), tr("Message")});
+      grid->setHeaders({glacier::tr("Type"), glacier::tr("Message")});
       int id = 0;
-      for (const auto& [type, text] : page == Console ? console : log)
+      for (const auto& [type, text] : page == Console ? console : log) {
         add(id++, {type, text});
+      }
     }
+
     changing = true;
     bool replace = reset || ids != newIds;
     if (replace) {
       grid->clearRows();
       ids = std::move(newIds);
-      for (auto& row : rows)
+      for (auto& row : rows) {
         grid->addRow(std::move(row));
+      }
+
       auto found = std::ranges::find(ids, previous);
-      if (!ids.empty())
+      if (!ids.empty()) {
         grid->setSelectedRow(found == ids.end() ? 0 : int(found - ids.begin()));
-    } else
-      for (size_t i = 0; i < rows.size(); ++i)
-        for (size_t j = 0; j < rows[i].size(); ++j)
-          if (grid->cellText(int(i), int(j)) != rows[i][j])
+      }
+    } else {
+      for (size_t i = 0; i < rows.size(); ++i) {
+        for (size_t j = 0; j < rows[i].size(); ++j) {
+          if (grid->cellText(int(i), int(j)) != rows[i][j]) {
             grid->setCellText(int(i), int(j), std::move(rows[i][j]));
+          }
+        }
+      }
+    }
+
     changing = false;
     selection(reset || previous != selected() || !value->isFocused());
     dirty = false;
@@ -496,71 +611,102 @@ struct GameDebugPanel::Impl {
 #if ORE_GAME_DEBUGGER
   void refreshValues() {
     for (int i = 0; i < 2; ++i) {
-      if (valuePending[i])
+      if (valuePending[i]) {
         continue;
+      }
+
       valuePending[i] =
           inspector.request("get", {{"path", i ? "$gameVariables._data" : "$gameSwitches._data"}, {"depth", 16}, {"maxItems", 100000}}, [this, i](const Json& result, std::string_view error) {
             valuePending[i] = false;
-            if (!error.empty() || !result.is_array())
+            if (!error.empty() || !result.is_array()) {
               values[i] = Json{};
-            else
+            } else {
               values[i] = result;
-            if (tab() == Switches + i)
+            }
+
+            if (tab() == Switches + i) {
               dirty = true;
+            }
           });
     }
+
     nextValues = Clock::now() + std::chrono::seconds(2);
   }
+
   void requestDump() {
-    if (!live() || pendingDump)
+    if (!live() || pendingDump) {
       return;
+    }
+
     pendingDump = inspector.request("dump", {{"depth", 64}}, [this](const Json& result, std::string_view error) {
       pendingDump = false;
       tree->setDump(error.empty() ? result : Json{});
-      if (!error.empty())
+      if (!error.empty()) {
         append(log, "error", error);
+      }
     });
-    if (!pendingDump)
+
+    if (!pendingDump) {
       tree->setDump({});
+    }
   }
+
   void requestSelection() {
     const int id = map->selectedEvent();
     const int mapId = map->mapId();
-    if (!live() || id <= 0 || pendingSelection)
+    if (!live() || id <= 0 || pendingSelection) {
       return;
+    }
+
     pendingSelection = inspector.request("get", {{"path", std::format("$gameMap._events[{}]", id)}, {"depth", 3}}, [this, id, mapId](const Json& result, std::string_view error) {
       pendingSelection = false;
-      if (mapId == map->mapId() && map->selectedEvent() == id)
+      if (mapId == map->mapId() && map->selectedEvent() == id) {
         map->setSelection(id, error.empty() ? result : Json{});
+      }
     });
   }
+
   void refreshState() {
-    if (!live())
+    if (!live()) {
       return;
+    }
+
     if (wide && !pendingMap) {
       pendingMap = inspector.evaluate(kMapScript, [this](const Json& data, std::string_view error) {
         pendingMap = false;
-        if (error.empty() && data.is_object())
+        if (error.empty() && data.is_object()) {
           map->setMap(data);
-        else
+        } else {
           map->clear();
+        }
       });
+
       requestSelection();
     }
-    if (!statePending)
+
+    if (!statePending) {
       statePending = inspector.request("state", Json::object(), [this](const Json& result, std::string_view error) {
         statePending = false;
-        if (!error.empty() || !result.is_object())
+        if (!error.empty() || !result.is_object()) {
           return;
-        if (field(state, "scene") != field(result, "scene"))
+        }
+
+        if (field(state, "scene") != field(result, "scene")) {
           nextValues = {};
-        if (tab() == Overview || field(state, "player") != field(result, "player") || field(state, "mapId") != field(result, "mapId") || field(state, "scene") != field(result, "scene"))
+        }
+
+        if (tab() == Overview || field(state, "player") != field(result, "player") || field(state, "mapId") != field(result, "mapId") || field(state, "scene") != field(result, "scene")) {
           dirty = true;
+        }
+
         state = result;
-        if (wide)
+        if (wide) {
           updateOverview();
+        }
       });
-    if (tab() == Events && !eventsPending)
+    }
+
+    if (tab() == Events && !eventsPending) {
       eventsPending = inspector.evaluate(eventSnapshot, [this](const Json& result, std::string_view error) {
         eventsPending = false;
         if (error.empty() && events != result) {
@@ -568,36 +714,50 @@ struct GameDebugPanel::Impl {
           dirty = true;
         }
       });
+    }
+
     nextState = Clock::now() + std::chrono::milliseconds(400);
   }
+
   void setupInspector() {
-    tree->refreshRequested.connect([this] { requestDump(); });
-    map->selectionChanged.connect([this](int) { requestSelection(); });
-    map->passabilityRequested.connect([this](int id) {
-      if (live())
-        inspector.evaluate(kPassabilityScript, [this, id](const Json& data, std::string_view error) {
-          if (error.empty() && map->mapId() == id)
-            map->setPassability(data);
-        });
+    tree->refreshRequested.connect([this] {
+      requestDump();
     });
+
+    map->selectionChanged.connect([this](int) {
+      requestSelection();
+    });
+
+    map->passabilityRequested.connect([this](int id) {
+      if (live()) {
+        inspector.evaluate(kPassabilityScript, [this, id](const Json& data, std::string_view error) {
+          if (error.empty() && map->mapId() == id) {
+            map->setPassability(data);
+          }
+        });
+      }
+    });
+
     auto editValue = [this](std::string path, Json value) {
-      if (live())
+      if (live()) {
         inspector.request("set", {{"path", path}, {"value", value}}, [this](const Json&, std::string_view error) {
-          if (!error.empty())
+          if (!error.empty()) {
             message(std::string(error));
-          else {
+          } else {
             requestDump();
             requestSelection();
             refreshState();
           }
         });
+      }
     };
+
     tree->valueEdited.connect(editValue);
     map->valueEdited.connect(editValue);
     inspector.setReadyHandler([this] {
       tree->setLive(wide);
-      message(tr("Connected to local play-test."));
-      append(log, "ready", tr("Play-test connected"));
+      message(glacier::tr("Connected to local play-test."));
+      append(log, "ready", glacier::tr("Play-test connected"));
       labels();
       inspector.request("subscribe", {{"topics", {"switches", "variables", "selfSwitches", "state"}}});
       for (int i = 0; i < 2; ++i) {
@@ -608,47 +768,63 @@ struct GameDebugPanel::Impl {
           }
         });
       }
+
       refreshState();
       refreshValues();
     });
-    inspector.setConsoleHandler([this](std::string_view level, std::string_view line) { append(console, level, line); });
+
+    inspector.setConsoleHandler([this](std::string_view level, std::string_view line) {
+      append(console, level, line);
+    });
+
     inspector.setDisconnectHandler([this](std::string_view reason) {
       offline();
       append(log, "disconnect", reason);
       message(std::string(reason));
     });
+
     inspector.setEventHandler([this](std::string_view type, const Json& data) {
       append(log, type, display(data));
-      if (type != "switch" && type != "variable")
+      if (type != "switch" && type != "variable") {
         return;
+      }
+
       const auto& id = field(data, "id");
-      if (!id.is_number_integer() || id <= 0 || id >= 100000 || !data.contains("value"))
+      if (!id.is_number_integer() || id <= 0 || id >= 100000 || !data.contains("value")) {
         return;
+      }
+
       const int index = type == "variable";
       if (values[index].is_array()) {
         values[index][id.get<int>()] = field(data, "value");
-        if (tab() == Switches + index)
+        if (tab() == Switches + index) {
           dirty = true;
+        }
       }
     });
   }
+
   void edit() {
     const auto* entry = property();
-    if (!entry || !propertyPage() || !live() || !apply->isEnabled())
-      return;
-    const auto next = debug::edited(entry->scalar, value->text());
-    if (next.is_null()) {
-      message(tr("Enter a valid number."));
+    if (!entry || !propertyPage() || !live() || !apply->isEnabled()) {
       return;
     }
+
+    const auto next = debug::edited(entry->scalar, value->text());
+    if (next.is_null()) {
+      message(glacier::tr("Enter a valid number."));
+      return;
+    }
+
     auto done = [this](const Json&, std::string_view error) {
-      message(error.empty() ? tr("Value applied to the play-test.") : std::string(error));
+      message(error.empty() ? glacier::tr("Value applied to the play-test.") : std::string(error));
       nextValues = {};
     };
+
     modified = false;
-    if (entry->nested)
+    if (entry->nested) {
       inspector.request("set", {{"path", entry->path}, {"value", next}}, done);
-    else {
+    } else {
       const auto method = tab() == Variables ? "$gameVariables.setValue" : "$gameSwitches.setValue";
       inspector.request("call", {{"path", method}, {"args", Json::array({entry->id, next})}}, done);
     }
@@ -662,117 +838,152 @@ GameDebugPanel::GameDebugPanel()
   form.factory().registerType<DebugMap>("DebugMap");
   form.factory().registerType<DebugState>("DebugState");
 #if ORE_COMPILE_LAYOUTS
-  form.load(generated::GameDebugPanel);
+  form.load(glacier::generated::GameDebugPanel);
 #else
   form.load(":/assets/layouts/GameDebugPanel.json");
 #endif
 
-  m->connection = form.get<Widget>("connection");
-  m->port = form.get<LineEdit>("debugPort");
-  m->connect = form.get<PushButton>("connect");
-  m->refresh = form.get<PushButton>("refresh");
-  m->status = form.get<Label>("status");
-  m->summary = form.get<Label>("summary");
-  m->filter = form.get<LineEdit>("filter");
-  m->tabs = form.get<TabWidget>("debugTabs");
+  m->connection = form.get<glacier::Widget>("connection");
+  m->port = form.get<glacier::LineEdit>("debugPort");
+  m->connect = form.get<glacier::PushButton>("connect");
+  m->refresh = form.get<glacier::PushButton>("refresh");
+  m->status = form.get<glacier::Label>("status");
+  m->summary = form.get<glacier::Label>("summary");
+  m->filter = form.get<glacier::LineEdit>("filter");
+  m->tabs = form.get<glacier::TabWidget>("debugTabs");
   m->tabs->setScrollButtonsVisible(true);
-  for (auto* title : titles)
-    m->tabs->addTab(tr(title));
-  m->grid = form.get<TableView>("data");
-  m->properties = form.get<TreeView>("properties");
-  m->properties->setBranchLines(TreeView::BranchLines::Solid);
+  for (auto* title : titles) {
+    m->tabs->addTab(glacier::tr(title));
+  }
+
+  m->grid = form.get<glacier::TableView>("data");
+  m->properties = form.get<glacier::TreeView>("properties");
+  m->properties->setBranchLines(glacier::TreeView::BranchLines::Solid);
   m->properties->setBranchRadius(3.f);
-  m->properties->setHeaders({tr("ID"), tr("Name"), tr("Value")});
-  m->heading = form.get<Label>("heading");
-  m->mapHeading = form.get<Label>("mapHeading");
-  m->stateHeading = form.get<Label>("stateHeading");
-  m->overview = form.get<TableView>("overview");
+  m->properties->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Value")});
+  m->heading = form.get<glacier::Label>("heading");
+  m->mapHeading = form.get<glacier::Label>("mapHeading");
+  m->stateHeading = form.get<glacier::Label>("stateHeading");
+  m->overview = form.get<glacier::TableView>("overview");
   m->overview->setHeaders({"", ""});
   m->overview->setHeaderVisible(false);
   m->overview->setFirstColumnWidth(105);
   m->tree = form.get<DebugState>("statePanel");
   m->map = form.get<DebugMap>("mapPanel");
-  m->side = form.get<TabWidget>("side");
-  m->side->addTab(tr("Switches"));
-  m->side->addTab(tr("Variables"));
+  m->side = form.get<glacier::TabWidget>("side");
+  m->side->addTab(glacier::tr("Switches"));
+  m->side->addTab(glacier::tr("Variables"));
   m->side->currentChanged.connect([this](int i) {
-    if (m->wide)
+    if (m->wide) {
       m->tabs->setCurrentIndex(i + Switches);
+    }
   });
-  m->bottom = form.get<TabWidget>("bottom");
-  m->bottom->addTab(tr("Console"));
-  m->bottom->addTab(tr("Event Log"));
-  m->bottom->currentChanged.connect([this](int) { m->updateLog(); });
-  m->output = form.get<TableView>("output");
+
+  m->bottom = form.get<glacier::TabWidget>("bottom");
+  m->bottom->addTab(glacier::tr("Console"));
+  m->bottom->addTab(glacier::tr("Event Log"));
+  m->bottom->currentChanged.connect([this](int) {
+    m->updateLog();
+  });
+
+  m->output = form.get<glacier::TableView>("output");
   m->output->setHeaders({"", ""});
   m->output->setHeaderVisible(false);
   m->output->setFirstColumnWidth(118);
-  m->count = form.get<Label>("count");
-  m->follow = form.get<CheckBox>("follow");
-  m->detail = form.get<Label>("detail");
-  m->copy = form.get<PushButton>("copy");
-  m->value = form.get<LineEdit>("value");
-  m->apply = form.get<PushButton>("apply");
-  m->clear = form.get<PushButton>("clear");
+  m->count = form.get<glacier::Label>("count");
+  m->follow = form.get<glacier::CheckBox>("follow");
+  m->detail = form.get<glacier::Label>("detail");
+  m->copy = form.get<glacier::PushButton>("copy");
+  m->value = form.get<glacier::LineEdit>("value");
+  m->apply = form.get<glacier::PushButton>("apply");
+  m->clear = form.get<glacier::PushButton>("clear");
   m->tabs->currentChanged.connect([this](int) {
     m->filter->setText("");
     m->rebuild(true);
   });
-  m->filter->textChanged.connect([this](std::string_view) { m->rebuild(); });
-  m->value->textChanged.connect([this](auto) { m->modified = true; });
-  m->properties->selectionChanged.connect([this](int) {
-    if (!m->changing)
-      m->selection(true);
+
+  m->filter->textChanged.connect([this](std::string_view) {
+    m->rebuild();
   });
+
+  m->value->textChanged.connect([this](auto) {
+    m->modified = true;
+  });
+
+  m->properties->selectionChanged.connect([this](int) {
+    if (!m->changing) {
+      m->selection(true);
+    }
+  });
+
   m->properties->expansionChanged.connect([this](int row, bool open) {
-    if (m->changing || row < 0 || row >= int(m->visible.size()))
+    if (m->changing || row < 0 || row >= int(m->visible.size())) {
       return;
+    }
+
     const auto& path = m->entries[m->visible[row]].path;
-    if (open)
+    if (open) {
       m->expanded.insert(path);
-    else
+    } else {
       m->expanded.erase(path);
+    }
+
     m->indexProperties();
     m->selection(true);
   });
+
   m->grid->rowSelected.connect([this](int) {
-    if (!m->changing)
+    if (!m->changing) {
       m->selection(true);
+    }
   });
+
   m->connect->clicked.connect([this] {
-    if (m->active())
+    if (m->active()) {
       detach();
-    else
+    } else {
       attach();
+    }
   });
+
   m->clear->clicked.connect([this] {
     if (m->wide) {
       (m->bottom->currentIndex() == 0 ? m->console : m->log).clear();
       m->updateLog();
       return;
     }
+
     (m->tab() == Console ? m->console : m->log).clear();
     m->rebuild(true);
   });
-  m->copy->clicked.connect([this] { ClipboardManager::instance().setText(m->detail->text()); });
+
+  m->copy->clicked.connect([this] {
+    glacier::ClipboardManager::instance().setText(m->detail->text());
+  });
 #if ORE_GAME_DEBUGGER
   m->setupInspector();
   m->refresh->clicked.connect([this] {
-    if (m->wide)
+    if (m->wide) {
       m->requestDump();
+    }
+
     m->refreshState();
     m->refreshValues();
   });
-  m->apply->clicked.connect([this] { m->edit(); });
+
+  m->apply->clicked.connect([this] {
+    m->edit();
+  });
 #endif
-  m->language = translations().changed.connectScoped([this] {
+  m->language = glacier::translations().changed.connectScoped([this] {
     m->labels();
     m->updateLog();
     m->rebuild();
   });
+
   m->offline();
-  form.arrange([this](const Rect& rect) {
-    auto area = rect.inset(Margins::uniform(8));
+  form.arrange([this](const glacier::Rect& rect) {
+    auto area = rect.inset(glacier::Margins::uniform(8));
     const float x = area.x;
     float y = area.y;
     const float w = area.width;
@@ -780,8 +991,10 @@ GameDebugPanel::GameDebugPanel()
     const bool wide = w >= 1100 && area.height >= 660;
     const bool changed = wide != m->wide;
     m->wide = wide;
-    for (Widget* child : std::array<Widget*, 11>{m->overview, m->heading, m->tree, m->stateHeading, m->map, m->mapHeading, m->side, m->bottom, m->output, m->follow, m->count})
+    for (glacier::Widget* child : std::array<glacier::Widget*, 11>{m->overview, m->heading, m->tree, m->stateHeading, m->map, m->mapHeading, m->side, m->bottom, m->output, m->follow, m->count}) {
       child->setVisible(wide);
+    }
+
     m->tabs->setVisible(!wide);
     m->detail->setVisible(!wide);
     if (changed) {
@@ -791,9 +1004,10 @@ GameDebugPanel::GameDebugPanel()
       m->updateLog();
       m->rebuild(true);
     }
+
     if (wide) {
-      const float l = util::max(400.f, w * .30f);
-      const float r = util::max(278.f, w * .23f);
+      const float l = glacier::util::max(400.f, w * .30f);
+      const float r = glacier::util::max(278.f, w * .23f);
       const float cx = x + l + 7;
       const float rx = area.right() - r;
       const float top = y + 38;
@@ -823,10 +1037,11 @@ GameDebugPanel::GameDebugPanel()
       m->output->setGeometry({x, bot + 34, w, area.bottom() - bot - 34});
       return;
     }
-    m->filter->setGeometry({x + 400, y, util::max(30.f, w - 400), 30});
+
+    m->filter->setGeometry({x + 400, y, glacier::util::max(30.f, w - 400), 30});
     m->summary->setGeometry({x, y + 38, w, 26});
     m->tabs->setGeometry({x, y + 70, w, 32});
-    m->grid->setGeometry({x, y + 108, w, util::max(22.f, area.height - 212)});
+    m->grid->setGeometry({x, y + 108, w, glacier::util::max(22.f, area.height - 212)});
     m->properties->setGeometry(m->grid->geometry());
     m->properties->setFirstColumnWidth(118);
     m->detail->setGeometry({x, area.bottom() - 98, w, 26});
@@ -834,11 +1049,13 @@ GameDebugPanel::GameDebugPanel()
     y = area.bottom() - 66;
     m->copy->setGeometry({x, y, 116, 32});
     m->clear->setGeometry({x + 122, y, 110, 32});
-    m->value->setGeometry({x + 128, y, util::max(20.f, w - 278), 32});
+    m->value->setGeometry({x + 128, y, glacier::util::max(20.f, w - 278), 32});
     m->apply->setGeometry({area.right() - 144, y, 144, 32});
   });
 }
+
 GameDebugPanel::~GameDebugPanel() = default;
+
 void GameDebugPanel::setProject(const std::filesystem::path& data) {
   detach();
   m->console.clear();
@@ -849,207 +1066,300 @@ void GameDebugPanel::setProject(const std::filesystem::path& data) {
   m->filter->setText("");
   m->offline();
 }
+
 void GameDebugPanel::attach(std::uint16_t port) {
-  if (port)
+  if (port) {
     m->port->setText(std::to_string(port));
+  }
+
   detach();
 #if ORE_GAME_DEBUGGER
   int number = asPort(m->port->text());
   if (!number) {
-    m->message(tr("Enter a local port from 1 to 65535."));
+    m->message(glacier::tr("Enter a local port from 1 to 65535."));
     return;
   }
-  if (m->inspector.start({.debugPort = static_cast<std::uint16_t>(number), .librarySource = std::string(ws::kOreInspectorScript)}))
-    m->message(tr("Waiting for the local NW.js play-test…"));
-  else
+
+  if (m->inspector.start({.debugPort = static_cast<std::uint16_t>(number), .librarySource = std::string(ws::kOreInspectorScript)})) {
+    m->message(glacier::tr("Waiting for the local NW.js play-test…"));
+  } else {
     m->message(m->inspector.lastError());
+  }
+
   m->labels();
 #endif
 }
+
 void GameDebugPanel::detach() {
 #if ORE_GAME_DEBUGGER
   m->inspector.stop();
 #endif
   m->offline();
 }
-bool GameDebugPanel::isLive() const { return m->live(); }
+
+bool GameDebugPanel::isLive() const {
+  return m->live();
+}
+
 void GameDebugPanel::poll() {
 #if ORE_GAME_DEBUGGER
   const bool wasLive = m->live();
   m->inspector.poll();
   if (wasLive && !m->live() && m->active()) {
     m->offline();
-    m->message(tr("Reloading the play-test…"));
+    m->message(glacier::tr("Reloading the play-test…"));
   }
+
   if (m->live()) {
     const auto now = Clock::now();
-    if (now >= m->nextState)
+    if (now >= m->nextState) {
       m->refreshState();
-    if (now >= m->nextValues)
+    }
+
+    if (now >= m->nextValues) {
       m->refreshValues();
+    }
   }
 #endif
-  if (m->wide)
+  if (m->wide) {
     m->tree->poll();
-  if (m->dirty)
+  }
+
+  if (m->dirty) {
     m->rebuild();
+  }
 }
-void GameDebugPanel::setGeometry(const Rect& rect) {
-  Widget::setGeometry(rect);
+
+void GameDebugPanel::setGeometry(const glacier::Rect& rect) {
+  glacier::Widget::setGeometry(rect);
   m->form.setGeometry(rect);
 }
-bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
-  using enum render::InputEventType;
-  FocusChain focus(*this);
-  if (e.type == MouseDown && e.button == 1)
+
+bool GameDebugPanel::handleEvent(const glacier::render::InputEvent& e) {
+  using enum glacier::render::InputEventType;
+  glacier::FocusChain focus(*this);
+  if (e.type == MouseDown && e.button == 1) {
     focus.handleEvent(e);
-  const Vec2 point{e.x, e.y};
-  if (!m->propertyPage() && m->grid->handleScrollBarEvent(e))
+  }
+
+  const glacier::Vec2 point{e.x, e.y};
+  if (!m->propertyPage() && m->grid->handleScrollBarEvent(e)) {
     return true;
-  if (m->propertyPage() && m->properties->handleScrollBarEvent(e))
+  }
+
+  if (m->propertyPage() && m->properties->handleScrollBarEvent(e)) {
     return true;
+  }
+
   if (m->wide) {
-    for (auto* view : {m->overview, m->output})
-      if (view->handleScrollBarEvent(e))
+    for (auto* view : {m->overview, m->output}) {
+      if (view->handleScrollBarEvent(e)) {
         return true;
-    if (e.type == MouseMove)
+      }
+    }
+
+    if (e.type == MouseMove) {
       m->pointer = point;
-    if (e.type == MouseDown)
-      m->activePane = m->tree->geometry().contains(point) ? static_cast<Widget*>(m->tree) : m->map->geometry().contains(point) ? static_cast<Widget*>(m->map) : nullptr;
+    }
+
+    if (e.type == MouseDown) {
+      m->activePane = m->tree->geometry().contains(point) ? static_cast<glacier::Widget*>(m->tree) : m->map->geometry().contains(point) ? static_cast<glacier::Widget*>(m->map) : nullptr;
+    }
+
     if (e.type == MouseMove) {
       m->tree->handleEvent(e);
       m->map->handleEvent(e);
     } else if (e.type == MouseWheel) {
-      if (m->tree->geometry().contains(m->pointer))
+      if (m->tree->geometry().contains(m->pointer)) {
         return m->tree->handleEvent(e);
-      if (m->map->geometry().contains(m->pointer))
+      }
+
+      if (m->map->geometry().contains(m->pointer)) {
         return m->map->handleEvent(e);
-      for (auto* view : {m->overview, m->output})
-        if (view->geometry().contains(m->pointer))
+      }
+
+      for (auto* view : {m->overview, m->output}) {
+        if (view->geometry().contains(m->pointer)) {
           return view->handleWheel(e.y, m->pointer);
-    } else if (m->activePane)
+        }
+      }
+    } else if (m->activePane) {
       return m->activePane == m->tree ? m->tree->handleEvent(e) : m->map->handleEvent(e);
-    if (m->side->handleEvent(e) || m->bottom->handleEvent(e))
+    }
+
+    if (m->side->handleEvent(e) || m->bottom->handleEvent(e)) {
       return true;
+    }
+
     if (e.type == MouseDown && e.button == 1) {
       if (m->follow->geometry().contains(point)) {
         m->follow->click();
         return true;
       }
-      for (auto* view : {m->overview, m->output})
-        if (view->geometry().contains(point))
+
+      for (auto* view : {m->overview, m->output}) {
+        if (view->geometry().contains(point)) {
           return view->handleClick(point);
+        }
+      }
     }
   }
-  if (!m->wide && m->tabs->handleEvent(e))
+
+  if (!m->wide && m->tabs->handleEvent(e)) {
     return true;
+  }
+
   if (e.type == MouseMove) {
     m->pointer = point;
-    if (m->propertyPage())
+    if (m->propertyPage()) {
       m->properties->handleEvent(e);
-    else
+    } else {
       m->grid->handleMouseMove(point);
-    for (auto* item : focus.tabStops())
+    }
+
+    for (auto* item : focus.tabStops()) {
       item->setHovered(item->geometry().contains(point));
+    }
   }
-  if (e.type == MouseWheel)
+
+  if (e.type == MouseWheel) {
     return m->propertyPage() ? m->properties->handleEvent(e) : m->grid->handleWheel(e.y, m->pointer);
+  }
+
   if (e.type == MouseDown && e.button == 1) {
     auto* item = focus.current();
-    if (!item || !item->geometry().contains(point))
+    if (!item || !item->geometry().contains(point)) {
       return false;
-    if (auto* button = dynamic_cast<PushButton*>(item))
+    }
+
+    if (auto* button = dynamic_cast<glacier::PushButton*>(item)) {
       button->click();
-    else if (item == m->grid)
+    } else if (item == m->grid) {
       m->grid->handleClick(point);
-    else if (item == m->properties) {
-      if (!m->properties->handleEvent(e))
+    } else if (item == m->properties) {
+      if (!m->properties->handleEvent(e)) {
         return false;
+      }
+
       if (e.clicks == 2 && m->apply->isEnabled() && m->properties->rowAt(point) >= 0) {
-        if (!m->value->isEnabled())
+        if (!m->value->isEnabled()) {
           m->apply->click();
-        else {
+        } else {
           m->properties->setFocused(false);
           m->value->setFocused(true);
         }
       }
     }
+
     return true;
   }
+
   auto* current = focus.current();
   if (e.type == FocusLost && current) {
     current->setFocused(false);
     return false;
   }
-  if (auto* field = dynamic_cast<LineEdit*>(current)) {
+
+  if (auto* field = dynamic_cast<glacier::LineEdit*>(current)) {
     auto text = std::string(field->text());
-    if (e.type == TextInput)
+    if (e.type == TextInput) {
       text += e.text;
-    else if (e.type == KeyCopy || e.type == KeyCut) {
-      if (!ClipboardManager::instance().setText(text) || e.type == KeyCopy)
+    } else if (e.type == KeyCopy || e.type == KeyCut) {
+      if (!glacier::ClipboardManager::instance().setText(text) || e.type == KeyCopy) {
         return true;
+      }
+
       text.clear();
-    } else if (e.type == KeyPaste)
-      text += ClipboardManager::instance().text().value_or("");
-    else if (e.type == KeyBackspace && !text.empty()) {
+    } else if (e.type == KeyPaste) {
+      text += glacier::ClipboardManager::instance().text().value_or("");
+    } else if (e.type == KeyBackspace && !text.empty()) {
       auto i = text.size() - 1;
-      while (i && (static_cast<unsigned char>(text[i]) & 0xc0) == 0x80)
+      while (i && (static_cast<unsigned char>(text[i]) & 0xc0) == 0x80) {
         --i;
+      }
+
       text.resize(i);
-    } else if (e.type == KeyDelete)
+    } else if (e.type == KeyDelete) {
       text.clear();
-    else if (e.type == KeyEnter) {
-      if (field == m->port)
+    } else if (e.type == KeyEnter) {
+      if (field == m->port) {
         attach();
-      if (field == m->value)
+      }
+
+      if (field == m->value) {
         m->apply->click();
+      }
+
       return true;
-    } else
+    } else {
       return focus.handleEvent(e);
+    }
+
     field->setText(std::move(text));
     return true;
   }
+
   if (current == m->grid || current == m->properties) {
     if (e.type == KeyCopy) {
       m->copy->click();
       return true;
     }
+
     if (current == m->properties) {
       if ((e.type == KeyEnter || e.type == KeySpace) && m->apply->isEnabled()) {
-        if (!m->value->isEnabled())
+        if (!m->value->isEnabled()) {
           m->apply->click();
-        else {
+        } else {
           m->properties->setFocused(false);
           m->value->setFocused(true);
         }
+
         return true;
       }
-      if (e.type != MouseMove && m->properties->handleEvent(e))
+
+      if (e.type != MouseMove && m->properties->handleEvent(e)) {
         return true;
+      }
     }
   }
+
   return focus.handleEvent(e);
 }
-GameDebug::GameDebug(dock::WindowManager& windows)
-: m_window(windows, tr("Game Debugger"), 1440, 900)
-, m_action(tr("Game Debugger")) {
-  m_action.triggered.connect([this](bool) { open(); });
-  m_translation = translations().changed.connectScoped([this] { m_action.setText(tr("Game Debugger")); });
+
+GameDebug::GameDebug(glacier::dock::WindowManager& windows)
+: m_window(windows, glacier::tr("Game Debugger"), 1440, 900)
+, m_action(glacier::tr("Game Debugger")) {
+  m_action.triggered.connect([this](bool) {
+    open();
+  });
+
+  m_translation = glacier::translations().changed.connectScoped([this] {
+    m_action.setText(glacier::tr("Game Debugger"));
+  });
 }
+
 bool GameDebug::open(std::uint16_t port) {
   const bool wasOpen = isOpen();
-  if (!m_window.open())
+  if (!m_window.open()) {
     return false;
-  if (!wasOpen || port)
+  }
+
+  if (!wasOpen || port) {
     m_panel.attach(port);
+  }
+
   return true;
 }
-void GameDebug::update(render::Renderer& renderer, const Theme& theme) {
-  if (!isOpen())
+
+void GameDebug::update(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isOpen()) {
     return;
+  }
+
   m_panel.poll();
   m_window.update(renderer, theme, m_panel);
-  if (!isOpen())
+  if (!isOpen()) {
     m_panel.detach();
+  }
 }
 } // namespace editor

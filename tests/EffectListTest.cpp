@@ -12,21 +12,25 @@
   } while (false)
 
 int main(int argc, char** argv) {
-  using namespace glacier;
   using Json = nlohmann::ordered_json;
-  using enum render::InputEventType;
-  render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 900, .initialHeight = 640});
+  using enum glacier::render::InputEventType;
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 900, .initialHeight = 640});
   editor::EffectList list;
   list.setGeometry({10, 10, 280, 145});
   // A tab switch must reuse names supplied by the project loader, even
   // when CommonEvents.json is unavailable. Reloads replace the index.
   editor::EffectList other(list.choices());
   int loads = 0;
-  auto connection = list.choices()->changed.connectScoped([&] { ++loads; });
+  auto connection = list.choices()->changed.connectScoped([&] {
+    ++loads;
+  });
+
   Json events = Json::array({nullptr, {{"name", "Intro"}}});
   list.setProject("absent-data-directory", &events);
-  for (int i = 0; i < 100; ++i)
+  for (int i = 0; i < 100; ++i) {
     other.setProject("absent-data-directory");
+  }
+
   CHECK(loads == 1 && other.choices()->names().at("commonEvents")[1] == "Intro");
   events[1]["name"] = "Ending";
   list.setProject("absent-data-directory", &events);
@@ -41,20 +45,26 @@ int main(int argc, char** argv) {
     entries = std::move(data);
     list.setEntries(traits, entries);
   });
+
   list.setEntries(traits, entries);
   auto click = [&](float x, float y, int count = 1) {
     const bool used = list.handle(renderer, {.type = MouseDown, .x = x, .y = y, .button = 1, .clicks = count}, {x, y});
     list.handle(renderer, {.type = MouseUp, .x = x, .y = y, .button = 1, .clicks = count}, {x, y});
     return used;
   };
-  auto key = [&](render::InputEventType type) { return list.handle(renderer, {.type = type}, {}); };
+
+  auto key = [&](glacier::render::InputEventType type) {
+    return list.handle(renderer, {.type = type}, {});
+  };
+
   auto paint = [&] {
-    const auto theme = Theme::defaultTheme();
+    const auto theme = glacier::Theme::defaultTheme();
     renderer.beginFrame(theme);
     list.render(renderer, theme);
     list.renderOverlay(renderer, theme);
     renderer.endFrame(false);
   };
+
   paint();
   CHECK(click(48, 46));
   CHECK(!list.isEditing());
@@ -95,12 +105,16 @@ int main(int argc, char** argv) {
       auto records = Json::parse(input, nullptr, false);
       CHECK(records.is_array());
       for (auto& record : records) {
-        if (!record.is_object())
+        if (!record.is_object()) {
           continue;
+        }
+
         traits = record.contains("traits");
         const auto& source = record[traits ? "traits" : "effects"];
-        if (!source.is_array() || source.empty())
+        if (!source.is_array() || source.empty()) {
           continue;
+        }
+
         list.setEntries(traits, source);
         CHECK(click(46, 46, 2));
         CHECK(list.isEditing());
@@ -109,5 +123,6 @@ int main(int argc, char** argv) {
       }
     }
   }
+
   return 0;
 }

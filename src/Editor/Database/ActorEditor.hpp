@@ -16,11 +16,19 @@ public:
   void undo(bool redo);
   bool save();
   void discard();
-  [[nodiscard]] ProjectFiles::ActorDocument& document() { return m_document; }
+
+  [[nodiscard]] ProjectFiles::ActorDocument& document() {
+    return m_document;
+  }
+
   [[nodiscard]] std::string_view name() const;
   void setGeometry(const glacier::Rect& area) override;
   bool handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
-  bool handlePopup(const glacier::render::InputEvent& event) { return m_ready && m_class->isPopupVisible() && m_class->handlePopupEvent(event); }
+
+  bool handlePopup(const glacier::render::InputEvent& event) {
+    return m_ready && m_class->isPopupVisible() && m_class->handlePopupEvent(event);
+  }
+
   [[nodiscard]] bool editingOverlay() const;
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void hidePopup();

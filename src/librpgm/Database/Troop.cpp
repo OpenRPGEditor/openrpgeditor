@@ -1,55 +1,75 @@
 ﻿#include "Database/Troop.hpp"
 #include "Database/CommandParser.hpp"
 
-int Troop::Member::enemyId() const { return m_enemyId; }
+int Troop::Member::enemyId() const {
+  return m_enemyId;
+}
+
 void Troop::Member::setEnemyId(int value) {
   if (m_enemyId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(enemyId);
   m_enemyId = value;
   if (!signalsDisabled()) {
     emit_signal(enemyIdModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Member::x() const { return m_x; }
+int Troop::Member::x() const {
+  return m_x;
+}
+
 void Troop::Member::setX(int value) {
   if (m_x == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(x);
   m_x = value;
   if (!signalsDisabled()) {
     emit_signal(xModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Member::y() const { return m_y; }
+int Troop::Member::y() const {
+  return m_y;
+}
+
 void Troop::Member::setY(int value) {
   if (m_y == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(y);
   m_y = value;
   if (!signalsDisabled()) {
     emit_signal(yModified(), this, value);
   }
+
   setModified();
 }
 
-bool Troop::Member::hidden() const { return m_hidden; }
+bool Troop::Member::hidden() const {
+  return m_hidden;
+}
+
 void Troop::Member::setHidden(bool value) {
   if (m_hidden == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(hidden);
   m_hidden = value;
   if (!signalsDisabled()) {
     emit_signal(hiddenModified(), this, value);
   }
+
   setModified();
 }
 
@@ -71,180 +91,247 @@ rpgmutils::signal<void(Troop::Member*, int)>& Troop::Member::enemyIdModified() {
   if (!m_enemyIdModified) {
     m_enemyIdModified.emplace();
   }
+
   return *m_enemyIdModified;
 }
+
 rpgmutils::signal<void(Troop::Member*, int)>& Troop::Member::xModified() {
   if (!m_xModified) {
     m_xModified.emplace();
   }
+
   return *m_xModified;
 }
+
 rpgmutils::signal<void(Troop::Member*, int)>& Troop::Member::yModified() {
   if (!m_yModified) {
     m_yModified.emplace();
   }
+
   return *m_yModified;
 }
+
 rpgmutils::signal<void(Troop::Member*, bool)>& Troop::Member::hiddenModified() {
   if (!m_hiddenModified) {
     m_hiddenModified.emplace();
   }
+
   return *m_hiddenModified;
 }
 
-int Troop::Conditions::actorHp() const { return m_actorHp; }
+int Troop::Conditions::actorHp() const {
+  return m_actorHp;
+}
+
 void Troop::Conditions::setActorHp(int value) {
   if (m_actorHp == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(actorHp);
   m_actorHp = value;
   if (!signalsDisabled()) {
     emit_signal(actorHpModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Conditions::actorId() const { return m_actorId; }
+int Troop::Conditions::actorId() const {
+  return m_actorId;
+}
+
 void Troop::Conditions::setActorId(int value) {
   if (m_actorId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(actorId);
   m_actorId = value;
   if (!signalsDisabled()) {
     emit_signal(actorIdModified(), this, value);
   }
+
   setModified();
 }
 
-bool Troop::Conditions::actorValid() const { return m_actorValid; }
+bool Troop::Conditions::actorValid() const {
+  return m_actorValid;
+}
+
 void Troop::Conditions::setActorValid(const bool value) {
   if (m_actorValid == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(actorValid);
   m_actorValid = value;
   if (!signalsDisabled()) {
     emit_signal(actorValidModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Conditions::enemyIndex() const { return m_enemyIndex; }
+int Troop::Conditions::enemyIndex() const {
+  return m_enemyIndex;
+}
+
 void Troop::Conditions::setEnemyIndex(const int value) {
   if (m_enemyIndex == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(enemyIndex);
   m_enemyIndex = value;
   if (!signalsDisabled()) {
     emit_signal(enemyIndexModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Conditions::enemyHp() const { return m_enemyHp; }
+int Troop::Conditions::enemyHp() const {
+  return m_enemyHp;
+}
+
 void Troop::Conditions::setEnemyHp(const int value) {
   if (m_enemyHp == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(enemyHp);
   m_enemyHp = value;
   if (!signalsDisabled()) {
     emit_signal(enemyHpModified(), this, value);
   }
+
   setModified();
 }
 
-bool Troop::Conditions::enemyValid() const { return m_enemyValid; }
+bool Troop::Conditions::enemyValid() const {
+  return m_enemyValid;
+}
+
 void Troop::Conditions::setEnemyValid(const bool value) {
   if (m_enemyValid == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(enemyValid);
   m_enemyValid = value;
   if (!signalsDisabled()) {
     emit_signal(enemyValidModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Conditions::switchId() const { return m_switchId; }
+int Troop::Conditions::switchId() const {
+  return m_switchId;
+}
+
 void Troop::Conditions::setSwitchId(const int value) {
   if (m_switchId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switchId);
   m_switchId = value;
   if (!signalsDisabled()) {
     emit_signal(switchIdModified(), this, value);
   }
+
   setModified();
 }
 
-bool Troop::Conditions::switchValid() const { return m_switchValid; }
+bool Troop::Conditions::switchValid() const {
+  return m_switchValid;
+}
+
 void Troop::Conditions::setSwitchValid(const bool value) {
   if (m_switchValid == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switchValid);
   m_switchValid = value;
   if (!signalsDisabled()) {
     emit_signal(switchValidModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Conditions::turnA() const { return m_turnA; }
+int Troop::Conditions::turnA() const {
+  return m_turnA;
+}
+
 void Troop::Conditions::setTurnA(const int value) {
   if (m_turnA == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(turnA);
   m_turnA = value;
   if (!signalsDisabled()) {
     emit_signal(turnAModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Conditions::turnB() const { return m_turnB; }
+int Troop::Conditions::turnB() const {
+  return m_turnB;
+}
+
 void Troop::Conditions::setTurnB(const int value) {
   if (m_turnB == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(turnB);
   m_turnB = value;
   if (!signalsDisabled()) {
     emit_signal(turnBModified(), this, value);
   }
+
   setModified();
 }
 
-bool Troop::Conditions::turnEnding() const { return m_turnEnding; }
+bool Troop::Conditions::turnEnding() const {
+  return m_turnEnding;
+}
+
 void Troop::Conditions::setTurnEnding(const bool value) {
   if (m_turnEnding == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(turnEnding);
   m_turnEnding = value;
   if (!signalsDisabled()) {
     emit_signal(turnEndingModified(), this, value);
   }
+
   setModified();
 }
 
-bool Troop::Conditions::turnValid() const { return m_turnValid; }
+bool Troop::Conditions::turnValid() const {
+  return m_turnValid;
+}
+
 void Troop::Conditions::setTurnValid(const bool value) {
   if (m_turnValid == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(turnValid);
   m_turnValid = value;
   if (!signalsDisabled()) {
     emit_signal(turnValidModified(), this, value);
   }
+
   setModified();
 }
 
@@ -282,117 +369,163 @@ rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::actorHpModi
   if (!m_actorHpModified) {
     m_actorHpModified.emplace();
   }
+
   return *m_actorHpModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::actorIdModified() {
   if (!m_actorIdModified) {
     m_actorIdModified.emplace();
   }
+
   return *m_actorIdModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, bool)>& Troop::Conditions::actorValidModified() {
   if (!m_actorValidModified) {
     m_actorValidModified.emplace();
   }
+
   return *m_actorValidModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::enemyIndexModified() {
   if (!m_enemyIndexModified) {
     m_enemyIndexModified.emplace();
   }
+
   return *m_enemyIndexModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::enemyHpModified() {
   if (!m_enemyHpModified) {
     m_enemyHpModified.emplace();
   }
+
   return *m_enemyHpModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, bool)>& Troop::Conditions::enemyValidModified() {
   if (!m_enemyValidModified) {
     m_enemyValidModified.emplace();
   }
+
   return *m_enemyValidModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::switchIdModified() {
   if (!m_switchIdModified) {
     m_switchIdModified.emplace();
   }
+
   return *m_switchIdModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, bool)>& Troop::Conditions::switchValidModified() {
   if (!m_switchValidModified) {
     m_switchValidModified.emplace();
   }
+
   return *m_switchValidModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::turnAModified() {
   if (!m_turnAModified) {
     m_turnAModified.emplace();
   }
+
   return *m_turnAModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, int)>& Troop::Conditions::turnBModified() {
   if (!m_turnBModified) {
     m_turnBModified.emplace();
   }
+
   return *m_turnBModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, bool)>& Troop::Conditions::turnEndingModified() {
   if (!m_turnEndingModified) {
     m_turnEndingModified.emplace();
   }
+
   return *m_turnEndingModified;
 }
+
 rpgmutils::signal<void(Troop::Conditions*, bool)>& Troop::Conditions::turnValidModified() {
   if (!m_turnValidModified) {
     m_turnValidModified.emplace();
   }
+
   return *m_turnValidModified;
 }
 
-Troop::Conditions& Troop::Page::conditions() { return m_conditions; }
-const Troop::Conditions& Troop::Page::conditions() const { return m_conditions; }
+Troop::Conditions& Troop::Page::conditions() {
+  return m_conditions;
+}
+
+const Troop::Conditions& Troop::Page::conditions() const {
+  return m_conditions;
+}
+
 void Troop::Page::setConditions(const Conditions& value) {
   if (m_conditions == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(conditions);
   m_conditions = value;
   if (!signalsDisabled()) {
     emit_signal(conditionsModified(), this, value);
   }
+
   setModified();
 }
 
-TrackedVector<std::shared_ptr<IEventCommand>>& Troop::Page::list() { return m_list; }
-const TrackedVector<std::shared_ptr<IEventCommand>>& Troop::Page::list() const { return m_list; }
+TrackedVector<std::shared_ptr<IEventCommand>>& Troop::Page::list() {
+  return m_list;
+}
+
+const TrackedVector<std::shared_ptr<IEventCommand>>& Troop::Page::list() const {
+  return m_list;
+}
+
 void Troop::Page::setList(const TrackedVector<std::shared_ptr<IEventCommand>>& value) {
   if (m_list == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(list);
   m_list = value;
   if (!signalsDisabled()) {
     emit_signal(listModified(), this, value);
   }
+
   setModified();
 }
 
-int Troop::Page::span() const { return m_span; }
+int Troop::Page::span() const {
+  return m_span;
+}
+
 void Troop::Page::setSpan(int value) {
   if (m_span == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(span);
   m_span = value;
   if (!signalsDisabled()) {
     emit_signal(spanModified(), this, value);
   }
+
   setModified();
 }
 
-void Troop::Page::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_conditions, m_list); }
+void Troop::Page::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_conditions, m_list);
+}
 
 void Troop::Page::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(conditions);
@@ -406,26 +539,35 @@ void Troop::Page::restoreValues() {
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(span);
 }
 
-bool Troop::Page::hasUntrackedChanges() const { return m_list.is_dirty(); }
+bool Troop::Page::hasUntrackedChanges() const {
+  return m_list.is_dirty();
+}
 
-void Troop::Page::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
+void Troop::Page::clearUntrackedChanges(const std::uint64_t savedAt) {
+  m_list.clear_dirty(savedAt);
+}
 
 rpgmutils::signal<void(Troop::Page*, const Troop::Conditions&)>& Troop::Page::conditionsModified() {
   if (!m_conditionsModified) {
     m_conditionsModified.emplace();
   }
+
   return *m_conditionsModified;
 }
+
 rpgmutils::signal<void(Troop::Page*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& Troop::Page::listModified() {
   if (!m_listModified) {
     m_listModified.emplace();
   }
+
   return *m_listModified;
 }
+
 rpgmutils::signal<void(Troop::Page*, int)>& Troop::Page::spanModified() {
   if (!m_spanModified) {
     m_spanModified.emplace();
   }
+
   return *m_spanModified;
 }
 
@@ -445,60 +587,89 @@ const Troop::Member* Troop::member(const int index) const {
   return &m_members[index];
 }
 
-int Troop::id() const { return m_id; }
+int Troop::id() const {
+  return m_id;
+}
+
 void Troop::setId(const int id) {
   if (m_id == id) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
     emit_signal(idModified(), this, id);
   }
+
   setModified();
 }
-std::vector<Troop::Member>& Troop::members() { return m_members; }
-const std::vector<Troop::Member>& Troop::members() const { return m_members; }
+
+std::vector<Troop::Member>& Troop::members() {
+  return m_members;
+}
+
+const std::vector<Troop::Member>& Troop::members() const {
+  return m_members;
+}
+
 void Troop::setMembers(const std::vector<Member>& value) {
   if (m_members == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(members);
   m_members = value;
   if (!signalsDisabled()) {
     emit_signal(membersModified(), this, value);
   }
+
   setModified();
 }
 
-const std::string& Troop::name() const { return m_name; }
+const std::string& Troop::name() const {
+  return m_name;
+}
+
 void Troop::setName(const std::string& name) {
   if (m_name == name) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, name);
   }
+
   setModified();
 }
 
-std::vector<Troop::Page>& Troop::pages() { return m_pages; }
-const std::vector<Troop::Page>& Troop::pages() const { return m_pages; }
+std::vector<Troop::Page>& Troop::pages() {
+  return m_pages;
+}
+
+const std::vector<Troop::Page>& Troop::pages() const {
+  return m_pages;
+}
+
 void Troop::setPages(const std::vector<Page>& value) {
   if (m_pages == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(pages);
   m_pages = value;
   if (!signalsDisabled()) {
     emit_signal(pagesModified(), this, value);
   }
+
   setModified();
 }
 
-void Troop::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_members, m_pages); }
+void Troop::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_members, m_pages);
+}
 
 void Troop::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
@@ -518,6 +689,7 @@ rpgmutils::signal<void(Troop*, int)>& Troop::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
 
@@ -525,6 +697,7 @@ rpgmutils::signal<void(Troop*, const std::vector<Troop::Member>&)>& Troop::membe
   if (!m_membersModified) {
     m_membersModified.emplace();
   }
+
   return *m_membersModified;
 }
 
@@ -532,6 +705,7 @@ rpgmutils::signal<void(Troop*, const std::string&)>& Troop::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
 
@@ -539,6 +713,7 @@ rpgmutils::signal<void(Troop*, const std::vector<Troop::Page>&)>& Troop::pagesMo
   if (!m_pagesModified) {
     m_pagesModified.emplace();
   }
+
   return *m_pagesModified;
 }
 
@@ -548,6 +723,7 @@ void to_json(nlohmann::ordered_json& j, const Troop::Conditions& c) {
       {"switchId", c.m_switchId}, {"switchValid", c.m_switchValid}, {"turnA", c.m_turnA},           {"turnB", c.m_turnB},     {"turnEnding", c.m_turnEnding}, {"turnValid", c.m_turnValid},
   };
 }
+
 void from_json(const nlohmann::ordered_json& j, Troop::Conditions& c) {
   c.m_actorHp = j.value("actorHp", c.m_actorHp);
   c.m_actorId = j.value("actorId", c.m_actorId);

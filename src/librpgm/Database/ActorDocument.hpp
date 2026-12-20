@@ -8,7 +8,12 @@
 namespace ProjectFiles {
 class ActorDocument {
 public:
-  enum class Graphic { Face, Character, Battler };
+  enum class Graphic {
+    Face,
+    Character,
+    Battler
+  };
+
   struct Record {
     size_t index{};
     std::string name;
@@ -34,12 +39,31 @@ public:
   bool load(const std::filesystem::path& file, bool reload = false);
   bool save();
   void discard();
-  [[nodiscard]] const std::vector<Record>& records() const { return m_records; }
-  [[nodiscard]] bool isModified() const { return m_modified; }
-  [[nodiscard]] bool isRecordModified(size_t row) const { return m_modified && row < m_records.size() && m_records[row] != m_saved[row]; }
-  [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
-  [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
-  [[nodiscard]] const std::string& error() const { return m_error; }
+
+  [[nodiscard]] const std::vector<Record>& records() const {
+    return m_records;
+  }
+
+  [[nodiscard]] bool isModified() const {
+    return m_modified;
+  }
+
+  [[nodiscard]] bool isRecordModified(size_t row) const {
+    return m_modified && row < m_records.size() && m_records[row] != m_saved[row];
+  }
+
+  [[nodiscard]] bool canUndo() const {
+    return !m_undo.empty();
+  }
+
+  [[nodiscard]] bool canRedo() const {
+    return !m_redo.empty();
+  }
+
+  [[nodiscard]] const std::string& error() const {
+    return m_error;
+  }
+
   bool update(size_t row, Record record);
   bool setImage(size_t row, Graphic graphic, std::string name, int index = 0);
   bool setEquipment(size_t row, size_t slot, int id, size_t slotCount);
@@ -55,6 +79,7 @@ private:
     size_t row;
     std::vector<Record> previous;
   };
+
   static bool decode(const nlohmann::ordered_json& entry, size_t index, Record& actor);
   static nlohmann::ordered_json encode(const Record& actor);
   void reset(bool syncNames);

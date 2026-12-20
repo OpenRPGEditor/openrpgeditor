@@ -4,345 +4,472 @@
 #include "Editor/Map/EventPageExtras.hpp"
 
 inline bool testEventCommandForm() {
-  using namespace glacier;
   using Json = nlohmann::ordered_json;
-  constexpr Rect wide{0, 0, 1024, 768};
-  constexpr Rect compact{0, 0, 440, 245};
+  constexpr glacier::Rect wide{0, 0, 1024, 768};
+  constexpr glacier::Rect compact{0, 0, 440, 245};
   editor::EventCommandDialog form;
   form.open({{"code", 311}, {"parameters", {0, 1, 0, 0, 9, false}}, {"extension", 7}});
   form.layout(wide);
-  auto* source = dynamic_cast<ComboBox*>(form.findChild("field0"));
-  auto* amount = dynamic_cast<SpinBox*>(form.findChild("field4"));
-  auto* knockout = dynamic_cast<CheckBox*>(form.findChild("field5"));
-  auto* fields = dynamic_cast<TableView*>(form.findChild("fields"));
-  if (!source || !amount || !knockout || !fields || fields->isVisible() || source->geometry().height <= 0 || amount->geometry().y <= source->geometry().bottom())
+  auto* source = dynamic_cast<glacier::ComboBox*>(form.findChild("field0"));
+  auto* amount = dynamic_cast<glacier::SpinBox*>(form.findChild("field4"));
+  auto* knockout = dynamic_cast<glacier::CheckBox*>(form.findChild("field5"));
+  auto* fields = dynamic_cast<glacier::TableView*>(form.findChild("fields"));
+  if (!source || !amount || !knockout || !fields || fields->isVisible() || source->geometry().height <= 0 || amount->geometry().y <= source->geometry().bottom()) {
     return false;
+  }
+
   amount->setValue(42);
   knockout->click();
   source->setCurrentIndex(1);
   const Json changed = {{"code", 311}, {"parameters", {1, 1, 0, 0, 42, true}}, {"extension", 7}};
-  if (form.command() != changed)
+  if (form.command() != changed) {
     return false;
+  }
 
   form.layout(compact);
-  if (!fields->isVisible() || fields->rowCount() != 6 || amount->isVisible() || fields->geometry().height < 20)
+  if (!fields->isVisible() || fields->rowCount() != 6 || amount->isVisible() || fields->geometry().height < 20) {
     return false;
+  }
+
   fields->setSelectedRow(4);
   form.layout(wide);
-  if (form.findChild("field4") != amount || amount->value() != 42 || form.command() != changed)
+  if (form.findChild("field4") != amount || amount->value() != 42 || form.command() != changed) {
     return false;
+  }
 
   // A locale change rebuilds choices and labels without editing the command.
-  auto& translator = translations();
+  auto& translator = glacier::translations();
   const bool pseudo = translator.pseudoTranslationEnabled();
   translator.setPseudoTranslationEnabled(!pseudo);
   form.layout(wide);
   translator.setPseudoTranslationEnabled(pseudo);
   form.layout(wide);
-  if (form.command() != changed || !knockout->isChecked())
+  if (form.command() != changed || !knockout->isChecked()) {
     return false;
+  }
+
   form.open({{"code", 111}, {"parameters", {0, 1, 0}}}, true);
   form.layout(wide);
-  auto* branch = dynamic_cast<CheckBox*>(form.findChild("createElseBranch"));
-  if (!branch || !branch->isVisible() || !form.wantsElseBranch() || amount->isVisible())
+  auto* branch = dynamic_cast<glacier::CheckBox*>(form.findChild("createElseBranch"));
+  if (!branch || !branch->isVisible() || !form.wantsElseBranch() || amount->isVisible()) {
     return false;
+  }
+
   branch->click();
-  if (form.wantsElseBranch())
+  if (form.wantsElseBranch()) {
     return false;
+  }
+
   form.open({{"code", 101}, {"parameters", {"Actor", 1, 0, 2}}}, false, "First\nSecond");
   form.layout(wide);
-  auto* face = dynamic_cast<SpinBox*>(form.findChild("faceIndex"));
-  auto* dialogue = dynamic_cast<ScriptEditor*>(form.findChild("dialogue"));
-  auto* name = dynamic_cast<ScriptEditor*>(form.findChild("speaker"));
-  auto* batch = dynamic_cast<CheckBox*>(form.findChild("batch"));
-  auto* position = dynamic_cast<ComboBox*>(form.findChild("position"));
-  auto* preview = dynamic_cast<PushButton*>(form.findChild("preview"));
-  auto* ok = dynamic_cast<PushButton*>(form.findChild("ok"));
-  if (!face || !dialogue || !name || !batch || !position || !preview || !ok || name->parentWidget()->isVisible() || dialogue->text() != "First\nSecond")
+  auto* face = dynamic_cast<glacier::SpinBox*>(form.findChild("faceIndex"));
+  auto* dialogue = dynamic_cast<glacier::ScriptEditor*>(form.findChild("dialogue"));
+  auto* name = dynamic_cast<glacier::ScriptEditor*>(form.findChild("speaker"));
+  auto* batch = dynamic_cast<glacier::CheckBox*>(form.findChild("batch"));
+  auto* position = dynamic_cast<glacier::ComboBox*>(form.findChild("position"));
+  auto* preview = dynamic_cast<glacier::PushButton*>(form.findChild("preview"));
+  auto* ok = dynamic_cast<glacier::PushButton*>(form.findChild("ok"));
+  if (!face || !dialogue || !name || !batch || !position || !preview || !ok || name->parentWidget()->isVisible() || dialogue->text() != "First\nSecond") {
     return false;
+  }
+
   face->setValue(5);
   position->setCurrentIndex(1);
   dialogue->setText("A\nB\nC\nD\nE");
-  if (ok->isEnabled() || form.command()["parameters"] != Json::array({"Actor", 5, 0, 1}))
+  if (ok->isEnabled() || form.command()["parameters"] != Json::array({"Actor", 5, 0, 1})) {
     return false;
+  }
+
   batch->click();
   preview->click();
-  if (!ok->isEnabled() || dialogue->isVisible() || !form.batchEntry())
+  if (!ok->isEnabled() || dialogue->isVisible() || !form.batchEntry()) {
     return false;
+  }
+
   preview->click();
   preview->click();
-  if (!dialogue->isVisible() || form.dialogue() != "A\nB\nC\nD\nE")
+  if (!dialogue->isVisible() || form.dialogue() != "A\nB\nC\nD\nE") {
     return false;
+  }
+
   form.setMZ(true);
   form.open({{"code", 101}, {"parameters", {"Actor", 1, 0, 2, "Hero"}}});
   form.layout(wide);
-  if (!name->parentWidget()->isVisible() || name->text() != "Hero" || form.batchEntry() || !form.dialogue().empty())
+  if (!name->parentWidget()->isVisible() || name->text() != "Hero" || form.batchEntry() || !form.dialogue().empty()) {
     return false;
+  }
+
   name->setText("New hero");
-  if (form.command()["parameters"][4] != "New hero")
+  if (form.command()["parameters"][4] != "New hero") {
     return false;
+  }
+
   form.setMZ(false);
   form.open({{"code", 121}, {"parameters", {2, 4, 1}}});
   form.layout(wide);
-  auto* single = dynamic_cast<RadioButton*>(form.findChild("single"));
-  auto* range = dynamic_cast<RadioButton*>(form.findChild("range"));
-  auto* on = dynamic_cast<RadioButton*>(form.findChild("switchOn"));
-  auto* off = dynamic_cast<RadioButton*>(form.findChild("switchOff"));
-  auto* first = dynamic_cast<SpinBox*>(form.findChild("firstSwitch"));
-  auto* last = dynamic_cast<SpinBox*>(form.findChild("lastSwitch"));
-  auto* id = dynamic_cast<SpinBox*>(form.findChild("singleId"));
-  auto* pick = dynamic_cast<PushButton*>(form.findChild("pickSwitch"));
-  if (!single || !range || !on || !off || !first || !last || !id || !pick || !range->isChecked() || !off->isChecked() || pick->isVisible())
+  auto* single = dynamic_cast<glacier::RadioButton*>(form.findChild("single"));
+  auto* range = dynamic_cast<glacier::RadioButton*>(form.findChild("range"));
+  auto* on = dynamic_cast<glacier::RadioButton*>(form.findChild("switchOn"));
+  auto* off = dynamic_cast<glacier::RadioButton*>(form.findChild("switchOff"));
+  auto* first = dynamic_cast<glacier::SpinBox*>(form.findChild("firstSwitch"));
+  auto* last = dynamic_cast<glacier::SpinBox*>(form.findChild("lastSwitch"));
+  auto* id = dynamic_cast<glacier::SpinBox*>(form.findChild("singleId"));
+  auto* pick = dynamic_cast<glacier::PushButton*>(form.findChild("pickSwitch"));
+  if (!single || !range || !on || !off || !first || !last || !id || !pick || !range->isChecked() || !off->isChecked() || pick->isVisible()) {
     return false;
+  }
+
   single->click();
   id->setValue(7);
   on->click();
-  if (first->isEnabled() || form.command()["parameters"] != Json::array({7, 7, 0}))
+  if (first->isEnabled() || form.command()["parameters"] != Json::array({7, 7, 0})) {
     return false;
+  }
+
   range->click();
-  if (!first->isEnabled() || form.command()["parameters"] != Json::array({2, 4, 0}))
+  if (!first->isEnabled() || form.command()["parameters"] != Json::array({2, 4, 0})) {
     return false;
+  }
+
   first->setValue(8);
-  if (last->value() != 8)
+  if (last->value() != 8) {
     return false;
+  }
+
   last->setValue(3);
-  if (ok->isEnabled())
+  if (ok->isEnabled()) {
     return false;
+  }
+
   editor::EventPageExtras extras;
   extras.refreshObjects([](bool, auto& names) -> editor::ObjectPicker::Commit {
     names = {{1, "Gate"}, {2, "Bridge"}};
     return {};
   });
+
   form.setSwitchSource(&extras);
   form.open({{"code", 121}, {"parameters", {1, 1, 0}}});
   form.layout(wide);
-  if (!pick->isVisible() || !pick->isEnabled() || !pick->text().contains("Gate"))
+  if (!pick->isVisible() || !pick->isEnabled() || !pick->text().contains("Gate")) {
     return false;
+  }
+
   pick->click();
-  form.handle({.type = render::InputEventType::KeyDown}, wide);
-  form.handle({.type = render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({2, 2, 0}) || !pick->text().contains("Bridge"))
+  form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
+  form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({2, 2, 0}) || !pick->text().contains("Bridge")) {
     return false;
+  }
+
   form.open({{"code", 122}, {"parameters", {1, 1, 0, 0, 7, "extra"}}});
   form.layout(wide);
-  auto* add = dynamic_cast<RadioButton*>(form.findChild("opAdd"));
-  auto* variable = dynamic_cast<RadioButton*>(form.findChild("useVariable"));
-  auto* random = dynamic_cast<RadioButton*>(form.findChild("useRandom"));
-  auto* game = dynamic_cast<RadioButton*>(form.findChild("useGameData"));
-  auto* script = dynamic_cast<RadioButton*>(form.findChild("useScript"));
-  auto* choose = dynamic_cast<PushButton*>(form.findChild("chooseVariable"));
-  auto* minimum = dynamic_cast<SpinBox*>(form.findChild("minimum"));
-  auto* maximum = dynamic_cast<SpinBox*>(form.findChild("maximum"));
-  auto* category = dynamic_cast<ComboBox*>(form.findChild("category"));
-  auto* expression = dynamic_cast<ScriptEditor*>(form.findChild("expression"));
-  if (!add || !variable || !random || !game || !script || !choose || !minimum || !maximum || !category || !expression || !ok->isEnabled())
+  auto* add = dynamic_cast<glacier::RadioButton*>(form.findChild("opAdd"));
+  auto* variable = dynamic_cast<glacier::RadioButton*>(form.findChild("useVariable"));
+  auto* random = dynamic_cast<glacier::RadioButton*>(form.findChild("useRandom"));
+  auto* game = dynamic_cast<glacier::RadioButton*>(form.findChild("useGameData"));
+  auto* script = dynamic_cast<glacier::RadioButton*>(form.findChild("useScript"));
+  auto* choose = dynamic_cast<glacier::PushButton*>(form.findChild("chooseVariable"));
+  auto* minimum = dynamic_cast<glacier::SpinBox*>(form.findChild("minimum"));
+  auto* maximum = dynamic_cast<glacier::SpinBox*>(form.findChild("maximum"));
+  auto* category = dynamic_cast<glacier::ComboBox*>(form.findChild("category"));
+  auto* expression = dynamic_cast<glacier::ScriptEditor*>(form.findChild("expression"));
+  if (!add || !variable || !random || !game || !script || !choose || !minimum || !maximum || !category || !expression || !ok->isEnabled()) {
     return false;
+  }
+
   add->click();
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 0, 7, "extra"}))
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 0, 7, "extra"})) {
     return false;
+  }
+
   variable->click();
   choose->click();
-  form.handle({.type = render::InputEventType::KeyDown}, wide);
-  form.handle({.type = render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 1, 2, "extra"}))
+  form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
+  form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 1, 2, "extra"})) {
     return false;
+  }
+
   random->click();
   minimum->setValue(5);
-  if (ok->isEnabled())
+  if (ok->isEnabled()) {
     return false;
+  }
+
   maximum->setValue(12);
-  if (!ok->isEnabled() || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"}))
+  if (!ok->isEnabled() || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"})) {
     return false;
+  }
+
   game->click();
   category->setCurrentIndex(3);
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 3, 3, 1, 0, "extra"}))
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 3, 3, 1, 0, "extra"})) {
     return false;
+  }
+
   script->click();
   expression->setText("Math.PI");
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 4, "Math.PI", "extra"}))
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 4, "Math.PI", "extra"})) {
     return false;
+  }
+
   random->click();
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"}))
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"})) {
     return false;
+  }
+
   form.open({{"code", 111}, {"parameters", {0, 1, 0}}});
   form.layout(wide);
-  auto* tabs = dynamic_cast<TabWidget*>(form.findChild("branchTabs"));
-  auto* firstName = dynamic_cast<PushButton*>(form.findChild("switchName"));
-  auto* other = dynamic_cast<RadioButton*>(form.findChild("variableTest"));
-  auto* operand = dynamic_cast<PushButton*>(form.findChild("compareName"));
-  auto* comparison = dynamic_cast<ComboBox*>(form.findChild("comparison"));
-  auto* letter = dynamic_cast<ComboBox*>(form.findChild("letter"));
-  auto* minutes = dynamic_cast<SpinBox*>(form.findChild("minutes"));
-  auto* seconds = dynamic_cast<SpinBox*>(form.findChild("seconds"));
-  auto* byName = dynamic_cast<RadioButton*>(form.findChild("actorTest1"));
-  auto* actorName = dynamic_cast<LineEdit*>(form.findChild("actorName"));
-  auto* enemyState = dynamic_cast<RadioButton*>(form.findChild("enemyState"));
-  auto* include = dynamic_cast<CheckBox*>(form.findChild("weaponEquipped"));
-  auto* keyState = dynamic_cast<ComboBox*>(form.findChild("keyState"));
-  if (!tabs || tabs->count() != 4 || !firstName || !other || !operand || !comparison || !letter || !minutes || !seconds || !byName || !actorName || !enemyState || !include || !keyState)
+  auto* tabs = dynamic_cast<glacier::TabWidget*>(form.findChild("branchTabs"));
+  auto* firstName = dynamic_cast<glacier::PushButton*>(form.findChild("switchName"));
+  auto* other = dynamic_cast<glacier::RadioButton*>(form.findChild("variableTest"));
+  auto* operand = dynamic_cast<glacier::PushButton*>(form.findChild("compareName"));
+  auto* comparison = dynamic_cast<glacier::ComboBox*>(form.findChild("comparison"));
+  auto* letter = dynamic_cast<glacier::ComboBox*>(form.findChild("letter"));
+  auto* minutes = dynamic_cast<glacier::SpinBox*>(form.findChild("minutes"));
+  auto* seconds = dynamic_cast<glacier::SpinBox*>(form.findChild("seconds"));
+  auto* byName = dynamic_cast<glacier::RadioButton*>(form.findChild("actorTest1"));
+  auto* actorName = dynamic_cast<glacier::LineEdit*>(form.findChild("actorName"));
+  auto* enemyState = dynamic_cast<glacier::RadioButton*>(form.findChild("enemyState"));
+  auto* include = dynamic_cast<glacier::CheckBox*>(form.findChild("weaponEquipped"));
+  auto* keyState = dynamic_cast<glacier::ComboBox*>(form.findChild("keyState"));
+  if (!tabs || tabs->count() != 4 || !firstName || !other || !operand || !comparison || !letter || !minutes || !seconds || !byName || !actorName || !enemyState || !include || !keyState) {
     return false;
+  }
+
   auto selectCondition = [&](int i) {
     form.layout(wide);
-    auto* button = dynamic_cast<RadioButton*>(form.findChild(std::format("condition{}", i)));
-    if (!button || !button->geometry().height)
+    auto* button = dynamic_cast<glacier::RadioButton*>(form.findChild(std::format("condition{}", i)));
+    if (!button || !button->geometry().height) {
       return false;
+    }
+
     button->click();
     return form.command()["parameters"][0] == i;
   };
+
   firstName->click();
-  form.handle({.type = render::InputEventType::KeyDown}, wide);
-  form.handle({.type = render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({0, 2, 0}) || !selectCondition(1))
+  form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
+  form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({0, 2, 0}) || !selectCondition(1)) {
     return false;
+  }
+
   other->click();
   comparison->setCurrentIndex(5);
   operand->click();
-  form.handle({.type = render::InputEventType::KeyDown}, wide);
-  form.handle({.type = render::InputEventType::KeyEnter}, wide);
-  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5}) || !selectCondition(2))
+  form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
+  form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5}) || !selectCondition(2)) {
     return false;
+  }
+
   letter->setCurrentIndex(2);
-  if (form.command()["parameters"] != Json::array({2, "C", 0}) || !selectCondition(3))
+  if (form.command()["parameters"] != Json::array({2, "C", 0}) || !selectCondition(3)) {
     return false;
+  }
+
   minutes->setValue(2);
   seconds->setValue(9);
-  if (form.command()["parameters"] != Json::array({3, 129, 0}))
+  if (form.command()["parameters"] != Json::array({3, 129, 0})) {
     return false;
-  form.handle({.type = render::InputEventType::KeyTab, .control = true}, wide);
-  if (tabs->currentIndex() != 1 || form.command()["parameters"] != Json::array({3, 129, 0}) || !selectCondition(4))
+  }
+
+  form.handle({.type = glacier::render::InputEventType::KeyTab, .control = true}, wide);
+  if (tabs->currentIndex() != 1 || form.command()["parameters"] != Json::array({3, 129, 0}) || !selectCondition(4)) {
     return false;
+  }
+
   byName->click();
   actorName->setText("Hero");
-  if (form.command()["parameters"] != Json::array({4, 1, 1, "Hero"}))
+  if (form.command()["parameters"] != Json::array({4, 1, 1, "Hero"})) {
     return false;
+  }
+
   const auto point = tabs->tabRect(2);
-  form.handle({.type = render::InputEventType::MouseDown, .x = point.x + 12, .y = point.y + 10, .button = 1}, wide);
-  if (tabs->currentIndex() != 2 || !selectCondition(5))
+  form.handle({.type = glacier::render::InputEventType::MouseDown, .x = point.x + 12, .y = point.y + 10, .button = 1}, wide);
+  if (tabs->currentIndex() != 2 || !selectCondition(5)) {
     return false;
+  }
+
   enemyState->click();
-  if (form.command()["parameters"] != Json::array({5, 0, 1, 1}) || !selectCondition(6) || !selectCondition(13))
+  if (form.command()["parameters"] != Json::array({5, 0, 1, 1}) || !selectCondition(6) || !selectCondition(13)) {
     return false;
+  }
+
   tabs->setCurrentIndex(3);
-  if (!selectCondition(7) || !selectCondition(8) || !selectCondition(9))
+  if (!selectCondition(7) || !selectCondition(8) || !selectCondition(9)) {
     return false;
+  }
+
   include->click();
-  if (form.command()["parameters"] != Json::array({9, 1, true}) || !selectCondition(10) || !selectCondition(11) || keyState->isVisible() || !selectCondition(12))
+  if (form.command()["parameters"] != Json::array({9, 1, true}) || !selectCondition(10) || !selectCondition(11) || keyState->isVisible() || !selectCondition(12)) {
     return false;
+  }
+
   tabs->setCurrentIndex(0);
-  if (!selectCondition(1) || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5}))
+  if (!selectCondition(1) || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5})) {
     return false;
+  }
+
   form.setMZ(true);
   form.open({{"code", 111}, {"parameters", {11, "ok", 1}}});
   form.layout(wide);
-  if (!keyState->isVisible() || tabs->currentIndex() != 3)
+  if (!keyState->isVisible() || tabs->currentIndex() != 3) {
     return false;
+  }
+
   keyState->setCurrentIndex(2);
-  if (form.command()["parameters"] != Json::array({11, "ok", 2}))
+  if (form.command()["parameters"] != Json::array({11, "ok", 2})) {
     return false;
+  }
+
   form.setMZ(false);
   form.open({{"code", 123}, {"parameters", {"C", 1}}});
   form.layout(wide);
-  auto* letterChoice = dynamic_cast<ComboBox*>(form.findChild("selfLetter"));
-  if (!letterChoice || letterChoice->currentIndex() != 2 || !off->isChecked())
+  auto* letterChoice = dynamic_cast<glacier::ComboBox*>(form.findChild("selfLetter"));
+  if (!letterChoice || letterChoice->currentIndex() != 2 || !off->isChecked()) {
     return false;
+  }
+
   letterChoice->setCurrentIndex(3);
   on->click();
-  if (form.command()["parameters"] != Json::array({"D", 0}))
+  if (form.command()["parameters"] != Json::array({"D", 0})) {
     return false;
+  }
+
   form.open({{"code", 124}, {"parameters", {1}}});
   form.layout(wide);
-  auto* start = dynamic_cast<RadioButton*>(form.findChild("timerStart"));
-  auto* stop = dynamic_cast<RadioButton*>(form.findChild("timerStop"));
-  auto* min = dynamic_cast<SpinBox*>(form.findChild("timerMinutes"));
-  auto* sec = dynamic_cast<SpinBox*>(form.findChild("timerSeconds"));
-  if (!start || !stop || !min || !sec || !stop->isChecked() || min->isEnabled() || sec->isEnabled() || form.command()["parameters"] != Json::array({1}))
+  auto* start = dynamic_cast<glacier::RadioButton*>(form.findChild("timerStart"));
+  auto* stop = dynamic_cast<glacier::RadioButton*>(form.findChild("timerStop"));
+  auto* min = dynamic_cast<glacier::SpinBox*>(form.findChild("timerMinutes"));
+  auto* sec = dynamic_cast<glacier::SpinBox*>(form.findChild("timerSeconds"));
+  if (!start || !stop || !min || !sec || !stop->isChecked() || min->isEnabled() || sec->isEnabled() || form.command()["parameters"] != Json::array({1})) {
     return false;
+  }
+
   start->click();
   min->setValue(99);
   sec->setValue(59);
-  if (form.command()["parameters"] != Json::array({0, 5999}))
+  if (form.command()["parameters"] != Json::array({0, 5999})) {
     return false;
+  }
+
   stop->click();
-  if (form.command()["parameters"] != Json::array({1}))
+  if (form.command()["parameters"] != Json::array({1})) {
     return false;
+  }
+
   start->click();
-  if (form.command()["parameters"] != Json::array({0, 5999}))
+  if (form.command()["parameters"] != Json::array({0, 5999})) {
     return false;
+  }
+
   form.open({{"code", 102}, {"parameters", {{"Yes", "No"}, -1}}});
   form.layout(wide);
-  auto* option1 = dynamic_cast<LineEdit*>(form.findChild("choice0"));
-  auto* option2 = dynamic_cast<LineEdit*>(form.findChild("choice1"));
-  auto* option3 = dynamic_cast<LineEdit*>(form.findChild("choice2"));
-  auto* preferred = dynamic_cast<ComboBox*>(form.findChild("choiceDefault"));
-  auto* cancel = dynamic_cast<ComboBox*>(form.findChild("choiceCancel"));
-  auto* backdrop = dynamic_cast<ComboBox*>(form.findChild("choiceBackground"));
-  if (!option1 || !option2 || !option3 || !preferred || !cancel || !backdrop || !option1->isFocused() || preferred->currentIndex() != 1 || cancel->currentIndex() != 1)
+  auto* option1 = dynamic_cast<glacier::LineEdit*>(form.findChild("choice0"));
+  auto* option2 = dynamic_cast<glacier::LineEdit*>(form.findChild("choice1"));
+  auto* option3 = dynamic_cast<glacier::LineEdit*>(form.findChild("choice2"));
+  auto* preferred = dynamic_cast<glacier::ComboBox*>(form.findChild("choiceDefault"));
+  auto* cancel = dynamic_cast<glacier::ComboBox*>(form.findChild("choiceCancel"));
+  auto* backdrop = dynamic_cast<glacier::ComboBox*>(form.findChild("choiceBackground"));
+  if (!option1 || !option2 || !option3 || !preferred || !cancel || !backdrop || !option1->isFocused() || preferred->currentIndex() != 1 || cancel->currentIndex() != 1) {
     return false;
-  form.handle({.type = render::InputEventType::TextInput, .text = "!"}, wide);
-  if (form.command()["parameters"] != Json::array({{"Yes!", "No"}, -1}))
+  }
+
+  form.handle({.type = glacier::render::InputEventType::TextInput, .text = "!"}, wide);
+  if (form.command()["parameters"] != Json::array({{"Yes!", "No"}, -1})) {
     return false;
-  form.handle({.type = render::InputEventType::KeyBackspace}, wide);
+  }
+
+  form.handle({.type = glacier::render::InputEventType::KeyBackspace}, wide);
   option3->setText("Maybe");
   cancel->setCurrentIndex(0);
   preferred->setCurrentIndex(3);
   backdrop->setCurrentIndex(2);
-  if (form.command()["parameters"] != Json::array({{"Yes", "No", "Maybe"}, -2, 2, 2, 2}))
+  if (form.command()["parameters"] != Json::array({{"Yes", "No", "Maybe"}, -2, 2, 2, 2})) {
     return false;
+  }
+
   option2->setText("");
-  if (ok->isEnabled())
+  if (ok->isEnabled()) {
     return false;
+  }
+
   option2->setText("No");
   option3->setText("");
-  if (ok->isEnabled())
+  if (ok->isEnabled()) {
     return false;
+  }
+
   preferred->setCurrentIndex(0);
-  if (!ok->isEnabled())
+  if (!ok->isEnabled()) {
     return false;
+  }
+
   form.open({{"code", 103}, {"parameters", {1, 1}}});
   form.layout(wide);
-  auto* storeIn = dynamic_cast<PushButton*>(form.findChild("storeIn"));
-  auto* digits = dynamic_cast<SpinBox*>(form.findChild("digits"));
-  if (!storeIn || !digits || !storeIn->isFocused())
+  auto* storeIn = dynamic_cast<glacier::PushButton*>(form.findChild("storeIn"));
+  auto* digits = dynamic_cast<glacier::SpinBox*>(form.findChild("digits"));
+  if (!storeIn || !digits || !storeIn->isFocused()) {
     return false;
+  }
+
   storeIn->click();
-  form.handle({.type = render::InputEventType::KeyDown}, wide);
-  form.handle({.type = render::InputEventType::KeyEnter}, wide);
+  form.handle({.type = glacier::render::InputEventType::KeyDown}, wide);
+  form.handle({.type = glacier::render::InputEventType::KeyEnter}, wide);
   digits->setValue(8);
-  if (form.command()["parameters"] != Json::array({2, 8}))
+  if (form.command()["parameters"] != Json::array({2, 8})) {
     return false;
+  }
+
   form.open({{"code", 104}, {"parameters", {1, 2, "extra"}}});
   form.layout(wide);
-  auto* itemType = dynamic_cast<ComboBox*>(form.findChild("itemType"));
-  if (!itemType || itemType->currentIndex() != 1)
+  auto* itemType = dynamic_cast<glacier::ComboBox*>(form.findChild("itemType"));
+  if (!itemType || itemType->currentIndex() != 1) {
     return false;
+  }
+
   itemType->setCurrentIndex(3);
-  if (form.command()["parameters"] != Json::array({1, 4, "extra"}))
+  if (form.command()["parameters"] != Json::array({1, 4, "extra"})) {
     return false;
+  }
+
   form.open({{"code", 105}, {"parameters", {2, false}}}, false, "First\nSecond");
   form.layout(wide);
-  auto* speed = dynamic_cast<SpinBox*>(form.findChild("scrollSpeed"));
-  auto* fast = dynamic_cast<CheckBox*>(form.findChild("noFast"));
-  auto* scroll = dynamic_cast<ScriptEditor*>(form.findChild("scrollText"));
-  auto* play = dynamic_cast<PushButton*>(form.findChild("scrollPreview"));
-  if (!speed || !fast || !scroll || !play || !form.isScrolling() || !scroll->isFocused() || form.dialogue() != "First\nSecond")
+  auto* speed = dynamic_cast<glacier::SpinBox*>(form.findChild("scrollSpeed"));
+  auto* fast = dynamic_cast<glacier::CheckBox*>(form.findChild("noFast"));
+  auto* scroll = dynamic_cast<glacier::ScriptEditor*>(form.findChild("scrollText"));
+  auto* play = dynamic_cast<glacier::PushButton*>(form.findChild("scrollPreview"));
+  if (!speed || !fast || !scroll || !play || !form.isScrolling() || !scroll->isFocused() || form.dialogue() != "First\nSecond") {
     return false;
+  }
+
   speed->setValue(7);
   fast->click();
   scroll->setText("a\nb\nc\nd\ne");
-  if (form.command()["parameters"] != Json::array({7, true}) || !ok->isEnabled() || form.batchEntry())
+  if (form.command()["parameters"] != Json::array({7, true}) || !ok->isEnabled() || form.batchEntry()) {
     return false;
+  }
+
   play->click();
-  if (scroll->isVisible())
+  if (scroll->isVisible()) {
     return false;
-  form.handle({.type = render::InputEventType::KeyEscape}, wide);
-  if (!scroll->isVisible() || !form.isOpen() || form.dialogue() != "a\nb\nc\nd\ne")
+  }
+
+  form.handle({.type = glacier::render::InputEventType::KeyEscape}, wide);
+  if (!scroll->isVisible() || !form.isOpen() || form.dialogue() != "a\nb\nc\nd\ne") {
     return false;
+  }
+
   form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);
-  auto* frames = dynamic_cast<SpinBox*>(form.findChild("number0"));
-  if (!frames || !frames->isVisible() || frames->value() != 60 || branch->isVisible() || fields->isVisible())
+  auto* frames = dynamic_cast<glacier::SpinBox*>(form.findChild("number0"));
+  if (!frames || !frames->isVisible() || frames->value() != 60 || branch->isVisible() || fields->isVisible()) {
     return false;
+  }
+
   frames->setValue(30);
   return form.command()["parameters"] == Json::array({30});
 }

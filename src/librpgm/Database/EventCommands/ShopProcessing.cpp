@@ -29,6 +29,7 @@ std::string ShopProcessingGoodCommand::stringRep(const Database& db, const bool 
     good = db.weaponNameOrId(id);
     break;
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + std::string(tr("Shop Processing").length(), ' ') + colon.data() + good +
          ColorFormatter::popColor(colored);
 }
@@ -63,10 +64,12 @@ std::string ShopProcessingCommand::stringRep(const Database& db, const bool colo
     good = db.weaponNameOrId(id);
     break;
   }
+
   std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Shop Processing") + colon.data() + good + ColorFormatter::popColor(colored);
 
   for (const auto& g : goods) {
     ret += "\n" + g->stringRep(db);
   }
+
   return ret;
 }

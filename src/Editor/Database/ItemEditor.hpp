@@ -7,6 +7,7 @@
 
 namespace editor {
 class EffectChoices;
+
 class ItemEditor final : public glacier::Widget {
 public:
   ItemEditor();

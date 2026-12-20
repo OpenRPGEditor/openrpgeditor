@@ -15,6 +15,7 @@ public:
     int y{};
     bool operator==(const Point&) const = default;
   };
+
   struct State {
     Point at;
     int direction{2};
@@ -26,7 +27,17 @@ public:
     bool hidden{};
     EventGraphic graphic;
   };
-  enum class Kind { Other, Move, Turn, Jump, Wait, Blocked, Unknown };
+
+  enum class Kind {
+    Other,
+    Move,
+    Turn,
+    Jump,
+    Wait,
+    Blocked,
+    Unknown
+  };
+
   struct Step {
     State before;
     State after;
@@ -39,17 +50,22 @@ public:
     m_map = map;
     m_eventId = eventId;
     m_player.reset();
-    if (map && !map->actors.empty() && map->actors.front().id == 0)
+    if (map && !map->actors.empty() && map->actors.front().id == 0) {
       m_player = Point{map->actors.front().x, map->actors.front().y};
+    }
+
     clearCharacter();
   }
+
   void clearCharacter() {
     character = {};
     character.at = {width() / 2, height() / 2};
     const int row = m_map ? m_map->eventRow(m_eventId) : -1;
     known = row >= 0;
-    if (!known)
+    if (!known) {
       return;
+    }
+
     const auto& actor = m_map->actors[row];
     character.at = {actor.x, actor.y};
     character.through = actor.through;
@@ -57,6 +73,7 @@ public:
       character.graphic = m_map->graphics[row];
       character.direction = character.graphic.initialDirection;
     }
+
     if (size_t(row) < m_map->routes.size()) {
       const auto& route = m_map->routes[row];
       character.speed = std::clamp(route.speed, 1, 6);
@@ -65,6 +82,7 @@ public:
       character.stepping = route.stepping;
     }
   }
+
   void setCharacter(int x, int y, const Json& page) {
     character.at = {x, y};
     character.graphic = EventGraphic::load(page);
@@ -73,52 +91,89 @@ public:
     character.through = page.contains("through") && page["through"] == true;
     character.walking = !page.contains("walkAnime") || page["walkAnime"] == true;
     character.stepping = character.graphic.stepping;
-    if (page.contains("moveSpeed") && page["moveSpeed"].is_number_integer())
+    if (page.contains("moveSpeed") && page["moveSpeed"].is_number_integer()) {
       character.speed = std::clamp(page["moveSpeed"].get<int>(), 1, 6);
+    }
+
     known = true;
   }
-  [[nodiscard]] int width() const { return m_map ? m_map->document.width : 0; }
-  [[nodiscard]] int height() const { return m_map ? m_map->document.height : 0; }
-  [[nodiscard]] bool inside(Point p) const { return p.x >= 0 && p.y >= 0 && p.x < width() && p.y < height(); }
+
+  [[nodiscard]] int width() const {
+    return m_map ? m_map->document.width : 0;
+  }
+
+  [[nodiscard]] int height() const {
+    return m_map ? m_map->document.height : 0;
+  }
+
+  [[nodiscard]] bool inside(Point p) const {
+    return p.x >= 0 && p.y >= 0 && p.x < width() && p.y < height();
+  }
+
   [[nodiscard]] bool ready() const {
-    if (width() <= 0 || height() <= 0 || size_t(width()) * height() > 4000000 || m_map->motion.size() > m_map->actors.size() || m_map->motion.size() > m_map->graphics.size())
+    if (width() <= 0 || height() <= 0 || size_t(width()) * height() > 4000000 || m_map->motion.size() > m_map->actors.size() || m_map->motion.size() > m_map->graphics.size()) {
       return false;
-    for (int layer = 0; layer < 4; ++layer)
-      if (m_map->layers[layer].cells().size() < size_t(width()) * height())
+    }
+
+    for (int layer = 0; layer < 4; ++layer) {
+      if (m_map->layers[layer].cells().size() < size_t(width()) * height()) {
         return false;
+      }
+    }
+
     return true;
   }
-  [[nodiscard]] const MapState* map() const { return m_map; }
-  [[nodiscard]] int eventId() const { return m_eventId; }
+
+  [[nodiscard]] const MapState* map() const {
+    return m_map;
+  }
+
+  [[nodiscard]] int eventId() const {
+    return m_eventId;
+  }
+
   [[nodiscard]] State stateAt(int row) const {
-    if (row >= 0 && size_t(row) < steps.size())
+    if (row >= 0 && size_t(row) < steps.size()) {
       return steps[row].before;
+    }
+
     return steps.empty() ? start : steps.back().after;
   }
+
   [[nodiscard]] bool blocked(Point p) const {
-    return std::ranges::any_of(m_map->actors, [&](const auto& actor) { return actor.id != m_eventId && actor.priority == 1 && actor.occupies(p.x, p.y); });
+    return std::ranges::any_of(m_map->actors, [&](const auto& actor) {
+      return actor.id != m_eventId && actor.priority == 1 && actor.occupies(p.x, p.y);
+    });
   }
 
   void build(const Json& route, const std::optional<Point>& origin) {
     steps.clear();
     start = character;
-    if (origin)
+    if (origin) {
       start.at = *origin;
-    if (!ready() || !inside(start.at) || !route.contains("list") || !route["list"].is_array())
+    }
+
+    if (!ready() || !inside(start.at) || !route.contains("list") || !route["list"].is_array()) {
       return;
+    }
+
     auto state = start;
     for (const auto& command : route["list"]) {
       if (!command.contains("code") || !command["code"].is_number_integer()) {
         steps.push_back({state, state, Kind::Unknown, state.at});
         continue;
       }
+
       const auto code = command["code"].get<int>();
-      if (code == 0)
+      if (code == 0) {
         break;
+      }
+
       const auto args = command.find("parameters");
       const auto arg = [&](size_t index) {
         return args != command.end() && args->is_array() && index < args->size() && (*args)[index].is_number_integer() ? std::clamp((*args)[index].get<int>(), -36000, 36000) : 0;
       };
+
       auto& step = steps.emplace_back();
       step.before = state;
       step.target = state.at;
@@ -126,14 +181,17 @@ public:
         const int dx = arg(0);
         const int dy = arg(1);
         step.target = {state.at.x + dx, state.at.y + dy};
-        if (!state.fixed && (dx || dy))
+        if (!state.fixed && (dx || dy)) {
           state.direction = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
+        }
+
         if (inside(step.target)) {
           state.at = step.target;
           step.kind = Kind::Jump;
           step.duration = 2 * (10 + int(std::round(std::hypot(dx, dy))) - state.speed);
-        } else
+        } else {
           step.kind = Kind::Blocked;
+        }
       } else if (code == 15) {
         step.kind = Kind::Wait;
         step.duration = std::max(1, arg(0));
@@ -189,27 +247,41 @@ public:
         if (code >= 1 && code <= 13) {
           step.kind = state.at == step.before.at ? Kind::Blocked : Kind::Move;
           step.duration = 256 >> state.speed;
-        } else if (code >= 16 && code <= 22)
+        } else if (code >= 16 && code <= 22) {
           step.kind = Kind::Turn;
+        }
       }
-      if (step.kind == Kind::Blocked || step.kind == Kind::Turn)
+
+      if (step.kind == Kind::Blocked || step.kind == Kind::Turn) {
         step.duration = 10;
+      }
+
       step.after = state;
     }
   }
 
-  [[nodiscard]] std::vector<int> pathTo(int insertAt, Point target) const { return pathFrom(stateAt(insertAt), target); }
+  [[nodiscard]] std::vector<int> pathTo(int insertAt, Point target) const {
+    return pathFrom(stateAt(insertAt), target);
+  }
 
   [[nodiscard]] std::vector<int> pathFrom(const State& state, Point target) const {
-    if (!ready() || !inside(target) || !inside(state.at) || state.at == target)
+    if (!ready() || !inside(target) || !inside(state.at) || state.at == target) {
       return {};
-    const auto index = [&](Point p) { return p.y * width() + p.x; };
+    }
+
+    const auto index = [&](Point p) {
+      return p.y * width() + p.x;
+    };
+
     constexpr int dx[]{0, 0, -1, 1, 0};
     constexpr int dy[]{0, 1, 0, 0, -1};
     // Most drag samples are immediate neighbors. Avoid a map-sized search for them.
-    for (int code = 1; code <= 4; ++code)
-      if (state.at.x + dx[code] == target.x && state.at.y + dy[code] == target.y && canMove(state.at, dx[code], dy[code], state.through))
+    for (int code = 1; code <= 4; ++code) {
+      if (state.at.x + dx[code] == target.x && state.at.y + dy[code] == target.y && canMove(state.at, dx[code], dy[code], state.through)) {
         return {code};
+      }
+    }
+
     std::vector<unsigned char> from(size_t(width()) * height());
     from[index(state.at)] = 5;
     std::deque<Point> queue{state.at};
@@ -224,8 +296,11 @@ public:
         }
       }
     }
-    if (!from[index(target)])
+
+    if (!from[index(target)]) {
       return {};
+    }
+
     std::vector<int> result;
     while (target != state.at) {
       const int code = from[index(target)];
@@ -233,9 +308,11 @@ public:
       target.x -= dx[code];
       target.y -= dy[code];
     }
+
     std::ranges::reverse(result);
     return result;
   }
+
   State character;
   State start;
   bool known{};
@@ -244,15 +321,22 @@ public:
 private:
   bool canMove(Point from, int dx, int dy, bool through) const {
     const Point to{from.x + dx, from.y + dy};
-    if (!inside(to))
+    if (!inside(to)) {
       return false;
-    if (through)
+    }
+
+    if (through) {
       return true;
-    if (dx && dy)
+    }
+
+    if (dx && dy) {
       return (canMove(from, dx, 0, false) && canMove({to.x, from.y}, 0, dy, false)) || (canMove(from, 0, dy, false) && canMove({from.x, to.y}, dx, 0, false));
+    }
+
     const int bit = dx > 0 ? 4 : dx < 0 ? 2 : dy > 0 ? 1 : 8;
     return m_map->passage(from.x, from.y, bit) && m_map->passage(to.x, to.y, 8 / bit) && !blocked(to);
   }
+
   const MapState* m_map{};
   int m_eventId{};
   std::optional<Point> m_player;

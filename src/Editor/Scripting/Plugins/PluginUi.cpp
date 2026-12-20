@@ -28,23 +28,32 @@ using Clock = std::chrono::steady_clock;
 class Bytecode final : public asIBinaryStream {
 public:
   int Write(const void* data, asUINT count) override {
-    if (count)
+    if (count) {
       bytes.append(static_cast<const char*>(data), count);
+    }
+
     return 0;
   }
+
   int Read(void* data, asUINT count) override {
-    if (count > bytes.size() - offset)
+    if (count > bytes.size() - offset) {
       return -1;
-    if (count)
+    }
+
+    if (count) {
       std::memcpy(data, bytes.data() + offset, count);
+    }
+
     offset += count;
     return 0;
   }
+
   std::string bytes;
   size_t offset{};
 };
 
 using Command = std::pair<std::string, std::string>;
+
 struct Callbacks {
   std::string build;
   std::string apply;
@@ -53,16 +62,24 @@ struct Callbacks {
 constexpr std::string_view whitespace = " \t\r\n\v\f";
 
 Command commandKey(const Json& command) {
-  if (!command.contains("code") || !command.contains("parameters"))
+  if (!command.contains("code") || !command.contains("parameters")) {
     return {};
+  }
+
   const auto& args = command["parameters"];
-  if (!args.is_array() || args.empty() || !args[0].is_string())
+  if (!args.is_array() || args.empty() || !args[0].is_string()) {
     return {};
+  }
+
   const auto& name = args[0].get_ref<const std::string&>();
-  if (command["code"] == 356)
+  if (command["code"] == 356) {
     return {"", name.substr(0, name.find_first_of(whitespace))};
-  if (command["code"] == 357 && !name.empty() && args.size() >= 4 && args[1].is_string() && args[3].is_object())
+  }
+
+  if (command["code"] == 357 && !name.empty() && args.size() >= 4 && args[1].is_string() && args[3].is_object()) {
     return {name, args[1].get<std::string>()};
+  }
+
   return {};
 }
 
@@ -74,8 +91,9 @@ void compilerMessage(const asSMessageInfo* message, void* param) {
 }
 
 void checkDeadline(asIScriptContext* context, void* param) {
-  if (Clock::now() >= *static_cast<const Clock::time_point*>(param))
+  if (Clock::now() >= *static_cast<const Clock::time_point*>(param)) {
     context->Abort();
+  }
 }
 } // namespace
 
@@ -87,31 +105,42 @@ public:
   , m_directory(directory)
   , m_project(std::move(project)) {}
 
-  void setSection(std::string section) { m_section = std::move(section); }
+  void setSection(std::string section) {
+    m_section = std::move(section);
+  }
 
   ~Session() {
     if (m_loaded) {
       project(false);
       lifecycle("void onUnload()");
     }
+
     m_tools.clear();
     for (auto& action : m_actions) {
       action.callback->Release();
-      if (action.condition)
+      if (action.condition) {
         action.condition->Release();
+      }
     }
-    if (m_instance)
+
+    if (m_instance) {
       m_instance->Release();
-    if (m_context)
+    }
+
+    if (m_context) {
       m_context->Release();
-    if (m_engine)
+    }
+
+    if (m_engine) {
       m_engine->ShutDownAndRelease();
+    }
   }
 
   bool initialize(const RegisterBindings& registerBindings) {
     m_engine = asCreateScriptEngine();
-    if (!m_engine || m_engine->SetMessageCallback(asFUNCTION(compilerMessage), &m_diagnostics, asCALL_CDECL) < 0 || m_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false) < 0)
+    if (!m_engine || m_engine->SetMessageCallback(asFUNCTION(compilerMessage), &m_diagnostics, asCALL_CDECL) < 0 || m_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false) < 0) {
       return fail(glacier::tr("Could not initialize the plugin script engine"));
+    }
 
     RegisterScriptArray(m_engine, true);
     RegisterStdString(m_engine);
@@ -120,8 +149,10 @@ public:
     if (!m_tools.bind(m_engine) || m_engine->RegisterFuncdef("void ToolbarCallback()") < 0 || m_engine->RegisterFuncdef("bool ToolbarCondition()") < 0 || m_engine->SetDefaultNamespace("editor") < 0 ||
         m_engine->RegisterGlobalFunction("void addToolbarAction(const string &in, const string &in, const string &in, const string &in, ToolbarCallback@+, ToolbarCondition@+)",
                                          asMETHOD(Session, addToolbarAction), asCALL_THISCALL_ASGLOBAL, this) < 0 ||
-        m_engine->SetDefaultNamespace("") < 0)
+        m_engine->SetDefaultNamespace("") < 0) {
       return fail(glacier::tr("Could not register plugin tools"));
+    }
+
     Bindings api(*m_engine);
     api.scope("log").method("info", *this, &Session::info);
     m_translations.bind(api);
@@ -144,10 +175,13 @@ public:
         .method("lineEdit", *this, &Session::lineEdit)
         .method("value", *this, &Session::value)
         .method("setValue", *this, &Session::setValue);
-    if (registerBindings)
+    if (registerBindings) {
       registerBindings(api);
-    if (!api.valid())
+    }
+
+    if (!api.valid()) {
       return fail(api.error());
+    }
 
     return true;
   }
@@ -159,27 +193,39 @@ public:
       const auto* base = module->GetTypeInfoByName("EditorPlugin");
       for (asUINT i = 0; base && i < module->GetObjectTypeCount(); ++i) {
         auto* type = module->GetObjectTypeByIndex(i);
-        if (type == base || !type->DerivesFrom(base) || (type->GetFlags() & asOBJ_ABSTRACT))
+        if (type == base || !type->DerivesFrom(base) || (type->GetFlags() & asOBJ_ABSTRACT)) {
           continue;
-        if (m_pluginType)
+        }
+
+        if (m_pluginType) {
           return fail(glacier::tr("Expected one EditorPlugin subclass"));
+        }
+
         m_pluginType = type;
         m_entry = type->GetFactoryByDecl(std::format("{}@ {}()", type->GetName(), type->GetName()).c_str());
       }
     }
-    if (!m_entry)
+
+    if (!m_entry) {
       return fail(glacier::trFormat("The plugin must define {}", entry));
+    }
+
     if (callbacks) {
       m_apply = module->GetFunctionByDecl(std::format("bool {}()", callbacks->apply).c_str());
-      if (!m_apply)
+      if (!m_apply) {
         return fail(glacier::tr("Expected a bool command apply callback without parameters"));
+      }
     }
+
     m_translate = module->GetFunctionByDecl("void onLanguageChanged()");
-    if (!m_translate && module->GetFunctionByName("onLanguageChanged"))
+    if (!m_translate && module->GetFunctionByName("onLanguageChanged")) {
       return fail(glacier::tr("Expected void onLanguageChanged()"));
+    }
+
     m_handler = module->GetFunctionByDecl("void onUiEvent(const string &in, const string &in, const string &in)");
-    if (!m_handler && module->GetFunctionByName("onUiEvent"))
+    if (!m_handler && module->GetFunctionByName("onUiEvent")) {
       return fail(glacier::tr("Expected void onUiEvent(const string &in id, const string &in action, const string &in value)"));
+    }
 
     return true;
   }
@@ -191,12 +237,15 @@ public:
       session.fail(glacier::trFormat("Cannot include {} from this plugin", name));
       return -1;
     }
+
     const auto path = (std::filesystem::path(from).parent_path() / requested).lexically_normal().generic_string();
     std::string bytes;
     const bool read =
         session.m_offline ? PluginFiles::readProject(session.m_directory, path, bytes, session.m_diagnostics) : PluginFiles::read(session.m_directory, path, bytes, session.m_diagnostics);
-    if (!read)
+    if (!read) {
       return -1;
+    }
+
     ++session.m_includeDepth;
     const int result = builder->AddSectionFromMemory(path.c_str(), bytes.c_str(), static_cast<unsigned>(bytes.size()));
     --session.m_includeDepth;
@@ -204,99 +253,141 @@ public:
   }
 
   bool compile(std::string_view source, const std::string& section, const RegisterBindings& registerBindings, const Callbacks* callbacks, Bytecode* output = nullptr) {
-    if (!initialize(registerBindings))
+    if (!initialize(registerBindings)) {
       return false;
+    }
+
     m_offline = output != nullptr && !PluginPaths::installed(m_directory.parent_path());
     CScriptBuilder builder;
-    if (builder.StartNewModule(m_engine, "plugin") < 0)
+    if (builder.StartNewModule(m_engine, "plugin") < 0) {
       return fail(glacier::tr("Could not create the plugin module"));
+    }
+
     builder.DefineWord("ORE_EDITOR");
     builder.DefineWord("HAS_ORE_CORE");
     builder.DefineWord("ORE_CORE_VERSION", "10000");
-    if (builder.AddSectionFromMemory("ore.core", CoreScript) < 0)
+    if (builder.AddSectionFromMemory("ore.core", CoreScript) < 0) {
       return fail(glacier::tr("Could not load the plugin API"));
+    }
+
     builder.SetIncludeCallback(includeScript, this);
-    if (source.empty() || builder.AddSectionFromMemory(section.c_str(), source.data(), static_cast<unsigned>(source.size())) < 0 || builder.BuildModule() < 0)
+    if (source.empty() || builder.AddSectionFromMemory(section.c_str(), source.data(), static_cast<unsigned>(source.size())) < 0 || builder.BuildModule() < 0) {
       return m_diagnostics.hasErrors() ? false : fail(glacier::tr("Could not compile the plugin"));
+    }
+
     auto* module = builder.GetModule();
-    if (!validate(module, callbacks))
+    if (!validate(module, callbacks)) {
       return false;
-    if (output && module->SaveByteCode(output) < 0)
+    }
+
+    if (output && module->SaveByteCode(output) < 0) {
       return fail(glacier::tr("Could not serialize the plugin bytecode"));
+    }
+
     return true;
   }
 
   bool verify(Bytecode& output, const RegisterBindings& registerBindings) {
-    if (!initialize(registerBindings))
+    if (!initialize(registerBindings)) {
       return false;
+    }
+
     auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
-    if (!module || module->LoadByteCode(&output) < 0 || output.offset != output.bytes.size())
+    if (!module || module->LoadByteCode(&output) < 0 || output.offset != output.bytes.size()) {
       return fail(glacier::tr("Could not reload the compiled plugin bytecode"));
+    }
+
     return validate(module, nullptr);
   }
 
   bool build(std::string_view source, const RegisterBindings& registerBindings, const Callbacks* callbacks = nullptr) {
-    if (!compile(source, m_section, registerBindings, callbacks))
+    if (!compile(source, m_section, registerBindings, callbacks)) {
       return false;
+    }
+
     auto* module = m_engine->GetModule("plugin", asGM_ONLY_IF_EXISTS);
     m_context = m_engine->CreateContext();
-    if (!m_context || m_context->SetLineCallback(asFUNCTION(checkDeadline), &m_deadline, asCALL_CDECL) < 0)
+    if (!m_context || m_context->SetLineCallback(asFUNCTION(checkDeadline), &m_deadline, asCALL_CDECL) < 0) {
       return fail(glacier::tr("Could not create the plugin script context"));
+    }
 
-    if (!callbacks && !m_directory.empty())
+    if (!callbacks && !m_directory.empty()) {
       readTranslations("translations.json", true);
+    }
+
     // Global initializers must run under the same time limit as buildUi and event callbacks.
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
-    if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(m_entry) < 0)
+    if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(m_entry) < 0) {
       return fail(glacier::tr("Could not initialize the plugin"));
+    }
+
     m_building = true;
     bool built = execute();
     if (built && m_pluginType) {
       m_instance = static_cast<asIScriptObject*>(m_context->GetReturnObject());
-      if (!m_instance)
+      if (!m_instance) {
         return fail(glacier::tr("Could not create the plugin instance"));
+      }
+
       m_instance->AddRef();
       m_loaded = built = lifecycle("void onLoad()");
     }
+
     m_building = false;
-    if (!built || m_diagnostics.hasErrors())
+    if (!built || m_diagnostics.hasErrors()) {
       return false;
-    if (m_row)
+    }
+
+    if (m_row) {
       return fail(glacier::tr("Unclosed ui::beginRow()"));
-    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty())
+    }
+
+    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty()) {
       return fail(glacier::tr("The plugin did not supply a layout"));
+    }
+
     if (!m_commands.empty()) {
       m_script = source;
       m_bindings = registerBindings;
     }
+
     return true;
   }
 
   std::unique_ptr<Session> open(const Json& command, PluginUi& target) const {
     const auto it = m_commands.find(commandKey(command));
-    if (it == m_commands.end())
+    if (it == m_commands.end()) {
       return {};
+    }
+
     auto session = std::make_unique<Session>(target, m_directory, m_project);
     session->m_original = command;
     session->m_translations = m_translations;
     session->m_section = m_section;
-    if (!session->build(m_script, m_bindings, &it->second))
+    if (!session->build(m_script, m_bindings, &it->second)) {
       return {};
+    }
+
     return session;
   }
 
   void watchTranslations() {
-    if (!m_translate)
+    if (!m_translate) {
       return;
+    }
+
     m_translationChange = glacier::translations().changed.connectScoped([this] {
-      if (m_panel.m_running || m_broken)
+      if (m_panel.m_running || m_broken) {
         return;
+      }
+
       m_panel.m_running = true;
       m_dispatching = true;
       if (m_context->Prepare(m_translate) < 0 || !execute()) {
         m_broken = true;
         m_diagnostics.error("{}", glacier::tr("Disabled onLanguageChanged after a script error"));
       }
+
       m_dispatching = false;
       m_panel.m_running = false;
     });
@@ -304,46 +395,60 @@ public:
 
   void applyImages() {
     for (const auto& [id, image] : m_images) {
-      if (auto* button = dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id)))
+      if (auto* button = dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id))) {
         button->setIcon(image);
-      else
+      } else {
         m_diagnostics.warning("{}", glacier::trFormat("Expected an image button named '{}'", id));
+      }
     }
   }
 
   void cancelCommand() {
-    if (m_apply)
+    if (m_apply) {
       m_broken = true;
+    }
   }
 
   bool apply(Json& draft) {
-    if (!m_apply || m_broken || commandKey(draft) != commandKey(m_original))
+    if (!m_apply || m_broken || commandKey(draft) != commandKey(m_original)) {
       return false;
+    }
+
     m_draft = draft;
     m_applying = true;
     const bool success = m_context->Prepare(m_apply) >= 0 && execute();
     m_applying = false;
-    if (!success)
+    if (!success) {
       m_broken = true;
+    }
+
     const bool accepted = success && m_context->GetReturnByte() != 0;
-    if (accepted)
+    if (accepted) {
       draft = std::move(m_draft);
+    }
+
     m_draft = nullptr;
     return accepted;
   }
 
-  bool hasPanel() const { return !m_json.empty() || !m_items.empty(); }
+  bool hasPanel() const {
+    return !m_json.empty() || !m_items.empty();
+  }
 
   std::string layout() {
-    if (!m_json.empty())
+    if (!m_json.empty()) {
       return std::move(m_json);
+    }
+
     Json root{{"type", "VBox"}, {"children", std::move(m_items)}};
     return root.dump(2, ' ', false, Json::error_handler_t::replace);
   }
 
   void dispatch(glacier::JsonLayoutEvent event) {
-    if (!m_handler)
+    if (!m_handler) {
       return;
+    }
+
     m_dispatching = true;
     if (m_context->Prepare(m_handler) < 0 || m_context->SetArgObject(0, &event.id) < 0 || m_context->SetArgObject(1, &event.action) < 0 || m_context->SetArgObject(2, &event.value) < 0 || !execute()) {
       // Stop dispatching to a broken handler until the developer reloads the plugin.
@@ -351,12 +456,15 @@ public:
       m_broken = true;
       m_diagnostics.error("{}", glacier::trFormat("Disabled onUiEvent after handling '{}'", event.id));
     }
+
     m_dispatching = false;
   }
 
   bool lifecycle(const char* declaration) {
-    if (!m_instance)
+    if (!m_instance) {
       return false;
+    }
+
     auto* method = m_pluginType->GetMethodByDecl(declaration);
     return method && m_context->Prepare(method) >= 0 && m_context->SetObject(m_instance) >= 0 && execute();
   }
@@ -369,16 +477,21 @@ public:
   }
 
   glacier::Image actionImage(std::string_view path) {
-    if (const auto it = m_actionImages.find(path); it != m_actionImages.end())
+    if (const auto it = m_actionImages.find(path); it != m_actionImages.end()) {
       return it->second;
+    }
+
     auto image = PluginImages::load(m_directory, path, m_diagnostics);
-    if (image.isNull())
+    if (image.isNull()) {
       return {};
+    }
+
     const auto pixels = m_pixels + image.width() * image.height();
     if (pixels > 16 * 1024 * 1024 || m_actionImages.size() + m_images.size() >= 1024) {
       fail(glacier::tr("Plugin image budget exceeded"));
       return {};
     }
+
     m_pixels = pixels;
     m_actionImages.emplace(path, image);
     return image;
@@ -388,24 +501,33 @@ public:
     std::vector<Action> result;
     for (const auto& action : m_actions) {
       auto& item = result.emplace_back(action.item);
-      if (action.condition && m_context->Prepare(action.condition) >= 0 && execute())
+      if (action.condition && m_context->Prepare(action.condition) >= 0 && execute()) {
         item.checked = m_context->GetReturnByte() != 0;
+      }
     }
+
     return result;
   }
 
   bool trigger(std::string_view id) {
-    for (const auto& action : m_actions)
-      if (action.item.id == id)
+    for (const auto& action : m_actions) {
+      if (action.item.id == id) {
         return m_context->Prepare(action.callback) >= 0 && execute();
+      }
+    }
+
     return false;
   }
 
-  std::vector<std::string> mapTools() const { return m_tools.ids(); }
+  std::vector<std::string> mapTools() const {
+    return m_tools.ids();
+  }
+
   bool describeTool(std::string_view id, PluginMapTools::Tool& tool) {
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
     return m_tools.describe(m_context, id, tool);
   }
+
   bool stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke) {
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
     return m_tools.invoke(m_context, id, phase, stroke);
@@ -417,73 +539,109 @@ private:
     asIScriptFunction* callback;
     asIScriptFunction* condition;
   };
+
   void addToolbarAction(const std::string& id, const std::string& icon, const std::string& label, const std::string& description, asIScriptFunction* callback, asIScriptFunction* condition) {
-    if (!m_building || id.empty() || !callback || std::ranges::any_of(m_actions, [&](const auto& action) { return action.item.id == id; })) {
+    if (!m_building || id.empty() || !callback || std::ranges::any_of(m_actions, [&](const auto& action) {
+          return action.item.id == id;
+        })) {
       fail(glacier::tr("Invalid or duplicate toolbar action"));
       return;
     }
+
     callback->AddRef();
-    if (condition)
+    if (condition) {
       condition->AddRef();
+    }
+
     m_actions.push_back({{id, icon, label, description}, callback, condition});
   }
 
   void info(const std::string& message) {
-    if (m_panel.m_log)
+    if (m_panel.m_log) {
       m_panel.m_log(message);
-    else
+    } else {
       m_diagnostics.info("{}", message);
+    }
   }
 
   // Missing optional files can be handled by the script without invalidating its layout.
-  bool loadTranslations(const std::string& path) { return readTranslations(path, false); }
+  bool loadTranslations(const std::string& path) {
+    return readTranslations(path, false);
+  }
+
   bool readTranslations(const std::string& path, bool optional) {
-    glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
+    glacier::DiagnosticBag diagnostics([this](const auto& entry) {
+      m_diagnostics.warning("{}", entry.message);
+    });
+
     return m_translations.load(m_directory, path, diagnostics, optional);
   }
 
   std::string readPlugin(const std::string& name) {
     std::string bytes;
-    glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
+    glacier::DiagnosticBag diagnostics([this](const auto& entry) {
+      m_diagnostics.warning("{}", entry.message);
+    });
+
     m_pluginRead = PluginFiles::read(m_directory, name, bytes, diagnostics);
     return bytes;
   }
 
   std::string readProject(const std::string& name) {
     std::string bytes;
-    glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
+    glacier::DiagnosticBag diagnostics([this](const auto& entry) {
+      m_diagnostics.warning("{}", entry.message);
+    });
+
     m_projectRead = PluginFiles::readProject(m_project ? m_project() : std::filesystem::path{}, name, bytes, diagnostics);
     return bytes;
   }
 
-  bool pluginReadSucceeded() const { return m_pluginRead; }
-  bool projectReadSucceeded() const { return m_projectRead; }
+  bool pluginReadSucceeded() const {
+    return m_pluginRead;
+  }
+
+  bool projectReadSucceeded() const {
+    return m_projectRead;
+  }
 
   // Store images separately so external layouts and designer edits can reuse them.
   bool setImage(const std::string& id, const std::string& path) {
-    if ((!m_building && !m_dispatching) || id.empty() || id.size() > 1024)
+    if ((!m_building && !m_dispatching) || id.empty() || id.size() > 1024) {
       return false;
+    }
+
     auto* button = m_dispatching ? dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id)) : nullptr;
-    if (m_dispatching && !button)
+    if (m_dispatching && !button) {
       return false;
+    }
+
     auto image = PluginImages::load(m_directory, path, m_diagnostics);
-    if (image.isNull())
+    if (image.isNull()) {
       return false;
+    }
+
     const auto old = m_images.find(id);
     const auto pixels = m_pixels + image.width() * image.height() - (old == m_images.end() ? 0 : old->second.width() * old->second.height());
-    if (pixels > 16 * 1024 * 1024 || (old == m_images.end() && m_images.size() + m_actionImages.size() >= 1024))
+    if (pixels > 16 * 1024 * 1024 || (old == m_images.end() && m_images.size() + m_actionImages.size() >= 1024)) {
       return fail(glacier::tr("Plugin image budget exceeded"));
+    }
+
     m_pixels = pixels;
-    if (button)
+    if (button) {
       button->setIcon(image);
+    }
+
     m_images.insert_or_assign(id, std::move(image));
     return true;
   }
+
   void imageButton(const std::string& id, const std::string& text, const std::string& path) {
     if (!m_building || id.empty()) {
       fail(glacier::tr("An image button requires a control id in buildUi"));
       return;
     }
+
     button(id, text);
     setImage(id, path);
   }
@@ -493,65 +651,83 @@ private:
       fail(glacier::tr("Register named command callbacks only in buildUi"));
       return;
     }
+
     if (m_commands.size() >= 1024) {
       fail(glacier::tr("Plugin command editor registration limit exceeded"));
       return;
     }
-    if (!m_commands.emplace(std::move(key), Callbacks{build, apply}).second)
+
+    if (!m_commands.emplace(std::move(key), Callbacks{build, apply}).second) {
       fail(glacier::tr("Duplicate command editor registration"));
+    }
   }
 
   void registerMvCommand(const std::string& token, const std::string& build, const std::string& apply) {
-    if (token.find_first_of(whitespace) != std::string::npos)
+    if (token.find_first_of(whitespace) != std::string::npos) {
       fail(glacier::tr("Expected a single MV command token"));
-    else
+    } else {
       registerCommand({"", token}, build, apply);
+    }
   }
 
   void registerMzCommand(const std::string& plugin, const std::string& command, const std::string& build, const std::string& apply) {
-    if (plugin.empty())
+    if (plugin.empty()) {
       fail(glacier::tr("Expected an MZ plugin identifier"));
-    else
+    } else {
       registerCommand({plugin, command}, build, apply);
+    }
   }
 
   std::string argument(const std::string& key) const {
-    if (!m_apply)
+    if (!m_apply) {
       return {};
+    }
+
     const auto& args = (m_applying ? m_draft : m_original)["parameters"];
     if (m_original["code"] == 356) {
       const auto& line = args[0].get_ref<const std::string&>();
       const auto start = line.find_first_of(whitespace);
       return key.empty() && start != std::string::npos ? line.substr(start + 1) : std::string{};
     }
+
     const auto it = args[3].find(key);
     return it != args[3].end() && it->is_string() ? it->get<std::string>() : std::string{};
   }
 
   bool setArgument(const std::string& key, const std::string& value) {
-    if (!m_applying)
+    if (!m_applying) {
       return false;
+    }
+
     auto& args = m_draft["parameters"];
     if (m_draft["code"] == 356) {
-      if (!key.empty())
+      if (!key.empty()) {
         return false;
+      }
+
       auto& line = args[0].get_ref<std::string&>();
       const auto start = line.find_first_of(whitespace);
-      if (start != std::string::npos)
+      if (start != std::string::npos) {
         line.replace(start + 1, std::string::npos, value);
-      else if (!value.empty())
+      } else if (!value.empty()) {
         line += " " + value;
+      }
     } else {
-      if (args[3].contains(key) && !args[3][key].is_string())
+      if (args[3].contains(key) && !args[3][key].is_string()) {
         return false;
+      }
+
       args[3][key] = value;
     }
+
     return true;
   }
 
   bool fail(std::string_view message) {
-    if (m_context && m_context->GetState() == asEXECUTION_ACTIVE)
+    if (m_context && m_context->GetState() == asEXECUTION_ACTIVE) {
       m_context->Abort();
+    }
+
     m_diagnostics.error("{}", message);
     return false;
   }
@@ -559,10 +735,14 @@ private:
   bool execute() {
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
     const int status = m_context->Execute();
-    if (status == asEXECUTION_FINISHED)
+    if (status == asEXECUTION_FINISHED) {
       return true;
-    if (status == asEXECUTION_ABORTED)
+    }
+
+    if (status == asEXECUTION_ABORTED) {
       return fail(glacier::tr("Plugin exceeded the execution time limit"));
+    }
+
     const auto* message = m_context->GetExceptionString();
     m_diagnostics.error("{}", glacier::trFormat("Plugin stopped at line {} ({})", m_context->GetExceptionLineNumber(), message ? message : glacier::tr("execution failed")));
     return false;
@@ -573,14 +753,19 @@ private:
       fail(glacier::tr("Use ui::load once in buildUi or construct the layout with controls"));
       return;
     }
+
     m_json = json;
   }
 
   bool canAppend() {
-    if (!m_building || !m_json.empty())
+    if (!m_building || !m_json.empty()) {
       return fail(glacier::tr("Controls can only be added during an imperative buildUi"));
-    if (++m_nodes > 1024)
+    }
+
+    if (++m_nodes > 1024) {
       return fail(glacier::tr("Plugin layout exceeds the control limit"));
+    }
+
     return true;
   }
 
@@ -589,6 +774,7 @@ private:
       fail(glacier::tr("Close the current row before starting another"));
       return;
     }
+
     if (canAppend()) {
       m_items.push_back({{"type", "HBox"}, {"children", Json::array()}});
       m_row = true;
@@ -596,8 +782,10 @@ private:
   }
 
   void endRow() {
-    if (!m_row)
+    if (!m_row) {
       fail(glacier::tr("ui::endRow without ui::beginRow"));
+    }
+
     m_row = false;
   }
 
@@ -608,12 +796,29 @@ private:
     }
   }
 
-  void label(const std::string& id, const std::string& text) { append({{"type", "Label"}, {"id", id}, {"text", text}}); }
-  void button(const std::string& id, const std::string& text) { append({{"type", "PushButton"}, {"id", id}, {"text", text}}); }
-  void checkBox(const std::string& id, const std::string& text, bool checked) { append({{"type", "CheckBox"}, {"id", id}, {"text", text}, {"checked", checked}}); }
-  void lineEdit(const std::string& id, const std::string& text) { append({{"type", "LineEdit"}, {"id", id}, {"text", text}}); }
-  std::string value(const std::string& id) const { return m_dispatching || m_applying ? m_panel.view().value(id) : std::string{}; }
-  bool setValue(const std::string& id, const std::string& value) { return m_dispatching && m_panel.view().setValue(id, value); }
+  void label(const std::string& id, const std::string& text) {
+    append({{"type", "Label"}, {"id", id}, {"text", text}});
+  }
+
+  void button(const std::string& id, const std::string& text) {
+    append({{"type", "PushButton"}, {"id", id}, {"text", text}});
+  }
+
+  void checkBox(const std::string& id, const std::string& text, bool checked) {
+    append({{"type", "CheckBox"}, {"id", id}, {"text", text}, {"checked", checked}});
+  }
+
+  void lineEdit(const std::string& id, const std::string& text) {
+    append({{"type", "LineEdit"}, {"id", id}, {"text", text}});
+  }
+
+  std::string value(const std::string& id) const {
+    return m_dispatching || m_applying ? m_panel.view().value(id) : std::string{};
+  }
+
+  bool setValue(const std::string& id, const std::string& value) {
+    return m_dispatching && m_panel.view().setValue(id, value);
+  }
 
   PluginMapTools m_tools;
   std::vector<ToolbarAction> m_actions;
@@ -661,19 +866,25 @@ PluginUi::PluginUi(glacier::Widget* parent)
 : Widget(parent, "PluginUi")
 , m_view(emplaceChild<glacier::JsonLayout>()) {
   m_view->action.connect([this](const glacier::JsonLayoutEvent& event) {
-    if (!m_session || m_running)
+    if (!m_session || m_running) {
       return;
+    }
+
     m_running = true;
     m_session->dispatch(event);
     m_running = false;
   });
 }
 
-std::vector<std::string> PluginUi::mapTools() const { return m_session ? m_session->mapTools() : std::vector<std::string>{}; }
+std::vector<std::string> PluginUi::mapTools() const {
+  return m_session ? m_session->mapTools() : std::vector<std::string>{};
+}
 
 bool PluginUi::describeTool(std::string_view id, PluginMapTools::Tool& tool) {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return {};
+  }
+
   m_running = true;
   auto result = m_session->describeTool(id, tool);
   m_running = false;
@@ -681,19 +892,25 @@ bool PluginUi::describeTool(std::string_view id, PluginMapTools::Tool& tool) {
 }
 
 bool PluginUi::stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke) {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return {};
+  }
+
   m_running = true;
   auto result = m_session->stroke(id, phase, stroke);
   m_running = false;
   return result;
 }
 
-glacier::Image PluginUi::actionImage(std::string_view path) { return m_session ? m_session->actionImage(path) : glacier::Image{}; }
+glacier::Image PluginUi::actionImage(std::string_view path) {
+  return m_session ? m_session->actionImage(path) : glacier::Image{};
+}
 
 std::vector<PluginUi::Action> PluginUi::actions() {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return {};
+  }
+
   m_running = true;
   auto result = m_session->actions();
   m_running = false;
@@ -701,8 +918,10 @@ std::vector<PluginUi::Action> PluginUi::actions() {
 }
 
 bool PluginUi::trigger(std::string_view id) {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return {};
+  }
+
   m_running = true;
   auto result = m_session->trigger(id);
   m_running = false;
@@ -710,24 +929,30 @@ bool PluginUi::trigger(std::string_view id) {
 }
 
 void PluginUi::projectOpened() {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return;
+  }
+
   m_running = true;
   m_session->project(true);
   m_running = false;
 }
 
 void PluginUi::projectClosed() {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return;
+  }
+
   m_running = true;
   m_session->project(false);
   m_running = false;
 }
 
 void PluginUi::drawPlugin() {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return;
+  }
+
   m_running = true;
   m_session->lifecycle("void onDraw()");
   m_running = false;
@@ -739,35 +964,47 @@ PluginUi::~PluginUi() {
 }
 
 std::filesystem::path PluginUi::directoryForScript(const std::filesystem::path& file) {
-  if (file.empty())
+  if (file.empty()) {
     return {};
+  }
+
   std::error_code error;
   const auto path = std::filesystem::absolute(file, error);
-  if (error)
+  if (error) {
     return {};
+  }
+
   const auto normalized = path.lexically_normal();
   const auto parent = normalized.parent_path();
   const auto directory = parent.filename() == "src" && parent.parent_path().parent_path().filename() == "plugins" ? parent.parent_path() : parent;
   const auto resolved = std::filesystem::canonical(directory, error);
-  if (error || (resolved != directory && !PluginPaths::installed(directory.parent_path())))
+  if (error || (resolved != directory && !PluginPaths::installed(directory.parent_path()))) {
     return {};
+  }
+
   const auto script = std::filesystem::canonical(normalized, error);
   return !error && script == resolved / normalized.lexically_relative(directory) ? directory : std::filesystem::path{};
 }
 
 static std::string sourceSection(const std::filesystem::path& directory, const std::filesystem::path& file) {
-  if (file.empty())
+  if (file.empty()) {
     return "plugin";
-  if (directory.empty())
+  }
+
+  if (directory.empty()) {
     return file.filename().generic_string();
+  }
+
   std::error_code error;
   const auto path = std::filesystem::absolute(file, error);
   return error ? "plugin" : path.lexically_normal().lexically_relative(directory).generic_string();
 }
 
 bool PluginUi::compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings) {
-  if (m_running)
+  if (m_running) {
     return false;
+  }
+
   m_running = true;
   m_diagnostics.clear();
   Bytecode stream;
@@ -778,44 +1015,58 @@ bool PluginUi::compileScript(std::string_view source, const std::string& section
     Session compiler(*this, directory, {});
     ok = compiler.compile(source, sourceSection(directory, file), registerBindings, nullptr, &stream);
   }
+
   if (ok) {
     Session verifier(*this, {}, {});
     ok = verifier.verify(stream, registerBindings);
   }
-  if (ok)
+
+  if (ok) {
     bytecode = std::move(stream.bytes);
+  }
+
   m_running = false;
   return ok;
 }
 
 bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory, const std::filesystem::path& sourceFile) {
-  if (m_running)
+  if (m_running) {
     return false;
+  }
+
   m_diagnostics.clear();
   m_running = true;
   auto next = std::make_unique<Session>(*this, pluginDirectory, m_projectRoot);
   next->setSection(sourceSection(pluginDirectory, sourceFile));
-  if (!next->build(source, registerBindings))
+  if (!next->build(source, registerBindings)) {
     next.reset();
+  }
+
   return install(std::move(next));
 }
 
 bool PluginUi::openCommandEditor(const Json& command, PluginUi& target) const {
-  if (m_running || target.m_running || this == &target)
+  if (m_running || target.m_running || this == &target) {
     return false;
+  }
+
   m_running = true;
   target.m_running = true;
   target.m_diagnostics.clear();
-  if (target.m_session)
+  if (target.m_session) {
     target.m_session->cancelCommand();
+  }
+
   const bool result = target.install(m_session ? m_session->open(command, target) : nullptr);
   m_running = false;
   return result;
 }
 
 bool PluginUi::applyCommandEditor(Json& draft) const {
-  if (!m_session || m_running)
+  if (!m_session || m_running) {
     return false;
+  }
+
   m_running = true;
   const bool result = m_session->apply(draft);
   m_running = false;
@@ -834,26 +1085,36 @@ bool PluginUi::install(std::unique_ptr<Session> next) {
       m_session->watchTranslations();
       m_session->applyImages();
       m_source = hasPanel ? std::move(json) : std::string{};
-      if (isEditing())
+      if (isEditing()) {
         m_editor->setSource(m_source);
+      }
     }
   }
+
   next.reset();
   m_running = false;
   return loaded;
 }
 
 bool PluginUi::loadLayout(std::string_view json) {
-  if (m_running)
+  if (m_running) {
     return false;
+  }
+
   m_diagnostics.clear();
-  if (!m_view->load(json, m_diagnostics))
+  if (!m_view->load(json, m_diagnostics)) {
     return false;
-  if (m_session)
+  }
+
+  if (m_session) {
     m_session->applyImages();
+  }
+
   m_source = json;
-  if (isEditing())
+  if (isEditing()) {
     m_editor->setSource(m_source);
+  }
+
   return true;
 }
 
@@ -863,44 +1124,62 @@ glacier::LayoutEditor& PluginUi::editor() {
     m_editor->setVisible(false);
     m_editor->setGeometry(contentsRect());
   }
+
   return *m_editor;
 }
 
-bool PluginUi::isEditing() const { return m_editor && m_editor->isVisible(); }
+bool PluginUi::isEditing() const {
+  return m_editor && m_editor->isVisible();
+}
 
 bool PluginUi::setEditing(bool editing) {
-  if (m_running)
+  if (m_running) {
     return false;
-  if (isEditing() == editing)
+  }
+
+  if (isEditing() == editing) {
     return true;
+  }
+
   if (editing) {
-    if (!m_source.empty())
+    if (!m_source.empty()) {
       editor().setSource(m_source);
+    }
   } else {
     m_diagnostics.clear();
-    if (!m_view->load(m_editor->source(), m_diagnostics))
+    if (!m_view->load(m_editor->source(), m_diagnostics)) {
       return false;
-    if (m_session)
+    }
+
+    if (m_session) {
       m_session->applyImages();
+    }
+
     m_source = m_editor->source();
   }
+
   editor().setVisible(editing);
   m_view->setVisible(!editing);
   return true;
 }
 
-std::string_view PluginUi::source() const { return isEditing() ? m_editor->source() : m_source; }
+std::string_view PluginUi::source() const {
+  return isEditing() ? m_editor->source() : m_source;
+}
 
 void PluginUi::setGeometry(const glacier::Rect& rect) {
   Widget::setGeometry(rect);
   m_view->setGeometry(contentsRect());
-  if (m_editor)
+  if (m_editor) {
     m_editor->setGeometry(contentsRect());
+  }
 }
 
 bool PluginUi::handleEvent(const glacier::render::InputEvent& event) {
-  if (!isVisible() || !isEnabled() || m_running)
+  if (!isVisible() || !isEnabled() || m_running) {
     return false;
+  }
+
   return isEditing() ? m_editor->handleEvent(event) : m_view->handleEvent(event);
 }
 } // namespace ore::script

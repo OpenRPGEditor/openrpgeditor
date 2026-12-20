@@ -8,6 +8,7 @@ namespace editor {
 class MapOperations {
 public:
   using Json = nlohmann::ordered_json;
+
   struct Record {
     Json map;
     Json info;

@@ -3,7 +3,7 @@
 #include "Database/EventCommands/EventDummy.hpp"
 #include <string_view>
 
-using namespace std::string_view_literals;
+using std::string_view_literals::operator""sv;
 
 bool EventCondition::operator==(const EventCondition& other) const {
   return m_actorId == other.m_actorId && m_actorValid == other.m_actorValid && m_itemId == other.m_itemId && m_itemValid == other.m_itemValid && m_selfSwitchCh == other.m_selfSwitchCh &&
@@ -11,172 +11,237 @@ bool EventCondition::operator==(const EventCondition& other) const {
          m_variableId == other.m_variableId && m_variableValid == other.m_variableValid && m_variableValue == other.m_variableValue;
 }
 
-int EventCondition::actorId() const { return m_actorId; }
+int EventCondition::actorId() const {
+  return m_actorId;
+}
+
 void EventCondition::setActorId(const int actorId) {
   if (actorId == m_actorId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(actorId);
   m_actorId = actorId;
   if (!signalsDisabled()) {
     emit_signal(actorIdModified(), this, actorId);
   }
+
   setModified();
 }
 
-bool EventCondition::actorValid() const { return m_actorValid; }
+bool EventCondition::actorValid() const {
+  return m_actorValid;
+}
+
 void EventCondition::setActorValid(const bool actorValid) {
   if (actorValid == m_actorValid) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(actorValid);
   m_actorValid = actorValid;
   if (!signalsDisabled()) {
     emit_signal(actorValidModified(), this, actorValid);
   }
+
   setModified();
 }
 
-int EventCondition::itemId() const { return m_itemId; }
+int EventCondition::itemId() const {
+  return m_itemId;
+}
+
 void EventCondition::setItemId(const int itemId) {
   if (itemId == m_itemId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(itemId);
   m_itemId = itemId;
   if (!signalsDisabled()) {
     emit_signal(itemIdModified(), this, itemId);
   }
+
   setModified();
 }
 
-bool EventCondition::itemValid() const { return m_itemValid; }
+bool EventCondition::itemValid() const {
+  return m_itemValid;
+}
+
 void EventCondition::setItemValid(const bool itemValid) {
   if (itemValid == m_itemValid) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(itemValid);
   m_itemValid = itemValid;
   if (!signalsDisabled()) {
     emit_signal(itemValidModified(), this, itemValid);
   }
+
   setModified();
 }
 
-std::string_view EventCondition::selfSwitchCh() const { return m_selfSwitchCh; }
+std::string_view EventCondition::selfSwitchCh() const {
+  return m_selfSwitchCh;
+}
+
 void EventCondition::setSelfSwitchCh(const std::string_view selfSwitchCh) {
   if (selfSwitchCh == m_selfSwitchCh) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(selfSwitchCh);
   m_selfSwitchCh = selfSwitchCh;
   if (!signalsDisabled()) {
     emit_signal(selfSwitchModified(), this, m_selfSwitchCh);
   }
+
   setModified();
 }
 
-bool EventCondition::selfSwitchValid() const { return m_selfSwitchValid; }
+bool EventCondition::selfSwitchValid() const {
+  return m_selfSwitchValid;
+}
+
 void EventCondition::setSelfSwitchValid(const bool selfSwitchValid) {
   if (selfSwitchValid == m_selfSwitchValid) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(selfSwitchValid);
   m_selfSwitchValid = selfSwitchValid;
   if (!signalsDisabled()) {
     emit_signal(selfSwitchValidModified(), this, m_selfSwitchValid);
   }
+
   setModified();
 }
 
-int EventCondition::switch1Id() const { return m_switch1Id; }
+int EventCondition::switch1Id() const {
+  return m_switch1Id;
+}
 
 void EventCondition::setSwitch1Id(const int switch1Id) {
   if (switch1Id == m_switch1Id) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switch1Id);
   m_switch1Id = switch1Id;
   if (!signalsDisabled()) {
     emit_signal(switch1IdModified(), this, m_switch1Id);
   }
+
   setModified();
 }
 
-bool EventCondition::switch1Valid() const { return m_switch1Valid; }
+bool EventCondition::switch1Valid() const {
+  return m_switch1Valid;
+}
+
 void EventCondition::setSwitch1Valid(const bool switch1Valid) {
   if (switch1Valid == m_switch1Valid) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switch1Valid);
   m_switch1Valid = switch1Valid;
   if (!signalsDisabled()) {
     emit_signal(switch1ValidModified(), this, m_switch1Valid);
   }
+
   setModified();
 }
 
-int EventCondition::switch2Id() const { return m_switch2Id; }
+int EventCondition::switch2Id() const {
+  return m_switch2Id;
+}
+
 void EventCondition::setSwitch2Id(const int switch2Id) {
   if (switch2Id == m_switch2Id) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switch2Id);
   m_switch2Id = switch2Id;
   if (!signalsDisabled()) {
     emit_signal(switch2IdModified(), this, m_switch2Id);
   }
+
   setModified();
 }
-bool EventCondition::switch2Valid() const { return m_switch2Valid; }
+
+bool EventCondition::switch2Valid() const {
+  return m_switch2Valid;
+}
+
 void EventCondition::setSwitch2Valid(const bool switch2Valid) {
   if (switch2Valid == m_switch2Valid) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switch2Valid);
   m_switch2Valid = switch2Valid;
   if (!signalsDisabled()) {
     emit_signal(switch2ValidModified(), this, m_switch2Valid);
   }
+
   setModified();
 }
 
-int EventCondition::variableId() const { return m_variableId; }
+int EventCondition::variableId() const {
+  return m_variableId;
+}
+
 void EventCondition::setVariableId(const int variableId) {
   if (variableId == m_variableId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(variableId);
   m_variableId = variableId;
   if (!signalsDisabled()) {
     emit_signal(variableIdModified(), this, m_variableId);
   }
+
   setModified();
 }
 
-bool EventCondition::variableValid() const { return m_variableValid; }
+bool EventCondition::variableValid() const {
+  return m_variableValid;
+}
+
 void EventCondition::setVariableValid(const bool variableValid) {
   if (variableValid == m_variableValid) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(variableValid);
   m_variableValid = variableValid;
   if (!signalsDisabled()) {
     emit_signal(variableValidModified(), this, m_variableValid);
   }
+
   setModified();
 }
 
-int EventCondition::variableValue() const { return m_variableValue; }
+int EventCondition::variableValue() const {
+  return m_variableValue;
+}
+
 void EventCondition::setVariableValue(const int variableValue) {
   if (variableValue == m_variableValue) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(variableValue);
   m_variableValue = variableValue;
   if (!signalsDisabled()) {
     emit_signal(variableValueModified(), this, m_variableValue);
   }
+
   setModified();
 }
 
@@ -216,78 +281,103 @@ rpgmutils::signal<void(EventCondition*, int)>& EventCondition::actorIdModified()
   if (!m_actorIdModified) {
     m_actorIdModified.emplace();
   }
+
   return *m_actorIdModified;
 }
+
 rpgmutils::signal<void(EventCondition*, bool)>& EventCondition::actorValidModified() {
   if (!m_actorValidModified) {
     m_actorValidModified.emplace();
   }
+
   return *m_actorValidModified;
 }
+
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::itemIdModified() {
   if (!m_itemIdModified) {
     m_itemIdModified.emplace();
   }
+
   return *m_itemIdModified;
 }
+
 rpgmutils::signal<void(EventCondition*, bool)>& EventCondition::itemValidModified() {
   if (!m_itemValidModified) {
     m_itemValidModified.emplace();
   }
+
   return *m_itemValidModified;
 }
+
 rpgmutils::signal<void(EventCondition*, const std::string&)>& EventCondition::selfSwitchModified() {
   if (!m_selfSwitchModified) {
     m_selfSwitchModified.emplace();
   }
+
   return *m_selfSwitchModified;
 }
+
 rpgmutils::signal<void(EventCondition*, bool)>& EventCondition::selfSwitchValidModified() {
   if (!m_selfSwitchValidModified) {
     m_selfSwitchValidModified.emplace();
   }
+
   return *m_selfSwitchValidModified;
 }
+
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::switch1IdModified() {
   if (!m_switch1IdModified) {
     m_switch1IdModified.emplace();
   }
+
   return *m_switch1IdModified;
 }
+
 rpgmutils::signal<void(EventCondition*, bool)>& EventCondition::switch1ValidModified() {
   if (!m_switch1ValidModified) {
     m_switch1ValidModified.emplace();
   }
+
   return *m_switch1ValidModified;
 }
+
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::switch2IdModified() {
   if (!m_switch2IdModified) {
     m_switch2IdModified.emplace();
   }
+
   return *m_switch2IdModified;
 }
+
 rpgmutils::signal<void(EventCondition*, bool)>& EventCondition::switch2ValidModified() {
   if (!m_switch2ValidModified) {
     m_switch2ValidModified.emplace();
   }
+
   return *m_switch2ValidModified;
 }
+
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::variableIdModified() {
   if (!m_variableIdModified) {
     m_variableIdModified.emplace();
   }
+
   return *m_variableIdModified;
 }
+
 rpgmutils::signal<void(EventCondition*, bool)>& EventCondition::variableValidModified() {
   if (!m_variableValidModified) {
     m_variableValidModified.emplace();
   }
+
   return *m_variableValidModified;
 }
+
 rpgmutils::signal<void(EventCondition*, int)>& EventCondition::variableValueModified() {
   if (!m_variableValueModified) {
     m_variableValueModified.emplace();
   }
+
   return *m_variableValueModified;
 }
 
@@ -295,67 +385,93 @@ bool EventImage::operator==(const EventImage& other) const {
   return m_tileId == other.m_tileId && m_characterName == other.m_characterName && m_direction == other.m_direction && m_pattern == other.m_pattern && m_characterIndex == other.m_characterIndex;
 }
 
-int EventImage::tileId() const { return m_tileId; }
+int EventImage::tileId() const {
+  return m_tileId;
+}
+
 void EventImage::setTileId(int tileId) {
   if (m_tileId == tileId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(tileId);
   m_tileId = tileId;
   if (!signalsDisabled()) {
     emit_signal(tileIdModified(), this, tileId);
   }
+
   setModified();
 }
 
-std::string_view EventImage::characterName() const { return m_characterName; }
+std::string_view EventImage::characterName() const {
+  return m_characterName;
+}
+
 void EventImage::setCharacterName(std::string_view characterName) {
   if (m_characterName == characterName) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(characterName);
   m_characterName = characterName;
   if (!signalsDisabled()) {
     emit_signal(characterNameModified(), this, m_characterName);
   }
+
   setModified();
 }
-Direction EventImage::direction() const { return m_direction; }
+
+Direction EventImage::direction() const {
+  return m_direction;
+}
+
 void EventImage::setDirection(const Direction direction) {
   if (m_direction == direction) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(direction);
   m_direction = direction;
   if (!signalsDisabled()) {
     emit_signal(directionModified(), this, m_direction);
   }
+
   setModified();
 }
 
-int EventImage::pattern() const { return m_pattern; }
+int EventImage::pattern() const {
+  return m_pattern;
+}
+
 void EventImage::setPattern(const int pattern) {
   if (m_pattern == pattern) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(pattern);
   m_pattern = pattern;
   if (!signalsDisabled()) {
     emit_signal(patternModified(), this, m_pattern);
   }
+
   setModified();
 }
 
-int EventImage::characterIndex() const { return m_characterIndex; }
+int EventImage::characterIndex() const {
+  return m_characterIndex;
+}
+
 void EventImage::setCharacterIndex(const int characterIndex) {
   if (m_characterIndex == characterIndex) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(characterIndex);
   m_characterIndex = characterIndex;
   if (!signalsDisabled()) {
     emit_signal(characterIndexModified(), this, m_characterIndex);
   }
+
   setModified();
 }
 
@@ -379,34 +495,45 @@ rpgmutils::signal<void(EventImage*, int)>& EventImage::tileIdModified() {
   if (!m_tileIdModified) {
     m_tileIdModified.emplace();
   }
+
   return *m_tileIdModified;
 }
+
 rpgmutils::signal<void(EventImage*, const std::string&)>& EventImage::characterNameModified() {
   if (!m_characterNameModified) {
     m_characterNameModified.emplace();
   }
+
   return *m_characterNameModified;
 }
+
 rpgmutils::signal<void(EventImage*, Direction)>& EventImage::directionModified() {
   if (!m_directionModified) {
     m_directionModified.emplace();
   }
+
   return *m_directionModified;
 }
+
 rpgmutils::signal<void(EventImage*, int)>& EventImage::patternModified() {
   if (!m_patternModified) {
     m_patternModified.emplace();
   }
+
   return *m_patternModified;
 }
+
 rpgmutils::signal<void(EventImage*, int)>& EventImage::characterIndexModified() {
   if (!m_characterIndexModified) {
     m_characterIndexModified.emplace();
   }
+
   return *m_characterIndexModified;
 }
 
-EventPage::EventPage() { m_list.emplace_back(new EventDummy())->setIndent(0); }
+EventPage::EventPage() {
+  m_list.emplace_back(new EventDummy())->setIndent(0);
+}
 
 EventPage::EventPage(const EventPage& other)
 : IModifiable(other)
@@ -437,8 +564,7 @@ EventPage::EventPage(const EventPage& other)
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
 , m_oldwalkAnime(other.m_oldwalkAnime)
-, m_oldname(other.m_oldname) {
-}
+, m_oldname(other.m_oldname) {}
 
 EventPage& EventPage::operator=(const EventPage& other) {
   IModifiable::operator=(other);
@@ -472,6 +598,7 @@ EventPage& EventPage::operator=(const EventPage& other) {
   m_oldname = other.m_oldname;
   return *this;
 }
+
 EventPage::EventPage(EventPage&& other) noexcept
 : IModifiable(std::move(other))
 , m_conditions(other.m_conditions)
@@ -501,8 +628,7 @@ EventPage::EventPage(EventPage&& other) noexcept
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
 , m_oldwalkAnime(other.m_oldwalkAnime)
-, m_oldname(other.m_oldname) {
-}
+, m_oldname(other.m_oldname) {}
 
 EventPage& EventPage::operator=(EventPage&& other) noexcept {
   IModifiable::operator=(other);
@@ -537,193 +663,277 @@ EventPage& EventPage::operator=(EventPage&& other) noexcept {
   return *this;
 }
 
-EventCondition& EventPage::conditions() { return m_conditions; }
-const EventCondition& EventPage::conditions() const { return m_conditions; }
+EventCondition& EventPage::conditions() {
+  return m_conditions;
+}
+
+const EventCondition& EventPage::conditions() const {
+  return m_conditions;
+}
+
 void EventPage::setCondition(const EventCondition& condition) {
   if (condition == m_conditions) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(conditions);
   m_conditions = condition;
   if (!signalsDisabled()) {
     emit_signal(conditionsModified(), this, condition);
   }
+
   setModified();
 }
 
-bool EventPage::directionFix() const { return m_directionFix; }
+bool EventPage::directionFix() const {
+  return m_directionFix;
+}
+
 void EventPage::setDirectionFix(const bool directionFix) {
   if (directionFix == m_directionFix) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(directionFix);
   m_directionFix = directionFix;
   if (!signalsDisabled()) {
     emit_signal(directionFixModified(), this, m_directionFix);
   }
+
   setModified();
 }
 
-EventImage& EventPage::image() { return m_image; }
-const EventImage& EventPage::image() const { return m_image; }
+EventImage& EventPage::image() {
+  return m_image;
+}
+
+const EventImage& EventPage::image() const {
+  return m_image;
+}
+
 void EventPage::setImage(const EventImage& image) {
   if (image == m_image) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(image);
   m_image = image;
   if (!signalsDisabled()) {
     emit_signal(imageModified(), this, m_image);
   }
+
   setModified();
 }
 
-TrackedVector<std::shared_ptr<IEventCommand>>& EventPage::list() { return m_list; }
-const TrackedVector<std::shared_ptr<IEventCommand>>& EventPage::list() const { return m_list; }
+TrackedVector<std::shared_ptr<IEventCommand>>& EventPage::list() {
+  return m_list;
+}
+
+const TrackedVector<std::shared_ptr<IEventCommand>>& EventPage::list() const {
+  return m_list;
+}
+
 void EventPage::setList(const TrackedVector<std::shared_ptr<IEventCommand>>& list) {
   if (list == m_list) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(list);
   m_list = list;
   if (!signalsDisabled()) {
     emit_signal(listModified(), this, m_list);
   }
+
   setModified();
 }
 
-MovementRoute& EventPage::moveRoute() { return m_moveRoute; }
-const MovementRoute& EventPage::moveRoute() const { return m_moveRoute; }
+MovementRoute& EventPage::moveRoute() {
+  return m_moveRoute;
+}
+
+const MovementRoute& EventPage::moveRoute() const {
+  return m_moveRoute;
+}
+
 void EventPage::setMoveRoute(const MovementRoute& moveRoute) {
   if (m_moveRoute == moveRoute) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(moveRoute);
   m_moveRoute = moveRoute;
   if (!signalsDisabled()) {
     emit_signal(moveRouteModified(), this, m_moveRoute);
   }
+
   setModified();
 }
 
-MovementSpeed EventPage::moveSpeed() const { return m_moveSpeed; }
+MovementSpeed EventPage::moveSpeed() const {
+  return m_moveSpeed;
+}
+
 void EventPage::setMoveSpeed(const MovementSpeed movementSpeed) {
   if (movementSpeed == m_moveSpeed) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(moveSpeed);
   m_moveSpeed = movementSpeed;
   if (!signalsDisabled()) {
     emit_signal(moveSpeedModified(), this, m_moveSpeed);
   }
+
   setModified();
 }
 
-MovementFrequency EventPage::moveFrequency() const { return m_moveFrequency; }
+MovementFrequency EventPage::moveFrequency() const {
+  return m_moveFrequency;
+}
+
 void EventPage::setMoveFrequency(const MovementFrequency moveFrequency) {
   if (moveFrequency == m_moveFrequency) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(moveFrequency);
   m_moveFrequency = moveFrequency;
   if (!signalsDisabled()) {
     emit_signal(moveFrequencyModified(), this, m_moveFrequency);
   }
+
   setModified();
 }
 
-MoveType EventPage::moveType() const { return m_moveType; }
+MoveType EventPage::moveType() const {
+  return m_moveType;
+}
+
 void EventPage::setMoveType(const MoveType movementType) {
   if (movementType == m_moveType) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(moveType);
   m_moveType = movementType;
   if (!signalsDisabled()) {
     emit_signal(moveTypeModified(), this, m_moveType);
   }
+
   setModified();
 }
 
-EventPriority EventPage::priorityType() const { return m_priorityType; }
+EventPriority EventPage::priorityType() const {
+  return m_priorityType;
+}
+
 void EventPage::setPriorityType(const EventPriority priority) {
   if (priority == m_priorityType) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(priorityType);
   m_priorityType = priority;
   if (!signalsDisabled()) {
     emit_signal(priorityTypeModified(), this, m_priorityType);
   }
+
   setModified();
 }
 
-bool EventPage::stepAnime() const { return m_stepAnime; }
+bool EventPage::stepAnime() const {
+  return m_stepAnime;
+}
+
 void EventPage::setStepAnime(const bool stepAnime) {
   if (stepAnime == m_stepAnime) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(stepAnime);
   m_stepAnime = stepAnime;
   if (!signalsDisabled()) {
     emit_signal(stepAnimeModified(), this, m_stepAnime);
   }
+
   setModified();
 }
 
-bool EventPage::through() const { return m_through; }
+bool EventPage::through() const {
+  return m_through;
+}
+
 void EventPage::setThrough(const bool through) {
   if (through == m_through) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(through);
   m_through = through;
   if (!signalsDisabled()) {
     emit_signal(throughModified(), this, m_through);
   }
+
   setModified();
 }
 
-EventTriggerType EventPage::trigger() const { return m_trigger; }
+EventTriggerType EventPage::trigger() const {
+  return m_trigger;
+}
+
 void EventPage::setTrigger(const EventTriggerType trigger) {
   if (trigger == m_trigger) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(trigger);
   m_trigger = trigger;
   if (!signalsDisabled()) {
     emit_signal(triggerModified(), this, m_trigger);
   }
+
   setModified();
 }
 
-bool EventPage::walkAnime() const { return m_walkAnime; }
+bool EventPage::walkAnime() const {
+  return m_walkAnime;
+}
+
 void EventPage::setWalkAnime(const bool walkAnime) {
   if (walkAnime == m_walkAnime) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(walkAnime);
   m_walkAnime = walkAnime;
   if (!signalsDisabled()) {
     emit_signal(walkAnimeModified(), this, m_walkAnime);
   }
+
   setModified();
 }
 
-std::string_view EventPage::name() const { return m_name ? *m_name : ""sv; }
+std::string_view EventPage::name() const {
+  return m_name ? *m_name : ""sv;
+}
+
 void EventPage::setName(std::string_view name) {
   if (m_name && name == *m_name) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, name.data());
   }
+
   setModified();
 }
 
-void EventPage::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_conditions, m_image, m_list, m_moveRoute); }
+void EventPage::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_conditions, m_image, m_list, m_moveRoute);
+}
 
 void EventPage::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(conditions);
@@ -759,93 +969,124 @@ void EventPage::restoreValues() {
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
 }
 
-bool EventPage::hasUntrackedChanges() const { return m_list.is_dirty(); }
+bool EventPage::hasUntrackedChanges() const {
+  return m_list.is_dirty();
+}
 
-void EventPage::clearUntrackedChanges(const std::uint64_t savedAt) { m_list.clear_dirty(savedAt); }
+void EventPage::clearUntrackedChanges(const std::uint64_t savedAt) {
+  m_list.clear_dirty(savedAt);
+}
 
 rpgmutils::signal<void(EventPage*, EventCondition)>& EventPage::conditionsModified() {
   if (!m_conditionsModified) {
     m_conditionsModified.emplace();
   }
+
   return *m_conditionsModified;
 }
+
 rpgmutils::signal<void(EventPage*, bool)>& EventPage::directionFixModified() {
   if (!m_directionFixModified) {
     m_directionFixModified.emplace();
   }
+
   return *m_directionFixModified;
 }
+
 rpgmutils::signal<void(EventPage*, EventImage)>& EventPage::imageModified() {
   if (!m_imageModified) {
     m_imageModified.emplace();
   }
+
   return *m_imageModified;
 }
+
 rpgmutils::signal<void(EventPage*, TrackedVector<std::shared_ptr<IEventCommand>>)>& EventPage::listModified() {
   if (!m_listModified) {
     m_listModified.emplace();
   }
+
   return *m_listModified;
 }
+
 rpgmutils::signal<void(EventPage*, MovementFrequency)>& EventPage::moveFrequencyModified() {
   if (!m_moveFrequencyModified) {
     m_moveFrequencyModified.emplace();
   }
+
   return *m_moveFrequencyModified;
 }
+
 rpgmutils::signal<void(EventPage*, MovementRoute)>& EventPage::moveRouteModified() {
   if (!m_moveRouteModified) {
     m_moveRouteModified.emplace();
   }
+
   return *m_moveRouteModified;
 }
+
 rpgmutils::signal<void(EventPage*, MovementSpeed)>& EventPage::moveSpeedModified() {
   if (!m_moveSpeedModified) {
     m_moveSpeedModified.emplace();
   }
+
   return *m_moveSpeedModified;
 }
+
 rpgmutils::signal<void(EventPage*, MoveType)>& EventPage::moveTypeModified() {
   if (!m_moveTypeModified) {
     m_moveTypeModified.emplace();
   }
+
   return *m_moveTypeModified;
 }
+
 rpgmutils::signal<void(EventPage*, EventPriority)>& EventPage::priorityTypeModified() {
   if (!m_priorityTypeModified) {
     m_priorityTypeModified.emplace();
   }
+
   return *m_priorityTypeModified;
 }
+
 rpgmutils::signal<void(EventPage*, bool)>& EventPage::stepAnimeModified() {
   if (!m_stepAnimeModified) {
     m_stepAnimeModified.emplace();
   }
+
   return *m_stepAnimeModified;
 }
+
 rpgmutils::signal<void(EventPage*, bool)>& EventPage::throughModified() {
   if (!m_throughModified) {
     m_throughModified.emplace();
   }
+
   return *m_throughModified;
 }
+
 rpgmutils::signal<void(EventPage*, EventTriggerType)>& EventPage::triggerModified() {
   if (!m_triggerModified) {
     m_triggerModified.emplace();
   }
+
   return *m_triggerModified;
 }
+
 rpgmutils::signal<void(EventPage*, bool)>& EventPage::walkAnimeModified() {
   if (!m_walkAnimeModified) {
     m_walkAnimeModified.emplace();
   }
+
   return *m_walkAnimeModified;
 }
+
 /* OpenRPGMaker Additions */
 rpgmutils::signal<void(EventPage*, const std::string&)>& EventPage::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
 
@@ -872,6 +1113,7 @@ void to_json(nlohmann::ordered_json& to, const EventCondition& cond) {
       {"variableValue", cond.m_variableValue},
   };
 }
+
 void from_json(const nlohmann::ordered_json& from, EventCondition& cond) {
   cond.m_actorId = from.value("actorId", cond.m_actorId);
   cond.m_actorValid = from.value("actorValid", cond.m_actorValid);
@@ -893,6 +1135,7 @@ void to_json(nlohmann::ordered_json& to, const EventImage& image) {
       {"characterIndex", image.m_characterIndex}, {"characterName", image.m_characterName}, {"direction", image.m_direction}, {"pattern", image.m_pattern}, {"tileId", image.m_tileId},
   };
 }
+
 void from_json(const nlohmann::ordered_json& from, EventImage& image) {
   image.m_characterIndex = from.value("characterIndex", image.m_characterIndex);
   image.m_characterName = from.value("characterName", image.m_characterName);

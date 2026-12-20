@@ -19,14 +19,26 @@ class EventImageBox;
 class EventDialog final : public glacier::Dialog {
 public:
   EventDialog();
-  void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) { m_openEditor = std::move(openEditor); }
+
+  void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) {
+    m_openEditor = std::move(openEditor);
+  }
+
   void setTiles(const MapTiles* tiles);
-  void setRouteMap(const MapState* map) { m_routeMap = map; }
+
+  void setRouteMap(const MapState* map) {
+    m_routeMap = map;
+  }
+
   void setCommandFont(const glacier::FontDescriptor& font);
   void configurePickers(bool grouped, bool mz = false, const EventPageExtras::NameProvider& names = {});
   void setHideDisabledValues(bool hide);
   void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight, bool extensionsEnabled = false);
-  [[nodiscard]] const nlohmann::ordered_json& event() const { return m_draft; }
+
+  [[nodiscard]] const nlohmann::ordered_json& event() const {
+    return m_draft;
+  }
+
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
@@ -38,10 +50,26 @@ private:
   void closePage(int index);
   void movePage(int from, int to);
   void showPage();
-  enum class PageAction { Add, Cut, Copy, Paste, Remove, Clear };
+  enum class PageAction {
+    Add,
+    Cut,
+    Copy,
+    Paste,
+    Remove,
+    Clear
+  };
+
   void changePage(PageAction action);
   bool handleContextMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
-  enum class CommandAction { Insert, Edit, Cut, Copy, Paste, Delete };
+  enum class CommandAction {
+    Insert,
+    Edit,
+    Cut,
+    Copy,
+    Paste,
+    Delete
+  };
+
   glacier::MenuBar m_commandMenu;
   std::array<glacier::Action*, 6> m_commandActions{};
   glacier::MenuBar m_pageMenu;
@@ -51,10 +79,12 @@ private:
 
   nlohmann::ordered_json m_draft;
   nlohmann::ordered_json m_baseline;
+
   struct Revision {
     nlohmann::ordered_json event;
     int page;
   };
+
   void record();
   void restore(bool redo);
   std::deque<Revision> m_history;

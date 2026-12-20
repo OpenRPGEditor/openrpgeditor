@@ -12,8 +12,10 @@ void MapSerializer::serialize(std::ofstream& os) const {
 void MapSerializer::deserialize(std::ifstream& is) {
   if (is.is_open()) {
     auto data = readData(is, false);
-    if (data.is_null())
+    if (data.is_null()) {
       return;
+    }
+
     data.get_to(m_data);
     m_data.m_isValid = true;
   }

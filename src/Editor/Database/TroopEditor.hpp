@@ -5,6 +5,7 @@
 
 namespace editor {
 class DatabasePages;
+
 class TroopEditor final : public glacier::Widget {
 public:
   explicit TroopEditor(DatabasePages& pages);

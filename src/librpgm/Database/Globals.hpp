@@ -109,6 +109,7 @@ enum class PartyAbility {
   trENUM("Gold Double", Gold_Double),
   trENUM("Drop Item Double", Drop_Item_Double),
 };
+
 enum class EffectCode {
   trENUM("Recover HP", Recover_HP) = 11,
   trENUM("Recover MP", Recover_MP) = 12,
@@ -712,6 +713,7 @@ enum class SoundType {
   trENUM("Use Item", Use_Item),
   trENUM("Use Skill", Use_Skill),
 };
+
 enum class Span {
   trENUM("Battle", Battle),
   trENUM("Turn", Turn),
@@ -746,6 +748,7 @@ enum class MapStateType {
   trENUM("Work in Progress", WorkInProgress),
   trENUM("Low Priority", LowPriority),
 };
+
 enum class SpecialDataParent {
   trENUM("Skills", Skills),
   trENUM("Items", Items),
@@ -754,7 +757,10 @@ enum class SpecialDataParent {
   trENUM("Armor", Armor),
   trENUM("Equip", Equip),
 };
-enum class PreviewType { trENUM("Animation", Animation) };
+
+enum class PreviewType {
+  trENUM("Animation", Animation)
+};
 /**
  * @name Flags
  * @brief Allows the developer to set specific tile behaviors
@@ -762,6 +768,7 @@ enum class PreviewType { trENUM("Animation", Animation) };
 
 void ReplaceStr(std::string& str, const std::string& oldStr, const std::string& newStr);
 std::string DecodeEnumName(std::string_view str);
+
 template <typename E>
 static inline std::string DecodeEnumName(E e) {
   return DecodeEnumName(magic_enum::enum_name(e));
@@ -770,6 +777,7 @@ static inline std::string DecodeEnumName(E e) {
 // Stable, untranslated identifier. Retain distinguishing suffixes after
 // _del_ so otherwise identical labels remain distinct across game engines.
 std::string EnumIdentifier(std::string_view str);
+
 template <typename E>
   requires std::is_enum_v<E>
 std::string EnumIdentifier(E e) {
@@ -777,10 +785,12 @@ std::string EnumIdentifier(E e) {
 }
 
 std::string UndectorateEnumName(std::string_view str);
+
 template <typename E>
 static inline std::string UndectorateEnumName(E e) {
   return UndectorateEnumName(magic_enum::enum_name(e));
 }
+
 #include "nlohmann/json.hpp"
 // helper boiler plates for json parsing
 

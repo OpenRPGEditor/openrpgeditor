@@ -3,14 +3,24 @@
 #include "glacier/Glacier.hpp"
 #include <array>
 #include <nlohmann/json.hpp>
+
 namespace editor {
 class EventPageExtras;
+
 class MessageInputForm final : public glacier::Widget {
 public:
   explicit MessageInputForm(glacier::Widget* parent = nullptr);
-  bool ready() const { return m_ready; }
+
+  bool ready() const {
+    return m_ready;
+  }
+
   bool load(int code, const nlohmann::ordered_json& args, EventPageExtras* source);
-  const nlohmann::ordered_json& parameters() const { return m_parameters; }
+
+  const nlohmann::ordered_json& parameters() const {
+    return m_parameters;
+  }
+
   std::string_view error() const;
   void focusCurrent();
   void translate();

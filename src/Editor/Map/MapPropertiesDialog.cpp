@@ -9,7 +9,6 @@
 #include "Editor/Map/MapPropertiesDialog.ui.hpp"
 
 namespace editor {
-using namespace glacier;
 namespace {
 constexpr std::array toggles{"autoplayBgm", "autoplayBgs", "specifyBattleback", "disableDashing", "parallaxLoopX", "parallaxLoopY", "parallaxShow"};
 constexpr std::array numbers{"width", "height", "encounterStep", "parallaxSx", "parallaxSy"};
@@ -20,132 +19,206 @@ const Json& field(const Json& data, std::string_view id) {
   auto it = data.find(id);
   return it == data.end() ? empty : *it;
 }
+
 std::string text(const Json& data, std::string_view id) {
   const auto& value = field(data, id);
   return value.is_string() ? value.get<std::string>() : std::string{};
 }
+
 int integer(const Json& data, std::string_view id, int fallback = 0) {
   const auto& value = field(data, id);
   return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() ? value.get<int>() : fallback;
 }
+
 ObjectPicker::Objects catalogue(const Project& project, const char* file) {
   ObjectPicker::Objects names;
-  if (!project.documents)
+  if (!project.documents) {
     return names;
+  }
+
   const auto source = project.documents->open(project.data / file);
   if (source && source->value().is_array()) {
     int index = 0;
     for (const auto& item : source->value()) {
       const int id = integer(item, "id", index++);
-      if (item.is_object() && id > 0)
+      if (item.is_object() && id > 0) {
         names.emplace(id, text(item, "name"));
+      }
     }
   }
+
   return names;
 }
+
 std::string caption(const ObjectPicker::Objects& names, int id) {
   auto item = names.find(id);
-  return std::format("{:04} {}", id, item != names.end() ? item->second : tr("Missing"));
+  return std::format("{:04} {}", id, item != names.end() ? item->second : glacier::tr("Missing"));
 }
+
 template <class T>
-T* control(JsonLayout* form, std::string_view id) {
+T* control(glacier::JsonLayout* form, std::string_view id) {
   return dynamic_cast<T*>(form->widget(id));
 }
-class MapSeparator final : public Widget {
+
+class MapSeparator final : public glacier::Widget {
 public:
-  using Widget::Widget;
+  using glacier::Widget::Widget;
 
 protected:
-  void paint(render::Renderer& renderer, const Theme& theme) override { renderer.drawRectFilled(geometry(), theme.palette.border); }
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    renderer.drawRectFilled(geometry(), theme.palette.border);
+  }
 };
 
-bool loadForm(JsonLayout* form, bool encounter, DialogButtonBox::Buttons& buttons) {
+bool loadForm(glacier::JsonLayout* form, bool encounter, glacier::DialogButtonBox::Buttons& buttons) {
   form->factory().registerType<EllipsisButton>("EllipsisButton", "Input", "PushButton");
   form->factory().registerType<MapSeparator>("MapSeparator", "Display", "Widget");
   FormBindings bindings(*form, encounter ? "MapEncounter" : "MapPropertiesDialog");
-  if (!(encounter ? bindings.load<generated::MapEncounter>() : bindings.load<generated::MapPropertiesDialog>()))
+  if (!(encounter ? bindings.load<glacier::generated::MapEncounter>() : bindings.load<glacier::generated::MapPropertiesDialog>())) {
     return false;
+  }
+
   bindings.bind(buttons[0], "ok");
   bindings.bind(buttons[1], "cancel");
-  if (!encounter)
+  if (!encounter) {
     bindings.bind(buttons[2], "apply");
+  }
+
   return bindings.valid();
 }
 } // namespace
 
 MapPropertiesDialog::MapPropertiesDialog()
-: Dialog(tr("Map Properties"))
-, m_encounter(tr("Encounter")) {
+: glacier::Dialog(glacier::tr("Map Properties"))
+, m_encounter(glacier::tr("Encounter")) {
   setOpen(false);
   m_encounter.setOpen(false);
   m_ready = loadForms();
-  if (!m_ready)
+  if (!m_ready) {
     return;
+  }
+
   bind();
-  m_translation = translations().changed.connectScoped([this] { translate(); });
+  m_translation = glacier::translations().changed.connectScoped([this] {
+    translate();
+  });
 }
 
 bool MapPropertiesDialog::loadForms() {
-  m_form = emplaceChild<JsonLayout>();
-  m_encounterForm = m_encounter.emplaceChild<JsonLayout>();
-  if (!loadForm(m_form, false, m_footer) || !loadForm(m_encounterForm, true, m_encounterFooter))
+  m_form = emplaceChild<glacier::JsonLayout>();
+  m_encounterForm = m_encounter.emplaceChild<glacier::JsonLayout>();
+  if (!loadForm(m_form, false, m_footer) || !loadForm(m_encounterForm, true, m_encounterFooter)) {
     return false;
-  m_table = control<TableView>(m_form, "encounterList");
-  m_scroll = control<ComboBox>(m_form, "scrollType");
-  m_note = control<ScriptEditor>(m_form, "note");
-  for (auto id : toggles)
-    if (!control<CheckBox>(m_form, id))
+  }
+
+  m_table = control<glacier::TableView>(m_form, "encounterList");
+  m_scroll = control<glacier::ComboBox>(m_form, "scrollType");
+  m_note = control<glacier::ScriptEditor>(m_form, "note");
+  for (auto id : toggles) {
+    if (!control<glacier::CheckBox>(m_form, id)) {
       return false;
-  for (auto id : numbers)
-    if (!control<SpinBox>(m_form, id))
+    }
+  }
+
+  for (auto id : numbers) {
+    if (!control<glacier::SpinBox>(m_form, id)) {
       return false;
-  for (auto id : {"name", "displayName"})
-    if (!control<LineEdit>(m_form, id))
+    }
+  }
+
+  for (auto id : {"name", "displayName"}) {
+    if (!control<glacier::LineEdit>(m_form, id)) {
       return false;
-  for (auto id : {"tilesetId", "bgm", "bgs", "battleback", "parallaxName", "add", "edit", "remove"})
-    if (!control<PushButton>(m_form, id))
+    }
+  }
+
+  for (auto id : {"tilesetId", "bgm", "bgs", "battleback", "parallaxName", "add", "edit", "remove"}) {
+    if (!control<glacier::PushButton>(m_form, id)) {
       return false;
-  for (auto id : regions)
-    if (!control<SpinBox>(m_encounterForm, id))
+    }
+  }
+
+  for (auto id : regions) {
+    if (!control<glacier::SpinBox>(m_encounterForm, id)) {
       return false;
-  return m_table && m_scroll && m_note && control<PushButton>(m_encounterForm, "troopId") && control<SpinBox>(m_encounterForm, "weight") && control<RadioButton>(m_encounterForm, "all") &&
-         control<RadioButton>(m_encounterForm, "regions");
+    }
+  }
+
+  return m_table && m_scroll && m_note && control<glacier::PushButton>(m_encounterForm, "troopId") && control<glacier::SpinBox>(m_encounterForm, "weight") &&
+         control<glacier::RadioButton>(m_encounterForm, "all") && control<glacier::RadioButton>(m_encounterForm, "regions");
 }
 
 void MapPropertiesDialog::bind() {
-  m_footer[0]->clicked.connect([this] { commit(true); });
-  m_footer[1]->clicked.connect([this] { reject(); });
-  m_footer[2]->clicked.connect([this] { commit(false); });
-  m_encounterFooter[0]->clicked.connect([this] { commitEncounter(); });
-  m_encounterFooter[1]->clicked.connect([this] { m_encounter.reject(); });
-  control<LineEdit>(m_form, "name")->textChanged.connect([this](std::string_view value) { m_name = value; });
-  control<LineEdit>(m_form, "displayName")->textChanged.connect([this](std::string_view value) {
-    if (!m_loading)
-      m_map["displayName"] = value;
+  m_footer[0]->clicked.connect([this] {
+    commit(true);
   });
+
+  m_footer[1]->clicked.connect([this] {
+    reject();
+  });
+
+  m_footer[2]->clicked.connect([this] {
+    commit(false);
+  });
+
+  m_encounterFooter[0]->clicked.connect([this] {
+    commitEncounter();
+  });
+
+  m_encounterFooter[1]->clicked.connect([this] {
+    m_encounter.reject();
+  });
+
+  control<glacier::LineEdit>(m_form, "name")->textChanged.connect([this](std::string_view value) {
+    m_name = value;
+  });
+
+  control<glacier::LineEdit>(m_form, "displayName")->textChanged.connect([this](std::string_view value) {
+    if (!m_loading) {
+      m_map["displayName"] = value;
+    }
+  });
+
   m_note->setLineNumbersVisible(false);
   m_note->textChanged.connect([this](std::string_view value) {
-    if (!m_loading)
+    if (!m_loading) {
       m_map["note"] = value;
+    }
   });
-  for (auto id : toggles)
-    control<CheckBox>(m_form, id)->toggled.connect([this, id](bool value) {
-      if (m_loading)
+
+  for (auto id : toggles) {
+    control<glacier::CheckBox>(m_form, id)->toggled.connect([this, id](bool value) {
+      if (m_loading) {
         return;
+      }
+
       m_map[id] = value;
       updateControls();
     });
-  for (auto id : numbers)
-    control<SpinBox>(m_form, id)->valueChanged.connect([this, id](int value) {
-      if (!m_loading)
+  }
+
+  for (auto id : numbers) {
+    control<glacier::SpinBox>(m_form, id)->valueChanged.connect([this, id](int value) {
+      if (!m_loading) {
         m_map[id] = value;
+      }
     });
+  }
+
   m_scroll->currentIndexChanged.connect([this](int value) {
-    if (!m_loading && value >= 0)
+    if (!m_loading && value >= 0) {
       m_map["scrollType"] = value;
+    }
   });
-  control<PushButton>(m_form, "tilesetId")->clicked.connect([this] { m_objects.open(tr("Tileset"), m_tilesets, integer(m_map, "tilesetId", 1), m_grouped); });
-  control<PushButton>(m_encounterForm, "troopId")->clicked.connect([this] { m_objects.open(tr("Troop"), m_troops, m_troop, m_grouped); });
+
+  control<glacier::PushButton>(m_form, "tilesetId")->clicked.connect([this] {
+    m_objects.open(glacier::tr("Tileset"), m_tilesets, integer(m_map, "tilesetId", 1), m_grouped);
+  });
+
+  control<glacier::PushButton>(m_encounterForm, "troopId")->clicked.connect([this] {
+    m_objects.open(glacier::tr("Troop"), m_troops, m_troop, m_grouped);
+  });
+
   m_objects.accepted.connect([this] {
     if (m_encounter.isOpen()) {
       m_troop = m_objects.selectedId();
@@ -155,48 +228,74 @@ void MapPropertiesDialog::bind() {
       updateControls();
     }
   });
-  for (auto id : {"bgm", "bgs"})
-    control<PushButton>(m_form, id)->clicked.connect([this, id] {
+
+  for (auto id : {"bgm", "bgs"}) {
+    control<glacier::PushButton>(m_form, id)->clicked.connect([this, id] {
       m_music = std::string_view(id) == "bgm";
       m_audio.open(m_music ? AudioCategory::Bgm : AudioCategory::Bgs, field(m_map, id));
     });
+  }
+
   m_audio.accepted.connect([this] {
     auto& sound = m_map[m_music ? "bgm" : "bgs"];
-    if (!sound.is_object())
+    if (!sound.is_object()) {
       sound = Json::object();
+    }
+
     sound.update(m_audio.audio());
     updateControls();
   });
-  control<PushButton>(m_form, "battleback")->clicked.connect([this] {
+
+  control<glacier::PushButton>(m_form, "battleback")->clicked.connect([this] {
     m_battleback = true;
     m_image.openPair("battlebacks1", "battlebacks2", text(m_map, "battleback1Name"), text(m_map, "battleback2Name"));
   });
-  control<PushButton>(m_form, "parallaxName")->clicked.connect([this] {
+
+  control<glacier::PushButton>(m_form, "parallaxName")->clicked.connect([this] {
     m_battleback = false;
     m_image.open("parallaxes", text(m_map, "parallaxName"));
   });
+
   m_image.accepted.connect([this] {
     if (m_battleback) {
       m_map["battleback1Name"] = m_image.selectedImage();
       m_map["battleback2Name"] = m_image.selectedImage2();
-    } else
+    } else {
       m_map["parallaxName"] = m_image.selectedImage();
+    }
+
     updateControls();
   });
+
   m_table->setColumnsResizable(true);
-  control<PushButton>(m_form, "add")->clicked.connect([this] { editEncounter(-1); });
-  control<PushButton>(m_form, "edit")->clicked.connect([this] { editEncounter(m_table->selectedRow()); });
-  control<PushButton>(m_form, "remove")->clicked.connect([this] { removeEncounter(); });
-  m_table->dummyRowActivated.connect([this] { editEncounter(-1); });
-  control<RadioButton>(m_encounterForm, "regions")->toggled.connect([this](bool active) {
-    for (auto id : regions)
+  control<glacier::PushButton>(m_form, "add")->clicked.connect([this] {
+    editEncounter(-1);
+  });
+
+  control<glacier::PushButton>(m_form, "edit")->clicked.connect([this] {
+    editEncounter(m_table->selectedRow());
+  });
+
+  control<glacier::PushButton>(m_form, "remove")->clicked.connect([this] {
+    removeEncounter();
+  });
+
+  m_table->dummyRowActivated.connect([this] {
+    editEncounter(-1);
+  });
+
+  control<glacier::RadioButton>(m_encounterForm, "regions")->toggled.connect([this](bool active) {
+    for (auto id : regions) {
       m_encounterForm->widget(id)->setEnabled(active);
+    }
   });
 }
 
 void MapPropertiesDialog::open(const Project& project, std::string name, const Json& data) {
-  if (!m_ready || (!data.is_null() && !data.is_object()))
+  if (!m_ready || (!data.is_null() && !data.is_object())) {
     return;
+  }
+
   m_loading = true;
   m_new = data.is_null();
   m_map = m_new ? MapOperations::create() : data;
@@ -208,21 +307,24 @@ void MapPropertiesDialog::open(const Project& project, std::string name, const J
   m_audio.setOpen(false);
   m_image.setOpen(false);
   m_encounter.setOpen(false);
-  m_form->handleEvent({.type = render::InputEventType::FocusLost});
+  m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_footer[2]->setVisible(!m_new);
-  control<LineEdit>(m_form, "name")->setText(m_name);
-  control<LineEdit>(m_form, "displayName")->setText(text(m_map, "displayName"));
+  control<glacier::LineEdit>(m_form, "name")->setText(m_name);
+  control<glacier::LineEdit>(m_form, "displayName")->setText(text(m_map, "displayName"));
   m_note->setText(text(m_map, "note"));
-  for (auto id : toggles)
-    control<CheckBox>(m_form, id)->setChecked(field(m_map, id) == true);
+  for (auto id : toggles) {
+    control<glacier::CheckBox>(m_form, id)->setChecked(field(m_map, id) == true);
+  }
+
   constexpr std::array defaults{17, 13, 30, 0, 0};
   for (size_t i = 0; i < numbers.size(); ++i) {
-    auto* spin = control<SpinBox>(m_form, numbers[i]);
+    auto* spin = control<glacier::SpinBox>(m_form, numbers[i]);
     const int value = integer(m_map, numbers[i], defaults[i]);
     // Keep imported out-of-range values visible until the user changes them.
-    spin->setRange(util::min(value, i < 3 ? 1 : -32), util::max(value, i < 2 ? 256 : i == 2 ? 999 : 32));
+    spin->setRange(glacier::util::min(value, i < 3 ? 1 : -32), glacier::util::max(value, i < 2 ? 256 : i == 2 ? 999 : 32));
     spin->setValue(value);
   }
+
   translate();
   remember();
   m_loading = false;
@@ -230,181 +332,240 @@ void MapPropertiesDialog::open(const Project& project, std::string name, const J
 }
 
 void MapPropertiesDialog::translate() {
-  setTitle(m_new ? tr("New Map") : tr("Map Properties"));
-  m_encounter.setTitle(tr("Encounter"));
+  setTitle(m_new ? glacier::tr("New Map") : glacier::tr("Map Properties"));
+  m_encounter.setTitle(glacier::tr("Encounter"));
   const bool loading = std::exchange(m_loading, true);
-  m_scroll->setItems({tr("No Loop"), tr("Loop Vertically"), tr("Loop Horizontally"), tr("Loop Both")});
+  m_scroll->setItems({glacier::tr("No Loop"), glacier::tr("Loop Vertically"), glacier::tr("Loop Horizontally"), glacier::tr("Loop Both")});
   m_scroll->setCurrentIndex(integer(m_map, "scrollType"));
   m_loading = loading;
-  m_table->setHeaders({tr("Troop"), tr("Weight"), tr("Range")});
+  m_table->setHeaders({glacier::tr("Troop"), glacier::tr("Weight"), glacier::tr("Range")});
   m_table->setColumnWidth(1, 84);
   m_table->setColumnWidth(2, 118);
-  m_table->setColumnAlignment(1, Alignment::Trailing);
-  m_table->setDummyRow(TableView::DummyRowMode::DoubleClick, tr("Add Encounter"));
+  m_table->setColumnAlignment(1, glacier::Alignment::Trailing);
+  m_table->setDummyRow(glacier::TableView::DummyRowMode::DoubleClick, glacier::tr("Add Encounter"));
   refreshEncounters(loading ? -1 : m_table->selectedRow());
   updateControls();
-  if (m_encounter.isOpen())
+  if (m_encounter.isOpen()) {
     updateEncounter();
+  }
 }
 
 void MapPropertiesDialog::updateControls() {
-  control<PushButton>(m_form, "tilesetId")->setText(caption(m_tilesets, integer(m_map, "tilesetId", 1)));
-  control<PushButton>(m_form, "parallaxName")->setText(text(m_map, "parallaxName"));
+  control<glacier::PushButton>(m_form, "tilesetId")->setText(caption(m_tilesets, integer(m_map, "tilesetId", 1)));
+  control<glacier::PushButton>(m_form, "parallaxName")->setText(text(m_map, "parallaxName"));
   const auto reference = [this](const char* id, const char* toggle, std::string value) {
-    auto* button = control<PushButton>(m_form, id);
+    auto* button = control<glacier::PushButton>(m_form, id);
     const bool enabled = field(m_map, toggle) == true;
     button->setEnabled(enabled);
     button->setText(enabled ? std::move(value) : std::string{});
   };
+
   reference("bgm", "autoplayBgm", text(field(m_map, "bgm"), "name"));
   reference("bgs", "autoplayBgs", text(field(m_map, "bgs"), "name"));
   auto battle = text(m_map, "battleback1Name");
   auto second = text(m_map, "battleback2Name");
-  if (!battle.empty() && !second.empty())
+  if (!battle.empty() && !second.empty()) {
     battle += " & ";
+  }
+
   reference("battleback", "specifyBattleback", battle + second);
-  for (auto id : {"parallaxSx", "scrollLabelX"})
-    if (auto* widget = m_form->widget(id))
+  for (auto id : {"parallaxSx", "scrollLabelX"}) {
+    if (auto* widget = m_form->widget(id)) {
       widget->setEnabled(field(m_map, "parallaxLoopX") == true);
-  for (auto id : {"parallaxSy", "scrollLabelY"})
-    if (auto* widget = m_form->widget(id))
+    }
+  }
+
+  for (auto id : {"parallaxSy", "scrollLabelY"}) {
+    if (auto* widget = m_form->widget(id)) {
       widget->setEnabled(field(m_map, "parallaxLoopY") == true);
+    }
+  }
 }
 
 void MapPropertiesDialog::remember() {
   // Tile layers and events can be large. Only snapshot fields this form edits.
   m_original = Json::object();
-  const auto save = [this](const char* id) { m_original[id] = field(m_map, id); };
-  for (auto id : toggles)
+  const auto save = [this](const char* id) {
+    m_original[id] = field(m_map, id);
+  };
+
+  for (auto id : toggles) {
     save(id);
-  for (auto id : numbers)
+  }
+
+  for (auto id : numbers) {
     save(id);
-  for (auto id : {"displayName", "note", "tilesetId", "scrollType", "bgm", "bgs", "battleback1Name", "battleback2Name", "parallaxName", "encounterList"})
+  }
+
+  for (auto id : {"displayName", "note", "tilesetId", "scrollType", "bgm", "bgs", "battleback1Name", "battleback2Name", "parallaxName", "encounterList"}) {
     save(id);
+  }
+
   m_originalName = m_name;
 }
+
 bool MapPropertiesDialog::modified() const {
-  if (m_originalName != m_name)
+  if (m_originalName != m_name) {
     return true;
-  for (const auto& [key, value] : m_original.items())
-    if (value != field(m_map, key))
+  }
+
+  for (const auto& [key, value] : m_original.items()) {
+    if (value != field(m_map, key)) {
       return true;
+    }
+  }
+
   return false;
 }
+
 void MapPropertiesDialog::commit(bool close) {
-  if (m_validator && !m_validator())
+  if (m_validator && !m_validator()) {
     return;
+  }
+
   remember();
-  if (close)
+  if (close) {
     accept();
-  else
+  } else {
     applied.emit();
+  }
 }
 
 void MapPropertiesDialog::refreshEncounters(int selection) {
   m_table->clearRows();
   const auto& entries = field(m_map, "encounterList");
-  if (entries.is_array())
+  if (entries.is_array()) {
     for (const auto& entry : entries) {
       std::string range;
       const auto& ids = field(entry, "regionSet");
-      if (ids.is_array())
-        for (const auto& id : ids)
+      if (ids.is_array()) {
+        for (const auto& id : ids) {
           if (id.is_number_integer()) {
-            if (!range.empty())
+            if (!range.empty()) {
               range += ", ";
+            }
+
             range += std::to_string(id.get<int>());
           }
-      m_table->addRow({caption(m_troops, integer(entry, "troopId")), std::to_string(integer(entry, "weight")), range.empty() ? tr("Entire Map") : range});
+        }
+      }
+
+      m_table->addRow({caption(m_troops, integer(entry, "troopId")), std::to_string(integer(entry, "weight")), range.empty() ? glacier::tr("Entire Map") : range});
     }
-  m_table->setSelectedRow(util::min(selection, m_table->rowCount() - 1));
+  }
+
+  m_table->setSelectedRow(glacier::util::min(selection, m_table->rowCount() - 1));
   m_form->widget("add")->setEnabled(entries.is_null() || entries.is_array());
 }
+
 void MapPropertiesDialog::removeEncounter() {
   const int row = m_table->selectedRow();
-  if (row < 0 || row >= m_table->rowCount())
+  if (row < 0 || row >= m_table->rowCount()) {
     return;
+  }
+
   auto& entries = m_map["encounterList"];
   entries.erase(entries.begin() + row);
   refreshEncounters(row);
 }
+
 void MapPropertiesDialog::editEncounter(int row) {
-  if (row >= m_table->rowCount() || !m_form->widget("add")->isEnabled())
+  if (row >= m_table->rowCount() || !m_form->widget("add")->isEnabled()) {
     return;
+  }
+
   m_row = row;
   m_entry = row < 0 ? Json{{"troopId", m_troops.empty() ? 1 : m_troops.begin()->first}, {"weight", 5}, {"regionSet", Json::array()}} : m_map["encounterList"][row];
-  if (!m_entry.is_object())
+  if (!m_entry.is_object()) {
     return;
-  m_encounterForm->handleEvent({.type = render::InputEventType::FocusLost});
+  }
+
+  m_encounterForm->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_troop = integer(m_entry, "troopId");
-  auto* weight = control<SpinBox>(m_encounterForm, "weight");
-  weight->setRange(1, util::max(100, integer(m_entry, "weight")));
+  auto* weight = control<glacier::SpinBox>(m_encounterForm, "weight");
+  weight->setRange(1, glacier::util::max(100, integer(m_entry, "weight")));
   weight->setValue(integer(m_entry, "weight", 5));
   const auto& ids = field(m_entry, "regionSet");
   const bool limited = ids.is_array() && !ids.empty();
-  control<RadioButton>(m_encounterForm, limited ? "regions" : "all")->setChecked(true);
+  control<glacier::RadioButton>(m_encounterForm, limited ? "regions" : "all")->setChecked(true);
   for (size_t i = 0; i < regions.size(); ++i) {
-    auto* region = control<SpinBox>(m_encounterForm, regions[i]);
+    auto* region = control<glacier::SpinBox>(m_encounterForm, regions[i]);
     region->setRange(0, 255);
     region->setValue(limited && i < ids.size() && ids[i].is_number_integer() ? ids[i].get<int>() : 0);
     region->setEnabled(limited);
   }
+
   m_encounter.setOpen(true);
   updateEncounter();
 }
+
 void MapPropertiesDialog::updateEncounter() {
-  control<PushButton>(m_encounterForm, "troopId")->setText(caption(m_troops, m_troop));
+  control<glacier::PushButton>(m_encounterForm, "troopId")->setText(caption(m_troops, m_troop));
   auto json = m_entry;
   json["troopId"] = m_troop;
-  json["weight"] = control<SpinBox>(m_encounterForm, "weight")->value();
+  json["weight"] = control<glacier::SpinBox>(m_encounterForm, "weight")->value();
   Json ids = Json::array();
-  const bool limited = control<RadioButton>(m_encounterForm, "regions")->isChecked();
+  const bool limited = control<glacier::RadioButton>(m_encounterForm, "regions")->isChecked();
   if (limited) {
     for (auto id : regions) {
-      int value = control<SpinBox>(m_encounterForm, id)->value();
-      if (value > 0)
+      int value = control<glacier::SpinBox>(m_encounterForm, id)->value();
+      if (value > 0) {
         ids.push_back(value);
+      }
     }
+
     // Preserve additional region IDs supplied by plugins.
     const auto& prior = field(m_entry, "regionSet");
-    if (prior.is_array())
-      for (size_t i = regions.size(); i < prior.size(); ++i)
+    if (prior.is_array()) {
+      for (size_t i = regions.size(); i < prior.size(); ++i) {
         ids.push_back(prior[i]);
+      }
+    }
   }
+
   m_encounterFooter[0]->setEnabled(m_troop > 0 && (!limited || !ids.empty()));
   json["regionSet"] = std::move(ids);
   setModifiedTitle(m_encounter, json != m_entry);
   m_candidate = std::move(json);
 }
+
 void MapPropertiesDialog::commitEncounter() {
   updateEncounter();
-  if (!m_encounterFooter[0]->isEnabled())
+  if (!m_encounterFooter[0]->isEnabled()) {
     return;
+  }
+
   auto& entries = m_map["encounterList"];
   if (m_row < 0) {
     m_row = static_cast<int>(entries.size());
     entries.push_back(std::move(m_candidate));
-  } else
+  } else {
     entries[m_row] = std::move(m_candidate);
+  }
+
   m_encounter.accept();
   refreshEncounters(m_row);
 }
 
-void MapPropertiesDialog::layout(Rect area) {
-  if (!isOpen() || !m_ready)
+void MapPropertiesDialog::layout(glacier::Rect area) {
+  if (!isOpen() || !m_ready) {
     return;
+  }
+
   layoutIn(area, {888, 638});
-  const auto place = [this](Dialog& dialog, JsonLayout* form, DialogButtonBox::Buttons footer) {
+  const auto place = [this](glacier::Dialog& dialog, glacier::JsonLayout* form, glacier::DialogButtonBox::Buttons footer) {
     const auto bounds = dialog.geometry();
     form->setGeometry(bounds);
     m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, footer);
   };
+
   place(*this, m_form, m_footer);
   if (m_encounter.isOpen()) {
     m_encounter.layoutIn(area, {390, 308});
     place(m_encounter, m_encounterForm, m_encounterFooter);
     updateEncounter();
   }
+
   bool selected = m_table->selectedRow() >= 0;
   m_form->widget("edit")->setEnabled(selected);
   m_form->widget("remove")->setEnabled(selected);
@@ -413,92 +574,132 @@ void MapPropertiesDialog::layout(Rect area) {
   setModifiedTitle(*this, dirty);
 }
 
-void MapPropertiesDialog::handle(render::Renderer&, const render::InputEvent& event, Rect area) {
-  if (!isOpen() || !m_ready)
+void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::render::InputEvent& event, glacier::Rect area) {
+  if (!isOpen() || !m_ready) {
     return;
-  using enum render::InputEventType;
-  if (m_objects.handle(event) || m_image.handle(event))
+  }
+
+  using enum glacier::render::InputEventType;
+  if (m_objects.handle(event) || m_image.handle(event)) {
     return;
+  }
+
   if (m_audio.isOpen()) {
     m_audio.handle(event, area);
     return;
   }
+
   if (m_encounter.isOpen()) {
-    if (m_encounter.handleMove(event, area))
+    if (m_encounter.handleMove(event, area)) {
       return;
-    if (event.type == KeyEscape)
+    }
+
+    if (event.type == KeyEscape) {
       m_encounter.reject();
-    else if (!m_encounterForm->handleEvent(event) && event.type == KeyEnter)
+    } else if (!m_encounterForm->handleEvent(event) && event.type == KeyEnter) {
       commitEncounter();
+    }
+
     return;
   }
+
   if (m_scroll->isPopupVisible()) {
     m_scroll->handlePopupEvent(event);
     return;
   }
-  if (handleMove(event, area))
+
+  if (handleMove(event, area)) {
     return;
+  }
+
   if (event.type == KeyEscape) {
     reject();
     return;
   }
-  const Vec2 point{event.x, event.y};
+
+  const glacier::Vec2 point{event.x, event.y};
   if ((event.type == MouseDown && event.button == 1 && m_scroll->geometry().contains(point)) || (m_scroll->isFocused() && (event.type == KeyEnter || event.type == KeySpace))) {
-    FocusChain(*m_form).handleEvent(event);
+    glacier::FocusChain(*m_form).handleEvent(event);
     m_pendingPopup = true;
     return;
   }
-  if (event.type == MouseMove)
+
+  if (event.type == MouseMove) {
     m_pointer = point;
+  }
+
   if (event.type == MouseWheel && m_table->geometry().contains(m_pointer)) {
     m_table->handleWheel(event.y, m_pointer);
     return;
   }
-  if (m_table->handleScrollBarEvent(event))
-    return;
-  if (event.type == MouseMove)
-    m_table->handleMouseMove(point);
-  if (event.type == MouseDown && event.button == 1 && m_table->geometry().contains(point)) {
-    FocusChain(*m_form).handleEvent(event);
-    const int row = m_table->rowAt(point);
-    m_table->handleClick(point, event.clicks);
-    if (event.clicks >= 2 && row >= 0 && row < m_table->rowCount())
-      editEncounter(row);
+
+  if (m_table->handleScrollBarEvent(event)) {
     return;
   }
+
+  if (event.type == MouseMove) {
+    m_table->handleMouseMove(point);
+  }
+
+  if (event.type == MouseDown && event.button == 1 && m_table->geometry().contains(point)) {
+    glacier::FocusChain(*m_form).handleEvent(event);
+    const int row = m_table->rowAt(point);
+    m_table->handleClick(point, event.clicks);
+    if (event.clicks >= 2 && row >= 0 && row < m_table->rowCount()) {
+      editEncounter(row);
+    }
+
+    return;
+  }
+
   if (m_table->isFocused()) {
     if (event.type == KeyDelete) {
       removeEncounter();
       return;
     }
+
     if (event.type == KeyEnter) {
       editEncounter(m_table->selectedRow());
       return;
     }
   }
-  if (event.type == MouseDown && m_note->geometry().contains(point))
-    FocusChain(*m_form).handleEvent(event);
-  if (m_note->isFocused() && event.type != KeyTab && (event.type != MouseWheel || m_note->geometry().contains(m_pointer)) && m_note->handleEvent(event))
+
+  if (event.type == MouseDown && m_note->geometry().contains(point)) {
+    glacier::FocusChain(*m_form).handleEvent(event);
+  }
+
+  if (m_note->isFocused() && event.type != KeyTab && (event.type != MouseWheel || m_note->geometry().contains(m_pointer)) && m_note->handleEvent(event)) {
     return;
-  if (!m_form->handleEvent(event) && event.type == KeyEnter)
+  }
+
+  if (!m_form->handleEvent(event) && event.type == KeyEnter) {
     commit(true);
+  }
 }
 
-void MapPropertiesDialog::render(render::Renderer& renderer, const Theme& theme) {
-  if (!isOpen() || !m_ready)
+void MapPropertiesDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isOpen() || !m_ready) {
     return;
-  auto dim = [&] { renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38f)); };
+  }
+
+  auto dim = [&] {
+    renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
+  };
+
   dim();
-  Dialog::render(renderer, theme);
+  glacier::Dialog::render(renderer, theme);
   if (m_encounter.isOpen()) {
     dim();
     m_encounter.render(renderer, theme);
   }
+
   m_objects.render(renderer, theme);
   m_image.render(renderer, theme);
   m_audio.render(renderer, theme);
-  if (std::exchange(m_pendingPopup, false))
+  if (std::exchange(m_pendingPopup, false)) {
     m_scroll->showPopup(renderer);
+  }
+
   m_scroll->pollPopupEvents();
   m_scroll->renderPopup(renderer, theme);
 }

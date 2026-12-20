@@ -8,6 +8,7 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <array>
 #include <nlohmann/json.hpp>
+
 namespace editor {
 class EventPageExtras final : public glacier::Widget {
 public:
@@ -16,10 +17,23 @@ public:
   explicit EventPageExtras(glacier::Widget* parent = nullptr);
   using NameProvider = std::function<ObjectPicker::Commit(bool variables, ObjectPicker::Objects& names)>;
   void refreshObjects(const NameProvider& names = {});
-  [[nodiscard]] bool groupedObjects() const { return m_grouped; }
-  [[nodiscard]] bool hideDisabledValues() const { return m_hide; }
-  void setGroupedObjects(bool grouped) { m_grouped = grouped; }
-  [[nodiscard]] bool pickerOpen() const { return m_picker.isOpen(); }
+
+  [[nodiscard]] bool groupedObjects() const {
+    return m_grouped;
+  }
+
+  [[nodiscard]] bool hideDisabledValues() const {
+    return m_hide;
+  }
+
+  void setGroupedObjects(bool grouped) {
+    m_grouped = grouped;
+  }
+
+  [[nodiscard]] bool pickerOpen() const {
+    return m_picker.isOpen();
+  }
+
   void setHideDisabledValues(bool hide);
   void setPage(nlohmann::ordered_json* page);
   void openControlPicker(ObjectPicker& picker, int selected, bool variable);

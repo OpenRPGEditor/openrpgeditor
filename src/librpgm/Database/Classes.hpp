@@ -3,15 +3,20 @@
 #include "Database/Class.hpp"
 
 #include <vector>
+
 class Classes final : public IModifiable {
 public:
-  Classes() { m_classes.emplace_back(); }
+  Classes() {
+    m_classes.emplace_back();
+  }
+
   [[nodiscard]] Class* classType(const int id) {
     for (auto& cls : m_classes) {
       if (cls.id() == id && cls.isValid()) {
         return &cls;
       }
     }
+
     return nullptr;
   }
 
@@ -25,10 +30,17 @@ public:
     return nullptr;
   }
 
-  const std::vector<Class>& classes() const { return m_classes; }
-  std::vector<Class>& classes() { return m_classes; }
+  const std::vector<Class>& classes() const {
+    return m_classes;
+  }
 
-  int count() const { return m_classes.size() - 1; }
+  std::vector<Class>& classes() {
+    return m_classes;
+  }
+
+  int count() const {
+    return m_classes.size() - 1;
+  }
 
   void resize(int newSize) {
     ++newSize;
@@ -39,6 +51,7 @@ public:
         m_classes[i].setId(i);
       }
     }
+
     setModified();
   }
 

@@ -30,12 +30,15 @@ float panAzimuth(const float pan) {
 
 namespace AudioDevice {
 bool initialize() {
-  if (g_mixer)
+  if (g_mixer) {
     return true;
+  }
+
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
     APP_ERROR("Failed to initialize audio: {}", SDL_GetError());
     return false;
   }
+
   if (!MIX_Init()) {
     APP_ERROR("Failed to initialize SDL_mixer: {}", SDL_GetError());
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
@@ -51,13 +54,16 @@ bool initialize() {
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return false;
   }
+
   ++g_session;
   return true;
 }
 
 void shutdown() {
-  if (!g_mixer)
+  if (!g_mixer) {
     return;
+  }
+
   MIX_DestroyMixer(g_mixer);
   g_mixer = nullptr;
   MIX_Quit();
@@ -71,16 +77,20 @@ struct SoundBuffer::Audio {
   std::uint64_t session{g_session};
 
   ~Audio() {
-    if (handle && g_mixer && session == g_session)
+    if (handle && g_mixer && session == g_session) {
       MIX_DestroyAudio(handle);
+    }
   }
 };
 
-SoundBuffer::operator bool() const { return g_mixer && m_audio && m_audio->session == g_session; }
+SoundBuffer::operator bool() const {
+  return g_mixer && m_audio && m_audio->session == g_session;
+}
 
 SoundBuffer::SoundBuffer(const std::filesystem::path& path) {
-  if (!g_mixer)
+  if (!g_mixer) {
     return;
+  }
 
   // Stream long BGM files instead of decoding them on the UI thread.
   auto* handle = MIX_LoadAudio(g_mixer, path.generic_string().c_str(), false);
@@ -88,6 +98,7 @@ SoundBuffer::SoundBuffer(const std::filesystem::path& path) {
     APP_ERROR("Failed to load '{}': {}", path.generic_string(), SDL_GetError());
     return;
   }
+
   m_audio = std::make_shared<Audio>();
   m_audio->handle = handle;
   SDL_AudioSpec spec{};
@@ -103,16 +114,21 @@ struct Sound::Playback {
   bool monoSource{false};
 
   ~Playback() {
-    if (track && buffer)
+    if (track && buffer) {
       MIX_DestroyTrack(track);
+    }
   }
+
   static void SDLCALL applyPan(void* userdata, MIX_Track*, const SDL_AudioSpec* spec, float* pcm, int samples);
 };
 
 Sound::Sound() = default;
+
 Sound::Sound(const SoundBuffer& buffer) {
-  if (!buffer)
+  if (!buffer) {
     return;
+  }
+
   auto playback = std::make_unique<Playback>();
   playback->buffer = buffer;
   playback->monoSource = buffer.channels() == 1;
@@ -121,6 +137,7 @@ Sound::Sound(const SoundBuffer& buffer) {
     APP_ERROR("Failed to configure an audio track: {}", SDL_GetError());
     return;
   }
+
   m_playback = std::move(playback);
 }
 
@@ -129,35 +146,44 @@ Sound::Sound(Sound&&) noexcept = default;
 Sound& Sound::operator=(Sound&&) noexcept = default;
 
 void Sound::play() {
-  if (m_playback && m_playback->buffer)
+  if (m_playback && m_playback->buffer) {
     MIX_PlayTrack(m_playback->track, 0);
+  }
 }
 
 void Sound::stop() {
-  if (m_playback && m_playback->buffer)
+  if (m_playback && m_playback->buffer) {
     MIX_StopTrack(m_playback->track, 0);
+  }
 }
 
-bool Sound::isPlaying() const { return m_playback && m_playback->buffer && MIX_TrackPlaying(m_playback->track); }
+bool Sound::isPlaying() const {
+  return m_playback && m_playback->buffer && MIX_TrackPlaying(m_playback->track);
+}
 
 void Sound::setVolume(const float volume) {
   m_volume = std::clamp(volume, 0.f, 100.f);
-  if (m_playback && m_playback->buffer)
+  if (m_playback && m_playback->buffer) {
     MIX_SetTrackGain(m_playback->track, m_volume / 100.f);
+  }
 }
 
 void Sound::setPitch(const float pitch) {
   m_pitch = std::clamp(pitch, 0.01f, 100.f);
-  if (m_playback && m_playback->buffer)
+  if (m_playback && m_playback->buffer) {
     MIX_SetTrackFrequencyRatio(m_playback->track, m_pitch);
+  }
 }
 
 void Sound::setPan(const float pan) {
-  if (m_playback)
+  if (m_playback) {
     m_playback->pan = std::clamp(pan, -1.f, 1.f);
+  }
 }
 
-float Sound::pan() const { return m_playback ? m_playback->pan.load() : 0.f; }
+float Sound::pan() const {
+  return m_playback ? m_playback->pan.load() : 0.f;
+}
 
 // Equal power panning as WebAudio specifies it: https://www.w3.org/TR/webaudio/#Spatialization-equal-power-panning
 void SDLCALL Sound::Playback::applyPan(void* userdata, MIX_Track* /*track*/, const SDL_AudioSpec* spec, float* pcm, const int samples) {
@@ -178,6 +204,7 @@ void SDLCALL Sound::Playback::applyPan(void* userdata, MIX_Track* /*track*/, con
       pcm[i] = input * leftGain;
       pcm[i + 1] = input * rightGain;
     }
+
     return;
   }
 

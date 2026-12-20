@@ -1,85 +1,120 @@
 #include "Database/Vehicle.hpp"
 
-Audio& Vehicle::bgm() { return m_bgm; }
-const Audio& Vehicle::bgm() const { return m_bgm; }
+Audio& Vehicle::bgm() {
+  return m_bgm;
+}
+
+const Audio& Vehicle::bgm() const {
+  return m_bgm;
+}
+
 void Vehicle::setBgm(const Audio& bgm) {
   if (m_bgm == bgm) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(bgm);
   m_bgm = bgm;
   if (!signalsDisabled()) {
-  emit_signal(bgmModified(), this, bgm);
+    emit_signal(bgmModified(), this, bgm);
   }
+
   setModified();
 }
 
-int Vehicle::characterIndex() const { return m_characterIndex; }
+int Vehicle::characterIndex() const {
+  return m_characterIndex;
+}
+
 void Vehicle::setCharacterIndex(int characterIndex) {
   if (m_characterIndex == characterIndex) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(characterIndex);
   m_characterIndex = characterIndex;
   if (!signalsDisabled()) {
-  emit_signal(characterIndexModified(), this, characterIndex);
+    emit_signal(characterIndexModified(), this, characterIndex);
   }
+
   setModified();
 }
 
-const std::string& Vehicle::characterName() const { return m_characterName; }
+const std::string& Vehicle::characterName() const {
+  return m_characterName;
+}
+
 void Vehicle::setCharacterName(const std::string& characterName) {
   if (m_characterName == characterName) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(characterName);
   m_characterName = characterName;
   if (!signalsDisabled()) {
-  emit_signal(characterNameModified(), this, characterName);
+    emit_signal(characterNameModified(), this, characterName);
   }
+
   setModified();
 }
 
-int Vehicle::startMapId() const { return m_startMapId; }
+int Vehicle::startMapId() const {
+  return m_startMapId;
+}
+
 void Vehicle::setStartMapId(int startMapId) {
   if (m_startMapId == startMapId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(startMapId);
   m_startMapId = startMapId;
   if (!signalsDisabled()) {
-  emit_signal(startMapIdModified(), this, startMapId);
+    emit_signal(startMapIdModified(), this, startMapId);
   }
+
   setModified();
 }
 
-int Vehicle::startX() const { return m_startX; }
+int Vehicle::startX() const {
+  return m_startX;
+}
+
 void Vehicle::setStartX(int startX) {
   if (m_startX == startX) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(startX);
   m_startX = startX;
   if (!signalsDisabled()) {
-  emit_signal(startXModified(), this, startX);
+    emit_signal(startXModified(), this, startX);
   }
+
   setModified();
 }
 
-int Vehicle::startY() const { return m_startY; }
+int Vehicle::startY() const {
+  return m_startY;
+}
+
 void Vehicle::setStartY(int startY) {
   if (m_startY == startY) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(startY);
   m_startY = startY;
   if (!signalsDisabled()) {
-  emit_signal(startYModified(), this, startY);
+    emit_signal(startYModified(), this, startY);
   }
+
   setModified();
 }
 
-void Vehicle::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_bgm); }
+void Vehicle::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_bgm);
+}
 
 void Vehicle::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(bgm);
@@ -103,36 +138,47 @@ rpgmutils::signal<void(Vehicle*, const Audio&)>& Vehicle::bgmModified() {
   if (!m_bgmModified) {
     m_bgmModified.emplace();
   }
+
   return *m_bgmModified;
 }
+
 rpgmutils::signal<void(Vehicle*, int)>& Vehicle::characterIndexModified() {
   if (!m_characterIndexModified) {
     m_characterIndexModified.emplace();
   }
+
   return *m_characterIndexModified;
 }
+
 rpgmutils::signal<void(Vehicle*, const std::string&)>& Vehicle::characterNameModified() {
   if (!m_characterNameModified) {
     m_characterNameModified.emplace();
   }
+
   return *m_characterNameModified;
 }
+
 rpgmutils::signal<void(Vehicle*, int)>& Vehicle::startMapIdModified() {
   if (!m_startMapIdModified) {
     m_startMapIdModified.emplace();
   }
+
   return *m_startMapIdModified;
 }
+
 rpgmutils::signal<void(Vehicle*, int)>& Vehicle::startXModified() {
   if (!m_startXModified) {
     m_startXModified.emplace();
   }
+
   return *m_startXModified;
 }
+
 rpgmutils::signal<void(Vehicle*, int)>& Vehicle::startYModified() {
   if (!m_startYModified) {
     m_startYModified.emplace();
   }
+
   return *m_startYModified;
 }
 
@@ -141,6 +187,7 @@ void to_json(nlohmann::ordered_json& j, const Vehicle& v) {
       {"bgm", v.m_bgm}, {"characterIndex", v.m_characterIndex}, {"characterName", v.m_characterName}, {"startMapId", v.m_startMapId}, {"startX", v.m_startX}, {"startY", v.m_startY},
   };
 }
+
 void from_json(const nlohmann::ordered_json& j, Vehicle& v) {
   v.m_bgm = j.value("bgm", v.m_bgm);
   v.m_characterIndex = j.value("characterIndex", v.m_characterIndex);

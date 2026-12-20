@@ -6,7 +6,8 @@
 
 #include <string_view>
 
-using namespace std::string_view_literals;
+using std::string_view_literals::operator""sv;
+
 // clang-format off
 namespace solarized {
 constexpr auto indigo  = "&push-color=#8d66c6;"sv;
@@ -177,14 +178,19 @@ static const std::map<EventCode, std::string_view> CommandColors{
   {EventCode::Next_PluginMZ_Command,    solarized::indigo},
     // clang-format on
 };
+
 std::string ColorFormatter::getColorCode(EventCode command, bool color) {
-  if (!color)
+  if (!color) {
     return {};
+  }
+
   auto found = CommandColors.find(command);
   return std::string(found == CommandColors.end() ? raw::gray : found->second);
 }
 
-std::string ColorFormatter::popColor(bool color) { return color ? "&pop-color;" : ""; }
+std::string ColorFormatter::popColor(bool color) {
+  return color ? "&pop-color;" : "";
+}
 
 std::vector<ColorFormatter::Run> ColorFormatter::runs(std::string_view text) {
   constexpr std::string_view push = "&push-color=#";
@@ -193,9 +199,11 @@ std::vector<ColorFormatter::Run> ColorFormatter::runs(std::string_view text) {
   std::vector<std::uint32_t> stack;
   size_t start = 0;
   auto flush = [&](size_t end) {
-    if (end > start)
+    if (end > start) {
       result.push_back({std::string(text.substr(start, end - start)), stack.empty() ? std::nullopt : std::optional(stack.back())});
+    }
   };
+
   for (size_t pos = 0; pos < text.size();) {
     const auto rest = text.substr(pos);
     if (rest.starts_with(pop) && !stack.empty()) {
@@ -211,20 +219,25 @@ std::vector<ColorFormatter::Run> ColorFormatter::runs(std::string_view text) {
         ++pos;
         continue;
       }
+
       flush(pos);
       stack.push_back(rgb);
       pos += push.size() + 7;
       start = pos;
-    } else
+    } else {
       ++pos;
+    }
   }
+
   flush(text.size());
   return result;
 }
 
 std::string ColorFormatter::getColor(FormatColor preset, bool color) {
-  if (!color)
+  if (!color) {
     return {};
+  }
+
   switch (preset) {
   case FormatColor::Gray:
     return raw::gray.data();

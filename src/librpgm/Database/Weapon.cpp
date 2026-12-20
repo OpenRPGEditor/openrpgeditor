@@ -1,166 +1,227 @@
 ﻿
 #include "Database/Weapon.hpp"
 
-[[nodiscard]] int Weapon::id() const { return m_id; }
+[[nodiscard]] int Weapon::id() const {
+  return m_id;
+}
+
 void Weapon::setId(const int id) {
   if (m_id == id) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
     emit_signal(idModified(), this, id);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Weapon::animationId() const { return m_animationId; }
+[[nodiscard]] int Weapon::animationId() const {
+  return m_animationId;
+}
+
 void Weapon::setAnimationId(const int animationId) {
   if (m_animationId == animationId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(animationId);
   m_animationId = animationId;
   if (!signalsDisabled()) {
     emit_signal(animationIdModified(), this, animationId);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Weapon::description() const { return m_description; }
+[[nodiscard]] const std::string& Weapon::description() const {
+  return m_description;
+}
+
 void Weapon::setDescription(const std::string& description) {
   if (m_description == description) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(description);
   m_description = description;
   if (!signalsDisabled()) {
-  emit_signal(descriptionModified(), this, description);
+    emit_signal(descriptionModified(), this, description);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Weapon::etypeId() const { return m_etypeId; }
+[[nodiscard]] int Weapon::etypeId() const {
+  return m_etypeId;
+}
+
 void Weapon::setEtypeId(const int etypeId) {
   if (m_etypeId == etypeId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(etypeId);
   m_etypeId = etypeId;
   if (!signalsDisabled()) {
-  emit_signal(etypeIdModified(), this, etypeId);
+    emit_signal(etypeIdModified(), this, etypeId);
   }
+
   setModified();
 }
 
-[[nodiscard]] std::vector<Trait>& Weapon::traits() { return m_traits; }
+[[nodiscard]] std::vector<Trait>& Weapon::traits() {
+  return m_traits;
+}
+
 void Weapon::setTraits(const std::vector<Trait>& traits) {
   if (m_traits == traits) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(traits);
   m_traits = traits;
   if (!signalsDisabled()) {
-  emit_signal(traitsModified(), this, m_traits);
+    emit_signal(traitsModified(), this, m_traits);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Weapon::iconIndex() const { return m_iconIndex; }
+[[nodiscard]] int Weapon::iconIndex() const {
+  return m_iconIndex;
+}
+
 void Weapon::setIconIndex(const int iconIndex) {
   if (m_iconIndex == iconIndex) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(iconIndex);
   m_iconIndex = iconIndex;
   if (!signalsDisabled()) {
-  emit_signal(iconIndexModified(), this, m_iconIndex);
+    emit_signal(iconIndexModified(), this, m_iconIndex);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Weapon::name() const { return m_name; }
+[[nodiscard]] const std::string& Weapon::name() const {
+  return m_name;
+}
+
 void Weapon::setName(const std::string& name) {
   if (m_name == name) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
-  emit_signal(nameModified(), this, m_name);
+    emit_signal(nameModified(), this, m_name);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Weapon::note() const { return m_note; }
+[[nodiscard]] const std::string& Weapon::note() const {
+  return m_note;
+}
+
 void Weapon::setNote(const std::string& note) {
   if (m_note == note) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
-  emit_signal(noteModified(), this, m_note);
+    emit_signal(noteModified(), this, m_note);
   }
+
   setModified();
 }
 
-std::array<int, 8>& Weapon::params() { return m_params; }
+std::array<int, 8>& Weapon::params() {
+  return m_params;
+}
+
 void Weapon::setParams(const std::array<int, 8>& params) {
   if (m_params == params) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(params);
   m_params = params;
   if (!signalsDisabled()) {
-  emit_signal(paramsModified(), this, m_params);
+    emit_signal(paramsModified(), this, m_params);
   }
+
   setModified();
 }
+
 [[nodiscard]] int Weapon::param(const int idx) const {
   assert(idx >= 0 && idx < m_params.size());
   return m_params[idx];
 }
+
 void Weapon::setParam(const int idx, const int param) {
   assert(param >= 0 && param < m_params.size());
   if (m_params[idx] == param) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(params);
   m_params[idx] = param;
   if (!signalsDisabled()) {
-  emit_signal(paramsModified(), this, m_params);
+    emit_signal(paramsModified(), this, m_params);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Weapon::price() const { return m_price; }
+[[nodiscard]] int Weapon::price() const {
+  return m_price;
+}
+
 void Weapon::setPrice(const int price) {
   if (m_price == price) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(price);
   m_price = price;
   if (!signalsDisabled()) {
-  emit_signal(priceModified(), this, m_price);
+    emit_signal(priceModified(), this, m_price);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Weapon::wtypeId() const { return m_wtypeId; }
+[[nodiscard]] int Weapon::wtypeId() const {
+  return m_wtypeId;
+}
+
 void Weapon::setWtypeId(const int wtypeId) {
   if (m_wtypeId == wtypeId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(wtypeId);
   m_wtypeId = wtypeId;
   if (!signalsDisabled()) {
-  emit_signal(wtypeIdModified(), this, m_wtypeId);
+    emit_signal(wtypeIdModified(), this, m_wtypeId);
   }
+
   setModified();
 }
 
-void Weapon::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+void Weapon::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_traits);
+}
 
 void Weapon::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
@@ -194,66 +255,87 @@ rpgmutils::signal<void(Weapon*, int)>& Weapon::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
+
 rpgmutils::signal<void(Weapon*, int)>& Weapon::animationIdModified() {
   if (!m_animationIdModified) {
     m_animationIdModified.emplace();
   }
+
   return *m_animationIdModified;
 }
+
 rpgmutils::signal<void(Weapon*, const std::string&)>& Weapon::descriptionModified() {
   if (!m_descriptionModified) {
     m_descriptionModified.emplace();
   }
+
   return *m_descriptionModified;
 }
+
 rpgmutils::signal<void(Weapon*, int)>& Weapon::etypeIdModified() {
   if (!m_etypeIdModified) {
     m_etypeIdModified.emplace();
   }
+
   return *m_etypeIdModified;
 }
+
 rpgmutils::signal<void(Weapon*, const std::vector<Trait>&)>& Weapon::traitsModified() {
   if (!m_traitsModified) {
     m_traitsModified.emplace();
   }
+
   return *m_traitsModified;
 }
+
 rpgmutils::signal<void(Weapon*, int)>& Weapon::iconIndexModified() {
   if (!m_iconIndexModified) {
     m_iconIndexModified.emplace();
   }
+
   return *m_iconIndexModified;
 }
+
 rpgmutils::signal<void(Weapon*, const std::string&)>& Weapon::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
+
 rpgmutils::signal<void(Weapon*, const std::string&)>& Weapon::noteModified() {
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
+
   return *m_noteModified;
 }
+
 rpgmutils::signal<void(Weapon*, const std::array<int, 8>&)>& Weapon::paramsModified() {
   if (!m_paramsModified) {
     m_paramsModified.emplace();
   }
+
   return *m_paramsModified;
 }
+
 rpgmutils::signal<void(Weapon*, int)>& Weapon::priceModified() {
   if (!m_priceModified) {
     m_priceModified.emplace();
   }
+
   return *m_priceModified;
 }
+
 rpgmutils::signal<void(Weapon*, int)>& Weapon::wtypeIdModified() {
   if (!m_wtypeIdModified) {
     m_wtypeIdModified.emplace();
   }
+
   return *m_wtypeIdModified;
 }
 

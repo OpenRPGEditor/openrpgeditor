@@ -40,7 +40,9 @@ public:
     }
   }
 
-  [[nodiscard]] bool valid() const { return m_valid; }
+  [[nodiscard]] bool valid() const {
+    return m_valid;
+  }
 
 private:
   glacier::JsonLayout& m_form;

@@ -395,5 +395,6 @@ void from_json(const nlohmann::ordered_json& from, Actor& actor) {
   actor.m_maxLevel = from.value("maxLevel", actor.m_maxLevel);
   actor.m_name = from.value("name", actor.m_name);
   actor.m_nickname = from.value("nickname", actor.m_nickname);
+  actor.m_note = from.value("note", actor.m_note);
   actor.m_profile = from.value("profile", actor.m_profile);
 }

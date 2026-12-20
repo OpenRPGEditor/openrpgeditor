@@ -45,6 +45,14 @@ Theme editorTheme() {
 
 class MapCanvas final : public Widget, public editor::MapState {
 public:
+  struct Cell {
+    int x, y, id;
+  };
+  using SheetBatches = std::array<std::vector<Cell>, 9>;
+  std::array<std::array<SheetBatches, 4>, 2> batches;
+  std::vector<Cell> shadows, tableEdges;
+  std::array<int, 4> visibleRange{};
+  std::filesystem::path batchedMap;
   double mapMicros{};
   bool grid = true;
   bool prisonMode = true;
@@ -129,26 +137,52 @@ public:
     const int firstY = int((view.y - map.y) / tile);
     const int lastX = util::min(w, int(std::ceil((view.right() - map.x) / tile)));
     const int lastY = util::min(h, int(std::ceil((view.bottom() - map.y) / tile)));
-    const auto paintTiles = [&](bool upper) {
+    // Cells within a layer never overlap, so they can share a sheet draw.
+    // Shadows, table edges, upper layers and events remain ordering barriers.
+    const std::array range{firstX, firstY, lastX, lastY};
+    if (range != visibleRange || batchedMap != path) {
+      visibleRange = range;
+      batchedMap = path;
+      for (auto& pass : batches)
+        for (auto& layer : pass)
+          for (auto& sheet : layer)
+            sheet.clear();
+      shadows.clear();
+      tableEdges.clear();
       for (int y = firstY; y < lastY; ++y) {
         for (int x = firstX; x < lastX; ++x) {
           const int i = y * w + x;
-          Rect cell{map.x + i % w * tile, map.y + i / w * tile, tile, tile};
+          if (const auto mask = layers[4 * document.count + i]; mask)
+            shadows.push_back({x, y, mask});
+          if (y > 0 && tiles.isTable(layers[document.count + i - w]))
+            tableEdges.push_back({x, y, i});
           for (int layer = 0; layer < 4; ++layer) {
-            if (!upper && layer == 2) {
-              for (int q = 0; q < 4; ++q) {
-                if (layers[4 * document.count + i] & (1 << q)) {
-                  renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
-                }
-              }
-              if (y > 0)
-                tiles.paintTableEdge(renderer, cell, layers[document.count + i - w], layers[i], layers[document.count + i]);
-            }
-            const auto id = layers[layer * document.count + i];
-            if (tiles.isUpper(id) == upper)
-              tiles.paint(renderer, cell, id, frame);
+            const int id = layers[layer * document.count + i];
+            const int sheet = editor::MapTiles::sheet(id);
+            if (sheet >= 0 && sheet < int(tiles.images.size()))
+              batches[tiles.isUpper(id)][layer][sheet].push_back({x, y, id});
           }
         }
+      }
+    }
+    const auto bounds = [&](Cell cell) { return Rect{map.x + cell.x * tile, map.y + cell.y * tile, tile, tile}; };
+    const auto paintTiles = [&](bool upper) {
+      for (int layer = 0; layer < 4; ++layer) {
+        if (!upper && layer == 2) {
+          for (const auto shadow : shadows) {
+            const auto cell = bounds(shadow);
+            for (int q = 0; q < 4; ++q)
+              if (shadow.id & (1 << q))
+                renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
+          }
+          for (const auto edge : tableEdges) {
+            const auto i = edge.id;
+            tiles.paintTableEdge(renderer, bounds(edge), layers[document.count + i - w], layers[i], layers[document.count + i]);
+          }
+        }
+        for (const auto& sheet : batches[upper][layer])
+          for (const auto cell : sheet)
+            tiles.paint(renderer, bounds(cell), cell.id, frame);
       }
     };
     paintTiles(false);
@@ -485,6 +519,7 @@ int main(int argc, char** argv) {
       next.entry = project.maps[row];
       static_cast<editor::MapState&>(canvas) = std::move(next);
       canvas.restoreScroll = true;
+      canvas.batchedMap.clear();
       mapIndex = row;
       updateMap();
       status.showMessage(canvas.entry.name);

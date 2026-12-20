@@ -8,6 +8,7 @@ add_library(ore_project STATIC
     Editor/Map/Commands/CommandDocument.cpp
     Editor/Picker/AudioPicker.cpp
     Editor/Picker/ImagePicker.cpp
+    Editor/Picker/MediaDirectory.cpp
     Editor/Picker/ObjectPicker.cpp
     Editor/Project/Sound.cpp
     Editor/Graphics/CellAnimation.cpp
@@ -315,6 +316,12 @@ add_executable(ore_project_fonts_test ../tests/ProjectFontsTest.cpp)
 target_link_libraries(ore_project_fonts_test PRIVATE ore_project glacier_example_assets)
 list(APPEND editor_targets ore_project_fonts_test)
 add_test(NAME project_fonts COMMAND ore_project_fonts_test "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/mplus-1m-regular.ttf")
+
+add_executable(ore_media_directory_test ../tests/MediaDirectoryTest.cpp)
+target_link_libraries(ore_media_directory_test PRIVATE ore_project PNG::PNG)
+glacier_add_resources(ore_media_directory_test assets/editor.grc)
+list(APPEND editor_targets ore_media_directory_test)
+add_test(NAME media_directory COMMAND ore_media_directory_test)
 
 add_executable(ore_interaction_test ../tests/EditorInteractionTest.cpp
     Editor/App/Managers/ClipboardManager.cpp

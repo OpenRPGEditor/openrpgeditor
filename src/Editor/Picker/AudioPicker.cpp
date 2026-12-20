@@ -6,12 +6,10 @@
 #include "Editor/Picker/AudioPicker.ui.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 namespace editor {
 using namespace glacier;
 namespace {
-namespace fs = std::filesystem;
 constexpr std::array parameters{"volume", "pitch", "pan"};
 constexpr const char* folders[] = {"bgm", "bgs", "me", "se"};
 constexpr const char* titles[] = {trNoop("Select BGM"), trNoop("Select BGS"), trNoop("Select ME"), trNoop("Select SE")};
@@ -83,38 +81,9 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
   m_audio = audio.is_object() ? audio : nlohmann::ordered_json::object();
   const auto name = m_audio.find("name");
   const auto current = name != m_audio.end() && name->is_string() ? name->get<std::string>() : std::string{};
-  m_files.clear();
-  const auto& root = ResourceManager::instance()->audioPath();
-  if (!root.empty()) {
-    const auto base = root / folders[size_t(category)];
-    std::error_code ec;
-    for (fs::recursive_directory_iterator it(base, fs::directory_options::skip_permission_denied, ec); !ec && it != fs::recursive_directory_iterator{}; it.increment(ec)) {
-      std::error_code error;
-      if (!it->is_regular_file(error))
-        continue;
-      const auto& path = it->path();
-      auto ext = path.extension().string();
-      std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-      if (ext != ".ogg" && ext != ".m4a" && ext != ".wav" && ext != ".mp3" && ext != ".flac")
-        continue;
-      const auto key = path.lexically_relative(base).replace_extension().generic_string();
-      if (ext == ".ogg" || !m_files.contains(key))
-        m_files[key] = path;
-    }
-  }
-  // Preserve missing references, but only play files discovered inside this category.
-  if (!current.empty())
-    m_files.try_emplace(current);
-  m_list->clear();
-  m_list->addItem("");
-  int selected = 0;
-  for (const auto& [key, path] : m_files) {
-    if (key == current)
-      selected = m_list->count();
-    m_list->addItem(key);
-  }
-  m_list->setCurrentRow(selected);
-  select(selected);
+  m_audio["name"] = current;
+  m_directory.open(ResourceManager::instance()->audioPath(), folders[size_t(category)], current, MediaDirectory::Type::Audio);
+  populate(true);
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     const auto* spin = m_numbers[i];
     const auto value = m_audio.find(parameters[i]);
@@ -129,20 +98,56 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
   for (auto* item : FocusChain(*this).tabStops())
     item->setFocused(item == m_list);
 }
+void AudioPicker::populate(bool initial) {
+  const bool loading = std::exchange(m_loading, true);
+  m_list->clear();
+  m_list->addItem(tr("(None)"));
+  const auto& current = m_audio["name"].get_ref<const std::string&>();
+  int selected = current.empty() ? 0 : -1;
+  for (const auto& item : m_directory.entries()) {
+    if (item.folder) {
+      m_directory.addFolder(*m_list, item.label);
+    } else {
+      if (item.key == current)
+        selected = m_list->count();
+      m_list->addItem(item.label);
+    }
+  }
+  if (initial && selected < 0) {
+    selected = m_list->count();
+    m_list->addItem(current);
+  }
+  m_list->setCurrentRow(selected);
+  if (initial)
+    select(selected);
+  m_loading = loading;
+}
+bool AudioPicker::navigate(bool up) {
+  const int row = m_list->currentRow();
+  const auto& entries = m_directory.entries();
+  if (!up && (row <= 0 || row > int(entries.size()) || !entries[row - 1].folder))
+    return false;
+  if (m_directory.enter(up ? ".." : entries[row - 1].label))
+    populate(false);
+  return true;
+}
 void AudioPicker::select(int row) {
+  const auto& entries = m_directory.entries();
+  const auto* item = row > 0 && row <= int(entries.size()) ? &entries[row - 1] : nullptr;
+  if (item && item->folder)
+    return;
   m_sound = Sound{};
   m_failed = false;
-  const std::string name = row ? std::string(m_list->currentText()) : "";
-  m_audio["name"] = name;
-  const auto it = m_files.find(name);
-  m_play->setEnabled(it != m_files.end() && !it->second.empty());
+  m_audio["name"] = item ? item->key : row ? std::string(m_list->currentText()) : std::string{};
+  m_selectedFile = item ? item->path : std::filesystem::path{};
+  m_play->setEnabled(m_directory.available(m_selectedFile));
   translate();
 }
 void AudioPicker::translate() {
   setTitle(tr(titles[size_t(m_category)]));
   if (m_list->count())
     m_list->setCellText(0, 0, tr("(None)"));
-  m_status->setText(m_failed ? tr("Unable to play audio.") : m_list->currentRow() > 0 && !m_play->isEnabled() ? tr("Audio file not found.") : "");
+  m_status->setText(m_failed ? tr("Unable to play audio.") : m_audio.contains("name") && m_audio["name"] != "" && !m_play->isEnabled() ? tr("Audio file not found.") : "");
   m_status->setVisible(!m_status->text().empty());
 }
 void AudioPicker::adjust() {
@@ -153,15 +158,14 @@ void AudioPicker::adjust() {
 void AudioPicker::play() {
   if (!m_play->isEnabled())
     return;
-  const auto it = m_files.find(m_list->currentText());
-  if (it == m_files.end())
+  if (!m_directory.available(m_selectedFile))
     return;
   if (!AudioDevice::initialize()) {
     m_failed = true;
     translate();
     return;
   }
-  m_sound = Sound(ResourceManager::instance()->loadSound(it->second));
+  m_sound = Sound(ResourceManager::instance()->loadSound(m_selectedFile));
   adjust();
   m_sound.play();
   m_failed = !m_sound.isPlaying();
@@ -171,6 +175,14 @@ void AudioPicker::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
   using enum render::InputEventType;
+  if (m_list->isFocused()) {
+    if (event.type == KeyBackspace || event.type == KeyLeft) {
+      navigate(true);
+      return;
+    }
+    if ((event.type == KeyEnter || event.type == KeyRight) && navigate(false))
+      return;
+  }
   if (event.type == KeyEscape) {
     reject();
     return;
@@ -211,8 +223,7 @@ void AudioPicker::handle(const render::InputEvent& event, Rect viewport) {
     if (!item || !item->geometry().contains(point))
       return;
     if (item == m_list) {
-      m_list->handleClick(point);
-      if (event.clicks >= 2)
+      if (m_list->handleClick(point) && event.clicks >= 2 && !navigate(false))
         play();
     } else if (auto* button = dynamic_cast<AbstractButton*>(item))
       button->click();
@@ -238,6 +249,7 @@ void AudioPicker::render(render::Renderer& renderer, const Theme& theme) {
   const auto area = contentsRect().inset(Margins::uniform(14));
   const auto buttons = m_footer.metrics();
   m_controls->setFixedWidth(util::min(area.width * .48f, util::max(132.f, buttons.width * 2 + buttons.spacing)));
+  m_directory.tintFolders(*m_list, theme.palette.textPrimary);
   m_form->setGeometry(area);
   m_footer.layout(m_footerRow->geometry(), m_buttons);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));

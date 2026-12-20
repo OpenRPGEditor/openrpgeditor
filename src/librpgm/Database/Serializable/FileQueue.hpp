@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/RecordNames.hpp"
 #include "Database/Serializable/ISerializable.hpp"
 #include "Database/Serializable/Task.hpp"
 #include "Utils/AtomicFile.hpp"
@@ -38,6 +39,9 @@ public:
   // Serializers belong exclusively to the queue until their callback or reset.
   // Synchronous requests drain earlier work before running on the caller.
   bool enqueue(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback, bool sync = false);
+
+  // Read-only ID lookup for command labels. Never publish a partial database object.
+  bool enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback);
 
   // Stop scheduling work, wait for active serializers and discard unpublished results.
   void reset();

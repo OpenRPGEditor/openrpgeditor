@@ -15,6 +15,7 @@
 #include "Database/MapInfos.hpp"
 #include "Database/Plugins.hpp"
 #include "Database/ProjectConfig.hpp"
+#include "Database/RecordNames.hpp"
 #include "Database/Skills.hpp"
 #include "Database/States.hpp"
 #include "Database/System.hpp"
@@ -29,7 +30,8 @@ using namespace std::string_view_literals;
 
 struct Database {
   static constexpr auto InvalidDataName = "?"sv;
-  Database(std::string_view projectBasePath, std::string_view projectFilePath, std::string_view projectVersion, bool isMZ = false);
+  enum class Purpose { Project, CommandFormatting };
+  Database(std::string_view projectBasePath, std::string_view projectFilePath, std::string_view projectVersion, bool isMZ = false, Purpose purpose = Purpose::Project);
   ~Database();
   Database(Database&) = delete;
   Database(Database&&) = delete;
@@ -170,16 +172,22 @@ struct Database {
   }
 
   [[nodiscard]] std::string animationName(const int id) const {
+    if (m_references)
+      return referenceName(m_references->animations, id);
     const auto object = !animations ? nullptr : animations->animation(id);
     return object ? object->name() : InvalidDataName.data();
   }
 
   [[nodiscard]] std::string tilesetName(const int id) const {
+    if (m_references)
+      return referenceName(m_references->tilesets, id);
     const auto object = !tilesets ? nullptr : tilesets->tileset(id);
     return object ? object->name() : InvalidDataName.data();
   }
 
   [[nodiscard]] std::string commonEventName(const int id) const {
+    if (m_references)
+      return referenceName(m_references->commonEvents, id);
     const auto object = !commonEvents ? nullptr : commonEvents->event(id);
     return object ? object->name() : InvalidDataName.data();
   }
@@ -515,6 +523,16 @@ struct Database {
   static std::string AOfB(const std::string& a, const std::string& b) { return trFormat("{0} of {1}", a, b); }
 
 private:
+  struct CommandReferences {
+    rpgm::RecordNames animations;
+    rpgm::RecordNames tilesets;
+    rpgm::RecordNames commonEvents;
+  };
+  static std::string referenceName(const rpgm::RecordNames& names, int id) {
+    const auto it = names.find(id);
+    return it == names.end() ? InvalidDataName.data() : it->second;
+  }
+  std::optional<CommandReferences> m_references;
   bool m_isMZ;
   void onAnyModifiableModified(IModifiable*) { emit_signal(databaseModified()); }
   void onAnyNonModifiableModified() { emit_signal(databaseModified()); }

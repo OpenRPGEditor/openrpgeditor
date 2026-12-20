@@ -40,7 +40,7 @@ void CommandDocument::prepareProject(const std::filesystem::path& data, bool mz)
   std::string engine;
   std::string version;
   stream >> engine >> version;
-  s.db = std::make_unique<Database>(base.string(), marker.string(), version, mz);
+  s.db = std::make_unique<Database>(base.string(), marker.string(), version, mz, Database::Purpose::CommandFormatting);
   if (data.empty())
     return;
   auto& files = FileQueue::instance();

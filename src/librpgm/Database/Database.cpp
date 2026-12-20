@@ -20,11 +20,13 @@
 
 Database* Database::m_instance = nullptr;
 
-Database::Database(const std::string_view _projectBasePath, const std::string_view _projectFilePath, const std::string_view _projectVersion, const bool isMZ)
+Database::Database(const std::string_view _projectBasePath, const std::string_view _projectFilePath, const std::string_view _projectVersion, const bool isMZ, Purpose purpose)
 : projectVersion(_projectVersion)
 , projectFilePath(_projectFilePath)
 , basePath(_projectBasePath)
 , m_isMZ(isMZ) {
+  if (purpose == Purpose::CommandFormatting)
+    m_references.emplace();
   // Initialize the queue before a static Database could register its destructor.
   auto& files = FileQueue::instance();
   if (m_instance)
@@ -118,26 +120,35 @@ void Database::load() {
     RPGM_INFO("State definitions loaded");
   });
 
-  RPGM_INFO("Queue Animation definitions for load...");
-  FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>("data/Animations.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    animations = std::dynamic_pointer_cast<AnimationsSerializer>(serializer)->data();
-    emit_signal(animationsLoaded());
-    RPGM_INFO("Animation definitions loaded");
-  });
+  if (m_references) {
+    // Event commands need names, never animation frames, terrain flags or
+    // nested command lists. Keep these indexes out of the editable collections.
+    auto& queue = FileQueue::instance();
+    queue.enqueueRecordNames("data/Animations.json", [this](auto names) { m_references->animations = std::move(names); });
+    queue.enqueueRecordNames("data/Tilesets.json", [this](auto names) { m_references->tilesets = std::move(names); });
+    queue.enqueueRecordNames("data/CommonEvents.json", [this](auto names) { m_references->commonEvents = std::move(names); });
+  } else {
+    RPGM_INFO("Queue Animation definitions for load...");
+    FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>("data/Animations.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+      animations = std::dynamic_pointer_cast<AnimationsSerializer>(serializer)->data();
+      emit_signal(animationsLoaded());
+      RPGM_INFO("Animation definitions loaded");
+    });
 
-  RPGM_INFO("Queue Tileset definitions for load...");
-  FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>("data/Tilesets.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    tilesets = std::dynamic_pointer_cast<TilesetsSerializer>(serializer)->data();
-    emit_signal(tilesetsLoaded());
-    RPGM_INFO("Tileset definitions loaded");
-  });
+    RPGM_INFO("Queue Tileset definitions for load...");
+    FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>("data/Tilesets.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+      tilesets = std::dynamic_pointer_cast<TilesetsSerializer>(serializer)->data();
+      emit_signal(tilesetsLoaded());
+      RPGM_INFO("Tileset definitions loaded");
+    });
 
-  RPGM_INFO("Queue CommonEvent definitions for load...");
-  FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>("data/CommonEvents.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
-    commonEvents = std::dynamic_pointer_cast<CommonEventsSerializer>(serializer)->data();
-    emit_signal(commonEventsLoaded());
-    RPGM_INFO("CommonEvent definitions loaded");
-  });
+    RPGM_INFO("Queue CommonEvent definitions for load...");
+    FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>("data/CommonEvents.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+      commonEvents = std::dynamic_pointer_cast<CommonEventsSerializer>(serializer)->data();
+      emit_signal(commonEventsLoaded());
+      RPGM_INFO("CommonEvent definitions loaded");
+    });
+  }
 
   RPGM_INFO("Queue System definitions for load...");
   FileQueue::instance().enqueue(std::make_shared<SystemSerializer>("data/System.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
@@ -167,6 +178,8 @@ void Database::load() {
 }
 
 void Database::serializeProject() {
+  if (m_references)
+    return;
   if (!actors || !classes || !skills || !items || !weapons || !armors || !enemies || !troops || !states || !animations || !tilesets || !commonEvents || !system || !mapInfos || !plugins ||
       !gameConstants || !docs || !templates || !locales) {
     return;

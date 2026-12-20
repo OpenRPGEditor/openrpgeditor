@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Map/CommandContinuations.hpp"
 #include <algorithm>
 #include <limits>
 #include <map>
@@ -55,6 +56,34 @@ public:
     return {first, last};
   }
 
+  [[nodiscard]] bool generated(int row) const { return endCode(parent(code(row))) != 0; }
+
+  [[nodiscard]] int elseRow(int row) const {
+    if (code(row) != 111)
+      return -1;
+    const auto span = block(row);
+    for (int i = row + 1; i < span.last; ++i)
+      if (code(i) == 411 && indent(i) == indent(row))
+        return i;
+    return -1;
+  }
+
+  // Only the direct Else belongs to this opener. A nested conditional can
+  // have its own Else at any depth within either arm.
+  bool setElseBranch(int row, bool enabled) {
+    const auto span = block(row);
+    if (span.first != row || code(row) != 111 || span.last <= row || indent(row) == std::numeric_limits<int>::max())
+      return false;
+    const int marker = elseRow(row);
+    if (enabled && marker < 0) {
+      const int level = indent(row);
+      m_list.insert(m_list.begin() + span.last, {make(411, level), make(0, level + 1)});
+    } else if (!enabled && marker >= 0) {
+      m_list.erase(m_list.begin() + marker, m_list.begin() + span.last);
+    }
+    return true;
+  }
+
   // Branch headers own only their own body. The shared End row selects
   // backwards to the last arm. Ctrl selects every arm including the opener.
   [[nodiscard]] Range arm(int row) const {
@@ -81,6 +110,8 @@ public:
   [[nodiscard]] int foldEnd(int row) const {
     if (row < 0 || row >= size() || code(row) <= 0)
       return row;
+    if (code(row) == 118)
+      return labelEnd(row);
     const auto whole = block(row);
     if (whole.first < 0 || row == whole.last)
       return row;
@@ -99,12 +130,23 @@ public:
     if (current.first < 0)
       return {};
     if (whole && code(row) > 0)
-      current = block(row);
+      current = code(row) == 118 ? Range{row, labelEnd(row)} : block(row);
     if (anchor < 0 || anchor == row)
       return current;
     const auto start = arm(anchor);
     if (start.first < 0)
       return current;
+    if (code(row) == 0 && row > start.last)
+      return start;
+    // Shift stops at branch separators. An explicit whole-block selection
+    // is the only way to extend a partial arm across its sibling.
+    if (!whole) {
+      for (int i = std::min(start.last, current.last) + 1; i < std::max(start.first, current.first); ++i) {
+        const int marker = code(i);
+        if (marker == 411 || marker == 402 || marker == 403 || (marker >= 601 && marker <= 603))
+          return current;
+      }
+    }
     Range range{std::min(start.first, current.first), std::max(start.last, current.last)};
     if (range.first == start.first && range.last == start.last)
       return start;
@@ -228,6 +270,8 @@ public:
     const auto args = rows.front()["parameters"];
     if (!args.is_array())
       return Json::array();
+    if (continuations::supports(type))
+      return continuations::expand(rows.front());
     auto add = [&](int code, Json parameters = Json::array()) { rows.push_back(make(code, depth + (code == 0), std::move(parameters))); };
     switch (type) {
     case 101:
@@ -302,6 +346,9 @@ public:
   }
 
   [[nodiscard]] Json merged(int row) const {
+    const auto span = block(row);
+    if (span.first >= 0 && continuations::supports(code(span.first)))
+      return continuations::merged(m_list, span.first, row);
     const auto range = lines(row);
     if (range.first < 0)
       return nullptr;
@@ -322,6 +369,9 @@ public:
   }
 
   int replace(int row, const Json& command) {
+    const auto span = block(row);
+    if (span.first >= 0 && continuations::supports(code(span.first)))
+      return continuations::replace(m_list, span.first, span.last, row, command);
     const auto range = lines(row);
     if (range.first < 0 || codeOf(command) != code(range.first))
       return -1;
@@ -396,6 +446,16 @@ private:
     m_list.erase(m_list.begin() + row, m_list.begin() + range.last + 1);
     return splice(row, result);
   }
+  int labelEnd(int row) const {
+    int next = row + 1;
+    while (next < size() && indent(next) >= indent(row)) {
+      if (indent(next) == indent(row) && (code(next) == 118 || code(next) == 0))
+        break;
+      ++next;
+    }
+    return next - 1;
+  }
+
   Json& m_list;
   int size() const { return m_list.is_array() ? int(m_list.size()) : -1; }
   static int integer(const Json& row, const char* field, int fallback = -1) {

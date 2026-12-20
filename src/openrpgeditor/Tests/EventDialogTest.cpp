@@ -252,6 +252,9 @@ int main() {
     return 26;
   select(4);
   select(1, false, true);
+  if (table->isRowSelected(4) || !table->isRowSelected(1))
+    return 65;
+  select(0, false, false, true);
   if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7))
     return 27;
   send(KeyCopy);
@@ -263,8 +266,7 @@ int main() {
   send(KeyPaste);
   if (dialog.event() != original)
     return 54;
-  select(4);
-  select(1, false, true);
+  select(0);
   send(KeyCut);
   if (table->rowCount() != 1 || !table->isFocused())
     return 55;
@@ -277,8 +279,16 @@ int main() {
   send(KeyRedo);
   if (dialog.event() != original || !table->isFocused())
     return 58;
-  select(4);
-  select(1, false, true);
+  for (int marker : {3, 6}) {
+    select(marker);
+    send(KeyEnter);
+    send(KeyEscape);
+    if (dialog.isOpen())
+      return 66;
+    dialog.open(original, 20, 20);
+    frame();
+  }
+  select(0);
   send(KeyDelete);
   if (table->rowCount() != 1 || dialog.event()["pages"][0]["list"][0]["code"] != 0)
     return 28;

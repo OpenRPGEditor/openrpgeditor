@@ -713,6 +713,26 @@ EventCommandDialog::EventCommandDialog()
       reject();
   });
   m_heading = emplaceChild<Label>();
+  m_chooseImage = emplaceChild<EllipsisButton>();
+  m_chooseImage->setObjectName("chooseImage");
+  m_chooseImage->clicked.connect([this] {
+    if (!m_chooseImage->isVisible())
+      return;
+    const auto& args = m_command.at("parameters");
+    if (m_code == 283)
+      m_images.openPair("battlebacks1", "battlebacks2", args[0].get<std::string>(), args[1].get<std::string>());
+    else if (m_code == 284)
+      m_images.open("parallaxes", args[0].get<std::string>());
+    else if (m_code == 231)
+      m_images.open("pictures", args[1].get<std::string>());
+  });
+  m_images.accepted.connect([this] {
+    auto& args = m_command["parameters"];
+    args[m_code == 231 ? 1 : 0] = m_images.selectedImage();
+    if (m_code == 283)
+      args[1] = m_images.selectedImage2();
+    populate();
+  });
   m_chooseAudio = emplaceChild<EllipsisButton>();
   m_chooseAudio->setObjectName("chooseAudio");
   m_chooseAudio->clicked.connect([this] {
@@ -728,6 +748,8 @@ EventCommandDialog::EventCommandDialog()
     for (auto& row : m_rows)
       row.combo->hidePopup();
     m_window.setOpen(false);
+    if (m_images.isOpen())
+      m_images.reject();
     if (m_picker.isOpen())
       m_picker.reject();
     if (m_route.isOpen())
@@ -947,6 +969,8 @@ void EventCommandDialog::changeOption(int row, int option) {
 void EventCommandDialog::open(const Json& command, bool hasElse) {
   m_elseBranch->setChecked(hasElse);
   useForm(false);
+  if (m_images.isOpen())
+    m_images.reject();
   if (m_picker.isOpen())
     m_picker.reject();
   if (m_route.isOpen())
@@ -1012,6 +1036,8 @@ void EventCommandDialog::populate() {
   m_table->setVisible(m_fields.size() > 1);
   for (size_t i = 0; i < m_fields.size(); ++i)
     m_table->addRow({"", ""});
+  m_chooseImage->setVisible(args.is_array() && ((m_code == 283 && args.size() >= 2 && args[0].is_string() && args[1].is_string()) || (m_code == 284 && !args.empty() && args[0].is_string()) ||
+                                                (m_code == 231 && args.size() >= 2 && args[1].is_string())));
   m_editRoute->setVisible(m_code == 205 && args.is_array() && args.size() > 1 && args[1].is_object());
   const bool message = m_mode == Mode::Message;
   m_body->setVisible(message || m_mode == Mode::Text);
@@ -1105,8 +1131,11 @@ void EventCommandDialog::translate() {
   useForm(false);
   setTitle(caption(m_code));
   m_change->setText(tr("Change Command…"));
-  m_heading->setVisible(category(m_code).has_value() || m_editRoute->isVisible());
+  m_heading->setVisible(category(m_code).has_value() || m_editRoute->isVisible() || m_chooseImage->isVisible());
   m_heading->setText(m_editRoute->isVisible() ? tr("Movement route") : tr("Audio"));
+  if (m_chooseImage->isVisible())
+    m_heading->setText(m_code == 283 ? tr("Battle Background") : tr("Image"));
+  m_chooseImage->setText(m_code == 283 ? tr("Choose Images") : tr("Choose Image"));
   m_chooseAudio->setText(tr("Choose Audio"));
   m_editRoute->setText(tr("Edit Route…"));
   if (m_mode == Mode::Fields) {
@@ -1177,6 +1206,8 @@ void EventCommandDialog::validate() {
 
 void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
+    return;
+  if (m_images.handle(event))
     return;
   if (m_window.isOpen()) {
     m_window.handle(event, viewport);
@@ -1296,6 +1327,8 @@ void EventCommandDialog::layout(Rect viewport) {
     width = util::max(width, script || single || m_code == 108 || m_code == 408 ? 400.f : 440.f);
     rows.push_back({m_body, nullptr, input + (lines - 1) * line, true});
   } else if (m_mode == Mode::Fields) {
+    if (m_chooseImage->isVisible())
+      addPair(m_heading, m_chooseImage, control);
     if (m_chooseAudio->isVisible())
       addPair(m_heading, m_chooseAudio, control);
     if (m_editRoute->isVisible())
@@ -1305,7 +1338,7 @@ void EventCommandDialog::layout(Rect viewport) {
     float formHeight = kTitleBarHeight + 2 * padding + footerHeight + gap;
     if (!m_status->text().empty())
       formHeight += line + gap;
-    if (m_chooseAudio->isVisible() || m_editRoute->isVisible())
+    if (m_chooseAudio->isVisible() || m_editRoute->isVisible() || m_chooseImage->isVisible())
       formHeight += control + gap;
     bool direct = !m_fields.empty() && m_fields.size() <= 13 && m_table->isEnabled();
     for (const auto& field : m_fields) {
@@ -1415,6 +1448,7 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
       combo->renderPopup(renderer, theme);
     }
   }
+  m_images.render(renderer, theme);
   m_picker.render(renderer, theme);
   m_route.render(renderer, theme);
 }

@@ -107,6 +107,26 @@ int main() {
   message.layout(viewport);
   if (!wheelWithTextFocus(message) || message.command()["parameters"][1] != 1)
     return 210;
+  message.open({{"code", 283}, {"parameters", {"Floor", "Wall"}}});
+  auto* chooseImage = dynamic_cast<PushButton*>(message.findChild("chooseImage"));
+  if (!chooseImage || !chooseImage->isVisible())
+    return 224;
+  chooseImage->click();
+  message.handle({.type = KeyHome}, viewport);
+  message.handle({.type = KeyEscape}, viewport);
+  if (!message.isOpen() || message.command()["parameters"] != nlohmann::ordered_json::array({"Floor", "Wall"}))
+    return 225;
+  chooseImage->click();
+  message.handle({.type = KeyHome}, viewport);
+  message.handle({.type = KeyEnter}, viewport);
+  if (message.command()["parameters"] != nlohmann::ordered_json::array({"", "Wall"}))
+    return 226;
+  message.open({{"code", 284}, {"parameters", {"Forest", true, false, 1, 0}}});
+  chooseImage->click();
+  message.handle({.type = KeyHome}, viewport);
+  message.handle({.type = KeyEnter}, viewport);
+  if (message.command()["parameters"] != nlohmann::ordered_json::array({"", true, false, 1, 0}))
+    return 227;
   editor::MoveRouteDialog route;
   route.open({{"list", nlohmann::ordered_json::array({{{"code", 41}, {"parameters", {"Hero", 0}}}})}});
   if (!wheelWithTextFocus(route) || route.route()["list"][0]["parameters"][1] != 1)

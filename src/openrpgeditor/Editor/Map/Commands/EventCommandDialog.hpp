@@ -3,6 +3,7 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include <array>
 #include <map>
 #include <nlohmann/json.hpp>
@@ -86,6 +87,8 @@ private:
   std::string m_error;
   MoveRouteDialog m_route;
   glacier::PushButton* m_editRoute{};
+  ImagePicker m_images;
+  glacier::PushButton* m_chooseImage{};
   AudioPicker m_picker;
   glacier::PushButton* m_chooseAudio{};
   glacier::DialogButtonBox m_footer;

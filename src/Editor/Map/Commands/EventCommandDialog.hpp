@@ -33,7 +33,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  enum class Mode { Text, Message, Switches, Variables, Conditional, Wait, Fields };
+  enum class Mode { Text, Message, Switches, Variables, Conditional, SelfSwitch, Timer, Wait, Fields };
   struct Field {
     size_t index;
     std::string label;
@@ -104,6 +104,14 @@ private:
   ConditionalForm* m_branch{};
   bool m_operandPicker{};
   glacier::Widget* m_operation{};
+  glacier::Widget* m_selfTarget{};
+  glacier::ComboBox* m_letter{};
+  glacier::Widget* m_timerOperation{};
+  glacier::Widget* m_timerTime{};
+  glacier::RadioButton* m_start{};
+  glacier::RadioButton* m_stop{};
+  glacier::SpinBox* m_minutes{};
+  glacier::SpinBox* m_seconds{};
   glacier::RadioButton* m_single{};
   glacier::RadioButton* m_range{};
   glacier::RadioButton* m_on{};

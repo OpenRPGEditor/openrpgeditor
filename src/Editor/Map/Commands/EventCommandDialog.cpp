@@ -126,7 +126,7 @@ const Command commands[] = {
     {121, trNoop("Control Switches"), {1, 1, 0}},
     {122, trNoop("Control Variables"), {1, 1, 0, 0, 0}},
     {123, trNoop("Control Self Switch"), {"A", 0}},
-    {124, trNoop("Control Timer"), {0, 60}},
+    {124, trNoop("Control Timer"), {0, 0}},
     {125, trNoop("Change Gold"), {0, 0, 0}},
     {126, trNoop("Change Items"), {1, 0, 0, 1}},
     {132, trNoop("Change Battle BGM"), Json::array({defaultAudio})},
@@ -201,6 +201,10 @@ bool supported(int code, const Json& args) {
   }
   if (code == 121)
     return integer(0, 1, 9999) && integer(1, 1, 9999) && integer(2, 0, 1) && args[0] <= args[1];
+  if (code == 123)
+    return integer(1, 0, 1) && (args[0] == "A" || args[0] == "B" || args[0] == "C" || args[0] == "D");
+  if (code == 124)
+    return integer(0, 0, 1) && ((args[0] == 1 && args.size() == 1) || integer(1, 0, 5999));
   if (code == 230)
     return integer(0, 1, 9999);
   return false;
@@ -750,6 +754,14 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_frames, "number0");
   form.bind(m_switchTargets, "switchTargets");
   form.bind(m_operation, "operation");
+  form.bind(m_selfTarget, "selfTarget");
+  form.bind(m_letter, "selfLetter");
+  form.bind(m_timerOperation, "timerOperation");
+  form.bind(m_timerTime, "timerTime");
+  form.bind(m_start, "timerStart");
+  form.bind(m_stop, "timerStop");
+  form.bind(m_minutes, "timerMinutes");
+  form.bind(m_seconds, "timerSeconds");
   form.bind(m_single, "single");
   form.bind(m_range, "range");
   form.bind(m_on, "switchOn");
@@ -843,6 +855,7 @@ EventCommandDialog::EventCommandDialog()
   finished.connect([this](DialogCode) {
     m_message->hidePopups();
     m_branch->hidePopups();
+    m_letter->hidePopup();
     m_variables->category()->hidePopup();
     if (m_switchPicker.isOpen())
       m_switchPicker.reject();
@@ -920,9 +933,32 @@ EventCommandDialog::EventCommandDialog()
   m_last->valueChanged.connect([this](int) { updateSwitches(); });
   m_elseBranch->setVisible(false);
   m_on->toggled.connect([this](bool on) {
-    if (!m_loading && m_mode == Mode::Switches)
-      m_command["parameters"][2] = on ? 0 : 1;
+    if (!m_loading && (m_mode == Mode::Switches || m_mode == Mode::SelfSwitch))
+      m_command["parameters"][m_mode == Mode::SelfSwitch ? 1 : 2] = on ? 0 : 1;
   });
+  m_letter->setItems({"A", "B", "C", "D"});
+  m_letter->currentIndexChanged.connect([this](int index) {
+    if (!m_loading && m_mode == Mode::SelfSwitch && index >= 0 && index < 4)
+      m_command["parameters"][0] = std::string(1, char('A' + index));
+  });
+  m_minutes->setRange(0, 99);
+  m_seconds->setRange(0, 59);
+  const auto updateTimer = [this](int) {
+    if (m_loading || m_mode != Mode::Timer)
+      return;
+    auto& args = m_command["parameters"];
+    args[0] = m_start->isChecked() ? 0 : 1;
+    m_minutes->setEnabled(m_start->isChecked());
+    m_seconds->setEnabled(m_start->isChecked());
+    // librpgm serializes a stop operation without a duration. Leave extended commands intact.
+    if (m_start->isChecked())
+      args[1] = m_minutes->value() * 60 + m_seconds->value();
+    else if (args.size() == 2)
+      args.erase(1);
+  };
+  m_minutes->valueChanged.connect(updateTimer);
+  m_seconds->valueChanged.connect(updateTimer);
+  m_start->toggled.connect(updateTimer);
   m_buttons[0]->clicked.connect([this] {
     if (m_valid)
       accept();
@@ -1213,6 +1249,8 @@ void EventCommandDialog::populate() {
            : m_code == 101 ? Mode::Message
            : m_code == 122 ? Mode::Variables
            : m_code == 121 ? Mode::Switches
+           : m_code == 123 ? Mode::SelfSwitch
+           : m_code == 124 ? Mode::Timer
            : m_code == 230 ? Mode::Wait
                            : Mode::Text;
   m_fields.clear();
@@ -1244,7 +1282,24 @@ void EventCommandDialog::populate() {
   if (m_mode == Mode::Wait)
     m_frames->setValue(args[0].get<int>());
   m_switchTargets->setVisible(switches || variables);
-  m_operation->setVisible(switches);
+  const bool self = m_mode == Mode::SelfSwitch;
+  const bool timer = m_mode == Mode::Timer;
+  m_selfTarget->setVisible(self);
+  m_operation->setVisible(switches || self);
+  if (self) {
+    m_letter->setCurrentIndex(args[0].get_ref<const std::string&>()[0] - 'A');
+    (args[1] == 0 ? m_on : m_off)->setChecked(true);
+  }
+  m_timerOperation->setVisible(timer);
+  m_timerTime->setVisible(timer);
+  if (timer) {
+    const int seconds = args.size() > 1 ? args[1].get<int>() : 0;
+    (args[0] == 0 ? m_start : m_stop)->setChecked(true);
+    m_minutes->setEnabled(args[0] == 0);
+    m_seconds->setEnabled(args[0] == 0);
+    m_minutes->setValue(seconds / 60);
+    m_seconds->setValue(seconds % 60);
+  }
   if (switches || variables) {
     m_singleId->setValue(args[0].get<int>());
     m_first->setValue(args[0].get<int>());
@@ -1277,6 +1332,10 @@ void EventCommandDialog::populate() {
     m_body->setFocused(true);
   else if (m_mode == Mode::Wait)
     m_frames->setFocused(true);
+  else if (self)
+    m_letter->setFocused(true);
+  else if (timer)
+    (m_start->isChecked() ? m_start : m_stop)->setFocused(true);
   else if (switches || variables)
     (m_single->isChecked() ? m_single : m_range)->setFocused(true);
   else if (m_chooseAudio->isVisible())
@@ -1401,7 +1460,7 @@ void EventCommandDialog::validate() {
 void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
-  if (m_switchPicker.handle(event) || (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) ||
+  if (m_switchPicker.handle(event) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) || (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) ||
       (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
     return;
   if (m_window.isOpen()) {
@@ -1565,8 +1624,10 @@ void EventCommandDialog::layout(Rect viewport) {
       m_variables->setFixedHeight(util::clamp(viewport.height - 2 * padding - kTitleBarHeight - footerHeight - 2 * control - 98, 285.f, 365.f));
     }
     m_switchTargets->setFixedHeight(2 * control + 42);
-    m_operation->setFixedHeight(control + 34);
   }
+  for (auto* group : {m_operation, m_timerOperation, m_timerTime, m_selfTarget})
+    if (group->isVisible())
+      group->setFixedHeight(control + 34);
   m_status->setVisible(!m_status->text().empty());
   if (m_status->isVisible())
     width = util::max(width, m_status->sizeHint().width);
@@ -1646,6 +1707,10 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   }
   if (m_mode == Mode::Conditional)
     m_branch->renderPopups(renderer, theme);
+  if (m_mode == Mode::SelfSwitch) {
+    m_letter->pollPopupEvents();
+    m_letter->renderPopup(renderer, theme);
+  }
   m_switchPicker.render(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);

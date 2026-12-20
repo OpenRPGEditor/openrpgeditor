@@ -156,6 +156,96 @@
     },
     {
       "type": "HeaderedGroupBox",
+      "id": "selfTarget",
+      "text": "Self Switch",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "ComboBox",
+              "id": "selfLetter",
+              "height": 30,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "timerOperation",
+      "text": "Operation",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "timerStart",
+              "text": "Start",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "timerStop",
+              "text": "Stop",
+              "translatable": true,
+              "height": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "timerTime",
+      "text": "Time",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "SpinBox",
+              "id": "timerMinutes",
+              "height": 30,
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "min",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "id": "timerSeconds",
+              "height": 30,
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "sec",
+              "translatable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
       "id": "operation",
       "text": "Operation",
       "translatable": true,

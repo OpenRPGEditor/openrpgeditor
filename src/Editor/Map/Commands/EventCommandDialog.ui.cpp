@@ -161,6 +161,96 @@ const ::glacier::LayoutDefinition EventCommandDialog{
       },
       {
         .type = "HeaderedGroupBox",
+        .id = "selfTarget",
+        .text = "Self Switch",
+        .translatable = true,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "HBox",
+            .spacing = 6.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "ComboBox",
+                .id = "selfLetter",
+                .stretch = 1,
+                .height = 30.0f,
+              },
+            },
+          },
+        },
+      },
+      {
+        .type = "HeaderedGroupBox",
+        .id = "timerOperation",
+        .text = "Operation",
+        .translatable = true,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "HBox",
+            .spacing = 6.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "RadioButton",
+                .id = "timerStart",
+                .text = "Start",
+                .translatable = true,
+                .height = 30.0f,
+              },
+              {
+                .type = "RadioButton",
+                .id = "timerStop",
+                .text = "Stop",
+                .translatable = true,
+                .height = 30.0f,
+              },
+            },
+          },
+        },
+      },
+      {
+        .type = "HeaderedGroupBox",
+        .id = "timerTime",
+        .text = "Time",
+        .translatable = true,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "HBox",
+            .spacing = 6.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "SpinBox",
+                .id = "timerMinutes",
+                .stretch = 1,
+                .height = 30.0f,
+              },
+              {
+                .type = "Label",
+                .text = "min",
+                .translatable = true,
+              },
+              {
+                .type = "SpinBox",
+                .id = "timerSeconds",
+                .stretch = 1,
+                .height = 30.0f,
+              },
+              {
+                .type = "Label",
+                .text = "sec",
+                .translatable = true,
+              },
+            },
+          },
+        },
+      },
+      {
+        .type = "HeaderedGroupBox",
         .id = "operation",
         .text = "Operation",
         .translatable = true,

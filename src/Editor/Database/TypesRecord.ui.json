@@ -1,0 +1,252 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "Elements",
+      "translatable": true,
+      "padding": 5,
+      "spacing": 3,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "elements",
+          "tabStop": true,
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "elementsName",
+          "height": 28
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 28,
+          "children": [
+            {
+              "text": "Max",
+              "translatable": true,
+              "buddy": "elementsMax",
+              "width": 32
+            },
+            {
+              "type": "SpinBox",
+              "id": "elementsMax",
+              "min": 0,
+              "max": 99,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "PushButton",
+          "id": "elementsResize",
+          "text": "Set Maximum",
+          "translatable": true,
+          "height": 28
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Skill Types",
+      "translatable": true,
+      "padding": 5,
+      "spacing": 3,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "skillTypes",
+          "tabStop": true,
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "skillTypesName",
+          "height": 28
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 28,
+          "children": [
+            {
+              "text": "Max",
+              "translatable": true,
+              "buddy": "skillTypesMax",
+              "width": 32
+            },
+            {
+              "type": "SpinBox",
+              "id": "skillTypesMax",
+              "min": 0,
+              "max": 99,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "PushButton",
+          "id": "skillTypesResize",
+          "text": "Set Maximum",
+          "translatable": true,
+          "height": 28
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Weapon Types",
+      "translatable": true,
+      "padding": 5,
+      "spacing": 3,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "weaponTypes",
+          "tabStop": true,
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "weaponTypesName",
+          "height": 28
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 28,
+          "children": [
+            {
+              "text": "Max",
+              "translatable": true,
+              "buddy": "weaponTypesMax",
+              "width": 32
+            },
+            {
+              "type": "SpinBox",
+              "id": "weaponTypesMax",
+              "min": 0,
+              "max": 99,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "PushButton",
+          "id": "weaponTypesResize",
+          "text": "Set Maximum",
+          "translatable": true,
+          "height": 28
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Armor Types",
+      "translatable": true,
+      "padding": 5,
+      "spacing": 3,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "armorTypes",
+          "tabStop": true,
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "armorTypesName",
+          "height": 28
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 28,
+          "children": [
+            {
+              "text": "Max",
+              "translatable": true,
+              "buddy": "armorTypesMax",
+              "width": 32
+            },
+            {
+              "type": "SpinBox",
+              "id": "armorTypesMax",
+              "min": 0,
+              "max": 99,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "PushButton",
+          "id": "armorTypesResize",
+          "text": "Set Maximum",
+          "translatable": true,
+          "height": 28
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Equipment Types",
+      "translatable": true,
+      "padding": 5,
+      "spacing": 3,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "equipTypes",
+          "tabStop": true,
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "equipTypesName",
+          "height": 28
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 28,
+          "children": [
+            {
+              "text": "Max",
+              "translatable": true,
+              "buddy": "equipTypesMax",
+              "width": 32
+            },
+            {
+              "type": "SpinBox",
+              "id": "equipTypesMax",
+              "min": 1,
+              "max": 99,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "PushButton",
+          "id": "equipTypesResize",
+          "text": "Set Maximum",
+          "translatable": true,
+          "height": 28
+        }
+      ]
+    }
+  ]
+}

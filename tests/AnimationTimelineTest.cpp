@@ -85,6 +85,10 @@ int editorIntegration() {
   const auto system = data / "System.json";
   std::ofstream(system) << R"({"title1Name":"Sky","title2Name":"Frame","battleback1Name":"Grass","battleback2Name":"Forest","gameTitle":"Test","custom":42})";
   view.open(12);
+  auto* advanced = dynamic_cast<CheckBox*>(view.findChild("advanced"));
+  CHECK(advanced && advanced->isVisible() && !advanced->isChecked() && !fields->isVisible());
+  advanced->click();
+  CHECK(fields->isVisible());
   auto* images = dynamic_cast<PushButton*>(view.findChild("add"));
   CHECK(images && !images->isEnabled());
   std::vector<std::string> request;

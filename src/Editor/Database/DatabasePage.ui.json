@@ -14,9 +14,30 @@
       "spacing": 6,
       "children": [
         {
-          "type": "Label",
-          "id": "heading",
-          "height": 28
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "Label",
+              "id": "heading",
+              "stretch": 1
+            },
+            {
+              "type": "CheckBox",
+              "id": "advanced",
+              "text": "Advanced",
+              "translatable": true,
+              "width": 135
+            }
+          ]
+        },
+        {
+          "type": "Widget",
+          "id": "recordBody",
+          "visible": false,
+          "stretch": 1
         },
         {
           "type": "TreeView",
@@ -47,7 +68,8 @@
               "translatable": true,
               "width": 106
             }
-          ]
+          ],
+          "id": "valueControls"
         },
         {
           "type": "HBox",
@@ -73,7 +95,8 @@
               "translatable": true,
               "width": 106
             }
-          ]
+          ],
+          "id": "actions"
         }
       ]
     }

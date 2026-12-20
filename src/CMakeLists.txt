@@ -41,9 +41,6 @@ add_executable(OpenRPGEditor
     Editor/Map/EventImageBox.cpp
     Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/Database/ItemEditor.cpp
-    Editor/Database/DatabasePages.cpp
-    Editor/Database/DatabasePageEditor.cpp
-    Editor/Database/AnimationTimeline.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor assets/editor.grc)
@@ -349,7 +346,7 @@ if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(ore_effect_list_test PRIVATE ore_forms)
   target_compile_definitions(ore_effect_list_test PRIVATE ORE_COMPILE_LAYOUTS=1)
 endif()
-foreach(target IN ITEMS OpenRPGEditor ore_interaction_test ore_item_editor_test ore_effect_list_test)
+foreach(target IN ITEMS ore_interaction_test ore_item_editor_test ore_effect_list_test)
   target_sources(${target} PRIVATE Editor/Database/EffectList.cpp)
 endforeach()
 list(APPEND editor_targets ore_interaction_test)
@@ -378,20 +375,35 @@ target_link_libraries(ore_database_pages_test PRIVATE librpgm Glacier::UI)
 list(APPEND editor_targets ore_database_pages_test)
 add_test(NAME database_pages COMMAND ore_database_pages_test)
 
-add_executable(ore_animation_timeline_test ../tests/AnimationTimelineTest.cpp Editor/Database/EffectList.cpp
-    Editor/Database/AnimationTimeline.cpp
+add_library(ore_database STATIC
     Editor/Database/DatabasePages.cpp
-    Editor/Database/DatabasePageEditor.cpp)
-target_include_directories(ore_animation_timeline_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(ore_animation_timeline_test PRIVATE librpgm Glacier::UI)
+    Editor/Database/DatabasePageEditor.cpp
+    Editor/Database/EffectList.cpp
+    Editor/Database/SystemRecords.cpp
+    Editor/Database/AnimationTimeline.cpp)
+target_link_libraries(ore_database PUBLIC ore_project)
+target_link_libraries(OpenRPGEditor PRIVATE ore_database)
 if(ORE_COMPILE_LAYOUTS)
-  target_link_libraries(ore_animation_timeline_test PRIVATE ore_forms)
-  target_compile_definitions(ore_animation_timeline_test PRIVATE ORE_COMPILE_LAYOUTS=1)
-else()
-  glacier_add_resources(ore_animation_timeline_test assets/editor.grc)
+  target_link_libraries(ore_database PRIVATE ore_forms)
+  target_compile_definitions(ore_database PRIVATE ORE_COMPILE_LAYOUTS=1)
 endif()
-list(APPEND editor_targets ore_animation_timeline_test)
-add_test(NAME animation_timeline COMMAND ore_animation_timeline_test)
+if(ORE_LIVE_LAYOUTS)
+  target_compile_definitions(ore_database PRIVATE $<$<CONFIG:Debug>:ORE_LIVE_LAYOUTS=1>)
+endif()
+list(APPEND editor_targets ore_database)
+
+function(ore_database_test name source)
+  set(target ore_${name}_test)
+  add_executable(${target} ../tests/${source}.cpp)
+  target_link_libraries(${target} PRIVATE ore_database)
+  if(NOT ORE_COMPILE_LAYOUTS)
+    glacier_add_resources(${target} assets/editor.grc)
+  endif()
+  set(editor_targets ${editor_targets} ${target} PARENT_SCOPE)
+  add_test(NAME ${name} COMMAND ${target})
+endfunction()
+ore_database_test(animation_timeline AnimationTimelineTest)
+ore_database_test(system_records SystemRecordsTest)
 
 add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)
 target_link_libraries(ore_project_settings_test PRIVATE librpgm)

@@ -1,0 +1,599 @@
+{
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "TabWidget",
+      "id": "sections",
+      "height": 33
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "id": "general",
+      "stretch": 1,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "General",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "height": 91,
+              "children": [
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "height": 28,
+                  "children": [
+                    {
+                      "text": "Game Title",
+                      "translatable": true,
+                      "width": 76,
+                      "buddy": "gameTitle"
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "gameTitle",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "height": 28,
+                  "children": [
+                    {
+                      "text": "Currency",
+                      "translatable": true,
+                      "width": 76,
+                      "buddy": "currencyUnit"
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "currencyUnit",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Vehicle Images and Color",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "vehicles",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Starting Party",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "partyMembers",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Starting Positions",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "positions",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "Music",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 2,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "music",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Sounds",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 3,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "sounds",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "Options",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "id": "optSideView",
+                  "text": "Side-view Battle",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optTransparent",
+                  "text": "Start Transparent",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optFollowers",
+                  "text": "Show Player Followers",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optSlipDeath",
+                  "text": "Knockout by Slip Damage",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optFloorDeath",
+                  "text": "Knockout by Floor Damage",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optDisplayTp",
+                  "text": "Display TP in Battle",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optExtraExp",
+                  "text": "EXP for Reserve Members",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optAutosave",
+                  "text": "Enable Autosave",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optKeyItemsNumber",
+                  "text": "Show Key Item Count",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optSplashScreen",
+                  "text": "Show Splash Screen",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optMessageSkip",
+                  "text": "Enable Message Skip",
+                  "translatable": true,
+                  "height": 24
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Title and Battle Screens",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "titleImages",
+                  "text": "Title Images…",
+                  "translatable": true
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "optDrawTitle",
+                  "text": "Draw Game Title",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "PushButton",
+                  "id": "battleImages",
+                  "text": "Battle Background…",
+                  "translatable": true
+                },
+                {
+                  "type": "TableView",
+                  "id": "screens",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "id": "settings",
+      "visible": false,
+      "stretch": 1,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "Menu Commands",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "id": "menuCommands/0",
+                  "text": "Item",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "menuCommands/1",
+                  "text": "Skill",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "menuCommands/2",
+                  "text": "Equip",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "menuCommands/3",
+                  "text": "Status",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "menuCommands/4",
+                  "text": "Formation",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "menuCommands/5",
+                  "text": "Save",
+                  "translatable": true,
+                  "height": 24
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Item Categories",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "id": "categories",
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "id": "itemCategories/0",
+                  "text": "Item",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "itemCategories/1",
+                  "text": "Weapon",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "itemCategories/2",
+                  "text": "Armor",
+                  "translatable": true,
+                  "height": 24
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "itemCategories/3",
+                  "text": "Key Item",
+                  "translatable": true,
+                  "height": 24
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "[SV] Magic Skills",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "magicSkills",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "[SV] Attack Motions",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "attackMotions",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Battle Test",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "test",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "Editor Settings",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "editor",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Advanced Settings",
+              "translatable": true,
+              "padding": 5,
+              "spacing": 3,
+              "stretch": 2,
+              "children": [
+                {
+                  "type": "TableView",
+                  "id": "advanced",
+                  "tabStop": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "id": "audio",
+      "visible": false,
+      "height": 28,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "text": "Volume",
+              "translatable": true,
+              "buddy": "volume",
+              "width": 58
+            },
+            {
+              "type": "SpinBox",
+              "id": "volume",
+              "min": 0,
+              "max": 100,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "text": "Pitch",
+              "translatable": true,
+              "buddy": "pitch",
+              "width": 58
+            },
+            {
+              "type": "SpinBox",
+              "id": "pitch",
+              "min": 50,
+              "max": 150,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "stretch": 1,
+          "children": [
+            {
+              "text": "Pan",
+              "translatable": true,
+              "buddy": "pan",
+              "width": 58
+            },
+            {
+              "type": "SpinBox",
+              "id": "pan",
+              "min": -100,
+              "max": 100,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "height": 28,
+      "children": [
+        {
+          "type": "Label",
+          "id": "selection",
+          "width": 205
+        },
+        {
+          "type": "LineEdit",
+          "id": "value",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "add",
+          "text": "Add",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "remove",
+          "text": "Remove",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "apply",
+          "text": "Apply",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

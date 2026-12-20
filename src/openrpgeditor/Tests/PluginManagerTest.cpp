@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include <chrono>
 #include <fstream>
 
@@ -108,6 +109,28 @@ int main() {
   std::string error;
   if (PluginInfo::parse({{"identifier", "ok"}, {"dependencies", Json::array({{{"identifier", "x"}, {"optional", 0}}})}}, error) || error.empty())
     return 20;
+#ifdef __linux__
+  if (setenv("XDG_DATA_HOME", temp.c_str(), 1) != 0 || setenv("XDG_CONFIG_HOME", temp.c_str(), 1) != 0)
+    return 25;
+  const auto installed = ore::script::PluginPaths::user();
+  make("linked", R"({"name":"Linked","identifier":"ore.linked","version":"1.0.0"})");
+  fs::create_directories(installed, ec);
+  fs::create_directory_symlink(plugins / "linked", installed / "example", ec);
+  if (ec)
+    return 26;
+  fs::path loadedPath;
+  manager.setLoader([&](const fs::path& path, DiagnosticBag&) {
+    loadedPath = path;
+    return true;
+  });
+  manager.discover({}, installed);
+  if (select("Linked") < 0)
+    return 27;
+  click(load->geometry());
+  if (loadedPath != installed / "example/meta.json")
+    return 28;
+  fs::remove_all(plugins / "linked", ec);
+#endif
   for (int i = 0; i < 90; ++i) {
     const auto id = std::format("plugin{}", i);
     make(id, Json{{"name", id}, {"identifier", id}}.dump());

@@ -452,6 +452,12 @@ int main(int argc, char** argv) {
     config.initialHeight = 624;
   }
   render::Renderer renderer(config);
+  const auto artwork = [](std::string_view svg, std::string_view png) {
+    auto& resources = *ResourceManager::instance();
+    const auto icon = resources.loadEditorTexture(svg);
+    return icon.isNull() ? resources.loadEditorTexture(png) : icon;
+  };
+  renderer.window().setIcon(artwork("icons/icon.svg", "icons/BaseAppIcon.png"));
   struct AudioLifetime {
     ~AudioLifetime() { AudioDevice::shutdown(); }
   } audioLifetime;
@@ -1015,8 +1021,9 @@ int main(int argc, char** argv) {
   };
   editPackage.triggered.connect([&](bool) { openPackage(0); });
   Action about(trNoop("About OpenRPGEditor"));
+  about.setIcon(artwork("icons/castle.svg", "icons/castle.png"));
   menu.addMenu(trNoop("&Help"))->addAction(&about);
-  about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI.")); });
+  about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI."), {}, about.icon()); });
   const auto syncProjectActions = [&] {
     const bool active = hasProject();
     mapDock.setContentWidget(active ? &canvas : nullptr);

@@ -7,7 +7,7 @@ namespace editor {
 class NoticeDialog final : public glacier::Dialog {
 public:
   NoticeDialog();
-  void show(std::string title, std::string summary, std::string detail, std::function<void()> confirm = {});
+  void show(std::string title, std::string summary, std::string detail, std::function<void()> confirm = {}, glacier::Image icon = {});
   void askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard);
   void askToSave(std::string project, std::function<void()> save, std::function<void()> discard);
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
@@ -15,6 +15,7 @@ public:
 
 private:
   std::function<void()> m_confirm;
+  glacier::Image m_icon;
   glacier::JsonLayout* m_form;
   glacier::PushButton* m_ok;
   glacier::PushButton* m_cancel;

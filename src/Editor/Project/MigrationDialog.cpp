@@ -88,6 +88,18 @@ bool MigrationDialog::setup() {
   });
   leftFile->clicked.connect([this] { choose(Side::Left, true); });
   rightFile->clicked.connect([this] { choose(Side::Right, true); });
+  auto& fonts = FontManager::current();
+  for (const auto* name : {"Noto Sans Mono", "Consolas", "Menlo", "DejaVu Sans Mono"}) {
+    if (!fonts.findFont(name) && !fonts.registerSystemFont(name))
+      continue;
+    if (const auto* face = fonts.findFont(name)) {
+      auto font = *face;
+      font.pointSize = fonts.defaultFont().pointSize;
+      font.hinting = FontHinting::Slight;
+      if (m_diff->setFont(font))
+        break;
+    }
+  }
   m_diff->setChangeActionsVisible(true);
   m_diff->changeRequested.connect([this](int row, Side side) {
     if (m_loading || m_file < 0 || row < 0 || row >= m_diff->changeCount())

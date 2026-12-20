@@ -2,6 +2,7 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 #include "TileFlags.hpp"
@@ -118,6 +119,7 @@ private:
 
   ItemEditor* m_items;
   DatabasePageEditor* m_databasePage;
+  ImagePicker m_systemImages;
   ActorEditor* m_actors;
   glacier::PushButton* m_maximum;
   std::array<glacier::PushButton*, 20> m_categories{};

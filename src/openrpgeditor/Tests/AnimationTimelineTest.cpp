@@ -82,6 +82,42 @@ int editorIntegration() {
   CHECK(timeline->isVisible());
   view.open(1);
   CHECK(!timeline->isVisible() && records->geometry().bottom() > g.y);
+  const auto system = data / "System.json";
+  std::ofstream(system) << R"({"title1Name":"Sky","title2Name":"Frame","battleback1Name":"Grass","battleback2Name":"Forest","gameTitle":"Test","custom":42})";
+  view.open(12);
+  auto* images = dynamic_cast<PushButton*>(view.findChild("add"));
+  CHECK(images && !images->isEnabled());
+  std::vector<std::string> request;
+  view.imagePairRequested.connect([&](auto directory1, auto directory2, auto first, auto second) { request = {directory1, directory2, first, second}; });
+  auto choose = [&](std::string_view label) {
+    request.clear();
+    for (int row = 0; row < fields->rowCount(); ++row) {
+      if (fields->rowLabel(row) != label)
+        continue;
+      fields->setSelectedRow(row);
+      const auto pos = util::rectCenter(images->geometry());
+      return view.handle({.type = MouseDown, .x = pos.x, .y = pos.y, .button = 1}, pos);
+    }
+    return false;
+  };
+  CHECK(choose("Title2 Name"));
+  CHECK(request == std::vector<std::string>({"titles1", "titles2", "Sky", "Frame"}));
+  CHECK(!pages.isModified());
+  view.setImagePair("Night", "");
+  CHECK(pages.currentModified() && pages.document()["title1Name"] == "Night" && pages.document()["title2Name"] == "");
+  CHECK(pages.undo() && !pages.currentModified() && pages.document()["title1Name"] == "Sky" && pages.document()["title2Name"] == "Frame");
+  CHECK(pages.undo(true));
+  view.refresh();
+  CHECK(choose("Title1 Name") && request == std::vector<std::string>({"titles1", "titles2", "Night", ""}));
+  CHECK(choose("Battleback1 Name"));
+  CHECK(request == std::vector<std::string>({"battlebacks1", "battlebacks2", "Grass", "Forest"}));
+  view.setImagePair("Sand", "Ruins");
+  CHECK(choose("Battleback2 Name") && request == std::vector<std::string>({"battlebacks1", "battlebacks2", "Sand", "Ruins"}));
+  CHECK(pages.document()["title1Name"] == "Night" && pages.document()["custom"] == 42);
+  CHECK(pages.save() && Json::parse(std::ifstream(system), nullptr, false) == pages.document());
+  view.open(1);
+  view.setImagePair("Unexpected", "Change");
+  CHECK(!pages.isModified() && !images->isEnabled());
   return 0;
 }
 } // namespace

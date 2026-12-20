@@ -18,6 +18,31 @@ namespace editor {
 using namespace glacier;
 namespace {
 using Json = nlohmann::ordered_json;
+struct SystemImages {
+  const char* first;
+  const char* second;
+  const char* firstDirectory;
+  const char* secondDirectory;
+};
+
+const SystemImages* systemImages(const DatabasePages& pages, std::string_view selected) {
+  if (pages.category() != 12 || !selected.starts_with('/'))
+    return nullptr;
+  selected.remove_prefix(1);
+  static constexpr SystemImages pairs[]{
+      {"title1Name", "title2Name", "titles1", "titles2"},
+      {"battleback1Name", "battleback2Name", "battlebacks1", "battlebacks2"},
+  };
+  const auto& system = pages.document();
+  for (const auto& pair : pairs) {
+    if (selected != pair.first && selected != pair.second)
+      continue;
+    if (system.contains(pair.first) && system[pair.first].is_string() && system.contains(pair.second) && system[pair.second].is_string())
+      return &pair;
+  }
+  return nullptr;
+}
+
 std::string caption(std::string_view key) {
   std::string result;
   for (unsigned char c : key) {
@@ -122,7 +147,14 @@ DatabasePageEditor::DatabasePageEditor() {
     m_value->setText("");
     m_value->setFocused(true);
   });
-  m_add->clicked.connect([this] { changeArray(true); });
+  m_add->clicked.connect([this] {
+    if (const auto* pair = systemImages(m_pages, m_selected)) {
+      const auto& system = m_pages.document();
+      imagePairRequested.emit(pair->firstDirectory, pair->secondDirectory, system[pair->first].get<std::string>(), system[pair->second].get<std::string>());
+      return;
+    }
+    changeArray(true);
+  });
   m_remove->clicked.connect([this] { changeArray(false); });
   m_records->dummyRowActivated.connect([this] {
     const auto& data = m_pages.document();
@@ -398,14 +430,27 @@ void DatabasePageEditor::showValue(int row) {
   m_apply->setText(v && v->is_boolean() ? tr("Toggle") : tr("Apply"));
   const bool member = v && !path->empty() && !path->parent_pointer().empty() && doc[path->parent_pointer()].is_array();
   const bool canAppend = v && v->is_array() && m_pages.category() == 15 && path->to_string().find('/', 1) == std::string::npos;
-  m_add->setText(canAppend ? tr("Add constant") : tr("Duplicate"));
+  const bool images = systemImages(m_pages, m_selected) != nullptr;
+  m_add->setText(images ? tr("Images…") : canAppend ? tr("Add constant") : tr("Duplicate"));
   const bool variableLength = member && !path->parent_pointer().empty() &&
                               (path->parent_pointer().back() == "traits" || path->parent_pointer().back() == "effects" || path->parent_pointer().back() == "learnings" ||
                                path->parent_pointer().back() == "members" || path->parent_pointer().back() == "actions");
-  m_add->setEnabled(variableLength || canAppend);
+  m_add->setEnabled(images || variableLength || canAppend);
   m_remove->setEnabled(variableLength);
   m_status->setText(v ? caption(v->type_name()) : "");
 }
+void DatabasePageEditor::setImagePair(const std::string& first, const std::string& second) {
+  const auto* pair = systemImages(m_pages, m_selected);
+  if (!pair)
+    return;
+
+  // Both layers belong to a single undo step, even when both names change.
+  auto system = m_pages.document();
+  system[pair->first] = first;
+  system[pair->second] = second;
+  commit(Path{}, std::move(system));
+}
+
 void DatabasePageEditor::commit(const Path& path, Json value) {
   if (!m_pages.set(path.to_string(), std::move(value))) {
     m_status->setText(m_pages.error());

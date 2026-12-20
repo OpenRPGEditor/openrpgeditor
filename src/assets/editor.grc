@@ -51,7 +51,10 @@
       "path": "../openrpgeditor/Editor/App/PluginDiagnostics.ui.json",
       "alias": "layouts/PluginDiagnostics.json"
     },
-    "layouts/PluginEditor.json",
+    {
+      "path": "../openrpgeditor/Editor/Scripting/Plugins/PluginEditor.ui.json",
+      "alias": "layouts/PluginEditor.json"
+    },
     {
       "path": "../openrpgeditor/Editor/Scripting/Plugins/PluginManager.ui.json",
       "alias": "layouts/PluginManager.json"

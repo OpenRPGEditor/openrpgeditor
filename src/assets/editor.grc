@@ -197,132 +197,132 @@
     "icons/commands/when-cancel.svg",
     "icons/commands/when-selected.svg",
     {
-      "path": "../openrpgeditor/Editor/Database/ActorGeneral.ui.json",
+      "path": "../Editor/Database/ActorGeneral.ui.json",
       "alias": "layouts/ActorGeneral.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/DebugTiles.ui.json",
+      "path": "../Editor/App/DebugTiles.ui.json",
       "alias": "layouts/DebugTiles.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Map/EventForm.ui.json",
+      "path": "../Editor/Map/EventForm.ui.json",
       "alias": "layouts/EventForm.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/Notice.ui.json",
+      "path": "../Editor/App/Notice.ui.json",
       "alias": "layouts/Notice.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/PackageGeneral.ui.json",
+      "path": "../Editor/App/PackageGeneral.ui.json",
       "alias": "layouts/PackageGeneral.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/PackageRuntime.ui.json",
+      "path": "../Editor/App/PackageRuntime.ui.json",
       "alias": "layouts/PackageRuntime.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/PackageWindow.ui.json",
+      "path": "../Editor/App/PackageWindow.ui.json",
       "alias": "layouts/PackageWindow.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/PluginDiagnostics.ui.json",
+      "path": "../Editor/App/PluginDiagnostics.ui.json",
       "alias": "layouts/PluginDiagnostics.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Scripting/Plugins/PluginEditor.ui.json",
+      "path": "../Editor/Scripting/Plugins/PluginEditor.ui.json",
       "alias": "layouts/PluginEditor.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Scripting/Plugins/PluginManager.ui.json",
+      "path": "../Editor/Scripting/Plugins/PluginManager.ui.json",
       "alias": "layouts/PluginManager.json"
     },
     "plugins/ore.core/meta.json",
     {
-      "path": "../openrpgeditor/Editor/App/Settings/SettingsFonts.ui.json",
+      "path": "../Editor/App/Settings/SettingsFonts.ui.json",
       "alias": "layouts/SettingsFonts.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/Settings/SettingsFrame.ui.json",
+      "path": "../Editor/App/Settings/SettingsFrame.ui.json",
       "alias": "layouts/SettingsFrame.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/Settings/SettingsGeneral.ui.json",
+      "path": "../Editor/App/Settings/SettingsGeneral.ui.json",
       "alias": "layouts/SettingsGeneral.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/Settings/SettingsInterface.ui.json",
+      "path": "../Editor/App/Settings/SettingsInterface.ui.json",
       "alias": "layouts/SettingsInterface.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/Settings/SettingsToolbars.ui.json",
+      "path": "../Editor/App/Settings/SettingsToolbars.ui.json",
       "alias": "layouts/SettingsToolbars.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/ItemDamage.ui.json",
+      "path": "../Editor/Database/ItemDamage.ui.json",
       "alias": "layouts/ItemDamage.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/ItemEffects.ui.json",
+      "path": "../Editor/Database/ItemEffects.ui.json",
       "alias": "layouts/ItemEffects.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/ItemForm.ui.json",
+      "path": "../Editor/Database/ItemForm.ui.json",
       "alias": "layouts/ItemForm.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/ItemGeneral.ui.json",
+      "path": "../Editor/Database/ItemGeneral.ui.json",
       "alias": "layouts/ItemGeneral.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/ItemInvocation.ui.json",
+      "path": "../Editor/Database/ItemInvocation.ui.json",
       "alias": "layouts/ItemInvocation.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/ItemNote.ui.json",
+      "path": "../Editor/Database/ItemNote.ui.json",
       "alias": "layouts/ItemNote.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Debug/DebugMap.ui.json",
+      "path": "../Editor/Debug/DebugMap.ui.json",
       "alias": "layouts/DebugMap.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Debug/DebugState.ui.json",
+      "path": "../Editor/Debug/DebugState.ui.json",
       "alias": "layouts/DebugState.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Debug/GameDebugPanel.ui.json",
+      "path": "../Editor/Debug/GameDebugPanel.ui.json",
       "alias": "layouts/GameDebugPanel.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootProjects.ui.json",
+      "path": "../Editor/App/FirstBoot/FirstBootProjects.ui.json",
       "alias": "layouts/FirstBootProjects.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootMakers.ui.json",
+      "path": "../Editor/App/FirstBoot/FirstBootMakers.ui.json",
       "alias": "layouts/FirstBootMakers.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootInterface.ui.json",
+      "path": "../Editor/App/FirstBoot/FirstBootInterface.ui.json",
       "alias": "layouts/FirstBootInterface.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootWelcome.ui.json",
+      "path": "../Editor/App/FirstBoot/FirstBootWelcome.ui.json",
       "alias": "layouts/FirstBootWelcome.json"
     },
     {
-      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootWarning.ui.json",
+      "path": "../Editor/App/FirstBoot/FirstBootWarning.ui.json",
       "alias": "layouts/FirstBootWarning.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/DatabasePage.ui.json",
+      "path": "../Editor/Database/DatabasePage.ui.json",
       "alias": "layouts/DatabasePage.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/EffectEntryForm.ui.json",
+      "path": "../Editor/Database/EffectEntryForm.ui.json",
       "alias": "layouts/EffectEntryForm.json"
     },
     {
-      "path": "../openrpgeditor/Editor/Database/EffectListForm.ui.json",
+      "path": "../Editor/Database/EffectListForm.ui.json",
       "alias": "layouts/EffectListForm.json"
     }
   ]

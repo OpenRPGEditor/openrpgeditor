@@ -145,9 +145,8 @@ bool SettingsUi::setup(Dialog& dialog) {
   LiveLayouts::track(*frame, "SettingsFrame");
 #endif
   tabs = dynamic_cast<TabWidget*>(frame->widget("tabs"));
-  close = dynamic_cast<PushButton*>(frame->widget("close"));
-  if (!tabs || !close || tabs->count() != static_cast<int>(pages.size())) {
-    diagnostics.error("{}", tr("SettingsFrame requires a tab widget and a close button"));
+  if (!tabs || tabs->count() != static_cast<int>(pages.size())) {
+    diagnostics.error("{}", tr("SettingsFrame requires a tab widget with all settings pages"));
     return false;
   }
   for (std::size_t i = 0; i < pages.size(); ++i) {
@@ -232,9 +231,6 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
   dialog.layoutIn(area, design);
   const auto g = dialog.geometry();
   frame->setGeometry(g);
-  auto closeRect = close->geometry();
-  closeRect.x += g.width - design.width;
-  close->setGeometry(closeRect);
   auto tabRect = tabs->geometry();
   tabRect.width += g.width - design.width;
   tabRect.height += g.height - design.height;
@@ -284,7 +280,6 @@ SettingsDialog::SettingsDialog()
     if (manager.findFont(it->second) || manager.registerSystemFont(it->second))
       m_ui.fonts[m_activeFont].family->setText(it->second);
   });
-  m_ui.close->clicked.connect([this] { reject(); });
   m_ui.footer[0]->clicked.connect([this] {
     apply();
     accept();
@@ -325,7 +320,6 @@ void SettingsDialog::setFonts(const Preferences& preferences) {
 void SettingsDialog::open(const Preferences& current, int page) {
   if (!m_ready)
     return;
-  m_ui.close->setPressed(false);
   for (auto* item : m_ui.clickable)
     item->setPressed(false);
   m_baseline = current;
@@ -389,8 +383,6 @@ void SettingsDialog::handle(render::Renderer& renderer, const render::InputEvent
     return;
   using enum render::InputEventType;
   Vec2 point{e.x, e.y};
-  if (handleButton(*m_ui.close, e))
-    return;
   if (handleMove(e, area)) {
     layout(area);
     return;
@@ -457,7 +449,6 @@ void SettingsDialog::render(render::Renderer& renderer, const Theme& theme) {
       renderer.popClipRect();
     }
   }
-  m_ui.close->render(renderer, theme);
   m_picker.render(renderer, theme);
 }
 } // namespace editor

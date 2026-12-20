@@ -60,7 +60,6 @@ struct SettingsUi {
   std::array<FontControls, 2> fonts;
   glacier::DialogButtonBox box;
   glacier::DialogButtonBox::Buttons footer{};
-  glacier::PushButton* close{};
   std::vector<glacier::AbstractButton*> clickable;
 
 private:

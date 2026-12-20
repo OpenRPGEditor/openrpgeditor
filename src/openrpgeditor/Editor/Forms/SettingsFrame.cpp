@@ -45,15 +45,6 @@ const ::glacier::LayoutDefinition SettingsFrame{
         .width = 80.0f,
         .height = 28.0f,
       },
-      {
-        .type = "PushButton",
-        .id = "close",
-        .text = "\303\227",
-        .x = 563.0f,
-        .y = 2.0f,
-        .width = 24.0f,
-        .height = 24.0f,
-      },
     },
   },
 };

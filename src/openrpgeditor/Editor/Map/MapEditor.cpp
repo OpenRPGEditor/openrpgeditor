@@ -30,7 +30,15 @@ void MapEditor::refreshTiles() {
   }
 }
 
+EventEditor& MapEditor::eventEditor(Event& event) {
+  auto& editor = m_editors[event.id()];
+  if (!editor || editor->event() != &event)
+    editor = std::make_unique<EventEditor>(&event);
+  return *editor;
+}
+
 void MapEditor::setMap(MapInfo* info) {
+  m_editors.clear();
   // A stroke is on the map it began on
   finishStroke();
   m_toolPreview.clear();
@@ -242,7 +250,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
   if ((ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter)) && m_parent->editMode() == EditMode::Event &&
       ImGui::IsWindowFocused()) {
     if (m_selectedEvent != nullptr) {
-      m_selectedEvent->editor()->open();
+      eventEditor(*m_selectedEvent).open();
     } else if (ImGui::IsWindowFocused()) {
       /* Prevent creating an event on top of the start event */
       if (const auto* tmp = map()->eventAt(tileCellX(), tileCellY()); !tmp || tmp->id() != 0) {
@@ -251,7 +259,7 @@ void MapEditor::handleMouseInput(ImGuiWindow* win) {
         ev->setX(tileCellX());
         ev->setY(tileCellY());
         m_parent->mapUndoStack(m_mapInfo->id()).push(std::make_unique<EventChangeCommand>(trFormat("New {}", Database::eventNameAndId(ev)), m_mapInfo->id(), ev->id(), std::nullopt, ev->clone()));
-        ev->editor()->open();
+        eventEditor(*ev).open();
       }
     }
   }
@@ -691,7 +699,8 @@ void MapEditor::draw() {
       if (!event || event->id() == 0) {
         continue;
       }
-      event->editor()->draw();
+      if (m_editors.contains(event->id()))
+        eventEditor(*map()->event(event->id())).draw();
     }
   }
 
@@ -851,13 +860,13 @@ void MapEditor::draw() {
 
         auto sortedEvents = map()->getSorted();
         if (!prisonMode()) {
-          std::ranges::sort(sortedEvents, {}, [](Event* event) {
-            const auto& preview = MapEvent::forEvent(event);
+          std::ranges::sort(sortedEvents, {}, [this](Event* event) {
+            const auto& preview = eventEditor(*event).preview();
             return std::tuple{preview.screenZ(), preview.y(), preview.spriteId()};
           });
         }
         for (auto* event : sortedEvents) {
-          auto* renderer = &MapEvent::forEvent(event);
+          auto* renderer = &eventEditor(*event).preview();
           if (!event) {
             continue;
           }

@@ -15,10 +15,10 @@ struct Actor;
 struct Item;
 struct ImGuiTabItem;
 
-class EVPage final : IPageEditor {
+class EVPage final {
 public:
   /* Returns true when closed, closing is the equivalent of deleting */
-  std::tuple<bool, bool> draw(bool canDelete, int index) override;
+  std::tuple<bool, bool> draw(bool canDelete, int index);
 
   void clearPage() const;
 
@@ -31,14 +31,14 @@ public:
   ImGuiTabItem* tabItem() const { return m_tabItem; }
   int layoutIndex() const { return m_layoutIndex; }
 
-protected:
-  friend IPageEditor* IPageEditor::create(EventPage* page);
-
   explicit EVPage(EventPage* page);
-
-  void pagePointerInvalidated() override;
+  void select() { m_selected = m_selectedDirty = true; }
+  bool isSelected() const { return m_selected; }
 
 private:
+  EventPage* m_page{};
+  bool m_selected{};
+  bool m_selectedDirty{};
   friend class EventEditor;
 
   void drawPickers();

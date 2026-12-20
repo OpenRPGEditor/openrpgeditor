@@ -332,11 +332,11 @@ std::vector<int> TilemapView::allTiles(const int x, const int y) const {
 
   std::vector<int> ret = layeredTiles(x, y);
   for (const auto eventsAt = m_map->eventsAt(x, y); const auto& event : eventsAt) {
-    if (!event || !event->editor()) {
+    if (!event) {
       continue;
     }
 
-    const auto page = event->page(event->editor()->getSelectedPage());
+    const auto page = event->page(0);
     if (!page) {
       continue;
     }

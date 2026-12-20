@@ -30,7 +30,7 @@ void EventListView::draw() {
               m_parent->mapEditor()->setSelectedEvent(const_cast<Event*>(&*event));
               selectedHere = true;
               if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) >= 2) {
-                event->editor()->open();
+                m_parent->mapEditor()->eventEditor(*map->event(event->id())).open();
               }
             }
             ImGui::TableNextColumn();

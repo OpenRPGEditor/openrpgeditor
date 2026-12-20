@@ -19,7 +19,7 @@
 int EVPage::mNextID = 0;
 
 EVPage::EVPage(EventPage* page)
-: IPageEditor(page) {
+: m_page(page) {
   m_commandEditor.setCommands(&m_page->list());
   if (m_page->name().empty()) {
     strncpy(m_pageNameBuf, m_page->name().data(), 4096);
@@ -415,10 +415,3 @@ void EVPage::drawPriorityAndTrigger(const float width) {
 }
 
 void EVPage::clearPage() const { m_page->clear(); }
-
-void EVPage::pagePointerInvalidated() {
-  m_commandEditor.setCommands(&m_page->list());
-  m_actorButton->clear();
-}
-
-IPageEditor* IPageEditor::create(EventPage* page) { return new EVPage(page); }

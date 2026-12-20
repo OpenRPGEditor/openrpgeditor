@@ -179,7 +179,7 @@ bool MapEvent::World::isCollidedWithCharacters(const double x, const double y, c
   }
   const auto events = mapEditor->eventsAtNoThrough(static_cast<int>(x), static_cast<int>(y));
   return std::ranges::any_of(events, [&](Event* e) {
-    const auto* renderer = &MapEvent::forEvent(e);
+    const auto* renderer = &mapEditor->eventEditor(*e).preview();
     return renderer != &self && renderer->page() && renderer->page()->priorityType() == EventPriority::Same_as_characters;
   });
 }
@@ -198,17 +198,6 @@ void MapEvent::clearPageSettings() {
   m_trigger = EventTriggerType::Action_Button;
   setThrough(true);
 }
-
-void MapEvent::rebind(Event* event) {
-  m_event = event;
-  m_signalConnected = false;
-  clearPageSettings();
-  const auto page = m_page;
-  setPage(-1);
-  setPage(page);
-}
-
-MapEvent& MapEvent::forEvent(Event* event) { return static_cast<EventEditor*>(event->editor())->preview(); }
 
 double MapEvent::scrolledX() const { return m_mapEditor->adjustX(m_realX); }
 double MapEvent::scrolledY() const { return m_mapEditor->adjustY(m_realY); }

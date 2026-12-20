@@ -17,6 +17,7 @@
 #include "OREMath/Rect.hpp"
 
 #include <optional>
+#include <unordered_map>
 
 struct MainWindow;
 struct Map;
@@ -29,6 +30,7 @@ struct MapEditor {
   void draw();
 
   void setMap(MapInfo* info);
+  EventEditor& eventEditor(Event& event);
 
   void clearLayers() {}
 
@@ -242,6 +244,7 @@ private:
   void updateAllAutotiles();
 
   MainWindow* m_parent;
+  std::unordered_map<int, std::unique_ptr<EventEditor>> m_editors;
   MapInfo* m_mapInfo = nullptr;
   float m_mapScale = 1.f;
   // A zoom asked for from outside the map's window, made when it's next drawn

@@ -15,8 +15,11 @@ function(ore_dependency name repository revision)
     FetchContent_Declare(${name}
         GIT_REPOSITORY https://github.com/${repository}.git
         GIT_TAG ${revision}
-        GIT_SUBMODULES "")
+        GIT_SUBMODULES ""
+        ${ARGN})
     FetchContent_MakeAvailable(${name})
+    FetchContent_GetProperties(${name} SOURCE_DIR resolved)
+    set(${name}_SOURCE_DIR "${resolved}" PARENT_SCOPE)
 endfunction()
 
 set(GLACIER_SOURCE_DIR "" CACHE PATH "Use a local GlacierUI checkout")

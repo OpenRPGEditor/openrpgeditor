@@ -16,7 +16,7 @@ Select a map, move an event or paint regions. Save writes the active map.
 In the Database tab, Save writes Tilesets.json. Reload discards changes to
 the active document. Use a copy of your project while the port is underway.
 
-The MZ effects runtime lives in a Git submodule. Run
-`git submodule update --init vendor/Effekseer` before configuring to build it.
-Without the checkout, the editor still builds and CMake reports that effects
-are unavailable. Use `-DORE_WITH_EFFEKSEER=OFF` to skip it explicitly.
+For MZ effects, CMake looks for an installed Effekseer runtime, then uses
+the checkout in `vendor/Effekseer` or fetches the pinned version. To prepare
+an offline build, run `git submodule update --init vendor/Effekseer` while
+connected. Pass `-DORE_WITH_EFFEKSEER=OFF` to skip the runtime.

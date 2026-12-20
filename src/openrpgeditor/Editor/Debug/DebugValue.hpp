@@ -24,7 +24,7 @@ inline Json edited(const Json& original, std::string_view text) {
     return std::string(text);
   return original.is_number() ? number(text) : Json(nullptr);
 }
-inline void colorize(glacier::TableView& table, int row, int col, const Json& value) {
+inline std::optional<glacier::Color> color(const Json& value) {
   std::optional<glacier::Color> color;
   if (value.is_number())
     color = glacier::Color{.55f, .78f, 1};
@@ -32,8 +32,9 @@ inline void colorize(glacier::TableView& table, int row, int col, const Json& va
     color = glacier::Color{.95f, .65f, .40f};
   else if (value.is_string())
     color = glacier::Color{.8f, .86f, .55f};
-  table.setCellRuns(row, col, {{std::string(table.cellText(row, col)), color}});
+  return color;
 }
+inline void colorize(glacier::TableView& table, int row, int col, const Json& value) { table.setCellRuns(row, col, {{std::string(table.cellText(row, col)), color(value)}}); }
 inline Json variable(const Json& values, int id) {
   if (!values.is_array() || id < 1)
     return nullptr;

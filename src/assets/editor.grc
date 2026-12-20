@@ -402,6 +402,14 @@
     {
       "path": "../Editor/Database/GameConstants.ui.json",
       "alias": "layouts/GameConstants.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectDocumentation.ui.json",
+      "alias": "layouts/ProjectDocumentation.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectLocales.ui.json",
+      "alias": "layouts/ProjectLocales.json"
     }
   ]
 }

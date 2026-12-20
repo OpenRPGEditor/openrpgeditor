@@ -348,7 +348,7 @@ bool DatabasePages::select(int category) {
   case 17:
     return selectMapping(12);
   case 18:
-    return m->open(category, m->directory.parent_path() / "editor" / "Documentation.json", Schema::Documentation);
+    return m->open(category, m->directory.parent_path() / "oreconfig" / "Documentation.json", Schema::Documentation);
   case 19:
     return selectLocale("en", 1);
   default:
@@ -370,6 +370,18 @@ bool DatabasePages::selectLocale(std::string_view language, int mapId) {
   if (mapId <= 0 || mapId > 9999 || language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != language.npos)
     return m->fail(tr("Invalid locale or map ID."));
   return m->open(19, m->directory.parent_path() / "locales" / language / std::format("Map{:04}.json", mapId), Schema::Locale);
+}
+const DatabasePages::Json* DatabasePages::localeDocument(std::string_view language, int mapId) {
+  const auto previousFile = m->file;
+  const int previousCategory = m->category;
+  auto* previous = m->current;
+  if (!selectLocale(language, mapId))
+    return nullptr;
+  const auto* result = &m->current->data;
+  m->current = previous;
+  m->file = previousFile;
+  m->category = previousCategory;
+  return result;
 }
 int DatabasePages::category() const { return m->category; }
 const fs::path& DatabasePages::file() const { return m->file; }

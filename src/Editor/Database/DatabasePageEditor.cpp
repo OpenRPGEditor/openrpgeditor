@@ -5,6 +5,7 @@
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Database/GameConstants.hpp"
+#include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -255,12 +256,18 @@ void DatabasePageEditor::choosePanel() {
   m_panel = nullptr;
   const int page = m_open ? m_pages.category() : -1;
   const bool system = page >= 12 && page <= 14;
-  m_advanced->setVisible(system || page == 15);
+  const bool texts = page == 18 || page == 19;
+  m_advanced->setVisible(system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
       if (!m_constants)
         m_constants = emplaceChild<GameConstants>(m_pages);
       usePanel(m_constants);
+    }
+    if (texts) {
+      if (!m_texts)
+        m_texts = emplaceChild<ProjectTexts>(m_pages);
+      usePanel(m_texts);
     }
     if (system) {
       if (!m_system) {

@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
       !pages.save())
     return 22;
   if (read(root / "locales" / "ja" / "Map0002.json")["a/b"] != "地図" || read(root / "locales" / "en" / "Map0001.json")["a/b"] != "Map" ||
-      read(data / "Constants.json")["actors"][0][1] != "ACTOR_HERO" || read(root / "editor" / "Documentation.json")["docs"][0]["texts"][0] != "Read this")
+      read(data / "Constants.json")["actors"][0][1] != "ACTOR_HERO" || read(root / "oreconfig" / "Documentation.json")["docs"][0]["texts"][0] != "Read this")
     return 23;
   pages.setDirectory(data);
   if (!pages.select(16) || pages.document()["templates"][0]["name"] != "Tint" || pages.canUndo())

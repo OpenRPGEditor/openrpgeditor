@@ -1,4 +1,5 @@
 #include "Database/ProjectFiles.hpp"
+#include "Utils/AtomicFile.hpp"
 
 #include "Database/Versions.hpp"
 #include "Utils/Log.hpp"
@@ -26,17 +27,28 @@ std::string trimmed(const std::string& text) {
 
 // Reads a JSON file, changes it, and writes it back, keeping the order of its keys
 template <typename Apply>
-void editJson(const std::filesystem::path& path, const Apply& apply) {
-  nlohmann::ordered_json json;
-  if (std::ifstream file(path); file.good()) {
-    json = nlohmann::ordered_json::parse(file, nullptr, false);
-  }
-  if (json.is_object()) {
-    apply(json);
-    if (std::ofstream file(path); file.good()) {
-      file << json.dump(4);
-    }
-  }
+bool editJson(const std::filesystem::path& path, const Apply& apply) {
+  using Json = nlohmann::ordered_json;
+  std::error_code ec;
+  const auto status = std::filesystem::symlink_status(path, ec);
+  if (status.type() == std::filesystem::file_type::not_found)
+    return true;
+  if (ec || !std::filesystem::is_regular_file(status))
+    return false;
+  const auto read = [&] {
+    std::ifstream input(path);
+    return input ? Json::parse(input, nullptr, false) : Json{};
+  };
+  const auto original = read();
+  if (!original.is_object())
+    return false;
+  auto edited = original;
+  apply(edited);
+  if (edited == original)
+    return true;
+  const auto bytes = edited.dump(4, ' ', false, Json::error_handler_t::replace);
+  rpgm::AtomicFile output(path);
+  return Json::parse(bytes, nullptr, false) == edited && output.stage(bytes) && read() == original && output.commit();
 }
 } // namespace
 
@@ -81,14 +93,15 @@ std::string packageNameFromTitle(const std::string_view title) {
 }
 
 void updatePackage(const std::filesystem::path& projectDirectory, const std::string_view gameTitle) {
-  editJson(projectDirectory / "package.json", [gameTitle](nlohmann::ordered_json& package) {
-    if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
-      package["name"] = packageNameFromTitle(gameTitle);
-    }
-    if (package.contains("window") && package["window"].is_object()) {
-      package["window"]["title"] = gameTitle;
-    }
-  });
+  if (!editJson(projectDirectory / "package.json", [gameTitle](nlohmann::ordered_json& package) {
+        if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
+          package["name"] = packageNameFromTitle(gameTitle);
+        }
+        if (package.contains("window") && package["window"].is_object()) {
+          package["window"]["title"] = gameTitle;
+        }
+      }))
+    RPGM_WARN("Could not update package.json in {}", projectDirectory.string());
 }
 
 std::optional<std::filesystem::path> create(const NewProject& project) {
@@ -146,19 +159,18 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
 
   // The example's System.json and package.json have its own title, the new project gets the one that was entered
   if (!project.gameTitle.empty()) {
-    editJson(project.directory / "data/System.json", [&project](nlohmann::ordered_json& system) { system["gameTitle"] = project.gameTitle; });
-    editJson(project.directory / "package.json", [&project](nlohmann::ordered_json& package) {
-      package["name"] = packageNameFromTitle(project.gameTitle);
-      if (package.contains("window") && package["window"].is_object()) {
-        package["window"]["title"] = project.gameTitle;
-      }
-    });
+    if (!editJson(project.directory / "data/System.json", [&project](nlohmann::ordered_json& system) { system["gameTitle"] = project.gameTitle; }))
+      return std::nullopt;
+    if (!editJson(project.directory / "package.json", [&project](nlohmann::ordered_json& package) {
+          package["name"] = packageNameFromTitle(project.gameTitle);
+          if (package.contains("window") && package["window"].is_object()) {
+            package["window"]["title"] = project.gameTitle;
+          }
+        }))
+      return std::nullopt;
   }
   const auto projectFile = project.directory / (project.isMZ ? "Game.rmmzproject" : "Game.rpgproject");
-  std::ofstream marker(projectFile);
-  marker << project.version << '\n';
-  marker.close();
-  if (!marker)
+  if (!rpgm::writeFileAtomic(projectFile, project.version + '\n', rpgm::AtomicFile::Mode::Create))
     return std::nullopt;
   return projectFile;
 }

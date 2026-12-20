@@ -73,8 +73,19 @@ int main(int argc, char** argv) {
   actor.through = true;
   if (actor.occupies(2, 1) || actor.order() >= rpgm::EventState{3, 2, 1}.order())
     return 13;
+  // A previous editor session or another tool may own the legacy temp path.
+  const auto oldTemporary = data / "Map002.json.ore.tmp";
+  std::ofstream(oldTemporary) << "keep";
   if (state.save().hasErrors() || state.isModified())
     return 8;
+  std::ifstream preserved(oldTemporary);
+  std::string sentinel;
+  preserved >> sentinel;
+  preserved.close();
+  if (sentinel != "keep")
+    return 92;
+  std::error_code cleanup;
+  fs::remove(oldTemporary, cleanup);
   map["data"][35] = 12;
   map["events"][2]["x"] = 2;
   map["events"][2]["y"] = 1;
@@ -143,6 +154,24 @@ int main(int argc, char** argv) {
     copy.directory = root.parent_path() / ("project-copy-test-" + std::to_string(suffix));
   if (error)
     return 17;
+  const auto package = root / "package.json";
+  std::ofstream(package) << R"({"name":"Old Name","window":{"title":"Old"},"custom":2})";
+  ProjectFiles::updatePackage(root, "Demo Title");
+  const auto updatedPackage = readFile(package);
+  if (updatedPackage["name"] != "demo-title" || updatedPackage["window"]["title"] != "Demo Title" || updatedPackage["custom"] != 2)
+    return 93;
+  std::ofstream(package) << "broken";
+  ProjectFiles::updatePackage(root, "Ignored");
+  std::ifstream brokenPackage(package);
+  brokenPackage >> sentinel;
+  brokenPackage.close();
+  if (sentinel != "broken")
+    return 94;
+  copy.gameTitle = "Demo Title";
+  if (ProjectFiles::create(copy) || fs::exists(copy.directory / "Game.rpgproject", error))
+    return 95;
+  fs::remove_all(copy.directory, error);
+  fs::remove(package, error);
   const auto created = ProjectFiles::create(copy);
   if (!created || !ProjectFiles::readVersion(*created) || readFile(copy.directory / "data/Map002.json") != map)
     return 18;

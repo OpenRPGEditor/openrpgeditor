@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
+#include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/PluginManager.hpp"
 #endif
@@ -31,22 +32,10 @@ bool writeManifest(const fs::path& directory, const Json& original, const Json& 
   std::error_code ec;
   if (fs::is_symlink(directory, ec) || ec)
     return false;
-  const auto stage = directory / std::format(".ore-save-{}", std::chrono::steady_clock::now().time_since_epoch().count());
-  if (!fs::create_directory(stage, ec))
-    return false;
-  const auto temp = stage / "meta.json";
-  std::ofstream output(temp, std::ios::binary);
-  output << edited.dump(2, ' ', false, Json::error_handler_t::replace) << '\n';
-  output.close();
-  bool saved = false;
   const auto file = directory / "meta.json";
-  if (output && readManifest(file) == original) {
-    fs::rename(temp, file, ec);
-    saved = !ec;
-  }
-  fs::remove(temp, ec);
-  fs::remove(stage, ec);
-  return saved;
+  const auto bytes = edited.dump(2, ' ', false, Json::error_handler_t::replace) + '\n';
+  rpgm::AtomicFile output(file);
+  return Json::parse(bytes, nullptr, false) == edited && readManifest(file) == original && output.stage(bytes) && readManifest(file) == original && output.commit();
 }
 
 // Settings keys are ASCII, even for identifiers containing INI punctuation.

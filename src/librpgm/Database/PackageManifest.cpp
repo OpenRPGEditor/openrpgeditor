@@ -1,8 +1,8 @@
 #include "Database/PackageManifest.hpp"
+#include "Utils/AtomicFile.hpp"
 
 #include "Database/ProjectFiles.hpp"
 
-#include <chrono>
 #include <fstream>
 #include <limits>
 
@@ -100,10 +100,7 @@ bool PackageManifest::regenerate(std::string_view title, bool mz, int width, int
   if (m_malformed) {
     auto backup = m_path;
     backup += ".bak";
-    std::ofstream output(backup, std::ios::binary | std::ios::noreplace);
-    output << *m_original;
-    output.close();
-    if (!output) {
+    if (!rpgm::writeFileAtomic(backup, *m_original, rpgm::AtomicFile::Mode::Create)) {
       m_error = "Could not create package.json.bak. Check for an existing backup.";
       return false;
     }
@@ -173,39 +170,18 @@ bool PackageManifest::save(const Json& candidate) {
     return false;
   }
 
-  // Keep the staging file on the same filesystem as the destination.
-  auto temporary = m_path;
-  temporary += ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-  std::ofstream output(temporary, std::ios::binary | std::ios::noreplace);
-  if (!output) {
-    m_error = "Could not create a temporary package file.";
-    return false;
-  }
-  output << bytes;
-  output.close();
-
-  std::error_code ec;
+  rpgm::AtomicFile output(m_path);
   std::optional<std::string> current;
-  if (!output)
-    m_error = "Could not write the temporary package file.";
-  else if (!readPackage(m_path, current))
+  if (!readPackage(m_path, current))
     m_error = "Could not check package.json for changes.";
   else if (current != m_original)
     m_error = "package.json changed on disk. Reopen it before saving.";
-  else if (m_original) {
-    const auto permissions = fs::status(m_path, ec).permissions();
-    if (!ec)
-      fs::permissions(temporary, permissions, ec);
-    if (!ec)
-      fs::rename(temporary, m_path, ec);
-  } else {
-    // A new package must never replace a file that appeared since the check.
-    fs::create_hard_link(temporary, m_path, ec);
-  }
-  if (ec)
+  else if (!output.stage(bytes))
+    m_error = "Could not write the temporary package file.";
+  else if (!readPackage(m_path, current) || current != m_original)
+    m_error = "package.json changed on disk. Reopen it before saving.";
+  else if (!output.commit(m_original ? rpgm::AtomicFile::Mode::Replace : rpgm::AtomicFile::Mode::Create))
     m_error = "Could not install package.json. Check the project directory permissions.";
-  if (!m_original || !m_error.empty())
-    fs::remove(temporary, ec);
   if (!m_error.empty())
     return false;
   m_original = std::move(bytes);

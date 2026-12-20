@@ -19,14 +19,11 @@ public:
     Area,
   };
 
-  Tileset() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 
   [[nodiscard]] const std::vector<std::optional<int>>& flags() const;
 
-  int flag(int id);
   [[nodiscard]] int flag(int idx) const;
 
   void setFlags(const std::vector<std::optional<int>>& flags);
@@ -62,9 +59,11 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
+  void replaceFlag(int idx, int value);
+
+  int m_id{};
   std::vector<std::optional<int>> m_flags;
-  Mode m_mode;
+  Mode m_mode{};
   std::string m_name;
   std::string m_note;
   std::array<std::string, 9> m_tilesetNames;
@@ -93,5 +92,5 @@ private:
    */
   bool m_isValid{false};
 };
-void to_json(nlohmann::json& j, const Tileset& tileset);
-void from_json(const nlohmann::json& j, Tileset& tileset);
+void to_json(nlohmann::ordered_json& j, const Tileset& tileset);
+void from_json(const nlohmann::ordered_json& j, Tileset& tileset);

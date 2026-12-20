@@ -10,43 +10,17 @@ void Tileset::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
-  emit_signal(idModified(), this, id);
+    emit_signal(idModified(), this, id);
   }
   setModified();
 }
 
 [[nodiscard]] const std::vector<std::optional<int>>& Tileset::flags() const { return m_flags; }
 
-int Tileset::flag(const int id) {
-  if (id > TileHelper::TILE_ID_MAX) {
+int Tileset::flag(int idx) const {
+  if (idx < 0 || idx >= TileHelper::TILE_ID_MAX || static_cast<std::size_t>(idx) >= m_flags.size())
     return 0;
-  }
-  if (id >= m_flags.size() && m_flags.size() <= TileHelper::TILE_ID_MAX) {
-    int i = id - (m_flags.size() - 1);
-    while (i--) {
-      m_flags.emplace_back();
-    }
-    m_flags.back() = 0;
-  }
-
-  if (id >= m_flags.size()) {
-    return 0;
-  }
-  if (!m_flags[id]) {
-    m_flags[id] = 0;
-  }
-  return *m_flags[id];
-}
-
-[[nodiscard]] int Tileset::flag(const int idx) const {
-  if (idx > TileHelper::TILE_ID_MAX) {
-    return 0;
-  }
-
-  if (idx >= 0 && idx < m_flags.size()) {
-    return m_flags[idx] ? *m_flags[idx] : 0;
-  }
-  return 0;
+  return m_flags[idx].value_or(0);
 }
 
 void Tileset::setFlags(const std::vector<std::optional<int>>& flags) {
@@ -56,54 +30,32 @@ void Tileset::setFlags(const std::vector<std::optional<int>>& flags) {
   MODIFIABLE_SET_OLD_VALUE(flags);
   m_flags = flags;
   if (!signalsDisabled()) {
-  emit_signal(flagsModified(), this, flags);
-  }
-  setModified();
-}
-void Tileset::setFlag(const int idx, const int flag, const bool enabled) {
-  MODIFIABLE_SET_OLD_VALUE(flags);
-  if (idx >= m_flags.size() && m_flags.size() <= TileHelper::TILE_ID_MAX) {
-    int i = idx - (m_flags.size() - 1);
-    while (i--) {
-      m_flags.emplace_back();
-    }
-  } else if (idx > TileHelper::TILE_ID_MAX) {
-    return;
-  }
-  if (!m_flags[idx]) {
-    m_flags[idx] = 0;
-  }
-
-  if (enabled) {
-    *m_flags[idx] |= flag;
-  } else {
-    *m_flags[idx] &= ~flag;
-  }
-  if (!signalsDisabled()) {
-  emit_signal(flagsModified(), this, m_flags);
+    emit_signal(flagsModified(), this, flags);
   }
   setModified();
 }
 
-void Tileset::setTerrainTag(const int idx, const int tag) {
-  MODIFIABLE_SET_OLD_VALUE(flags);
-  if (idx >= m_flags.size() && m_flags.size() <= TileHelper::TILE_ID_MAX) {
-    int i = idx - (m_flags.size() - 1);
-    while (i--) {
-      m_flags.emplace_back();
-    }
-  } else if (idx > TileHelper::TILE_ID_MAX) {
+void Tileset::replaceFlag(int idx, int value) {
+  if (idx < 0 || idx >= TileHelper::TILE_ID_MAX || flag(idx) == value)
     return;
-  }
-  if (!m_flags[idx]) {
-    m_flags[idx] = 0;
-  }
-
-  *m_flags[idx] = ((tag & 0xFFFFF) << 12) | (*m_flags[idx] & 0xFFF);
+  MODIFIABLE_SET_OLD_VALUE(flags);
+  if (static_cast<std::size_t>(idx) >= m_flags.size())
+    m_flags.resize(idx + 1);
+  m_flags[idx] = value;
   if (!signalsDisabled()) {
-  emit_signal(flagsModified(), this, m_flags);
+    emit_signal(flagsModified(), this, m_flags);
   }
   setModified();
+}
+
+void Tileset::setFlag(int idx, int mask, bool enabled) {
+  const int current = flag(idx);
+  replaceFlag(idx, enabled ? current | mask : current & ~mask);
+}
+
+void Tileset::setTerrainTag(int idx, int tag) {
+  const auto terrain = static_cast<unsigned>(tag) << 12;
+  replaceFlag(idx, static_cast<int>(terrain | (flag(idx) & 0xFFF)));
 }
 
 [[nodiscard]] Tileset::Mode Tileset::mode() const { return m_mode; }
@@ -114,7 +66,7 @@ void Tileset::setMode(const Mode mode) {
   MODIFIABLE_SET_OLD_VALUE(mode);
   m_mode = mode;
   if (!signalsDisabled()) {
-  emit_signal(modeModified(), this, mode);
+    emit_signal(modeModified(), this, mode);
   }
   setModified();
 }
@@ -127,7 +79,7 @@ void Tileset::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
-  emit_signal(nameModified(), this, name);
+    emit_signal(nameModified(), this, name);
   }
   setModified();
 }
@@ -140,7 +92,7 @@ void Tileset::setNote(const std::string& note) {
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
-  emit_signal(noteModified(), this, note);
+    emit_signal(noteModified(), this, note);
   }
   setModified();
 }
@@ -153,7 +105,7 @@ void Tileset::setTilesetNames(const std::array<std::string, 9>& tilesetNames) {
   MODIFIABLE_SET_OLD_VALUE(tilesetNames);
   m_tilesetNames = tilesetNames;
   if (!signalsDisabled()) {
-  emit_signal(tilesetNamesModified(), this, tilesetNames);
+    emit_signal(tilesetNamesModified(), this, tilesetNames);
   }
   setModified();
 }
@@ -169,7 +121,7 @@ void Tileset::setTilesetName(const int idx, const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(tilesetNames);
   m_tilesetNames[idx] = name;
   if (!signalsDisabled()) {
-  emit_signal(tilesetNamesModified(), this, m_tilesetNames);
+    emit_signal(tilesetNamesModified(), this, m_tilesetNames);
   }
   setModified();
 }

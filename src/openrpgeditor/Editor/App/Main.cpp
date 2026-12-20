@@ -406,6 +406,7 @@ int main(int argc, char** argv) {
   const int setupPage = commandLine.setupPage;
   const int animation = commandLine.animation;
   const int animationFrame = commandLine.animationFrame;
+  const bool spritePreview = args.has("--effect-sprites");
   int page = args.has("--regions") ? 1 : 0;
   render::RendererConfig config{};
   if (args.has("--gl"))
@@ -434,7 +435,7 @@ int main(int argc, char** argv) {
     }
     animationRecord = std::move(records[animation]);
 #if ORE_EFFECT_PREVIEW
-    if (editor::animationType(animationRecord) == editor::AnimationType::Effekseer)
+    if (!spritePreview && !args.has("--vk") && editor::animationType(animationRecord) == editor::AnimationType::Effekseer)
       config.backend = render::BackendType::OpenGL;
 #endif
     config.initialWidth = 816;
@@ -526,7 +527,7 @@ int main(int argc, char** argv) {
     return out.flush() ? 0 : 1;
   };
   if (animation) {
-    const auto result = editor::previewEffect(renderer, theme, source, animationRecord, snapshot.empty() ? -1 : animationFrame);
+    const auto result = editor::previewEffect(renderer, theme, source, animationRecord, snapshot.empty() ? -1 : animationFrame, spritePreview);
     if (!result || snapshot.empty())
       return result ? 0 : 1;
     return saveFrame();

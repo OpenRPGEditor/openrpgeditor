@@ -34,6 +34,7 @@ struct EditorCommandLine {
     args.add({"--game-preview", "Show the map in game preview mode"});
     args.add({"--first-boot", "Run the setup wizard, starting at page 1 by default", "[=1..5]", false, "view", "1"});
     args.add({"--animation", "Preview an animation by database ID", "ID", false, "view"});
+    args.add({"--effect-sprites", "Preview unlit MZ sprites with Glacier instead of the full OpenGL effect renderer"});
     args.add({"--animation-frame", "Capture frame 0 to 3600 (default 5)", "N"});
     args.add({"--item", "Select the item with this ID in Items", "ID"});
     const auto view = [this](std::string_view name, std::string description) { args.add({std::string(name), std::move(description), "", false, "view"}); };
@@ -73,6 +74,8 @@ struct EditorCommandLine {
         category = int(withItems - databaseModes.begin());
       }
     }
+    if (args.has("--effect-sprites") && !animation)
+      return fail("--effect-sprites requires --animation");
     if (args.has("--animation-frame") && !animation)
       return fail("--animation-frame requires --animation");
     if (args.positional().empty() && (args.has("--profile") || args.has("--smoke") || animation))

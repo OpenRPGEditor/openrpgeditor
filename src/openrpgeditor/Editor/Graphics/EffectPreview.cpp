@@ -4,6 +4,9 @@
 #include "Editor/Map/PreviewClock.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/render/Renderer.hpp"
+#if ORE_EFFECT_SPRITES
+#include "Editor/Graphics/EffectSpriteRenderer.hpp"
+#endif
 #if ORE_EFFECT_PREVIEW
 #include <EffekseerRendererGL.h>
 #endif
@@ -54,9 +57,14 @@ public:
   }
 };
 
-#if ORE_EFFECT_PREVIEW
+#if ORE_EFFECT_PREVIEW || ORE_EFFECT_SPRITES
 class EffectPlayer {
+#if ORE_EFFECT_PREVIEW
   EffekseerRendererGL::RendererRef m_renderer;
+#endif
+#if ORE_EFFECT_SPRITES
+  Effekseer::RefPtr<EffectSpriteRenderer> m_sprites;
+#endif
   Effekseer::ManagerRef m_manager;
   Effekseer::EffectRef m_effect;
   Effekseer::Handle m_handle = -1;
@@ -64,22 +72,43 @@ class EffectPlayer {
   EffectAnimation m_animation;
 
 public:
-  bool open(const EffectAnimation& animation) {
+  bool open(const EffectAnimation& animation, bool sprites) {
     m_animation = animation;
-    m_renderer = EffekseerRendererGL::Renderer::Create(4096, EffekseerRendererGL::OpenGLDeviceType::OpenGL3);
     m_manager = Effekseer::Manager::Create(4096);
-    if (!m_renderer || !m_manager)
+    if (!m_manager)
       return false;
-    m_renderer->SetRestorationOfStatesFlag(true);
-    m_manager->SetSpriteRenderer(m_renderer->CreateSpriteRenderer());
-    m_manager->SetRibbonRenderer(m_renderer->CreateRibbonRenderer());
-    m_manager->SetRingRenderer(m_renderer->CreateRingRenderer());
-    m_manager->SetTrackRenderer(m_renderer->CreateTrackRenderer());
-    m_manager->SetModelRenderer(m_renderer->CreateModelRenderer());
-    m_manager->SetTextureLoader(m_renderer->CreateTextureLoader());
-    m_manager->SetModelLoader(m_renderer->CreateModelLoader());
-    m_manager->SetMaterialLoader(m_renderer->CreateMaterialLoader());
-    m_effect = Effekseer::Effect::Create(m_manager, animation.file.u16string().c_str());
+    if (sprites) {
+#if ORE_EFFECT_SPRITES
+      m_sprites = Effekseer::MakeRefPtr<EffectSpriteRenderer>();
+      m_manager->SetSpriteRenderer(m_sprites);
+      m_effect = Effekseer::Effect::Create(m_manager, animation.file.u16string().c_str());
+      if (!m_sprites->load(m_effect, animation.file)) {
+        std::cerr << m_sprites->error() << '\n';
+        return false;
+      }
+#else
+      std::cerr << tr("This build lacks EffekseerRendererCommon.") << '\n';
+      return false;
+#endif
+    } else {
+#if ORE_EFFECT_PREVIEW
+      m_renderer = EffekseerRendererGL::Renderer::Create(4096, EffekseerRendererGL::OpenGLDeviceType::OpenGL3);
+      if (!m_renderer)
+        return false;
+      m_renderer->SetRestorationOfStatesFlag(true);
+      m_manager->SetSpriteRenderer(m_renderer->CreateSpriteRenderer());
+      m_manager->SetRibbonRenderer(m_renderer->CreateRibbonRenderer());
+      m_manager->SetRingRenderer(m_renderer->CreateRingRenderer());
+      m_manager->SetTrackRenderer(m_renderer->CreateTrackRenderer());
+      m_manager->SetModelRenderer(m_renderer->CreateModelRenderer());
+      m_manager->SetTextureLoader(m_renderer->CreateTextureLoader());
+      m_manager->SetModelLoader(m_renderer->CreateModelLoader());
+      m_manager->SetMaterialLoader(m_renderer->CreateMaterialLoader());
+      m_effect = Effekseer::Effect::Create(m_manager, animation.file.u16string().c_str());
+#else
+      return false;
+#endif
+    }
     return m_effect && restart();
   }
 
@@ -110,8 +139,30 @@ public:
 
   bool draw(render::Renderer& renderer, const Theme& theme) {
     auto& window = renderer.window();
-    window.beginPass(theme.palette.windowBg);
-    window.endPass();
+    bool drawn = false;
+#if ORE_EFFECT_SPRITES
+    if (m_sprites) {
+      window.schedule({render::RenderStage::Background, [&](auto& target, auto&) {
+                         drawn = m_sprites->draw(target, *m_manager.Get(), m_animation);
+                         if (!drawn)
+                           std::cerr << m_sprites->error() << '\n';
+                       }});
+    }
+#endif
+#if ORE_EFFECT_PREVIEW
+    if (m_renderer) {
+      // The GL window submits Glacier's clear at endPass. Draw afterwards,
+      // before presenting, so the native renderer keeps the complete effect.
+      window.schedule({render::RenderStage::AfterFrame, [&](auto&, auto& target) { drawn = drawGL(target); }});
+    }
+#endif
+    renderer.beginFrame(theme);
+    renderer.endFrame(false);
+    return drawn;
+  }
+#if ORE_EFFECT_PREVIEW
+private:
+  bool drawGL(render::RenderWindow& window) {
     const auto& metrics = window.displayMetrics();
     const auto width = static_cast<int>(metrics.pixelWidth);
     const auto height = static_cast<int>(metrics.pixelHeight);
@@ -140,6 +191,7 @@ public:
     glViewport(0, 0, width, height);
     return success;
   }
+#endif
 };
 #endif
 
@@ -182,7 +234,7 @@ bool play(render::Renderer& renderer, const Theme& theme, Player& player, int ca
 }
 } // namespace
 
-bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::filesystem::path& project, const nlohmann::ordered_json& record, int captureFrame) {
+bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::filesystem::path& project, const nlohmann::ordered_json& record, int captureFrame, bool spritePreview) {
   auto& window = renderer.window();
   if (!window.isOpen())
     return false;
@@ -197,15 +249,18 @@ bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::fi
     window.setTitle(trFormat("OpenRPGEditor — {} — Space to pause, Enter to replay", title));
     return play(renderer, theme, player, captureFrame);
   }
-#if ORE_EFFECT_PREVIEW
+#if ORE_EFFECT_PREVIEW || ORE_EFFECT_SPRITES
+#if !ORE_EFFECT_PREVIEW
+  spritePreview = true;
+#endif
   EffectAnimation animation;
-  if (renderer.device().backendType() != render::BackendType::OpenGL || !animation.load(project, record)) {
+  if (!animation.load(project, record)) {
     std::cerr << tr("Could not find the selected MZ effect.") << '\n';
     return false;
   }
   window.setTitle(trFormat("OpenRPGEditor — {} — Space to pause, Enter to replay", animation.name));
   EffectPlayer player;
-  if (!player.open(animation)) {
+  if (!player.open(animation, spritePreview || renderer.device().backendType() != render::BackendType::OpenGL)) {
     std::cerr << trFormat("Could not start effect {}.", animation.name) << '\n';
     return false;
   }

@@ -28,7 +28,10 @@
       "path": "../openrpgeditor/Editor/Map/EventForm.ui.json",
       "alias": "layouts/EventForm.json"
     },
-    "layouts/Notice.json",
+    {
+      "path": "../openrpgeditor/Editor/App/Notice.ui.json",
+      "alias": "layouts/Notice.json"
+    },
     "layouts/PackageGeneral.json",
     "layouts/PackageRuntime.json",
     "layouts/PackageWindow.json",

@@ -43,7 +43,7 @@ TilesetEditor::TilesetEditor()
   }
   m_actors = emplaceChild<ActorEditor>();
   m_items = emplaceChild<ItemEditor>();
-  m_databasePage = emplaceChild<DatabasePageEditor>();
+  m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices());
   m_databasePage->imagePairRequested.connect([this](std::string directory1, std::string directory2, std::string selected1, std::string selected2) {
     m_systemImages.openPair(std::move(directory1), std::move(directory2), std::move(selected1), std::move(selected2));
   });
@@ -722,9 +722,9 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
     m_systemImages.reject();
   m_file = file;
   m_databasePage->pages().setDirectory(file.parent_path());
+  const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
   if (showingPage())
     m_databasePage->open(m_category);
-  const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
   m_categories[3]->setEnabled(haveItems);
   if (!haveItems && showingItems())
     showCategory(10);

@@ -69,7 +69,7 @@ std::string folded(std::string text) {
   return text;
 }
 } // namespace
-DatabasePageEditor::DatabasePageEditor() {
+DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
   m_form = emplaceChild<JsonLayout>();
   m_form->factory().registerType<TableView>("TableView");
   m_form->factory().registerType<TreeView>("TreeView");
@@ -96,7 +96,7 @@ DatabasePageEditor::DatabasePageEditor() {
   m_remove = dynamic_cast<PushButton*>(m_form->widget("remove"));
   if (!m_records || !m_fields || !m_heading || !m_status || !m_value || !m_apply || !m_clear || !m_add || !m_remove)
     return;
-  m_effects = emplaceChild<EffectList>();
+  m_effects = emplaceChild<EffectList>(std::move(choices));
   m_effects->setVisible(false);
   m_effects->changed.connect([this](Json entries) {
     if (!m_effectKey.empty() && m_record >= 0 && m_record < int(m_rows.size()))

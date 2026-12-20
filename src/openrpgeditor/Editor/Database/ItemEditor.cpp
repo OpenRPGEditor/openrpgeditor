@@ -347,6 +347,7 @@ struct ItemEditor::Impl {
 ItemEditor::ItemEditor()
 : m(std::make_unique<Impl>(*this)) {}
 ItemEditor::~ItemEditor() = default;
+std::shared_ptr<EffectChoices> ItemEditor::effectChoices() const { return m->effects ? m->effects->choices() : nullptr; }
 bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events) {
   std::string source;
   if (!m->ready)

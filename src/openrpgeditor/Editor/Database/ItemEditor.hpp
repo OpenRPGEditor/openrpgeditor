@@ -6,9 +6,11 @@
 #include <nlohmann/json_fwd.hpp>
 
 namespace editor {
+class EffectChoices;
 class ItemEditor final : public glacier::Widget {
 public:
   ItemEditor();
+  [[nodiscard]] std::shared_ptr<EffectChoices> effectChoices() const;
   ~ItemEditor() override;
   bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr);
   bool save();

@@ -2,6 +2,7 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Map/MapPropertiesDialog.cpp
     Editor/Project/Git/GitDialog.cpp
     Editor/Project/Git/GitRepository.cpp
     Editor/Project/Git/GitProcess.cpp
@@ -554,6 +555,17 @@ if(UNIX AND NOT APPLE)
   set_tests_properties(git_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 set_tests_properties(git_dialog PROPERTIES SKIP_RETURN_CODE 77)
+
+add_executable(ore_map_properties_test ../tests/MapPropertiesTest.cpp)
+target_link_libraries(ore_map_properties_test PRIVATE ore_project)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_map_properties_test assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_map_properties_test)
+add_test(NAME map_properties COMMAND ore_map_properties_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(map_properties PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

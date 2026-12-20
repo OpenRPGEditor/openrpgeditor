@@ -1,0 +1,399 @@
+[
+  {
+    "type": "GroupBox",
+    "text": "General Settings",
+    "translatable": true,
+    "x": 10,
+    "y": 36,
+    "width": 434,
+    "height": 306,
+    "children": [
+      {
+        "text": "Name",
+        "translatable": true,
+        "x": 10,
+        "y": 3,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "LineEdit",
+        "id": "name",
+        "x": 10,
+        "y": 24,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "text": "Display Name",
+        "translatable": true,
+        "x": 222,
+        "y": 3,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "LineEdit",
+        "id": "displayName",
+        "x": 222,
+        "y": 24,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "text": "Tileset",
+        "translatable": true,
+        "x": 10,
+        "y": 55,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "EllipsisButton",
+        "id": "tilesetId",
+        "baseClass": "PushButton",
+        "x": 10,
+        "y": 76,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "text": "Width",
+        "translatable": true,
+        "x": 222,
+        "y": 55,
+        "width": 96,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "width",
+        "x": 222,
+        "y": 76,
+        "width": 96,
+        "height": 27
+      },
+      {
+        "text": "Height",
+        "translatable": true,
+        "x": 328,
+        "y": 55,
+        "width": 96,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "height",
+        "x": 328,
+        "y": 76,
+        "width": 96,
+        "height": 27
+      },
+      {
+        "text": "Scroll Type",
+        "translatable": true,
+        "x": 10,
+        "y": 107,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "ComboBox",
+        "id": "scrollType",
+        "x": 10,
+        "y": 128,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "text": "Enc. Steps",
+        "translatable": true,
+        "x": 222,
+        "y": 107,
+        "width": 96,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "encounterStep",
+        "x": 222,
+        "y": 128,
+        "width": 96,
+        "height": 27
+      },
+      {
+        "type": "MapSeparator",
+        "baseClass": "Widget",
+        "x": 10,
+        "y": 162,
+        "width": 414,
+        "height": 1
+      },
+      {
+        "type": "CheckBox",
+        "id": "autoplayBgm",
+        "text": "Autoplay BGM",
+        "translatable": true,
+        "x": 10,
+        "y": 169,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "EllipsisButton",
+        "id": "bgm",
+        "baseClass": "PushButton",
+        "x": 10,
+        "y": 191,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "type": "CheckBox",
+        "id": "autoplayBgs",
+        "text": "Autoplay BGS",
+        "translatable": true,
+        "x": 222,
+        "y": 169,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "EllipsisButton",
+        "id": "bgs",
+        "baseClass": "PushButton",
+        "x": 222,
+        "y": 191,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "type": "CheckBox",
+        "id": "specifyBattleback",
+        "text": "Specify Battleback",
+        "translatable": true,
+        "x": 10,
+        "y": 221,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "EllipsisButton",
+        "id": "battleback",
+        "baseClass": "PushButton",
+        "x": 10,
+        "y": 243,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "type": "CheckBox",
+        "id": "disableDashing",
+        "text": "Disable Dashing",
+        "translatable": true,
+        "x": 222,
+        "y": 234,
+        "width": 202,
+        "height": 27
+      }
+    ]
+  },
+  {
+    "type": "GroupBox",
+    "text": "Parallax Background",
+    "translatable": true,
+    "x": 10,
+    "y": 352,
+    "width": 222,
+    "height": 237,
+    "children": [
+      {
+        "text": "Image",
+        "translatable": true,
+        "x": 10,
+        "y": 3,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "type": "EllipsisButton",
+        "id": "parallaxName",
+        "baseClass": "PushButton",
+        "x": 10,
+        "y": 24,
+        "width": 202,
+        "height": 27
+      },
+      {
+        "type": "CheckBox",
+        "id": "parallaxLoopX",
+        "text": "Loop Horizontally",
+        "translatable": true,
+        "x": 10,
+        "y": 60,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "text": "Scroll",
+        "translatable": true,
+        "x": 30,
+        "y": 84,
+        "width": 70,
+        "height": 27,
+        "id": "scrollLabelX"
+      },
+      {
+        "type": "SpinBox",
+        "id": "parallaxSx",
+        "x": 116,
+        "y": 84,
+        "width": 96,
+        "height": 27
+      },
+      {
+        "type": "CheckBox",
+        "id": "parallaxLoopY",
+        "text": "Loop Vertically",
+        "translatable": true,
+        "x": 10,
+        "y": 114,
+        "width": 202,
+        "height": 21
+      },
+      {
+        "text": "Scroll",
+        "translatable": true,
+        "x": 30,
+        "y": 138,
+        "width": 70,
+        "height": 27,
+        "id": "scrollLabelY"
+      },
+      {
+        "type": "SpinBox",
+        "id": "parallaxSy",
+        "x": 116,
+        "y": 138,
+        "width": 96,
+        "height": 27
+      },
+      {
+        "type": "MapSeparator",
+        "baseClass": "Widget",
+        "x": 10,
+        "y": 173,
+        "width": 202,
+        "height": 1
+      },
+      {
+        "type": "CheckBox",
+        "id": "parallaxShow",
+        "text": "Show in the Editor",
+        "translatable": true,
+        "x": 10,
+        "y": 182,
+        "width": 202,
+        "height": 21
+      }
+    ]
+  },
+  {
+    "type": "GroupBox",
+    "text": "Note",
+    "translatable": true,
+    "x": 242,
+    "y": 352,
+    "width": 202,
+    "height": 237,
+    "children": [
+      {
+        "type": "ScriptEditor",
+        "id": "note",
+        "x": 10,
+        "y": 4,
+        "width": 182,
+        "height": 203
+      }
+    ]
+  },
+  {
+    "type": "GroupBox",
+    "text": "Encounters",
+    "translatable": true,
+    "x": 454,
+    "y": 36,
+    "width": 424,
+    "height": 553,
+    "children": [
+      {
+        "type": "TableView",
+        "id": "encounterList",
+        "x": 10,
+        "y": 4,
+        "width": 404,
+        "height": 484
+      },
+      {
+        "type": "PushButton",
+        "id": "add",
+        "text": "Add",
+        "translatable": true,
+        "x": 10,
+        "y": 496,
+        "width": 128,
+        "height": 27
+      },
+      {
+        "type": "PushButton",
+        "id": "edit",
+        "text": "Edit",
+        "translatable": true,
+        "x": 148,
+        "y": 496,
+        "width": 128,
+        "height": 27
+      },
+      {
+        "type": "PushButton",
+        "id": "remove",
+        "text": "Remove",
+        "translatable": true,
+        "x": 286,
+        "y": 496,
+        "width": 128,
+        "height": 27
+      }
+    ]
+  },
+  {
+    "type": "PushButton",
+    "id": "ok",
+    "text": "OK",
+    "translatable": true,
+    "x": 590,
+    "y": 599,
+    "width": 82,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "apply",
+    "text": "Apply",
+    "translatable": true,
+    "x": 680,
+    "y": 599,
+    "width": 82,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "translatable": true,
+    "x": 770,
+    "y": 599,
+    "width": 82,
+    "height": 28
+  }
+]

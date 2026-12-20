@@ -808,6 +808,8 @@ int main(int argc, char** argv) {
     notify(Toast::Error, tr("Could not open the layout designer"));
   if (!editorTools.load(plugin, designer ? std::filesystem::path{} : layout, design && !designer))
     notify(Toast::Error, tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
+  if (interactive)
+    editorTools.startInstalledPlugins(plugin);
   if (pluginEditor && !editorTools.openPluginEditor())
     return 1;
   if (debug && !editorTools.openDebuggers())
@@ -1427,6 +1429,11 @@ int main(int argc, char** argv) {
     openPackage(-1);
   });
 
+  const auto updatePluginActions = [&] { editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] { show(1); }); };
+  // Include installed tools in the first frame, even while the saved project opens.
+  if (interactive)
+    updatePluginActions();
+
   std::string startupError;
   if (chooseAtStartup) {
     if (interactive && !fileDialog) {
@@ -1441,8 +1448,6 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  if (interactive)
-    editorTools.startInstalledPlugins(plugin);
   if (hasProject())
     palette.selectPage(page == 1 ? 5 : 0);
   openPackage(commandLine.packagePage);
@@ -1586,7 +1591,7 @@ int main(int argc, char** argv) {
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
-    editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] { show(1); });
+    updatePluginActions();
     const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
     if (elapsed >= .5 && completed) {
       fps = trFormat("{:.0f} FPS", completed / elapsed);

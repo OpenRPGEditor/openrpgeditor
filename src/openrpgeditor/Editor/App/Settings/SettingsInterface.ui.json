@@ -136,20 +136,10 @@
   },
   {
     "type": "CheckBox",
-    "id": "hide_disabled_values",
-    "text": "Hide values for disabled event conditions",
+    "id": "vsync",
+    "text": "VSync",
     "translatable": true,
-    "y": 225,
-    "width": 538,
-    "height": 28,
-    "checked": true
-  },
-  {
-    "type": "CheckBox",
-    "id": "grouped_objects",
-    "text": "Group object IDs in ranges like MV/MZ",
-    "translatable": true,
-    "y": 255,
+    "y": 222,
     "width": 538,
     "height": 28
   }

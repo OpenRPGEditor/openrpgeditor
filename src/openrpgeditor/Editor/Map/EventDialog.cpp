@@ -12,7 +12,7 @@
 #include <format>
 
 #if ORE_COMPILE_LAYOUTS
-#include "EventForm.hpp"
+#include "Editor/Forms/EventForm.hpp"
 #endif
 
 namespace editor {

@@ -21,7 +21,10 @@
     "icons/editor/map.svg",
     "layouts/ActorGeneral.json",
     "layouts/DebugTiles.json",
-    "layouts/EventForm.json",
+    {
+      "path": "../openrpgeditor/Editor/Map/EventForm.ui.json",
+      "alias": "layouts/EventForm.json"
+    },
     "layouts/Notice.json",
     "layouts/PackageGeneral.json",
     "layouts/PackageRuntime.json",

@@ -1,5 +1,6 @@
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/RecordNames.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/String.hpp"
@@ -108,8 +109,8 @@ void EventPageExtras::setDataDirectory(const std::filesystem::path& data) {
       load(0, system["switches"]);
     if (system.contains("variables"))
       load(1, system["variables"]);
-    load(2, readFile(data / "Items.json"));
-    load(3, readFile(data / "Actors.json"));
+    load(2, readRecordNames(data / "Items.json"));
+    load(3, readRecordNames(data / "Actors.json"));
   }
   if (m_page)
     for (size_t i = 0; i < m_ids.size(); ++i)

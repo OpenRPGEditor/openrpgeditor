@@ -277,6 +277,12 @@ if(ORE_COMPILE_LAYOUTS)
     -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
 endif()
 
+add_executable(ore_record_names_test Tests/RecordNamesTest.cpp)
+target_include_directories(ore_record_names_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_record_names_test PRIVATE nlohmann_json::nlohmann_json)
+list(APPEND editor_targets ore_record_names_test)
+add_test(NAME record_names COMMAND ore_record_names_test)
+
 add_executable(ore_project_fonts_test Tests/ProjectFontsTest.cpp)
 target_link_libraries(ore_project_fonts_test PRIVATE ore_project glacier_example_assets)
 list(APPEND editor_targets ore_project_fonts_test)

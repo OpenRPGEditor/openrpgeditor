@@ -1,0 +1,307 @@
+{
+  "padding": 0,
+  "spacing": 9,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 10,
+      "children": [
+        {
+          "id": "stepColumn",
+          "padding": 0,
+          "spacing": 7,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "targetLabel",
+                  "text": "Target",
+                  "translatable": true,
+                  "width": 54,
+                  "height": 27
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "routeTarget",
+                  "stretch": 1,
+                  "height": 27
+                }
+              ],
+              "height": 27
+            },
+            {
+              "type": "ListWidget",
+              "id": "routeSteps",
+              "baseClass": "TableView",
+              "stretch": 1
+            },
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "moveUp",
+                  "text": "Up",
+                  "translatable": true,
+                  "height": 30,
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "moveDown",
+                  "text": "Down",
+                  "translatable": true,
+                  "height": 30,
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "deleteStep",
+                  "text": "Delete",
+                  "translatable": true,
+                  "height": 30,
+                  "stretch": 1
+                }
+              ],
+              "height": 30
+            },
+            {
+              "type": "GroupBox",
+              "id": "options",
+              "text": "Options",
+              "translatable": true,
+              "height": 116,
+              "padding": 4,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "id": "repeat",
+                  "text": "Repeat Movements",
+                  "translatable": true,
+                  "stretch": 1
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "skippable",
+                  "text": "Skip If Cannot Move",
+                  "translatable": true,
+                  "stretch": 1
+                },
+                {
+                  "type": "CheckBox",
+                  "id": "wait",
+                  "text": "Wait for Completion",
+                  "translatable": true,
+                  "stretch": 1
+                }
+              ]
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "id": "choiceColumn",
+          "padding": 0,
+          "spacing": 7,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "choiceLabel",
+                  "text": "Movement Commands",
+                  "translatable": true,
+                  "height": 27,
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "toggleRoutePreview",
+                  "text": "Preview",
+                  "translatable": true,
+                  "checked": false,
+                  "visible": false,
+                  "width": 84,
+                  "height": 27
+                }
+              ],
+              "height": 27
+            },
+            {
+              "id": "choiceArea",
+              "padding": 0,
+              "spacing": 7,
+              "children": [
+                {
+                  "type": "ListWidget",
+                  "id": "movementCommands",
+                  "baseClass": "TableView",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "insertStep",
+                  "text": "Insert Before",
+                  "translatable": true,
+                  "height": 30
+                }
+              ],
+              "stretch": 1
+            },
+            {
+              "id": "parameterArea",
+              "padding": 0,
+              "spacing": 3,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "parametersLabel",
+                  "height": 23
+                },
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "chooseCharacter",
+                      "baseClass": "PushButton",
+                      "width": 78,
+                      "height": 78,
+                      "visible": false
+                    },
+                    {
+                      "padding": 0,
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "type": "ScriptEditor",
+                          "id": "parameters",
+                          "height": 78,
+                          "visible": false
+                        },
+                        {
+                          "type": "HBox",
+                          "id": "field0",
+                          "padding": 0,
+                          "spacing": 4,
+                          "children": [
+                            {
+                              "type": "Label",
+                              "id": "parameterName0",
+                              "width": 103,
+                              "height": 30
+                            },
+                            {
+                              "type": "SpinBox",
+                              "id": "parameterValue0",
+                              "height": 30,
+                              "stretch": 1
+                            }
+                          ],
+                          "height": 30,
+                          "visible": false
+                        },
+                        {
+                          "type": "HBox",
+                          "id": "field1",
+                          "padding": 0,
+                          "spacing": 4,
+                          "children": [
+                            {
+                              "type": "Label",
+                              "id": "parameterName1",
+                              "width": 103,
+                              "height": 30
+                            },
+                            {
+                              "type": "SpinBox",
+                              "id": "parameterValue1",
+                              "height": 30,
+                              "stretch": 1
+                            }
+                          ],
+                          "height": 30,
+                          "visible": false
+                        },
+                        {
+                          "type": "EllipsisButton",
+                          "id": "chooseAudio",
+                          "baseClass": "PushButton",
+                          "height": 30,
+                          "visible": false
+                        },
+                        {
+                          "type": "Spring"
+                        }
+                      ],
+                      "stretch": 1
+                    }
+                  ],
+                  "stretch": 1
+                }
+              ],
+              "height": 116
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "type": "MovementRoutePreview",
+          "id": "routePreview",
+          "baseClass": "Widget",
+          "stretch": 1
+        }
+      ],
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "undo",
+          "text": "Undo",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "redo",
+          "text": "Redo",
+          "translatable": true
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 34
+    }
+  ]
+}

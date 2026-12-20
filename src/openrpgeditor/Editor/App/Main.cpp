@@ -839,6 +839,8 @@ int main(int argc, char** argv) {
     const auto error = editor::LiveLayouts::edit(editorTools.designer()->editor(), forms[selected - 1], [&](std::string reason) { notify(Toast::Error, std::move(reason)); });
     if (!error.empty())
       notify(Toast::Error, error);
+    else
+      editorTools.designer()->markClean();
   });
 #endif
   editor::GameDebug debugger(windows);

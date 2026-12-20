@@ -1,4 +1,4 @@
-#include "Editor/Map/CommandDocument.hpp"
+#include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/CommandValidation.hpp"
 #include "Database/Database.hpp"

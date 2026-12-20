@@ -1,7 +1,7 @@
 #pragma once
-#include "Editor/Map/CommandDocument.hpp"
-#include "Editor/Map/EventCommandDialog.hpp"
-#include "Editor/Map/PluginCommandDialog.hpp"
+#include "Editor/Map/Commands/CommandDocument.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/PluginCommandDialog.hpp"
 
 #include "glacier/Glacier.hpp"
 #include <deque>

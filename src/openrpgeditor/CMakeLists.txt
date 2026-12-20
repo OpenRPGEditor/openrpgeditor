@@ -15,7 +15,7 @@ add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Project/ProjectFonts.cpp
-    Editor/Map/CommandDocument.cpp
+    Editor/Map/Commands/CommandDocument.cpp
     Editor/Picker/AudioPicker.cpp
     Editor/Picker/ImagePicker.cpp
     Editor/Picker/ObjectPicker.cpp
@@ -37,12 +37,12 @@ add_executable(OpenRPGEditor
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
     Editor/App/Managers/ClipboardManager.cpp
-    Editor/Map/CommandPicker.cpp
-    Editor/Map/EventCommandDialog.cpp
+    Editor/Map/Commands/CommandPicker.cpp
+    Editor/Map/Commands/EventCommandDialog.cpp
     Editor/Map/EventDialog.cpp
     Editor/Map/EventPageExtras.cpp
     Editor/Map/EventImageBox.cpp
-    Editor/Map/MoveRouteDialog.cpp
+    Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/Database/ItemEditor.cpp
     Editor/Database/DatabasePages.cpp
     Editor/Database/DatabasePageEditor.cpp
@@ -398,11 +398,11 @@ target_link_libraries(ore_event_commands_test PRIVATE ore_project)
 add_test(NAME event_commands COMMAND ore_event_commands_test)
 
 add_executable(ore_event_dialog_test Tests/EventDialogTest.cpp
-    Editor/Map/MoveRouteDialog.cpp
+    Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Widgets/HeaderedGroupBox.cpp
-    Editor/Map/CommandPicker.cpp
-    Editor/Map/EventCommandDialog.cpp
+    Editor/Map/Commands/CommandPicker.cpp
+    Editor/Map/Commands/EventCommandDialog.cpp
     Editor/Map/EventDialog.cpp
     Editor/Map/EventPageExtras.cpp
     Editor/Map/EventImageBox.cpp

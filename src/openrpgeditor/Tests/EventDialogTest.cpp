@@ -1,5 +1,5 @@
 #include "Editor/Map/EventDialog.hpp"
-#include "Editor/Map/EventCommands.hpp"
+#include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"

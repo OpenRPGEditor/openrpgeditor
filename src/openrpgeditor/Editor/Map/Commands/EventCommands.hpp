@@ -1,5 +1,5 @@
 #pragma once
-#include "Editor/Map/CommandContinuations.hpp"
+#include "Editor/Map/Commands/CommandContinuations.hpp"
 #include <algorithm>
 #include <limits>
 #include <map>

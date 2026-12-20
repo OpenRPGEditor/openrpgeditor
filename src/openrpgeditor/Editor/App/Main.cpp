@@ -21,7 +21,7 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
-#include "Editor/Map/MoveRouteDialog.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/ProjectFonts.hpp"

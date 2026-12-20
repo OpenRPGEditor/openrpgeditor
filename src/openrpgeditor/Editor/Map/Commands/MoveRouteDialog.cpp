@@ -1,4 +1,4 @@
-#include "Editor/Map/MoveRouteDialog.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"

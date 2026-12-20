@@ -97,6 +97,18 @@ bool uniqueFile(const fs::path& path) {
 
 // A length and FNV-1a checksum detect stale originals and incomplete stages.
 // This is a consistency check, not an authentication mechanism.
+struct Fingerprint {
+  std::uint64_t hash = 14695981039346656037ull;
+  std::uint64_t size{};
+  void add(std::string_view bytes) {
+    size += bytes.size();
+    for (unsigned char ch : bytes) {
+      hash ^= ch;
+      hash *= 1099511628211ull;
+    }
+  }
+  std::string value() const { return std::format("{}:{:016x}", size, hash); }
+};
 std::string fingerprint(const fs::path& path, bool optional = false) {
   std::error_code ec;
   const auto status = fs::symlink_status(path, ec);
@@ -108,19 +120,14 @@ std::string fingerprint(const fs::path& path, bool optional = false) {
   if (!input)
     return {};
   std::array<char, 65536> buffer;
-  std::uint64_t hash = 14695981039346656037ull;
-  std::uint64_t size = 0;
+  Fingerprint result;
   do {
     input.read(buffer.data(), buffer.size());
-    size += input.gcount();
-    for (std::streamsize i = 0; i < input.gcount(); ++i) {
-      hash ^= static_cast<unsigned char>(buffer[i]);
-      hash *= 1099511628211ull;
-    }
+    result.add({buffer.data(), size_t(input.gcount())});
   } while (input);
   if (!input.eof() || input.bad())
     return {};
-  return std::format("{}:{:016x}", size, hash);
+  return result.value();
 }
 
 std::string describe(const fs::path& destination, const fs::path& temporary, const std::string& original) {
@@ -224,11 +231,18 @@ bool AtomicFile::stage(std::string_view bytes) {
   return stage([bytes](std::ofstream& output) { output.write(bytes.data(), static_cast<std::streamsize>(bytes.size())); });
 }
 
-bool AtomicFile::stage(const std::function<void(std::ofstream&)>& write) {
+bool AtomicFile::stageChecked(std::string_view bytes, std::optional<std::string_view> source) {
+  Fingerprint expected;
+  if (source)
+    expected.add(*source);
+  return stageImpl([bytes](std::ofstream& out) { out.write(bytes.data(), static_cast<std::streamsize>(bytes.size())); }, source ? expected.value() : "-");
+}
+bool AtomicFile::stage(const std::function<void(std::ofstream&)>& write) { return stageImpl(write, {}); }
+bool AtomicFile::stageImpl(const std::function<void(std::ofstream&)>& write, std::string_view expected) {
   if (!m_temporary.empty() || !write || m_destination.filename().empty())
     return false;
   const auto original = fingerprint(m_destination, true);
-  if (original.empty())
+  if (original.empty() || (!expected.empty() && expected != original))
     return false;
   static std::atomic_uint64_t serial;
   auto path = m_destination;

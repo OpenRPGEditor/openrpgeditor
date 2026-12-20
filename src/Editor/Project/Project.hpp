@@ -249,7 +249,7 @@ public:
   std::string tileset;
 
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
-  glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false) {
+  glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false, const Json* prepared = nullptr) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     regions = RegionDefinitions{};
     entry = map;
@@ -259,8 +259,13 @@ public:
       diagnostics.error("No project loaded");
       return diagnostics;
     }
-    const auto input = reload ? rpgm::DatabaseDocuments::read(path) : documents->open(path);
-    source = input ? input->value() : Json{};
+    rpgm::DatabaseDocuments::Input input;
+    if (prepared)
+      source = *prepared;
+    else {
+      input = reload ? rpgm::DatabaseDocuments::read(path) : documents->open(path);
+      source = input ? input->value() : Json{};
+    }
     if (!source.is_object() || !source["width"].is_number_integer() || !source["height"].is_number_integer() || !source["tilesetId"].is_number_integer() || !source["events"].is_array() ||
         !source["data"].is_array()) {
       diagnostics.error("Invalid map file {}", path.string());
@@ -360,7 +365,7 @@ public:
         tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
       }
     }
-    if (reload)
+    if (reload && input)
       documents->publish(path, input);
     if (project.extensionsEnabled && !regions.open(regionFile(), map.id))
       diagnostics.warning("{}", regions.error());
@@ -559,6 +564,15 @@ public:
     return result;
   }
 
+  void checkpoint(Json next) {
+    m_events = next["events"];
+    source = std::move(next);
+    m_eventsModified = false;
+    document.checkpoint();
+    for (auto& layer : layers)
+      layer.checkpoint();
+  }
+
   glacier::DiagnosticBag save() {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     if (readFile(path) != source) {
@@ -584,14 +598,9 @@ public:
         diagnostics.error("Cannot replace {}. Check for external changes.", path.string());
         return diagnostics;
       }
-      m_events = next["events"];
       if (documents)
         documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, bytes));
-      source = std::move(next);
-      m_eventsModified = false;
-      document.checkpoint();
-      for (auto& layer : layers)
-        layer.checkpoint();
+      checkpoint(std::move(next));
     }
     // Both files are staged before changing the map. A later metadata
     // conflict leaves the region edits dirty and the map checkpoint intact.

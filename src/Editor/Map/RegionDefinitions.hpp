@@ -36,6 +36,7 @@ public:
 
 private:
   friend struct MapState;
+  friend class MapTreeDocument;
   struct Region {
     std::string name;
     std::optional<uint32_t> color;

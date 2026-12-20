@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "glacier/widgets/core/Widget.hpp"
 #include <filesystem>
@@ -24,6 +25,8 @@ private:
 
 class EffectList final : public glacier::Widget {
 public:
+  static constexpr glacier::WidgetType designerType{"EffectList", "Database", "Widget", true};
+
   explicit EffectList(std::shared_ptr<EffectChoices> choices = {});
   [[nodiscard]] std::shared_ptr<EffectChoices> choices() const;
   ~EffectList() override;

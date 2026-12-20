@@ -1,11 +1,14 @@
 #pragma once
 #include "Editor/Map/Checkerboard.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 namespace editor {
 // Image regions are normalized, so one sheet can be shared by many buttons.
 class CheckerboardButton final : public glacier::PushButton {
 public:
+  static constexpr glacier::WidgetType designerType{"CheckerboardButton", "Images", "PushButton", true};
+
   explicit CheckerboardButton(glacier::Widget* parent = nullptr)
   : PushButton({}, parent) {}
   void setImage(glacier::Image image, glacier::Rect source = {0, 0, 1, 1}) {

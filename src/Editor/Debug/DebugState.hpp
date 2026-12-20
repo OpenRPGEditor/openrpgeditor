@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 #include <memory>
@@ -7,6 +8,8 @@
 namespace editor {
 class DebugState final : public glacier::Widget {
 public:
+  static constexpr glacier::WidgetType designerType{"DebugState", "Debug", "Widget", false};
+
   DebugState();
   ~DebugState() override;
   void setDump(const nlohmann::json& dump);

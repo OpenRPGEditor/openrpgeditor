@@ -2,6 +2,7 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
@@ -10,6 +11,8 @@
 namespace editor {
 class EventPageExtras final : public glacier::Widget {
 public:
+  static constexpr glacier::WidgetType designerType{"EventPageExtras", "Events", "Widget", false};
+
   explicit EventPageExtras(glacier::Widget* parent = nullptr);
   using NameProvider = std::function<ObjectPicker::Commit(bool variables, ObjectPicker::Objects& names)>;
   void refreshObjects(const NameProvider& names = {});

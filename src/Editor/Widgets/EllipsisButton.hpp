@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "glacier/widgets/buttons/PushButton.hpp"
 
@@ -7,6 +8,8 @@ namespace editor {
 // the trailing ellipsis, which remains visible even when no value is selected.
 class EllipsisButton final : public glacier::PushButton {
 public:
+  static constexpr glacier::WidgetType designerType{"EllipsisButton", "Input", "PushButton", true};
+
   explicit EllipsisButton(std::string text = {}, glacier::Widget* parent = nullptr)
   : PushButton(std::move(text), parent) {
     setTextAlignment(glacier::Alignment::Leading);

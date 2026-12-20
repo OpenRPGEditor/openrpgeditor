@@ -64,8 +64,8 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   m_list = emplaceChild<TableView>();
   m_form = emplaceChild<JsonLayout>();
   auto& factory = m_form->factory();
-  factory.registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
-  factory.registerType("EffectList", [choices](Widget& parent, const WidgetFactory::Properties&) { return WidgetFactory::describe(*parent.emplaceChild<EffectList>(choices)); }, "Database", "Widget");
+  factory.registerNative<CheckerboardButton, EffectList>();
+  factory.overrideCreator("EffectList", [choices](Widget& parent, const WidgetFactory::Properties&) { return WidgetFactory::describe(*parent.emplaceChild<EffectList>(choices)); });
   DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   if (!m_form->load(generated::ActorGeneral, diagnostics))

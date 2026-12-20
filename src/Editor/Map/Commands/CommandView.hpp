@@ -2,6 +2,7 @@
 #include "Database/ColorFormatter.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 namespace editor {
 class FoldButton final : public glacier::PushButton {
@@ -30,6 +31,8 @@ private:
 };
 class CommandView final : public glacier::TableView {
 public:
+  static constexpr glacier::WidgetType designerType{"CommandView", "Events", "TableView", true};
+
   explicit CommandView(glacier::Widget* parent = nullptr)
   : TableView(parent) {
     setFirstColumnWidth(58);

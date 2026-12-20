@@ -3,10 +3,13 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 namespace editor {
 class EventImageBox final : public glacier::Widget {
 public:
+  static constexpr glacier::WidgetType designerType{"EventImageBox", "Events", "Widget", false};
+
   explicit EventImageBox(glacier::Widget* parent = nullptr);
   void setPage(nlohmann::ordered_json* page);
   void setTiles(const MapTiles* tiles) { m_tiles = tiles; }

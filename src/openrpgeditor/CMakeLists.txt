@@ -14,6 +14,7 @@ target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_
 target_link_libraries(ore_project PUBLIC librpgm Glacier::UI SDL3::SDL3 spdlog::spdlog PRIVATE PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
+    Editor/App/EditorTools.cpp
     Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
@@ -42,6 +43,8 @@ target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
 add_executable(ore_plugin_ui_test Tests/PluginUiTest.cpp)
 target_link_libraries(ore_plugin_ui_test PRIVATE ore_plugin_ui)
 add_test(NAME plugin_ui COMMAND ore_plugin_ui_test)
+add_test(NAME editor_tools COMMAND OpenRPGEditor --smoke "${CMAKE_CURRENT_BINARY_DIR}/fixture" --design --debug-windows)
+set_tests_properties(editor_tools PROPERTIES FIXTURES_REQUIRED project ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 
 add_executable(ore_bindings_test Tests/BindingsTest.cpp)
 target_link_libraries(ore_bindings_test PRIVATE ore_script)

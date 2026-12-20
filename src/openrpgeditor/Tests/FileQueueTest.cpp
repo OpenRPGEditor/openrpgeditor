@@ -1,4 +1,5 @@
 #include "Database/Serializable/FileQueue.hpp"
+#include "CollectionChanges.hpp"
 #include "Database/Database.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/TrackedVector.hpp"
@@ -216,6 +217,8 @@ int main(int argc, char** argv) {
     return 26;
   if (!checkCommandReferences(root))
     return 27;
+  if (!collectionChanges())
+    return 93;
   if (!checkResidentMaps(root))
     return 28;
   std::ofstream(root / "second") << 2;

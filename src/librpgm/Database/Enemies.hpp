@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/Enemy.hpp"
+#include "Database/RecordChanges.hpp"
 
 class Enemies final : public IModifiable {
 public:
@@ -26,22 +27,19 @@ public:
 
   [[nodiscard]] std::vector<Enemy>& enemies() { return m_enemies; }
   [[nodiscard]] const std::vector<Enemy>& enemies() const { return m_enemies; }
-  int count() const { return m_enemies.size() - 1; }
+  int count() const { return m_enemies.empty() ? 0 : static_cast<int>(m_enemies.size() - 1); }
 
   void resize(int newSize) {
-    ++newSize;
-    const int oldSize = m_enemies.size();
-    m_enemies.resize(newSize);
-    if (newSize > oldSize) {
-      for (int i = oldSize; i < m_enemies.size(); ++i) {
-        m_enemies[i].setId(i);
-      }
-    }
+    if (m_changes.resize(m_enemies, newSize, !signalsDisabled(), [](auto& row, int id) { row.setId(id); }))
+      setModified();
   }
 
 protected:
+  void acceptValues() override { m_changes.accept(); }
+  void restoreValues() override { m_changes.restore(m_enemies); }
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
+  rpgm::RecordChanges<Enemy> m_changes;
   std::vector<Enemy> m_enemies;
 };

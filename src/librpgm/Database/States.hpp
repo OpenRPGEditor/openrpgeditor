@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/RecordChanges.hpp"
 #include "Database/State.hpp"
 
 #include <vector>
@@ -26,25 +27,22 @@ public:
     return nullptr;
   }
 
-  [[nodiscard]] int count() const { return m_states.size() - 1; }
+  [[nodiscard]] int count() const { return m_states.empty() ? 0 : static_cast<int>(m_states.size() - 1); }
 
   [[nodiscard]] std::vector<State>& states() { return m_states; }
   [[nodiscard]] const std::vector<State>& states() const { return m_states; }
 
   void resize(int newSize) {
-    ++newSize;
-    const int oldSize = m_states.size();
-    m_states.resize(newSize);
-    if (newSize > oldSize) {
-      for (int i = oldSize; i < m_states.size(); ++i) {
-        m_states[i].setId(i);
-      }
-    }
+    if (m_changes.resize(m_states, newSize, !signalsDisabled(), [](auto& row, int id) { row.setId(id); }))
+      setModified();
   }
 
 protected:
+  void acceptValues() override { m_changes.accept(); }
+  void restoreValues() override { m_changes.restore(m_states); }
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
+  rpgm::RecordChanges<State> m_changes;
   std::vector<State> m_states;
 };

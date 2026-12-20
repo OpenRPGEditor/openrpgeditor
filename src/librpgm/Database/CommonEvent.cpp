@@ -12,7 +12,7 @@ void CommonEvent::setCommands(const TrackedVector<std::shared_ptr<IEventCommand>
   MODIFIABLE_SET_OLD_VALUE(commands);
   m_commands = commands;
   if (!signalsDisabled()) {
-  emit_signal(commandsModified(), this, commands);
+    emit_signal(commandsModified(), this, commands);
   }
   setModified();
 }
@@ -25,7 +25,7 @@ void CommonEvent::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
-  emit_signal(nameModified(), this, name);
+    emit_signal(nameModified(), this, name);
   }
   setModified();
 }
@@ -35,10 +35,10 @@ void CommonEvent::setSwitchId(const int id) {
   if (m_switchId == id) {
     return;
   }
-  MODIFIABLE_SET_OLD_VALUE(id);
+  MODIFIABLE_SET_OLD_VALUE(switchId);
   m_switchId = id;
   if (!signalsDisabled()) {
-  emit_signal(switchIdModified(), this, id);
+    emit_signal(switchIdModified(), this, id);
   }
   setModified();
 }
@@ -51,7 +51,7 @@ void CommonEvent::setTrigger(const CommonEventTriggerType trigger) {
   MODIFIABLE_SET_OLD_VALUE(trigger);
   m_trigger = trigger;
   if (!signalsDisabled()) {
-  emit_signal(triggerModified(), this, trigger);
+    emit_signal(triggerModified(), this, trigger);
   }
   setModified();
 }

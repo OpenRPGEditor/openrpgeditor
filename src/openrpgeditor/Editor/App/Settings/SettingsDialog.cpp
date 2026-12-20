@@ -1,4 +1,5 @@
 #include "SettingsDialog.hpp"
+#include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -299,6 +300,9 @@ void SettingsDialog::setFonts(const Preferences& preferences) {
 void SettingsDialog::open(const Preferences& current, int page) {
   if (!m_ready)
     return;
+  m_ui.close->setPressed(false);
+  for (auto* item : m_ui.clickable)
+    item->setPressed(false);
   m_baseline = current;
   m_picker.setOpen(false);
   m_families.clear();
@@ -360,10 +364,8 @@ void SettingsDialog::handle(render::Renderer& renderer, const render::InputEvent
     return;
   using enum render::InputEventType;
   Vec2 point{e.x, e.y};
-  if (e.type == MouseDown && e.button == 1 && m_ui.close->geometry().contains(point)) {
-    reject();
+  if (handleButton(*m_ui.close, e))
     return;
-  }
   if (handleMove(e, area)) {
     layout(area);
     return;
@@ -394,24 +396,11 @@ void SettingsDialog::handle(render::Renderer& renderer, const render::InputEvent
       return;
     }
   }
-  if (e.type == MouseMove) {
-    m_ui.close->setHovered(m_ui.close->geometry().contains(point));
-    for (const auto& font : m_ui.fonts)
-      font.size->handleMouseMove(point);
-    m_ui.scale->handleMouseMove(point);
-    m_ui.buttonSize->handleMouseMove(point);
-  }
   for (auto* item : m_ui.clickable) {
-    if (item->parentWidget() != m_ui.frame->rootWidget() && item->parentWidget() != m_ui.forms[m_ui.tabs->currentIndex()]->rootWidget()) {
+    if (item->parentWidget() != m_ui.frame->rootWidget() && item->parentWidget() != m_ui.forms[m_ui.tabs->currentIndex()]->rootWidget())
       continue;
-    }
-    if (e.type == MouseMove) {
-      item->setHovered(item->geometry().contains(point));
-    }
-    if (e.type == MouseDown && e.button == 1 && item->geometry().contains(point)) {
-      item->click();
+    if (handleButton(*item, e))
       return;
-    }
   }
 }
 

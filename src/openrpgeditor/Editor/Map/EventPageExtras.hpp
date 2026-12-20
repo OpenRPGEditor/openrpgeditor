@@ -18,6 +18,7 @@ public:
   void setHideDisabledValues(bool hide);
   void setPage(nlohmann::ordered_json* page);
   bool handle(const glacier::render::InputEvent& event);
+  bool handleWheel(float delta, glacier::Vec2 pointer);
   void renderPopups(glacier::render::Renderer&, const glacier::Theme&);
   void setGeometry(const glacier::Rect&) override;
 

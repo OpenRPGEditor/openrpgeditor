@@ -76,6 +76,39 @@ int main() {
     return 4;
   const auto& metrics = renderer.window().displayMetrics();
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  const auto wheelWithTextFocus = [&](auto& editor) {
+    renderer.beginFrame(theme);
+    editor.render(renderer, theme);
+    renderer.endFrame(false);
+    SpinBox* spin = nullptr;
+    ScriptEditor* text = nullptr;
+    for (auto* widget : FocusChain(editor).tabStops()) {
+      if (auto* number = dynamic_cast<SpinBox*>(widget); number && !spin)
+        spin = number;
+      if (auto* script = dynamic_cast<ScriptEditor*>(widget))
+        text = script;
+    }
+    if (!spin || !text)
+      return false;
+    const auto body = util::rectCenter(text->geometry());
+    for (auto type : {MouseMove, MouseDown, MouseUp})
+      editor.handle({.type = type, .x = body.x, .y = body.y, .button = 1}, viewport);
+    if (!text->isFocused())
+      return false;
+    const auto point = util::rectCenter(spin->geometry());
+    editor.handle({.type = MouseMove, .x = point.x, .y = point.y}, viewport);
+    editor.handle({.type = MouseWheel, .y = 1}, viewport);
+    return text->isFocused();
+  };
+  editor::EventCommandDialog message;
+  message.open({{"code", 101}, {"parameters", {"Hero", 0, 0, 2}}});
+  message.layout(viewport);
+  if (!wheelWithTextFocus(message) || message.command()["parameters"][1] != 1)
+    return 210;
+  editor::MoveRouteDialog route;
+  route.open({{"list", nlohmann::ordered_json::array({{{"code", 41}, {"parameters", {"Hero", 0}}}})}});
+  if (!wheelWithTextFocus(route) || route.route()["list"][0]["parameters"][1] != 1)
+    return 211;
   auto& clipboard = glacier::ClipboardManager::instance();
   auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
   auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));
@@ -95,6 +128,24 @@ int main() {
     for (auto type : {MouseDown, MouseUp})
       dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
   };
+  auto* condition = dynamic_cast<editor::HeaderedGroupBox*>(extras->findChild("variableId")->parent());
+  if (!condition)
+    return 206;
+  auto* variable = firstChild<SpinBox>(*condition);
+  auto* enableVariable = firstChild<CheckBox>(*condition);
+  if (!variable || !enableVariable)
+    return 207;
+  click(enableVariable->geometry());
+  frame();
+  const auto center = util::rectCenter(variable->geometry());
+  dialog.handle({.type = MouseMove, .x = center.x, .y = center.y}, viewport);
+  dialog.handle({.type = MouseWheel, .y = 1}, viewport);
+  if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1)
+    return 208;
+  dialog.handle({.type = MouseWheel, .y = -1}, viewport);
+  click(enableVariable->geometry());
+  if (dialog.event() != original)
+    return 209;
   click(tabs->tabRect(0));
   auto send = [&](render::InputEventType key) { dialog.handle({.type = key}, viewport); };
   send(KeyCopy);

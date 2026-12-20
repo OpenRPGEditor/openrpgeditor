@@ -40,10 +40,19 @@ int main() {
   manager.discover(plugins, plugins);
   if (list->rowCount() != 4 || loads)
     return 3;
+  const auto click = [&](Rect bounds) {
+    const auto center = util::rectCenter(bounds);
+    using enum render::InputEventType;
+    manager.handleEvent({.type = MouseMove, .x = center.x, .y = center.y});
+    for (auto type : {MouseDown, MouseUp})
+      manager.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1});
+  };
   const auto select = [&](std::string_view title) {
     for (int row = 0; row < list->rowCount(); ++row)
       if (list->cellText(row, 0) == title) {
-        list->setSelectedRow(row);
+        click(list->rowRect(row));
+        if (list->selectedRow() != row)
+          return -1;
         return row;
       }
     return -1;
@@ -53,18 +62,13 @@ int main() {
   const auto library = select("Effects");
   if (library < 0 || select("Forecast") <= library || !enabled->isEnabled() || !load->isEnabled())
     return 5;
-  sections->setCurrentIndex(1);
+  click(sections->tabRect(1));
   if (details->rowCount() != 2 || details->cellText(1, 0) != "ore.effects")
     return 6;
-  sections->setCurrentIndex(2);
+  click(sections->tabRect(2));
   if (details->rowCount() != 2)
     return 7;
-  const auto click = [&](Widget* widget) {
-    const auto center = util::rectCenter(widget->geometry());
-    for (auto type : {render::InputEventType::MouseDown, render::InputEventType::MouseUp})
-      manager.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1});
-  };
-  click(load);
+  click(load->geometry());
   if (loads != 1 || sections->currentIndex() != 3 || details->rowCount() != 2)
     return 8;
   name->setText("Wind");

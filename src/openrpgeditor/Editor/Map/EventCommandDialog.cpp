@@ -1200,6 +1200,9 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
   if (handleMove(event, viewport))
     return;
   const Vec2 point{event.x, event.y};
+  // The focused script field consumes wheel events regardless of pointer position.
+  if (event.type == MouseWheel && FocusChain(*this).handleEvent(event))
+    return;
   if (event.type == MouseWheel && (m_table->handleWheel(event.y, m_pointer) || m_options->handleWheel(event.y, m_pointer)))
     return;
   FocusChain focus(*this);

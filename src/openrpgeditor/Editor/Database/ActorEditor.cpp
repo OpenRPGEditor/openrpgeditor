@@ -195,6 +195,8 @@ bool ActorEditor::handle(render::Renderer& renderer, const render::InputEvent& e
     return false;
   if (m_list->handleScrollBarEvent(event))
     return true;
+  if (event.type == MouseWheel && m_row >= 0 && (m_initial->handleWheel(event.y, cursor) || m_maximum->handleWheel(event.y, cursor)))
+    return true;
   if (event.type == MouseWheel && m_list->handleWheel(event.y, cursor))
     return true;
   if (event.type == MouseMove) {

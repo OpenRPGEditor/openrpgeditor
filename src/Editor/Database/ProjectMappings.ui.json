@@ -1,0 +1,211 @@
+{
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "TabWidget",
+      "height": 34,
+      "id": "mappingTabs"
+    },
+    {
+      "type": "TabWidget",
+      "height": 34,
+      "id": "importTabs"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "entryName",
+          "width": 64,
+          "text": "Name",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "stretch": 1,
+          "id": "entryName"
+        },
+        {
+          "type": "PushButton",
+          "width": 36,
+          "id": "marker0",
+          "text": "ඞ",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 36,
+          "id": "marker1",
+          "text": "⇄",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 36,
+          "id": "marker2",
+          "text": "⌘",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 36,
+          "id": "marker3",
+          "text": "≈",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 36,
+          "id": "marker4",
+          "text": "∞",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 36,
+          "id": "marker5",
+          "text": "▼",
+          "translatable": true
+        }
+      ],
+      "height": 32,
+      "id": "names"
+    },
+    {
+      "type": "TableView",
+      "stretch": 1,
+      "tabStop": true,
+      "id": "mappingList"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "maximum",
+          "width": 64,
+          "text": "Maximum",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "maximum"
+        },
+        {
+          "type": "PushButton",
+          "width": 205,
+          "id": "resize",
+          "text": "Change Maximum",
+          "translatable": true
+        }
+      ],
+      "height": 32,
+      "id": "sizeRow"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "width": 82,
+          "text": "Source ID",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "sourceId"
+        },
+        {
+          "type": "Label",
+          "width": 82,
+          "text": "Target ID",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "targetId"
+        }
+      ],
+      "height": 32,
+      "id": "ids"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "sourceName",
+          "width": 64,
+          "text": "Source",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "stretch": 1,
+          "id": "sourceName"
+        },
+        {
+          "type": "Label",
+          "buddy": "targetName",
+          "width": 64,
+          "text": "Target",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "stretch": 1,
+          "id": "targetName"
+        }
+      ],
+      "height": 32,
+      "id": "files"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "stretch": 1,
+          "id": "message"
+        },
+        {
+          "type": "PushButton",
+          "width": 90,
+          "id": "newMapping",
+          "text": "Add",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 90,
+          "id": "applyMapping",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 90,
+          "id": "deleteMapping",
+          "text": "Delete",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    }
+  ]
+}

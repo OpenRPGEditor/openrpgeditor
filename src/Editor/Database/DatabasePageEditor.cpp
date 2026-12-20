@@ -6,6 +6,7 @@
 #include "Editor/Database/ClassEditor.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Database/GameConstants.hpp"
+#include "Editor/Database/MappingEditor.hpp"
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/Database/RecordEditor.hpp"
 #include "Editor/Database/RecordPickers.hpp"
@@ -275,7 +276,7 @@ void DatabasePageEditor::choosePanel() {
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
   const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == 11;
-  m_advanced->setVisible(page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
+  m_advanced->setVisible(page == 17 || page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
       if (!m_constants)
@@ -301,6 +302,13 @@ void DatabasePageEditor::choosePanel() {
       }
       usePanel(m_recordsPanel);
     }
+    if (page == 17) {
+      if (!m_mappings) {
+        m_mappings = emplaceChild<MappingEditor>(m_pages);
+        m_mappings->fileChanged.connect([this] { m_heading->setText(m_pages.file().filename().string()); });
+      }
+      usePanel(m_mappings);
+    }
     if (page == 16) {
       if (!m_templates) {
         m_templates = emplaceChild<TemplateEditor>(m_pages);
@@ -325,7 +333,7 @@ void DatabasePageEditor::choosePanel() {
       usePanel(m_system);
     }
   }
-  m_records->setVisible(!m_panel || m_pages.document().is_array());
+  m_records->setVisible(!m_panel || (m_panel != m_mappings && m_pages.document().is_array()));
   for (auto id : {"fields", "valueControls", "actions"})
     m_form->widget(id)->setVisible(!m_panel);
   m_form->widget("recordBody")->setVisible(m_panel);
@@ -345,7 +353,7 @@ void DatabasePageEditor::refresh() {
   m_fields->clear();
   m_rows.clear();
   choosePanel();
-  if (m_panel && !data.is_array()) {
+  if (m_panel && (!data.is_array() || m_panel == m_mappings)) {
     m_record = -1;
     m_name = m_pages.file().filename().string();
     m_heading->setText(m_name);
@@ -600,7 +608,7 @@ void DatabasePageEditor::showFields(std::string selected) {
         }
       }
     }
-    if (category != 13 && category != 17) {
+    if (category != 13 && (category != 17 || m_pages.file().filename() != "System.json")) {
       if (category == 12)
         used.insert({"terms", "elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes", "switches", "variables"});
       for (const auto& [key, value] : obj.items())

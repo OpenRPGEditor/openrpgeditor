@@ -2,6 +2,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
+#include "Editor/Database/ImportMappings.hpp"
 #include "glacier/core/Translation.hpp"
 #include "Utils/AtomicFile.hpp"
 
@@ -23,7 +24,7 @@ namespace fs = std::filesystem;
 using Json = DatabasePages::Json;
 using glacier::tr;
 using glacier::trFormat;
-enum class Schema { Records, System, Constants, Templates, Documentation, Locale };
+enum class Schema { Records, System, Constants, Templates, Mappings, Documentation, Locale };
 constexpr std::array files{"", "Classes.json", "Skills.json", "", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json", "States.json", "Animations.json", "", "CommonEvents.json"};
 Json emptyPage(Schema schema) {
   auto value = Json::object();
@@ -32,6 +33,10 @@ Json emptyPage(Schema schema) {
     for (const auto& group : constants::groups)
       value[group.key] = Json::array();
     value["generateJS"] = false;
+    break;
+  case Schema::Mappings:
+    for (const auto& group : imports::groups)
+      value[group.key] = group.catalogue ? Json::array() : Json::object();
     break;
   case Schema::Templates:
     value["templates"] = Json::array();
@@ -91,6 +96,26 @@ bool valid(const Json& value, Schema schema) {
           return false;
     }
     return !value.contains("generateJS") || value["generateJS"].is_boolean();
+  case Schema::Mappings:
+    for (const auto& group : imports::groups) {
+      if (!value.contains(group.key))
+        continue;
+      const auto& entries = value[group.key];
+      if (!group.catalogue) {
+        if (!entries.is_object() || !std::ranges::all_of(entries, [](const Json& item) { return item.is_string(); }))
+          return false;
+      } else {
+        if (!entries.is_array())
+          return false;
+        std::set<int> ids;
+        for (const auto& pair : entries) {
+          if (!pair.is_array() || pair.size() != 2 || !std::ranges::all_of(pair, [](const Json& id) { return id.is_number_integer() && id >= 0 && id <= INT_MAX; }) ||
+              !ids.insert(pair[0].get<int>()).second)
+            return false;
+        }
+      }
+    }
+    return true;
   case Schema::Templates:
     if (!value.contains("templates") || !value["templates"].is_array())
       return false;
@@ -346,7 +371,7 @@ bool DatabasePages::select(int category) {
   case 16:
     return m->open(category, m->directory / "Templates.json", Schema::Templates);
   case 17:
-    return selectMapping(12);
+    return selectMapping(12) || selectMapping(17);
   case 18:
     return m->open(category, m->directory.parent_path() / "oreconfig" / "Documentation.json", Schema::Documentation);
   case 19:
@@ -358,6 +383,8 @@ bool DatabasePages::select(int category) {
 bool DatabasePages::selectMapping(int category) {
   if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
     return m->fail(tr("Project extensions are disabled."));
+  if (category == 17)
+    return m->open(17, m->directory.parent_path() / "oreconfig" / "LCFMapping.json", Schema::Mappings);
   if (category == 11)
     return m->open(17, m->directory / "CommonEvents.json", Schema::Records);
   if (category == 12)
@@ -392,6 +419,8 @@ const Json& DatabasePages::document() const {
 const std::string& DatabasePages::error() const { return m->error; }
 bool DatabasePages::set(std::string_view pointer, Json value) {
   m->error.clear();
+  if (m->category >= 15 && !rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+    return m->fail(tr("Project extensions are disabled."));
   Change change{{}, std::move(value)};
   bool changed = false;
   if (!m->current || !parsePointer(pointer, change.path) || !storable(change.value) || !m->current->exchange(change, changed))
@@ -607,7 +636,8 @@ bool DatabasePages::saveImpl(bool onlyConstants) {
       return false;
     if (!pending.output.commit(pending.page.bytes ? rpgm::AtomicFile::Mode::Replace : rpgm::AtomicFile::Mode::Create))
       return m->fail(trFormat("Cannot save {}.", pending.path.filename().string()));
-    rpgm::commitDocument(pending.path, pending.page.data, pending.bytes);
+    if (auto* inputs = rpgm::activeDocuments(m->directory))
+      inputs->publish(pending.path, std::make_shared<rpgm::JsonTransaction>(pending.page.data, pending.bytes));
     pending.page.bytes = std::move(pending.bytes);
     pending.page.checkpoint();
   }

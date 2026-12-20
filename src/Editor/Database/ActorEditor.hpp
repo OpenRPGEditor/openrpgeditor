@@ -11,6 +11,7 @@ public:
   bool load(const std::filesystem::path& file, bool reload = false);
   void filter(std::string_view query, bool nameOnly);
   void undo(bool redo);
+  bool save();
   void discard();
   [[nodiscard]] ProjectFiles::ActorDocument& document() { return m_document; }
   [[nodiscard]] std::string_view name() const;
@@ -25,7 +26,7 @@ private:
   void populate(int row);
   void updateRecord();
   void refresh(int row);
-  std::string rowName(int row) const;
+  std::string rowName(int row, bool showStatus = true) const;
   ProjectFiles::ActorDocument m_document;
   glacier::TableView* m_list{};
   HeaderedGroupBox* m_general{};

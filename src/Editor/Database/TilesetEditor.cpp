@@ -853,11 +853,10 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     m_error = m_items->error();
     return false;
   }
-  auto& actors = m_actors->document();
   if (m_sets == m_checkpoint) {
-    if (actors.save())
+    if (m_actors->save())
       return true;
-    m_error = tr(actors.error());
+    m_error = tr(m_actors->document().error());
     return false;
   }
   const auto unchanged = [&] {
@@ -885,8 +884,8 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     m_error = tr("Could not write Tilesets.json.");
   else if (!unchanged())
     m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");
-  else if (!actors.save())
-    m_error = tr(actors.error());
+  else if (!m_actors->save())
+    m_error = tr(m_actors->document().error());
   else if (!output.commit())
     m_error = tr("Could not replace Tilesets.json.");
   if (!m_error.empty())

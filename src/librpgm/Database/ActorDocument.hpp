@@ -31,6 +31,7 @@ public:
   void discard();
   [[nodiscard]] const std::vector<Record>& records() const { return m_records; }
   [[nodiscard]] bool isModified() const { return m_modified; }
+  [[nodiscard]] bool isRecordModified(size_t row) const { return m_modified && row < m_records.size() && m_records[row] != m_saved[row]; }
   [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
   [[nodiscard]] const std::string& error() const { return m_error; }

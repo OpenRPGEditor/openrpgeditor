@@ -99,9 +99,9 @@ std::string_view ActorEditor::name() const {
   return m_document.records()[m_row].name;
 }
 
-std::string ActorEditor::rowName(int row) const {
+std::string ActorEditor::rowName(int row, bool showStatus) const {
   const auto& actor = m_document.records()[row];
-  return std::format("{:04}: {}", actor.index, actor.name);
+  return std::format("{:04}: {}{}", actor.index, actor.name, showStatus && m_document.isRecordModified(row) ? "*" : "");
 }
 
 void ActorEditor::filter(std::string_view query, bool nameOnly) {
@@ -118,13 +118,12 @@ void ActorEditor::refresh(int row) {
   m_visible.clear();
   int selected = 0;
   for (int i = 0; i < int(m_document.records().size()); ++i) {
-    const auto label = rowName(i);
-    if (!(m_nameOnly ? m_document.records()[i].name : label).contains(m_query))
+    if (!m_query.empty() && !(m_nameOnly ? m_document.records()[i].name : rowName(i, false)).contains(m_query))
       continue;
     if (row == i)
       selected = int(m_visible.size());
     m_visible.push_back(i);
-    m_list->addRow({label});
+    m_list->addRow({rowName(i)});
   }
   if (!m_visible.empty()) {
     m_list->setSelectedRow(selected);
@@ -183,6 +182,17 @@ void ActorEditor::updateRecord() {
 void ActorEditor::undo(bool redo) {
   if (const int row = m_document.undo(redo); row >= 0)
     refresh(row);
+}
+
+bool ActorEditor::save() {
+  if (!m_document.isModified())
+    return true;
+  if (!m_document.save())
+    return false;
+  // Keep the current selection and scroll position while clearing markers.
+  for (int row = 0; row < int(m_visible.size()); ++row)
+    m_list->setCellText(row, 0, rowName(m_visible[row]));
+  return true;
 }
 
 void ActorEditor::discard() {

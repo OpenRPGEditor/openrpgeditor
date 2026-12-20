@@ -168,7 +168,6 @@ std::string display(const Json& command) {
 bool MoveRouteDialog::loadForm() {
   m_form = emplaceChild<JsonLayout>();
   auto& factory = m_form->factory();
-  factory.registerType<ListWidget>("ListWidget");
   factory.registerType<MovementRoutePreview>("MovementRoutePreview");
   factory.registerType<CheckerboardButton>("CheckerboardButton");
   factory.registerType<EllipsisButton>("EllipsisButton");

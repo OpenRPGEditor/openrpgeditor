@@ -87,7 +87,7 @@ int main() {
     if (!button || !button->text().contains(name))
       return 31;
   }
-  auto* group = firstChild<glacier::HeaderedGroupBox>(*extras);
+  auto* group = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild("switch1Valid"));
   if (!group)
     return 3;
   auto* toggle = firstChild<CheckBox>(*group);
@@ -300,12 +300,16 @@ int main() {
   auto* condition = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild("variableId")->parent());
   if (!condition)
     return 206;
-  auto* variable = firstChild<SpinBox>(*condition);
+  auto* variable = dynamic_cast<SpinBox*>(condition->findChild("variableValue"));
   auto* enableVariable = firstChild<CheckBox>(*condition);
   if (!variable || !enableVariable)
     return 207;
   click(enableVariable->geometry());
   frame();
+  click(variable->plusButtonRect());
+  if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1)
+    return 247;
+  click(variable->minusButtonRect());
   const auto center = util::rectCenter(variable->geometry());
   dialog.handle({.type = MouseMove, .x = center.x, .y = center.y}, viewport);
   dialog.handle({.type = MouseWheel, .y = 1}, viewport);

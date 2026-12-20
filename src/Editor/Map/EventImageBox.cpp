@@ -1,13 +1,42 @@
 #include "Editor/Map/EventImageBox.hpp"
 
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Map/EventImageBox.ui.hpp"
+#else
+#include "glacier/core/Resource.hpp"
+#endif
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
+
 namespace editor {
 using namespace glacier;
 using Json = nlohmann::ordered_json;
 
 EventImageBox::EventImageBox(Widget* parent)
 : Widget(parent) {
-  m_group = emplaceChild<glacier::HeaderedGroupBox>(tr("Image"));
-  m_button = m_group->emplaceChild<CheckerboardButton>();
+  setEnabled(false);
+  m_form = emplaceChild<JsonLayout>();
+  m_form->factory().registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::EventImageBox, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/EventImageBox.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  if (!loaded) {
+    diagnostics.error("{}", tr("Could not load the event image form"));
+    return;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "EventImageBox");
+#endif
+
+  m_button = dynamic_cast<CheckerboardButton*>(m_form->widget("imageButton"));
+  if (!m_button)
+    return;
+  m_button->setSizePolicy(SizePolicy::ignored());
   m_button->clicked.connect([this] {
     if (m_page && !pickerOpen())
       m_editor.openCharacter(m_page->contains("image") ? (*m_page)["image"] : Json::object(), m_tiles);
@@ -18,10 +47,11 @@ EventImageBox::EventImageBox(Widget* parent)
       updatePreview(*m_button, EventGraphic::loadImage(m_editor.image()));
     }
   });
-  m_translation = translations().changed.connectScoped([this] { m_group->setTitle(tr("Image")); });
 }
 
 void EventImageBox::setPage(Json* page) {
+  if (!m_button)
+    return;
   m_editor.setOpen(false);
   m_page = page && page->is_object() ? page : nullptr;
   if (m_page && page->contains("image") && !(*page)["image"].is_object() && !(*page)["image"].is_null())
@@ -32,8 +62,7 @@ void EventImageBox::setPage(Json* page) {
 
 void EventImageBox::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
-  m_group->setGeometry(rect);
-  m_button->setGeometry(m_group->contentsRect());
+  m_form->setGeometry(rect);
 }
 
 bool EventImageBox::handle(const render::InputEvent& event) { return m_editor.handle(event); }

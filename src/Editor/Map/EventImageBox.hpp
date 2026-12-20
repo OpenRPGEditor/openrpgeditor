@@ -2,7 +2,7 @@
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
-#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 
 namespace editor {
 class EventImageBox final : public glacier::Widget {
@@ -19,10 +19,9 @@ public:
 private:
   void updatePreview(CheckerboardButton& button, const EventGraphic& graphic);
   CheckerboardButton* m_button{};
-  glacier::HeaderedGroupBox* m_group{};
+  glacier::JsonLayout* m_form{};
   nlohmann::ordered_json* m_page{};
   const MapTiles* m_tiles{};
   ImagePicker m_editor;
-  glacier::ScopedConnection m_translation;
 };
 } // namespace editor

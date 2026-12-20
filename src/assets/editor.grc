@@ -332,6 +332,14 @@
     {
       "path": "../Editor/Map/Commands/CommandPicker.ui.json",
       "alias": "layouts/CommandPicker.json"
+    },
+    {
+      "path": "../Editor/Map/EventPageExtras.ui.json",
+      "alias": "layouts/EventPageExtras.json"
+    },
+    {
+      "path": "../Editor/Map/EventImageBox.ui.json",
+      "alias": "layouts/EventImageBox.json"
     }
   ]
 }

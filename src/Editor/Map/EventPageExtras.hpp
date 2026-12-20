@@ -1,7 +1,7 @@
 #pragma once
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
-#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
@@ -31,12 +31,14 @@ private:
   bool m_grouped{};
   bool m_hide = true;
   std::array<glacier::LineEdit*, 6> m_blank{};
-  glacier::Label* m_compare{};
+  glacier::Widget* m_threshold{};
+  glacier::LineEdit* m_thresholdBlank{};
+  glacier::JsonLayout* m_form{};
+  bool m_ready{};
   nlohmann::ordered_json* m_page{};
   std::array<glacier::HeaderedGroupBox*, 6> m_groups{};
   std::array<glacier::PushButton*, 6> m_ids{};
   glacier::SpinBox* m_value{};
   glacier::ComboBox* m_self{};
-  glacier::ScopedConnection m_translation;
 };
 } // namespace editor

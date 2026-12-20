@@ -1,10 +1,18 @@
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Database/Database.hpp"
-#include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/util/Utilities.hpp"
 #include <format>
+
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Map/EventPageExtras.ui.hpp"
+#else
+#include "glacier/core/Resource.hpp"
+#endif
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 
 namespace editor {
 using namespace glacier;
@@ -12,7 +20,7 @@ namespace {
 using Json = nlohmann::ordered_json;
 // Switches share a catalogue. Self switch letters use their own combo.
 constexpr std::array catalogue{0, 0, 1, -1, 2, 3};
-constexpr std::array titles{trNoop("Switch 1"), trNoop("Switch 2"), trNoop("Variable"), trNoop("Self Switch"), trNoop("Item"), trNoop("Actor")};
+constexpr std::array blanks{"switch1Blank", "switch2Blank", "variableBlank", "selfSwitchBlank", "itemBlank", "actorBlank"};
 constexpr std::array valid{"switch1Valid", "switch2Valid", "variableValid", "selfSwitchValid", "itemValid", "actorValid"};
 constexpr std::array keys{"switch1Id", "switch2Id", "variableId", "selfSwitchCh", "itemId", "actorId"};
 template <class T>
@@ -33,6 +41,24 @@ T read(const Json& data, const char* key, T fallback) {
 } // namespace
 EventPageExtras::EventPageExtras(Widget* parent)
 : Widget(parent) {
+  setEnabled(false);
+  m_form = emplaceChild<JsonLayout>();
+  m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Input", "PushButton");
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::EventPageExtras, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/EventPageExtras.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  if (!loaded) {
+    diagnostics.error("{}", glacier::tr("Could not load the event conditions form"));
+    return;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "EventPageExtras");
+#endif
+
   m_picker.accepted.connect([this] {
     if (!m_page)
       return;
@@ -40,50 +66,55 @@ EventPageExtras::EventPageExtras(Widget* parent)
     (*m_page)["conditions"][keys[m_active]] = m_selected[m_active];
     updateName(m_active);
   });
-  for (size_t i = 0; i < titles.size(); ++i) {
-    auto* group = m_groups[i] = emplaceChild<glacier::HeaderedGroupBox>(glacier::tr(titles[i]));
-    group->setCheckable(true);
+  m_self = dynamic_cast<ComboBox*>(m_form->widget("selfSwitchCh"));
+  m_value = dynamic_cast<SpinBox*>(m_form->widget("variableValue"));
+  m_threshold = m_form->widget("threshold");
+  m_thresholdBlank = dynamic_cast<LineEdit*>(m_form->widget("thresholdBlank"));
+  if (!m_self || !m_value || !m_threshold || !m_thresholdBlank)
+    return;
+  m_threshold->setSizePolicy(SizePolicy::ignored());
+  m_thresholdBlank->setSizePolicy(SizePolicy::ignored());
+  m_value->setSizePolicy(SizePolicy::ignored());
+  m_value->valueChanged.connect([this](int value) {
+    if (m_page)
+      (*m_page)["conditions"]["variableValue"] = value;
+  });
+  m_self->setItems({"A", "B", "C", "D"});
+  m_self->setSizePolicy(SizePolicy::ignored());
+  m_self->currentIndexChanged.connect([this](int) {
+    if (m_page)
+      (*m_page)["conditions"]["selfSwitchCh"] = m_self->currentText();
+  });
+  for (size_t i = 0; i < keys.size(); ++i) {
+    auto* group = m_groups[i] = dynamic_cast<HeaderedGroupBox*>(m_form->widget(valid[i]));
+    m_blank[i] = dynamic_cast<LineEdit*>(m_form->widget(blanks[i]));
+    if (!group || !m_blank[i])
+      return;
+    group->setSizePolicy(SizePolicy::ignored());
+    m_blank[i]->setSizePolicy(SizePolicy::ignored());
     group->setInlineHeaderWidth(126);
-    group->toggled.connect([this, i](bool enabled) {
-      if (m_page)
-        (*m_page)["conditions"][valid[i]] = enabled;
-      refresh(i);
-    });
-    m_blank[i] = group->emplaceChild<LineEdit>();
-    m_blank[i]->setEnabled(false);
-    if (i == 3) {
-      m_self = group->emplaceChild<ComboBox>();
-      m_self->setItems({"A", "B", "C", "D"});
-      m_self->currentIndexChanged.connect([this](int) {
-        if (m_page)
-          (*m_page)["conditions"]["selfSwitchCh"] = m_self->currentText();
-      });
-    } else {
-      auto* button = m_ids[i] = group->emplaceChild<EllipsisButton>();
-      button->setObjectName(keys[i]);
+    if (i != 3) {
+      auto* button = m_ids[i] = dynamic_cast<EllipsisButton*>(m_form->widget(keys[i]));
+      if (!button)
+        return;
+      button->setSizePolicy(SizePolicy::ignored());
       button->clicked.connect([this, i] {
         if (!m_page || !m_groups[i]->isChecked())
           return;
         m_active = i;
         auto objects = m_objects[catalogue[i]];
         objects.try_emplace(m_selected[i], std::string{});
-        m_picker.open(glacier::tr(titles[i]), std::move(objects), m_selected[i], m_grouped);
+        m_picker.open(std::string(m_groups[i]->title()), std::move(objects), m_selected[i], m_grouped);
       });
-      if (i == 2) {
-        m_compare = group->emplaceChild<Label>("≥");
-        m_value = group->emplaceChild<SpinBox>(-99999999, 99999999, 0);
-        m_value->valueChanged.connect([this](int value) {
-          if (m_page)
-            (*m_page)["conditions"]["variableValue"] = value;
-        });
-      }
     }
+    group->toggled.connect([this, i](bool enabled) {
+      if (m_page)
+        (*m_page)["conditions"][valid[i]] = enabled;
+      refresh(i);
+    });
+    refresh(i);
   }
-  m_translation = translations().changed.connectScoped([this] {
-    for (size_t i = 0; i < titles.size(); ++i)
-      m_groups[i]->setTitle(glacier::tr(titles[i]));
-  });
-  setPage(nullptr);
+  m_ready = true;
 }
 void EventPageExtras::refreshObjects() {
   for (auto& objects : m_objects)
@@ -126,16 +157,22 @@ void EventPageExtras::refresh(size_t i) {
   else
     m_ids[i]->setVisible(!blank);
   if (i == 2) {
-    m_compare->setVisible(!blank);
+    m_threshold->setVisible(!blank);
+    m_thresholdBlank->setVisible(blank);
     m_value->setVisible(!blank);
   }
+  m_groups[i]->setGeometry(m_groups[i]->geometry());
 }
 void EventPageExtras::setHideDisabledValues(bool hide) {
   m_hide = hide;
-  for (size_t i = 0; i < titles.size(); ++i)
+  if (!m_ready)
+    return;
+  for (size_t i = 0; i < keys.size(); ++i)
     refresh(i);
 }
 void EventPageExtras::setPage(Json* page) {
+  if (!m_ready)
+    return;
   m_picker.setOpen(false);
   m_page = nullptr;
   m_self->hidePopup();
@@ -149,7 +186,7 @@ void EventPageExtras::setPage(Json* page) {
     setEnabled(false);
     return;
   }
-  for (size_t i = 0; i < titles.size(); ++i) {
+  for (size_t i = 0; i < keys.size(); ++i) {
     m_groups[i]->setChecked(read(conditions, valid[i], false));
     if (m_ids[i]) {
       m_selected[i] = read(conditions, keys[i], 1);
@@ -164,42 +201,26 @@ void EventPageExtras::setPage(Json* page) {
 }
 void EventPageExtras::setGeometry(const Rect& r) {
   Widget::setGeometry(r);
-  const float step = (r.height + 4) / 6;
-  for (size_t i = 0; i < titles.size(); ++i) {
-    m_groups[i]->setGeometry({r.x, r.y + step * i, r.width, step - 4});
-    const auto b = m_groups[i]->contentsRect();
-    m_blank[i]->setGeometry(b);
-    if (i == 3)
-      m_self->setGeometry(b);
-    else if (i == 2) {
-      m_ids[i]->setGeometry({b.x, b.y, 98, b.height});
-      m_compare->setGeometry({b.x + 104, b.y, 18, b.height});
-      m_value->setGeometry({b.x + 124, b.y, b.width - 124, b.height});
-    } else
-      m_ids[i]->setGeometry(b);
-  }
+  m_form->setGeometry(r);
 }
 bool EventPageExtras::handleWheel(float delta, Vec2 pointer) { return isEnabled() && isVisible() && m_value->handleWheel(delta, pointer); }
 bool EventPageExtras::handle(const render::InputEvent& e) {
   if (m_picker.handle(e))
     return true;
-  if (m_self->handlePopupEvent(e))
-    return true;
   if (!isEnabled())
     return false;
-  if (m_value->isEnabled() && m_value->isVisible()) {
-    if (e.type == render::InputEventType::MouseMove)
-      m_value->handleMouseMove({e.x, e.y});
-    if (e.type == render::InputEventType::MouseDown && e.button == 1 && m_value->geometry().contains({e.x, e.y}))
-      m_value->handleClick({e.x, e.y});
-  }
+  if (m_self->handlePopupEvent(e))
+    return true;
+  // JsonLayout dispatches the click on release.
+  if (e.type == render::InputEventType::MouseMove && m_value->isEnabled() && m_value->isVisible())
+    m_value->handleMouseMove({e.x, e.y});
   return false;
 }
 void EventPageExtras::renderPopups(render::Renderer& renderer, const Theme& theme) {
   m_picker.render(renderer, theme);
-  for (auto* combo : {m_self}) {
-    combo->pollPopupEvents();
-    combo->renderPopup(renderer, theme);
+  if (m_ready) {
+    m_self->pollPopupEvents();
+    m_self->renderPopup(renderer, theme);
   }
 }
 } // namespace editor

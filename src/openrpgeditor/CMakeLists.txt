@@ -26,6 +26,7 @@ add_executable(OpenRPGEditor
     Editor/App/NoticeDialog.cpp
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
+    Editor/Scripting/Plugins/PluginEditor.cpp
     Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
@@ -89,6 +90,19 @@ target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
 add_executable(ore_plugin_ui_test Tests/PluginUiTest.cpp)
 target_link_libraries(ore_plugin_ui_test PRIVATE ore_plugin_ui)
 add_test(NAME plugin_ui COMMAND ore_plugin_ui_test)
+
+add_executable(ore_plugin_editor_test Tests/PluginEditorTest.cpp Editor/Scripting/Plugins/PluginEditor.cpp)
+target_link_libraries(ore_plugin_editor_test PRIVATE ore_plugin_ui)
+if(ORE_COMPILE_LAYOUTS)
+    add_dependencies(ore_plugin_editor_test OpenRPGEditor)
+    target_include_directories(ore_plugin_editor_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/OpenRPGEditor")
+    target_compile_definitions(ore_plugin_editor_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+else()
+    glacier_add_resources(ore_plugin_editor_test ../assets/editor.grc)
+endif()
+add_test(NAME plugin_editor COMMAND ore_plugin_editor_test)
+set_tests_properties(plugin_editor PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+
 add_test(NAME editor_tools COMMAND OpenRPGEditor --smoke "${CMAKE_CURRENT_BINARY_DIR}/fixture" --design --debug-windows)
 set_tests_properties(editor_tools PROPERTIES FIXTURES_REQUIRED project ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 
@@ -115,7 +129,7 @@ target_link_libraries(ore_conversion_test PRIVATE ore_conversion liblcf::liblcf)
 add_test(NAME import_hooks COMMAND ore_conversion_test "${PROJECT_SOURCE_DIR}/scripts/import/lcf.as")
 set_target_properties(ore_convert PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
-set(editor_targets ore_package_test ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
+set(editor_targets ore_plugin_editor_test ore_package_test ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     target_link_libraries(OpenRPGEditor PRIVATE Effekseer)
     add_executable(ore_effect_test Tests/EffectTest.cpp)

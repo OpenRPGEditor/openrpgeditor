@@ -54,7 +54,9 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 , m_status(status)
 , m_panel(windows, "Plugin UI", 1080, 660)
 , m_tileWindow(windows, "Tile Debug", 620, 420)
-, m_pluginWindow(windows, "Plugin Diagnostics", 780, 440) {
+, m_pluginWindow(windows, "Plugin Diagnostics", 780, 440)
+, m_development(windows, "Plugin Editor", 1220, 760)
+, m_editor([this](ore::script::Bindings& api) { bindEditor(api); }) {
   m_plugin.diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
 #if ORE_COMPILE_LAYOUTS
   m_tileInfo = loadTable(m_tileForm, glacier::generated::DebugTiles);
@@ -66,11 +68,12 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   m_tileDebug.setEnabled(m_tileInfo != nullptr);
   m_pluginDebug.setEnabled(m_messages != nullptr);
   auto* plugins = menu.addMenu("&Plugins");
-  for (auto* item : {&m_preview, &m_edit, &m_save})
+  for (auto* item : {&m_openEditor, &m_preview, &m_edit, &m_save})
     plugins->addAction(item);
-  auto* debug = menu.addMenu("De&bug");
+  auto* debug = m_debugMenu = menu.addMenu("De&bug");
   debug->addAction(&m_tileDebug);
   debug->addAction(&m_pluginDebug);
+  m_openEditor.triggered.connect([this](bool) { openPluginEditor(); });
   m_preview.triggered.connect([this](bool) { showPlugin(false); });
   m_edit.triggered.connect([this](bool) { showPlugin(true); });
   m_save.triggered.connect([this](bool) {
@@ -93,12 +96,31 @@ void EditorTools::showPlugin(bool edit) {
     m_status.showMessage("Could not create the plugin window");
 }
 
+bool EditorTools::openPluginEditor() {
+  m_editor.discover(m_map.path.empty() ? std::filesystem::path{} : m_map.path.parent_path().parent_path() / "plugins",
+                    glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins");
+  if (m_development.open())
+    return true;
+  m_status.showMessage("Could not create the plugin editor");
+  return false;
+}
+
+void EditorTools::bindEditor(ore::script::Bindings& api) {
+  api.scope("editor").method("mapName", *this, &EditorTools::mapName).method("width", *this, &EditorTools::width).method("height", *this, &EditorTools::height);
+}
+
 bool EditorTools::load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit) {
   m_layout = layout;
   m_save.setEnabled(false);
-  const auto configure = [this](ore::script::Bindings& api) {
-    api.scope("editor").method("mapName", *this, &EditorTools::mapName).method("width", *this, &EditorTools::width).method("height", *this, &EditorTools::height);
-  };
+  const auto configure = [this](ore::script::Bindings& api) { bindEditor(api); };
+  if (!script.empty()) {
+    const bool opened = m_editor.open(script, layout);
+    if (script.extension() != ".as") {
+      if (!openPluginEditor())
+        return false;
+      return opened;
+    }
+  }
   if (!script.empty() && !m_plugin.loadScript(readText(script), configure))
     return false;
   if (!layout.empty() && !m_plugin.loadLayout(readText(layout)))
@@ -143,6 +165,7 @@ void EditorTools::updateTileInfo(int cell) {
 }
 
 void EditorTools::update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell) {
+  m_development.update(renderer, theme, m_editor);
   m_panel.update(renderer, theme, m_plugin);
   if (m_tileWindow.isOpen()) {
     updateTileInfo(cell);

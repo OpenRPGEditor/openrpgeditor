@@ -363,7 +363,7 @@ int main(int argc, char** argv) {
   using namespace glacier;
   using namespace glacier::dock;
   std::filesystem::path source, snapshot, plugin, layout;
-  bool preview = false, design = false, debug = false, profile = false, fileDialog = false;
+  bool preview = false, design = false, pluginEditor = false, debug = false, profile = false, fileDialog = false;
   render::RendererConfig config{};
   int page = 0;
   for (int i = 1; i < argc; ++i) {
@@ -386,6 +386,8 @@ int main(int argc, char** argv) {
       config.backend = render::BackendType::Vulkan;
     else if (arg == "--design")
       design = true;
+    else if (arg == "--plugin-editor")
+      pluginEditor = true;
     else if (arg == "--debug-windows")
       debug = true;
     else if (arg == "--tileset-view")
@@ -698,6 +700,8 @@ int main(int argc, char** argv) {
   editor::EditorTools editorTools(windows, canvas, menu, status);
   if (!editorTools.load(plugin, layout, design))
     status.showMessage(tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
+  if (pluginEditor && !editorTools.openPluginEditor())
+    return 1;
   if (debug && !editorTools.openDebuggers())
     return 1;
   for (auto* action : {&openProject, &save, &load}) {

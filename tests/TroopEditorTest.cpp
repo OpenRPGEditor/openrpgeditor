@@ -1,0 +1,160 @@
+#include "Editor/Database/TroopEditor.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
+#include "glacier/Glacier.hpp"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <source_location>
+namespace {
+using namespace glacier;
+namespace fs = std::filesystem;
+using Json = editor::DatabasePages::Json;
+void require(bool passed, std::source_location line = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Troop editor test failed at %u\n", line.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+} // namespace
+int main() {
+  using enum render::InputEventType;
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-troops-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  require(!ec && fs::create_directories(root / "data", ec));
+  const auto data = root / "data";
+  std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"},{"id":4,"name":"Ogre"}])";
+  std::ofstream(data / "System.json") << R"({"switches":["","Light","Torch"]})";
+  std::ofstream(data / "Actors.json") << R"([null,{"id":3,"name":"Harold"}])";
+  const auto file = data / "Troops.json";
+  const auto doc = Json::parse(
+      R"([null,{"id":1,"name":"First","members":[{"enemyId":1,"x":408,"y":312,"hidden":false,"extra":45}],"pages":[{"span":1,"conditions":{"turnA":1,"turnValid":true,"extra":37},"list":[{"code":108,"indent":0,"parameters":["Hello"]},{"code":0,"indent":0,"parameters":[]}],"pageData":"original"}]}])",
+      nullptr, false);
+  std::ofstream(file) << doc;
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  require(pages.select(7));
+  editor::TroopEditor view(pages);
+  const Rect bounds{0, 0, 710, 625};
+  view.setGeometry(bounds);
+  view.setRecord("/1");
+  const auto find = [&]<class T>(std::string_view id) {
+    for (auto& item : view.children()) {
+      auto* layout = dynamic_cast<JsonLayout*>(item.get());
+      if (layout && layout->isVisible())
+        if (auto* w = dynamic_cast<T*>(layout->widget(id)))
+          return w;
+    }
+    require(false);
+    return static_cast<T*>(nullptr);
+  };
+  const auto click = [&](std::string_view id) {
+    auto p = util::rectCenter(find.operator()<Widget>(id)->geometry());
+    require(bounds.contains(p));
+    for (auto type : {MouseMove, MouseDown, MouseUp})
+      view.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, bounds);
+  };
+  const auto spin = [&](std::string_view id) { return find.operator()<SpinBox>(id); };
+  const auto& record = pages.document()[1];
+  require(!pages.isModified());
+  int test = 0;
+  view.battleTestRequested.connect([&](int id) { test = id; });
+  click("battleTest");
+  require(test == 1);
+  bool picker = false;
+  view.imagePairRequested.connect([&](std::string a, std::string b, std::string, std::string) { picker = a == "battlebacks1" && b == "battlebacks2"; });
+  click("changeBackground");
+  require(picker);
+  const auto area = find.operator()<Widget>("members")->geometry();
+  const auto center = util::rectCenter(area);
+  view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
+  view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
+  require(!pages.isModified());
+  view.handle({.type = MouseUp, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
+  require(record["members"][0]["x"] > 408 && record["members"][0]["y"] > 312);
+  require(pages.undo() && pages.document() == doc);
+  view.refresh();
+  click("addMember");
+  click("autoName");
+  require(record["members"].size() == 2 && record["name"] == "Bat*2");
+  find.operator()<TableView>("enemies")->setSelectedRow(1);
+  click("addMember");
+  click("autoName");
+  require(record["members"][2]["enemyId"] == 4 && record["name"] == "Bat*2, Ogre");
+  click("hidden");
+  require(record["members"][2]["hidden"] == true);
+  spin("x")->setValue(201);
+  require(record["members"][2]["x"] == 201);
+  click("alignMembers");
+  require(record["members"][2]["x"] > 408 && record["members"][0]["extra"] == 45);
+  click("removeMember");
+  require(record["members"].size() == 2);
+  click("clearMembers");
+  require(record["members"].empty());
+  require(pages.undo());
+  view.refresh();
+  click("pages/0/conditions");
+  spin("turnA")->setValue(4);
+  click("cancel");
+  require(record["pages"][0]["conditions"]["turnA"] == 1);
+  click("pages/0/conditions");
+  click("actorValid");
+  click("switchValid");
+  find.operator()<ComboBox>("switchId")->setCurrentIndex(1);
+  spin("turnA")->setValue(4);
+  click("accept");
+  const auto& c = record["pages"][0]["conditions"];
+  require(c["turnA"] == 4 && c["switchId"] == 2 && c["extra"] == 37 && c["actorValid"] == true);
+  click("copyPage");
+  click("newPage");
+  auto* tabs = find.operator()<TabWidget>("pages");
+  require(tabs->count() == 2 && tabs->currentIndex() == 1);
+  find.operator()<ComboBox>("pages/0/span")->setCurrentIndex(2);
+  require(record["pages"][1]["span"] == 2 && record["pages"][0]["span"] == 1);
+  click("pastePage");
+  require(record["pages"][0] == record["pages"][2]);
+  tabs->moveTab(1, 0);
+  require(record["pages"][0]["span"] == 2 && record["pages"][1]["span"] == 1);
+  click("clearPage");
+  require(record["pages"][2]["list"].size() == 1 && record["pages"][2]["pageData"] == "original");
+  click("deletePage");
+  require(tabs->currentIndex() == 1);
+  std::string command;
+  view.commandRequested.connect([&](std::string key, int index) { command = std::format("{}/{}", key, index); });
+  auto* commands = find.operator()<TableView>("pages/0/list");
+  commands->setFocused(true);
+  view.handle({.type = KeyEnter}, bounds);
+  require(command == "/1/pages/1/list/0");
+  view.handle({.type = KeyDelete}, bounds);
+  require(record["pages"][1]["list"].size() == 1);
+  click("deletePage");
+  click("deletePage");
+  require(tabs->count() == 1 && record["pages"].size() == 1);
+  require(pages.save() && pages.reload());
+  require(pages.document()[1]["members"].size() == 2);
+  editor::DatabasePageEditor host;
+  host.pages().setDirectory(data);
+  host.setGeometry({0, 0, 960, 665});
+  host.open(7);
+  auto* battle = dynamic_cast<PushButton*>(host.findChild("battleTest"));
+  auto* list = dynamic_cast<TableView*>(host.findChild("pages/0/list"));
+  auto* advanced = dynamic_cast<CheckBox*>(host.findChild("advanced"));
+  require(battle && list && advanced && advanced->isVisible());
+  int troopId{};
+  host.battleTestRequested.connect([&](int id) { troopId = id; });
+  const auto pos = util::rectCenter(battle->geometry());
+  for (auto type : {MouseMove, MouseDown, MouseUp})
+    host.handle({.type = type, .x = pos.x, .y = pos.y, .button = 1}, pos);
+  require(troopId == 1);
+  list->setFocused(true);
+  list->setSelectedRow(-1);
+  host.handle({.type = KeyEnter}, {});
+  require(!host.editingEffects());
+  list->setSelectedRow(0);
+  host.handle({.type = KeyEnter}, {});
+  require(host.editingEffects());
+  host.open(12);
+  require(!host.editingEffects() && !host.pages().isModified());
+  fs::remove_all(root, ec);
+}

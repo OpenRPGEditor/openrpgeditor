@@ -8,7 +8,10 @@
 #include "Editor/Database/GameConstants.hpp"
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/Database/SystemRecords.hpp"
+#include "Editor/Database/TroopEditor.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/EventCommands.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/DatabasePage.ui.hpp"
 #endif
@@ -73,6 +76,7 @@ std::string folded(std::string text) {
   return text;
 }
 } // namespace
+DatabasePageEditor::~DatabasePageEditor() = default;
 DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
   m_form = emplaceChild<JsonLayout>();
   DiagnosticBag diagnostics;
@@ -122,8 +126,11 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
     commit(path, std::move(entries));
   });
   visibilityChanged.connect([this](bool visible) {
-    if (!visible)
+    if (!visible) {
       showTimeline(nullptr);
+      if (m_command && m_command->isOpen())
+        m_command->reject();
+    }
   });
   m_fields->setBranchLines(TreeView::BranchLines::Solid);
   m_fields->setBranchRadius(4);
@@ -218,6 +225,8 @@ void DatabasePageEditor::setGeometry(const Rect& bounds) {
 void DatabasePageEditor::open(int category) {
   if (!m_ready)
     return;
+  if (m_command && m_command->isOpen())
+    m_command->reject();
   m_record = -1;
   m_selected.clear();
   m_expanded.clear();
@@ -258,7 +267,7 @@ void DatabasePageEditor::choosePanel() {
   const int page = m_open ? m_pages.category() : -1;
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
-  m_advanced->setVisible(page == 1 || system || page == 15 || texts);
+  m_advanced->setVisible(page == 7 || page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
       if (!m_constants)
@@ -274,6 +283,15 @@ void DatabasePageEditor::choosePanel() {
       if (!m_classes)
         m_classes = emplaceChild<ClassEditor>(m_pages, m_effects->choices());
       usePanel(m_classes);
+    }
+    if (page == 7) {
+      if (!m_troops) {
+        m_troops = emplaceChild<TroopEditor>(m_pages);
+        m_troops->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) { imagePairRequested.emit(a, b, first, second); });
+        m_troops->commandRequested.connect([this](std::string path, int row) { editCommand(std::move(path), row); });
+        m_troops->battleTestRequested.connect([this](int id) { battleTestRequested.emit(id); });
+      }
+      usePanel(m_troops);
     }
     if (system) {
       if (!m_system) {
@@ -379,7 +397,44 @@ EffectList* DatabasePageEditor::activeEffects() const {
     return m_classes->effects();
   return m_effects && m_effects->isVisible() ? m_effects : nullptr;
 }
+void DatabasePageEditor::editCommand(std::string path, int row) {
+  if (!m_panel || m_record < 0 || m_record >= int(m_rows.size()) || row < 0 || !path.starts_with(m_rows[m_record].to_string() + "/"))
+    return;
+  const auto& data = m_pages.document();
+  const auto key = Path(path);
+  if (!data.contains(key) || !data[key].is_array() || size_t(row) >= data[key].size())
+    return;
+  auto list = data[key];
+  EventCommandEditor model(list);
+  if (!list[row].is_object() || !list[row].contains("code") || !list[row]["code"].is_number_integer())
+    return;
+  const bool insert = list[row]["code"] == 0;
+  if (!insert && model.generated(row))
+    return;
+  const auto command = insert ? Json::object() : model.merged(row);
+  const bool hasElse = !insert && model.elseRow(row) >= 0;
+  m_command = std::make_unique<EventCommandDialog>();
+  m_command->setMZ(m_mz);
+  m_command->accepted.connect([this, key, path, row, insert, original = std::move(list), file = m_pages.file()] {
+    const auto& current = m_pages.document();
+    if (!m_open || file != m_pages.file() || !current.contains(key) || current[key] != original)
+      return;
+    auto next = original;
+    EventCommandEditor editor(next);
+    const auto& command = m_command->command();
+    const int index = insert ? editor.insert(row, command) : editor.replace(row, command);
+    if (index < 0)
+      return;
+    if (command.is_object() && next[index].contains("code") && next[index]["code"] == 111)
+      editor.setElseBranch(index, m_command->wantsElseBranch());
+    if (m_pages.set(path, std::move(next)))
+      showRecord(m_record);
+  });
+  m_command->open(command, hasElse);
+}
 bool DatabasePageEditor::editingEffects() const {
+  if (m_command && m_command->isOpen())
+    return true;
   auto* effects = activeEffects();
   return effects && effects->isEditing();
 }
@@ -388,10 +443,19 @@ void DatabasePageEditor::pollPopups() {
     effects->poll();
 }
 void DatabasePageEditor::renderOverlay(render::Renderer& renderer, const Theme& theme) {
+  if (m_command && m_command->isOpen()) {
+    m_command->render(renderer, theme);
+    return;
+  }
   if (auto* effects = activeEffects(); effects && effects->isEditing())
     effects->renderOverlay(renderer, theme);
 }
 bool DatabasePageEditor::handleEffects(render::Renderer& renderer, const render::InputEvent& event, Vec2 cursor) {
+  if (m_command && m_command->isOpen()) {
+    const auto& metrics = renderer.window().displayMetrics();
+    m_command->handle(event, {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()});
+    return true;
+  }
   auto* effects = activeEffects();
   return effects && effects->handle(renderer, event, cursor);
 }
@@ -540,6 +604,10 @@ void DatabasePageEditor::showValue(int row) {
 void DatabasePageEditor::setImagePair(const std::string& first, const std::string& second) {
   if (!m_open)
     return;
+  if (m_panel && m_panel == m_troops) {
+    m_troops->setImagePair(first, second);
+    return;
+  }
   if (m_panel && m_panel == m_system) {
     m_system->setImagePair(first, second);
     return;

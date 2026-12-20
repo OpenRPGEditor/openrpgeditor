@@ -426,6 +426,14 @@
     {
       "path": "../Editor/Database/ParameterCurve.ui.json",
       "alias": "layouts/ParameterCurve.json"
+    },
+    {
+      "path": "../Editor/Database/TroopRecord.ui.json",
+      "alias": "layouts/TroopRecord.json"
+    },
+    {
+      "path": "../Editor/Database/TroopConditions.ui.json",
+      "alias": "layouts/TroopConditions.json"
     }
   ]
 }

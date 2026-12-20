@@ -6,6 +6,8 @@
 
 namespace editor {
 class AnimationTimeline;
+class EventCommandDialog;
+class TroopEditor;
 class ClassEditor;
 class GameConstants;
 class ProjectTexts;
@@ -14,7 +16,9 @@ class DatabasePageEditor final : public glacier::Widget {
 public:
   explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
   void setGeometry(const glacier::Rect& bounds) override;
+  ~DatabasePageEditor() override;
   void open(int category);
+  glacier::Signal<int> battleTestRequested;
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
@@ -49,6 +53,9 @@ private:
   void showRecord(int row);
   EffectList* activeEffects() const;
   ClassEditor* m_classes{};
+  TroopEditor* m_troops{};
+  std::unique_ptr<EventCommandDialog> m_command;
+  void editCommand(std::string path, int row);
   SystemRecords* m_system{};
   ProjectTexts* m_texts{};
   GameConstants* m_constants{};

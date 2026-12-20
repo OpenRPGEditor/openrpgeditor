@@ -8,7 +8,18 @@ add_library(ore_project STATIC
     Editor/Map/MapBrowser.cpp
     Editor/Project/ProjectFonts.cpp
     Editor/Project/ProjectMigration.cpp
+    Editor/Map/EventPageExtras.cpp
     Editor/Map/Commands/CommandDocument.cpp
+    Editor/Map/Tilemap/MapTiles.cpp
+    Editor/App/Managers/ClipboardManager.cpp
+    Editor/Map/Commands/CommandPicker.cpp
+    Editor/Map/Commands/EventCommandDialog.cpp
+    Editor/Map/Commands/CommandReference.cpp
+    Editor/Map/Commands/MessageInputForm.cpp
+    Editor/Map/Commands/ConditionalForm.cpp
+    Editor/Map/Commands/VariableOperandForm.cpp
+    Editor/Map/Commands/ShowTextForm.cpp
+    Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/Picker/AudioPicker.cpp
     Editor/Picker/ImagePicker.cpp
     Editor/Picker/MediaDirectory.cpp
@@ -25,21 +36,10 @@ add_executable(OpenRPGEditor
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Scripting/Plugins/PluginEditor.cpp
-    Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
-    Editor/App/Managers/ClipboardManager.cpp
-    Editor/Map/Commands/CommandPicker.cpp
-    Editor/Map/Commands/EventCommandDialog.cpp
-    Editor/Map/Commands/CommandReference.cpp
-    Editor/Map/Commands/MessageInputForm.cpp
-    Editor/Map/Commands/ConditionalForm.cpp
-    Editor/Map/Commands/VariableOperandForm.cpp
-    Editor/Map/Commands/ShowTextForm.cpp
     Editor/Map/EventDialog.cpp
-    Editor/Map/EventPageExtras.cpp
     Editor/Map/EventImageBox.cpp
-    Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/Database/ItemEditor.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
@@ -170,7 +170,7 @@ add_executable(ore_bindings_test ../tests/BindingsTest.cpp)
 target_link_libraries(ore_bindings_test PRIVATE ore_script)
 add_test(NAME script_bindings COMMAND ore_bindings_test)
 
-add_executable(ore_canvas_test ../tests/CanvasTest.cpp Editor/Map/Tilemap/MapTiles.cpp)
+add_executable(ore_canvas_test ../tests/CanvasTest.cpp)
 target_link_libraries(ore_canvas_test PRIVATE ore_project)
 glacier_add_resources(ore_canvas_test assets/editor.grc)
 add_test(NAME map_canvas COMMAND ore_canvas_test)
@@ -380,6 +380,8 @@ add_library(ore_database STATIC
     Editor/Database/DatabasePageEditor.cpp
     Editor/Database/EffectList.cpp
     Editor/Database/ClassEditor.cpp
+    Editor/Database/TroopEditor.cpp
+    Editor/Database/TroopLayout.cpp
     Editor/Database/GameConstants.cpp
     Editor/Database/ProjectTexts.cpp
     Editor/Database/SystemRecords.cpp
@@ -410,6 +412,7 @@ ore_database_test(system_records SystemRecordsTest)
 ore_database_test(game_constants GameConstantsTest)
 ore_database_test(project_texts ProjectTextsTest)
 ore_database_test(class_editor ClassEditorTest)
+ore_database_test(troop_editor TroopEditorTest)
 
 add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)
 target_link_libraries(ore_project_settings_test PRIVATE librpgm)
@@ -445,19 +448,8 @@ target_link_libraries(ore_event_commands_test PRIVATE ore_project)
 add_test(NAME event_commands COMMAND ore_event_commands_test)
 
 add_executable(ore_event_dialog_test ../tests/EventDialogTest.cpp
-    Editor/Map/Commands/MoveRouteDialog.cpp
-    Editor/App/Managers/ClipboardManager.cpp
-    Editor/Map/Commands/CommandPicker.cpp
-    Editor/Map/Commands/EventCommandDialog.cpp
-    Editor/Map/Commands/CommandReference.cpp
-    Editor/Map/Commands/MessageInputForm.cpp
-    Editor/Map/Commands/ConditionalForm.cpp
-    Editor/Map/Commands/VariableOperandForm.cpp
-    Editor/Map/Commands/ShowTextForm.cpp
     Editor/Map/EventDialog.cpp
-    Editor/Map/EventPageExtras.cpp
-    Editor/Map/EventImageBox.cpp
-    Editor/Map/Tilemap/MapTiles.cpp)
+    Editor/Map/EventImageBox.cpp)
 target_link_libraries(ore_event_dialog_test PRIVATE ore_project ore_plugin_ui)
 target_compile_definitions(ore_event_dialog_test PRIVATE EDITOR_JSON)
 glacier_add_resources(ore_event_dialog_test assets/editor.grc)

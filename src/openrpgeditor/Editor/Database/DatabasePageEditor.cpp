@@ -1,4 +1,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
@@ -53,6 +56,9 @@ DatabasePageEditor::DatabasePageEditor() {
   const auto bytes = Resource::read(":/assets/layouts/DatabasePage.json");
   if (!bytes || !m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics))
     return;
+#endif
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "DatabasePage");
 #endif
   m_records = dynamic_cast<TableView*>(m_form->widget("records"));
   m_fields = dynamic_cast<TreeView*>(m_form->widget("fields"));

@@ -1,4 +1,7 @@
 #include "Editor/App/NoticeDialog.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "glacier/core/Translation.hpp"
 
 #if ORE_COMPILE_LAYOUTS
@@ -21,6 +24,9 @@ NoticeDialog::NoticeDialog()
 #else
   const auto bytes = Resource::read(":/assets/layouts/Notice.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "Notice");
 #endif
   if (!loaded)
     diagnostics.error("{}", tr("The notice layout could not be loaded"));

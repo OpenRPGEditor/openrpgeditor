@@ -1,4 +1,7 @@
 #include "Editor/Database/ActorEditor.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/Database/RecordNames.hpp"
 #include "glacier/core/Translation.hpp"
 
@@ -34,6 +37,9 @@ ActorEditor::ActorEditor() {
   const auto bytes = Resource::read(":/assets/layouts/ActorGeneral.json");
   if (!bytes || !m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics))
     return;
+#endif
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "ActorGeneral");
 #endif
   m_name = dynamic_cast<LineEdit*>(m_form->widget("name"));
   m_nickname = dynamic_cast<LineEdit*>(m_form->widget("nickname"));

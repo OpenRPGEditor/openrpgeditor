@@ -1,4 +1,7 @@
 #include "Editor/Database/ItemEditor.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
@@ -107,6 +110,9 @@ struct ItemEditor::Impl {
       form = box->emplaceChild<JsonLayout>();
       if (!loadForm(*form, type, diagnostics))
         return false;
+#if ORE_LIVE_LAYOUTS
+      LiveLayouts::track(*form, std::array{"ItemForm", "ItemGeneral", "ItemInvocation", "ItemDamage", "ItemEffects", "ItemNote"}[size_t(type)]);
+#endif
       fitCells(*form->rootWidget());
       form->setSizePolicy(SizePolicy::ignored());
       auto* layout = box->setLayout<VBoxLayout>();
@@ -179,6 +185,9 @@ struct ItemEditor::Impl {
   bool setup(DiagnosticBag& diagnostics) {
     if (!loadForm(*form, Form::Editor, diagnostics))
       return false;
+#if ORE_LIVE_LAYOUTS
+    LiveLayouts::track(*form, "ItemForm");
+#endif
     fitCells(*form->rootWidget());
     list = dynamic_cast<TableView*>(form->widget("items"));
     if (!list || !general.setup(*form, "general", Form::General, diagnostics) || !invocation.setup(*form, "invocation", Form::Invocation, diagnostics) ||

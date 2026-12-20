@@ -1,4 +1,7 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/App/ViewInput.hpp"
 #include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -69,6 +72,9 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   auto data = Resource::read(":/assets/layouts/PluginManager.json");
   if (!data || !m_form->load(std::string_view(reinterpret_cast<const char*>(data->data()), data->size()), diagnostics))
     return;
+#endif
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "PluginManager");
 #endif
   m_list = dynamic_cast<TableView*>(m_form->widget("plugins"));
   m_details = dynamic_cast<TableView*>(m_form->widget("details"));

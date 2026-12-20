@@ -2,15 +2,20 @@
 
 #include "Editor/Logging/Log.hpp"
 
+#include <SDL3/SDL_init.h>
 #include <SDL3_mixer/SDL_mixer.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <utility>
 
 namespace {
 MIX_Mixer* g_mixer = nullptr;
+// A device can be reopened at the same address. Handles from a previous session stay invalid.
+std::uint64_t g_session = 0;
 
 /**
  * RPG Maker MV pans with a WebAudio PannerNode in equal power mode, placed at (pan, 0, 1 - |pan|) relative to the
@@ -25,8 +30,15 @@ float panAzimuth(const float pan) {
 
 namespace AudioDevice {
 bool initialize() {
+  if (g_mixer)
+    return true;
+  if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+    APP_ERROR("Failed to initialize audio: {}", SDL_GetError());
+    return false;
+  }
   if (!MIX_Init()) {
     APP_ERROR("Failed to initialize SDL_mixer: {}", SDL_GetError());
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return false;
   }
 
@@ -36,119 +48,120 @@ bool initialize() {
   if (!g_mixer) {
     APP_ERROR("Failed to open the audio device: {}", SDL_GetError());
     MIX_Quit();
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return false;
   }
+  ++g_session;
   return true;
 }
 
 void shutdown() {
-  // This destroys every mixer, track and audio, anything still holding one finds the mixer gone and leaves it be
+  if (!g_mixer)
+    return;
+  MIX_DestroyMixer(g_mixer);
   g_mixer = nullptr;
   MIX_Quit();
+  SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
-MIX_Mixer* mixer() { return g_mixer; }
 } // namespace AudioDevice
 
-SoundBuffer::SoundBuffer(const std::filesystem::path& path) {
-  if (!AudioDevice::mixer()) {
-    return;
-  }
+struct SoundBuffer::Audio {
+  MIX_Audio* handle{};
+  std::uint64_t session{g_session};
 
-  // Not predecoded, BGM can be several minutes long and would hold up the UI while it decodes
-  MIX_Audio* audio = MIX_LoadAudio(AudioDevice::mixer(), path.generic_string().c_str(), false);
-  if (!audio) {
+  ~Audio() {
+    if (handle && g_mixer && session == g_session)
+      MIX_DestroyAudio(handle);
+  }
+};
+
+SoundBuffer::operator bool() const { return g_mixer && m_audio && m_audio->session == g_session; }
+
+SoundBuffer::SoundBuffer(const std::filesystem::path& path) {
+  if (!g_mixer)
+    return;
+
+  // Stream long BGM files instead of decoding them on the UI thread.
+  auto* handle = MIX_LoadAudio(g_mixer, path.generic_string().c_str(), false);
+  if (!handle) {
     APP_ERROR("Failed to load '{}': {}", path.generic_string(), SDL_GetError());
     return;
   }
-
+  m_audio = std::make_shared<Audio>();
+  m_audio->handle = handle;
   SDL_AudioSpec spec{};
-  MIX_GetAudioFormat(audio, &spec);
+  MIX_GetAudioFormat(handle, &spec);
   m_channels = spec.channels;
-  m_audio = std::shared_ptr<MIX_Audio>(audio, [](MIX_Audio* audio) {
-    if (AudioDevice::mixer()) {
-      MIX_DestroyAudio(audio);
-    }
-  });
 }
 
-Sound::Sound(const SoundBuffer& buffer)
-: m_buffer(buffer)
-, m_state(std::make_unique<PanState>()) {
-  if (!m_buffer || !AudioDevice::mixer()) {
+// The callback needs a stable address even when the owning Sound moves.
+struct Sound::Playback {
+  SoundBuffer buffer;
+  MIX_Track* track{};
+  std::atomic<float> pan{0.f};
+  bool monoSource{false};
+
+  ~Playback() {
+    if (track && buffer)
+      MIX_DestroyTrack(track);
+  }
+  static void SDLCALL applyPan(void* userdata, MIX_Track*, const SDL_AudioSpec* spec, float* pcm, int samples);
+};
+
+Sound::Sound() = default;
+Sound::Sound(const SoundBuffer& buffer) {
+  if (!buffer)
+    return;
+  auto playback = std::make_unique<Playback>();
+  playback->buffer = buffer;
+  playback->monoSource = buffer.channels() == 1;
+  playback->track = MIX_CreateTrack(g_mixer);
+  if (!playback->track || !MIX_SetTrackAudio(playback->track, buffer.m_audio->handle) || !MIX_SetTrackCookedCallback(playback->track, Playback::applyPan, playback.get())) {
+    APP_ERROR("Failed to configure an audio track: {}", SDL_GetError());
     return;
   }
-
-  m_track = MIX_CreateTrack(AudioDevice::mixer());
-  if (!m_track) {
-    APP_ERROR("Failed to create an audio track: {}", SDL_GetError());
-    return;
-  }
-  MIX_SetTrackAudio(m_track, m_buffer.m_audio.get());
-  m_state->monoSource = m_buffer.channels() == 1;
-  MIX_SetTrackCookedCallback(m_track, applyPan, m_state.get());
+  m_playback = std::move(playback);
 }
 
-Sound::~Sound() {
-  if (m_track && AudioDevice::mixer()) {
-    MIX_DestroyTrack(m_track);
-  }
-}
-
-Sound::Sound(Sound&& other) noexcept
-: m_buffer(std::move(other.m_buffer))
-, m_track(std::exchange(other.m_track, nullptr))
-, m_state(std::move(other.m_state))
-, m_volume(other.m_volume)
-, m_pitch(other.m_pitch) {}
-
-Sound& Sound::operator=(Sound&& other) noexcept {
-  std::swap(m_buffer, other.m_buffer);
-  std::swap(m_track, other.m_track);
-  std::swap(m_state, other.m_state);
-  std::swap(m_volume, other.m_volume);
-  std::swap(m_pitch, other.m_pitch);
-  return *this;
-}
+Sound::~Sound() = default;
+Sound::Sound(Sound&&) noexcept = default;
+Sound& Sound::operator=(Sound&&) noexcept = default;
 
 void Sound::play() {
-  if (m_track) {
-    MIX_PlayTrack(m_track, 0);
-  }
+  if (m_playback && m_playback->buffer)
+    MIX_PlayTrack(m_playback->track, 0);
 }
 
 void Sound::stop() {
-  if (m_track) {
-    MIX_StopTrack(m_track, 0);
-  }
+  if (m_playback && m_playback->buffer)
+    MIX_StopTrack(m_playback->track, 0);
 }
 
-bool Sound::isPlaying() const { return m_track && MIX_TrackPlaying(m_track); }
+bool Sound::isPlaying() const { return m_playback && m_playback->buffer && MIX_TrackPlaying(m_playback->track); }
 
 void Sound::setVolume(const float volume) {
   m_volume = std::clamp(volume, 0.f, 100.f);
-  if (m_track) {
-    MIX_SetTrackGain(m_track, m_volume / 100.f);
-  }
+  if (m_playback && m_playback->buffer)
+    MIX_SetTrackGain(m_playback->track, m_volume / 100.f);
 }
 
 void Sound::setPitch(const float pitch) {
-  // The range SDL_mixer accepts
   m_pitch = std::clamp(pitch, 0.01f, 100.f);
-  if (m_track) {
-    MIX_SetTrackFrequencyRatio(m_track, m_pitch);
-  }
+  if (m_playback && m_playback->buffer)
+    MIX_SetTrackFrequencyRatio(m_playback->track, m_pitch);
 }
 
 void Sound::setPan(const float pan) {
-  if (m_state) {
-    m_state->pan = std::clamp(pan, -1.f, 1.f);
-  }
+  if (m_playback)
+    m_playback->pan = std::clamp(pan, -1.f, 1.f);
 }
 
+float Sound::pan() const { return m_playback ? m_playback->pan.load() : 0.f; }
+
 // Equal power panning as WebAudio specifies it: https://www.w3.org/TR/webaudio/#Spatialization-equal-power-panning
-void SDLCALL Sound::applyPan(void* userdata, MIX_Track* /*track*/, const SDL_AudioSpec* spec, float* pcm, const int samples) {
-  const auto* state = static_cast<const PanState*>(userdata);
+void SDLCALL Sound::Playback::applyPan(void* userdata, MIX_Track* /*track*/, const SDL_AudioSpec* spec, float* pcm, const int samples) {
+  const auto* state = static_cast<const Playback*>(userdata);
   const int channels = spec->channels;
   if (channels < 2) {
     return;

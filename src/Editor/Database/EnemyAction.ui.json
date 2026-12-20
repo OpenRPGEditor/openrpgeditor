@@ -1,0 +1,279 @@
+{
+  "type": "VBox",
+  "children": [
+    {
+      "type": "GroupBox",
+      "padding": 9,
+      "spacing": 7,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "buddy": "skillId",
+              "width": 108,
+              "text": "Skill",
+              "translatable": true
+            },
+            {
+              "type": "EllipsisButton",
+              "baseClass": "PushButton",
+              "stretch": 1,
+              "id": "skillId"
+            },
+            {
+              "type": "Label",
+              "buddy": "rating",
+              "width": 108,
+              "text": "Rating",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "rating"
+            }
+          ],
+          "height": 32
+        }
+      ],
+      "text": "Skill and Rating",
+      "translatable": true,
+      "height": 78
+    },
+    {
+      "type": "GroupBox",
+      "padding": 9,
+      "spacing": 7,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "always",
+              "text": "Always",
+              "translatable": true
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "turn",
+              "text": "Turn",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "turnStart"
+            },
+            {
+              "type": "Label",
+              "width": 34,
+              "text": "+",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "turnEnd"
+            },
+            {
+              "type": "Label",
+              "width": 53,
+              "text": "× X",
+              "translatable": true
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "hp",
+              "text": "HP",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "hpStart"
+            },
+            {
+              "type": "Label",
+              "width": 34,
+              "text": "% –",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "hpEnd"
+            },
+            {
+              "type": "Label",
+              "width": 53,
+              "text": "%",
+              "translatable": true
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "mp",
+              "text": "MP",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "mpStart"
+            },
+            {
+              "type": "Label",
+              "width": 34,
+              "text": "% –",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "mpEnd"
+            },
+            {
+              "type": "Label",
+              "width": 53,
+              "text": "%",
+              "translatable": true
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "state",
+              "text": "State",
+              "translatable": true
+            },
+            {
+              "type": "EllipsisButton",
+              "baseClass": "PushButton",
+              "stretch": 1,
+              "id": "stateId"
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "party",
+              "text": "Party Level",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "level"
+            },
+            {
+              "type": "Label",
+              "width": 110,
+              "text": "or above",
+              "translatable": true
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "RadioButton",
+              "width": 130,
+              "id": "switch",
+              "text": "Switch",
+              "translatable": true
+            },
+            {
+              "type": "EllipsisButton",
+              "baseClass": "PushButton",
+              "stretch": 1,
+              "id": "switchId"
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "Widget",
+          "stretch": 1
+        }
+      ],
+      "text": "Conditions",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "accept",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    }
+  ],
+  "padding": 0,
+  "spacing": 6
+}

@@ -7,6 +7,8 @@
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Database/GameConstants.hpp"
 #include "Editor/Database/ProjectTexts.hpp"
+#include "Editor/Database/RecordEditor.hpp"
+#include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/TroopEditor.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
@@ -128,6 +130,8 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
   visibilityChanged.connect([this](bool visible) {
     if (!visible) {
       showTimeline(nullptr);
+      if (m_pickers)
+        m_pickers->close();
       if (m_command && m_command->isOpen())
         m_command->reject();
     }
@@ -227,6 +231,8 @@ void DatabasePageEditor::open(int category) {
     return;
   if (m_command && m_command->isOpen())
     m_command->reject();
+  if (m_pickers)
+    m_pickers->close();
   m_record = -1;
   m_selected.clear();
   m_expanded.clear();
@@ -267,7 +273,8 @@ void DatabasePageEditor::choosePanel() {
   const int page = m_open ? m_pages.category() : -1;
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
-  m_advanced->setVisible(page == 7 || page == 1 || system || page == 15 || texts);
+  const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == 11;
+  m_advanced->setVisible(record || page == 7 || page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
       if (!m_constants)
@@ -283,6 +290,15 @@ void DatabasePageEditor::choosePanel() {
       if (!m_classes)
         m_classes = emplaceChild<ClassEditor>(m_pages, m_effects->choices());
       usePanel(m_classes);
+    }
+    if (record) {
+      if (!m_recordsPanel) {
+        m_recordsPanel = emplaceChild<RecordEditor>(m_pages, m_effects->choices());
+        m_pickers = std::make_unique<RecordPickers>(m_pages, *m_recordsPanel);
+        m_pickers->setGroupedObjects(m_groupedObjects);
+        m_recordsPanel->commandRequested.connect([this](std::string path, int row) { editCommand(std::move(path), row); });
+      }
+      usePanel(m_recordsPanel);
     }
     if (page == 7) {
       if (!m_troops) {
@@ -393,6 +409,8 @@ void DatabasePageEditor::showRecord(int row) {
   showFields(m_selected);
 }
 EffectList* DatabasePageEditor::activeEffects() const {
+  if (m_panel && m_panel == m_recordsPanel)
+    return m_recordsPanel->effects();
   if (m_panel && m_panel == m_classes)
     return m_classes->effects();
   return m_effects && m_effects->isVisible() ? m_effects : nullptr;
@@ -432,7 +450,14 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
   });
   m_command->open(command, hasElse);
 }
+void DatabasePageEditor::setGroupedObjects(bool grouped) {
+  m_groupedObjects = grouped;
+  if (m_pickers)
+    m_pickers->setGroupedObjects(grouped);
+}
 bool DatabasePageEditor::editingEffects() const {
+  if (m_pickers && m_pickers->isOpen())
+    return true;
   if (m_command && m_command->isOpen())
     return true;
   auto* effects = activeEffects();
@@ -443,6 +468,8 @@ void DatabasePageEditor::pollPopups() {
     effects->poll();
 }
 void DatabasePageEditor::renderOverlay(render::Renderer& renderer, const Theme& theme) {
+  if (m_pickers && m_pickers->isOpen())
+    return m_pickers->render(renderer, theme);
   if (m_command && m_command->isOpen()) {
     m_command->render(renderer, theme);
     return;
@@ -451,6 +478,8 @@ void DatabasePageEditor::renderOverlay(render::Renderer& renderer, const Theme& 
     effects->renderOverlay(renderer, theme);
 }
 bool DatabasePageEditor::handleEffects(render::Renderer& renderer, const render::InputEvent& event, Vec2 cursor) {
+  if (m_pickers && m_pickers->isOpen())
+    return m_pickers->handle(event);
   if (m_command && m_command->isOpen()) {
     const auto& metrics = renderer.window().displayMetrics();
     m_command->handle(event, {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()});

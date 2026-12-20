@@ -1,0 +1,442 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 7,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "General Settings",
+          "translatable": true,
+          "stretch": 3,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Name",
+                  "translatable": true,
+                  "buddy": "name",
+                  "width": 100
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "name",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 40,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Icon",
+                  "translatable": true,
+                  "buddy": "iconIndex",
+                  "width": 100
+                },
+                {
+                  "type": "CheckerboardButton",
+                  "id": "iconIndex",
+                  "baseClass": "PushButton",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 2,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Description",
+                  "translatable": true,
+                  "buddy": "description",
+                  "width": 100
+                },
+                {
+                  "type": "ScriptEditor",
+                  "id": "description",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "id": "weaponTypeRow",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Weapon Type",
+                  "translatable": true,
+                  "buddy": "wtypeId",
+                  "width": 100
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "wtypeId",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "id": "armorTypeRow",
+              "stretch": 1,
+              "visible": false,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Armor Type",
+                  "translatable": true,
+                  "buddy": "atypeId",
+                  "width": 100
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "atypeId",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Price",
+                  "translatable": true,
+                  "buddy": "price",
+                  "width": 100
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "price",
+                  "stretch": 1,
+                  "min": 0,
+                  "max": 999999
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "id": "animationRow",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Animation",
+                  "translatable": true,
+                  "buddy": "animationId",
+                  "width": 100
+                },
+                {
+                  "type": "EllipsisButton",
+                  "id": "animationId",
+                  "baseClass": "PushButton",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "id": "equipTypeRow",
+              "stretch": 1,
+              "visible": false,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Equip Type",
+                  "translatable": true,
+                  "buddy": "etypeId",
+                  "width": 100
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "etypeId",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Parameter Changes",
+          "translatable": true,
+          "stretch": 2,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 7,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Attack",
+                      "translatable": true,
+                      "buddy": "params/2",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/2",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Defense",
+                      "translatable": true,
+                      "buddy": "params/3",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/3",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 7,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "M.Attack",
+                      "translatable": true,
+                      "buddy": "params/4",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/4",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "M.Defense",
+                      "translatable": true,
+                      "buddy": "params/5",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/5",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 7,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Agility",
+                      "translatable": true,
+                      "buddy": "params/6",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/6",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Luck",
+                      "translatable": true,
+                      "buddy": "params/7",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/7",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 7,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Max HP",
+                      "translatable": true,
+                      "buddy": "params/0",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/0",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Max MP",
+                      "translatable": true,
+                      "buddy": "params/1",
+                      "width": 72
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "params/1",
+                      "stretch": 1,
+                      "min": -9999,
+                      "max": 9999,
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 7,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Traits",
+          "translatable": true,
+          "stretch": 2,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "EffectList",
+              "id": "traits",
+              "baseClass": "Widget",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Note",
+          "translatable": true,
+          "stretch": 1,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "ScriptEditor",
+              "id": "note",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

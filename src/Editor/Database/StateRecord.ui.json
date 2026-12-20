@@ -1,0 +1,438 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "General Settings",
+          "translatable": true,
+          "stretch": 1,
+          "height": 197,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 31,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Name",
+                      "translatable": true,
+                      "buddy": "name",
+                      "width": 84
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "name",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "width": 110,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Icon",
+                      "translatable": true,
+                      "buddy": "iconIndex",
+                      "width": 35
+                    },
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "iconIndex",
+                      "baseClass": "PushButton",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Restriction",
+                  "translatable": true,
+                  "buddy": "restriction",
+                  "width": 100
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "restriction",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Priority",
+                  "translatable": true,
+                  "buddy": "priority",
+                  "width": 100
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "priority",
+                  "stretch": 1,
+                  "min": 0,
+                  "max": 100
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "[SV] Motion",
+                  "translatable": true,
+                  "buddy": "motion",
+                  "width": 100
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "motion",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "[SV] Overlay",
+                  "translatable": true,
+                  "buddy": "overlay",
+                  "width": 100
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "overlay",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Removal Conditions",
+          "translatable": true,
+          "stretch": 1,
+          "height": 229,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "CheckBox",
+              "id": "removeAtBattleEnd",
+              "text": "Remove at Battle End",
+              "translatable": true
+            },
+            {
+              "type": "CheckBox",
+              "id": "removeByRestriction",
+              "text": "Remove by Restriction",
+              "translatable": true
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Auto-removal Timing",
+                  "translatable": true,
+                  "buddy": "autoRemovalTiming",
+                  "width": 148
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "autoRemovalTiming",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Min Turns",
+                      "translatable": true,
+                      "buddy": "minTurns",
+                      "width": 73
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "minTurns",
+                      "stretch": 1,
+                      "min": 1,
+                      "max": 9999
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Max Turns",
+                      "translatable": true,
+                      "buddy": "maxTurns",
+                      "width": 76
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "maxTurns",
+                      "stretch": 1,
+                      "min": 1,
+                      "max": 9999
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "id": "removeByDamage",
+                  "text": "Remove by Damage",
+                  "translatable": true,
+                  "stretch": 1
+                },
+                {
+                  "type": "HBox",
+                  "width": 149,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Chance %",
+                      "translatable": true,
+                      "buddy": "chanceByDamage",
+                      "width": 71
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "chanceByDamage",
+                      "stretch": 1,
+                      "min": 0,
+                      "max": 100
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "CheckBox",
+                  "id": "removeByWalking",
+                  "text": "Remove by Walking",
+                  "translatable": true,
+                  "stretch": 1
+                },
+                {
+                  "type": "HBox",
+                  "width": 149,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Steps",
+                      "translatable": true,
+                      "buddy": "stepsToRemove",
+                      "width": 71
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "stepsToRemove",
+                      "stretch": 1,
+                      "min": 1,
+                      "max": 9999
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Messages",
+          "translatable": true,
+          "stretch": 1,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Actor inflicted",
+                  "translatable": true,
+                  "buddy": "message1",
+                  "width": 113
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "message1",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Enemy inflicted",
+                  "translatable": true,
+                  "buddy": "message2",
+                  "width": 113
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "message2",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "State persists",
+                  "translatable": true,
+                  "buddy": "message3",
+                  "width": 113
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "message3",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "State removed",
+                  "translatable": true,
+                  "buddy": "message4",
+                  "width": 113
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "message4",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Traits",
+          "translatable": true,
+          "stretch": 2,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "EffectList",
+              "id": "traits",
+              "baseClass": "Widget",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Note",
+          "translatable": true,
+          "stretch": 1,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "ScriptEditor",
+              "id": "note",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

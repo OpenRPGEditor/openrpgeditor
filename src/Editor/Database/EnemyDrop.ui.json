@@ -1,0 +1,102 @@
+{
+  "type": "GroupBox",
+  "padding": 9,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "kind",
+          "width": 108,
+          "text": "Type",
+          "translatable": true
+        },
+        {
+          "type": "ComboBox",
+          "stretch": 1,
+          "id": "kind"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "dataId",
+          "width": 108,
+          "text": "Object",
+          "translatable": true
+        },
+        {
+          "type": "EllipsisButton",
+          "baseClass": "PushButton",
+          "stretch": 1,
+          "id": "dataId"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "denominator",
+          "width": 108,
+          "text": "Chance",
+          "translatable": true
+        },
+        {
+          "type": "Label",
+          "width": 52,
+          "text": "1 in",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "denominator"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "Widget",
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "accept",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    }
+  ],
+  "text": "Drop Item",
+  "translatable": true
+}

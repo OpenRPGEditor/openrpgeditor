@@ -434,6 +434,34 @@
     {
       "path": "../Editor/Database/TroopConditions.ui.json",
       "alias": "layouts/TroopConditions.json"
+    },
+    {
+      "path": "../Editor/Database/SkillRecord.ui.json",
+      "alias": "layouts/SkillRecord.json"
+    },
+    {
+      "path": "../Editor/Database/EquipmentRecord.ui.json",
+      "alias": "layouts/EquipmentRecord.json"
+    },
+    {
+      "path": "../Editor/Database/StateRecord.ui.json",
+      "alias": "layouts/StateRecord.json"
+    },
+    {
+      "path": "../Editor/Database/EnemyRecord.ui.json",
+      "alias": "layouts/EnemyRecord.json"
+    },
+    {
+      "path": "../Editor/Database/EnemyAction.ui.json",
+      "alias": "layouts/EnemyAction.json"
+    },
+    {
+      "path": "../Editor/Database/EnemyDrop.ui.json",
+      "alias": "layouts/EnemyDrop.json"
+    },
+    {
+      "path": "../Editor/Database/CommonEventRecord.ui.json",
+      "alias": "layouts/CommonEventRecord.json"
     }
   ]
 }

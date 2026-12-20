@@ -42,6 +42,7 @@ add_executable(OpenRPGEditor
     Editor/Map/EventImageBox.cpp
     Editor/Map/MoveRouteDialog.cpp
     Editor/Database/ItemEditor.cpp
+    Editor/Database/DatabasePages.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor ../assets/editor.grc)
@@ -265,6 +266,12 @@ list(APPEND editor_targets ore_first_boot_test)
 add_test(NAME first_boot COMMAND ore_first_boot_test)
 
 list(APPEND editor_targets ore_atomic_test ore_cell_animation_test)
+add_executable(ore_database_pages_test Tests/DatabasePagesTest.cpp Editor/Database/DatabasePages.cpp)
+target_include_directories(ore_database_pages_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_database_pages_test PRIVATE librpgm Glacier::UI)
+list(APPEND editor_targets ore_database_pages_test)
+add_test(NAME database_pages COMMAND ore_database_pages_test)
+
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)

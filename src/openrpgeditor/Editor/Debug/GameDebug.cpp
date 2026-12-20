@@ -1,4 +1,6 @@
 #include "Editor/Debug/GameDebug.hpp"
+#include "Editor/Debug/DebugMap.hpp"
+#include "Editor/Debug/DebugState.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #if ORE_GAME_DEBUGGER
 #include "Editor/Tools/GameDebugger/GameInspector.hpp"
@@ -59,6 +61,38 @@ bool matches(std::string_view text, std::string_view term) {
   return term.empty() || std::search(text.begin(), text.end(), term.begin(), term.end(), [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }) != text.end();
 }
 #if ORE_GAME_DEBUGGER
+constexpr const char* kMapScript = R"JS((function () {
+  if (typeof $gameMap === "undefined" || !$gameMap || !$dataMap || !$gameMap.mapId()) return null;
+  var interp = $gameMap._interpreter;
+  var events = $gameMap.events().map(function (e) {
+    var data = e.event();
+    return {
+      id: e.eventId(), name: data ? data.name : "", x: e.x, y: e.y, rx: e._realX, ry: e._realY,
+      dir: e.direction(), page: e._pageIndex, image: e.characterName(), erased: !!e._erased,
+      running: !!(e._interpreter && e._interpreter.isRunning()) || (interp.isRunning() && interp.eventId() === e.eventId())
+    };
+  });
+  var info = typeof $dataMapInfos !== "undefined" && $dataMapInfos ? $dataMapInfos[$gameMap.mapId()] : null;
+  return {
+    mapId: $gameMap.mapId(), name: info ? info.name : "", displayName: $gameMap.displayName(),
+    width: $gameMap.width(), height: $gameMap.height(),
+    player: { x: $gamePlayer._realX, y: $gamePlayer._realY, dir: $gamePlayer.direction() },
+    interpreter: { running: interp.isRunning(), eventId: interp.eventId(), index: interp._index },
+    events: events
+  };
+})())JS";
+
+// Passability of every tile ('.' passable in some direction, '#' blocked); once per map.
+constexpr const char* kPassabilityScript = R"JS((function () {
+  if (typeof $gameMap === "undefined" || !$gameMap || !$dataMap) return null;
+  var w = $gameMap.width(), h = $gameMap.height(), tiles = "";
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var p = $gameMap.isPassable(x, y, 2) || $gameMap.isPassable(x, y, 4) || $gameMap.isPassable(x, y, 6) || $gameMap.isPassable(x, y, 8);
+    tiles += p ? "." : "#";
+  }
+  return { mapId: $gameMap.mapId(), tiles: tiles };
+})())JS";
+
 // Request only the fields displayed in the event list. The full map includes tiles and command lists.
 constexpr std::string_view eventSnapshot = R"JS((function(){
  if(typeof $gameMap==="undefined" || !$gameMap || !$gameMap.mapId())return [];
@@ -78,7 +112,45 @@ struct GameDebugPanel::Impl {
   LineEdit *port{}, *filter{}, *value{};
   PushButton *connect{}, *refresh{}, *apply{}, *clear{}, *copy{};
   TabWidget* tabs{};
-  TableView* grid{};
+  TableView *grid{}, *overview{}, *output{};
+  TabWidget *side{}, *bottom{};
+  Label *heading{}, *stateHeading{}, *mapHeading{}, *count{};
+  CheckBox* follow{};
+  DebugMap* map{};
+  DebugState* tree{};
+  Widget* activePane{};
+  bool wide{}, pendingMap{}, pendingSelection{}, pendingDump{};
+  void updateLog() {
+    if (!wide)
+      return;
+    const auto& lines = bottom->currentIndex() == 0 ? console : log;
+    output->clearRows();
+    for (auto it = lines.rbegin(); it != lines.rend(); ++it)
+      output->addRow({it->first, it->second});
+    count->setText(std::format("{} {}", lines.size(), tr("lines")));
+    if (follow->isChecked() && !lines.empty())
+      output->setSelectedRow(int(lines.size()) - 1);
+  }
+  void updateOverview() {
+    overview->clearRows();
+    auto row = [this](const char* name, std::string text) { overview->addRow({tr(name), std::move(text)}); };
+    if (!live()) {
+      row("Game", display(field(system, "gameTitle")));
+      row("Start map", display(field(system, "startMapId")));
+      return;
+    }
+    const auto& player = field(state, "player");
+    row("Scene", display(field(state, "scene")));
+    row("Map", display(field(state, "mapId")));
+    row("Player", std::format("{}, {}", display(field(player, "x")), display(field(player, "y"))));
+    row("Gold", display(field(state, "gold")));
+    row("Play time", display(field(state, "playtime")) + " s");
+    row("Frame", display(field(state, "frameCount")));
+    const auto& party = field(state, "party");
+    if (party.is_array())
+      for (const auto& actor : party)
+        overview->addRow({display(field(actor, "name")), std::format("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+  }
   Vec2 pointer{};
   Json system, maps, state, events;
   std::array<Json, 2> names, values;
@@ -114,12 +186,22 @@ struct GameDebugPanel::Impl {
     lines.emplace_front(kind, text.substr(0, 4096));
     if (lines.size() > 500)
       lines.pop_back();
+    if (wide)
+      updateLog();
     if ((&lines == &console && tab() == Console) || (&lines == &log && tab() == Log))
       dirty = true;
   }
   void labels() {
     portLabel->setText(tr("Local port"));
-    connect->setText(tr(active() ? "Disconnect" : "Connect"));
+    heading->setText(tr("Overview"));
+    stateHeading->setText(tr("Game State"));
+    mapHeading->setText(tr("Map"));
+    follow->setText(tr("Auto-scroll"));
+    side->setTabText(0, tr("Switches"));
+    side->setTabText(1, tr("Variables"));
+    bottom->setTabText(0, tr("Console"));
+    bottom->setTabText(1, tr("Event Log"));
+    connect->setText(tr(active() ? "Detach" : "Attach"));
     port->setEnabled(!active());
     refresh->setText(tr("Refresh"));
     refresh->setEnabled(live());
@@ -137,6 +219,9 @@ struct GameDebugPanel::Impl {
   }
   void offline() {
     state = events = Json{};
+    pendingMap = pendingSelection = pendingDump = false;
+    tree->setLive(false);
+    map->clear();
     names = {field(system, "switches"), field(system, "variables")};
     values = {};
 #if ORE_GAME_DEBUGGER
@@ -161,7 +246,7 @@ struct GameDebugPanel::Impl {
     apply->setText(tr(tab() == Switches ? "Toggle switch" : "Set variable"));
     value->setVisible(tab() == Variables);
     value->setEnabled(editable);
-    clear->setVisible(tab() == Console || tab() == Log);
+    clear->setVisible(wide || tab() == Console || tab() == Log);
     copy->setEnabled(id >= 0);
     if (reset) {
       value->setText(tab() == Variables && editable ? std::string(grid->cellText(grid->selectedRow(), 2)) : "");
@@ -194,6 +279,8 @@ struct GameDebugPanel::Impl {
     if (live())
       title += std::format("    {}    {} {}    ({}, {})", display(field(state, "scene")), tr("Map"), display(field(state, "mapId")), display(field(player, "x")), display(field(player, "y")));
     summary->setText(title);
+    if (wide)
+      updateOverview();
     std::vector<int> newIds;
     std::vector<std::vector<std::string>> rows;
     auto add = [&](int id, std::vector<std::string> row) {
@@ -202,7 +289,7 @@ struct GameDebugPanel::Impl {
       newIds.push_back(id);
       rows.push_back(std::move(row));
     };
-    grid->setFirstColumnWidth(100);
+    grid->setFirstColumnWidth(wide ? 62 : 100);
     if (page == Overview) {
       grid->setHeaders({tr("Property"), tr("Value")});
       grid->setFirstColumnWidth(190);
@@ -289,7 +376,41 @@ struct GameDebugPanel::Impl {
     }
     nextValues = Clock::now() + std::chrono::seconds(2);
   }
+  void requestDump() {
+    if (!live() || pendingDump)
+      return;
+    pendingDump = inspector.request("dump", {{"depth", 64}}, [this](const Json& result, std::string_view error) {
+      pendingDump = false;
+      tree->setDump(error.empty() ? result : Json{});
+      if (!error.empty())
+        append(log, "error", error);
+    });
+    if (!pendingDump)
+      tree->setDump({});
+  }
+  void requestSelection() {
+    const int id = map->selectedEvent(), mapId = map->mapId();
+    if (!live() || id <= 0 || pendingSelection)
+      return;
+    pendingSelection = inspector.request("get", {{"path", std::format("$gameMap._events[{}]", id)}, {"depth", 3}}, [this, id, mapId](const Json& result, std::string_view error) {
+      pendingSelection = false;
+      if (mapId == map->mapId() && map->selectedEvent() == id)
+        map->setSelection(id, error.empty() ? result : Json{});
+    });
+  }
   void refreshState() {
+    if (!live())
+      return;
+    if (wide && !pendingMap) {
+      pendingMap = inspector.evaluate(kMapScript, [this](const Json& data, std::string_view error) {
+        pendingMap = false;
+        if (error.empty() && data.is_object())
+          map->setMap(data);
+        else
+          map->clear();
+      });
+      requestSelection();
+    }
     if (!statePending)
       statePending = inspector.request("state", Json::object(), [this](const Json& result, std::string_view error) {
         statePending = false;
@@ -300,6 +421,8 @@ struct GameDebugPanel::Impl {
         if (tab() == Overview || field(state, "player") != field(result, "player") || field(state, "mapId") != field(result, "mapId") || field(state, "scene") != field(result, "scene"))
           dirty = true;
         state = result;
+        if (wide)
+          updateOverview();
       });
     if (tab() == Events && !eventsPending)
       eventsPending = inspector.evaluate(eventSnapshot, [this](const Json& result, std::string_view error) {
@@ -312,7 +435,31 @@ struct GameDebugPanel::Impl {
     nextState = Clock::now() + std::chrono::milliseconds(400);
   }
   void setupInspector() {
+    tree->refreshRequested.connect([this] { requestDump(); });
+    map->selectionChanged.connect([this](int) { requestSelection(); });
+    map->passabilityRequested.connect([this](int id) {
+      if (live())
+        inspector.evaluate(kPassabilityScript, [this, id](const Json& data, std::string_view error) {
+          if (error.empty() && map->mapId() == id)
+            map->setPassability(data);
+        });
+    });
+    auto editValue = [this](std::string path, Json value) {
+      if (live())
+        inspector.request("set", {{"path", path}, {"value", value}}, [this](const Json&, std::string_view error) {
+          if (!error.empty())
+            message(std::string(error));
+          else {
+            requestDump();
+            requestSelection();
+            refreshState();
+          }
+        });
+    };
+    tree->valueEdited.connect(editValue);
+    map->valueEdited.connect(editValue);
     inspector.setReadyHandler([this] {
+      tree->setLive(wide);
       message(tr("Connected to local play-test."));
       append(log, "ready", tr("Play-test connected"));
       labels();
@@ -396,6 +543,33 @@ GameDebugPanel::GameDebugPanel()
     m->tabs->addTab(title);
   m->grid = emplaceChild<TableView>();
   m->grid->setObjectName("data");
+  m->heading = emplaceChild<Label>();
+  m->mapHeading = emplaceChild<Label>();
+  m->stateHeading = emplaceChild<Label>();
+  m->overview = emplaceChild<TableView>();
+  m->overview->setHeaders({"", ""});
+  m->overview->setHeaderVisible(false);
+  m->overview->setFirstColumnWidth(105);
+  m->tree = emplaceChild<DebugState>();
+  m->map = emplaceChild<DebugMap>();
+  m->side = emplaceChild<TabWidget>();
+  m->side->addTab("Switches");
+  m->side->addTab("Variables");
+  m->side->currentChanged.connect([this](int i) {
+    if (m->wide)
+      m->tabs->setCurrentIndex(i + Switches);
+  });
+  m->bottom = emplaceChild<TabWidget>();
+  m->bottom->addTab("Console");
+  m->bottom->addTab("Event Log");
+  m->bottom->currentChanged.connect([this](int) { m->updateLog(); });
+  m->output = emplaceChild<TableView>();
+  m->output->setHeaders({"", ""});
+  m->output->setHeaderVisible(false);
+  m->output->setFirstColumnWidth(118);
+  m->count = emplaceChild<Label>();
+  m->follow = emplaceChild<CheckBox>();
+  m->follow->setChecked(true);
   m->detail = emplaceChild<Label>();
   m->copy = button("copy");
   m->value = emplaceChild<LineEdit>();
@@ -418,6 +592,11 @@ GameDebugPanel::GameDebugPanel()
       attach();
   });
   m->clear->clicked.connect([this] {
+    if (m->wide) {
+      (m->bottom->currentIndex() == 0 ? m->console : m->log).clear();
+      m->updateLog();
+      return;
+    }
     (m->tab() == Console ? m->console : m->log).clear();
     m->rebuild(true);
   });
@@ -425,6 +604,8 @@ GameDebugPanel::GameDebugPanel()
 #if ORE_GAME_DEBUGGER
   m->setupInspector();
   m->refresh->clicked.connect([this] {
+    if (m->wide)
+      m->requestDump();
     m->refreshState();
     m->refreshValues();
   });
@@ -487,6 +668,8 @@ void GameDebugPanel::poll() {
       m->refreshValues();
   }
 #endif
+  if (m->wide)
+    m->tree->poll();
   if (m->dirty)
     m->rebuild();
 }
@@ -498,6 +681,44 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
   m->port->setGeometry({x + 84, y, 78, 30});
   m->connect->setGeometry({x + 168, y, 120, 30});
   m->refresh->setGeometry({x + 294, y, 96, 30});
+  const bool wide = w >= 1100 && area.height >= 660;
+  const bool changed = wide != m->wide;
+  m->wide = wide;
+  for (Widget* child : std::array<Widget*, 11>{m->overview, m->heading, m->tree, m->stateHeading, m->map, m->mapHeading, m->side, m->bottom, m->output, m->follow, m->count})
+    child->setVisible(wide);
+  m->tabs->setVisible(!wide);
+  m->detail->setVisible(!wide);
+  if (changed) {
+    m->activePane = nullptr;
+    m->tabs->setCurrentIndex(wide ? Switches + m->side->currentIndex() : Overview);
+    m->tree->setLive(wide && m->live());
+    m->updateLog();
+    m->rebuild(true);
+  }
+  if (wide) {
+    const float l = util::max(400.f, w * .30f), r = util::max(278.f, w * .23f), cx = x + l + 7, rx = area.right() - r, cw = rx - cx - 7;
+    const float top = y + 38, h = (area.height - 46) * .73f, bot = top + h + 7, split = top + h * .42f;
+    m->status->setGeometry({x + 398, y, 310, 30});
+    m->summary->setGeometry({x + 710, y, w - 710, 30});
+    m->heading->setGeometry({x, top, l, 24});
+    m->overview->setGeometry({x, top + 25, l, split - top - 27});
+    m->stateHeading->setGeometry({x, split, l, 25});
+    m->tree->setGeometry({x, split + 26, l, top + h - split - 26});
+    m->mapHeading->setGeometry({cx, top, cw, 24});
+    m->map->setGeometry({cx, top + 26, cw, h - 26});
+    m->side->setGeometry({rx, top, r, 30});
+    m->filter->setGeometry({rx, top + 33, r, 28});
+    m->grid->setGeometry({rx, top + 65, r, h - 102});
+    m->copy->setGeometry({rx, top + h - 32, 84, 32});
+    m->value->setGeometry({rx + 88, top + h - 32, r - 210, 32});
+    m->apply->setGeometry({rx + r - 118, top + h - 32, 118, 32});
+    m->bottom->setGeometry({x, bot, 300, 30});
+    m->clear->setGeometry({x + 308, bot, 80, 30});
+    m->follow->setGeometry({x + 400, bot, 125, 30});
+    m->count->setGeometry({x + 530, bot, 170, 30});
+    m->output->setGeometry({x, bot + 34, w, area.bottom() - bot - 34});
+    return;
+  }
   m->filter->setGeometry({x + 400, y, util::max(30.f, w - 400), 30});
   m->summary->setGeometry({x, y + 38, w, 26});
   m->tabs->setGeometry({x, y + 70, w, 32});
@@ -516,7 +737,37 @@ bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
   FocusChain focus(*this);
   if (e.type == MouseDown && e.button == 1)
     focus.handleEvent(e);
-  if (m->tabs->handleEvent(e))
+  if (m->wide) {
+    if (e.type == MouseMove)
+      m->pointer = point;
+    if (e.type == MouseDown)
+      m->activePane = m->tree->geometry().contains(point) ? static_cast<Widget*>(m->tree) : m->map->geometry().contains(point) ? static_cast<Widget*>(m->map) : nullptr;
+    if (e.type == MouseMove) {
+      m->tree->handleEvent(e);
+      m->map->handleEvent(e);
+    } else if (e.type == MouseWheel) {
+      if (m->tree->geometry().contains(m->pointer))
+        return m->tree->handleEvent(e);
+      if (m->map->geometry().contains(m->pointer))
+        return m->map->handleEvent(e);
+      for (auto* view : {m->overview, m->output})
+        if (view->geometry().contains(m->pointer))
+          return view->handleWheel(e.y, m->pointer);
+    } else if (m->activePane)
+      return m->activePane == m->tree ? m->tree->handleEvent(e) : m->map->handleEvent(e);
+    if (m->side->handleEvent(e) || m->bottom->handleEvent(e))
+      return true;
+    if (e.type == MouseDown && e.button == 1) {
+      if (m->follow->geometry().contains(point)) {
+        m->follow->click();
+        return true;
+      }
+      for (auto* view : {m->overview, m->output})
+        if (view->geometry().contains(point))
+          return view->handleClick(point);
+    }
+  }
+  if (!m->wide && m->tabs->handleEvent(e))
     return true;
   if (e.type == MouseMove) {
     m->pointer = point;
@@ -585,7 +836,7 @@ bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
   return focus.handleEvent(e);
 }
 GameDebug::GameDebug(dock::WindowManager& windows)
-: m_window(windows, tr("Game Debugger"), 930, 620)
+: m_window(windows, tr("Game Debugger"), 1440, 900)
 , m_action(tr("Game Debugger")) {
   m_action.triggered.connect([this](bool) { open(); });
   m_translation = translations().changed.connectScoped([this] { m_action.setText(tr("Game Debugger")); });

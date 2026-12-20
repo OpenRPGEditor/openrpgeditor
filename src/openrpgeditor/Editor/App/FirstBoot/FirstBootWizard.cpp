@@ -8,11 +8,11 @@
 #include "glacier/Glacier.hpp"
 
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/FirstBootInterface.hpp"
-#include "Editor/Forms/FirstBootMakers.hpp"
-#include "Editor/Forms/FirstBootProjects.hpp"
-#include "Editor/Forms/FirstBootWarning.hpp"
-#include "Editor/Forms/FirstBootWelcome.hpp"
+#include "Editor/App/FirstBoot/FirstBootInterface.ui.hpp"
+#include "Editor/App/FirstBoot/FirstBootMakers.ui.hpp"
+#include "Editor/App/FirstBoot/FirstBootProjects.ui.hpp"
+#include "Editor/App/FirstBoot/FirstBootWarning.ui.hpp"
+#include "Editor/App/FirstBoot/FirstBootWelcome.ui.hpp"
 #endif
 
 #include <charconv>

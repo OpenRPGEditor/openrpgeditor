@@ -6,7 +6,7 @@
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/DatabasePage.hpp"
+#include "Editor/Database/DatabasePage.ui.hpp"
 #endif
 #include <algorithm>
 #include <cctype>

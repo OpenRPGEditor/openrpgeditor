@@ -1,7 +1,7 @@
 #include "Editor/Debug/DebugState.hpp"
 #include "Editor/Debug/DebugForm.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/DebugState.hpp"
+#include "Editor/Debug/DebugState.ui.hpp"
 #endif
 #include "Editor/Debug/DebugValue.hpp"
 

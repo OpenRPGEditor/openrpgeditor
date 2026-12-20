@@ -6,8 +6,8 @@
 #include "Editor/Database/RecordNames.hpp"
 #include "glacier/Glacier.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/EffectEntryForm.hpp"
-#include "Editor/Forms/EffectListForm.hpp"
+#include "Editor/Database/EffectEntryForm.ui.hpp"
+#include "Editor/Database/EffectListForm.ui.hpp"
 #endif
 #include <charconv>
 #include <climits>

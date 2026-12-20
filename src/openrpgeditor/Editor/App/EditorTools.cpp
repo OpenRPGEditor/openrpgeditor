@@ -4,8 +4,8 @@
 #include "Editor/App/LiveLayouts.hpp"
 #endif
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/DebugTiles.hpp"
-#include "Editor/Forms/PluginDiagnostics.hpp"
+#include "Editor/App/DebugTiles.ui.hpp"
+#include "Editor/App/PluginDiagnostics.ui.hpp"
 #endif
 
 #include <fstream>

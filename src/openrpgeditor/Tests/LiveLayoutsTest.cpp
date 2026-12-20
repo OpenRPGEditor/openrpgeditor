@@ -1,8 +1,8 @@
 #include "Editor/App/LiveLayouts.hpp"
 #include "glacier/Glacier.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/PackageGeneral.hpp"
-#include "Editor/Forms/SettingsFrame.hpp"
+#include "Editor/App/PackageGeneral.ui.hpp"
+#include "Editor/App/Settings/SettingsFrame.ui.hpp"
 #endif
 #include <cassert>
 #include <nlohmann/json.hpp>

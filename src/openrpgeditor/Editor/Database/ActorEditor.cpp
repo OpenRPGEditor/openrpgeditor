@@ -9,7 +9,7 @@
 #include <format>
 
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/ActorGeneral.hpp"
+#include "Editor/Database/ActorGeneral.ui.hpp"
 #endif
 
 namespace editor {

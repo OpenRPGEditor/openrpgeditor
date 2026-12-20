@@ -1,7 +1,7 @@
 #include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Debug/DebugForm.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/GameDebugPanel.hpp"
+#include "Editor/Debug/GameDebugPanel.ui.hpp"
 #endif
 #include "Editor/App/Translation.hpp"
 #include "Editor/Debug/DebugMap.hpp"

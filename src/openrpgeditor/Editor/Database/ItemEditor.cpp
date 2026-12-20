@@ -9,12 +9,12 @@
 #include "Utils/AtomicFile.hpp"
 
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/ItemDamage.hpp"
-#include "Editor/Forms/ItemEffects.hpp"
-#include "Editor/Forms/ItemForm.hpp"
-#include "Editor/Forms/ItemGeneral.hpp"
-#include "Editor/Forms/ItemInvocation.hpp"
-#include "Editor/Forms/ItemNote.hpp"
+#include "Editor/Database/ItemDamage.ui.hpp"
+#include "Editor/Database/ItemEffects.ui.hpp"
+#include "Editor/Database/ItemForm.ui.hpp"
+#include "Editor/Database/ItemGeneral.ui.hpp"
+#include "Editor/Database/ItemInvocation.ui.hpp"
+#include "Editor/Database/ItemNote.ui.hpp"
 #endif
 
 #include <algorithm>

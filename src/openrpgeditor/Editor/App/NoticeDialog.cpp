@@ -5,7 +5,7 @@
 #include "glacier/core/Translation.hpp"
 
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/Notice.hpp"
+#include "Editor/App/Notice.ui.hpp"
 #endif
 
 namespace editor {

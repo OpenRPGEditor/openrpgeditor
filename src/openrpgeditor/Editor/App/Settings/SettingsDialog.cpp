@@ -7,11 +7,11 @@
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/SettingsFonts.hpp"
-#include "Editor/Forms/SettingsFrame.hpp"
-#include "Editor/Forms/SettingsGeneral.hpp"
-#include "Editor/Forms/SettingsInterface.hpp"
-#include "Editor/Forms/SettingsToolbars.hpp"
+#include "Editor/App/Settings/SettingsFonts.ui.hpp"
+#include "Editor/App/Settings/SettingsFrame.ui.hpp"
+#include "Editor/App/Settings/SettingsGeneral.ui.hpp"
+#include "Editor/App/Settings/SettingsInterface.ui.hpp"
+#include "Editor/App/Settings/SettingsToolbars.ui.hpp"
 #endif
 
 #include <charconv>

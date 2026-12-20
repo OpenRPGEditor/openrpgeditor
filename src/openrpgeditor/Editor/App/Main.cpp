@@ -20,6 +20,7 @@
 #include "Editor/Map/MoveRouteDialog.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
@@ -456,6 +457,9 @@ int main(int argc, char** argv) {
       std::cerr << tr("Could not migrate startup settings.") << '\n';
   }
   editor::Project project;
+  auto& fonts = FontManager::current();
+  DiagnosticBag fontDiagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
+  editor::ProjectFonts projectFonts(fonts, fontDiagnostics);
   MapCanvas canvas;
   editor::TilesetEditor tileEditor;
   std::filesystem::path database;
@@ -482,6 +486,7 @@ int main(int argc, char** argv) {
     }
     project = std::move(next);
     const auto systemData = editor::readFile(project.data / "System.json");
+    projectFonts.setProject(project.data.parent_path(), systemData);
     mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
     eventDialog.prepareProject(project.data, mzProject);
     progress.finish();
@@ -1136,15 +1141,15 @@ int main(int argc, char** argv) {
     tools.redock();
     reset();
   });
-  auto& fonts = FontManager::current();
   if (!fonts.findFont("M+ 1m"))
     fonts.registerFont({.family = "M+ 1m", .assetPath = ":/assets/fonts/mplus-1m-regular.ttf", .pointSize = 14});
   if (!fonts.findFont("Rounded Mplus 1c"))
     fonts.registerFont({.family = "Rounded Mplus 1c", .assetPath = ":/assets/fonts/MPLUSRounded1c-Medium.ttf", .pointSize = 14, .weight = FontWeight::Medium});
   const auto resolveFont = [&](const std::string& family, int size, std::string_view fallback) {
-    if (!fonts.findFont(family))
+    const bool projectAlias = editor::ProjectFonts::isAlias(family);
+    if (!projectAlias && !fonts.findFont(family))
       fonts.registerSystemFont(family);
-    const auto* face = fonts.findFont(family);
+    const auto* face = projectAlias ? nullptr : fonts.findFont(family);
     if (!face)
       face = fonts.findFont(fallback);
     auto font = face ? *face : fonts.defaultFont();
@@ -1174,6 +1179,7 @@ int main(int argc, char** argv) {
     if (!profile)
       current.checked[Pref::VSync] = activeSync;
     current.applyAlignment();
+    projectFonts.setEnabled(args.has("--project-fonts") || current.checked[Pref::ProjectFontFallback]);
     fonts.setDefaultFont(resolveFont(current.uiFont, current.uiFontSize, "Noto Sans"));
     auto commandFont = resolveFont(current.commandFont, current.commandFontSize, "M+ 1m");
     commandFont.hinting = FontHinting::Slight;

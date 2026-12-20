@@ -147,6 +147,16 @@ int main() {
   CHECK(scale->value() == prefs.scale + scale->singleStep());
   configure({.type = MouseWheel, .y = -1});
   CHECK(scale->value() == prefs.scale);
+  click(configure, pages->tabRect(3));
+  CHECK(pages->currentIndex() == 3 && pages->page(3));
+  auto* fallback = child<CheckBox>(*pages->page(3), "project_font_fallback");
+  CHECK(fallback && !fallback->isChecked());
+  click(configure, fallback->geometry());
+  CHECK(apply->isEnabled() && !prefs.checked[editor::Preferences::ProjectFontFallback]);
+  click(configure, apply->geometry());
+  CHECK(prefs.checked[editor::Preferences::ProjectFontFallback]);
+  prefs.write(manager.settings());
+  CHECK(editor::Preferences::read(manager.settings()) == prefs);
   configure({.type = KeyEscape});
   CHECK(!settings.isOpen());
   std::ofstream(dir / "Items.json") << R"([null,{"id":1,"name":"Herb","price":2,"effects":[],"extra":99}])";

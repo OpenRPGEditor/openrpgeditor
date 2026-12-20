@@ -47,7 +47,7 @@
     "text": "Event commands",
     "translatable": true,
     "buddy": "command_font",
-    "y": 128,
+    "y": 120,
     "width": 316,
     "height": 26
   },
@@ -56,14 +56,14 @@
     "translatable": true,
     "buddy": "command_font_size",
     "x": 328,
-    "y": 128,
+    "y": 120,
     "width": 80,
     "height": 26
   },
   {
     "type": "EllipsisButton",
     "id": "command_font",
-    "y": 158,
+    "y": 150,
     "width": 316,
     "height": 32
   },
@@ -71,7 +71,7 @@
     "type": "SpinBox",
     "id": "command_font_size",
     "x": 328,
-    "y": 158,
+    "y": 150,
     "width": 92,
     "height": 32,
     "min": 8,
@@ -84,8 +84,17 @@
     "text": "Reset",
     "translatable": true,
     "x": 432,
-    "y": 158,
+    "y": 150,
     "width": 106,
     "height": 32
+  },
+  {
+    "type": "CheckBox",
+    "id": "project_font_fallback",
+    "text": "Use project fonts for missing characters",
+    "translatable": true,
+    "y": 240,
+    "width": 538,
+    "height": 24
   }
 ]

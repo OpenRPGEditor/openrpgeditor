@@ -37,13 +37,24 @@ bool publish(const fs::path& output, std::string_view bytes) {
 
 int main(int argc, char** argv) {
   const std::string_view mode = argc > 1 ? argv[1] : "";
-  if (argc != 3 || mode == "--help" || (mode.starts_with("-") && mode != "--check")) {
-    std::cerr << "Usage: ore_asbuild input.as output.asbc\n       ore_asbuild --check input.as\n";
+  if ((argc != 3 && (argc != 2 || mode == "--check")) || mode == "--help" || (mode.starts_with("-") && mode != "--check")) {
+    std::cerr << "Usage: ore_asbuild input.as [output.plug]\n       ore_asbuild --check input.as\n";
     return mode == "--help" ? 0 : 2;
   }
   const bool check = mode == "--check";
   const fs::path input = argv[check ? 2 : 1];
-  const fs::path output = check ? fs::path{} : fs::path(argv[2]);
+  fs::path output;
+  if (!check) {
+    if (argc == 3)
+      output = argv[2];
+    else {
+      auto directory = input.parent_path();
+      if (directory.filename() == "src")
+        directory = directory.parent_path() / "bin";
+      output = directory / input.filename();
+      output.replace_extension(".plug");
+    }
+  }
   std::error_code error;
   if (!check && fs::equivalent(input, output, error)) {
     std::cerr << "Refusing to overwrite the input script\n";
@@ -66,6 +77,8 @@ int main(int argc, char** argv) {
   OfflineEditor editor;
   if (!compiler.compileScript(source, input.string(), bytecode, [&](Bindings& api) { EditorBindings::bind(api, editor); }))
     return 1;
+  if (!check && !output.parent_path().empty())
+    fs::create_directories(output.parent_path(), error);
   if (!check && !publish(output, bytecode)) {
     std::cerr << "Cannot save bytecode to " << output << '\n';
     return 1;

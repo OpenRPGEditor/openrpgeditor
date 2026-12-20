@@ -1,7 +1,7 @@
 set(work "${CMAKE_CURRENT_BINARY_DIR}/asbuild-test")
-file(MAKE_DIRECTORY "${work}")
-set(input "${work}/plugin.as")
-set(output "${work}/plugin.asbc")
+file(MAKE_DIRECTORY "${work}/src")
+set(input "${work}/src/plugin.as")
+set(output "${work}/bin/plugin.plug")
 
 # Neither compiler nor verifier may initialize globals or call the entry point.
 file(WRITE "${input}" [=[
@@ -28,7 +28,8 @@ function(run expected)
 endfunction()
 
 run(0 --check "${input}")
-run(0 "${input}" "${output}")
+run(0 "${input}")
+run(0 "${input}" "${work}/custom.plug")
 file(SIZE "${output}" size)
 if(size EQUAL 0)
   message(FATAL_ERROR "No bytecode written")

@@ -2,6 +2,7 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
+#include "glacier/core/ClipboardManager.hpp"
 #include <chrono>
 #include <fstream>
 
@@ -80,6 +81,61 @@ int main() {
     for (auto type : {MouseDown, MouseUp})
       dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
   };
+  auto& clipboard = glacier::ClipboardManager::instance();
+  auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
+  auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));
+  if (!reset || !name || dialog.findChild("copy") || dialog.findChild("clear"))
+    return 40;
+  click(tabs->tabRect(0));
+  send(KeyCopy);
+  if (clipboard.getJson({"application/rpgmv-EventPage"}) != original["pages"][0] || clipboard.getJson({"application/rpgmz-EventPage"}) != original["pages"][0])
+    return 41;
+  click(tabs->tabRect(1));
+  send(KeyPaste);
+  if (tabs->currentIndex() != 2 || dialog.event()["pages"][2] != original["pages"][0])
+    return 42;
+  send(KeyUndo);
+  if (dialog.event() != original || !tabs->isFocused() || tabs->currentIndex() != 1)
+    return 43;
+  send(KeyRedo);
+  send(KeyCut);
+  if (dialog.event() != original || tabs->currentIndex() != 1)
+    return 44;
+  send(KeyUndo);
+  if (tabs->count() != 3)
+    return 45;
+  send(KeyRedo);
+  click(name->geometry());
+  send(KeyPaste);
+  send(KeyDelete);
+  if (!name->isFocused() || dialog.event() != original)
+    return 46;
+  click(tabs->tabRect(0));
+  send(KeyDelete);
+  if (dialog.event()["pages"][0] != editor::defaultEventPage())
+    return 47;
+  send(KeyUndo);
+  click(reset->geometry());
+  if (dialog.event()["pages"][0] != editor::defaultEventPage())
+    return 48;
+  send(KeyUndo);
+  if (dialog.event() != original)
+    return 49;
+  const auto target = util::rectCenter(tabs->tabRect(1));
+  dialog.handle({.type = MouseDown, .x = target.x, .y = target.y, .button = 3}, viewport);
+  frame();
+  send(KeyEscape);
+  if (!dialog.isOpen() || tabs->currentIndex() != 1 || !tabs->isFocused())
+    return 50;
+  send(KeyMenu);
+  send(KeyUp);
+  send(KeyEnter);
+  if (dialog.event()["pages"][1] != editor::defaultEventPage())
+    return 51;
+  send(KeyUndo);
+  if (dialog.event() != original)
+    return 52;
+  click(tabs->tabRect(0));
   dialog.setHideDisabledValues(false);
   if (!value->isVisible() || value->isEnabled() || blank->isVisible() || dialog.event() != original)
     return 5;
@@ -197,6 +253,31 @@ int main() {
   select(1, false, true);
   if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7))
     return 27;
+  send(KeyCopy);
+  auto copied = branches;
+  copied.erase(copied.end() - 1);
+  if (clipboard.getJson({"application/rpgmv-EventCommand"}) != copied || clipboard.getJson({"application/rpgmz-EventCommand"}) != copied)
+    return 53;
+  click(tabs->tabRect(0));
+  send(KeyPaste);
+  if (dialog.event() != original)
+    return 54;
+  select(4);
+  select(1, false, true);
+  send(KeyCut);
+  if (table->rowCount() != 1 || !table->isFocused())
+    return 55;
+  send(KeyPaste);
+  if (dialog.event() != original || !table->isFocused())
+    return 56;
+  send(KeyUndo);
+  if (table->rowCount() != 1 || !table->isFocused())
+    return 57;
+  send(KeyRedo);
+  if (dialog.event() != original || !table->isFocused())
+    return 58;
+  select(4);
+  select(1, false, true);
   send(KeyDelete);
   if (table->rowCount() != 1 || dialog.event()["pages"][0]["list"][0]["code"] != 0)
     return 28;

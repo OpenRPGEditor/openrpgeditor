@@ -348,6 +348,8 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
   file << "\n/* -------------------MAPS-------------------- */\n";
   for (const auto& [id, alias] : maps) {
     auto mapInfo = Database::instance()->mapInfos->map(id);
+    if (!mapInfo)
+      continue;
     file << std::format(
         "\n"
         "/*\n"
@@ -355,7 +357,7 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
         " * @summary Exported Map \"{}\" ({})\n"
         " * @readonly\n",
         alias, mapInfo->name(), id);
-    if (const auto map = mapInfo->map(); map && !map->note().empty()) {
+    if (const auto map = mapInfo->map(true); map && !map->note().empty()) {
       auto lines = splitString(map->note(), '\n');
       file << " * @description\n";
       for (auto line : lines) {
@@ -364,7 +366,6 @@ bool GameConstants::generateConstantsJS(const std::filesystem::path& path) {
     }
     file << " */\n";
     file << std::format("const MAP_{} = {};\n", alias, id);
-    mapInfo->closeIfNotModified();
   }
   return true;
 }

@@ -53,18 +53,8 @@ public:
 
   void rebuildOrdering();
 
-  void closeAllUnmodified() {
-    for (auto& info : m_mapinfos) {
-      if (!info) {
-        continue;
-      }
-      info->closeIfNotModified();
-    }
-  }
-
   void connectSignals();
-  
-    
+
   int findFirstAvailableId() const {
     for (int i = 1; i < m_mapinfos.size(); i++) {
       if (m_mapinfos[i] == std::nullopt) {
@@ -74,7 +64,7 @@ public:
     // If there isn't an unoccupied slot, return the array size
     return m_mapinfos.size();
   }
-  
+
   MapInfo* createMap(int id, const int width, const int height, const int parent);
   bool deleteMap(int id);
   /**
@@ -90,6 +80,5 @@ private:
   std::vector<std::optional<MapInfo>> m_mapinfos;
   MapInfo* m_currentMap = nullptr;
 
-  void mapLoadCallback(const std::shared_ptr<ISerializable>& data);
   void onMapInfoModified(MapInfo* mapInfo, Map* map);
 };

@@ -378,6 +378,10 @@
     {
       "path": "../Editor/Map/Commands/VariableOperandForm.ui.json",
       "alias": "layouts/VariableOperandForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/ConditionalForm.ui.json",
+      "alias": "layouts/ConditionalForm.json"
     }
   ]
 }

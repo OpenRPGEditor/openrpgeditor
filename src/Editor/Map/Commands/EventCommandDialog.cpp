@@ -3,6 +3,7 @@
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Commands/ConditionalForm.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
 #include "Editor/Map/Commands/ShowTextForm.hpp"
@@ -724,6 +725,7 @@ void EventCommandDialog::validateFields() {
 bool EventCommandDialog::loadForm() {
   m_form = emplaceChild<JsonLayout>();
   m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
+  m_form->factory().registerType<ConditionalForm>("ConditionalForm", "Events", "Widget");
   m_form->factory().registerType<VariableOperandForm>("VariableOperandForm", "Events", "Widget");
   m_form->factory().registerType<ShowTextForm>("ShowTextForm", "Events", "Widget");
   FormBindings form(*m_form, "EventCommandDialog");
@@ -737,6 +739,7 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_table, "fields");
   form.bind(m_options, "options");
   form.bind(m_bodyLabel, "bodyLabel");
+  form.bind(m_branch, "conditional");
   form.bind(m_variables, "variableForm");
   form.bind(m_message, "showText");
   form.bind(m_batch, "batch");
@@ -761,7 +764,7 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_change, "changeCommand");
   form.bind(m_buttons[0], "ok");
   form.bind(m_buttons[1], "cancel");
-  if (!form.valid() || !m_message->ready() || !m_variables->ready())
+  if (!form.valid() || !m_message->ready() || !m_variables->ready() || !m_branch->ready())
     return false;
   auto* rows = m_fieldRows->setLayout<VBoxLayout>();
   rows->setMargins({});
@@ -839,6 +842,7 @@ EventCommandDialog::EventCommandDialog()
   });
   finished.connect([this](DialogCode) {
     m_message->hidePopups();
+    m_branch->hidePopups();
     m_variables->category()->hidePopup();
     if (m_switchPicker.isOpen())
       m_switchPicker.reject();
@@ -878,6 +882,10 @@ EventCommandDialog::EventCommandDialog()
   m_frames->valueChanged.connect([this](int value) {
     if (!m_loading && m_mode == Mode::Wait)
       m_command["parameters"][0] = value;
+  });
+  m_branch->changed.connect([this] {
+    if (!m_loading && m_mode == Mode::Conditional)
+      m_command["parameters"] = m_branch->parameters();
   });
   m_variables->changed.connect([this] {
     if (!m_loading && m_mode == Mode::Variables) {
@@ -1197,8 +1205,16 @@ void EventCommandDialog::populate() {
     m_route.open(args[1], args[0].get<int>());
     return;
   }
-  const bool available = supported(m_code, args);
-  m_mode = !available ? Mode::Fields : m_code == 101 ? Mode::Message : m_code == 122 ? Mode::Variables : m_code == 121 ? Mode::Switches : m_code == 230 ? Mode::Wait : Mode::Text;
+  const bool branch = m_code == 111 && m_branch->load(args, m_switchSource, m_mz);
+  m_branch->setVisible(branch);
+  const bool available = branch || supported(m_code, args);
+  m_mode = branch          ? Mode::Conditional
+           : !available    ? Mode::Fields
+           : m_code == 101 ? Mode::Message
+           : m_code == 122 ? Mode::Variables
+           : m_code == 121 ? Mode::Switches
+           : m_code == 230 ? Mode::Wait
+                           : Mode::Text;
   m_fields.clear();
   m_table->setEnabled(true);
   m_options->setVisible(false);
@@ -1249,7 +1265,9 @@ void EventCommandDialog::populate() {
   translate();
   for (auto* widget : FocusChain(*this).tabStops())
     widget->setFocused(false);
-  if (message)
+  if (branch)
+    m_branch->focusCurrent();
+  else if (message)
     m_message->focusText();
   else if (m_table->isVisible())
     m_table->setFocused(true);
@@ -1334,6 +1352,8 @@ void EventCommandDialog::translate() {
     m_message->translate();
   m_elseBranch->setText(tr("Create Else Branch"));
   m_framesLabel->setText(tr("Frames"));
+  if (m_mode == Mode::Conditional)
+    m_branch->translate();
   m_switchTargets->setTitle(m_mode == Mode::Variables ? tr("Variable") : tr("Switch"));
   if (m_mode == Mode::Variables)
     m_variables->translate(m_mz);
@@ -1381,7 +1401,8 @@ void EventCommandDialog::validate() {
 void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
-  if (m_switchPicker.handle(event) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
+  if (m_switchPicker.handle(event) || (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) ||
+      (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
     return;
   if (m_window.isOpen()) {
     m_window.handle(event, viewport);
@@ -1446,7 +1467,8 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
     }
   }
   if (auto* input = dynamic_cast<ScriptEditor*>(focus.current()); input && event.type != KeyTab) {
-    if (((isMessage() && m_message->singleLine(input)) || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
+    if (((m_mode == Mode::Conditional && m_branch->singleLine(input)) || (isMessage() && m_message->singleLine(input)) ||
+         (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});
       return;
@@ -1533,6 +1555,10 @@ void EventCommandDialog::layout(Rect viewport) {
   }
   if (m_mode == Mode::Wait)
     measure(m_framesLabel);
+  if (m_mode == Mode::Conditional) {
+    width = util::max(width, 510.f);
+    m_branch->setFixedHeight(util::max(350.f, 8 * control + 94));
+  }
   if (m_mode == Mode::Switches || m_mode == Mode::Variables) {
     if (m_mode == Mode::Variables) {
       width = util::max(width, 460.f);
@@ -1618,6 +1644,8 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
     m_variables->category()->pollPopupEvents();
     m_variables->category()->renderPopup(renderer, theme);
   }
+  if (m_mode == Mode::Conditional)
+    m_branch->renderPopups(renderer, theme);
   m_switchPicker.render(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);

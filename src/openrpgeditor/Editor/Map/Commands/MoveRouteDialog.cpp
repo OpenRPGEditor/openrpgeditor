@@ -862,6 +862,22 @@ void MoveRouteDialog::render(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   setModifiedTitle(*this, m_route != m_baseline || m_targetId != m_initialTarget);
   Dialog::render(renderer, theme);
+  const int active = m_preview->isVisible() ? m_preview->activeStep() : -1;
+  if (active >= 0 && active < m_commands->count() && !m_placement->isVisible()) {
+    const auto highlight = [&](ListWidget* list, int row) {
+      if (!list->isVisible() || row < 0 || row >= list->count())
+        return;
+      if (active != m_playbackRow)
+        list->scrollToRow(row);
+      const auto bounds = list->rowRect(row);
+      renderer.pushClipRect(list->geometry());
+      renderer.drawRect(bounds.inset(Margins::uniform(1)), Color::fromHex(0xffd246, .18f), Color::fromHex(0xffd246), 3, 1.5f);
+      renderer.popClipRect();
+    };
+    highlight(m_commands, active);
+    highlight(m_choices, codeOf(m_route["list"][active]) - 1);
+  }
+  m_playbackRow = active;
   if (std::exchange(m_showTargets, false))
     m_target->showPopup(renderer);
   m_target->pollPopupEvents();

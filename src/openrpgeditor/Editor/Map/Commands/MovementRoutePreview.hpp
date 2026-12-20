@@ -56,6 +56,7 @@ public:
       rebuild();
     }
   }
+  [[nodiscard]] int activeStep() const { return (m_playing || m_frameIndex > 0 || m_tick > 0) && m_frameIndex < int(m_path.steps.size()) ? m_frameIndex : -1; }
   glacier::Signal<int, bool> stepSelected;
   glacier::Signal<std::vector<int>> movesRequested;
   glacier::Signal<int, std::vector<int>, Vec> placementRequested;
@@ -477,8 +478,14 @@ private:
   }
   void paintStep(Renderer& renderer, int i) const {
     const auto& step = m_path.steps[i];
-    const bool selected = (i >= m_selected && i <= std::max(m_end, m_selected)) || (m_playing && i == m_frameIndex);
-    const auto color = Color::fromHex(selected ? 0xffd246 : 0x6ec8ff);
+    const bool playback = m_playing || m_frameIndex > 0 || m_tick > 0;
+    const bool selected = playback ? i == activeStep() : i >= m_selected && i <= std::max(m_end, m_selected);
+    constexpr auto complete = Color::fromHex(0x5adcaa);
+    constexpr auto current = Color::fromHex(0xffd246);
+    constexpr auto pending = Color::fromHex(0x6ec8ff);
+    auto color = i < m_frameIndex ? complete : pending;
+    if (selected)
+      color = playback ? glacier::util::colorLerp(current, complete, float(m_tick) / std::max(1, step.duration)) : current;
     if (selected)
       renderer.drawRectBorder(cell(step.after.at), color, traceWidth());
     if (step.kind == Kind::Other)

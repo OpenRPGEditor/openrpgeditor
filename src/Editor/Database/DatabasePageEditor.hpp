@@ -6,6 +6,7 @@
 
 namespace editor {
 class AnimationTimeline;
+class GameConstants;
 class SystemRecords;
 class DatabasePageEditor final : public glacier::Widget {
 public:
@@ -51,6 +52,7 @@ private:
   void choosePanel();
   void showRecord(int row);
   SystemRecords* m_system{};
+  GameConstants* m_constants{};
   glacier::CheckBox* m_advanced{};
   glacier::Widget* m_panel{};
   std::function<bool(const glacier::render::InputEvent&, glacier::Rect)> m_input;

@@ -1,0 +1,126 @@
+#include "Editor/Database/GameConstants.hpp"
+#include "Editor/Database/DatabasePages.hpp"
+#include "glacier/Glacier.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <source_location>
+
+namespace {
+using namespace glacier;
+namespace fs = std::filesystem;
+using Json = editor::DatabasePages::Json;
+
+void require(bool passed, std::source_location location = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Game constants check failed at line %u\n", location.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+
+struct Fixture {
+  fs::path path;
+  ~Fixture() {
+    std::error_code ec;
+    fs::remove_all(path, ec);
+  }
+};
+
+void exercise() {
+  using enum render::InputEventType;
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-constants-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  require(!ec && fs::create_directories(root / "data", ec));
+  Fixture fixture{root};
+  require(fs::create_directory(root / "oreconfig", ec));
+  const auto system = root / "data/System.json";
+  const auto json = root / "data/Constants.json";
+  const auto js = root / "js/Constants.js";
+  std::ofstream(system) << R"({"variables":["","First","Next","Third"],"switches":["","Light"]})";
+  std::ofstream(json) << R"({"variables":[[1,"ONE"],[2,"TWO"]],"other":{"keep":23}})";
+  editor::DatabasePages pages;
+  pages.setDirectory(root / "data");
+  editor::GameConstants editor(pages);
+  const Rect area{15, 24, 960, 625};
+  editor.setGeometry(area);
+  const auto open = [&](int page) {
+    require(pages.select(page));
+    editor.refresh();
+  };
+  const auto find = [&]<class T>(std::string_view name) {
+    auto* widget = dynamic_cast<T*>(editor.findChild(name));
+    require(widget != nullptr);
+    return widget;
+  };
+  const auto click = [&](Rect rect) {
+    const auto p = util::rectCenter(rect);
+    require(area.contains(p));
+    for (auto type : {MouseMove, MouseDown, MouseUp})
+      editor.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, area);
+  };
+  const auto read = [](const auto& path) {
+    std::ifstream input(path);
+    return std::string(std::istreambuf_iterator<char>(input), {});
+  };
+  open(12);
+  require(pages.set("/variables/1", "Edited */ entry"));
+  open(15);
+  auto* table = find.operator()<TableView>("entries");
+  auto* alias = find.operator()<LineEdit>("alias");
+  const auto press = [&](std::string_view id) { click(find.operator()<PushButton>(id)->geometry()); };
+  require(table->rowCount() == 2 && alias->text() == "ONE");
+  editor.filter("Edited", true);
+  require(table->rowCount() == 1);
+  editor.filter("", false);
+  alias->setText("TWO");
+  press("apply");
+  require(!pages.currentModified());
+  alias->setText("bogus;");
+  press("apply");
+  require(!pages.currentModified());
+  alias->setText("2_BATS");
+  press("apply");
+  require(pages.document()["variables"][0][1] == "2_BATS");
+  press("add");
+  require(table->rowCount() == 1 && alias->text() == "VARIABLE_0003");
+  press("apply");
+  require(pages.document()["variables"].size() == 3);
+  press("remove");
+  require(pages.document()["variables"].size() == 2);
+  require(pages.undo());
+  editor.refresh();
+  press("save");
+  require(!pages.currentModified() && pages.isModified());
+  require(!fs::exists(js, ec));
+  require(read(system).contains("First"));
+  require(Json::parse(read(json), nullptr, false)["other"]["keep"] == 23);
+  press("generate");
+  require(read(js).contains("const VAR_2_BATS = 1;") && read(js).contains("Edited * / entry"));
+  auto* tabs = find.operator()<TabWidget>("sections");
+  tabs->setCurrentIndex(1);
+  press("add");
+  press("apply");
+  click(find.operator()<CheckBox>("generateJS")->geometry());
+  require(pages.document().value("generateJS", false));
+  open(12);
+  require(pages.save());
+  require(read(js).contains("const SW_SWITCH_0001 = 1;"));
+  open(15);
+  auto saved = read(json);
+  auto script = read(js);
+  require(pages.set("/variables/1/0", 1));
+  require(!pages.save() && !pages.generateConstants());
+  require(read(json) == saved && read(js) == script);
+  require(pages.undo());
+  require(pages.set("/variables/0/1", "NEW_NAME"));
+  fs::rename(root / "js", root / "old", ec);
+  require(!ec);
+  std::ofstream(root / "js") << "occupied";
+  require(!pages.save() && pages.currentModified() && read(json) == saved);
+  require(fs::remove(root / "js", ec) && pages.save());
+  require(read(js).contains("const VAR_NEW_NAME = 1;"));
+}
+} // namespace
+int main() { exercise(); }

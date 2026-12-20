@@ -1,19 +1,22 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/ProjectExtensions.hpp"
+#include "Editor/Database/GameConstantExports.hpp"
 #include "glacier/core/Translation.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <climits>
 #include <cmath>
 #include <deque>
 #include <format>
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
-
 namespace editor {
 namespace {
 namespace fs = std::filesystem;
@@ -22,14 +25,12 @@ using glacier::tr;
 using glacier::trFormat;
 enum class Schema { Records, System, Constants, Templates, Documentation, Locale };
 constexpr std::array files{"", "Classes.json", "Skills.json", "", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json", "States.json", "Animations.json", "", "CommonEvents.json"};
-constexpr std::array constants{"variables", "switches", "actors", "classes", "skills", "items", "weapons", "armors", "enemies", "troops", "states", "animations", "tilesets", "commonEvents", "maps"};
-
 Json emptyPage(Schema schema) {
   auto value = Json::object();
   switch (schema) {
   case Schema::Constants:
-    for (auto* key : constants)
-      value[key] = Json::array();
+    for (const auto& group : constants::groups)
+      value[group.key] = Json::array();
     value["generateJS"] = false;
     break;
   case Schema::Templates:
@@ -79,7 +80,8 @@ bool valid(const Json& value, Schema schema) {
         return false;
     return (!value.contains("terms") || value["terms"].is_object()) && (!value.contains("gameTitle") || value["gameTitle"].is_string());
   case Schema::Constants:
-    for (auto* key : constants) {
+    for (const auto& group : constants::groups) {
+      const auto* key = group.key;
       if (!value.contains(key))
         continue;
       if (!value[key].is_array())
@@ -330,6 +332,8 @@ void DatabasePages::setDirectory(const fs::path& data) {
     m->directory = m->directory.parent_path();
 }
 bool DatabasePages::select(int category) {
+  if (category >= 15 && !rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+    return m->fail(tr("Project extensions are disabled."));
   if (category >= 0 && size_t(category) < files.size() && *files[category])
     return m->open(category, m->directory / files[category], Schema::Records);
   switch (category) {
@@ -352,6 +356,8 @@ bool DatabasePages::select(int category) {
   }
 }
 bool DatabasePages::selectMapping(int category) {
+  if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+    return m->fail(tr("Project extensions are disabled."));
   if (category == 11)
     return m->open(17, m->directory / "CommonEvents.json", Schema::Records);
   if (category == 12)
@@ -359,6 +365,8 @@ bool DatabasePages::selectMapping(int category) {
   return m->fail(tr("Unknown mapping category."));
 }
 bool DatabasePages::selectLocale(std::string_view language, int mapId) {
+  if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+    return m->fail(tr("Project extensions are disabled."));
   if (mapId <= 0 || mapId > 9999 || language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != language.npos)
     return m->fail(tr("Invalid locale or map ID."));
   return m->open(19, m->directory.parent_path() / "locales" / language / std::format("Map{:04}.json", mapId), Schema::Locale);
@@ -453,7 +461,95 @@ void DatabasePages::discard() {
     page.discard();
   m->error.clear();
 }
-bool DatabasePages::save() {
+std::map<int, std::string> DatabasePages::constantNames(std::string_view key) const {
+  std::map<int, std::string> names;
+  const auto group = std::ranges::find(constants::groups, key, &constants::Group::key);
+  if (group == constants::groups.end() || m->directory.empty())
+    return names;
+  const auto path = m->directory / group->file;
+  if (!m->safeDirectory(path))
+    return names;
+  const auto doc = m->documents.find(path);
+  const auto input = doc == m->documents.end() ? rpgm::databaseInput(path) : nullptr;
+  if (doc == m->documents.end() && !input)
+    return names;
+  const auto& value = input ? input->value() : doc->second.data;
+  if (key == "variables" || key == "switches") {
+    if (!value.contains(key) || !value[key].is_array())
+      return names;
+    const auto& list = value[key];
+    for (size_t i = 1; i < list.size(); ++i)
+      if (list[i].is_string())
+        names.emplace(i, list[i].get<std::string>());
+  } else if (value.is_array()) {
+    for (const auto& item : value) {
+      if (!item.contains("id") || !item["id"].is_number_integer() || item["id"] < 1 || item["id"] > INT_MAX)
+        continue;
+      names.emplace(item["id"].get<int>(), item.contains("name") && item["name"].is_string() ? item["name"].get<std::string>() : "");
+    }
+  }
+  return names;
+}
+
+namespace {
+bool validateExports(const Json& data) {
+  for (const auto& group : constants::groups) {
+    if (!data.contains(group.key))
+      continue;
+    std::set<int> ids;
+    std::set<std::string> aliases;
+    for (const auto& pair : data[group.key]) {
+      const auto& alias = pair[1].get_ref<const std::string&>();
+      if (pair[0] < 1 || pair[0] > INT_MAX || !constants::validAlias(alias) || !ids.insert(pair[0].get<int>()).second || !aliases.insert(alias).second)
+        return false;
+    }
+  }
+  return true;
+}
+} // namespace
+bool DatabasePages::generateConstants() {
+  if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+    return m->fail(tr("Project extensions are disabled."));
+  m->error.clear();
+  const auto doc = m->documents.find(m->directory / "Constants.json");
+  if (doc == m->documents.end() || !validateExports(doc->second.data))
+    return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
+  const auto& data = doc->second.data;
+  const auto path = m->directory.parent_path() / "js" / "Constants.js";
+  if (!m->safeDirectory(path))
+    return m->fail(tr("Invalid directory for Constants.js."));
+  std::string script = "// Generated by OpenRPGEditor\n// DO NOT MODIFY!\n";
+  for (const auto& group : constants::groups) {
+    std::string title = group.title;
+    for (auto& c : title)
+      if (c >= 'a' && c <= 'z')
+        c -= 'a' - 'A';
+    script += std::format("\n/* {:-^43} */\n", title);
+    if (!data.contains(group.key) || data[group.key].empty())
+      continue;
+    auto names = constantNames(group.key);
+    for (const auto& pair : data[group.key]) {
+      const int id = pair[0].get<int>();
+      const auto symbol = group.prefix + pair[1].get<std::string>();
+      auto name = names[id];
+      for (auto& c : name)
+        if (c == '\n' || c == '\r' || c == 0)
+          c = ' ';
+      for (size_t pos = 0; (pos = name.find("*/", pos)) != name.npos; pos += 3)
+        name.insert(pos + 1, " ");
+      script += std::format("\n/*\n * @name {}\n * @summary Exported {} \"{}\" ({})\n * @readonly\n */\nconst {} = {};\n", symbol, group.singular, name, id, symbol, id);
+    }
+  }
+  std::error_code ec;
+  fs::create_directories(path.parent_path(), ec);
+  if (ec || !rpgm::writeFileAtomic(path, script))
+    return m->fail(tr("Cannot save Constants.js."));
+  return true;
+}
+
+bool DatabasePages::save() { return saveImpl(false); }
+bool DatabasePages::saveConstants() { return saveImpl(true); }
+bool DatabasePages::saveImpl(bool onlyConstants) {
   struct Pending {
     Document& page;
     fs::path path;
@@ -468,8 +564,10 @@ bool DatabasePages::save() {
   m->error.clear();
   std::deque<Pending> prepared;
   for (auto& [path, page] : m->documents) {
-    if (!page.modified())
+    if (!page.modified() || (onlyConstants && page.schema != Schema::Constants))
       continue;
+    if (page.schema != Schema::Records && page.schema != Schema::System && !rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+      return m->fail(tr("Project extensions are disabled."));
     std::error_code ec;
     if (!m->safeDirectory(path))
       return m->fail(trFormat("Invalid directory for {}.", path.filename().string()));
@@ -482,6 +580,12 @@ bool DatabasePages::save() {
       return m->fail(trFormat("{} changed outside the editor. Reload before saving.", path.filename().string()));
   }
   for (auto& pending : prepared) {
+    if (pending.page.schema == Schema::Constants && !validateExports(pending.page.data))
+      return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
+  }
+  for (auto& pending : prepared) {
+    if (pending.page.schema == Schema::Constants && pending.page.data.value("generateJS", false) && !generateConstants())
+      return false;
     if (!pending.output.commit(pending.page.bytes ? rpgm::AtomicFile::Mode::Replace : rpgm::AtomicFile::Mode::Create))
       return m->fail(trFormat("Cannot save {}.", pending.path.filename().string()));
     rpgm::commitDocument(pending.path, pending.page.data, pending.bytes);

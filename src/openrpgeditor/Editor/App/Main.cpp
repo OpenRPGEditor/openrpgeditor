@@ -678,6 +678,7 @@ int main(int argc, char** argv) {
   Action grid(trNoop("Toggle Grid"));
   Action undo(trNoop("Undo"));
   Action redo(trNoop("Redo"));
+  renderer.window().deferCloseRequests(true);
   Action save(trNoop("Save"));
   Action load(trNoop("Reload"));
   const auto icons = [&] {
@@ -1392,6 +1393,34 @@ int main(int argc, char** argv) {
     picker.poll();
     InputEvent e{};
     while (renderer.window().pollEvent(e)) {
+      if (e.type == InputEventType::Quit) {
+        if (routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen())
+          continue;
+        canvas.activeLayer().commit();
+        const auto closeEditor = [&] { renderer.window().close(); };
+        if (!tileEditor.isModified() && !canvas.isModified()) {
+          closeEditor();
+          break;
+        }
+        notice.askToSave(
+            project.displayTitle(),
+            [&] {
+              if (tileEditor.isModified() && !tileEditor.save(database)) {
+                notice.show(tr("Save Database"), tr("Could not save the database."), tileEditor.error());
+                return;
+              }
+              if (canvas.isModified()) {
+                const auto result = canvas.save();
+                if (result.hasErrors()) {
+                  notice.show(tr("Save Map"), tr("Could not save the map."), result.lastError());
+                  return;
+                }
+              }
+              renderer.window().close();
+            },
+            closeEditor);
+        continue;
+      }
       if (routeDialog.isOpen()) {
         routeDialog.handle(e, viewport);
         continue;
@@ -1443,6 +1472,8 @@ int main(int argc, char** argv) {
       }
       content(nullptr, e);
     }
+    if (!renderer.window().isOpen())
+      break;
     const bool modal = eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (!modal && docks.isDockActive(&databaseDock)) {
       tileEditor.pollPopups();

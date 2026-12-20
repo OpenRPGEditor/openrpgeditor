@@ -49,6 +49,13 @@ using namespace glacier::dock;
 using render::InputEvent;
 using render::InputEventType;
 
+constexpr std::string_view editorStyles = R"css(
+    PushButton:checked {
+      background: #2d4963;
+      border: 1px solid #4b7191;
+    }
+  )css";
+
 Theme editorTheme() {
   auto theme = Theme::dark();
   auto& p = theme.palette;
@@ -63,12 +70,7 @@ Theme editorTheme() {
   p.accent = Color::fromHex(0x68a9df);
   theme.metrics.cornerRadius = 6;
   theme.metrics.headerGradientStrength = .5f;
-  theme.setStyleSheet(R"css(
-    PushButton:checked {
-      background: #2d4963;
-      border: 1px solid #4b7191;
-    }
-  )css");
+  theme.setStyleSheet(editorStyles);
   return theme;
 }
 
@@ -1149,9 +1151,6 @@ int main(int argc, char** argv) {
     auto commandFont = resolveFont(current.commandFont, current.commandFontSize, "M+ 1m");
     commandFont.hinting = FontHinting::Slight;
     commandFont.supersample = true;
-    SettingsManager commandColors("OpenRPGEditor", "OpenRPGEditor", "command-colors.ini");
-    commandColors.load();
-    eventDialog.setCommandTheme(editor::CommandTheme(commandColors.settings()));
     eventDialog.setCommandFont(commandFont);
     const auto& checked = current.checked;
     grid.setChecked(checked[Pref::Grid]);
@@ -1163,6 +1162,14 @@ int main(int argc, char** argv) {
     translations().setPseudoTranslationEnabled(checked[Pref::PseudoTranslation]);
     colors.setChecked(checked[Pref::SystemColors]);
     theme = colors.isChecked() ? Theme::system() : checked[Pref::Light] ? Theme::light() : editorTheme();
+    if (std::ifstream file(uiSettings.configDirectory() / "theme.css", std::ios::binary); file) {
+      std::string css;
+      if (!colors.isChecked() && !checked[Pref::Light])
+        css = editorStyles;
+      css.append(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+      if (file.bad() || !theme.setStyleSheet(css))
+        std::cerr << tr("Could not apply theme.css. Using the built-in theme.") << '\n';
+    }
     if (!checked[Pref::Animations]) {
       theme.metrics.transitionMs = 0;
     }

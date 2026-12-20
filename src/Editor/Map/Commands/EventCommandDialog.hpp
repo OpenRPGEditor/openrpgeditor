@@ -14,6 +14,7 @@ class EventPageExtras;
 class ShowTextForm;
 class VariableOperandForm;
 class ConditionalForm;
+class MessageInputForm;
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
@@ -33,7 +34,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  enum class Mode { Text, Message, Switches, Variables, Conditional, SelfSwitch, Timer, Wait, Fields };
+  enum class Mode { Text, Message, Switches, Variables, Conditional, MessageInput, SelfSwitch, Timer, Wait, Fields };
   struct Field {
     size_t index;
     std::string label;
@@ -102,6 +103,7 @@ private:
   glacier::HeaderedGroupBox* m_switchTargets{};
   VariableOperandForm* m_variables{};
   ConditionalForm* m_branch{};
+  MessageInputForm* m_input{};
   bool m_operandPicker{};
   glacier::Widget* m_operation{};
   glacier::Widget* m_selfTarget{};

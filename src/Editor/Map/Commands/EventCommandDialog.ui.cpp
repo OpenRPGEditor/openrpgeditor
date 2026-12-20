@@ -13,6 +13,11 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         .id = "showText",
       },
       {
+        .type = "MessageInputForm",
+        .baseClass = "Widget",
+        .id = "messageInput",
+      },
+      {
         .type = "HBox",
         .id = "assetRow",
         .spacing = 8.0f,

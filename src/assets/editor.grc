@@ -382,6 +382,10 @@
     {
       "path": "../Editor/Map/Commands/ConditionalForm.ui.json",
       "alias": "layouts/ConditionalForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/MessageInputForm.ui.json",
+      "alias": "layouts/MessageInputForm.json"
     }
   ]
 }

@@ -17,8 +17,11 @@ public:
   glacier::Signal<bool> finished;
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
-  void checkpoint() { m_checkpoint = m_sets; }
-  [[nodiscard]] bool isModified() const { return m_items->isModified() || m_sets != m_checkpoint || m_actors->document().isModified(); }
+  void checkpoint() {
+    m_checkpoint = m_sets;
+    m_tilesetsModified = false;
+  }
+  [[nodiscard]] bool isModified() const { return m_items->isModified() || m_tilesetsModified || m_actors->document().isModified(); }
   void showActors(bool actors) { showCategory(actors ? 0 : 10); }
   bool showItems(int id = 0) {
     if (!m_categories[3]->isEnabled())
@@ -96,6 +99,7 @@ private:
   };
   std::vector<PaletteRow> m_rows;
   std::vector<Set> m_checkpoint;
+  bool m_tilesetsModified{};
   HeaderedGroupBox* m_filterGroup;
   HeaderedGroupBox* m_general;
   HeaderedGroupBox* m_images;

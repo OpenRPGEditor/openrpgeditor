@@ -1,4 +1,5 @@
 #include "Editor/Map/MoveRouteDialog.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
@@ -270,6 +271,7 @@ void MoveRouteDialog::open(const Json& route) {
       m_route[keys[i]] = m_flags[i]->isChecked();
   }
   m_loading = false;
+  m_baseline = m_route;
   setOpen(true);
   refresh(0);
   for (auto* widget : FocusChain(*this).tabStops())
@@ -469,6 +471,7 @@ void MoveRouteDialog::render(render::Renderer& renderer, const Theme& theme) {
     m_flags[i]->setGeometry({area.x + area.width * i / 3, y + 148, area.width / 3, 28});
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, m_route != m_baseline);
   Dialog::render(renderer, theme);
   m_picker.render(renderer, theme);
 }

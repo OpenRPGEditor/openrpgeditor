@@ -49,12 +49,22 @@ int main(int argc, char** argv) {
   if (unnamed.open(root / "Custom.name.rmmzproject").hasErrors() || unnamed.displayTitle() != "Custom.name")
     return 91;
   std::ofstream(data / "System.json") << R"({"gameTitle":"Port test"})";
+  if (state.isModified())
+    return 70;
+  state.document.begin(5, MapDocument::Tool::Pencil, 12);
+  if (!state.isModified())
+    return 71;
+  state.document.cancel();
+  if (state.isModified())
+    return 72;
   state.document.begin(5, MapDocument::Tool::Pencil, 12);
   state.document.commit();
   state.document.undo();
-  if (state.updated() != map)
+  if (state.isModified() || state.updated() != map)
     return 3;
   state.document.redo();
+  if (!state.isModified())
+    return 73;
   if (state.actors.size() != 1 || !state.actors[0].occupies(1, 0))
     return 12;
   auto& actor = state.actors.front();
@@ -63,7 +73,7 @@ int main(int argc, char** argv) {
   actor.through = true;
   if (actor.occupies(2, 1) || actor.order() >= rpgm::EventState{3, 2, 1}.order())
     return 13;
-  if (state.save().hasErrors())
+  if (state.save().hasErrors() || state.isModified())
     return 8;
   map["data"][35] = 12;
   map["events"][2]["x"] = 2;
@@ -93,7 +103,7 @@ int main(int argc, char** argv) {
     return 26;
   if (!state.editEvent(1, nullptr) || state.eventRow(1) != -1 || state.undoEvent() != 1 || state.eventAt(1, 0) != 1 || state.undoEvent() != 1 || state.eventAt(0, 1) != 1)
     return 27;
-  if (state.undoEvent() != 1 || state.updated() != map || state.undoEvent(true) != 1 || state.eventData(1) != createdEvent)
+  if (!state.isModified() || state.undoEvent() != 1 || state.isModified() || state.updated() != map || state.undoEvent(true) != 1 || !state.isModified() || state.eventData(1) != createdEvent)
     return 28;
   if (!state.editEvent(3, defaultEvent(3, 1, 1)) || state.canUndoEvent(true) || state.undoEvent() != 3 || state.updated()["events"].size() != 3)
     return 29;
@@ -139,7 +149,7 @@ int main(int argc, char** argv) {
   fs::remove_all(copy.directory, error);
   state.layers[0].begin(1, MapDocument::Tool::Pencil, 5888);
   state.layers[0].commit();
-  if (state.updated()["data"][1] != 5888 || state.save().hasErrors() || state.load(project, project.maps.front()).hasErrors() || state.layers[0].cells()[1] != 5888)
+  if (!state.isModified() || state.updated()["data"][1] != 5888 || state.save().hasErrors() || state.load(project, project.maps.front()).hasErrors() || state.layers[0].cells()[1] != 5888)
     return 19;
   std::ofstream(file) << map;
   state.actors = {{1, 0, 0}, {2, 2, 0}};

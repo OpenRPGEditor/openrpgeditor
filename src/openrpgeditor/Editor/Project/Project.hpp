@@ -123,6 +123,7 @@ private:
     size_t previousSize;
   };
   Json m_events;
+  bool m_eventsModified{};
   std::optional<EventChange> m_preview;
   std::deque<EventChange> m_eventUndo;
   std::deque<EventChange> m_eventRedo;
@@ -225,6 +226,7 @@ public:
     m_eventUndo.clear();
     m_eventRedo.clear();
     m_events = source.at("events");
+    m_eventsModified = false;
     const auto& events = m_events;
     // Slot zero is the editor-only player marker. The engine stores its position in System.json.
     const auto system = readFile(project.data / "System.json");
@@ -349,6 +351,7 @@ private:
       }
       decodeEvent(row, id, next);
     }
+    m_eventsModified = m_events != source.at("events");
     resetMotion();
   }
 
@@ -439,6 +442,8 @@ public:
     return to.back().id;
   }
 
+  [[nodiscard]] bool isModified() const { return m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified); }
+
   Json updated() const {
     auto result = source;
     result["events"] = m_events;
@@ -482,6 +487,10 @@ public:
     }
     m_events = next["events"];
     source = std::move(next);
+    m_eventsModified = false;
+    document.checkpoint();
+    for (auto& layer : layers)
+      layer.checkpoint();
     return diagnostics;
   }
 };

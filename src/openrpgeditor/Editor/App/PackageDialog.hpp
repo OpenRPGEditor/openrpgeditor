@@ -16,10 +16,13 @@ public:
 private:
   void populate();
   bool collect();
+  bool modified() const;
   void switchPage(int page);
   void save(bool close);
   ProjectFiles::PackageManifest m_model;
   nlohmann::ordered_json m_draft;
+  std::string m_savedJson;
+  bool m_extraChanges{};
   glacier::TabWidget* m_tabs;
   std::array<glacier::JsonLayout, 3> m_forms;
   glacier::ScriptEditor m_json;

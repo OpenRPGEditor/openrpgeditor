@@ -23,6 +23,7 @@ private:
   void adjust();
   void select(int row);
   nlohmann::ordered_json m_audio;
+  nlohmann::ordered_json m_baseline;
   std::map<std::string, std::filesystem::path, std::less<>> m_files;
   AudioCategory m_category{};
   Sound m_sound;

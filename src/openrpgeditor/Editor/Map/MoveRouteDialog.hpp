@@ -22,6 +22,7 @@ private:
   void updateButtons();
 
   nlohmann::ordered_json m_route;
+  nlohmann::ordered_json m_baseline;
   glacier::ListWidget* m_commands{};
   glacier::ListWidget* m_choices{};
   glacier::ScriptEditor* m_parameters{};

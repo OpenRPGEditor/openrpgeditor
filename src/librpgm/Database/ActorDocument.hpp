@@ -23,7 +23,7 @@ public:
   bool save();
   void discard();
   [[nodiscard]] const std::vector<Record>& records() const { return m_records; }
-  [[nodiscard]] bool isModified() const { return m_records != m_saved; }
+  [[nodiscard]] bool isModified() const { return m_modified; }
   [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
   [[nodiscard]] const std::string& error() const { return m_error; }
@@ -41,6 +41,7 @@ private:
   std::string m_error;
   std::vector<Record> m_records;
   std::vector<Record> m_saved;
+  bool m_modified{};
   std::vector<Change> m_undo;
   std::vector<Change> m_redo;
 };

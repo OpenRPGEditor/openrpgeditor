@@ -55,6 +55,8 @@ private:
   void edit(std::string_view text);
 
   nlohmann::ordered_json m_command;
+  nlohmann::ordered_json m_baseline;
+  bool m_hadElse{};
   std::map<int, nlohmann::ordered_json> m_drafts;
   std::map<int, nlohmann::ordered_json> m_conditions;
   CommandPicker m_window;

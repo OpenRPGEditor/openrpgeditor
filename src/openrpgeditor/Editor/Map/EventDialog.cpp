@@ -1,6 +1,7 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "Database/ColorFormatter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/CommandView.hpp"
 #include "Editor/Map/EventCommands.hpp"
@@ -103,9 +104,15 @@ EventDialog::EventDialog()
   auto* route = dynamic_cast<PushButton*>(m_form->widget("route"));
   if (!m_commands || !m_form->widget("properties") || !m_tabs || !m_extras || !m_image || !route)
     return;
-  for (const auto* id : {"name", "note"})
-    if (!dynamic_cast<LineEdit*>(m_form->widget(id)))
+  for (const auto* id : {"name", "note"}) {
+    auto* input = dynamic_cast<LineEdit*>(m_form->widget(id));
+    if (!input)
       return;
+    input->textChanged.connect([this, id](std::string_view value) {
+      if (value != text(m_draft, id))
+        m_draft[id] = value;
+    });
+  }
   route->clicked.connect([this] {
     if (auto* page = currentPage())
       routeRequested.emit(page);
@@ -257,6 +264,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
   syncTabs(0);
   m_tabs->setFocused(true);
   record();
+  m_baseline = m_draft;
   setOpen(true);
 }
 
@@ -609,11 +617,6 @@ void EventDialog::movePage(int from, int to) {
 }
 
 void EventDialog::record() {
-  for (const auto* id : {"name", "note"}) {
-    const auto value = m_form->value(id);
-    if (value != text(m_draft, id))
-      m_draft[id] = value;
-  }
   const int page = m_tabs->currentIndex();
   if (!m_history.empty()) {
     if (m_history[m_revision].event == m_draft) {
@@ -843,6 +846,7 @@ void EventDialog::render(render::Renderer& renderer, const Theme& theme) {
   m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons, {m_resetPage});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, m_draft != m_baseline);
   Dialog::render(renderer, theme);
   m_pageMenu.renderOpenPopup(renderer, theme);
   m_extras->renderPopups(renderer, theme);

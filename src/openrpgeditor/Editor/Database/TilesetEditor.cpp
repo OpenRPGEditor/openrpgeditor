@@ -62,17 +62,20 @@ TilesetEditor::TilesetEditor()
   m_kind->currentIndexChanged.connect([this](int kind) {
     if (!m_updating) {
       m_sets[m_selected].kind = kind;
+      m_tilesetsModified = m_sets != m_checkpoint;
     }
   });
   m_name->textChanged.connect([this](auto text) {
     if (!m_updating) {
       m_sets[m_selected].name = text;
+      m_tilesetsModified = m_sets != m_checkpoint;
       refreshRecords();
     }
   });
   m_note->textChanged.connect([this](auto text) {
     if (!m_updating) {
       m_sets[m_selected].note = text;
+      m_tilesetsModified = m_sets != m_checkpoint;
     }
   });
 
@@ -111,6 +114,7 @@ TilesetEditor::TilesetEditor()
         m_actors->discard();
         m_items->discard();
         m_sets = m_checkpoint;
+        m_tilesetsModified = false;
         m_undo.clear();
         m_redo.clear();
         selectSet(m_selected);
@@ -392,6 +396,7 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
   // Ground and autotile pages have no above-character passage state.
   const auto value = m_mode == Mode::Passage && id >= 1536 ? static_cast<std::uint16_t>((*first & ~31) | ((*first & 15) == 15 ? 0 : 15)) : changeFlag(*first, m_mode, reverse, direction);
   std::fill_n(first, count, value);
+  m_tilesetsModified = m_sets != m_checkpoint;
 }
 
 void TilesetEditor::undo(bool redo) {
@@ -411,6 +416,7 @@ void TilesetEditor::undo(bool redo) {
   auto& item = from.back();
   auto& flags = m_sets[item.set].flags;
   std::swap_ranges(item.previous.begin(), item.previous.end(), flags.begin() + item.base);
+  m_tilesetsModified = m_sets != m_checkpoint;
   to.push_back(std::move(item));
   from.pop_back();
 }

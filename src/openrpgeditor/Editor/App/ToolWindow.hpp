@@ -20,7 +20,15 @@ public:
     return m_window != nullptr;
   }
 
+  void setModified(bool modified) {
+    if (!m_window || m_modified == modified)
+      return;
+    m_modified = modified;
+    m_window->setTitle(m_desc.title + (modified ? " *" : ""));
+  }
+
   void close() {
+    m_modified = false;
     if (m_window)
       m_manager.removeWindow(std::exchange(m_window, nullptr));
   }
@@ -54,6 +62,8 @@ public:
           control.handleWheel(event.y, m_pointer);
       }
     }
+    if constexpr (requires { control.modified(); })
+      setModified(control.modified());
     renderer.beginFrame(*m_window, theme);
     control.render(renderer, theme);
     renderer.endFrame(*m_window);
@@ -64,5 +74,6 @@ private:
   glacier::render::RenderWindowDesc m_desc;
   glacier::render::RenderWindow* m_window{};
   glacier::Vec2 m_pointer{};
+  bool m_modified{};
 };
 } // namespace editor

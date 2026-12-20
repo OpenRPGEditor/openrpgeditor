@@ -21,6 +21,13 @@ public:
   [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
 
+  void checkpoint() {
+    m_saved = m_cells;
+    m_modified = false;
+  }
+
+  [[nodiscard]] bool isModified() const { return m_modified; }
+
   void begin(int index, Tool tool, std::uint16_t value) {
     if (index < 0 || index >= count) {
       return;
@@ -33,6 +40,7 @@ public:
     m_value = tool == Tool::Eraser ? 0 : value;
     if (tool == Tool::Fill) {
       fill(index);
+      m_modified = m_cells != m_saved;
     } else {
       drag(index);
     }
@@ -53,6 +61,7 @@ public:
           m_cells[j * width + i] = m_value;
         }
       }
+      m_modified = m_cells != m_saved;
       return;
     }
     // Bresenham's line algorithm covers tiles skipped by fast pointer motion.
@@ -75,11 +84,13 @@ public:
       }
     }
     m_last = index;
+    m_modified = m_cells != m_saved;
   }
 
   void cancel() {
     if (editing()) {
       m_cells = m_before;
+      m_modified = m_cells != m_saved;
       m_anchor = -1;
     }
   }
@@ -106,6 +117,7 @@ public:
     height = h;
     count = w * h;
     m_cells = std::move(layer);
+    checkpoint();
     m_undo.clear();
     m_redo.clear();
   }
@@ -118,6 +130,7 @@ private:
     }
     to.push_back(m_cells);
     m_cells = from.back();
+    m_modified = m_cells != m_saved;
     from.pop_back();
   }
   void fill(int first) {
@@ -140,6 +153,8 @@ private:
     }
   }
   Layer m_cells{};
+  Layer m_saved;
+  bool m_modified{};
   Layer m_before{};
   std::deque<Layer> m_undo;
   std::deque<Layer> m_redo;

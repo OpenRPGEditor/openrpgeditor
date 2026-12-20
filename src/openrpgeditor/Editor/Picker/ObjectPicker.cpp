@@ -1,4 +1,5 @@
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 
 #include "glacier/core/String.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -49,6 +50,7 @@ ObjectPicker::ObjectPicker()
 void ObjectPicker::open(std::string title, Objects objects, int current, bool grouped) {
   setTitle(std::move(title));
   m_selected = current;
+  m_initial = current;
   m_grouped = grouped;
   m_objects = std::move(objects);
   m_rebuilding = true;
@@ -190,6 +192,7 @@ void ObjectPicker::render(render::Renderer& renderer, const Theme& theme) {
   m_results->setGeometry({area.x + offset, area.y + 38, area.width - offset, height});
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
   renderer.drawRectFilled(m_viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, m_selected != m_initial);
   Dialog::render(renderer, theme);
 }
 } // namespace editor

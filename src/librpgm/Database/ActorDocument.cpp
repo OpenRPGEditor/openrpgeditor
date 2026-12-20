@@ -67,6 +67,7 @@ bool ActorDocument::load(const fs::path& file) {
 
 void ActorDocument::discard() {
   m_records = m_saved;
+  m_modified = false;
   m_undo.clear();
   m_redo.clear();
 }
@@ -80,6 +81,7 @@ bool ActorDocument::update(size_t row, Record record) {
     m_undo.erase(m_undo.begin());
   m_undo.push_back({row, std::move(m_records[row])});
   m_records[row] = std::move(record);
+  m_modified = m_records != m_saved;
   m_redo.clear();
   return true;
 }
@@ -92,6 +94,7 @@ int ActorDocument::undo(bool redo) {
   auto& change = source.back();
   const auto row = change.row;
   std::swap(m_records[row], change.previous);
+  m_modified = m_records != m_saved;
   target.push_back(std::move(change));
   source.pop_back();
   return int(row);
@@ -146,6 +149,7 @@ bool ActorDocument::save() {
   }
   m_source = bytes;
   m_saved = m_records;
+  m_modified = false;
   return true;
 }
 } // namespace ProjectFiles

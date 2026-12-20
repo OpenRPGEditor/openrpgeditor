@@ -46,6 +46,7 @@ private:
   nlohmann::ordered_json* currentPage();
 
   nlohmann::ordered_json m_draft;
+  nlohmann::ordered_json m_baseline;
   struct Revision {
     nlohmann::ordered_json event;
     int page;

@@ -109,8 +109,12 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   m_preview.triggered.connect([this](bool) { showPlugin(false); });
   m_edit.triggered.connect([this](bool) { showPlugin(true); });
   m_save.triggered.connect([this](bool) {
-    if (!m_layout.empty() && m_plugin.isEditing())
-      m_status.showMessage(m_plugin.editor().save(m_layout) ? glacier::tr("Saved plugin layout") : glacier::tr("Could not save plugin layout"));
+    if (!m_layout.empty() && m_plugin.isEditing()) {
+      const bool saved = m_plugin.editor().save(m_layout);
+      if (saved)
+        m_savedLayout = m_plugin.source();
+      m_status.showMessage(saved ? glacier::tr("Saved plugin layout") : glacier::tr("Could not save plugin layout"));
+    }
   });
   m_tileDebug.triggered.connect([this](bool) { m_tileWindow.open(); });
   m_pluginDebug.triggered.connect([this](bool) { m_pluginWindow.open(); });
@@ -182,6 +186,7 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
     if (!edit)
       return true;
   }
+  m_savedLayout = m_plugin.source();
   showPlugin(edit);
   return m_panel.isOpen();
 }
@@ -211,6 +216,7 @@ void EditorTools::update(glacier::render::Renderer& renderer, const glacier::The
     m_managerWindow.close();
   m_development.update(renderer, theme, m_editor);
   m_panel.update(renderer, theme, m_plugin);
+  m_panel.setModified(m_plugin.source() != m_savedLayout);
   if (m_tileWindow.isOpen()) {
     updateTileInfo(cell);
     m_tileWindow.update(renderer, theme, *m_tileInfo);

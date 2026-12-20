@@ -39,6 +39,7 @@ private:
   Loader m_loader;
   const MapTiles* m_tiles{};
   std::string m_selected;
+  std::string m_originalSelection;
   nlohmann::ordered_json m_image;
   nlohmann::ordered_json m_original;
   int m_columns{1};

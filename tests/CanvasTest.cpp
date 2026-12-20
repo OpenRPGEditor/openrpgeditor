@@ -4,7 +4,188 @@
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 
+namespace {
+struct MapBrowserFixture {
+  editor::Project project;
+  editor::MapTreeDocument document;
+  editor::MapBrowser browser{project};
+  bool open() {
+    std::error_code ec;
+    const auto root = std::filesystem::temp_directory_path(ec) / std::format("ore-map-browser-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+    if (ec || !std::filesystem::create_directory(root, ec))
+      return false;
+    project.data = root / "data";
+    if (!std::filesystem::create_directory(root / "oreconfig", ec))
+      return false;
+    project.extensionsEnabled = true;
+    project.title = "Fernwater";
+    project.editMapId = 1;
+    project.maps = {{1, "Village", 0, 1}, {3, "Tavern", 1, 2}, {4, "Cellar", 3, 3}, {7, "Forest", 0, 4}};
+    project.documents = std::make_shared<rpgm::DatabaseDocuments>(project.data);
+    auto publish = [&](const char* name, const editor::Json& data) { project.documents->publish(project.data / name, std::make_shared<rpgm::JsonTransaction>(data, data.dump())); };
+    auto index = editor::Json::array();
+    for (const auto& map : project.maps)
+      index[map.id] = {{"id", map.id}, {"parentId", map.parentId}, {"order", map.order}, {"name", map.name}, {"expanded", true}};
+    publish("MapInfos.json", index);
+    publish("System.json", {{"editMapId", 1}});
+    if (!browser.ready() || !document.open(project))
+      return false;
+    browser.setDocument(document);
+    browser.widget().setGeometry({0, 0, 355, 460});
+    browser.mapRequested.connect([this](int index) { browser.select(index); });
+    browser.open(0);
+    return true;
+  }
+  ~MapBrowserFixture() {
+    std::error_code ec;
+    if (!project.data.empty())
+      std::filesystem::remove_all(project.data.parent_path(), ec);
+  }
+};
+int mapBrowserTest() {
+  using enum glacier::render::InputEventType;
+  using Action = editor::MapBrowser::Action;
+  using Drop = glacier::TreeView::DropPosition;
+  MapBrowserFixture fixture;
+  if (!fixture.open())
+    return 60;
+  auto& [project, document, browser] = fixture;
+  auto& tree = browser.tree();
+  int changed = 0;
+  int requested = -1;
+  Action action{};
+  browser.changed.connect([&] { ++changed; });
+  browser.actionRequested.connect([&](Action command, int id) {
+    action = command;
+    requested = id;
+  });
+  auto pointer = [&](glacier::render::InputEventType type, int row, float offset = 10, int button = 1) {
+    auto rect = tree.rowRect(row);
+    return browser.handle({.type = type, .x = rect.x + 102, .y = rect.y + offset, .button = button});
+  };
+  auto drag = [&](int source, int target, float offset, std::optional<Drop> expected) {
+    pointer(MouseDown, source);
+    pointer(MouseMove, target, offset);
+    auto drop = tree.dropTarget();
+    bool correct = expected ? drop && drop->position == *expected : !drop;
+    pointer(MouseUp, target, offset);
+    return correct && !tree.isDragging();
+  };
+  if (!drag(1, 3, 10, {}) || changed || !drag(4, 2, 2, Drop::Before) || changed != 1 || tree.rowLabel(2) != "Forest")
+    return 61;
+  if (!drag(2, 3, 18, Drop::After) || tree.rowLabel(4) != "Forest" || !drag(4, 0, 10, Drop::Into) || document.info(7)->at("parentId") != 0)
+    return 62;
+  pointer(MouseDown, 4);
+  pointer(MouseMove, 2);
+  if (!tree.isDragging() || !browser.handle({.type = KeyEscape}) || tree.isDragging() || changed != 3)
+    return 63;
+  if (!pointer(MouseDown, 2, 10, 3) || !browser.menuOpen() || project.editMapId != 3)
+    return 64;
+  browser.handle({.type = KeyDown});
+  browser.handle({.type = KeyEnter});
+  if (browser.menuOpen() || action != Action::Properties || requested != 3)
+    return 65;
+  browser.handle({.type = KeyCopy});
+  if (action != Action::Copy || requested != 3)
+    return 66;
+  browser.handle({.type = KeyPaste});
+  if (action != Action::Copy)
+    return 67;
+  browser.canPaste = [] { return true; };
+  browser.handle({.type = KeyPaste});
+  if (action != Action::Paste)
+    return 68;
+  pointer(MouseDown, 0, 10, 3);
+  browser.handle({.type = KeyDown});
+  browser.handle({.type = KeyEnter});
+  if (action != Action::New || requested != 0 || project.editMapId != 3)
+    return 69;
+  pointer(MouseDown, 1, 10, 3);
+  browser.handle({.type = KeyUp});
+  browser.handle({.type = KeyEnter});
+  if (document.state(1) != MapStateType::LowPriority || !tree.roots()[0].children[0].labelColor)
+    return 70;
+  project.extensionsEnabled = false;
+  browser.refresh();
+  if (tree.roots()[0].children[0].labelColor)
+    return 71;
+  pointer(MouseDown, 1, 10, 3);
+  browser.handle({.type = KeyUp});
+  browser.handle({.type = KeyEnter});
+  if (action != Action::Shift || requested != 1)
+    return 72;
+  browser.canGenerateDungeon = [] { return true; };
+  pointer(MouseDown, 3, 10, 3);
+  browser.handle({.type = KeyUp});
+  browser.handle({.type = KeyEnter});
+  if (action != Action::Dungeon || requested != 4)
+    return 73;
+  browser.handle({.type = KeyFind});
+  browser.handle({.type = TextInput, .text = "Cellar"});
+  pointer(MouseDown, 3);
+  pointer(MouseMove, 0);
+  if (!tree.isDragging() || !browser.handle({.type = KeyEscape}) || tree.isDragging() || !browser.filtering())
+    return 76;
+  if (!browser.filtering() || tree.rowCount() != 4 || !drag(3, 0, 10, Drop::Into) || !browser.filtering() || tree.rowCount() != 2)
+    return 74;
+  pointer(MouseDown, 1, 10, 3);
+  browser.handle({.type = KeyEscape});
+  if (browser.menuOpen() || !browser.filtering())
+    return 75;
+  browser.handle({.type = KeyEscape});
+  const auto row = tree.rowForMap(project.indexOfMap(4));
+  pointer(MouseDown, row, 10, 3);
+  const auto anchor = tree.rowRect(row);
+  for (auto type : {MouseDown, MouseUp})
+    browser.handle({.type = type, .x = anchor.x + 128, .y = anchor.y + 24, .button = 1});
+  if (browser.menuOpen() || action != Action::Properties || requested != 4)
+    return 77;
+  auto menuAction = [&](int steps, Action expected) {
+    browser.handle({.type = KeyMenu});
+    if (!browser.menuOpen())
+      return false;
+    for (int i = 0; i < steps; ++i)
+      browser.handle({.type = KeyDown});
+    browser.handle({.type = KeyEnter});
+    return !browser.menuOpen() && action == expected && requested == 4;
+  };
+  if (!menuAction(3, Action::Sample) || !menuAction(4, Action::SavePreset))
+    return 78;
+  pointer(MouseDown, row, 10, 3);
+  browser.handle({.type = FocusLost});
+  if (browser.menuOpen())
+    return 79;
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
+  auto theme = glacier::Theme::dark();
+  auto shortMenu = [&] { browser.renderOverlay(renderer, theme, {0, 0, 355, 140}); };
+  pointer(MouseDown, row, 10, 3);
+  shortMenu();
+  browser.handle({.type = KeyUp});
+  browser.handle({.type = KeyEnter});
+  if (!browser.menuOpen())
+    return 80;
+  shortMenu();
+  browser.handle({.type = KeyDown});
+  browser.handle({.type = KeyDown});
+  browser.handle({.type = KeyEnter});
+  if (browser.menuOpen() || action != Action::SavePreset)
+    return 81;
+  pointer(MouseDown, row, 10, 3);
+  shortMenu();
+  for (int step = 0; step < 3; ++step)
+    browser.handle({.type = MouseWheel, .y = -1});
+  shortMenu();
+  browser.handle({.type = KeyUp});
+  browser.handle({.type = KeyEnter});
+  if (browser.menuOpen() || action != Action::Dungeon)
+    return 82;
+  return 0;
+}
+} // namespace
+
 int main() {
+  if (int code = mapBrowserTest())
+    return code;
   using namespace std::chrono;
   using editor::PreviewClock;
   for (int hz : {24, 30, 60, 144, 240, 3400}) {

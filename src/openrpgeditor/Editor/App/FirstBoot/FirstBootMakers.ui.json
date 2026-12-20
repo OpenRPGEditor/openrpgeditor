@@ -1,0 +1,96 @@
+{
+  "type": "Grid",
+  "padding": 12,
+  "spacing": 10,
+  "children": [
+    {
+      "type": "Label",
+      "text": "Select at least one installation folder. Leave unused versions blank.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "RPG Maker MV",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "MV",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "chooseMV",
+          "text": "Choose…",
+          "translatable": true,
+          "width": 108
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Version",
+          "translatable": true,
+          "width": 110
+        },
+        {
+          "type": "ComboBox",
+          "id": "versionMV",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "text": "RPG Maker MZ",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "MZ",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "chooseMZ",
+          "text": "Choose…",
+          "translatable": true,
+          "width": 108
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Version",
+          "translatable": true,
+          "width": 110
+        },
+        {
+          "type": "ComboBox",
+          "id": "versionMZ",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "id": "error"
+    }
+  ]
+}

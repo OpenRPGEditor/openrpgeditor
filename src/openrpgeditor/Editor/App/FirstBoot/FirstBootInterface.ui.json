@@ -1,0 +1,43 @@
+{
+  "type": "Grid",
+  "padding": 12,
+  "spacing": 10,
+  "children": [
+    {
+      "type": "Label",
+      "text": "Choose the size of menus, text and controls.",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "Slider",
+          "id": "scale",
+          "min": 50,
+          "max": 200,
+          "value": 100,
+          "step": 5,
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "percent",
+          "width": 72
+        }
+      ]
+    },
+    {
+      "type": "PushButton",
+      "id": "reset",
+      "text": "Reset to 100%",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "The new interface scale takes effect when you finish setup.",
+      "translatable": true
+    }
+  ]
+}

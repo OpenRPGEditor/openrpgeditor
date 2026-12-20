@@ -1,0 +1,39 @@
+{
+  "type": "Grid",
+  "padding": 12,
+  "spacing": 10,
+  "children": [
+    {
+      "type": "Label",
+      "text": "Choose an existing folder for your game projects.",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "projects",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "chooseprojects",
+          "text": "Choose…",
+          "translatable": true,
+          "width": 108
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "text": "You can change this location later.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "id": "error"
+    }
+  ]
+}

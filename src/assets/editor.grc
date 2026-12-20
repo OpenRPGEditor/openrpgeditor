@@ -115,6 +115,26 @@
     {
       "path": "../openrpgeditor/Editor/Debug/GameDebugPanel.ui.json",
       "alias": "layouts/GameDebugPanel.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootProjects.ui.json",
+      "alias": "layouts/FirstBootProjects.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootMakers.ui.json",
+      "alias": "layouts/FirstBootMakers.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootInterface.ui.json",
+      "alias": "layouts/FirstBootInterface.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootWelcome.ui.json",
+      "alias": "layouts/FirstBootWelcome.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootWarning.ui.json",
+      "alias": "layouts/FirstBootWarning.json"
     }
   ]
 }

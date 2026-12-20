@@ -1,4 +1,5 @@
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/PackageDialog.hpp"
@@ -385,6 +386,7 @@ int main(int argc, char** argv) {
   bool debug = false;
   bool profile = false;
   bool fileDialog = false;
+  int setupPage = 0;
   render::RendererConfig config{};
   int page = 0;
   int itemId = 0;
@@ -398,7 +400,13 @@ int main(int argc, char** argv) {
       plugin = argv[++i];
     else if (arg == "--layout" && i + 1 < argc)
       layout = argv[++i];
-    else if (arg == "--file-dialog")
+    else if (arg == "--first-boot")
+      setupPage = 1;
+    else if (arg.starts_with("--first-boot=")) {
+      if (arg.size() != 14 || arg.back() < '1' || arg.back() > '5')
+        return 2;
+      setupPage = arg.back() - '0';
+    } else if (arg == "--file-dialog")
       fileDialog = true;
     else if (arg == "--game-preview")
       preview = true;
@@ -538,10 +546,41 @@ int main(int argc, char** argv) {
     renderer.endFrame(false);
     return saveFrame();
   };
+  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
+  uiSettings.load();
+  if (setupPage || (snapshot.empty() && !profile && !smoke && !fileDialog && editor::FirstBootWizard::required(uiSettings.settings()))) {
+    editor::FirstBootWizard wizard(uiSettings);
+    if (!wizard.open(setupPage ? setupPage - 1 : 0))
+      return 1;
+    while (wizard.isOpen() && renderer.window().isOpen()) {
+      pollTranslations(Clock::now());
+      const auto metrics = renderer.window().displayMetrics();
+      const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+      wizard.layout(viewport);
+      wizard.poll();
+      InputEvent event;
+      while (wizard.isOpen() && renderer.window().pollEvent(event)) {
+        if (event.type == InputEventType::Quit)
+          return 0;
+        wizard.handle(renderer, event, viewport);
+      }
+      if (!wizard.isOpen())
+        break;
+      renderer.beginFrame(theme);
+      wizard.render(renderer, theme);
+      if (!snapshot.empty())
+        return capture();
+      renderer.endFrame();
+      std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+    if (wizard.result() != DialogCode::Accepted)
+      return 0;
+  }
   if (chooseAtStartup) {
     std::string error;
     while (project.maps.empty()) {
-      chooseProject(source.parent_path());
+      const auto directory = uiSettings.settings().value("projectBaseDirectory");
+      chooseProject(source.empty() ? std::filesystem::path(std::u8string(directory.begin(), directory.end())) : source.parent_path());
       while (picker.isOpen() && renderer.window().isOpen()) {
         pollTranslations(Clock::now());
         const auto metrics = renderer.window().displayMetrics();
@@ -864,8 +903,6 @@ int main(int argc, char** argv) {
     }
   });
   using Pref = editor::Preferences;
-  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
-  uiSettings.load();
   editor::EventDialog eventDialog;
   eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) { return editorTools.openCommandEditor(command, target); });
   eventDialog.setTiles(&canvas.tiles);

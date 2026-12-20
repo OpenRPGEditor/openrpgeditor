@@ -30,6 +30,7 @@ add_executable(OpenRPGEditor
     Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
+    Editor/App/FirstBoot/FirstBootWizard.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/CommandPicker.cpp
     Editor/Map/EventCommandDialog.cpp
@@ -231,6 +232,18 @@ if(ORE_COMPILE_LAYOUTS)
     -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms
     -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
 endif()
+
+add_executable(ore_first_boot_test Tests/FirstBootWizardTest.cpp Editor/App/FirstBoot/FirstBootWizard.cpp)
+target_include_directories(ore_first_boot_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../librpgm")
+target_link_libraries(ore_first_boot_test PRIVATE Glacier::UI)
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_first_boot_test PRIVATE ore_forms)
+  target_compile_definitions(ore_first_boot_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+else()
+  glacier_add_resources(ore_first_boot_test ../assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_first_boot_test)
+add_test(NAME first_boot COMMAND ore_first_boot_test)
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

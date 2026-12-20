@@ -10,16 +10,17 @@ int main() {
   using Json = nlohmann::json;
   editor::DebugState panel;
   panel.setGeometry({0, 0, 860, 560});
-  auto* table = dynamic_cast<TableView*>(panel.findChild("state"));
+  auto* tree = dynamic_cast<TreeView*>(panel.findChild("state"));
   auto* refresh = dynamic_cast<PushButton*>(panel.findChild("refresh"));
   auto* apply = dynamic_cast<PushButton*>(panel.findChild("apply"));
   auto* field = dynamic_cast<LineEdit*>(panel.findChild("value"));
   auto* filter = dynamic_cast<LineEdit*>(panel.findChild("filter"));
   auto* interval = dynamic_cast<DoubleSpinBox*>(panel.findChild("interval"));
   auto* automatic = dynamic_cast<CheckBox*>(panel.findChild("auto"));
-  if (!table || !refresh || !apply || !field || !filter || !interval || !automatic || refresh->isEnabled() || apply->isEnabled())
+  if (!tree || !refresh || !apply || !field || !filter || !interval || !automatic || refresh->isEnabled() || apply->isEnabled())
     return 1;
-  int requests = 0, edits = 0;
+  int requests = 0;
+  int edits = 0;
   std::string path;
   Json edited;
   panel.refreshRequested.connect([&] { ++requests; });
@@ -28,13 +29,19 @@ int main() {
     path = std::move(key);
     edited = std::move(value);
   });
-  auto click = [&](int row) {
-    auto rect = table->rowRect(row);
+  auto click = [&](int row, float offset = 130, int clicks = 1) {
+    auto rect = tree->rowRect(row);
     render::InputEvent event;
     event.type = render::InputEventType::MouseDown;
     event.button = 1;
-    event.x = rect.x + 20;
+    event.x = rect.x + offset;
+    event.clicks = clicks;
     event.y = rect.y + 10;
+    return panel.handleEvent(event);
+  };
+  const auto press = [&](render::InputEventType key) {
+    render::InputEvent event;
+    event.type = key;
     return panel.handleEvent(event);
   };
   panel.setLive(true);
@@ -49,9 +56,16 @@ int main() {
   })",
                                 nullptr, false);
   panel.setDump(dump);
-  if (table->rowCount() != 5 || table->cellText(1, 1) != "Game_Actor" || !refresh->isEnabled())
+  if (tree->rowCount() != 5 || tree->cellText(1, 1) != "Game_Actor" || !refresh->isEnabled())
     return 3;
-  if (!click(1) || !click(2) || !click(3) || field->text() != "31")
+  using enum render::InputEventType;
+  if (tree->columnCount() != 2 || tree->cellText(1, 0) != "$gameActor" || !click(1) || tree->rowCount() != 5 || tree->selectedRow() != 1)
+    return 17;
+  if (!press(KeyRight) || tree->rowCount() != 7 || !press(KeyRight) || tree->selectedRow() != 2 || !press(KeyLeft) || tree->selectedRow() != 1)
+    return 18;
+  if (!press(KeyLeft) || tree->rowCount() != 5 || !click(1, 29) || tree->rowCount() != 7)
+    return 19;
+  if (!click(2, 130, 2) || !click(3) || field->text() != "31")
     return 4;
   field->setText("abc");
   apply->click();
@@ -59,7 +73,7 @@ int main() {
     return 5;
   field->setText("12.5");
   panel.setDump(dump);
-  if (field->text() != "12.5" || table->selectedRow() != 3)
+  if (field->text() != "12.5" || tree->selectedRow() != 3)
     return 6;
   apply->click();
   if (edits != 1 || edited != 12.5 || path != R"($gameActor["a b"][0])")
@@ -74,14 +88,14 @@ int main() {
   if (edits != 3 || edited != "Lee" || path != "$gameActor.name")
     return 9;
   filter->setText("PaRtY");
-  if (table->rowCount() != 4 || !table->cellText(1, 1).ends_with("other"))
+  if (tree->rowCount() != 4 || !tree->cellText(1, 1).ends_with("other"))
     return 10;
   click(1);
   if (apply->isEnabled())
     return 11;
   filter->setText("");
-  click(table->rowCount() - 1);
-  click(table->rowCount() - 1);
+  click(tree->rowCount() - 1, 13);
+  click(tree->rowCount() - 1);
   apply->click();
   if (edits != 4 || edited != true || path != "SceneManager._scene._busy")
     return 12;
@@ -99,7 +113,27 @@ int main() {
   panel.poll();
   if (requests != 3 || refresh->isEnabled())
     return 15;
+  auto large = dump;
+  for (int i = 0; i < 90; ++i)
+    large["globals"]["$gameActor"]["a b"].push_back(i);
+  panel.setDump(large);
+  if (tree->rowCount() < 90 || !click(2) || !press(KeyEnd) || tree->selectedRow() != tree->rowCount() - 1 || tree->firstVisibleRow() <= 0)
+    return 20;
+  const auto top = tree->firstVisibleRow();
+  panel.setDump(large);
+  if (tree->firstVisibleRow() != top || !press(KeyHome) || tree->selectedRow() != 0 || tree->firstVisibleRow() != 0)
+    return 21;
+  render::InputEvent move;
+  move.type = MouseMove;
+  move.x = tree->geometry().x + 40;
+  move.y = tree->geometry().y + 56;
+  panel.handleEvent(move);
+  render::InputEvent wheel;
+  wheel.type = MouseWheel;
+  wheel.y = -1;
+  if (!panel.handleEvent(wheel) || tree->firstVisibleRow() <= 0)
+    return 22;
   panel.setLive(false);
   panel.poll();
-  return table->rowCount() == 0 && !apply->isEnabled() && requests == 3 ? 0 : 16;
+  return tree->rowCount() == 0 && !apply->isEnabled() && requests == 3 ? 0 : 16;
 }

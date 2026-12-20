@@ -31,7 +31,7 @@ std::string describe(const Json& value) {
   if (!value.is_object())
     return value.dump(-1, ' ', false, Json::error_handler_t::replace);
   if (value.contains("__ref"))
-    return "→ " + scalar(value, "__ref");
+    return tr("Reference to ") + scalar(value, "__ref");
   if (value.contains("__type")) {
     const auto type = scalar(value, "__type");
     if (type == "undefined")
@@ -63,25 +63,36 @@ bool matches(std::string_view name, std::string_view filter) {
 
 struct DebugState::Impl {
   struct Row {
-    std::string id, path;
+    std::string id;
+    std::string path;
     const Json* value;
     bool branch;
-    bool editable() const { return !path.empty() && !branch && (value->is_boolean() || value->is_string() || value->is_number()); }
+    size_t nextSibling{};
+    bool editable() const { return !path.empty() && !branch && debug::editable(*value); }
   };
   DebugState& owner;
-  PushButton *refresh, *apply;
+  PushButton* refresh;
+  PushButton* apply;
   CheckBox* automatic;
   DoubleSpinBox* interval;
-  Label *unit, *summary, *detail;
-  LineEdit *filter, *editor;
-  TableView* table;
+  Label* unit;
+  Label* summary;
+  Label* detail;
+  LineEdit* filter;
+  LineEdit* editor;
+  TreeView* tree;
   Json dump;
   std::vector<Row> rows;
+  std::vector<size_t> visible;
   std::set<std::string> expanded{"globals"};
   std::string selected;
-  Clock::time_point captured{}, requested{}, updated{};
-  bool live{}, pending{}, rebuilding{}, dirty{};
-  Vec2 pointer{};
+  Clock::time_point captured{};
+  Clock::time_point requested{};
+  Clock::time_point updated{};
+  bool live{};
+  bool pending{};
+  bool rebuilding{};
+  bool dirty{};
   explicit Impl(DebugState& panel)
   : owner(panel) {
     refresh = owner.emplaceChild<PushButton>(tr("Refresh"));
@@ -91,12 +102,15 @@ struct DebugState::Impl {
     filter = owner.emplaceChild<LineEdit>();
     filter->setPlaceholderText(tr("Filter top-level names"));
     summary = owner.emplaceChild<Label>();
-    table = owner.emplaceChild<TableView>();
-    table->setHeaders({tr("Name"), tr("Value")});
+    tree = owner.emplaceChild<TreeView>();
+    tree->setTabStop(true);
+    tree->setBranchLines(TreeView::BranchLines::Solid);
+    tree->setBranchRadius(3.f);
+    tree->setHeaders({tr("Name"), tr("Value")});
     detail = owner.emplaceChild<Label>();
     editor = owner.emplaceChild<LineEdit>();
     apply = owner.emplaceChild<PushButton>();
-    table->setObjectName("state");
+    tree->setObjectName("state");
     interval->setObjectName("interval");
     automatic->setObjectName("auto");
     editor->setObjectName("value");
@@ -105,9 +119,20 @@ struct DebugState::Impl {
     refresh->setObjectName("refresh");
     refresh->clicked.connect([this] { request(); });
     apply->clicked.connect([this] { commit(); });
-    table->rowSelected.connect([this](int) {
+    tree->selectionChanged.connect([this](int) {
       if (!rebuilding)
         select(false);
+    });
+    tree->expansionChanged.connect([this](int row, bool open) {
+      if (rebuilding || row < 0 || row >= int(visible.size()))
+        return;
+      const auto& id = rows[visible[row]].id;
+      if (open)
+        expanded.insert(id);
+      else
+        expanded.erase(id);
+      indexRows();
+      select(true);
     });
     filter->textChanged.connect([this](auto) { rebuild(); });
     editor->textChanged.connect([this](auto) { dirty = true; });
@@ -140,8 +165,8 @@ struct DebugState::Impl {
     }
   }
   const Row* current() const {
-    int i = table->selectedRow();
-    return i >= 0 && i < int(rows.size()) ? &rows[i] : nullptr;
+    const int i = tree->selectedRow();
+    return i >= 0 && i < int(visible.size()) ? &rows[visible[i]] : nullptr;
   }
   void select(bool preserve) {
     const auto* row = current();
@@ -170,55 +195,77 @@ struct DebugState::Impl {
     dirty = false;
     owner.valueEdited.emit(row->path, std::move(value));
   }
-  void append(const Json& value, const std::string& title, const std::string& section, const std::string& path, int depth) {
-    const bool branch = value.is_array() || (value.is_object() && !value.contains("__ref") && !value.contains("__type"));
-    const auto id = depth ? section + ":" + path : section;
-    const bool open = branch && expanded.contains(id);
-    rows.push_back({id, path, &value, branch});
-    table->addRow({std::string(depth * 3, ' ') + (branch ? (open ? "▾  " : "▸  ") : "    ") + title, depth ? describe(value) : std::to_string(value.size())});
-    if (!branch)
-      debug::colorize(*table, table->rowCount() - 1, 1, value);
-    if (!open)
-      return;
-    for (const auto& [key, child] : value.items()) {
-      if (key == "__class" || (!depth && !matches(key, filter->text())))
-        continue;
-      const auto label = value.is_array() ? "[" + key + "]" : key;
-      append(child, label, section, value.is_array() ? path + label : childPath(path, key), depth + 1);
+  // Keep debugger metadata in tree order. A collapsed branch skips all of
+  // its descendants, so expanding it never requires reparsing the snapshot.
+  void indexRows() {
+    visible.clear();
+    for (size_t i = 0; i < rows.size();) {
+      visible.push_back(i);
+      const auto& row = rows[i];
+      i = row.branch && !expanded.contains(row.id) ? row.nextSibling : i + 1;
     }
   }
+
+  void populate(TreeNode& node, const Json& value, const std::string& section, const std::string& path, bool root = false) {
+    const bool branch = value.is_array() || (value.is_object() && !value.contains("__ref") && !value.contains("__type"));
+    const auto index = rows.size();
+    rows.push_back({root ? section : section + ":" + path, path, &value, branch});
+    node.expanded = branch && expanded.contains(rows.back().id);
+    node.columns.push_back(root ? std::to_string(value.size()) : describe(value));
+    if (!branch)
+      node.columnColors.push_back(debug::color(value));
+    else {
+      for (const auto& [key, child] : value.items()) {
+        if (key == "__class" || (root && !matches(key, filter->text())))
+          continue;
+        auto& item = node.children.emplace_back();
+        item.label = value.is_array() ? "[" + key + "]" : key;
+        populate(item, child, section, value.is_array() ? path + item.label : childPath(path, key));
+      }
+    }
+    rows[index].nextSibling = rows.size();
+  }
+
   void rebuild() {
     rebuilding = true;
-    const auto first = table->firstVisibleRow();
-    table->clearRows();
+    const auto first = tree->firstVisibleRow();
+    const auto anchor = first >= 0 && first < int(visible.size()) ? rows[visible[first]].id : std::string{};
+    tree->clear();
     rows.clear();
     for (const std::string key : {"globals", "statics", "scene"}) {
       const auto value = dump.find(key);
-      if (value != dump.end() && value->is_object())
-        append(*value, tr(key == "globals" ? "Globals" : key == "statics" ? "Class state" : "Current scene"), key, key == "scene" ? "SceneManager._scene" : "", 0);
+      if (value == dump.end() || !value->is_object())
+        continue;
+      auto& root = tree->addRootItem(tr(key == "globals" ? "Globals" : key == "statics" ? "Class state" : "Current scene"));
+      populate(root, *value, key, key == "scene" ? "SceneManager._scene" : "", true);
     }
-    const auto match = std::ranges::find(rows, selected, &Row::id);
-    if (match != rows.end())
-      table->setSelectedRow(int(match - rows.begin()));
-    if (!rows.empty())
-      table->scrollToRow(util::min(table->rowCount() - 1, first + table->visibleRowCount() - 1));
+    indexRows();
+    int top = 0;
+    for (int row = 0; row < int(visible.size()); ++row) {
+      const auto& id = rows[visible[row]].id;
+      if (id == selected)
+        tree->setSelectedRow(row);
+      if (id == anchor)
+        top = row;
+    }
+    if (!visible.empty()) {
+      tree->scrollToRow(top);
+      tree->scrollToRow(util::min(int(visible.size()) - 1, top + tree->visibleRowCount() - 1));
+    }
     rebuilding = false;
-    select(match != rows.end());
+    select(current() != nullptr);
   }
-  void toggle() {
+  bool editLeaf() {
     const auto* row = current();
-    if (!row)
-      return;
-    if (row->branch) {
-      if (!expanded.erase(row->id))
-        expanded.insert(row->id);
-      rebuild();
-    } else if (row->value->is_boolean())
+    if (!row || row->branch)
+      return false;
+    if (row->value->is_boolean())
       commit();
     else if (editor->isEnabled()) {
-      table->setFocused(false);
+      tree->setFocused(false);
       editor->setFocused(true);
     }
+    return true;
   }
 };
 DebugState::DebugState()
@@ -254,32 +301,32 @@ void DebugState::poll() {
 }
 void DebugState::setGeometry(const Rect& area) {
   Widget::setGeometry(area);
-  const auto [x, y, w, h] = contentsRect();
-  m->refresh->setGeometry({x, y, 92, 30});
-  m->automatic->setGeometry({x + 100, y, 72, 30});
-  m->interval->setGeometry({x + 176, y, 112, 30});
-  m->unit->setGeometry({x + 292, y, 20, 30});
-  m->filter->setGeometry({x + 316, y, util::max(20.f, w - 316), 30});
-  m->summary->setGeometry({x, y + 34, w, 24});
-  m->table->setGeometry({x, y + 62, w, util::max(20.f, h - 130)});
-  m->table->setFirstColumnWidth(w * .55f);
-  m->detail->setGeometry({x, y + h - 64, w, 26});
-  m->editor->setGeometry({x, y + h - 32, util::max(20.f, w - 108), 32});
-  m->apply->setGeometry({x + w - 100, y + h - 32, 100, 32});
+  const auto rect = contentsRect();
+  m->refresh->setGeometry({rect.x, rect.y, 92, 30});
+  m->automatic->setGeometry({rect.x + 100, rect.y, 72, 30});
+  m->interval->setGeometry({rect.x + 176, rect.y, 112, 30});
+  m->unit->setGeometry({rect.x + 292, rect.y, 20, 30});
+  m->filter->setGeometry({rect.x + 316, rect.y, util::max(20.f, rect.width - 316), 30});
+  m->summary->setGeometry({rect.x, rect.y + 34, rect.width, 24});
+  m->tree->setGeometry({rect.x, rect.y + 62, rect.width, util::max(20.f, rect.height - 130)});
+  m->tree->setFirstColumnWidth(rect.width * .55f);
+  m->detail->setGeometry({rect.x, rect.y + rect.height - 64, rect.width, 26});
+  m->editor->setGeometry({rect.x, rect.y + rect.height - 32, util::max(20.f, rect.width - 108), 32});
+  m->apply->setGeometry({rect.x + rect.width - 100, rect.y + rect.height - 32, 100, 32});
 }
 bool DebugState::handleEvent(const render::InputEvent& e) {
   using enum render::InputEventType;
   FocusChain focus(*this);
   const Vec2 p{e.x, e.y};
   if (e.type == MouseMove) {
-    m->pointer = p;
+
     for (auto* item : focus.tabStops())
       item->setHovered(item->geometry().contains(p));
     m->interval->handleMouseMove(p);
-    m->table->handleMouseMove(p);
+    m->tree->handleEvent(e);
   }
   if (e.type == MouseWheel)
-    return m->table->handleWheel(e.y, m->pointer);
+    return m->tree->handleEvent(e);
   if (e.type == MouseDown && e.button == 1) {
     focus.handleEvent(e);
     auto* item = focus.current();
@@ -289,26 +336,22 @@ bool DebugState::handleEvent(const render::InputEvent& e) {
       button->click();
     else if (item == m->interval)
       m->interval->handleClick(p);
-    else if (item == m->table && m->table->rowAt(p) >= 0) {
-      m->table->handleClick(p);
-      if (const auto* row = m->current(); row && (row->branch || e.clicks >= 2))
-        m->toggle();
+    else if (item == m->tree) {
+      if (!m->tree->handleEvent(e))
+        return false;
+      if (e.clicks >= 2 && m->tree->rowAt(p) >= 0)
+        m->editLeaf();
     }
     return true;
   }
   auto* item = focus.current();
   if (e.type == FocusLost && item)
     item->setFocused(false);
-  if (item == m->table) {
-    if (e.type == KeyEnter || e.type == KeySpace) {
-      m->toggle();
+  if (item == m->tree) {
+    if ((e.type == KeyEnter || e.type == KeySpace) && m->editLeaf())
       return true;
-    }
-    if (e.type == KeyLeft || e.type == KeyRight) {
-      if (const auto* row = m->current(); row && row->branch && m->expanded.contains(row->id) == (e.type == KeyLeft))
-        m->toggle();
+    if (e.type != MouseMove && m->tree->handleEvent(e))
       return true;
-    }
   }
   if (auto* field = dynamic_cast<LineEdit*>(item)) {
     std::string text(field->text());

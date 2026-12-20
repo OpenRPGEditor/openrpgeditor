@@ -1,4 +1,5 @@
 #include "TilesetEditor.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include <fstream>
 #ifdef EDITOR_JSON
 #include <nlohmann/json.hpp>
@@ -14,7 +15,7 @@ constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
 } // namespace
 
 TilesetEditor::TilesetEditor()
-: m_atlas(Image::loadSVG("assets/icons/tilemarkers.svg")) {
+: m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
   m_filterGroup = emplaceChild<GroupBox>("Filter");
   m_filter = emplaceChild<LineEdit>();
   m_filter->setPlaceholderText("Search");
@@ -191,7 +192,7 @@ void TilesetEditor::selectSet(int index) {
     if (slot->isEnabled()) {
       m_pages[i < 5 ? 0 : i - 4]->setEnabled(true);
     }
-    m_sheets[i] = sheet.empty() ? Image{} : Image::loadPNG((m_directory / (sheet + ".png")).string());
+    m_sheets[i] = sheet.empty() ? Image{} : ResourceManager::instance()->loadTilesetImage(sheet);
   }
   for (auto* page : m_pages) {
     page->setVisible(!m_showActors && page->isEnabled());

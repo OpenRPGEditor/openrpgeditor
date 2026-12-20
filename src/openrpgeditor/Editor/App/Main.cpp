@@ -1,6 +1,6 @@
-#include "Editor/Project/Project.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Project/Project.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
 #include <charconv>
@@ -268,11 +268,11 @@ int main(int argc, char** argv) try {
         color.g *= .52f;
         color.b *= .52f;
       }
-      action.setIcon(Image::loadSVG(std::string("assets/icons/fontawesome/") + name + ".svg", color));
+      action.setIcon(ResourceManager::instance()->loadEditorTexture(std::string("icons/fontawesome/") + name + ".svg", color));
     };
-    openMap.setIcon(Image::loadSVG("assets/icons/editor/map.svg"));
-    eventMode.setIcon(Image::loadSVG("assets/icons/editor/events.svg"));
-    regionMode.setIcon(Image::loadSVG("assets/icons/editor/layers.svg"));
+    openMap.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/map.svg"));
+    eventMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/events.svg"));
+    regionMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/layers.svg"));
     fa(tiles, "database", 0x86bdfb);
     fa(pencil, "pencil", 0xffcc66);
     fa(rectangle, "square", 0x83b2ea);

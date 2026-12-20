@@ -1,4 +1,5 @@
 #include "Editor/Debug/GameDebug.hpp"
+#include "Editor/Debug/DebugValue.hpp"
 
 #include <charconv>
 #include <chrono>
@@ -18,6 +19,12 @@ struct Project {
 
 int main(int argc, char** argv) {
   using namespace glacier;
+  using namespace editor::debug;
+  const auto values = Json::array({nullptr, nullptr, {{"__type", "undefined"}}, "2", true, 42});
+  if (variable(values, 1) != 0 || variable(values, 2) != 0 || variable(values, 3).is_number() || variable(values, 4).is_number() || variable(values, 5) != 42 || variable(values, 6) != 0)
+    return 16;
+  if (!number("true").is_null() || !number("1e9999").is_null() || !number("3.0").is_number_integer() || number("2.5") != 2.5)
+    return 17;
   using namespace std::chrono_literals;
   using enum render::InputEventType;
   std::error_code ec;

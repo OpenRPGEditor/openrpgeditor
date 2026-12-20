@@ -1,6 +1,7 @@
 #include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Debug/DebugMap.hpp"
 #include "Editor/Debug/DebugState.hpp"
+#include "Editor/Debug/DebugValue.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #if ORE_GAME_DEBUGGER
 #include "Editor/Tools/GameDebugger/GameInspector.hpp"
@@ -206,7 +207,7 @@ struct GameDebugPanel::Impl {
     refresh->setText(tr("Refresh"));
     refresh->setEnabled(live());
     filter->setPlaceholderText(tr("Filter rows"));
-    value->setPlaceholderText(tr("Number, true, false or quoted string"));
+    value->setPlaceholderText(tr("Number"));
     clear->setText(tr("Clear"));
     copy->setText(tr("Copy row"));
     for (size_t i = 0; i < std::size(titles); ++i)
@@ -240,7 +241,7 @@ struct GameDebugPanel::Impl {
   }
   void selection(bool reset) {
     const int id = selected();
-    const bool editable = live() && id > 0 && (tab() == Switches || tab() == Variables) && values[tab() - Switches].is_array();
+    const bool editable = live() && id > 0 && (tab() == Switches || tab() == Variables) && values[tab() - Switches].is_array() && (tab() == Switches || debug::variable(values[1], id).is_number());
     apply->setVisible(tab() == Switches || tab() == Variables);
     apply->setEnabled(editable);
     apply->setText(tr(tab() == Switches ? "Toggle switch" : "Set variable"));
@@ -265,6 +266,8 @@ struct GameDebugPanel::Impl {
     const auto& array = values[index];
     if (!array.is_array())
       return "—";
+    if (index == 1)
+      return debug::variable(array, id).dump();
     if (id >= int(array.size()) || array[id].is_null())
       return index == 0 ? "OFF" : "0";
     if (index == 0)
@@ -313,7 +316,7 @@ struct GameDebugPanel::Impl {
       grid->setHeaders({tr("ID"), tr("Name"), tr("Value")});
       const int index = page - Switches;
       const auto& list = names[index];
-      const size_t count = std::max(list.is_array() ? list.size() : 0, values[index].is_array() ? values[index].size() : 0);
+      const size_t count = list.is_array() ? list.size() : 0;
       for (size_t i = 1; i < count; ++i)
         add(int(i), {std::format("{:04}", i), i < list.size() && list.is_array() ? display(list[i]) : "", dataValue(index, int(i))});
     } else if (page == Events) {
@@ -354,6 +357,9 @@ struct GameDebugPanel::Impl {
         for (size_t j = 0; j < rows[i].size(); ++j)
           if (grid->cellText(int(i), int(j)) != rows[i][j])
             grid->setCellText(int(i), int(j), std::move(rows[i][j]));
+    if (page == Switches || page == Variables)
+      for (int i = 0; i < int(ids.size()); ++i)
+        debug::colorize(*grid, i, 2, page == Variables ? debug::variable(values[1], ids[i]) : Json(dataValue(0, ids[i]) == "ON"));
     changing = false;
     selection(reset || previous != selected() || !value->isFocused());
     dirty = false;
@@ -503,9 +509,11 @@ struct GameDebugPanel::Impl {
       return;
     Json next;
     if (variable) {
-      next = Json::parse(value->text(), nullptr, false);
-      if (next.is_discarded() || !next.is_primitive() || next.is_null()) {
-        message(tr("Enter a number, true, false or a quoted string."));
+      if (!debug::variable(values[1], id).is_number())
+        return;
+      next = debug::number(value->text());
+      if (!next.is_number()) {
+        message(tr("Enter a valid number."));
         return;
       }
     } else

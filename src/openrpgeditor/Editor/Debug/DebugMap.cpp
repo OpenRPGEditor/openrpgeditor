@@ -1,4 +1,5 @@
 #include "Editor/Debug/DebugMap.hpp"
+#include "Editor/Debug/DebugValue.hpp"
 
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/Translation.hpp"
@@ -110,17 +111,20 @@ struct DebugMap::Impl {
     if (syncing)
       return;
     const bool valid = row >= 0 && row < static_cast<int>(properties.size());
-    const bool editable = valid && !properties[row].value.is_null();
-    edit->setEnabled(editable);
+    const bool editable = valid && debug::editable(properties[row].value);
+    const bool toggle = editable && properties[row].value.is_boolean();
+    edit->setEnabled(editable && !toggle);
     apply->setEnabled(editable);
-    edit->setText(editable ? properties[row].value.dump() : "");
+    apply->setText(tr(toggle ? "Toggle" : "Apply"));
+    edit->setText(editable ? (properties[row].value.is_string() ? properties[row].value.get<std::string>() : properties[row].value.dump()) : "");
     editing = false;
   }
   void append(const Json& object, const std::string& path, const std::string& name, int depth) {
     if (depth > 12 || properties.size() >= 4096)
       return;
-    if (!object.is_structured()) {
+    if (!object.is_structured() || object.contains("__type") || object.contains("__ref")) {
       table->addRow({name, object.dump()});
+      debug::colorize(*table, table->rowCount() - 1, 1, object);
       properties.push_back({path, object});
       return;
     }
@@ -173,9 +177,9 @@ DebugMap::DebugMap(Widget* parent)
     if (row < 0 || row >= static_cast<int>(m->properties.size()))
       return;
     const auto& prop = m->properties[row];
-    const auto value = Json::parse(m->edit->text(), nullptr, false);
-    if (value.is_discarded() || value.is_null() || (value.type() != prop.value.type() && !(value.is_number() && prop.value.is_number()))) {
-      m->caption->setText(tr("Enter a JSON value of the same type."));
+    const auto value = debug::edited(prop.value, m->edit->text());
+    if (value.is_null()) {
+      m->caption->setText(tr("Enter a valid number."));
       return;
     }
     const auto event = std::ranges::find(m->events, m->selected, &Event::id);
@@ -277,6 +281,7 @@ void DebugMap::setSelection(int id, const Json& details) {
     return;
   const int row = m->table->selectedRow();
   const auto previous = row >= 0 && row < static_cast<int>(m->properties.size()) ? m->properties[row].path : std::string{};
+  const auto type = previous.empty() ? Json::value_t::null : m->properties[row].value.type();
   const int first = m->table->firstVisibleRow();
   m->syncing = true;
   m->table->clearRows();
@@ -287,7 +292,7 @@ void DebugMap::setSelection(int id, const Json& details) {
   m->table->setSelectedRow(next);
   m->table->scrollToRow(first);
   m->syncing = false;
-  if (next < 0 || !m->editing)
+  if (next < 0 || !m->editing || type != m->properties[next].value.type())
     m->choose(next);
 }
 

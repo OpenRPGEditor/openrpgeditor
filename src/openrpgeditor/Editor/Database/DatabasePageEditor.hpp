@@ -12,6 +12,8 @@ public:
   void setGeometry(const glacier::Rect& bounds) override;
   void open(int category);
   void refresh();
+  glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
+  void setImagePair(const std::string& first, const std::string& second);
   bool editingEffects() const { return m_effects && m_effects->isVisible() && m_effects->isEditing(); }
   void pollPopups() {
     if (editingEffects())

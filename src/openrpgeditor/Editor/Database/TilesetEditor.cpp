@@ -44,6 +44,10 @@ TilesetEditor::TilesetEditor()
   m_actors = emplaceChild<ActorEditor>();
   m_items = emplaceChild<ItemEditor>();
   m_databasePage = emplaceChild<DatabasePageEditor>();
+  m_databasePage->imagePairRequested.connect([this](std::string directory1, std::string directory2, std::string selected1, std::string selected2) {
+    m_systemImages.openPair(std::move(directory1), std::move(directory2), std::move(selected1), std::move(selected2));
+  });
+  m_systemImages.accepted.connect([this] { m_databasePage->setImagePair(m_systemImages.selectedImage(), m_systemImages.selectedImage2()); });
 
   m_records = emplaceChild<ListWidget>();
   m_records->rowSelected.connect([this](int row) {
@@ -197,6 +201,8 @@ void TilesetEditor::refreshRecords() {
 void TilesetEditor::showCategory(int category) {
   if (category < 0 || category >= int(m_categories.size()) || !m_categories[category]->isEnabled())
     category = 10;
+  if (m_systemImages.isOpen())
+    m_systemImages.reject();
   m_actors->hidePopup();
   m_items->hidePopup();
   m_category = category;
@@ -413,6 +419,8 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
 }
 
 void TilesetEditor::undo(bool redo) {
+  if (m_systemImages.isOpen())
+    return;
   if (showingPage()) {
     if (m_databasePage->pages().undo(redo))
       m_databasePage->refresh();
@@ -441,6 +449,10 @@ void TilesetEditor::undo(bool redo) {
 
 void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
+  if (m_systemImages.isOpen()) {
+    m_systemImages.handle(event);
+    return;
+  }
   if (showingPage() && m_databasePage->editingEffects()) {
     if (event.type == MouseMove)
       m_cursor = {event.x, event.y};
@@ -631,6 +643,7 @@ void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
     m_items->renderOverlay(renderer, theme);
   if (showingPage())
     m_databasePage->renderOverlay(renderer, theme);
+  m_systemImages.render(renderer, theme);
 }
 
 void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
@@ -705,6 +718,8 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
 bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory) {
   if (!loadTilesets(file, directory))
     return false;
+  if (m_systemImages.isOpen())
+    m_systemImages.reject();
   m_file = file;
   m_databasePage->pages().setDirectory(file.parent_path());
   if (showingPage())
@@ -724,6 +739,8 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
 }
 
 bool TilesetEditor::reload() {
+  if (m_systemImages.isOpen())
+    m_systemImages.reject();
   m_error.clear();
   if (showingPage()) {
     if (!m_databasePage->pages().reload()) {

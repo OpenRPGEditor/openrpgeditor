@@ -17,7 +17,7 @@
 #include <format>
 
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/EventForm.hpp"
+#include "Editor/Map/EventForm.ui.hpp"
 #endif
 
 namespace editor {

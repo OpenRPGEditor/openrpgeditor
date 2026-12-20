@@ -5,7 +5,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/PluginEditor.hpp"
+#include "Editor/Scripting/Plugins/PluginEditor.ui.hpp"
 #endif
 #include <algorithm>
 #include <format>

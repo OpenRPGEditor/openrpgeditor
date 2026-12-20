@@ -1,7 +1,7 @@
 #include "Editor/Debug/DebugMap.hpp"
 #include "Editor/Debug/DebugForm.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include "Editor/Forms/DebugMap.hpp"
+#include "Editor/Debug/DebugMap.ui.hpp"
 #endif
 #include "Editor/Debug/DebugValue.hpp"
 

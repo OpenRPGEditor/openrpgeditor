@@ -127,6 +127,47 @@ public:
     return i - 1;
   }
 
+  // The separator stays under the cursor while the clipboard addresses the
+  // arm before it. Never include the next marker in that editable range.
+  [[nodiscard]] Range previousArm(int row) const {
+    const int type = code(row);
+    if (type == 118) {
+      for (int i = row - 1; i >= 0 && indent(i) >= indent(row); --i) {
+        if (indent(i) != indent(row))
+          continue;
+        if (code(i) == 0)
+          break;
+        if (code(i) == 118)
+          return {i, row - 1};
+      }
+      return {};
+    }
+    if (type != 411 && type != 402 && type != 403)
+      return {};
+    const auto owner = block(row);
+    if (owner.first < 0)
+      return {};
+    for (int i = row - 1; i >= owner.first; --i) {
+      if (indent(i) != indent(row))
+        continue;
+      if (code(i) == 111 || code(i) == 402 || code(i) == 403)
+        return arm(i);
+      break;
+    }
+    return {};
+  }
+
+  // Alt alternates between the two partners of a marker. A label instead
+  // brackets the commands up to the next label or end of its own scope.
+  [[nodiscard]] Range partnerSelection(int row, bool reverse) const {
+    if (reverse) {
+      const auto prior = previousArm(row);
+      if (prior.first >= 0)
+        return prior;
+    }
+    return code(row) == 118 ? Range{row, labelEnd(row)} : arm(row);
+  }
+
   [[nodiscard]] Range selection(int anchor, int row, bool whole = false) const {
     auto current = arm(row);
     if (current.first < 0)
@@ -138,8 +179,11 @@ public:
     const auto start = arm(anchor);
     if (start.first < 0)
       return current;
-    if (code(row) == 0 && row > start.last)
+    if (code(row) == 0 && (row > start.last || indent(row) > 0))
       return start;
+    const auto targetBlock = block(row);
+    if (!whole && targetBlock.first >= 0 && (endCode(code(row)) || code(row) == 412))
+      current = targetBlock;
     // Shift stops at branch separators. An explicit whole-block selection
     // is the only way to extend a partial arm across its sibling.
     if (!whole) {
@@ -148,6 +192,20 @@ public:
         if (marker == 411 || marker == 402 || marker == 403 || (marker >= 601 && marker <= 603))
           return current;
       }
+    }
+    if (!whole) {
+      // A Shift gesture between children of distinct peer blocks must not
+      // leave either opener or its closing marker behind.
+      const auto a = ownerBlock(anchor);
+      const auto b = ownerBlock(row);
+      if (a.first >= 0 && b.first >= 0 && a.first != b.first) {
+        if (indent(a.first) == indent(b.first))
+          return {std::min(a.first, b.first), std::max(a.last, b.last)};
+        if (indent(anchor) != indent(row))
+          return b;
+      }
+      if (targetBlock.first >= 0 && (endCode(code(row)) || code(row) == 412))
+        return targetBlock;
     }
     Range range{std::min(start.first, current.first), std::max(start.last, current.last)};
     if (range.first == start.first && range.last == start.last)
@@ -505,6 +563,22 @@ private:
       result.push_back(range.last == row ? skeleton.back() : m_list[range.last]);
     m_list.erase(m_list.begin() + row, m_list.begin() + range.last + 1);
     return splice(row, result);
+  }
+  Range ownerBlock(int row) const {
+    if (endCode(code(row)) || generated(row))
+      return block(row);
+    const int level = indent(row);
+    if (level <= 0)
+      return {};
+    for (int i = row - 1; i >= 0; --i) {
+      if (indent(i) >= level)
+        continue;
+      if (!endCode(code(i)) && !generated(i))
+        return {};
+      const auto span = block(i);
+      return span.last >= row ? span : Range{};
+    }
+    return {};
   }
   int labelEnd(int row) const {
     int next = row + 1;

@@ -128,6 +128,15 @@ int main() {
   };
   list = Json::array({command(111), nestedRow(121), nestedRow(122), nestedRow(0), command(411), nestedRow(123), nestedRow(0), command(412), command(230), end});
   const auto branches = list;
+  const auto reverseElse = editor.partnerSelection(4, true);
+  if (reverseElse.first != 0 || reverseElse.last != 3 || editor.copy(reverseElse) != Json::array({list[1], list[2]}) || editor.partnerSelection(4, false).last != 7)
+    return 122;
+  if (editor.selection(1, 0).last != 7 || editor.selection(5, 7).first != 0 || editor.selection(2, 3).last != 2)
+    return 123;
+  list = Json::array({command(112), nestedRow(121), nestedRow(0), command(413), command(112), nestedRow(122), nestedRow(0), command(413), end});
+  if (editor.selection(1, 5).first != 0 || editor.selection(5, 1).last != 7 || editor.copy(editor.selection(1, 5)).size() != 8)
+    return 124;
+  list = branches;
   const auto firstArm = editor.selection(0, 0);
   const auto lastArm = editor.selection(7, 7);
   if (firstArm.first != 0 || firstArm.last != 3 || lastArm.first != 4 || lastArm.last != 7 || editor.foldEnd(0) != 3 || editor.foldEnd(4) != 6 || editor.foldEnd(7) != 7)
@@ -145,6 +154,8 @@ int main() {
     return 26;
   if (editor.insert(0, choices) != 0 || editor.insert(2, custom) != 2 || editor.insert(5, custom) != 5 || editor.foldEnd(1) != 3 || editor.foldEnd(4) != 6)
     return 27;
+  if (editor.previousArm(1).first != -1 || editor.partnerSelection(4, true).first != 1 || editor.partnerSelection(4, true).last != 3 || editor.partnerSelection(7, true).first != 4)
+    return 125;
   if (editor.copy(editor.selection(4, 4)).size() != 1 || editor.copy(editor.selection(4, 4, true)).size() != 10 || !editor.erase(editor.selection(0, 0, true)) || list != Json::array({end}))
     return 28;
   // Every continuation belongs to the header, even when the last child is targeted.
@@ -167,6 +178,8 @@ int main() {
   if (!editor.setElseBranch(0, false) || list != inner || !editor.generated(3) || !editor.generated(5) || editor.generated(2))
     return 33;
   list = Json::array({command(118), command(112), nestedRow(118), nestedRow(0), command(413), command(119), command(118), end});
+  if (editor.previousArm(0).first != -1 || editor.previousArm(6).first != 0 || editor.previousArm(6).last != 5 || editor.previousArm(2).first != -1)
+    return 126;
   if (editor.foldEnd(0) != 5 || editor.selection(0, 0, true).last != 5 || editor.copy(0).size() != 1 || editor.foldEnd(6) != 6)
     return 34;
   for (auto head : {choices, command(301, {0, 1, true, true}), command(112), command(111)}) {

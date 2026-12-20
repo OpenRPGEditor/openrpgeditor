@@ -6,6 +6,7 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "EventCommandFormTest.hpp"
+#include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
@@ -496,6 +497,8 @@ int main() {
   select(3, true);
   if (table->rowCount() != 8)
     return 23;
+  if (!testCommandSelection(dialog, *table, viewport))
+    return 248;
   select(6);
   if (!table->isRowSelected(3) || !table->isRowSelected(6) || table->isRowSelected(2))
     return 24;

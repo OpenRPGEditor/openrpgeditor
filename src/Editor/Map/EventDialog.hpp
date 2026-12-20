@@ -65,9 +65,10 @@ private:
   bool m_insert{};
   void commandAction(std::string_view action);
   void refreshCommands(int selected, bool keepFolds = false);
-  void selectCommand(int visualRow, bool extend, bool whole);
+  void selectCommand(int visualRow, bool extend, bool whole, bool alt = false);
   std::vector<int> m_visibleCommands;
   std::set<int> m_folded;
+  std::set<int> m_reversed;
   int m_anchor = -1;
   int m_selectionFirst = -1;
   int m_selectionLast = -1;

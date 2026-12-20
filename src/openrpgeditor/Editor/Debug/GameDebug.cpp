@@ -1,4 +1,8 @@
 #include "Editor/Debug/GameDebug.hpp"
+#include "Editor/Debug/DebugForm.hpp"
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Forms/GameDebugPanel.hpp"
+#endif
 #include "Editor/App/Translation.hpp"
 #include "Editor/Debug/DebugMap.hpp"
 #include "Editor/Debug/DebugState.hpp"
@@ -111,7 +115,10 @@ constexpr std::string_view eventSnapshot = R"JS((function(){
 #endif
 } // namespace
 struct GameDebugPanel::Impl {
-  Label* portLabel{};
+  explicit Impl(Widget& owner)
+  : form(owner) {}
+  debug::DebugForm form;
+  Widget* connection{};
   Label* status{};
   Label* summary{};
   Label* detail{};
@@ -221,23 +228,15 @@ struct GameDebugPanel::Impl {
       dirty = true;
   }
   void labels() {
-    portLabel->setText(tr("Local port"));
-    heading->setText(tr("Overview"));
-    stateHeading->setText(tr("Game State"));
-    mapHeading->setText(tr("Map"));
-    follow->setText(tr("Auto-scroll"));
     side->setTabText(0, tr("Switches"));
     side->setTabText(1, tr("Variables"));
     bottom->setTabText(0, tr("Console"));
     bottom->setTabText(1, tr("Event Log"));
     connect->setText(active() ? tr("Detach") : tr("Attach"));
     port->setEnabled(!active());
-    refresh->setText(tr("Refresh"));
     refresh->setEnabled(live());
     filter->setPlaceholderText(tr("Filter rows"));
     value->setPlaceholderText(tr("Number"));
-    clear->setText(tr("Clear"));
-    copy->setText(tr("Copy row"));
     for (size_t i = 0; i < std::size(titles); ++i)
       tabs->setTabText(int(i), tr(i == Events && !live() ? trNoop("Maps") : titles[i]));
 #if !ORE_GAME_DEBUGGER
@@ -657,68 +656,63 @@ struct GameDebugPanel::Impl {
 };
 
 GameDebugPanel::GameDebugPanel()
-: m(std::make_unique<Impl>()) {
-  auto button = [&](const char* id) {
-    auto* b = emplaceChild<PushButton>();
-    b->setObjectName(id);
-    return b;
-  };
-  m->portLabel = emplaceChild<Label>();
-  m->port = emplaceChild<LineEdit>("9222");
-  m->port->setObjectName("debugPort");
-  m->connect = button("connect");
-  m->refresh = button("refresh");
-  m->status = emplaceChild<Label>();
-  m->status->setObjectName("status");
-  m->summary = emplaceChild<Label>();
-  m->filter = emplaceChild<LineEdit>();
-  m->filter->setObjectName("filter");
-  m->tabs = emplaceChild<TabWidget>();
-  m->tabs->setObjectName("debugTabs");
+: m(std::make_unique<Impl>(*this)) {
+  auto& form = m->form;
+  form.factory().registerType<DebugMap>("DebugMap");
+  form.factory().registerType<DebugState>("DebugState");
+#if ORE_COMPILE_LAYOUTS
+  form.load(generated::GameDebugPanel);
+#else
+  form.load(":/assets/layouts/GameDebugPanel.json");
+#endif
+
+  m->connection = form.get<Widget>("connection");
+  m->port = form.get<LineEdit>("debugPort");
+  m->connect = form.get<PushButton>("connect");
+  m->refresh = form.get<PushButton>("refresh");
+  m->status = form.get<Label>("status");
+  m->summary = form.get<Label>("summary");
+  m->filter = form.get<LineEdit>("filter");
+  m->tabs = form.get<TabWidget>("debugTabs");
   m->tabs->setScrollButtonsVisible(true);
   for (auto* title : titles)
     m->tabs->addTab(tr(title));
-  m->grid = emplaceChild<TableView>();
-  m->grid->setObjectName("data");
-  m->properties = emplaceChild<TreeView>();
-  m->properties->setObjectName("properties");
-  m->properties->setTabStop(true);
+  m->grid = form.get<TableView>("data");
+  m->properties = form.get<TreeView>("properties");
   m->properties->setBranchLines(TreeView::BranchLines::Solid);
   m->properties->setBranchRadius(3.f);
   m->properties->setHeaders({tr("ID"), tr("Name"), tr("Value")});
-  m->heading = emplaceChild<Label>();
-  m->mapHeading = emplaceChild<Label>();
-  m->stateHeading = emplaceChild<Label>();
-  m->overview = emplaceChild<TableView>();
+  m->heading = form.get<Label>("heading");
+  m->mapHeading = form.get<Label>("mapHeading");
+  m->stateHeading = form.get<Label>("stateHeading");
+  m->overview = form.get<TableView>("overview");
   m->overview->setHeaders({"", ""});
   m->overview->setHeaderVisible(false);
   m->overview->setFirstColumnWidth(105);
-  m->tree = emplaceChild<DebugState>();
-  m->map = emplaceChild<DebugMap>();
-  m->side = emplaceChild<TabWidget>();
+  m->tree = form.get<DebugState>("statePanel");
+  m->map = form.get<DebugMap>("mapPanel");
+  m->side = form.get<TabWidget>("side");
   m->side->addTab(tr("Switches"));
   m->side->addTab(tr("Variables"));
   m->side->currentChanged.connect([this](int i) {
     if (m->wide)
       m->tabs->setCurrentIndex(i + Switches);
   });
-  m->bottom = emplaceChild<TabWidget>();
+  m->bottom = form.get<TabWidget>("bottom");
   m->bottom->addTab(tr("Console"));
   m->bottom->addTab(tr("Event Log"));
   m->bottom->currentChanged.connect([this](int) { m->updateLog(); });
-  m->output = emplaceChild<TableView>();
+  m->output = form.get<TableView>("output");
   m->output->setHeaders({"", ""});
   m->output->setHeaderVisible(false);
   m->output->setFirstColumnWidth(118);
-  m->count = emplaceChild<Label>();
-  m->follow = emplaceChild<CheckBox>();
-  m->follow->setChecked(true);
-  m->detail = emplaceChild<Label>();
-  m->copy = button("copy");
-  m->value = emplaceChild<LineEdit>();
-  m->value->setObjectName("value");
-  m->apply = button("apply");
-  m->clear = button("clear");
+  m->count = form.get<Label>("count");
+  m->follow = form.get<CheckBox>("follow");
+  m->detail = form.get<Label>("detail");
+  m->copy = form.get<PushButton>("copy");
+  m->value = form.get<LineEdit>("value");
+  m->apply = form.get<PushButton>("apply");
+  m->clear = form.get<PushButton>("clear");
   m->tabs->currentChanged.connect([this](int) {
     m->filter->setText("");
     m->rebuild(true);
@@ -776,6 +770,72 @@ GameDebugPanel::GameDebugPanel()
     m->rebuild();
   });
   m->offline();
+  form.arrange([this](const Rect& rect) {
+    auto area = rect.inset(Margins::uniform(8));
+    const float x = area.x;
+    float y = area.y;
+    const float w = area.width;
+    m->connection->setGeometry({x, y, 390, 30});
+    const bool wide = w >= 1100 && area.height >= 660;
+    const bool changed = wide != m->wide;
+    m->wide = wide;
+    for (Widget* child : std::array<Widget*, 11>{m->overview, m->heading, m->tree, m->stateHeading, m->map, m->mapHeading, m->side, m->bottom, m->output, m->follow, m->count})
+      child->setVisible(wide);
+    m->tabs->setVisible(!wide);
+    m->detail->setVisible(!wide);
+    if (changed) {
+      m->activePane = nullptr;
+      m->tabs->setCurrentIndex(wide ? Switches + m->side->currentIndex() : Overview);
+      m->tree->setLive(wide && m->live());
+      m->updateLog();
+      m->rebuild(true);
+    }
+    if (wide) {
+      const float l = util::max(400.f, w * .30f);
+      const float r = util::max(278.f, w * .23f);
+      const float cx = x + l + 7;
+      const float rx = area.right() - r;
+      const float top = y + 38;
+      const float h = (area.height - 46) * .73f;
+      m->status->setGeometry({x + 398, y, 310, 30});
+      m->summary->setGeometry({x + 710, y, w - 710, 30});
+      m->heading->setGeometry({x, top, l, 24});
+      const float split = top + h * .42f;
+      m->overview->setGeometry({x, top + 25, l, split - top - 27});
+      m->stateHeading->setGeometry({x, split, l, 25});
+      m->tree->setGeometry({x, split + 26, l, top + h - split - 26});
+      const float cw = rx - cx - 7;
+      m->mapHeading->setGeometry({cx, top, cw, 24});
+      m->map->setGeometry({cx, top + 26, cw, h - 26});
+      m->side->setGeometry({rx, top, r, 30});
+      m->filter->setGeometry({rx, top + 33, r, 28});
+      m->properties->setGeometry({rx, top + 65, r, h - 102});
+      m->properties->setFirstColumnWidth(80);
+      m->copy->setGeometry({rx, top + h - 32, 84, 32});
+      m->value->setGeometry({rx + 88, top + h - 32, r - 210, 32});
+      m->apply->setGeometry({rx + r - 118, top + h - 32, 118, 32});
+      const float bot = top + h + 7;
+      m->bottom->setGeometry({x, bot, 300, 30});
+      m->clear->setGeometry({x + 308, bot, 80, 30});
+      m->follow->setGeometry({x + 400, bot, 125, 30});
+      m->count->setGeometry({x + 530, bot, 170, 30});
+      m->output->setGeometry({x, bot + 34, w, area.bottom() - bot - 34});
+      return;
+    }
+    m->filter->setGeometry({x + 400, y, util::max(30.f, w - 400), 30});
+    m->summary->setGeometry({x, y + 38, w, 26});
+    m->tabs->setGeometry({x, y + 70, w, 32});
+    m->grid->setGeometry({x, y + 108, w, util::max(22.f, area.height - 212)});
+    m->properties->setGeometry(m->grid->geometry());
+    m->properties->setFirstColumnWidth(118);
+    m->detail->setGeometry({x, area.bottom() - 98, w, 26});
+    m->status->setGeometry({x, area.bottom() - 28, w, 26});
+    y = area.bottom() - 66;
+    m->copy->setGeometry({x, y, 116, 32});
+    m->clear->setGeometry({x + 122, y, 110, 32});
+    m->value->setGeometry({x + 128, y, util::max(20.f, w - 278), 32});
+    m->apply->setGeometry({area.right() - 144, y, 144, 32});
+  });
 }
 GameDebugPanel::~GameDebugPanel() = default;
 void GameDebugPanel::setProject(const std::filesystem::path& data) {
@@ -835,73 +895,7 @@ void GameDebugPanel::poll() {
 }
 void GameDebugPanel::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
-  auto area = rect.inset(Margins::uniform(8));
-  const float x = area.x;
-  float y = area.y;
-  const float w = area.width;
-  m->portLabel->setGeometry({x, y, 80, 30});
-  m->port->setGeometry({x + 84, y, 78, 30});
-  m->connect->setGeometry({x + 168, y, 120, 30});
-  m->refresh->setGeometry({x + 294, y, 96, 30});
-  const bool wide = w >= 1100 && area.height >= 660;
-  const bool changed = wide != m->wide;
-  m->wide = wide;
-  for (Widget* child : std::array<Widget*, 11>{m->overview, m->heading, m->tree, m->stateHeading, m->map, m->mapHeading, m->side, m->bottom, m->output, m->follow, m->count})
-    child->setVisible(wide);
-  m->tabs->setVisible(!wide);
-  m->detail->setVisible(!wide);
-  if (changed) {
-    m->activePane = nullptr;
-    m->tabs->setCurrentIndex(wide ? Switches + m->side->currentIndex() : Overview);
-    m->tree->setLive(wide && m->live());
-    m->updateLog();
-    m->rebuild(true);
-  }
-  if (wide) {
-    const float l = util::max(400.f, w * .30f);
-    const float r = util::max(278.f, w * .23f);
-    const float cx = x + l + 7;
-    const float rx = area.right() - r;
-    const float top = y + 38;
-    const float h = (area.height - 46) * .73f;
-    m->status->setGeometry({x + 398, y, 310, 30});
-    m->summary->setGeometry({x + 710, y, w - 710, 30});
-    m->heading->setGeometry({x, top, l, 24});
-    const float split = top + h * .42f;
-    m->overview->setGeometry({x, top + 25, l, split - top - 27});
-    m->stateHeading->setGeometry({x, split, l, 25});
-    m->tree->setGeometry({x, split + 26, l, top + h - split - 26});
-    const float cw = rx - cx - 7;
-    m->mapHeading->setGeometry({cx, top, cw, 24});
-    m->map->setGeometry({cx, top + 26, cw, h - 26});
-    m->side->setGeometry({rx, top, r, 30});
-    m->filter->setGeometry({rx, top + 33, r, 28});
-    m->properties->setGeometry({rx, top + 65, r, h - 102});
-    m->properties->setFirstColumnWidth(80);
-    m->copy->setGeometry({rx, top + h - 32, 84, 32});
-    m->value->setGeometry({rx + 88, top + h - 32, r - 210, 32});
-    m->apply->setGeometry({rx + r - 118, top + h - 32, 118, 32});
-    const float bot = top + h + 7;
-    m->bottom->setGeometry({x, bot, 300, 30});
-    m->clear->setGeometry({x + 308, bot, 80, 30});
-    m->follow->setGeometry({x + 400, bot, 125, 30});
-    m->count->setGeometry({x + 530, bot, 170, 30});
-    m->output->setGeometry({x, bot + 34, w, area.bottom() - bot - 34});
-    return;
-  }
-  m->filter->setGeometry({x + 400, y, util::max(30.f, w - 400), 30});
-  m->summary->setGeometry({x, y + 38, w, 26});
-  m->tabs->setGeometry({x, y + 70, w, 32});
-  m->grid->setGeometry({x, y + 108, w, util::max(22.f, area.height - 212)});
-  m->properties->setGeometry(m->grid->geometry());
-  m->properties->setFirstColumnWidth(118);
-  m->detail->setGeometry({x, area.bottom() - 98, w, 26});
-  m->status->setGeometry({x, area.bottom() - 28, w, 26});
-  y = area.bottom() - 66;
-  m->copy->setGeometry({x, y, 116, 32});
-  m->clear->setGeometry({x + 122, y, 110, 32});
-  m->value->setGeometry({x + 128, y, util::max(20.f, w - 278), 32});
-  m->apply->setGeometry({area.right() - 144, y, 144, 32});
+  m->form.setGeometry(rect);
 }
 bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
   using enum render::InputEventType;

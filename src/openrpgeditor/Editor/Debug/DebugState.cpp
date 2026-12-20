@@ -1,4 +1,8 @@
 #include "Editor/Debug/DebugState.hpp"
+#include "Editor/Debug/DebugForm.hpp"
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Forms/DebugState.hpp"
+#endif
 #include "Editor/Debug/DebugValue.hpp"
 
 #include "glacier/core/ClipboardManager.hpp"
@@ -75,7 +79,7 @@ struct DebugState::Impl {
   PushButton* apply;
   CheckBox* automatic;
   DoubleSpinBox* interval;
-  Label* unit;
+  debug::DebugForm form;
   Label* summary;
   Label* detail;
   LineEdit* filter;
@@ -95,27 +99,26 @@ struct DebugState::Impl {
   bool dirty{};
   ScopedConnection language;
   explicit Impl(DebugState& panel)
-  : owner(panel) {
-    refresh = owner.emplaceChild<PushButton>();
-    automatic = owner.emplaceChild<CheckBox>();
-    interval = owner.emplaceChild<DoubleSpinBox>(0.5, 60., 2.);
-    unit = owner.emplaceChild<Label>();
-    filter = owner.emplaceChild<LineEdit>();
-    summary = owner.emplaceChild<Label>();
-    tree = owner.emplaceChild<TreeView>();
-    tree->setTabStop(true);
+  : owner(panel)
+  , form(panel) {
+#if ORE_COMPILE_LAYOUTS
+    form.load(generated::DebugState);
+#else
+    form.load(":/assets/layouts/DebugState.json");
+#endif
+
+    refresh = form.get<PushButton>("refresh");
+    automatic = form.get<CheckBox>("auto");
+    interval = form.get<DoubleSpinBox>("interval");
+    filter = form.get<LineEdit>("filter");
+    summary = form.get<Label>("summary");
+    tree = form.get<TreeView>("state");
+    tree->setMinimumSize({0, 20});
     tree->setBranchLines(TreeView::BranchLines::Solid);
     tree->setBranchRadius(3.f);
-    detail = owner.emplaceChild<Label>();
-    editor = owner.emplaceChild<LineEdit>();
-    apply = owner.emplaceChild<PushButton>();
-    tree->setObjectName("state");
-    interval->setObjectName("interval");
-    automatic->setObjectName("auto");
-    editor->setObjectName("value");
-    filter->setObjectName("filter");
-    apply->setObjectName("apply");
-    refresh->setObjectName("refresh");
+    detail = form.get<Label>("detail");
+    editor = form.get<LineEdit>("value");
+    apply = form.get<PushButton>("apply");
     refresh->clicked.connect([this] { request(); });
     apply->clicked.connect([this] { commit(); });
     tree->selectionChanged.connect([this](int) {
@@ -143,9 +146,6 @@ struct DebugState::Impl {
     select(false);
   }
   void labels() {
-    refresh->setText(tr("Refresh"));
-    automatic->setText(tr("Auto"));
-    unit->setText(tr("s"));
     filter->setPlaceholderText(tr("Filter top-level names"));
     tree->setHeaders({tr("Name"), tr("Value")});
     status();
@@ -313,17 +313,8 @@ void DebugState::poll() {
 void DebugState::setGeometry(const Rect& area) {
   Widget::setGeometry(area);
   const auto rect = contentsRect();
-  m->refresh->setGeometry({rect.x, rect.y, 92, 30});
-  m->automatic->setGeometry({rect.x + 100, rect.y, 72, 30});
-  m->interval->setGeometry({rect.x + 176, rect.y, 112, 30});
-  m->unit->setGeometry({rect.x + 292, rect.y, 20, 30});
-  m->filter->setGeometry({rect.x + 316, rect.y, util::max(20.f, rect.width - 316), 30});
-  m->summary->setGeometry({rect.x, rect.y + 34, rect.width, 24});
-  m->tree->setGeometry({rect.x, rect.y + 62, rect.width, util::max(20.f, rect.height - 130)});
+  m->form.setGeometry(rect);
   m->tree->setFirstColumnWidth(rect.width * .55f);
-  m->detail->setGeometry({rect.x, rect.y + rect.height - 64, rect.width, 26});
-  m->editor->setGeometry({rect.x, rect.y + rect.height - 32, util::max(20.f, rect.width - 108), 32});
-  m->apply->setGeometry({rect.x + rect.width - 100, rect.y + rect.height - 32, 100, 32});
 }
 bool DebugState::handleEvent(const render::InputEvent& e) {
   using enum render::InputEventType;

@@ -26,6 +26,8 @@ public:
   bool select(int category);
   bool selectMapping(int category);
   bool selectLocale(std::string_view language, int mapId);
+  // Read through the editing cache without moving the active undo stack.
+  [[nodiscard]] const Json* localeDocument(std::string_view language, int mapId);
   [[nodiscard]] int category() const;
   [[nodiscard]] const std::filesystem::path& file() const;
   [[nodiscard]] const Json& document() const;

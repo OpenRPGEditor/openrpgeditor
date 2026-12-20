@@ -7,6 +7,7 @@
 namespace editor {
 class AnimationTimeline;
 class GameConstants;
+class ProjectTexts;
 class SystemRecords;
 class DatabasePageEditor final : public glacier::Widget {
 public:
@@ -52,6 +53,7 @@ private:
   void choosePanel();
   void showRecord(int row);
   SystemRecords* m_system{};
+  ProjectTexts* m_texts{};
   GameConstants* m_constants{};
   glacier::CheckBox* m_advanced{};
   glacier::Widget* m_panel{};

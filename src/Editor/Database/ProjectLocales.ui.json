@@ -1,0 +1,139 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Map",
+          "translatable": true
+        },
+        {
+          "type": "ComboBox",
+          "id": "maps",
+          "stretch": 2
+        },
+        {
+          "type": "ComboBox",
+          "id": "primary",
+          "stretch": 1
+        },
+        {
+          "type": "ComboBox",
+          "id": "secondary",
+          "stretch": 1
+        }
+      ],
+      "height": 29
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "removeKey",
+          "text": "−",
+          "translatable": true,
+          "width": 30
+        },
+        {
+          "type": "PushButton",
+          "id": "addKey",
+          "text": "+",
+          "translatable": true,
+          "width": 30
+        },
+        {
+          "type": "LineEdit",
+          "id": "newKey",
+          "placeholder": "New key",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "ComboBox",
+          "id": "tags",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "insert",
+          "text": "Insert",
+          "translatable": true,
+          "width": 70
+        }
+      ],
+      "height": 29
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "previous",
+          "text": "←",
+          "translatable": true,
+          "width": 30
+        },
+        {
+          "type": "PushButton",
+          "id": "next",
+          "text": "→",
+          "translatable": true,
+          "width": 30
+        },
+        {
+          "type": "CheckBox",
+          "id": "missing",
+          "text": "Untranslated",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "id": "search",
+          "placeholder": "Search both languages",
+          "translatable": true,
+          "stretch": 1
+        }
+      ],
+      "height": 28
+    },
+    {
+      "type": "TableView",
+      "id": "strings",
+      "stretch": 2
+    },
+    {
+      "type": "Label",
+      "id": "key",
+      "height": 24
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "ScriptEditor",
+          "id": "left",
+          "stretch": 1
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "right",
+          "stretch": 1
+        }
+      ],
+      "stretch": 1
+    }
+  ]
+}

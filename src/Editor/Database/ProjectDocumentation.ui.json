@@ -1,0 +1,121 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 4,
+  "children": [
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "PushButton",
+              "id": "addTopic",
+              "text": "+",
+              "translatable": true,
+              "width": 34
+            },
+            {
+              "type": "PushButton",
+              "id": "removeTopic",
+              "text": "−",
+              "translatable": true,
+              "width": 34
+            },
+            {
+              "type": "PushButton",
+              "id": "topicUp",
+              "text": "↑",
+              "translatable": true,
+              "width": 34
+            },
+            {
+              "type": "PushButton",
+              "id": "topicDown",
+              "text": "↓",
+              "translatable": true,
+              "width": 34
+            }
+          ],
+          "height": 29
+        },
+        {
+          "type": "ComboBox",
+          "id": "topics",
+          "height": 29
+        },
+        {
+          "type": "ListWidget",
+          "id": "headings",
+          "stretch": 1
+        }
+      ],
+      "width": 160
+    },
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "Label",
+              "text": "Name",
+              "translatable": true
+            },
+            {
+              "type": "LineEdit",
+              "id": "topicName",
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "editTopic",
+              "text": "Edit",
+              "translatable": true,
+              "width": 70
+            },
+            {
+              "type": "PushButton",
+              "id": "applyTopic",
+              "text": "Apply",
+              "translatable": true,
+              "width": 70
+            }
+          ],
+          "height": 29
+        },
+        {
+          "type": "ProjectArticle",
+          "id": "preview",
+          "baseClass": "Widget",
+          "stretch": 1
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "source",
+          "visible": false,
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "syntax",
+          "text": "## Heading   •   - List   •   > Quote   •   ~ Divider   •   \\p Picture",
+          "translatable": true,
+          "visible": false,
+          "height": 22
+        }
+      ],
+      "stretch": 1
+    }
+  ]
+}

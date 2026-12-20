@@ -380,6 +380,7 @@ add_library(ore_database STATIC
     Editor/Database/DatabasePageEditor.cpp
     Editor/Database/EffectList.cpp
     Editor/Database/GameConstants.cpp
+    Editor/Database/ProjectTexts.cpp
     Editor/Database/SystemRecords.cpp
     Editor/Database/AnimationTimeline.cpp)
 target_link_libraries(ore_database PUBLIC ore_project)
@@ -406,6 +407,7 @@ endfunction()
 ore_database_test(animation_timeline AnimationTimelineTest)
 ore_database_test(system_records SystemRecordsTest)
 ore_database_test(game_constants GameConstantsTest)
+ore_database_test(project_texts ProjectTextsTest)
 
 add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)
 target_link_libraries(ore_project_settings_test PRIVATE librpgm)

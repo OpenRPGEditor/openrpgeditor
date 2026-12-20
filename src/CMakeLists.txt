@@ -2,6 +2,8 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Map/SaveMapPresetDialog.cpp
+    Editor/Map/MapPresetStore.cpp
     Editor/Map/MapPropertiesDialog.cpp
     Editor/Project/Git/GitDialog.cpp
     Editor/Project/Git/GitRepository.cpp
@@ -565,6 +567,17 @@ list(APPEND editor_targets ore_map_properties_test)
 add_test(NAME map_properties COMMAND ore_map_properties_test)
 if(UNIX AND NOT APPLE)
   set_tests_properties(map_properties PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
+
+add_executable(ore_map_preset_test ../tests/MapPresetTest.cpp)
+target_link_libraries(ore_map_preset_test PRIVATE ore_project PNG::PNG)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_map_preset_test assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_map_preset_test)
+add_test(NAME map_preset COMMAND ore_map_preset_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(map_preset PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 
 foreach(target IN LISTS editor_targets)

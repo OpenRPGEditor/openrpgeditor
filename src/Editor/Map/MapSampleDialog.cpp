@@ -31,8 +31,9 @@ std::vector<fs::path> samples(const fs::path& directory) {
 }
 } // namespace
 
-MapSampleDialog::MapSampleDialog()
-: Dialog(tr("Sample Maps")) {
+MapSampleDialog::MapSampleDialog(MapPresetStore store)
+: Dialog(tr("Load Map Preset"))
+, m_store(std::move(store)) {
   setOpen(false);
   m_form = emplaceChild<JsonLayout>();
   FormBindings bindings(*m_form, "MapSampleDialog");
@@ -42,12 +43,15 @@ MapSampleDialog::MapSampleDialog()
   bindings.bind(m_preview, "preview");
   bindings.bind(m_caption, "caption");
   bindings.bind(m_browse, "browse");
+  bindings.bind(m_library, "library");
+  bindings.bind(m_description, "description");
   bindings.bind(m_footer[0], "ok");
   bindings.bind(m_footer[1], "cancel");
   m_ready = bindings.valid();
   if (!m_ready)
     return;
   m_list->rowSelected.connect([this](int row) { select(row); });
+  m_library->clicked.connect([this] { browse({}); });
   m_browse->clicked.connect([this] { m_chooseFolder = true; });
   m_picker.accepted.connect([this] { browse(m_picker.selectedPath()); });
   m_footer[0]->clicked.connect([this] { confirm(); });
@@ -57,7 +61,6 @@ MapSampleDialog::MapSampleDialog()
 void MapSampleDialog::open(const fs::path& makerRoot) {
   if (!m_ready)
     return;
-  setTitle(tr("Sample Maps"));
   m_chooseFolder = false;
   setOpen(true);
   browse(makerRoot);
@@ -66,9 +69,16 @@ void MapSampleDialog::open(const fs::path& makerRoot) {
 void MapSampleDialog::browse(const fs::path& root) {
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
   m_list->clear();
-  m_folder = root;
   m_files.clear();
-  if (!root.empty()) {
+  m_entries.clear();
+  m_library->setEnabled(!root.empty());
+  setTitle(root.empty() ? tr("Load Map Preset") : tr("Import Sample Map"));
+  if (root.empty()) {
+    m_entries = m_store.entries();
+    for (const auto& preset : m_entries)
+      m_list->addItem(preset.name);
+  } else {
+    m_folder = root;
     for (const auto& directory : {root / "samplemaps", root / "resources" / "maps", root / "maps", root}) {
       m_files = samples(directory);
       if (!m_files.empty()) {
@@ -79,7 +89,7 @@ void MapSampleDialog::browse(const fs::path& root) {
   }
   for (const auto& file : m_files)
     m_list->addItem(displayName(file));
-  if (m_files.empty()) {
+  if (m_list->count() == 0) {
     select(-1);
     m_browse->setFocused(true);
   } else {
@@ -91,8 +101,29 @@ void MapSampleDialog::browse(const fs::path& root) {
 void MapSampleDialog::select(int row) {
   m_image = {};
   m_selected.reset();
+  m_preset.reset();
+  m_description->setText({});
+  m_description->setToolTip({});
   m_preview->setText({});
   m_footer[0]->setEnabled(false);
+  if (!m_library->isEnabled()) {
+    if (row < 0 || row >= int(m_entries.size())) {
+      m_caption->setText(tr("No saved presets. Save a map or browse for samples."));
+      return;
+    }
+    const auto& preset = m_entries[row];
+    m_preset = m_store.load(preset);
+    if (!m_preset) {
+      m_caption->setText(tr("This preset is damaged or has changed."));
+      return;
+    }
+    m_image = m_preset->preview;
+    m_caption->setText(trFormat("{}  •  {} × {}  •  Tileset {}", preset.mz ? "MZ" : "MV", preset.width, preset.height, preset.tilesetId));
+    m_description->setText(preset.description);
+    m_description->setToolTip(preset.description);
+    m_footer[0]->setEnabled(true);
+    return;
+  }
   if (row < 0 || row >= static_cast<int>(m_files.size())) {
     m_caption->setText(tr("Choose a folder of sample maps."));
     return;
@@ -117,10 +148,14 @@ void MapSampleDialog::select(int row) {
 
 const nlohmann::ordered_json& MapSampleDialog::map() const {
   static const nlohmann::ordered_json empty;
+  if (m_preset)
+    return m_preset->map;
   return m_selected ? m_selected->value() : empty;
 }
 
 std::string MapSampleDialog::name() const {
+  if (m_preset)
+    return std::string(m_list->currentText());
   if (!m_selected)
     return {};
   if (map().contains("displayName") && !map()["displayName"].get_ref<const std::string&>().empty())
@@ -129,7 +164,7 @@ std::string MapSampleDialog::name() const {
 }
 
 void MapSampleDialog::confirm() {
-  if (m_selected)
+  if (m_selected || m_preset)
     accept();
 }
 
@@ -139,7 +174,7 @@ void MapSampleDialog::layout(Rect area) {
   layoutIn(area, {670, 536});
   const auto bounds = geometry();
   m_form->setGeometry(bounds);
-  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer, {m_browse});
+  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer, {m_library, m_browse});
 }
 
 void MapSampleDialog::handle(const render::InputEvent& event, Rect area) {

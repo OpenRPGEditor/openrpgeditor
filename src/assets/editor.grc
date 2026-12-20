@@ -506,6 +506,10 @@
     {
       "path": "../Editor/Map/MapPropertiesDialog.ui.json",
       "alias": "layouts/MapPropertiesDialog.json"
+    },
+    {
+      "path": "../Editor/Map/SaveMapPresetDialog.ui.json",
+      "alias": "layouts/SaveMapPresetDialog.json"
     }
   ]
 }

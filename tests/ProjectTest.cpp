@@ -75,6 +75,21 @@ bool cacheTest(const std::filesystem::path& root) {
   if (resources.loadEnemyImage("C").isNull())
     return false;
 
+  const auto nested = root / "img/characters/People/Party";
+  fs::create_directories(nested, ec);
+  if (ec)
+    return false;
+  std::ofstream(nested / "!$Hero.v2.png", std::ios::binary).write(reinterpret_cast<const char*>(png), sizeof(png));
+  const auto graphic = editor::EventGraphic::loadImage({{"characterName", "People/Party/!$Hero.v2"}, {"characterIndex", 6}});
+  if (graphic.sheet.isNull() || !graphic.objectCharacter || graphic.source.width != 1.f / 3 || graphic.source.height != .25f)
+    return false;
+  if (resources.loadCharacterImage("People\\Party\\!$Hero.v2.png").isNull() || ResourceManager::characterPrefix("$Folder/Actor") != "")
+    return false;
+  if (!resources.loadCharacterImage("../enemies/A").isNull() || !resources.loadCharacterImage((dir / "A").generic_string()).isNull())
+    return false;
+  fs::create_directory_symlink(dir, nested / "outside", ec);
+  if (!ec && !resources.loadCharacterImage("People/Party/outside/A").isNull())
+    return false;
   return true;
 }
 } // namespace

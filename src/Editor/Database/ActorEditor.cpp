@@ -412,7 +412,7 @@ void ActorEditor::showImages() {
   m_updating = false;
   m_face->setImage(face.empty() ? Image{} : resources->loadFaceImage(face), {float(faceIndex % 4) / 4, float(faceIndex / 4) / 2, .25f, .5f});
   const auto character = actor.image(Graphic::Character);
-  const bool single = std::string_view(character).substr(0, character.find_first_not_of("!$")).contains('$');
+  const bool single = ResourceManager::characterPrefix(character).contains('$');
   const int index = single ? 0 : actor.imageIndex(Graphic::Character);
   const float columns = single ? 3.f : 12.f;
   const float rows = single ? 4.f : 8.f;

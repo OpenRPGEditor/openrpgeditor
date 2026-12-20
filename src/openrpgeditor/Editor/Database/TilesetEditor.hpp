@@ -41,6 +41,7 @@ public:
     m_kind->pollPopupEvents();
     m_actors->pollPopups();
     m_items->pollPopups();
+    m_databasePage->pollPopups();
   }
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
     m_kind->renderPopup(renderer, theme);

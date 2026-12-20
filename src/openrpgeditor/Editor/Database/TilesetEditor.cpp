@@ -441,6 +441,12 @@ void TilesetEditor::undo(bool redo) {
 
 void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
+  if (showingPage() && m_databasePage->editingEffects()) {
+    if (event.type == MouseMove)
+      m_cursor = {event.x, event.y};
+    m_databasePage->handleEffects(renderer, event, m_cursor);
+    return;
+  }
   if (showingItems() && m_items->isEditingEffect()) {
     if (event.type == MouseMove)
       m_cursor = {event.x, event.y};
@@ -502,7 +508,7 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
   if (event.type == MouseDown && !geometry().contains({event.x, event.y})) {
     return;
   }
-  if (showingPage() && m_databasePage->handle(event, m_cursor))
+  if (showingPage() && (m_databasePage->handleEffects(renderer, event, m_cursor) || m_databasePage->handle(event, m_cursor)))
     return;
   if (showingItems() && m_items->handle(renderer, event, m_cursor))
     return;
@@ -623,6 +629,8 @@ void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
   }
   if (showingItems())
     m_items->renderOverlay(renderer, theme);
+  if (showingPage())
+    m_databasePage->renderOverlay(renderer, theme);
 }
 
 void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {

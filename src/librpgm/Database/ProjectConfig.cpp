@@ -28,6 +28,13 @@ bool ProjectConfig::loadFromJson(const nlohmann::ordered_json& parser) {
   m_valid = false;
   mapStateList.clear();
   m_settings = nlohmann::ordered_json::object();
+  if (!readStates(parser, mapStateList))
+    return false;
+  m_settings = parser;
+  m_valid = true;
+  return true;
+}
+bool ProjectConfig::readStates(const nlohmann::ordered_json& parser, std::map<int, MapStateType>& result) {
   if (!parser.is_object())
     return false;
   std::map<int, MapStateType> states;
@@ -42,9 +49,7 @@ bool ProjectConfig::loadFromJson(const nlohmann::ordered_json& parser) {
         return false;
     }
   }
-  mapStateList = std::move(states);
-  m_settings = parser;
-  m_valid = true;
+  result = std::move(states);
   return true;
 }
 bool ProjectConfig::serialize(const std::filesystem::path& path) {

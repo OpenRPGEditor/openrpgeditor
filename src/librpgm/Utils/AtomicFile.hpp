@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -31,9 +32,13 @@ public:
 
   [[nodiscard]] bool stage(std::string_view bytes);
   [[nodiscard]] bool stage(const std::function<void(std::ofstream&)>& write);
+  // Match the source already held by the document. A missing source
+  // only permits creation. commit() repeats the disk check before swapping.
+  [[nodiscard]] bool stageChecked(std::string_view bytes, std::optional<std::string_view> source);
   [[nodiscard]] bool commit(Mode mode = Mode::Replace);
 
 private:
+  bool stageImpl(const std::function<void(std::ofstream&)>& write, std::string_view expected);
   std::filesystem::path m_destination;
   std::filesystem::path m_temporary;
   std::filesystem::path m_record;

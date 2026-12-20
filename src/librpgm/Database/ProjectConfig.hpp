@@ -10,6 +10,8 @@ struct ProjectConfig {
   void clear();
   bool load(const std::filesystem::path& path);
   bool loadFromJson(const nlohmann::ordered_json& parser);
+  [[nodiscard]] bool isValid() const { return m_valid; }
+  static bool readStates(const nlohmann::ordered_json& parser, std::map<int, MapStateType>& result);
   bool serialize(const std::filesystem::path& path);
   [[nodiscard]] nlohmann::ordered_json serializeToJson() const;
   std::map<int, MapStateType> mapStateList;

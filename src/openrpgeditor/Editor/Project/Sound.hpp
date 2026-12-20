@@ -20,6 +20,8 @@ public:
   explicit SoundBuffer(const std::filesystem::path& path);
 
   explicit operator bool() const;
+  [[nodiscard]] bool isShared() const noexcept { return m_audio.use_count() > 1; }
+  [[nodiscard]] bool operator==(const SoundBuffer&) const noexcept = default;
   [[nodiscard]] int channels() const { return m_channels; }
 
 private:

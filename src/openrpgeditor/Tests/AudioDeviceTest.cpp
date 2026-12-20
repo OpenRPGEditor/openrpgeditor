@@ -1,3 +1,4 @@
+#include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Project/Sound.hpp"
 
 #include <chrono>
@@ -67,7 +68,9 @@ int main() {
   CHECK(AudioDevice::initialize());
   CHECK(AudioDevice::initialize());
   CHECK(SDL_WasInit(SDL_INIT_AUDIO | SDL_INIT_VIDEO) == SDL_INIT_AUDIO);
-  SoundBuffer buffer(fixture.path);
+  auto& resources = *ResourceManager::instance();
+  const auto buffer = resources.loadSound(fixture.path);
+  CHECK(resources.loadSound(fixture.path) == buffer);
   CHECK(buffer && buffer.channels() == 1);
   Sound sound(buffer);
   sound.setVolume(55);
@@ -90,7 +93,9 @@ int main() {
   CHECK(AudioDevice::initialize());
   moved.play();
   CHECK(!buffer && !moved.isPlaying());
-  moved = Sound(SoundBuffer(fixture.path));
+  const auto reopened = resources.loadSound(fixture.path);
+  CHECK(reopened && reopened != buffer && reopened == resources.loadSound(fixture.path));
+  moved = Sound(reopened);
   moved.play();
   CHECK(moved.isPlaying());
   CHECK(!SDL_WasInit(SDL_INIT_VIDEO));

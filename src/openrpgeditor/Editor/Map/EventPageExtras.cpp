@@ -1,7 +1,6 @@
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Database/Database.hpp"
 #include "Editor/App/Translation.hpp"
-#include "Editor/Database/RecordNames.hpp"
-#include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -42,7 +41,7 @@ EventPageExtras::EventPageExtras(Widget* parent)
     updateName(m_active);
   });
   for (size_t i = 0; i < titles.size(); ++i) {
-    auto* group = m_groups[i] = emplaceChild<HeaderedGroupBox>(tr(titles[i]));
+    auto* group = m_groups[i] = emplaceChild<HeaderedGroupBox>(glacier::tr(titles[i]));
     group->setCheckable(true);
     group->setInlineHeaderWidth(126);
     group->toggled.connect([this, i](bool enabled) {
@@ -68,7 +67,7 @@ EventPageExtras::EventPageExtras(Widget* parent)
         m_active = i;
         auto objects = m_objects[catalogue[i]];
         objects.try_emplace(m_selected[i], std::string{});
-        m_picker.open(tr(titles[i]), std::move(objects), m_selected[i], m_grouped);
+        m_picker.open(glacier::tr(titles[i]), std::move(objects), m_selected[i], m_grouped);
       });
       if (i == 2) {
         m_compare = group->emplaceChild<Label>("≥");
@@ -82,35 +81,31 @@ EventPageExtras::EventPageExtras(Widget* parent)
   }
   m_translation = translations().changed.connectScoped([this] {
     for (size_t i = 0; i < titles.size(); ++i)
-      m_groups[i]->setTitle(tr(titles[i]));
+      m_groups[i]->setTitle(glacier::tr(titles[i]));
   });
   setPage(nullptr);
 }
-void EventPageExtras::setDataDirectory(const std::filesystem::path& data) {
+void EventPageExtras::refreshObjects() {
   for (auto& objects : m_objects)
     objects.clear();
-  if (!data.empty()) {
-    const auto system = readFile(data / "System.json");
-    auto load = [this](size_t index, const Json& entries) {
-      if (!entries.is_array())
-        return;
-      for (size_t id = 1; id < entries.size(); ++id) {
-        const auto& entry = entries[id];
-        if (index < 2) {
-          m_objects[index].emplace(int(id), entry.is_string() ? entry.get<std::string>() : std::string{});
-        } else if (entry.is_object()) {
-          const int key = read(entry, "id", int(id));
-          if (key > 0)
-            m_objects[index].emplace(key, read(entry, "name", std::string{}));
-        }
-      }
+  if (const auto* db = Database::instance()) {
+    const auto labels = [this](size_t index, const std::vector<std::string>& names) {
+      for (size_t id = 1; id < names.size(); ++id)
+        m_objects[index].emplace(int(id), names[id]);
     };
-    if (system.contains("switches"))
-      load(0, system["switches"]);
-    if (system.contains("variables"))
-      load(1, system["variables"]);
-    load(2, readRecordNames(data / "Items.json"));
-    load(3, readRecordNames(data / "Actors.json"));
+    const auto records = [this](size_t index, const auto& entries) {
+      for (const auto& entry : entries)
+        if (entry.isValid() && entry.id() > 0)
+          m_objects[index].emplace(entry.id(), entry.name());
+    };
+    if (db->system) {
+      labels(0, db->system->switches());
+      labels(1, db->system->variables());
+    }
+    if (db->items)
+      records(2, db->items->items());
+    if (db->actors)
+      records(3, db->actors->actorList());
   }
   if (m_page)
     for (size_t i = 0; i < m_ids.size(); ++i)

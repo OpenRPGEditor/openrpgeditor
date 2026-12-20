@@ -6,13 +6,12 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include <array>
-#include <filesystem>
 #include <nlohmann/json.hpp>
 namespace editor {
 class EventPageExtras final : public glacier::Widget {
 public:
   explicit EventPageExtras(glacier::Widget* parent = nullptr);
-  void setDataDirectory(const std::filesystem::path& data);
+  void refreshObjects();
   void setGroupedObjects(bool grouped) { m_grouped = grouped; }
   [[nodiscard]] bool pickerOpen() const { return m_picker.isOpen(); }
   void setHideDisabledValues(bool hide);

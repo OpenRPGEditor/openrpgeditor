@@ -7,8 +7,8 @@
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/core/ClipboardManager.hpp"
-#include <chrono>
-#include <fstream>
+
+#include "Database/Database.hpp"
 
 namespace {
 template <class T>
@@ -63,21 +63,26 @@ int main() {
   auto* extras = dynamic_cast<editor::EventPageExtras*>(dialog.findChild("extras"));
   if (!tabs || !extras || tabs->count() != 2 || !tabs->isTabClosable(0))
     return 2;
-  std::error_code error;
-  const auto data = std::filesystem::temp_directory_path(error) / std::format("ore-picker-{}", std::chrono::steady_clock::now().time_since_epoch().count());
-  if (error || !std::filesystem::create_directory(data, error))
-    return 30;
-  nlohmann::ordered_json system;
-  system["switches"][47] = "Gate";
-  system["switches"][98] = "Bridge";
-  system["variables"][1] = "Counter";
-  std::ofstream(data / "System.json") << system;
-  std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Rin"}])";
-  std::ofstream(data / "Items.json") << R"([null,{"id":1,"name":"Potion"}])";
-  extras->setDataDirectory(data);
+  Database project("", "", "", false, Database::Purpose::CommandFormatting);
+  auto& system = project.system.emplace();
+  std::vector<std::string> switches(99);
+  switches[47] = "Gate";
+  switches[98] = "Bridge";
+  system.setSwitches(switches);
+  system.setVariables({"", "Counter"});
+  auto& actor = project.actors.emplace().actorList().emplace_back();
+  actor.setValid(true);
+  actor.setId(1);
+  actor.setName("Rin");
+  auto& item = project.items.emplace().items().emplace_back();
+  item.setValid(true);
+  item.setId(1);
+  item.setName("Potion");
+  extras->refreshObjects();
   extras->setGroupedObjects(true);
-  std::filesystem::remove_all(data, error);
-  for (auto [id, name] : {std::pair{"variableId", "Counter"}, {"actorId", "Rin"}, {"itemId", "Potion"}}) {
+  actor.setName("Rin (edited)");
+  extras->refreshObjects();
+  for (auto [id, name] : {std::pair{"variableId", "Counter"}, {"actorId", "Rin (edited)"}, {"itemId", "Potion"}}) {
     auto* button = dynamic_cast<PushButton*>(extras->findChild(id));
     if (!button || !button->text().contains(name))
       return 31;

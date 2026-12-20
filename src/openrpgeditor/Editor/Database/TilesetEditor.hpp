@@ -27,7 +27,7 @@ public:
     return !id || m_items->selectItem(id);
   }
   [[nodiscard]] bool showingItems() const { return m_category == 3; }
-  [[nodiscard]] std::string categoryTitle() const { return glacier::tr(m_category == 3 ? "Items" : m_category == 0 ? "Actors" : "Tilesets"); }
+  [[nodiscard]] std::string categoryTitle() const { return m_category == 3 ? glacier::tr("Items") : m_category == 0 ? glacier::tr("Actors") : glacier::tr("Tilesets"); }
   [[nodiscard]] bool showingActors() const { return m_category == 0; }
   [[nodiscard]] const std::string& error() const { return m_error; }
   bool reload();
@@ -75,6 +75,8 @@ private:
     std::vector<std::uint16_t> previous;
   };
   void refreshRecords();
+  void retranslate();
+  glacier::ScopedConnection m_translation;
   void layoutControls();
   void selectPage(int page);
   void changeScroll(int rows);

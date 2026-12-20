@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Translation.hpp"
 
 #include "Editor/Scripting/Bindings.hpp"
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
@@ -91,7 +92,7 @@ public:
   bool initialize(const RegisterBindings& registerBindings) {
     m_engine = asCreateScriptEngine();
     if (!m_engine || m_engine->SetMessageCallback(asFUNCTION(compilerMessage), &m_diagnostics, asCALL_CDECL) < 0 || m_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false) < 0)
-      return fail("Could not initialize the plugin script engine");
+      return fail(glacier::tr("Could not initialize the plugin script engine"));
 
     RegisterStdString(m_engine);
     Bindings api(*m_engine);
@@ -127,18 +128,18 @@ public:
     const auto entry = callbacks ? std::format("void {}()", callbacks->build) : "void buildUi()";
     m_entry = module->GetFunctionByDecl(entry.c_str());
     if (!m_entry)
-      return fail(std::format("The plugin must define {}", entry));
+      return fail(glacier::trFormat("The plugin must define {}", entry));
     if (callbacks) {
       m_apply = module->GetFunctionByDecl(std::format("bool {}()", callbacks->apply).c_str());
       if (!m_apply)
-        return fail("Expected a bool command apply callback without parameters");
+        return fail(glacier::tr("Expected a bool command apply callback without parameters"));
     }
     m_translate = module->GetFunctionByDecl("void onLanguageChanged()");
     if (!m_translate && module->GetFunctionByName("onLanguageChanged"))
-      return fail("Expected void onLanguageChanged()");
+      return fail(glacier::tr("Expected void onLanguageChanged()"));
     m_handler = module->GetFunctionByDecl("void onUiEvent(const string &in, const string &in, const string &in)");
     if (!m_handler && module->GetFunctionByName("onUiEvent"))
-      return fail("Expected void onUiEvent(const string &in id, const string &in action, const string &in value)");
+      return fail(glacier::tr("Expected void onUiEvent(const string &in id, const string &in action, const string &in value)"));
 
     return true;
   }
@@ -148,11 +149,11 @@ public:
       return false;
     auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
     if (!module || source.empty() || module->AddScriptSection(section.c_str(), source.data(), source.size()) < 0 || module->Build() < 0)
-      return m_diagnostics.hasErrors() ? false : fail("Could not compile the plugin");
+      return m_diagnostics.hasErrors() ? false : fail(glacier::tr("Could not compile the plugin"));
     if (!validate(module, callbacks))
       return false;
     if (output && module->SaveByteCode(output) < 0)
-      return fail("Could not serialize the plugin bytecode");
+      return fail(glacier::tr("Could not serialize the plugin bytecode"));
     return true;
   }
 
@@ -161,7 +162,7 @@ public:
       return false;
     auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
     if (!module || module->LoadByteCode(&output) < 0 || output.offset != output.bytes.size())
-      return fail("Could not reload the compiled plugin bytecode");
+      return fail(glacier::tr("Could not reload the compiled plugin bytecode"));
     return validate(module, nullptr);
   }
 
@@ -171,23 +172,23 @@ public:
     auto* module = m_engine->GetModule("plugin", asGM_ONLY_IF_EXISTS);
     m_context = m_engine->CreateContext();
     if (!m_context || m_context->SetLineCallback(asFUNCTION(checkDeadline), &m_deadline, asCALL_CDECL) < 0)
-      return fail("Could not create the plugin script context");
+      return fail(glacier::tr("Could not create the plugin script context"));
 
     if (!callbacks && !m_directory.empty())
       readTranslations("translations.json", true);
     // Global initializers must run under the same time limit as buildUi and event callbacks.
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
     if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(m_entry) < 0)
-      return fail("Could not initialize the plugin");
+      return fail(glacier::tr("Could not initialize the plugin"));
     m_building = true;
     const bool built = execute();
     m_building = false;
     if (!built || m_diagnostics.hasErrors())
       return false;
     if (m_row)
-      return fail("Unclosed ui::beginRow()");
+      return fail(glacier::tr("Unclosed ui::beginRow()"));
     if (m_json.empty() && m_items.empty() && m_commands.empty())
-      return fail("The plugin did not supply a layout");
+      return fail(glacier::tr("The plugin did not supply a layout"));
     if (!m_commands.empty()) {
       m_script = source;
       m_bindings = registerBindings;
@@ -217,7 +218,7 @@ public:
       m_dispatching = true;
       if (m_context->Prepare(m_translate) < 0 || !execute()) {
         m_broken = true;
-        m_diagnostics.error("Disabled onLanguageChanged after a script error");
+        m_diagnostics.error("{}", glacier::tr("Disabled onLanguageChanged after a script error"));
       }
       m_dispatching = false;
       m_panel.m_running = false;
@@ -229,7 +230,7 @@ public:
       if (auto* button = dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id)))
         button->setIcon(image);
       else
-        m_diagnostics.warning("Expected an image button named '{}'", id);
+        m_diagnostics.warning("{}", glacier::trFormat("Expected an image button named '{}'", id));
     }
   }
 
@@ -269,7 +270,7 @@ public:
       // Stop dispatching to a broken handler until the developer reloads the plugin.
       m_handler = nullptr;
       m_broken = true;
-      m_diagnostics.error("Disabled onUiEvent after handling '{}'", event.id);
+      m_diagnostics.error("{}", glacier::trFormat("Disabled onUiEvent after handling '{}'", event.id));
     }
     m_dispatching = false;
   }
@@ -312,7 +313,7 @@ private:
     const auto old = m_images.find(id);
     const auto pixels = m_pixels + image.width() * image.height() - (old == m_images.end() ? 0 : old->second.width() * old->second.height());
     if (pixels > 16 * 1024 * 1024 || (old == m_images.end() && m_images.size() >= 1024))
-      return fail("Plugin image budget exceeded");
+      return fail(glacier::tr("Plugin image budget exceeded"));
     m_pixels = pixels;
     if (button)
       button->setIcon(image);
@@ -321,7 +322,7 @@ private:
   }
   void imageButton(const std::string& id, const std::string& text, const std::string& path) {
     if (!m_building || id.empty()) {
-      fail("An image button requires a control id in buildUi");
+      fail(glacier::tr("An image button requires a control id in buildUi"));
       return;
     }
     button(id, text);
@@ -330,27 +331,27 @@ private:
 
   void registerCommand(Command key, const std::string& build, const std::string& apply) {
     if (!m_building || m_apply || key.second.empty() || build.empty() || apply.empty() || build.find('\0') != std::string::npos || apply.find('\0') != std::string::npos) {
-      fail("Register named command callbacks only in buildUi");
+      fail(glacier::tr("Register named command callbacks only in buildUi"));
       return;
     }
     if (m_commands.size() >= 1024) {
-      fail("Plugin command editor registration limit exceeded");
+      fail(glacier::tr("Plugin command editor registration limit exceeded"));
       return;
     }
     if (!m_commands.emplace(std::move(key), Callbacks{build, apply}).second)
-      fail("Duplicate command editor registration");
+      fail(glacier::tr("Duplicate command editor registration"));
   }
 
   void registerMvCommand(const std::string& token, const std::string& build, const std::string& apply) {
     if (token.find_first_of(whitespace) != std::string::npos)
-      fail("Expected a single MV command token");
+      fail(glacier::tr("Expected a single MV command token"));
     else
       registerCommand({"", token}, build, apply);
   }
 
   void registerMzCommand(const std::string& plugin, const std::string& command, const std::string& build, const std::string& apply) {
     if (plugin.empty())
-      fail("Expected an MZ plugin identifier");
+      fail(glacier::tr("Expected an MZ plugin identifier"));
     else
       registerCommand({plugin, command}, build, apply);
   }
@@ -402,15 +403,15 @@ private:
     if (status == asEXECUTION_FINISHED)
       return true;
     if (status == asEXECUTION_ABORTED)
-      return fail("Plugin exceeded the execution time limit");
+      return fail(glacier::tr("Plugin exceeded the execution time limit"));
     const auto* message = m_context->GetExceptionString();
-    m_diagnostics.error("Plugin stopped at line {} ({})", m_context->GetExceptionLineNumber(), message ? message : "execution failed");
+    m_diagnostics.error("{}", glacier::trFormat("Plugin stopped at line {} ({})", m_context->GetExceptionLineNumber(), message ? message : glacier::tr("execution failed")));
     return false;
   }
 
   void load(const std::string& json) {
     if (!m_building || !m_json.empty() || !m_items.empty() || json.empty()) {
-      fail("Use ui::load once in buildUi or construct the layout with controls");
+      fail(glacier::tr("Use ui::load once in buildUi or construct the layout with controls"));
       return;
     }
     m_json = json;
@@ -418,15 +419,15 @@ private:
 
   bool canAppend() {
     if (!m_building || !m_json.empty())
-      return fail("Controls can only be added during an imperative buildUi");
+      return fail(glacier::tr("Controls can only be added during an imperative buildUi"));
     if (++m_nodes > 1024)
-      return fail("Plugin layout exceeds the control limit");
+      return fail(glacier::tr("Plugin layout exceeds the control limit"));
     return true;
   }
 
   void beginRow() {
     if (m_row) {
-      fail("Close the current row before starting another");
+      fail(glacier::tr("Close the current row before starting another"));
       return;
     }
     if (canAppend()) {
@@ -437,7 +438,7 @@ private:
 
   void endRow() {
     if (!m_row)
-      fail("ui::endRow without ui::beginRow");
+      fail(glacier::tr("ui::endRow without ui::beginRow"));
     m_row = false;
   }
 

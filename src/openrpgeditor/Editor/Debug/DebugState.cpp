@@ -27,11 +27,11 @@ std::string scalar(const Json& data, std::string_view key) {
 
 std::string describe(const Json& value) {
   if (value.is_array())
-    return std::format("Array({})", value.size());
+    return trFormat("Array({})", value.size());
   if (!value.is_object())
     return value.dump(-1, ' ', false, Json::error_handler_t::replace);
   if (value.contains("__ref"))
-    return tr("Reference to ") + scalar(value, "__ref");
+    return trFormat("Reference to {}", scalar(value, "__ref"));
   if (value.contains("__type")) {
     const auto type = scalar(value, "__type");
     if (type == "undefined")
@@ -41,7 +41,7 @@ std::string describe(const Json& value) {
     if (type == "array")
       return trFormat("Array of {}", scalar(value, "length"));
     if (type == "function")
-      return "function " + scalar(value, "name");
+      return trFormat("function {}", scalar(value, "name"));
     if (type == "object")
       return scalar(value, "class") + (value.contains("truncated") && value.at("truncated") == true ? tr(" (truncated)") : "");
     return type + " " + scalar(value, "value");
@@ -93,20 +93,19 @@ struct DebugState::Impl {
   bool pending{};
   bool rebuilding{};
   bool dirty{};
+  ScopedConnection language;
   explicit Impl(DebugState& panel)
   : owner(panel) {
-    refresh = owner.emplaceChild<PushButton>(tr("Refresh"));
-    automatic = owner.emplaceChild<CheckBox>(tr("Auto"));
+    refresh = owner.emplaceChild<PushButton>();
+    automatic = owner.emplaceChild<CheckBox>();
     interval = owner.emplaceChild<DoubleSpinBox>(0.5, 60., 2.);
-    unit = owner.emplaceChild<Label>(tr("s"));
+    unit = owner.emplaceChild<Label>();
     filter = owner.emplaceChild<LineEdit>();
-    filter->setPlaceholderText(tr("Filter top-level names"));
     summary = owner.emplaceChild<Label>();
     tree = owner.emplaceChild<TreeView>();
     tree->setTabStop(true);
     tree->setBranchLines(TreeView::BranchLines::Solid);
     tree->setBranchRadius(3.f);
-    tree->setHeaders({tr("Name"), tr("Value")});
     detail = owner.emplaceChild<Label>();
     editor = owner.emplaceChild<LineEdit>();
     apply = owner.emplaceChild<PushButton>();
@@ -136,8 +135,20 @@ struct DebugState::Impl {
     });
     filter->textChanged.connect([this](auto) { rebuild(); });
     editor->textChanged.connect([this](auto) { dirty = true; });
-    status();
+    language = translations().changed.connectScoped([this] {
+      labels();
+      rebuild();
+    });
+    labels();
     select(false);
+  }
+  void labels() {
+    refresh->setText(tr("Refresh"));
+    automatic->setText(tr("Auto"));
+    unit->setText(tr("s"));
+    filter->setPlaceholderText(tr("Filter top-level names"));
+    tree->setHeaders({tr("Name"), tr("Value")});
+    status();
   }
   void request() {
     if (!live || pending)
@@ -151,7 +162,7 @@ struct DebugState::Impl {
     updated = Clock::now();
     refresh->setEnabled(live && !pending);
     if (!dump.is_object()) {
-      summary->setText(tr(!live ? "No game attached." : pending ? "Loading…" : "No snapshot available."));
+      summary->setText(!live ? tr("No game attached.") : pending ? tr("Loading…") : tr("No snapshot available."));
       return;
     }
     const auto meta = dump.find("meta");
@@ -176,7 +187,7 @@ struct DebugState::Impl {
     detail->setText(row ? row->path : "");
     editor->setEnabled(editable && !toggle);
     apply->setEnabled(editable);
-    apply->setText(tr(toggle ? "Toggle" : "Apply"));
+    apply->setText(toggle ? tr("Toggle") : tr("Apply"));
     if (!preserve || !dirty || !editor->isEnabled()) {
       editor->setText(row && !row->branch ? (row->value->is_string() ? row->value->get<std::string>() : describe(*row->value)) : "");
       dirty = false;
@@ -236,7 +247,7 @@ struct DebugState::Impl {
       const auto value = dump.find(key);
       if (value == dump.end() || !value->is_object())
         continue;
-      auto& root = tree->addRootItem(tr(key == "globals" ? "Globals" : key == "statics" ? "Class state" : "Current scene"));
+      auto& root = tree->addRootItem(key == "globals" ? tr("Globals") : key == "statics" ? tr("Class state") : tr("Current scene"));
       populate(root, *value, key, key == "scene" ? "SceneManager._scene" : "", true);
     }
     indexRows();

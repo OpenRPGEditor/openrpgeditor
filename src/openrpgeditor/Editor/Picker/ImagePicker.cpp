@@ -1,4 +1,5 @@
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
@@ -14,7 +15,7 @@ int number(const Json& image, const char* key, int fallback, int maximum) {
 } // namespace
 
 ImagePicker::ImagePicker()
-: Dialog("Select an Image") {
+: Dialog(tr("Select an Image")) {
   setOpen(false);
   m_names = emplaceChild<ListWidget>();
   m_names->rowSelected.connect([this](int row) {
@@ -167,7 +168,7 @@ void ImagePicker::updateCaption() {
   else if (m_tileSheet >= 0)
     m_caption->setText(trFormat("Tile {}", number(m_image, "tileId", 0, 1023)));
   else if (m_character) {
-    constexpr std::array directions{"Down", "Left", "Right", "Up"};
+    constexpr std::array directions{trNoop("Down"), trNoop("Left"), trNoop("Right"), trNoop("Up")};
     m_caption->setText(trFormat("Index {}    {}    Pattern {}", m_y / 4 * 4 + m_x / 3, tr(directions[m_y % 4]), m_x % 3));
   } else
     m_caption->setText(trFormat("{} × {}", m_sheet->image().width(), m_sheet->image().height()));

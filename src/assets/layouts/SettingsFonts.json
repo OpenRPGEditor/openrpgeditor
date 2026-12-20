@@ -1,12 +1,14 @@
 [
   {
     "text": "User interface",
+    "translatable": true,
     "buddy": "ui_font",
     "width": 316,
     "height": 26
   },
   {
     "text": "Size",
+    "translatable": true,
     "buddy": "ui_font_size",
     "x": 328,
     "y": 0,
@@ -35,6 +37,7 @@
     "type": "PushButton",
     "id": "ui_font_reset",
     "text": "Reset",
+    "translatable": true,
     "x": 432,
     "y": 30,
     "width": 106,
@@ -42,6 +45,7 @@
   },
   {
     "text": "Event commands",
+    "translatable": true,
     "buddy": "command_font",
     "y": 128,
     "width": 316,
@@ -49,6 +53,7 @@
   },
   {
     "text": "Size",
+    "translatable": true,
     "buddy": "command_font_size",
     "x": 328,
     "y": 128,
@@ -77,6 +82,7 @@
     "type": "PushButton",
     "id": "command_font_reset",
     "text": "Reset",
+    "translatable": true,
     "x": 432,
     "y": 158,
     "width": 106,

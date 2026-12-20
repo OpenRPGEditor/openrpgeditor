@@ -30,7 +30,7 @@ bool loadForm(JsonLayout& form, std::size_t index, DiagnosticBag& diagnostics) {
                              ":/assets/layouts/SettingsFonts.json"};
   const auto bytes = Resource::read(paths[index]);
   if (!bytes) {
-    diagnostics.error("Cannot read {}", paths[index]);
+    diagnostics.error("{}", trFormat("Cannot read {}", paths[index]));
     return false;
   }
   return form.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
@@ -123,7 +123,7 @@ bool SettingsUi::setup(Dialog& dialog) {
   tabs = dynamic_cast<TabWidget*>(frame->widget("tabs"));
   close = dynamic_cast<PushButton*>(frame->widget("close"));
   if (!tabs || !close || tabs->count() != static_cast<int>(pages.size())) {
-    diagnostics.error("SettingsFrame requires a tab widget and a close button");
+    diagnostics.error("{}", tr("SettingsFrame requires a tab widget and a close button"));
     return false;
   }
   for (std::size_t i = 0; i < pages.size(); ++i) {
@@ -144,7 +144,7 @@ bool SettingsUi::setup(Dialog& dialog) {
       }
     }
     if (!options[i]) {
-      diagnostics.error("Settings requires a checkbox named '{}'", keys[i]);
+      diagnostics.error("{}", trFormat("Settings requires a checkbox named '{}'", keys[i]));
       return false;
     }
     clickable.push_back(options[i]);
@@ -152,7 +152,7 @@ bool SettingsUi::setup(Dialog& dialog) {
   buttonSize = dynamic_cast<SpinBox*>(forms[2]->widget("toolbar_button_size"));
   scale = dynamic_cast<SpinBox*>(forms[1]->widget("ui_scale"));
   if (!buttonSize || !scale) {
-    diagnostics.error("Settings requires spin boxes for the toolbar size and UI scale");
+    diagnostics.error("{}", tr("Settings requires spin boxes for the toolbar size and UI scale"));
     return false;
   }
   constexpr std::array ids{"ui_font", "command_font"};
@@ -163,7 +163,7 @@ bool SettingsUi::setup(Dialog& dialog) {
     controls.size = dynamic_cast<SpinBox*>(forms[3]->widget(id + "_size"));
     controls.reset = dynamic_cast<PushButton*>(forms[3]->widget(id + "_reset"));
     if (!controls.family || !controls.size || !controls.reset) {
-      diagnostics.error("Missing font controls for '{}'", id);
+      diagnostics.error("{}", trFormat("Missing font controls for '{}'", id));
       return false;
     }
     clickable.push_back(controls.reset);
@@ -172,7 +172,7 @@ bool SettingsUi::setup(Dialog& dialog) {
   for (std::size_t i = 0; i < alignment.size(); ++i) {
     alignment[i] = dynamic_cast<RadioButton*>(forms[1]->widget(choices[i]));
     if (!alignment[i]) {
-      diagnostics.error("Missing alignment radio button '{}'", choices[i]);
+      diagnostics.error("{}", trFormat("Missing alignment radio button '{}'", choices[i]));
       return false;
     }
     clickable.push_back(alignment[i]);
@@ -181,35 +181,19 @@ bool SettingsUi::setup(Dialog& dialog) {
   for (std::size_t i = 0; i < footer.size(); ++i) {
     footer[i] = dynamic_cast<PushButton*>(frame->widget(roles[i]));
     if (!footer[i]) {
-      diagnostics.error("Missing settings button '{}'", roles[i]);
+      diagnostics.error("{}", trFormat("Missing settings button '{}'", roles[i]));
       return false;
     }
     clickable.push_back(footer[i]);
   }
 
-  // Capture the original layout text once. A locale change must preserve the
-  // current page, focus and any preference edits that have not been applied.
-  std::vector<std::pair<AbstractButton*, std::string>> buttons;
-  for (auto* button : clickable)
-    buttons.emplace_back(button, button->text());
-  // A selected family is literal text and must survive language changes.
+  // JsonLayout owns the translated captions. Selected font names stay literal.
   for (const auto& font : fonts)
     clickable.push_back(font.family);
-  std::vector<std::pair<Label*, std::string>> labels;
-  for (auto* form : forms) {
-    for (int i = 0; i < form->childCount(); ++i) {
-      if (auto* label = dynamic_cast<Label*>(form->childAt(i)))
-        labels.emplace_back(label, label->text());
-    }
-  }
-  auto retranslate = [this, &dialog, buttons = std::move(buttons), labels = std::move(labels)] {
+  auto retranslate = [this, &dialog] {
     dialog.setTitle(tr("Settings"));
     for (int i = 0; i < tabs->count(); ++i)
       tabs->setTabText(i, tr(tabTitles[i]));
-    for (const auto& [button, source] : buttons)
-      button->setText(tr(source));
-    for (const auto& [label, source] : labels)
-      label->setText(tr(source));
   };
   retranslate();
   translationChanged = translations().changed.connectScoped(std::move(retranslate));
@@ -252,7 +236,7 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
 }
 
 SettingsDialog::SettingsDialog()
-: Dialog("Settings") {
+: Dialog(tr("Settings")) {
   setOpen(false);
   m_ready = m_ui.setup(*this);
   if (!m_ready)

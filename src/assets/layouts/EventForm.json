@@ -9,6 +9,7 @@
         {
           "type": "GroupBox",
           "text": "Name",
+          "translatable": true,
           "padding": 6,
           "spacing": 4,
           "children": [
@@ -23,6 +24,7 @@
         {
           "type": "GroupBox",
           "text": "Note",
+          "translatable": true,
           "padding": 6,
           "spacing": 4,
           "children": [
@@ -54,6 +56,7 @@
             {
               "type": "GroupBox",
               "text": "Page Name",
+              "translatable": true,
               "padding": 6,
               "spacing": 4,
               "children": [
@@ -68,6 +71,7 @@
             {
               "type": "GroupBox",
               "text": "Conditions",
+              "translatable": true,
               "padding": 6,
               "spacing": 4,
               "children": [
@@ -91,6 +95,7 @@
                 {
                   "type": "GroupBox",
                   "text": "Autonomous Movement",
+                  "translatable": true,
                   "padding": 6,
                   "spacing": 4,
                   "children": [
@@ -100,6 +105,7 @@
                       "children": [
                         {
                           "text": "Type",
+                          "translatable": true,
                           "width": 55
                         },
                         {
@@ -115,6 +121,7 @@
                       "type": "PushButton",
                       "id": "route",
                       "text": "Route...",
+                      "translatable": true,
                       "stretch": 1,
                       "height": 25
                     },
@@ -124,6 +131,7 @@
                       "children": [
                         {
                           "text": "Speed",
+                          "translatable": true,
                           "width": 55
                         },
                         {
@@ -141,6 +149,7 @@
                       "children": [
                         {
                           "text": "Freq.",
+                          "translatable": true,
                           "width": 55
                         },
                         {
@@ -167,6 +176,7 @@
                 {
                   "type": "GroupBox",
                   "text": "Options",
+                  "translatable": true,
                   "padding": 6,
                   "spacing": 4,
                   "children": [
@@ -174,24 +184,28 @@
                       "type": "CheckBox",
                       "id": "walkAnime",
                       "text": "Walking",
+                      "translatable": true,
                       "stretch": 1
                     },
                     {
                       "type": "CheckBox",
                       "id": "stepAnime",
                       "text": "Stepping",
+                      "translatable": true,
                       "stretch": 1
                     },
                     {
                       "type": "CheckBox",
                       "id": "directionFix",
                       "text": "Direction Fix",
+                      "translatable": true,
                       "stretch": 1
                     },
                     {
                       "type": "CheckBox",
                       "id": "through",
                       "text": "Through",
+                      "translatable": true,
                       "stretch": 1
                     }
                   ],
@@ -204,6 +218,7 @@
                     {
                       "type": "GroupBox",
                       "text": "Priority",
+                      "translatable": true,
                       "padding": 6,
                       "spacing": 4,
                       "children": [
@@ -218,6 +233,7 @@
                     {
                       "type": "GroupBox",
                       "text": "Trigger",
+                      "translatable": true,
                       "padding": 6,
                       "spacing": 4,
                       "children": [
@@ -242,6 +258,7 @@
         {
           "type": "GroupBox",
           "text": "Contents",
+          "translatable": true,
           "padding": 6,
           "spacing": 4,
           "children": [
@@ -260,42 +277,49 @@
                   "type": "PushButton",
                   "id": "cmdInsert",
                   "text": "Insert",
+                  "translatable": true,
                   "stretch": 1
                 },
                 {
                   "type": "PushButton",
                   "id": "cmdEdit",
                   "text": "Edit",
+                  "translatable": true,
                   "stretch": 1
                 },
                 {
                   "type": "PushButton",
                   "id": "cmdCopy",
                   "text": "Copy",
+                  "translatable": true,
                   "stretch": 1
                 },
                 {
                   "type": "PushButton",
                   "id": "cmdPaste",
                   "text": "Paste",
+                  "translatable": true,
                   "stretch": 1
                 },
                 {
                   "type": "PushButton",
                   "id": "cmdUp",
                   "text": "Up",
+                  "translatable": true,
                   "stretch": 1
                 },
                 {
                   "type": "PushButton",
                   "id": "cmdDown",
                   "text": "Down",
+                  "translatable": true,
                   "stretch": 1
                 },
                 {
                   "type": "PushButton",
                   "id": "cmdDelete",
                   "text": "Delete",
+                  "translatable": true,
                   "stretch": 1
                 }
               ]

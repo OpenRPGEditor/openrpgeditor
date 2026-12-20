@@ -54,7 +54,7 @@ std::string display(const Json& draft, const Field& field) {
 } // namespace
 
 PackageDialog::PackageDialog()
-: Dialog("Package Settings") {
+: Dialog(tr("Package Settings")) {
   setOpen(false);
   m_tabs = emplaceChild<TabWidget>();
   m_status = emplaceChild<Label>();
@@ -70,37 +70,33 @@ PackageDialog::PackageDialog()
       m_ready = false;
   }
 #endif
-  // Capture only static captions from the form. Editing data and the raw
-  // package.json view must survive a language change untouched.
-  std::vector<std::function<void()>> captions;
-  const auto collectCaptions = [&](auto&& visit, Object& parent) -> void {
+  // Labels and toggles are translated by JsonLayout. Placeholders are separate.
+  std::vector<std::pair<LineEdit*, std::string>> placeholders;
+  const auto collectPlaceholders = [&](auto&& visit, Object& parent) -> void {
     for (const auto& child : parent.children()) {
-      if (auto* label = dynamic_cast<Label*>(child.get()))
-        captions.emplace_back([label, text = std::string(label->text())] { label->setText(tr(text)); });
-      else if (auto* toggle = dynamic_cast<CheckBox*>(child.get()))
-        captions.emplace_back([toggle, text = std::string(toggle->text())] { toggle->setText(tr(text)); });
-      else if (auto* input = dynamic_cast<LineEdit*>(child.get()); input && !input->placeholderText().empty())
-        captions.emplace_back([input, text = std::string(input->placeholderText())] { input->setPlaceholderText(tr(text)); });
+      if (auto* input = dynamic_cast<LineEdit*>(child.get()); input && !input->placeholderText().empty())
+        placeholders.emplace_back(input, input->placeholderText());
       visit(visit, *child);
     }
   };
   for (auto& form : m_forms) {
-    collectCaptions(collectCaptions, form);
+    collectPlaceholders(collectPlaceholders, form);
     m_tabs->addTab(&form, {});
   }
-  m_tabs->addTab(&m_json, "JSON");
+  m_tabs->addTab(&m_json, {});
   for (auto& button : m_buttons)
     button = emplaceChild<PushButton>();
-  auto retranslate = [this, captions = std::move(captions)] {
+  auto retranslate = [this, placeholders = std::move(placeholders)] {
     setTitle(tr("Package Settings"));
     m_tabs->setTabText(0, tr("General"));
     m_tabs->setTabText(1, tr("Window"));
     m_tabs->setTabText(2, tr("Runtime"));
+    m_tabs->setTabText(3, tr("JSON"));
     m_buttons[0]->setText(tr("Save"));
     m_buttons[1]->setText(tr("Cancel"));
     m_buttons[2]->setText(tr("Apply"));
-    for (const auto& update : captions)
-      update();
+    for (const auto& [input, source] : placeholders)
+      input->setPlaceholderText(tr(source));
   };
   retranslate();
   m_translationChange = translations().changed.connectScoped(std::move(retranslate));
@@ -135,7 +131,7 @@ bool PackageDialog::collect() {
       return false;
     }
     if (!m_model.validate(next)) {
-      m_status->setText(m_model.error());
+      m_status->setText(tr(m_model.error()));
       return false;
     }
     m_draft = std::move(next);
@@ -178,7 +174,7 @@ void PackageDialog::save(bool close) {
   if (!collect())
     return;
   if (!m_model.save(m_draft)) {
-    m_status->setText(m_model.error());
+    m_status->setText(tr(m_model.error()));
     return;
   }
   if (close)

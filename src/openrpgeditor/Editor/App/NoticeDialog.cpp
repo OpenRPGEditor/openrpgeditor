@@ -12,8 +12,8 @@ NoticeDialog::NoticeDialog()
 : Dialog("OpenRPGEditor") {
   setOpen(false);
   m_form = emplaceChild<JsonLayout>();
-  m_ok = emplaceChild<PushButton>("OK");
-  m_cancel = emplaceChild<PushButton>("Cancel");
+  m_ok = emplaceChild<PushButton>();
+  m_cancel = emplaceChild<PushButton>();
   DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(generated::Notice, diagnostics);
@@ -22,7 +22,7 @@ NoticeDialog::NoticeDialog()
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
   if (!loaded)
-    diagnostics.error("The notice layout could not be loaded");
+    diagnostics.error("{}", tr("The notice layout could not be loaded"));
 }
 
 void NoticeDialog::show(std::string title, std::string summary, std::string detail, std::function<void()> confirm) {

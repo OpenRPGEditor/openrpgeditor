@@ -3,6 +3,7 @@
     "type": "CheckBox",
     "id": "toolbar",
     "text": "Show toolbar",
+    "translatable": true,
     "width": 538,
     "height": 28,
     "checked": true
@@ -11,6 +12,7 @@
     "type": "CheckBox",
     "id": "icons",
     "text": "Icons only",
+    "translatable": true,
     "y": 34,
     "width": 538,
     "height": 28,
@@ -20,6 +22,7 @@
     "type": "CheckBox",
     "id": "movable",
     "text": "Movable toolbar",
+    "translatable": true,
     "y": 68,
     "width": 538,
     "height": 28,
@@ -27,6 +30,7 @@
   },
   {
     "text": "Button size",
+    "translatable": true,
     "y": 108,
     "width": 110,
     "height": 28

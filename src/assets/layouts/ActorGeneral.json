@@ -9,6 +9,7 @@
       "children": [
         {
           "text": "Name",
+          "translatable": true,
           "width": 108,
           "buddy": "name"
         },
@@ -26,6 +27,7 @@
       "children": [
         {
           "text": "Nickname",
+          "translatable": true,
           "width": 108,
           "buddy": "nickname"
         },
@@ -43,6 +45,7 @@
       "children": [
         {
           "text": "Class",
+          "translatable": true,
           "width": 108,
           "buddy": "classId"
         },
@@ -60,6 +63,7 @@
       "children": [
         {
           "text": "Initial Level",
+          "translatable": true,
           "width": 108,
           "buddy": "initialLevel"
         },
@@ -79,6 +83,7 @@
       "children": [
         {
           "text": "Max Level",
+          "translatable": true,
           "width": 108,
           "buddy": "maxLevel"
         },
@@ -98,6 +103,7 @@
       "children": [
         {
           "text": "Profile",
+          "translatable": true,
           "width": 108,
           "buddy": "profile"
         },
@@ -115,6 +121,7 @@
       "children": [
         {
           "text": "Note",
+          "translatable": true,
           "width": 108,
           "buddy": "note"
         },

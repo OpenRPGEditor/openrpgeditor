@@ -15,8 +15,13 @@ using namespace glacier;
 
 ActorEditor::ActorEditor() {
   m_list = emplaceChild<TableView>();
-  m_list->setHeaders({tr("Actor")});
-  m_general = emplaceChild<HeaderedGroupBox>(tr("General Settings"));
+  m_general = emplaceChild<HeaderedGroupBox>();
+  const auto translate = [this] {
+    m_list->setHeaders({tr("Actor")});
+    m_general->setTitle(tr("General Settings"));
+  };
+  translate();
+  m_translation = translations().changed.connectScoped(translate);
   m_form = m_general->emplaceChild<JsonLayout>();
   auto& factory = m_form->factory();
   factory.registerType<ComboBox>("ComboBox");
@@ -39,7 +44,7 @@ ActorEditor::ActorEditor() {
   m_initial = dynamic_cast<SpinBox*>(m_form->widget("initialLevel"));
   m_maximum = dynamic_cast<SpinBox*>(m_form->widget("maxLevel"));
   if (!m_name || !m_nickname || !m_profile || !m_note || !m_class || !m_initial || !m_maximum) {
-    diagnostics.error("Missing or invalid controls in ActorGeneral.json");
+    diagnostics.error("{}", tr("Missing or invalid controls in ActorGeneral.json"));
     return;
   }
   m_ready = true;

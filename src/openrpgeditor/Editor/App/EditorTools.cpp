@@ -16,7 +16,7 @@ glacier::WidgetFactory::Control createTable(glacier::Widget& parent, const glaci
   std::istringstream row(props.text);
   std::vector<std::string> headers;
   for (std::string header; std::getline(row, header, '\t');)
-    headers.push_back(header);
+    headers.push_back(glacier::tr(header));
   auto* table = parent.emplaceChild<glacier::TableView>();
   table->setHeaders(std::move(headers));
   return glacier::WidgetFactory::describe(*table);
@@ -39,7 +39,7 @@ glacier::TableView* loadTable(glacier::JsonLayout& form, TableSource source) {
 #endif
   auto* table = loaded ? dynamic_cast<glacier::TableView*>(form.rootWidget()) : nullptr;
   if (!table)
-    diagnostics.error("The debug layout requires a TableView root");
+    diagnostics.error("{}", glacier::tr("The debug layout requires a TableView root"));
   return table;
 }
 
@@ -52,10 +52,10 @@ std::string readText(const std::filesystem::path& path) {
 EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status)
 : m_map(map)
 , m_status(status)
-, m_panel(windows, "Plugin UI", 1080, 660)
-, m_tileWindow(windows, "Tile Debug", 620, 420)
-, m_pluginWindow(windows, "Plugin Diagnostics", 780, 440)
-, m_development(windows, "Plugin Editor", 1220, 760)
+, m_panel(windows, glacier::tr("Plugin UI"), 1080, 660)
+, m_tileWindow(windows, glacier::tr("Tile Debug"), 620, 420)
+, m_pluginWindow(windows, glacier::tr("Plugin Diagnostics"), 780, 440)
+, m_development(windows, glacier::tr("Plugin Editor"), 1220, 760)
 , m_managerWindow(windows, glacier::tr("Plugin Manager"), 1080, 720)
 , m_editor([this](ore::script::Bindings& api) { bindEditor(api); }) {
   const auto project = [this]() {
@@ -77,10 +77,10 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 #endif
   m_tileDebug.setEnabled(m_tileInfo != nullptr);
   m_pluginDebug.setEnabled(m_messages != nullptr);
-  auto* plugins = menu.addMenu("&Plugins");
+  auto* plugins = menu.addMenu(trNoop("&Plugins"));
   for (auto* item : {&m_openManager, &m_openEditor, &m_preview, &m_edit, &m_save})
     plugins->addAction(item);
-  auto* debug = m_debugMenu = menu.addMenu("De&bug");
+  auto* debug = m_debugMenu = menu.addMenu(trNoop("De&bug"));
   debug->addAction(&m_tileDebug);
   debug->addAction(&m_pluginDebug);
   m_openManager.triggered.connect([this](bool) { openPluginManager(); });
@@ -91,7 +91,7 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   });
   m_manager.setLoader([this](const std::filesystem::path& manifest, glacier::DiagnosticBag& diagnostics) {
     if (!openPluginEditor()) {
-      diagnostics.error("Could not open the plugin editor");
+      diagnostics.error("{}", glacier::tr("Could not open the plugin editor"));
       return false;
     }
     if (!m_editor.open(manifest)) {
@@ -110,7 +110,7 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   m_edit.triggered.connect([this](bool) { showPlugin(true); });
   m_save.triggered.connect([this](bool) {
     if (!m_layout.empty() && m_plugin.isEditing())
-      m_status.showMessage(m_plugin.editor().save(m_layout) ? "Saved plugin layout" : "Could not save plugin layout");
+      m_status.showMessage(m_plugin.editor().save(m_layout) ? glacier::tr("Saved plugin layout") : glacier::tr("Could not save plugin layout"));
   });
   m_tileDebug.triggered.connect([this](bool) { m_tileWindow.open(); });
   m_pluginDebug.triggered.connect([this](bool) { m_pluginWindow.open(); });
@@ -118,14 +118,14 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 
 void EditorTools::showPlugin(bool edit) {
   if (!m_plugin.setEditing(edit)) {
-    m_status.showMessage("Correct the layout errors before switching to preview");
+    m_status.showMessage(glacier::tr("Correct the layout errors before switching to preview"));
     return;
   }
   if (edit)
     m_plugin.editor().setDesignMode(true);
   m_save.setEnabled(edit && !m_layout.empty());
   if (!m_panel.open())
-    m_status.showMessage("Could not create the plugin window");
+    m_status.showMessage(glacier::tr("Could not create the plugin window"));
 }
 
 bool EditorTools::openPluginManager() {
@@ -142,7 +142,7 @@ bool EditorTools::openPluginEditor() {
                     glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins");
   if (m_development.open())
     return true;
-  m_status.showMessage("Could not create the plugin editor");
+  m_status.showMessage(glacier::tr("Could not create the plugin editor"));
   return false;
 }
 
@@ -167,9 +167,9 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
   if (layout.empty() && script.empty()) {
     if (!m_plugin.loadScript(R"(
       void buildUi() {
-        ui::label("title", "Active map");
-        ui::label("name", editor::mapName());
-        ui::button("refresh", "Refresh");
+        ui::load("""[{"type":"Label","id":"title","text":"Active map","translatable":true},
+                     {"type":"Label","id":"name"},
+                     {"type":"PushButton","id":"refresh","text":"Refresh","translatable":true}]""");
       }
       void onUiEvent(const string &in id, const string &in action, const string &in value) {
         if (id == "refresh")
@@ -178,6 +178,7 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
     )",
                              configure))
       return false;
+    m_plugin.view().setValue("name", mapName());
     if (!edit)
       return true;
   }
@@ -193,14 +194,15 @@ void EditorTools::updateTileInfo(int cell) {
   if (m_cell >= m_map.document.count)
     m_cell = 0;
   m_tileInfo->clearRows();
-  m_tileInfo->addRow({"Position", std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
+  m_tileInfo->addRow({glacier::tr("Position"), std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
   for (int layer = 0; layer < 4; ++layer) {
     const auto tile = m_map.layers[layer].cells()[m_cell];
     const unsigned flags = size_t(tile) < m_map.tiles.flags.size() ? m_map.tiles.flags[tile] : 0;
-    m_tileInfo->addRow({std::format("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags), tile ? (m_map.tiles.isUpper(tile) ? "Upper" : "Lower") : "Empty"});
+    m_tileInfo->addRow({glacier::trFormat("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags),
+                        tile ? (m_map.tiles.isUpper(tile) ? glacier::tr("Upper") : glacier::tr("Lower")) : glacier::tr("Empty")});
   }
-  m_tileInfo->addRow({"Shadow", std::to_string(m_map.layers[4].cells()[m_cell]), "", ""});
-  m_tileInfo->addRow({"Region", std::to_string(m_map.document.cells()[m_cell]), "", ""});
+  m_tileInfo->addRow({glacier::tr("Shadow"), std::to_string(m_map.layers[4].cells()[m_cell]), "", ""});
+  m_tileInfo->addRow({glacier::tr("Region"), std::to_string(m_map.document.cells()[m_cell]), "", ""});
 }
 
 void EditorTools::update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell) {
@@ -215,15 +217,15 @@ void EditorTools::update(glacier::render::Renderer& renderer, const glacier::The
   }
   if (m_pluginWindow.isOpen()) {
     const auto& diagnostics = m_plugin.diagnostics();
-    if (m_messages->rowCount() != int(diagnostics.entries().size()) || m_messages->cellText(0, 0) == "Ready") {
+    if (m_messages->rowCount() != int(diagnostics.entries().size()) || m_messages->cellText(0, 0) == glacier::tr("Ready")) {
       m_messages->clearRows();
       for (const auto& item : diagnostics.entries()) {
         using enum glacier::Diagnostic::Severity;
-        m_messages->addRow({item.severity == Error ? "Error" : item.severity == Warning ? "Warning" : "Info", item.message});
+        m_messages->addRow({item.severity == Error ? glacier::tr("Error") : item.severity == Warning ? glacier::tr("Warning") : glacier::tr("Info"), item.message});
       }
     }
     if (m_messages->rowCount() == 0)
-      m_messages->addRow({"Ready", "No plugin diagnostics"});
+      m_messages->addRow({glacier::tr("Ready"), glacier::tr("No plugin diagnostics")});
     m_pluginWindow.update(renderer, theme, *m_messages);
   }
 }

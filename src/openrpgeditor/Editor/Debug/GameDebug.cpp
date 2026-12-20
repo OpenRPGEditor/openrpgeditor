@@ -1,4 +1,5 @@
 #include "Editor/Debug/GameDebug.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Debug/DebugMap.hpp"
 #include "Editor/Debug/DebugState.hpp"
 #include "Editor/Debug/DebugValue.hpp"
@@ -24,7 +25,7 @@ namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 enum Tab { Overview, Switches, Variables, Events, Console, Log };
-constexpr const char* titles[] = {"Overview", "Switches", "Variables", "Map Events", "Console", "Event Log"};
+constexpr const char* titles[] = {trNoop("Overview"), trNoop("Switches"), trNoop("Variables"), trNoop("Map Events"), trNoop("Console"), trNoop("Event Log")};
 
 Json read(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary);
@@ -147,7 +148,7 @@ struct GameDebugPanel::Impl {
     output->clearRows();
     for (auto it = lines.rbegin(); it != lines.rend(); ++it)
       output->addRow({it->first, it->second});
-    count->setText(std::format("{} {}", lines.size(), tr("lines")));
+    count->setText(trFormat("{} lines", lines.size()));
     if (follow->isChecked() && !lines.empty())
       output->setSelectedRow(int(lines.size()) - 1);
   }
@@ -155,21 +156,21 @@ struct GameDebugPanel::Impl {
     overview->clearRows();
     auto row = [this](const char* name, std::string text) { overview->addRow({tr(name), std::move(text)}); };
     if (!live()) {
-      row("Game", display(field(system, "gameTitle")));
-      row("Start map", display(field(system, "startMapId")));
+      row(trNoop("Game"), display(field(system, "gameTitle")));
+      row(trNoop("Start map"), display(field(system, "startMapId")));
       return;
     }
     const auto& player = field(state, "player");
-    row("Scene", display(field(state, "scene")));
-    row("Map", display(field(state, "mapId")));
-    row("Player", std::format("{}, {}", display(field(player, "x")), display(field(player, "y"))));
-    row("Gold", display(field(state, "gold")));
-    row("Play time", display(field(state, "playtime")) + " s");
-    row("Frame", display(field(state, "frameCount")));
+    row(trNoop("Scene"), display(field(state, "scene")));
+    row(trNoop("Map"), display(field(state, "mapId")));
+    row(trNoop("Player"), std::format("{}, {}", display(field(player, "x")), display(field(player, "y"))));
+    row(trNoop("Gold"), display(field(state, "gold")));
+    row(trNoop("Play time"), trFormat("{} s", display(field(state, "playtime"))));
+    row(trNoop("Frame"), display(field(state, "frameCount")));
     const auto& party = field(state, "party");
     if (party.is_array())
       for (const auto& actor : party)
-        overview->addRow({display(field(actor, "name")), std::format("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+        overview->addRow({display(field(actor, "name")), trFormat("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
   }
   Vec2 pointer{};
   Json system;
@@ -229,7 +230,7 @@ struct GameDebugPanel::Impl {
     side->setTabText(1, tr("Variables"));
     bottom->setTabText(0, tr("Console"));
     bottom->setTabText(1, tr("Event Log"));
-    connect->setText(tr(active() ? "Detach" : "Attach"));
+    connect->setText(active() ? tr("Detach") : tr("Attach"));
     port->setEnabled(!active());
     refresh->setText(tr("Refresh"));
     refresh->setEnabled(live());
@@ -238,7 +239,7 @@ struct GameDebugPanel::Impl {
     clear->setText(tr("Clear"));
     copy->setText(tr("Copy row"));
     for (size_t i = 0; i < std::size(titles); ++i)
-      tabs->setTabText(int(i), tr(i == Events && !live() ? "Maps" : titles[i]));
+      tabs->setTabText(int(i), tr(i == Events && !live() ? trNoop("Maps") : titles[i]));
 #if !ORE_GAME_DEBUGGER
     connect->setEnabled(false);
     port->setEnabled(false);
@@ -294,15 +295,15 @@ struct GameDebugPanel::Impl {
     const bool object = v.is_object() && !v.contains("__type") && !v.contains("__ref");
     std::string text;
     if (v.is_array())
-      text = std::format("Array({})", v.size());
+      text = trFormat("Array({})", v.size());
     else if (object)
-      text = v.contains("__class") ? display(field(v, "__class")) : std::format("Object({})", v.size());
+      text = v.contains("__class") ? display(field(v, "__class")) : trFormat("Object({})", v.size());
     else if (v.is_object())
       text = display(field(v, v.contains("__ref") ? "__ref" : "__type"));
     else if (!nested && v.is_null())
       text = "—";
     else if (!nested && tab() == Switches && v.is_boolean())
-      text = v == true ? "ON" : "OFF";
+      text = v == true ? tr("ON") : tr("OFF");
     else
       text = v.dump(-1, ' ', false, Json::error_handler_t::replace);
     node.columns = {name, std::move(text)};
@@ -345,7 +346,7 @@ struct GameDebugPanel::Impl {
           v = data[i];
       }
       const auto term = filter->text();
-      if (!matches(id, term) && !matches(name, term) && !matches(display(v), term) && !(v.is_boolean() && matches(v == true ? "ON" : "OFF", term)))
+      if (!matches(id, term) && !matches(name, term) && !matches(display(v), term) && !(v.is_boolean() && matches(v == true ? tr("ON") : tr("OFF"), term)))
         continue;
       const auto path = std::format("{}._data[{}]", index ? "$gameVariables" : "$gameSwitches", i);
       addProperty(properties->addRootItem(id), int(i), path, name, v, false);
@@ -374,7 +375,7 @@ struct GameDebugPanel::Impl {
     const bool toggle = editable && entry->scalar.is_boolean();
     apply->setVisible(propertyPage());
     apply->setEnabled(editable);
-    apply->setText(tr(toggle ? (tab() == Switches ? "Toggle switch" : "Toggle") : tab() == Switches ? "Toggle switch" : "Set variable"));
+    apply->setText(tab() == Switches ? tr("Toggle switch") : toggle ? tr("Toggle") : tr("Set variable"));
     value->setVisible(tab() == Variables || (editable && !toggle));
     value->setEnabled(editable && !toggle);
     clear->setVisible(wide || tab() == Console || tab() == Log);
@@ -426,18 +427,27 @@ struct GameDebugPanel::Impl {
       grid->setFirstColumnWidth(190);
       if (live()) {
         int id = 0;
-        for (auto [key, label] :
-             {std::pair{"engine", "Engine"}, {"version", "Version"}, {"scene", "Scene"}, {"frameCount", "Frame"}, {"mapId", "Map ID"}, {"playtime", "Seconds played"}, {"gold", "Gold"}})
+        for (auto [key, label] : {std::pair{"engine", trNoop("Engine")},
+                                  {"version", trNoop("Version")},
+                                  {"scene", trNoop("Scene")},
+                                  {"frameCount", trNoop("Frame")},
+                                  {"mapId", trNoop("Map ID")},
+                                  {"playtime", trNoop("Seconds played")},
+                                  {"gold", trNoop("Gold")}})
           add(id++, {tr(label), display(field(state, key))});
         add(id++, {tr("Player"), display(player)});
         const auto& party = field(state, "party");
         if (party.is_array())
           for (const auto& actor : party)
-            add(id++, {display(field(actor, "name")), std::format("{} {}    HP {}    MP {}", tr("Level"), display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
+            add(id++, {display(field(actor, "name")), trFormat("Level {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
       } else {
         int id = 0;
-        for (auto [key, label] :
-             {std::pair{"gameTitle", "Game title"}, {"startMapId", "Start map"}, {"startX", "Start X"}, {"startY", "Start Y"}, {"currencyUnit", "Currency"}, {"partyMembers", "Starting party"}})
+        for (auto [key, label] : {std::pair{"gameTitle", trNoop("Game title")},
+                                  {"startMapId", trNoop("Start map")},
+                                  {"startX", trNoop("Start X")},
+                                  {"startY", trNoop("Start Y")},
+                                  {"currencyUnit", trNoop("Currency")},
+                                  {"partyMembers", trNoop("Starting party")}})
           add(id++, {tr(label), display(field(system, key))});
       }
     } else if (page == Events) {
@@ -452,9 +462,9 @@ struct GameDebugPanel::Impl {
           const auto number = display(field(event, "id"));
           if (live())
             add(id++, {number, name, display(field(event, "x")) + ", " + display(field(event, "y")), display(field(event, "page")),
-                       tr(field(event, "erased") == true    ? "Erased"
-                          : field(event, "running") == true ? "Running"
-                                                            : "Idle")});
+                       field(event, "erased") == true    ? tr("Erased")
+                       : field(event, "running") == true ? tr("Running")
+                                                         : tr("Idle")});
           else
             add(id++, {number, name, display(field(event, "parentId"))});
         }
@@ -667,7 +677,7 @@ GameDebugPanel::GameDebugPanel()
   m->tabs->setObjectName("debugTabs");
   m->tabs->setScrollButtonsVisible(true);
   for (auto* title : titles)
-    m->tabs->addTab(title);
+    m->tabs->addTab(tr(title));
   m->grid = emplaceChild<TableView>();
   m->grid->setObjectName("data");
   m->properties = emplaceChild<TreeView>();
@@ -686,15 +696,15 @@ GameDebugPanel::GameDebugPanel()
   m->tree = emplaceChild<DebugState>();
   m->map = emplaceChild<DebugMap>();
   m->side = emplaceChild<TabWidget>();
-  m->side->addTab("Switches");
-  m->side->addTab("Variables");
+  m->side->addTab(tr("Switches"));
+  m->side->addTab(tr("Variables"));
   m->side->currentChanged.connect([this](int i) {
     if (m->wide)
       m->tabs->setCurrentIndex(i + Switches);
   });
   m->bottom = emplaceChild<TabWidget>();
-  m->bottom->addTab("Console");
-  m->bottom->addTab("Event Log");
+  m->bottom->addTab(tr("Console"));
+  m->bottom->addTab(tr("Event Log"));
   m->bottom->currentChanged.connect([this](int) { m->updateLog(); });
   m->output = emplaceChild<TableView>();
   m->output->setHeaders({"", ""});
@@ -762,6 +772,7 @@ GameDebugPanel::GameDebugPanel()
 #endif
   m->language = translations().changed.connectScoped([this] {
     m->labels();
+    m->updateLog();
     m->rebuild();
   });
   m->offline();

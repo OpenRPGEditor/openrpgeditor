@@ -1,5 +1,6 @@
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
 #include "glacier/core/SettingsManager.hpp"
+#include "glacier/core/Translation.hpp"
 
 #include <array>
 #include <memory>
@@ -148,12 +149,12 @@ bool readFile(const fs::path& config, const std::vector<fs::path>& components, s
 bool readRelative(const fs::path& root, std::vector<fs::path> components, std::string_view relativeName, std::string& bytes, glacier::DiagnosticBag& diagnostics, size_t maxBytes) {
   if (!appendPath(relativeName, components)) {
     bytes.clear();
-    diagnostics.error("Expected a relative file path inside the selected directory");
+    diagnostics.error("{}", glacier::tr("Expected a relative file path inside the selected directory"));
     return false;
   }
   std::string result;
   if (!readFile(root, components, result, maxBytes)) {
-    diagnostics.error("Cannot read file '{}' as a regular file within the {} byte limit", relativeName, maxBytes);
+    diagnostics.error("{}", glacier::trFormat("Cannot read file '{}' as a regular file within the {} byte limit", relativeName, maxBytes));
     bytes.clear();
     return false;
   }
@@ -166,7 +167,7 @@ bool PluginFiles::read(const fs::path& directory, std::string_view relativeName,
   const auto name = directory.filename();
   if (!config.is_absolute() || directory.parent_path() != config / "plugins" || !validComponent(std::basic_string_view<fs::path::value_type>(name.native()))) {
     bytes.clear();
-    diagnostics.error("Plugin files require an installed plugin directory");
+    diagnostics.error("{}", glacier::tr("Plugin files require an installed plugin directory"));
     return false;
   }
   std::vector<fs::path> components{config.parent_path().filename(), config.filename(), "plugins", name};
@@ -175,7 +176,7 @@ bool PluginFiles::read(const fs::path& directory, std::string_view relativeName,
 bool PluginFiles::readProject(const fs::path& projectRoot, std::string_view relativeName, std::string& bytes, glacier::DiagnosticBag& diagnostics, size_t maxBytes) {
   if (!projectRoot.is_absolute() || projectRoot.lexically_normal() == projectRoot.root_path() || projectRoot.native().find(fs::path::value_type{}) != fs::path::string_type::npos) {
     bytes.clear();
-    diagnostics.error("An active project is required to read project files");
+    diagnostics.error("{}", glacier::tr("An active project is required to read project files"));
     return false;
   }
   auto root = projectRoot.lexically_normal();

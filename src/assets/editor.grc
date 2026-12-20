@@ -362,6 +362,14 @@
     {
       "path": "../Editor/Map/MapBrowser.ui.json",
       "alias": "layouts/MapBrowser.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/EventCommandDialog.ui.json",
+      "alias": "layouts/EventCommandDialog.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/EventCommandField.ui.json",
+      "alias": "layouts/EventCommandField.json"
     }
   ]
 }

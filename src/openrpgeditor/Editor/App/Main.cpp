@@ -114,6 +114,7 @@ public:
   bool events = true;
   using Tool = editor::MapDocument::Tool;
   Tool tool = Tool::Pencil;
+  editor::PluginBrush pluginBrush;
   int layerIndex = 5;
   int brush = 1;
   editor::MapDocument& activeLayer() { return layerIndex == 5 ? document : layers[layerIndex]; }
@@ -151,6 +152,7 @@ public:
   }
 
   void setPreview(bool enabled) {
+    pluginBrush.cancel();
     activeLayer().cancel();
     invalidateTiles();
     dragRow = -1;
@@ -174,6 +176,7 @@ public:
     const auto origin = viewport.origin();
     using enum InputEventType;
     if (e.type == KeyEscape || e.type == FocusLost) {
+      pluginBrush.cancel();
       dragRow = -1;
       cursorCell = -1;
       activeLayer().cancel();
@@ -219,6 +222,11 @@ public:
       }
       return;
     }
+    if (pluginBrush.handle(e, index, activeLayer(), brush, layerIndex == 5)) {
+      if (e.type == MouseUp)
+        invalidateTiles();
+      return;
+    }
     if (activeLayer().editing() || (e.type == MouseDown && inside))
       invalidateTiles();
     if (e.type == MouseDown && inside) {
@@ -249,13 +257,13 @@ public:
     }
     renderer.pushClipRect(viewport.view());
     const auto start = std::chrono::steady_clock::now();
-    paintMap(renderer);
+    paintMap(renderer, theme);
     mapMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
     renderer.popClipRect();
     viewport.render(renderer, theme);
   }
 
-  void paintMap(render::Renderer& renderer) {
+  void paintMap(render::Renderer& renderer, const Theme& theme) {
     const auto origin = viewport.origin();
     const auto view = viewport.view();
     const int w = document.width;
@@ -371,6 +379,25 @@ public:
           renderer.drawText(util::centerTextInRect(box, renderer.measureText(label), 0, 0), label, Color{});
         }
       }
+    }
+    if (prisonMode && !events) {
+      pluginBrush.preview(brush, [&](int x, int y, int value) {
+        const auto cell = bounds({x, y, value});
+        if (!util::rectOverlaps(cell, view))
+          return;
+        auto tint = theme.palette.accent;
+        tint.a = .25f;
+        if (value > 0 && layerIndex != 5)
+          tiles.paint(renderer, cell, value, frame);
+        renderer.drawRectFilled(cell, tint);
+        renderer.drawRectBorder(cell, theme.palette.accent, 1.f);
+        if (value > 0 && layerIndex == 5) {
+          const auto text = std::to_string(value);
+          const auto size = renderer.measureText(text);
+          if (size.width < tile)
+            renderer.drawText(util::centerTextInRect(cell, size, 0, 0), text, theme.palette.textPrimary);
+        }
+      });
     }
     if (grid && prisonMode) {
       auto line = Color::fromHex(0x243e56, .15f);
@@ -584,6 +611,7 @@ int main(int argc, char** argv) {
   };
   editor::TilePaletteView palette(canvas.tiles);
   palette.picked.connect([&](int layer, int id) {
+    canvas.pluginBrush.cancel();
     canvas.activeLayer().cancel();
     canvas.invalidateTiles();
     canvas.layerIndex = layer;
@@ -631,6 +659,8 @@ int main(int argc, char** argv) {
   auto& mapTools = tools.addToolBar(tr("Map"));
   auto& drawTools = tools.addToolBar(tr("Drawing"));
   auto& databaseTools = tools.addToolBar(tr("Database"));
+  auto& pluginTools = tools.addToolBar(tr("Plugins"));
+  pluginTools.setVisible(false);
   Action eventMode(trNoop("Events"));
   Action regionMode(trNoop("Map"));
   Action tiles(trNoop("Tilesets"));
@@ -830,6 +860,7 @@ int main(int argc, char** argv) {
     if (!hasProject())
       return;
     canvas.dragRow = -1;
+    canvas.pluginBrush.cancel();
     canvas.activeLayer().cancel();
     canvas.invalidateTiles();
     if (which != 2) {
@@ -861,6 +892,7 @@ int main(int argc, char** argv) {
   tiles.triggered.connect([&](bool) { show(2); });
   for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
     action->triggered.connect([&, action](bool) {
+      canvas.pluginBrush.select();
       using Tool = MapCanvas::Tool;
       canvas.tool = action == &pencil ? Tool::Pencil : action == &rectangle ? Tool::Rectangle : action == &fill ? Tool::Fill : Tool::Eraser;
       show(1);
@@ -873,6 +905,7 @@ int main(int argc, char** argv) {
       if (canvas.canUndoEvent())
         updateEvents(canvas.undoEvent());
     } else {
+      canvas.pluginBrush.cancel();
       canvas.activeLayer().undo();
       canvas.invalidateTiles();
     }
@@ -884,6 +917,7 @@ int main(int argc, char** argv) {
       if (canvas.canUndoEvent(true))
         updateEvents(canvas.undoEvent(true));
     } else {
+      canvas.pluginBrush.cancel();
       canvas.activeLayer().redo();
       canvas.invalidateTiles();
     }
@@ -1054,6 +1088,7 @@ int main(int argc, char** argv) {
       project.maps[mapIndex].scrollX = point.x;
       project.maps[mapIndex].scrollY = point.y;
       next.entry = project.maps[row];
+      canvas.pluginBrush.cancel();
       static_cast<editor::MapState&>(canvas) = std::move(next);
       canvas.restoreScroll = true;
       canvas.setPreview(!canvas.prisonMode);
@@ -1349,6 +1384,8 @@ int main(int argc, char** argv) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
     }
+    canvas.pluginBrush.cancel();
+    editorTools.projectClosed();
     project = std::move(next);
     const auto& systemData = project.documents->value(project.data / "System.json");
     projectFonts.setProject(project.data.parent_path(), systemData);
@@ -1374,6 +1411,7 @@ int main(int argc, char** argv) {
     project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
     tileEditor.bindDatabase(nextDatabase, &eventsIndex);
     debugger.setProject(project.data);
+    editorTools.projectOpened();
     progress.finish();
     return {};
   };
@@ -1514,7 +1552,20 @@ int main(int argc, char** argv) {
   if (profile)
     for (auto& series : samples)
       series.reserve(1000);
+  std::string undoLabel;
+  std::string redoLabel;
   const auto refreshHistoryActions = [&] {
+    const bool painting = hasProject() && !databaseActive && !canvas.events;
+    const auto previous = painting ? canvas.activeLayer().undoText() : std::string_view{};
+    const auto next = painting ? canvas.activeLayer().redoText() : std::string_view{};
+    if (undoLabel != previous) {
+      undoLabel = previous;
+      undo.setToolTip(undoLabel.empty() ? tr("Undo the last edit") : trFormat("Undo {}", undoLabel));
+    }
+    if (redoLabel != next) {
+      redoLabel = next;
+      redo.setToolTip(redoLabel.empty() ? tr("Redo the last undone edit") : trFormat("Redo {}", redoLabel));
+    }
     if (!hasProject()) {
       undo.setEnabled(false);
       redo.setEnabled(false);
@@ -1535,6 +1586,7 @@ int main(int argc, char** argv) {
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
+    editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] { show(1); });
     const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
     if (elapsed >= .5 && completed) {
       fps = trFormat("{:.0f} FPS", completed / elapsed);
@@ -1585,6 +1637,7 @@ int main(int argc, char** argv) {
           renderer.window().close();
           break;
         }
+        canvas.pluginBrush.cancel();
         canvas.activeLayer().commit();
         const auto closeEditor = [&] { renderer.window().close(); };
         if (!tileEditor.isModified() && !canvas.isModified()) {
@@ -1750,6 +1803,8 @@ int main(int argc, char** argv) {
       return docks.isDockActive(&mapPanel) && maps.geometry().height > mapPanel.geometry().height ? 0 : 1;
     }
   } while (renderer.window().isOpen());
+  canvas.pluginBrush.cancel();
+  editorTools.projectClosed();
   if (interactive) {
     auto& settings = uiSettings.settings();
     settings.setValue("workspace", "1");

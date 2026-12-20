@@ -126,15 +126,21 @@ add_library(ore_script INTERFACE)
 target_include_directories(ore_script INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ore_script INTERFACE angelscript_addons)
 
-add_library(ore_plugin_ui STATIC Editor/Scripting/Plugins/PluginUi.cpp
+set(ore_core_script "${CMAKE_CURRENT_SOURCE_DIR}/../assets/plugins/ore.core/src/main.as")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ore_core_script}")
+file(READ "${ore_core_script}" ore_core_source)
+configure_file(Editor/Scripting/Plugins/CoreScript.hpp.in generated/CoreScript.hpp @ONLY)
+add_library(ore_plugin_ui STATIC Editor/Scripting/Plugins/PluginUi.cpp Editor/Scripting/Plugins/PluginMapTools.cpp
     Editor/Scripting/Plugins/PluginFiles.cpp Editor/Scripting/Plugins/PluginImages.cpp)
 add_library(OpenRPGEditor::PluginUi ALIAS ore_plugin_ui)
-target_link_libraries(ore_plugin_ui PUBLIC ore_script Glacier::UI PRIVATE PNG::PNG nlohmann_json::nlohmann_json)
+target_include_directories(ore_plugin_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(ore_plugin_ui PUBLIC librpgm ore_script Glacier::UI PRIVATE PNG::PNG nlohmann_json::nlohmann_json)
 target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
 add_executable(ore_plugin_ui_test Tests/PluginUiTest.cpp)
 target_link_libraries(ore_plugin_ui_test PRIVATE ore_plugin_ui)
 add_test(NAME plugin_ui COMMAND ore_plugin_ui_test)
 add_executable(ore_plugin_images_test Tests/PluginImagesTest.cpp)
+target_compile_definitions(ore_plugin_images_test PRIVATE ORE_EXAMPLE="${PROJECT_SOURCE_DIR}/ExamplePlugin/src")
 target_link_libraries(ore_plugin_images_test PRIVATE ore_plugin_ui PNG::PNG)
 add_test(NAME plugin_images COMMAND ore_plugin_images_test)
 

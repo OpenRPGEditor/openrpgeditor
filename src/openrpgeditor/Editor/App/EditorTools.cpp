@@ -71,7 +71,10 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   };
   m_plugin.setProjectRootProvider(project);
   m_editor.preview().setProjectRootProvider(project);
-  m_plugin.diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
+  for (auto* runtime : {&m_plugin, &m_editor.preview()}) {
+    runtime->diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
+    runtime->setLogger([runtime](std::string_view text) { runtime->diagnostics().info("{}", text); });
+  }
 #if ORE_COMPILE_LAYOUTS
   m_tileInfo = loadTable(m_tileForm, glacier::generated::DebugTiles);
   m_messages = loadTable(m_diagnosticsForm, glacier::generated::PluginDiagnostics);
@@ -219,9 +222,7 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
   if (!script.empty()) {
     const bool opened = m_editor.open(script, layout);
     if (script.extension() != ".as") {
-      if (!openPluginEditor())
-        return false;
-      return opened;
+      return opened && m_editor.run();
     }
   }
   const auto configure = [this](ore::script::Bindings& api) { bindEditor(api); };
@@ -248,8 +249,83 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
       return true;
   }
   m_savedLayout = m_plugin.source();
+  if (!edit && (m_savedLayout.empty() || m_savedLayout == "[]"))
+    return true;
   showPlugin(edit);
   return m_panel.isOpen();
+}
+
+void EditorTools::projectOpened() {
+  m_projectOpen = true;
+  if (m_scriptActions.revision == m_plugin.revision())
+    m_plugin.projectOpened();
+  if (m_previewActions.revision == m_editor.preview().revision())
+    m_editor.preview().projectOpened();
+}
+
+void EditorTools::projectClosed() {
+  if (!m_projectOpen)
+    return;
+  m_projectOpen = false;
+  m_plugin.projectClosed();
+  m_editor.preview().projectClosed();
+}
+
+void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw, PluginBrush& brush,
+                                      const std::function<void()>& showMap) {
+  const auto refresh = [&](ore::script::PluginUi& runtime, PluginActions& actions) {
+    const bool changed = actions.revision != runtime.revision();
+    if (changed) {
+      if (brush.belongsTo(runtime)) {
+        brush.select();
+        pencil.setChecked(true);
+      }
+      for (auto& button : actions.tools)
+        drawing.removeAction(button.get());
+      for (auto& button : actions.commands)
+        plugins.removeAction(button.get());
+      actions = {};
+      actions.revision = runtime.revision();
+      if (m_projectOpen)
+        runtime.projectOpened();
+      for (const auto& id : runtime.mapTools()) {
+        PluginBrush::Tools::Tool tool;
+        if (!runtime.describeTool(id, tool))
+          continue;
+        auto& button = actions.tools.emplace_back(std::make_unique<glacier::Action>(tool.icon.empty() ? tool.name : tool.icon + " " + tool.name));
+        button->setToolTip(tool.description);
+        brushes.addAction(button.get());
+        drawing.addAction(button.get());
+        // The startup script is fixed for the life of the main menu.
+        if (&runtime == &m_plugin)
+          draw.addAction(button.get());
+        button->triggered.connect([&runtime, &brush, showMap, tool](bool) {
+          showMap();
+          brush.select(&runtime, tool);
+        });
+      }
+    }
+    for (const auto& action : actions.tools)
+      action->setEnabled(m_projectOpen);
+    if (changed || !actions.commands.empty()) {
+      const auto commands = runtime.actions();
+      for (size_t i = 0; i < commands.size(); ++i) {
+        const auto& command = commands[i];
+        if (i == actions.commands.size()) {
+          auto& button = actions.commands.emplace_back(std::make_unique<glacier::Action>(command.label));
+          button->setToolTip(command.description);
+          button->setCheckable(true);
+          button->triggered.connect([&runtime, id = command.id](bool) { runtime.trigger(id); });
+          plugins.addAction(button.get());
+        }
+        actions.commands[i]->setChecked(command.checked);
+      }
+    }
+    runtime.drawPlugin();
+  };
+  refresh(m_plugin, m_scriptActions);
+  refresh(m_editor.preview(), m_previewActions);
+  plugins.setVisible(drawing.isVisible() && !plugins.items().empty());
 }
 
 bool EditorTools::openDebuggers() { return m_tileDebug.isEnabled() && m_messages && m_tileWindow.open() && m_pluginWindow.open(); }

@@ -40,7 +40,10 @@ private:
   void showPage();
   enum class PageAction { Add, Cut, Copy, Paste, Remove, Clear };
   void changePage(PageAction action);
-  bool handlePageMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  bool handleContextMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  enum class CommandAction { Insert, Edit, Cut, Copy, Paste, Delete };
+  glacier::MenuBar m_commandMenu;
+  std::array<glacier::Action*, 6> m_commandActions{};
   glacier::MenuBar m_pageMenu;
   std::array<glacier::Action*, 6> m_pageActions{};
   void save(bool close);

@@ -1,4 +1,4 @@
-#include "Editor/Map/Commands/EventCommands.hpp"
+#include "Editor/Map/Commands/CommandPresets.hpp"
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
 
@@ -6,6 +6,25 @@ namespace {
 Json command(int code, Json args = Json::array()) { return {{"code", code}, {"indent", 0}, {"parameters", std::move(args)}}; }
 } // namespace
 int main() {
+  {
+    auto branch = Json::array({command(111, {0, 1, 0}), command(108, {"comment"}), command(0), command(411), command(355, {"script"}), command(0), command(412)});
+    for (int i : {1, 2, 4, 5})
+      branch[i]["indent"] = 1;
+    branch[4]["extension"] = "preserve";
+    auto saved = branch;
+    saved.push_back(command(0));
+    auto preset = editor::commandPreset(saved.dump());
+    if (!preset || *preset != branch || editor::commandPreset(branch.dump()) != preset)
+      return 200;
+    Json page = Json::array({command(0)});
+    EventCommandEditor target(page);
+    if (target.insert(0, command(112)) != 0 || target.insert(1, *preset) != 1 || target.elseRow(1) != 4 || page[5]["extension"] != "preserve" || page[5]["indent"] != 2 || page[6]["code"] != 0 ||
+        page.size() != 11)
+      return 201;
+    if (editor::commandPreset("bad") || editor::commandPreset("[]") || editor::commandPreset(Json::array({command(0)}).dump()) || editor::commandPreset(Json::array({command(111)}).dump()) ||
+        editor::commandPreset(Json::array({command(411)}).dump()) || editor::commandPreset(R"([{"code":108,"parameters":"bad"}])"))
+      return 202;
+  }
   auto end = command(0);
   end["extension"] = "preserved";
   Json list = Json::array({end});

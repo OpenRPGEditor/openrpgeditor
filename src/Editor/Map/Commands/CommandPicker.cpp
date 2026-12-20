@@ -1,6 +1,9 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/Commands/CommandPresets.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
@@ -14,6 +17,8 @@
 
 namespace editor {
 using namespace glacier;
+using glacier::tr;
+using glacier::trFormat;
 namespace {
 struct Tab {
   const char* label;
@@ -40,10 +45,11 @@ CommandPicker::CommandPicker(Caption caption)
   const auto bytes = Resource::read(":/assets/layouts/CommandPicker.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
+  m_preset = dynamic_cast<ComboBox*>(m_form->widget("commandPreset"));
   m_tabs = dynamic_cast<TabWidget*>(m_form->widget("commandTabs"));
   m_buttonRow = m_form->widget("footer");
   m_cancel = dynamic_cast<PushButton*>(m_form->widget("cancel"));
-  if (!loaded || !m_tabs || !m_buttonRow || !m_cancel) {
+  if (!loaded || !m_preset || !m_tabs || !m_buttonRow || !m_cancel) {
     diagnostics.error("{}", tr("Could not load the command picker form"));
     return;
   }
@@ -91,13 +97,59 @@ CommandPicker::CommandPicker(Caption caption)
       ++x;
     }
   }
+  m_preset->currentIndexChanged.connect([this](int index) {
+    if (!isOpen() || !m_preset->isVisible() || index <= 0 || size_t(index) > m_presets.size())
+      return;
+    auto rows = commandPreset(m_presets[index - 1].commands);
+    if (!rows) {
+      updatePresets(index);
+      return;
+    }
+    setOpen(false);
+    presetSelected.emit(*rows);
+  });
   m_tabs->currentChanged.connect([this](int index) { showTab(index); });
   m_cancel->clicked.connect([this] { reject(); });
   translate();
   m_translation = translations().changed.connectScoped([this] { translate(); });
 }
 
+void CommandPicker::loadPresets() {
+  // Snapshot values on open. Database reloads can replace either representation.
+  m_presets.clear();
+  const auto* database = Database::instance();
+  if (!database)
+    return;
+  if (const auto& documents = database->documents) {
+    if (auto input = documents->find(documents->directory() / "Templates.json")) {
+      const auto& root = input->value();
+      auto entries = root.find("templates");
+      if (entries != root.end() && entries->is_array()) {
+        for (const auto& entry : *entries) {
+          auto type = entry.find("type"), name = entry.find("name"), commands = entry.find("commands");
+          if (type != entry.end() && *type == int(Template::TemplateType::Command) && name != entry.end() && name->is_string() && commands != entry.end() && commands->is_string())
+            m_presets.push_back({name->get<std::string>(), commands->get<std::string>()});
+        }
+      }
+      return;
+    }
+  }
+  if (database->templates)
+    for (const auto& entry : database->templates->templates)
+      if (entry.type() == Template::TemplateType::Command)
+        m_presets.push_back({entry.name(), entry.commands()});
+}
+
+void CommandPicker::updatePresets(int invalid) {
+  std::vector<std::string> labels{invalid ? trFormat("Invalid command preset: {}", m_presets[invalid - 1].name) : tr("Select a preset to insert into selection…")};
+  for (const auto& entry : m_presets)
+    labels.push_back(entry.name);
+  m_preset->setItems(std::move(labels));
+  m_preset->setEnabled(!m_presets.empty());
+}
+
 void CommandPicker::translate() {
+  updatePresets();
   setTitle(tr("Command Window"));
   for (size_t i = 0; i < std::size(tabs); ++i)
     m_tabs->setTabText(int(i), tr(tabs[i].label));
@@ -106,6 +158,7 @@ void CommandPicker::translate() {
 }
 
 void CommandPicker::focus(Widget* widget) {
+  m_preset->setFocused(widget == m_preset);
   m_tabs->setFocused(widget == m_tabs);
   m_cancel->setFocused(widget == m_cancel);
   for (const auto& entry : m_entries)
@@ -125,6 +178,13 @@ void CommandPicker::showTab(int index) {
 void CommandPicker::open(bool mz, int current) {
   if (m_entries.empty())
     return;
+  m_showPresets = false;
+  m_preset->hidePopup();
+  m_preset->setVisible(current == 0);
+  if (current == 0) {
+    loadPresets();
+    updatePresets();
+  }
   m_mz = mz;
   m_selection = 0;
   setOpen(true);
@@ -159,6 +219,14 @@ void CommandPicker::handle(const render::InputEvent& event, Rect viewport) {
   using enum render::InputEventType;
   if (!isOpen())
     return;
+  if (m_preset->handlePopupEvent(event))
+    return;
+  if (m_preset->isFocused() && m_preset->isEnabled() &&
+      (event.type == KeyEnter || event.type == KeySpace || event.type == KeyUp || event.type == KeyDown || event.type == KeyLeft || event.type == KeyRight || event.type == KeyHome ||
+       event.type == KeyEnd)) {
+    m_showPresets = true;
+    return;
+  }
   if (event.type == KeyEscape) {
     reject();
     return;
@@ -192,6 +260,10 @@ void CommandPicker::handle(const render::InputEvent& event, Rect viewport) {
       item->setHovered(item->geometry().contains(point));
   if (event.type == MouseDown && event.button == 1) {
     chain.handleEvent(event);
+    if (chain.current() == m_preset && m_preset->isEnabled() && m_preset->geometry().contains(point)) {
+      m_showPresets = true;
+      return;
+    }
     if (auto* button = dynamic_cast<PushButton*>(chain.current())) {
       m_pressed = button;
       button->setPressed(true);
@@ -220,11 +292,15 @@ void CommandPicker::render(render::Renderer& renderer, const Theme& theme) {
   for (const auto& item : m_entries)
     desiredWidth = util::max(desiredWidth, item.button->sizeHint().width * tabs[item.tab].columns.size() + 76.f);
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(viewport, {desiredWidth, 456});
+  layoutIn(viewport, {desiredWidth, m_preset->isVisible() ? 496.f : 456.f});
   const auto area = contentsRect().inset(Margins::uniform(12));
   m_form->setGeometry(area);
   m_footer.layout(m_buttonRow->geometry(), {nullptr, m_cancel, nullptr});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   Dialog::render(renderer, theme);
+  if (std::exchange(m_showPresets, false))
+    m_preset->showPopup(renderer);
+  m_preset->pollPopupEvents();
+  m_preset->renderPopup(renderer, theme);
 }
 } // namespace editor

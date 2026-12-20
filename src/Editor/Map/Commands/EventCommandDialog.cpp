@@ -707,6 +707,12 @@ EventCommandDialog::EventCommandDialog()
   m_change = emplaceChild<PushButton>();
   m_change->setObjectName("changeCommand");
   m_change->clicked.connect([this] { m_window.open(m_mz, m_code); });
+  m_window.presetSelected.connect([this](const Json& commands) {
+    if (m_initial) {
+      m_command = commands;
+      accept();
+    }
+  });
   m_window.accepted.connect([this] { choose(m_window.selection()); });
   m_window.rejected.connect([this] {
     if (m_initial)

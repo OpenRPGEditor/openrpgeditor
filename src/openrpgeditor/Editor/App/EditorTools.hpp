@@ -26,6 +26,7 @@ public:
   bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
     return m_editor.preview().openCommandEditor(command, target) || m_plugin.openCommandEditor(command, target);
   }
+  glacier::Action& pluginDebuggerAction() noexcept { return m_pluginDebug; }
   glacier::Menu* debugMenu() const { return m_debugMenu; }
   void update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell);
 

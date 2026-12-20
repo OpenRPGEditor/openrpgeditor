@@ -1,0 +1,115 @@
+#include "Editor/App/EditorTools.hpp"
+
+namespace editor {
+namespace {
+std::string readText(const std::filesystem::path& path) {
+  std::ifstream file(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(file), {}};
+}
+} // namespace
+
+EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status)
+: m_map(map)
+, m_status(status)
+, m_panel(windows, "Plugin UI", 1080, 660)
+, m_tileWindow(windows, "Tile Debug", 620, 420)
+, m_pluginWindow(windows, "Plugin Diagnostics", 780, 440) {
+  m_plugin.diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
+  m_tileInfo.setHeaders({"Layer", "Value", "Flags", "Pass"});
+  m_messages.setHeaders({"Severity", "Message"});
+  auto* plugins = menu.addMenu("&Plugins");
+  for (auto* item : {&m_preview, &m_edit, &m_save})
+    plugins->addAction(item);
+  auto* debug = menu.addMenu("De&bug");
+  debug->addAction(&m_tileDebug);
+  debug->addAction(&m_pluginDebug);
+  m_preview.triggered.connect([this](bool) { showPlugin(false); });
+  m_edit.triggered.connect([this](bool) { showPlugin(true); });
+  m_save.triggered.connect([this](bool) {
+    if (!m_layout.empty() && m_plugin.isEditing())
+      m_status.showMessage(m_plugin.editor().save(m_layout) ? "Saved plugin layout" : "Could not save plugin layout");
+  });
+  m_tileDebug.triggered.connect([this](bool) { m_tileWindow.open(); });
+  m_pluginDebug.triggered.connect([this](bool) { m_pluginWindow.open(); });
+}
+
+void EditorTools::showPlugin(bool edit) {
+  if (!m_plugin.setEditing(edit)) {
+    m_status.showMessage("Correct the layout errors before switching to preview");
+    return;
+  }
+  m_save.setEnabled(edit && !m_layout.empty());
+  if (!m_panel.open())
+    m_status.showMessage("Could not create the plugin window");
+}
+
+bool EditorTools::load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit) {
+  m_layout = layout;
+  m_save.setEnabled(false);
+  const auto configure = [this](ore::script::Bindings& api) {
+    api.scope("editor").method("mapName", *this, &EditorTools::mapName).method("width", *this, &EditorTools::width).method("height", *this, &EditorTools::height);
+  };
+  if (!script.empty() && !m_plugin.loadScript(readText(script), configure))
+    return false;
+  if (!layout.empty() && !m_plugin.loadLayout(readText(layout)))
+    return false;
+  if (layout.empty() && script.empty()) {
+    if (!m_plugin.loadScript(R"(
+      void buildUi() {
+        ui::label("title", "Active map");
+        ui::label("name", editor::mapName());
+        ui::button("refresh", "Refresh");
+      }
+      void onUiEvent(const string &in id, const string &in action, const string &in value) {
+        if (id == "refresh")
+          ui::setValue("name", editor::mapName());
+      }
+    )",
+                             configure))
+      return false;
+    if (!edit)
+      return true;
+  }
+  showPlugin(edit);
+  return m_panel.isOpen();
+}
+
+bool EditorTools::openDebuggers() { return m_tileWindow.open() && m_pluginWindow.open(); }
+
+void EditorTools::updateTileInfo(int cell) {
+  if (cell >= 0 && cell < m_map.document.count)
+    m_cell = cell;
+  if (m_cell >= m_map.document.count)
+    m_cell = 0;
+  m_tileInfo.clearRows();
+  m_tileInfo.addRow({"Position", std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
+  for (int layer = 0; layer < 4; ++layer) {
+    const auto tile = m_map.layers[layer * m_map.document.count + m_cell];
+    const unsigned flags = size_t(tile) < m_map.tiles.flags.size() ? m_map.tiles.flags[tile] : 0;
+    m_tileInfo.addRow({std::format("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags), tile ? (m_map.tiles.isUpper(tile) ? "Upper" : "Lower") : "Empty"});
+  }
+  m_tileInfo.addRow({"Shadow", std::to_string(m_map.layers[4 * m_map.document.count + m_cell]), "", ""});
+  m_tileInfo.addRow({"Region", std::to_string(m_map.document.cells()[m_cell]), "", ""});
+}
+
+void EditorTools::update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell) {
+  m_panel.update(renderer, theme, m_plugin);
+  if (m_tileWindow.isOpen()) {
+    updateTileInfo(cell);
+    m_tileWindow.update(renderer, theme, m_tileInfo);
+  }
+  if (m_pluginWindow.isOpen()) {
+    const auto& diagnostics = m_plugin.diagnostics();
+    if (m_messages.rowCount() != int(diagnostics.entries().size()) || m_messages.cellText(0, 0) == "Ready") {
+      m_messages.clearRows();
+      for (const auto& item : diagnostics.entries()) {
+        using enum glacier::Diagnostic::Severity;
+        m_messages.addRow({item.severity == Error ? "Error" : item.severity == Warning ? "Warning" : "Info", item.message});
+      }
+    }
+    if (m_messages.rowCount() == 0)
+      m_messages.addRow({"Ready", "No plugin diagnostics"});
+    m_pluginWindow.update(renderer, theme, m_messages);
+  }
+}
+} // namespace editor

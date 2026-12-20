@@ -45,3 +45,10 @@ For a form that depends on runtime data, build it in `buildUi()` with
 with `ui::beginRow()` and `ui::endRow()`. Both paths use the same event
 callback. Call `setEditing(true)` to open the embedded designer. Passing
 `false` applies a valid layout and leaves an invalid draft open for repair.
+
+Open a plugin with `--plugin path/to/main.as` or pass `--layout form.json`
+for a standalone form. Combine them to give a script a separate layout.
+Use `--design` to start in the designer. The Plugins menu switches between
+editing and preview, and saves edits to the provided layout file.
+Scripts can query `editor::mapName()`, `editor::width()` and `editor::height()`.
+The Debug menu opens tile data and plugin diagnostics in separate windows.

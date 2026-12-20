@@ -1,3 +1,4 @@
+#include "Editor/App/EditorTools.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Map/MapTree.hpp"
@@ -202,12 +203,21 @@ int main(int argc, char** argv) {
   Log::installLogHook();
   using namespace glacier;
   using namespace glacier::dock;
-  std::filesystem::path source, snapshot;
+  std::filesystem::path source, snapshot, plugin, layout;
+  bool design = false, debug = false;
   int page = 0;
   for (int i = 1; i < argc; ++i) {
     std::string_view arg = argv[i];
     if (arg == "--snapshot" && i + 1 < argc)
       snapshot = argv[++i];
+    else if (arg == "--plugin" && i + 1 < argc)
+      plugin = argv[++i];
+    else if (arg == "--layout" && i + 1 < argc)
+      layout = argv[++i];
+    else if (arg == "--design")
+      design = true;
+    else if (arg == "--debug-windows")
+      debug = true;
     else if (arg == "--tileset-view")
       page = 2;
     else if (arg == "--regions")
@@ -388,6 +398,11 @@ int main(int argc, char** argv) {
   view->addAction(&colors);
   view->addAction(&restore);
   menu.addMenu("&Tools")->addAction(&openDb);
+  editor::EditorTools editorTools(windows, canvas, menu, status);
+  if (!editorTools.load(plugin, layout, design))
+    status.showMessage("Plugin setup failed. See Debug > Plugin Diagnostics");
+  if (debug && !editorTools.openDebuggers())
+    return 1;
   for (auto* action : {&load, &save}) {
     fileTools.addAction(action);
   }
@@ -690,6 +705,11 @@ int main(int argc, char** argv) {
     if (editingTiles) {
       tileEditor.renderPopups(renderer, theme);
     }
+    const auto origin = canvas.viewport.origin();
+    const int x = int((pointer.x - origin.x) / canvas.tiles.tileSize);
+    const int y = int((pointer.y - origin.y) / canvas.tiles.tileSize);
+    const bool onMap = !editingTiles && canvas.viewport.view().contains(pointer) && x >= 0 && x < canvas.document.width && y >= 0 && y < canvas.document.height;
+    editorTools.update(renderer, theme, onMap ? y * canvas.document.width + x : -1);
     tools.renderFloating(renderer, theme);
     docks.renderFloatingWindows(renderer, theme);
     if (argc > 1 && std::string_view(argv[1]) == "--smoke") {

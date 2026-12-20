@@ -8,6 +8,7 @@
 #include "Editor/App/ProjectRecovery.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/StartupProject.hpp"
+#include "Editor/App/Toasts.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
@@ -790,6 +791,12 @@ int main(int argc, char** argv) {
   view->addAction(&restore);
   menu.addMenu(trNoop("&Tools"))->addAction(&openDb);
   StatusBar status;
+  editor::Toasts toasts;
+  using Toast = editor::Toasts::Kind;
+  const auto notify = [&](Toast kind, std::string message) {
+    status.showMessage(message);
+    toasts.post(kind, std::move(message));
+  };
   editor::EditorTools editorTools(windows, canvas, menu, status);
   editor::GameDebug debugger(windows);
   debugger.addTo(*editorTools.debugMenu());
@@ -798,7 +805,7 @@ int main(int argc, char** argv) {
   if (gameDebug && !debugger.open())
     return 1;
   if (!editorTools.load(plugin, layout, design))
-    status.showMessage(tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
+    notify(Toast::Error, tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
   if (pluginEditor && !editorTools.openPluginEditor())
     return 1;
   if (debug && !editorTools.openDebuggers())
@@ -913,7 +920,7 @@ int main(int argc, char** argv) {
     if (create) {
       const int cell = canvas.cursorCell;
       if (cell < 0 || canvas.eventAt(cell % canvas.document.width, cell / canvas.document.width) >= 0) {
-        status.showMessage(tr("Select an empty map tile first."));
+        notify(Toast::Warning, tr("Select an empty map tile first."));
         return;
       }
       eventDialog.open(editor::defaultEvent(editingId, cell % canvas.document.width, cell / canvas.document.width), canvas.document.width, canvas.document.height);
@@ -926,7 +933,7 @@ int main(int argc, char** argv) {
     const int id = selectedId();
     if (id > 0 && canvas.editEvent(id, nullptr)) {
       updateEvents();
-      status.showMessage(tr("Event deleted. Undo to restore it."));
+      notify(Toast::Info, tr("Event deleted. Undo to restore it."));
     }
   });
   canvas.eventSelected.connect([&](int row) { eventList.setSelectedRow(row); });
@@ -940,7 +947,7 @@ int main(int argc, char** argv) {
         eventList.setSelectedRow(-1);
       }
       canvas.cursorCell = previousCell;
-      status.showMessage(tr("Event changes discarded."));
+      notify(Toast::Info, tr("Event changes discarded."));
     }
   };
   const auto commitEvent = [&](bool accept) {
@@ -949,11 +956,11 @@ int main(int argc, char** argv) {
         canvas.finishEventPreview(true);
       updateEvents(editingId);
       canvas.revealEvent(canvas.selected);
-      status.showMessage(tr("Event updated. Save the map to write changes."));
+      notify(Toast::Success, tr("Event updated. Save the map to write changes."));
     } else {
       if (accept)
         rollbackEvent();
-      status.showMessage(tr("Invalid event."));
+      notify(Toast::Error, tr("Invalid event."));
     }
   };
   eventDialog.applied.connect([&] { commitEvent(false); });
@@ -991,7 +998,7 @@ int main(int argc, char** argv) {
     else if (page >= 0)
       showPackage(page);
     else
-      status.showMessage(tr("Regenerated package.json"));
+      notify(Toast::Success, tr("Regenerated package.json"));
   };
   const auto openPackage = [&](int page) {
     if (!hasProject())
@@ -1054,11 +1061,11 @@ int main(int argc, char** argv) {
     tree.setSelectedRow(tree.rowForMap(mapIndex));
     updateMap();
     show(0);
-    status.showMessage(trFormat("Opened {}", project.displayTitle()));
+    notify(Toast::Success, trFormat("Opened {}", project.displayTitle()));
     openPackage(-1);
   });
 
-  auto changeMap = [&](int row) {
+  auto changeMap = [&](int row, bool reload = false) {
     editor::MapState next;
     if (auto result = next.load(project, project.maps[row]); !result.hasErrors()) {
       const auto point = canvas.center();
@@ -1071,9 +1078,12 @@ int main(int argc, char** argv) {
       canvas.batchedMap.clear();
       mapIndex = row;
       updateMap();
-      status.showMessage(canvas.entry.name);
+      if (reload)
+        notify(Toast::Success, trFormat("Reloaded {}", canvas.path.filename().string()));
+      else
+        status.showMessage(canvas.entry.name);
     } else {
-      status.showMessage(result.lastError());
+      notify(Toast::Error, result.lastError());
       tree.setSelectedRow(tree.rowForMap(mapIndex));
     }
   };
@@ -1083,7 +1093,7 @@ int main(int argc, char** argv) {
       return;
     if (canvas.updated() != canvas.source) {
       tree.setSelectedRow(tree.rowForMap(mapIndex));
-      status.showMessage(tr("Save or reload the current map before switching"));
+      notify(Toast::Warning, tr("Save or reload the current map before switching"));
       return;
     }
     changeMap(row);
@@ -1095,17 +1105,23 @@ int main(int argc, char** argv) {
         return;
       }
       tileEditor.checkpoint();
-      status.showMessage(tr("Saved database"));
+      notify(Toast::Success, tr("Saved database"));
     } else {
       auto result = canvas.save();
-      status.showMessage(!result.hasErrors() ? trFormat("Saved {}", canvas.path.filename().string()) : result.lastError());
+      if (result.hasErrors())
+        notify(Toast::Error, result.lastError());
+      else
+        notify(Toast::Success, trFormat("Saved {}", canvas.path.filename().string()));
     }
   });
   load.triggered.connect([&](bool) {
-    if (databaseActive)
-      status.showMessage(tileEditor.reload() ? tr("Reloaded database") : tileEditor.error());
-    else
-      changeMap(mapIndex);
+    if (databaseActive) {
+      if (tileEditor.reload())
+        notify(Toast::Success, tr("Reloaded database"));
+      else
+        notify(Toast::Error, tileEditor.error());
+    } else
+      changeMap(mapIndex, true);
   });
   grid.setCheckable(true);
   grid.setChecked(true);
@@ -1144,7 +1160,7 @@ int main(int argc, char** argv) {
     const bool sync = !profile && prefs.checked[Pref::VSync];
     if (sync != activeSync) {
       if (!renderer.window().setVSync(sync)) {
-        status.showMessage(tr("The display driver rejected the VSync setting"));
+        notify(Toast::Warning, tr("The display driver rejected the VSync setting"));
         vsync.setChecked(activeSync);
       } else {
         activeSync = sync;
@@ -1206,7 +1222,7 @@ int main(int argc, char** argv) {
     applyPreferences(changed);
     current.write(uiSettings.settings());
     if (!uiSettings.save()) {
-      status.showMessage(tr("Could not save interface settings"));
+      notify(Toast::Error, tr("Could not save interface settings"));
     }
   };
   preferences.applied.connect(savePreferences);
@@ -1278,8 +1294,10 @@ int main(int argc, char** argv) {
     if (row >= 0 && !canvas.events)
       show(0);
   });
-  if (!hasProject())
-    status.showMessage(startupError.empty() ? tr("No project open") : startupError);
+  if (!startupError.empty())
+    notify(Toast::Warning, startupError);
+  else if (!hasProject())
+    status.showMessage(tr("No project open"));
   show(page);
   if (hasProject() && commandLine.category >= 0) {
     show(2);
@@ -1481,6 +1499,8 @@ int main(int argc, char** argv) {
         preferences.handle(renderer, e, viewport);
         continue;
       }
+      if (menu.openMenuIndex() < 0 && toasts.handle(e))
+        continue;
       if (e.type == InputEventType::KeyOpen) {
         openProject.trigger();
         continue;
@@ -1530,6 +1550,8 @@ int main(int argc, char** argv) {
     docks.render(renderer, theme);
     status.render(renderer, theme);
     tools.renderPreview(renderer, theme);
+    if (!modal && !preferences.isOpen())
+      toasts.render(renderer, theme, {0, 26, w, util::max(0.f, h - 50)});
     menu.renderOpenPopup(renderer, theme);
     preferences.layout(viewport);
     preferences.render(renderer, theme);

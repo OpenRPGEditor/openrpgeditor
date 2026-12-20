@@ -1,5 +1,6 @@
 #include "TilesetEditor.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Utils/AtomicFile.hpp"
@@ -459,6 +460,8 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
     }
     return;
   }
+  if (m_category == 10 && (event.type != MouseDown || m_view.contains(pos)) && handleViewScrollBars(event, {m_records}))
+    return;
   if (event.type == MouseMove || event.type == MouseDown) {
     m_cursor = pos;
     for (auto* bar : {&m_horizontal, &m_vertical}) {

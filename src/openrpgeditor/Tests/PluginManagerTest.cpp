@@ -108,6 +108,29 @@ int main() {
   std::string error;
   if (PluginInfo::parse({{"identifier", "ok"}, {"dependencies", Json::array({{{"identifier", "x"}, {"optional", 0}}})}}, error) || error.empty())
     return 20;
+  for (int i = 0; i < 90; ++i) {
+    const auto id = std::format("plugin{}", i);
+    make(id, Json{{"name", id}, {"identifier", id}}.dump());
+  }
+  manager.discover(plugins, plugins);
+  if (list->rowCount() != 94)
+    return 22;
+  auto center = util::rectCenter(list->geometry());
+  manager.handleEvent({.type = render::InputEventType::MouseMove, .x = center.x, .y = center.y});
+  manager.handleEvent({.type = render::InputEventType::MouseWheel, .y = 100});
+  if (list->firstVisibleRow() != 0)
+    return 24;
+  const auto selected = list->selectedRow();
+  const auto x = list->geometry().right() - 5;
+  const auto top = list->rowRect(list->firstVisibleRow()).y + 5;
+  const auto end = list->geometry().bottom() - 1;
+  using enum render::InputEventType;
+  manager.handleEvent({.type = MouseMove, .x = x, .y = top});
+  manager.handleEvent({.type = MouseDown, .x = x, .y = top, .button = 1, .leftButtonHeld = true});
+  manager.handleEvent({.type = MouseMove, .x = x, .y = end, .leftButtonHeld = true});
+  manager.handleEvent({.type = MouseUp, .x = x, .y = end, .button = 1, .leftButtonHeld = false});
+  if (list->firstVisibleRow() == 0 || list->selectedRow() != selected)
+    return 23;
   fs::remove_all(temp, ec);
   return ec ? 21 : 0;
 }

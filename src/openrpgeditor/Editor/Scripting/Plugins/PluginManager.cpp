@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/PluginManager.hpp"
@@ -448,6 +449,8 @@ bool PluginManager::handleEvent(const render::InputEvent& event) {
   FocusChain focus(*this);
   if (event.type == KeyTab)
     return focus.handleEvent(event);
+  if (handleViewScrollBars(event, {m_list, m_details}))
+    return true;
   const Vec2 point{event.x, event.y};
   if (event.type == MouseDown && event.button == 1) {
     focus.handleEvent(event);

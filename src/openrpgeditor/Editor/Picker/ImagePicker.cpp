@@ -1,6 +1,7 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
@@ -206,7 +207,7 @@ bool ImagePicker::handle(const render::InputEvent& event) {
     reject();
     return true;
   }
-  if (handleMove(event, m_viewport))
+  if (handleMove(event, m_viewport) || handleViewScrollBars(event, {m_names}))
     return true;
   const Vec2 point{event.x, event.y};
   if (event.type == MouseMove) {

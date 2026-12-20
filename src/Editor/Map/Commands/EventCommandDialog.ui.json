@@ -78,27 +78,111 @@
       "id": "numberRow0"
     },
     {
-      "type": "HBox",
+      "type": "HeaderedGroupBox",
+      "id": "switchTargets",
+      "text": "Switch",
+      "translatable": true,
       "padding": 0,
-      "spacing": 8,
       "children": [
         {
-          "type": "Label",
-          "id": "numberLabel1"
-        },
-        {
-          "type": "SpinBox",
-          "id": "number1",
-          "stretch": 1
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "RadioButton",
+                  "id": "single",
+                  "text": "Single",
+                  "translatable": true,
+                  "height": 30
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "range",
+                  "text": "Range",
+                  "translatable": true,
+                  "height": 30
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "EllipsisButton",
+                  "id": "pickSwitch",
+                  "baseClass": "PushButton",
+                  "height": 30
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "singleId",
+                  "height": 30
+                },
+                {
+                  "padding": 0,
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "SpinBox",
+                      "id": "firstSwitch",
+                      "stretch": 1
+                    },
+                    {
+                      "type": "Label",
+                      "id": "through",
+                      "text": "–"
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "lastSwitch",
+                      "stretch": 1
+                    }
+                  ],
+                  "type": "HBox",
+                  "height": 30
+                }
+              ],
+              "stretch": 1
+            }
+          ],
+          "type": "HBox"
         }
-      ],
-      "id": "numberRow1"
+      ]
     },
     {
-      "type": "CheckBox",
-      "id": "switchOn",
-      "text": "Turn switches ON",
-      "translatable": true
+      "type": "HeaderedGroupBox",
+      "id": "operation",
+      "text": "Operation",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "switchOn",
+              "text": "ON",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "switchOff",
+              "text": "OFF",
+              "translatable": true,
+              "height": 30
+            }
+          ],
+          "type": "HBox"
+        }
+      ]
     },
     {
       "type": "Label",

@@ -17,12 +17,15 @@ public:
   [[nodiscard]] bool pickerOpen() const { return m_picker.isOpen(); }
   void setHideDisabledValues(bool hide);
   void setPage(nlohmann::ordered_json* page);
+  void openSwitchPicker(ObjectPicker& picker, int selected);
+  [[nodiscard]] std::string switchLabel(int id) const;
   bool handle(const glacier::render::InputEvent& event);
   bool handleWheel(float delta, glacier::Vec2 pointer);
   void renderPopups(glacier::render::Renderer&, const glacier::Theme&);
   void setGeometry(const glacier::Rect&) override;
 
 private:
+  void openPicker(ObjectPicker& picker, size_t index, int selected, std::string title);
   void refresh(size_t i);
   void updateName(size_t i);
   ObjectPicker m_picker;

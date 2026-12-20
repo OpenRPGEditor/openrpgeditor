@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
 
 inline bool testEventCommandForm() {
   using namespace glacier;
@@ -81,6 +82,48 @@ inline bool testEventCommandForm() {
   if (form.command()["parameters"][4] != "New hero")
     return false;
   form.setMZ(false);
+  form.open({{"code", 121}, {"parameters", {2, 4, 1}}});
+  form.layout(wide);
+  auto* single = dynamic_cast<RadioButton*>(form.findChild("single"));
+  auto* range = dynamic_cast<RadioButton*>(form.findChild("range"));
+  auto* on = dynamic_cast<RadioButton*>(form.findChild("switchOn"));
+  auto* off = dynamic_cast<RadioButton*>(form.findChild("switchOff"));
+  auto* first = dynamic_cast<SpinBox*>(form.findChild("firstSwitch"));
+  auto* last = dynamic_cast<SpinBox*>(form.findChild("lastSwitch"));
+  auto* id = dynamic_cast<SpinBox*>(form.findChild("singleId"));
+  auto* pick = dynamic_cast<PushButton*>(form.findChild("pickSwitch"));
+  if (!single || !range || !on || !off || !first || !last || !id || !pick || !range->isChecked() || !off->isChecked() || pick->isVisible())
+    return false;
+  single->click();
+  id->setValue(7);
+  on->click();
+  if (first->isEnabled() || form.command()["parameters"] != Json::array({7, 7, 0}))
+    return false;
+  range->click();
+  if (!first->isEnabled() || form.command()["parameters"] != Json::array({2, 4, 0}))
+    return false;
+  first->setValue(8);
+  if (last->value() != 8)
+    return false;
+  last->setValue(3);
+  if (ok->isEnabled())
+    return false;
+  editor::EventPageExtras extras;
+  extras.refreshObjects([](bool, auto& names) -> editor::ObjectPicker::Commit {
+    names = {{1, "Gate"}, {2, "Bridge"}};
+    return {};
+  });
+  form.setSwitchSource(&extras);
+  form.open({{"code", 121}, {"parameters", {1, 1, 0}}});
+  form.layout(wide);
+  if (!pick->isVisible() || !pick->isEnabled() || !pick->text().contains("Gate"))
+    return false;
+  pick->click();
+  form.handle({.type = render::InputEventType::KeyDown}, wide);
+  form.handle({.type = render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({2, 2, 0}) || !pick->text().contains("Bridge"))
+    return false;
+  form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);
   auto* frames = dynamic_cast<SpinBox*>(form.findChild("number0"));

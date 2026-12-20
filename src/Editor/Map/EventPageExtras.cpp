@@ -102,23 +102,7 @@ EventPageExtras::EventPageExtras(Widget* parent)
         if (!m_page || !m_groups[i]->isChecked())
           return;
         m_active = i;
-        const size_t index = catalogue[i];
-        auto objects = m_objects[index];
-        ObjectPicker::Commit commit;
-        // Preserve unresolved references without turning them into new database entries.
-        if (index < m_edits.size() && m_edits[index] && (objects.empty() || objects.contains(m_selected[i]))) {
-          commit = [this, index](const auto& before, const auto& after) {
-            if (!m_edits[index](before, after))
-              return false;
-            m_objects[index] = after;
-            for (size_t field = 0; field < catalogue.size(); ++field)
-              if (catalogue[field] == int(index))
-                updateName(field);
-            return true;
-          };
-        } else
-          objects.try_emplace(m_selected[i], std::string{});
-        m_picker.open(std::string(m_groups[i]->title()), std::move(objects), m_selected[i], m_grouped, std::move(commit));
+        openPicker(m_picker, catalogue[i], m_selected[i], std::string(m_groups[i]->title()));
       });
     }
     group->toggled.connect([this, i](bool enabled) {
@@ -130,6 +114,32 @@ EventPageExtras::EventPageExtras(Widget* parent)
   }
   m_ready = true;
 }
+void EventPageExtras::openPicker(ObjectPicker& picker, size_t index, int selected, std::string title) {
+  auto objects = m_objects[index];
+  ObjectPicker::Commit commit;
+  // Preserve unresolved references without turning them into new database entries.
+  if (index < m_edits.size() && m_edits[index] && (objects.empty() || objects.contains(selected))) {
+    commit = [this, index](const auto& before, const auto& after) {
+      if (!m_edits[index](before, after))
+        return false;
+      m_objects[index] = after;
+      for (size_t field = 0; field < catalogue.size(); ++field)
+        if (catalogue[field] == int(index))
+          updateName(field);
+      return true;
+    };
+  } else
+    objects.try_emplace(selected, std::string{});
+  picker.open(std::move(title), std::move(objects), selected, m_grouped, std::move(commit));
+}
+
+void EventPageExtras::openSwitchPicker(ObjectPicker& picker, int selected) { openPicker(picker, 0, selected, glacier::tr("Switches")); }
+
+std::string EventPageExtras::switchLabel(int id) const {
+  const auto it = m_objects[0].find(id);
+  return it == m_objects[0].end() || it->second.empty() ? std::format("{:04}", id) : std::format("{:04}  {}", id, it->second);
+}
+
 void EventPageExtras::refreshObjects(const NameProvider& provider) {
   for (auto& objects : m_objects)
     objects.clear();

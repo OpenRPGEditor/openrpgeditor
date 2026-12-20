@@ -4,16 +4,19 @@
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include <array>
 #include <map>
 #include <nlohmann/json.hpp>
 
 namespace editor {
+class EventPageExtras;
 class ShowTextForm;
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
   void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) { m_route.setContext(map, event, page); }
+  void setSwitchSource(EventPageExtras* source) { m_switchSource = source; }
   void setMZ(bool mz) { m_mz = mz; }
   CommandPicker& commandPicker() { return m_window; }
   void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
@@ -50,6 +53,7 @@ private:
   };
   bool loadForm();
   bool addFieldRow();
+  void updateSwitches();
   void useForm(bool enabled);
   void changeOption(int row, int option);
   void buildFields();
@@ -83,15 +87,26 @@ private:
   ShowTextForm* m_message{};
   glacier::CheckBox* m_batch{};
   glacier::Widget* m_fieldRows{};
-  std::array<glacier::Widget*, 2> m_numberRows{};
+  glacier::Widget* m_waitRow{};
   glacier::PushButton* m_change{};
   glacier::Label* m_heading{};
   glacier::Label* m_bodyLabel{};
   glacier::Label* m_status{};
   glacier::ScriptEditor* m_body{};
-  std::array<glacier::Label*, 2> m_numberLabels{};
-  std::array<glacier::SpinBox*, 2> m_numbers{};
-  glacier::CheckBox* m_on{};
+  glacier::Label* m_framesLabel{};
+  glacier::SpinBox* m_frames{};
+  EventPageExtras* m_switchSource{};
+  ObjectPicker m_switchPicker;
+  glacier::Widget* m_switchTargets{};
+  glacier::Widget* m_operation{};
+  glacier::RadioButton* m_single{};
+  glacier::RadioButton* m_range{};
+  glacier::RadioButton* m_on{};
+  glacier::RadioButton* m_off{};
+  glacier::PushButton* m_pickSwitch{};
+  glacier::SpinBox* m_singleId{};
+  glacier::SpinBox* m_first{};
+  glacier::SpinBox* m_last{};
   glacier::CheckBox* m_elseBranch{};
   glacier::TableView* m_table{};
   glacier::ListWidget* m_options{};

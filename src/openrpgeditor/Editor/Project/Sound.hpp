@@ -1,14 +1,7 @@
 #pragma once
 
-#include <SDL3/SDL_audio.h>
-
-#include <atomic>
 #include <filesystem>
 #include <memory>
-
-struct MIX_Audio;
-struct MIX_Mixer;
-struct MIX_Track;
 
 namespace AudioDevice {
 /**
@@ -16,7 +9,6 @@ namespace AudioDevice {
  */
 bool initialize();
 void shutdown();
-[[nodiscard]] MIX_Mixer* mixer();
 } // namespace AudioDevice
 
 /**
@@ -27,12 +19,13 @@ public:
   SoundBuffer() = default;
   explicit SoundBuffer(const std::filesystem::path& path);
 
-  explicit operator bool() const { return m_audio != nullptr; }
+  explicit operator bool() const;
   [[nodiscard]] int channels() const { return m_channels; }
 
 private:
   friend class Sound;
-  std::shared_ptr<MIX_Audio> m_audio;
+  struct Audio;
+  std::shared_ptr<Audio> m_audio;
   int m_channels{0};
 };
 
@@ -41,7 +34,7 @@ private:
  */
 class Sound {
 public:
-  Sound() = default;
+  Sound();
   explicit Sound(const SoundBuffer& buffer);
   ~Sound();
 
@@ -70,20 +63,11 @@ public:
    * -1 is fully left and 1 fully right.
    */
   void setPan(float pan);
-  [[nodiscard]] float pan() const { return m_state ? m_state->pan.load() : 0.f; }
+  [[nodiscard]] float pan() const;
 
 private:
-  // Read on the audio thread while the sound is mixed, so it lives somewhere that doesn't move with the Sound
-  struct PanState {
-    std::atomic<float> pan{0.f};
-    bool monoSource{false};
-  };
-
-  static void SDLCALL applyPan(void* userdata, MIX_Track* track, const SDL_AudioSpec* spec, float* pcm, int samples);
-
-  SoundBuffer m_buffer;
-  MIX_Track* m_track{nullptr};
-  std::unique_ptr<PanState> m_state;
+  struct Playback;
+  std::unique_ptr<Playback> m_playback;
   float m_volume{100.f};
   float m_pitch{1.f};
 };

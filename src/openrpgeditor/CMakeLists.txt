@@ -11,7 +11,7 @@ add_library(ore_project STATIC
     Editor/Project/Sound.cpp
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_project PUBLIC librpgm Glacier::UI SDL3::SDL3 spdlog::spdlog PRIVATE PNG::PNG SDL3_mixer::SDL3_mixer)
+target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/App/EditorTools.cpp
@@ -86,3 +86,7 @@ foreach(target IN LISTS editor_targets)
         target_compile_options(${target} PRIVATE -fno-exceptions)
     endif()
 endforeach()
+
+add_executable(ore_audio_device_test Tests/AudioDeviceTest.cpp)
+target_link_libraries(ore_audio_device_test PRIVATE ore_project SDL3::SDL3)
+add_test(NAME audio_device COMMAND ore_audio_device_test)

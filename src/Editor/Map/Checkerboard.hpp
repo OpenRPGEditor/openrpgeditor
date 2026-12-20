@@ -3,7 +3,7 @@
 #include "glacier/Glacier.hpp"
 
 namespace editor {
-inline void paintCheckerboard(glacier::render::Renderer& renderer, glacier::Rect bounds, glacier::Rect view) {
+inline void paintCheckerboard(glacier::render::Renderer& renderer, glacier::Rect bounds, glacier::Rect view, float squareSize = 16.f) {
   using namespace glacier;
   static const Image pattern = [] {
     std::vector<std::uint8_t> pixels(512 * 512 * 4, 255);
@@ -13,12 +13,13 @@ inline void paintCheckerboard(glacier::render::Renderer& renderer, glacier::Rect
           std::fill_n(pixels.begin() + (y * 512 + x) * 4, 3, 220);
     return Image::fromRGBA8(512, 512, pixels).withFilter(render::TextureFilter::Nearest);
   }();
-  const auto start = [](float origin, float edge) { return origin + util::max(0.f, std::floor((edge - origin) / 512.f)) * 512.f; };
-  for (float y = start(bounds.y, view.y); y < util::min(bounds.bottom(), view.bottom()); y += 512)
-    for (float x = start(bounds.x, view.x); x < util::min(bounds.right(), view.right()); x += 512) {
-      const float w = util::min(512.f, bounds.right() - x);
-      const float h = util::min(512.f, bounds.bottom() - y);
-      renderer.drawImageRegion({x, y, w, h}, pattern, {0, 0, w / 512, h / 512});
+  const float period = util::max(1.f, squareSize * 32);
+  const auto start = [period](float origin, float edge) { return origin + util::max(0.f, std::floor((edge - origin) / period)) * period; };
+  for (float y = start(bounds.y, view.y); y < util::min(bounds.bottom(), view.bottom()); y += period)
+    for (float x = start(bounds.x, view.x); x < util::min(bounds.right(), view.right()); x += period) {
+      const float w = util::min(period, bounds.right() - x);
+      const float h = util::min(period, bounds.bottom() - y);
+      renderer.drawImageRegion({x, y, w, h}, pattern, {0, 0, w / period, h / period});
     }
 }
 } // namespace editor

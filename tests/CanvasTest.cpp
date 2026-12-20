@@ -1,7 +1,8 @@
-#include "Editor/Map/PreviewClock.hpp"
-#include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
+#include "Editor/Map/PreviewClock.hpp"
+#include "Editor/Map/TilePaletteView.hpp"
 
 int main() {
   using namespace std::chrono;
@@ -39,6 +40,54 @@ int main() {
     if (palette.tileAt(0) != base || palette.tileAt(255) != base + 255 || palette.tileAt(256) != -1)
       return 22;
   }
+  // The region palette has a blank eraser, followed by twelve repeating hues.
+  if (editor::regionColor(0).a >= editor::regionColor(1).a || editor::regionColor(1).r <= editor::regionColor(1).g)
+    return 25;
+  for (int i = 1; i < 256; ++i) {
+    if (editor::regionColor(i) != editor::regionColor(i + 12))
+      return 26;
+    for (int j = 1; j < 12; ++j)
+      if (editor::regionColor(i) == editor::regionColor(i + j))
+        return 27;
+  }
+  int layer = -1;
+  int region = -1;
+  palette.picked.connect([&](int selectedLayer, int id) {
+    layer = selectedLayer;
+    region = id;
+  });
+  // With no optional sheets only A and R remain, centered in the panel.
+  palette.setGeometry({10, 20, 270, 290});
+  palette.selectPage(0);
+  const auto click = [&](float x, float y) { palette.handle({.type = glacier::render::InputEventType::MouseDown, .x = x, .y = y, .button = 1}, {x, y}); };
+  click(169, 295);
+  if (layer != 5 || region != 0)
+    return 28;
+  editor::MapDocument painted;
+  painted.reset(8, 32, editor::MapDocument::Layer(256));
+  for (int i = 0; i < 256; ++i) {
+    if (i && i % 64 == 0)
+      palette.handle({.type = glacier::render::InputEventType::MouseWheel, .y = -256.f / 48}, {100, 150});
+    click(10 + i % 8 * 32 + 16, 20 + i % 64 / 8 * 32 + 16);
+    if (layer != 5 || region != i)
+      return 29;
+    painted.begin(i, editor::MapDocument::Tool::Pencil, region);
+    painted.commit();
+    if (painted.cells()[i] != i)
+      return 30;
+  }
+  palette.sample(0);
+  click(20, 30);
+  if (region != 0)
+    return 31;
+  painted.begin(255, editor::MapDocument::Tool::Pencil, region);
+  painted.commit();
+  if (painted.cells().back())
+    return 32;
+  painted.undo();
+  if (painted.cells().back() != 255)
+    return 33;
+
   tiles.flags.resize(8192);
   tiles.flags[2816] = 0x80;
   tiles.flags[20] = 0x90;

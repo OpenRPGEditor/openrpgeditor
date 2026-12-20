@@ -23,6 +23,7 @@
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/PreviewClock.hpp"
+#include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
@@ -368,17 +369,10 @@ public:
       renderer.drawRectBorder(cell.inset(Margins::uniform(1)), Color::fromHex(0xffffff), 1);
     }
     if (prisonMode && !events && layerIndex == 5) {
-      constexpr std::array colors{0x8b58cb, 0x1979ca, 0xd46a33, 0x29845b, 0xb43265, 0x46608f};
-      for (int i = 0; i < document.count; ++i) {
-        const int value = document.cells()[i];
-        if (!value) {
-          continue;
-        }
-        Rect box{map.x + i % w * tile, map.y + i / document.width * tile, tile, tile};
-        renderer.drawRectFilled(box, Color::fromHex(colors[value % 6], .78f));
-        const auto label = std::to_string(value);
-        if (renderer.measureText(label).width < tile) {
-          renderer.drawText(util::centerTextInRect(box, renderer.measureText(label), 0, 0), label, Color{});
+      for (int y = firstY; y < lastY; ++y) {
+        for (int x = firstX; x < lastX; ++x) {
+          const auto id = document.cells()[y * w + x];
+          editor::paintRegion(renderer, bounds({x, y, id}), id);
         }
       }
     }
@@ -387,18 +381,16 @@ public:
         const auto cell = bounds({x, y, value});
         if (!util::rectOverlaps(cell, view))
           return;
-        auto tint = theme.palette.accent;
-        tint.a = .25f;
-        if (value > 0 && layerIndex != 5)
-          tiles.paint(renderer, cell, value, frame);
-        renderer.drawRectFilled(cell, tint);
-        renderer.drawRectBorder(cell, theme.palette.accent, 1.f);
-        if (value > 0 && layerIndex == 5) {
-          const auto text = std::to_string(value);
-          const auto size = renderer.measureText(text);
-          if (size.width < tile)
-            renderer.drawText(util::centerTextInRect(cell, size, 0, 0), text, theme.palette.textPrimary);
+        if (layerIndex == 5) {
+          editor::paintRegion(renderer, cell, value);
+        } else {
+          if (value > 0)
+            tiles.paint(renderer, cell, value, frame);
+          auto tint = theme.palette.accent;
+          tint.a = .25f;
+          renderer.drawRectFilled(cell, tint);
         }
+        renderer.drawRectBorder(cell, theme.palette.accent, 1.f);
       });
     }
     if (grid && prisonMode) {
@@ -1449,7 +1441,7 @@ int main(int argc, char** argv) {
   }
 
   if (hasProject())
-    palette.selectPage(page == 1 ? 5 : 0);
+    palette.selectPage(args.has("--regions") ? 5 : 0);
   openPackage(commandLine.packagePage);
   if (args.has("--about"))
     about.trigger();

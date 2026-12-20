@@ -1,14 +1,21 @@
 #pragma once
 
 #include "Database/TileHelper.hpp"
-#include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/Checkerboard.hpp"
+#include "Editor/Map/MapViewport.hpp"
+#include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 
 namespace editor {
 class TilePaletteView final : public glacier::Widget {
 public:
-  explicit TilePaletteView(const MapTiles& tiles) : m_tiles(tiles) {}
+  explicit TilePaletteView(const MapTiles& tiles)
+  : m_tiles(tiles) {}
+
+  void setGeometry(const glacier::Rect& rect) override {
+    Widget::setGeometry(rect);
+    layout();
+  }
 
   [[nodiscard]] int rows() const {
     if (m_page != 0)
@@ -42,6 +49,7 @@ public:
       return;
     m_scroll[m_page] = m_view.view().y - m_view.origin().y;
     m_page = page;
+    m_hover = -1;
     layout();
     m_view.scrollTo(0, m_scroll[page]);
     select(m_selection[page]);
@@ -60,15 +68,17 @@ public:
 
   void handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer) {
     using enum glacier::render::InputEventType;
-    if (m_view.handle(event, pointer))
+    if (m_view.handle(event, pointer)) {
+      m_hover = event.type == MouseWheel ? cellAt(pointer) : -1;
       return;
+    }
     const glacier::Vec2 pos{event.x, event.y};
     if (event.type == MouseMove || event.type == MouseDown)
       m_hover = cellAt(pos);
     if (event.type != MouseDown || event.button != 1)
       return;
     for (int i = 0; i < 6; ++i)
-      if (tab(i).contains(pos)) {
+      if (hasPage(i) && tab(i).contains(pos)) {
         selectPage(i);
         return;
       }
@@ -84,7 +94,7 @@ private:
   const MapTiles& m_tiles;
   MapViewport m_view;
   std::array<float, 6> m_scroll{};
-  std::array<int, 6> m_selection{0, 1, 0, 0, 0, 1};
+  std::array<int, 6> m_selection{0, 1, 0, 0, 0, 0};
   int m_page = 0;
   int m_hover = -1;
   float m_size = 1;
@@ -98,10 +108,22 @@ private:
     picked.emit(layer, id);
   }
 
+  [[nodiscard]] bool hasPage(int index) const { return index == 0 || index == 5 || !m_tiles.images[index + 4].isNull(); }
+
   glacier::Rect tab(int index) const {
+    int count = 0;
+    int position = 0;
+    for (int page = 0; page < 6; ++page) {
+      if (hasPage(page)) {
+        ++count;
+        if (page < index)
+          ++position;
+      }
+    }
     const auto g = geometry();
-    const float width = g.width / 6;
-    return {g.x + index * width, g.bottom() - 30, width - 2, 30};
+    const float width = glacier::util::min(48.f, g.width / count);
+    const float start = g.x + (g.width - count * width) * .5f;
+    return {start + position * width, g.bottom() - 30, glacier::util::max(0.f, width - 2), 30};
   }
 
   int cellAt(glacier::Vec2 pos) const {
@@ -126,8 +148,7 @@ private:
     const auto& colors = theme.palette;
     const auto origin = m_view.origin();
     renderer.pushClipRect(m_view.view());
-    if (m_page != 5)
-      paintCheckerboard(renderer, {origin.x, origin.y, 8 * m_size, rows() * m_size}, m_view.view());
+    paintCheckerboard(renderer, {origin.x, origin.y, 8 * m_size, rows() * m_size}, m_view.view(), m_page == 5 ? m_size / 2 : 16.f);
     const int first = util::max(0, int((m_view.view().y - origin.y) / m_size));
     const int last = util::min(rows(), int((m_view.view().bottom() - origin.y) / m_size) + 1);
     for (int i = first * 8; i < last * 8; ++i) {
@@ -135,18 +156,14 @@ private:
       const int id = tileAt(i);
 
       if (m_page == 5) {
-        constexpr std::array shades{0x8b58cb, 0x1979ca, 0xd46a33, 0x29845b, 0xb43265, 0x46608f};
-        if (id)
-          renderer.drawRectFilled(box.inset(Margins::uniform(1)), Color::fromHex(shades[id % 6]), 3);
-        const auto label = std::to_string(id);
-        renderer.drawText(util::centerTextInRect(box, renderer.measureText(label), 0, 0), label, id ? Color::fromHex(0xffffff) : colors.textPrimary);
+        paintRegion(renderer, box, id, true);
       } else {
         const int shape = TileHelper::isFloorTypeAutotile(id) ? 47 : TileHelper::isWallTypeAutotile(id) ? 15 : TileHelper::isWaterfallTypeAutotile(id) ? 3 : 0;
         m_tiles.paint(renderer, box, id + shape, 0);
       }
       if (i == m_selection[m_page]) {
-        renderer.drawRectBorder(box, Color::fromHex(0), 4, 4);
-        renderer.drawRectBorder(box.inset(Margins::uniform(1)), Color::fromHex(0xffffff), 2, 3);
+        renderer.drawRectBorder(box, Color::fromHex(0), 4, 2);
+        renderer.drawRectBorder(box.inset(Margins::uniform(1)), Color::fromHex(0xffffff), 2, 1);
       } else if (i == m_hover)
         renderer.drawRectBorder(box, colors.accent, 2, 3);
     }
@@ -154,6 +171,8 @@ private:
     m_view.render(renderer, theme);
     constexpr std::array labels{"A", "B", "C", "D", "E", "R"};
     for (int i = 0; i < 6; ++i) {
+      if (!hasPage(i))
+        continue;
       const auto area = tab(i);
       renderer.drawRect(area, i == m_page ? colors.surfaceActive : colors.surface, i == m_page ? colors.accent : colors.border, 4, 1);
       renderer.drawText(util::centerTextInRect(area, renderer.measureText(labels[i]), 0, 0), labels[i], colors.textPrimary);

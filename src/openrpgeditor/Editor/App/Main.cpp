@@ -222,7 +222,9 @@ public:
       }
       return;
     }
-    if (pluginBrush.handle(e, index, activeLayer(), brush, layerIndex == 5)) {
+    const int quarterX = inside ? int(2 * (e.x - bounds.x) / tile) : -1;
+    const int quarterY = inside ? int(2 * (e.y - bounds.y) / tile) : -1;
+    if (pluginBrush.handle(e, index, activeLayer(), brush, layerIndex == 5, quarterX, quarterY)) {
       if (e.type == MouseUp)
         invalidateTiles();
       return;

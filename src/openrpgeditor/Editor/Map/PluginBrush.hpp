@@ -31,7 +31,7 @@ public:
     reset();
   }
 
-  bool handle(const glacier::render::InputEvent& event, int index, MapDocument& layer, int brush, bool regionMode) {
+  bool handle(const glacier::render::InputEvent& event, int index, MapDocument& layer, int brush, bool regionMode, int quarterX = -1, int quarterY = -1) {
     using enum glacier::render::InputEventType;
     if (!selected())
       return false;
@@ -46,18 +46,37 @@ public:
     }
     const bool release = event.type == MouseUp && event.button == 1;
     if (index < 0 || index >= layer.count || !layer.width) {
-      if (release || !m_drawing)
-        cancel();
-      return true;
+      if (!m_drawing) {
+        reset();
+        return true;
+      }
+      // Keep the last valid point when the pointer leaves the map.
+      if (!release)
+        return true;
+      index = m_stroke.y * layer.width + m_stroke.x;
+      quarterX = m_stroke.quarterX;
+      quarterY = m_stroke.quarterY;
     }
     const int x = index % layer.width;
     const int y = index / layer.width;
+    if (quarterX < 0 || quarterY < 0) {
+      quarterX = x * 2;
+      quarterY = y * 2;
+    }
+    const bool moved = m_tool.usesQuarters ? m_stroke.quarterX != quarterX || m_stroke.quarterY != quarterY : m_stroke.x != x || m_stroke.y != y;
     const bool begin = event.type == MouseDown && event.button == 1;
     if (begin)
       cancel();
     if (!m_drawing) {
       if (!begin && event.type != MouseMove)
         return true;
+      if (!begin && m_hovering && !moved && m_brush == brush && m_stroke.regionMode == regionMode && m_stroke.mapWidth == layer.width && m_stroke.mapHeight == layer.height)
+        return true;
+      m_stroke.clearResults();
+      m_hovering = !begin;
+      m_brush = brush;
+      m_stroke.startQuarterX = m_stroke.quarterX = quarterX;
+      m_stroke.startQuarterY = m_stroke.quarterY = quarterY;
       m_stroke.startX = m_stroke.x = x;
       m_stroke.startY = m_stroke.y = y;
       m_stroke.mapWidth = layer.width;
@@ -68,9 +87,13 @@ public:
       m_stroke.regionMode = regionMode;
       m_stroke.region = regionMode ? brush : 0;
       m_drawing = begin;
-    } else if (!release && (event.type != MouseMove || (m_stroke.x == x && m_stroke.y == y)))
+    } else if (!release && (event.type != MouseMove || !moved))
       return true;
 
+    m_stroke.previousQuarterX = m_stroke.quarterX;
+    m_stroke.previousQuarterY = m_stroke.quarterY;
+    m_stroke.quarterX = quarterX;
+    m_stroke.quarterY = quarterY;
     m_stroke.previousX = m_stroke.x;
     m_stroke.previousY = m_stroke.y;
     m_stroke.x = x;
@@ -83,7 +106,7 @@ public:
     if (m_drawing) {
       for (const auto& cell : m_stroke.paint)
         if (valid(cell))
-          m_pending[cell.y * layer.width + cell.x] = brush;
+          m_pending[cell.y * layer.width + cell.x] = m_brush;
       for (const auto& cell : m_stroke.erase)
         if (valid(cell))
           m_pending[cell.y * layer.width + cell.x] = 0;
@@ -103,7 +126,7 @@ public:
       draw(index % m_stroke.mapWidth, index / m_stroke.mapWidth, value);
     for (const auto& cell : m_stroke.preview)
       if (valid(cell))
-        draw(cell.x, cell.y, m_stroke.paintPreview ? brush : -1);
+        draw(cell.x, cell.y, m_stroke.paintPreview ? (m_drawing ? m_brush : brush) : -1);
   }
 
 private:
@@ -111,6 +134,7 @@ private:
 
   void reset() {
     m_drawing = false;
+    m_hovering = false;
     m_stroke.clearResults();
     m_pending.clear();
   }
@@ -120,6 +144,8 @@ private:
   Tools::Tool m_tool;
   Tools::Stroke m_stroke;
   bool m_drawing{};
+  bool m_hovering{};
+  int m_brush{};
   MapDocument::Stroke m_pending;
 };
 } // namespace editor

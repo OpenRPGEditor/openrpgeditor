@@ -32,6 +32,7 @@ public:
     int x{}, y{};
     int startX{}, startY{};
     int previousX{}, previousY{};
+    int quarterX{}, quarterY{}, startQuarterX{}, startQuarterY{}, previousQuarterX{}, previousQuarterY{};
     int mapWidth{}, mapHeight{};
     int selectionWidth{1}, selectionHeight{1};
     bool hasSelection{};

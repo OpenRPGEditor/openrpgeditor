@@ -47,6 +47,10 @@ TilesetEditor::TilesetEditor()
   m_items = emplaceChild<ItemEditor>();
   m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
   m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices());
+  m_databasePage->battleTestRequested.connect([this](int id) {
+    if (m_category == 7 && id > 0)
+      battleTestRequested.emit(id);
+  });
   m_databasePage->imagePairRequested.connect([this](std::string directory1, std::string directory2, std::string selected1, std::string selected2) {
     m_systemImages.openPair(std::move(directory1), std::move(directory2), std::move(selected1), std::move(selected2));
   });
@@ -860,6 +864,26 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
 #endif
 }
 
+void TilesetEditor::overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const {
+  if (const auto* edits = m_databasePage->pages().modifiedDocument(file))
+    data = *edits;
+  else if (file == "Items.json" && m_items->isModified())
+    data = m_items->items();
+  else if (file == "Actors.json" && data.is_array()) {
+    const auto& actors = m_actors->document();
+    for (size_t row = 0; row < actors.records().size(); ++row)
+      if (actors.isRecordModified(row))
+        data[actors.records()[row].index] = actors.copy(row)[0];
+  } else if (file == "Tilesets.json" && m_tilesetsModified && data.is_array()) {
+    for (const auto& set : m_sets) {
+      auto& item = data[set.index];
+      item["name"] = set.name;
+      item["mode"] = set.kind;
+      item["note"] = set.note;
+      item["flags"] = set.flags;
+    }
+  }
+}
 bool TilesetEditor::save(const std::filesystem::path& file) {
 #ifdef EDITOR_JSON
   m_error.clear();

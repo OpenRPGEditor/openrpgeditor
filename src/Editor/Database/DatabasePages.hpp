@@ -45,6 +45,7 @@ public:
   bool undo(bool redo = false);
   [[nodiscard]] bool isModified() const;
   [[nodiscard]] bool currentModified() const;
+  [[nodiscard]] const Json* modifiedDocument(std::string_view file) const;
   bool save();
   bool saveConstants();
   bool generateConstants();

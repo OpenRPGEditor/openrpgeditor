@@ -51,6 +51,11 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   setOpen(true);
 }
 
+void NoticeDialog::askToTestBattle(int troopId, std::function<void()> launch) {
+  show(tr("Battle Test"), trFormat("Test troop {:04} with NW.js?", troopId),
+       tr("This runs the project’s scripts and plugins. Only run trusted projects. Unsaved database edits will be included in a temporary copy."), std::move(launch));
+  m_ok->setText(tr("Run Test"));
+}
 void NoticeDialog::askToEnableExtensions(std::function<void()> enable) {
   show(tr("Enable ORE features?"), tr("Enable optional features and reopen this project?"), tr("This creates an oreconfig folder in the project."), std::move(enable));
   m_ok->setText(tr("Enable"));

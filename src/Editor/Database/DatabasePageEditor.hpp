@@ -27,6 +27,7 @@ public:
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
   void setGroupedObjects(bool grouped);
+  [[nodiscard]] bool groupedObjects() const { return m_groupedObjects; }
   bool editingEffects() const;
   void pollPopups();
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);

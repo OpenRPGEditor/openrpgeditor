@@ -48,6 +48,8 @@ private:
   };
   static bool decode(const nlohmann::ordered_json& entry, size_t index, Record& actor);
   static nlohmann::ordered_json encode(const Record& actor);
+  void reset(bool syncNames);
+  void exchange(size_t row, std::vector<Record>& records);
   void replace(size_t row, std::vector<Record> records);
   std::filesystem::path m_file;
   std::string m_source;

@@ -3,6 +3,7 @@
 
 #include <map>
 #include <memory>
+#include <string_view>
 
 struct Database;
 
@@ -64,6 +65,10 @@ private:
 // open must leave the previous database and its pending work intact.
 std::shared_ptr<Database> openDatabase(const std::shared_ptr<DatabaseDocuments>& documents, const std::filesystem::path& marker, bool mz, const nlohmann::ordered_json* events);
 DatabaseDocuments* activeDocuments(const std::filesystem::path& directory);
+// The editor owns the undo history. Keep the typed records used by command
+// labels and object pickers in step without creating a second edit.
+void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_view name);
+
 inline DatabaseDocuments::Input databaseInput(const std::filesystem::path& file, bool reload = false) {
   if (!reload)
     if (auto* documents = activeDocuments(file.parent_path()))

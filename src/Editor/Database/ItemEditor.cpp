@@ -269,7 +269,9 @@ struct ItemEditor::Impl {
     error = std::move(message);
     return false;
   }
+  void syncName(size_t row) const { rpgm::syncRecordName(file, row, text(field(items[row], "name"))); }
   void track(int row) {
+    syncName(row);
     if (items[row] == baseline[row])
       changed.erase(row);
     else
@@ -362,9 +364,13 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
   m->file = file;
   m->effects->setProject(file.parent_path(), events);
   m->source = input->source();
-  if (reload)
+  if (reload) {
     if (auto* documents = rpgm::activeDocuments(file.parent_path()))
       documents->publish(file, input);
+    for (size_t row = 0; row < m->items.size(); ++row)
+      if (m->items[row].is_object())
+        m->syncName(row);
+  }
   m->query.clear();
   m->error.clear();
   m->past.clear();
@@ -421,6 +427,8 @@ void ItemEditor::discard() {
   if (!m->ready)
     return;
   m->items = m->baseline;
+  for (int row : m->changed)
+    m->syncName(row);
   m->changed.clear();
   m->past.clear();
   m->future.clear();

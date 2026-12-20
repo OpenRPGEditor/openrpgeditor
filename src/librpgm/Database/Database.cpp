@@ -1,4 +1,5 @@
 #include "Database/Database.hpp"
+#include "Database/EditStamp.hpp"
 #include "Database/ProjectFiles.hpp"
 
 #include "Database/Serializable/FileQueue.hpp"
@@ -27,6 +28,24 @@ DatabaseDocuments* activeDocuments(const std::filesystem::path& directory) {
   if (!db || !db->documents || db->documents->directory() != directory.lexically_normal())
     return nullptr;
   return db->documents.get();
+}
+
+void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_view name) {
+  if (!activeDocuments(file.parent_path()))
+    return;
+  auto& db = *Database::instance();
+  const auto sync = [&](auto& rows) {
+    // Both serializers preserve null slots. A filtered view's row number
+    // can differ from the source slot.
+    if (slot >= rows.size() || !rows[slot].isValid() || rows[slot].name() == name)
+      return;
+    const EditStamp::Loading loading;
+    rows[slot].setName(std::string(name));
+  };
+  if (db.actors && file.filename() == "Actors.json")
+    sync(db.actors->actorList());
+  else if (db.items && file.filename() == "Items.json")
+    sync(db.items->items());
 }
 
 std::shared_ptr<Database> openDatabase(const std::shared_ptr<DatabaseDocuments>& documents, const std::filesystem::path& marker, bool mz, const nlohmann::ordered_json* events) {

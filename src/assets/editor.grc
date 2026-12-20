@@ -27,6 +27,7 @@
     "layouts/PackageRuntime.json",
     "layouts/PackageWindow.json",
     "layouts/PluginDiagnostics.json",
+    "layouts/PluginEditor.json",
     "layouts/SettingsFonts.json",
     "layouts/SettingsFrame.json",
     "layouts/SettingsGeneral.json",

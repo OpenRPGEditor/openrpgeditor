@@ -3,7 +3,7 @@
 #include "Editor/App/ToolWindow.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Scripting/Bindings.hpp"
-#include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "Editor/Scripting/Plugins/PluginEditor.hpp"
 
 namespace editor {
 class EditorTools {
@@ -11,10 +11,13 @@ public:
   EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status);
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
   bool openDebuggers();
+  bool openPluginEditor();
+  glacier::Menu* debugMenu() const { return m_debugMenu; }
   void update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell);
 
 private:
   void showPlugin(bool edit);
+  void bindEditor(ore::script::Bindings& api);
   void updateTileInfo(int cell);
   std::string mapName() const { return m_map.entry.name; }
   int width() const { return m_map.document.width; }
@@ -22,7 +25,10 @@ private:
 
   MapState& m_map;
   glacier::StatusBar& m_status;
-  ToolWindow m_panel, m_tileWindow, m_pluginWindow;
+  ToolWindow m_panel, m_tileWindow, m_pluginWindow, m_development;
+  PluginEditor m_editor;
+  glacier::Action m_openEditor{"Plugin Editor…"};
+  glacier::Menu* m_debugMenu{};
   ore::script::PluginUi m_plugin;
   glacier::JsonLayout m_tileForm, m_diagnosticsForm;
   glacier::TableView* m_tileInfo{};

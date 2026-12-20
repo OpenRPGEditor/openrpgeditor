@@ -27,13 +27,16 @@ int main() {
   render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
   auto theme = Theme::glacier();
   editor::CommandView probe;
-  if (!theme.setStyleSheet("CommandFlow { color: #aabbcc; } Command111 { color: #d48df2; } CommandScripts { color: #f0d789; }"))
+  if (editor::CommandTheme::operation(111) != "CommandConditionalBranch" || editor::CommandTheme::operation(357) != "CommandPluginCommandMZ" ||
+      editor::CommandTheme::operation(657) != "CommandNextPluginMZCommand" || editor::CommandTheme::operation(999) != "CommandUnknown")
+    return 246;
+  if (!theme.setStyleSheet("CommandFlow { color: #aabbcc; } CommandConditionalBranch { color: #d48df2; } CommandScripts { color: #f0d789; }"))
     return 227;
-  const auto resolve = [&](int code, std::optional<std::uint32_t> rgb) { return editor::CommandTheme::resolve(probe, theme, "Command" + std::to_string(code), code, rgb); };
+  const auto resolve = [&](int code, std::optional<std::uint32_t> rgb) { return editor::CommandTheme::resolve(probe, theme, editor::CommandTheme::operation(code), code, rgb); };
   if (resolve(111, 0x268bd2) != Color::fromHex(0xd48df2) || resolve(411, 0x268bd2) != Color::fromHex(0xaabbcc) || resolve(108, 0x008000) != Color::fromHex(0x86d59c) ||
       resolve(355, 0x8d66c6) != Color::fromHex(0xf0d789) || resolve(111, 0x808080) != Color::fromHex(0xb2bbc8) || resolve(111, std::nullopt))
     return 228;
-  if (!probe.setStyleSheet("Command111 { color: #bb4411; }") || resolve(111, 0x268bd2) != Color::fromHex(0xbb4411))
+  if (!probe.setStyleSheet("CommandConditionalBranch { color: #bb4411; }") || resolve(111, 0x268bd2) != Color::fromHex(0xbb4411))
     return 243;
   theme = Theme::glacier();
   editor::EventDialog dialog;
@@ -443,7 +446,7 @@ int main() {
   if (!table || table->rowCount() != 8)
     return 20;
   const auto selection = table->selectedRow();
-  if (!theme.setStyleSheet("Command111 { color: #e6ab39; }"))
+  if (!theme.setStyleSheet("CommandConditionalBranch { color: #e6ab39; }"))
     return 244;
   frame();
   if (table->selectedRow() != selection || table->rowCount() != 8)

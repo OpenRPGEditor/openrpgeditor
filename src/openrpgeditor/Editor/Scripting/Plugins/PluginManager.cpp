@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -201,13 +202,13 @@ void PluginManager::reload() {
   if (const auto bytes = Resource::read(":/assets/plugins/ore.core/meta.json"))
     add(":/assets/plugins/ore.core", Json::parse(bytes->begin(), bytes->end(), nullptr, false), true);
   std::set<Path> scanned;
-  for (const auto& root : {m_project, m_user}) {
+  for (const auto& root : ore::script::PluginPaths::search(m_project, m_user)) {
     if (root.empty())
       continue;
     std::error_code ec;
     for (fs::directory_iterator it(root, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
       std::error_code error;
-      if (it->is_symlink(error) || !it->is_directory(error))
+      if (!it->is_directory(error) || (it->is_symlink(error) && !ore::script::PluginPaths::installed(root)))
         continue;
       const auto folder = fs::canonical(it->path(), error);
       if (error || !scanned.insert(folder).second || !fs::exists(folder / "meta.json", error))

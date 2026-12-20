@@ -32,6 +32,7 @@ public:
   [[nodiscard]] std::vector<std::string> mapTools() const;
   bool describeTool(std::string_view id, PluginMapTools::Tool& tool);
   bool stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke);
+  [[nodiscard]] glacier::Image actionImage(std::string_view path);
   std::vector<Action> actions();
   bool trigger(std::string_view id);
   void drawPlugin();

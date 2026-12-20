@@ -1,4 +1,5 @@
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -197,8 +198,7 @@ bool EditorTools::updateDesigner(glacier::render::Renderer& renderer, const glac
 }
 
 bool EditorTools::openPluginManager() {
-  m_manager.discover(m_map.path.empty() ? std::filesystem::path{} : m_map.path.parent_path().parent_path() / "plugins",
-                     glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins");
+  m_manager.discover(m_map.path.empty() ? std::filesystem::path{} : m_map.path.parent_path().parent_path() / "plugins", ore::script::PluginPaths::user());
   if (m_managerWindow.open())
     return true;
   m_status.showMessage(glacier::tr("Could not create the plugin manager"));
@@ -206,8 +206,7 @@ bool EditorTools::openPluginManager() {
 }
 
 bool EditorTools::openPluginEditor() {
-  m_editor.discover(m_map.path.empty() ? std::filesystem::path{} : m_map.path.parent_path().parent_path() / "plugins",
-                    glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins");
+  m_editor.discover(m_map.path.empty() ? std::filesystem::path{} : m_map.path.parent_path().parent_path() / "plugins", ore::script::PluginPaths::user());
   if (m_development.open())
     return true;
   m_status.showMessage(glacier::tr("Could not create the plugin editor"));
@@ -292,7 +291,10 @@ void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBa
         PluginBrush::Tools::Tool tool;
         if (!runtime.describeTool(id, tool))
           continue;
-        auto& button = actions.tools.emplace_back(std::make_unique<glacier::Action>(tool.icon.empty() ? tool.name : tool.icon + " " + tool.name));
+        const bool image = tool.icon.contains('.') || tool.icon.contains('/');
+        auto& button = actions.tools.emplace_back(std::make_unique<glacier::Action>(tool.icon.empty() || image ? tool.name : tool.icon + " " + tool.name));
+        if (image)
+          button->setIcon(runtime.actionImage(tool.icon));
         button->setToolTip(tool.description);
         brushes.addAction(button.get());
         drawing.addAction(button.get());
@@ -314,6 +316,8 @@ void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBa
         if (i == actions.commands.size()) {
           auto& button = actions.commands.emplace_back(std::make_unique<glacier::Action>(command.label));
           button->setToolTip(command.description);
+          if (!command.icon.empty())
+            button->setIcon(runtime.actionImage(command.icon));
           button->setCheckable(true);
           button->triggered.connect([&runtime, id = command.id](bool) { runtime.trigger(id); });
           plugins.addAction(button.get());

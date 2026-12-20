@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include "Editor/Scripting/Bindings.hpp"
@@ -205,7 +206,7 @@ public:
   bool compile(std::string_view source, const std::string& section, const RegisterBindings& registerBindings, const Callbacks* callbacks, Bytecode* output = nullptr) {
     if (!initialize(registerBindings))
       return false;
-    m_offline = output != nullptr;
+    m_offline = output != nullptr && !PluginPaths::installed(m_directory.parent_path());
     CScriptBuilder builder;
     if (builder.StartNewModule(m_engine, "plugin") < 0)
       return fail(glacier::tr("Could not create the plugin module"));
@@ -367,6 +368,22 @@ public:
     }
   }
 
+  glacier::Image actionImage(std::string_view path) {
+    if (const auto it = m_actionImages.find(path); it != m_actionImages.end())
+      return it->second;
+    auto image = PluginImages::load(m_directory, path, m_diagnostics);
+    if (image.isNull())
+      return {};
+    const auto pixels = m_pixels + image.width() * image.height();
+    if (pixels > 16 * 1024 * 1024 || m_actionImages.size() + m_images.size() >= 1024) {
+      fail(glacier::tr("Plugin image budget exceeded"));
+      return {};
+    }
+    m_pixels = pixels;
+    m_actionImages.emplace(path, image);
+    return image;
+  }
+
   std::vector<Action> actions() {
     std::vector<Action> result;
     for (const auto& action : m_actions) {
@@ -454,7 +471,7 @@ private:
       return false;
     const auto old = m_images.find(id);
     const auto pixels = m_pixels + image.width() * image.height() - (old == m_images.end() ? 0 : old->second.width() * old->second.height());
-    if (pixels > 16 * 1024 * 1024 || (old == m_images.end() && m_images.size() >= 1024))
+    if (pixels > 16 * 1024 * 1024 || (old == m_images.end() && m_images.size() + m_actionImages.size() >= 1024))
       return fail(glacier::tr("Plugin image budget exceeded"));
     m_pixels = pixels;
     if (button)
@@ -617,6 +634,7 @@ private:
   bool m_pluginRead{};
   bool m_projectRead{};
   std::map<std::string, glacier::Image> m_images;
+  std::map<std::string, glacier::Image, std::less<>> m_actionImages;
   size_t m_pixels{};
   asIScriptEngine* m_engine{};
   asIScriptContext* m_context{};
@@ -671,6 +689,8 @@ bool PluginUi::stroke(std::string_view id, PluginMapTools::Phase phase, PluginMa
   return result;
 }
 
+glacier::Image PluginUi::actionImage(std::string_view path) { return m_session ? m_session->actionImage(path) : glacier::Image{}; }
+
 std::vector<PluginUi::Action> PluginUi::actions() {
   if (!m_session || m_running)
     return {};
@@ -723,10 +743,16 @@ std::filesystem::path PluginUi::directoryForScript(const std::filesystem::path& 
     return {};
   std::error_code error;
   const auto path = std::filesystem::absolute(file, error);
-  if (error || path.lexically_normal() != std::filesystem::canonical(path, error) || error)
+  if (error)
     return {};
-  const auto parent = path.lexically_normal().parent_path();
-  return parent.filename() == "src" && parent.parent_path().parent_path().filename() == "plugins" ? parent.parent_path() : parent;
+  const auto normalized = path.lexically_normal();
+  const auto parent = normalized.parent_path();
+  const auto directory = parent.filename() == "src" && parent.parent_path().parent_path().filename() == "plugins" ? parent.parent_path() : parent;
+  const auto resolved = std::filesystem::canonical(directory, error);
+  if (error || (resolved != directory && !PluginPaths::installed(directory.parent_path())))
+    return {};
+  const auto script = std::filesystem::canonical(normalized, error);
+  return !error && script == resolved / normalized.lexically_relative(directory) ? directory : std::filesystem::path{};
 }
 
 static std::string sourceSection(const std::filesystem::path& directory, const std::filesystem::path& file) {

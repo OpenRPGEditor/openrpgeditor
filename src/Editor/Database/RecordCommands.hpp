@@ -26,6 +26,12 @@ public:
       showCommands(index);
     });
   }
+  // Templates store their lists inside a serialized event or command field.
+  void bindEncoded(const Json& list, std::function<bool(const Json&)> apply) {
+    decoded = &list;
+    commit = std::move(apply);
+    bind("commands");
+  }
   void bind(std::string pointer) {
     key = std::move(pointer);
     folded.clear();
@@ -60,7 +66,11 @@ private:
   Form& form;
   glacier::Signal<std::string, int>& requested;
   std::string key;
+  const Json* decoded{};
+  std::function<bool(const Json&)> commit;
   const Json& listValue() const {
+    if (decoded)
+      return *decoded;
     static const Json empty;
     const auto& object = selected.value();
     const auto path = Json::json_pointer("/" + key);
@@ -118,7 +128,7 @@ private:
       return;
     const int index = visible[row];
     EventCommandEditor model(list);
-    if (model.erase(index) && selected.set(key, std::move(list))) {
+    if (model.erase(index) && (commit ? commit(list) : selected.set(key, std::move(list)))) {
       folded.clear();
       showCommands(index);
     }

@@ -10,6 +10,7 @@
 #include "Editor/Database/RecordEditor.hpp"
 #include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Database/SystemRecords.hpp"
+#include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/TroopEditor.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
@@ -274,7 +275,7 @@ void DatabasePageEditor::choosePanel() {
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
   const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == 11;
-  m_advanced->setVisible(record || page == 7 || page == 1 || system || page == 15 || texts);
+  m_advanced->setVisible(page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
       if (!m_constants)
@@ -299,6 +300,13 @@ void DatabasePageEditor::choosePanel() {
         m_recordsPanel->commandRequested.connect([this](std::string path, int row) { editCommand(std::move(path), row); });
       }
       usePanel(m_recordsPanel);
+    }
+    if (page == 16) {
+      if (!m_templates) {
+        m_templates = emplaceChild<TemplateEditor>(m_pages);
+        m_templates->commandRequested.connect([this](std::string path, int row) { editCommand(std::move(path), row); });
+      }
+      usePanel(m_templates);
     }
     if (page == 7) {
       if (!m_troops) {
@@ -416,13 +424,16 @@ EffectList* DatabasePageEditor::activeEffects() const {
   return m_effects && m_effects->isVisible() ? m_effects : nullptr;
 }
 void DatabasePageEditor::editCommand(std::string path, int row) {
-  if (!m_panel || m_record < 0 || m_record >= int(m_rows.size()) || row < 0 || !path.starts_with(m_rows[m_record].to_string() + "/"))
+  const bool encoded = m_panel && m_panel == m_templates;
+  if (!m_panel || row < 0 || (!encoded && (m_record < 0 || m_record >= int(m_rows.size()) || !path.starts_with(m_rows[m_record].to_string() + "/"))))
     return;
   const auto& data = m_pages.document();
   const auto key = Path(path);
-  if (!data.contains(key) || !data[key].is_array() || size_t(row) >= data[key].size())
+  if (!encoded && !data.contains(key))
     return;
-  auto list = data[key];
+  auto list = encoded ? m_templates->commands(path) : data[key];
+  if (!list.is_array() || size_t(row) >= list.size())
+    return;
   EventCommandEditor model(list);
   if (!list[row].is_object() || !list[row].contains("code") || !list[row]["code"].is_number_integer())
     return;
@@ -433,9 +444,9 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
   const bool hasElse = !insert && model.elseRow(row) >= 0;
   m_command = std::make_unique<EventCommandDialog>();
   m_command->setMZ(m_mz);
-  m_command->accepted.connect([this, key, path, row, insert, original = std::move(list), file = m_pages.file()] {
+  m_command->accepted.connect([this, key, path, row, insert, encoded, original = std::move(list), file = m_pages.file()] {
     const auto& current = m_pages.document();
-    if (!m_open || file != m_pages.file() || !current.contains(key) || current[key] != original)
+    if (!m_open || file != m_pages.file() || (encoded ? m_panel != m_templates || m_templates->commands(path) != original : !current.contains(key) || current[key] != original))
       return;
     auto next = original;
     EventCommandEditor editor(next);
@@ -445,7 +456,10 @@ void DatabasePageEditor::editCommand(std::string path, int row) {
       return;
     if (command.is_object() && next[index].contains("code") && next[index]["code"] == 111)
       editor.setElseBranch(index, m_command->wantsElseBranch());
-    if (m_pages.set(path, std::move(next)))
+    if (encoded) {
+      if (m_templates->update(path, next))
+        m_templates->refresh();
+    } else if (m_pages.set(path, std::move(next)))
       showRecord(m_record);
   });
   m_command->open(command, hasElse);

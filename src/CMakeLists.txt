@@ -382,6 +382,7 @@ add_library(ore_database STATIC
     Editor/Database/ClassEditor.cpp
     Editor/Database/RecordEditor.cpp
     Editor/Database/RecordPickers.cpp
+    Editor/Database/TemplateEditor.cpp
     Editor/Database/TroopEditor.cpp
     Editor/Database/TroopLayout.cpp
     Editor/Database/GameConstants.cpp
@@ -415,6 +416,7 @@ ore_database_test(game_constants GameConstantsTest)
 ore_database_test(project_texts ProjectTextsTest)
 ore_database_test(class_editor ClassEditorTest)
 ore_database_test(troop_editor TroopEditorTest)
+ore_database_test(template_editor TemplateEditorTest)
 ore_database_test(record_editor RecordEditorTest)
 
 add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)

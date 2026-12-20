@@ -134,7 +134,7 @@ Image ResourceManager::loadPictureImage(const std::string_view path) { return lo
 Image ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture((m_sv_actorsPath / path).replace_extension(".png")); }
 Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png"), hue); }
 Image ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture((m_systemPath / path).replace_extension(".png")); }
-Image ResourceManager::loadTilesetImage(const std::string_view path) { return loadTexture((m_tilesetsPath / path).replace_extension(".png")); }
+Image ResourceManager::loadTilesetImage(const std::string_view path) { return loadTexture((m_tilesetsPath / path).replace_extension(".png")).withFilter(glacier::render::TextureFilter::Nearest); }
 
 Image ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture((m_titles1Path / path).replace_extension(".png")); }
 

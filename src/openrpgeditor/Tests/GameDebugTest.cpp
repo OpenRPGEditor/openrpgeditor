@@ -41,13 +41,13 @@ int main(int argc, char** argv) {
   editor::GameDebugPanel panel;
   panel.setGeometry({0, 0, 900, 600});
   panel.setProject(data);
-  auto* tabs = dynamic_cast<TabWidget*>(panel.findChild("debugTabs", false));
-  auto* grid = dynamic_cast<TableView*>(panel.findChild("data", false));
-  auto* properties = dynamic_cast<TreeView*>(panel.findChild("properties", false));
-  auto* port = dynamic_cast<LineEdit*>(panel.findChild("debugPort", false));
-  auto* apply = dynamic_cast<PushButton*>(panel.findChild("apply", false));
-  auto* value = dynamic_cast<LineEdit*>(panel.findChild("value", false));
-  auto* filter = dynamic_cast<LineEdit*>(panel.findChild("filter", false));
+  auto* tabs = dynamic_cast<TabWidget*>(panel.findChild("debugTabs"));
+  auto* grid = dynamic_cast<TableView*>(panel.findChild("data"));
+  auto* properties = dynamic_cast<TreeView*>(panel.findChild("properties"));
+  auto* port = dynamic_cast<LineEdit*>(panel.findChild("debugPort"));
+  auto* apply = dynamic_cast<PushButton*>(panel.findChild("apply"));
+  auto* value = dynamic_cast<LineEdit*>(panel.findChild("value"));
+  auto* filter = dynamic_cast<LineEdit*>(panel.findChild("filter"));
   if (!tabs || !grid || !properties || !port || !apply || !value || !filter || port->text() != "9438" || grid->cellText(0, 1) != "Debug Test")
     return 3;
   auto click = [&](Rect area) {
@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
           return true;
         std::this_thread::sleep_for(10ms);
       }
-      auto* status = dynamic_cast<Label*>(panel.findChild("status", false));
+      auto* status = dynamic_cast<Label*>(panel.findChild("status"));
       if (status)
         std::cerr << status->text() << "\n";
       return false;

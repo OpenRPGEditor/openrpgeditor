@@ -58,6 +58,18 @@
     {
       "path": "../openrpgeditor/Editor/Database/ItemNote.ui.json",
       "alias": "layouts/ItemNote.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Debug/DebugMap.ui.json",
+      "alias": "layouts/DebugMap.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Debug/DebugState.ui.json",
+      "alias": "layouts/DebugState.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Debug/GameDebugPanel.ui.json",
+      "alias": "layouts/GameDebugPanel.json"
     }
   ]
 }

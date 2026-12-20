@@ -255,3 +255,12 @@ if(ORE_COMPILE_LAYOUTS)
     -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms
     -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
 endif()
+
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_game_debug PRIVATE ore_forms)
+  target_compile_definitions(ore_game_debug PRIVATE ORE_COMPILE_LAYOUTS=1)
+else()
+  foreach(target IN ITEMS ore_game_debug_test ore_debugmap_test ore_debugstate_test)
+    glacier_add_resources(${target} ../assets/editor.grc)
+  endforeach()
+endif()

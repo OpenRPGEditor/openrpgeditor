@@ -1,4 +1,8 @@
 #include "Editor/Debug/DebugMap.hpp"
+#include "Editor/Debug/DebugForm.hpp"
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Forms/DebugMap.hpp"
+#endif
 #include "Editor/Debug/DebugValue.hpp"
 
 #include "glacier/core/ClipboardManager.hpp"
@@ -48,6 +52,9 @@ struct Property {
 } // namespace
 
 struct DebugMap::Impl {
+  explicit Impl(Widget& owner)
+  : form(owner) {}
+  debug::DebugForm form;
   int id{};
   int width{};
   int height{};
@@ -82,6 +89,8 @@ struct DebugMap::Impl {
   Label* info{};
   Label* percent{};
   Label* caption{};
+  Widget* selection{};
+  Widget* editRow{};
   std::vector<Property> properties;
   ScopedConnection language;
 
@@ -131,8 +140,6 @@ struct DebugMap::Impl {
     info->setText(id ? title : tr("Waiting for a map…"));
     if (auto event = std::ranges::find(events, selected, &Event::id); event != events.end())
       caption->setText(trFormat("Event {}: {}", event->id, event->name));
-    fit->setText(tr("Fit"));
-    follow->setText(tr("Follow player"));
     const int row = table->selectedRow();
     const bool toggle = row >= 0 && row < int(properties.size()) && properties[row].value.is_boolean();
     apply->setText(toggle ? tr("Toggle") : tr("Apply"));
@@ -173,37 +180,43 @@ struct DebugMap::Impl {
 
 DebugMap::DebugMap(Widget* parent)
 : Widget(parent)
-, m(std::make_unique<Impl>()) {
-  auto button = [&](const char* id, const char* label, auto action) {
-    auto* control = emplaceChild<PushButton>(label);
-    control->setObjectName(id);
+, m(std::make_unique<Impl>(*this)) {
+  auto& form = m->form;
+#if ORE_COMPILE_LAYOUTS
+  form.load(generated::DebugMap);
+#else
+  form.load(":/assets/layouts/DebugMap.json");
+#endif
+
+  m->selection = form.get<Widget>("selection");
+  m->editRow = form.get<Widget>("editRow");
+  auto button = [&](const char* id, auto action) {
+    auto* control = form.get<PushButton>(id);
     control->clicked.connect(action);
     return control;
   };
-  m->info = emplaceChild<Label>();
-  m->minus = button("zoomOut", "−", [this] { m->scale(m->tile / 1.25f, util::rectCenter(m->view)); });
-  m->slider = emplaceChild<Slider>(std::log(4.f), std::log(384.f), std::log(48.f));
-  m->slider->setObjectName("zoom");
+  m->info = form.get<Label>("info");
+  m->minus = button("zoomOut", [this] { m->scale(m->tile / 1.25f, util::rectCenter(m->view)); });
+  m->slider = form.get<Slider>("zoom");
+  m->slider->setRange(std::log(4.f), std::log(384.f));
+  m->slider->setValue(std::log(48.f));
   m->slider->setSingleStep(std::log(1.25f));
   m->slider->valueChanged.connect([this](float value) {
     if (!m->syncing)
       m->scale(std::exp(value), util::rectCenter(m->view));
   });
-  m->percent = emplaceChild<Label>();
-  m->plus = button("zoomIn", "+", [this] { m->scale(m->tile * 1.25f, util::rectCenter(m->view)); });
-  m->fit = button("fit", "", [this] { m->scale(0, {}); });
-  m->actual = button("actual", "100%", [this] { m->scale(48, util::rectCenter(m->view)); });
-  m->follow = emplaceChild<CheckBox>();
-  m->follow->setObjectName("follow");
+  m->percent = form.get<Label>("percent");
+  m->plus = button("zoomIn", [this] { m->scale(m->tile * 1.25f, util::rectCenter(m->view)); });
+  m->fit = button("fit", [this] { m->scale(0, {}); });
+  m->actual = button("actual", [this] { m->scale(48, util::rectCenter(m->view)); });
+  m->follow = form.get<CheckBox>("follow");
   m->follow->toggled.connect([this](bool) { m->place(); });
-  m->caption = emplaceChild<Label>();
-  m->close = button("deselect", "×", [this] { selectEvent(0); });
-  m->table = emplaceChild<TableView>();
-  m->table->setObjectName("eventProperties");
-  m->edit = emplaceChild<LineEdit>();
-  m->edit->setObjectName("eventValue");
+  m->caption = form.get<Label>("caption");
+  m->close = button("deselect", [this] { selectEvent(0); });
+  m->table = form.get<TableView>("eventProperties");
+  m->edit = form.get<LineEdit>("eventValue");
   m->edit->textChanged.connect([this](auto) { m->editing = true; });
-  m->apply = button("applyEvent", "", [this] {
+  m->apply = button("applyEvent", [this] {
     const int row = m->table->selectedRow();
     if (row < 0 || row >= static_cast<int>(m->properties.size()))
       return;
@@ -223,6 +236,39 @@ DebugMap::DebugMap(Widget* parent)
   m->language = translations().changed.connectScoped([this] { m->labels(); });
   m->labels();
   clear();
+  form.arrange([this](const Rect& r) {
+    const bool hasMap = m->id > 0;
+    const float k = util::clamp(r.width / 490.f, 0.f, 1.f);
+    m->info->setGeometry({r.x, r.y, r.width, 24});
+    float x = r.x;
+    auto tool = [&](Widget* item, float w) {
+      item->setVisible(hasMap);
+      item->setGeometry({x, r.y + 26, w * k, 28});
+      x += (w + 4) * k;
+    };
+    tool(m->minus, 30);
+    tool(m->slider, 112);
+    tool(m->percent, 49);
+    tool(m->plus, 30);
+    tool(m->fit, 46);
+    tool(m->actual, 62);
+    tool(m->follow, 130);
+    const float details = m->selected ? util::min(util::max(0.f, r.height - 90), util::max(132.f, r.height * .38f)) : 0;
+    m->view = {r.x, r.y + 58, r.width, util::max(0.f, r.height - 58 - details)};
+    m->place();
+    const bool show = details >= 90;
+    m->selection->setVisible(show);
+    m->table->setVisible(show);
+    m->editRow->setVisible(show);
+    m->apply->setVisible(show);
+    m->close->setVisible(show);
+    if (!show)
+      return;
+    const float y = m->view.bottom() + 3;
+    m->selection->setGeometry({r.x, y, r.width, 26});
+    m->table->setGeometry({r.x, y + 28, r.width, details - 64});
+    m->editRow->setGeometry({r.x, r.bottom() - 29, r.width, 28});
+  });
 }
 DebugMap::~DebugMap() = default;
 int DebugMap::mapId() const { return m->id; }
@@ -332,39 +378,7 @@ void DebugMap::setSelection(int id, const Json& details) {
 
 void DebugMap::setGeometry(const Rect& r) {
   Widget::setGeometry(r);
-  const bool hasMap = m->id > 0;
-  const float k = util::clamp(r.width / 490.f, 0.f, 1.f);
-  m->info->setGeometry({r.x, r.y, r.width, 24});
-  float x = r.x;
-  auto tool = [&](Widget* item, float w) {
-    item->setVisible(hasMap);
-    item->setGeometry({x, r.y + 26, w * k, 28});
-    x += (w + 4) * k;
-  };
-  tool(m->minus, 30);
-  tool(m->slider, 112);
-  tool(m->percent, 49);
-  tool(m->plus, 30);
-  tool(m->fit, 46);
-  tool(m->actual, 62);
-  tool(m->follow, 130);
-  const float details = m->selected ? util::min(util::max(0.f, r.height - 90), util::max(132.f, r.height * .38f)) : 0;
-  m->view = {r.x, r.y + 58, r.width, util::max(0.f, r.height - 58 - details)};
-  m->place();
-  const bool show = details >= 90;
-  m->caption->setVisible(show);
-  m->table->setVisible(show);
-  m->edit->setVisible(show);
-  m->apply->setVisible(show);
-  m->close->setVisible(show);
-  if (!show)
-    return;
-  const float y = m->view.bottom() + 3;
-  m->caption->setGeometry({r.x, y, util::max(0.f, r.width - 36), 26});
-  m->close->setGeometry({r.right() - 30, y, 30, 26});
-  m->table->setGeometry({r.x, y + 28, r.width, details - 64});
-  m->edit->setGeometry({r.x, r.bottom() - 29, util::max(0.f, r.width - 84), 28});
-  m->apply->setGeometry({r.right() - 80, r.bottom() - 29, 80, 28});
+  m->form.setGeometry(r);
 }
 
 bool DebugMap::handleEvent(const render::InputEvent& e) {

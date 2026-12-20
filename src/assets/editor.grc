@@ -510,6 +510,10 @@
     {
       "path": "../Editor/Map/SaveMapPresetDialog.ui.json",
       "alias": "layouts/SaveMapPresetDialog.json"
+    },
+    {
+      "path": "../Editor/Map/MapDungeonDialog.ui.json",
+      "alias": "layouts/MapDungeonDialog.json"
     }
   ]
 }

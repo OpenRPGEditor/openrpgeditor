@@ -1,0 +1,134 @@
+{
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "Type",
+      "translatable": true,
+      "padding": 5,
+      "height": 56,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "rooms",
+              "text": "Rooms",
+              "translatable": true,
+              "checked": true,
+              "stretch": 1
+            },
+            {
+              "type": "RadioButton",
+              "id": "maze",
+              "text": "Maze",
+              "translatable": true,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Options",
+      "translatable": true,
+      "padding": 5,
+      "height": 56,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "CheckBox",
+              "id": "margins",
+              "text": "Add Margins",
+              "translatable": true,
+              "stretch": 1
+            },
+            {
+              "type": "CheckBox",
+              "id": "wide",
+              "text": "Wide passages",
+              "translatable": true,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Wall",
+      "translatable": true,
+      "padding": 6,
+      "stretch": 5,
+      "children": [
+        {
+          "type": "CheckerboardButton",
+          "baseClass": "PushButton",
+          "id": "walls",
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "missingA4",
+          "text": "No A4 tiles in this tileset.",
+          "translatable": true,
+          "visible": false
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Floor",
+      "translatable": true,
+      "padding": 6,
+      "stretch": 3,
+      "children": [
+        {
+          "type": "CheckerboardButton",
+          "baseClass": "PushButton",
+          "id": "floors",
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "missingA5",
+          "text": "No A5 tiles in this tileset.",
+          "translatable": true,
+          "visible": false
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "height": 36,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

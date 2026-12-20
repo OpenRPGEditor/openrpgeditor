@@ -14,6 +14,7 @@
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/StartupProject.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/BattleTest.hpp"
 #include "Editor/Database/RecordNames.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
@@ -1205,6 +1206,20 @@ int main(int argc, char** argv) {
   auto dbConnection = openDb.triggered.connectScoped([&](bool) { show(2); });
   tileEditor.finished.connect([&](bool) { show(canvas.events ? 0 : 1); });
   tileEditor.applied.connect([&] { save.trigger(); });
+  editor::BattleTest battleTest;
+  tileEditor.battleTestRequested.connect([&](int troopId) {
+    if (!hasProject() || !project.documents)
+      return;
+    notice.askToTestBattle(troopId, [&, troopId, documents = project.documents] {
+      if (documents != project.documents)
+        return;
+      const auto overlay = [&](std::string_view name, nlohmann::ordered_json& value) { tileEditor.overlayBattleData(name, value); };
+      if (!battleTest.prepare(*documents, troopId, overlay) || !battleTest.launch())
+        notice.show(tr("Battle Test"), tr("Could not start the battle test."), battleTest.error());
+      else
+        notify(Toast::Info, tr("Battle test started."));
+    });
+  });
   auto resetConnection = restore.triggered.connectScoped([&](bool) {
     tools.redock();
     reset();
@@ -1244,6 +1259,7 @@ int main(int argc, char** argv) {
     }
     vsync.setChecked(activeSync);
     current = prefs;
+    tileEditor.setGroupedObjects(prefs.checked[Pref::GroupedObjects]);
     if (!profile)
       current.checked[Pref::VSync] = activeSync;
     current.applyAlignment();
@@ -1879,6 +1895,11 @@ int main(int argc, char** argv) {
     if (!modal && !preferences.isOpen()) {
       tools.pollFloatingEvents();
       docks.pollFloatingWindowEvents(content);
+    }
+    if (battleTest.running()) {
+      battleTest.poll();
+      if (!battleTest.running() && !battleTest.error().empty())
+        notify(Toast::Error, battleTest.error());
     }
     refreshTitles();
     // The Wayland EGL surface can still have its initial size until the first swap.

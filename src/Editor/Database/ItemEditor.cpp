@@ -372,6 +372,7 @@ void ItemEditor::checkpoint() {
   m->baseline = m->items;
   m->changed.clear();
 }
+const nlohmann::ordered_json& ItemEditor::items() const { return m->items; }
 bool ItemEditor::save() {
   m->error.clear();
   if (m->file.empty())

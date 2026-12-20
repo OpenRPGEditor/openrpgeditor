@@ -389,6 +389,7 @@ list(APPEND editor_targets ore_database_pages_test)
 add_test(NAME database_pages COMMAND ore_database_pages_test)
 
 add_library(ore_database STATIC
+    Editor/Database/BattleTest.cpp
     Editor/Database/DatabasePages.cpp
     Editor/Database/DatabasePageEditor.cpp
     Editor/Database/EffectList.cpp
@@ -403,7 +404,7 @@ add_library(ore_database STATIC
     Editor/Database/ProjectTexts.cpp
     Editor/Database/SystemRecords.cpp
     Editor/Database/AnimationTimeline.cpp)
-target_link_libraries(ore_database PUBLIC ore_project)
+target_link_libraries(ore_database PUBLIC ore_project PRIVATE SDL3::SDL3)
 target_link_libraries(OpenRPGEditor PRIVATE ore_database)
 if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(ore_database PRIVATE ore_forms)
@@ -430,6 +431,13 @@ ore_database_test(game_constants GameConstantsTest)
 ore_database_test(project_texts ProjectTextsTest)
 ore_database_test(class_editor ClassEditorTest)
 ore_database_test(troop_editor TroopEditorTest)
+ore_database_test(battle_launch BattleLaunchTest)
+target_sources(ore_battle_launch_test PRIVATE Editor/Database/TilesetEditor.cpp Editor/Database/ActorEditor.cpp Editor/Database/ItemEditor.cpp)
+target_compile_definitions(ore_battle_launch_test PRIVATE EDITOR_JSON)
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_battle_launch_test PRIVATE ore_forms)
+  target_compile_definitions(ore_battle_launch_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+endif()
 ore_database_test(template_editor TemplateEditorTest)
 ore_database_test(mapping_editor MappingEditorTest)
 ore_database_test(record_editor RecordEditorTest)

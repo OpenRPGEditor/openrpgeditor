@@ -19,6 +19,9 @@ public:
   void setGeometry(const glacier::Rect&) override;
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent&);
   glacier::Signal<bool> finished;
+  glacier::Signal<int> battleTestRequested;
+  void setGroupedObjects(bool grouped) { m_databasePage->setGroupedObjects(grouped); }
+  void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
   void checkpoint() {

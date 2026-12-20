@@ -8,6 +8,7 @@ class NoticeDialog final : public glacier::Dialog {
 public:
   NoticeDialog();
   void show(std::string title, std::string summary, std::string detail, std::function<void()> confirm = {}, glacier::Image icon = {});
+  void askToTestBattle(int troopId, std::function<void()> launch);
   void askToEnableExtensions(std::function<void()> enable);
   bool exec(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard);

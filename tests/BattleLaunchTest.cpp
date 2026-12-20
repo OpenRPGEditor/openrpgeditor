@@ -1,0 +1,83 @@
+#include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/TilesetEditor.hpp"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <source_location>
+namespace {
+namespace fs = std::filesystem;
+using Json = nlohmann::ordered_json;
+void require(bool ok, std::source_location line = std::source_location::current()) {
+  if (!ok) {
+    std::fprintf(stderr, "Battle test failed at line %u\n", line.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+Json read(const fs::path& path) {
+  std::ifstream file(path);
+  return Json::parse(file, nullptr, false);
+}
+} // namespace
+int main() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-battle-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  const auto data = root / "data";
+  require(!ec && fs::create_directories(data, ec));
+  rpgm::DatabaseDocuments documents(data);
+  editor::BattleTest test;
+  require(!test.prepare(documents, 1) && !test.error().empty() && test.directory().empty());
+  require(fs::create_directory(root / "js", ec));
+  std::ofstream(root / "index.html") << "<!doctype html>";
+  for (auto name : {"Actors", "Classes", "Skills", "Items", "Weapons", "Armors", "Enemies", "States", "Animations", "CommonEvents", "MapInfos"})
+    std::ofstream(data / std::format("{}.json", name)) << "[null]";
+  std::ofstream(data / "System.json") << R"({"testTroopId":7,"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
+  std::ofstream(data / "Troops.json")
+      << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false}],"pages":[{"span":1,"conditions":{},"list":[{"code":0,"indent":0,"parameters":[]}]}]}])";
+  std::ofstream(data / "Tilesets.json") << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]}])";
+  std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"}])";
+  std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Hero"}])";
+  std::ofstream(data / "Test_System.json") << "{}";
+  require(!test.prepare(documents, 8) && test.directory().empty());
+  render::Renderer renderer({.backend = render::BackendType::Null});
+  editor::TilesetEditor editor;
+  const auto db = data / "Tilesets.json";
+  require(editor.loadTilesets(db, {}, documents.find(db).get()));
+  editor.setGroupedObjects(true);
+  editor.bindDatabase(db, nullptr);
+  editor.setGeometry({0, 0, 1280, 720});
+  editor.showCategory(7);
+  editor::DatabasePageEditor* page{};
+  for (auto& child : editor.children())
+    if (auto* p = dynamic_cast<editor::DatabasePageEditor*>(child.get()))
+      page = p;
+  require(page && page->groupedObjects());
+  editor.setGroupedObjects(false);
+  require(!page->groupedObjects());
+  int requested{};
+  editor.battleTestRequested.connect([&](int id) { requested = id; });
+  auto* button = dynamic_cast<PushButton*>(editor.findChild("battleTest"));
+  require(button);
+  const auto pos = util::rectCenter(button->geometry());
+  for (auto type : {MouseMove, MouseDown, MouseUp})
+    editor.handle(renderer, {.type = type, .x = pos.x, .y = pos.y, .button = 1});
+  require(requested == 1);
+  require(page->pages().set("/1/name", "Unsaved"));
+  auto overlay = [&](std::string_view name, Json& value) { editor.overlayBattleData(name, value); };
+  require(test.prepare(documents, requested, overlay));
+  const auto session = test.directory();
+  const auto settings = read(session / "data/Test_System.json");
+  require(settings["testTroopId"] == 1 && settings["advanced"]["windowOpacity"] == 192 && settings["advanced"]["screenScale"] == 2 && settings["custom"] == "preserved");
+  require(read(session / "package.json")["main"] == "index.html?btest");
+  require(read(session / "data/Test_Troops.json")[1]["name"] == "Unsaved" && page->pages().isModified());
+  require(read(data / "System.json")["testTroopId"] == 7 && read(data / "Troops.json")[1]["name"] == "Bats" && read(data / "Test_System.json") == Json::object());
+  require(!test.prepare(documents, 1, [](auto file, auto& value) {
+    if (file == "System.json")
+      value["testBattlers"] = Json::array();
+  }));
+  require(!fs::exists(session, ec) && test.directory().empty() && fs::exists(root / "js", ec));
+  fs::remove_all(root, ec);
+  require(!ec);
+}

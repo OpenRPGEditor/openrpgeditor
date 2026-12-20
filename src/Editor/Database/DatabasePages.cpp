@@ -451,6 +451,10 @@ bool DatabasePages::undo(bool redo) {
   from.pop_back();
   return true;
 }
+const DatabasePages::Json* DatabasePages::modifiedDocument(std::string_view file) const {
+  const auto it = m->documents.find(m->directory / file);
+  return it != m->documents.end() && it->second.modified() ? &it->second.data : nullptr;
+}
 bool DatabasePages::currentModified() const { return m->current && m->current->modified(); }
 bool DatabasePages::isModified() const {
   return std::ranges::any_of(m->documents, [](const auto& pair) { return pair.second.modified(); });

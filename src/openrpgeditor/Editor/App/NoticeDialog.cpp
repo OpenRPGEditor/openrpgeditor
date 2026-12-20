@@ -14,6 +14,7 @@ NoticeDialog::NoticeDialog()
   m_form = emplaceChild<JsonLayout>();
   m_ok = emplaceChild<PushButton>();
   m_cancel = emplaceChild<PushButton>();
+  m_discard = emplaceChild<PushButton>();
   DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(generated::Notice, diagnostics);
@@ -29,6 +30,9 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   m_ok->setText(confirm ? tr("Regenerate") : tr("OK"));
   m_cancel->setText(tr("Cancel"));
   m_cancel->setVisible(bool(confirm));
+  m_onDiscard = {};
+  m_discard->setVisible(false);
+  m_discard->setHovered(false);
   m_confirm = std::move(confirm);
   m_cancel->setHovered(false);
   m_ok->setHovered(false);
@@ -36,6 +40,14 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   m_form->setValue("summary", summary);
   m_form->setValue("detail", detail);
   setOpen(true);
+}
+
+void NoticeDialog::askToSave(std::string project, std::function<void()> save, std::function<void()> discard) {
+  show(tr("Unsaved Changes"), trFormat("Save changes to {}?", project), tr("If you discard these changes, they will be lost."), std::move(save));
+  m_ok->setText(tr("Save"));
+  m_discard->setText(tr("Discard"));
+  m_discard->setVisible(true);
+  m_onDiscard = std::move(discard);
 }
 
 void NoticeDialog::handle(const render::InputEvent& event, Rect viewport) {
@@ -46,9 +58,18 @@ void NoticeDialog::handle(const render::InputEvent& event, Rect viewport) {
   }
   if (handleMove(event, viewport))
     return;
+  const bool discard = m_discard->isVisible() && m_discard->geometry().contains({event.x, event.y});
+  if (event.type == MouseDown && event.button == 1 && discard) {
+    auto action = std::move(m_onDiscard);
+    reject();
+    if (action)
+      action();
+    return;
+  }
   const bool hit = m_ok->geometry().contains({event.x, event.y});
   const bool cancel = m_cancel->isVisible() && m_cancel->geometry().contains({event.x, event.y});
   if (event.type == MouseMove) {
+    m_discard->setHovered(discard);
     m_ok->setHovered(hit);
     m_cancel->setHovered(cancel);
   }
@@ -72,7 +93,7 @@ void NoticeDialog::render(render::Renderer& renderer, const Theme& theme) {
   layoutIn(viewport, {util::max(450.f, m_form->sizeHint().width + 48.f), 168});
   const auto area = contentsRect().inset(Margins::uniform(14));
   m_form->setGeometry({area.x, area.y, area.width, area.height - 40});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, {m_ok, m_cancel->isVisible() ? m_cancel : nullptr, nullptr});
+  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, {m_ok, m_cancel->isVisible() ? m_cancel : nullptr, m_discard->isVisible() ? m_discard : nullptr});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   Dialog::render(renderer, theme);
 }

@@ -4,6 +4,7 @@
 #include "Editor/App/PackageDialog.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
@@ -363,7 +364,7 @@ int main(int argc, char** argv) {
   using namespace glacier;
   using namespace glacier::dock;
   std::filesystem::path source, snapshot, plugin, layout;
-  bool preview = false, design = false, pluginEditor = false, debug = false, profile = false, fileDialog = false;
+  bool preview = false, design = false, pluginEditor = false, gameDebug = false, debug = false, profile = false, fileDialog = false;
   render::RendererConfig config{};
   int page = 0;
   for (int i = 1; i < argc; ++i) {
@@ -388,6 +389,8 @@ int main(int argc, char** argv) {
       design = true;
     else if (arg == "--plugin-editor")
       pluginEditor = true;
+    else if (arg == "--game-debug")
+      gameDebug = true;
     else if (arg == "--debug-windows")
       debug = true;
     else if (arg == "--tileset-view")
@@ -698,6 +701,11 @@ int main(int argc, char** argv) {
   view->addAction(&restore);
   menu.addMenu("&Tools")->addAction(&openDb);
   editor::EditorTools editorTools(windows, canvas, menu, status);
+  editor::GameDebug debugger(windows);
+  debugger.addTo(*editorTools.debugMenu());
+  debugger.setProject(project.data);
+  if (gameDebug && !debugger.open())
+    return 1;
   if (!editorTools.load(plugin, layout, design))
     status.showMessage(tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
   if (pluginEditor && !editorTools.openPluginEditor())
@@ -950,6 +958,7 @@ int main(int argc, char** argv) {
       notice.show(tr("Open Project"), tr("Could not open this project."), error);
       return;
     }
+    debugger.setProject(project.data);
     mapIndex = 0;
     canvas.setPreview(previewLayers.isChecked());
     palette.selectPage(0);
@@ -1355,6 +1364,7 @@ int main(int argc, char** argv) {
     const bool onMap = !editingTiles && canvas.viewport.view().contains(pointer) && x >= 0 && x < canvas.document.width && y >= 0 && y < canvas.document.height;
     if (!modal)
       editorTools.update(renderer, theme, onMap ? y * canvas.document.width + x : -1);
+    debugger.update(renderer, theme);
     tools.renderFloating(renderer, theme);
     docks.renderFloatingWindows(renderer, theme);
     ++completed;

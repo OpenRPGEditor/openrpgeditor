@@ -271,7 +271,12 @@ void GameInspector::handleTargets(const std::string_view body) {
     if (url.find(m_options.pageUrlContains) == std::string::npos) {
       continue;
     }
-    const auto endpoint = target["webSocketDebuggerUrl"].get<std::string>();
+    // Discovery is local. Keep the inspector on the same play-test port even
+    // if a different service answers the request with a malformed target.
+    const auto endpoint = stringField(target, "webSocketDebuggerUrl", "");
+    if (!endpoint.starts_with(std::format("ws://127.0.0.1:{}/", m_options.debugPort)) && !endpoint.starts_with(std::format("ws://localhost:{}/", m_options.debugPort))) {
+      continue;
+    }
     m_state = State::Connecting;
     ws::WebSocketClient::Options socketOptions;
     socketOptions.url = endpoint;

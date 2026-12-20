@@ -1,0 +1,111 @@
+#include "Editor/Debug/GameDebug.hpp"
+
+#include <charconv>
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <thread>
+
+namespace {
+struct Project {
+  std::filesystem::path root;
+  ~Project() {
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+  }
+};
+} // namespace
+
+int main(int argc, char** argv) {
+  using namespace glacier;
+  using namespace std::chrono_literals;
+  using enum render::InputEventType;
+  std::error_code ec;
+  auto path = std::filesystem::temp_directory_path(ec) / ("ore-debug-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  if (ec || !std::filesystem::create_directory(path, ec))
+    return 1;
+  Project project{path};
+  const auto data = path / "data";
+  if (!std::filesystem::create_directory(data, ec))
+    return 2;
+  std::ofstream(path / "package.json") << R"({"chromium-args":"--remote-debugging-port=9438 --other"})";
+  std::ofstream(data / "System.json") << R"({"gameTitle":"Debug Test","switches":["","Gate","Lamp"],"variables":["","Score"]})";
+  std::ofstream(data / "MapInfos.json") << R"([null,{"id":1,"name":"Forest","parentId":0}])";
+  editor::GameDebugPanel panel;
+  panel.setGeometry({0, 0, 900, 600});
+  panel.setProject(data);
+  auto* tabs = dynamic_cast<TabWidget*>(panel.findChild("debugTabs"));
+  auto* grid = dynamic_cast<TableView*>(panel.findChild("data"));
+  auto* port = dynamic_cast<LineEdit*>(panel.findChild("debugPort"));
+  auto* apply = dynamic_cast<PushButton*>(panel.findChild("apply"));
+  auto* value = dynamic_cast<LineEdit*>(panel.findChild("value"));
+  auto* filter = dynamic_cast<LineEdit*>(panel.findChild("filter"));
+  if (!tabs || !grid || !port || !apply || !value || !filter || port->text() != "9438" || grid->cellText(0, 1) != "Debug Test")
+    return 3;
+  auto click = [&](Rect area) {
+    const auto p = util::rectCenter(area);
+    for (auto kind : {MouseDown, MouseUp})
+      panel.handleEvent({.type = kind, .x = p.x, .y = p.y, .button = 1});
+  };
+  click(tabs->tabRect(1));
+  if (grid->rowCount() != 2 || grid->cellText(1, 1) != "Lamp" || apply->isEnabled())
+    return 4;
+  click(filter->geometry());
+  panel.handleEvent({.type = TextInput, .text = "lAmP"});
+  if (grid->rowCount() != 1 || grid->cellText(0, 0) != "0002")
+    return 5;
+  click(tabs->tabRect(3));
+  if (grid->cellText(0, 1) != "Forest" || !filter->text().empty())
+    return 6;
+  port->setText("65536");
+  panel.attach();
+  if (panel.isLive())
+    return 7;
+  std::ofstream(data / "System.json") << "invalid";
+  panel.setProject(data);
+  tabs->setCurrentIndex(1);
+  if (grid->rowCount() != 0 || apply->isEnabled())
+    return 8;
+  // Explicit opt-in for a disposable test play with switch 1 off and variable 1 equal to 7.
+  if (argc == 3 && std::string_view(argv[1]) == "--live") {
+    std::uint16_t number{};
+    std::string_view arg = argv[2];
+    auto result = std::from_chars(arg.data(), arg.data() + arg.size(), number);
+    if (result.ec != std::errc{} || !number || result.ptr != arg.data() + arg.size())
+      return 9;
+    panel.attach(number);
+    auto until = [&](auto check) {
+      for (int i = 0; i < 500; ++i) {
+        panel.poll();
+        if (check())
+          return true;
+        std::this_thread::sleep_for(10ms);
+      }
+      auto* status = dynamic_cast<Label*>(panel.findChild("status"));
+      if (status)
+        std::cerr << status->text() << "\n";
+      return false;
+    };
+    if (!until([&] { return panel.isLive() && apply->isEnabled() && grid->cellText(0, 2) == "OFF"; }))
+      return 10;
+    click(apply->geometry());
+    if (!until([&] { return grid->cellText(0, 2) == "ON"; }))
+      return 11;
+    click(tabs->tabRect(2));
+    if (!until([&] { return grid->cellText(0, 2) == "7"; }))
+      return 12;
+    click(value->geometry());
+    panel.handleEvent({.type = KeyDelete});
+    panel.handleEvent({.type = TextInput, .text = "42"});
+    panel.handleEvent({.type = KeyEnter});
+    if (!until([&] { return grid->cellText(0, 2) == "42"; }))
+      return 13;
+    click(tabs->tabRect(5));
+    if (grid->rowCount() < 2)
+      return 14;
+    panel.detach();
+    if (panel.isLive() || apply->isEnabled())
+      return 15;
+  }
+  return 0;
+}

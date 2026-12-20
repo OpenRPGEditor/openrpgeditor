@@ -1,0 +1,149 @@
+#pragma once
+
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/Glacier.hpp"
+
+#include <functional>
+#include <nlohmann/json.hpp>
+
+namespace editor {
+class PluginCommandDialog final : public glacier::Dialog {
+public:
+  using Json = nlohmann::ordered_json;
+  using OpenEditor = std::function<bool(const Json&, ore::script::PluginUi&)>;
+
+  PluginCommandDialog()
+  : Dialog("") {
+    setOpen(false);
+    m_form = emplaceChild<ore::script::PluginUi>();
+    m_status = emplaceChild<glacier::Label>();
+    m_buttons[0] = emplaceChild<glacier::PushButton>();
+    m_buttons[1] = emplaceChild<glacier::PushButton>();
+    m_standard = emplaceChild<glacier::PushButton>();
+    m_standard->setObjectName("standardEditor");
+    m_buttons[0]->setObjectName("applyCommand");
+    m_buttons[1]->setObjectName("cancelCommand");
+    m_buttons[0]->clicked.connect([this] { save(); });
+    m_buttons[1]->clicked.connect([this] { reject(); });
+    m_standard->clicked.connect([this] {
+      reject();
+      standardRequested.emit();
+    });
+    finished.connect([this](glacier::DialogCode) {
+      if (m_pressed)
+        m_pressed->setPressed(false);
+      m_pressed = nullptr;
+      m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+    });
+  }
+
+  bool open(const Json& command, const OpenEditor& editor) {
+    using namespace glacier;
+    if (!editor || !editor(command, *m_form))
+      return false;
+    m_command = command;
+    setTitle(tr("Plugin Command"));
+    m_standard->setText(tr("Standard Editor"));
+    m_buttons[0]->setText(tr("OK"));
+    m_buttons[1]->setText(tr("Cancel"));
+    m_status->setVisible(false);
+    m_footer.refresh();
+    setOpen(true);
+    for (auto* button : {m_standard, m_buttons[0], m_buttons[1]})
+      button->setFocused(false);
+    FocusChain(*this).handleEvent({.type = render::InputEventType::KeyTab});
+    return true;
+  }
+  [[nodiscard]] const Json& command() const { return m_command; }
+  glacier::Signal<> standardRequested;
+
+  void handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
+    using namespace glacier;
+    using enum render::InputEventType;
+    if (event.type == KeyEscape) {
+      reject();
+      return;
+    }
+    if (handleMove(event, viewport))
+      return;
+    FocusChain focus(*this);
+    if (event.type == KeyTab) {
+      focus.handleEvent(event);
+      return;
+    }
+    const Vec2 point{event.x, event.y};
+    for (auto* button : {m_standard, m_buttons[0], m_buttons[1]}) {
+      const bool hit = button->geometry().contains(point);
+      if (event.type == MouseMove || event.type == MouseLeave)
+        button->setHovered(event.type == MouseMove && hit);
+      if (event.type == MouseDown && event.button == 1 && hit) {
+        focus.handleEvent(event);
+        m_pressed = button;
+        button->setPressed(true);
+        return;
+      }
+      if ((event.type == KeyEnter || event.type == KeySpace) && button->isFocused()) {
+        button->click();
+        return;
+      }
+    }
+    if (m_pressed && (event.type == MouseUp || event.type == FocusLost)) {
+      auto* button = std::exchange(m_pressed, nullptr);
+      button->setPressed(false);
+      if (event.type == MouseUp && event.button == 1 && button->geometry().contains(point))
+        button->click();
+      return;
+    }
+    if (event.type == MouseDown || event.type == FocusLost)
+      for (auto* button : {m_standard, m_buttons[0], m_buttons[1]})
+        button->setFocused(false);
+    if (!m_form->handleEvent(event) && event.type == KeyEnter)
+      save();
+  }
+
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    using namespace glacier;
+    if (!isOpen())
+      return;
+    const auto& metrics = renderer.window().displayMetrics();
+    const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+    const auto size = m_form->view().sizeHint();
+    constexpr float padding = 12, gap = 8;
+    const auto buttons = m_footer.metrics();
+    const float footer = util::max(buttons.height, 32.f);
+    const float width = m_standard->sizeHint().width + 2 * (buttons.spacing + util::max(buttons.width, m_buttons[1]->sizeHint().width));
+    const float message = m_status->isVisible() ? m_status->sizeHint().height + gap : 0;
+    layoutIn(viewport, {util::max(width, util::max(size.width, 400.f)) + 2 * padding, kTitleBarHeight + 2 * padding + util::max(size.height, 40.f) + gap + message + footer});
+    const auto area = contentsRect().inset(Margins::uniform(padding));
+    const float y = area.bottom() - footer;
+    m_form->setGeometry({area.x, area.y, area.width, util::max(0.f, y - gap - message - area.y)});
+    if (m_status->isVisible())
+      m_status->setGeometry({area.x, y - message, area.width, message - gap});
+    m_footer.layout({area.x, y, area.width, footer}, m_buttons, {m_standard});
+    renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+    Dialog::render(renderer, theme);
+  }
+
+private:
+  void save() {
+    if (m_form->applyCommandEditor(m_command)) {
+      accept();
+      return;
+    }
+    if (m_form->diagnostics().hasErrors()) {
+      reject();
+      standardRequested.emit();
+      return;
+    }
+    m_status->setText(glacier::tr("Check the command arguments and try again."));
+    m_status->setVisible(true);
+  }
+  Json m_command;
+  ore::script::PluginUi* m_form{};
+  glacier::Label* m_status{};
+  glacier::PushButton* m_standard{};
+  glacier::PushButton* m_pressed{};
+  glacier::DialogButtonBox m_footer;
+  glacier::DialogButtonBox::Buttons m_buttons{};
+};
+} // namespace editor

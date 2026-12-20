@@ -130,7 +130,9 @@ EventDialog::EventDialog()
       return;
     button->clicked.connect([this, action] { commandAction(action); });
   }
-  m_commandDialog.accepted.connect([this] { commitCommand(); });
+  m_commandDialog.accepted.connect([this] { commitCommand(m_commandDialog.command()); });
+  m_pluginDialog.accepted.connect([this] { commitCommand(m_pluginDialog.command()); });
+  m_pluginDialog.standardRequested.connect([this] { m_commandDialog.open(m_pluginDialog.command()); });
   m_tabs->setMovable(true);
   m_tabs->setScrollButtonsVisible(true);
   m_tabs->tabAddRequested.connect([this] { changePage(PageAction::Add); });
@@ -251,6 +253,10 @@ void EventDialog::setHideDisabledValues(bool hide) {
 void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
   if (!m_ready || !event.is_object() || mapWidth <= 0 || mapHeight <= 0)
     return;
+  if (m_pluginDialog.isOpen())
+    m_pluginDialog.reject();
+  if (m_commandDialog.isOpen())
+    m_commandDialog.reject();
   m_pageMenu.closeMenus();
   m_history.clear();
   m_revision = 0;
@@ -404,7 +410,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole) {
     m_commands->setSelectionRange(-1, -1);
 }
 
-void EventDialog::commitCommand() {
+void EventDialog::commitCommand(const Json& command) {
   auto* page = currentPage();
   if (!page)
     return;
@@ -414,7 +420,7 @@ void EventDialog::commitCommand() {
   if (!list.is_array())
     return;
   EventCommandEditor model(list);
-  const int result = m_insert ? model.insert(m_commandRow, m_commandDialog.command()) : model.replace(m_commandRow, m_commandDialog.command());
+  const int result = m_insert ? model.insert(m_commandRow, command) : model.replace(m_commandRow, command);
   if (result >= 0) {
     if (number(list[result], "code", 0) == 111)
       model.setElseBranch(result, m_commandDialog.wantsElseBranch());
@@ -442,7 +448,11 @@ void EventDialog::commandAction(std::string_view action) {
     m_commandRow = row;
     if (!m_insert && model.generated(row))
       return;
-    m_commandDialog.open(m_insert ? Json::object() : model.merged(row), !m_insert && model.elseRow(row) >= 0);
+    const auto command = m_insert ? Json::object() : model.merged(row);
+    const auto code = number(command, "code", 0);
+    if ((code == 356 || code == 357) && m_pluginDialog.open(command, m_openEditor))
+      return;
+    m_commandDialog.open(command, !m_insert && model.elseRow(row) >= 0);
     return;
   }
   if ((action == "Cut" || action == "Delete") && block.first == row && selection.first == row && selection.last < block.last)
@@ -673,6 +683,10 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
     m_extras->handle(event);
     return;
   }
+  if (m_pluginDialog.isOpen()) {
+    m_pluginDialog.handle(event, viewport);
+    return;
+  }
   if (m_commandDialog.isOpen()) {
     m_commandDialog.handle(event, viewport);
     return;
@@ -850,6 +864,7 @@ void EventDialog::render(render::Renderer& renderer, const Theme& theme) {
   m_extras->renderPopups(renderer, theme);
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);
+  m_pluginDialog.render(renderer, theme);
   if (auto* combo = std::exchange(m_pendingPopup, nullptr))
     combo->showPopup(renderer);
   for (const auto& choice : choices) {

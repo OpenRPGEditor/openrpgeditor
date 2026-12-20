@@ -12,6 +12,9 @@ public:
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
   bool openDebuggers();
   bool openPluginEditor();
+  bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
+    return m_editor.preview().openCommandEditor(command, target) || m_plugin.openCommandEditor(command, target);
+  }
   glacier::Menu* debugMenu() const { return m_debugMenu; }
   void update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell);
 

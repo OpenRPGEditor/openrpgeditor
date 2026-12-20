@@ -728,58 +728,16 @@ void Map::resize(const int newWidth, const int newHeight) {
       ret.push_back(&e.value());
     }
   }
-  std::ranges::sort(ret, [](const Event* a, const Event* b) {
-    const int aZ = static_cast<int>(a->page(0)->priorityType()) * 2 + 1;
-    const int bZ = static_cast<int>(b->page(0)->priorityType()) * 2 + 1;
-    if (aZ != bZ) {
-      return aZ < bZ;
-    }
-
-    if (a->y() != b->y()) {
-      return a->y() < b->y();
-    }
-    return a->renderer()->spriteId() < b->renderer()->spriteId();
-  });
-  return ret;
-}
-
-[[nodiscard]] std::vector<Event*> Map::getRenderSorted() {
-  std::vector<Event*> ret;
-  for (auto& e : m_events) {
-    if (e) {
-      ret.push_back(&e.value());
-    }
-  }
-  std::ranges::sort(ret, [](const Event* a, const Event* b) {
-    if (a->renderer()->screenZ() != b->renderer()->screenZ()) {
-      return a->renderer()->screenZ() < b->renderer()->screenZ();
-    }
-    if (a->renderer()->y() != b->renderer()->y()) {
-      return a->renderer()->y() < b->renderer()->y();
-    }
-    return a->renderer()->spriteId() < b->renderer()->spriteId();
-  });
+  std::ranges::sort(ret, {}, [](const Event* event) { return event->state().order(); });
   return ret;
 }
 
 std::vector<Event*> Map::eventsAtNoThrough(const int x, const int y) {
-  std::vector<Event*> ret;
-  std::ranges::for_each(m_events, [&ret, &x, &y](auto& ev) {
-    if (ev && ev->x() == x && ev->y() == y && !ev->renderer()->isThrough()) {
-      ret.push_back(&ev.value());
-    }
-  });
-  return ret;
-}
-
-std::vector<Event*> Map::eventsAtRenderPosNoThrough(const int x, const int y) {
-  std::vector<Event*> ret;
-  std::ranges::for_each(m_events, [&ret, &x, &y](auto& ev) {
-    if (ev && ev->renderer()->x() == x && ev->renderer()->y() == y && !ev->renderer()->isThrough()) {
-      ret.push_back(&ev.value());
-    }
-  });
-  return ret;
+  std::vector<Event*> result;
+  for (auto& event : m_events)
+    if (event && event->state().occupies(x, y))
+      result.push_back(&*event);
+  return result;
 }
 
 void Map::setDummyEvent(const EventImage& image, const int x, const int y) {

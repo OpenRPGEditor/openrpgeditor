@@ -42,7 +42,14 @@ int main(int argc, char** argv) {
   if (state.updated() != map)
     return 3;
   state.document.redo();
-  state.points.at(0) = {2, 1};
+  if (state.actors.size() != 1 || !state.actors[0].occupies(1, 0))
+    return 12;
+  auto& actor = state.actors.front();
+  actor.x = 2;
+  actor.y = 1;
+  actor.through = true;
+  if (actor.occupies(2, 1) || actor.order() >= rpgm::EventState{3, 2, 1}.order())
+    return 13;
   if (state.save().hasErrors())
     return 8;
   map["data"][35] = 12;

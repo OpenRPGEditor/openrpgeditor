@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/ProjectFiles.hpp"
+#include "Database/EventState.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -93,8 +94,7 @@ struct MapState {
   MapTiles tiles;
   fs::path path;
   Json source;
-  std::vector<int> ids;
-  std::vector<glacier::Vec2> points;
+  std::vector<rpgm::EventState> actors;
   std::vector<int> layers;
   MapEntry entry;
   std::string tileset;
@@ -121,6 +121,7 @@ struct MapState {
     }
     layers = source.at("data").get<std::vector<int>>();
     document.reset(w, h, MapDocument::Layer(layers.begin() + 5 * w * h, layers.end()));
+    actors.clear();
     const auto& events = source.at("events");
     for (size_t i = 0; i < events.size(); ++i) {
       if (!events[i].is_object())
@@ -130,8 +131,15 @@ struct MapState {
         diagnostics.error("Invalid event");
         return diagnostics;
       }
-      ids.push_back(int(i));
-      points.push_back({events[i].at("x").get<float>(), events[i].at("y").get<float>()});
+      rpgm::EventState actor{int(i), event["x"].get<int>(), event["y"].get<int>()};
+      if (event.contains("pages") && event["pages"].is_array() && !event["pages"].empty()) {
+        const auto& page = event["pages"].front();
+        if (page.contains("priorityType") && page["priorityType"].is_number_integer())
+          actor.priority = page["priorityType"].get<int>();
+        if (page.contains("through") && page["through"].is_boolean())
+          actor.through = page["through"].get<bool>();
+      }
+      actors.push_back(actor);
     }
     const auto id = source["tilesetId"].get<size_t>();
     if (id >= project.sets.size()) {
@@ -161,10 +169,10 @@ struct MapState {
 
   Json updated() const {
     auto result = source;
-    for (size_t i = 0; i < ids.size(); ++i) {
-      auto& event = result["events"][ids[i]];
-      event["x"] = int(points[i].x);
-      event["y"] = int(points[i].y);
+    for (const auto& actor : actors) {
+      auto& event = result["events"][actor.id];
+      event["x"] = actor.x;
+      event["y"] = actor.y;
     }
     for (int i = 0; i < document.count; ++i)
       result["data"][5 * document.count + i] = document.cells()[i];

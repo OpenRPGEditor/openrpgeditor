@@ -12,6 +12,7 @@
 #include <vector>
 
 struct MainWindow;
+class MapEvent;
 
 /**
  * The event editor, a root level dialog like the MV editor's EventEditor but not modal, so the map and other events can
@@ -22,6 +23,7 @@ struct MainWindow;
  */
 class EventEditor final : public IEventEditor, public ITypedDialogController<EventEditor> {
 public:
+  MapEvent& preview();
   bool isOpen() const override { return m_open; }
   void open() override;
   bool confirmed() const override { return m_confirmed; }
@@ -62,7 +64,8 @@ protected:
 
   explicit EventEditor(Event* event);
 
-  void eventPointerInvalidated() override {};
+  void eventPointerInvalidated() override;
+  std::shared_ptr<MapEvent> m_preview;
 
 private:
   std::optional<Event> m_working;

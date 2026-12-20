@@ -189,8 +189,6 @@ public:
   /* Utility functions */
   [[nodiscard]] std::vector<Event*> getSorted();
 
-  [[nodiscard]] std::vector<Event*> getRenderSorted();
-
   void setDummyEvent(const EventImage& image, int x, int y);
   Event* event(int id);
 
@@ -200,7 +198,6 @@ public:
   const std::vector<const Event*> eventsAt(const int x, const int y) const;
 
   std::vector<Event*> eventsAtNoThrough(int x, int y);
-  std::vector<Event*> eventsAtRenderPosNoThrough(int x, int y);
 
   Event* createNewEvent();
   Event* createEventFromTemplate(const Event& ev);

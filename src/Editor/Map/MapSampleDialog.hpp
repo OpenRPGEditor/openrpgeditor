@@ -1,13 +1,14 @@
 #pragma once
 
 #include "Database/DatabaseDocuments.hpp"
+#include "Editor/Map/MapPresetStore.hpp"
 #include "glacier/Glacier.hpp"
 
 namespace editor {
 class MapSampleDialog final : public glacier::Dialog {
 public:
-  MapSampleDialog();
-  void open(const std::filesystem::path& makerRoot);
+  explicit MapSampleDialog(MapPresetStore store = {});
+  void open(const std::filesystem::path& makerRoot = {});
   void layout(glacier::Rect area);
   void handle(const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -19,6 +20,11 @@ private:
   void select(int row);
   void confirm();
 
+  MapPresetStore m_store;
+  std::vector<MapPresetStore::Entry> m_entries;
+  std::optional<MapPresetStore::Contents> m_preset;
+  glacier::PushButton* m_library{};
+  glacier::Label* m_description{};
   glacier::JsonLayout* m_form{};
   glacier::ListWidget* m_list{};
   glacier::Label* m_preview{};

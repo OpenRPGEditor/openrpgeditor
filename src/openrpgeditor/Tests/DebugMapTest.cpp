@@ -95,6 +95,15 @@ int main() {
   require(edit->text() == "42");
   press("applyEvent");
   require(path == "$gameMap._events[1][\"_nested\"][0]" && value == 42);
+  properties->setSelectedRow(1);
+  require(!edit->isEnabled());
+  press("applyEvent");
+  require(value == false);
+  properties->setSelectedRow(2);
+  require(edit->text() == "Hello");
+  edit->setText("42");
+  press("applyEvent");
+  require(value == "42");
   press("deselect");
   require(selected == 0 && !properties->isVisible());
   map.selectEvent(4);

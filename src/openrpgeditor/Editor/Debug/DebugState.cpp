@@ -1,4 +1,5 @@
 #include "Editor/Debug/DebugState.hpp"
+#include "Editor/Debug/DebugValue.hpp"
 
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/Glacier.hpp"
@@ -160,17 +161,10 @@ struct DebugState::Impl {
     const auto* row = current();
     if (!live || !row || !row->editable())
       return;
-    Json value;
-    if (row->value->is_boolean())
-      value = !row->value->get<bool>();
-    else if (row->value->is_string())
-      value = std::string(editor->text());
-    else {
-      value = Json::parse(editor->text(), nullptr, false);
-      if (!value.is_number()) {
-        detail->setText(tr("Enter a valid number."));
-        return;
-      }
+    auto value = debug::edited(*row->value, editor->text());
+    if (value.is_null()) {
+      detail->setText(tr("Enter a valid number."));
+      return;
     }
     detail->setText(row->path);
     dirty = false;
@@ -182,6 +176,8 @@ struct DebugState::Impl {
     const bool open = branch && expanded.contains(id);
     rows.push_back({id, path, &value, branch});
     table->addRow({std::string(depth * 3, ' ') + (branch ? (open ? "▾  " : "▸  ") : "    ") + title, depth ? describe(value) : std::to_string(value.size())});
+    if (!branch)
+      debug::colorize(*table, table->rowCount() - 1, 1, value);
     if (!open)
       return;
     for (const auto& [key, child] : value.items()) {

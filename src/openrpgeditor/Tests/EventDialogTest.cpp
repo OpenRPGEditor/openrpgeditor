@@ -111,6 +111,22 @@ int main() {
   route.open({{"list", nlohmann::ordered_json::array({{{"code", 41}, {"parameters", {"Hero", 0}}}})}});
   if (!wheelWithTextFocus(route) || route.route()["list"][0]["parameters"][1] != 1)
     return 211;
+  auto* steps = dynamic_cast<ListWidget*>(route.findChild("routeSteps"));
+  auto* movements = dynamic_cast<ListWidget*>(route.findChild("movementCommands"));
+  auto* moveDown = dynamic_cast<PushButton*>(route.findChild("moveDown"));
+  if (!steps || !movements || !moveDown || movements->count() != 45 || !steps->cellIcon(0, 0).isScalable())
+    return 212;
+  for (int row = 0; row < movements->count(); ++row)
+    if (!movements->cellIcon(row, 0).isScalable())
+      return 213;
+  const auto firstMove = util::rectCenter(movements->rowRect(0));
+  route.handle({.type = MouseDown, .x = firstMove.x, .y = firstMove.y, .button = 1, .clicks = 2}, viewport);
+  route.handle({.type = MouseUp, .x = firstMove.x, .y = firstMove.y, .button = 1}, viewport);
+  if (steps->count() != 3 || steps->cellIcon(0, 0) != movements->cellIcon(0, 0))
+    return 214;
+  moveDown->click();
+  if (route.route()["list"][1]["code"] != 1 || steps->cellIcon(1, 0) != movements->cellIcon(0, 0) || steps->cellIcon(0, 0) != movements->cellIcon(40, 0))
+    return 215;
   auto& clipboard = glacier::ClipboardManager::instance();
   auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
   auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));

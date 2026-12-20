@@ -2,6 +2,8 @@
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 namespace editor {
@@ -160,12 +162,14 @@ MoveRouteDialog::MoveRouteDialog()
   m_choiceLabel = emplaceChild<Label>();
   m_parameterLabel = emplaceChild<Label>();
   m_commands = emplaceChild<ListWidget>();
+  m_commands->setObjectName("routeSteps");
   m_commands->rowSelected.connect([this](int row) {
     if (row >= 0)
       select(row);
   });
   m_up = emplaceChild<PushButton>();
   m_down = emplaceChild<PushButton>();
+  m_down->setObjectName("moveDown");
   m_delete = emplaceChild<PushButton>();
   m_up->clicked.connect([this] { move(-1); });
   m_down->clicked.connect([this] { move(1); });
@@ -176,6 +180,7 @@ MoveRouteDialog::MoveRouteDialog()
     refresh(row);
   });
   m_choices = emplaceChild<ListWidget>();
+  m_choices->setObjectName("movementCommands");
   m_insert = emplaceChild<PushButton>();
   m_insert->clicked.connect([this] {
     const int code = m_choices->currentRow() + 1;
@@ -246,7 +251,7 @@ void MoveRouteDialog::translate() {
   const int choice = m_choices->currentRow();
   m_choices->clear();
   for (size_t i = 1; i < names.size(); ++i)
-    m_choices->addItem(tr(names[i]));
+    m_choices->addItem(tr(names[i]), ResourceManager::instance()->loadEditorTexture(commandIconPath(int(i))));
   m_choices->setCurrentRow(util::max(0, choice));
   if (isOpen()) {
     for (int i = 0; i < m_commands->count(); ++i)
@@ -282,7 +287,7 @@ void MoveRouteDialog::open(const Json& route) {
 void MoveRouteDialog::refresh(int row) {
   m_commands->clear();
   for (const auto& command : m_route["list"])
-    m_commands->addItem(display(command));
+    m_commands->addItem(display(command), ResourceManager::instance()->loadEditorTexture(commandIconPath(codeOf(command))));
   m_commands->setCurrentRow(row);
 }
 
@@ -437,8 +442,8 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
       button->click();
     else if (auto* spin = dynamic_cast<SpinBox*>(focus.current()))
       spin->handleClick(point);
-    else if (!m_commands->handleClick(point))
-      m_choices->handleClick(point);
+    else if (!m_commands->handleClick(point) && m_choices->handleClick(point) && event.clicks == 2)
+      m_insert->click();
   } else if (event.type == KeyEnter && focus.current() == m_choices)
     m_insert->click();
 }

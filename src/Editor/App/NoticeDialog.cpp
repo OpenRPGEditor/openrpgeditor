@@ -3,6 +3,8 @@
 #include "Editor/App/LiveLayouts.hpp"
 #endif
 #include "glacier/core/Translation.hpp"
+#include <chrono>
+#include <thread>
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/App/Notice.ui.hpp"
@@ -47,6 +49,40 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   m_form->setValue("summary", summary);
   m_form->setValue("detail", detail);
   setOpen(true);
+}
+
+void NoticeDialog::askToEnableExtensions(std::function<void()> enable) {
+  show(tr("Enable ORE features?"), tr("Enable optional features and reopen this project?"), tr("This creates an oreconfig folder in the project."), std::move(enable));
+  m_ok->setText(tr("Enable"));
+}
+
+void NoticeDialog::askToMerge(std::string file, std::function<void()> current, std::function<void()> previous) {
+  show(tr("Merge project settings"), trFormat("Which copy of {} should ORE use?", file), tr("The other copy will be saved beside it as a .bak file."), std::move(current));
+  m_ok->setText(tr("Use oreconfig"));
+  m_discard->setText(tr("Use editor"));
+  m_discard->setVisible(true);
+  m_onDiscard = std::move(previous);
+}
+
+bool NoticeDialog::exec(render::Renderer& renderer, const Theme& theme) {
+  while (isOpen()) {
+    if (!renderer.window().isOpen())
+      return false;
+    const auto metrics = renderer.window().displayMetrics();
+    const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+    renderer.beginFrame(theme);
+    render(renderer, theme);
+    renderer.endFrame();
+    render::InputEvent event;
+    while (isOpen() && renderer.window().pollEvent(event)) {
+      if (event.type == render::InputEventType::Quit)
+        return false;
+      handle(event, viewport);
+    }
+    if (isOpen())
+      std::this_thread::sleep_for(std::chrono::milliseconds(16));
+  }
+  return true;
 }
 
 void NoticeDialog::askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard) {

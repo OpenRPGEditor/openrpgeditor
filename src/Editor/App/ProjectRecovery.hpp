@@ -4,9 +4,6 @@
 #include "Editor/Project/ProjectExtensions.hpp"
 #include "Utils/AtomicFile.hpp"
 
-#include <chrono>
-#include <thread>
-
 namespace editor {
 inline bool offerProjectRecovery(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& project) {
   namespace fs = std::filesystem;
@@ -33,23 +30,8 @@ inline bool offerProjectRecovery(glacier::render::Renderer& renderer, const glac
       bool success = true;
       NoticeDialog prompt;
       prompt.askToRecover(std::string(name.begin(), name.end()), [&] { success = rpgm::recoverSave(pending); }, [&] { success = rpgm::discardSave(pending); });
-      while (prompt.isOpen()) {
-        if (!renderer.window().isOpen())
-          return false;
-        const auto metrics = renderer.window().displayMetrics();
-        const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-        renderer.beginFrame(theme);
-        prompt.render(renderer, theme);
-        renderer.endFrame();
-        render::InputEvent event;
-        while (prompt.isOpen() && renderer.window().pollEvent(event)) {
-          if (event.type == render::InputEventType::Quit)
-            return false;
-          prompt.handle(event, viewport);
-        }
-        if (prompt.isOpen())
-          std::this_thread::sleep_for(std::chrono::milliseconds(16));
-      }
+      if (!prompt.exec(renderer, theme))
+        return false;
       if (!success)
         return false;
     }

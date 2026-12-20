@@ -12,6 +12,8 @@
 #include <cstring>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <scriptarray/scriptarray.h>
+#include <scriptbuilder/scriptbuilder.h>
 #include <scriptstdstring/scriptstdstring.h>
 
 namespace ore::script {
@@ -82,6 +84,8 @@ public:
   , m_directory(directory)
   , m_project(std::move(project)) {}
 
+  void setSection(std::string section) { m_section = std::move(section); }
+
   ~Session() {
     if (m_context)
       m_context->Release();
@@ -94,7 +98,9 @@ public:
     if (!m_engine || m_engine->SetMessageCallback(asFUNCTION(compilerMessage), &m_diagnostics, asCALL_CDECL) < 0 || m_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false) < 0)
       return fail(glacier::tr("Could not initialize the plugin script engine"));
 
+    RegisterScriptArray(m_engine, true);
     RegisterStdString(m_engine);
+    RegisterStdStringUtils(m_engine);
     Bindings api(*m_engine);
     m_translations.bind(api);
     api.scope("plugin").method("readFile", *this, &Session::readPlugin).method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
@@ -144,12 +150,37 @@ public:
     return true;
   }
 
+  static int includeScript(const char* name, const char* from, CScriptBuilder* builder, void* context) {
+    auto& session = *static_cast<Session*>(context);
+    const std::filesystem::path requested(name);
+    if (session.m_directory.empty() || requested.has_root_path() || session.m_includeDepth >= 64) {
+      session.fail(glacier::trFormat("Cannot include {} from this plugin", name));
+      return -1;
+    }
+    const auto path = (std::filesystem::path(from).parent_path() / requested).lexically_normal().generic_string();
+    std::string bytes;
+    const bool read =
+        session.m_offline ? PluginFiles::readProject(session.m_directory, path, bytes, session.m_diagnostics) : PluginFiles::read(session.m_directory, path, bytes, session.m_diagnostics);
+    if (!read)
+      return -1;
+    ++session.m_includeDepth;
+    const int result = builder->AddSectionFromMemory(path.c_str(), bytes.c_str(), static_cast<unsigned>(bytes.size()));
+    --session.m_includeDepth;
+    return result;
+  }
+
   bool compile(std::string_view source, const std::string& section, const RegisterBindings& registerBindings, const Callbacks* callbacks, Bytecode* output = nullptr) {
     if (!initialize(registerBindings))
       return false;
-    auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
-    if (!module || source.empty() || module->AddScriptSection(section.c_str(), source.data(), source.size()) < 0 || module->Build() < 0)
+    m_offline = output != nullptr;
+    CScriptBuilder builder;
+    if (builder.StartNewModule(m_engine, "plugin") < 0)
+      return fail(glacier::tr("Could not create the plugin module"));
+    builder.DefineWord("ORE_EDITOR");
+    builder.SetIncludeCallback(includeScript, this);
+    if (source.empty() || builder.AddSectionFromMemory(section.c_str(), source.data(), static_cast<unsigned>(source.size())) < 0 || builder.BuildModule() < 0)
       return m_diagnostics.hasErrors() ? false : fail(glacier::tr("Could not compile the plugin"));
+    auto* module = builder.GetModule();
     if (!validate(module, callbacks))
       return false;
     if (output && module->SaveByteCode(output) < 0)
@@ -167,7 +198,7 @@ public:
   }
 
   bool build(std::string_view source, const RegisterBindings& registerBindings, const Callbacks* callbacks = nullptr) {
-    if (!compile(source, "plugin", registerBindings, callbacks))
+    if (!compile(source, m_section, registerBindings, callbacks))
       return false;
     auto* module = m_engine->GetModule("plugin", asGM_ONLY_IF_EXISTS);
     m_context = m_engine->CreateContext();
@@ -203,6 +234,7 @@ public:
     auto session = std::make_unique<Session>(target, m_directory, m_project);
     session->m_original = command;
     session->m_translations = m_translations;
+    session->m_section = m_section;
     if (!session->build(m_script, m_bindings, &it->second))
       return {};
     return session;
@@ -459,6 +491,9 @@ private:
   PluginUi& m_panel;
   glacier::DiagnosticBag& m_diagnostics;
   std::filesystem::path m_directory;
+  bool m_offline{};
+  unsigned m_includeDepth{};
+  std::string m_section = "plugin";
   ProjectRoot m_project;
   PluginTranslations m_translations;
   asIScriptFunction* m_translate{};
@@ -516,6 +551,16 @@ std::filesystem::path PluginUi::directoryForScript(const std::filesystem::path& 
   return parent.filename() == "src" && parent.parent_path().parent_path().filename() == "plugins" ? parent.parent_path() : parent;
 }
 
+static std::string sourceSection(const std::filesystem::path& directory, const std::filesystem::path& file) {
+  if (file.empty())
+    return "plugin";
+  if (directory.empty())
+    return file.filename().generic_string();
+  std::error_code error;
+  const auto path = std::filesystem::absolute(file, error);
+  return error ? "plugin" : path.lexically_normal().lexically_relative(directory).generic_string();
+}
+
 bool PluginUi::compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings) {
   if (m_running)
     return false;
@@ -524,8 +569,10 @@ bool PluginUi::compileScript(std::string_view source, const std::string& section
   Bytecode stream;
   bool ok;
   {
-    Session compiler(*this, {}, {});
-    ok = compiler.compile(source, section, registerBindings, nullptr, &stream);
+    const std::filesystem::path file(section);
+    const auto directory = directoryForScript(file);
+    Session compiler(*this, directory, {});
+    ok = compiler.compile(source, sourceSection(directory, file), registerBindings, nullptr, &stream);
   }
   if (ok) {
     Session verifier(*this, {}, {});
@@ -537,12 +584,13 @@ bool PluginUi::compileScript(std::string_view source, const std::string& section
   return ok;
 }
 
-bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory) {
+bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory, const std::filesystem::path& sourceFile) {
   if (m_running)
     return false;
   m_diagnostics.clear();
   m_running = true;
   auto next = std::make_unique<Session>(*this, pluginDirectory, m_projectRoot);
+  next->setSection(sourceSection(pluginDirectory, sourceFile));
   if (!next->build(source, registerBindings))
     next.reset();
   return install(std::move(next));

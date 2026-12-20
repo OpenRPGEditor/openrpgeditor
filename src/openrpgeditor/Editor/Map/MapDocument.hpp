@@ -13,13 +13,13 @@ class MapDocument {
 public:
   int width = 0, height = 0, count = 0;
   enum class Tool { Pencil, Rectangle, Fill, Eraser };
-  using Layer = std::vector<std::uint8_t>;
+  using Layer = std::vector<std::uint16_t>;
   [[nodiscard]] const Layer& cells() const { return m_cells; }
   [[nodiscard]] bool editing() const { return m_anchor >= 0; }
   [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
 
-  void begin(int index, Tool tool, std::uint8_t value) {
+  void begin(int index, Tool tool, std::uint16_t value) {
     if (index < 0 || index >= count) {
       return;
     }
@@ -139,6 +139,6 @@ private:
   int m_anchor = -1, m_last = 0;
   Tool m_tool = Tool::Pencil;
 
-  std::uint8_t m_value = 0;
+  std::uint16_t m_value = 0;
 };
 } // namespace editor

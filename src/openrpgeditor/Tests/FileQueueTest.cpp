@@ -3,6 +3,7 @@
 #include "Database/Database.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Database/TrackedVector.hpp"
+#include "SystemRoundTrip.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #include <atomic>
@@ -217,6 +218,8 @@ int main(int argc, char** argv) {
     return 26;
   if (!checkCommandReferences(root))
     return 27;
+  if (!checkSystemRoundTrip(root))
+    return 94;
   if (!collectionChanges())
     return 93;
   if (!checkResidentMaps(root))

@@ -1377,8 +1377,56 @@ void from_json(const nlohmann::ordered_json& j, System::Motion& motion) {
   motion.m_weaponImageId = j.value("weaponImageId", motion.m_weaponImageId);
 }
 
+struct System::Source {
+  nlohmann::ordered_json document;
+  nlohmann::ordered_json fields;
+};
+
+namespace {
+using Json = nlohmann::ordered_json;
+
+// System settings are a subset of the engine document. Apply only edits so
+// missing keys stay missing and plugin fields survive inside nested records.
+void applySystemEdits(Json& destination, const Json& before, const Json& after) {
+  if (after.is_object() && before.is_object()) {
+    for (const auto& [key, value] : after.items()) {
+      const auto previous = before.find(key);
+      if (previous == before.end())
+        destination[key] = value;
+      else if (*previous != value)
+        applySystemEdits(destination[key], *previous, value);
+    }
+    return;
+  }
+  if (after.is_array() && before.is_array() && destination.is_array()) {
+    // System arrays are positional. A fixed-size editor field may cover only
+    // the first slots, for example the RGB controls in a four-channel tone.
+    for (size_t i = 0; i < after.size(); ++i) {
+      if (i >= before.size() || i >= destination.size())
+        destination[i] = after[i];
+      else if (before[i] != after[i])
+        applySystemEdits(destination[i], before[i], after[i]);
+    }
+    if (after.size() < before.size())
+      destination.erase(destination.begin() + after.size(), destination.end());
+    return;
+  }
+  destination = after;
+}
+} // namespace
+
 void to_json(nlohmann::ordered_json& j, const System& system) {
-  j = {
+  auto fields = System::typedFields(system);
+  if (!system.m_source) {
+    j = std::move(fields);
+    return;
+  }
+  j = system.m_source->document;
+  applySystemEdits(j, system.m_source->fields, fields);
+}
+
+nlohmann::ordered_json System::typedFields(const System& system) {
+  nlohmann::ordered_json j = {
       {"airship", system.m_airship},
       {"armorTypes", system.m_armorTypes},
       {"attackMotions", system.m_attackMotions},
@@ -1427,6 +1475,13 @@ void to_json(nlohmann::ordered_json& j, const System& system) {
       {"weaponTypes", system.m_weaponTypes},
       {"windowTone", system.m_windowTone},
   };
+  if (system.m_hasEncryptedImages)
+    j["hasEncryptedImages"] = *system.m_hasEncryptedImages;
+  if (system.m_hasEncryptedAudio)
+    j["hasEncryptedAudio"] = *system.m_hasEncryptedAudio;
+  if (system.m_encryptionKey)
+    j["encryptionKey"] = *system.m_encryptionKey;
+  return j;
 }
 
 void from_json(const nlohmann::ordered_json& j, System& system) {
@@ -1477,4 +1532,11 @@ void from_json(const nlohmann::ordered_json& j, System& system) {
   system.m_victoryMe = j.value("victoryMe", system.m_victoryMe);
   system.m_weaponTypes = j.value("weaponTypes", system.m_weaponTypes);
   system.m_windowTone = j.value("windowTone", system.m_windowTone);
+  if (const auto it = j.find("hasEncryptedImages"); it != j.end() && it->is_boolean())
+    system.m_hasEncryptedImages = it->get<bool>();
+  if (const auto it = j.find("hasEncryptedAudio"); it != j.end() && it->is_boolean())
+    system.m_hasEncryptedAudio = it->get<bool>();
+  if (const auto it = j.find("encryptionKey"); it != j.end() && it->is_string())
+    system.m_encryptionKey = it->get<std::string>();
+  system.m_source = std::make_shared<const System::Source>(j, System::typedFields(system));
 }

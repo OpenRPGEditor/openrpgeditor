@@ -42,8 +42,8 @@ TilesetEditor::TilesetEditor()
     button->clicked.connect([this, i] { showCategory(i); });
     m_categories[i] = button;
   }
-  m_actors = emplaceChild<ActorEditor>();
   m_items = emplaceChild<ItemEditor>();
+  m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
   m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices());
   m_databasePage->imagePairRequested.connect([this](std::string directory1, std::string directory2, std::string selected1, std::string selected2) {
     m_systemImages.openPair(std::move(directory1), std::move(directory2), std::move(selected1), std::move(selected2));
@@ -460,6 +460,12 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
     m_databasePage->handleEffects(renderer, event, m_cursor);
     return;
   }
+  if (showingActors() && m_actors->editingOverlay()) {
+    if (event.type == MouseMove)
+      m_cursor = {event.x, event.y};
+    m_actors->handle(renderer, event, m_cursor);
+    return;
+  }
   if (showingItems() && m_items->isEditingEffect()) {
     if (event.type == MouseMove)
       m_cursor = {event.x, event.y};
@@ -640,6 +646,8 @@ void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
   for (auto* button : m_footer) {
     button->render(renderer, theme);
   }
+  if (showingActors())
+    m_actors->renderOverlay(renderer, theme);
   if (showingItems())
     m_items->renderOverlay(renderer, theme);
   if (showingPage())

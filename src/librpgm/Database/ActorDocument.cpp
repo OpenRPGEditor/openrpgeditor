@@ -30,6 +30,15 @@ bool integer(const Json& value, int minimum = 0, int maximum = std::numeric_limi
   return value.is_number_integer() && value >= minimum && value <= maximum;
 }
 
+bool validTraits(const Json& traits) {
+  if (!traits.is_array())
+    return false;
+  for (const auto& trait : traits)
+    if (!trait.is_object() || !trait.contains("code") || !integer(trait["code"]) || !trait.contains("dataId") || !integer(trait["dataId"]) || !trait.contains("value") || !trait["value"].is_number())
+      return false;
+  return true;
+}
+
 // Clipboard data can come from any application. Reject malformed built-in
 // fields before replacing any rows, leaving plugin-defined fields untouched.
 bool transferable(const Json& entry) {
@@ -46,17 +55,96 @@ bool transferable(const Json& entry) {
     if (!equips.is_array() || !std::ranges::all_of(equips, [](const Json& item) { return integer(item); }))
       return false;
   }
-  if (entry.contains("traits")) {
-    const auto& traits = entry["traits"];
-    if (!traits.is_array())
-      return false;
-    for (const auto& trait : traits)
-      if (!trait.is_object() || !trait.contains("code") || !integer(trait["code"]) || !trait.contains("dataId") || !integer(trait["dataId"]) || !trait.contains("value") || !trait["value"].is_number())
-        return false;
+  return !entry.contains("traits") || validTraits(entry["traits"]);
+}
+const char* imageKey(ActorDocument::Graphic graphic) {
+  using enum ActorDocument::Graphic;
+  switch (graphic) {
+  case Face:
+    return "faceName";
+  case Character:
+    return "characterName";
+  case Battler:
+    return "battlerName";
   }
-  return true;
+  return nullptr;
+}
+
+const char* indexKey(ActorDocument::Graphic graphic) {
+  using enum ActorDocument::Graphic;
+  return graphic == Face ? "faceIndex" : graphic == Character ? "characterIndex" : nullptr;
 }
 } // namespace
+
+std::string ActorDocument::Record::image(Graphic graphic) const {
+  const auto* key = imageKey(graphic);
+  if (key && original.contains(key) && original[key].is_string())
+    return original[key].get<std::string>();
+  return {};
+}
+
+int ActorDocument::Record::imageIndex(Graphic graphic) const {
+  const auto* key = indexKey(graphic);
+  return key && original.contains(key) && integer(original[key], 0, 7) ? original[key].get<int>() : 0;
+}
+
+int ActorDocument::Record::equipment(size_t slot) const {
+  if (!original.contains("equips"))
+    return 0;
+  const auto& equipment = original["equips"];
+  return equipment.is_array() && slot < equipment.size() && integer(equipment[slot]) ? equipment[slot].get<int>() : 0;
+}
+
+const Json& ActorDocument::Record::traits() const {
+  static const auto empty = Json::array();
+  return original.contains("traits") && original["traits"].is_array() ? original["traits"] : empty;
+}
+
+bool ActorDocument::setImage(size_t row, Graphic graphic, std::string name, int index) {
+  const auto* key = imageKey(graphic);
+  const auto* slot = indexKey(graphic);
+  if (row >= m_records.size() || !key || index < 0 || index > 7 || (!slot && index != 0))
+    return false;
+  if (name.empty())
+    index = 0;
+  auto actor = m_records[row];
+  if (actor.image(graphic) == name && actor.imageIndex(graphic) == index)
+    return true;
+  actor.original[key] = std::move(name);
+  if (slot)
+    actor.original[slot] = index;
+  replace(row, {std::move(actor)});
+  return true;
+}
+
+bool ActorDocument::setEquipment(size_t row, size_t slot, int id, size_t slotCount) {
+  if (row >= m_records.size() || id < 0 || slot >= slotCount)
+    return false;
+  auto actor = m_records[row];
+  if (actor.equipment(slot) == id)
+    return true;
+  auto& equipment = actor.original["equips"];
+  if (equipment.is_null())
+    equipment = Json::array();
+  if (!equipment.is_array())
+    return false;
+  while (equipment.size() <= slot)
+    equipment.push_back(0);
+  equipment[slot] = id;
+  replace(row, {std::move(actor)});
+  return true;
+}
+
+bool ActorDocument::setTraits(size_t row, Json traits) {
+  if (row >= m_records.size() || !validTraits(traits))
+    return false;
+  auto actor = m_records[row];
+  if (actor.traits() == traits)
+    return true;
+  actor.original["traits"] = std::move(traits);
+  replace(row, {std::move(actor)});
+  return true;
+}
 
 bool ActorDocument::decode(const Json& entry, size_t index, Record& actor) {
   if (!entry.is_object() || !entry.contains("name") || !entry.contains("classId") || !entry.contains("initialLevel"))

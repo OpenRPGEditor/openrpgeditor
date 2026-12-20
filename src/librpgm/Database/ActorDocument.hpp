@@ -8,6 +8,7 @@
 namespace ProjectFiles {
 class ActorDocument {
 public:
+  enum class Graphic { Face, Character, Battler };
   struct Record {
     size_t index{};
     std::string name;
@@ -17,6 +18,10 @@ public:
     int classId = 1;
     int initialLevel = 1;
     int maxLevel = 99;
+    [[nodiscard]] std::string image(Graphic graphic) const;
+    [[nodiscard]] int imageIndex(Graphic graphic) const;
+    [[nodiscard]] int equipment(size_t slot) const;
+    [[nodiscard]] const nlohmann::ordered_json& traits() const;
     bool operator==(const Record&) const = default;
 
   private:
@@ -36,6 +41,9 @@ public:
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
   [[nodiscard]] const std::string& error() const { return m_error; }
   bool update(size_t row, Record record);
+  bool setImage(size_t row, Graphic graphic, std::string name, int index = 0);
+  bool setEquipment(size_t row, size_t slot, int id, size_t slotCount);
+  bool setTraits(size_t row, nlohmann::ordered_json traits);
   [[nodiscard]] nlohmann::ordered_json copy(size_t row) const;
   bool paste(size_t row, const nlohmann::ordered_json& actors);
   bool clear(size_t row);

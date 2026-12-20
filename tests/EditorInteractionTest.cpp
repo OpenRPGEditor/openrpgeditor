@@ -337,11 +337,27 @@ int main() {
   frame(picker);
   auto* pan = child<SpinBox>(picker, "pan");
   auto* dial = child<Dial>(picker, "panDial");
+  for (const auto* name : {"volume", "pitch", "pan"}) {
+    auto* knob = child<Dial>(picker, std::string(name) + "Dial");
+    auto* input = child<SpinBox>(picker, name);
+    CHECK(knob && input && knob->dialStyle() == Dial::Style::Volume);
+    CHECK(input->minimum() == knob->minimum() && input->maximum() == knob->maximum());
+    CHECK(knob->geometry().width > 50 && knob->geometry().height > 50 && input->geometry().y >= knob->geometry().bottom());
+    const int original = input->value();
+    knob->setValue(float(original) + 1.75f);
+    CHECK(input->value() == original + 2 && picker.audio()[name] == original + 2);
+    input->setValue(original);
+    CHECK(knob->value() == original && picker.audio()[name] == original);
+  }
   CHECK(pan && dial);
   const auto point = util::rectCenter(pan->geometry());
   picker.handle({.type = MouseMove, .x = point.x, .y = point.y}, area);
   picker.handle({.type = MouseWheel, .y = -2}, area);
   CHECK(pan->value() == -2 && dial->value() == -2 && picker.audio()["pan"] == -2);
+  picker.reject();
+  picker.open(editor::AudioCategory::Bgm, {});
+  CHECK(picker.audio()["volume"] == 90 && picker.audio()["pitch"] == 100 && picker.audio()["pan"] == 0);
+  picker.reject();
   editor::ObjectPicker objects;
   editor::ObjectPicker::Objects names;
   for (int i = 1; i <= 200; ++i)

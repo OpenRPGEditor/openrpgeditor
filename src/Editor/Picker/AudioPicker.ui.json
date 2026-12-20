@@ -1,0 +1,334 @@
+{
+  "type": "HBox",
+  "spacing": 14,
+  "padding": 0,
+  "children": [
+    {
+      "type": "VBox",
+      "spacing": 6,
+      "padding": 0,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "ListWidget",
+          "id": "audioFiles",
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "status",
+          "height": 24,
+          "visible": false
+        }
+      ]
+    },
+    {
+      "type": "VBox",
+      "spacing": 13,
+      "padding": 0,
+      "id": "controls",
+      "width": 178,
+      "children": [
+        {
+          "type": "HBox",
+          "spacing": 6,
+          "padding": 0,
+          "height": 30,
+          "children": [
+            {
+              "type": "PushButton",
+              "id": "play",
+              "text": "Play",
+              "translatable": true,
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "stop",
+              "text": "Stop",
+              "translatable": true,
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "VBox",
+          "spacing": 3,
+          "padding": 0,
+          "id": "volumeGroup",
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "height": 23,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "id": "volumeLabel",
+                  "text": "Volume (%)",
+                  "translatable": true,
+                  "buddy": "volumeDial"
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "type": "Dial",
+                  "id": "volumeDial",
+                  "dialStyle": "volume",
+                  "width": 90,
+                  "value": 90
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "height": 27,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "volume",
+                  "width": 96,
+                  "value": 90
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "VBox",
+          "spacing": 3,
+          "padding": 0,
+          "id": "pitchGroup",
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "height": 23,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "id": "pitchLabel",
+                  "text": "Pitch (%)",
+                  "translatable": true,
+                  "buddy": "pitchDial"
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "type": "Dial",
+                  "id": "pitchDial",
+                  "dialStyle": "volume",
+                  "width": 90,
+                  "value": 100,
+                  "min": 50,
+                  "max": 150
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "height": 27,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "pitch",
+                  "width": 96,
+                  "value": 100,
+                  "min": 50,
+                  "max": 150
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "VBox",
+          "spacing": 3,
+          "padding": 0,
+          "id": "panGroup",
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "height": 23,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "id": "panLabel",
+                  "text": "Pan",
+                  "translatable": true,
+                  "buddy": "panDial"
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "stretch": 1,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "type": "Dial",
+                  "id": "panDial",
+                  "dialStyle": "volume",
+                  "width": 90,
+                  "value": 0,
+                  "min": -100
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "spacing": 6,
+              "padding": 0,
+              "height": 27,
+              "children": [
+                {
+                  "type": "Spring"
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "pan",
+                  "width": 96,
+                  "value": 0,
+                  "min": -100
+                },
+                {
+                  "type": "Spring"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "spacing": 6,
+          "padding": 0,
+          "id": "footer",
+          "height": 34,
+          "children": [
+            {
+              "type": "PushButton",
+              "id": "ok",
+              "text": "OK",
+              "translatable": true,
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "cancel",
+              "text": "Cancel",
+              "translatable": true,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "connections": [
+    [
+      "volumeDial",
+      "valueChanged",
+      "volume",
+      "setValue"
+    ],
+    [
+      "volume",
+      "valueChanged",
+      "volumeDial",
+      "setValue"
+    ],
+    [
+      "pitchDial",
+      "valueChanged",
+      "pitch",
+      "setValue"
+    ],
+    [
+      "pitch",
+      "valueChanged",
+      "pitchDial",
+      "setValue"
+    ],
+    [
+      "panDial",
+      "valueChanged",
+      "pan",
+      "setValue"
+    ],
+    [
+      "pan",
+      "valueChanged",
+      "panDial",
+      "setValue"
+    ]
+  ]
+}

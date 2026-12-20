@@ -1,7 +1,9 @@
 #include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Picker/AudioPicker.ui.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 #include <cctype>
@@ -10,60 +12,55 @@ namespace editor {
 using namespace glacier;
 namespace {
 namespace fs = std::filesystem;
-struct Parameter {
-  const char* key;
-  const char* caption;
-  int minimum;
-  int maximum;
-  int initial;
-};
-constexpr Parameter params[] = {{"volume", trNoop("Volume (%)"), 0, 100, 90}, {"pitch", trNoop("Pitch (%)"), 50, 150, 100}, {"pan", trNoop("Pan"), -100, 100, 0}};
+constexpr std::array parameters{"volume", "pitch", "pan"};
 constexpr const char* folders[] = {"bgm", "bgs", "me", "se"};
 constexpr const char* titles[] = {trNoop("Select BGM"), trNoop("Select BGS"), trNoop("Select ME"), trNoop("Select SE")};
 } // namespace
+
+bool AudioPicker::loadForm() {
+  m_form = emplaceChild<JsonLayout>();
+  FormBindings form(*m_form, "AudioPicker");
+  if (!form.load<generated::AudioPicker>())
+    return false;
+  form.bind(m_list, "audioFiles");
+  form.bind(m_controls, "controls");
+  form.bind(m_play, "play");
+  form.bind(m_stop, "stop");
+  form.bind(m_status, "status");
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    const std::string name(parameters[i]);
+    form.bind(m_groups[i], name + "Group");
+    form.bind(m_dials[i], name + "Dial");
+    form.bind(m_numbers[i], name);
+  }
+  form.bind(m_footerRow, "footer");
+  form.bind(m_buttons[0], "ok");
+  form.bind(m_buttons[1], "cancel");
+  return form.valid();
+}
+
 AudioPicker::AudioPicker()
 : Dialog("") {
   setOpen(false);
   setMovable(true);
-  m_list = emplaceChild<ListWidget>();
-  m_list->setObjectName("audioFiles");
+  m_ready = loadForm();
+  if (!m_ready)
+    return;
   m_list->rowSelected.connect([this](int row) {
     if (!m_loading && row >= 0)
       select(row);
   });
-  m_play = emplaceChild<PushButton>();
-  m_play->setObjectName("play");
   m_play->clicked.connect([this] { play(); });
-  m_stop = emplaceChild<PushButton>();
-  m_stop->setObjectName("stop");
   m_stop->clicked.connect([this] { m_sound.stop(); });
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    const auto& p = params[i];
-    m_labels[i] = emplaceChild<Label>();
-    auto* dial = m_dials[i] = emplaceChild<Dial>();
-    dial->setObjectName(std::string(p.key) + "Dial");
-    dial->setRange(float(p.minimum), float(p.maximum));
-    dial->setValue(float(p.initial));
-    m_labels[i]->setBuddy(dial);
-    auto* spin = m_numbers[i] = emplaceChild<SpinBox>(p.minimum, p.maximum, p.initial);
-    spin->setObjectName(p.key);
-    dial->valueChanged.connect([spin, dial](float v) {
-      const int value = int(std::round(v));
-      spin->setValue(value);
-      if (v != float(value))
-        dial->setValue(float(value));
-    });
-    spin->valueChanged.connect([this, i](int v) {
-      m_dials[i]->setValue(float(v));
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    m_defaults[i] = m_numbers[i]->value();
+    m_numbers[i]->valueChanged.connect([this, i](int value) {
       if (!m_loading) {
-        m_audio[params[i].key] = v;
+        m_audio[parameters[i]] = value;
         adjust();
       }
     });
   }
-  m_status = emplaceChild<Label>();
-  m_buttons[0] = emplaceChild<PushButton>();
-  m_buttons[1] = emplaceChild<PushButton>();
   m_buttons[0]->clicked.connect([this] { accept(); });
   m_buttons[1]->clicked.connect([this] { reject(); });
   finished.connect([this](DialogCode) {
@@ -78,6 +75,8 @@ void AudioPicker::releaseDial() {
 }
 
 void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& audio) {
+  if (!m_ready)
+    return;
   m_loading = true;
   releaseDial();
   m_category = category;
@@ -117,13 +116,12 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
   m_list->setCurrentRow(selected);
   select(selected);
   for (size_t i = 0; i < m_numbers.size(); ++i) {
-    const auto& p = params[i];
-    const auto value = m_audio.find(p.key);
-    const int v = value != m_audio.end() && value->is_number() ? int(std::clamp(value->get<double>(), double(p.minimum), double(p.maximum))) : p.initial;
-    m_numbers[i]->setValue(v);
-    m_dials[i]->setValue(float(v));
+    const auto* spin = m_numbers[i];
+    const auto value = m_audio.find(parameters[i]);
+    const int initial = value != m_audio.end() && value->is_number() ? int(std::clamp(value->get<double>(), double(spin->minimum()), double(spin->maximum()))) : m_defaults[i];
+    m_numbers[i]->setValue(initial);
     if (value == m_audio.end())
-      m_audio[p.key] = v;
+      m_audio[parameters[i]] = initial;
   }
   m_loading = false;
   m_baseline = m_audio;
@@ -144,13 +142,8 @@ void AudioPicker::translate() {
   setTitle(tr(titles[size_t(m_category)]));
   if (m_list->count())
     m_list->setCellText(0, 0, tr("(None)"));
-  m_play->setText(tr("Play"));
-  m_stop->setText(tr("Stop"));
-  for (size_t i = 0; i < m_labels.size(); ++i)
-    m_labels[i]->setText(tr(params[i].caption));
-  m_buttons[0]->setText(tr("OK"));
-  m_buttons[1]->setText(tr("Cancel"));
   m_status->setText(m_failed ? tr("Unable to play audio.") : m_list->currentRow() > 0 && !m_play->isEnabled() ? tr("Audio file not found.") : "");
+  m_status->setVisible(!m_status->text().empty());
 }
 void AudioPicker::adjust() {
   m_sound.setVolume(float(m_numbers[0]->value()));
@@ -244,32 +237,16 @@ void AudioPicker::render(render::Renderer& renderer, const Theme& theme) {
   layoutIn(viewport, {640, 800});
   const auto area = contentsRect().inset(Margins::uniform(14));
   const auto buttons = m_footer.metrics();
-  const float width = util::min(area.width * .48f, util::max(132.f, buttons.width * 2 + buttons.spacing));
-  const float x = area.right() - width;
-  const float listWidth = x - area.x - 14;
-  const float statusHeight = m_status->text().empty() ? 0.f : 30.f;
-  m_list->setGeometry({area.x, area.y, listWidth, area.height - statusHeight});
-  m_status->setGeometry({area.x, area.bottom() - statusHeight, listWidth, statusHeight});
-  m_play->setGeometry({x, area.y, width * .5f - 3, 30});
-  const float center = x + width / 2;
-  m_stop->setGeometry({center + 3, area.y, width * .5f - 3, 30});
-  const float step = util::max(0.f, (area.height - 82) / 3);
-  const float diameter = util::max(0.f, util::min(width * .5f, step - 56));
-  const float valueWidth = util::min(width, 96.f);
-  for (size_t i = 0; i < m_dials.size(); ++i) {
-    const float top = area.y + 38 + step * i + util::max(2.f, (step - diameter - 52) / 2);
-    const float labelWidth = util::min(width, renderer.measureText(m_labels[i]->text()).width + 2);
-    m_labels[i]->setGeometry({center - labelWidth / 2, top, labelWidth, 22});
-    m_dials[i]->setGeometry({center - diameter / 2, top + 23, diameter, diameter});
-    m_numbers[i]->setGeometry({center - valueWidth / 2, top + diameter + 25, valueWidth, 26});
-  }
-  m_footer.layout({x, area.bottom() - 34, width, 34}, m_buttons);
+  m_controls->setFixedWidth(util::min(area.width * .48f, util::max(132.f, buttons.width * 2 + buttons.spacing)));
+  m_form->setGeometry(area);
+  m_footer.layout(m_footerRow->geometry(), m_buttons);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   setModifiedTitle(*this, m_audio != m_baseline);
   Dialog::render(renderer, theme);
-  for (size_t i = 0; i <= m_dials.size(); ++i) {
-    const float y = area.y + 38 + step * i;
-    renderer.drawLine({x, y}, {area.right(), y}, theme.palette.border, 1.f);
+  const auto column = m_controls->geometry();
+  for (const auto* row : {m_groups[0], m_groups[1], m_groups[2], m_footerRow}) {
+    const float y = row->geometry().y - 6.5f;
+    renderer.drawLine({column.x, y}, {column.right(), y}, theme.palette.border, 1.f);
   }
 }
 } // namespace editor

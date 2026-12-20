@@ -113,6 +113,38 @@ bool loadForms(JsonLayout& list, JsonLayout& edit) {
 }
 } // namespace
 
+void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) {
+  if (!events && m_project == path)
+    return;
+  m_project = path;
+  m_names.clear();
+  m_mz = false;
+  if (path.empty()) {
+    changed.emit();
+    return;
+  }
+  const auto system = load(path / "System.json");
+  m_mz = system.contains("advanced");
+  auto names = [&](const char* key, const Json& array) {
+    if (!array.is_array())
+      return;
+    auto& values = m_names[key];
+    for (auto& entry : array) {
+      const auto& label = entry.is_object() ? field(entry, "name") : entry;
+      values.push_back(label.is_string() ? label.get<std::string>() : std::string{});
+    }
+  };
+  for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"})
+    names(key, field(system, key));
+  names("states", readRecordNames(path / "States.json"));
+  names("skills", readRecordNames(path / "Skills.json"));
+  if (events)
+    names("commonEvents", *events);
+  else
+    names("commonEvents", readRecordNames(path / "CommonEvents.json"));
+  changed.emit();
+}
+
 struct EffectList::Impl {
   EffectList& owner;
   JsonLayout list;
@@ -124,19 +156,20 @@ struct EffectList::Impl {
   ComboBox* target{};
   TabWidget* categories{};
   std::map<std::string, std::vector<std::string>, std::less<>> choices;
-  std::filesystem::path project;
+  std::shared_ptr<EffectChoices> project;
+  ScopedConnection projectChanged;
   std::vector<int> ids;
   std::vector<const Type*> group;
   Json entries;
   int index = -1;
   const Type* selected{};
   bool isTrait = false;
-  bool mz = false;
   bool updating = false;
   bool ready = false;
   ScopedConnection translation;
-  explicit Impl(EffectList& widget)
-  : owner(widget) {
+  Impl(EffectList& widget, std::shared_ptr<EffectChoices> shared)
+  : owner(widget)
+  , project(shared ? std::move(shared) : std::make_shared<EffectChoices>()) {
     dialog.setOpen(false);
     if (!loadForms(list, edit))
       return;
@@ -184,6 +217,7 @@ struct EffectList::Impl {
     });
     table->rowSelected.connect([this](int) { buttons(); });
     ready = true;
+    projectChanged = project->changed.connectScoped([this] { refresh(table->selectedRow()); });
     translation = translations().changed.connectScoped([this] {
       table->setHeaders({tr("Type"), tr("Content")});
       types->setHeaders({tr("Type")});
@@ -199,36 +233,6 @@ struct EffectList::Impl {
         return &type;
     return nullptr;
   }
-  void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) {
-    if (!events && project == path)
-      return;
-    project = path;
-    choices.clear();
-    mz = false;
-    if (path.empty())
-      return;
-    const auto system = load(path / "System.json");
-    mz = system.contains("advanced");
-    auto names = [&](const char* key, const Json& array) {
-      if (!array.is_array())
-        return;
-      auto& values = choices[key];
-      for (auto& entry : array) {
-        const auto& label = entry.is_object() ? field(entry, "name") : entry;
-        values.push_back(label.is_string() ? label.get<std::string>() : std::string{});
-      }
-    };
-    for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"})
-      names(key, field(system, key));
-    names("states", readRecordNames(path / "States.json"));
-    names("skills", readRecordNames(path / "Skills.json"));
-    if (events)
-      names("commonEvents", *events);
-    else
-      names("commonEvents", readRecordNames(path / "CommonEvents.json"));
-    if (ready)
-      refresh(table->selectedRow());
-  }
   void labels() {
     choices["params"] = {tr("Max HP"), tr("Max MP"), tr("Attack"), tr("Defense"), tr("Magic Attack"), tr("Magic Defense"), tr("Agility"), tr("Luck")};
     choices["extra"] = {tr("Hit Rate"),         tr("Evasion Rate"),   tr("Critical Rate"),   tr("Critical Evasion"), tr("Magic Evasion"),
@@ -241,14 +245,23 @@ struct EffectList::Impl {
     choices["collapse"] = {tr("Normal"), tr("Boss"), tr("Instant"), tr("No Disappear")};
     choices["ability"] = {tr("Encounter Half"), tr("Encounter None"), tr("Cancel Surprise"), tr("Raise Preemptive"), tr("Gold Double"), tr("Drop Item Double")};
   }
+  const std::vector<std::string>& choiceNames(std::string_view source) const {
+    if (const auto it = choices.find(source); it != choices.end())
+      return it->second;
+    const auto& names = project->names();
+    if (const auto it = names.find(source); it != names.end())
+      return it->second;
+    static const std::vector<std::string> empty;
+    return empty;
+  }
   std::string name(const Type& type, int dataId) const {
     if (type.source.empty())
       return {};
     if (!isTrait && type.code == 21 && dataId == 0)
       return tr("Normal Attack");
-    const auto it = choices.find(type.source);
-    if (it != choices.end() && dataId >= 0 && dataId < int(it->second.size()) && !it->second[dataId].empty())
-      return it->second[dataId];
+    const auto& values = choiceNames(type.source);
+    if (dataId >= 0 && dataId < int(values.size()) && !values[dataId].empty())
+      return values[dataId];
     return std::format("#{}", dataId);
   }
   std::string content(const Type& type, const Json& entry) const {
@@ -331,7 +344,7 @@ struct EffectList::Impl {
     for (auto& type : schema()) {
       if (category != type.category)
         continue;
-      if (isTrait && type.code == 35 && !mz && choice != &type)
+      if (isTrait && type.code == 35 && !project->isMZ() && choice != &type)
         continue;
       if (choice == &type)
         row = int(group.size());
@@ -358,10 +371,9 @@ struct EffectList::Impl {
     };
     if (!source.empty()) {
       const int first = (source == "states" && (isTrait || type->code != 21)) || source == "elements" || source.ends_with("Types") || source == "skills" || source == "commonEvents" ? 1 : 0;
-      const auto it = choices.find(source);
-      if (it != choices.end())
-        for (int i = first; i < int(it->second.size()); ++i)
-          append(i);
+      const auto& values = choiceNames(source);
+      for (int i = first; i < int(values.size()); ++i)
+        append(i);
       if (existing && std::ranges::find(ids, dataId) == ids.end())
         append(dataId);
       if (ids.empty())
@@ -481,12 +493,13 @@ struct EffectList::Impl {
   }
 };
 
-EffectList::EffectList()
-: m(std::make_unique<Impl>(*this)) {
+EffectList::EffectList(std::shared_ptr<EffectChoices> choices)
+: m(std::make_unique<Impl>(*this, std::move(choices))) {
   setTabStop(true);
 }
 EffectList::~EffectList() = default;
-void EffectList::setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) { m->setProject(path, events); }
+std::shared_ptr<EffectChoices> EffectList::choices() const { return m->project; }
+void EffectList::setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) { m->project->setProject(path, events); }
 void EffectList::setEntries(bool traits, const Json& entries) {
   if (!m->ready)
     return;

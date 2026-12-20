@@ -18,6 +18,21 @@ int main(int argc, char** argv) {
   render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 900, .initialHeight = 640});
   editor::EffectList list;
   list.setGeometry({10, 10, 280, 145});
+  // A tab switch must reuse names supplied by the project loader, even
+  // when CommonEvents.json is unavailable. Reloads replace the index.
+  editor::EffectList other(list.choices());
+  int loads = 0;
+  auto connection = list.choices()->changed.connectScoped([&] { ++loads; });
+  Json events = Json::array({nullptr, {{"name", "Intro"}}});
+  list.setProject("absent-data-directory", &events);
+  for (int i = 0; i < 100; ++i)
+    other.setProject("absent-data-directory");
+  CHECK(loads == 1 && other.choices()->names().at("commonEvents")[1] == "Intro");
+  events[1]["name"] = "Ending";
+  list.setProject("absent-data-directory", &events);
+  CHECK(loads == 2 && other.choices()->names().at("commonEvents")[1] == "Ending");
+  other.setProject({});
+  CHECK(loads == 3 && list.choices()->names().empty());
   Json entries = Json::array();
   int commits = 0;
   bool traits = false;

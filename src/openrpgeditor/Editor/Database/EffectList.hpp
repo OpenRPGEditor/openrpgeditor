@@ -2,12 +2,30 @@
 
 #include "glacier/widgets/core/Widget.hpp"
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <nlohmann/json.hpp>
 
 namespace editor {
+// One lookup index per database window. Entries, selection and undo history
+// remain local to the individual editors.
+class EffectChoices {
+public:
+  void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events = nullptr);
+  [[nodiscard]] bool isMZ() const { return m_mz; }
+  [[nodiscard]] const std::map<std::string, std::vector<std::string>, std::less<>>& names() const { return m_names; }
+  glacier::Signal<> changed;
+
+private:
+  std::filesystem::path m_project;
+  std::map<std::string, std::vector<std::string>, std::less<>> m_names;
+  bool m_mz{};
+};
+
 class EffectList final : public glacier::Widget {
 public:
-  EffectList();
+  explicit EffectList(std::shared_ptr<EffectChoices> choices = {});
+  [[nodiscard]] std::shared_ptr<EffectChoices> choices() const;
   ~EffectList() override;
   void setProject(const std::filesystem::path& dataDirectory, const nlohmann::ordered_json* events = nullptr);
   void setEntries(bool traits, const nlohmann::ordered_json& entries);

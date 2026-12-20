@@ -8,7 +8,7 @@ namespace editor {
 class AnimationTimeline;
 class DatabasePageEditor final : public glacier::Widget {
 public:
-  DatabasePageEditor();
+  explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
   void setGeometry(const glacier::Rect& bounds) override;
   void open(int category);
   void refresh();

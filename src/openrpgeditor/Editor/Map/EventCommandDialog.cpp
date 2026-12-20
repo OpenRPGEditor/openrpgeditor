@@ -768,6 +768,9 @@ EventCommandDialog::EventCommandDialog()
       validate();
     });
   }
+  m_elseBranch = emplaceChild<CheckBox>();
+  m_elseBranch->setObjectName("createElseBranch");
+  m_elseBranch->setVisible(false);
   m_on = emplaceChild<CheckBox>();
   m_on->setObjectName("switchOn");
   m_on->toggled.connect([this](bool on) {
@@ -929,7 +932,8 @@ void EventCommandDialog::changeOption(int row, int option) {
   }
 }
 
-void EventCommandDialog::open(const Json& command) {
+void EventCommandDialog::open(const Json& command, bool hasElse) {
+  m_elseBranch->setChecked(hasElse);
   useForm(false);
   if (m_picker.isOpen())
     m_picker.reject();
@@ -1014,6 +1018,7 @@ void EventCommandDialog::populate() {
       m_numbers[i]->setValue(args[i + (message ? 1 : 0)].get<int>());
     }
   }
+  m_elseBranch->setVisible(m_code == 111);
   m_on->setVisible(switches);
   m_on->setChecked(switches && args[2] == 0);
   m_valid = true;
@@ -1105,6 +1110,7 @@ void EventCommandDialog::translate() {
   } else
     m_bodyLabel->setText(m_mode == Mode::Message ? tr("Face image name") : caption(m_code));
   m_speakerLabel->setText(tr("Speaker name (MZ)"));
+  m_elseBranch->setText(tr("Create Else Branch"));
   m_on->setText(tr("Turn switches ON"));
   constexpr std::array message{"Face index", "Background", "Position"};
   constexpr std::array switches{"First switch", "Last switch"};
@@ -1251,6 +1257,10 @@ void EventCommandDialog::layout(Rect viewport) {
   const float footerHeight = util::max(control, metrics.height);
   const float actionWidth = util::max(metrics.width, util::max(m_buttons[0]->sizeHint().width, m_buttons[1]->sizeHint().width));
   float width = util::max(m_change->sizeHint().width + 2 * actionWidth + metrics.spacing + 20, measureDefaultText(title()).width + 28);
+  const float extra = m_elseBranch->isVisible() ? m_elseBranch->sizeHint().width + gap : 0;
+  const bool inlineElse = width + extra + 2 * padding <= viewport.width;
+  if (inlineElse)
+    width += extra;
   float labelWidth = 0;
   const auto addPair = [&](Widget* label, Widget* value, float height) {
     labelWidth = util::max(labelWidth, label->sizeHint().width);
@@ -1329,6 +1339,8 @@ void EventCommandDialog::layout(Rect viewport) {
       addPair(m_numberLabels[i], m_numbers[i], control);
   if (m_on->isVisible())
     rows.push_back({m_on, nullptr, control, false});
+  if (!inlineElse && m_elseBranch->isVisible())
+    rows.push_back({m_elseBranch, nullptr, control, false});
   m_status->setVisible(!m_status->text().empty());
   if (m_status->isVisible()) {
     width = util::max(width, m_status->sizeHint().width);
@@ -1361,7 +1373,7 @@ void EventCommandDialog::layout(Rect viewport) {
       row.value->setGeometry({valueX, y, util::max(0.f, area.right() - valueX), h});
     y += h + gap * scale;
   }
-  m_footer.layout({area.x, y, area.width, footerHeight * scale}, m_buttons, {m_change});
+  m_footer.layout({area.x, y, area.width, footerHeight * scale}, m_buttons, {inlineElse ? m_elseBranch : nullptr, m_change});
 }
 
 void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) {

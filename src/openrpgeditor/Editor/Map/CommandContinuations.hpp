@@ -1,0 +1,188 @@
+#pragma once
+
+#include <algorithm>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+namespace editor::continuations {
+using Json = nlohmann::ordered_json;
+
+constexpr bool supports(int code) { return code == 205 || code == 302 || code == 357; }
+
+inline const Json* parameters(const Json& command) {
+  const auto it = command.find("parameters");
+  return it != command.end() && it->is_array() ? &*it : nullptr;
+}
+
+inline const Json* payload(const Json& command) {
+  const auto* args = parameters(command);
+  if (!args || !command.contains("code"))
+    return nullptr;
+  if (command["code"] == 205 && args->size() > 1) {
+    const auto& route = (*args)[1];
+    const auto list = route.find("list");
+    if (list != route.end() && list->is_array())
+      return &*list;
+  }
+  if (command["code"] == 357 && args->size() > 3 && (*args)[3].is_object())
+    return &(*args)[3];
+  return nullptr;
+}
+
+inline std::string display(const Json& value) { return value.is_string() ? value.get<std::string>() : value.dump(-1, ' ', false, Json::error_handler_t::replace); }
+
+inline Json expand(const Json& head) {
+  Json result = Json::array({head});
+  const auto* data = payload(head);
+  if (!data)
+    return result;
+  const auto append = [&](int code, const Json& value) { result.push_back({{"code", code}, {"indent", head.contains("indent") ? head["indent"] : Json(0)}, {"parameters", Json::array({value})}}); };
+  if (head["code"] == 205) {
+    // The route's terminating dummy lives only inside the 205 record.
+    for (const auto& step : *data) {
+      if (&step == &data->back() && step.contains("code") && step["code"] == 0)
+        break;
+      append(505, step);
+    }
+  } else {
+    for (const auto& [key, value] : data->items())
+      append(657, key + " = " + display(value));
+  }
+  return result;
+}
+
+// A shop is the exception. Every 605 is a separate product, with the
+// purchase-only flag stored once on 302. Present the same form for each.
+inline Json merged(const Json& list, int first, int row) {
+  const auto& head = list[first];
+  if (first == row || head["code"] != 302)
+    return head;
+  const auto* shop = parameters(head);
+  const auto* good = parameters(list[row]);
+  if (!shop || shop->size() < 5 || !good || good->size() < 4)
+    return nullptr;
+  auto form = head;
+  for (int i = 0; i < 4; ++i)
+    form["parameters"][i] = (*good)[i];
+  return form;
+}
+
+// Keep plugin-provided captions. They can be localized and need not match
+// the argument keys. Scripted summaries with no recognizable fields survive.
+inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
+  const auto* before = payload(list[first]);
+  const auto* after = payload(rows.front());
+  if (!before || !after || first == last)
+    return;
+  Json result = Json::array({rows.front()});
+  std::vector<std::string> seen;
+  for (int i = first + 1; i <= last; ++i) {
+    auto record = list[i];
+    auto* args = parameters(record);
+    if (args && !args->empty() && args->front().is_string()) {
+      auto& line = record["parameters"][0].get_ref<std::string&>();
+      const auto separator = line.find(" = ");
+      if (separator != std::string::npos) {
+        auto match = before->find(line.substr(0, separator));
+        if (match == before->end()) {
+          const auto oldValue = line.substr(separator + 3);
+          for (auto it = before->begin(); it != before->end(); ++it)
+            if (std::find(seen.begin(), seen.end(), it.key()) == seen.end() && display(*it) == oldValue) {
+              match = it;
+              break;
+            }
+        }
+        if (match != before->end()) {
+          seen.push_back(match.key());
+          const auto next = after->find(match.key());
+          if (next == after->end())
+            continue;
+          if (*next != *match)
+            line.replace(separator + 3, std::string::npos, display(*next));
+        }
+      }
+    }
+    result.push_back(std::move(record));
+  }
+  size_t index = 0;
+  for (const auto& [key, value] : after->items()) {
+    ++index;
+    if (!before->contains(key))
+      result.push_back(rows[index]);
+  }
+  rows = std::move(result);
+}
+
+inline void updateRoute(Json& rows, const Json& list, int first, int last) {
+  // Carry extension data with steps when reordering. Match edits in their
+  // original slot only after unchanged steps have claimed their records.
+  std::vector<bool> used(last - first);
+  std::vector<int> source(rows.size(), -1);
+  for (size_t i = 1; i < rows.size(); ++i) {
+    for (int j = first + 1; j <= last; ++j) {
+      const auto* args = parameters(list[j]);
+      if (!used[j - first - 1] && args && !args->empty() && args->front() == rows[i]["parameters"][0]) {
+        used[j - first - 1] = true;
+        source[i] = j;
+        break;
+      }
+    }
+  }
+  for (size_t i = 1; i < rows.size(); ++i) {
+    if (source[i] < 0 && i <= used.size() && !used[i - 1]) {
+      source[i] = first + int(i);
+      used[i - 1] = true;
+    }
+  }
+  auto next = used.begin();
+  for (size_t i = 1; i < rows.size(); ++i) {
+    if (source[i] < 0) {
+      next = std::find(next, used.end(), false);
+      if (next == used.end())
+        continue;
+      source[i] = first + 1 + int(next - used.begin());
+      ++next;
+    }
+    auto record = list[source[i]];
+    if (parameters(record)) {
+      record["parameters"][0] = rows[i]["parameters"][0];
+      rows[i] = std::move(record);
+    }
+  }
+}
+
+inline int replace(Json& list, int first, int last, int row, const Json& command) {
+  const auto& head = list[first];
+  if (!command.contains("code") || command["code"] != head["code"])
+    return -1;
+  auto edited = head;
+  edited.update(command);
+  edited["indent"] = head.contains("indent") ? head["indent"] : Json(0);
+  if (head["code"] == 302) {
+    const auto* args = parameters(edited);
+    if (!args || args->size() < 5 || !parameters(head) || parameters(head)->size() < 5 || !parameters(list[row]) || parameters(list[row])->size() < 4)
+      return -1;
+    for (int i = 0; i < 4; ++i)
+      list[row]["parameters"][i] = (*args)[i];
+    list[first]["parameters"][4] = (*args)[4];
+    return row;
+  }
+  const auto* before = payload(head);
+  const auto* after = payload(edited);
+  if (!after)
+    return -1;
+  if (before && *before == *after) {
+    list[first] = std::move(edited);
+    return first;
+  }
+  auto rows = expand(edited);
+  if (head["code"] == 205)
+    updateRoute(rows, list, first, last);
+  else
+    updatePlugin(rows, list, first, last);
+  list.erase(list.begin() + first, list.begin() + last + 1);
+  list.insert(list.begin() + first, rows.begin(), rows.end());
+  return first;
+}
+} // namespace editor::continuations

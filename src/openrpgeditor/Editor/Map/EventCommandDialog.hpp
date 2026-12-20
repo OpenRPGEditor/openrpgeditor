@@ -13,7 +13,8 @@ public:
   EventCommandDialog();
   void setMZ(bool mz) { m_mz = mz; }
   CommandPicker& commandPicker() { return m_window; }
-  void open(const nlohmann::ordered_json& command);
+  void open(const nlohmann::ordered_json& command, bool hasElse = false);
+  [[nodiscard]] bool wantsElseBranch() const { return m_code == 111 && m_elseBranch->isChecked(); }
   [[nodiscard]] const nlohmann::ordered_json& command() const { return m_command; }
   AudioPicker& audioPicker() { return m_picker; }
   void layout(glacier::Rect viewport);
@@ -66,6 +67,7 @@ private:
   std::array<glacier::Label*, 3> m_numberLabels{};
   std::array<glacier::SpinBox*, 3> m_numbers{};
   glacier::CheckBox* m_on{};
+  glacier::CheckBox* m_elseBranch{};
   glacier::TableView* m_table{};
   glacier::ListWidget* m_options{};
   std::vector<Field> m_fields;

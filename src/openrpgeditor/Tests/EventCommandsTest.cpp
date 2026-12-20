@@ -66,7 +66,7 @@ int main() {
       editor.replace(0, command(301, {0, 1, false, false})) != 0 || list.size() != 2)
     return 20;
   // A normal click folds/selects a single arm. End selects the final arm
-  // backwards, Ctrl includes both arms, and crossing arms is symmetric.
+  // backwards, Ctrl includes both arms, and Shift stops at a branch separator.
   auto nestedRow = [](int code) {
     auto row = command(code);
     row["indent"] = 1;
@@ -80,7 +80,7 @@ int main() {
     return 21;
   if (editor.copy(firstArm).size() != 2 || editor.copy(lastArm).size() != 1 || editor.copy(editor.selection(7, 7, true)).size() != 8)
     return 22;
-  if (editor.copy(editor.selection(2, 1)) != editor.copy(firstArm) || editor.copy(editor.selection(2, 5)) != editor.copy(editor.selection(5, 2)) || editor.selection(5, 2).last != 7)
+  if (editor.copy(editor.selection(2, 1)) != editor.copy(firstArm) || editor.selection(2, 5).first != 5 || editor.selection(5, 2).last != 2)
     return 23;
   if (!editor.erase(lastArm) || list[4]["code"] != 411 || list[5]["code"] != 0 || list[6]["code"] != 412 || list.back() != end)
     return 24;
@@ -91,7 +91,61 @@ int main() {
     return 26;
   if (editor.insert(0, choices) != 0 || editor.insert(2, custom) != 2 || editor.insert(5, custom) != 5 || editor.foldEnd(1) != 3 || editor.foldEnd(4) != 6)
     return 27;
-  if (editor.copy(editor.selection(4, 4)).size() != 1 || editor.copy(editor.selection(4, 4, true)).size() != 10 || !editor.erase(editor.selection(2, 5)) || list != Json::array({end}))
+  if (editor.copy(editor.selection(4, 4)).size() != 1 || editor.copy(editor.selection(4, 4, true)).size() != 10 || !editor.erase(editor.selection(0, 0, true)) || list != Json::array({end}))
     return 28;
+  // Every continuation belongs to the header, even when the last child is targeted.
+  for (auto [head, child] : {std::pair{101, 401}, {105, 405}, {108, 408}, {205, 505}, {302, 605}, {355, 655}, {357, 657}}) {
+    list = Json::array({command(112), nestedRow(0), command(413), command(head), command(child, {"first"}), command(child, {"second"}), end});
+    const auto before = list;
+    if (editor.move(5, 1) != 1 || editor.block(3).first != 1 || editor.move(1, 2) != -1)
+      return 29;
+    for (int i = 1; i <= 3; ++i)
+      if (list[i]["indent"] != 1)
+        return 30;
+    if (editor.move(3, 6) != 3 || list != before)
+      return 31;
+  }
+  list = Json::array({command(111), nestedRow(111), command(0), nestedRow(411), command(0), nestedRow(412), nestedRow(0), command(412), end});
+  list[2]["indent"] = list[4]["indent"] = 2;
+  const auto inner = list;
+  if (editor.elseRow(0) != -1 || editor.elseRow(1) != 3 || !editor.setElseBranch(0, true) || editor.elseRow(0) != 7 || list[8]["indent"] != 1 || list[8]["code"] != 0)
+    return 32;
+  if (!editor.setElseBranch(0, false) || list != inner || !editor.generated(3) || !editor.generated(5) || editor.generated(2))
+    return 33;
+  list = Json::array({command(118), command(112), nestedRow(118), nestedRow(0), command(413), command(119), command(118), end});
+  if (editor.foldEnd(0) != 5 || editor.selection(0, 0, true).last != 5 || editor.copy(0).size() != 1 || editor.foldEnd(6) != 6)
+    return 34;
+  for (auto head : {choices, command(301, {0, 1, true, true}), command(112), command(111)}) {
+    list = Json::array({end});
+    if (editor.insert(0, head) != 0 || editor.block(int(list.size()) - 2).first != 0)
+      return 35;
+    for (int i = 1; i < int(list.size()) - 1; ++i) {
+      if (list[i]["code"] == 0) {
+        if (editor.erase(i) || editor.move(i, 0) != -1)
+          return 36;
+      } else if (!editor.generated(i) || editor.block(i).first != 0)
+        return 37;
+    }
+  }
+  list = Json::array({command(302, {0, 1, 0, 0, false}), command(605, {1, 2, 1, 70}), end});
+  auto product = editor.merged(1);
+  product["parameters"][3] = 75;
+  product["parameters"][4] = true;
+  if (editor.replace(1, product) != 1 || list[0]["parameters"] != Json::array({0, 1, 0, 0, true}) || list[1]["parameters"] != Json::array({1, 2, 1, 75}))
+    return 38;
+  list = Json::array({end});
+  auto route = command(205, {-1, {{"list", Json::array({command(1), command(2), command(0)})}}});
+  if (editor.insert(0, route) != 0 || list.size() != 4 || list[2]["code"] != 505)
+    return 39;
+  route["parameters"][1]["list"].erase(0);
+  if (editor.replace(2, route) != 0 || list.size() != 3 || list[1]["parameters"][0]["code"] != 2)
+    return 40;
+  list = Json::array({end});
+  auto plugin = command(357, {"sample", "test", "", {{"item", "potion"}}});
+  if (editor.insert(0, plugin) != 0 || list.size() != 3 || list[1]["code"] != 657)
+    return 41;
+  plugin["parameters"][3]["item"] = "elixir";
+  if (editor.replace(1, plugin) != 0 || list[1]["parameters"][0] != "item = elixir")
+    return 42;
   return 0;
 }

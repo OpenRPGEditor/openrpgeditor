@@ -32,9 +32,18 @@
       "path": "../openrpgeditor/Editor/App/Notice.ui.json",
       "alias": "layouts/Notice.json"
     },
-    "layouts/PackageGeneral.json",
-    "layouts/PackageRuntime.json",
-    "layouts/PackageWindow.json",
+    {
+      "path": "../openrpgeditor/Editor/App/PackageGeneral.ui.json",
+      "alias": "layouts/PackageGeneral.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/PackageRuntime.ui.json",
+      "alias": "layouts/PackageRuntime.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/PackageWindow.ui.json",
+      "alias": "layouts/PackageWindow.json"
+    },
     "layouts/PluginDiagnostics.json",
     "layouts/PluginEditor.json",
     "layouts/PluginManager.json",

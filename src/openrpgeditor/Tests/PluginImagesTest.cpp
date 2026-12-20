@@ -2,6 +2,7 @@
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/SettingsManager.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include <nlohmann/json.hpp>
 
@@ -33,6 +34,77 @@ bool writePng(const fs::path& path, unsigned width, unsigned height) {
   file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(count));
   return file.good();
 }
+int translationsTest(const fs::path& plugin) {
+  auto& host = glacier::translations();
+  host.setLocale("de-AT.UTF-8");
+  const auto script = R"(
+    string title=tr("Ready");
+    void buildUi(){
+      ui::registerMvCommand("Art","form","save");
+      ui::label("title",title);
+      ui::label("fallback",ui::tr("Base"));
+      ui::label("locale",ui::locale());
+      ui::label("ordinary",tr("Other"));
+      ui::label("formatted",trFormat("{} + {}", "A", "{B}"));
+      ui::label("broken",trFormat("Hello {}", "World"));
+      ui::label("triple",trFormat("{} {} {}", "1", "2", "3"));
+      if(!ui::loadTranslations("../outside.json") && !ui::loadTranslations("bad.json"))
+        ui::label("protected",tr("Ready"));
+    }
+    void onLanguageChanged(){
+      ui::setValue("title",tr("Ready"));
+      ui::setValue("ordinary",tr("Other"));
+    }
+    void form(){ ui::label("title",title); }
+    bool save(){return ui::setArgument("",tr("Ready"));}
+  )";
+  PluginUi panel;
+  std::string bytecode;
+  if (!panel.compileScript(script, "translations.as", bytecode) || bytecode.empty())
+    return 24;
+  std::ofstream(plugin / "de.json") << R"({"Base":"Grundlage","Ready":"Bereit"})";
+  std::ofstream(plugin / "bad.json") << R"({"de":{"Ready":"partial","error":false}})";
+  // A single GNU MO entry, Ready -> Pret. Native byte order is supported.
+  const uint32_t header[]{0x950412de, 0, 1, 28, 36, 0, 0, 5, 44, 4, 50};
+  std::ofstream(plugin / "fr.mo", std::ios::binary).write(reinterpret_cast<const char*>(header), sizeof(header)).write("Ready\0Pret\0", 11);
+  std::ofstream(plugin / "translations.json") << R"({
+    "de": "de.json",
+    "de_AT": {"Ready":"Fertig","{} + {}":"{1} = {0}","Hello {}":"Bad {9}"},
+    "fr": "fr.mo"
+  })";
+  if (!panel.loadScript(script, {}, plugin) || panel.view().value("title") != "Fertig" || panel.view().value("protected") != "Fertig" || panel.view().value("locale") != "de-AT.UTF-8" ||
+      panel.view().value("fallback") != "Grundlage")
+    return 25;
+  if (panel.view().value("formatted") != "{B} = A" || panel.view().value("broken") != "Hello World" || panel.view().value("triple") != "1 2 3")
+    return 26;
+  PluginUi independent;
+  if (!independent.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})") || independent.view().value("text") != "Ready" || glacier::tr("Ready") != "Ready")
+    return 27;
+  host.setLocale("de_CH");
+  if (panel.view().value("title") != "Bereit")
+    return 28;
+  // An already loaded plugin and its command editor keep the same snapshot.
+  std::ofstream(plugin / "translations.json") << R"({"de":"../outside.json"})";
+  PluginUi child;
+  auto command = nlohmann::ordered_json::parse(R"({"code":356,"parameters":["Art"]})", nullptr, false);
+  if (!panel.openCommandEditor(command, child) || child.view().value("title") != "Bereit")
+    return 29;
+  host.setLocale("fr");
+  if (child.view().value("title") != "Pret" || !child.applyCommandEditor(command) || command["parameters"][0] != "Art Pret")
+    return 30;
+  host.setPseudoTranslationEnabled(true);
+  if (panel.view().value("title") != "Pret" || panel.view().value("ordinary") != glacier::tr("Other") || glacier::tr("Other") == "Other")
+    return 31;
+  host.setPseudoTranslationEnabled(false);
+  host.setLocale("de");
+  if (!panel.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})", {}, plugin) || panel.view().value("text") != "Ready")
+    return 32;
+  std::ofstream(plugin / "alternative.json") << R"({"de":{"Ready":"Bestätigt"}})";
+  if (!panel.loadScript(R"(void buildUi(){if(ui::loadTranslations("alternative.json"))ui::label("text",tr("Ready"));})", {}, plugin) || panel.view().value("text") != "Bestätigt")
+    return 33;
+  return 0;
+}
+
 int exercise(const fs::path& plugin, const fs::path& project) {
   std::error_code ec;
   fs::create_directories(plugin / "art", ec);
@@ -143,7 +215,7 @@ int exercise(const fs::path& plugin, const fs::path& project) {
                         {}, plugin) ||
       !panel.view().widget("status"))
     return 23;
-  return 0;
+  return translationsTest(plugin);
 }
 } // namespace
 int main() {

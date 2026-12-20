@@ -19,7 +19,14 @@ CommandDocument::CommandDocument()
   ore::i18n::setTranslator([](std::string_view source) { return glacier::tr(source); });
 }
 CommandDocument::~CommandDocument() = default;
+
 void CommandDocument::setProject(const std::filesystem::path& data, bool mz) {
+  prepareProject(data, mz);
+  if (!data.empty())
+    FileQueue::instance().wait();
+}
+
+void CommandDocument::prepareProject(const std::filesystem::path& data, bool mz) {
   auto& s = *m_state;
   if (s.db && s.data == data && s.db->isMZ() == mz)
     return;
@@ -40,8 +47,6 @@ void CommandDocument::setProject(const std::filesystem::path& data, bool mz) {
   files.reset();
   files.setBasepath(base.string());
   s.db->load();
-  while (files.hasTasks())
-    files.proc();
 }
 namespace {
 bool continuation(int code, int next) {

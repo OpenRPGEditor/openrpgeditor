@@ -9,6 +9,7 @@ class CommandDocument {
 public:
   CommandDocument();
   ~CommandDocument();
+  void prepareProject(const std::filesystem::path& data, bool mz);
   void setProject(const std::filesystem::path& data, bool mz);
   void load(const nlohmann::ordered_json& list);
   struct Line {

@@ -8,7 +8,9 @@
 #include "Database/Docs.hpp"
 #include "Database/Enemies.hpp"
 #include "Database/GameConstants.hpp"
+#include "Database/ISettingsManager.hpp"
 #include "Database/Items.hpp"
+#include "Database/Locales.hpp"
 #include "Database/Map.hpp"
 #include "Database/MapInfos.hpp"
 #include "Database/Plugins.hpp"
@@ -20,8 +22,6 @@
 #include "Database/Tilesets.hpp"
 #include "Database/Troops.hpp"
 #include "Database/Weapons.hpp"
-#include "Database/ISettingsManager.hpp"
-#include "Database/Locales.hpp"
 #include "Utils/SignalSlot.hpp"
 
 #include <string_view>
@@ -30,10 +30,7 @@ using namespace std::string_view_literals;
 struct Database {
   static constexpr auto InvalidDataName = "?"sv;
   Database(std::string_view projectBasePath, std::string_view projectFilePath, std::string_view projectVersion, bool isMZ = false);
-  ~Database() {
-    IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
-    m_instance = nullptr;
-  }
+  ~Database();
   Database(Database&) = delete;
   Database(Database&&) = delete;
   void load();
@@ -63,7 +60,7 @@ struct Database {
   std::filesystem::path projectFilePath;
   std::filesystem::path basePath;
   ProjectConfig config;
-  
+
   void serializeProject();
 
   void serializeSettings() {

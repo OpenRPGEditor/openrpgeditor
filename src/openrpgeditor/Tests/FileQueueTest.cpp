@@ -1,0 +1,218 @@
+#include "Database/Serializable/FileQueue.hpp"
+#include "Database/TrackedVector.hpp"
+#include "Utils/AtomicFile.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <semaphore>
+#include <thread>
+
+namespace {
+using namespace std::chrono_literals;
+namespace fs = std::filesystem;
+using Operation = ISerializable::Operation;
+
+class Sample final : public ISerializable {
+public:
+  explicit Sample(std::string_view name, Operation op = Operation::Read)
+  : ISerializable(name, op) {}
+  void deserialize(std::ifstream& input) override {
+    worker = std::this_thread::get_id();
+    if (onRead)
+      onRead();
+    input >> value;
+    values.push_back(value);
+    if (value < 0)
+      input.setstate(std::ios::failbit);
+  }
+  void serialize(std::ofstream& output) const override {
+    output << value;
+    if (value < 0)
+      output.setstate(std::ios::failbit);
+  }
+  int value{};
+  TrackedVector<int> values;
+  std::thread::id worker;
+  std::function<void()> onRead;
+};
+
+bool awaitResult(FileQueue& queue) {
+  const auto deadline = std::chrono::steady_clock::now() + 5s;
+  while (!queue.snapshot().ready) {
+    if (std::chrono::steady_clock::now() > deadline)
+      return false;
+    std::this_thread::sleep_for(1ms);
+  }
+  return true;
+}
+
+int read(const fs::path& path) {
+  std::ifstream input(path);
+  int result = -1;
+  input >> result;
+  return result;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+  if (argc != 2 && argc != 3)
+    return 1;
+  const fs::path root(argv[1]);
+  const auto destination = root / "first";
+  std::error_code error;
+  fs::create_directories(root / "other", error);
+  if (error)
+    return 2;
+  if (argc == 3) {
+    const std::string_view mode(argv[2]);
+    if (mode == "--interrupt") {
+      std::ofstream(destination) << 1;
+      FileQueue interrupted;
+      interrupted.setBasepath(root.string());
+      auto write = std::make_shared<Sample>("first", Operation::Write);
+      write->value = 42;
+      if (!interrupted.enqueue(write, {}) || !awaitResult(interrupted) || read(destination) != 1)
+        return 22;
+      // Model a process exit after the staging file is complete but before
+      // the owner can replace the destination or run any destructors.
+      std::_Exit(0);
+    }
+    if (mode != "--recover" || read(destination) != 1)
+      return 23;
+    const auto saves = rpgm::findPendingSaves(root);
+    if (saves.size() != 1 || !rpgm::recoverSave(saves.front()) || read(destination) != 42)
+      return 24;
+    return rpgm::findPendingSaves(root).empty() ? 0 : 25;
+  }
+  std::ofstream(destination) << 1;
+  std::ofstream(root / "second") << 2;
+  std::ofstream(root / "other" / "second") << 3;
+  std::ofstream(root / "invalid") << -1;
+  FileQueue queue;
+  const auto owner = std::this_thread::get_id();
+  const auto first = std::make_shared<Sample>("first");
+  const auto second = std::make_shared<Sample>("second");
+  if (queue.enqueue(first, {}) || queue.enqueue(nullptr, {}))
+    return 3;
+  queue.setBasepath(root.string());
+
+  // Pause the first worker. A later read may finish first, but the callback
+  // must wait for its predecessor and run on the owner thread.
+  std::binary_semaphore release(0);
+  std::binary_semaphore started(0);
+  std::binary_semaphore concurrent(0);
+  first->onRead = [&] {
+    started.release();
+    release.try_acquire_for(5s);
+  };
+  second->onRead = [&] { concurrent.release(); };
+  std::vector<int> seen;
+  const auto collect = [&](const std::shared_ptr<ISerializable>& data) {
+    auto sample = std::static_pointer_cast<Sample>(data);
+    seen.push_back(std::this_thread::get_id() == owner ? sample->value : -1);
+  };
+  if (!queue.enqueue(first, collect) || !started.try_acquire_for(5s) || !queue.enqueue(second, collect) || !concurrent.try_acquire_for(5s))
+    return 4;
+  queue.setBasepath((root / "other").string());
+  queue.proc();
+  const auto pending = queue.snapshot();
+  if (!seen.empty() || pending.completed || pending.total != 2 || pending.path != "first" || !queue.hasTask("first") || !queue.hasTask("second"))
+    return 5;
+  queue.setBasepath(root.string());
+  if (queue.enqueue(first, collect))
+    return 6;
+  release.release();
+  queue.wait();
+  if (seen != std::vector<int>{1, 2} || first->worker == owner || second->worker == owner || first->worker == second->worker || first->values.is_dirty() || queue.progress() != 100.f)
+    return 7;
+  queue.reset();
+  first->onRead = {};
+  second->onRead = {};
+  seen.clear();
+  if (!queue.enqueue(first, collect, true) || first->worker != owner || seen != std::vector<int>{1} || queue.hasTasks())
+    return 8;
+
+  // A failed read counts towards progress and never publishes a partial object.
+  if (!queue.enqueue(std::make_shared<Sample>("missing"), collect) || !queue.enqueue(std::make_shared<Sample>("invalid"), collect))
+    return 9;
+  queue.wait();
+  if (queue.snapshot().failed != 2 || queue.progress() != 100.f || seen.size() != 1)
+    return 10;
+  queue.reset();
+
+  // A write becomes visible only after publication. A cancelled or failed
+  // replacement must leave the original intact and release the recovery record.
+  const auto write = std::make_shared<Sample>("first", Operation::Write);
+  write->value = 10;
+  seen.clear();
+  if (!queue.enqueue(write, collect) || !awaitResult(queue) || read(destination) != 1)
+    return 11;
+  queue.reset();
+  if (queue.hasTasks() || queue.totalTasks() || queue.progress() != 0 || !seen.empty() || read(destination) != 1 || !rpgm::findPendingSaves(root).empty())
+    return 12;
+  write->value = -1;
+  if (!queue.enqueue(write, collect))
+    return 13;
+  queue.wait();
+  if (queue.snapshot().failed != 1 || read(destination) != 1 || !seen.empty())
+    return 14;
+  queue.reset();
+  write->value = 7;
+  if (!queue.enqueue(write, collect) || !queue.enqueue(first, collect) || !awaitResult(queue) || queue.operationType() != Operation::Write)
+    return 15;
+  queue.proc();
+  if (queue.progress() != 50.f || queue.currentTaskNumber() != 2 || queue.operationType() != Operation::Read)
+    return 16;
+  queue.wait();
+  if (seen != std::vector<int>{7, 7} || read(destination) != 7)
+    return 17;
+
+  // Cancellation from a callback removes all remaining work including writes.
+  queue.reset();
+  seen.clear();
+  write->value = 9;
+  queue.enqueue(first, [&](auto data) {
+    collect(data);
+    queue.reset();
+    queue.enqueue(second, collect);
+  });
+  queue.enqueue(write, collect);
+  queue.wait();
+  if (seen != std::vector<int>{7, 2} || queue.totalTasks() != 1 || read(destination) != 7)
+    return 18;
+
+  std::atomic_bool invalidProgress{};
+  std::jthread monitor([&](std::stop_token stop) {
+    while (!stop.stop_requested()) {
+      auto state = queue.snapshot();
+      if (state.failed > state.completed || state.completed > state.total || state.completed < 0)
+        invalidProgress = true;
+      std::this_thread::yield();
+    }
+  });
+  for (int i = 0; i < 200; ++i) {
+    queue.reset();
+    seen.clear();
+    std::jthread producer([&] { queue.enqueue(first, collect); });
+    queue.enqueue(second, collect);
+    producer.join();
+    if (i % 2)
+      queue.reset();
+    queue.wait();
+    if (seen.size() != (i % 2 ? 0 : 2))
+      return 19;
+  }
+  monitor.request_stop();
+  monitor.join();
+  if (invalidProgress)
+    return 20;
+  seen.clear();
+  for (int i = 0; i < 16; ++i) {
+    FileQueue shortLived;
+    shortLived.setBasepath(root.string());
+    shortLived.enqueue(first, collect);
+    shortLived.enqueue(write, collect);
+  }
+  return seen.empty() && read(destination) == 7 ? 0 : 21;
+}

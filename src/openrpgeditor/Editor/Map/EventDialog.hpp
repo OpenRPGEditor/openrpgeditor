@@ -22,6 +22,7 @@ public:
   void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) { m_openEditor = std::move(openEditor); }
   void setTiles(const MapTiles* tiles);
   void setCommandFont(const glacier::FontDescriptor& font);
+  void prepareProject(const std::filesystem::path& data, bool mz) { m_document.prepareProject(data, mz); }
   void configurePickers(const std::filesystem::path& data, bool grouped, bool mz = false);
   void setHideDisabledValues(bool hide);
   void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight);

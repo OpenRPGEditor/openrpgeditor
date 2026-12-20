@@ -130,6 +130,8 @@ private:
   std::uint64_t m_lastChange = 0;
 
   void mark_dirty() {
+    if (EditStamp::loading())
+      return;
     m_modified = true;
     m_lastChange = EditStamp::next();
   }

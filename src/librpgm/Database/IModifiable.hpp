@@ -93,7 +93,7 @@ public:
    */
   void markSaved(std::uint64_t savedAt = EditStamp::current());
 
-  bool signalsDisabled() const { return m_signalsDisabled; }
+  bool signalsDisabled() const { return m_signalsDisabled || EditStamp::loading(); }
   void disableSignals() { m_signalsDisabled = true; }
   void enableSignals() { m_signalsDisabled = false; }
 

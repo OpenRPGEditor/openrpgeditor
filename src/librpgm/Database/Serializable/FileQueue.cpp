@@ -1,155 +1,198 @@
 #include "Database/Serializable/FileQueue.hpp"
-
+#include "Database/EditStamp.hpp"
 #include "Utils/Log.hpp"
-
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <random>
-
-#include <filesystem>
-#include <iostream>
-#include <magic_enum/magic_enum.hpp>
-#include <ranges>
-
-FileQueue::FileQueue() {}
-FileQueue::~FileQueue() {}
-
-void FileQueue::setBasepath(const std::string_view basePath) { m_basePath = basePath; }
-
-std::string FileQueue::getBasepath() const { return m_basePath; }
-
-bool FileQueue::canInsert(const std::shared_ptr<ISerializable>& fileData, const std::deque<Task>& queue) {
-  if (const auto& it = std::ranges::find_if(queue, [&fileData](const Task& task) { return task.filepath() == fileData->filepath(); }); it != queue.end()) {
-    RPGM_WARN("Adding a new {} task for {} which is already in the queue for {}!", magic_enum::enum_name(fileData->operation()), fileData->filepath(), magic_enum::enum_name(it->operation()));
-    return false;
-  }
-  return true;
-}
-bool FileQueue::enqueue(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback, const bool sync) {
-  if (m_basePath.empty()) {
-    return false;
-  }
-
-  if (sync) {
-    if (fileData->operation() == ISerializable::Operation::Read) {
-      processReadTask(fileData, callback);
-    } else if (fileData->operation() == ISerializable::Operation::Write) {
-      processWriteTask(fileData, callback);
-    }
-    return true;
-  }
-
-  if (!m_taskQueue.empty() && m_currentOperation != fileData->operation()) {
-    if (canInsert(fileData, m_pendingQueue)) {
-      m_pendingQueue.emplace_back(fileData, callback);
-      m_totalTasks++;
-      return true;
-    }
-  }
-  if (!canInsert(fileData, m_taskQueue))
-    return false;
-
-  m_taskQueue.emplace_back(fileData, callback);
-  m_totalTasks++;
-  m_currentOperation = fileData->operation();
-
-  return true;
-}
-
-float FileQueue::progress() const { return m_totalTasks == 0 ? 0.f : (static_cast<float>(m_completedTasks) / static_cast<float>(m_totalTasks) * 100.f); }
-
-void FileQueue::reset() {
-  m_totalTasks = 0;
-  m_completedTasks = 0;
-  m_taskQueue = {};
-}
-
-void FileQueue::proc() {
-  // If we run out of tasks switch to the pending tasks, if any
-  if (m_taskQueue.empty() && !m_pendingQueue.empty()) {
-    m_taskQueue = m_pendingQueue;
-    m_pendingQueue = {};
-    m_currentOperation = m_pendingOperation;
-    m_totalTasks = m_taskQueue.size();
-    m_completedTasks = 0;
-  }
-
-  if (m_taskQueue.empty()) {
-    return;
-  }
-
-  const Task task = std::move(m_taskQueue.front());
-  m_taskQueue.pop_front();
-  m_currentFilePath = task.filepath();
-  // Process the task based on the specific queue type
-  if (task.operation() == ISerializable::Operation::Read) {
-    processReadTask(task.fileData(), task.callback());
-  } else if (task.operation() == ISerializable::Operation::Write) {
-    processWriteTask(task.fileData(), task.callback());
-  }
-  m_completedTasks++;
-}
 
 namespace fs = std::filesystem;
 
-std::string generateRandomFilename(const std::string& prefix, const int length = 10) {
-  static const std::string allowedChars =
-      "abcdefghijklmnopqrstuvwxyz"
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-      "0123456789";
-
-  std::random_device rd;
-  std::mt19937 generator(rd());
-  std::uniform_int_distribution<int> distribution(0, static_cast<int>(allowedChars.size()) - 1);
-
-  std::string randomString;
-  for (int i = 0; i < length; ++i) {
-    randomString += allowedChars[distribution(generator)];
+FileQueue::~FileQueue() {
+  {
+    std::lock_guard lock(m_mutex);
+    m_stopping = true;
   }
-
-  return prefix + randomString;
+  m_changed.notify_all();
+  m_workers.clear();
 }
 
-void FileQueue::processReadTask(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback) const {
+void FileQueue::setBasepath(std::string_view basePath) {
+  std::lock_guard lock(m_mutex);
+  m_basePath = basePath;
+}
 
-  const fs::path filePath = fs::path(m_basePath) / fs::path(fileData->filepath());
-  if (std::ifstream inFile(filePath, std::ios::binary); inFile) {
-    fileData->deserialize(inFile);
-    if (inFile.fail()) {
-      RPGM_WARN("Unable to read {}", fileData->filepath());
-      return;
+std::string FileQueue::getBasepath() const {
+  std::lock_guard lock(m_mutex);
+  return m_basePath;
+}
+
+bool FileQueue::enqueue(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback, bool sync) {
+  if (!fileData || fileData->filepath().empty())
+    return false;
+  if (sync) {
+    std::lock_guard dispatch(m_dispatch);
+    wait();
+    const auto base = getBasepath();
+    if (base.empty())
+      return false;
+    Job job{Task(fileData, callback), fs::path(base) / fileData->filepath()};
+    process(job);
+    if (!publish(job)) {
+      logFailure(job);
+      return false;
     }
-    callback(fileData);
-  } else {
-    RPGM_WARN("Error: Failed to open file for deserialization: {}", fileData->filepath());
+    if (callback)
+      callback(fileData);
+    return true;
+  }
+
+  {
+    std::lock_guard lock(m_mutex);
+    if (m_basePath.empty() || m_resetting || m_stopping)
+      return false;
+    const auto path = fs::path(m_basePath) / fileData->filepath();
+    if (std::ranges::any_of(m_jobs, [&](const Job& job) { return job.task.operation() == fileData->operation() && job.path == path; }))
+      return false;
+    if (m_workers.empty()) {
+      const auto count = std::clamp(std::thread::hardware_concurrency(), 2u, 4u);
+      for (unsigned i = 0; i < count; ++i)
+        m_workers.emplace_back([this] { worker(); });
+    }
+    m_jobs.push_back({Task(fileData, callback), path});
+    ++m_progress.total;
+  }
+  m_changed.notify_all();
+  return true;
+}
+
+bool FileQueue::hasTasks() const {
+  std::lock_guard lock(m_mutex);
+  return !m_jobs.empty();
+}
+
+bool FileQueue::hasTask(std::string_view path) const {
+  std::lock_guard lock(m_mutex);
+  return std::ranges::any_of(m_jobs, [&](const Job& job) { return job.task.filepath() == path; });
+}
+
+FileQueue::Progress FileQueue::snapshot() const {
+  std::lock_guard lock(m_mutex);
+  auto status = m_progress;
+  if (!m_jobs.empty()) {
+    status.path = m_jobs.front().task.filepath();
+    status.operation = m_jobs.front().task.operation();
+    status.ready = m_jobs.front().stage == Stage::Ready;
+  }
+  return status;
+}
+
+float FileQueue::progress() const {
+  std::lock_guard lock(m_mutex);
+  return m_progress.total ? 100.f * m_progress.completed / m_progress.total : 0.f;
+}
+
+int FileQueue::currentTaskNumber() const {
+  std::lock_guard lock(m_mutex);
+  return std::min(m_progress.total, m_progress.completed + 1);
+}
+
+void FileQueue::reset() {
+  std::lock_guard dispatch(m_dispatch);
+  std::deque<Job> cancelled;
+  {
+    std::unique_lock lock(m_mutex);
+    m_resetting = true;
+    m_changed.wait(lock, [this] { return !m_active; });
+    cancelled.swap(m_jobs);
+    m_progress = {};
+    m_resetting = false;
+  }
+  m_changed.notify_all();
+}
+
+FileQueue::Job* FileQueue::nextJob() {
+  if (m_resetting || m_stopping)
+    return nullptr;
+  // Reads can overlap. A write is a barrier until the owner publishes it.
+  for (auto& job : m_jobs) {
+    if (job.task.operation() == Operation::Write)
+      return &job == &m_jobs.front() && job.stage == Stage::Queued ? &job : nullptr;
+    if (job.stage == Stage::Queued)
+      return &job;
+  }
+  return nullptr;
+}
+
+void FileQueue::worker() {
+  std::unique_lock lock(m_mutex);
+  for (;;) {
+    m_changed.wait(lock, [this] { return m_stopping || nextJob(); });
+    if (m_stopping)
+      return;
+    auto& job = *nextJob();
+    job.stage = Stage::Running;
+    ++m_active;
+    // deque preserves references on insertion and removal at either end.
+    lock.unlock();
+    process(job);
+    lock.lock();
+    --m_active;
+    job.stage = Stage::Ready;
+    m_changed.notify_all();
   }
 }
 
-void FileQueue::processWriteTask(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback) const {
-  if (m_basePath.empty()) {
+void FileQueue::proc() {
+  std::lock_guard dispatch(m_dispatch);
+  Job* ready;
+  {
+    std::lock_guard lock(m_mutex);
+    if (m_jobs.empty() || m_jobs.front().stage != Stage::Ready)
+      return;
+    ready = &m_jobs.front();
+  }
+  // Keep the write barrier in the queue until the replacement is durable.
+  const bool success = publish(*ready);
+  Job job;
+  {
+    std::lock_guard lock(m_mutex);
+    job = std::move(m_jobs.front());
+    m_jobs.pop_front();
+    ++m_progress.completed;
+    if (!success)
+      ++m_progress.failed;
+  }
+  m_changed.notify_all();
+  if (!success) {
+    logFailure(job);
     return;
   }
-
-  const fs::path destination = fs::path(m_basePath) / fileData->filepath();
-  // Keep the temporary file on the same filesystem so the original
-  // survives any failure before the final rename.
-  const auto temporary = destination.parent_path() / generateRandomFilename("ore");
-  std::ofstream output(temporary, std::ios::binary);
-  if (!output) {
-    RPGM_WARN("Cannot open temporary file for {}", fileData->filepath());
-    return;
-  }
-  fileData->serialize(output);
-  output.close();
-  std::error_code error;
-  if (output)
-    fs::rename(temporary, destination, error);
-  if (!output || error) {
-    RPGM_WARN("Unable to write {}", fileData->filepath());
-    fs::remove(temporary, error);
-    return;
-  }
-  callback(fileData);
+  if (auto callback = job.task.callback())
+    callback(job.task.fileData());
 }
+
+void FileQueue::wait() {
+  for (;;) {
+    std::unique_lock lock(m_mutex);
+    m_changed.wait(lock, [this] { return m_jobs.empty() || m_jobs.front().stage == Stage::Ready; });
+    if (m_jobs.empty())
+      return;
+    lock.unlock();
+    proc();
+  }
+}
+
+void FileQueue::process(Job& job) {
+  if (job.task.operation() == Operation::Read) {
+    std::ifstream input(job.path, std::ios::binary);
+    if (input) {
+      const EditStamp::Loading loading;
+      job.task.fileData()->deserialize(input);
+      job.success = !input.fail();
+    }
+    return;
+  }
+  job.output = std::make_unique<rpgm::AtomicFile>(job.path);
+  job.success = job.output->stage([&job](std::ofstream& output) { job.task.fileData()->serialize(output); });
+}
+
+bool FileQueue::publish(Job& job) { return job.success && (!job.output || job.output->commit()); }
+
+void FileQueue::logFailure(const Job& job) { RPGM_WARN("Unable to {} {}", job.task.operation() == Operation::Read ? "read" : "write", job.task.filepath()); }

@@ -242,7 +242,7 @@ void EventDialog::configurePickers(const std::filesystem::path& data, bool group
   m_commandDialog.setMZ(mz);
   if (!m_extras)
     return;
-  m_extras->setDataDirectory(data);
+  m_extras->refreshObjects();
   m_extras->setGroupedObjects(grouped);
 }
 void EventDialog::setHideDisabledValues(bool hide) {

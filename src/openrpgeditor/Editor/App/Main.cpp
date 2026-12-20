@@ -1282,6 +1282,12 @@ int main(int argc, char** argv) {
       fields.setCellText(row, 0, names[row]);
   };
   retranslate();
+  eventList.setColumnsResizable(true);
+  eventList.setColumnWidth(1, 52);
+  eventList.setColumnWidth(2, 116);
+  eventList.setColumnAlignment(1, Alignment::Trailing);
+  eventList.setColumnAlignment(2, Alignment::Center);
+  fields.setColumnsResizable(true);
   auto translationChange = translations().changed.connectScoped(retranslate);
   settingsAction.triggered.connect([&](bool) { preferences.open(current); });
   const auto layoutMain = [&](float w, float h) {

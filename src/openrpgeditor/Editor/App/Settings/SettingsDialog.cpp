@@ -1,11 +1,11 @@
 #include "SettingsDialog.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include <SettingsFonts.hpp>
-#include <SettingsFrame.hpp>
-#include <SettingsGeneral.hpp>
-#include <SettingsInterface.hpp>
-#include <SettingsToolbars.hpp>
+#include "Editor/Forms/SettingsFonts.hpp"
+#include "Editor/Forms/SettingsFrame.hpp"
+#include "Editor/Forms/SettingsGeneral.hpp"
+#include "Editor/Forms/SettingsInterface.hpp"
+#include "Editor/Forms/SettingsToolbars.hpp"
 #endif
 
 #include <charconv>

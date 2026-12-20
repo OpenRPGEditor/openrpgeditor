@@ -38,10 +38,20 @@
   },
   {
     "type": "CheckBox",
-    "id": "vsync",
-    "text": "Vertical sync",
+    "id": "hide_disabled_values",
+    "text": "Hide values for disabled event conditions",
     "translatable": true,
     "y": 136,
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "grouped_objects",
+    "text": "Group object IDs in ranges like MV/MZ",
+    "translatable": true,
+    "y": 170,
     "width": 538,
     "height": 28
   }

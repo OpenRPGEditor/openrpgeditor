@@ -40,10 +40,14 @@ public:
   [[nodiscard]] bool isModified() const;
   [[nodiscard]] bool currentModified() const;
   bool save();
+  bool saveConstants();
+  bool generateConstants();
+  [[nodiscard]] std::map<int, std::string> constantNames(std::string_view key) const;
   bool reload();
   void discard();
 
 private:
+  bool saveImpl(bool onlyConstants);
   struct State;
   std::unique_ptr<State> m;
 };

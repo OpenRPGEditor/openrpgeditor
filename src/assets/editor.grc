@@ -398,6 +398,10 @@
     {
       "path": "../Editor/Database/TypesRecord.ui.json",
       "alias": "layouts/TypesRecord.json"
+    },
+    {
+      "path": "../Editor/Database/GameConstants.ui.json",
+      "alias": "layouts/GameConstants.json"
     }
   ]
 }

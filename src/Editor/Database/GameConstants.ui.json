@@ -1,0 +1,95 @@
+{
+  "type": "GroupBox",
+  "padding": 7,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HBox",
+      "children": [
+        {
+          "type": "CheckBox",
+          "stretch": 1,
+          "id": "generateJS",
+          "text": "Generate JS file",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 135,
+          "id": "generate",
+          "text": "Generate Now",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 135,
+          "id": "save",
+          "text": "Save",
+          "translatable": true
+        }
+      ],
+      "height": 31,
+      "spacing": 6,
+      "padding": 0
+    },
+    {
+      "type": "TabWidget",
+      "height": 34,
+      "id": "sections"
+    },
+    {
+      "type": "Label",
+      "height": 26,
+      "id": "summary"
+    },
+    {
+      "type": "TableView",
+      "stretch": 1,
+      "tabStop": true,
+      "id": "entries"
+    },
+    {
+      "type": "HBox",
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "alias",
+          "width": 54,
+          "text": "Alias",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "stretch": 1,
+          "id": "alias"
+        },
+        {
+          "type": "PushButton",
+          "width": 135,
+          "id": "apply",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 135,
+          "id": "remove",
+          "text": "Remove",
+          "translatable": true
+        }
+      ],
+      "height": 31,
+      "spacing": 6,
+      "padding": 0
+    },
+    {
+      "type": "PushButton",
+      "height": 30,
+      "id": "add",
+      "text": "Add",
+      "translatable": true
+    }
+  ],
+  "text": "Exported Constants",
+  "translatable": true
+}

@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
   editor::DatabasePages pages;
   if (argc > 1) {
     pages.setDirectory(argv[1]);
-    for (int category : {1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 17}) {
+    for (int category : {1, 2, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14}) {
       if (!pages.select(category))
         return 100 + category;
       if (pages.document().is_array() && pages.document().size() > 1 && pages.document()[1].contains("name")) {
@@ -45,6 +45,8 @@ int main(int argc, char** argv) {
   if (!fs::create_directory(data, ec))
     return 4;
   pages.setDirectory(data);
+  if (pages.select(15) || pages.select(16) || pages.select(17) || pages.select(18) || pages.select(19) || !fs::create_directory(root / "oreconfig", ec))
+    return 41;
   if (pages.select(1) || pages.select(0) || pages.select(3) || pages.select(10) || pages.select(20))
     return 5;
 

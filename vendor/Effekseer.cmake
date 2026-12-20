@@ -1,0 +1,30 @@
+option(ORE_WITH_EFFEKSEER "Build MZ particle effect support" ON)
+if(NOT ORE_WITH_EFFEKSEER)
+    return()
+endif()
+
+set(runtime "${CMAKE_CURRENT_LIST_DIR}/Effekseer")
+if(NOT EXISTS "${runtime}/Dev/Cpp/Effekseer/CMakeLists.txt")
+    message(STATUS "OpenRPGEditor: MZ effects unavailable. Run git submodule update --init vendor/Effekseer to enable them.")
+    return()
+endif()
+
+# Build only the runtime. The upstream editor, graphics backends and network tools
+# have their own dependencies and change the parent project's compiler settings.
+include("${runtime}/cmake/FilterFolder.cmake")
+function(WarnError target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Werror=return-type)
+    endif()
+endfunction()
+
+function(ore_add_effekseer)
+    set(CMAKE_CXX_STANDARD 17)
+    set(NETWORK_ENABLED OFF)
+    set(EFK_THIRDPARTY_INCLUDES "${runtime}/Dev/Cpp/3rdParty/flatbuffers/include")
+    add_subdirectory("${runtime}/Dev/Cpp/Effekseer" "${PROJECT_BINARY_DIR}/effekseer" EXCLUDE_FROM_ALL)
+endfunction()
+ore_add_effekseer()
+message(STATUS "OpenRPGEditor: using Effekseer from ${runtime}")

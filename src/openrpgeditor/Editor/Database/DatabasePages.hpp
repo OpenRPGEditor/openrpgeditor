@@ -1,0 +1,42 @@
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+
+namespace editor {
+// Several tabs project different fields of the same file. Their history and
+// saved state belong to the file, independent of the current selection.
+class DatabasePages {
+public:
+  using Json = nlohmann::ordered_json;
+  DatabasePages();
+  ~DatabasePages();
+  void setDirectory(const std::filesystem::path& data);
+  bool select(int category);
+  bool selectMapping(int category);
+  bool selectLocale(std::string_view language, int mapId);
+  [[nodiscard]] int category() const;
+  [[nodiscard]] const std::filesystem::path& file() const;
+  [[nodiscard]] const Json& document() const;
+  [[nodiscard]] const std::string& error() const;
+
+  // Absolute JSON pointer. The empty pointer replaces the complete document.
+  // Replace a containing array or object for structural edits.
+  bool set(std::string_view pointer, Json value);
+  [[nodiscard]] bool canUndo() const;
+  [[nodiscard]] bool canRedo() const;
+  bool undo(bool redo = false);
+  [[nodiscard]] bool isModified() const;
+  [[nodiscard]] bool currentModified() const;
+  bool save();
+  bool reload();
+  void discard();
+
+private:
+  struct State;
+  std::unique_ptr<State> m;
+};
+} // namespace editor

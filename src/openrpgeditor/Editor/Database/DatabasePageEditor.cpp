@@ -1,4 +1,5 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -64,6 +65,20 @@ DatabasePageEditor::DatabasePageEditor() {
   m_remove = dynamic_cast<PushButton*>(m_form->widget("remove"));
   if (!m_records || !m_fields || !m_heading || !m_status || !m_value || !m_apply || !m_clear || !m_add || !m_remove)
     return;
+  m_timeline = emplaceChild<AnimationTimeline>();
+  m_timeline->setObjectName("animationTimeline");
+  m_timeline->setVisible(false);
+  m_timeline->keySelected.connect([this](const std::string& key, int index) { selectTiming(key, index); });
+  m_timeline->trackChanged.connect([this](const std::string& key, Json entries) {
+    if (!m_timeline->isVisible() || m_pages.category() != 9 || m_record < 0 || m_record >= int(m_rows.size()))
+      return;
+    const auto path = m_rows[m_record] / key;
+    commit(path, std::move(entries));
+  });
+  visibilityChanged.connect([this](bool visible) {
+    if (!visible)
+      showTimeline(nullptr);
+  });
   m_fields->setBranchLines(TreeView::BranchLines::Solid);
   m_fields->setBranchRadius(4);
   m_records->rowSelected.connect([this](int row) {
@@ -131,7 +146,13 @@ void DatabasePageEditor::setGeometry(const Rect& bounds) {
   if (!m_ready)
     return;
   m_records->setFixedWidth(util::clamp(bounds.width * .25f, 155.f, 260.f));
-  m_form->setGeometry(bounds);
+  auto form = bounds;
+  if (m_timeline->isVisible()) {
+    const auto height = util::clamp(bounds.height * .25f, m_timeline->minimumSizeHint().height, m_timeline->sizeHint().height);
+    m_timeline->setGeometry({bounds.x, bounds.bottom() - height, bounds.width, height});
+    form.height = util::max(0.f, bounds.height - height - 8);
+  }
+  m_form->setGeometry(form);
   m_fields->setFirstColumnWidth(m_fields->geometry().width * .5f);
 }
 void DatabasePageEditor::open(int category) {
@@ -142,6 +163,7 @@ void DatabasePageEditor::open(int category) {
   m_expanded.clear();
   m_name.clear();
   if (!m_pages.select(category)) {
+    showTimeline(nullptr);
     m_records->setDummyRow(TableView::DummyRowMode::Disabled);
     m_records->clearRows();
     m_fields->clear();
@@ -208,6 +230,7 @@ void DatabasePageEditor::showRecord(int row) {
   m_record = row;
   if (row < 0 || row >= int(m_rows.size())) {
     m_name.clear();
+    showTimeline(nullptr);
     m_heading->setText(tr("No matching records"));
     m_fields->clear();
     showValue(-1);
@@ -215,11 +238,35 @@ void DatabasePageEditor::showRecord(int row) {
   }
   const auto& obj = m_pages.document()[m_rows[row]];
   m_name = m_records->cellText(row, 0);
+  showTimeline(m_pages.category() == 9 ? &obj : nullptr);
   auto title = m_name;
   if (m_pages.category() == 9)
     title += animationType(obj) == AnimationType::Cells ? tr("   ·   MV cell animation") : tr("   ·   MZ particle effect");
   m_heading->setText(title);
   showFields(m_selected);
+}
+void DatabasePageEditor::showTimeline(const Json* record) {
+  const bool visible = record && (!record->contains("frames") || (*record)["frames"].is_array());
+  if (visible)
+    m_timeline->setRecord(*record, m_rows[m_record].to_string());
+  if (visible != m_timeline->isVisible()) {
+    m_timeline->setVisible(visible);
+    setGeometry(geometry());
+  }
+}
+void DatabasePageEditor::selectTiming(const std::string& track, int index) {
+  if (!m_timeline->isVisible() || m_record < 0 || m_record >= int(m_rows.size()))
+    return;
+  const auto path = m_rows[m_record] / track;
+  const auto key = path / index;
+  if (!m_pages.document().contains(key))
+    return;
+  for (const auto& section : databaseSections(9, m_mz, track == "timings"))
+    if (std::ranges::contains(section.keys, track))
+      m_collapsed.erase(section.title);
+  m_expanded.insert(path.to_string());
+  m_expanded.insert(key.to_string());
+  showFields((key / "frame").to_string());
 }
 void DatabasePageEditor::append(TreeNode& node, const Path& path, const Json& value) {
   m_paths.push_back(path);
@@ -374,6 +421,12 @@ bool DatabasePageEditor::handle(const render::InputEvent& event, Vec2 cursor) {
   using enum render::InputEventType;
   if (!m_ready || !isVisible())
     return false;
+  if (m_timeline->handleEvent(event)) {
+    if (event.type == MouseDown)
+      for (auto* widget : FocusChain(*this).tabStops())
+        widget->setFocused(widget == m_timeline);
+    return true;
+  }
   if (m_records->handleScrollBarEvent(event))
     return true;
   if (event.type == MouseMove)

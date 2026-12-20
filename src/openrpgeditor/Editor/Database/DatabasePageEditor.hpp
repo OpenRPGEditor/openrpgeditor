@@ -4,6 +4,7 @@
 #include <set>
 
 namespace editor {
+class AnimationTimeline;
 class DatabasePageEditor final : public glacier::Widget {
 public:
   DatabasePageEditor();
@@ -19,6 +20,8 @@ private:
   using Json = nlohmann::ordered_json;
   using Path = Json::json_pointer;
   void showRecord(int row);
+  void showTimeline(const Json* record);
+  void selectTiming(const std::string& track, int index);
   void showFields(std::string selected = {});
   void append(glacier::TreeNode& node, const Path& path, const Json& value);
   void showValue(int row);
@@ -26,6 +29,7 @@ private:
   void changeArray(bool add);
   void commit(const Path& path, Json value);
   glacier::JsonLayout* m_form{};
+  AnimationTimeline* m_timeline{};
   glacier::TableView* m_records{};
   glacier::TreeView* m_fields{};
   glacier::LineEdit* m_value{};

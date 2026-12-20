@@ -44,6 +44,7 @@ add_executable(OpenRPGEditor
     Editor/Database/ItemEditor.cpp
     Editor/Database/DatabasePages.cpp
     Editor/Database/DatabasePageEditor.cpp
+    Editor/Database/AnimationTimeline.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor ../assets/editor.grc)
@@ -303,6 +304,21 @@ target_include_directories(ore_database_pages_test PRIVATE "${CMAKE_CURRENT_SOUR
 target_link_libraries(ore_database_pages_test PRIVATE librpgm Glacier::UI)
 list(APPEND editor_targets ore_database_pages_test)
 add_test(NAME database_pages COMMAND ore_database_pages_test)
+
+add_executable(ore_animation_timeline_test Tests/AnimationTimelineTest.cpp
+    Editor/Database/AnimationTimeline.cpp
+    Editor/Database/DatabasePages.cpp
+    Editor/Database/DatabasePageEditor.cpp)
+target_include_directories(ore_animation_timeline_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_animation_timeline_test PRIVATE librpgm Glacier::UI)
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_animation_timeline_test PRIVATE ore_forms)
+  target_compile_definitions(ore_animation_timeline_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+else()
+  glacier_add_resources(ore_animation_timeline_test ../assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_animation_timeline_test)
+add_test(NAME animation_timeline COMMAND ore_animation_timeline_test)
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

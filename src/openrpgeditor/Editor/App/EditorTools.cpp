@@ -1,5 +1,8 @@
 #include "Editor/App/EditorTools.hpp"
 
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/DebugTiles.hpp"
 #include "Editor/Forms/PluginDiagnostics.hpp"
@@ -52,6 +55,7 @@ std::string readText(const std::filesystem::path& path) {
 EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status)
 : m_map(map)
 , m_status(status)
+, m_designerWindow(windows, glacier::tr("Layout Designer"), 1320, 800)
 , m_panel(windows, glacier::tr("Plugin UI"), 1080, 660)
 , m_tileWindow(windows, glacier::tr("Tile Debug"), 620, 420)
 , m_pluginWindow(windows, glacier::tr("Plugin Diagnostics"), 780, 440)
@@ -74,6 +78,12 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 #else
   m_tileInfo = loadTable(m_tileForm, ":/assets/layouts/DebugTiles.json");
   m_messages = loadTable(m_diagnosticsForm, ":/assets/layouts/PluginDiagnostics.json");
+#endif
+#if ORE_LIVE_LAYOUTS
+  if (m_tileInfo)
+    LiveLayouts::track(m_tileForm, "DebugTiles");
+  if (m_messages)
+    LiveLayouts::track(m_diagnosticsForm, "PluginDiagnostics");
 #endif
   m_tileDebug.setEnabled(m_tileInfo != nullptr);
   m_pluginDebug.setEnabled(m_messages != nullptr);
@@ -130,6 +140,57 @@ void EditorTools::showPlugin(bool edit) {
   m_save.setEnabled(edit && !m_layout.empty());
   if (!m_panel.open())
     m_status.showMessage(glacier::tr("Could not create the plugin window"));
+}
+
+bool EditorTools::openDesigner(const std::filesystem::path& layout, bool newDocument) {
+  if (!m_designerWindow.open()) {
+    m_status.showMessage(glacier::tr("Could not create the layout designer"));
+    return false;
+  }
+  if (m_designer) {
+    if (!newDocument && (layout.empty() || layout == m_designer->file()))
+      return true;
+    if (m_designer->modified()) {
+      m_status.showMessage(glacier::tr("Save or close the current layout before opening another form"));
+      return false;
+    }
+  } else {
+    m_designer = std::make_unique<glacier::DesignerWindow>(*m_designerWindow.window());
+    m_designer->saved.connect([this](const std::filesystem::path& file) { m_status.showMessage(glacier::trFormat("Saved layout {}", file.filename().string())); });
+#if ORE_LIVE_LAYOUTS
+    m_designer->documentChanging.connect([] { LiveLayouts::detach(); });
+#endif
+  }
+  if (!m_designer->open(layout)) {
+    m_status.showMessage(glacier::trFormat("Could not open layout {}", layout.string()));
+    return false;
+  }
+  return true;
+}
+
+bool EditorTools::requestDesignerClose() {
+  if (!m_designer)
+    return true;
+  m_exitPending = true;
+  m_designer->requestClose();
+  return false;
+}
+
+bool EditorTools::updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!m_designer)
+    return false;
+  m_designerWindow.syncScale(renderer);
+  if (m_designer->update(renderer, theme)) {
+    if (!m_designer->closePending())
+      m_exitPending = false;
+    return false;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::detach();
+#endif
+  m_designer.reset();
+  m_designerWindow.close();
+  return std::exchange(m_exitPending, false);
 }
 
 bool EditorTools::openPluginManager() {

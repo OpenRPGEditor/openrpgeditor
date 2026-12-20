@@ -1,5 +1,9 @@
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
+#endif
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
@@ -399,6 +403,7 @@ int main(int argc, char** argv) {
   const std::filesystem::path layout = args.value("--layout");
   const bool preview = args.has("--game-preview");
   const bool design = args.has("--design");
+  const bool designer = args.has("--layout-designer") || (design && plugin.empty());
   const bool pluginEditor = args.has("--plugin-editor");
   const bool gameDebug = args.has("--game-debug");
   const bool debug = args.has("--debug-windows");
@@ -796,7 +801,10 @@ int main(int argc, char** argv) {
   view->addAction(&colors);
   Action restore(trNoop("Reset Layout"));
   view->addAction(&restore);
-  menu.addMenu(trNoop("&Tools"))->addAction(&openDb);
+  auto* toolsMenu = menu.addMenu(trNoop("&Tools"));
+  toolsMenu->addAction(&openDb);
+  Action layoutDesigner(trNoop("Layout Designer…"));
+  toolsMenu->addAction(&layoutDesigner);
   StatusBar status;
   editor::Toasts toasts;
   ToolTip toolTips;
@@ -806,13 +814,42 @@ int main(int argc, char** argv) {
     toasts.post(kind, std::move(message));
   };
   editor::EditorTools editorTools(windows, canvas, menu, status);
+  layoutDesigner.triggered.connect([&](bool) { editorTools.openDesigner(); });
+#if ORE_LIVE_LAYOUTS
+  Action editForm(trNoop("Edit Running Form…"));
+  toolsMenu->addAction(&editForm);
+  editor::ObjectPicker formPicker;
+  std::vector<std::filesystem::path> forms;
+  editForm.triggered.connect([&](bool) {
+    forms = editor::LiveLayouts::sources();
+    if (forms.empty()) {
+      notify(Toast::Error, tr("No editable forms are open"));
+      return;
+    }
+    editor::ObjectPicker::Objects labels;
+    for (size_t i = 0; i < forms.size(); ++i)
+      labels.emplace(int(i + 1), forms[i].filename().string());
+    formPicker.open(tr("Edit Running Form"), std::move(labels), 1, false);
+  });
+  formPicker.accepted.connect([&] {
+    const int selected = formPicker.selectedId();
+    if (selected < 1 || selected > int(forms.size()) || !editorTools.openDesigner({}, true))
+      return;
+    editorTools.designer()->setDocument("[]");
+    const auto error = editor::LiveLayouts::edit(editorTools.designer()->editor(), forms[selected - 1]);
+    if (!error.empty())
+      notify(Toast::Error, error);
+  });
+#endif
   editor::GameDebug debugger(windows);
   debugger.addTo(*editorTools.debugMenu());
   if (hasProject())
     debugger.setProject(project.data);
   if (gameDebug && !debugger.open())
     return 1;
-  if (!editorTools.load(plugin, layout, design))
+  if (designer && !editorTools.openDesigner(layout))
+    notify(Toast::Error, tr("Could not open the layout designer"));
+  if (!editorTools.load(plugin, designer ? std::filesystem::path{} : layout, design && !designer))
     notify(Toast::Error, tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
   if (pluginEditor && !editorTools.openPluginEditor())
     return 1;
@@ -1426,6 +1463,7 @@ int main(int argc, char** argv) {
   };
   unsigned completed = 0;
   unsigned frames = 0;
+  bool resumeExit = false;
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
@@ -1464,11 +1502,20 @@ int main(int argc, char** argv) {
                                                                  fps});
     const bool choosing = picker.isOpen();
     picker.poll();
-    InputEvent e{};
-    while (renderer.window().pollEvent(e)) {
+    InputEvent e{.type = InputEventType::Quit};
+    // Resume the original quit request after the designer accepts its own close dialog.
+    while (std::exchange(resumeExit, false) || renderer.window().pollEvent(e)) {
       toolTips.handleEvent(e);
+#if ORE_LIVE_LAYOUTS
+      if (formPicker.isOpen()) {
+        formPicker.handle(e);
+        continue;
+      }
+#endif
       if (e.type == InputEventType::Quit) {
         if (routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen())
+          continue;
+        if (!editorTools.requestDesignerClose())
           continue;
         if (!hasProject()) {
           renderer.window().close();
@@ -1558,7 +1605,12 @@ int main(int argc, char** argv) {
     }
     if (!renderer.window().isOpen())
       break;
-    const bool modal = eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+#if ORE_LIVE_LAYOUTS
+    const bool choosingForm = formPicker.isOpen();
+#else
+    constexpr bool choosingForm = false;
+#endif
+    const bool modal = choosingForm || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       tileEditor.pollPopups();
     }
@@ -1589,6 +1641,9 @@ int main(int argc, char** argv) {
     package.render(renderer, theme);
     eventDialog.render(renderer, theme);
     routeDialog.render(renderer, theme);
+#if ORE_LIVE_LAYOUTS
+    formPicker.render(renderer, theme);
+#endif
     notice.render(renderer, theme);
     const auto drawn = Clock::now();
     if (!snapshot.empty() && (!profile || frames == 1060)) {
@@ -1608,6 +1663,7 @@ int main(int argc, char** argv) {
     }
     if (!modal)
       editorTools.update(renderer, theme, cell);
+    resumeExit = editorTools.updateDesigner(renderer, theme);
     debugger.update(renderer, theme);
     tools.renderFloating(renderer, theme);
     docks.renderFloatingWindows(renderer, theme);

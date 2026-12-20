@@ -6,6 +6,7 @@
 #include "Editor/Scripting/Plugins/EditorBindings.hpp"
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
+#include "glacier/widgets/windows/DesignerWindow.hpp"
 
 namespace editor {
 class EditorTools {
@@ -13,6 +14,12 @@ public:
   EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status);
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
   bool openDebuggers();
+  bool openDesigner(const std::filesystem::path& layout = {}, bool newDocument = false);
+  [[nodiscard]] glacier::DesignerWindow* designer() const { return m_designer.get(); }
+  // Defer application exit until the separate designer has accepted closing.
+  // updateDesigner returns true once, to resume that exit request.
+  bool requestDesignerClose();
+  bool updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void setProjectAvailable(bool available) { m_tileDebug.setEnabled(available && m_tileInfo); }
   bool openPluginEditor();
   bool openPluginManager();
@@ -33,6 +40,9 @@ private:
 
   MapState& m_map;
   glacier::StatusBar& m_status;
+  ToolWindow m_designerWindow;
+  std::unique_ptr<glacier::DesignerWindow> m_designer;
+  bool m_exitPending{};
   ToolWindow m_panel;
   ToolWindow m_tileWindow;
   ToolWindow m_pluginWindow;

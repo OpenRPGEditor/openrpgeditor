@@ -61,7 +61,7 @@ if(ORE_COMPILE_LAYOUTS)
   target_compile_definitions(OpenRPGEditor PRIVATE ORE_COMPILE_LAYOUTS=1)
 endif()
 target_compile_definitions(OpenRPGEditor PRIVATE EDITOR_JSON)
-target_link_libraries(OpenRPGEditor PRIVATE ore_project Glacier::UI glacier_example_assets)
+target_link_libraries(OpenRPGEditor PRIVATE ore_project Glacier::UI Glacier::Designer glacier_example_assets)
 set_target_properties(OpenRPGEditor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
 add_executable(ore_headered_group_test Tests/HeaderedGroupBoxTest.cpp Editor/Widgets/HeaderedGroupBox.cpp)

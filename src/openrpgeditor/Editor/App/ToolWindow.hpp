@@ -33,6 +33,13 @@ public:
       m_manager.removeWindow(std::exchange(m_window, nullptr));
   }
 
+  glacier::render::RenderWindow* window() const { return m_window; }
+
+  void syncScale(glacier::render::Renderer& renderer) {
+    if (m_window && m_window->userScale() != renderer.window().userScale())
+      m_window->setUserScale(renderer.window().userScale());
+  }
+
   bool isOpen() const { return m_window != nullptr; }
 
   template <class Control>
@@ -42,8 +49,7 @@ public:
     using enum glacier::render::InputEventType;
     if (!m_window->isOpen())
       return close();
-    if (m_window->userScale() != renderer.window().userScale())
-      m_window->setUserScale(renderer.window().userScale());
+    syncScale(renderer);
     const auto& metrics = m_window->displayMetrics();
     control.setGeometry({8, 8, glacier::util::max(1.f, metrics.logicalViewportWidth() - 16), glacier::util::max(1.f, metrics.logicalViewportHeight() - 16)});
     glacier::render::InputEvent event;

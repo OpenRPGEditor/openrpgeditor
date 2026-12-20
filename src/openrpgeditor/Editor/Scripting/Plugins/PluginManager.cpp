@@ -1,6 +1,6 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include <PluginManager.hpp>
+#include "Editor/Forms/PluginManager.hpp"
 #endif
 
 #include <algorithm>

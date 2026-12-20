@@ -33,10 +33,13 @@ int integer(const Json& object, const char* key, int fallback = 0) {
   return util::floor(n) == n ? static_cast<int>(n) : fallback;
 }
 struct Event {
-  int id, page;
-  std::string name, image;
+  int id;
+  int page;
+  std::string name;
+  std::string image;
   Vec2 position;
-  bool erased, running;
+  bool erased;
+  bool running;
 };
 struct Property {
   std::string path;
@@ -45,20 +48,39 @@ struct Property {
 } // namespace
 
 struct DebugMap::Impl {
-  int id{}, width{}, height{}, direction{}, selected{};
-  std::string title, tiles;
+  int id{};
+  int width{};
+  int height{};
+  int direction{};
+  int selected{};
+  std::string title;
+  std::string tiles;
   std::vector<Event> events;
-  Vec2 player{}, pointer{-1, -1}, origin{}, scroll{}, press{};
+  Vec2 player{};
+  Vec2 pointer{-1, -1};
+  Vec2 origin{};
+  Vec2 scroll{};
+  Vec2 press{};
   Rect view{};
-  float tile = 48, zoom{};
-  int panButton{}, pressedEvent{};
-  bool syncing{}, editing{};
-  PushButton *minus{}, *plus{}, *fit{}, *actual{}, *close{}, *apply{};
+  float tile = 48;
+  float zoom{};
+  int panButton{};
+  int pressedEvent{};
+  bool syncing{};
+  bool editing{};
+  PushButton* minus{};
+  PushButton* plus{};
+  PushButton* fit{};
+  PushButton* actual{};
+  PushButton* close{};
+  PushButton* apply{};
   CheckBox* follow{};
   Slider* slider{};
   TableView* table{};
   LineEdit* edit{};
-  Label *info{}, *percent{}, *caption{};
+  Label* info{};
+  Label* percent{};
+  Label* caption{};
   std::vector<Property> properties;
   ScopedConnection language;
 
@@ -76,7 +98,8 @@ struct DebugMap::Impl {
     if (!width || !height)
       return;
     tile = zoom > 0 ? zoom : util::clamp(util::floor(util::min(view.width / width, view.height / height)), 2.f, 48.f);
-    const float dx = width * tile - view.width, dy = height * tile - view.height;
+    const float dx = width * tile - view.width;
+    const float dy = height * tile - view.height;
     if (follow->isChecked())
       scroll = {(player.x + .5f) * tile - view.width * .5f, (player.y + .5f) * tile - view.height * .5f};
     scroll.x = util::clamp(scroll.x, 0.f, util::max(0.f, dx));
@@ -211,7 +234,9 @@ void DebugMap::clear() {
 }
 
 void DebugMap::setMap(const Json& snapshot) {
-  const int id = integer(snapshot, "mapId"), width = integer(snapshot, "width"), height = integer(snapshot, "height");
+  const int id = integer(snapshot, "mapId");
+  const int width = integer(snapshot, "width");
+  const int height = integer(snapshot, "height");
   if (id <= 0 || width <= 0 || height <= 0 || width > 10000 || height > 10000) {
     clear();
     return;
@@ -390,7 +415,8 @@ bool DebugMap::handleEvent(const render::InputEvent& e) {
       item->setHovered(item->geometry().contains(p));
     if (m->table->isVisible())
       m->table->handleMouseMove(p);
-    const int x = int(util::floor((p.x - m->origin.x) / m->tile)), y = int(util::floor((p.y - m->origin.y) / m->tile));
+    const int x = int(util::floor((p.x - m->origin.x) / m->tile));
+    const int y = int(util::floor((p.y - m->origin.y) / m->tile));
     if (const auto* event = m->hit()) {
       m->info->setText(trFormat("Event {}: {}   ({}, {})   Page {}   {} {}", event->id, event->name, x, y, event->page + 1, event->image,
                                 event->running  ? tr("Running")

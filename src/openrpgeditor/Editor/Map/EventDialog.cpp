@@ -441,8 +441,6 @@ void EventDialog::commandAction(std::string_view action) {
   EventCommandEditor model(list);
   const int visual = m_commands->selectedRow();
   const int row = visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0;
-  EventCommandEditor::Range selection{m_selectionFirst, m_selectionLast};
-  const auto block = model.block(row);
   if (action == "Insert" || action == "Edit") {
     m_insert = action == "Insert" || list.empty() || number(list[row], "code", 0) == 0;
     m_commandRow = row;
@@ -455,9 +453,10 @@ void EventDialog::commandAction(std::string_view action) {
     m_commandDialog.open(command, !m_insert && model.elseRow(row) >= 0);
     return;
   }
+  EventCommandEditor::Range selection{m_selectionFirst, m_selectionLast};
+  const auto block = model.block(row);
   if ((action == "Cut" || action == "Delete") && block.first == row && selection.first == row && selection.last < block.last)
     selection = block;
-  int selected = -1;
   if (action == "Copy" || action == "Cut") {
     const auto commands = model.copy(selection);
     if (commands.empty())
@@ -473,6 +472,7 @@ void EventDialog::commandAction(std::string_view action) {
       return;
     action = "Delete";
   }
+  int selected = -1;
   if (action == "Paste") {
     auto data = ::ClipboardManager::instance().get(Kind::EventCommand);
     if (data && data->is_array())

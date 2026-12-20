@@ -12,7 +12,10 @@ public:
 
 private:
   struct Entry {
-    int code, tab, column, row;
+    int code;
+    int tab;
+    int column;
+    int row;
     glacier::PushButton* button;
   };
   void translate();

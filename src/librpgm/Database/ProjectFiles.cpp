@@ -121,7 +121,6 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
       return std::nullopt;
   }
 
-  const auto projectFile = project.directory / (project.isMZ ? "Game.rmmzproject" : "Game.rpgproject");
   if (!project.example.empty()) {
     fs::recursive_directory_iterator it(project.example, error);
     for (; !error && it != fs::recursive_directory_iterator{}; it.increment(error)) {
@@ -155,6 +154,7 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
       }
     });
   }
+  const auto projectFile = project.directory / (project.isMZ ? "Game.rmmzproject" : "Game.rpgproject");
   std::ofstream marker(projectFile);
   marker << project.version << '\n';
   marker.close();

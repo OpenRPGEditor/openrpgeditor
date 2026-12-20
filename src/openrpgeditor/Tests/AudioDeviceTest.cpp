@@ -124,7 +124,8 @@ int main() {
       CHECK(!preview.isPlaying());
       AudioDevice::shutdown();
       std::ifstream in(fixture.recording, std::ios::binary);
-      double left = 0, right = 0;
+      double left = 0;
+      double right = 0;
       int frames = 0;
       float frame[2]{};
       while (in.read(reinterpret_cast<char*>(frame), sizeof(frame))) {

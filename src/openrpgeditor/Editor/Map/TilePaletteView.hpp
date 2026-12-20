@@ -85,7 +85,8 @@ private:
   MapViewport m_view;
   std::array<float, 6> m_scroll{};
   std::array<int, 6> m_selection{0, 1, 0, 0, 0, 1};
-  int m_page = 0, m_hover = -1;
+  int m_page = 0;
+  int m_hover = -1;
   float m_size = 1;
 
   void select(int cell) {
@@ -107,7 +108,8 @@ private:
     if (!m_view.view().contains(pos))
       return -1;
     const auto offset = pos - m_view.origin();
-    const int x = int(offset.x / m_size), y = int(offset.y / m_size);
+    const int x = int(offset.x / m_size);
+    const int y = int(offset.y / m_size);
     return x < 8 && y < rows() ? y * 8 + x : -1;
   }
 

@@ -163,7 +163,7 @@ Image ResourceManager::loadEditorTexture(std::string_view path, std::optional<gl
 std::vector<std::string> ResourceManager::getDirectoryContents(const std::string& directoryPath, const std::string_view filter) const {
   std::vector<std::string> fileNames;
   std::error_code error;
-  for (fs::directory_iterator it(m_basePath / directoryPath, error), end; !error && it != end; it.increment(error)) {
+  for (fs::directory_iterator it(m_basePath / directoryPath, error); !error && it != fs::directory_iterator{}; it.increment(error)) {
     const auto& entry = *it;
     if (!filter.empty() && entry.path().extension().compare(filter) != 0) {
       continue;
@@ -179,7 +179,7 @@ std::vector<std::string> ResourceManager::getDirectoryContents(const std::string
 std::vector<std::string> ResourceManager::getDirectories(const std::string& directoryPath) const {
   std::vector<std::string> fileNames;
   std::error_code error;
-  for (fs::directory_iterator it(m_basePath / directoryPath, error), end; !error && it != end; it.increment(error)) {
+  for (fs::directory_iterator it(m_basePath / directoryPath, error); !error && it != fs::directory_iterator{}; it.increment(error)) {
     const auto& entry = *it;
     if (!entry.is_directory(error)) {
       continue;

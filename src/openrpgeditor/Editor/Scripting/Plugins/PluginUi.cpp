@@ -427,7 +427,8 @@ private:
   glacier::DiagnosticBag& m_diagnostics;
   std::filesystem::path m_directory;
   ProjectRoot m_project;
-  bool m_pluginRead{}, m_projectRead{};
+  bool m_pluginRead{};
+  bool m_projectRead{};
   std::map<std::string, glacier::Image> m_images;
   size_t m_pixels{};
   asIScriptEngine* m_engine{};

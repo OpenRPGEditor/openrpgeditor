@@ -581,7 +581,6 @@ void EventCommandDialog::updateFields() {
   for (size_t i = 0; i < m_fields.size(); ++i) {
     const auto& field = m_fields[i];
     const auto& value = fieldValue(field);
-    auto label = field.key ? field.label : tr(field.label);
     std::string text;
     if (value.is_string())
       text = value.get<std::string>();
@@ -596,6 +595,7 @@ void EventCommandDialog::updateFields() {
           text = tr(name);
     }
     std::ranges::replace(text, '\n', ' ');
+    auto label = field.key ? field.label : tr(field.label);
     m_table->setCellText(int(i), 0, label);
     m_table->setCellText(int(i), 1, text);
   }
@@ -989,8 +989,6 @@ void EventCommandDialog::populate() {
   const Json args = m_command.contains("parameters") ? m_command.at("parameters") : Json::array();
   const bool available = supported(m_code, args);
   m_mode = !available ? Mode::Fields : m_code == 101 ? Mode::Message : m_code == 121 ? Mode::Switches : m_code == 230 ? Mode::Wait : Mode::Text;
-  const bool message = m_mode == Mode::Message;
-  const bool switches = m_mode == Mode::Switches;
   m_fields.clear();
   m_table->setEnabled(true);
   m_options->setVisible(false);
@@ -1001,6 +999,7 @@ void EventCommandDialog::populate() {
   for (size_t i = 0; i < m_fields.size(); ++i)
     m_table->addRow({"", ""});
   m_editRoute->setVisible(m_code == 205 && args.is_array() && args.size() > 1 && args[1].is_object());
+  const bool message = m_mode == Mode::Message;
   m_body->setVisible(message || m_mode == Mode::Text);
   m_bodyLabel->setVisible(message);
   if (m_body->isVisible())
@@ -1009,6 +1008,7 @@ void EventCommandDialog::populate() {
   m_speaker->setVisible(speaker);
   m_speakerLabel->setVisible(speaker);
   m_speaker->setText(message && args.size() > 4 ? args[4].get<std::string>() : "");
+  const bool switches = m_mode == Mode::Switches;
   const size_t count = message ? 3 : switches ? 2 : m_mode == Mode::Wait ? 1 : 0;
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     m_numbers[i]->setVisible(i < count);
@@ -1247,14 +1247,11 @@ void EventCommandDialog::layout(Rect viewport) {
     float height;
     bool scrolls;
   };
-  std::vector<Row> rows;
   const float line = util::max(22.f, measureDefaultText("Mg").height + 4);
   const float control = util::max(line + 6, 30.f);
-  const float input = util::max(line + 12, 38.f);
   const float gap = 8;
   const float padding = 12;
   const auto metrics = m_footer.metrics();
-  const float footerHeight = util::max(control, metrics.height);
   const float actionWidth = util::max(metrics.width, util::max(m_buttons[0]->sizeHint().width, m_buttons[1]->sizeHint().width));
   float width = util::max(m_change->sizeHint().width + 2 * actionWidth + metrics.spacing + 20, measureDefaultText(title()).width + 28);
   const float extra = m_elseBranch->isVisible() ? m_elseBranch->sizeHint().width + gap : 0;
@@ -1262,11 +1259,14 @@ void EventCommandDialog::layout(Rect viewport) {
   if (inlineElse)
     width += extra;
   float labelWidth = 0;
+  std::vector<Row> rows;
   const auto addPair = [&](Widget* label, Widget* value, float height) {
     labelWidth = util::max(labelWidth, label->sizeHint().width);
     rows.push_back({label, value, height, false});
   };
 
+  const float input = util::max(line + 12, 38.f);
+  const float footerHeight = util::max(control, metrics.height);
   if (m_mode == Mode::Message) {
     width = util::max(width, 440.f);
     addPair(m_bodyLabel, m_body, input);

@@ -103,12 +103,14 @@ struct MapState {
 private:
   struct EventChange {
     int id;
-    Json before, after;
+    Json before;
+    Json after;
     size_t previousSize;
   };
   Json m_events;
   std::optional<EventChange> m_preview;
-  std::deque<EventChange> m_eventUndo, m_eventRedo;
+  std::deque<EventChange> m_eventUndo;
+  std::deque<EventChange> m_eventRedo;
 
 public:
   std::vector<rpgm::EventState> actors;
@@ -188,7 +190,8 @@ public:
         diagnostics.error("Invalid tile");
         return diagnostics;
       }
-    const int w = source.at("width"), h = source.at("height");
+    const int w = source.at("width");
+    const int h = source.at("height");
     if (w < 1 || h < 1 || w > 256 || h > 256 || source.at("data").size() != 6 * w * h) {
       diagnostics.error("Invalid map dimensions");
       return diagnostics;

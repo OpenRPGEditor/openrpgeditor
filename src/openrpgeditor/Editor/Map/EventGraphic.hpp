@@ -13,7 +13,8 @@ struct EventGraphic {
   bool stepping{};
   int animationWait{18};
   float animationCount{};
-  int direction{2}, initialDirection{2};
+  int direction{2};
+  int initialDirection{2};
   int initialPattern{1};
   int pattern{1};
 
@@ -116,8 +117,6 @@ struct EventGraphic {
       renderer.popClipRect();
     }
     const auto black = Color::fromHex(0x000000);
-    const auto gray = Color::fromHex(0x808080);
-    const auto white = Color::fromHex(0xffffff);
     const auto ring = [&](int offset, Color color) {
       const float distance = offset * pixel;
       renderer.drawRectBorderGradient(box.inset(Margins::uniform(distance)), color, color, pixel,
@@ -125,7 +124,9 @@ struct EventGraphic {
     };
     if (detailed)
       ring(-2, black);
+    const auto gray = Color::fromHex(0x808080);
     ring(-1, detailed ? gray : black);
+    const auto white = Color::fromHex(0xffffff);
     ring(0, white);
     if (detailed) {
       ring(1, gray);

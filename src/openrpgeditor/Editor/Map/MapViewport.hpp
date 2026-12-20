@@ -32,12 +32,12 @@ public:
       scrollTo(m_x.value() - (event.shift ? event.y : event.x) * 48, m_y.value() - (event.shift ? 0 : event.y) * 48);
       return true;
     }
-    const glacier::Vec2 pos{event.x, event.y};
     if (m_drag && (event.type == FocusLost || event.type == MouseUp || event.type == KeyEscape)) {
       m_drag->setPressed(false);
       m_drag = nullptr;
       return true;
     }
+    const glacier::Vec2 pos{event.x, event.y};
     if (event.type == MouseMove && m_drag) {
       m_drag->setValueFromPoint({pos.x + m_offset.x, pos.y + m_offset.y});
       return true;

@@ -30,7 +30,8 @@ void CommandDocument::setProject(const std::filesystem::path& data, bool mz) {
   const auto base = data.parent_path();
   const auto marker = base / (mz ? "Game.rmmzproject" : "Game.rpgproject");
   std::ifstream stream(marker);
-  std::string engine, version;
+  std::string engine;
+  std::string version;
   stream >> engine >> version;
   s.db = std::make_unique<Database>(base.string(), marker.string(), version, mz);
   if (data.empty())
@@ -87,7 +88,8 @@ void CommandDocument::load(const Json& list) {
     bool valid = code >= 0;
     for (size_t i = first; i < end && valid; ++i) {
       const auto& row = list[i];
-      auto args = row.find("parameters"), indent = row.find("indent");
+      auto args = row.find("parameters");
+      auto indent = row.find("indent");
       valid = args != row.end() && args->is_array() && validCommandParameters(commandCode(row), *args) && (indent == row.end() || (indent->is_number_integer() && *indent >= 0 && *indent < 256));
     }
     auto& line = s.lines[first];

@@ -31,7 +31,6 @@ bool writeManifest(const fs::path& directory, const Json& original, const Json& 
   std::error_code ec;
   if (fs::is_symlink(directory, ec) || ec)
     return false;
-  const auto file = directory / "meta.json";
   const auto stage = directory / std::format(".ore-save-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   if (!fs::create_directory(stage, ec))
     return false;
@@ -40,6 +39,7 @@ bool writeManifest(const fs::path& directory, const Json& original, const Json& 
   output << edited.dump(2, ' ', false, Json::error_handler_t::replace) << '\n';
   output.close();
   bool saved = false;
+  const auto file = directory / "meta.json";
   if (output && readManifest(file) == original) {
     fs::rename(temp, file, ec);
     saved = !ec;
@@ -182,7 +182,6 @@ void PluginManager::reload() {
   m_entries.clear();
   m_list->clearRows();
   m_settings.load();
-  std::set<Path> scanned;
   std::map<std::string, int> counts;
   const auto add = [&](Path directory, Json json, bool builtin) {
     Entry item;
@@ -205,11 +204,12 @@ void PluginManager::reload() {
   };
   if (const auto bytes = Resource::read(":/assets/plugins/ore.core/meta.json"))
     add(":/assets/plugins/ore.core", Json::parse(bytes->begin(), bytes->end(), nullptr, false), true);
+  std::set<Path> scanned;
   for (const auto& root : {m_project, m_user}) {
     if (root.empty())
       continue;
     std::error_code ec;
-    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+    for (fs::directory_iterator it(root, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
       std::error_code error;
       if (it->is_symlink(error) || !it->is_directory(error))
         continue;
@@ -348,7 +348,7 @@ void PluginManager::details() {
     }
     std::set<std::string> names;
     std::error_code ec;
-    for (fs::recursive_directory_iterator it(item->directory, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+    for (fs::recursive_directory_iterator it(item->directory, fs::directory_options::skip_permission_denied, ec); !ec && it != fs::recursive_directory_iterator{}; it.increment(ec)) {
       std::error_code error;
       if (!it->is_symlink(error) && it->is_regular_file(error))
         names.emplace(it->path().lexically_relative(item->directory).generic_string());
@@ -452,7 +452,6 @@ bool PluginManager::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!m_ready)
     return false;
-  const Vec2 point{event.x, event.y};
   if (event.type == KeyEscape) {
     cancel();
     return true;
@@ -460,6 +459,7 @@ bool PluginManager::handleEvent(const render::InputEvent& event) {
   FocusChain focus(*this);
   if (event.type == KeyTab)
     return focus.handleEvent(event);
+  const Vec2 point{event.x, event.y};
   if (event.type == MouseDown && event.button == 1) {
     focus.handleEvent(event);
     for (auto* button : m_buttons)

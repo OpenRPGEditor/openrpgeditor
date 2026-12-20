@@ -76,18 +76,18 @@ int main() {
     return 4;
   const auto& metrics = renderer.window().displayMetrics();
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  auto send = [&](render::InputEventType key) { dialog.handle({.type = key}, viewport); };
-  auto click = [&](Rect rect) {
-    const auto p = util::rectCenter(rect);
-    for (auto type : {MouseDown, MouseUp})
-      dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
-  };
   auto& clipboard = glacier::ClipboardManager::instance();
   auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
   auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));
   if (!reset || !name || dialog.findChild("copy") || dialog.findChild("clear"))
     return 40;
+  auto click = [&](Rect rect) {
+    const auto p = util::rectCenter(rect);
+    for (auto type : {MouseDown, MouseUp})
+      dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
+  };
   click(tabs->tabRect(0));
+  auto send = [&](render::InputEventType key) { dialog.handle({.type = key}, viewport); };
   send(KeyCopy);
   if (clipboard.getJson({"application/rpgmv-EventPage"}) != original["pages"][0] || clipboard.getJson({"application/rpgmz-EventPage"}) != original["pages"][0])
     return 41;
@@ -177,7 +177,8 @@ int main() {
   if (dialog.event() != original || value->isVisible())
     return 11;
   frame();
-  const auto from = util::rectCenter(tabs->tabRect(0)), to = util::rectCenter(tabs->tabRect(1));
+  const auto from = util::rectCenter(tabs->tabRect(0));
+  const auto to = util::rectCenter(tabs->tabRect(1));
   dialog.handle({.type = MouseDown, .x = from.x, .y = from.y, .button = 1}, viewport);
   dialog.handle({.type = MouseMove, .x = to.x, .y = to.y, .leftButtonHeld = true}, viewport);
   dialog.handle({.type = MouseUp, .x = to.x, .y = to.y, .button = 1}, viewport);
@@ -214,6 +215,11 @@ int main() {
   auto* table = dynamic_cast<TableView*>(dialog.findChild("commands"));
   if (!table || table->rowCount() != 8)
     return 20;
+  const auto guide = table->rowRect(1);
+  dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
+  dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);
+  if (table->rowCount() != 6)
+    return 41;
   auto select = [&](int row, bool fold = false, bool shift = false, bool control = false) {
     const auto area = table->geometry();
     const auto x = area.x + (fold ? 71.f : 135.f);
@@ -225,11 +231,6 @@ int main() {
       return;
     }
   };
-  const auto guide = table->rowRect(1);
-  dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
-  dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);
-  if (table->rowCount() != 6)
-    return 41;
   select(0, true);
   select(0, true);
   if (table->rowCount() != 6 || dialog.event() != original)

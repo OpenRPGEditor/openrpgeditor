@@ -59,18 +59,22 @@ Theme editorTheme() {
 class MapCanvas final : public Widget, public editor::MapState {
 public:
   struct Cell {
-    int x, y, id;
+    int x;
+    int y;
+    int id;
   };
   using SheetBatches = std::array<std::vector<Cell>, 9>;
   std::array<std::array<SheetBatches, 4>, 2> batches;
-  std::vector<Cell> shadows, tableEdges;
+  std::vector<Cell> shadows;
+  std::vector<Cell> tableEdges;
   std::array<int, 4> visibleRange{};
   std::filesystem::path batchedMap;
   double mapMicros{};
   bool grid = true;
   bool prisonMode = true;
   int selected = 0;
-  int cursorCell = -1, dragRow = -1;
+  int cursorCell = -1;
+  int dragRow = -1;
   Signal<int> eventSelected;
   Signal<> editRequested;
   Signal<int> eventMoved;
@@ -84,7 +88,8 @@ public:
     auto view = viewport.view();
     auto origin = viewport.origin();
     const float tile = tileWidth();
-    const float x = origin.x + actor.x * tile, y = origin.y + actor.y * tile;
+    const float x = origin.x + actor.x * tile;
+    const float y = origin.y + actor.y * tile;
     if (x < view.x || y < view.y || x + tile > view.right() || y + tile > view.bottom())
       viewport.scrollTo((actor.x + .5f) * tile - view.width / 2, (actor.y + .5f) * tile - view.height / 2);
   }
@@ -149,7 +154,6 @@ public:
     if (viewport.handle(e, pointer) || !prisonMode)
       return;
     const auto origin = viewport.origin();
-    Rect bounds{origin.x, origin.y, float(tileWidth() * activeLayer().width), float(tileWidth() * activeLayer().height)};
     using enum InputEventType;
     if (e.type == KeyEscape || e.type == FocusLost) {
       dragRow = -1;
@@ -161,11 +165,13 @@ public:
     if (e.type != MouseMove && e.type != MouseDown && e.type != MouseUp) {
       return;
     }
+    Rect bounds{origin.x, origin.y, float(tileWidth() * activeLayer().width), float(tileWidth() * activeLayer().height)};
     const float tile = bounds.width / activeLayer().width;
     const bool inside = tile > 0 && viewport.view().contains({e.x, e.y}) && bounds.contains({e.x, e.y}) && e.x < bounds.right() && e.y < bounds.bottom();
     int index = -1;
     if (inside) {
-      const int x = util::clamp(int((e.x - bounds.x) / tile), 0, activeLayer().width - 1), y = util::clamp(int((e.y - bounds.y) / tile), 0, activeLayer().height - 1);
+      const int x = util::clamp(int((e.x - bounds.x) / tile), 0, activeLayer().width - 1);
+      const int y = util::clamp(int((e.y - bounds.y) / tile), 0, activeLayer().height - 1);
       index = y * activeLayer().width + x;
     }
     if (events) {
@@ -186,7 +192,8 @@ public:
           const int row = std::exchange(dragRow, -1);
           cursorCell = index;
           if (inside && row < int(actors.size())) {
-            const int x = index % document.width, y = index / document.width;
+            const int x = index % document.width;
+            const int y = index / document.width;
             if ((x != actors[row].x || y != actors[row].y) && eventAt(x, y) < 0 && moveEvent(row, x, y))
               eventMoved.emit(row);
           }
@@ -233,12 +240,12 @@ public:
   void paintMap(render::Renderer& renderer) {
     const auto origin = viewport.origin();
     const auto view = viewport.view();
-    const int w = document.width, h = document.height;
+    const int w = document.width;
+    const int h = document.height;
     const float tile = tileWidth();
     const Rect map{origin.x, origin.y, w * tile, h * tile};
     if (!prisonMode)
       clock.advance(editor::PreviewClock::Clock::now(), [&] { tickPreview(); });
-    const int frame = prisonMode ? 0 : int(clock.frame() / 30 % 12);
     editor::paintCheckerboard(renderer, map, view);
     const int firstX = int((view.x - map.x) / tile);
     const int firstY = int((view.y - map.y) / tile);
@@ -273,6 +280,7 @@ public:
       }
     }
     const auto bounds = [&](Cell cell) { return Rect{map.x + cell.x * tile, map.y + cell.y * tile, tile, tile}; };
+    const int frame = prisonMode ? 0 : int(clock.frame() / 30 % 12);
     const auto paintTiles = [&](bool upper) {
       for (int layer = 0; layer < 4; ++layer) {
         if (!upper && layer == 2) {
@@ -363,8 +371,17 @@ int main(int argc, char** argv) {
   Log::installLogHook();
   using namespace glacier;
   using namespace glacier::dock;
-  std::filesystem::path source, snapshot, plugin, layout;
-  bool preview = false, design = false, pluginEditor = false, gameDebug = false, debug = false, profile = false, fileDialog = false;
+  std::filesystem::path source;
+  std::filesystem::path snapshot;
+  std::filesystem::path plugin;
+  std::filesystem::path layout;
+  bool preview = false;
+  bool design = false;
+  bool pluginEditor = false;
+  bool gameDebug = false;
+  bool debug = false;
+  bool profile = false;
+  bool fileDialog = false;
   render::RendererConfig config{};
   int page = 0;
   for (int i = 1; i < argc; ++i) {
@@ -409,12 +426,6 @@ int main(int argc, char** argv) {
   using Clock = std::chrono::steady_clock;
   constexpr auto translationInterval = std::chrono::milliseconds(500);
   auto nextTranslationCheck = Clock::now() + translationInterval;
-  const auto pollTranslations = [&](Clock::time_point now) {
-    if (now >= nextTranslationCheck) {
-      (void)translations().poll();
-      nextTranslationCheck = now + translationInterval;
-    }
-  };
   config.vsync = false;
   config.windowTitle = "OpenRPGEditor";
   config.initialWidth = 1440;
@@ -424,20 +435,6 @@ int main(int argc, char** argv) {
     ~AudioLifetime() { AudioDevice::shutdown(); }
   } audioLifetime;
   Theme theme = editorTheme();
-  const auto capture = [&] {
-    renderer.endFrame(false);
-    std::vector<uint8_t> pixels;
-    uint32_t width, height;
-    if (!renderer.window().readPixelsRGBA8(pixels, width, height)) {
-      return 1;
-    }
-    std::ofstream out(snapshot, std::ios::binary);
-    out << "P6 " << width << " " << height << " 255\n";
-    for (size_t i = 0; i < pixels.size(); i += 4) {
-      out.write(reinterpret_cast<char*>(&pixels[i]), 3);
-    }
-    return out.flush() ? 0 : 1;
-  };
   editor::Project project;
   MapCanvas canvas;
   editor::TilesetEditor tileEditor;
@@ -479,6 +476,27 @@ int main(int argc, char** argv) {
   };
 
   const bool chooseAtStartup = source.empty();
+  const auto pollTranslations = [&](Clock::time_point now) {
+    if (now >= nextTranslationCheck) {
+      (void)translations().poll();
+      nextTranslationCheck = now + translationInterval;
+    }
+  };
+  const auto capture = [&] {
+    renderer.endFrame(false);
+    std::vector<uint8_t> pixels;
+    uint32_t width;
+    uint32_t height;
+    if (!renderer.window().readPixelsRGBA8(pixels, width, height)) {
+      return 1;
+    }
+    std::ofstream out(snapshot, std::ios::binary);
+    out << "P6 " << width << " " << height << " 255\n";
+    for (size_t i = 0; i < pixels.size(); i += 4) {
+      out.write(reinterpret_cast<char*>(&pixels[i]), 3);
+    }
+    return out.flush() ? 0 : 1;
+  };
   if (chooseAtStartup) {
     std::string error;
     while (project.maps.empty()) {
@@ -514,15 +532,13 @@ int main(int argc, char** argv) {
 
   WindowManager windows(renderer.device());
   DockManager docks(&windows);
-  DockWidget mapPanel("Events"), maps("Maps"), properties("Map Properties");
-  TableView eventList, fields;
 
   editor::MapTree tree;
   tree.setBranchLines(TreeView::BranchLines::Solid);
   tree.setBranchRadius(6.f);
-  editor::TilePaletteView palette(canvas.tiles);
   const auto location = [](const auto& actor) { return std::format("{},{}", actor.x, actor.y); };
   const auto propertyNames = [] { return std::array{tr("ID"), tr("Name"), tr("Tileset"), tr("Width"), tr("Height")}; };
+  TableView eventList;
   auto updateEvents = [&](int restoreId = 0) {
     canvas.dragRow = -1;
     canvas.cursorCell = -1;
@@ -534,6 +550,7 @@ int main(int argc, char** argv) {
     canvas.selected = restoreId > 0 && restored >= 0 ? restored : eventList.isRowEnabled(first) ? first : -1;
     eventList.setSelectedRow(canvas.selected);
   };
+  TableView fields;
   auto updateMap = [&] {
     updateEvents();
     fields.clearRows();
@@ -547,6 +564,7 @@ int main(int argc, char** argv) {
   updateMap();
   tree.populate(project);
   tree.setSelectedRow(tree.rowForMap(0));
+  editor::TilePaletteView palette(canvas.tiles);
   palette.picked.connect([&](int layer, int id) {
     canvas.activeLayer().cancel();
     canvas.invalidateTiles();
@@ -554,10 +572,13 @@ int main(int argc, char** argv) {
     canvas.brush = id;
   });
   palette.selectPage(page == 1 ? 5 : 0);
-  DockWidget mapDock("Map Editor"), databaseDock("Database");
-  bool databaseActive = false;
+  DockWidget mapDock("Map Editor");
+  DockWidget databaseDock("Database");
   const auto documentAreas = static_cast<DockArea>(int(DockArea::Center) | int(DockArea::Floating));
   const auto panelAreas = static_cast<DockArea>(int(DockArea::AllAreas) & ~int(DockArea::Center));
+  DockWidget mapPanel("Events");
+  DockWidget maps("Maps");
+  DockWidget properties("Map Properties");
   for (auto* panel : {&mapPanel, &maps, &properties})
     panel->setAllowedAreas(panelAreas);
   for (auto* editor : {&mapDock, &databaseDock}) {
@@ -573,6 +594,7 @@ int main(int argc, char** argv) {
   maps.setContentWidget(&tree);
   properties.setContentWidget(&fields);
 
+  bool databaseActive = false;
   const auto reset = [&] {
     for (auto* dock : {&mapPanel, &maps, &properties, &mapDock, &databaseDock}) {
       docks.removeDockWidget(dock);
@@ -587,18 +609,21 @@ int main(int argc, char** argv) {
     docks.splitDockWidget(&mapPanel, &maps, DockArea::Bottom, .6f);
   };
   reset();
-  MenuBar menu;
   ToolBarManager tools;
   auto& fileTools = tools.addToolBar("File");
   auto& editTools = tools.addToolBar("Edit");
   auto& mapTools = tools.addToolBar("Map");
   auto& drawTools = tools.addToolBar("Drawing");
   auto& databaseTools = tools.addToolBar("Database");
-  StatusBar status;
-  Action openProject("Open Project...");
-  Action openMap("Map Editor"), openDb("Database"), grid("Toggle Grid"), colors("System Colors"), restore("Reset Layout");
-  Action eventMode("Events"), regionMode("Map"), tiles("Tilesets"), pencil("Pencil"), rectangle("Box"), fill("Fill"), erase("Erase"), undo("Undo"), redo("Redo"), save("Save"), load("Reload");
-  ActionGroup modes, brushes;
+  Action eventMode("Events");
+  Action regionMode("Map");
+  Action tiles("Tilesets");
+  Action pencil("Pencil");
+  Action rectangle("Box");
+  Action fill("Fill");
+  Action erase("Erase");
+  ActionGroup modes;
+  ActionGroup brushes;
   for (auto* action : {&eventMode, &regionMode, &tiles}) {
     modes.addAction(action);
   }
@@ -606,6 +631,14 @@ int main(int argc, char** argv) {
     brushes.addAction(action);
   }
   pencil.setChecked(true);
+  Action openProject("Open Project...");
+  Action openMap("Map Editor");
+  Action openDb("Database");
+  Action grid("Toggle Grid");
+  Action undo("Undo");
+  Action redo("Redo");
+  Action save("Save");
+  Action load("Reload");
   const auto icons = [&] {
     const auto fa = [&](Action& action, const char* name, unsigned rgb) {
       auto color = Color::fromHex(rgb);
@@ -633,6 +666,7 @@ int main(int argc, char** argv) {
     fa(openDb, "database", 0xa6daba);
   };
   icons();
+  MenuBar menu;
   auto* file = menu.addMenu("&File");
   file->addAction(&openProject);
   file->addAction(&save);
@@ -640,7 +674,9 @@ int main(int argc, char** argv) {
   auto* edit = menu.addMenu("&Edit");
   edit->addAction(&undo);
   edit->addAction(&redo);
-  Action editEvent("Edit Event..."), newEvent("New Event..."), removeEvent("Delete Event");
+  Action editEvent("Edit Event...");
+  Action newEvent("New Event...");
+  Action removeEvent("Delete Event");
   for (auto* action : {&editEvent, &newEvent, &removeEvent})
     edit->addAction(action);
   auto* mode = menu.addMenu("&Mode");
@@ -652,7 +688,9 @@ int main(int argc, char** argv) {
     draw->addAction(action);
   }
   auto* view = menu.addMenu("&View");
-  Action zoomIn("Zoom In"), zoomOut("Zoom Out"), actualSize("Actual Size");
+  Action zoomIn("Zoom In");
+  Action zoomOut("Zoom Out");
+  Action actualSize("Actual Size");
   for (auto* action : {&zoomIn, &zoomOut, &actualSize})
     view->addAction(action);
   zoomIn.triggered.connect([&](bool) { canvas.zoomTo(canvas.zoomIndex + 1); });
@@ -675,20 +713,14 @@ int main(int argc, char** argv) {
     else
       docks.addDockWidget(&properties, DockArea::Right);
   });
-  Action guides("Show Tree Lines"), dotted("Dotted Tree Lines");
   Action rounded("Rounded Tree Lines");
   rounded.setCheckable(true);
   rounded.setChecked(true);
+  Action guides("Show Tree Lines");
   guides.setCheckable(true);
   guides.setChecked(true);
+  Action dotted("Dotted Tree Lines");
   dotted.setCheckable(true);
-  auto updateGuides = [&](bool) {
-    using Lines = TreeView::BranchLines;
-    tree.setBranchLines(!guides.isChecked() ? Lines::None : dotted.isChecked() ? Lines::Dotted : Lines::Solid);
-    dotted.setEnabled(guides.isChecked());
-    rounded.setEnabled(guides.isChecked());
-    tree.setBranchRadius(rounded.isChecked() ? 6.f : 0.f);
-  };
   view->addAction(&grid);
   view->addAction(&guides);
   view->addAction(&dotted);
@@ -697,9 +729,12 @@ int main(int argc, char** argv) {
   borders.setCheckable(true);
   borders.setChecked(true);
   view->addAction(&borders);
+  Action colors("System Colors");
   view->addAction(&colors);
+  Action restore("Reset Layout");
   view->addAction(&restore);
   menu.addMenu("&Tools")->addAction(&openDb);
+  StatusBar status;
   editor::EditorTools editorTools(windows, canvas, menu, status);
   editor::GameDebug debugger(windows);
   debugger.addTo(*editorTools.debugMenu());
@@ -764,18 +799,6 @@ int main(int argc, char** argv) {
       show(1);
     });
   }
-  const auto refreshHistoryActions = [&] {
-    if (databaseActive) {
-      undo.setEnabled(tileEditor.canUndo());
-      redo.setEnabled(tileEditor.canRedo());
-    } else if (canvas.events) {
-      undo.setEnabled(canvas.prisonMode && canvas.canUndoEvent());
-      redo.setEnabled(canvas.prisonMode && canvas.canUndoEvent(true));
-    } else {
-      undo.setEnabled(canvas.activeLayer().canUndo());
-      redo.setEnabled(canvas.activeLayer().canRedo());
-    }
-  };
   undo.triggered.connect([&](bool) {
     if (databaseActive) {
       tileEditor.undo();
@@ -798,12 +821,9 @@ int main(int argc, char** argv) {
       canvas.invalidateTiles();
     }
   });
-  editor::NoticeDialog notice;
-  editor::PackageDialog package;
   using Pref = editor::Preferences;
   SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
   uiSettings.load();
-  auto current = Pref::read(uiSettings.settings());
   editor::EventDialog eventDialog;
   eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) { return editorTools.openCommandEditor(command, target); });
   eventDialog.setTiles(&canvas.tiles);
@@ -820,8 +840,11 @@ int main(int argc, char** argv) {
       (*routePage)["moveRoute"] = routeDialog.route();
     routePage = nullptr;
   });
-  int editingId = 0, previousSelection = 0, previousCell = -1;
+  int editingId = 0;
+  int previousSelection = 0;
+  int previousCell = -1;
   auto selectedId = [&] { return canvas.selected >= 0 && canvas.selected < int(canvas.actors.size()) ? canvas.actors[canvas.selected].id : 0; };
+  auto current = Pref::read(uiSettings.settings());
   auto openEvent = [&](bool create) {
     if (!canvas.prisonMode || !canvas.events || eventDialog.isOpen())
       return;
@@ -884,6 +907,8 @@ int main(int argc, char** argv) {
   Action editPackage("Package Settings...");
   edit->addAction(&editPackage);
   ProjectFiles::PackageManifest recovery;
+  editor::NoticeDialog notice;
+  editor::PackageDialog package;
   const auto showPackage = [&](int page) {
     if (!package.ready())
       notice.show(tr("Package Settings"), tr("Could not load the settings layout."), tr("Check the editor resources."));
@@ -940,7 +965,6 @@ int main(int argc, char** argv) {
   about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI.")); });
   if (argc > 1 && std::string_view(argv[1]) == "--about")
     about.trigger();
-  int mapIndex = 0;
   const auto canChangeProject = [&] {
     if (tileEditor.isModified() || canvas.activeLayer().editing() || canvas.updated() != canvas.source) {
       notice.show(tr("Open Project"), tr("The current project has unsaved changes."), tr("Save or reload your changes before opening another project."));
@@ -952,6 +976,7 @@ int main(int argc, char** argv) {
     if (canChangeProject())
       chooseProject(project.data.parent_path());
   });
+  int mapIndex = 0;
   picker.accepted.connect([&] {
     if (!canChangeProject())
       return;
@@ -1030,8 +1055,6 @@ int main(int argc, char** argv) {
     tools.redock();
     reset();
   });
-  editor::SettingsDialog preferences;
-  bool activeSync = false;
   auto& fonts = FontManager::current();
   if (!fonts.findFont("M+ 1m"))
     fonts.registerFont({.family = "M+ 1m", .assetPath = ":/assets/fonts/mplus-1m-regular.ttf", .pointSize = 14});
@@ -1047,6 +1070,14 @@ int main(int argc, char** argv) {
     font.pointSize = float(util::clamp(size, 8, 32));
     return font;
   };
+  auto updateGuides = [&](bool) {
+    using Lines = TreeView::BranchLines;
+    tree.setBranchLines(!guides.isChecked() ? Lines::None : dotted.isChecked() ? Lines::Dotted : Lines::Solid);
+    dotted.setEnabled(guides.isChecked());
+    rounded.setEnabled(guides.isChecked());
+    tree.setBranchRadius(rounded.isChecked() ? 6.f : 0.f);
+  };
+  bool activeSync = false;
   auto applyPreferences = [&](const Pref& prefs) {
     const bool sync = !profile && prefs.checked[Pref::VSync];
     if (sync != activeSync) {
@@ -1096,13 +1127,6 @@ int main(int argc, char** argv) {
     renderer.window().setUserScale(current.scale / 100.f);
     icons();
   };
-  auto savePreferences = [&](Pref changed) {
-    applyPreferences(changed);
-    current.write(uiSettings.settings());
-    if (!uiSettings.save()) {
-      status.showMessage(tr("Could not save interface settings"));
-    }
-  };
   applyPreferences(current);
   const bool interactive = snapshot.empty() && !profile && !smoke;
   if (interactive && uiSettings.settings().value("workspace") == "1") {
@@ -1116,6 +1140,14 @@ int main(int argc, char** argv) {
     if (argc <= 2)
       page = uiSettings.settings().value("editorPage") == "database" ? 2 : uiSettings.settings().value("mapMode") == "tiles" ? 1 : 0;
   }
+  editor::SettingsDialog preferences;
+  auto savePreferences = [&](Pref changed) {
+    applyPreferences(changed);
+    current.write(uiSettings.settings());
+    if (!uiSettings.save()) {
+      status.showMessage(tr("Could not save interface settings"));
+    }
+  };
   preferences.applied.connect(savePreferences);
   std::array<Action*, 7> toggles{&grid, &guides, &dotted, &rounded, &colors, &borders, &vsync};
   constexpr std::array options{Pref::Grid, Pref::Guides, Pref::Dotted, Pref::Rounded, Pref::SystemColors, Pref::Borders, Pref::VSync};
@@ -1238,12 +1270,25 @@ int main(int argc, char** argv) {
     route(properties, fields);
   };
   auto periodStart = Clock::now();
-  unsigned completed = 0, frames = 0;
   std::string fps = "— FPS";
   std::array<std::vector<double>, 3> samples;
   if (profile)
     for (auto& series : samples)
       series.reserve(1000);
+  const auto refreshHistoryActions = [&] {
+    if (databaseActive) {
+      undo.setEnabled(tileEditor.canUndo());
+      redo.setEnabled(tileEditor.canRedo());
+    } else if (canvas.events) {
+      undo.setEnabled(canvas.prisonMode && canvas.canUndoEvent());
+      redo.setEnabled(canvas.prisonMode && canvas.canUndoEvent(true));
+    } else {
+      undo.setEnabled(canvas.activeLayer().canUndo());
+      redo.setEnabled(canvas.activeLayer().canRedo());
+    }
+  };
+  unsigned completed = 0;
+  unsigned frames = 0;
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
@@ -1254,7 +1299,8 @@ int main(int argc, char** argv) {
       completed = 0;
     }
     const auto metrics = renderer.window().displayMetrics();
-    float w = metrics.logicalViewportWidth(), h = metrics.logicalViewportHeight();
+    float w = metrics.logicalViewportWidth();
+    float h = metrics.logicalViewportHeight();
     menu.setGeometry({0, 0, w, 26});
     const Rect viewport{0, 0, w, h};
     preferences.layout(viewport);
@@ -1297,7 +1343,6 @@ int main(int argc, char** argv) {
         picker.handle(e, viewport);
         continue;
       }
-      Vec2 p{e.x, e.y};
       if (preferences.isOpen()) {
         preferences.handle(renderer, e, viewport);
         continue;
@@ -1317,6 +1362,7 @@ int main(int argc, char** argv) {
           show(wasDatabase ? (canvas.events ? 0 : 1) : 2);
         continue;
       }
+      Vec2 p{e.x, e.y};
       if (e.type == InputEventType::MouseMove) {
         menu.handleMouseMove(p);
         pointer = p;

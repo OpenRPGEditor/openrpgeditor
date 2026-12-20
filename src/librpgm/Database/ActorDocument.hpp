@@ -9,8 +9,13 @@ class ActorDocument {
 public:
   struct Record {
     size_t index{};
-    std::string name, nickname, profile, note;
-    int classId = 1, initialLevel = 1, maxLevel = 99;
+    std::string name;
+    std::string nickname;
+    std::string profile;
+    std::string note;
+    int classId = 1;
+    int initialLevel = 1;
+    int maxLevel = 99;
     bool operator==(const Record&) const = default;
   };
 
@@ -32,8 +37,11 @@ private:
     Record previous;
   };
   std::filesystem::path m_file;
-  std::string m_source, m_error;
-  std::vector<Record> m_records, m_saved;
-  std::vector<Change> m_undo, m_redo;
+  std::string m_source;
+  std::string m_error;
+  std::vector<Record> m_records;
+  std::vector<Record> m_saved;
+  std::vector<Change> m_undo;
+  std::vector<Change> m_redo;
 };
 } // namespace ProjectFiles

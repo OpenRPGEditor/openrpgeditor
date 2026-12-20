@@ -186,7 +186,7 @@ void PluginEditor::refresh() {
     if (root.empty())
       continue;
     std::error_code ec;
-    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+    for (fs::directory_iterator it(root, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
       if (!it->is_directory(ec) || it->is_symlink(ec))
         continue;
       Project project;
@@ -238,10 +238,11 @@ bool PluginEditor::open(const Path& file, const Path& layout) {
 }
 
 bool PluginEditor::read(Project project) {
-  std::string source, layout;
+  std::string source;
   if (!readText(project.file, source))
     return fail(trFormat("Cannot read {}", project.file.string()));
   std::error_code ec;
+  std::string layout;
   const bool external = fs::exists(project.layout, ec);
   if (ec || project.layout == project.file || (external && (!readText(project.layout, layout) || fs::equivalent(project.layout, project.file, ec) || ec)))
     return fail(trFormat("Cannot read {}", project.layout.string()));
@@ -379,10 +380,10 @@ void PluginEditor::setGeometry(const Rect& area) {
   Widget::setGeometry(area);
   const float side = m_mode == Mode::Design || area.width < 760 ? 0 : 230;
   const float gap = side ? side + 8 : 0;
-  const float messages = m_messages.rowCount() && m_mode != Mode::Design ? 110 : 0;
   m_tools.setGeometry({area.x, area.y, area.width, 34});
   m_title.setGeometry({area.x + gap, area.y + 39, area.width - gap, 28});
   m_list.setGeometry({area.x, area.y + 42, side, util::max(1.f, area.height - 76)});
+  const float messages = m_messages.rowCount() && m_mode != Mode::Design ? 110 : 0;
   const Rect body{area.x + gap, area.y + 72, util::max(1.f, area.width - gap), util::max(1.f, area.height - 106 - messages)};
   m_script.setGeometry(body);
   m_design.setGeometry(body);

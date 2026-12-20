@@ -130,13 +130,14 @@ protected:
     using namespace glacier;
     TableView::paint(renderer, theme);
     const auto bounds = geometry();
-    const int first = firstVisibleRow(), last = util::min(rowCount(), first + visibleRowCount() + 1);
+    const int first = firstVisibleRow();
     const float top = rowRect(first).y;
     if (top >= bounds.bottom())
       return;
     renderer.pushClipRect({bounds.x, top, bounds.width, bounds.bottom() - top});
     const int hovered = guideAt(m_pointer);
 
+    const int last = util::min(rowCount(), first + visibleRowCount() + 1);
     for (const auto& guide : m_guides) {
       if (guide.last < first || guide.first >= last)
         continue;
@@ -174,7 +175,8 @@ private:
       const float x = axis(g.level);
       const float y = util::rectCenter(rowRect(g.first)).y;
       const float end = util::rectCenter(rowRect(g.last)).y;
-      const float dy = point.y - y, remaining = end - point.y;
+      const float dy = point.y - y;
+      const float remaining = end - point.y;
       if (dy < -3 || remaining < -3 || px < x - 3)
         continue;
       if (((dy <= 3 || remaining <= 3) && px <= x + m_side / 2 + 2) || px <= x + 2.5f)
@@ -184,9 +186,13 @@ private:
   }
   std::vector<int> m_levels;
   float axis(int level) const { return m_stepWidth + 5 + m_side / 2 + m_indent * level; }
-  float m_stepWidth = 58, m_side = 16, m_indent = 27;
+  float m_stepWidth = 58;
+  float m_side = 16;
+  float m_indent = 27;
   struct Guide {
-    int first, last, level;
+    int first;
+    int last;
+    int level;
   };
   std::vector<Guide> m_guides;
   std::vector<std::unique_ptr<glacier::PushButton>> m_buttons;

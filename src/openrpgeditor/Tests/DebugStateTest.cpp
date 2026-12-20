@@ -20,25 +20,15 @@ int main() {
   if (!tree || !refresh || !apply || !field || !filter || !interval || !automatic || refresh->isEnabled() || apply->isEnabled())
     return 1;
   int requests = 0;
+  panel.refreshRequested.connect([&] { ++requests; });
   int edits = 0;
   std::string path;
   Json edited;
-  panel.refreshRequested.connect([&] { ++requests; });
   panel.valueEdited.connect([&](std::string key, Json value) {
     ++edits;
     path = std::move(key);
     edited = std::move(value);
   });
-  auto click = [&](int row, float offset = 130, int clicks = 1) {
-    auto rect = tree->rowRect(row);
-    render::InputEvent event;
-    event.type = render::InputEventType::MouseDown;
-    event.button = 1;
-    event.x = rect.x + offset;
-    event.clicks = clicks;
-    event.y = rect.y + 10;
-    return panel.handleEvent(event);
-  };
   const auto press = [&](render::InputEventType key) {
     render::InputEvent event;
     event.type = key;
@@ -59,6 +49,16 @@ int main() {
   if (tree->rowCount() != 5 || tree->cellText(1, 1) != "Game_Actor" || !refresh->isEnabled())
     return 3;
   using enum render::InputEventType;
+  auto click = [&](int row, float offset = 130, int clicks = 1) {
+    auto rect = tree->rowRect(row);
+    render::InputEvent event;
+    event.type = render::InputEventType::MouseDown;
+    event.button = 1;
+    event.x = rect.x + offset;
+    event.clicks = clicks;
+    event.y = rect.y + 10;
+    return panel.handleEvent(event);
+  };
   if (tree->columnCount() != 2 || tree->cellText(1, 0) != "$gameActor" || !click(1) || tree->rowCount() != 5 || tree->selectedRow() != 1)
     return 17;
   if (!press(KeyRight) || tree->rowCount() != 7 || !press(KeyRight) || tree->selectedRow() != 2 || !press(KeyLeft) || tree->selectedRow() != 1)

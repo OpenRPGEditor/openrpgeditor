@@ -39,8 +39,13 @@ private:
   Loader m_loader;
   const MapTiles* m_tiles{};
   std::string m_selected;
-  nlohmann::ordered_json m_image, m_original;
-  int m_columns{1}, m_rows{1}, m_x{}, m_y{}, m_tileSheet{-1};
+  nlohmann::ordered_json m_image;
+  nlohmann::ordered_json m_original;
+  int m_columns{1};
+  int m_rows{1};
+  int m_x{};
+  int m_y{};
+  int m_tileSheet{-1};
   bool m_character{};
   glacier::Rect m_viewport{};
   glacier::Vec2 m_pointer{};

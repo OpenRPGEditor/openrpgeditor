@@ -8,8 +8,11 @@ using namespace glacier;
 namespace {
 namespace fs = std::filesystem;
 struct Parameter {
-  const char *key, *caption;
-  int minimum, maximum, initial;
+  const char* key;
+  const char* caption;
+  int minimum;
+  int maximum;
+  int initial;
 };
 constexpr Parameter params[] = {{"volume", "Volume", 0, 100, 90}, {"pitch", "Pitch", 50, 150, 100}, {"pan", "Pan", -100, 100, 0}};
 constexpr const char* folders[] = {"bgm", "bgs", "me", "se"};
@@ -83,7 +86,7 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
   if (!root.empty()) {
     const auto base = root / folders[size_t(category)];
     std::error_code ec;
-    for (fs::recursive_directory_iterator it(base, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec)) {
+    for (fs::recursive_directory_iterator it(base, fs::directory_options::skip_permission_denied, ec); !ec && it != fs::recursive_directory_iterator{}; it.increment(ec)) {
       std::error_code error;
       if (!it->is_regular_file(error))
         continue;
@@ -177,7 +180,6 @@ void AudioPicker::handle(const render::InputEvent& event, Rect viewport) {
   }
   if (handleMove(event, viewport))
     return;
-  const Vec2 point{event.x, event.y};
   if (event.type == MouseUp || event.type == FocusLost || (event.type == MouseMove && event.leftButtonHeld == false))
     releaseDial();
   if (event.type == MouseWheel) {
@@ -193,6 +195,7 @@ void AudioPicker::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
   FocusChain focus(*this);
+  const Vec2 point{event.x, event.y};
   if (event.type == MouseMove) {
     m_pointer = point;
     if (m_drag) {
@@ -239,12 +242,12 @@ void AudioPicker::render(render::Renderer& renderer, const Theme& theme) {
   const auto buttons = m_footer.metrics();
   const float width = util::min(area.width * .48f, util::max(132.f, buttons.width * 2 + buttons.spacing));
   const float x = area.right() - width;
-  const float center = x + width / 2;
   const float listWidth = x - area.x - 14;
   const float statusHeight = m_status->text().empty() ? 0.f : 30.f;
   m_list->setGeometry({area.x, area.y, listWidth, area.height - statusHeight});
   m_status->setGeometry({area.x, area.bottom() - statusHeight, listWidth, statusHeight});
   m_play->setGeometry({x, area.y, width * .5f - 3, 30});
+  const float center = x + width / 2;
   m_stop->setGeometry({center + 3, area.y, width * .5f - 3, 30});
   const float step = util::max(0.f, (area.height - 82) / 3);
   const float diameter = util::max(0.f, util::min(width * .5f, step - 56));

@@ -8,7 +8,9 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/MapDocument.hpp"
+#include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
+#include "Editor/Project/ProjectExtensions.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/SpdlogSink.hpp"
 #include "Utils/AtomicFile.hpp"
@@ -41,6 +43,7 @@ struct Project {
   fs::path data;
   std::string title;
   fs::path projectFile;
+  bool extensionsEnabled{};
   [[nodiscard]] std::string displayTitle() const {
     if (!title.empty())
       return title;
@@ -68,6 +71,7 @@ struct Project {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     std::error_code ec;
     projectFile.clear();
+    extensionsEnabled = false;
     if (fs::is_regular_file(path, ec)) {
       if (!ProjectFiles::readVersion(path)) {
         diagnostics.error("Unsupported project version");
@@ -90,6 +94,7 @@ struct Project {
       if (fs::is_regular_file(marker, ec))
         projectFile = marker;
     }
+    extensionsEnabled = projectExtensionsEnabled(path);
     tileSize = system.value("tileSize", 48);
     if (tileSize <= 0) {
       diagnostics.error("Invalid tile size");
@@ -129,11 +134,15 @@ struct Project {
 
 struct MapState {
   MapDocument document;
+  RegionDefinitions regions;
   MapTiles tiles;
   fs::path path;
   Json source;
 
 private:
+  [[nodiscard]] fs::path projectRoot() const { return path.parent_path().parent_path(); }
+  [[nodiscard]] fs::path regionFile() const { return projectRoot() / "oreconfig" / std::format("Regions{:03}.json", entry.id); }
+
   struct EventChange {
     int id;
     Json before;
@@ -212,6 +221,7 @@ public:
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
   glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
+    regions = RegionDefinitions{};
     entry = map;
     path = project.data / std::format("Map{:03}.json", map.id);
     documents = project.documents;
@@ -312,6 +322,8 @@ public:
     }
     if (reload)
       documents->publish(path, input);
+    if (project.extensionsEnabled && !regions.open(regionFile(), map.id))
+      diagnostics.warning("{}", regions.error());
     return diagnostics;
   }
 
@@ -470,7 +482,16 @@ public:
     return to.back().id;
   }
 
-  [[nodiscard]] bool isModified() const { return m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified); }
+  bool reloadRegions(bool enabled) {
+    if (regions.isModified())
+      return false;
+    regions = RegionDefinitions{};
+    if (!enabled)
+      return true;
+    return projectExtensionsEnabled(projectRoot()) && regions.open(regionFile(), entry.id);
+  }
+
+  [[nodiscard]] bool isModified() const { return regions.isModified() || m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified); }
 
   Json updated() const {
     auto result = source;
@@ -497,25 +518,38 @@ public:
       diagnostics.error("Map changed on disk. Reload before saving.");
       return diagnostics;
     }
+    std::unique_ptr<RegionDefinitions::Pending> metadata;
+    if (regions.isModified()) {
+      if (!projectExtensionsEnabled(projectRoot()) || !(metadata = regions.stage(regionFile(), entry.id))) {
+        diagnostics.error("Cannot stage {}. Check for external changes or disabled project extensions.", regionFile().string());
+        return diagnostics;
+      }
+    }
     auto next = updated();
-    const auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
-    rpgm::AtomicFile output(path);
-    if (Json::parse(bytes, nullptr, false) != next || !output.stage(bytes)) {
-      diagnostics.error("Cannot write {}", path.string());
-      return diagnostics;
+    if (!metadata || next != source) {
+      const auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
+      rpgm::AtomicFile output(path);
+      if (Json::parse(bytes, nullptr, false) != next || !output.stage(bytes)) {
+        diagnostics.error("Cannot write {}", path.string());
+        return diagnostics;
+      }
+      if (readFile(path) != source || !output.commit()) {
+        diagnostics.error("Cannot replace {}. Check for external changes.", path.string());
+        return diagnostics;
+      }
+      m_events = next["events"];
+      if (documents)
+        documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, bytes));
+      source = std::move(next);
+      m_eventsModified = false;
+      document.checkpoint();
+      for (auto& layer : layers)
+        layer.checkpoint();
     }
-    if (readFile(path) != source || !output.commit()) {
-      diagnostics.error("Cannot replace {}. Check for external changes.", path.string());
-      return diagnostics;
-    }
-    m_events = next["events"];
-    if (documents)
-      documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, bytes));
-    source = std::move(next);
-    m_eventsModified = false;
-    document.checkpoint();
-    for (auto& layer : layers)
-      layer.checkpoint();
+    // Both files are staged before changing the map. A later metadata
+    // conflict leaves the region edits dirty and the map checkpoint intact.
+    if (metadata && (!projectExtensionsEnabled(projectRoot()) || !regions.commit(*metadata)))
+      diagnostics.error("Cannot replace {}. Check for external changes.", regionFile().string());
     return diagnostics;
   }
 };

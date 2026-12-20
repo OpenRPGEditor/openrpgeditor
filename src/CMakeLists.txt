@@ -4,6 +4,7 @@ add_subdirectory(rubymarshal)
 add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/Project/ResourceManager.cpp
+    Editor/Map/RegionDefinitions.cpp
     Editor/Project/ProjectFonts.cpp
     Editor/Map/Commands/CommandDocument.cpp
     Editor/Picker/AudioPicker.cpp

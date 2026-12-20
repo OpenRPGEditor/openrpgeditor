@@ -1,3 +1,4 @@
+#include "Editor/App/DebugTable.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/PackageDialog.hpp"
@@ -66,6 +67,32 @@ int main() {
     panel.render(renderer, theme);
     renderer.endFrame(false);
   };
+  TableView messages;
+  messages.setGeometry({0, 0, 640, 360});
+  messages.setHeaders({"Severity", "Message"});
+  DiagnosticBag diagnostics([](const Diagnostic&) {});
+  const auto refresh = [&] { editor::updateDiagnostics(messages, diagnostics.entries()); };
+  refresh();
+  frame(messages);
+  messages.setSelectedRow(0);
+  messages.handleMouseMove({400, messages.rowRect(0).y + 4});
+  for (int i = 0; i < 360; ++i)
+    refresh();
+  CHECK(messages.hoveredRow() == 0 && messages.selectedRow() == 0 && messages.rowCount() == 1);
+  diagnostics.info("Loaded");
+  refresh();
+  CHECK(messages.cellText(0, 1) == "Loaded");
+  diagnostics.clear();
+  diagnostics.error("Replaced");
+  refresh();
+  CHECK(messages.cellText(0, 1) == "Replaced");
+  diagnostics.info("Second");
+  refresh();
+  CHECK(messages.rowCount() == 2 && messages.hoveredRow() == 0);
+  diagnostics.clear();
+  refresh();
+  CHECK(messages.rowCount() == 1 && messages.cellText(0, 1) == tr("No plugin diagnostics"));
+
   SettingsManager manager("interface.json");
   manager.setConfigDirectory(dir);
   editor::FirstBootWizard wizard(manager);

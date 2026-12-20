@@ -32,7 +32,8 @@ NoticeDialog::NoticeDialog()
     diagnostics.error("{}", tr("The notice layout could not be loaded"));
 }
 
-void NoticeDialog::show(std::string title, std::string summary, std::string detail, std::function<void()> confirm) {
+void NoticeDialog::show(std::string title, std::string summary, std::string detail, std::function<void()> confirm, Image icon) {
+  m_icon = std::move(icon);
   m_ok->setText(confirm ? tr("Regenerate") : tr("OK"));
   m_cancel->setText(tr("Cancel"));
   m_cancel->setVisible(bool(confirm));
@@ -105,11 +106,14 @@ void NoticeDialog::render(render::Renderer& renderer, const Theme& theme) {
     return;
   const auto& metrics = renderer.window().displayMetrics();
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(viewport, {util::max(450.f, m_form->sizeHint().width + 48.f), 168});
+  const float inset = m_icon.isNull() ? 0.f : 90.f;
+  layoutIn(viewport, {util::max(450.f, m_form->sizeHint().width + 48.f) + inset, 168});
   const auto area = contentsRect().inset(Margins::uniform(14));
-  m_form->setGeometry({area.x, area.y, area.width, area.height - 40});
+  m_form->setGeometry({area.x + inset, area.y, area.width - inset, area.height - 40});
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, {m_ok, m_cancel->isVisible() ? m_cancel : nullptr, m_discard->isVisible() ? m_discard : nullptr});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   Dialog::render(renderer, theme);
+  if (!m_icon.isNull())
+    renderer.drawImage({area.x, area.y, 76, 76}, m_icon);
 }
 } // namespace editor

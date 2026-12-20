@@ -1,8 +1,11 @@
 [Desktop Entry]
-Name=@NAME@
-GenericName=@CMAKE_PROJECT_NAME@
-Comment=@CMAKE_PROJECT_DESCRIPTION@
-Exec=@NAME@
-Icon=@NAME@_icon
 Type=Application
-Categories=Miscellaneous;
+Name=OpenRPGEditor
+GenericName=Role-playing Game Editor
+Comment=Edit maps, events and databases for RPG Maker MV and MZ
+Exec=@ORE_EXECUTABLE@ %f
+Icon=OpenRPGEditor
+Terminal=false
+StartupWMClass=OpenRPGEditor
+Categories=Development;IDE;
+Keywords=RPG;RPG Maker;Maps;Events;MV;MZ;

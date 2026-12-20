@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <type_traits>
 
 #include <magic_enum/magic_enum.hpp>
 
@@ -759,12 +760,20 @@ enum class PreviewType { trENUM("Animation", Animation) };
  * @brief Allows the developer to set specific tile behaviors
  */
 
-
 void ReplaceStr(std::string& str, const std::string& oldStr, const std::string& newStr);
 std::string DecodeEnumName(std::string_view str);
 template <typename E>
 static inline std::string DecodeEnumName(E e) {
   return DecodeEnumName(magic_enum::enum_name(e));
+}
+
+// Stable, untranslated identifier. Retain distinguishing suffixes after
+// _del_ so otherwise identical labels remain distinct across game engines.
+std::string EnumIdentifier(std::string_view str);
+template <typename E>
+  requires std::is_enum_v<E>
+std::string EnumIdentifier(E e) {
+  return EnumIdentifier(magic_enum::enum_name(e));
 }
 
 std::string UndectorateEnumName(std::string_view str);

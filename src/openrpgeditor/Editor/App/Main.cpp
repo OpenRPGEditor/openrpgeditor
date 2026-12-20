@@ -1457,7 +1457,9 @@ int main(int argc, char** argv) {
     preferences.layout(viewport);
 
     status.setGeometry({0, h - 24, w, 24});
-    docks.layout(util::rectInset(tools.layoutIn({0, 26, w, util::max(0.f, h - 50)}), Margins::uniform(theme.metrics.framePaddingY)));
+    const float toolTop = menu.geometry().bottom() + theme.metrics.framePaddingY;
+    const Rect workspace{0, toolTop, w, util::max(0.f, status.geometry().y - toolTop)};
+    docks.layout(util::rectInset(tools.layoutIn(workspace), Margins::uniform(theme.metrics.framePaddingY)));
     const bool editingTiles = databaseActive;
     const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
     editEvent.setEnabled(editingEvents && selectedId() > 0);

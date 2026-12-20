@@ -25,6 +25,12 @@ int main() {
   Application application("Event editor test");
   render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
   const auto theme = Theme::glacier();
+  Settings overrides;
+  overrides.deserialize("flow=#aabbcc\ncommand.111=#d48df2\ncomments=#invalid\nscripts=#f0d789\n");
+  const editor::CommandTheme palette(overrides);
+  if (palette.resolve(111, 0x268bd2) != Color::fromHex(0xd48df2) || palette.resolve(411, 0x268bd2) != Color::fromHex(0xaabbcc) || palette.resolve(108, 0x008000) != Color::fromHex(0x86d59c) ||
+      palette.resolve(355, 0x8d66c6) != Color::fromHex(0xf0d789) || palette.resolve(111, 0x808080) != Color::fromHex(0xb2bbc8) || palette.resolve(111, std::nullopt))
+    return 228;
   editor::EventDialog dialog;
   auto original = editor::defaultEvent(3, 4, 5);
   auto& first = original["pages"][0];

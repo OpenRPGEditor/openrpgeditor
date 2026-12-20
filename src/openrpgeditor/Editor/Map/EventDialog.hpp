@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Map/Commands/CommandDocument.hpp"
+#include "Editor/Map/Commands/CommandTheme.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
 
@@ -21,6 +22,7 @@ public:
   EventDialog();
   void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) { m_openEditor = std::move(openEditor); }
   void setTiles(const MapTiles* tiles);
+  void setCommandTheme(CommandTheme theme);
   void setCommandFont(const glacier::FontDescriptor& font);
   void prepareProject(const std::filesystem::path& data, bool mz) { m_document.prepareProject(data, mz); }
   void configurePickers(const std::filesystem::path& data, bool grouped, bool mz = false);
@@ -82,6 +84,7 @@ private:
   glacier::Label* m_status{};
   CommandDocument m_document;
   CommandView* m_commands{};
+  CommandTheme m_commandTheme;
   glacier::FontDescriptor m_commandFont;
   glacier::ComboBox* m_pendingPopup{};
   glacier::PushButton* m_resetPage{};

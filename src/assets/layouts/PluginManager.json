@@ -1,0 +1,76 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 32,
+      "padding": 0,
+      "children": [
+        { "type": "PushButton", "id": "reload", "text": "Reload All", "translatable": true },
+        { "type": "Label", "id": "directory", "stretch": 1 },
+        { "type": "PushButton", "id": "open", "text": "Open in Editor", "translatable": true },
+        { "type": "PushButton", "id": "load", "text": "Load in Preview", "translatable": true }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        { "type": "PluginTable", "id": "plugins", "stretch": 4 },
+        {
+          "stretch": 5,
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 28,
+              "padding": 0,
+              "children": [
+                { "type": "CheckBox", "id": "enabled", "text": "Enabled", "translatable": true },
+                { "type": "Label", "id": "identifier", "stretch": 1 }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Information",
+              "translatable": true,
+              "height": 224,
+              "spacing": 4,
+              "children": [
+                { "type": "HBox", "padding": 0, "children": [
+                  { "text": "Name", "translatable": true, "width": 78 },
+                  { "type": "LineEdit", "id": "name", "stretch": 1 },
+                  { "text": "Version", "translatable": true },
+                  { "type": "LineEdit", "id": "version", "width": 110 }
+                ]},
+                { "type": "HBox", "padding": 0, "children": [
+                  { "text": "Author", "translatable": true, "width": 78 },
+                  { "type": "LineEdit", "id": "author", "stretch": 1 }
+                ]},
+                { "type": "HBox", "padding": 0, "children": [
+                  { "text": "Email", "translatable": true, "width": 78 },
+                  { "type": "LineEdit", "id": "email", "stretch": 1 }
+                ]},
+                { "type": "HBox", "padding": 0, "children": [
+                  { "text": "License", "translatable": true, "width": 78 },
+                  { "type": "LineEdit", "id": "license", "stretch": 1 }
+                ]},
+                { "type": "HBox", "padding": 0, "stretch": 1, "children": [
+                  { "text": "Description", "translatable": true, "width": 78 },
+                  { "type": "DescriptionEditor", "id": "description", "stretch": 1 }
+                ]}
+              ]
+            },
+            { "type": "Sections", "id": "sections", "height": 32 },
+            { "type": "PluginTable", "id": "details", "stretch": 1 }
+          ]
+        }
+      ]
+    },
+    { "type": "Label", "id": "status", "height": 24 }
+  ]
+}

@@ -4,6 +4,7 @@
 #include "Editor/Project/Project.hpp"
 #include "Editor/Scripting/Bindings.hpp"
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
+#include "Editor/Scripting/Plugins/PluginManager.hpp"
 
 namespace editor {
 class EditorTools {
@@ -12,6 +13,7 @@ public:
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
   bool openDebuggers();
   bool openPluginEditor();
+  bool openPluginManager();
   bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
     return m_editor.preview().openCommandEditor(command, target) || m_plugin.openCommandEditor(command, target);
   }
@@ -28,8 +30,11 @@ private:
 
   MapState& m_map;
   glacier::StatusBar& m_status;
-  ToolWindow m_panel, m_tileWindow, m_pluginWindow, m_development;
+  ToolWindow m_panel, m_tileWindow, m_pluginWindow, m_development, m_managerWindow;
   PluginEditor m_editor;
+  PluginManager m_manager;
+  bool m_closeManager{};
+  glacier::Action m_openManager{glacier::tr("Plugin Manager…")};
   glacier::Action m_openEditor{"Plugin Editor…"};
   glacier::Menu* m_debugMenu{};
   ore::script::PluginUi m_plugin;

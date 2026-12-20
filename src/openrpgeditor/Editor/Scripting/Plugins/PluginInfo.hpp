@@ -104,9 +104,9 @@ struct PluginInfo {
   // Its compiled copy, bin/<main-script>.plug, as the editor names it
   [[nodiscard]] std::filesystem::path bytecodePath(const std::filesystem::path& pluginDir) const;
 
-  /**
-   * Reads meta.json. Throws std::runtime_error with what's wrong, for the plugin manager to report.
-   */
+  // New callers should use parse to report malformed metadata to the user.
+  [[nodiscard]] static std::optional<PluginInfo> parse(const nlohmann::ordered_json& json, std::string& error);
+  // Legacy conversion leaves the identifier empty on failure.
   static PluginInfo fromJson(const nlohmann::ordered_json& json);
   friend void to_json(nlohmann::ordered_json& json, const PluginInfo& info);
   friend void from_json(const nlohmann::ordered_json& json, PluginInfo& info) { info = fromJson(json); }

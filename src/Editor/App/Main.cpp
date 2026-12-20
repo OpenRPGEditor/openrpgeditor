@@ -20,7 +20,7 @@
 #include "Editor/Graphics/EffectPreview.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventDialog.hpp"
-#include "Editor/Map/MapTree.hpp"
+#include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/RegionTile.hpp"
@@ -576,7 +576,10 @@ int main(int argc, char** argv) {
   WindowManager windows(renderer.device());
   DockManager docks(&windows);
 
-  editor::MapTree tree;
+  editor::MapBrowser mapBrowser(project);
+  if (!mapBrowser.ready())
+    return 1;
+  auto& tree = mapBrowser.tree();
   tree.setBranchLines(TreeView::BranchLines::Solid);
   tree.setBranchRadius(6.f);
   const auto location = [](const auto& actor) { return std::format("{},{}", actor.x, actor.y); };
@@ -630,7 +633,7 @@ int main(int argc, char** argv) {
   mapPanel.setObjectName("mapPanel");
 
   mapPanel.setContentWidget(&eventList);
-  maps.setContentWidget(&tree);
+  maps.setContentWidget(&mapBrowser.widget());
   properties.setContentWidget(&fields);
 
   bool databaseActive = false;
@@ -1070,7 +1073,7 @@ int main(int argc, char** argv) {
   const auto canChangeProject = [&] {
     if (!hasProject())
       return true;
-    if (tileEditor.isModified() || canvas.activeLayer().editing() || canvas.updated() != canvas.source) {
+    if (tileEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified()) {
       notice.show(tr("Open Project"), tr("The current project has unsaved changes."), tr("Save or reload your changes before opening another project."));
       return false;
     }
@@ -1094,6 +1097,7 @@ int main(int argc, char** argv) {
       canvas.setPreview(!canvas.prisonMode);
       canvas.batchedMap.clear();
       mapIndex = row;
+      mapBrowser.select(mapIndex);
       updateMap();
       if (reload)
         notify(Toast::Success, trFormat("Reloaded {}", canvas.path.filename().string()));
@@ -1101,20 +1105,15 @@ int main(int argc, char** argv) {
         status.showMessage(canvas.entry.name);
     } else {
       notify(Toast::Error, result.lastError());
-      tree.setSelectedRow(tree.rowForMap(mapIndex));
+      mapBrowser.select(mapIndex);
     }
   };
-  tree.expansionChanged.connect([&](int visibleRow, bool expanded) {
-    const int index = tree.mapIndex(visibleRow);
-    if (index >= 0)
-      project.maps[index].expanded = expanded;
-  });
-  tree.selectionChanged.connect([&](int visibleRow) {
-    const int row = tree.mapIndex(visibleRow);
+  mapBrowser.mapRequested.connect([&](int row) {
+    databaseActive = false;
     if (row < 0 || row == mapIndex)
       return;
-    if (canvas.updated() != canvas.source) {
-      tree.setSelectedRow(tree.rowForMap(mapIndex));
+    if (canvas.isModified()) {
+      mapBrowser.select(mapIndex);
       notify(Toast::Warning, tr("Save or reload the current map before switching"));
       return;
     }
@@ -1433,8 +1432,7 @@ int main(int argc, char** argv) {
 
     mapIndex = initialIndex;
     canvas.setPreview(previewLayers.isChecked());
-    tree.populate(project);
-    tree.setSelectedRow(tree.rowForMap(mapIndex));
+    mapBrowser.open(mapIndex);
     updateMap();
     // Present the populated workspace before starting the reference workers.
     progress.show(30, tr("Loading command references…"));
@@ -1547,6 +1545,15 @@ int main(int argc, char** argv) {
       floatingPointers[source] = pos;
     }
     const auto targets = [&](DockWidget& dock) { return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock); };
+    if (targets(maps)) {
+      const bool inside = mapBrowser.widget().geometry().contains(pos);
+      if ((inside || mapBrowser.focused() || e.type == InputEventType::KeyFind || e.type == InputEventType::KeyFindNext || e.type == InputEventType::MouseMove ||
+           e.type == InputEventType::MouseWheel || e.type == InputEventType::MouseUp) &&
+          mapBrowser.handle(e))
+        return;
+    } else if (e.type == InputEventType::MouseDown && mapBrowser.focused()) {
+      mapBrowser.handle({.type = InputEventType::FocusLost});
+    }
     if (targets(databaseDock)) {
       if (e.type == InputEventType::MouseDown && tileEditor.geometry().contains(pos))
         databaseActive = true;
@@ -1595,10 +1602,6 @@ int main(int argc, char** argv) {
       }
     } else if (source ? source == &mapPanel : docks.isDockActive(&mapPanel) && !mapPanel.isFloating())
       palette.handle(e, source ? floatingPointers[source] : pointer);
-    if (e.type == InputEventType::MouseDown && (!targets(maps) || !tree.geometry().contains(pos)))
-      tree.setFocused(false);
-    if (targets(maps))
-      tree.handleEvent(e);
     route(properties, fields);
   };
   auto periodStart = Clock::now();

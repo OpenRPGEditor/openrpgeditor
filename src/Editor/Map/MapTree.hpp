@@ -7,15 +7,17 @@
 namespace editor {
 class MapTree : public glacier::TreeView {
 public:
-  void populate(const Project& project) {
+  void populate(const Project& project, const std::vector<bool>& visible = {}, bool revealMatches = false) {
     clear();
     m_indices.clear();
     auto& resources = *ResourceManager::instance();
     const auto mapIcon = resources.loadEditorTexture("icons/editor/map-sheet.svg");
     auto& root = addRootItem(project.displayTitle(), resources.loadEditorTexture("icons/editor/package.svg"));
+    root.draggable = false;
     std::unordered_map<int, std::vector<int>> children;
     for (int i = 0; i < int(project.maps.size()); ++i)
-      children[project.maps[i].parentId].push_back(i);
+      if (visible.empty() || visible[i])
+        children[project.maps[i].parentId].push_back(i);
     std::vector<bool> visited(project.maps.size());
     const auto append = [&](auto&& self, glacier::TreeNode& node, int id) -> void {
       auto it = children.find(id);
@@ -27,7 +29,7 @@ public:
           continue;
         visited[index] = true;
         const auto& map = project.maps[index];
-        auto& child = node.children.emplace_back(map.name, map.expanded, std::vector<glacier::TreeNode>{});
+        auto& child = node.children.emplace_back(map.name, revealMatches || map.expanded, std::vector<glacier::TreeNode>{});
         child.icon = mapIcon;
         m_indices.push_back(index);
         self(self, child, map.id);
@@ -36,7 +38,7 @@ public:
     append(append, root, 0);
     // Keep orphaned or cyclic records reachable for repair.
     for (int i = 0; i < int(project.maps.size()); ++i) {
-      if (!visited[i]) {
+      if (!visited[i] && (visible.empty() || visible[i])) {
         root.children.push_back({project.maps[i].name, true, {}});
         root.children.back().icon = mapIcon;
         m_indices.push_back(i);
@@ -44,16 +46,28 @@ public:
     }
   }
 
+  [[nodiscard]] const std::vector<int>& orderedIndices() const { return m_indices; }
+  void centerSelection() { m_center = true; }
   int mapIndex(int row) { return lookup(row, -1); }
   int rowForMap(int index) { return lookup(-1, index); }
 
+protected:
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    if (std::exchange(m_center, false))
+      centerRow(selectedRow());
+    TreeView::paint(renderer, theme);
+  }
+
 private:
+  bool m_center{};
   int lookup(int row, int index) {
     int visible = 0;
     size_t next = 0;
     int result = -1;
     const auto visit = [&](auto&& self, const glacier::TreeNode& node, bool expanded) -> void {
       for (const auto& child : node.children) {
+        if (next == m_indices.size())
+          return;
         const int current = m_indices[next++];
         if (expanded) {
           ++visible;

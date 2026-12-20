@@ -1,5 +1,5 @@
+#include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapDocument.hpp"
-#include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
@@ -130,6 +130,36 @@ int main() {
   if (index != 1 || tree.selectedRow() != 3 || tree.rowLabel(1) != "Game Start" || tree.rowLabel(2) != "Island" || tree.rowLabel(3) != "Villa" || tree.rowCount() != 4 || tree.rowForMap(0) != -1 ||
       tree.rowForMap(4) != -1 || tree.mapIndex(3) != 1)
     return 38;
+  editor::MapBrowser maps(project);
+  if (!maps.ready())
+    return 39;
+  maps.widget().setGeometry({0, 0, 355, 380});
+  int opened = -1;
+  maps.mapRequested.connect([&](int next) {
+    opened = next;
+    maps.select(next);
+  });
+  maps.open(index);
+  using enum glacier::render::InputEventType;
+  if (!maps.handle({.type = KeyFind}) || !maps.handle({.type = TextInput, .text = "sELEct"}) || maps.tree().rowCount() != 3 || maps.tree().rowLabel(1) != "Game Start" ||
+      maps.tree().rowLabel(2) != "Select" || opened != -1 || project.maps[2].expanded)
+    return 40;
+  if (!maps.handle({.type = KeyFindNext}) || opened != 4)
+    return 41;
+  if (!maps.handle({.type = KeyEscape}) || maps.filtering() || maps.tree().mapIndex(maps.tree().selectedRow()) != 4 || !project.maps[2].expanded || project.maps[1].expanded)
+    return 42;
+  maps.find();
+  maps.handle({.type = TextInput, .text = "xyz123"});
+  if (maps.tree().mapIndex(1) != -1 || !maps.handle({.type = KeyEnter}) || opened != 4)
+    return 43;
+  maps.handle({.type = KeyDelete});
+  maps.handle({.type = TextInput, .text = "425"});
+  if (!maps.handle({.type = KeyEnter}) || opened != 1)
+    return 44;
+  maps.handle({.type = KeyDelete});
+  maps.handle({.type = TextInput, .text = "i"});
+  if (!maps.handle({.type = KeyFindNext, .shift = true}) || opened != 3)
+    return 45;
   editor::MapViewport viewport;
   viewport.layout({10, 20, 1014, 814}, 51 * 48, 50 * 48);
   glacier::render::InputEvent event{};

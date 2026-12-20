@@ -8,6 +8,7 @@
 #include <charconv>
 #include <chrono>
 #include <iostream>
+#include <print>
 #include <unordered_map>
 
 #include <array>
@@ -44,6 +45,7 @@ Theme editorTheme() {
 
 class MapCanvas final : public Widget, public editor::MapState {
 public:
+  double mapMicros{};
   bool grid = true;
   bool prisonMode = true;
   int selected = 0;
@@ -108,7 +110,9 @@ public:
       restoreScroll = false;
     }
     renderer.pushClipRect(viewport.view());
+    const auto start = std::chrono::steady_clock::now();
     paintMap(renderer);
+    mapMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
     renderer.popClipRect();
     viewport.render(renderer, theme);
   }
@@ -204,7 +208,8 @@ int main(int argc, char** argv) {
   using namespace glacier;
   using namespace glacier::dock;
   std::filesystem::path source, snapshot, plugin, layout;
-  bool design = false, debug = false;
+  bool design = false, debug = false, profile = false;
+  render::RendererConfig config{};
   int page = 0;
   for (int i = 1; i < argc; ++i) {
     std::string_view arg = argv[i];
@@ -214,6 +219,12 @@ int main(int argc, char** argv) {
       plugin = argv[++i];
     else if (arg == "--layout" && i + 1 < argc)
       layout = argv[++i];
+    else if (arg == "--profile")
+      profile = true;
+    else if (arg == "--gl")
+      config.backend = render::BackendType::OpenGL;
+    else if (arg == "--vk")
+      config.backend = render::BackendType::Vulkan;
     else if (arg == "--design")
       design = true;
     else if (arg == "--debug-windows")
@@ -234,7 +245,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   Application app("OpenRPGEditor", "OpenRPGEditor", "1");
-  render::RendererConfig config{};
+  config.vsync = !profile;
   config.windowTitle = "OpenRPGEditor — " + project.title;
   config.initialWidth = 1440;
   config.initialHeight = 900;
@@ -618,7 +629,22 @@ int main(int argc, char** argv) {
     route(maps, tree);
     route(properties, fields);
   };
+  using Clock = std::chrono::steady_clock;
+  auto periodStart = Clock::now();
+  unsigned completed = 0, frames = 0;
+  std::string fps = "— FPS";
+  std::array<std::vector<double>, 3> samples;
+  if (profile)
+    for (auto& series : samples)
+      series.reserve(1000);
   do {
+    const auto frameStart = Clock::now();
+    const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
+    if (elapsed >= .5 && completed) {
+      fps = std::format("{:.0f} FPS", completed / elapsed);
+      periodStart = frameStart;
+      completed = 0;
+    }
     const auto metrics = renderer.window().displayMetrics();
     float w = metrics.logicalViewportWidth(), h = metrics.logicalViewportHeight();
     menu.setGeometry({0, 0, w, 26});
@@ -631,8 +657,8 @@ int main(int argc, char** argv) {
     undo.setEnabled(editingTiles ? tileEditor.canUndo() : !canvas.events && tabs.currentIndex() == 0 && canvas.document.canUndo());
     redo.setEnabled(editingTiles ? tileEditor.canRedo() : !canvas.events && tabs.currentIndex() == 0 && canvas.document.canRedo());
     status.setSections(
-        editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), "Tilesets"}
-                     : std::vector<std::string>{std::format("{} × {} tiles", canvas.document.width, canvas.document.height), canvas.events ? "Events" : "Region " + std::to_string(canvas.region)});
+        editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), "Tilesets", fps}
+                     : std::vector<std::string>{std::format("{} × {} tiles", canvas.document.width, canvas.document.height), canvas.events ? "Events" : "Region " + std::to_string(canvas.region), fps});
     InputEvent e{};
     while (renderer.window().pollEvent(e)) {
       Vec2 p{e.x, e.y};
@@ -687,7 +713,8 @@ int main(int argc, char** argv) {
     menu.renderOpenPopup(renderer, theme);
     preferences.layout(viewport);
     preferences.render(renderer, theme);
-    if (!snapshot.empty()) {
+    const auto drawn = Clock::now();
+    if (!snapshot.empty() && (!profile || frames == 1060)) {
       renderer.endFrame(false);
       std::vector<uint8_t> pixels;
       uint32_t width, height;
@@ -712,6 +739,24 @@ int main(int argc, char** argv) {
     editorTools.update(renderer, theme, onMap ? y * canvas.document.width + x : -1);
     tools.renderFloating(renderer, theme);
     docks.renderFloatingWindows(renderer, theme);
+    ++completed;
+    if (profile && ++frames > 60 && frames <= 1060) {
+      using Micros = std::chrono::duration<double, std::micro>;
+      samples[0].push_back(canvas.mapMicros);
+      samples[1].push_back(Micros(drawn - frameStart).count());
+      samples[2].push_back(Micros(Clock::now() - frameStart).count());
+      if (frames == 1060) {
+        constexpr std::array names{"Map CPU", "Frame CPU before submission", "Full frame including presentation"};
+        for (size_t i = 0; i < samples.size(); ++i) {
+          auto& values = samples[i];
+          std::ranges::sort(values);
+          std::println("{} in us  median {:.1f}  p95 {:.1f}  worst {:.1f}", names[i], values[500], values[949], values.back());
+        }
+        std::println("Vertices {}  commands {}  over budget {} / 1000", renderer.drawList().vertices.size(), renderer.drawList().commands.size(), std::ranges::count_if(samples[2], [](double us){ return us > 100; }));
+        if (snapshot.empty())
+          return 0;
+      }
+    }
     if (argc > 1 && std::string_view(argv[1]) == "--smoke") {
       return docks.isDockActive(&events) && maps.geometry().height > events.geometry().height ? 0 : 1;
     }

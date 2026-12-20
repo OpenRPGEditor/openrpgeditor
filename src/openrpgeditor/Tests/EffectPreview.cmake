@@ -23,18 +23,24 @@ check_animation(1 2 5) # Hit Physical, sprites
 check_animation(3 2 4) # Hit Fire, ring
 check_animation(6 2 4) # Slash Physical, tracks
 check_animation(42 8 24) # Heal One 2, textured sphere
+check_animation(45 8 24) # Cure One 1, normal particles plus background distortion
 check_animation(53 8 24) # Powerup 3, shield
 check_animation(55 8 24) # Powerdown 2, untextured models with subtractive particles
 check_animation(60 8 16) # Blind, subtractive particles
 check_animation(15 6 8) # Pierce Thunder, mixed geometry crossing the camera
 
 if(SPRITES)
-    # Cure One 1 uses a non-default material. Reject the complete effect.
-    set(image "${CMAKE_CURRENT_BINARY_DIR}/unsupported-material.ppm")
-    file(REMOVE "${image}")
-    execute_process(COMMAND "${EDITOR}" --animation=45 --effect-sprites --snapshot "${image}" "${PROJECT}"
+    # A missing model is an error even when the same effect contains sprites.
+    string(RANDOM LENGTH 10 suffix)
+    set(scratch "${CMAKE_CURRENT_BINARY_DIR}/missing-model-${suffix}")
+    file(MAKE_DIRECTORY "${scratch}/data" "${scratch}/effects")
+    file(COPY "${PROJECT}/effects/HealOne2.efkefc" DESTINATION "${scratch}/effects")
+    file(WRITE "${scratch}/data/Animations.json" [=[[null,{"effectName":"HealOne2"}]]=])
+    set(image "${scratch}/missing.ppm")
+    execute_process(COMMAND "${EDITOR}" --animation=1 --effect-sprites --snapshot "${image}" "${scratch}"
         RESULT_VARIABLE result TIMEOUT 30)
     if(NOT result MATCHES "^[1-9][0-9]*$" OR EXISTS "${image}")
-        message(FATAL_ERROR "Portable renderer accepted or partially drew an unsupported material")
+        message(FATAL_ERROR "Portable renderer accepted or partially drew an incomplete effect")
     endif()
+    file(REMOVE_RECURSE "${scratch}")
 endif()

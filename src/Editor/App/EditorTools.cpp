@@ -105,7 +105,7 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
     if (openPluginEditor() && !m_editor.open(manifest))
       m_status.showMessage(std::string(m_editor.status()));
   });
-  m_manager.setLoader([this, configure, &windows](const std::filesystem::path& manifest, glacier::DiagnosticBag& diagnostics) {
+  const auto loadPlugin = [this, configure, &windows](const std::filesystem::path& manifest, glacier::DiagnosticBag& diagnostics) {
     auto [it, added] = m_managed.try_emplace(manifest);
     auto& plugin = it->second;
     if (added)
@@ -115,6 +115,7 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
         m_managed.erase(it);
       return false;
     }
+    std::erase(m_pendingStops, manifest);
     const auto source = plugin.runtime.source();
     if (source.empty() || source == "[]") {
       if (plugin.panel)
@@ -126,6 +127,13 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
         diagnostics.warning("{}", glacier::tr("Could not open the plugin panel"));
     }
     return true;
+  };
+  m_manager.setLoader(loadPlugin, [this](const std::filesystem::path& manifest) {
+    if (auto it = m_managed.find(manifest); it != m_managed.end()) {
+      if (it->second.panel)
+        it->second.panel->close();
+      m_pendingStops.push_back(manifest);
+    }
   });
   m_openEditor.triggered.connect([this](bool) { openPluginEditor(); });
   m_preview.triggered.connect([this](bool) { showPlugin(false); });
@@ -285,18 +293,31 @@ void EditorTools::projectClosed() {
 
 void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw, PluginBrush& brush,
                                       const std::function<void()>& showMap) {
+  const auto detach = [&](ore::script::PluginUi& runtime, PluginActions& actions) {
+    if (brush.belongsTo(runtime)) {
+      brush.select();
+      pencil.setChecked(true);
+    }
+    for (auto& button : actions.tools)
+      drawing.removeAction(button.get());
+    for (auto& button : actions.commands)
+      plugins.removeAction(button.get());
+    actions = {};
+  };
+  // A manager click may arrive during window dispatch. Retire callbacks and brush pointers
+  // at the next frame boundary before the runtime delivers onProjectClosed and onUnload.
+  for (const auto& path : m_pendingStops) {
+    auto it = m_managed.find(path);
+    if (it == m_managed.end())
+      continue;
+    detach(it->second.runtime, it->second.actions);
+    m_managed.erase(it);
+  }
+  m_pendingStops.clear();
   const auto refresh = [&](ore::script::PluginUi& runtime, PluginActions& actions) {
     const bool changed = actions.revision != runtime.revision();
     if (changed) {
-      if (brush.belongsTo(runtime)) {
-        brush.select();
-        pencil.setChecked(true);
-      }
-      for (auto& button : actions.tools)
-        drawing.removeAction(button.get());
-      for (auto& button : actions.commands)
-        plugins.removeAction(button.get());
-      actions = {};
+      detach(runtime, actions);
       actions.revision = runtime.revision();
       if (m_projectOpen)
         runtime.projectOpened();

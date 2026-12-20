@@ -13,6 +13,7 @@
 #include <chrono>
 #include <fstream>
 #include <map>
+#include <ranges>
 #include <set>
 
 namespace editor {
@@ -147,7 +148,8 @@ void PluginManager::translate() {
   details();
 }
 
-void PluginManager::setLoader(Loader loader) {
+void PluginManager::setLoader(Loader loader, Unloader unloader) {
+  m_unloader = std::move(unloader);
   m_loader = std::move(loader);
   if (m_ready)
     updateRow();
@@ -173,13 +175,31 @@ PluginManager::Entry* PluginManager::selected() {
   return row >= 0 && row < int(m_entries.size()) ? &m_entries[row] : nullptr;
 }
 
-void PluginManager::reload() {
+void PluginManager::startInstalled(const Path& explicitPlugin) {
+  if (!m_ready || !m_loader || m_started || modified())
+    return;
+  m_started = true;
+  m_explicitPlugin = explicitPlugin;
+  m_user = ore::script::PluginPaths::user();
+  reload(true);
+}
+
+bool PluginManager::requestedExplicitly(const Entry& item) const {
+  if (m_explicitPlugin.empty())
+    return false;
+  std::error_code ec;
+  return fs::equivalent(m_explicitPlugin, item.directory, ec) || fs::equivalent(m_explicitPlugin, item.directory / "meta.json", ec) ||
+         fs::equivalent(m_explicitPlugin, item.directory / "src" / (item.info.mainScript + ".as"), ec);
+}
+
+void PluginManager::reload(bool apply) {
   const auto previous = selected() ? selected()->directory : Path{};
   m_loading = true;
   m_entries.clear();
   m_list->clearRows();
   m_settings.load();
   std::map<std::string, int> counts;
+  std::map<std::string, int> installedCounts;
   const auto add = [&](Path directory, Json json, bool builtin) {
     Entry item;
     item.directory = std::move(directory);
@@ -202,29 +222,50 @@ void PluginManager::reload() {
   if (const auto bytes = Resource::read(":/assets/plugins/ore.core/meta.json"))
     add(":/assets/plugins/ore.core", Json::parse(bytes->begin(), bytes->end(), nullptr, false), true);
   std::set<Path> scanned;
-  for (const auto& root : ore::script::PluginPaths::search(m_project, m_user)) {
+  // Keep the installation path even when the same directory is visible through the project.
+  auto roots = ore::script::PluginPaths::search({}, m_user);
+  roots.push_back(m_project);
+  for (const auto& root : roots) {
     if (root.empty())
       continue;
+    const bool trusted = ore::script::PluginPaths::installed(root);
     std::error_code ec;
     for (fs::directory_iterator it(root, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
       std::error_code error;
-      if (!it->is_directory(error) || (it->is_symlink(error) && !ore::script::PluginPaths::installed(root)))
+      if (!it->is_directory(error) || (it->is_symlink(error) && !trusted))
         continue;
       const auto folder = fs::canonical(it->path(), error);
       if (error || !scanned.insert(folder).second || !fs::exists(folder / "meta.json", error))
         continue;
       add(folder, readManifest(folder / "meta.json"), false);
-      m_entries.back().installation = it->path();
+      auto& item = m_entries.back();
+      item.installation = it->path();
+      item.installed = trusted;
+      if (item.installed && item.error.empty())
+        ++installedCounts[item.info.identifier];
     }
   }
   std::vector<PluginCandidate> candidates;
+  std::vector<PluginCandidate> installed;
   for (auto& item : m_entries) {
-    if (item.error.empty() && !item.builtin && (counts[item.info.identifier] > 1 || item.info.identifier == CoreLibraryIdentifier))
+    const auto duplicates = item.installed ? installedCounts[item.info.identifier] : counts[item.info.identifier];
+    if (item.error.empty() && !item.builtin && (duplicates > 1 || item.info.identifier == CoreLibraryIdentifier))
       item.error = tr("Duplicate plugin identifier.");
-    if (item.error.empty())
+    if (item.error.empty()) {
       candidates.push_back({&item.info, item.enabled});
+      if (item.installed || item.builtin)
+        installed.push_back(candidates.back());
+    }
   }
-  auto resolved = resolvePlugins(candidates);
+  // Project manifests can be previewed manually, but may never supply an installed dependency.
+  auto resolved = resolvePlugins(installed);
+  if (installed.size() != candidates.size()) {
+    auto all = resolvePlugins(candidates);
+    for (const auto& id : all.loadOrder)
+      if (!resolved.plugins.contains(id))
+        resolved.loadOrder.push_back(id);
+    resolved.plugins.merge(all.plugins);
+  }
   std::map<std::string, size_t> order;
   for (size_t i = 0; i < resolved.loadOrder.size(); ++i)
     order[resolved.loadOrder[i]] = i;
@@ -240,6 +281,7 @@ void PluginManager::reload() {
     auto it = order.find(item.info.identifier);
     return std::pair{it == order.end() || !item.error.empty() ? order.size() : it->second, item.info.name};
   });
+  synchronize(apply);
   int row = 0;
   for (const auto& item : m_entries) {
     if (item.directory == previous)
@@ -250,6 +292,37 @@ void PluginManager::reload() {
     m_list->setSelectedRow(row);
   m_loading = false;
   select();
+}
+
+void PluginManager::synchronize(bool apply) {
+  // Entries are already in dependency order. Carry failures through required links, including libraries.
+  std::set<std::string> failed;
+  std::set<Path> wanted;
+  for (auto& item : m_entries) {
+    if (item.resolution.status != PluginStatus::Ready)
+      continue;
+    const auto dependency = std::ranges::find_if(item.resolution.links, [&](const PluginLink& link) { return !link.optional && failed.contains(link.identifier); });
+    if (dependency != item.resolution.links.end()) {
+      item.resolution.status = PluginStatus::Blocked;
+      item.resolution.detail = trFormat("Could not load dependency {}.", dependency->identifier);
+    } else if (item.info.type == PluginInfo::Type::Plugin && !item.builtin) {
+      wanted.insert(item.installation);
+      if (const auto it = m_attempts.find(item.installation); it != m_attempts.end()) {
+        item.resolution.status = it->second.status;
+        item.messages = it->second.messages;
+      } else if (apply && m_started && m_loader && item.installed && !requestedExplicitly(item))
+        run(item);
+    }
+    if (isFailure(item.resolution.status))
+      failed.insert(item.info.identifier);
+  }
+  if (!apply)
+    return;
+  for (const auto& path : std::views::reverse(m_active))
+    if (!wanted.contains(path) && m_unloader)
+      m_unloader(path / "meta.json");
+  std::erase_if(m_active, [&](const Path& path) { return !wanted.contains(path); });
+  std::erase_if(m_attempts, [&](const auto& attempt) { return !wanted.contains(attempt.first); });
 }
 
 void PluginManager::select() {
@@ -277,7 +350,8 @@ void PluginManager::select() {
 void PluginManager::updateRow() {
   auto* item = selected();
   m_buttons[2]->setEnabled(modified());
-  m_form->widget("load")->setEnabled(item && m_loader && !modified() && !item->builtin && item->info.type == PluginInfo::Type::Plugin && !isFailure(item->resolution.status) && item->enabled);
+  m_form->widget("load")->setEnabled(item && m_loader && !modified() && !item->builtin && item->info.type == PluginInfo::Type::Plugin &&
+                                     (!isFailure(item->resolution.status) || item->resolution.status == PluginStatus::LoadError) && item->enabled);
   if (!item)
     return;
   const int row = m_list->selectedRow();
@@ -368,17 +442,24 @@ void PluginManager::details() {
   }
 }
 
+void PluginManager::run(Entry& item) {
+  DiagnosticBag diagnostics;
+  const bool ok = m_loader(item.installation / "meta.json", diagnostics);
+  item.resolution.status = ok ? PluginStatus::Loaded : PluginStatus::LoadError;
+  item.messages.clear();
+  for (const auto& entry : diagnostics.entries())
+    item.messages.push_back(entry.message);
+  item.messages.push_back(ok ? tr("Plugin loaded.") : tr("Could not load the plugin."));
+  m_attempts[item.installation] = {item.resolution.status, item.messages};
+  if (ok && std::ranges::find(m_active, item.installation) == m_active.end())
+    m_active.push_back(item.installation);
+}
+
 void PluginManager::load() {
   auto* item = selected();
   if (!item || !m_loader || !m_form->widget("load")->isEnabled())
     return;
-  DiagnosticBag diagnostics;
-  const bool ok = m_loader(item->installation / "meta.json", diagnostics);
-  item->resolution.status = ok ? PluginStatus::Loaded : PluginStatus::LoadError;
-  item->messages.clear();
-  for (const auto& entry : diagnostics.entries())
-    item->messages.push_back(entry.message);
-  item->messages.push_back(ok ? tr("Loaded in preview.") : tr("Could not load the preview."));
+  run(*item);
   for (size_t i = 0; i < m_entries.size(); ++i)
     m_list->setCellText(int(i), 2, tr(toString(m_entries[i].resolution.status)));
   m_tabs->setCurrentIndex(3);
@@ -422,7 +503,7 @@ bool PluginManager::save() {
     message(failure);
     return false;
   }
-  reload();
+  reload(true);
   return true;
 }
 

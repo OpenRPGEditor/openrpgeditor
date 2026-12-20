@@ -29,6 +29,7 @@ public:
   void setProjectAvailable(bool available) { m_tileDebug.setEnabled(available && m_tileInfo); }
   bool openPluginEditor();
   bool openPluginManager();
+  void startInstalledPlugins(const std::filesystem::path& explicitPlugin) { m_manager.startInstalled(explicitPlugin); }
   bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
     for (auto& [path, plugin] : m_managed)
       if (plugin.runtime.openCommandEditor(command, target))
@@ -59,6 +60,7 @@ private:
     std::unique_ptr<ToolWindow> panel;
   };
   std::map<std::filesystem::path, ManagedPlugin> m_managed;
+  std::vector<std::filesystem::path> m_pendingStops;
   PluginActions m_scriptActions;
   PluginActions m_previewActions;
   bool m_projectOpen{};

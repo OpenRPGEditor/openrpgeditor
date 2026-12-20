@@ -6,6 +6,7 @@
 
 namespace editor {
 class AnimationTimeline;
+class ClassEditor;
 class GameConstants;
 class ProjectTexts;
 class SystemRecords;
@@ -17,16 +18,10 @@ public:
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
-  bool editingEffects() const { return m_effects && m_effects->isVisible() && m_effects->isEditing(); }
-  void pollPopups() {
-    if (editingEffects())
-      m_effects->poll();
-  }
-  void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-    if (editingEffects())
-      m_effects->renderOverlay(renderer, theme);
-  }
-  bool handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) { return m_effects && m_effects->handle(renderer, event, cursor); }
+  bool editingEffects() const;
+  void pollPopups();
+  void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
+  bool handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   void filter(std::string_view text, bool byName);
   bool handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   std::string_view name() const { return m_name; }
@@ -41,7 +36,7 @@ private:
     m_panel = panel;
     panel->setVisible(true);
     m_input = [panel](const glacier::render::InputEvent& event, glacier::Rect viewport) { return panel->handle(event, viewport); };
-    m_project = [this, panel](std::string path) {
+    m_showPanel = [this, panel](std::string path) {
       if constexpr (requires { panel->setRecord(path); })
         panel->setRecord(std::move(path));
       else {
@@ -52,13 +47,15 @@ private:
   }
   void choosePanel();
   void showRecord(int row);
+  EffectList* activeEffects() const;
+  ClassEditor* m_classes{};
   SystemRecords* m_system{};
   ProjectTexts* m_texts{};
   GameConstants* m_constants{};
   glacier::CheckBox* m_advanced{};
   glacier::Widget* m_panel{};
   std::function<bool(const glacier::render::InputEvent&, glacier::Rect)> m_input;
-  std::function<void(std::string)> m_project;
+  std::function<void(std::string)> m_showPanel;
   bool m_open{};
 
   void showTimeline(const Json* record);

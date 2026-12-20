@@ -3,6 +3,7 @@
 #include "Editor/App/LiveLayouts.hpp"
 #endif
 #include "Editor/Database/AnimationTimeline.hpp"
+#include "Editor/Database/ClassEditor.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
 #include "Editor/Database/GameConstants.hpp"
 #include "Editor/Database/ProjectTexts.hpp"
@@ -252,12 +253,12 @@ void DatabasePageEditor::choosePanel() {
   if (m_panel)
     m_panel->setVisible(false);
   m_input = {};
-  m_project = {};
+  m_showPanel = {};
   m_panel = nullptr;
   const int page = m_open ? m_pages.category() : -1;
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
-  m_advanced->setVisible(system || page == 15 || texts);
+  m_advanced->setVisible(page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
       if (!m_constants)
@@ -268,6 +269,11 @@ void DatabasePageEditor::choosePanel() {
       if (!m_texts)
         m_texts = emplaceChild<ProjectTexts>(m_pages);
       usePanel(m_texts);
+    }
+    if (page == 1) {
+      if (!m_classes)
+        m_classes = emplaceChild<ClassEditor>(m_pages, m_effects->choices());
+      usePanel(m_classes);
     }
     if (system) {
       if (!m_system) {
@@ -281,6 +287,8 @@ void DatabasePageEditor::choosePanel() {
   for (auto id : {"fields", "valueControls", "actions"})
     m_form->widget(id)->setVisible(!m_panel);
   m_form->widget("recordBody")->setVisible(m_panel);
+  if (m_panel)
+    showValue(-1);
   showEffects(nullptr);
   showTimeline(nullptr);
   setGeometry(geometry());
@@ -300,7 +308,7 @@ void DatabasePageEditor::refresh() {
     m_name = m_pages.file().filename().string();
     m_heading->setText(m_name);
     m_updating = false;
-    m_project({});
+    m_showPanel({});
     return;
   }
   m_records->setHeaders({tr("Records")});
@@ -344,7 +352,7 @@ void DatabasePageEditor::showRecord(int row) {
     const bool valid = row >= 0 && row < int(m_rows.size());
     m_name = valid ? m_records->cellText(row, 0) : std::string{};
     m_heading->setText(valid ? m_name : tr("No matching records"));
-    m_project(valid ? m_rows[row].to_string() : std::string{});
+    m_showPanel(valid ? m_rows[row].to_string() : std::string{});
     return;
   }
   if (row < 0 || row >= int(m_rows.size())) {
@@ -365,6 +373,27 @@ void DatabasePageEditor::showRecord(int row) {
     title += animationType(obj) == AnimationType::Cells ? tr("   ·   MV cell animation") : tr("   ·   MZ particle effect");
   m_heading->setText(title);
   showFields(m_selected);
+}
+EffectList* DatabasePageEditor::activeEffects() const {
+  if (m_panel && m_panel == m_classes)
+    return m_classes->effects();
+  return m_effects && m_effects->isVisible() ? m_effects : nullptr;
+}
+bool DatabasePageEditor::editingEffects() const {
+  auto* effects = activeEffects();
+  return effects && effects->isEditing();
+}
+void DatabasePageEditor::pollPopups() {
+  if (auto* effects = activeEffects(); effects && effects->isEditing())
+    effects->poll();
+}
+void DatabasePageEditor::renderOverlay(render::Renderer& renderer, const Theme& theme) {
+  if (auto* effects = activeEffects(); effects && effects->isEditing())
+    effects->renderOverlay(renderer, theme);
+}
+bool DatabasePageEditor::handleEffects(render::Renderer& renderer, const render::InputEvent& event, Vec2 cursor) {
+  auto* effects = activeEffects();
+  return effects && effects->handle(renderer, event, cursor);
 }
 void DatabasePageEditor::showEffects(const Json* record) {
   m_effectKey.clear();
@@ -599,8 +628,22 @@ bool DatabasePageEditor::handle(const render::InputEvent& event, Vec2 cursor) {
     m_records->handleMouseMove(cursor);
   if (m_records->isVisible() && event.type == MouseWheel && m_records->handleWheel(event.y, cursor))
     return true;
-  if (m_records->isVisible() && event.type == MouseDown && event.button == 1 && m_records->handleClick(cursor, event.clicks))
+  if (m_records->isVisible() && event.type == MouseDown && event.button == 1 && m_records->handleClick(cursor, event.clicks)) {
+    for (auto* widget : FocusChain(*this).tabStops())
+      widget->setFocused(widget == m_records);
+    m_records->setFocused(true);
     return true;
+  }
+  if (event.type == MouseDown)
+    m_records->setFocused(false);
+  if (m_records->isVisible() && m_records->isFocused() && (event.type == KeyUp || event.type == KeyDown)) {
+    int row = m_records->selectedRow() + (event.type == KeyDown ? 1 : -1);
+    if (row >= 0 && row < int(m_rows.size())) {
+      m_records->setSelectedRow(row);
+      m_records->scrollToRow(row);
+    }
+    return true;
+  }
   if (m_panel) {
     auto handled = m_input(event, m_panel->geometry());
     if (handled && m_record >= 0 && m_record < int(m_rows.size())) {

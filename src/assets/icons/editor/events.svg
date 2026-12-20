@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- GlacierUI contributors | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ -->
+  <path fill="#57b898" d="m1 18 5-6h12l5 6q1 3-2 3H3q-3 0-2-3Z"/>
+  <ellipse fill="#265c60" cx="12" cy="17" rx="7" ry="2.6"/>
+  <path fill="#ffa841" d="M9 9h6c0 4 3 5 3 7 0 3-12 3-12 0 0-2 3-3 3-7Z"/>
+  <circle fill="#ffce66" cx="12" cy="6" r="5"/>
+  <path fill="#c36b27" d="M8 10h8v2H8Z"/>
+</svg>

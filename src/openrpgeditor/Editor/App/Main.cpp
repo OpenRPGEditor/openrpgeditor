@@ -1,123 +1,633 @@
-#define SDL_MAIN_HANDLED
-
-#include "Editor/Scripting/Plugins/EditorPluginManager.hpp"
-#include "Editor/Scripting/ScriptEngine.hpp"
-#include "Editor/App/Managers/MapToolsManager.hpp"
-#include <cpptrace/cpptrace.hpp>
-
-#include <exception>
-
-#include <csignal>
+#include "Editor/Project/Project.hpp"
+#include "Editor/App/Settings/SettingsDialog.hpp"
+#include "Editor/Database/TilesetEditor.hpp"
+#include "glacier/Glacier.hpp"
+#include "glacier/util/Utilities.hpp"
+#include <charconv>
+#include <chrono>
 #include <iostream>
+#include <unordered_map>
 
-#if defined(_WIN32) && defined(DEBUG)
-#include <fcntl.h>
-#include <io.h>
-#include <windows.h>
-#endif
+#include <array>
+#include <cmath>
+#include <fstream>
 
-#include "Editor/App/Application.hpp"
-#include "Editor/App/MainWindow.hpp"
-#include "Utils/Log.hpp"
+namespace {
+using namespace glacier;
+using namespace glacier::dock;
+using render::InputEvent;
+using render::InputEventType;
 
-#if defined(_WIN32) && defined(ZLIB_DEBUG)
-// This is needed due to freetype's gzip not defining these
-#include <stdlib.h>
-#ifndef verbose
-#define verbose 0
-#endif
-extern "C" int z_verbose = verbose;
-
-extern "C" void z_error(char* m) {
-  fprintf(stderr, "%s\n", m);
-  exit(1);
+Theme editorTheme() {
+  auto theme = Theme::dark();
+  auto& p = theme.palette;
+  p.windowBg = Color::fromHex(0x212121);
+  p.surface = Color::fromHex(0x333333);
+  p.surfaceHover = Color::fromHex(0x484848);
+  p.surfaceActive = Color::fromHex(0x47586a);
+  p.base = Color::fromHex(0x262626);
+  p.border = Color::fromHex(0x555555);
+  p.textPrimary = Color::fromHex(0xf4f4f4);
+  p.textSecondary = Color::fromHex(0xcfcfcf);
+  p.accent = Color::fromHex(0x84caff);
+  theme.metrics.cornerRadius = 6;
+  theme.setStyleSheet(R"css(
+    PushButton:checked {
+      background: #345573;
+      border: 1px solid #82bcea;
+    }
+  )css");
+  return theme;
 }
 
-#endif
+class MapCanvas final : public Widget, public editor::MapState {
+public:
+  MapCanvas(const editor::Project& project)
+  : MapState(project, project.maps.front()) {}
+  bool grid = true;
+  int selected = 0;
+  bool events = true;
+  using Tool = editor::MapDocument::Tool;
+  Tool tool = Tool::Pencil;
+  int region = 1;
+  Rect bounds{};
 
-// template <typename E>
-// void translateEnum(bool withValue = false) {
-//   std::cout << "enum class " << magic_enum::enum_type_name<E>() << " {" << std::endl;
-//   for (const auto& v : magic_enum::enum_values<E>()) {
-//     const auto decoName = DecodeEnumName(magic_enum::enum_name(v));
-//     const auto undecoName = UndectorateEnumName(magic_enum::enum_name(v));
-//     std::cout << std::format("  trENUM(\"{}\", ", decoName);
-//     if (decoName != undecoName) {
-//       std::cout << std::format("trENUM(\"{}\", ", undecoName);
-//     }
-//     std::cout << magic_enum::enum_name(v) << ")";
-//     if (decoName != undecoName) {
-//       std::cout << ")" << std::endl;
-//     }
-//     if (withValue) {
-//       std::cout << " = " << static_cast<int>(v);
-//     }
-//     std::cout << "," << std::endl;
-//   }
-//   std::cout << "};" << std::endl;
-// }
-
-static std::map<const int, std::string_view> kSignals{
-    {SIGFPE, "SIGFPE"},
-    {SIGILL, "SIGILL"},
-    {SIGABRT, "SIGABRT}"},
-    {SIGSEGV, "SIGSEGV"},
-};
-
-void signalHandler(const int signum) {
-  const std::string trace = cpptrace::generate_raw_trace().resolve().to_string();
-  if (App::APP) {
-    // TODO: Add more cleanup logic
-    App::APP->serializeSettings();
-    EditorPluginManager::instance().shutdownAllPlugins();
-    App::APP->handleCrash(std::format("Application received signal {}\n{}", kSignals[signum], trace));
+  void handle(const InputEvent& e) {
+    using enum InputEventType;
+    if (e.type == KeyEscape || e.type == FocusLost) {
+      document.cancel();
+      return;
+    }
+    if (e.type != MouseMove && e.type != MouseDown && e.type != MouseUp) {
+      return;
+    }
+    const float tile = bounds.width / document.width;
+    const bool inside = tile > 0 && bounds.contains({e.x, e.y}) && e.x < bounds.right() && e.y < bounds.bottom();
+    int index = -1;
+    if (inside) {
+      const int x = util::clamp(int((e.x - bounds.x) / tile), 0, document.width - 1), y = util::clamp(int((e.y - bounds.y) / tile), 0, document.height - 1);
+      index = y * document.width + x;
+      if (events && e.type == MouseDown && e.button == 1 && selected >= 0 && selected < int(points.size())) {
+        points[selected] = {float(x), float(y)};
+        return;
+      }
+    }
+    if (events) {
+      return;
+    }
+    if (e.type == MouseDown && inside) {
+      if (e.button == 1) {
+        document.begin(index, tool, static_cast<std::uint8_t>(region));
+      }
+      if (e.button == 3) {
+        region = document.cells()[index];
+      }
+    } else if (e.type == MouseMove && document.editing()) {
+      if (e.leftButtonHeld == false) {
+        document.commit();
+      } else {
+        document.drag(index);
+      }
+    } else if (e.type == MouseUp && e.button == 1) {
+      document.drag(index);
+      document.commit();
+    }
   }
 
-  exit(signum);
-}
-int main() {
-  signal(SIGFPE, signalHandler);
-  signal(SIGILL, signalHandler);
-  signal(SIGABRT, signalHandler);
-  signal(SIGSEGV, signalHandler);
-
-  srand(time(NULL));
-
-#if defined(_WIN32) && defined(DEBUG)
-  AllocConsole();
-
-  HANDLE handle_out = GetStdHandle(STD_OUTPUT_HANDLE);
-  int hCrt = _open_osfhandle((size_t)handle_out, _O_TEXT);
-  FILE* hf_out = _fdopen(hCrt, "w");
-  setvbuf(hf_out, NULL, _IONBF, 1);
-  *stdout = *hf_out;
-
-  HANDLE handle_in = GetStdHandle(STD_INPUT_HANDLE);
-  hCrt = _open_osfhandle((size_t)handle_in, _O_TEXT);
-  FILE* hf_in = _fdopen(hCrt, "r");
-  setvbuf(hf_in, NULL, _IONBF, 128);
-  *stdin = *hf_in;
-
-  HANDLE handle_err = GetStdHandle(STD_ERROR_HANDLE);
-  hCrt = _open_osfhandle((size_t)handle_err, _O_TEXT);
-  FILE* hf_err = _fdopen(hCrt, "r");
-  setvbuf(hf_err, NULL, _IONBF, 128);
-  *stderr = *hf_err;
-#endif
-
-#ifndef DEBUG
-  try {
-#endif
-    // APP_PROFILE_BEGIN_SESSION_WITH_FILE("App", "profile.json");
-    {
-      App::Application app;
-      app.run();
+  void paint(render::Renderer& renderer, const Theme&) override {
+    auto g = geometry();
+    const int w = document.width, h = document.height;
+    float tile = util::min(g.width / document.width, g.height / h);
+    if (tile <= 0) {
+      return;
     }
+    Rect map{g.x + (g.width - w * tile) / 2, g.y + (g.height - h * tile) / 2, w * tile, h * tile};
+    bounds = map;
+    using namespace std::chrono;
+    const int frame = int(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count() / 500 % 12);
+    for (int i = 0; i < document.count; ++i) {
+      Rect cell{map.x + i % w * tile, map.y + i / w * tile, tile, tile};
+      for (int layer = 0; layer < 4; ++layer) {
+        if (layer == 2) {
+          for (int q = 0; q < 4; ++q) {
+            if (layers[4 * document.count + i] & (1 << q)) {
+              renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
+            }
+          }
+        }
+        tiles.paint(renderer, cell, layers[layer * document.count + i], frame);
+      }
+    }
+    if (!events) {
+      constexpr std::array colors{0x8b58cb, 0x1979ca, 0xd46a33, 0x29845b, 0xb43265, 0x46608f};
+      for (int i = 0; i < document.count; ++i) {
+        const int value = document.cells()[i];
+        if (!value) {
+          continue;
+        }
+        Rect box{map.x + i % w * tile, map.y + i / document.width * tile, tile, tile};
+        renderer.drawRectFilled(box, Color::fromHex(colors[value % 6], .78f));
+        const auto label = std::to_string(value);
+        if (renderer.measureText(label).width < tile) {
+          renderer.drawText(util::centerTextInRect(box, renderer.measureText(label), 0, 0), label, Color{});
+        }
+      }
+    }
+    if (grid) {
+      auto line = Color::fromHex(0x243e56, .15f);
+      for (int x = 1; x < w; ++x) {
+        renderer.drawRectFilled({map.x + x * tile, map.y, 1, map.height}, line);
+      }
+      for (int y = 1; y < h; ++y) {
+        renderer.drawRectFilled({map.x, map.y + y * tile, map.width, 1}, line);
+      }
+    }
+    if (!events) {
+      return;
+    }
+    for (int i = 0; i < int(points.size()); ++i) {
+      Rect r{map.x + points[i].x * tile, map.y + points[i].y * tile, tile, tile};
+      renderer.drawRect(r, Color::fromHex(0x173046, .85f), i == selected ? Color::fromHex(0xffc34b) : Color::fromHex(0xffffff), 3, i == selected ? 3 : 1);
+      auto label = std::to_string(ids[i]);
+      renderer.drawText(util::centerTextInRect(r, renderer.measureText(label), 0, 0), label, Color::fromHex(0xffffff));
+    }
+  }
+};
+} // namespace
 
-    // APP_PROFILE_END_SESSION();
-#ifndef DEBUG
-  } catch (std::exception& e) { APP_ERROR("Main process terminated with: {}", e.what()); }
-#endif
+int main(int argc, char** argv) try {
+  using namespace glacier;
+  using namespace glacier::dock;
+  std::filesystem::path source, snapshot;
+  int page = 0;
+  for (int i = 1; i < argc; ++i) {
+    std::string_view arg = argv[i];
+    if (arg == "--snapshot" && i + 1 < argc)
+      snapshot = argv[++i];
+    else if (arg == "--tileset-view")
+      page = 2;
+    else if (arg == "--regions")
+      page = 1;
+    else if (!arg.starts_with("--"))
+      source = argv[i];
+  }
+  if (source.empty()) {
+    std::cerr << "Usage: OpenRPGEditor <project directory or game file> [--regions | --tileset-view]\n";
+    return 2;
+  }
+  editor::Project project(source);
+  Application app("OpenRPGEditor", "OpenRPGEditor", "1");
+  render::RendererConfig config{};
+  config.windowTitle = "OpenRPGEditor — " + project.title;
+  config.initialWidth = 1440;
+  config.initialHeight = 900;
+  render::Renderer renderer(config);
+  Theme theme = editorTheme();
+  WindowManager windows(renderer.device());
+  DockManager docks(&windows);
+  DockWidget events("Events"), tilesets("Tilesets"), maps("Maps"), properties("Map Properties");
+  TableView eventList, fields;
+  ListWidget regions;
 
-  return 0;
+  TreeView tree;
+  tree.setBranchLines(TreeView::BranchLines::Solid);
+  tree.setBranchRadius(6.f);
+  MapCanvas canvas(project);
+  eventList.setHeaders({"Event", "ID"});
+  fields.setHeaders({"Property", "Value"});
+  auto updateMap = [&] {
+    eventList.clearRows();
+    for (auto id : canvas.ids)
+      eventList.addRow({canvas.source.at("events").at(id).value("name", ""), std::to_string(id)});
+    canvas.selected = canvas.ids.empty() ? -1 : 0;
+    eventList.setSelectedRow(canvas.selected);
+    fields.clearRows();
+    fields.addRow({"ID", std::to_string(canvas.entry.id)});
+    fields.addRow({"Name", canvas.entry.name});
+    fields.addRow({"Tileset", canvas.tileset});
+    fields.addRow({"Width", std::to_string(canvas.document.width)});
+    fields.addRow({"Height", std::to_string(canvas.document.height)});
+  };
+  updateMap();
+  for (const auto& item : project.maps)
+    tree.addRootItem(std::format("{:03}  {}", item.id, item.name));
+  tree.setSelectedRow(0);
+  editor::TilesetEditor tileEditor;
+  const auto database = project.data / "Tilesets.json";
+  if (!tileEditor.load(database))
+    throw std::runtime_error("Could not load Tilesets.json");
+  for (int i = 0; i < 256; ++i) {
+    regions.addItem(i ? "Region " + std::to_string(i) : "Clear region");
+  }
+  regions.setSelectedRow(1);
+  TabWidget tabs;
+  tabs.addTab(&canvas, "Map Editor");
+  tabs.addTab(&tileEditor, "Database");
+  events.setContentWidget(&eventList);
+  tilesets.setContentWidget(&regions);
+  maps.setContentWidget(&tree);
+  properties.setContentWidget(&fields);
+  docks.setCentralWidget(&tabs);
+  const auto reset = [&] {
+    for (auto* dock : {&events, &tilesets, &maps, &properties}) {
+      docks.removeDockWidget(dock);
+    }
+    docks.setLeftRatio(.2f);
+    docks.setRightRatio(.2f);
+    docks.addDockWidget(&events, DockArea::Left);
+
+    docks.tabifyDockWidget(&events, &tilesets);
+    docks.activateDockWidget(&events);
+    docks.splitDockWidget(&events, &maps, DockArea::Bottom, .6f);
+    docks.addDockWidget(&properties, DockArea::Right);
+  };
+  reset();
+  MenuBar menu;
+  ToolBarManager tools;
+  auto& fileTools = tools.addToolBar("File");
+  auto& editTools = tools.addToolBar("Edit");
+  auto& mapTools = tools.addToolBar("Map");
+  auto& drawTools = tools.addToolBar("Drawing");
+  auto& databaseTools = tools.addToolBar("Database");
+  StatusBar status;
+  Action openMap("Map Editor"), openDb("Database"), grid("Toggle Grid"), colors("System Colors"), restore("Reset Layout");
+  Action eventMode("Events"), regionMode("Regions"), tiles("Tilesets"), pencil("Pencil"), rectangle("Box"), fill("Fill"), erase("Erase"), undo("Undo"), redo("Redo"), save("Save"), load("Reload");
+  ActionGroup modes, brushes;
+  for (auto* action : {&eventMode, &regionMode, &tiles}) {
+    modes.addAction(action);
+  }
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    brushes.addAction(action);
+  }
+  pencil.setChecked(true);
+  const auto icons = [&] {
+    const auto fa = [&](Action& action, const char* name, unsigned rgb) {
+      auto color = Color::fromHex(rgb);
+      if (theme.palette.windowBg.r > .5f) {
+        color.r *= .52f;
+        color.g *= .52f;
+        color.b *= .52f;
+      }
+      action.setIcon(Image::loadSVG(std::string("assets/icons/fontawesome/") + name + ".svg", color));
+    };
+    openMap.setIcon(Image::loadSVG("assets/icons/editor/map.svg"));
+    eventMode.setIcon(Image::loadSVG("assets/icons/editor/events.svg"));
+    regionMode.setIcon(Image::loadSVG("assets/icons/editor/layers.svg"));
+    fa(tiles, "database", 0x86bdfb);
+    fa(pencil, "pencil", 0xffcc66);
+    fa(rectangle, "square", 0x83b2ea);
+    fa(fill, "bucket", 0x62d6cd);
+    fa(erase, "eraser", 0xf79aaa);
+    fa(undo, "arrow-rotate-left", 0x89bdfb);
+    fa(redo, "arrow-rotate-right", 0x89bdfb);
+    fa(save, "floppy-disk", 0x80d6a8);
+    fa(load, "folder-open", 0xecc26f);
+    fa(grid, "table-cells", 0xbfc7d4);
+    fa(openDb, "database", 0xa6daba);
+  };
+  icons();
+  auto* file = menu.addMenu("&File");
+  file->addAction(&save);
+  file->addAction(&load);
+  auto* edit = menu.addMenu("&Edit");
+  edit->addAction(&undo);
+  edit->addAction(&redo);
+  auto* mode = menu.addMenu("&Mode");
+  for (auto* action : {&openMap, &eventMode, &regionMode, &tiles}) {
+    mode->addAction(action);
+  }
+  auto* draw = menu.addMenu("&Draw");
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    draw->addAction(action);
+  }
+  auto* view = menu.addMenu("&View");
+  Action guides("Show Tree Lines"), dotted("Dotted Tree Lines");
+  Action rounded("Rounded Tree Lines");
+  rounded.setCheckable(true);
+  rounded.setChecked(true);
+  guides.setCheckable(true);
+  guides.setChecked(true);
+  dotted.setCheckable(true);
+  auto updateGuides = [&](bool) {
+    using Lines = TreeView::BranchLines;
+    tree.setBranchLines(!guides.isChecked() ? Lines::None : dotted.isChecked() ? Lines::Dotted : Lines::Solid);
+    dotted.setEnabled(guides.isChecked());
+    rounded.setEnabled(guides.isChecked());
+    tree.setBranchRadius(rounded.isChecked() ? 6.f : 0.f);
+  };
+  view->addAction(&grid);
+  view->addAction(&guides);
+  view->addAction(&dotted);
+  view->addAction(&rounded);
+  Action borders("System Dock Borders");
+  borders.setCheckable(true);
+  borders.setChecked(true);
+  view->addAction(&borders);
+  view->addAction(&colors);
+  view->addAction(&restore);
+  menu.addMenu("&Tools")->addAction(&openDb);
+  for (auto* action : {&load, &save}) {
+    fileTools.addAction(action);
+  }
+  for (auto* action : {&undo, &redo}) {
+    editTools.addAction(action);
+  }
+  for (auto* action : {&openMap, &eventMode, &regionMode, &grid}) {
+    mapTools.addAction(action);
+  }
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    drawTools.addAction(action);
+  }
+  databaseTools.addAction(&tiles);
+  colors.setCheckable(true);
+  auto show = [&](int which) {
+    canvas.document.cancel();
+    if (which != 2) {
+      canvas.events = which == 0;
+    }
+    tabs.setCurrentIndex(which == 2 ? 1 : 0);
+    if (which == 2) {
+      tileEditor.showActors(false);
+    }
+    if (which != 2) {
+      docks.activateDockWidget(which == 1 ? &tilesets : &events);
+    }
+    (which == 2 ? tiles : which == 1 ? regionMode : eventMode).setChecked(true);
+    status.showMessage(which == 2 ? "Tilesets   •   Click to cycle flags" : which == 1 ? "Drag to paint, right-click to sample" : "Select an event and click to place it");
+  };
+  eventMode.triggered.connect([&](bool) { show(0); });
+  regionMode.triggered.connect([&](bool) { show(1); });
+  tiles.triggered.connect([&](bool) { show(2); });
+  regions.rowSelected.connect([&](int index) {
+    if (index < 0) {
+      return;
+    }
+    canvas.region = index;
+    show(1);
+  });
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    action->triggered.connect([&, action](bool) {
+      using Tool = MapCanvas::Tool;
+      canvas.tool = action == &pencil ? Tool::Pencil : action == &rectangle ? Tool::Rectangle : action == &fill ? Tool::Fill : Tool::Eraser;
+      show(1);
+    });
+  }
+  undo.triggered.connect([&](bool) {
+    if (tabs.currentIndex() == 1) {
+      tileEditor.undo();
+    } else {
+      canvas.document.undo();
+    }
+  });
+  redo.triggered.connect([&](bool) {
+    if (tabs.currentIndex() == 1) {
+      tileEditor.undo(true);
+    } else {
+      canvas.document.redo();
+    }
+  });
+  int mapIndex = 0;
+  auto changeMap = [&](int row) {
+    try {
+      editor::MapState next(project, project.maps.at(row));
+      static_cast<editor::MapState&>(canvas) = std::move(next);
+      mapIndex = row;
+      updateMap();
+      status.showMessage(canvas.entry.name);
+    } catch (const std::exception& e) {
+      status.showMessage(e.what());
+      tree.setSelectedRow(mapIndex);
+    }
+  };
+  tree.selectionChanged.connect([&](int row) {
+    if (row < 0 || row == mapIndex)
+      return;
+    if (canvas.updated() != canvas.source) {
+      tree.setSelectedRow(mapIndex);
+      status.showMessage("Save or reload the current map before switching");
+      return;
+    }
+    changeMap(row);
+  });
+  save.triggered.connect([&](bool) {
+    try {
+      if (tabs.currentIndex() == 1) {
+        if (!tileEditor.save(database))
+          throw std::runtime_error("Unable to save Tilesets.json");
+        tileEditor.checkpoint();
+        status.showMessage("Saved Tilesets.json");
+      } else {
+        canvas.save();
+        status.showMessage("Saved " + canvas.path.filename().string());
+      }
+    } catch (const std::exception& e) { status.showMessage(e.what()); }
+  });
+  load.triggered.connect([&](bool) {
+    if (tabs.currentIndex() == 1)
+      status.showMessage(tileEditor.load(database) ? "Reloaded Tilesets.json" : "Reload failed");
+    else
+      changeMap(mapIndex);
+  });
+  grid.setCheckable(true);
+  grid.setChecked(true);
+  auto mapConnection = openMap.triggered.connectScoped([&](bool) { show(canvas.events ? 0 : 1); });
+  auto dbConnection = openDb.triggered.connectScoped([&](bool) { show(2); });
+  tileEditor.finished.connect([&](bool) { show(canvas.events ? 0 : 1); });
+  tileEditor.applied.connect([&] { save.trigger(); });
+  auto resetConnection = restore.triggered.connectScoped([&](bool) {
+    tools.redock();
+    reset();
+  });
+  using Pref = editor::Preferences;
+  editor::SettingsDialog preferences;
+  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
+  uiSettings.load();
+  auto current = Pref::read(uiSettings.settings());
+  auto applyPreferences = [&](const Pref& prefs) {
+    current = prefs;
+    current.applyAlignment();
+    const auto& checked = current.checked;
+    grid.setChecked(checked[Pref::Grid]);
+    canvas.grid = grid.isChecked();
+    guides.setChecked(checked[Pref::Guides]);
+    dotted.setChecked(checked[Pref::Dotted]);
+    rounded.setChecked(checked[Pref::Rounded]);
+    updateGuides(false);
+    colors.setChecked(checked[Pref::SystemColors]);
+    theme = colors.isChecked() ? Theme::system() : checked[Pref::Light] ? Theme::light() : editorTheme();
+    if (!checked[Pref::Animations]) {
+      theme.metrics.transitionMs = 0;
+    }
+    theme.metrics.enableDropShadows = checked[Pref::Shadows];
+    theme.metrics.autoTextContrast = checked[Pref::Contrast];
+    borders.setChecked(checked[Pref::Borders]);
+    docks.setFloatingWindowBorders(borders.isChecked());
+    if (!checked[Pref::Toolbar]) {
+      tools.redock();
+    }
+    for (auto* bar : tools.toolBars()) {
+      bar->setVisible(checked[Pref::Toolbar]);
+      bar->setIconOnly(checked[Pref::Icons]);
+      bar->setMovable(checked[Pref::Movable]);
+    }
+    renderer.window().setUserScale(current.scale / 100.f);
+    icons();
+  };
+  auto savePreferences = [&](Pref changed) {
+    applyPreferences(changed);
+    current.write(uiSettings.settings());
+    if (!uiSettings.save()) {
+      status.showMessage("Could not save interface settings");
+    }
+  };
+  applyPreferences(current);
+  preferences.applied.connect(savePreferences);
+  std::array<Action*, 6> toggles{&grid, &guides, &dotted, &rounded, &colors, &borders};
+  constexpr std::array options{Pref::Grid, Pref::Guides, Pref::Dotted, Pref::Rounded, Pref::SystemColors, Pref::Borders};
+  for (size_t i = 0; i < toggles.size(); ++i) {
+    toggles[i]->triggered.connect([&, i](bool checked) {
+      auto changed = current;
+      changed.checked[options[i]] = checked;
+      savePreferences(changed);
+    });
+  }
+  Action settingsAction("Settings...");
+  edit->addAction(&settingsAction);
+  settingsAction.triggered.connect([&](bool) { preferences.open(current); });
+  if (argc > 1 && std::string_view(argv[1]) == "--settings") {
+    preferences.open(current, 1);
+  }
+  auto eventConnection = eventList.rowSelected.connectScoped([&](int row) {
+    canvas.selected = row;
+    show(0);
+  });
+  show(page);
+  if (argc > 1 && std::string_view(argv[1]) == "--directions") {
+    show(2);
+    tileEditor.selectMode(editor::Mode::Direction);
+  }
+  Vec2 pointer{};
+  std::unordered_map<DockWidget*, Vec2> floatingPointers;
+  auto content = [&](DockWidget* source, const InputEvent& e) {
+    Vec2 pos{e.x, e.y};
+    if (source && e.type == InputEventType::MouseMove) {
+      floatingPointers[source] = pos;
+    }
+    auto route = [&](DockWidget& dock, auto& widget) {
+      if (source ? source != &dock : (!docks.isDockActive(&dock) || dock.isFloating())) {
+        return;
+      }
+      if (e.type == InputEventType::MouseWheel) {
+        if constexpr (requires { widget.handleWheel(e.y, pointer); }) {
+          widget.handleWheel(e.y, source ? floatingPointers[source] : pointer);
+        }
+      }
+      if (e.type == InputEventType::MouseMove) {
+        widget.handleMouseMove(pos);
+      }
+      if (e.type == InputEventType::MouseDown && e.button == 1) {
+        widget.handleClick(pos);
+      }
+    };
+    route(events, eventList);
+    route(tilesets, regions);
+    route(maps, tree);
+    route(properties, fields);
+  };
+  do {
+    const auto metrics = renderer.window().displayMetrics();
+    float w = metrics.logicalViewportWidth(), h = metrics.logicalViewportHeight();
+    menu.setGeometry({0, 0, w, 26});
+    const Rect viewport{0, 0, w, h};
+    preferences.layout(viewport);
+
+    status.setGeometry({0, h - 24, w, 24});
+    docks.layout(util::rectInset(tools.layoutIn({0, 26, w, util::max(0.f, h - 50)}), Margins::uniform(theme.metrics.framePaddingY)));
+    const bool editingTiles = tabs.currentIndex() == 1;
+    undo.setEnabled(editingTiles ? tileEditor.canUndo() : !canvas.events && tabs.currentIndex() == 0 && canvas.document.canUndo());
+    redo.setEnabled(editingTiles ? tileEditor.canRedo() : !canvas.events && tabs.currentIndex() == 0 && canvas.document.canRedo());
+    status.setSections(
+        editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), "Tilesets"}
+                     : std::vector<std::string>{std::format("{} × {} tiles", canvas.document.width, canvas.document.height), canvas.events ? "Events" : "Region " + std::to_string(canvas.region)});
+    InputEvent e{};
+    while (renderer.window().pollEvent(e)) {
+      Vec2 p{e.x, e.y};
+      if (preferences.isOpen()) {
+        preferences.handle(renderer, e, viewport);
+        continue;
+      }
+      if (menu.handleKey(e)) {
+        continue;
+      }
+      if (menu.openMenuIndex() < 0 && (tools.handleEvent(renderer, e) || docks.handleEvent(e))) {
+        continue;
+      }
+      if (e.type == InputEventType::MouseMove) {
+        menu.handleMouseMove(p);
+        pointer = p;
+      }
+      if (e.type == InputEventType::MouseDown && e.button == 1) {
+        if (menu.handleClick(p)) {
+          continue;
+        }
+        if (int index = tabs.tabAt(p); index >= 0) {
+          show(index == 1 ? 2 : canvas.events ? 0 : 1);
+          continue;
+        }
+      }
+      if (tabs.currentIndex() == 1) {
+        tileEditor.handle(renderer, e);
+      }
+      if (tabs.currentIndex() == 0) {
+        canvas.handle(e);
+        if (regions.selectedRow() != canvas.region) {
+          regions.setSelectedRow(canvas.region);
+        }
+      }
+      content(nullptr, e);
+    }
+    if (editingTiles) {
+      tileEditor.pollPopups();
+    }
+    if (!preferences.isOpen()) {
+      tools.pollFloatingEvents();
+      docks.pollFloatingWindowEvents(content);
+    }
+    renderer.beginFrame(theme);
+    menu.render(renderer, theme);
+    tools.render(renderer, theme);
+
+    docks.render(renderer, theme);
+    status.render(renderer, theme);
+    tools.renderPreview(renderer, theme);
+    menu.renderOpenPopup(renderer, theme);
+    preferences.layout(viewport);
+    preferences.render(renderer, theme);
+    if (!snapshot.empty()) {
+      renderer.endFrame(false);
+      std::vector<uint8_t> pixels;
+      uint32_t width, height;
+      if (!renderer.window().readPixelsRGBA8(pixels, width, height)) {
+        return 1;
+      }
+      std::ofstream out(snapshot, std::ios::binary);
+      out << "P6 " << width << " " << height << " 255\n";
+      for (size_t i = 0; i < pixels.size(); i += 4) {
+        out.write(reinterpret_cast<char*>(&pixels[i]), 3);
+      }
+      return out.flush() ? 0 : 1;
+    }
+    renderer.endFrame();
+    if (editingTiles) {
+      tileEditor.renderPopups(renderer, theme);
+    }
+    tools.renderFloating(renderer, theme);
+    docks.renderFloatingWindows(renderer, theme);
+    if (argc > 1 && std::string_view(argv[1]) == "--smoke") {
+      return docks.isDockActive(&events) && maps.geometry().height > events.geometry().height ? 0 : 1;
+    }
+  } while (GLACIER_WITH_SDL3 && renderer.window().isOpen());
+} catch (const std::exception& error) {
+  std::cerr << error.what() << '\n';
+  return 1;
 }

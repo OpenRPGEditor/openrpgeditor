@@ -1,41 +1,42 @@
-﻿#pragma once
-#include "Editor/Dialogs/IDialogController.hpp"
-#include "Editor/App/Settings/ISettingsTab.hpp"
+#pragma once
+#include "glacier/Glacier.hpp"
+#include <array>
 
-#include <memory>
-#include <nlohmann/json.hpp>
-#include <vector>
+namespace editor {
+struct Preferences {
+  enum Option { Grid, Guides, Dotted, Rounded, SystemColors, Light, Animations, Shadows, Contrast, Borders, Toolbar, Icons, Movable, Count };
+  std::array<bool, Count> checked{true, true, false, true, false, false, true, true, true, true, true, true, true};
+  int scale = 100;
+  int alignment = 0;
+  bool operator==(const Preferences&) const = default;
+  static Preferences read(const glacier::Settings& settings);
+  void write(glacier::Settings& settings) const;
+  void applyAlignment() const;
+};
 
-class SettingsDialog final : public ITypedDialogController<SettingsDialog> {
+class SettingsDialog final : public glacier::Dialog {
 public:
   SettingsDialog();
-
-  std::tuple<bool, bool> draw() override;
-
-  void addTab(ISettingsTab* settingsTab) {
-    if (!settingsTab) {
-      return;
-    }
-    m_tabs.emplace_back(settingsTab);
-    m_tabs.back()->onValueChanged.connect<&SettingsDialog::onValueChanged>(this);
-    m_tabs.back()->onUIRefreshRequested.connect<&SettingsDialog::onUIRefreshRequested>(this);
-  }
-
-  // Opens the dialog on the tab with this ID
-  void showTab(std::string_view id) {
-    m_showTab = id;
-    setOpen(true);
-  }
+  void open(const Preferences& current, int page = 0);
+  void layout(glacier::Rect area);
+  void handle(glacier::render::Renderer&, const glacier::render::InputEvent&, glacier::Rect area);
+  void render(glacier::render::Renderer&, const glacier::Theme&) override;
+  glacier::Signal<Preferences> applied;
 
 private:
-  void onValueChanged();
-  void onUIRefreshRequested();
-  // Puts back the settings the dialog was opened with
-  void revert();
-  nlohmann::ordered_json m_tempSettings;
-  std::vector<std::unique_ptr<ISettingsTab>> m_tabs;
-  std::string m_showTab;
-  bool m_hasChangedSettings{false};
-  bool m_uiRefreshRequested{false};
-  bool m_wasUIRefreshRequested{false};
+  void apply();
+  Preferences draft() const;
+  Preferences m_baseline;
+  glacier::TabWidget* m_tabs;
+  std::array<glacier::Widget, 3> m_pages;
+  std::array<glacier::CheckBox*, Preferences::Count> m_options{};
+  std::array<glacier::RadioButton*, 4> m_alignment{};
+  glacier::SpinBox* m_scale;
+  glacier::Label* m_scaleLabel;
+  glacier::Label* m_alignmentLabel;
+  glacier::DialogButtonBox m_box;
+  glacier::DialogButtonBox::Buttons m_footer{};
+  glacier::PushButton* m_close;
+  std::vector<glacier::AbstractButton*> m_clickable;
 };
+} // namespace editor

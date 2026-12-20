@@ -1,0 +1,21 @@
+{
+  "prefix": "/assets",
+  "files": [
+    "icons/fontawesome/LICENSE.txt",
+    "icons/fontawesome/arrow-rotate-left.svg",
+    "icons/fontawesome/arrow-rotate-right.svg",
+    "icons/fontawesome/bucket.svg",
+    "icons/fontawesome/database.svg",
+    "icons/fontawesome/eraser.svg",
+    "icons/fontawesome/floppy-disk.svg",
+    "icons/fontawesome/folder-open.svg",
+    "icons/fontawesome/pencil.svg",
+    "icons/fontawesome/square.svg",
+    "icons/fontawesome/table-cells.svg",
+    "icons/tilemarkers.svg",
+    "icons/editor/LICENSE.txt",
+    "icons/editor/events.svg",
+    "icons/editor/layers.svg",
+    "icons/editor/map.svg"
+  ]
+}

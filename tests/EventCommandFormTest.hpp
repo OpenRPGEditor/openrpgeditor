@@ -268,6 +268,56 @@ inline bool testEventCommandForm() {
   start->click();
   if (form.command()["parameters"] != Json::array({0, 5999}))
     return false;
+  form.open({{"code", 102}, {"parameters", {{"Yes", "No"}, -1}}});
+  form.layout(wide);
+  auto* option1 = dynamic_cast<LineEdit*>(form.findChild("choice0"));
+  auto* option2 = dynamic_cast<LineEdit*>(form.findChild("choice1"));
+  auto* option3 = dynamic_cast<LineEdit*>(form.findChild("choice2"));
+  auto* preferred = dynamic_cast<ComboBox*>(form.findChild("choiceDefault"));
+  auto* cancel = dynamic_cast<ComboBox*>(form.findChild("choiceCancel"));
+  auto* backdrop = dynamic_cast<ComboBox*>(form.findChild("choiceBackground"));
+  if (!option1 || !option2 || !option3 || !preferred || !cancel || !backdrop || !option1->isFocused() || preferred->currentIndex() != 1 || cancel->currentIndex() != 1)
+    return false;
+  form.handle({.type = render::InputEventType::TextInput, .text = "!"}, wide);
+  if (form.command()["parameters"] != Json::array({{"Yes!", "No"}, -1}))
+    return false;
+  form.handle({.type = render::InputEventType::KeyBackspace}, wide);
+  option3->setText("Maybe");
+  cancel->setCurrentIndex(0);
+  preferred->setCurrentIndex(3);
+  backdrop->setCurrentIndex(2);
+  if (form.command()["parameters"] != Json::array({{"Yes", "No", "Maybe"}, -2, 2, 2, 2}))
+    return false;
+  option2->setText("");
+  if (ok->isEnabled())
+    return false;
+  option2->setText("No");
+  option3->setText("");
+  if (ok->isEnabled())
+    return false;
+  preferred->setCurrentIndex(0);
+  if (!ok->isEnabled())
+    return false;
+  form.open({{"code", 103}, {"parameters", {1, 1}}});
+  form.layout(wide);
+  auto* storeIn = dynamic_cast<PushButton*>(form.findChild("storeIn"));
+  auto* digits = dynamic_cast<SpinBox*>(form.findChild("digits"));
+  if (!storeIn || !digits || !storeIn->isFocused())
+    return false;
+  storeIn->click();
+  form.handle({.type = render::InputEventType::KeyDown}, wide);
+  form.handle({.type = render::InputEventType::KeyEnter}, wide);
+  digits->setValue(8);
+  if (form.command()["parameters"] != Json::array({2, 8}))
+    return false;
+  form.open({{"code", 104}, {"parameters", {1, 2, "extra"}}});
+  form.layout(wide);
+  auto* itemType = dynamic_cast<ComboBox*>(form.findChild("itemType"));
+  if (!itemType || itemType->currentIndex() != 1)
+    return false;
+  itemType->setCurrentIndex(3);
+  if (form.command()["parameters"] != Json::array({1, 4, "extra"}))
+    return false;
   form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);

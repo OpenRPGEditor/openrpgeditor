@@ -8,6 +8,11 @@
       "baseClass": "Widget"
     },
     {
+      "type": "MessageInputForm",
+      "id": "messageInput",
+      "baseClass": "Widget"
+    },
+    {
       "type": "HBox",
       "padding": 0,
       "spacing": 8,

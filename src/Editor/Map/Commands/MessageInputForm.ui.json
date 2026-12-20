@@ -1,0 +1,303 @@
+{
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HeaderedGroupBox",
+      "id": "choiceGroup",
+      "text": "Choices",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Label",
+              "text": "#1"
+            },
+            {
+              "type": "LineEdit",
+              "id": "choice0",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        },
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Label",
+              "text": "#2"
+            },
+            {
+              "type": "LineEdit",
+              "id": "choice1",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        },
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Label",
+              "text": "#3"
+            },
+            {
+              "type": "LineEdit",
+              "id": "choice2",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        },
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Label",
+              "text": "#4"
+            },
+            {
+              "type": "LineEdit",
+              "id": "choice3",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        },
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Label",
+              "text": "#5"
+            },
+            {
+              "type": "LineEdit",
+              "id": "choice4",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        },
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Label",
+              "text": "#6"
+            },
+            {
+              "type": "LineEdit",
+              "id": "choice5",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        }
+      ],
+      "height": 246
+    },
+    {
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HeaderedGroupBox",
+          "id": "groupchoiceBackground",
+          "text": "Background",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "ComboBox",
+                  "id": "choiceBackground",
+                  "height": 30,
+                  "stretch": 1
+                }
+              ],
+              "type": "HBox"
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "type": "HeaderedGroupBox",
+          "id": "groupchoicePosition",
+          "text": "Window Position",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "ComboBox",
+                  "id": "choicePosition",
+                  "height": 30,
+                  "stretch": 1
+                }
+              ],
+              "type": "HBox"
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "type": "HeaderedGroupBox",
+          "id": "groupchoiceDefault",
+          "text": "Default",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "ComboBox",
+                  "id": "choiceDefault",
+                  "height": 30,
+                  "stretch": 1
+                }
+              ],
+              "type": "HBox"
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "type": "HeaderedGroupBox",
+          "id": "groupchoiceCancel",
+          "text": "Cancel",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "ComboBox",
+                  "id": "choiceCancel",
+                  "height": 30,
+                  "stretch": 1
+                }
+              ],
+              "type": "HBox"
+            }
+          ],
+          "stretch": 1
+        }
+      ],
+      "type": "HBox",
+      "id": "choiceOptions",
+      "height": 68
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "result",
+      "text": "Variable",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "EllipsisButton",
+              "id": "storeIn",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "type": "SpinBox",
+              "id": "resultId",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        }
+      ],
+      "height": 66
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "digitsGroup",
+      "text": "Digits",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "SpinBox",
+              "id": "digits",
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        }
+      ],
+      "height": 66
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "itemGroup",
+      "text": "Item Type",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "ComboBox",
+              "id": "itemType",
+              "height": 30,
+              "stretch": 1
+            }
+          ],
+          "type": "HBox",
+          "height": 30
+        }
+      ],
+      "height": 66
+    }
+  ]
+}

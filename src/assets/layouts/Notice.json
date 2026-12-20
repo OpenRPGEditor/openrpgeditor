@@ -1,0 +1,10 @@
+[
+  {
+    "id": "summary",
+    "type": "Label"
+  },
+  {
+    "id": "detail",
+    "type": "Label"
+  }
+]

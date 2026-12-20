@@ -1,0 +1,59 @@
+{
+  "padding": 12,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Chromium flags",
+          "width": 146,
+          "buddy": "chromium-args"
+        },
+        {
+          "type": "LineEdit",
+          "id": "chromium-args",
+          "placeholder": "--force-color-profile=srgb",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "JavaScript flags",
+          "width": 146,
+          "buddy": "js-flags"
+        },
+        {
+          "type": "LineEdit",
+          "id": "js-flags",
+          "placeholder": "--expose-gc",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "nodejs",
+          "text": "Enable Node.js",
+          "stretch": 1
+        }
+      ]
+    },
+    "These options take effect the next time the game starts.",
+    {
+      "type": "Spring"
+    }
+  ]
+}

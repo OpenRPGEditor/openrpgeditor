@@ -1,0 +1,132 @@
+{
+  "padding": 6,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Name",
+          "width": 108,
+          "buddy": "name"
+        },
+        {
+          "type": "LineEdit",
+          "id": "name",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Nickname",
+          "width": 108,
+          "buddy": "nickname"
+        },
+        {
+          "type": "LineEdit",
+          "id": "nickname",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Class",
+          "width": 108,
+          "buddy": "classId"
+        },
+        {
+          "type": "ComboBox",
+          "id": "classId",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Initial Level",
+          "width": 108,
+          "buddy": "initialLevel"
+        },
+        {
+          "type": "SpinBox",
+          "id": "initialLevel",
+          "stretch": 1,
+          "min": 1,
+          "max": 99
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Max Level",
+          "width": 108,
+          "buddy": "maxLevel"
+        },
+        {
+          "type": "SpinBox",
+          "id": "maxLevel",
+          "stretch": 1,
+          "min": 1,
+          "max": 99
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 78,
+      "children": [
+        {
+          "text": "Profile",
+          "width": 108,
+          "buddy": "profile"
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "profile",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 116,
+      "children": [
+        {
+          "text": "Note",
+          "width": 108,
+          "buddy": "note"
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "note",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Spring"
+    }
+  ]
+}

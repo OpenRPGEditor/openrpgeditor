@@ -2,6 +2,7 @@
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
+#include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
@@ -187,6 +188,49 @@ int main() {
   route.handle({.type = KeyDelete}, viewport);
   if (route.route() != movedRoute)
     return 223;
+  editor::MapState map;
+  map.document.reset(20, 20, editor::MapDocument::Layer(400));
+  for (auto& layer : map.layers)
+    layer.reset(20, 20, editor::MapDocument::Layer(400));
+  map.tiles.flags = {0};
+  route.setContext(&map, {{"id", 1}, {"x", 10}, {"y", 10}}, editor::defaultEventPage());
+  auto* preview = dynamic_cast<editor::MovementRoutePreview*>(route.findChild("routePreview"));
+  auto* popup = dynamic_cast<ListWidget*>(route.findChild("placeMovement"));
+  if (!preview || !popup || popup->count() != 45)
+    return 229;
+  const nlohmann::ordered_json emptyRoute = {{"list", nlohmann::ordered_json::array()}};
+  route.open(emptyRoute);
+  renderer.beginFrame(theme);
+  route.render(renderer, theme);
+  renderer.endFrame(false);
+  const auto origin = util::rectCenter(preview->geometry());
+  auto routeClick = [&](Vec2 pos, int button, int clicks) {
+    route.handle({.type = MouseDown, .x = pos.x, .y = pos.y, .button = button, .clicks = clicks}, viewport);
+    route.handle({.type = MouseUp, .x = pos.x, .y = pos.y, .button = button, .clicks = clicks}, viewport);
+  };
+  for (int row = 0; row < 45; ++row) {
+    route.open(emptyRoute);
+    movements->scrollToRow(row);
+    routeClick(util::rectCenter(movements->rowRect(row)), 1, 2);
+    const auto expected = route.route();
+    if (expected["list"].size() != 2 || expected["list"][0]["code"] != row + 1)
+      return 230;
+    route.open(emptyRoute);
+    routeClick(origin, 3, 1);
+    if (!popup->isVisible())
+      return 231;
+    popup->scrollToRow(row);
+    routeClick(util::rectCenter(popup->rowRect(row)), 1, 1);
+    if (popup->isVisible() || route.route() != expected)
+      return 232;
+    route.handle({.type = KeyUndo}, viewport);
+    if (steps->count() != 1)
+      return 233;
+  }
+  routeClick(origin, 3, 1);
+  route.handle({.type = KeyEscape}, viewport);
+  if (!route.isOpen() || popup->isVisible() || steps->count() != 1)
+    return 234;
   auto& clipboard = glacier::ClipboardManager::instance();
   auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
   auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));

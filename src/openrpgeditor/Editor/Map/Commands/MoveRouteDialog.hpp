@@ -46,7 +46,12 @@ private:
   nlohmann::ordered_json characterImage() const;
   void move(int offset);
   void selectStep(int row, bool extend);
-  void insertSteps(const nlohmann::ordered_json& steps);
+  void insertSteps(const nlohmann::ordered_json& steps, int before = -1);
+  void insertCommand(int code, int before, const std::vector<int>& path);
+  bool handlePlacement(const glacier::render::InputEvent& event);
+  glacier::ListWidget* m_placement{};
+  int m_before{};
+  std::vector<int> m_approach;
   void removeSteps();
   void record();
   void restore(bool redo);

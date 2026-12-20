@@ -622,7 +622,6 @@ int main(int argc, char** argv) {
   auto& mapTools = tools.addToolBar(tr("Map"));
   auto& drawTools = tools.addToolBar(tr("Drawing"));
   auto& databaseTools = tools.addToolBar(tr("Database"));
-  auto& debugTools = tools.addToolBar(tr("Debug"));
   Action eventMode(trNoop("Events"));
   Action regionMode(trNoop("Map"));
   Action tiles(trNoop("Tilesets"));
@@ -785,8 +784,8 @@ int main(int argc, char** argv) {
     drawTools.addAction(action);
   }
   databaseTools.addAction(&tiles);
-  debugTools.addAction(&debugger.gameDebuggerAction());
-  debugTools.addAction(&editorTools.pluginDebuggerAction());
+  databaseTools.addAction(&debugger.gameDebuggerAction());
+  databaseTools.addAction(&editorTools.pluginDebuggerAction());
   const auto icons = [&] {
     const auto fa = [&](Action& action, const char* name, unsigned rgb) {
       auto color = Color::fromHex(rgb);

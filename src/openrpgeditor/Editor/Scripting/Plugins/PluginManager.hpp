@@ -1,0 +1,62 @@
+#pragma once
+
+#include "Editor/Scripting/Plugins/PluginResolver.hpp"
+#include "glacier/core/SettingsManager.hpp"
+#include "glacier/Glacier.hpp"
+#include <filesystem>
+#include <functional>
+#include <nlohmann/json.hpp>
+
+namespace editor {
+class PluginManager final : public glacier::Widget {
+public:
+  using Path = std::filesystem::path;
+  using Loader = std::function<bool(const Path&, glacier::DiagnosticBag&)>;
+  explicit PluginManager(const Path& settingsDirectory = {});
+  void setLoader(Loader loader);
+  void discover(const Path& projectPlugins, const Path& userPlugins);
+  bool save();
+  [[nodiscard]] bool modified() const;
+  bool handleEvent(const glacier::render::InputEvent& event);
+  void setGeometry(const glacier::Rect& area) override;
+  glacier::Signal<const Path&> openRequested;
+  glacier::Signal<> closeRequested;
+
+private:
+  struct Entry {
+    Path directory;
+    PluginInfo info;
+    PluginResolution resolution;
+    std::string error;
+    nlohmann::ordered_json original, draft;
+    std::vector<std::string> messages;
+    bool builtin{}, enabled{true}, initialEnabled{true};
+    [[nodiscard]] bool modified() const { return draft != original || enabled != initialEnabled; }
+  };
+  Entry* selected();
+  void reload();
+  void select();
+  void details();
+  void updateRow();
+  void change(const char* key, std::string_view text);
+  void load();
+  void cancel();
+  void translate();
+  void message(std::string text);
+  Path m_project, m_user;
+  std::vector<Entry> m_entries;
+  glacier::SettingsManager m_settings{"OpenRPGEditor", "OpenRPGEditor", "plugins.ini"};
+  Loader m_loader;
+  glacier::JsonLayout* m_form{};
+  glacier::TableView* m_list{};
+  glacier::TableView* m_details{};
+  glacier::TabWidget* m_tabs{};
+  glacier::ScriptEditor* m_description{};
+  glacier::CheckBox* m_enabled{};
+  glacier::DialogButtonBox m_footer;
+  glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::ScopedConnection m_translation;
+  glacier::Vec2 m_pointer{};
+  bool m_loading{}, m_ready{};
+};
+} // namespace editor

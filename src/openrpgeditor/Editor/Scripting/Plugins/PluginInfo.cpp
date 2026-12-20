@@ -5,8 +5,8 @@
 #include <cctype>
 #include <charconv>
 #include <format>
+#include <limits>
 #include <ranges>
-#include <stdexcept>
 
 std::optional<Version> Version::parse(std::string_view text) {
   Version version;
@@ -57,7 +57,10 @@ std::optional<VersionRange> VersionRange::parse(std::string_view text) {
         return std::nullopt;
       }
       // ^0.x stays within its minor version, as 0.x versions break compatibility in minor releases
-      const Version upper = token[0] == '^' && version->major > 0 ? Version{version->major + 1, 0, 0} : Version{version->major, version->minor + 1, 0};
+      const bool major = token[0] == '^' && version->major > 0;
+      if ((major ? version->major : version->minor) == std::numeric_limits<int>::max())
+        return std::nullopt;
+      const Version upper = major ? Version{version->major + 1, 0, 0} : Version{version->major, version->minor + 1, 0};
       range.m_comparators.push_back({Op::GreaterEqual, *version});
       range.m_comparators.push_back({Op::Less, upper});
       continue;
@@ -118,78 +121,95 @@ std::filesystem::path PluginInfo::bytecodePath(const std::filesystem::path& plug
 }
 
 namespace {
-PluginDependency parseDependency(const nlohmann::ordered_json& json) {
-  PluginDependency dependency;
+using Json = nlohmann::ordered_json;
+bool stringField(const Json& object, const char* key, std::string& result) {
+  const auto it = object.find(key);
+  if (it == object.end())
+    return true;
+  if (!it->is_string())
+    return false;
+  result = it->get<std::string>();
+  return true;
+}
+bool boolField(const Json& object, const char* key, bool& result) {
+  const auto it = object.find(key);
+  if (it == object.end())
+    return true;
+  if (!it->is_boolean())
+    return false;
+  result = it->get<bool>();
+  return true;
+}
+
+bool parseDependency(const Json& json, PluginDependency& dependency, std::string& error) {
   std::string rangeText;
   if (json.is_string()) {
-    // "identifier" or "identifier <range>"
-    const std::string text = json.get<std::string>();
+    const auto& text = json.get_ref<const std::string&>();
     const size_t space = text.find(' ');
     dependency.identifier = text.substr(0, space);
     rangeText = space == std::string::npos ? "" : text.substr(space + 1);
-  } else if (json.is_object()) {
-    dependency.identifier = json.value("identifier", "");
-    rangeText = json.value("version", "");
-    dependency.optional = json.value("optional", false);
-  } else {
-    throw std::runtime_error("a dependency must be an identifier or an object");
+  } else if (!json.is_object() || !stringField(json, "identifier", dependency.identifier) || !stringField(json, "version", rangeText) || !boolField(json, "optional", dependency.optional)) {
+    error = "Invalid dependency entry";
+    return false;
   }
   if (dependency.identifier.empty()) {
-    throw std::runtime_error("a dependency has no identifier");
+    error = "A dependency has no identifier";
+    return false;
   }
   const auto range = VersionRange::parse(rangeText);
   if (!range) {
-    throw std::runtime_error(std::format("dependency {} has an invalid version range \"{}\"", dependency.identifier, rangeText));
+    error = std::format("Dependency {} has an invalid version range '{}'", dependency.identifier, rangeText);
+    return false;
   }
   dependency.range = *range;
-  return dependency;
+  return true;
 }
 } // namespace
 
-PluginInfo PluginInfo::fromJson(const nlohmann::ordered_json& json) {
+std::optional<PluginInfo> PluginInfo::parse(const Json& json, std::string& error) {
+  error.clear();
   PluginInfo info;
-  info.name = json.value("name", info.name);
-  info.author = json.value("author", info.author);
-  info.email = json.value("email", info.email);
-  info.identifier = json.value("identifier", info.identifier);
-  info.license = json.value("license", info.license);
-  info.description = json.value("description", info.description);
-  info.compiled = json.value("compiled", info.compiled);
-  info.dateCreated = json.value("created", info.dateCreated);
-  info.lastModified = json.value("last-modified", info.lastModified);
-  info.mainScript = json.value("main-script", info.mainScript);
-
+  std::string versionText = "0.0.0", type = "plugin";
+  if (!json.is_object() || !stringField(json, "name", info.name) || !stringField(json, "author", info.author) || !stringField(json, "email", info.email) ||
+      !stringField(json, "identifier", info.identifier) || !stringField(json, "license", info.license) || !stringField(json, "description", info.description) ||
+      !boolField(json, "compiled", info.compiled) || !stringField(json, "created", info.dateCreated) || !stringField(json, "last-modified", info.lastModified) ||
+      !stringField(json, "main-script", info.mainScript) || !stringField(json, "version", versionText) || !stringField(json, "type", type)) {
+    error = "Malformed plugin metadata";
+    return std::nullopt;
+  }
   if (info.identifier.empty()) {
-    throw std::runtime_error("\"identifier\" is missing");
+    error = "Missing plugin identifier";
+    return std::nullopt;
   }
-  if (info.name.empty()) {
+  if (info.name.empty())
     info.name = info.identifier;
-  }
-  const std::string versionText = json.value("version", "0.0.0");
   const auto version = Version::parse(versionText);
   if (!version) {
-    throw std::runtime_error(std::format("\"version\" \"{}\" isn't major.minor.patch", versionText));
+    error = std::format("Invalid plugin version '{}'", versionText);
+    return std::nullopt;
   }
   info.version = *version;
-
-  const std::string type = json.value("type", "plugin");
-  if (type == "plugin") {
-    info.type = Type::Plugin;
-  } else if (type == "library") {
+  if (type == "library")
     info.type = Type::Library;
-  } else {
-    throw std::runtime_error(std::format("\"type\" is \"{}\", not \"plugin\" or \"library\"", type));
+  else if (type != "plugin") {
+    error = "Expected a plugin or library";
+    return std::nullopt;
   }
-
-  if (json.contains("dependencies")) {
-    if (!json["dependencies"].is_array()) {
-      throw std::runtime_error("\"dependencies\" must be a list");
+  if (const auto it = json.find("dependencies"); it != json.end()) {
+    if (!it->is_array()) {
+      error = "Expected a list of dependencies";
+      return std::nullopt;
     }
-    for (const auto& dependency : json["dependencies"]) {
-      info.dependencies.push_back(parseDependency(dependency));
-    }
+    for (const auto& dependency : *it)
+      if (!parseDependency(dependency, info.dependencies.emplace_back(), error))
+        return std::nullopt;
   }
   return info;
+}
+
+PluginInfo PluginInfo::fromJson(const Json& json) {
+  std::string error;
+  return parse(json, error).value_or(PluginInfo{});
 }
 
 void to_json(nlohmann::ordered_json& json, const PluginInfo& info) {

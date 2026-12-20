@@ -56,6 +56,7 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 , m_tileWindow(windows, "Tile Debug", 620, 420)
 , m_pluginWindow(windows, "Plugin Diagnostics", 780, 440)
 , m_development(windows, "Plugin Editor", 1220, 760)
+, m_managerWindow(windows, glacier::tr("Plugin Manager"), 1080, 720)
 , m_editor([this](ore::script::Bindings& api) { bindEditor(api); }) {
   const auto project = [this]() {
     if (m_map.path.empty())
@@ -77,11 +78,33 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   m_tileDebug.setEnabled(m_tileInfo != nullptr);
   m_pluginDebug.setEnabled(m_messages != nullptr);
   auto* plugins = menu.addMenu("&Plugins");
-  for (auto* item : {&m_openEditor, &m_preview, &m_edit, &m_save})
+  for (auto* item : {&m_openManager, &m_openEditor, &m_preview, &m_edit, &m_save})
     plugins->addAction(item);
   auto* debug = m_debugMenu = menu.addMenu("De&bug");
   debug->addAction(&m_tileDebug);
   debug->addAction(&m_pluginDebug);
+  m_openManager.triggered.connect([this](bool) { openPluginManager(); });
+  m_manager.closeRequested.connect([this] { m_closeManager = true; });
+  m_manager.openRequested.connect([this](const std::filesystem::path& manifest) {
+    if (openPluginEditor() && !m_editor.open(manifest))
+      m_status.showMessage(std::string(m_editor.status()));
+  });
+  m_manager.setLoader([this](const std::filesystem::path& manifest, glacier::DiagnosticBag& diagnostics) {
+    if (!openPluginEditor()) {
+      diagnostics.error("Could not open the plugin editor");
+      return false;
+    }
+    if (!m_editor.open(manifest)) {
+      diagnostics.error("{}", m_editor.status());
+      return false;
+    }
+    const bool loaded = m_editor.run();
+    for (const auto& item : m_editor.preview().diagnostics().entries())
+      diagnostics.add(item.severity, item.message);
+    if (!loaded && !diagnostics.hasErrors())
+      diagnostics.error("{}", m_editor.status());
+    return loaded;
+  });
   m_openEditor.triggered.connect([this](bool) { openPluginEditor(); });
   m_preview.triggered.connect([this](bool) { showPlugin(false); });
   m_edit.triggered.connect([this](bool) { showPlugin(true); });
@@ -103,6 +126,15 @@ void EditorTools::showPlugin(bool edit) {
   m_save.setEnabled(edit && !m_layout.empty());
   if (!m_panel.open())
     m_status.showMessage("Could not create the plugin window");
+}
+
+bool EditorTools::openPluginManager() {
+  m_manager.discover(m_map.path.empty() ? std::filesystem::path{} : m_map.path.parent_path().parent_path() / "plugins",
+                     glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins");
+  if (m_managerWindow.open())
+    return true;
+  m_status.showMessage(glacier::tr("Could not create the plugin manager"));
+  return false;
 }
 
 bool EditorTools::openPluginEditor() {
@@ -174,6 +206,9 @@ void EditorTools::updateTileInfo(int cell) {
 }
 
 void EditorTools::update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell) {
+  m_managerWindow.update(renderer, theme, m_manager);
+  if (std::exchange(m_closeManager, false))
+    m_managerWindow.close();
   m_development.update(renderer, theme, m_editor);
   m_panel.update(renderer, theme, m_plugin);
   if (m_tileWindow.isOpen()) {

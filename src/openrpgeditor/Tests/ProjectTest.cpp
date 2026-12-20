@@ -1,7 +1,7 @@
 #include "Editor/Project/Project.hpp"
 #include <iostream>
 
-int main(int argc, char** argv) try {
+int main(int argc, char** argv) {
   if (argc != 2)
     return 2;
   using namespace editor;
@@ -15,8 +15,10 @@ int main(int argc, char** argv) try {
   auto file = data / "Map002.json";
   Json map = {{"width", 3}, {"height", 2}, {"tilesetId", 1}, {"data", std::vector<int>(36)}, {"extra", "preserve"}, {"events", Json::parse(R"([null,null,{"id":2,"x":1,"y":0,"pages":[]}])")}};
   std::ofstream(file) << map;
-  Project project(root / "Game.rpgproject");
-  MapState state(project, project.maps.at(0));
+  Project project;
+  MapState state;
+  if (!project.open(root / "Game.rpgproject") || !state.load(project, project.maps.front()))
+    return 7;
   state.document.begin(5, MapDocument::Tool::Pencil, 12);
   state.document.commit();
   state.document.undo();
@@ -24,7 +26,8 @@ int main(int argc, char** argv) try {
     return 3;
   state.document.redo();
   state.points.at(0) = {2, 1};
-  state.save();
+  if (!state.save())
+    return 8;
   map["data"][35] = 12;
   map["events"][2]["x"] = 2;
   map["events"][2]["y"] = 1;
@@ -32,12 +35,12 @@ int main(int argc, char** argv) try {
     return 4;
   map["extra"] = "external";
   std::ofstream(file) << map;
-  try {
-    state.save();
+  if (state.save() || readFile(file) != map)
     return 5;
-  } catch (const std::runtime_error&) {}
-  return readFile(file) == map ? 0 : 6;
-} catch (const std::exception& ex) {
-  std::cerr << ex.what() << '\n';
-  return 1;
+  std::ofstream(file) << "{bad";
+  MapState broken;
+  if (broken.load(project, project.maps.front()))
+    return 9;
+  std::ofstream(file) << map;
+  return 0;
 }

@@ -1,4 +1,5 @@
 #include "Editor/Events/EventEditor.hpp"
+#include "Editor/Map/MapEvent.hpp"
 #include "Editor/App/MainWindow.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/Undo/MapUndoCommands.hpp"
@@ -23,6 +24,17 @@
 
 #include "Database/EventCommands/ShowChoice.hpp"
 
+
+MapEvent& EventEditor::preview() {
+  if (!m_preview)
+    m_preview = std::make_shared<MapEvent>(m_event);
+  return *m_preview;
+}
+
+void EventEditor::eventPointerInvalidated() {
+  if (m_preview)
+    m_preview->rebind(m_event);
+}
 
 EventEditor::EventEditor(Event* event)
 : IEventEditor(event)
@@ -115,7 +127,7 @@ void EventEditor::apply() {
     pages.push_back(page.clone());
   }
   m_event->setPages(pages);
-  m_event->renderer()->setPage(std::clamp(m_selectedPage, 0, std::max(0, m_event->pageCount() - 1)));
+  preview().setPage(std::clamp(m_selectedPage, 0, std::max(0, m_event->pageCount() - 1)));
 
   // The editor edits events on the map that's open
   if (MapInfo* info = MainWindow::instance()->currentMapInfo(); info && info->mapLoaded() && info->map()->event(m_event->id()) == m_event) {
@@ -293,7 +305,7 @@ void EventEditor::drawPages() {
         m_selectedPage = i;
         // The map shows the event's page with the same number, the edits only show up once they're applied
         if (i < m_event->pageCount()) {
-          m_event->renderer()->setPage(i);
+          preview().setPage(i);
         }
       }
     }

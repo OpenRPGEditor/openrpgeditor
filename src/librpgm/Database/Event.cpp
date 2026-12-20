@@ -15,7 +15,7 @@ Event::Event(const Event& other)
 , m_oldpages(other.m_oldpages)
 , m_oldx(other.m_oldx)
 , m_oldy(other.m_oldy) {
-  // A copy gets its own editor and renderer when it needs them, the original keeps its own
+  // A copy gets its own editor when it needs them, the original keeps its own
 }
 
 Event& Event::operator=(const Event& other) {
@@ -32,7 +32,7 @@ Event& Event::operator=(const Event& other) {
   m_oldpages = other.m_oldpages;
   m_oldx = other.m_oldx;
   m_oldy = other.m_oldy;
-  // Both keep their own editor and renderer, they're already bound to them
+  // Both keep their own editor, they're already bound to them
   return *this;
 }
 
@@ -50,15 +50,10 @@ Event::Event(Event&& other) noexcept
 , m_oldpages(std::move(other.m_oldpages))
 , m_oldx(other.m_oldx)
 , m_oldy(other.m_oldy)
-, m_editor(std::move(other.m_editor))
-, m_renderer(std::move(other.m_renderer)) {
+, m_editor(std::move(other.m_editor)) {
   other.m_editor.reset();
-  other.m_renderer.reset();
   if (m_editor) {
     m_editor->setEventPtr(this);
-  }
-  if (m_renderer) {
-    m_renderer->setEventPtr(this);
   }
 }
 
@@ -78,13 +73,8 @@ Event& Event::operator=(Event&& other) noexcept {
   m_oldy = other.m_oldy;
   m_editor = std::move(other.m_editor);
   other.m_editor.reset();
-  m_renderer = std::move(other.m_renderer);
-  other.m_renderer.reset();
   if (m_editor) {
     m_editor->setEventPtr(this);
-  }
-  if (m_renderer) {
-    m_renderer->setEventPtr(this);
   }
   return *this;
 }

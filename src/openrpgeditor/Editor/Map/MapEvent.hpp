@@ -10,14 +10,16 @@ struct MapEditor;
 /**
  * An event on the map editor: a GameCharacter that moves as the game's would, drawn as the game draws it.
  */
-class MapEvent final : public IEventRenderer, public GameCharacter {
+class MapEvent final : public GameCharacter {
 public:
-  MapEvent() = delete;
+  explicit MapEvent(Event* event);
+  void rebind(Event* event);
+  static MapEvent& forEvent(Event* event);
   MapEvent(const MapEvent&) = delete;
   MapEvent(MapEvent&&) = delete;
   MapEvent& operator=(const MapEvent&) = delete;
   MapEvent& operator=(MapEvent&&) = delete;
-  void draw(float mapScale, bool isHovered, bool selected, bool halfAlpha, bool updateOnly) override;
+  void draw(float mapScale, bool isHovered, bool selected, bool halfAlpha, bool updateOnly);
   void setupPageSettings() {
     if (page()) {
       m_characterSheet = CharacterSheet(page()->image().characterName(), page()->image().tileId());
@@ -46,7 +48,7 @@ public:
       page()->modified().connect<&MapEvent::onModified>(this);
     }
   }
-  void setPage(const int idx) override {
+  void setPage(const int idx) {
     if (idx == m_page) {
       return;
     }
@@ -61,16 +63,16 @@ public:
 
   void setMapEditor(MapEditor* mapEditor);
 
-  EventPage* page() const override { return m_event->page(m_page); }
-  int pageIndex() const override { return m_page; }
+  EventPage* page() const { return m_event->page(m_page); }
+  int pageIndex() const { return m_page; }
 
   // Where the event is drawn, between tiles while it moves
-  double x() const override { return m_realX; }
-  double y() const override { return m_realY; }
+  double x() const { return m_realX; }
+  double y() const { return m_realY; }
 
-  int screenZ() const override { return static_cast<int>(page()->priorityType()) * 2 + 1; }
-  uint32_t spriteId() const override { return m_spriteId; }
-  bool isThrough() const override { return GameCharacter::isThrough(); }
+  int screenZ() const { return page() ? static_cast<int>(page()->priorityType()) * 2 + 1 : 1; }
+  uint32_t spriteId() const { return m_spriteId; }
+  bool isThrough() const { return GameCharacter::isThrough(); }
 
   /**
    * The event this renderer draws, for telling it apart from the others on the map.
@@ -78,9 +80,7 @@ public:
   [[nodiscard]] const Event* event() const { return m_event; }
 
 protected:
-  friend class IEventRenderer* IEventRenderer::create(Event* ev);
-  explicit MapEvent(Event* event);
-  void eventPointerInvalidated() override;
+  Event* m_event{};
   [[nodiscard]] bool isNearTheScreen() const override;
 
   double scrolledX() const;

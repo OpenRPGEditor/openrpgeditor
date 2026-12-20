@@ -71,8 +71,9 @@ public:
     if (inside) {
       const int x = util::clamp(int((e.x - bounds.x) / tile), 0, document.width - 1), y = util::clamp(int((e.y - bounds.y) / tile), 0, document.height - 1);
       index = y * document.width + x;
-      if (events && e.type == MouseDown && e.button == 1 && selected >= 0 && selected < int(points.size())) {
-        points[selected] = {float(x), float(y)};
+      if (events && e.type == MouseDown && e.button == 1 && selected >= 0 && selected < int(actors.size())) {
+        actors[selected].x = x;
+        actors[selected].y = y;
         return;
       }
     }
@@ -165,10 +166,10 @@ public:
     if (!events) {
       return;
     }
-    for (int i = 0; i < int(points.size()); ++i) {
-      Rect r{map.x + points[i].x * tile, map.y + points[i].y * tile, tile, tile};
+    for (int i = 0; i < int(actors.size()); ++i) {
+      Rect r{map.x + actors[i].x * tile, map.y + actors[i].y * tile, tile, tile};
       renderer.drawRect(r, Color::fromHex(0x173046, .85f), i == selected ? Color::fromHex(0xffc34b) : Color::fromHex(0xffffff), 3, i == selected ? 3 : 1);
-      auto label = std::to_string(ids[i]);
+      auto label = std::to_string(actors[i].id);
       renderer.drawText(util::centerTextInRect(r, renderer.measureText(label), 0, 0), label, Color::fromHex(0xffffff));
     }
   }
@@ -224,9 +225,9 @@ int main(int argc, char** argv) {
   fields.setHeaders({"Property", "Value"});
   auto updateMap = [&] {
     eventList.clearRows();
-    for (auto id : canvas.ids)
-      eventList.addRow({canvas.source.at("events").at(id).value("name", ""), std::to_string(id)});
-    canvas.selected = canvas.ids.empty() ? -1 : 0;
+    for (const auto& actor : canvas.actors)
+      eventList.addRow({canvas.source.at("events").at(actor.id).value("name", ""), std::to_string(actor.id)});
+    canvas.selected = canvas.actors.empty() ? -1 : 0;
     eventList.setSelectedRow(canvas.selected);
     fields.clearRows();
     fields.addRow({"ID", std::to_string(canvas.entry.id)});

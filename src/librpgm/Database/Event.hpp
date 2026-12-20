@@ -1,41 +1,11 @@
 #pragma once
 
 #include "Database/EventPage.hpp"
+#include "Database/EventState.hpp"
 #include "Database/Globals.hpp"
 #include "Database/IEventEditor.hpp"
 #include <string>
 #include <vector>
-
-class Event;
-class IEventRenderer {
-public:
-  IEventRenderer() = delete;
-  virtual ~IEventRenderer() = default;
-
-  virtual void draw(float mapScale, bool isHovered, bool selected, bool halfAlpha, bool updateOnly) = 0;
-  virtual void setPage(int page) = 0;
-  virtual EventPage* page() const = 0;
-  virtual int pageIndex() const = 0;
-  virtual double x() const = 0;
-  virtual double y() const = 0;
-  virtual int screenZ() const = 0;
-  virtual uint32_t spriteId() const = 0;
-  virtual bool isThrough() const = 0;
-
-  /* Client code must implement this to create their own event renderer */
-  static IEventRenderer* create(Event* ev);
-
-protected:
-  friend class Event;
-  explicit IEventRenderer(Event* event)
-  : m_event(event) {}
-  virtual void eventPointerInvalidated() = 0;
-  void setEventPtr(Event* event) {
-    m_event = event;
-    eventPointerInvalidated();
-  }
-  Event* m_event{nullptr};
-};
 
 class Event final : public IModifiable {
   friend void to_json(nlohmann::ordered_json& to, const Event& event);
@@ -85,12 +55,11 @@ public:
   int y() const;
   void setY(int y);
 
-  IEventRenderer* renderer() const {
-    if (!m_renderer) {
-      m_renderer.reset(IEventRenderer::create(const_cast<Event*>(this)));
-    }
-    return m_renderer.get();
+  [[nodiscard]] rpgm::EventState state(int pageIndex = 0) const {
+    const auto* active = page(pageIndex);
+    return {id(), x(), y(), active ? static_cast<int>(active->priorityType()) : 0, !active || active->through()};
   }
+
   IEventEditor* editor() const {
     if (!m_editor) {
       m_editor.reset(IEventEditor::create(const_cast<Event*>(this)));
@@ -158,7 +127,6 @@ private:
   std::optional<rpgmutils::signal<void(Event*, int)>> m_xModified;
   std::optional<rpgmutils::signal<void(Event*, int)>> m_yModified;
   mutable std::shared_ptr<IEventEditor> m_editor;
-  mutable std::shared_ptr<IEventRenderer> m_renderer;
 };
 
 void to_json(nlohmann::ordered_json& to, const Event& event);

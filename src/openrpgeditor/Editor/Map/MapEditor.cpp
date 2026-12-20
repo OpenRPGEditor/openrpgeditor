@@ -849,24 +849,32 @@ void MapEditor::draw() {
           drawUpperTiles();
         }
 
-        for (const auto sortedEvents = prisonMode() ? map()->getSorted() : map()->getRenderSorted(); const auto& event : sortedEvents) {
+        auto sortedEvents = map()->getSorted();
+        if (!prisonMode()) {
+          std::ranges::sort(sortedEvents, {}, [](Event* event) {
+            const auto& preview = MapEvent::forEvent(event);
+            return std::tuple{preview.screenZ(), preview.y(), preview.spriteId()};
+          });
+        }
+        for (auto* event : sortedEvents) {
+          auto* renderer = &MapEvent::forEvent(event);
           if (!event) {
             continue;
           }
-          if (!upperTilesDrawn && event->renderer()->screenZ() > UpperTilesZ) {
+          if (!upperTilesDrawn && renderer->screenZ() > UpperTilesZ) {
             drawUpperTiles();
             upperTilesDrawn = true;
           }
 
-          const auto evX = (event->renderer()->x() * tileSize()) * m_mapScale;
-          const auto evY = (event->renderer()->y() * tileSize()) * m_mapScale;
+          const auto evX = (renderer->x() * tileSize()) * m_mapScale;
+          const auto evY = (renderer->y() * tileSize()) * m_mapScale;
           const auto tileSize = this->tileSize() * m_mapScale;
           const auto min = origin + ImVec2{static_cast<float>(evX), static_cast<float>(evY)};
           const auto max = min + ImVec2{tileSize, tileSize};
           const bool isHovered = event->x() == tileCellX() && event->y() == tileCellY();
           const bool updateOnly =
               !((min.x > win->ClipRect.Min.x - tileSize && max.x < win->ClipRect.Max.x + tileSize) || (min.y > win->ClipRect.Min.y - tileSize && max.y < win->ClipRect.Max.y + tileSize));
-          if (auto* renderer = static_cast<MapEvent*>(event->renderer())) {
+          {
             renderer->setMapEditor(this);
             renderer->draw(m_mapScale, isHovered, m_selectedEvent == event, m_parent->editMode() != EditMode::Event || event->id() == 0, updateOnly);
           }

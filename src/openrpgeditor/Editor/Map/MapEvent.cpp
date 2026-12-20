@@ -27,7 +27,7 @@
 uint32_t MapEvent::mSpriteId = 0;
 
 MapEvent::MapEvent(Event* event)
-: IEventRenderer(event) {
+: m_event(event) {
   setWorld(&m_world);
   setupPageSettings();
   locate(m_event->x(), m_event->y());
@@ -40,7 +40,7 @@ double oscillate(const double minValue, const double maxValue, const double peri
 }
 
 void MapEvent::draw(const float mapScale, const bool isHovered, const bool selected, const bool halfAlpha, const bool updateOnly) {
-  if (!m_mapEditor) {
+  if (!m_mapEditor || !page()) {
     return;
   }
   if (!m_signalConnected) {
@@ -179,8 +179,8 @@ bool MapEvent::World::isCollidedWithCharacters(const double x, const double y, c
   }
   const auto events = mapEditor->eventsAtNoThrough(static_cast<int>(x), static_cast<int>(y));
   return std::ranges::any_of(events, [&](Event* e) {
-    const auto* renderer = dynamic_cast<const GameCharacter*>(e->renderer());
-    return renderer != &self && e->renderer()->page() && e->renderer()->page()->priorityType() == EventPriority::Same_as_characters;
+    const auto* renderer = &MapEvent::forEvent(e);
+    return renderer != &self && renderer->page() && renderer->page()->priorityType() == EventPriority::Same_as_characters;
   });
 }
 double MapEvent::World::roundX(const double x) const { return mapEditor ? mapEditor->roundX(x) : x; }
@@ -199,14 +199,16 @@ void MapEvent::clearPageSettings() {
   setThrough(true);
 }
 
-void MapEvent::eventPointerInvalidated() {
+void MapEvent::rebind(Event* event) {
+  m_event = event;
+  m_signalConnected = false;
   clearPageSettings();
   const auto page = m_page;
   setPage(-1);
   setPage(page);
 }
 
-IEventRenderer* IEventRenderer::create(Event* ev) { return new MapEvent(ev); }
+MapEvent& MapEvent::forEvent(Event* event) { return static_cast<EventEditor*>(event->editor())->preview(); }
 
 double MapEvent::scrolledX() const { return m_mapEditor->adjustX(m_realX); }
 double MapEvent::scrolledY() const { return m_mapEditor->adjustY(m_realY); }

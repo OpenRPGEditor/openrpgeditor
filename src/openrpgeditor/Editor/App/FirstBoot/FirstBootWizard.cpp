@@ -1,4 +1,7 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 
 #include "Database/Versions.hpp"
 #include "Editor/App/Translation.hpp"
@@ -130,6 +133,9 @@ bool FirstBootWizard::setup() {
   for (size_t i = 0; i < m_forms.size(); ++i) {
     if (!loadPage(m_forms[i], i, diagnostics))
       return false;
+#if ORE_LIVE_LAYOUTS
+    LiveLayouts::track(m_forms[i], std::array{"FirstBootWarning", "FirstBootWelcome", "FirstBootInterface", "FirstBootMakers", "FirstBootProjects"}[i]);
+#endif
     addPage(tr(titles[i]), &m_forms[i], [this, i] {
       if (i == Makers)
         return validateMakers();

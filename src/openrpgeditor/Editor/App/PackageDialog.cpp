@@ -1,4 +1,7 @@
 #include "Editor/App/PackageDialog.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "glacier/core/Translation.hpp"
@@ -71,6 +74,10 @@ PackageDialog::PackageDialog()
     if (!bytes || !m_forms[i].load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics))
       m_ready = false;
   }
+#endif
+#if ORE_LIVE_LAYOUTS
+  for (size_t i = 0; i < m_forms.size(); ++i)
+    LiveLayouts::track(m_forms[i], std::array{"PackageGeneral", "PackageWindow", "PackageRuntime"}[i]);
 #endif
   // Labels and toggles are translated by JsonLayout. Placeholders are separate.
   std::vector<std::pair<LineEdit*, std::string>> placeholders;

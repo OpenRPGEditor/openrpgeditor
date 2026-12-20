@@ -1,4 +1,7 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/App/ViewInput.hpp"
 #include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
@@ -108,6 +111,9 @@ PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
 #else
   auto bytes = Resource::read(":/assets/layouts/PluginEditor.json");
   m_ready = bytes && m_tools.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(m_tools, "PluginEditor");
 #endif
   m_tools.action.connect([this](const JsonLayoutEvent& event) { action(event.id); });
   m_list.setHeaders({tr("Plugins")});

@@ -1,4 +1,7 @@
 #include "Editor/Database/EffectList.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/RecordNames.hpp"
 #include "glacier/Glacier.hpp"
@@ -137,6 +140,10 @@ struct EffectList::Impl {
     dialog.setOpen(false);
     if (!loadForms(list, edit))
       return;
+#if ORE_LIVE_LAYOUTS
+    LiveLayouts::track(list, "EffectListForm");
+    LiveLayouts::track(edit, "EffectEntryForm");
+#endif
     fit(list);
     fit(edit);
     table = dynamic_cast<TableView*>(list.widget("entries"));

@@ -836,7 +836,7 @@ int main(int argc, char** argv) {
     if (selected < 1 || selected > int(forms.size()) || !editorTools.openDesigner({}, true))
       return;
     editorTools.designer()->setDocument("[]");
-    const auto error = editor::LiveLayouts::edit(editorTools.designer()->editor(), forms[selected - 1]);
+    const auto error = editor::LiveLayouts::edit(editorTools.designer()->editor(), forms[selected - 1], [&](std::string reason) { notify(Toast::Error, std::move(reason)); });
     if (!error.empty())
       notify(Toast::Error, error);
   });

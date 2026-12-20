@@ -1,4 +1,7 @@
 #include "Editor/Map/EventDialog.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Database/ColorFormatter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
@@ -93,6 +96,9 @@ EventDialog::EventDialog()
 #else
   const auto bytes = Resource::read(":/assets/layouts/EventForm.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "EventForm");
 #endif
   if (!loaded) {
     diagnostics.error("{}", tr("Could not load the event form"));

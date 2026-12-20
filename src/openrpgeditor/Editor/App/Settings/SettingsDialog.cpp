@@ -1,4 +1,7 @@
 #include "SettingsDialog.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
 #include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
@@ -138,6 +141,9 @@ bool SettingsUi::setup(Dialog& dialog) {
   DiagnosticBag diagnostics;
   if (!loadForm(*frame, 0, diagnostics))
     return false;
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*frame, "SettingsFrame");
+#endif
   tabs = dynamic_cast<TabWidget*>(frame->widget("tabs"));
   close = dynamic_cast<PushButton*>(frame->widget("close"));
   if (!tabs || !close || tabs->count() != static_cast<int>(pages.size())) {
@@ -152,6 +158,9 @@ bool SettingsUi::setup(Dialog& dialog) {
       form->factory().registerType<EllipsisButton>("EllipsisButton");
     if (!loadForm(*form, i + 1, diagnostics))
       return false;
+#if ORE_LIVE_LAYOUTS
+    LiveLayouts::track(*form, std::array{"SettingsGeneral", "SettingsInterface", "SettingsToolbars", "SettingsFonts"}[i]);
+#endif
     forms[i] = form;
   }
   for (int i = 0; i < Preferences::Count; ++i) {

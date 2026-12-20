@@ -318,6 +318,25 @@ inline bool testEventCommandForm() {
   itemType->setCurrentIndex(3);
   if (form.command()["parameters"] != Json::array({1, 4, "extra"}))
     return false;
+  form.open({{"code", 105}, {"parameters", {2, false}}}, false, "First\nSecond");
+  form.layout(wide);
+  auto* speed = dynamic_cast<SpinBox*>(form.findChild("scrollSpeed"));
+  auto* fast = dynamic_cast<CheckBox*>(form.findChild("noFast"));
+  auto* scroll = dynamic_cast<ScriptEditor*>(form.findChild("scrollText"));
+  auto* play = dynamic_cast<PushButton*>(form.findChild("scrollPreview"));
+  if (!speed || !fast || !scroll || !play || !form.isScrolling() || !scroll->isFocused() || form.dialogue() != "First\nSecond")
+    return false;
+  speed->setValue(7);
+  fast->click();
+  scroll->setText("a\nb\nc\nd\ne");
+  if (form.command()["parameters"] != Json::array({7, true}) || !ok->isEnabled() || form.batchEntry())
+    return false;
+  play->click();
+  if (scroll->isVisible())
+    return false;
+  form.handle({.type = render::InputEventType::KeyEscape}, wide);
+  if (!scroll->isVisible() || !form.isOpen() || form.dialogue() != "a\nb\nc\nd\ne")
+    return false;
   form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);

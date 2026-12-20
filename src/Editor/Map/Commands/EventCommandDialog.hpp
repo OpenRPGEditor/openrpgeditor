@@ -6,6 +6,7 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include <array>
+#include <chrono>
 #include <map>
 #include <nlohmann/json.hpp>
 
@@ -24,8 +25,9 @@ public:
   CommandPicker& commandPicker() { return m_window; }
   void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
   [[nodiscard]] bool isMessage() const { return m_code == 101 && m_mode == Mode::Message; }
+  [[nodiscard]] bool isScrolling() const { return m_mode == Mode::Scrolling; }
   [[nodiscard]] std::string_view dialogue() const;
-  [[nodiscard]] bool batchEntry() const { return m_batch->isChecked(); }
+  [[nodiscard]] bool batchEntry() const { return isMessage() && m_batch->isChecked(); }
   [[nodiscard]] bool wantsElseBranch() const { return m_code == 111 && m_elseBranch->isChecked(); }
   [[nodiscard]] const nlohmann::ordered_json& command() const { return m_command; }
   AudioPicker& audioPicker() { return m_picker; }
@@ -34,7 +36,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  enum class Mode { Text, Message, Switches, Variables, Conditional, MessageInput, SelfSwitch, Timer, Wait, Fields };
+  enum class Mode { Text, Message, Scrolling, Switches, Variables, Conditional, MessageInput, SelfSwitch, Timer, Wait, Fields };
   struct Field {
     size_t index;
     std::string label;
@@ -89,6 +91,19 @@ private:
   glacier::Widget* m_bodyRow{};
   ShowTextForm* m_message{};
   glacier::CheckBox* m_batch{};
+  void previewScroll(bool enabled);
+  void renderScroll(glacier::render::Renderer&, const glacier::Theme&);
+  glacier::Widget *m_scrollGroup{}, *m_speedGroup{}, *m_stage{};
+  glacier::ScriptEditor* m_scrollText{};
+  glacier::SpinBox* m_speed{};
+  glacier::CheckBox* m_noFast{};
+  glacier::PushButton* m_preview{};
+  std::string m_originalScroll;
+  std::vector<size_t> m_lineStarts;
+  std::chrono::steady_clock::time_point m_previousFrame;
+  float m_distance{};
+  bool m_fast{};
+
   glacier::Widget* m_fieldRows{};
   glacier::Widget* m_waitRow{};
   glacier::PushButton* m_change{};

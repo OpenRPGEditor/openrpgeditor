@@ -4,6 +4,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
@@ -164,6 +165,32 @@ MoveRouteDialog::MoveRouteDialog()
   m_redo = emplaceChild<PushButton>();
   m_undo->clicked.connect([this] { restore(false); });
   m_redo->clicked.connect([this] { restore(true); });
+  m_target = emplaceChild<ComboBox>();
+  m_target->setObjectName("routeTarget");
+  m_target->currentIndexChanged.connect([this](int row) {
+    if (m_loading || m_autonomous || row < 0 || size_t(row) >= m_targetIds.size())
+      return;
+    record();
+    m_targetId = m_targetIds[row];
+    previewTarget();
+    record();
+  });
+  m_togglePreview = emplaceChild<PushButton>();
+  m_togglePreview->setObjectName("toggleRoutePreview");
+  m_togglePreview->setCheckable(true);
+  m_preview = emplaceChild<MovementRoutePreview>();
+  m_preview->setObjectName("routePreview");
+  m_preview->stepSelected.connect([this](int row, bool extend) {
+    selectStep(row, extend);
+    for (auto* item : FocusChain(*this).tabStops())
+      item->setFocused(item == m_commands);
+  });
+  m_preview->movesRequested.connect([this](std::vector<int> moves) {
+    auto commands = Json::array();
+    for (int code : moves)
+      commands.push_back({{"code", code}, {"parameters", Json::array()}});
+    insertSteps(commands);
+  });
   m_routeLabel = emplaceChild<Label>();
   m_choiceLabel = emplaceChild<Label>();
   m_parameterLabel = emplaceChild<Label>();
@@ -233,13 +260,17 @@ MoveRouteDialog::MoveRouteDialog()
     updateRow();
   });
   finished.connect([this](DialogCode) {
+    m_target->hidePopup();
+    m_showTargets = false;
     if (m_imagePicker.isOpen())
       m_imagePicker.reject();
     if (m_picker.isOpen())
       m_picker.reject();
   });
+  m_options = emplaceChild<GroupBox>();
   for (size_t i = 0; i < keys.size(); ++i) {
-    m_flags[i] = emplaceChild<CheckBox>();
+    m_flags[i] = m_options->emplaceChild<CheckBox>();
+    m_flags[i]->setObjectName(keys[i]);
     m_flags[i]->toggled.connect([this, i](bool checked) {
       if (!m_loading)
         m_route[keys[i]] = checked;
@@ -255,7 +286,11 @@ MoveRouteDialog::MoveRouteDialog()
 
 void MoveRouteDialog::translate() {
   setTitle(tr("Move Route"));
-  m_routeLabel->setText(tr("Route"));
+  m_routeLabel->setText(tr("Target"));
+  m_options->setTitle(tr("Options"));
+  m_togglePreview->setText(tr("Preview"));
+  if (isOpen())
+    populateTargets();
   m_choiceLabel->setText(tr("Movement Commands"));
   m_undo->setText(tr("Undo"));
   m_redo->setText(tr("Redo"));
@@ -280,13 +315,71 @@ void MoveRouteDialog::translate() {
   }
 }
 
-void MoveRouteDialog::open(const Json& route) {
+void MoveRouteDialog::setContext(const MapState* map, const Json& event, const Json& page) {
+  m_map = map;
+  auto number = [&](const char* name, int fallback) {
+    const auto it = event.find(name);
+    return it != event.end() && it->is_number_integer() ? it->get<int>() : fallback;
+  };
+  m_eventId = number("id", -1);
+  m_x = number("x", -1);
+  m_y = number("y", -1);
+  // Keep the draft graphic and movement settings, not the page's command list.
+  m_page = Json::object();
+  for (const auto* key : {"image", "directionFix", "through", "walkAnime", "stepAnime", "moveSpeed"})
+    if (page.contains(key))
+      m_page[key] = page.at(key);
+}
+
+void MoveRouteDialog::populateTargets() {
+  const bool loading = std::exchange(m_loading, true);
+  std::vector<std::string> labels;
+  m_targetIds.clear();
+  auto add = [&](int id, std::string label) {
+    m_targetIds.push_back(id);
+    labels.push_back(std::move(label));
+  };
+  if (!m_autonomous)
+    add(-1, tr("Player"));
+  add(0, tr("This Event"));
+  if (!m_autonomous && m_map) {
+    for (const auto& actor : m_map->actors)
+      if (actor.id > 0)
+        add(actor.id, std::format("{:03}: {}", actor.id, m_map->eventName(actor)));
+  }
+  if (!std::ranges::contains(m_targetIds, m_targetId))
+    add(m_targetId, trFormat("Event {}", m_targetId));
+  m_target->setItems(std::move(labels));
+  m_target->setCurrentIndex(int(std::ranges::find(m_targetIds, m_targetId) - m_targetIds.begin()));
+  m_loading = loading;
+}
+
+void MoveRouteDialog::previewTarget() {
+  const int actor = m_targetId < 0 ? 0 : m_targetId == 0 ? m_eventId : m_targetId;
+  m_preview->setMap(m_map, actor);
+  if (m_map && actor == m_eventId && m_x >= 0 && m_x < m_map->document.width && m_y >= 0 && m_y < m_map->document.height)
+    m_preview->setCharacter(m_x, m_y, m_page);
+}
+
+void MoveRouteDialog::syncPreview() {
+  if (m_preview->isVisible())
+    m_preview->setRoute(m_route, firstStep(), util::max(m_anchor, m_commands->currentRow()), firstStep());
+}
+
+void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
   if (!route.is_object() || (route.contains("list") && !route["list"].is_array()))
     return;
   if (m_picker.isOpen())
     m_picker.reject();
   if (m_imagePicker.isOpen())
     m_imagePicker.reject();
+  m_autonomous = !target;
+  m_initialTarget = m_targetId = target.value_or(0);
+  m_target->setEnabled(!m_autonomous);
+  m_flags[2]->setEnabled(!m_autonomous);
+  m_togglePreview->setChecked(false);
+  populateTargets();
+  previewTarget();
   m_route = route;
   auto& list = m_route["list"];
   if (list.empty() || codeOf(list.back()) != 0)
@@ -295,7 +388,7 @@ void MoveRouteDialog::open(const Json& route) {
   for (size_t i = 0; i < keys.size(); ++i) {
     const auto it = route.find(keys[i]);
     m_flags[i]->setChecked(it != route.end() && it->is_boolean() ? it->get<bool>() : i == 0);
-    if (it == route.end())
+    if (it == route.end() && !(m_autonomous && i == 2))
       m_route[keys[i]] = m_flags[i]->isChecked();
   }
   m_loading = false;
@@ -451,7 +544,7 @@ void MoveRouteDialog::selectStep(int row, bool extend) {
 
 void MoveRouteDialog::record() {
   const int row = m_commands->currentRow();
-  if (!m_history.empty() && m_history[m_revision].route == m_route) {
+  if (!m_history.empty() && m_history[m_revision].route == m_route && m_history[m_revision].target == m_targetId) {
     m_history[m_revision].row = row;
     m_history[m_revision].anchor = m_anchor;
     return;
@@ -460,7 +553,7 @@ void MoveRouteDialog::record() {
     m_history.resize(m_revision + 1);
   if (m_history.size() == 128)
     m_history.pop_front();
-  m_history.push_back({m_route, row, m_anchor});
+  m_history.push_back({m_route, row, m_anchor, m_targetId});
   m_revision = m_history.size() - 1;
   m_undo->setEnabled(m_revision > 0);
   m_redo->setEnabled(false);
@@ -473,9 +566,14 @@ void MoveRouteDialog::restore(bool redo) {
   m_revision = redo ? m_revision + 1 : m_revision - 1;
   const auto& state = m_history[m_revision];
   m_route = state.route;
+  if (state.target != m_targetId) {
+    m_targetId = state.target;
+    populateTargets();
+    previewTarget();
+  }
   m_loading = true;
   for (size_t i = 0; i < keys.size(); ++i)
-    m_flags[i]->setChecked(m_route[keys[i]] == true);
+    m_flags[i]->setChecked(m_route.contains(keys[i]) && m_route[keys[i]] == true);
   m_loading = false;
   refresh(state.anchor);
   selectStep(state.row, true);
@@ -537,6 +635,16 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
   using enum render::InputEventType;
+  if (m_target->handlePopupEvent(event))
+    return;
+  if (event.type == MouseMove)
+    m_pointer = {event.x, event.y};
+  if (m_preview->isVisible()) {
+    if (event.type == MouseDown)
+      syncPreview();
+    if (m_preview->handle(event))
+      return;
+  }
   if (event.type != MouseMove && event.type != MouseLeave)
     record();
   if (event.type == KeyUndo || event.type == KeyRedo) {
@@ -582,7 +690,7 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
     return;
   const Vec2 point{event.x, event.y};
   if (event.type == MouseMove) {
-    m_pointer = point;
+    m_target->setHovered(m_target->isEnabled() && m_target->geometry().contains(point));
     for (auto* spin : m_numbers)
       if (spin->isVisible())
         spin->handleMouseMove(point);
@@ -601,7 +709,9 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (event.type != MouseDown && focus.handleEvent(event))
     return;
   if (event.type == MouseDown && event.button == 1) {
-    if (auto* button = dynamic_cast<AbstractButton*>(focus.current()))
+    if (focus.current() == m_target && m_target->isEnabled() && m_target->geometry().contains(point))
+      m_showTargets = true;
+    else if (auto* button = dynamic_cast<AbstractButton*>(focus.current()))
       button->click();
     else if (auto* spin = dynamic_cast<SpinBox*>(focus.current()))
       spin->handleClick(point);
@@ -609,7 +719,9 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
       selectStep(row, event.shift);
     else if (m_choices->handleClick(point) && event.clicks == 2)
       m_insert->click();
-  } else if (event.type == KeyEnter && focus.current() == m_choices)
+  } else if (event.type == KeyEnter && focus.current() == m_target && m_target->isEnabled())
+    m_showTargets = true;
+  else if (event.type == KeyEnter && focus.current() == m_choices)
     m_insert->click();
 }
 
@@ -618,38 +730,76 @@ void MoveRouteDialog::render(render::Renderer& renderer, const Theme& theme) {
     return;
   const auto& metrics = renderer.window().displayMetrics();
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(viewport, {740, 590});
-  const auto area = contentsRect().inset(Margins::uniform(14));
-  const float left = (area.width - 12) * .6f;
-  const float right = area.x + left + 12;
-  const float width = area.right() - right;
-  const float y = area.bottom() - 224;
-  m_routeLabel->setGeometry({area.x, area.y, left, 24});
-  m_choiceLabel->setGeometry({right, area.y, width, 24});
-  m_commands->setGeometry({area.x, area.y + 28, left, y - area.y - 36});
-  m_choices->setGeometry({right, area.y + 28, width, y - area.y - 36});
+  const bool hasMap = m_map && m_map->document.width > 0 && m_map->document.height > 0;
+  const bool wide = hasMap && viewport.width >= 890;
+  layoutIn(viewport, {wide ? 1120.f : 740.f, 680});
+  const auto area = contentsRect().inset(Margins::uniform(12));
+  const float gap = 10;
+  const float previewWidth = wide ? util::max(300.f, area.width * .41f) : 0;
+  const float editorWidth = area.width - (wide ? previewWidth + gap : 0);
+  const float left = util::max(202.f, (editorWidth - gap) * .5f);
+  const float right = area.x + left + gap;
+  const float width = editorWidth - left - gap;
+  const float bottom = area.bottom() - 43;
+  const float top = area.y + 34;
+  const float optionsHeight = util::min(116.f, area.height * .26f);
+  const float optionsY = bottom - optionsHeight;
+  const float y = optionsY - 37;
+
+  // Keep the map visible alongside both lists where it fits. On narrower
+  // screens the Preview button switches the command palette to the map.
+  m_togglePreview->setVisible(hasMap && !wide);
+  const bool compactPreview = m_togglePreview->isVisible() && m_togglePreview->isChecked();
+  m_preview->setVisible(wide || compactPreview);
+  m_choiceLabel->setVisible(!compactPreview);
+  m_choices->setVisible(!compactPreview);
+  m_insert->setVisible(!compactPreview);
+  m_routeLabel->setGeometry({area.x, area.y, 54, 27});
+  m_target->setGeometry({area.x + 56, area.y, left - 56, 27});
+  m_commands->setGeometry({area.x, top, left, util::max(1.f, y - top - 6)});
   const float step = (left + 6) / 3;
   m_up->setGeometry({area.x, y, step - 6, 30});
   m_down->setGeometry({area.x + step, y, step - 6, 30});
   m_delete->setGeometry({area.x + step * 2, y, step - 6, 30});
-  m_insert->setGeometry({right, y, width, 30});
-  m_parameterLabel->setGeometry({area.x, y + 34, area.width, 24});
-  const float inset = m_character->isVisible() ? 84.f : 0.f;
-  m_character->setGeometry({area.x, y + 62, 78, 78});
-  m_parameters->setGeometry({area.x + inset, y + 62, m_code == 41 ? area.width * .5f - 8 - inset : area.width, 78});
-  m_audio->setGeometry({area.x, y + 70, 180, 32});
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    const float x = area.x + i * area.width * .5f;
-    m_labels[i]->setGeometry({x, y + 70, 105, 30});
-    m_numbers[i]->setGeometry({x + 108, y + 70, area.width * .5f - 120, 30});
-  }
+  m_options->setGeometry({area.x, optionsY, left, optionsHeight});
+  const auto options = m_options->contentsRect();
+  const float flagHeight = options.height / 3;
   for (size_t i = 0; i < m_flags.size(); ++i)
-    m_flags[i]->setGeometry({area.x + area.width * i / 3, y + 148, area.width / 3, 28});
+    m_flags[i]->setGeometry({options.x + 5, options.y + flagHeight * i, options.width - 10, flagHeight});
+
+  m_choiceLabel->setGeometry({right, area.y, width - (m_togglePreview->isVisible() ? 88 : 0), 27});
+  m_togglePreview->setGeometry({right + width - 84, area.y, 84, 27});
+  m_choices->setGeometry({right, top, width, util::max(1.f, y - top - 6)});
+  m_insert->setGeometry({right, y, width, 30});
+  m_parameterLabel->setGeometry({right, optionsY, width, 23});
+  const float fieldY = optionsY + 26;
+  const float fieldHeight = util::min(78.f, bottom - fieldY);
+  const float inset = m_character->isVisible() ? fieldHeight + 5 : 0;
+  m_character->setGeometry({right, fieldY, fieldHeight, fieldHeight});
+  m_parameters->setGeometry({right + inset, fieldY, width - inset, m_code == 41 ? fieldHeight - 34 : fieldHeight});
+  m_audio->setGeometry({right, fieldY, width, 30});
+  for (size_t i = 0; i < m_numbers.size(); ++i) {
+    const float x = right + inset;
+    const float label = util::min(103.f, (width - inset) * .44f);
+    const float line = fieldY + (m_code == 41 ? fieldHeight - 30 : i * 34);
+    m_labels[i]->setGeometry({x, line, label, 30});
+    m_numbers[i]->setGeometry({x + label + 4, line, width - inset - label - 4, 30});
+  }
+  if (compactPreview) {
+    m_preview->setGeometry({right, top, width, optionsY - top - 4});
+  } else {
+    m_preview->setGeometry({area.right() - previewWidth, area.y, previewWidth, bottom - area.y});
+  }
+  syncPreview();
   record();
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons, {m_undo, m_redo});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_route != m_baseline);
+  setModifiedTitle(*this, m_route != m_baseline || m_targetId != m_initialTarget);
   Dialog::render(renderer, theme);
+  if (std::exchange(m_showTargets, false))
+    m_target->showPopup(renderer);
+  m_target->pollPopupEvents();
+  m_target->renderPopup(renderer, theme);
   m_picker.render(renderer, theme);
   m_imagePicker.render(renderer, theme);
 }

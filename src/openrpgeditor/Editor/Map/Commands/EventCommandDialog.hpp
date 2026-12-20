@@ -12,6 +12,7 @@ namespace editor {
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
+  void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) { m_route.setContext(map, event, page); }
   void setMZ(bool mz) { m_mz = mz; }
   CommandPicker& commandPicker() { return m_window; }
   void open(const nlohmann::ordered_json& command, bool hasElse = false);
@@ -86,7 +87,6 @@ private:
   glacier::ComboBox* m_pending{};
   std::string m_error;
   MoveRouteDialog m_route;
-  glacier::PushButton* m_editRoute{};
   ImagePicker m_images;
   glacier::PushButton* m_chooseImage{};
   AudioPicker m_picker;

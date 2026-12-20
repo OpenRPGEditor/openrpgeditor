@@ -88,7 +88,25 @@ bool checkNames(const fs::path& root) {
   return published == 1 && queue.snapshot().failed == 7;
 }
 
+bool checkDatabaseFields() {
+  using Json = nlohmann::ordered_json;
+  const auto actor = Json{{"note", "<portrait:旅人>\nSecond line"}}.get<Actor>();
+  if (actor.note() != "<portrait:旅人>\nSecond line" || Json(actor).value("note", "") != actor.note())
+    return false;
+
+  const auto skill = Json{{"requiredWtypeId1", 3}, {"requiredWtypeId2", 7}}.get<Skill>();
+  const Json savedSkill = skill;
+  if (skill.requiredWtypeId1() != 3 || skill.requiredWtypeId2() != 7 || savedSkill.value("requiredWtypeId1", 0) != 3 || savedSkill.value("requiredWtypeId2", 0) != 7)
+    return false;
+
+  const auto state = Json{{"removeByDamage", true}, {"releaseByDamage", false}}.get<State>();
+  const Json savedState = state;
+  return state.removeByDamage() && savedState.value("removeByDamage", false) && !savedState.value("releaseByDamage", true);
+}
+
 bool checkCommandReferences(const fs::path& root) {
+  if (!checkDatabaseFields())
+    return false;
   const auto data = root / "data";
   std::error_code error;
   fs::create_directories(data, error);

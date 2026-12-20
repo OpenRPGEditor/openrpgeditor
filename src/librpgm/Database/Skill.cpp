@@ -517,6 +517,8 @@ void from_json(const nlohmann::ordered_json& j, Skill& skill) {
   skill.m_note = j.value("note", skill.m_note);
   skill.m_occasion = j.value("occasion", skill.m_occasion);
   skill.m_repeats = j.value("repeats", skill.m_repeats);
+  skill.m_requiredWtypeId1 = j.value("requiredWtypeId1", skill.m_requiredWtypeId1);
+  skill.m_requiredWtypeId2 = j.value("requiredWtypeId2", skill.m_requiredWtypeId2);
   skill.m_scope = j.value("scope", skill.m_scope);
   skill.m_speed = j.value("speed", skill.m_speed);
   skill.m_stypeId = j.value("stypeId", skill.m_stypeId);

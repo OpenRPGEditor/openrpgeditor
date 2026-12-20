@@ -536,6 +536,7 @@ void from_json(const nlohmann::ordered_json& j, State& state) {
   state.m_priority = j.value("priority", state.m_priority);
   state.m_releaseByDamage = j.value("releaseByDamage", state.m_releaseByDamage);
   state.m_removeAtBattleEnd = j.value("removeAtBattleEnd", state.m_removeAtBattleEnd);
+  state.m_removeByDamage = j.value("removeByDamage", state.m_removeByDamage);
   state.m_removeByRestriction = j.value("removeByRestriction", state.m_removeByRestriction);
   state.m_removeByWalking = j.value("removeByWalking", state.m_removeByWalking);
   state.m_restriction = j.value("restriction", state.m_restriction);

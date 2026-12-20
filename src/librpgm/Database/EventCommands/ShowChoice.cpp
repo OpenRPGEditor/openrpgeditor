@@ -21,7 +21,7 @@ ShowChoiceCommand::ShowChoiceCommand(const std::optional<int>& _indent, const nl
     background = TextBackground::Window;
   }
 
-  if (cancelType >= choices.size()) {
+  if (cancelType < -2 || (cancelType >= 0 && static_cast<size_t>(cancelType) >= choices.size())) {
     cancelType = -2;
   }
 }

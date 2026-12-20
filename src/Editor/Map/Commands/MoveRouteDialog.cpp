@@ -9,6 +9,13 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Map/Commands/MoveRouteDialog.ui.hpp"
+#endif
+
 namespace editor {
 using namespace glacier;
 namespace {
@@ -158,15 +165,79 @@ std::string display(const Json& command) {
 }
 } // namespace
 
+bool MoveRouteDialog::loadForm() {
+  m_form = emplaceChild<JsonLayout>();
+  auto& factory = m_form->factory();
+  factory.registerType<ListWidget>("ListWidget");
+  factory.registerType<MovementRoutePreview>("MovementRoutePreview");
+  factory.registerType<CheckerboardButton>("CheckerboardButton");
+  factory.registerType<EllipsisButton>("EllipsisButton");
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::MoveRouteDialog, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/MoveRouteDialog.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  if (!loaded) {
+    diagnostics.error("{}", tr("Could not load the movement route form"));
+    return false;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "MoveRouteDialog");
+#endif
+  bool valid = true;
+  const auto bind = [&]<typename T>(T*& control, const std::string& id) {
+    control = dynamic_cast<T*>(m_form->widget(id));
+    if (!control) {
+      diagnostics.error("{}", trFormat("Missing movement route control {}", id));
+      valid = false;
+    }
+  };
+  bind(m_undo, "undo");
+  bind(m_redo, "redo");
+  bind(m_target, "routeTarget");
+  bind(m_togglePreview, "toggleRoutePreview");
+  bind(m_preview, "routePreview");
+  bind(m_options, "options");
+  bind(m_choiceLabel, "choiceLabel");
+  bind(m_parameterLabel, "parametersLabel");
+  bind(m_commands, "routeSteps");
+  bind(m_up, "moveUp");
+  bind(m_down, "moveDown");
+  bind(m_delete, "deleteStep");
+  bind(m_choices, "movementCommands");
+  bind(m_insert, "insertStep");
+  bind(m_parameters, "parameters");
+  bind(m_character, "chooseCharacter");
+  bind(m_audio, "chooseAudio");
+  bind(m_buttons[0], "ok");
+  bind(m_buttons[1], "cancel");
+  bind(m_choiceArea, "choiceArea");
+  bind(m_parameterArea, "parameterArea");
+  bind(m_buttonRow, "footer");
+  for (size_t i = 0; i < keys.size(); ++i)
+    bind(m_flags[i], keys[i]);
+  for (size_t i = 0; i < m_fields.size(); ++i) {
+    bind(m_fields[i], "field" + std::to_string(i));
+    bind(m_labels[i], "parameterName" + std::to_string(i));
+    bind(m_numbers[i], "parameterValue" + std::to_string(i));
+  }
+  for (auto id : {"stepColumn", "choiceColumn"}) {
+    if (auto* column = m_form->widget(id))
+      column->setSizePolicy(SizePolicy::Ignored, SizePolicy::Expanding);
+  }
+  return valid;
+}
+
 MoveRouteDialog::MoveRouteDialog()
 : Dialog(tr("Move Route")) {
   setOpen(false);
-  m_undo = emplaceChild<PushButton>();
-  m_redo = emplaceChild<PushButton>();
+  m_ready = loadForm();
+  if (!m_ready)
+    return;
   m_undo->clicked.connect([this] { restore(false); });
   m_redo->clicked.connect([this] { restore(true); });
-  m_target = emplaceChild<ComboBox>();
-  m_target->setObjectName("routeTarget");
   m_target->currentIndexChanged.connect([this](int row) {
     if (m_loading || m_autonomous || row < 0 || size_t(row) >= m_targetIds.size())
       return;
@@ -175,11 +246,6 @@ MoveRouteDialog::MoveRouteDialog()
     previewTarget();
     record();
   });
-  m_togglePreview = emplaceChild<PushButton>();
-  m_togglePreview->setObjectName("toggleRoutePreview");
-  m_togglePreview->setCheckable(true);
-  m_preview = emplaceChild<MovementRoutePreview>();
-  m_preview->setObjectName("routePreview");
   m_preview->stepSelected.connect([this](int row, bool extend) {
     selectStep(row, extend);
     for (auto* item : FocusChain(*this).tabStops())
@@ -198,11 +264,6 @@ MoveRouteDialog::MoveRouteDialog()
       commands.push_back({{"code", code}, {"parameters", Json::array()}});
     insertSteps(commands);
   });
-  m_routeLabel = emplaceChild<Label>();
-  m_choiceLabel = emplaceChild<Label>();
-  m_parameterLabel = emplaceChild<Label>();
-  m_commands = emplaceChild<ListWidget>();
-  m_commands->setObjectName("routeSteps");
   m_commands->rowSelected.connect([this](int row) {
     if (row >= 0) {
       m_anchor = row;
@@ -210,21 +271,13 @@ MoveRouteDialog::MoveRouteDialog()
       select(row);
     }
   });
-  m_up = emplaceChild<PushButton>();
-  m_down = emplaceChild<PushButton>();
-  m_down->setObjectName("moveDown");
-  m_delete = emplaceChild<PushButton>();
   m_up->clicked.connect([this] { move(-1); });
   m_down->clicked.connect([this] { move(1); });
   m_delete->clicked.connect([this] { removeSteps(); });
-  m_choices = emplaceChild<ListWidget>();
-  m_choices->setObjectName("movementCommands");
-  m_insert = emplaceChild<PushButton>();
   m_insert->clicked.connect([this] {
     const int code = m_choices->currentRow() + 1;
     insertCommand(code, firstStep(), {});
   });
-  m_parameters = emplaceChild<ScriptEditor>();
   m_parameters->textChanged.connect([this](std::string_view text) {
     if (!m_loading && (m_code == 41 || m_code == 45)) {
       m_route["list"][m_commands->currentRow()]["parameters"][0] = std::string(text);
@@ -232,8 +285,6 @@ MoveRouteDialog::MoveRouteDialog()
     }
   });
   for (size_t i = 0; i < m_numbers.size(); ++i) {
-    m_labels[i] = emplaceChild<Label>();
-    m_numbers[i] = emplaceChild<SpinBox>();
     m_numbers[i]->valueChanged.connect([this, i](int value) {
       if (m_loading || !m_numbers[i]->isVisible())
         return;
@@ -241,8 +292,6 @@ MoveRouteDialog::MoveRouteDialog()
       updateRow();
     });
   }
-  m_character = emplaceChild<CheckerboardButton>();
-  m_character->setObjectName("chooseCharacter");
   m_character->clicked.connect([this] {
     if (m_character->isVisible())
       m_imagePicker.openCharacter(characterImage());
@@ -256,8 +305,6 @@ MoveRouteDialog::MoveRouteDialog()
     select(row);
     m_commands->setCellText(row, 0, display(m_route["list"][row]));
   });
-  m_audio = emplaceChild<EllipsisButton>();
-  m_audio->setObjectName("chooseAudio");
   m_audio->clicked.connect([this] {
     if (m_code == 44)
       m_picker.open(AudioCategory::Se, m_route["list"][m_commands->currentRow()]["parameters"][0]);
@@ -274,15 +321,13 @@ MoveRouteDialog::MoveRouteDialog()
     if (m_picker.isOpen())
       m_picker.reject();
   });
-  m_options = emplaceChild<GroupBox>();
   for (size_t i = 0; i < keys.size(); ++i) {
-    m_flags[i] = m_options->emplaceChild<CheckBox>();
-    m_flags[i]->setObjectName(keys[i]);
     m_flags[i]->toggled.connect([this, i](bool checked) {
       if (!m_loading)
         m_route[keys[i]] = checked;
     });
   }
+  // The right-click menu floats over the form and must paint above it.
   m_placement = emplaceChild<ListWidget>();
   m_placement->setObjectName("placeMovement");
   m_placement->setVisible(false);
@@ -298,8 +343,6 @@ MoveRouteDialog::MoveRouteDialog()
     m_placement->scrollToRow(m_placement->currentRow());
     m_placement->clearHover();
   });
-  m_buttons[0] = emplaceChild<PushButton>();
-  m_buttons[1] = emplaceChild<PushButton>();
   m_buttons[0]->clicked.connect([this] { accept(); });
   m_buttons[1]->clicked.connect([this] { reject(); });
   translate();
@@ -308,23 +351,8 @@ MoveRouteDialog::MoveRouteDialog()
 
 void MoveRouteDialog::translate() {
   setTitle(tr("Move Route"));
-  m_routeLabel->setText(tr("Target"));
-  m_options->setTitle(tr("Options"));
-  m_togglePreview->setText(tr("Preview"));
   if (isOpen())
     populateTargets();
-  m_choiceLabel->setText(tr("Movement Commands"));
-  m_undo->setText(tr("Undo"));
-  m_redo->setText(tr("Redo"));
-  m_up->setText(tr("Up"));
-  m_down->setText(tr("Down"));
-  m_delete->setText(tr("Delete"));
-  m_insert->setText(tr("Insert Before"));
-  m_flags[0]->setText(tr("Repeat Movements"));
-  m_flags[1]->setText(tr("Skip If Cannot Move"));
-  m_flags[2]->setText(tr("Wait for Completion"));
-  m_buttons[0]->setText(tr("OK"));
-  m_buttons[1]->setText(tr("Cancel"));
   const int choice = m_choices->currentRow();
   for (auto* list : {m_choices, m_placement}) {
     list->clear();
@@ -340,6 +368,8 @@ void MoveRouteDialog::translate() {
 }
 
 void MoveRouteDialog::setContext(const MapState* map, const Json& event, const Json& page) {
+  if (!m_ready)
+    return;
   m_map = map;
   auto number = [&](const char* name, int fallback) {
     const auto it = event.find(name);
@@ -391,7 +421,7 @@ void MoveRouteDialog::syncPreview() {
 }
 
 void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
-  if (!route.is_object() || (route.contains("list") && !route["list"].is_array()))
+  if (!m_ready || !route.is_object() || (route.contains("list") && !route["list"].is_array()))
     return;
   if (m_picker.isOpen())
     m_picker.reject();
@@ -446,10 +476,12 @@ void MoveRouteDialog::select(int row) {
   updateCharacter();
   m_audio->setVisible(editable && m_code == 44);
   for (size_t i = 0; i < m_numbers.size(); ++i) {
+    m_fields[i]->setVisible(false);
     m_numbers[i]->setVisible(false);
     m_labels[i]->setVisible(false);
   }
   auto number = [&](int i, int low, int high) {
+    m_fields[i]->setVisible(true);
     m_labels[i]->setVisible(true);
     m_numbers[i]->setVisible(true);
     m_numbers[i]->setRange(low, high);
@@ -800,65 +832,27 @@ void MoveRouteDialog::render(render::Renderer& renderer, const Theme& theme) {
   const bool wide = hasMap && viewport.width >= 890;
   layoutIn(viewport, {wide ? 1120.f : 740.f, 680});
   const auto area = contentsRect().inset(Margins::uniform(12));
-  const float gap = 10;
-  const float previewWidth = wide ? util::max(300.f, area.width * .41f) : 0;
-  const float editorWidth = area.width - (wide ? previewWidth + gap : 0);
-  const float left = util::max(202.f, (editorWidth - gap) * .5f);
-  const float right = area.x + left + gap;
-  const float width = editorWidth - left - gap;
-  const float bottom = area.bottom() - 43;
-  const float top = area.y + 34;
-  const float optionsHeight = util::min(116.f, area.height * .26f);
-  const float optionsY = bottom - optionsHeight;
-  const float y = optionsY - 37;
-
-  // Keep the map visible alongside both lists where it fits. On narrower
-  // screens the Preview button switches the command palette to the map.
+  // Compact mode reuses the same preview, including its in-progress route
+  // and camera, in the space normally occupied by the command palette.
   m_togglePreview->setVisible(hasMap && !wide);
   const bool compactPreview = m_togglePreview->isVisible() && m_togglePreview->isChecked();
   m_preview->setVisible(wide || compactPreview);
   m_choiceLabel->setVisible(!compactPreview);
   m_choices->setVisible(!compactPreview);
   m_insert->setVisible(!compactPreview);
-  m_routeLabel->setGeometry({area.x, area.y, 54, 27});
-  m_target->setGeometry({area.x + 56, area.y, left - 56, 27});
-  m_commands->setGeometry({area.x, top, left, util::max(1.f, y - top - 6)});
-  const float step = (left + 6) / 3;
-  m_up->setGeometry({area.x, y, step - 6, 30});
-  m_down->setGeometry({area.x + step, y, step - 6, 30});
-  m_delete->setGeometry({area.x + step * 2, y, step - 6, 30});
-  m_options->setGeometry({area.x, optionsY, left, optionsHeight});
-  const auto options = m_options->contentsRect();
-  const float flagHeight = options.height / 3;
-  for (size_t i = 0; i < m_flags.size(); ++i)
-    m_flags[i]->setGeometry({options.x + 5, options.y + flagHeight * i, options.width - 10, flagHeight});
-
-  m_choiceLabel->setGeometry({right, area.y, width - (m_togglePreview->isVisible() ? 88 : 0), 27});
-  m_togglePreview->setGeometry({right + width - 84, area.y, 84, 27});
-  m_choices->setGeometry({right, top, width, util::max(1.f, y - top - 6)});
-  m_insert->setGeometry({right, y, width, 30});
-  m_parameterLabel->setGeometry({right, optionsY, width, 23});
-  const float fieldY = optionsY + 26;
-  const float fieldHeight = util::min(78.f, bottom - fieldY);
-  const float inset = m_character->isVisible() ? fieldHeight + 5 : 0;
-  m_character->setGeometry({right, fieldY, fieldHeight, fieldHeight});
-  m_parameters->setGeometry({right + inset, fieldY, width - inset, m_code == 41 ? fieldHeight - 34 : fieldHeight});
-  m_audio->setGeometry({right, fieldY, width, 30});
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    const float x = right + inset;
-    const float label = util::min(103.f, (width - inset) * .44f);
-    const float line = fieldY + (m_code == 41 ? fieldHeight - 30 : i * 34);
-    m_labels[i]->setGeometry({x, line, label, 30});
-    m_numbers[i]->setGeometry({x + label + 4, line, width - inset - label - 4, 30});
-  }
-  if (compactPreview) {
-    m_preview->setGeometry({right, top, width, optionsY - top - 4});
-  } else {
-    m_preview->setGeometry({area.right() - previewWidth, area.y, previewWidth, bottom - area.y});
-  }
+  m_preview->setFixedWidth(wide ? util::max(300.f, area.width * .41f) : 0.f);
+  const float optionsHeight = util::min(116.f, area.height * .26f);
+  m_options->setFixedHeight(optionsHeight);
+  m_parameterArea->setFixedHeight(optionsHeight);
+  const float fieldHeight = util::clamp(optionsHeight - 26.f, 34.f, 78.f);
+  m_character->setFixedSize({fieldHeight, fieldHeight});
+  m_parameters->setFixedHeight(m_code == 41 ? fieldHeight - 34 : fieldHeight);
+  m_form->setGeometry(area);
+  if (compactPreview)
+    m_preview->setGeometry(m_choiceArea->geometry());
   syncPreview();
   record();
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons, {m_undo, m_redo});
+  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_undo, m_redo});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   setModifiedTitle(*this, m_route != m_baseline || m_targetId != m_initialTarget);
   Dialog::render(renderer, theme);

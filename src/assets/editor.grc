@@ -324,6 +324,10 @@
     {
       "path": "../Editor/Database/EffectListForm.ui.json",
       "alias": "layouts/EffectListForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/MoveRouteDialog.ui.json",
+      "alias": "layouts/MoveRouteDialog.json"
     }
   ]
 }

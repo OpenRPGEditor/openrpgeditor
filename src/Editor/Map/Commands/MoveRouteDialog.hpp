@@ -21,6 +21,13 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
+  bool loadForm();
+  glacier::JsonLayout* m_form{};
+  glacier::Widget* m_choiceArea{};
+  glacier::Widget* m_parameterArea{};
+  glacier::Widget* m_buttonRow{};
+  std::array<glacier::Widget*, 2> m_fields{};
+  bool m_ready{};
   void translate();
   void populateTargets();
   void previewTarget();
@@ -83,7 +90,6 @@ private:
   CheckerboardButton* m_character{};
   ImagePicker m_imagePicker;
   int m_code{};
-  glacier::Label* m_routeLabel{};
   glacier::Label* m_choiceLabel{};
   glacier::Label* m_parameterLabel{};
   glacier::PushButton* m_up{};

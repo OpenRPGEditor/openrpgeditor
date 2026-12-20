@@ -56,6 +56,7 @@
             {
               "type": "GroupBox",
               "text": "Page Name",
+              "id": "pageNameGroup",
               "translatable": true,
               "padding": 6,
               "spacing": 4,

@@ -3,6 +3,7 @@ add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
     Editor/Logging/Log.cpp
+    Editor/App/ProjectWorkspace.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Map/MapBrowser.cpp
@@ -420,6 +421,11 @@ ore_database_test(troop_editor TroopEditorTest)
 ore_database_test(template_editor TemplateEditorTest)
 ore_database_test(mapping_editor MappingEditorTest)
 ore_database_test(record_editor RecordEditorTest)
+
+add_executable(ore_project_workspace_test ../tests/ProjectWorkspaceTest.cpp)
+target_link_libraries(ore_project_workspace_test PRIVATE ore_project)
+list(APPEND editor_targets ore_project_workspace_test)
+add_test(NAME project_workspace COMMAND ore_project_workspace_test)
 
 add_executable(ore_project_settings_test ../tests/ProjectSettingsTest.cpp)
 target_link_libraries(ore_project_settings_test PRIVATE librpgm)

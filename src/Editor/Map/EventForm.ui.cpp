@@ -63,6 +63,7 @@ const ::glacier::LayoutDefinition EventForm{
             .children = {
               {
                 .type = "GroupBox",
+                .id = "pageNameGroup",
                 .text = "Page Name",
                 .translatable = true,
                 .height = 56.0f,

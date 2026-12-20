@@ -25,7 +25,7 @@ public:
   void setCommandFont(const glacier::FontDescriptor& font);
   void configurePickers(bool grouped, bool mz = false, const EventPageExtras::NameProvider& names = {});
   void setHideDisabledValues(bool hide);
-  void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight);
+  void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight, bool extensionsEnabled = false);
   [[nodiscard]] const nlohmann::ordered_json& event() const { return m_draft; }
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -82,6 +82,7 @@ private:
   glacier::ScrollBar* m_horizontal{};
   glacier::ScrollBar* m_vertical{};
   bool m_ready{};
+  bool m_extensionsEnabled{};
   bool m_loading{};
   glacier::JsonLayout* m_form{};
   glacier::Label* m_status{};

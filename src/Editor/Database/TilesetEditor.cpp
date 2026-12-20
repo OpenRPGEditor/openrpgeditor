@@ -38,6 +38,8 @@ TilesetEditor::TilesetEditor()
   for (int i = 0; i < 20; ++i) {
     auto* button = emplaceChild<PushButton>();
     button->setCheckable(true);
+    button->setVisible(i < DatabasePages::standardCategories);
+    button->setEnabled(i < DatabasePages::standardCategories);
 
     button->clicked.connect([this, i] { showCategory(i); });
     m_categories[i] = button;
@@ -199,8 +201,12 @@ void TilesetEditor::refreshRecords() {
   m_updating = false;
 }
 
+bool TilesetEditor::categoryAvailable(int category) const {
+  return category >= 0 && category < int(m_categories.size()) && m_categories[category]->isVisible() && m_categories[category]->isEnabled() &&
+         (category < DatabasePages::standardCategories || m_databasePage->pages().extensionsEnabled());
+}
 void TilesetEditor::showCategory(int category) {
-  if (category < 0 || category >= int(m_categories.size()) || !m_categories[category]->isEnabled())
+  if (!categoryAvailable(category))
     category = 10;
   if (m_systemImages.isOpen())
     m_systemImages.reject();
@@ -328,8 +334,9 @@ void TilesetEditor::layoutControls() {
   m_filter->setGeometry({x + 6, y + 25, sidebar - 12, 25});
   m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
   const float body = height - 10;
-  const float line = util::min(27.f, (body - 88) / 20);
-  for (int i = 0; i < 20; ++i) {
+  const int count = m_categories.back()->isVisible() ? int(m_categories.size()) : DatabasePages::standardCategories;
+  const float line = util::min(27.f, (body - 88) / count);
+  for (int i = 0; i < count; ++i) {
     m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
   }
   const float records = x + sidebar + 5;
@@ -729,6 +736,13 @@ void TilesetEditor::bindDatabase(const std::filesystem::path& file, const nlohma
     m_systemImages.reject();
   m_file = file;
   m_databasePage->pages().setDirectory(file.parent_path());
+  const bool extensions = m_databasePage->pages().extensionsEnabled();
+  for (int i = DatabasePages::standardCategories; i < int(m_categories.size()); ++i) {
+    m_categories[i]->setVisible(extensions);
+    m_categories[i]->setEnabled(extensions);
+  }
+  if (!extensions && m_category >= DatabasePages::standardCategories)
+    showCategory(10);
   const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
   if (showingPage())
     m_databasePage->open(m_category);

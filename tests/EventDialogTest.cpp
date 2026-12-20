@@ -54,6 +54,22 @@ int main() {
   auto second = editor::defaultEventPage();
   second["custom"] = "second";
   original["pages"].push_back(second);
+  auto named = original;
+  named["pages"][0]["name"] = "West";
+  dialog.open(named, 20, 20);
+  auto* pageName = dynamic_cast<LineEdit*>(dialog.findChild("pageName"));
+  auto* pageTabs = dynamic_cast<TabWidget*>(dialog.findChild("pages"));
+  if (!pageName || !pageTabs || pageName->isVisible() || pageName->isEnabled() || pageTabs->tabText(0) != "1")
+    return 501;
+  pageName->setText("Not allowed");
+  if (dialog.event() != named)
+    return 502;
+  dialog.open(named, 20, 20, true);
+  if (!pageName->isVisible() || !pageName->isEnabled() || pageName->text() != "West" || !pageTabs->tabText(0).contains("West"))
+    return 503;
+  pageName->setText("East");
+  if (dialog.event()["pages"][0]["name"] != "East" || !pageTabs->tabText(0).contains("East"))
+    return 504;
   dialog.setHideDisabledValues(true);
   dialog.open(original, 20, 20);
   if (!dialog.isOpen())

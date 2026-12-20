@@ -356,8 +356,9 @@ void DatabasePages::setDirectory(const fs::path& data) {
   if (!m->directory.has_filename())
     m->directory = m->directory.parent_path();
 }
+bool DatabasePages::extensionsEnabled() const { return rpgm::projectExtensionsEnabled(m->directory.parent_path()); }
 bool DatabasePages::select(int category) {
-  if (category >= 15 && !rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+  if (category >= standardCategories && !extensionsEnabled())
     return m->fail(tr("Project extensions are disabled."));
   if (category >= 0 && size_t(category) < files.size() && *files[category])
     return m->open(category, m->directory / files[category], Schema::Records);
@@ -381,7 +382,7 @@ bool DatabasePages::select(int category) {
   }
 }
 bool DatabasePages::selectMapping(int category) {
-  if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+  if (!extensionsEnabled())
     return m->fail(tr("Project extensions are disabled."));
   if (category == 17)
     return m->open(17, m->directory.parent_path() / "oreconfig" / "LCFMapping.json", Schema::Mappings);
@@ -392,7 +393,7 @@ bool DatabasePages::selectMapping(int category) {
   return m->fail(tr("Unknown mapping category."));
 }
 bool DatabasePages::selectLocale(std::string_view language, int mapId) {
-  if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+  if (!extensionsEnabled())
     return m->fail(tr("Project extensions are disabled."));
   if (mapId <= 0 || mapId > 9999 || language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != language.npos)
     return m->fail(tr("Invalid locale or map ID."));
@@ -419,7 +420,7 @@ const Json& DatabasePages::document() const {
 const std::string& DatabasePages::error() const { return m->error; }
 bool DatabasePages::set(std::string_view pointer, Json value) {
   m->error.clear();
-  if (m->category >= 15 && !rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+  if (m->category >= standardCategories && !extensionsEnabled())
     return m->fail(tr("Project extensions are disabled."));
   Change change{{}, std::move(value)};
   bool changed = false;
@@ -556,7 +557,7 @@ bool validateExports(const Json& data) {
 }
 } // namespace
 bool DatabasePages::generateConstants() {
-  if (!rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+  if (!extensionsEnabled())
     return m->fail(tr("Project extensions are disabled."));
   m->error.clear();
   const auto doc = m->documents.find(m->directory / "Constants.json");
@@ -614,7 +615,7 @@ bool DatabasePages::saveImpl(bool onlyConstants) {
   for (auto& [path, page] : m->documents) {
     if (!page.modified() || (onlyConstants && page.schema != Schema::Constants))
       continue;
-    if (page.schema != Schema::Records && page.schema != Schema::System && !rpgm::projectExtensionsEnabled(m->directory.parent_path()))
+    if (page.schema != Schema::Records && page.schema != Schema::System && !extensionsEnabled())
       return m->fail(tr("Project extensions are disabled."));
     std::error_code ec;
     if (!m->safeDirectory(path))

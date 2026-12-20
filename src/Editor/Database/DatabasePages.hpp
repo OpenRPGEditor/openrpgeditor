@@ -23,6 +23,8 @@ public:
   bool setNames(bool variables, const Names& before, const Names& after);
 
   void setDirectory(const std::filesystem::path& data);
+  static constexpr int standardCategories = 15;
+  [[nodiscard]] bool extensionsEnabled() const;
   bool select(int category);
   bool selectMapping(int category);
   bool selectLocale(std::string_view language, int mapId);

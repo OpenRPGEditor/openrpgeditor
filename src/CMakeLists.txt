@@ -2,6 +2,7 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Map/MapSampleDialog.cpp
     Editor/Map/MapShiftDialog.cpp
     Editor/Map/MapTreeDocument.cpp
     Editor/Map/MapOperations.cpp
@@ -511,6 +512,17 @@ list(APPEND editor_targets ore_map_shift_test)
 add_test(NAME map_shift COMMAND ore_map_shift_test)
 if(UNIX AND NOT APPLE)
   set_tests_properties(map_shift PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
+
+add_executable(ore_map_sample_test ../tests/MapSampleDialogTest.cpp)
+target_link_libraries(ore_map_sample_test PRIVATE ore_project)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_map_sample_test assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_map_sample_test)
+add_test(NAME map_sample COMMAND ore_map_sample_test "${CMAKE_CURRENT_BINARY_DIR}/test-map-presets")
+if(UNIX AND NOT APPLE)
+  set_tests_properties(map_sample PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 
 foreach(target IN LISTS editor_targets)

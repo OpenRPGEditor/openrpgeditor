@@ -1,0 +1,56 @@
+[
+  {
+    "type": "ListWidget",
+    "id": "maps",
+    "x": 10,
+    "y": 36,
+    "width": 220,
+    "height": 450
+  },
+  {
+    "type": "Label",
+    "id": "preview",
+    "x": 240,
+    "y": 36,
+    "width": 420,
+    "height": 420
+  },
+  {
+    "type": "Label",
+    "id": "caption",
+    "x": 240,
+    "y": 460,
+    "width": 420,
+    "height": 26
+  },
+  {
+    "type": "PushButton",
+    "id": "browse",
+    "text": "Browse…",
+    "translatable": true,
+    "x": 10,
+    "y": 498,
+    "width": 105,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "ok",
+    "text": "OK",
+    "translatable": true,
+    "x": 480,
+    "y": 498,
+    "width": 82,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "translatable": true,
+    "x": 570,
+    "y": 498,
+    "width": 82,
+    "height": 28
+  }
+]

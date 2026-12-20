@@ -26,8 +26,9 @@ The full MZ renderer uses OpenGL where available. Add `--effect-sprites`
 to draw unlit sprites, rings, ribbons, tracks and file-based models through
 Glacier, or `--vk` to use Glacier’s Vulkan backend. Both paths support PNG
 textures with normal, additive, subtractive, multiply and opaque blending.
+Textures can repeat, mirror or clamp across particle and model surfaces.
 Leave both flags off for advanced materials, procedural models and effects
-that require depth writes or repeated sprite textures. Neither preview
+that require depth writes. Neither preview
 captures a game background, so Effekseer’s background distortion pass is
 inactive. Other particles in the same effect still render. Use
 `--animation-frame=5 --snapshot frame.ppm` to capture a specific tick.

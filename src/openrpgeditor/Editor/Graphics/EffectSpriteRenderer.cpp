@@ -1,5 +1,6 @@
 #include "Editor/Graphics/EffectSpriteRenderer.hpp"
 #include "Editor/Graphics/EffectAnimation.hpp"
+#include "Editor/Graphics/EffectGeometry.hpp"
 #include "glacier/core/Translation.hpp"
 #include <algorithm>
 #include <cmath>
@@ -16,7 +17,7 @@ using namespace glacier;
 namespace ef = Effekseer;
 namespace fs = std::filesystem;
 namespace common = EffekseerRenderer;
-constexpr size_t vertexLimit = 1u << 20;
+using effect::vertexLimit;
 
 std::optional<render::BlendMode> particleBlend(ef::AlphaBlendType type) {
   using enum ef::AlphaBlendType;
@@ -36,42 +37,9 @@ std::optional<render::BlendMode> particleBlend(ef::AlphaBlendType type) {
   }
 }
 
-using Vertex = common::SimpleVertex;
+using effect::Polygon;
+using effect::Vertex;
 using Quad = std::array<render::Vertex2D, 4>;
-
-Vertex interpolate(const Vertex& a, const Vertex& b, float t) {
-  Vertex out{};
-  out.Pos = a.Pos + (b.Pos - a.Pos) * t;
-  out.UV[0] = std::lerp(a.UV[0], b.UV[0], t);
-  out.UV[1] = std::lerp(a.UV[1], b.UV[1], t);
-  const auto channel = [t](float x, float y) { return static_cast<uint8_t>(std::lerp(x, y, t) + .5f); };
-  out.Col = {channel(a.Col.R, b.Col.R), channel(a.Col.G, b.Col.G), channel(a.Col.B, b.Col.B), channel(a.Col.A, b.Col.A)};
-  return out;
-}
-
-// A triangle clipped to a texture tile has at most seven corners.
-struct Polygon {
-  std::array<Vertex, 7> points;
-  int count = 3;
-  template <class Distance>
-  void clip(Distance distance) {
-    if (count < 3)
-      return;
-    const auto input = points;
-    const int size = count;
-    count = 0;
-    for (int i = 0; i < size; ++i) {
-      const auto& a = input[(i + size - 1) % size];
-      const auto& b = input[i];
-      const float da = distance(a);
-      const float db = distance(b);
-      if ((da < 0 && db > 0) || (da > 0 && db < 0))
-        points[count++] = interpolate(a, b, da / (da - db));
-      if (db >= 0)
-        points[count++] = b;
-    }
-  }
-};
 
 class EffectTexture final : public ef::Backend::Texture {
 public:
@@ -93,10 +61,13 @@ public:
     size_t first;
     Image image;
     render::BlendMode blend;
-    ef::CullingType culling{ef::CullingType::Double};
+    ef::CullingType culling;
+    effect::Wrap wrap;
+    bool triangles;
   };
   std::vector<common::SimpleVertex> vertices;
   std::vector<Group> groups;
+  std::vector<Vertex> tiled;
   common::StandardRendererState state{};
   std::string& error;
   explicit Backend(std::string& message)
@@ -115,14 +86,14 @@ public:
       error = tr("Particle geometry exceeds the preview limit.");
       return;
     }
-    if (!beginGroup(next, ef::CullingType::Double))
+    if (!beginGroup(next, ef::CullingType::Double, false))
       return;
     const auto first = vertices.size();
     vertices.resize(first + count);
     stride = sizeof(common::SimpleVertex);
     data = vertices.data() + first;
   }
-  bool beginGroup(const common::StandardRendererState& next, ef::CullingType culling) {
+  bool beginGroup(const common::StandardRendererState& next, ef::CullingType culling, bool triangles) {
     const auto& shader = next.Collector;
     // Effekseer's standard renderer omits the distortion pass when the host
     // hasn't supplied a background texture. Other nodes still draw normally.
@@ -147,7 +118,7 @@ public:
       error = tr("Unsupported particle blend mode.");
       return false;
     }
-    groups.push_back({vertices.size(), std::move(image), *blend, culling});
+    groups.push_back({vertices.size(), std::move(image), *blend, culling, shader.TextureWrapTypes[0], triangles});
     return true;
   }
   void EndRenderingAndRenderingIfRequired() {}
@@ -189,7 +160,7 @@ public:
       common::StandardRendererState material{};
       material.MaterialType = node.BasicParameterPtr->MaterialType;
       material.CopyMaterialFromParameterToState(&m_backend, node.EffectPointer, node.BasicParameterPtr);
-      if (!m_backend.beginGroup(material, node.Culling))
+      if (!m_backend.beginGroup(material, node.Culling, true))
         return;
 
       using ef::SIMD::Vec3f;
@@ -224,9 +195,11 @@ public:
         v.UV[0] = particle.UV.X + particle.UV.Width * source.UV1.X;
         v.UV[1] = particle.UV.Y + particle.UV.Height * source.UV1.Y;
       }
-      // Model UVs can scroll across a repeat boundary. Split at integer
-      // seams before wrapping so each triangle samples a continuous region.
-      const auto repeat = material.Collector.TextureWrapTypes[0] == ef::TextureWrapType::Repeat;
+      auto& output = m_backend.vertices;
+      if (output.size() + size_t(count) * 4 > vertexLimit) {
+        m_backend.error = tr("Particle geometry exceeds the preview limit.");
+        return;
+      }
       const auto* faces = model->GetFaces(frame);
       for (int i = 0; i < count; ++i) {
         const auto& face = faces[i].Indexes;
@@ -236,56 +209,14 @@ public:
             return;
           }
         }
-        if (!emitFace(m_transformed[face[0]], m_transformed[face[1]], m_transformed[face[2]], repeat)) {
-          m_backend.error = tr("Particle model exceeds the preview geometry or texture limits.");
-          return;
-        }
+        output.push_back(m_transformed[face[0]]);
+        output.push_back(m_transformed[face[1]]);
+        output.push_back(m_transformed[face[2]]);
+        output.push_back(m_transformed[face[2]]);
       }
     }
 
   private:
-    bool emitFace(const Vertex& a, const Vertex& b, const Vertex& c, bool repeat) {
-      int lo[2]{};
-      int hi[2]{};
-      for (int axis = 0; axis < 2; ++axis) {
-        const float low = std::min({a.UV[axis], b.UV[axis], c.UV[axis]});
-        const float high = std::max({a.UV[axis], b.UV[axis], c.UV[axis]});
-        if (!(low >= -65536 && high <= 65536 && high - low <= 16))
-          return false;
-        if (repeat) {
-          lo[axis] = int(std::floor(low));
-          hi[axis] = std::max(lo[axis], int(std::ceil(high)) - 1);
-        }
-      }
-      for (int y = lo[1]; y <= hi[1]; ++y) {
-        for (int x = lo[0]; x <= hi[0]; ++x) {
-          Polygon piece{{a, b, c}};
-          if (lo[0] != hi[0]) {
-            piece.clip([&](const Vertex& v) { return v.UV[0] - x; });
-            piece.clip([&](const Vertex& v) { return x + 1 - v.UV[0]; });
-          }
-          if (lo[1] != hi[1]) {
-            piece.clip([&](const Vertex& v) { return v.UV[1] - y; });
-            piece.clip([&](const Vertex& v) { return y + 1 - v.UV[1]; });
-          }
-          for (int i = 0; i < piece.count; ++i) {
-            piece.points[i].UV[0] -= x;
-            piece.points[i].UV[1] -= y;
-          }
-          auto& output = m_backend.vertices;
-          for (int i = 2; i < piece.count; ++i) {
-            if (output.size() + 4 > vertexLimit)
-              return false;
-            // Repeat the final corner so the quad's second triangle is empty.
-            output.push_back(piece.points[0]);
-            output.push_back(piece.points[i - 1]);
-            output.push_back(piece.points[i]);
-            output.push_back(piece.points[i]);
-          }
-        }
-      }
-      return true;
-    }
     Backend& m_backend;
     std::vector<common::SimpleVertex> m_transformed;
   };
@@ -305,7 +236,30 @@ public:
     groups.clear();
     return true;
   }
-  bool EndRendering() override { return error.empty(); }
+  bool EndRendering() override {
+    if (!error.empty())
+      return false;
+    if (std::ranges::all_of(vertices, effect::normalized))
+      return true;
+    // Keep ordinary effects on the original buffer. For tiled effects commit
+    // all groups together, after checking the total expanded vertex budget.
+    tiled.clear();
+    for (size_t i = 0; i < groups.size(); ++i) {
+      auto& group = groups[i];
+      const auto start = group.first;
+      const auto end = i + 1 < groups.size() ? groups[i + 1].first : vertices.size();
+      group.first = tiled.size();
+      for (size_t first = start; first < end; first += 4) {
+        const std::span<const Vertex, 4> quad(vertices.data() + first, 4);
+        if (!effect::appendQuad(tiled, quad, group.wrap, group.triangles)) {
+          error = tr("Particle geometry exceeds the preview geometry or texture limits.");
+          return false;
+        }
+      }
+    }
+    vertices.swap(tiled);
+    return true;
+  }
   int AddRef() override { return ef::ReferenceObject::AddRef(); }
   int GetRef() override { return ef::ReferenceObject::GetRef(); }
   int Release() override { return ef::ReferenceObject::Release(); }
@@ -475,10 +429,6 @@ bool EffectSpriteRenderer::draw(render::Renderer& renderer, ef::Manager& manager
   const Camera camera{center, metrics.effectiveRenderScale(), 4096.f / float(metrics.pixelHeight)};
   const auto& vertices = m_backend->vertices;
   for (const auto& v : vertices) {
-    if (!(v.UV[0] >= -.00001f && v.UV[0] <= 1.00001f && v.UV[1] >= -.00001f && v.UV[1] <= 1.00001f)) {
-      m_error = tr("Repeated or mirrored particle UVs need the full effect renderer.");
-      return false;
-    }
     if (!std::isfinite(v.Pos.X) || !std::isfinite(v.Pos.Y) || !std::isfinite(camera.w(v))) {
       m_error = tr("Invalid particle coordinates.");
       return false;

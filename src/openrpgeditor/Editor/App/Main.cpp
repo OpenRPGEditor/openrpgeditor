@@ -622,6 +622,7 @@ int main(int argc, char** argv) {
   auto& mapTools = tools.addToolBar(tr("Map"));
   auto& drawTools = tools.addToolBar(tr("Drawing"));
   auto& databaseTools = tools.addToolBar(tr("Database"));
+  auto& debugTools = tools.addToolBar(tr("Debug"));
   Action eventMode(trNoop("Events"));
   Action regionMode(trNoop("Map"));
   Action tiles(trNoop("Tilesets"));
@@ -652,33 +653,6 @@ int main(int argc, char** argv) {
   renderer.window().deferCloseRequests(true);
   Action save(trNoop("Save"));
   Action load(trNoop("Reload"));
-  const auto icons = [&] {
-    const auto fa = [&](Action& action, const char* name, unsigned rgb) {
-      auto color = Color::fromHex(rgb);
-      if (theme.palette.windowBg.r > .5f) {
-        color.r *= .52f;
-        color.g *= .52f;
-        color.b *= .52f;
-      }
-      action.setIcon(ResourceManager::instance()->loadEditorTexture(std::string("icons/fontawesome/") + name + ".svg", color));
-    };
-    openMap.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/map.svg"));
-    eventMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/events.svg"));
-    regionMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/layers.svg"));
-    fa(tiles, "database", 0x86bdfb);
-    fa(pencil, "pencil", 0xffcc66);
-    fa(rectangle, "square", 0x83b2ea);
-    fa(fill, "bucket", 0x62d6cd);
-    fa(erase, "eraser", 0xf79aaa);
-    fa(undo, "arrow-rotate-left", 0x89bdfb);
-    fa(redo, "arrow-rotate-right", 0x89bdfb);
-    fa(save, "floppy-disk", 0x80d6a8);
-    fa(openProject, "folder-open", 0xecc26f);
-    fa(load, "arrow-rotate-right", 0xbfc7d4);
-    fa(grid, "table-cells", 0xbfc7d4);
-    fa(openDb, "database", 0xa6daba);
-  };
-  icons();
   MenuBar menu;
   auto* file = menu.addMenu(trNoop("&File"));
   file->addAction(&openProject);
@@ -811,6 +785,38 @@ int main(int argc, char** argv) {
     drawTools.addAction(action);
   }
   databaseTools.addAction(&tiles);
+  debugTools.addAction(&debugger.gameDebuggerAction());
+  debugTools.addAction(&editorTools.pluginDebuggerAction());
+  const auto icons = [&] {
+    const auto fa = [&](Action& action, const char* name, unsigned rgb) {
+      auto color = Color::fromHex(rgb);
+      if (theme.palette.windowBg.r > .5f) {
+        color.r *= .52f;
+        color.g *= .52f;
+        color.b *= .52f;
+      }
+      action.setIcon(ResourceManager::instance()->loadEditorTexture(std::string("icons/fontawesome/") + name + ".svg", color));
+    };
+    openMap.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/map.svg"));
+    eventMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/events.svg"));
+    regionMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/layers.svg"));
+    fa(tiles, "database", 0x86bdfb);
+    fa(pencil, "pencil", 0xffcc66);
+    fa(rectangle, "square", 0x83b2ea);
+    fa(fill, "bucket", 0x62d6cd);
+    fa(erase, "eraser", 0xf79aaa);
+    fa(undo, "arrow-rotate-left", 0x89bdfb);
+    fa(redo, "arrow-rotate-right", 0x89bdfb);
+    fa(save, "floppy-disk", 0x80d6a8);
+    fa(openProject, "folder-open", 0xecc26f);
+    fa(load, "arrow-rotate-right", 0xbfc7d4);
+    fa(grid, "table-cells", 0xbfc7d4);
+    fa(openDb, "database", 0xa6daba);
+    fa(debugger.gameDebuggerAction(), "bug", 0x83dcb6);
+    fa(editorTools.pluginDebuggerAction(), "plug", 0xd4a6ff);
+  };
+  icons();
+
   colors.setCheckable(true);
   auto show = [&](int which) {
     if (!hasProject())
@@ -1242,6 +1248,8 @@ int main(int argc, char** argv) {
     fill.setToolTip(tr("Fill a connected area"));
     erase.setToolTip(tr("Erase tiles"));
     tiles.setToolTip(tr("Edit tilesets in the database"));
+    debugger.gameDebuggerAction().setToolTip(tr("Open the game debugger"));
+    editorTools.pluginDebuggerAction().setToolTip(tr("Open plugin diagnostics"));
     for (auto* entry : menu.menus()) {
       entry->setTitle(tr(entry->objectName()));
       for (auto* action : entry->actions())

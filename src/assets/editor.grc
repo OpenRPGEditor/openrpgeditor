@@ -494,6 +494,10 @@
     {
       "path": "../Editor/Project/Git/GitDialog.ui.json",
       "alias": "layouts/GitDialog.json"
+    },
+    {
+      "path": "../Editor/Map/RegionTools.ui.json",
+      "alias": "layouts/RegionTools.json"
     }
   ]
 }

@@ -1,0 +1,80 @@
+{
+  "padding": 0,
+  "spacing": 4,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "height": 29,
+      "children": [
+        {
+          "type": "Label",
+          "id": "selected",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "define",
+          "text": "Regions…",
+          "translatable": true,
+          "width": 94
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "spacing": 5,
+      "padding": 0,
+      "height": 26,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "polygon",
+          "text": "Polygon",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "CheckBox",
+          "id": "isolate",
+          "text": "Isolate",
+          "translatable": true,
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "spacing": 4,
+      "padding": 0,
+      "height": 26,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "ids",
+          "text": "IDs",
+          "translatable": true,
+          "checked": true,
+          "stretch": 1
+        },
+        {
+          "type": "CheckBox",
+          "id": "names",
+          "text": "Names",
+          "translatable": true,
+          "checked": true,
+          "stretch": 2
+        },
+        {
+          "type": "CheckBox",
+          "id": "edges",
+          "text": "Edges",
+          "translatable": true,
+          "checked": true,
+          "stretch": 2
+        }
+      ]
+    }
+  ]
+}

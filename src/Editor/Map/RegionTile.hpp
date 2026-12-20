@@ -12,9 +12,10 @@ namespace editor {
   return glacier::Color::fromHex(hues[(id - 1) % hues.size()], 160.f / 255);
 }
 
-inline void paintRegion(glacier::render::Renderer& renderer, const glacier::Rect& box, int id, bool palette = false) {
+inline void paintRegion(glacier::render::Renderer& renderer, const glacier::Rect& box, int id, bool palette = false, std::optional<uint32_t> tint = {}) {
   using namespace glacier;
-  renderer.drawRectFilled(box, regionColor(id));
+  auto color = regionColor(id);
+  renderer.drawRectFilled(box, tint ? Color::fromHex(*tint, color.a) : color);
   if (id <= 0)
     return;
   if (palette)

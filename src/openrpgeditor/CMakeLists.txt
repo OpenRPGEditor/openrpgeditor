@@ -57,8 +57,19 @@ add_test(NAME map_canvas COMMAND ore_canvas_test)
 add_executable(ore_marshal_test Tests/MarshalTest.cpp)
 target_link_libraries(ore_marshal_test PRIVATE rubymarshal::rubymarshal)
 add_test(NAME marshal_reader COMMAND ore_marshal_test)
+add_library(ore_conversion STATIC
+    Editor/Scripting/Import/Converter.cpp
+    Editor/Scripting/Import/MarshalSource.cpp
+    Editor/Scripting/Import/LcfSource.cpp)
+target_link_libraries(ore_conversion PUBLIC ore_script nlohmann_json::nlohmann_json PRIVATE liblcf::liblcf pugixml::pugixml rubymarshal::rubymarshal)
+add_executable(ore_convert Editor/Scripting/Import/Main.cpp)
+target_link_libraries(ore_convert PRIVATE ore_conversion)
+add_executable(ore_conversion_test Tests/ConversionTest.cpp)
+target_link_libraries(ore_conversion_test PRIVATE ore_conversion liblcf::liblcf)
+add_test(NAME import_hooks COMMAND ore_conversion_test "${PROJECT_SOURCE_DIR}/scripts/import/lcf.as")
+set_target_properties(ore_convert PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
-set(editor_targets rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
+set(editor_targets ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     target_link_libraries(OpenRPGEditor PRIVATE Effekseer)
     add_executable(ore_effect_test Tests/EffectTest.cpp)

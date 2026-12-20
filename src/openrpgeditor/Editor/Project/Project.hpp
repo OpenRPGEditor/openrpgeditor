@@ -263,7 +263,7 @@ public:
     }
     for (size_t i = 0; i < tiles.images.size(); ++i) {
       const std::string name = set.at("tilesetNames").at(i);
-      if (!name.empty() && name.find_first_of("/\\") == std::string::npos) {
+      if (!name.empty() && ResourceManager::validSheetName(name)) {
         tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
       }
     }

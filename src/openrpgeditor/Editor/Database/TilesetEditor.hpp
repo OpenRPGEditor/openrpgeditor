@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 #include "TileFlags.hpp"
@@ -17,24 +18,34 @@ public:
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
   void checkpoint() { m_checkpoint = m_sets; }
-  [[nodiscard]] bool isModified() const { return m_sets != m_checkpoint || m_actors->document().isModified(); }
-  void showActors(bool actors);
-  [[nodiscard]] bool showingActors() const { return m_showActors; }
+  [[nodiscard]] bool isModified() const { return m_items->isModified() || m_sets != m_checkpoint || m_actors->document().isModified(); }
+  void showActors(bool actors) { showCategory(actors ? 0 : 10); }
+  bool showItems(int id = 0) {
+    if (!m_categories[3]->isEnabled())
+      return false;
+    showCategory(3);
+    return !id || m_items->selectItem(id);
+  }
+  [[nodiscard]] bool showingItems() const { return m_category == 3; }
+  [[nodiscard]] std::string categoryTitle() const { return glacier::tr(m_category == 3 ? "Items" : m_category == 0 ? "Actors" : "Tilesets"); }
+  [[nodiscard]] bool showingActors() const { return m_category == 0; }
   [[nodiscard]] const std::string& error() const { return m_error; }
   bool reload();
   void pollPopups() {
     m_kind->pollPopupEvents();
     m_actors->pollPopups();
+    m_items->pollPopups();
   }
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
     m_kind->renderPopup(renderer, theme);
     m_actors->renderPopups(renderer, theme);
+    m_items->renderPopups(renderer, theme);
   }
   void selectMode(Mode mode);
   void selectSet(int index);
   void undo(bool redo = false);
-  bool canUndo() const { return m_showActors ? m_actors->document().canUndo() : !m_undo.empty(); }
-  bool canRedo() const { return m_showActors ? m_actors->document().canRedo() : !m_redo.empty(); }
+  bool canUndo() const { return showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty(); }
+  bool canRedo() const { return showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty(); }
   bool load(const std::filesystem::path& file, const std::filesystem::path& directory = {});
   const std::filesystem::path& directory() const { return m_directory; }
   bool save(const std::filesystem::path& file);
@@ -94,6 +105,8 @@ private:
   glacier::ComboBox* m_kind;
   glacier::CheckBox* m_byHeader;
   glacier::ListWidget* m_records;
+  void showCategory(int category);
+  ItemEditor* m_items;
   ActorEditor* m_actors;
   glacier::PushButton* m_maximum;
   std::array<glacier::PushButton*, 20> m_categories{};
@@ -101,7 +114,7 @@ private:
   std::array<glacier::PushButton*, 9> m_slots{};
   std::array<glacier::Label*, 11> m_captions{};
   std::vector<int> m_visibleSets;
-  bool m_showActors = false;
+  int m_category = 10;
   bool m_updating = false;
   glacier::Rect m_view{};
   glacier::ScrollBar m_horizontal{glacier::Orientation::Horizontal};

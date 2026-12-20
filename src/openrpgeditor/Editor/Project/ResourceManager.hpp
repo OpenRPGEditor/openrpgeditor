@@ -36,6 +36,21 @@ public:
   glacier::Image loadSVActorImage(std::string_view path);
   glacier::Image loadSVEnemyImage(std::string_view path, int hue = 0);
   glacier::Image loadSystemImage(std::string_view path);
+  static bool validSheetName(std::string_view name) {
+    if (name.empty())
+      return true;
+    if (name.find(':') != name.npos || name.find('\0') != name.npos)
+      return false;
+    for (;;) {
+      const auto slash = name.find_first_of("/\\");
+      const auto part = name.substr(0, slash);
+      if (part.empty() || part == "." || part == ".." || part.ends_with(' ') || part.ends_with('.'))
+        return false;
+      if (slash == name.npos)
+        return true;
+      name.remove_prefix(slash + 1);
+    }
+  }
   glacier::Image loadTilesetImage(std::string_view path);
   glacier::Image loadTitle1Image(std::string_view path);
   glacier::Image loadTitle2Image(std::string_view path);

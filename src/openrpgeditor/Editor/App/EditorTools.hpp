@@ -2,7 +2,7 @@
 
 #include "Editor/App/ToolWindow.hpp"
 #include "Editor/Project/Project.hpp"
-#include "Editor/Scripting/Bindings.hpp"
+#include "Editor/Scripting/Plugins/EditorBindings.hpp"
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 
@@ -21,6 +21,7 @@ public:
   void update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell);
 
 private:
+  friend struct ore::script::EditorBindings;
   void showPlugin(bool edit);
   void bindEditor(ore::script::Bindings& api);
   void updateTileInfo(int cell);

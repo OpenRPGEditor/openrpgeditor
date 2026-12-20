@@ -146,9 +146,7 @@ bool EditorTools::openPluginEditor() {
   return false;
 }
 
-void EditorTools::bindEditor(ore::script::Bindings& api) {
-  api.scope("editor").method("mapName", *this, &EditorTools::mapName).method("width", *this, &EditorTools::width).method("height", *this, &EditorTools::height);
-}
+void EditorTools::bindEditor(ore::script::Bindings& api) { ore::script::EditorBindings::bind(api, *this); }
 
 bool EditorTools::load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit) {
   m_layout = layout;

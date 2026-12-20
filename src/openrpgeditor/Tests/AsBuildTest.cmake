@@ -1,0 +1,56 @@
+set(work "${CMAKE_CURRENT_BINARY_DIR}/asbuild-test")
+file(MAKE_DIRECTORY "${work}")
+set(input "${work}/plugin.as")
+set(output "${work}/plugin.asbc")
+
+# Neither compiler nor verifier may initialize globals or call the entry point.
+file(WRITE "${input}" [=[
+int neverRun() { while (true) {} return 0; }
+int global = neverRun();
+void buildUi() {
+  int cells = editor::width() * editor::height();
+  ui::button("run", editor::mapName());
+  ui::imageButton("image", "", "test.png");
+  string bytes = plugin::readFile("settings");
+  if (plugin::lastReadSucceeded()) ui::load(bytes);
+  string map = project::readFile("data/Map001.json");
+  if (project::lastReadSucceeded()) ui::label("map", map);
+  ui::registerMvCommand("Move", "build", "apply");
+  neverRun();
+}
+]=])
+function(run expected)
+  execute_process(COMMAND "${ASBUILD}" ${ARGN} RESULT_VARIABLE status ERROR_VARIABLE diagnostics TIMEOUT 10)
+  if(NOT "${status}" STREQUAL "${expected}")
+    message(FATAL_ERROR "Unexpected exit ${status} for ${ARGN}\n${diagnostics}")
+  endif()
+  set(messages "${diagnostics}" PARENT_SCOPE)
+endfunction()
+
+run(0 --check "${input}")
+run(0 "${input}" "${output}")
+file(SIZE "${output}" size)
+if(size EQUAL 0)
+  message(FATAL_ERROR "No bytecode written")
+endif()
+file(SHA256 "${input}" source)
+file(SHA256 "${output}" compiled)
+run(1 "${input}" "${input}")
+file(SHA256 "${input}" after)
+if(NOT source STREQUAL after)
+  message(FATAL_ERROR "Input script changed")
+endif()
+file(WRITE "${input}" "void buildUi(){\n  ui::unknown();\n}\n")
+run(1 "${input}" "${output}")
+if(NOT messages MATCHES "plugin.as .2,")
+  message(FATAL_ERROR "Missing source location in ${messages}")
+endif()
+file(SHA256 "${output}" after)
+if(NOT compiled STREQUAL after)
+  message(FATAL_ERROR "Failed build replaced existing bytecode")
+endif()
+file(WRITE "${input}" "void buildUi(){} void onUiEvent(int id){}")
+run(1 --check "${input}")
+file(WRITE "${input}" "void main(){}")
+run(1 --check "${input}")
+run(2)

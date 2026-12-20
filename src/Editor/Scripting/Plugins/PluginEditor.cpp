@@ -305,6 +305,26 @@ void PluginEditor::showMessages() {
   }
 }
 
+bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime, DiagnosticBag& diagnostics) const {
+  Project project;
+  std::string script;
+  if (!describe(manifest, project) || !readText(project.file, script)) {
+    diagnostics.error("{}", trFormat("Cannot load plugin from {}", manifest.string()));
+    return false;
+  }
+  std::error_code error;
+  std::string layout;
+  const bool external = fs::exists(project.layout, error);
+  if (error || (external && (fs::is_symlink(project.layout, error) || error || !readText(project.layout, layout)))) {
+    diagnostics.error("{}", trFormat("Cannot read {}", project.layout.string()));
+    return false;
+  }
+  const bool loaded = runtime.loadScript(script, m_bindings, ore::script::PluginUi::directoryForScript(project.file), project.file) && (!external || runtime.loadLayout(layout));
+  for (const auto& item : runtime.diagnostics().entries())
+    diagnostics.add(item.severity, item.message);
+  return loaded;
+}
+
 bool PluginEditor::run() {
   if (!m_runtime.loadScript(m_script.text(), m_bindings, ore::script::PluginUi::directoryForScript(m_current.file), m_current.file)) {
     showMessages();

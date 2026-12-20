@@ -330,8 +330,10 @@ void EventDialog::setTiles(const MapTiles* tiles) {
     m_image->setTiles(tiles);
 }
 void EventDialog::refreshCommands(int selected, bool keepFolds) {
-  if (!keepFolds)
+  if (!keepFolds) {
     m_folded.clear();
+    m_reversed.clear();
+  }
   m_visibleCommands.clear();
   m_anchor = m_selectionFirst = m_selectionLast = -1;
   m_commands->reset();
@@ -377,7 +379,7 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
     selectCommand(visual, false, false);
 }
 
-void EventDialog::selectCommand(int visualRow, bool extend, bool whole) {
+void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt) {
   auto* page = currentPage();
   if (!page || !page->contains("list") || visualRow < 0 || visualRow >= int(m_visibleCommands.size()))
     return;
@@ -385,7 +387,18 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole) {
   const int row = m_visibleCommands[visualRow];
   if (!extend || m_anchor < 0)
     m_anchor = row;
-  const auto range = model.selection(m_anchor, row, whole);
+  const bool partner = alt && !whole;
+  bool reverse = false;
+  if (partner && model.previousArm(row).first >= 0) {
+    reverse = !m_reversed.erase(row);
+    if (reverse)
+      m_reversed.insert(row);
+  }
+  // Alt+Shift resolves a partner without replacing the Shift anchor.
+  // The focused separator is highlighted independently from the editable arm.
+  const auto range = partner ? model.partnerSelection(row, reverse) : model.selection(m_anchor, row, whole);
+  if (extend && !alt && !whole && number((*page)["list"][row], "code", -1) == 0 && range.last != row)
+    return;
   m_selectionFirst = range.first;
   m_selectionLast = range.last;
   m_commands->setSelectedRow(visualRow);
@@ -800,8 +813,8 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
       return;
     if (const int visual = m_commands->rowAt(point); visual >= 0 && visual < int(m_visibleCommands.size())) {
       FocusChain(*m_form).handleEvent(event);
-      selectCommand(visual, event.shift, event.control);
-      if (event.clicks >= 2)
+      selectCommand(visual, event.shift, event.control, event.alt);
+      if (event.clicks >= 2 && !event.alt && !event.shift && !event.control)
         commandAction("Edit");
       return;
     }

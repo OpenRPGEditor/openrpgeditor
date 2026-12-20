@@ -1,0 +1,91 @@
+{
+  "type": "Canvas",
+  "children": [
+    {
+      "type": "Label",
+      "id": "info"
+    },
+    {
+      "type": "PushButton",
+      "id": "zoomOut",
+      "text": "−"
+    },
+    {
+      "type": "Slider",
+      "id": "zoom"
+    },
+    {
+      "type": "Label",
+      "id": "percent"
+    },
+    {
+      "type": "PushButton",
+      "id": "zoomIn",
+      "text": "+"
+    },
+    {
+      "type": "PushButton",
+      "id": "fit",
+      "text": "Fit",
+      "translatable": true
+    },
+    {
+      "type": "PushButton",
+      "id": "actual",
+      "text": "100%"
+    },
+    {
+      "type": "CheckBox",
+      "id": "follow",
+      "text": "Follow player",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "id": "selection",
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "Label",
+          "id": "caption",
+          "stretch": 1,
+          "height": 26
+        },
+        {
+          "type": "PushButton",
+          "id": "deselect",
+          "text": "×",
+          "width": 30,
+          "height": 26
+        }
+      ],
+      "height": 26
+    },
+    {
+      "type": "TableView",
+      "id": "eventProperties"
+    },
+    {
+      "type": "HBox",
+      "id": "editRow",
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "eventValue",
+          "stretch": 1,
+          "height": 28
+        },
+        {
+          "type": "PushButton",
+          "id": "applyEvent",
+          "width": 80,
+          "height": 28
+        }
+      ],
+      "height": 28
+    }
+  ]
+}

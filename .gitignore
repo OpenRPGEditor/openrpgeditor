@@ -48,6 +48,7 @@ cmake_install.cmake
 
 # Build results
 [Dd]ebug/
+!/src/Editor/Debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/

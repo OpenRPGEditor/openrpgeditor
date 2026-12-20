@@ -5,9 +5,9 @@
 #include <map>
 #include <string>
 
-#include "Editor/Graphics/Texture.hpp"
+#include "glacier/core/Image.hpp"
 
-#include "Database/Map.hpp"
+#include <optional>
 
 class ResourceManager {
 public:
@@ -22,24 +22,24 @@ public:
   SoundBuffer loadBGS(std::string_view path) const;
   SoundBuffer loadSE(std::string_view path) const;
   SoundBuffer loadME(std::string_view path) const;
-  Texture loadImage(std::string_view path);
-  Texture loadAnimationImage(std::string_view path);
-  Texture loadBattlebacks1Image(std::string_view path);
-  Texture loadBattlebacks2Image(std::string_view path);
-  Texture loadCharacterImage(std::string_view path);
+  glacier::Image loadImage(std::string_view path);
+  glacier::Image loadAnimationImage(std::string_view path);
+  glacier::Image loadBattlebacks1Image(std::string_view path);
+  glacier::Image loadBattlebacks2Image(std::string_view path);
+  glacier::Image loadCharacterImage(std::string_view path);
   // An enemy's battler, its hue turned by @p hue degrees as the game does
-  Texture loadEnemyImage(std::string_view path, int hue = 0);
-  Texture loadFaceImage(std::string_view path);
-  Texture loadParallaxImage(std::string_view path);
-  Texture loadPictureImage(std::string_view path);
-  Texture loadSVActorImage(std::string_view path);
-  Texture loadSVEnemyImage(std::string_view path, int hue = 0);
-  Texture loadSystemImage(std::string_view path);
-  Texture loadTilesetImage(std::string_view path);
-  Texture loadTitle1Image(std::string_view path);
-  Texture loadTitle2Image(std::string_view path);
-  Texture loadEditorTexture(std::string_view path);
-  Texture loadTileMarkers(int width, int height);
+  glacier::Image loadEnemyImage(std::string_view path, int hue = 0);
+  glacier::Image loadFaceImage(std::string_view path);
+  glacier::Image loadParallaxImage(std::string_view path);
+  glacier::Image loadPictureImage(std::string_view path);
+  glacier::Image loadSVActorImage(std::string_view path);
+  glacier::Image loadSVEnemyImage(std::string_view path, int hue = 0);
+  glacier::Image loadSystemImage(std::string_view path);
+  glacier::Image loadTilesetImage(std::string_view path);
+  glacier::Image loadTitle1Image(std::string_view path);
+  glacier::Image loadTitle2Image(std::string_view path);
+  glacier::Image loadEditorTexture(std::string_view path, std::optional<glacier::Color> tint = {});
+  glacier::Image loadTileMarkers(int width, int height);
 
   static ResourceManager* instance() {
     static ResourceManager instance;
@@ -52,9 +52,9 @@ public:
 private:
   ResourceManager() = default;
   static SoundBuffer loadSound(std::filesystem::path path);
-  Texture loadTexture(std::filesystem::path path, int hue = 0);
-  std::map<std::string, Texture> m_loadedTextures{}; // Path, and hue if turned -> texture
-  std::map<std::string, Texture> m_editorTextures{}; // Path -> texture
+  glacier::Image loadTexture(std::filesystem::path path, int hue = 0);
+  std::map<std::string, glacier::Image> m_loadedTextures{}; // Path, and hue if turned -> texture
+  std::map<std::string, glacier::Image> m_editorTextures{}; // Path -> texture
   std::filesystem::path m_basePath{};
   std::filesystem::path m_dataPath{};
   std::filesystem::path m_audioPath{};

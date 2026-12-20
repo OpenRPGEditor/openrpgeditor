@@ -1,13 +1,9 @@
 #include "Editor/Project/ResourceManager.hpp"
-
-#include "Editor/App/Resources.hpp"
-#include "Editor/App/Utils.hpp"
-#include "SDL3/SDL.h"
-#include "Utils/Log.hpp"
-#include <exception>
+#include "Editor/Graphics/HueRotation.hpp"
 #include <format>
-#include <iostream>
-#include <SDL3/SDL_hints.h>
+#include <png.h>
+
+using glacier::Image;
 namespace fs = std::filesystem;
 
 void ResourceManager::setBasepath(const std::string_view basepath) {
@@ -55,21 +51,22 @@ SoundBuffer ResourceManager::loadSound(std::filesystem::path path) {
 #else
   path.make_preferred();
 #endif
-  if (!fs::is_regular_file(path)) {
+  std::error_code error;
+  if (!fs::is_regular_file(path, error)) {
     return {};
   }
 
   return SoundBuffer(path);
 }
-SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound((m_bgmPath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound((m_bgmPath / path).replace_extension(".ogg")); }
 
-SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound((m_bgsPath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound((m_bgsPath / path).replace_extension(".ogg")); }
 
-SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound((m_sePath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound((m_sePath / path).replace_extension(".ogg")); }
 
-SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound((m_mePath / path.data()).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound((m_mePath / path).replace_extension(".ogg")); }
 
-Texture ResourceManager::loadTexture(std::filesystem::path path, int hue) {
+Image ResourceManager::loadTexture(std::filesystem::path path, int hue) {
 #ifndef _WIN32
   auto pathStr = path.generic_string();
   auto pos = pathStr.find('\\');
@@ -81,7 +78,8 @@ Texture ResourceManager::loadTexture(std::filesystem::path path, int hue) {
 #else
   path.make_preferred();
 #endif
-  if (!fs::is_regular_file(path)) {
+  std::error_code error;
+  if (!fs::is_regular_file(path, error)) {
     return {};
   }
 
@@ -91,61 +89,82 @@ Texture ResourceManager::loadTexture(std::filesystem::path path, int hue) {
     return it->second;
   }
 
-  const Texture ret(path.generic_string(), hue);
+  Image ret;
+  if (!hue) {
+    ret = Image::loadPNG(path.string());
+  } else {
+    png_image input{};
+    input.version = PNG_IMAGE_VERSION;
+    if (!png_image_begin_read_from_file(&input, path.string().c_str()))
+      return {};
+    if (input.width <= 8192 && input.height <= 8192) {
+      input.format = PNG_FORMAT_RGBA;
+      std::vector<uint8_t> pixels(PNG_IMAGE_SIZE(input));
+      if (png_image_finish_read(&input, nullptr, pixels.data(), 0, nullptr)) {
+        rotateHue(pixels, hue);
+        ret = Image::fromRGBA8(input.width, input.height, pixels);
+      }
+    }
+    png_image_free(&input);
+  }
+  if (ret.isNull())
+    return {};
   m_loadedTextures[key] = ret;
   return ret;
 }
 
-Texture ResourceManager::loadImage(const std::string_view path) { return loadTexture((m_imgPath / path).replace_extension(".png")); }
+Image ResourceManager::loadImage(const std::string_view path) { return loadTexture((m_imgPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadAnimationImage(const std::string_view path) { return loadTexture((m_animationsPath / path).replace_extension(".png")); }
+Image ResourceManager::loadAnimationImage(const std::string_view path) { return loadTexture((m_animationsPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadBattlebacks1Image(const std::string_view path) { return loadTexture((m_battlebacks1Path / path).replace_extension(".png")); }
+Image ResourceManager::loadBattlebacks1Image(const std::string_view path) { return loadTexture((m_battlebacks1Path / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadBattlebacks2Image(const std::string_view path) { return loadTexture((m_battlebacks2Path / path).replace_extension(".png")); }
+Image ResourceManager::loadBattlebacks2Image(const std::string_view path) { return loadTexture((m_battlebacks2Path / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadCharacterImage(const std::string_view path) { return loadTexture((m_charactersPath / path).replace_extension(".png")); }
+Image ResourceManager::loadCharacterImage(const std::string_view path) { return loadTexture((m_charactersPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_enemiesPath / path).replace_extension(".png"), hue); }
+Image ResourceManager::loadEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_enemiesPath / path).replace_extension(".png"), hue); }
 
-Texture ResourceManager::loadFaceImage(const std::string_view path) { return loadTexture((m_facesPath / path).replace_extension(".png")); }
+Image ResourceManager::loadFaceImage(const std::string_view path) { return loadTexture((m_facesPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadParallaxImage(const std::string_view path) { return loadTexture((m_parallaxesPath / path).replace_extension(".png")); }
+Image ResourceManager::loadParallaxImage(const std::string_view path) { return loadTexture((m_parallaxesPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadPictureImage(const std::string_view path) { return loadTexture((m_picturesPath / path).replace_extension(".png")); }
+Image ResourceManager::loadPictureImage(const std::string_view path) { return loadTexture((m_picturesPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture((m_sv_actorsPath / path).replace_extension(".png")); }
-Texture ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png"), hue); }
-Texture ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture((m_systemPath / path).replace_extension(".png")); }
-Texture ResourceManager::loadTilesetImage(const std::string_view path) { return loadTexture((m_tilesetsPath / path).replace_extension(".png")); }
+Image ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture((m_sv_actorsPath / path).replace_extension(".png")); }
+Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png"), hue); }
+Image ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture((m_systemPath / path).replace_extension(".png")); }
+Image ResourceManager::loadTilesetImage(const std::string_view path) { return loadTexture((m_tilesetsPath / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture((m_titles1Path / path).replace_extension(".png")); }
+Image ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture((m_titles1Path / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadTitle2Image(const std::string_view path) { return loadTexture((m_titles2Path / path).replace_extension(".png")); }
+Image ResourceManager::loadTitle2Image(const std::string_view path) { return loadTexture((m_titles2Path / path).replace_extension(".png")); }
 
-Texture ResourceManager::loadTileMarkers(const int width, const int height) {
-  const fs::path relativePath = std::format("tilemarkers_{}x{}.png", width, height);
-  return loadEditorTexture(relativePath.generic_string());
-}
-Texture ResourceManager::loadEditorTexture(const std::string_view path) {
-  const auto imagePath = App::Resources::image_path(path).generic_string();
-  if (!fs::is_regular_file(imagePath)) {
+Image ResourceManager::loadTileMarkers(const int width, const int height) {
+  auto atlas = loadEditorTexture("icons/tilemarkers.svg");
+  if (width <= 0 || height <= 0)
+    return atlas;
+  if (width > 2048 || height > 2048)
     return {};
-  }
+  return atlas.rasterized(width * 4, height * 5);
+}
 
-  if (m_editorTextures.contains(imagePath)) {
-    return m_editorTextures[imagePath];
-  }
-
-  Texture ret(imagePath);
-  m_editorTextures[imagePath] = ret;
-  ret.setFilter(Texture::Linear);
-  return ret;
+Image ResourceManager::loadEditorTexture(std::string_view path, std::optional<glacier::Color> tint) {
+  const std::string file = ":/assets/" + std::string(path);
+  const auto key = tint ? file + "#" + std::to_string(tint->toABGR32()) : file;
+  if (auto it = m_editorTextures.find(key); it != m_editorTextures.end())
+    return it->second;
+  auto image = file.ends_with(".svg") ? Image::loadSVG(file, tint) : Image::loadPNG(file);
+  if (!image.isNull())
+    m_editorTextures.emplace(key, image);
+  return image;
 }
 
 std::vector<std::string> ResourceManager::getDirectoryContents(const std::string& directoryPath, const std::string_view filter) const {
   std::vector<std::string> fileNames;
-  for (const auto& entry : fs::directory_iterator(m_basePath / directoryPath)) {
+  std::error_code error;
+  for (fs::directory_iterator it(m_basePath / directoryPath, error), end; !error && it != end; it.increment(error)) {
+    const auto& entry = *it;
     if (!filter.empty() && entry.path().extension().compare(filter) != 0) {
       continue;
     }
@@ -159,8 +178,10 @@ std::vector<std::string> ResourceManager::getDirectoryContents(const std::string
 }
 std::vector<std::string> ResourceManager::getDirectories(const std::string& directoryPath) const {
   std::vector<std::string> fileNames;
-  for (const auto& entry : fs::directory_iterator(m_basePath / directoryPath)) {
-    if (!entry.is_directory()) {
+  std::error_code error;
+  for (fs::directory_iterator it(m_basePath / directoryPath, error), end; !error && it != end; it.increment(error)) {
+    const auto& entry = *it;
+    if (!entry.is_directory(error)) {
       continue;
     }
     const auto path = entry.path().filename().generic_string();

@@ -1,9 +1,12 @@
 add_library(ore_project STATIC
+    Editor/Project/ResourceManager.cpp
+    Editor/Project/Sound.cpp
+    Editor/Graphics/HueRotation.cpp
     ../librpgm/Database/ProjectFiles.cpp
     ../librpgm/Database/TileHelper.cpp
     ../librpgm/Utils/Log.cpp)
 target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_project PUBLIC nlohmann_json::nlohmann_json PRIVATE spdlog::spdlog)
+target_link_libraries(ore_project PUBLIC nlohmann_json::nlohmann_json Glacier::UI SDL3::SDL3 PRIVATE spdlog::spdlog PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Map/Tilemap/MapTiles.cpp

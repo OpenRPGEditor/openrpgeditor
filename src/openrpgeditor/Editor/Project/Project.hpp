@@ -3,6 +3,7 @@
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -36,6 +37,7 @@ struct Project {
         throw std::runtime_error("Unsupported project version");
       path = path.parent_path();
     }
+    ResourceManager::instance()->setBasepath(path.string());
     data = path / "data";
     const auto system = readFile(data / "System.json");
     title = system.at("gameTitle");
@@ -85,7 +87,7 @@ struct MapState {
     for (size_t i = 0; i < tiles.images.size(); ++i) {
       const std::string name = set.at("tilesetNames").at(i);
       if (!name.empty() && name.find_first_of("/\\") == std::string::npos) {
-        tiles.images[i] = glacier::Image::loadPNG((project.data.parent_path() / "img" / "tilesets" / (name + ".png")).string());
+        tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
       }
     }
   }

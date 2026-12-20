@@ -2,6 +2,7 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Map/MapOperations.cpp
     Editor/Map/RegionEditor.cpp
     Editor/Map/RegionOverlay.cpp
     Editor/Map/RegionPolygon.cpp
@@ -488,6 +489,11 @@ add_test(NAME region_editor COMMAND ore_region_editor_test)
 if(UNIX AND NOT APPLE)
   set_tests_properties(region_editor PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
+
+add_executable(ore_map_operations_test ../tests/MapOperationsTest.cpp)
+target_link_libraries(ore_map_operations_test PRIVATE ore_project)
+list(APPEND editor_targets ore_map_operations_test)
+add_test(NAME map_operations COMMAND ore_map_operations_test)
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

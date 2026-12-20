@@ -16,7 +16,7 @@ constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
 
 TilesetEditor::TilesetEditor()
 : m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
-  m_filterGroup = emplaceChild<GroupBox>("Filter");
+  m_filterGroup = emplaceChild<HeaderedGroupBox>("Filter");
   m_filter = emplaceChild<LineEdit>();
   m_filter->setPlaceholderText("Search");
   m_byHeader = emplaceChild<CheckBox>("By header");
@@ -42,10 +42,10 @@ TilesetEditor::TilesetEditor()
   });
   m_maximum = emplaceChild<PushButton>("Change Maximum...");
   m_maximum->setEnabled(false);
-  m_general = emplaceChild<GroupBox>("General Settings");
-  m_images = emplaceChild<GroupBox>("Images");
-  m_flags = emplaceChild<GroupBox>("Flags");
-  m_noteGroup = emplaceChild<GroupBox>("Note");
+  m_general = emplaceChild<HeaderedGroupBox>("General Settings");
+  m_images = emplaceChild<HeaderedGroupBox>("Images");
+  m_flags = emplaceChild<HeaderedGroupBox>("Flags");
+  m_noteGroup = emplaceChild<HeaderedGroupBox>("Note");
   m_name = emplaceChild<LineEdit>();
   m_note = emplaceChild<LineEdit>();
   m_kind = emplaceChild<ComboBox>();
@@ -254,7 +254,7 @@ void TilesetEditor::layoutControls() {
   const float sidebar = util::clamp(width * .138f, 108.f, 148.f);
   const float listWidth = util::clamp(width * .152f, 112.f, 208.f);
   m_filterGroup->setGeometry({x, y, sidebar, 81});
-  m_filter->setGeometry({x + 6, y + 23, sidebar - 12, 25});
+  m_filter->setGeometry({x + 6, y + 25, sidebar - 12, 25});
   m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
   const float line = util::min(27.f, (body - 88) / 20);
   for (int i = 0; i < 20; ++i) {

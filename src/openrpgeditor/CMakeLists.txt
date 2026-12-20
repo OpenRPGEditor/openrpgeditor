@@ -9,6 +9,7 @@ target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_
 target_link_libraries(ore_project PUBLIC nlohmann_json::nlohmann_json Glacier::UI SDL3::SDL3 PRIVATE spdlog::spdlog PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
+    Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/Database/TilesetEditor.cpp)

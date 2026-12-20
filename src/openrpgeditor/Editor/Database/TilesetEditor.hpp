@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 #include "TileFlags.hpp"
 #include <array>
@@ -63,7 +64,7 @@ private:
   };
   std::vector<PaletteRow> m_rows;
   std::vector<Set> m_checkpoint;
-  glacier::GroupBox *m_filterGroup, *m_general, *m_images, *m_flags, *m_noteGroup;
+  HeaderedGroupBox *m_filterGroup, *m_general, *m_images, *m_flags, *m_noteGroup;
   glacier::LineEdit *m_filter, *m_name, *m_note;
   glacier::ComboBox* m_kind;
   glacier::CheckBox* m_byHeader;

@@ -101,7 +101,7 @@ EventDialog::EventDialog()
   m_image = dynamic_cast<EventImageBox*>(m_form->widget("image"));
   m_extras = dynamic_cast<EventPageExtras*>(m_form->widget("extras"));
   auto* route = dynamic_cast<PushButton*>(m_form->widget("route"));
-  if (!m_commands || !m_form->widget("properties") || !m_tabs || !m_extras || !m_image || !route)
+  if (!m_commands || !m_form->widget("pageNameGroup") || !m_form->widget("properties") || !m_tabs || !m_extras || !m_image || !route)
     return;
   for (const auto* id : {"name", "note"}) {
     auto* input = dynamic_cast<LineEdit*>(m_form->widget(id));
@@ -117,7 +117,7 @@ EventDialog::EventDialog()
       routeRequested.emit(page);
   });
   static_cast<LineEdit*>(m_form->widget("pageName"))->textChanged.connect([this](std::string_view name) {
-    if (auto* page = currentPage(); page && !m_loading) {
+    if (auto* page = currentPage(); m_extensionsEnabled && page && !m_loading) {
       (*page)["name"] = name;
       const int index = m_tabs->currentIndex();
       m_tabs->setTabText(index, pageTitle(*page, index));
@@ -260,7 +260,7 @@ void EventDialog::setHideDisabledValues(bool hide) {
     m_extras->setHideDisabledValues(hide);
 }
 
-void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
+void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool extensionsEnabled) {
   if (!m_ready || !event.is_object() || mapWidth <= 0 || mapHeight <= 0)
     return;
   if (m_pluginDialog.isOpen())
@@ -274,6 +274,9 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
   m_image->setPage(nullptr);
   m_extras->setPage(nullptr);
   m_draft = event;
+  m_extensionsEnabled = extensionsEnabled;
+  m_form->widget("pageNameGroup")->setVisible(extensionsEnabled);
+  m_form->widget("pageName")->setVisible(extensionsEnabled);
   m_horizontal->setValue(0);
   m_vertical->setValue(0);
   m_pendingPopup = nullptr;
@@ -306,7 +309,7 @@ void EventDialog::syncTabs(int current) {
   while (m_tabs->count() < count)
     m_tabs->addTab(std::to_string(m_tabs->count() + 1));
   for (int i = 0; i < count; ++i)
-    m_tabs->setTabText(i, pageTitle((*pages)[i], i));
+    m_tabs->setTabText(i, m_extensionsEnabled ? pageTitle((*pages)[i], i) : std::to_string(i + 1));
   m_tabs->setTabsClosable(count > 1);
   if (count)
     m_tabs->setCurrentIndex(current);
@@ -318,8 +321,8 @@ void EventDialog::showPage() {
   const auto pages = m_draft.find("pages");
   const bool absent = pages == m_draft.end();
   auto* page = currentPage();
-  m_form->widget("pageName")->setEnabled(page != nullptr);
-  m_form->setValue("pageName", page ? text(*page, "name") : std::string{});
+  m_form->widget("pageName")->setEnabled(m_extensionsEnabled && page);
+  m_form->setValue("pageName", m_extensionsEnabled && page ? text(*page, "name") : std::string{});
   m_resetPage->setEnabled(page != nullptr);
   m_image->setPage(page);
   m_extras->setPage(page);
@@ -642,6 +645,8 @@ void EventDialog::changePage(PageAction action) {
     if (!data || !data->is_object())
       return;
     added = std::move(*data);
+    if (!m_extensionsEnabled)
+      added.erase("name");
   } else
     return;
 

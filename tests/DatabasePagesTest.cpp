@@ -45,9 +45,9 @@ int main(int argc, char** argv) {
   if (!fs::create_directory(data, ec))
     return 4;
   pages.setDirectory(data);
-  if (pages.select(15) || pages.select(16) || pages.select(17) || pages.select(18) || pages.select(19) || !fs::create_directory(root / "oreconfig", ec))
+  if (pages.extensionsEnabled() || pages.select(15) || pages.select(16) || pages.select(17) || pages.select(18) || pages.select(19) || !fs::create_directory(root / "oreconfig", ec))
     return 41;
-  if (pages.select(1) || pages.select(0) || pages.select(3) || pages.select(10) || pages.select(20))
+  if (!pages.extensionsEnabled() || pages.select(1) || pages.select(0) || pages.select(3) || pages.select(10) || pages.select(20))
     return 5;
 
   const auto system = data / "System.json";

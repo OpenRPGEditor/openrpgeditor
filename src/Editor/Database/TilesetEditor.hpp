@@ -38,6 +38,7 @@ public:
     };
   }
   void showCategory(int category);
+  [[nodiscard]] bool categoryAvailable(int category) const;
   bool showingPage() const { return !showingItems() && !showingActors() && m_category != 10; }
   void showActors(bool actors) { showCategory(actors ? 0 : 10); }
   bool showItems(int id = 0) {

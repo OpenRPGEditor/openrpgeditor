@@ -10,6 +10,7 @@
 #include "Editor/App/PackageDialog.hpp"
 #include "Editor/App/ProjectProgress.hpp"
 #include "Editor/App/ProjectRecovery.hpp"
+#include "Editor/App/ProjectWorkspace.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/StartupProject.hpp"
 #include "Editor/App/Translation.hpp"
@@ -957,15 +958,16 @@ int main(int argc, char** argv) {
       return;
     eventDialog.configurePickers(current.checked[Pref::GroupedObjects], mzProject, [&tileEditor](bool variables, auto& names) { return tileEditor.editNames(variables, names); });
     eventDialog.setHideDisabledValues(current.checked[Pref::HideDisabledValues]);
+    const bool extensions = project.extensionsEnabled && editor::projectExtensionsEnabled(project.data.parent_path());
     if (create) {
       const int cell = canvas.cursorCell;
       if (cell < 0 || canvas.eventAt(cell % canvas.document.width, cell / canvas.document.width) >= 0) {
         notify(Toast::Warning, tr("Select an empty map tile first."));
         return;
       }
-      eventDialog.open(editor::defaultEvent(editingId, cell % canvas.document.width, cell / canvas.document.width), canvas.document.width, canvas.document.height);
+      eventDialog.open(editor::defaultEvent(editingId, cell % canvas.document.width, cell / canvas.document.width), canvas.document.width, canvas.document.height, extensions);
     } else
-      eventDialog.open(canvas.eventData(editingId), canvas.document.width, canvas.document.height);
+      eventDialog.open(canvas.eventData(editingId), canvas.document.width, canvas.document.height, extensions);
   };
   editEvent.triggered.connect([&](bool) { openEvent(false); });
   newEvent.triggered.connect([&](bool) { openEvent(true); });
@@ -1236,17 +1238,40 @@ int main(int argc, char** argv) {
     icons();
   };
   applyPreferences(current);
-  if (interactive && uiSettings.settings().value("workspace") == "1") {
-    if (uiSettings.settings().value("dock.visible.Map Properties") == "1")
+  const int defaultZoom = canvas.zoomIndex;
+  const auto restoreWorkspace = [&](const std::filesystem::path& root) {
+    if (!interactive)
+      return;
+    const auto settings = editor::loadWorkspace(root, uiSettings.settings());
+    reset();
+    if (settings.value("dock.visible.Map Properties") == "1")
       docks.addDockWidget(&properties, DockArea::Right);
-    docks.restoreLayout(uiSettings.settings());
-    const auto saved = uiSettings.settings().value("zoomStep");
+    if (settings.value("workspace") == "1")
+      docks.restoreLayout(settings);
+    const auto saved = settings.value("zoomStep");
     int index{};
-    if (std::from_chars(saved.data(), saved.data() + saved.size(), index).ec == std::errc{})
-      canvas.zoomTo(index);
-    if (!args.has("--regions") && !args.has("--event") && commandLine.category < 0 && !preview)
-      page = uiSettings.settings().value("editorPage") == "database" ? 2 : uiSettings.settings().value("mapMode") == "tiles" ? 1 : 0;
-  }
+    const auto parsed = std::from_chars(saved.data(), saved.data() + saved.size(), index);
+    canvas.zoomTo(parsed.ec == std::errc{} && parsed.ptr == saved.data() + saved.size() ? index : defaultZoom);
+    if (!args.has("--regions") && !args.has("--event") && commandLine.category < 0 && !preview) {
+      canvas.events = settings.value("mapMode") != "tiles";
+      page = settings.value("editorPage") == "database" ? 2 : canvas.events ? 0 : 1;
+    }
+  };
+  const auto saveWorkspace = [&] {
+    if (!interactive)
+      return;
+    glacier::Settings settings;
+    settings.setValue("zoomStep", std::to_string(canvas.zoomIndex));
+    settings.setValue("editorPage", databaseActive ? "database" : "map");
+    settings.setValue("mapMode", canvas.events ? "events" : "tiles");
+    settings.setValue("dock.visible.Map Properties", "0");
+    docks.saveLayout(settings);
+    if (!editor::saveWorkspace(project.data.parent_path(), uiSettings.settings(), settings) || (uiSettings.settings().isDirty() && !uiSettings.save())) {
+      std::cerr << tr("Could not save workspace") << '\n';
+      notify(Toast::Warning, tr("Could not save workspace"));
+    }
+  };
+  restoreWorkspace({});
   editor::SettingsDialog preferences;
   auto savePreferences = [&](Pref changed) {
     applyPreferences(changed);
@@ -1352,7 +1377,9 @@ int main(int argc, char** argv) {
     docks.render(renderer, theme);
     status.render(renderer, theme);
   };
+  bool projectOpened = false;
   const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
+    projectOpened = false;
     if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path))
       return tr("Recovery did not finish. Reopen the project to try again.");
     editor::ProjectProgress progress(renderer, theme, interactive, [&] {
@@ -1413,6 +1440,8 @@ int main(int argc, char** argv) {
       else if (!initialMap.reloadRegions(true))
         notify(Toast::Warning, tr("Could not read region definitions. The existing file will be preserved."));
     }
+    if (hasProject())
+      saveWorkspace();
     canvas.pluginBrush.cancel();
     editorTools.projectClosed();
     project = std::move(next);
@@ -1437,9 +1466,11 @@ int main(int argc, char** argv) {
     // Present the populated workspace before starting the reference workers.
     progress.show(30, tr("Loading command references…"));
     project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
+    restoreWorkspace(project.data.parent_path());
     tileEditor.bindDatabase(nextDatabase, &eventsIndex);
     debugger.setProject(project.data);
     editorTools.projectOpened();
+    projectOpened = true;
     progress.finish();
     return {};
   };
@@ -1458,6 +1489,8 @@ int main(int argc, char** argv) {
       const auto path = project.projectFile.empty() ? root : project.projectFile;
       if (const auto error = loadProject(path); !error.empty())
         notify(Toast::Error, error);
+      else if (projectOpened)
+        show(page);
     });
   });
 
@@ -1468,8 +1501,10 @@ int main(int argc, char** argv) {
       notice.show(tr("Open Project"), tr("Could not open this project."), error);
       return;
     }
+    if (!projectOpened)
+      return;
     palette.selectPage(0);
-    show(0);
+    show(page);
     notify(Toast::Success, trFormat("Opened {}", project.displayTitle()));
     openPackage(-1);
   });
@@ -1515,7 +1550,7 @@ int main(int argc, char** argv) {
   else if (!hasProject())
     status.showMessage(tr("No project open"));
   show(page);
-  if (hasProject() && commandLine.category >= 0) {
+  if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::standardCategories || tileEditor.categoryAvailable(commandLine.category))) {
     show(2);
     if (editor::EditorCommandLine::databaseModes[commandLine.category] == "--items") {
       if (!tileEditor.showItems(commandLine.itemId))
@@ -1860,17 +1895,7 @@ int main(int argc, char** argv) {
       return docks.isDockActive(&mapPanel) && maps.geometry().height > mapPanel.geometry().height ? 0 : 1;
     }
   } while (renderer.window().isOpen());
+  saveWorkspace();
   canvas.pluginBrush.cancel();
   editorTools.projectClosed();
-  if (interactive) {
-    auto& settings = uiSettings.settings();
-    settings.setValue("workspace", "1");
-    settings.setValue("zoomStep", std::to_string(canvas.zoomIndex));
-    settings.setValue("editorPage", databaseActive ? "database" : "map");
-    settings.setValue("mapMode", canvas.events ? "events" : "tiles");
-    settings.setValue("dock.visible.Map Properties", "0");
-    docks.saveLayout(settings);
-    if (!uiSettings.save())
-      std::cerr << tr("Could not save workspace") << '\n';
-  }
 }

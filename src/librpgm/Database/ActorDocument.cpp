@@ -1,5 +1,6 @@
 #include "Database/ActorDocument.hpp"
 #include "Utils/AtomicFile.hpp"
+#include <algorithm>
 #include <fstream>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -21,7 +22,77 @@ bool read(const fs::path& path, std::string& bytes) {
 }
 
 bool valid(const ActorDocument::Record& actor) { return actor.classId > 0 && actor.initialLevel >= 1 && actor.initialLevel <= actor.maxLevel && actor.maxLevel <= 99; }
+
+bool integer(const Json& value, int minimum = 0, int maximum = std::numeric_limits<int>::max()) {
+  if (value.is_number_unsigned())
+    return value.get<uint64_t>() >= uint64_t(minimum) && value.get<uint64_t>() <= uint64_t(maximum);
+  return value.is_number_integer() && value >= minimum && value <= maximum;
+}
+
+// Clipboard data can come from any application. Reject malformed built-in
+// fields before replacing any rows, leaving plugin-defined fields untouched.
+bool transferable(const Json& entry) {
+  if (!entry.is_object() || (entry.contains("id") && !integer(entry["id"])))
+    return false;
+  for (const auto* key : {"faceName", "characterName", "battlerName"})
+    if (entry.contains(key) && !entry[key].is_string())
+      return false;
+  for (const auto* key : {"faceIndex", "characterIndex"})
+    if (entry.contains(key) && !integer(entry[key], 0, 7))
+      return false;
+  if (entry.contains("equips")) {
+    const auto& equips = entry["equips"];
+    if (!equips.is_array() || !std::ranges::all_of(equips, [](const Json& item) { return integer(item); }))
+      return false;
+  }
+  if (entry.contains("traits")) {
+    const auto& traits = entry["traits"];
+    if (!traits.is_array())
+      return false;
+    for (const auto& trait : traits)
+      if (!trait.is_object() || !trait.contains("code") || !integer(trait["code"]) || !trait.contains("dataId") || !integer(trait["dataId"]) || !trait.contains("value") || !trait["value"].is_number())
+        return false;
+  }
+  return true;
+}
 } // namespace
+
+bool ActorDocument::decode(const Json& entry, size_t index, Record& actor) {
+  if (!entry.is_object() || !entry.contains("name") || !entry.contains("classId") || !entry.contains("initialLevel"))
+    return false;
+  for (const char* key : {"name", "nickname", "profile", "note"})
+    if (entry.contains(key) && !entry[key].is_string())
+      return false;
+  for (const char* key : {"classId", "initialLevel", "maxLevel"})
+    if (entry.contains(key) && !integer(entry[key], 1))
+      return false;
+  actor.index = index;
+  actor.name = entry.value("name", "");
+  actor.nickname = entry.value("nickname", "");
+  actor.profile = entry.value("profile", "");
+  actor.note = entry.value("note", "");
+  actor.classId = entry.value("classId", 1);
+  actor.initialLevel = entry.value("initialLevel", 1);
+  actor.maxLevel = entry.value("maxLevel", 99);
+  actor.original = entry;
+  return valid(actor);
+}
+
+Json ActorDocument::encode(const Record& actor) {
+  auto entry = actor.original;
+  entry["name"] = actor.name;
+  entry["classId"] = actor.classId;
+  entry["initialLevel"] = actor.initialLevel;
+  if (entry.contains("nickname") || !actor.nickname.empty())
+    entry["nickname"] = actor.nickname;
+  if (entry.contains("note") || !actor.note.empty())
+    entry["note"] = actor.note;
+  if (entry.contains("profile") || !actor.profile.empty())
+    entry["profile"] = actor.profile;
+  if (entry.contains("maxLevel") || actor.maxLevel != 99)
+    entry["maxLevel"] = actor.maxLevel;
+  return entry;
+}
 
 bool ActorDocument::load(const fs::path& file) {
   m_error = "Could not read Actors.json.";
@@ -37,23 +108,8 @@ bool ActorDocument::load(const fs::path& file) {
     const auto& entry = data[index];
     if (entry.is_null())
       continue;
-    if (!entry.is_object() || !entry.contains("name") || !entry.contains("classId") || !entry.contains("initialLevel"))
-      return false;
-    for (const char* key : {"name", "nickname", "profile", "note"})
-      if (entry.contains(key) && !entry[key].is_string())
-        return false;
-    for (const char* key : {"classId", "initialLevel", "maxLevel"})
-      if (entry.contains(key) && (!entry[key].is_number_integer() || entry[key] < 1 || entry[key] > std::numeric_limits<int>::max()))
-        return false;
-    Record actor{index,
-                 entry.value("name", ""),
-                 entry.value("nickname", ""),
-                 entry.value("profile", ""),
-                 entry.value("note", ""),
-                 entry.value("classId", 1),
-                 entry.value("initialLevel", 1),
-                 entry.value("maxLevel", 99)};
-    if (!valid(actor))
+    Record actor;
+    if (!decode(entry, index, actor))
       return false;
     records.push_back(std::move(actor));
   }
@@ -75,15 +131,75 @@ void ActorDocument::discard() {
 bool ActorDocument::update(size_t row, Record record) {
   if (row >= m_records.size() || record.index != m_records[row].index || !valid(record))
     return false;
-  if (record == m_records[row])
-    return true;
+  // Typed edits must retain every field this editor does not expose.
+  record.original = m_records[row].original;
+  if (record != m_records[row]) {
+    std::vector<Record> replacement;
+    replacement.push_back(std::move(record));
+    replace(row, std::move(replacement));
+  }
+  return true;
+}
+
+Json ActorDocument::copy(size_t row) const {
+  if (row >= m_records.size())
+    return {};
+  auto entry = encode(m_records[row]);
+  entry["id"] = m_records[row].index;
+  return Json::array({std::move(entry)});
+}
+
+bool ActorDocument::paste(size_t row, const Json& actors) {
+  if (!actors.is_array() || actors.empty() || row >= m_records.size() || actors.size() > m_records.size() - row)
+    return false;
+  std::vector<Record> replacements;
+  replacements.reserve(actors.size());
+  for (const auto& source : actors) {
+    const auto& current = m_records[row + replacements.size()];
+    Record actor;
+    if (current.index != m_records[row].index + replacements.size() || !transferable(source) || !decode(source, current.index, actor))
+      return false;
+    actor.original["id"] = current.index;
+    // Copy normalizes the id and captures unsaved edits. Preserve the
+    // original snapshot when pasting back over the same actor.
+    auto existing = encode(current);
+    existing["id"] = current.index;
+    if (actor.original == existing)
+      replacements.push_back(current);
+    else
+      replacements.push_back(std::move(actor));
+  }
+  replace(row, std::move(replacements));
+  return true;
+}
+
+bool ActorDocument::clear(size_t row) {
+  return paste(row, Json::array({{{"name", ""},
+                                  {"nickname", ""},
+                                  {"classId", 1},
+                                  {"initialLevel", 1},
+                                  {"maxLevel", 99},
+                                  {"profile", ""},
+                                  {"note", ""},
+                                  {"characterName", ""},
+                                  {"characterIndex", 0},
+                                  {"faceName", ""},
+                                  {"faceIndex", 0},
+                                  {"battlerName", ""},
+                                  {"equips", Json::array()},
+                                  {"traits", Json::array()}}}));
+}
+
+void ActorDocument::replace(size_t row, std::vector<Record> records) {
+  auto first = m_records.begin() + row;
+  if (std::equal(records.begin(), records.end(), first))
+    return;
   if (m_undo.size() == 256)
     m_undo.erase(m_undo.begin());
-  m_undo.push_back({row, std::move(m_records[row])});
-  m_records[row] = std::move(record);
+  std::swap_ranges(records.begin(), records.end(), first);
+  m_undo.push_back({row, std::move(records)});
   m_modified = m_records != m_saved;
   m_redo.clear();
-  return true;
 }
 
 int ActorDocument::undo(bool redo) {
@@ -93,7 +209,7 @@ int ActorDocument::undo(bool redo) {
     return -1;
   auto& change = source.back();
   const auto row = change.row;
-  std::swap(m_records[row], change.previous);
+  std::swap_ranges(change.previous.begin(), change.previous.end(), m_records.begin() + row);
   m_modified = m_records != m_saved;
   target.push_back(std::move(change));
   source.pop_back();
@@ -106,21 +222,8 @@ bool ActorDocument::save() {
     return true;
   // Keep null slots, plugin fields, equipment and the original key order.
   auto data = Json::parse(m_source, nullptr, false);
-  for (size_t row = 0; row < m_records.size(); ++row) {
-    const auto& actor = m_records[row];
-    auto& target = data[actor.index];
-    const auto patch = [&](const char* key, auto member) {
-      if (actor.*member != m_saved[row].*member)
-        target[key] = actor.*member;
-    };
-    patch("name", &Record::name);
-    patch("nickname", &Record::nickname);
-    patch("note", &Record::note);
-    patch("profile", &Record::profile);
-    patch("classId", &Record::classId);
-    patch("initialLevel", &Record::initialLevel);
-    patch("maxLevel", &Record::maxLevel);
-  }
+  for (const auto& actor : m_records)
+    data[actor.index] = encode(actor);
   const auto bytes = data.dump(-1, ' ', false, Json::error_handler_t::replace);
   if (Json::parse(bytes, nullptr, false) != data) {
     m_error = "Actor text contains invalid data.";

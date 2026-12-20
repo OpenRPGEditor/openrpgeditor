@@ -1,4 +1,5 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/PackageDialog.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/ActorEditor.hpp"
@@ -6,6 +7,7 @@
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/ClipboardManager.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -215,6 +217,37 @@ int main() {
   CHECK(level->value() == 2);
   actors.undo(false);
   CHECK(level->value() == 1 && !actors.document().isModified());
+  auto* actorList = child<TableView>(actors);
+  auto* classId = child<ComboBox>(actors, "classId");
+  CHECK(actorList && classId);
+  auto shortcut = [&](render::InputEventType type) { return actors.handle(renderer, {.type = type}, {}); };
+  CHECK(!shortcut(KeyCopy));
+  actorList->setFocused(true);
+  auto& clipboard = glacier::ClipboardManager::instance();
+  CHECK(shortcut(KeyCopy));
+  const auto copied = clipboard.getJson({"application/rpgmv-actors"});
+  CHECK(copied && copied->size() == 1 && (*copied)[0]["name"] == "Hero" && clipboard.getJson({"application/rpgmz-actors"}) == copied);
+  auto incoming = *copied;
+  incoming[0]["id"] = 28;
+  incoming[0]["name"] = "Guest";
+  incoming[0]["classId"] = 77;
+  incoming[0]["custom"] = 42;
+  CHECK(clipboard.setJson({"application/rpgmz-actors"}, incoming));
+  CHECK(shortcut(KeyPaste) && actors.name() == "Guest" && classId->items()[classId->currentIndex()] == "0077");
+  level->setValue(2);
+  CHECK(actors.document().records()[0].classId == 77);
+  CHECK(shortcut(KeyCut) && actors.name().empty());
+  const auto cut = clipboard.getJson({"application/rpgmv-actors"});
+  CHECK(cut && (*cut)[0]["id"] == 1 && (*cut)[0]["custom"] == 42 && (*cut)[0]["initialLevel"] == 2);
+  actors.undo(false);
+  CHECK(actors.name() == "Guest");
+  actors.undo(false);
+  actors.undo(false);
+  CHECK(actors.name() == "Hero" && !actors.document().isModified());
+  CHECK(clipboard.set({"application/rpgmv-actors"}, "[{}]"));
+  CHECK(shortcut(KeyPaste) && !actors.document().isModified() && actors.document().canRedo());
+  actorList->setFocused(false);
+  CHECK(!shortcut(KeyCut));
   editor::AudioPicker picker;
   picker.open(editor::AudioCategory::Se, {{"name", "bell"}, {"pan", 0}});
   frame(picker);

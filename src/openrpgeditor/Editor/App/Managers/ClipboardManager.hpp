@@ -23,6 +23,7 @@ public:
     EventPage,       // An event page
     Event,           // An event on a map
     Map,             // A map and its map info, as an array of the two
+    Actors,          // An array of complete database actors
   };
 
   static ClipboardManager& instance();

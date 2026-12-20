@@ -23,7 +23,10 @@
       "path": "../openrpgeditor/Editor/Database/ActorGeneral.ui.json",
       "alias": "layouts/ActorGeneral.json"
     },
-    "layouts/DebugTiles.json",
+    {
+      "path": "../openrpgeditor/Editor/App/DebugTiles.ui.json",
+      "alias": "layouts/DebugTiles.json"
+    },
     {
       "path": "../openrpgeditor/Editor/Map/EventForm.ui.json",
       "alias": "layouts/EventForm.json"
@@ -44,7 +47,10 @@
       "path": "../openrpgeditor/Editor/App/PackageWindow.ui.json",
       "alias": "layouts/PackageWindow.json"
     },
-    "layouts/PluginDiagnostics.json",
+    {
+      "path": "../openrpgeditor/Editor/App/PluginDiagnostics.ui.json",
+      "alias": "layouts/PluginDiagnostics.json"
+    },
     "layouts/PluginEditor.json",
     "layouts/PluginManager.json",
     "plugins/ore.core/meta.json",

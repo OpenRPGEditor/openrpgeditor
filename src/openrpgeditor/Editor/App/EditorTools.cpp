@@ -1,8 +1,8 @@
 #include "Editor/App/EditorTools.hpp"
 
 #if ORE_COMPILE_LAYOUTS
-#include "DebugTiles.hpp"
-#include "PluginDiagnostics.hpp"
+#include "Editor/Forms/DebugTiles.hpp"
+#include "Editor/Forms/PluginDiagnostics.hpp"
 #endif
 
 #include <fstream>

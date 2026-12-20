@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "glacier/Glacier.hpp"
+#include <deque>
 #include <nlohmann/json.hpp>
 
 namespace editor {
@@ -18,7 +20,26 @@ private:
   void refresh(int row);
   void select(int row);
   void updateRow();
+  void updateCharacter();
+  nlohmann::ordered_json characterImage() const;
   void move(int offset);
+  void selectStep(int row, bool extend);
+  void insertSteps(const nlohmann::ordered_json& steps);
+  void removeSteps();
+  void record();
+  void restore(bool redo);
+  int firstStep() const;
+  int pastStep() const;
+  struct Revision {
+    nlohmann::ordered_json route;
+    int row{};
+    int anchor{};
+  };
+  std::deque<Revision> m_history;
+  size_t m_revision{};
+  int m_anchor{};
+  glacier::PushButton* m_undo{};
+  glacier::PushButton* m_redo{};
   void updateButtons();
 
   nlohmann::ordered_json m_route;
@@ -30,6 +51,8 @@ private:
   std::array<glacier::Label*, 2> m_labels{};
   glacier::PushButton* m_audio{};
   AudioPicker m_picker;
+  CheckerboardButton* m_character{};
+  ImagePicker m_imagePicker;
   int m_code{};
   glacier::Label* m_routeLabel{};
   glacier::Label* m_choiceLabel{};

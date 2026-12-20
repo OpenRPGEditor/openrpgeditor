@@ -83,27 +83,111 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         },
       },
       {
-        .type = "HBox",
-        .id = "numberRow1",
-        .spacing = 8.0f,
+        .type = "HeaderedGroupBox",
+        .id = "switchTargets",
+        .text = "Switch",
+        .translatable = true,
         .padding = 0.0f,
         .children = {
           {
-            .type = "Label",
-            .id = "numberLabel1",
-          },
-          {
-            .type = "SpinBox",
-            .id = "number1",
-            .stretch = 1,
+            .type = "HBox",
+            .spacing = 6.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .spacing = 6.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .type = "RadioButton",
+                    .id = "single",
+                    .text = "Single",
+                    .translatable = true,
+                    .height = 30.0f,
+                  },
+                  {
+                    .type = "RadioButton",
+                    .id = "range",
+                    .text = "Range",
+                    .translatable = true,
+                    .height = 30.0f,
+                  },
+                },
+              },
+              {
+                .stretch = 1,
+                .spacing = 6.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .type = "EllipsisButton",
+                    .baseClass = "PushButton",
+                    .id = "pickSwitch",
+                    .height = 30.0f,
+                  },
+                  {
+                    .type = "SpinBox",
+                    .id = "singleId",
+                    .height = 30.0f,
+                  },
+                  {
+                    .type = "HBox",
+                    .height = 30.0f,
+                    .spacing = 6.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .type = "SpinBox",
+                        .id = "firstSwitch",
+                        .stretch = 1,
+                      },
+                      {
+                        .type = "Label",
+                        .id = "through",
+                        .text = "\342\200\223",
+                      },
+                      {
+                        .type = "SpinBox",
+                        .id = "lastSwitch",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
       {
-        .type = "CheckBox",
-        .id = "switchOn",
-        .text = "Turn switches ON",
+        .type = "HeaderedGroupBox",
+        .id = "operation",
+        .text = "Operation",
         .translatable = true,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "HBox",
+            .spacing = 6.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "RadioButton",
+                .id = "switchOn",
+                .text = "ON",
+                .translatable = true,
+                .height = 30.0f,
+              },
+              {
+                .type = "RadioButton",
+                .id = "switchOff",
+                .text = "OFF",
+                .translatable = true,
+                .height = 30.0f,
+              },
+            },
+          },
+        },
       },
       {
         .type = "Label",

@@ -6,6 +6,7 @@
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
 #include "Editor/Map/Commands/ShowTextForm.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 
@@ -721,12 +722,19 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_batch, "batch");
   form.bind(m_bodyRow, "bodyRow");
   form.bind(m_body, "parameters");
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    form.bind(m_numberRows[i], std::format("numberRow{}", i));
-    form.bind(m_numberLabels[i], std::format("numberLabel{}", i));
-    form.bind(m_numbers[i], std::format("number{}", i));
-  }
+  form.bind(m_waitRow, "numberRow0");
+  form.bind(m_framesLabel, "numberLabel0");
+  form.bind(m_frames, "number0");
+  form.bind(m_switchTargets, "switchTargets");
+  form.bind(m_operation, "operation");
+  form.bind(m_single, "single");
+  form.bind(m_range, "range");
   form.bind(m_on, "switchOn");
+  form.bind(m_off, "switchOff");
+  form.bind(m_first, "firstSwitch");
+  form.bind(m_last, "lastSwitch");
+  form.bind(m_singleId, "singleId");
+  form.bind(m_pickSwitch, "pickSwitch");
   form.bind(m_elseBranch, "createElseBranch");
   form.bind(m_status, "status");
   form.bind(m_buttonRow, "footer");
@@ -811,6 +819,8 @@ EventCommandDialog::EventCommandDialog()
   });
   finished.connect([this](DialogCode) {
     m_message->hidePopups();
+    if (m_switchPicker.isOpen())
+      m_switchPicker.reject();
     m_pending = nullptr;
     for (auto& row : m_rows)
       row.combo->hidePopup();
@@ -842,18 +852,26 @@ EventCommandDialog::EventCommandDialog()
     if (!m_loading)
       edit(text);
   });
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    m_numbers[i]->valueChanged.connect([this, i](int value) {
-      if (m_loading)
-        return;
-      auto& args = m_command["parameters"];
-      args[i] = value;
-      if (m_mode == Mode::Switches && i == 0 && m_numbers[1]->value() < value)
-        m_numbers[1]->setValue(value);
-      m_valid = supported(m_code, args);
-      validate();
-    });
-  }
+  for (auto* spin : {m_frames, m_singleId, m_first, m_last})
+    spin->setRange(1, 9999);
+  m_frames->valueChanged.connect([this](int value) {
+    if (!m_loading && m_mode == Mode::Wait)
+      m_command["parameters"][0] = value;
+  });
+  m_pickSwitch->clicked.connect([this] {
+    if (m_switchSource)
+      m_switchSource->openSwitchPicker(m_switchPicker, m_singleId->value());
+  });
+  m_switchPicker.accepted.connect([this] { m_singleId->setValue(m_switchPicker.selectedId()); });
+  m_switchPicker.finished.connect([this](DialogCode) { updateSwitches(); });
+  m_single->toggled.connect([this](bool) { updateSwitches(); });
+  m_singleId->valueChanged.connect([this](int) { updateSwitches(); });
+  m_first->valueChanged.connect([this](int id) {
+    if (!m_loading && m_last->value() < id)
+      m_last->setValue(id);
+    updateSwitches();
+  });
+  m_last->valueChanged.connect([this](int) { updateSwitches(); });
   m_elseBranch->setVisible(false);
   m_on->toggled.connect([this](bool on) {
     if (!m_loading && m_mode == Mode::Switches)
@@ -865,6 +883,25 @@ EventCommandDialog::EventCommandDialog()
   });
   m_buttons[1]->clicked.connect([this] { reject(); });
   m_translationChange = translations().changed.connectScoped([this] { translate(); });
+}
+
+void EventCommandDialog::updateSwitches() {
+  if (m_loading || m_mode != Mode::Switches)
+    return;
+  const bool single = m_single->isChecked();
+  m_first->setEnabled(!single);
+  m_last->setEnabled(!single);
+  m_pickSwitch->setVisible(m_switchSource != nullptr);
+  m_pickSwitch->setEnabled(single);
+  m_singleId->setVisible(!m_switchSource);
+  m_singleId->setEnabled(single);
+  if (m_switchSource)
+    m_pickSwitch->setText(m_switchSource->switchLabel(m_singleId->value()));
+  auto& args = m_command["parameters"];
+  args[0] = single ? m_singleId->value() : m_first->value();
+  args[1] = single ? m_singleId->value() : m_last->value();
+  m_valid = supported(m_code, args);
+  validate();
 }
 
 bool EventCommandDialog::addFieldRow() {
@@ -1134,18 +1171,19 @@ void EventCommandDialog::populate() {
   if (m_body->isVisible())
     m_body->setText(args[0].get<std::string>());
   const bool switches = m_mode == Mode::Switches;
-  const size_t count = switches ? 2 : m_mode == Mode::Wait ? 1 : 0;
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    m_numbers[i]->setVisible(i < count);
-    m_numberLabels[i]->setVisible(i < count);
-    if (i < count) {
-      m_numbers[i]->setRange(1, 9999);
-      m_numbers[i]->setValue(args[i].get<int>());
-    }
+  m_waitRow->setVisible(m_mode == Mode::Wait);
+  if (m_mode == Mode::Wait)
+    m_frames->setValue(args[0].get<int>());
+  m_switchTargets->setVisible(switches);
+  m_operation->setVisible(switches);
+  if (switches) {
+    m_singleId->setValue(args[0].get<int>());
+    m_first->setValue(args[0].get<int>());
+    m_last->setValue(args[1].get<int>());
+    (args[0] == args[1] ? m_single : m_range)->setChecked(true);
+    (args[2] == 0 ? m_on : m_off)->setChecked(true);
   }
   m_elseBranch->setVisible(m_code == 111);
-  m_on->setVisible(switches);
-  m_on->setChecked(switches && args[2] == 0);
   m_valid = true;
   if (m_mode == Mode::Fields) {
     m_table->setSelectedRow(0);
@@ -1153,6 +1191,7 @@ void EventCommandDialog::populate() {
     validateFields();
   }
   m_loading = false;
+  updateSwitches();
   translate();
   for (auto* widget : FocusChain(*this).tabStops())
     widget->setFocused(false);
@@ -1164,8 +1203,10 @@ void EventCommandDialog::populate() {
     m_options->setFocused(true);
   else if (m_body->isVisible())
     m_body->setFocused(true);
-  else if (m_numbers[0]->isVisible())
-    m_numbers[0]->setFocused(true);
+  else if (m_mode == Mode::Wait)
+    m_frames->setFocused(true);
+  else if (switches)
+    (m_single->isChecked() ? m_single : m_range)->setFocused(true);
   else if (m_chooseAudio->isVisible())
     m_chooseAudio->setFocused(true);
 }
@@ -1238,11 +1279,7 @@ void EventCommandDialog::translate() {
   } else if (isMessage())
     m_message->translate();
   m_elseBranch->setText(tr("Create Else Branch"));
-  m_on->setText(tr("Turn switches ON"));
-  constexpr std::array switches{trNoop("First switch"), trNoop("Last switch")};
-  for (size_t i = 0; i < m_numberLabels.size(); ++i)
-    if (m_numberLabels[i]->isVisible())
-      m_numberLabels[i]->setText(tr(m_mode == Mode::Switches ? switches[i] : trNoop("Frames")));
+  m_framesLabel->setText(tr("Frames"));
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
   validate();
@@ -1287,7 +1324,7 @@ void EventCommandDialog::validate() {
 void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
-  if (m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
+  if (m_switchPicker.handle(event) || m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
     return;
   if (m_window.isOpen()) {
     m_window.handle(event, viewport);
@@ -1325,7 +1362,7 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
     for (auto& row : m_rows)
       if (row.spin->isVisible())
         row.spin->handleMouseMove(point);
-    for (auto* spin : m_numbers)
+    for (auto* spin : {m_frames, m_singleId, m_first, m_last})
       spin->handleMouseMove(point);
     for (auto* item : focus.tabStops())
       item->setHovered(item->geometry().contains(point));
@@ -1437,10 +1474,11 @@ void EventCommandDialog::layout(Rect viewport) {
       }
     }
   }
-  for (size_t i = 0; i < m_numbers.size(); ++i) {
-    m_numberRows[i]->setVisible(m_numbers[i]->isVisible());
-    if (m_numbers[i]->isVisible())
-      measure(m_numberLabels[i]);
+  if (m_mode == Mode::Wait)
+    measure(m_framesLabel);
+  if (m_mode == Mode::Switches) {
+    m_switchTargets->setFixedHeight(2 * control + 42);
+    m_operation->setFixedHeight(control + 34);
   }
   m_status->setVisible(!m_status->text().empty());
   if (m_status->isVisible())
@@ -1453,8 +1491,7 @@ void EventCommandDialog::layout(Rect viewport) {
 
   const float label = util::min(labelWidth, util::max(0.f, viewport.width - 2 * padding) * .62f);
   m_heading->setFixedWidth(label);
-  for (auto* item : m_numberLabels)
-    item->setFixedWidth(label);
+  m_framesLabel->setFixedWidth(label);
   if (m_direct) {
     float rowsHeight = 0;
     for (size_t i = 0; i < m_fields.size(); ++i) {
@@ -1467,9 +1504,7 @@ void EventCommandDialog::layout(Rect viewport) {
     m_fieldRows->setFixedHeight(rowsHeight);
   }
   m_assetRow->setFixedHeight(control);
-  for (auto* row : m_numberRows)
-    row->setFixedHeight(control);
-  m_on->setFixedHeight(control);
+  m_waitRow->setFixedHeight(control);
   m_bodyLabel->setFixedHeight(line);
   m_status->setFixedHeight(line);
   m_buttonRow->setFixedHeight(footerHeight);
@@ -1518,6 +1553,7 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   }
   if (isMessage())
     m_message->renderPopups(renderer, theme);
+  m_switchPicker.render(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);
 }

@@ -232,6 +232,7 @@ void EventDialog::configurePickers(bool grouped, bool mz, const EventPageExtras:
   if (!m_extras)
     return;
   m_extras->refreshObjects(names);
+  m_commandDialog.setSwitchSource(m_extras);
   m_extras->setGroupedObjects(grouped);
 }
 void EventDialog::setHideDisabledValues(bool hide) {

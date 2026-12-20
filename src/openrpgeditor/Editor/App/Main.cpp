@@ -25,6 +25,7 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
 #include <charconv>
 #include <chrono>
 #include <iostream>
@@ -793,6 +794,7 @@ int main(int argc, char** argv) {
   menu.addMenu(trNoop("&Tools"))->addAction(&openDb);
   StatusBar status;
   editor::Toasts toasts;
+  ToolTip toolTips;
   using Toast = editor::Toasts::Kind;
   const auto notify = [&](Toast kind, std::string message) {
     status.showMessage(message);
@@ -1263,6 +1265,20 @@ int main(int argc, char** argv) {
   // Menu and action object names retain their source text across catalog
   // changes. Toolbars share the actions and pick up the new labels too.
   const auto retranslate = [&] {
+    openProject.setToolTip(tr("Open a project") + " (" + std::string(openProject.shortcut()) + ")");
+    save.setToolTip(tr("Save the active map or database"));
+    load.setToolTip(tr("Reload the active map or database from disk"));
+    undo.setToolTip(tr("Undo the last edit"));
+    redo.setToolTip(tr("Redo the last undone edit"));
+    openMap.setToolTip(tr("Show the map editor"));
+    eventMode.setToolTip(tr("Edit events on the map"));
+    regionMode.setToolTip(tr("Edit map tiles"));
+    grid.setToolTip(tr("Show or hide the tile grid"));
+    pencil.setToolTip(tr("Draw with the selected tile"));
+    rectangle.setToolTip(tr("Drag to draw a rectangle"));
+    fill.setToolTip(tr("Fill a connected area"));
+    erase.setToolTip(tr("Erase tiles"));
+    tiles.setToolTip(tr("Edit tilesets in the database"));
     for (auto* entry : menu.menus()) {
       entry->setTitle(tr(entry->objectName()));
       for (auto* action : entry->actions())
@@ -1444,6 +1460,7 @@ int main(int argc, char** argv) {
     picker.poll();
     InputEvent e{};
     while (renderer.window().pollEvent(e)) {
+      toolTips.handleEvent(e);
       if (e.type == InputEventType::Quit) {
         if (routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen())
           continue;
@@ -1551,6 +1568,12 @@ int main(int argc, char** argv) {
     docks.render(renderer, theme);
     status.render(renderer, theme);
     tools.renderPreview(renderer, theme);
+    if (!modal && !preferences.isOpen() && menu.openMenuIndex() < 0) {
+      for (auto* bar : tools.toolBars())
+        if (!bar->isFloating())
+          toolTips.track(*bar);
+    }
+    toolTips.render(renderer, theme, {0, 0, w, h});
     if (!modal && !preferences.isOpen())
       toasts.render(renderer, theme, {0, 26, w, util::max(0.f, h - 50)});
     menu.renderOpenPopup(renderer, theme);

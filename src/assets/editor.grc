@@ -52,7 +52,10 @@
       "alias": "layouts/PluginDiagnostics.json"
     },
     "layouts/PluginEditor.json",
-    "layouts/PluginManager.json",
+    {
+      "path": "../openrpgeditor/Editor/Scripting/Plugins/PluginManager.ui.json",
+      "alias": "layouts/PluginManager.json"
+    },
     "plugins/ore.core/meta.json",
     "layouts/SettingsFonts.json",
     "layouts/SettingsFrame.json",

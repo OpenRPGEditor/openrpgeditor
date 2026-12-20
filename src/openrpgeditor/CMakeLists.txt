@@ -224,6 +224,7 @@ if(ORE_COMPILE_LAYOUTS)
   list(APPEND editor_targets ore_forms)
   target_link_libraries(OpenRPGEditor PRIVATE ore_forms)
   target_link_libraries(ore_item_editor_test PRIVATE ore_forms)
+  target_link_libraries(ore_plugin_manager_test PRIVATE ore_forms)
   target_compile_definitions(ore_item_editor_test PRIVATE ORE_COMPILE_LAYOUTS=1)
   add_test(NAME generated_forms COMMAND ${CMAKE_COMMAND}
     -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms

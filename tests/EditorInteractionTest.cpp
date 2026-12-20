@@ -171,6 +171,33 @@ int main() {
   click(configure, pages->tabRect(1));
   CHECK(pages->currentIndex() == 1);
   CHECK(pages->page(1));
+  auto* system = child<RadioButton>(*pages->page(1), "system");
+  auto* sync = child<CheckBox>(*pages->page(1), "vsync");
+  CHECK(system && sync && system->isChecked());
+  auto* form = dynamic_cast<JsonLayout*>(system->parentWidget()->parentWidget());
+  CHECK(form && form->geometry().x <= system->geometry().x - 2 && form->geometry().x <= sync->geometry().x - 2);
+  auto firstButton = [&] { return util::min(apply->geometry().x, util::min(child<PushButton>(settings, "ok")->geometry().x, child<PushButton>(settings, "cancel")->geometry().x)); };
+  DialogButtonBox::setUserAlignment(DialogAlignment::Right);
+  float previous = -1;
+  for (auto id : {"left", "center", "right"}) {
+    auto* radio = child<RadioButton>(*pages->page(1), id);
+    CHECK(radio);
+    click(configure, radio->geometry());
+    frame(settings);
+    CHECK(radio->isChecked() && firstButton() > previous && prefs.alignment == 0);
+    CHECK(DialogButtonBox::userAlignment() == DialogAlignment::Right);
+    previous = firstButton();
+  }
+  click(configure, system->geometry());
+  DialogButtonBox::setUserAlignment({});
+  CHECK(!apply->isEnabled());
+  click(configure, sync->geometry());
+  CHECK(sync->isChecked() && apply->isEnabled());
+  click(configure, apply->geometry());
+  CHECK(prefs.checked[editor::Preferences::VSync]);
+  settings.setAppliedVSync(false);
+  settings.layout(area);
+  CHECK(!sync->isChecked() && !apply->isEnabled());
   auto* scale = child<SpinBox>(*pages->page(1), "ui_scale");
   CHECK(scale);
   const auto position = util::rectCenter(scale->geometry());

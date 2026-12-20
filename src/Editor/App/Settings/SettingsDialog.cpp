@@ -99,13 +99,20 @@ void Preferences::write(Settings& settings) const {
   settings.setValue("dialog_alignment", alignment);
 }
 
-void Preferences::applyAlignment() const {
+static std::optional<DialogAlignment> buttonAlignment(int alignment) {
   constexpr std::array choices{DialogAlignment::Left, DialogAlignment::Center, DialogAlignment::Right};
-  if (alignment >= 1 && alignment <= 3) {
-    DialogButtonBox::setUserAlignment(choices[alignment - 1]);
-  } else {
-    DialogButtonBox::setUserAlignment({});
-  }
+  if (alignment >= 1 && alignment <= 3)
+    return choices[alignment - 1];
+  return {};
+}
+
+void Preferences::applyAlignment() const { DialogButtonBox::setUserAlignment(buttonAlignment(alignment)); }
+
+int SettingsUi::alignmentIndex() const {
+  for (size_t i = 0; i < alignment.size(); ++i)
+    if (alignment[i]->isChecked())
+      return static_cast<int>(i);
+  return 0;
 }
 
 bool SettingsUi::setup(Dialog& dialog) {
@@ -221,13 +228,16 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
   tabRect.width += g.width - design.width;
   tabRect.height += g.height - design.height;
   tabs->setGeometry(tabRect);
-  box.layout({g.x + 12, g.bottom() - 49, g.width - 24, 44}, footer);
+  box.previewAlignment({g.x + 12, g.bottom() - 49, g.width - 24, 44}, footer, buttonAlignment(alignmentIndex()));
 
   constexpr float pageInset = 26;
   constexpr float designWidth = design.width - 2 * pageInset;
   const Rect content{g.x + pageInset, g.y + 83, util::max(g.width - 2 * pageInset, 0.f), util::max(g.height - 137, 0.f)};
   for (auto* form : forms) {
-    form->setGeometry(content);
+    // Keep the authored coordinates while reserving room for the outer focus rings.
+    constexpr float focusMargin = 3;
+    form->setGeometry({content.x - focusMargin, content.y - focusMargin, content.width + 2 * focusMargin, content.height + 2 * focusMargin});
+    form->rootWidget()->setGeometry(content);
     // Keep the original column proportions when the viewport constrains the dialog.
     if (content.width < designWidth) {
       const float ratio = content.width / designWidth;
@@ -327,11 +337,7 @@ Preferences SettingsDialog::draft() const {
   for (int i = 0; i < Preferences::Count; ++i) {
     result.checked[i] = m_ui.options[i]->isChecked();
   }
-  for (int i = 0; i < 4; ++i) {
-    if (m_ui.alignment[i]->isChecked()) {
-      result.alignment = i;
-    }
-  }
+  result.alignment = m_ui.alignmentIndex();
   result.buttonSize = m_ui.buttonSize->value();
   result.scale = m_ui.scale->value();
   result.uiFont = m_ui.fonts[0].family->text();
@@ -339,6 +345,13 @@ Preferences SettingsDialog::draft() const {
   result.uiFontSize = m_ui.fonts[0].size->value();
   result.commandFontSize = m_ui.fonts[1].size->value();
   return result;
+}
+
+void SettingsDialog::setAppliedVSync(bool enabled) {
+  if (!m_ready || !isOpen())
+    return;
+  m_baseline.checked[Preferences::VSync] = enabled;
+  m_ui.options[Preferences::VSync]->setChecked(enabled);
 }
 
 void SettingsDialog::apply() {

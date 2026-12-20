@@ -1242,6 +1242,8 @@ int main(int argc, char** argv) {
   editor::SettingsDialog preferences;
   auto savePreferences = [&](Pref changed) {
     applyPreferences(changed);
+    if (changed.checked[Pref::VSync] != current.checked[Pref::VSync])
+      preferences.setAppliedVSync(current.checked[Pref::VSync]);
     current.write(uiSettings.settings());
     if (!uiSettings.save()) {
       notify(Toast::Error, tr("Could not save interface settings"));

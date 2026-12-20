@@ -771,7 +771,7 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
     }
     if (!m_viewport->geometry().contains(m_pointer))
       return;
-    if (!event.shift && m_commands->handleWheel(event.y, m_pointer))
+    if (!event.shift && (m_extras->handleWheel(event.y, m_pointer) || m_commands->handleWheel(event.y, m_pointer)))
       return;
     auto* bar = event.shift || !m_vertical->isVisible() ? m_horizontal : m_vertical;
     bar->setValue(bar->value() - event.y * 32);

@@ -254,6 +254,25 @@ if(ORE_COMPILE_LAYOUTS)
     -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
 endif()
 
+add_executable(ore_interaction_test Tests/EditorInteractionTest.cpp
+    Editor/App/FirstBoot/FirstBootWizard.cpp
+    Editor/App/Settings/SettingsDialog.cpp
+    Editor/App/PackageDialog.cpp
+    Editor/Database/ActorEditor.cpp
+    Editor/Database/ItemEditor.cpp
+    Editor/Widgets/HeaderedGroupBox.cpp)
+target_link_libraries(ore_interaction_test PRIVATE ore_project glacier_example_assets)
+glacier_add_resources(ore_interaction_test ../assets/editor.grc)
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_interaction_test PRIVATE ore_forms)
+  target_compile_definitions(ore_interaction_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+endif()
+list(APPEND editor_targets ore_interaction_test)
+add_test(NAME editor_interactions COMMAND ore_interaction_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(editor_interactions PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
+
 add_executable(ore_first_boot_test Tests/FirstBootWizardTest.cpp Editor/App/FirstBoot/FirstBootWizard.cpp)
 target_include_directories(ore_first_boot_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../librpgm")
 target_link_libraries(ore_first_boot_test PRIVATE Glacier::UI)

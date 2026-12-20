@@ -406,6 +406,9 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
   }
   if (handleMove(event, viewport))
     return;
+  // The focused script field consumes wheel events regardless of pointer position.
+  if (event.type == MouseWheel && FocusChain(*this).handleEvent(event))
+    return;
   if (event.type == MouseWheel && (m_commands->handleWheel(event.y, m_pointer) || m_choices->handleWheel(event.y, m_pointer)))
     return;
   const Vec2 point{event.x, event.y};

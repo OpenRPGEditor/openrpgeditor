@@ -666,6 +666,9 @@ bool ItemEditor::handle(render::Renderer& renderer, const render::InputEvent& ev
   if (m->tree->handleEvent(event))
     return true;
   for (auto* widget : FocusChain(*this).tabStops()) {
+    if (event.type == MouseWheel)
+      if (auto* spin = dynamic_cast<SpinBox*>(widget); spin && spin->handleWheel(event.y, cursor))
+        return true;
     if (event.type == MouseMove) {
       widget->setHovered(widget->geometry().contains(cursor));
       if (auto* spin = dynamic_cast<SpinBox*>(widget))

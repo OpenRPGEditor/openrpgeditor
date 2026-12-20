@@ -183,6 +183,7 @@ void EventPageExtras::setGeometry(const Rect& r) {
       m_ids[i]->setGeometry(b);
   }
 }
+bool EventPageExtras::handleWheel(float delta, Vec2 pointer) { return isEnabled() && isVisible() && m_value->handleWheel(delta, pointer); }
 bool EventPageExtras::handle(const render::InputEvent& e) {
   if (m_picker.handle(e))
     return true;

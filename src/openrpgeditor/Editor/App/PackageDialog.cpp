@@ -1,4 +1,5 @@
 #include "Editor/App/PackageDialog.hpp"
+#include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "glacier/core/Translation.hpp"
 
@@ -109,6 +110,8 @@ PackageDialog::PackageDialog()
 bool PackageDialog::open(const std::filesystem::path& project, int page) {
   if (!m_ready || !m_model.open(project / "package.json") || !m_model.exists())
     return false;
+  for (auto* button : m_buttons)
+    button->setPressed(false);
   m_draft = m_model.document();
   m_savedJson = m_draft.dump(2);
   m_tabs->setCurrentIndex(page);
@@ -209,15 +212,9 @@ void PackageDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (handleMove(event, viewport))
     return;
   const Vec2 pos{event.x, event.y};
-  for (auto* button : m_buttons) {
-    const bool hit = button->geometry().contains(pos);
-    if (event.type == MouseMove)
-      button->setHovered(hit);
-    if (event.type == MouseDown && event.button == 1 && hit) {
-      button->click();
+  for (auto* button : m_buttons)
+    if (handleButton(*button, event))
       return;
-    }
-  }
   if (event.type == MouseDown && event.button == 1) {
     if (const int page = m_tabs->tabAt(pos); page >= 0) {
       switchPage(page);

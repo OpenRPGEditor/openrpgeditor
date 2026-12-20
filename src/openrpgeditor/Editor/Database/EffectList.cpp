@@ -1,5 +1,6 @@
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/RecordNames.hpp"
 #include "glacier/Glacier.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/EffectEntryForm.hpp"
@@ -212,9 +213,9 @@ struct EffectList::Impl {
     };
     for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"})
       names(key, field(system, key));
-    names("states", load(path / "States.json"));
-    names("skills", load(path / "Skills.json"));
-    names("commonEvents", load(path / "CommonEvents.json"));
+    names("states", readRecordNames(path / "States.json"));
+    names("skills", readRecordNames(path / "Skills.json"));
+    names("commonEvents", readRecordNames(path / "CommonEvents.json"));
     if (ready)
       refresh(table->selectedRow());
   }

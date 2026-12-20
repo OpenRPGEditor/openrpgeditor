@@ -1,10 +1,9 @@
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/RecordNames.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
 #include <format>
-#include <fstream>
-#include <nlohmann/json.hpp>
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/ActorGeneral.hpp"
@@ -66,18 +65,13 @@ bool ActorEditor::load(const std::filesystem::path& file) {
     return false;
   m_classes.clear();
   std::vector<std::string> names;
-  std::ifstream input(file.parent_path() / "Classes.json");
-  if (input) {
-    const auto classes = nlohmann::json::parse(input, nullptr, false);
-    if (classes.is_array()) {
-      for (size_t i = 1; i < classes.size(); ++i) {
-        const auto& job = classes[i];
-        if (!job.contains("name") || !job["name"].is_string())
-          continue;
-        m_classes.push_back(int(i));
-        names.push_back(std::format("{:04}: {}", i, job.value("name", "")));
-      }
-    }
+  const auto classes = readRecordNames(file.parent_path() / "Classes.json");
+  for (size_t i = 1; i < classes.size(); ++i) {
+    const auto& job = classes[i];
+    if (!job.contains("name") || !job["name"].is_string())
+      continue;
+    m_classes.push_back(int(i));
+    names.push_back(std::format("{:04}: {}", i, job.value("name", "")));
   }
   // A project may reference a class that was removed. Never silently
   // substitute the first available class when editing a different field.

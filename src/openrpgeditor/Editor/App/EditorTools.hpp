@@ -2,6 +2,7 @@
 #include "Editor/App/Translation.hpp"
 
 #include "Editor/App/ToolWindow.hpp"
+#include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Scripting/Plugins/EditorBindings.hpp"
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
@@ -13,6 +14,10 @@ class EditorTools {
 public:
   EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status);
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
+  void updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw, PluginBrush& brush,
+                           const std::function<void()>& showMap);
+  void projectOpened();
+  void projectClosed();
   bool openDebuggers();
   bool openDesigner(const std::filesystem::path& layout = {}, bool newDocument = false);
   [[nodiscard]] glacier::DesignerWindow* designer() const { return m_designer.get(); }
@@ -39,6 +44,14 @@ private:
   int width() const { return m_map.document.width; }
   int height() const { return m_map.document.height; }
 
+  struct PluginActions {
+    size_t revision{};
+    std::vector<std::unique_ptr<glacier::Action>> tools;
+    std::vector<std::unique_ptr<glacier::Action>> commands;
+  };
+  PluginActions m_scriptActions;
+  PluginActions m_previewActions;
+  bool m_projectOpen{};
   MapState& m_map;
   glacier::StatusBar& m_status;
   ToolWindow m_designerWindow;

@@ -6,6 +6,7 @@
 #include <deque>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace editor {
@@ -15,6 +16,7 @@ public:
   int height = 0;
   int count = 0;
   enum class Tool { Pencil, Rectangle, Fill, Eraser };
+  using Stroke = std::unordered_map<int, std::uint16_t>;
   using Layer = std::vector<std::uint16_t>;
   [[nodiscard]] const Layer& cells() const { return m_cells; }
   [[nodiscard]] bool editing() const { return m_anchor >= 0; }
@@ -94,19 +96,26 @@ public:
       m_anchor = -1;
     }
   }
+  void applyStroke(const Stroke& changes, std::string label) {
+    if (changes.empty())
+      return;
+    cancel();
+    m_before = m_cells;
+    for (const auto& [index, value] : changes)
+      if (index >= 0 && index < count)
+        m_cells[index] = value;
+    m_modified = m_cells != m_saved;
+    record(std::move(label));
+  }
+  [[nodiscard]] std::string_view undoText() const { return canUndo() ? std::string_view(m_undo.back().label) : std::string_view{}; }
+  [[nodiscard]] std::string_view redoText() const { return canRedo() ? std::string_view(m_redo.back().label) : std::string_view{}; }
+
   void commit() {
     if (!editing()) {
       return;
     }
     m_anchor = -1;
-    if (m_before == m_cells) {
-      return;
-    }
-    if (m_undo.size() == 128) {
-      m_undo.pop_front();
-    }
-    m_undo.push_back(m_before);
-    m_redo.clear();
+    record({});
   }
   void undo() { restore(m_undo, m_redo); }
   void redo() { restore(m_redo, m_undo); }
@@ -123,13 +132,25 @@ public:
   }
 
 private:
-  void restore(std::deque<Layer>& from, std::deque<Layer>& to) {
+  struct History {
+    Layer cells;
+    std::string label;
+  };
+  void record(std::string label) {
+    if (m_before == m_cells)
+      return;
+    if (m_undo.size() == 128)
+      m_undo.pop_front();
+    m_undo.push_back({std::move(m_before), std::move(label)});
+    m_redo.clear();
+  }
+  void restore(std::deque<History>& from, std::deque<History>& to) {
     cancel();
     if (from.empty()) {
       return;
     }
-    to.push_back(m_cells);
-    m_cells = from.back();
+    to.push_back({std::move(m_cells), std::move(from.back().label)});
+    m_cells = std::move(from.back().cells);
     m_modified = m_cells != m_saved;
     from.pop_back();
   }
@@ -156,8 +177,8 @@ private:
   Layer m_saved;
   bool m_modified{};
   Layer m_before{};
-  std::deque<Layer> m_undo;
-  std::deque<Layer> m_redo;
+  std::deque<History> m_undo;
+  std::deque<History> m_redo;
   int m_anchor = -1;
   int m_last = 0;
   Tool m_tool = Tool::Pencil;

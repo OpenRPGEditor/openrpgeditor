@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginImages.hpp"
+#include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/SettingsManager.hpp"
@@ -34,6 +35,75 @@ bool writePng(const fs::path& path, unsigned width, unsigned height) {
   file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(count));
   return file.good();
 }
+int exampleTest(const fs::path& plugin) {
+  std::error_code error;
+  const auto src = plugin / "src";
+  fs::create_directories(src, error);
+  for (const auto* file : {"main.as", "snowman.as"})
+    if (!fs::copy_file(fs::path(ORE_EXAMPLE) / file, src / file, fs::copy_options::overwrite_existing, error))
+      return 80;
+  const auto file = src / "main.as";
+  std::ifstream input(file);
+  const std::string source(std::istreambuf_iterator<char>{input}, {});
+  std::vector<std::string> log;
+  {
+    PluginUi panel;
+    panel.setLogger([&](std::string_view text) { log.emplace_back(text); });
+    std::string bytecode;
+    if (!panel.compileScript(source, file.string(), bytecode) || bytecode.empty())
+      return 81;
+    if (!panel.loadScript(source, {}, plugin, file) || !panel.source().empty())
+      return 82;
+    panel.drawPlugin();
+    panel.drawPlugin();
+    const auto actions = panel.actions();
+    if (actions.size() != 1 || actions.front().checked || !panel.trigger("greet") || !panel.actions().front().checked || !panel.trigger("greet"))
+      return 83;
+    if (panel.mapTools().size() != 2)
+      return 84;
+    PluginMapTools::Stroke stroke;
+    stroke.mapWidth = stroke.mapHeight = 50;
+    stroke.startX = stroke.startY = 20;
+    stroke.x = stroke.y = 22;
+    stroke.hasSelection = true;
+    PluginMapTools::Tool tool;
+    if (!panel.describeTool("checkerboard", tool) || tool.undoText != "Draw Checkerboard" || !panel.stroke("checkerboard", PluginMapTools::Phase::Begin, stroke) || stroke.preview.size() != 5 ||
+        !panel.stroke("checkerboard", PluginMapTools::Phase::End, stroke) || stroke.paint.size() != 5)
+      return 85;
+    editor::PluginBrush brush;
+    brush.select(&panel, tool);
+    editor::MapDocument layer;
+    layer.reset(32, 32, editor::MapDocument::Layer(1024));
+    using enum glacier::render::InputEventType;
+    const auto drag = [&] {
+      brush.handle({.type = MouseDown, .button = 1}, 0, layer, 100, false);
+      glacier::render::InputEvent move{.type = MouseMove};
+      move.leftButtonHeld = true;
+      brush.handle(move, 66, layer, 100, false);
+    };
+    drag();
+    int preview = 0;
+    brush.preview(100, [&](int, int, int value) { preview += value == 100; });
+    brush.cancel();
+    if (preview != 5 || layer.isModified() || layer.canUndo())
+      return 88;
+    drag();
+    brush.handle({.type = MouseUp, .button = 1}, 66, layer, 100, false);
+    if (layer.undoText() != "Draw Checkerboard" || std::ranges::count(layer.cells(), 100) != 5)
+      return 89;
+    layer.undo();
+    if (layer.isModified() || !layer.canRedo())
+      return 90;
+    layer.redo();
+    if (layer.cells()[33] != 100 || layer.cells()[1] != 0)
+      return 91;
+    if (!panel.stroke("snowman", PluginMapTools::Phase::Hover, stroke) || stroke.preview.empty() || !panel.stroke("snowman", PluginMapTools::Phase::End, stroke) || stroke.paint.empty() ||
+        stroke.erase.empty())
+      return 86;
+  }
+  return log == std::vector<std::string>{"Loaded", "Draw", "Hello! (1 so far)", "Hello! (2 so far)", "Unloaded"} ? 0 : 87;
+}
+
 int translationsTest(const fs::path& plugin) {
   auto& host = glacier::translations();
   host.setLocale("de-AT.UTF-8");
@@ -246,7 +316,9 @@ int main() {
   const auto plugin = glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins" / name;
   if (!fs::create_directories(plugin, ec))
     return 16;
-  const int result = exercise(plugin, root / "project");
+  int result = exercise(plugin, root / "project");
+  if (!result)
+    result = exampleTest(plugin);
   fs::remove_all(plugin, ec);
   fs::remove_all(root, ec);
   return result;

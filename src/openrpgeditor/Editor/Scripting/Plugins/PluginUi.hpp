@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/Scripting/Plugins/PluginMapTools.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
@@ -21,6 +22,21 @@ class Bindings;
 class PluginUi final : public glacier::Widget {
 public:
   using RegisterBindings = std::function<void(Bindings&)>;
+
+  struct Action {
+    std::string id, icon, label, description;
+    bool checked{};
+  };
+  void setLogger(std::function<void(std::string_view)> log) { m_log = std::move(log); }
+  [[nodiscard]] size_t revision() const { return m_revision; }
+  [[nodiscard]] std::vector<std::string> mapTools() const;
+  bool describeTool(std::string_view id, PluginMapTools::Tool& tool);
+  bool stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke);
+  std::vector<Action> actions();
+  bool trigger(std::string_view id);
+  void drawPlugin();
+  void projectOpened();
+  void projectClosed();
 
   using ProjectRoot = std::function<std::filesystem::path()>;
   // Resolve the project at each read. Child command editors inherit the provider.
@@ -52,6 +68,8 @@ public:
 private:
   class Session;
   ProjectRoot m_projectRoot;
+  std::function<void(std::string_view)> m_log;
+  size_t m_revision{};
   glacier::DiagnosticBag m_diagnostics;
   glacier::JsonLayout* m_view;
   glacier::LayoutEditor* m_editor{};

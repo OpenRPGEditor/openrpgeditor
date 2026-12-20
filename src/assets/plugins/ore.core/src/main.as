@@ -17,7 +17,7 @@ shared abstract class EditorPlugin {
   void onDraw() {}
 }
 
-// The class a drawing tool extends, added with editor.addMapTool(). Override what the tool does differently: by
+// The class a drawing tool extends, added with editor::addMapTool(). Override what the tool does differently: by
 // default it draws nothing, needs something selected in the tileset, moves a tile at a time and shows the selection
 // under the cursor. The stroke only works during the call it's given to.
 shared abstract class MapTool : IScriptableMapTool {

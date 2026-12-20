@@ -8,12 +8,14 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
+#include "CoreScript.hpp"
 #include <chrono>
 #include <cstring>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <scriptarray/scriptarray.h>
 #include <scriptbuilder/scriptbuilder.h>
+#include <scriptdictionary/scriptdictionary.h>
 #include <scriptstdstring/scriptstdstring.h>
 
 namespace ore::script {
@@ -87,6 +89,18 @@ public:
   void setSection(std::string section) { m_section = std::move(section); }
 
   ~Session() {
+    if (m_loaded) {
+      project(false);
+      lifecycle("void onUnload()");
+    }
+    m_tools.clear();
+    for (auto& action : m_actions) {
+      action.callback->Release();
+      if (action.condition)
+        action.condition->Release();
+    }
+    if (m_instance)
+      m_instance->Release();
     if (m_context)
       m_context->Release();
     if (m_engine)
@@ -101,7 +115,14 @@ public:
     RegisterScriptArray(m_engine, true);
     RegisterStdString(m_engine);
     RegisterStdStringUtils(m_engine);
+    RegisterScriptDictionary(m_engine);
+    if (!m_tools.bind(m_engine) || m_engine->RegisterFuncdef("void ToolbarCallback()") < 0 || m_engine->RegisterFuncdef("bool ToolbarCondition()") < 0 || m_engine->SetDefaultNamespace("editor") < 0 ||
+        m_engine->RegisterGlobalFunction("void addToolbarAction(const string &in, const string &in, const string &in, const string &in, ToolbarCallback@+, ToolbarCondition@+)",
+                                         asMETHOD(Session, addToolbarAction), asCALL_THISCALL_ASGLOBAL, this) < 0 ||
+        m_engine->SetDefaultNamespace("") < 0)
+      return fail(glacier::tr("Could not register plugin tools"));
     Bindings api(*m_engine);
+    api.scope("log").method("info", *this, &Session::info);
     m_translations.bind(api);
     api.scope("plugin").method("readFile", *this, &Session::readPlugin).method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
     api.scope("project").method("readFile", *this, &Session::readProject).method("lastReadSucceeded", *this, &Session::projectReadSucceeded);
@@ -133,6 +154,18 @@ public:
   bool validate(asIScriptModule* module, const Callbacks* callbacks) {
     const auto entry = callbacks ? std::format("void {}()", callbacks->build) : "void buildUi()";
     m_entry = module->GetFunctionByDecl(entry.c_str());
+    if (!m_entry && !callbacks) {
+      const auto* base = module->GetTypeInfoByName("EditorPlugin");
+      for (asUINT i = 0; base && i < module->GetObjectTypeCount(); ++i) {
+        auto* type = module->GetObjectTypeByIndex(i);
+        if (type == base || !type->DerivesFrom(base) || (type->GetFlags() & asOBJ_ABSTRACT))
+          continue;
+        if (m_pluginType)
+          return fail(glacier::tr("Expected one EditorPlugin subclass"));
+        m_pluginType = type;
+        m_entry = type->GetFactoryByDecl(std::format("{}@ {}()", type->GetName(), type->GetName()).c_str());
+      }
+    }
     if (!m_entry)
       return fail(glacier::trFormat("The plugin must define {}", entry));
     if (callbacks) {
@@ -177,6 +210,10 @@ public:
     if (builder.StartNewModule(m_engine, "plugin") < 0)
       return fail(glacier::tr("Could not create the plugin module"));
     builder.DefineWord("ORE_EDITOR");
+    builder.DefineWord("HAS_ORE_CORE");
+    builder.DefineWord("ORE_CORE_VERSION", "10000");
+    if (builder.AddSectionFromMemory("ore.core", CoreScript) < 0)
+      return fail(glacier::tr("Could not load the plugin API"));
     builder.SetIncludeCallback(includeScript, this);
     if (source.empty() || builder.AddSectionFromMemory(section.c_str(), source.data(), static_cast<unsigned>(source.size())) < 0 || builder.BuildModule() < 0)
       return m_diagnostics.hasErrors() ? false : fail(glacier::tr("Could not compile the plugin"));
@@ -212,13 +249,20 @@ public:
     if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(m_entry) < 0)
       return fail(glacier::tr("Could not initialize the plugin"));
     m_building = true;
-    const bool built = execute();
+    bool built = execute();
+    if (built && m_pluginType) {
+      m_instance = static_cast<asIScriptObject*>(m_context->GetReturnObject());
+      if (!m_instance)
+        return fail(glacier::tr("Could not create the plugin instance"));
+      m_instance->AddRef();
+      m_loaded = built = lifecycle("void onLoad()");
+    }
     m_building = false;
     if (!built || m_diagnostics.hasErrors())
       return false;
     if (m_row)
       return fail(glacier::tr("Unclosed ui::beginRow()"));
-    if (m_json.empty() && m_items.empty() && m_commands.empty())
+    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty())
       return fail(glacier::tr("The plugin did not supply a layout"));
     if (!m_commands.empty()) {
       m_script = source;
@@ -287,6 +331,8 @@ public:
     return accepted;
   }
 
+  bool hasPanel() const { return !m_json.empty() || !m_items.empty(); }
+
   std::string layout() {
     if (!m_json.empty())
       return std::move(m_json);
@@ -307,7 +353,71 @@ public:
     m_dispatching = false;
   }
 
+  bool lifecycle(const char* declaration) {
+    if (!m_instance)
+      return false;
+    auto* method = m_pluginType->GetMethodByDecl(declaration);
+    return method && m_context->Prepare(method) >= 0 && m_context->SetObject(m_instance) >= 0 && execute();
+  }
+
+  void project(bool opened) {
+    if (m_loaded && m_opened != opened) {
+      m_opened = opened;
+      lifecycle(opened ? "void onProjectOpened()" : "void onProjectClosed()");
+    }
+  }
+
+  std::vector<Action> actions() {
+    std::vector<Action> result;
+    for (const auto& action : m_actions) {
+      auto& item = result.emplace_back(action.item);
+      if (action.condition && m_context->Prepare(action.condition) >= 0 && execute())
+        item.checked = m_context->GetReturnByte() != 0;
+    }
+    return result;
+  }
+
+  bool trigger(std::string_view id) {
+    for (const auto& action : m_actions)
+      if (action.item.id == id)
+        return m_context->Prepare(action.callback) >= 0 && execute();
+    return false;
+  }
+
+  std::vector<std::string> mapTools() const { return m_tools.ids(); }
+  bool describeTool(std::string_view id, PluginMapTools::Tool& tool) {
+    m_deadline = Clock::now() + std::chrono::milliseconds(250);
+    return m_tools.describe(m_context, id, tool);
+  }
+  bool stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke) {
+    m_deadline = Clock::now() + std::chrono::milliseconds(250);
+    return m_tools.invoke(m_context, id, phase, stroke);
+  }
+
 private:
+  struct ToolbarAction {
+    Action item;
+    asIScriptFunction* callback;
+    asIScriptFunction* condition;
+  };
+  void addToolbarAction(const std::string& id, const std::string& icon, const std::string& label, const std::string& description, asIScriptFunction* callback, asIScriptFunction* condition) {
+    if (!m_building || id.empty() || !callback || std::ranges::any_of(m_actions, [&](const auto& action) { return action.item.id == id; })) {
+      fail(glacier::tr("Invalid or duplicate toolbar action"));
+      return;
+    }
+    callback->AddRef();
+    if (condition)
+      condition->AddRef();
+    m_actions.push_back({{id, icon, label, description}, callback, condition});
+  }
+
+  void info(const std::string& message) {
+    if (m_panel.m_log)
+      m_panel.m_log(message);
+    else
+      m_diagnostics.info("{}", message);
+  }
+
   // Missing optional files can be handled by the script without invalidating its layout.
   bool loadTranslations(const std::string& path) { return readTranslations(path, false); }
   bool readTranslations(const std::string& path, bool optional) {
@@ -488,6 +598,12 @@ private:
   std::string value(const std::string& id) const { return m_dispatching || m_applying ? m_panel.view().value(id) : std::string{}; }
   bool setValue(const std::string& id, const std::string& value) { return m_dispatching && m_panel.view().setValue(id, value); }
 
+  PluginMapTools m_tools;
+  std::vector<ToolbarAction> m_actions;
+  asITypeInfo* m_pluginType{};
+  asIScriptObject* m_instance{};
+  bool m_loaded{};
+  bool m_opened{};
   PluginUi& m_panel;
   glacier::DiagnosticBag& m_diagnostics;
   std::filesystem::path m_directory;
@@ -533,6 +649,68 @@ PluginUi::PluginUi(glacier::Widget* parent)
     m_session->dispatch(event);
     m_running = false;
   });
+}
+
+std::vector<std::string> PluginUi::mapTools() const { return m_session ? m_session->mapTools() : std::vector<std::string>{}; }
+
+bool PluginUi::describeTool(std::string_view id, PluginMapTools::Tool& tool) {
+  if (!m_session || m_running)
+    return {};
+  m_running = true;
+  auto result = m_session->describeTool(id, tool);
+  m_running = false;
+  return result;
+}
+
+bool PluginUi::stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke) {
+  if (!m_session || m_running)
+    return {};
+  m_running = true;
+  auto result = m_session->stroke(id, phase, stroke);
+  m_running = false;
+  return result;
+}
+
+std::vector<PluginUi::Action> PluginUi::actions() {
+  if (!m_session || m_running)
+    return {};
+  m_running = true;
+  auto result = m_session->actions();
+  m_running = false;
+  return result;
+}
+
+bool PluginUi::trigger(std::string_view id) {
+  if (!m_session || m_running)
+    return {};
+  m_running = true;
+  auto result = m_session->trigger(id);
+  m_running = false;
+  return result;
+}
+
+void PluginUi::projectOpened() {
+  if (!m_session || m_running)
+    return;
+  m_running = true;
+  m_session->project(true);
+  m_running = false;
+}
+
+void PluginUi::projectClosed() {
+  if (!m_session || m_running)
+    return;
+  m_running = true;
+  m_session->project(false);
+  m_running = false;
+}
+
+void PluginUi::drawPlugin() {
+  if (!m_session || m_running)
+    return;
+  m_running = true;
+  m_session->lifecycle("void onDraw()");
+  m_running = false;
 }
 
 PluginUi::~PluginUi() {
@@ -621,13 +799,15 @@ bool PluginUi::applyCommandEditor(Json& draft) const {
 bool PluginUi::install(std::unique_ptr<Session> next) {
   bool loaded = false;
   if (next) {
+    const bool hasPanel = next->hasPanel();
     auto json = next->layout();
     loaded = m_view->load(json, m_diagnostics);
     if (loaded) {
       m_session = std::move(next);
+      ++m_revision;
       m_session->watchTranslations();
       m_session->applyImages();
-      m_source = std::move(json);
+      m_source = hasPanel ? std::move(json) : std::string{};
       if (isEditing())
         m_editor->setSource(m_source);
     }

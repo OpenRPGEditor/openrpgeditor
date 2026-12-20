@@ -154,6 +154,7 @@ public:
 } // namespace
 
 int main(int argc, char** argv) {
+  Log::installLogHook();
   using namespace glacier;
   using namespace glacier::dock;
   std::filesystem::path source, snapshot;
@@ -174,8 +175,7 @@ int main(int argc, char** argv) {
     return 2;
   }
   editor::Project project;
-  if (auto result = project.open(source); !result) {
-    std::cerr << result.error() << '\n';
+  if (auto result = project.open(source); result.hasErrors()) {
     return 1;
   }
   Application app("OpenRPGEditor", "OpenRPGEditor", "1");
@@ -195,8 +195,7 @@ int main(int argc, char** argv) {
   tree.setBranchLines(TreeView::BranchLines::Solid);
   tree.setBranchRadius(6.f);
   MapCanvas canvas;
-  if (auto result = canvas.load(project, project.maps.front()); !result) {
-    std::cerr << result.error() << '\n';
+  if (auto result = canvas.load(project, project.maps.front()); result.hasErrors()) {
     return 1;
   }
   eventList.setHeaders({"Event", "ID"});
@@ -397,13 +396,13 @@ int main(int argc, char** argv) {
   int mapIndex = 0;
   auto changeMap = [&](int row) {
     editor::MapState next;
-    if (auto result = next.load(project, project.maps[row]); result) {
+    if (auto result = next.load(project, project.maps[row]); !result.hasErrors()) {
       static_cast<editor::MapState&>(canvas) = std::move(next);
       mapIndex = row;
       updateMap();
       status.showMessage(canvas.entry.name);
     } else {
-      status.showMessage(result.error());
+      status.showMessage(result.lastError());
       tree.setSelectedRow(mapIndex);
     }
   };
@@ -427,7 +426,7 @@ int main(int argc, char** argv) {
       status.showMessage("Saved Tilesets.json");
     } else {
       auto result = canvas.save();
-      status.showMessage(result ? "Saved " + canvas.path.filename().string() : result.error());
+      status.showMessage(!result.hasErrors() ? "Saved " + canvas.path.filename().string() : result.lastError());
     }
   });
   load.triggered.connect([&](bool) {

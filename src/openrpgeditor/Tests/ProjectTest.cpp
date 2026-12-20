@@ -1,5 +1,6 @@
 #include "Editor/Project/Project.hpp"
 #include <iostream>
+#include "Utils/Log.hpp"
 
 int main(int argc, char** argv) {
   if (argc != 2)
@@ -15,9 +16,25 @@ int main(int argc, char** argv) {
   auto file = data / "Map002.json";
   Json map = {{"width", 3}, {"height", 2}, {"tilesetId", 1}, {"data", std::vector<int>(36)}, {"extra", "preserve"}, {"events", Json::parse(R"([null,null,{"id":2,"x":1,"y":0,"pages":[]}])")}};
   std::ofstream(file) << map;
+  int calls = 0;
+  rpgm::setLogHook([&](rpgm::LogLevel level, std::string_view message) {
+    if (level == rpgm::LogLevel::Warning && message == "Map 2")
+      ++calls;
+    rpgm::setLogHook({});
+  });
+  RPGM_WARN("Map {}", 2);
+  RPGM_WARN("Map {}", 2);
+  if (calls != 1)
+    return 10;
   Project project;
+  const auto index = readFile(data / "MapInfos.json");
+  std::ofstream(data / "MapInfos.json") << R"([null,42,{},{"id":2,"name":"Village"}])";
+  const auto errors = project.open(root);
+  if (!errors.hasErrors() || errors.entries().size() != 2)
+    return 11;
+  std::ofstream(data / "MapInfos.json") << index;
   MapState state;
-  if (!project.open(root / "Game.rpgproject") || !state.load(project, project.maps.front()))
+  if (project.open(root / "Game.rpgproject").hasErrors() || state.load(project, project.maps.front()).hasErrors())
     return 7;
   state.document.begin(5, MapDocument::Tool::Pencil, 12);
   state.document.commit();
@@ -26,7 +43,7 @@ int main(int argc, char** argv) {
     return 3;
   state.document.redo();
   state.points.at(0) = {2, 1};
-  if (!state.save())
+  if (state.save().hasErrors())
     return 8;
   map["data"][35] = 12;
   map["events"][2]["x"] = 2;
@@ -35,11 +52,11 @@ int main(int argc, char** argv) {
     return 4;
   map["extra"] = "external";
   std::ofstream(file) << map;
-  if (state.save() || readFile(file) != map)
+  if (!state.save().hasErrors() || readFile(file) != map)
     return 5;
   std::ofstream(file) << "{bad";
   MapState broken;
-  if (broken.load(project, project.maps.front()))
+  if (!broken.load(project, project.maps.front()).hasErrors())
     return 9;
   std::ofstream(file) << map;
   return 0;

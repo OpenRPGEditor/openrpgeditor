@@ -4,7 +4,8 @@
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
-#include <expected>
+#include "Editor/Logging/Log.hpp"
+#include "glacier/core/SpdlogSink.hpp"
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -30,39 +31,53 @@ struct Project {
   std::vector<MapEntry> maps;
   Json sets;
 
-  std::expected<void, std::string> open(fs::path path) {
+  glacier::DiagnosticBag open(fs::path path) {
+    glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     std::error_code ec;
     if (fs::is_regular_file(path, ec)) {
-      if (!ProjectFiles::readVersion(path))
-        return std::unexpected("Unsupported project version");
+      if (!ProjectFiles::readVersion(path)) {
+        diagnostics.error("Unsupported project version");
+        return diagnostics;
+      }
       path = path.parent_path();
     }
 
     data = path / "data";
     const auto system = readFile(data / "System.json");
-    if (!system.contains("gameTitle") || !system["gameTitle"].is_string() || (system.contains("tileSize") && !system["tileSize"].is_number_integer()))
-      return std::unexpected("Invalid System.json");
+    if (!system.contains("gameTitle") || !system["gameTitle"].is_string() || (system.contains("tileSize") && !system["tileSize"].is_number_integer())) {
+      diagnostics.error("Invalid System.json");
+      return diagnostics;
+    }
     title = system["gameTitle"].get<std::string>();
     tileSize = system.value("tileSize", 48);
-    if (tileSize <= 0)
-      return std::unexpected("Invalid tile size");
+    if (tileSize <= 0) {
+      diagnostics.error("Invalid tile size");
+      return diagnostics;
+    }
     sets = readFile(data / "Tilesets.json");
     maps.clear();
     auto info = readFile(data / "MapInfos.json");
-    if (!sets.is_array() || !info.is_array())
-      return std::unexpected("Invalid map index or tileset database");
-    for (auto& item : info) {
+    if (!sets.is_array() || !info.is_array()) {
+      diagnostics.error("Invalid map index or tileset database");
+      return diagnostics;
+    }
+    for (auto [index, item] : info.items()) {
       if (item.is_null())
         continue;
-      if (!item.is_object() || !item["id"].is_number_integer() || !item["name"].is_string())
-        return std::unexpected("Invalid map record");
-      if (item.is_object())
-        maps.push_back({item.at("id"), item.at("name")});
+      if (!item.is_object() || !item["id"].is_number_integer() || !item["name"].is_string()) {
+        diagnostics.error("Invalid record at MapInfos.json index {}", index);
+        continue;
+      }
+      maps.push_back({item.at("id"), item.at("name")});
     }
-    if (maps.empty())
-      return std::unexpected("The project contains no maps");
+    if (maps.empty()) {
+      diagnostics.error("The project contains no maps");
+      return diagnostics;
+    }
+    if (diagnostics.hasErrors())
+      return diagnostics;
     ResourceManager::instance()->setBasepath(path.string());
-    return {};
+    return diagnostics;
   }
 };
 
@@ -77,19 +92,26 @@ struct MapState {
   MapEntry entry;
   std::string tileset;
 
-  std::expected<void, std::string> load(const Project& project, const MapEntry& map) {
+  glacier::DiagnosticBag load(const Project& project, const MapEntry& map) {
+    glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     entry = map;
     path = project.data / std::format("Map{:03}.json", map.id);
     source = readFile(path);
     if (!source.is_object() || !source["width"].is_number_integer() || !source["height"].is_number_integer() || !source["tilesetId"].is_number_integer() || !source["events"].is_array() ||
-        !source["data"].is_array())
-      return std::unexpected("Invalid map file");
+        !source["data"].is_array()) {
+      diagnostics.error("Invalid map file {}", path.string());
+      return diagnostics;
+    }
     for (const auto& cell : source["data"])
-      if (!cell.is_number_integer() || cell < 0 || cell > 65535)
-        return std::unexpected("Invalid tile");
+      if (!cell.is_number_integer() || cell < 0 || cell > 65535) {
+        diagnostics.error("Invalid tile");
+        return diagnostics;
+      }
     const int w = source.at("width"), h = source.at("height");
-    if (w < 1 || h < 1 || w > 256 || h > 256 || source.at("data").size() != 6 * w * h)
-      return std::unexpected("Invalid map dimensions");
+    if (w < 1 || h < 1 || w > 256 || h > 256 || source.at("data").size() != 6 * w * h) {
+      diagnostics.error("Invalid map dimensions");
+      return diagnostics;
+    }
     layers = source.at("data").get<std::vector<int>>();
     document.reset(w, h, MapDocument::Layer(layers.begin() + 5 * w * h, layers.end()));
     const auto& events = source.at("events");
@@ -97,20 +119,28 @@ struct MapState {
       if (!events[i].is_object())
         continue;
       const auto& event = events[i];
-      if (!event.contains("x") || !event.contains("y") || !event["x"].is_number_integer() || !event["y"].is_number_integer() || (event.contains("name") && !event["name"].is_string()))
-        return std::unexpected("Invalid event");
+      if (!event.contains("x") || !event.contains("y") || !event["x"].is_number_integer() || !event["y"].is_number_integer() || (event.contains("name") && !event["name"].is_string())) {
+        diagnostics.error("Invalid event");
+        return diagnostics;
+      }
       ids.push_back(int(i));
       points.push_back({events[i].at("x").get<float>(), events[i].at("y").get<float>()});
     }
     const auto id = source["tilesetId"].get<size_t>();
-    if (id >= project.sets.size())
-      return std::unexpected("Invalid tileset index");
+    if (id >= project.sets.size()) {
+      diagnostics.error("Invalid tileset index");
+      return diagnostics;
+    }
     const auto& set = project.sets[id];
-    if (!set.contains("name") || !set["name"].is_string() || !set.contains("tilesetNames") || !set["tilesetNames"].is_array() || set["tilesetNames"].size() != 9)
-      return std::unexpected("Invalid tileset");
+    if (!set.contains("name") || !set["name"].is_string() || !set.contains("tilesetNames") || !set["tilesetNames"].is_array() || set["tilesetNames"].size() != 9) {
+      diagnostics.error("Invalid tileset");
+      return diagnostics;
+    }
     for (const auto& sheet : set["tilesetNames"])
-      if (!sheet.is_string())
-        return std::unexpected("Invalid tileset sheet");
+      if (!sheet.is_string()) {
+        diagnostics.error("Invalid tileset sheet");
+        return diagnostics;
+      }
     tileset = set.at("name");
     tiles.tileSize = project.tileSize;
     for (size_t i = 0; i < tiles.images.size(); ++i) {
@@ -119,7 +149,7 @@ struct MapState {
         tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
       }
     }
-    return {};
+    return diagnostics;
   }
 
   Json updated() const {
@@ -134,23 +164,30 @@ struct MapState {
     return result;
   }
 
-  std::expected<void, std::string> save() {
-    if (readFile(path) != source)
-      return std::unexpected("Map changed on disk. Reload before saving.");
+  glacier::DiagnosticBag save() {
+    glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
+    if (readFile(path) != source) {
+      diagnostics.error("Map changed on disk. Reload before saving.");
+      return diagnostics;
+    }
     auto next = updated();
     auto temp = path;
     temp += ".ore.tmp";
     std::ofstream file(temp, std::ios::binary);
     file << next.dump();
     file.close();
-    if (!file)
-      return std::unexpected("Cannot write " + temp.string());
+    if (!file) {
+      diagnostics.error("Cannot write {}", temp.string());
+      return diagnostics;
+    }
     std::error_code ec;
     fs::rename(temp, path, ec);
-    if (ec)
-      return std::unexpected(ec.message());
+    if (ec) {
+      diagnostics.error("{}", ec.message());
+      return diagnostics;
+    }
     source = std::move(next);
-    return {};
+    return diagnostics;
   }
 };
 } // namespace editor

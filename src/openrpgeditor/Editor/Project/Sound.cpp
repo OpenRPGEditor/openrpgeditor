@@ -1,6 +1,6 @@
 #include "Editor/Project/Sound.hpp"
 
-#include "Utils/Log.hpp"
+#include "Editor/Logging/Log.hpp"
 
 #include <SDL3_mixer/SDL_mixer.h>
 

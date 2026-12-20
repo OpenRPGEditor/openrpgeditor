@@ -2,11 +2,30 @@
 #include "Database/CommandParser.hpp"
 #include "Database/CommandValidation.hpp"
 #include "Database/Database.hpp"
+#include "Database/Globals.hpp"
 #include "Database/Serializable/FileQueue.hpp"
+#include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/core/String.hpp"
 #include <fstream>
 
 namespace editor {
+std::string CommandTheme::operation(int code) {
+  auto name = magic_enum::enum_name(static_cast<EventCode>(code));
+  if (name.empty())
+    return "CommandUnknown";
+  std::string selector = "Command";
+  while (!name.empty()) {
+    if (name.starts_with("_del_")) {
+      name.remove_prefix(5);
+      continue;
+    }
+    if (name.front() != '_')
+      selector += name.front();
+    name.remove_prefix(1);
+  }
+  return selector;
+}
+
 using Json = nlohmann::ordered_json;
 struct CommandDocument::State {
   std::filesystem::path data;

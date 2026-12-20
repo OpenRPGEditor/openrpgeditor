@@ -4,10 +4,12 @@
 
 namespace editor {
 // Resolve librpgm's semantic tags through the same cascade as the command
-// table. CommandFlow targets the family, Command111 targets one operation.
+// table. CommandFlow targets the family, CommandConditionalBranch targets one operation.
 // Metadata keeps its independent color even under an operation override.
 class CommandTheme {
 public:
+  // Use the stored identifier so translations cannot change a selector.
+  static std::string operation(int code);
   static std::optional<glacier::Color> resolve(const glacier::Widget& view, const glacier::Theme& theme, std::string_view operation, int code, std::optional<std::uint32_t> rgb) {
     if (!rgb)
       return {};

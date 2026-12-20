@@ -76,7 +76,7 @@ public:
   void setCommand(int code, const std::vector<ColorFormatter::Run>& source, glacier::Image icon) {
     auto& ink = m_ink.back();
     ink.code = code;
-    ink.operation = "Command" + std::to_string(code);
+    ink.operation = CommandTheme::operation(code);
     auto& runs = ink.runs;
     for (const auto& run : source) {
       ink.tags.push_back(run.rgb);

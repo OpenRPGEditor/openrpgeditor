@@ -7,6 +7,31 @@ Json command(int code, Json args = Json::array()) { return {{"code", code}, {"in
 } // namespace
 int main() {
   {
+    Json page = Json::array({command(0)});
+    EventCommandEditor model(page);
+    auto header = command(101, {"Actor1", 3, 0, 2, "Name"});
+    const auto text = "First\nSecond\n\nFourth\nLast";
+    if (model.insert(0, command(112)) != 0 || model.setMessage(1, header, text, true, false) != -1 || page.size() != 4)
+      return 203;
+    if (model.setMessage(1, header, "First\r\nSecond", true, false) != 1 || model.messageText(1) != "First\nSecond" || page[3]["indent"] != 1)
+      return 204;
+    page[2]["extension"] = 9;
+    page[3]["parameters"].push_back(42);
+    page[1]["keep"] = 1;
+    header["parameters"][3] = 0;
+    if (model.setMessage(1, header, text, false, true) != 1 || model.messageText(1) != "First\nSecond\n\nFourth" || model.messageText(6) != "Last")
+      return 205;
+    if (page[1]["keep"] != 1 || page[2]["extension"] != 9 || page[3]["parameters"][1] != 42 || page[6]["parameters"] != header["parameters"] || page[7]["indent"] != 1 || page[8]["code"] != 0 ||
+        page[9]["code"] != 413)
+      return 206;
+    if (model.setMessage(1, header, "", false, false) != 1 || model.messageText(1) != "" || model.messageText(3) != "Last")
+      return 207;
+    page[2]["parameters"] = nullptr;
+    const auto broken = page;
+    if (model.messageText(1) || model.setMessage(1, header, "unsafe", false, false) != -1 || page != broken)
+      return 208;
+  }
+  {
     auto branch = Json::array({command(111, {0, 1, 0}), command(108, {"comment"}), command(0), command(411), command(355, {"script"}), command(0), command(412)});
     for (int i : {1, 2, 4, 5})
       branch[i]["indent"] = 1;

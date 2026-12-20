@@ -4,6 +4,7 @@
 #include <limits>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -367,6 +368,64 @@ public:
     }
     result["parameters"][0] = std::move(value);
     return result;
+  }
+
+  // The header owns the face and style. Its following 401 commands carry
+  // the dialogue, one per line, with the same indentation as the header.
+  [[nodiscard]] std::optional<std::string> messageText(int row) const {
+    if (code(row) != 101)
+      return std::nullopt;
+    const auto span = block(row);
+    if (span.first != row)
+      return std::nullopt;
+    std::string text;
+    for (int i = row + 1; i <= span.last; ++i) {
+      const auto* args = continuations::parameters(m_list[i]);
+      if (!args || args->empty() || !args->front().is_string())
+        return std::nullopt;
+      if (i != row + 1)
+        text += '\n';
+      text += args->front().get_ref<const std::string&>();
+    }
+    return text;
+  }
+
+  // Build the whole replacement before changing the list. Keep extensions on
+  // existing lines, even when batch entry moves them to another message.
+  int setMessage(int row, const Json& header, std::string_view text, bool inserting, bool batch) {
+    if (codeOf(header) != 101 || !continuations::parameters(header))
+      return -1;
+    Range previous;
+    if (!inserting) {
+      const auto original = messageText(row);
+      if (!original)
+        return -1;
+      if (!batch && *original == text)
+        return replace(row, header);
+      previous = block(row);
+    }
+    const int depth = inserting ? 0 : indent(row);
+    auto lines = expand(make(401, depth, {std::string(text)}));
+    if (lines.empty() || (!batch && lines.size() > 4))
+      return -1;
+    auto first = inserting ? header : m_list[row];
+    first.update(header);
+    first["indent"] = depth;
+    Json rows = Json::array({first});
+    for (size_t i = 0; i < lines.size(); ++i) {
+      if (i && i % 4 == 0)
+        rows.push_back(make(101, depth, first["parameters"]));
+      if (!inserting && i < size_t(previous.last - row)) {
+        auto existing = m_list[row + 1 + i];
+        existing["parameters"][0] = std::move(lines[i]["parameters"][0]);
+        rows.push_back(std::move(existing));
+      } else
+        rows.push_back(std::move(lines[i]));
+    }
+    if (inserting)
+      return insert(row, rows);
+    m_list.erase(m_list.begin() + row, m_list.begin() + previous.last + 1);
+    return splice(row, rows);
   }
 
   int replace(int row, const Json& command) {

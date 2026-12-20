@@ -1697,7 +1697,9 @@ int main(int argc, char** argv) {
         (e.type == InputEventType::KeyUndo ? undo : redo).trigger();
         continue;
       }
-      if (menu.handleKey(e)) {
+      if (e.type == InputEventType::MouseMove)
+        pointer = {e.x, e.y};
+      if (menu.handleEvent(e)) {
         continue;
       }
       const bool wasDatabase = docks.isDockActive(&databaseDock);
@@ -1705,16 +1707,6 @@ int main(int argc, char** argv) {
         if (!mapDock.isFloating() && !databaseDock.isFloating() && wasDatabase != docks.isDockActive(&databaseDock))
           show(wasDatabase ? (canvas.events ? 0 : 1) : 2);
         continue;
-      }
-      Vec2 p{e.x, e.y};
-      if (e.type == InputEventType::MouseMove) {
-        menu.handleMouseMove(p);
-        pointer = p;
-      }
-      if (e.type == InputEventType::MouseDown && e.button == 1) {
-        if (menu.handleClick(p)) {
-          continue;
-        }
       }
       content(nullptr, e);
     }

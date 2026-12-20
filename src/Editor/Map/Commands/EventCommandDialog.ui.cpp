@@ -195,6 +195,11 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         .id = "variableForm",
       },
       {
+        .type = "ConditionalForm",
+        .baseClass = "Widget",
+        .id = "conditional",
+      },
+      {
         .type = "Label",
         .id = "status",
       },

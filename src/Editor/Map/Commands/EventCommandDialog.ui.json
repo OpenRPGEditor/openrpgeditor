@@ -190,6 +190,11 @@
       "baseClass": "Widget"
     },
     {
+      "type": "ConditionalForm",
+      "id": "conditional",
+      "baseClass": "Widget"
+    },
+    {
       "type": "Label",
       "id": "status"
     },

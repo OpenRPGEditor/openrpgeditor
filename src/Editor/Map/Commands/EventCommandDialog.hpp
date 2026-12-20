@@ -13,6 +13,7 @@ namespace editor {
 class EventPageExtras;
 class ShowTextForm;
 class VariableOperandForm;
+class ConditionalForm;
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
@@ -32,7 +33,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  enum class Mode { Text, Message, Switches, Variables, Wait, Fields };
+  enum class Mode { Text, Message, Switches, Variables, Conditional, Wait, Fields };
   struct Field {
     size_t index;
     std::string label;
@@ -100,6 +101,7 @@ private:
   ObjectPicker m_switchPicker;
   glacier::HeaderedGroupBox* m_switchTargets{};
   VariableOperandForm* m_variables{};
+  ConditionalForm* m_branch{};
   bool m_operandPicker{};
   glacier::Widget* m_operation{};
   glacier::RadioButton* m_single{};

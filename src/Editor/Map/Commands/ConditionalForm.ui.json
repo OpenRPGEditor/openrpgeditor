@@ -1,0 +1,679 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "TabWidget",
+      "id": "branchTabs",
+      "height": 32
+    },
+    {
+      "id": "page0",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition0",
+              "text": "Switch",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "switchName",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "type": "SpinBox",
+              "id": "switchId",
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "is",
+              "translatable": true
+            },
+            {
+              "type": "ComboBox",
+              "id": "switchState",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition1",
+              "text": "Variable",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "variableName",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "type": "SpinBox",
+              "id": "leftId",
+              "stretch": 1
+            },
+            {
+              "type": "ComboBox",
+              "id": "comparison",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "constantTest",
+              "text": "Constant",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "threshold",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "variableTest",
+              "text": "Variable",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "compareName",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "type": "SpinBox",
+              "id": "rightId",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition2",
+              "text": "Self Switch",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ComboBox",
+              "id": "letter",
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "is",
+              "translatable": true
+            },
+            {
+              "type": "ComboBox",
+              "id": "selfState",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition3",
+              "text": "Timer",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ComboBox",
+              "id": "timerComparison",
+              "stretch": 1
+            },
+            {
+              "type": "SpinBox",
+              "id": "minutes",
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "min",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "id": "seconds",
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "sec",
+              "translatable": true
+            }
+          ],
+          "height": 31
+        }
+      ]
+    },
+    {
+      "id": "page1",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition4",
+              "text": "Actor",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "actorId",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest0",
+              "text": "In the party",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "Spring"
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest1",
+              "text": "Name",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ScriptEditor",
+              "id": "actorName",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest2",
+              "text": "Class",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "actorObject2",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest3",
+              "text": "Skill",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "actorObject3",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest4",
+              "text": "Weapon",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "actorObject4",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest5",
+              "text": "Armor",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "actorObject5",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "actorTest6",
+              "text": "State",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "actorObject6",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        }
+      ]
+    },
+    {
+      "id": "page2",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition5",
+              "text": "Enemy",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "enemyIndex",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "appeared",
+              "text": "Appeared",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "Spring"
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "Widget",
+              "width": 128
+            },
+            {
+              "type": "RadioButton",
+              "id": "enemyState",
+              "text": "State",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "stateId",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition6",
+              "text": "Character",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "characterId",
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "is facing",
+              "translatable": true
+            },
+            {
+              "type": "ComboBox",
+              "id": "direction",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition13",
+              "text": "Vehicle",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ComboBox",
+              "id": "vehicle",
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "is driven",
+              "translatable": true
+            }
+          ],
+          "height": 31
+        }
+      ]
+    },
+    {
+      "id": "page3",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition7",
+              "text": "Gold",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ComboBox",
+              "id": "goldComparison",
+              "stretch": 1
+            },
+            {
+              "type": "SpinBox",
+              "id": "gold",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition8",
+              "text": "Item",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "itemId",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition9",
+              "text": "Weapon",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "weaponId",
+              "stretch": 1
+            },
+            {
+              "type": "CheckBox",
+              "id": "weaponEquipped",
+              "text": "Include Equipment",
+              "translatable": true
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition10",
+              "text": "Armor",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "SpinBox",
+              "id": "armorId",
+              "stretch": 1
+            },
+            {
+              "type": "CheckBox",
+              "id": "armorEquipped",
+              "text": "Include Equipment",
+              "translatable": true
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition11",
+              "text": "Button",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ComboBox",
+              "id": "key",
+              "stretch": 1
+            },
+            {
+              "type": "ComboBox",
+              "id": "keyState",
+              "stretch": 1
+            }
+          ],
+          "height": 31
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "condition12",
+              "text": "Script",
+              "translatable": true,
+              "width": 122
+            },
+            {
+              "type": "ScriptEditor",
+              "id": "conditionScript",
+              "stretch": 1
+            }
+          ],
+          "height": 106
+        }
+      ]
+    }
+  ]
+}

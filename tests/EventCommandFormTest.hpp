@@ -164,6 +164,82 @@ inline bool testEventCommandForm() {
   random->click();
   if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"}))
     return false;
+  form.open({{"code", 111}, {"parameters", {0, 1, 0}}});
+  form.layout(wide);
+  auto* tabs = dynamic_cast<TabWidget*>(form.findChild("branchTabs"));
+  auto* firstName = dynamic_cast<PushButton*>(form.findChild("switchName"));
+  auto* other = dynamic_cast<RadioButton*>(form.findChild("variableTest"));
+  auto* operand = dynamic_cast<PushButton*>(form.findChild("compareName"));
+  auto* comparison = dynamic_cast<ComboBox*>(form.findChild("comparison"));
+  auto* letter = dynamic_cast<ComboBox*>(form.findChild("letter"));
+  auto* minutes = dynamic_cast<SpinBox*>(form.findChild("minutes"));
+  auto* seconds = dynamic_cast<SpinBox*>(form.findChild("seconds"));
+  auto* byName = dynamic_cast<RadioButton*>(form.findChild("actorTest1"));
+  auto* actorName = dynamic_cast<ScriptEditor*>(form.findChild("actorName"));
+  auto* enemyState = dynamic_cast<RadioButton*>(form.findChild("enemyState"));
+  auto* include = dynamic_cast<CheckBox*>(form.findChild("weaponEquipped"));
+  auto* keyState = dynamic_cast<ComboBox*>(form.findChild("keyState"));
+  if (!tabs || tabs->count() != 4 || !firstName || !other || !operand || !comparison || !letter || !minutes || !seconds || !byName || !actorName || !enemyState || !include || !keyState)
+    return false;
+  auto selectCondition = [&](int i) {
+    form.layout(wide);
+    auto* button = dynamic_cast<RadioButton*>(form.findChild(std::format("condition{}", i)));
+    if (!button || !button->geometry().height)
+      return false;
+    button->click();
+    return form.command()["parameters"][0] == i;
+  };
+  firstName->click();
+  form.handle({.type = render::InputEventType::KeyDown}, wide);
+  form.handle({.type = render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({0, 2, 0}) || !selectCondition(1))
+    return false;
+  other->click();
+  comparison->setCurrentIndex(5);
+  operand->click();
+  form.handle({.type = render::InputEventType::KeyDown}, wide);
+  form.handle({.type = render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5}) || !selectCondition(2))
+    return false;
+  letter->setCurrentIndex(2);
+  if (form.command()["parameters"] != Json::array({2, "C", 0}) || !selectCondition(3))
+    return false;
+  minutes->setValue(2);
+  seconds->setValue(9);
+  if (form.command()["parameters"] != Json::array({3, 129, 0}))
+    return false;
+  form.handle({.type = render::InputEventType::KeyTab, .control = true}, wide);
+  if (tabs->currentIndex() != 1 || form.command()["parameters"] != Json::array({3, 129, 0}) || !selectCondition(4))
+    return false;
+  byName->click();
+  actorName->setText("Hero");
+  if (form.command()["parameters"] != Json::array({4, 1, 1, "Hero"}))
+    return false;
+  const auto point = tabs->tabRect(2);
+  form.handle({.type = render::InputEventType::MouseDown, .x = point.x + 12, .y = point.y + 10, .button = 1}, wide);
+  if (tabs->currentIndex() != 2 || !selectCondition(5))
+    return false;
+  enemyState->click();
+  if (form.command()["parameters"] != Json::array({5, 0, 1, 1}) || !selectCondition(6) || !selectCondition(13))
+    return false;
+  tabs->setCurrentIndex(3);
+  if (!selectCondition(7) || !selectCondition(8) || !selectCondition(9))
+    return false;
+  include->click();
+  if (form.command()["parameters"] != Json::array({9, 1, true}) || !selectCondition(10) || !selectCondition(11) || keyState->isVisible() || !selectCondition(12))
+    return false;
+  tabs->setCurrentIndex(0);
+  if (!selectCondition(1) || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5}))
+    return false;
+  form.setMZ(true);
+  form.open({{"code", 111}, {"parameters", {11, "ok", 1}}});
+  form.layout(wide);
+  if (!keyState->isVisible() || tabs->currentIndex() != 3)
+    return false;
+  keyState->setCurrentIndex(2);
+  if (form.command()["parameters"] != Json::array({11, "ok", 2}))
+    return false;
+  form.setMZ(false);
   form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);

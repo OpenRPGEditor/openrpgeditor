@@ -6,4 +6,5 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 enable_testing()
 
 include(vendor/Dependencies.cmake)
+include(vendor/Effekseer.cmake)
 add_subdirectory(src)

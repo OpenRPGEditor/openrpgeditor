@@ -1,12 +1,17 @@
-add_library(ore_project STATIC
-    Editor/Project/ResourceManager.cpp
-    Editor/Project/Sound.cpp
-    Editor/Graphics/HueRotation.cpp
+add_library(librpgm STATIC
     ../librpgm/Database/ProjectFiles.cpp
     ../librpgm/Database/TileHelper.cpp
     ../librpgm/Utils/Log.cpp)
+target_include_directories(librpgm PUBLIC ../librpgm)
+target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json)
+
+add_library(ore_project STATIC
+    Editor/Logging/Log.cpp
+    Editor/Project/ResourceManager.cpp
+    Editor/Project/Sound.cpp
+    Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_project PUBLIC nlohmann_json::nlohmann_json Glacier::UI SDL3::SDL3 PRIVATE spdlog::spdlog PNG::PNG SDL3_mixer::SDL3_mixer)
+target_link_libraries(ore_project PUBLIC librpgm Glacier::UI SDL3::SDL3 spdlog::spdlog PRIVATE PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Widgets/HeaderedGroupBox.cpp
@@ -33,3 +38,12 @@ target_link_libraries(OpenRPGEditor PRIVATE ore_script)
 add_executable(ore_bindings_test Tests/BindingsTest.cpp)
 target_link_libraries(ore_bindings_test PRIVATE ore_script)
 add_test(NAME script_bindings COMMAND ore_bindings_test)
+
+foreach(target librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test)
+    target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /EHs-c-)
+    else()
+        target_compile_options(${target} PRIVATE -fno-exceptions)
+    endif()
+endforeach()

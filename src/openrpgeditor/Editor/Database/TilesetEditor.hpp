@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 #include "TileFlags.hpp"
@@ -16,17 +17,27 @@ public:
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
   void checkpoint() { m_checkpoint = m_sets; }
+  [[nodiscard]] bool isModified() const { return m_sets != m_checkpoint || m_actors->document().isModified(); }
   void showActors(bool actors);
-  void pollPopups() { m_kind->pollPopupEvents(); }
-  void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) { m_kind->renderPopup(renderer, theme); }
+  [[nodiscard]] bool showingActors() const { return m_showActors; }
+  [[nodiscard]] const std::string& error() const { return m_error; }
+  bool reload();
+  void pollPopups() {
+    m_kind->pollPopupEvents();
+    m_actors->pollPopups();
+  }
+  void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+    m_kind->renderPopup(renderer, theme);
+    m_actors->renderPopups(renderer, theme);
+  }
   void selectMode(Mode mode);
   void selectSet(int index);
   void undo(bool redo = false);
-  bool canUndo() const { return !m_undo.empty(); }
-  bool canRedo() const { return !m_redo.empty(); }
+  bool canUndo() const { return m_showActors ? m_actors->document().canUndo() : !m_undo.empty(); }
+  bool canRedo() const { return m_showActors ? m_actors->document().canRedo() : !m_redo.empty(); }
   bool load(const std::filesystem::path& file, const std::filesystem::path& directory = {});
   const std::filesystem::path& directory() const { return m_directory; }
-  bool save(const std::filesystem::path& file) const;
+  bool save(const std::filesystem::path& file);
   [[nodiscard]] std::string_view name() const;
   [[nodiscard]] int setCount() const { return int(m_sets.size()); }
   [[nodiscard]] std::uint16_t flag(int id) const { return m_sets[m_selected].flags.at(id); }
@@ -37,7 +48,9 @@ protected:
   void paint(glacier::render::Renderer&, const glacier::Theme&) override;
 
 private:
+  bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory);
   struct Set {
+    bool operator==(const Set&) const = default;
     std::string name, note;
     int kind = 1;
     int index = 0;
@@ -69,7 +82,7 @@ private:
   glacier::ComboBox* m_kind;
   glacier::CheckBox* m_byHeader;
   glacier::ListWidget* m_records;
-  glacier::TableView* m_actors;
+  ActorEditor* m_actors;
   glacier::PushButton* m_maximum;
   std::array<glacier::PushButton*, 20> m_categories{};
   std::array<glacier::PushButton*, 3> m_footer{};
@@ -85,8 +98,8 @@ private:
 
   std::vector<Set> m_sets;
   std::vector<Change> m_undo, m_redo;
-  std::filesystem::path m_directory;
-  std::string m_source;
+  std::filesystem::path m_directory, m_file;
+  std::string m_source, m_error;
 
   std::array<glacier::PushButton*, 7> m_modes{};
   std::array<glacier::PushButton*, 5> m_pages{};

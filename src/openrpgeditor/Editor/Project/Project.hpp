@@ -1,16 +1,21 @@
 #pragma once
 
-#include "Database/ProjectFiles.hpp"
+#include "Database/EventMotion.hpp"
 #include "Database/EventState.hpp"
+#include "Database/ProjectFiles.hpp"
+#include "Editor/Logging/Log.hpp"
+#include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
-#include "Editor/Logging/Log.hpp"
 #include "glacier/core/SpdlogSink.hpp"
 #include <cmath>
+#include <deque>
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <optional>
 
 namespace editor {
 namespace fs = std::filesystem;
@@ -75,7 +80,7 @@ struct Project {
         continue;
       }
       const auto integer = [&](const char* key) { return item.contains(key) && item[key].is_number_integer() ? item[key].get<int>() : 0; };
-      const auto offset = [&](const char* key) { return item.contains(key) && item[key].is_number() ? std::round(item[key].get<float>()) : 0.f; };
+      const auto offset = [&](const char* key) { return item.contains(key) && item[key].is_number() ? item[key].get<float>() : 0.f; };
       maps.push_back({item.at("id"), item.at("name"), integer("parentId"), integer("order"), offset("scrollX"), offset("scrollY")});
     }
     if (maps.empty()) {
@@ -94,8 +99,77 @@ struct MapState {
   MapTiles tiles;
   fs::path path;
   Json source;
+
+private:
+  struct EventChange {
+    int id;
+    Json before, after;
+    size_t previousSize;
+  };
+  Json m_events;
+  std::optional<EventChange> m_preview;
+  std::deque<EventChange> m_eventUndo, m_eventRedo;
+
+public:
   std::vector<rpgm::EventState> actors;
-  std::vector<int> layers;
+  std::vector<EventGraphic> graphics;
+  std::vector<rpgm::EventMotion> routes;
+  std::vector<rpgm::EventMotion> motion;
+
+  void resetMotion() {
+    motion = routes;
+    for (size_t i = 0; i < motion.size(); ++i)
+      motion[i].start(actors[i]);
+  }
+
+  bool passage(int x, int y, int bit) const {
+    const auto flag = [&](int id) { return id >= 0 && size_t(id) < tiles.flags.size() ? tiles.flags[id] : 0x10u; };
+    for (size_t i = 0; i < motion.size(); ++i) {
+      if (motion[i].x != x || motion[i].y != y || motion[i].through || actors[i].priority != 0 || graphics[i].tileId <= 0)
+        continue;
+      const auto mask = flag(graphics[i].tileId);
+      if (!(mask & 16))
+        return !(mask & bit);
+    }
+    for (int i = 3; i >= 0; --i) {
+      const auto mask = flag(layers[i].cells()[y * document.width + x]);
+      if (!(mask & 16))
+        return !(mask & bit);
+    }
+    return false;
+  }
+
+  bool canStep(size_t index, int x, int y, int dx, int dy) const {
+    const auto inside = [&](int a, int b) { return a >= 0 && b >= 0 && a < document.width && b < document.height; };
+    if (!inside(x, y) || !inside(x + dx, y + dy))
+      return false;
+    if (motion[index].through)
+      return true;
+    if (dx && dy)
+      return (canStep(index, x, y, dx, 0) && canStep(index, x + dx, y, 0, dy)) || (canStep(index, x, y, 0, dy) && canStep(index, x, y + dy, dx, 0));
+    const int bit = dx > 0 ? 4 : dx < 0 ? 2 : dy > 0 ? 1 : 8;
+    if (!passage(x, y, bit) || !passage(x + dx, y + dy, 8 / bit))
+      return false;
+    for (size_t i = 0; i < motion.size(); ++i)
+      if (i != index && !motion[i].through && actors[i].priority == 1 && motion[i].x == x + dx && motion[i].y == y + dy)
+        return false;
+    return true;
+  }
+
+  void tickPreview() {
+    const bool player = !actors.empty() && actors.front().id == 0;
+    for (size_t i = 0; i < motion.size(); ++i) {
+      auto& state = motion[i];
+      state.tick([&](int dx, int dy) { return canStep(i, state.x, state.y, dx, dy); }, player ? motion.front().x : -1, player ? motion.front().y : -1);
+      auto& graphic = graphics[i];
+      graphic.direction = state.direction;
+      graphic.stepping = state.stepping;
+      graphic.animationWait = (9 - state.speed) * 3;
+      graphic.tick(state.moving() && state.walking);
+    }
+  }
+
+  std::array<MapDocument, 5> layers;
   MapEntry entry;
   std::string tileset;
 
@@ -119,11 +193,36 @@ struct MapState {
       diagnostics.error("Invalid map dimensions");
       return diagnostics;
     }
-    layers = source.at("data").get<std::vector<int>>();
-    document.reset(w, h, MapDocument::Layer(layers.begin() + 5 * w * h, layers.end()));
+    const auto cells = source.at("data").get<MapDocument::Layer>();
+    for (int i = 0; i < 5; ++i) {
+      const auto begin = cells.begin() + i * w * h;
+      layers[i].reset(w, h, MapDocument::Layer(begin, begin + w * h));
+    }
+    document.reset(w, h, MapDocument::Layer(cells.begin() + 5 * w * h, cells.end()));
     actors.clear();
-    const auto& events = source.at("events");
-    for (size_t i = 0; i < events.size(); ++i) {
+    graphics.clear();
+    routes.clear();
+    motion.clear();
+    m_preview.reset();
+    m_eventUndo.clear();
+    m_eventRedo.clear();
+    m_events = source.at("events");
+    const auto& events = m_events;
+    // Slot zero is the editor-only player marker. The engine stores its position in System.json.
+    const auto system = readFile(project.data / "System.json");
+    if (map.id > 0 && system.contains("startMapId") && system["startMapId"] == map.id && system.contains("startX") && system["startX"].is_number_integer() && system.contains("startY") &&
+        system["startY"].is_number_integer()) {
+      const auto party = system.find("partyMembers");
+      const int leader = party != system.end() && party->is_array() && !party->empty() && party->front().is_number_integer() ? party->front().get<int>() : 1;
+      const auto database = readFile(project.data / "Actors.json");
+      actors.push_back({0, system["startX"].get<int>(), system["startY"].get<int>()});
+      auto& route = routes.emplace_back();
+      auto& graphic = graphics.emplace_back();
+      if (database.is_array() && leader > 0 && size_t(leader) < database.size())
+        graphic = EventGraphic::loadImage(database[leader]);
+      route.direction = graphic.initialDirection;
+    }
+    for (size_t i = 1; i < events.size(); ++i) {
       if (!events[i].is_object())
         continue;
       const auto& event = events[i];
@@ -131,16 +230,12 @@ struct MapState {
         diagnostics.error("Invalid event");
         return diagnostics;
       }
-      rpgm::EventState actor{int(i), event["x"].get<int>(), event["y"].get<int>()};
-      if (event.contains("pages") && event["pages"].is_array() && !event["pages"].empty()) {
-        const auto& page = event["pages"].front();
-        if (page.contains("priorityType") && page["priorityType"].is_number_integer())
-          actor.priority = page["priorityType"].get<int>();
-        if (page.contains("through") && page["through"].is_boolean())
-          actor.through = page["through"].get<bool>();
-      }
-      actors.push_back(actor);
+      actors.emplace_back();
+      graphics.emplace_back();
+      routes.emplace_back();
+      decodeEvent(int(actors.size()) - 1, int(i), event);
     }
+    resetMotion();
     const auto id = source["tilesetId"].get<size_t>();
     if (id >= project.sets.size()) {
       diagnostics.error("Invalid tileset index");
@@ -172,15 +267,176 @@ struct MapState {
     return diagnostics;
   }
 
+private:
+  void decodeEvent(int row, int i, const Json& event) {
+    rpgm::EventState actor{int(i), event["x"].get<int>(), event["y"].get<int>()};
+    auto& route = routes[row];
+    route = {};
+    auto& graphic = graphics[row];
+    graphic = {};
+    if (event.contains("pages") && event["pages"].is_array() && !event["pages"].empty()) {
+      const auto& page = event["pages"].front();
+      graphic = EventGraphic::load(page);
+      const auto integer = [&](const char* key, int fallback) { return page.contains(key) && page[key].is_number_integer() ? page[key].get<int>() : fallback; };
+      route.direction = graphic.initialDirection;
+      route.type = glacier::util::clamp(integer("moveType", 0), 0, 3);
+      route.speed = glacier::util::clamp(integer("moveSpeed", 3), 1, 6);
+      route.frequency = glacier::util::clamp(integer("moveFrequency", 3), 1, 5);
+      route.fixed = page.contains("directionFix") && page["directionFix"] == true;
+      route.walking = !page.contains("walkAnime") || page["walkAnime"] == true;
+      route.stepping = graphic.stepping;
+      if (route.type == 3 && page.contains("moveRoute")) {
+        const auto& data = page["moveRoute"];
+        route.repeat = data.contains("repeat") && data["repeat"] == true;
+        route.skip = data.contains("skippable") && data["skippable"] == true;
+        if (data.contains("list") && data["list"].is_array()) {
+          for (const auto& item : data["list"]) {
+            if (!item.contains("code") || !item["code"].is_number_integer())
+              continue;
+            const auto args = item.find("parameters");
+            const int value = args != item.end() && args->is_array() && !args->empty() && args->front().is_number_integer() ? args->front().get<int>() : 0;
+            route.route.push_back({item["code"].get<int>(), value});
+          }
+        }
+      }
+      if (page.contains("priorityType") && page["priorityType"].is_number_integer())
+        actor.priority = page["priorityType"].get<int>();
+      if (page.contains("through") && page["through"].is_boolean())
+        actor.through = page["through"].get<bool>();
+    }
+
+    actors[row] = actor;
+  }
+  void applyEvent(const EventChange& change, bool reverse) {
+    const auto& next = reverse ? change.before : change.after;
+    const int id = change.id;
+    auto it = std::ranges::lower_bound(actors, id, {}, &rpgm::EventState::id);
+    const int row = int(it - actors.begin());
+    const bool exists = it != actors.end() && it->id == id;
+    m_events[id] = next;
+    if (next.is_null()) {
+      if (exists) {
+        actors.erase(it);
+        graphics.erase(graphics.begin() + row);
+        routes.erase(routes.begin() + row);
+      }
+      if (reverse)
+        while (m_events.size() > change.previousSize)
+          m_events.erase(m_events.end() - 1);
+    } else {
+      if (!exists) {
+        actors.emplace(it);
+        graphics.emplace(graphics.begin() + row);
+        routes.emplace(routes.begin() + row);
+      }
+      decodeEvent(row, id, next);
+    }
+    resetMotion();
+  }
+
+public:
+  int eventRow(int id) const {
+    const auto it = std::ranges::lower_bound(actors, id, {}, &rpgm::EventState::id);
+    return it != actors.end() && it->id == id ? int(it - actors.begin()) : -1;
+  }
+  int eventAt(int x, int y) const {
+    for (int row = int(actors.size()) - 1; row >= 0; --row)
+      if (actors[row].id > 0 && actors[row].x == x && actors[row].y == y)
+        return row;
+    return -1;
+  }
+  int nextEventId() const {
+    int id = 1;
+    while (size_t(id) < m_events.size() && !m_events[id].is_null())
+      ++id;
+    return id;
+  }
+  const Json& eventData(int id) const { return m_events.at(id); }
+  std::string eventName(const rpgm::EventState& actor) const { return actor.id == 0 ? "Player Start" : eventData(actor.id).value("name", ""); }
+  bool editEvent(int id, Json next) {
+    if (m_preview || !previewEvent(id, std::move(next)))
+      return false;
+    finishEventPreview(true);
+    return true;
+  }
+
+  // Apply updates the live map while retaining a single provisional command.
+  // Existing undo and redo branches remain intact until the user accepts.
+  bool previewEvent(int id, Json next) {
+    if (m_preview && m_preview->id != id)
+      return false;
+    if (id <= 0)
+      return false;
+    const bool existing = eventRow(id) >= 0;
+    if (!existing && (id != nextEventId() || next.is_null()))
+      return false;
+    if (!next.is_null()) {
+      if (!next.is_object() || !next.contains("x") || !next.contains("y") || !next["x"].is_number_integer() || !next["y"].is_number_integer() || next["x"] < 0 || next["y"] < 0 ||
+          next["x"] >= document.width || next["y"] >= document.height || (next.contains("name") && !next["name"].is_string()) || (next.contains("pages") && !next["pages"].is_array()))
+        return false;
+      next["id"] = id;
+    }
+    if (existing && next == m_events[id])
+      return true;
+    if (!m_preview)
+      m_preview = EventChange{id, existing ? m_events[id] : Json(nullptr), std::move(next), m_events.size()};
+    else
+      m_preview->after = std::move(next);
+    applyEvent(*m_preview, false);
+    return true;
+  }
+
+  bool finishEventPreview(bool accept) {
+    if (!m_preview)
+      return false;
+    if (!accept || m_preview->before == m_preview->after) {
+      applyEvent(*m_preview, true);
+    } else {
+      if (m_eventUndo.size() == 128)
+        m_eventUndo.pop_front();
+      m_eventUndo.push_back(std::move(*m_preview));
+      m_eventRedo.clear();
+    }
+    m_preview.reset();
+    return true;
+  }
+  bool moveEvent(int row, int x, int y) {
+    if (row < 0 || row >= int(actors.size()) || actors[row].id == 0)
+      return false;
+    const int id = actors[row].id;
+    auto data = eventData(id);
+    data["x"] = x;
+    data["y"] = y;
+    return editEvent(id, std::move(data));
+  }
+  bool canUndoEvent(bool redo = false) const { return !m_preview && !(redo ? m_eventRedo : m_eventUndo).empty(); }
+  int undoEvent(bool redo = false) {
+    auto& from = redo ? m_eventRedo : m_eventUndo;
+    auto& to = redo ? m_eventUndo : m_eventRedo;
+    if (!canUndoEvent(redo))
+      return -1;
+    applyEvent(from.back(), !redo);
+    to.push_back(std::move(from.back()));
+    from.pop_back();
+    return to.back().id;
+  }
+
   Json updated() const {
     auto result = source;
+    result["events"] = m_events;
     for (const auto& actor : actors) {
+      if (actor.id == 0)
+        continue;
       auto& event = result["events"][actor.id];
       event["x"] = actor.x;
       event["y"] = actor.y;
     }
-    for (int i = 0; i < document.count; ++i)
-      result["data"][5 * document.count + i] = document.cells()[i];
+    auto& data = result["data"];
+    for (int layer = 0; layer < 6; ++layer) {
+      const auto& cells = layer == 5 ? document.cells() : layers[layer].cells();
+      for (int i = 0; i < document.count; ++i)
+        data[layer * document.count + i] = cells[i];
+    }
     return result;
   }
 
@@ -206,6 +462,7 @@ struct MapState {
       diagnostics.error("{}", ec.message());
       return diagnostics;
     }
+    m_events = next["events"];
     source = std::move(next);
     return diagnostics;
   }

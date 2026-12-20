@@ -1,0 +1,46 @@
+[
+  {
+    "type": "CheckBox",
+    "id": "toolbar",
+    "text": "Show toolbar",
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "icons",
+    "text": "Icons only",
+    "y": 34,
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "movable",
+    "text": "Movable toolbar",
+    "y": 68,
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "text": "Button size",
+    "y": 108,
+    "width": 110,
+    "height": 28
+  },
+  {
+    "type": "SpinBox",
+    "id": "toolbar_button_size",
+    "min": 20,
+    "max": 64,
+    "step": 4,
+    "x": 114,
+    "y": 108,
+    "width": 110,
+    "height": 28,
+    "value": 32
+  }
+]

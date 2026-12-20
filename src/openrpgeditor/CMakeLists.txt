@@ -1,21 +1,74 @@
+if(NOT TARGET librpgm)
+    add_library(librpgm STATIC
+        ../librpgm/Database/ColorFormatter.cpp
+        ../librpgm/Database/ActorDocument.cpp
+        ../librpgm/Database/ProjectFiles.cpp
+        ../librpgm/Database/PackageManifest.cpp
+        ../librpgm/Database/TileHelper.cpp
+        ../librpgm/Utils/Log.cpp)
+    target_include_directories(librpgm PUBLIC ../librpgm)
+    target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json)
+endif()
+
 add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/Project/ResourceManager.cpp
+    Editor/Map/CommandDocument.cpp
+    Editor/Picker/AudioPicker.cpp
+    Editor/Picker/ImagePicker.cpp
+    Editor/Picker/ObjectPicker.cpp
     Editor/Project/Sound.cpp
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
+    Editor/App/NoticeDialog.cpp
+    Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
+    Editor/App/Managers/ClipboardManager.cpp
+    Editor/Map/CommandPicker.cpp
+    Editor/Map/EventCommandDialog.cpp
+    Editor/Map/EventDialog.cpp
+    Editor/Map/EventPageExtras.cpp
+    Editor/Map/EventImageBox.cpp
+    Editor/Map/MoveRouteDialog.cpp
+    Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor ../assets/editor.grc)
+file(GLOB ore_catalogs CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/i18n/locales/po/*.po")
+foreach(catalog IN LISTS ore_catalogs)
+  get_filename_component(locale "${catalog}" NAME_WE)
+  glacier_add_translation(OpenRPGEditor "${catalog}" "${locale}")
+endforeach()
+option(ORE_COMPILE_LAYOUTS "Generate C++ for editor forms at build time" OFF)
+if(ORE_COMPILE_LAYOUTS)
+  glacier_compile_project(OpenRPGEditor)
+  target_compile_definitions(OpenRPGEditor PRIVATE ORE_COMPILE_LAYOUTS=1)
+endif()
 target_compile_definitions(OpenRPGEditor PRIVATE EDITOR_JSON)
 target_link_libraries(OpenRPGEditor PRIVATE ore_project Glacier::UI glacier_example_assets)
 set_target_properties(OpenRPGEditor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+
+add_executable(ore_headered_group_test Tests/HeaderedGroupBoxTest.cpp Editor/Widgets/HeaderedGroupBox.cpp)
+target_include_directories(ore_headered_group_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ore_headered_group_test PRIVATE Glacier::UI)
+add_executable(ore_audio_device_test Tests/AudioDeviceTest.cpp)
+target_link_libraries(ore_audio_device_test PRIVATE ore_project SDL3::SDL3)
+add_test(NAME audio_device COMMAND ore_audio_device_test)
+
+add_test(NAME headered_group COMMAND ore_headered_group_test)
+
+add_executable(ore_actor_test Tests/ActorTest.cpp)
+target_link_libraries(ore_actor_test PRIVATE librpgm)
+add_test(NAME actor_document COMMAND ore_actor_test "${CMAKE_CURRENT_BINARY_DIR}/test-actors.json")
+
+add_executable(ore_package_test Tests/PackageTest.cpp)
+target_link_libraries(ore_package_test PRIVATE librpgm)
+add_test(NAME package_manifest COMMAND ore_package_test "${CMAKE_CURRENT_BINARY_DIR}/package-test")
 
 add_executable(ore_project_test Tests/ProjectTest.cpp)
 target_link_libraries(ore_project_test PRIVATE ore_project Glacier::UI)
@@ -62,7 +115,7 @@ target_link_libraries(ore_conversion_test PRIVATE ore_conversion liblcf::liblcf)
 add_test(NAME import_hooks COMMAND ore_conversion_test "${PROJECT_SOURCE_DIR}/scripts/import/lcf.as")
 set_target_properties(ore_convert PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
-set(editor_targets ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
+set(editor_targets ore_package_test ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     target_link_libraries(OpenRPGEditor PRIVATE Effekseer)
     add_executable(ore_effect_test Tests/EffectTest.cpp)
@@ -80,6 +133,33 @@ foreach(target IN LISTS editor_targets)
     endif()
 endforeach()
 
-add_executable(ore_audio_device_test Tests/AudioDeviceTest.cpp)
-target_link_libraries(ore_audio_device_test PRIVATE ore_project SDL3::SDL3)
-add_test(NAME audio_device COMMAND ore_audio_device_test)
+add_executable(ore_event_commands_test Tests/EventCommandsTest.cpp)
+target_link_libraries(ore_event_commands_test PRIVATE ore_project)
+add_test(NAME event_commands COMMAND ore_event_commands_test)
+
+add_executable(ore_event_dialog_test Tests/EventDialogTest.cpp
+    Editor/Map/MoveRouteDialog.cpp
+    Editor/App/Managers/ClipboardManager.cpp
+    Editor/Widgets/HeaderedGroupBox.cpp
+    Editor/Map/CommandPicker.cpp
+    Editor/Map/EventCommandDialog.cpp
+    Editor/Map/EventDialog.cpp
+    Editor/Map/EventPageExtras.cpp
+    Editor/Map/EventImageBox.cpp
+    Editor/Map/Tilemap/MapTiles.cpp)
+target_link_libraries(ore_event_dialog_test PRIVATE ore_project)
+target_compile_definitions(ore_event_dialog_test PRIVATE EDITOR_JSON)
+glacier_add_resources(ore_event_dialog_test ../assets/editor.grc)
+if(ORE_COMPILE_LAYOUTS)
+  add_dependencies(ore_event_dialog_test OpenRPGEditor)
+  target_include_directories(ore_event_dialog_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/OpenRPGEditor")
+  target_compile_definitions(ore_event_dialog_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+endif()
+add_test(NAME event_dialog COMMAND ore_event_dialog_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(event_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
+
+add_executable(ore_color_test Tests/ColorFormatterTest.cpp)
+target_link_libraries(ore_color_test PRIVATE librpgm)
+add_test(NAME command_colors COMMAND ore_color_test)

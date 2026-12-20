@@ -1,17 +1,70 @@
 #pragma once
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
 
 namespace editor {
 struct Preferences {
-  enum Option { Grid, Guides, Dotted, Rounded, SystemColors, Light, Animations, Shadows, Contrast, Borders, Toolbar, Icons, Movable, VSync, Count };
-  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false};
+  enum Option {
+    Grid,
+    Guides,
+    Dotted,
+    Rounded,
+    SystemColors,
+    Light,
+    Animations,
+    Shadows,
+    Contrast,
+    Borders,
+    Toolbar,
+    Icons,
+    Movable,
+    VSync,
+    PseudoTranslation,
+    HideDisabledValues,
+    GroupedObjects,
+    Count
+  };
+  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false};
+  int buttonSize = glacier::ToolBar::kDefaultButtonSize;
   int scale = 100;
   int alignment = 0;
+  std::string uiFont = "Noto Sans";
+  std::string commandFont = "M+ 1m";
+  int uiFontSize = 15;
+  int commandFontSize = 14;
   bool operator==(const Preferences&) const = default;
   static Preferences read(const glacier::Settings& settings);
   void write(glacier::Settings& settings) const;
   void applyAlignment() const;
+};
+
+struct SettingsUi {
+  bool setup(glacier::Dialog& dialog);
+  void layout(glacier::Dialog& dialog, glacier::Rect area);
+
+  glacier::JsonLayout* frame{};
+  glacier::TabWidget* tabs{};
+  std::array<glacier::Widget, 4> pages;
+  std::array<glacier::JsonLayout*, 4> forms{};
+  std::array<glacier::CheckBox*, Preferences::Count> options{};
+  std::array<glacier::RadioButton*, 4> alignment{};
+  glacier::SpinBox* buttonSize{};
+  glacier::SpinBox* scale{};
+  struct FontControls {
+    glacier::PushButton* family{};
+    glacier::SpinBox* size{};
+    glacier::PushButton* reset{};
+  };
+  std::array<FontControls, 2> fonts;
+  glacier::DialogButtonBox box;
+  glacier::DialogButtonBox::Buttons footer{};
+  glacier::PushButton* close{};
+  std::vector<glacier::AbstractButton*> clickable;
+
+private:
+  std::array<std::string, 4> tabTitles;
+  glacier::ScopedConnection translationChanged;
 };
 
 class SettingsDialog final : public glacier::Dialog {
@@ -25,18 +78,14 @@ public:
 
 private:
   void apply();
+  void selectFont(size_t index);
+  void setFonts(const Preferences& preferences);
+  ObjectPicker m_picker;
+  ObjectPicker::Objects m_families;
+  size_t m_activeFont{};
   Preferences draft() const;
   Preferences m_baseline;
-  glacier::TabWidget* m_tabs;
-  std::array<glacier::Widget, 3> m_pages;
-  std::array<glacier::CheckBox*, Preferences::Count> m_options{};
-  std::array<glacier::RadioButton*, 4> m_alignment{};
-  glacier::SpinBox* m_scale;
-  glacier::Label* m_scaleLabel;
-  glacier::Label* m_alignmentLabel;
-  glacier::DialogButtonBox m_box;
-  glacier::DialogButtonBox::Buttons m_footer{};
-  glacier::PushButton* m_close;
-  std::vector<glacier::AbstractButton*> m_clickable;
+  bool m_ready = false;
+  SettingsUi m_ui;
 };
 } // namespace editor

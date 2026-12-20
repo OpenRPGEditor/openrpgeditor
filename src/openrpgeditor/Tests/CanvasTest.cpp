@@ -1,8 +1,44 @@
+#include "Editor/Map/PreviewClock.hpp"
+#include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
 
 int main() {
+  using namespace std::chrono;
+  using editor::PreviewClock;
+  for (int hz : {24, 30, 60, 144, 240, 3400}) {
+    PreviewClock clock;
+    const auto start = PreviewClock::Clock::time_point{};
+    clock.reset(start);
+    editor::EventGraphic event;
+    event.stepping = true;
+    event.animationWait = 15;
+    int steps = 0;
+    for (int i = 0; i <= hz * 10; ++i) {
+      clock.advance(start + nanoseconds(1000000000LL * i / hz), [&] {
+        ++steps;
+        event.tick();
+      });
+      if (event.pattern != (1 + steps / 15) % 4)
+        return 20;
+    }
+    if (clock.frame() != 600 || steps != 600)
+      return 21;
+  }
+  for (int dir = 0; dir < 256; ++dir) {
+    if (TileHelper::wallShapeToDir(TileHelper::wallDirToShape(dir)) != (dir & 0xf0))
+      return 23;
+  }
+  if (TileHelper::floorShapeToDir(-1) || TileHelper::floorShapeToDir(48) || TileHelper::floorDirToShape(256))
+    return 24;
   editor::MapTiles tiles;
+  editor::TilePaletteView palette(tiles);
+  for (int page = 1; page <= 5; ++page) {
+    palette.selectPage(page);
+    const int base = page == 5 ? 0 : (page - 1) * 256;
+    if (palette.tileAt(0) != base || palette.tileAt(255) != base + 255 || palette.tileAt(256) != -1)
+      return 22;
+  }
   tiles.flags.resize(8192);
   tiles.flags[2816] = 0x80;
   tiles.flags[20] = 0x90;

@@ -278,5 +278,17 @@ int main() {
   CHECK(scrollToEnd(files, browse) && images.selectedImage().empty());
   click(browse, files->rowRect(80));
   CHECK(images.selectedImage() == "test79");
+  images.openPair("pictures", "pictures", "test01", "Missing");
+  frame(images);
+  auto* overlay = dynamic_cast<ListWidget*>(images.findChild("overlayFiles"));
+  CHECK(overlay && overlay->isVisible() && overlay->count() == 82 && images.selectedImage2() == "Missing");
+  overlay->scrollToRow(1);
+  click(browse, overlay->rowRect(1));
+  CHECK(images.selectedImage() == "test01" && images.selectedImage2() == "test00");
+  click(browse, files->rowRect(0));
+  CHECK(images.isOpen() && images.selectedImage().empty() && images.selectedImage2() == "test00");
+  images.open("pictures", "test02");
+  frame(images);
+  CHECK(!overlay->isVisible() && images.selectedImage2().empty() && images.selectedImage() == "test02");
   return 0;
 }

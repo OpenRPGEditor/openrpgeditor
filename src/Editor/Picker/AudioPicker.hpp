@@ -17,6 +17,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
+  bool loadForm();
   void translate();
   void play();
   void releaseDial();
@@ -27,17 +28,22 @@ private:
   std::map<std::string, std::filesystem::path, std::less<>> m_files;
   AudioCategory m_category{};
   Sound m_sound;
+  glacier::JsonLayout* m_form{};
+  glacier::Widget* m_controls{};
+  glacier::Widget* m_footerRow{};
   glacier::ListWidget* m_list{};
   glacier::PushButton* m_play{};
   glacier::PushButton* m_stop{};
   glacier::Label* m_status{};
-  std::array<glacier::Label*, 3> m_labels{};
+  std::array<glacier::Widget*, 3> m_groups{};
   std::array<glacier::Dial*, 3> m_dials{};
   std::array<glacier::SpinBox*, 3> m_numbers{};
+  std::array<int, 3> m_defaults{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::Vec2 m_pointer{};
   glacier::Dial* m_drag{};
+  bool m_ready{};
   bool m_loading{};
   bool m_failed{};
   glacier::ScopedConnection m_translationChange;

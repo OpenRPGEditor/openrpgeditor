@@ -344,6 +344,10 @@
     {
       "path": "../Editor/Picker/ImagePicker.ui.json",
       "alias": "layouts/ImagePicker.json"
+    },
+    {
+      "path": "../Editor/Picker/AudioPicker.ui.json",
+      "alias": "layouts/AudioPicker.json"
     }
   ]
 }

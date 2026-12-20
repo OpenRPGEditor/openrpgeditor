@@ -14,14 +14,15 @@
 #include "Editor/App/StartupProject.hpp"
 #include "Editor/App/Toasts.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/RecordNames.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Graphics/EffectPreview.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
-#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
@@ -1299,15 +1300,28 @@ int main(int argc, char** argv) {
       paintMain();
     });
     progress.show(0, tr("Loading project…"));
+    nlohmann::ordered_json eventsIndex;
+    std::jthread references([&] {
+      std::error_code ec;
+      const auto root = std::filesystem::is_regular_file(path, ec) ? path.parent_path() : path;
+      eventsIndex = editor::readRecordNames(root / "data" / "CommonEvents.json");
+    });
     editor::Project next;
-    if (auto result = next.open(path); result.hasErrors())
-      return result.lastError();
+    glacier::DiagnosticBag diagnostics;
+    if (!progress.readProject([&] {
+          diagnostics = next.read(path);
+          references.join();
+        }))
+      return {};
+    if (diagnostics.hasErrors())
+      return diagnostics.lastError();
+    ResourceManager::instance()->setBasepath(next.data.parent_path().string());
     progress.show(10, tr("Loading the first map…"));
     editor::MapState initialMap;
     const auto result = initialMap.load(next, next.maps.front());
     progress.show(20, tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
-    if (result.hasErrors() || !tileEditor.load(nextDatabase)) {
+    if (result.hasErrors() || !tileEditor.load(nextDatabase, {}, &next.sets, &eventsIndex)) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
     }
@@ -1333,7 +1347,7 @@ int main(int argc, char** argv) {
     updateMap();
     // Present the populated workspace before starting the reference workers.
     progress.show(30, tr("Loading command references…"));
-    eventDialog.prepareProject(project.data, mzProject);
+    eventDialog.prepareProject(project.data, mzProject, &project.sets.value(), &eventsIndex);
     progress.finish();
     return {};
   };

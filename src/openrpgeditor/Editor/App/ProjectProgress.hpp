@@ -3,6 +3,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <thread>
@@ -38,6 +39,32 @@ public:
     m_renderer.popClipRect();
     m_bar.render(m_renderer, m_theme);
     m_renderer.endFrame();
+  }
+
+  template <class Read>
+  bool readProject(Read read) {
+    if (!m_visible) {
+      read();
+      return true;
+    }
+    std::atomic_bool done{};
+    std::jthread worker([&] {
+      read();
+      done.store(true);
+    });
+    auto& window = m_renderer.window();
+    while (!done.load()) {
+      glacier::render::InputEvent event;
+      while (window.pollEvent(event)) {
+        if (event.type == glacier::render::InputEventType::Quit) {
+          window.close();
+          return false;
+        }
+      }
+      show(0, glacier::tr("Loading project…"));
+      std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+    return true;
   }
 
   void finish() {

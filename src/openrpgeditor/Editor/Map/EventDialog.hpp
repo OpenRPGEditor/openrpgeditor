@@ -25,7 +25,9 @@ public:
   void setRouteMap(const MapState* map) { m_routeMap = map; }
   void setCommandTheme(CommandTheme theme);
   void setCommandFont(const glacier::FontDescriptor& font);
-  void prepareProject(const std::filesystem::path& data, bool mz) { m_document.prepareProject(data, mz); }
+  void prepareProject(const std::filesystem::path& data, bool mz, const nlohmann::ordered_json* tilesetsIndex = nullptr, const nlohmann::ordered_json* eventsIndex = nullptr) {
+    m_document.prepareProject(data, mz, tilesetsIndex, eventsIndex);
+  }
   void configurePickers(const std::filesystem::path& data, bool grouped, bool mz = false);
   void setHideDisabledValues(bool hide);
   void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight);

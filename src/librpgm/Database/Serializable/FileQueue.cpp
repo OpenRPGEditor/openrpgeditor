@@ -12,20 +12,8 @@ public:
 
   void deserialize(std::ifstream& input) override {
     const auto rows = rpgm::readRecordNames(input);
-    if (!rows.is_array()) {
+    if (!rpgm::indexRecordNames(&rows, names))
       input.setstate(std::ios::failbit);
-      return;
-    }
-    for (const auto& row : rows) {
-      if (row.is_null())
-        continue;
-      if (!row.is_object() || (row.contains("id") && !row.at("id").is_number_integer()) || (row.contains("name") && !row.at("name").is_string())) {
-        input.setstate(std::ios::failbit);
-        return;
-      }
-      // The typed collections return the first matching stored ID, not the slot.
-      names.try_emplace(row.value("id", 0), row.value("name", ""));
-    }
   }
 
   void serialize(std::ofstream& output) const override { output.setstate(std::ios::failbit); }

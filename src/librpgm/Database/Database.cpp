@@ -44,7 +44,7 @@ Database::~Database() {
   IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
 }
 
-void Database::load() {
+void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
   config.load(basePath / "editor/config.json");
   (void)TransientSettingsManager::instance().load(basePath / ".ore/transient.json");
 
@@ -125,8 +125,10 @@ void Database::load() {
     // nested command lists. Keep these indexes out of the editable collections.
     auto& queue = FileQueue::instance();
     queue.enqueueRecordNames("data/Animations.json", [this](auto names) { m_references->animations = std::move(names); });
-    queue.enqueueRecordNames("data/Tilesets.json", [this](auto names) { m_references->tilesets = std::move(names); });
-    queue.enqueueRecordNames("data/CommonEvents.json", [this](auto names) { m_references->commonEvents = std::move(names); });
+    if (!rpgm::indexRecordNames(tilesetsIndex, m_references->tilesets))
+      queue.enqueueRecordNames("data/Tilesets.json", [this](auto names) { m_references->tilesets = std::move(names); });
+    if (!rpgm::indexRecordNames(eventsIndex, m_references->commonEvents))
+      queue.enqueueRecordNames("data/CommonEvents.json", [this](auto names) { m_references->commonEvents = std::move(names); });
   } else {
     RPGM_INFO("Queue Animation definitions for load...");
     FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>("data/Animations.json"), [this](const std::shared_ptr<ISerializable>& serializer) {

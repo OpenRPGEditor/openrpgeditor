@@ -3,13 +3,14 @@
 
 #include <filesystem>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 
 namespace editor {
 class ItemEditor final : public glacier::Widget {
 public:
   ItemEditor();
   ~ItemEditor() override;
-  bool load(const std::filesystem::path& file);
+  bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr);
   bool save();
   void checkpoint();
   void discard();

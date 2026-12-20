@@ -35,7 +35,7 @@ struct Database {
   ~Database();
   Database(Database&) = delete;
   Database(Database&&) = delete;
-  void load();
+  void load(const nlohmann::ordered_json* tilesetsIndex = nullptr, const nlohmann::ordered_json* eventsIndex = nullptr);
   Database& operator=(Database&) = delete;
   Database& operator=(Database&&) = delete;
 

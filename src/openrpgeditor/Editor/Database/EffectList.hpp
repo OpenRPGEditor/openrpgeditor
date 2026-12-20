@@ -9,7 +9,7 @@ class EffectList final : public glacier::Widget {
 public:
   EffectList();
   ~EffectList() override;
-  void setProject(const std::filesystem::path& dataDirectory);
+  void setProject(const std::filesystem::path& dataDirectory, const nlohmann::ordered_json* events = nullptr);
   void setEntries(bool traits, const nlohmann::ordered_json& entries);
   [[nodiscard]] bool isEditing() const;
   void poll();

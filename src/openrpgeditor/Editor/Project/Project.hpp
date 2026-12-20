@@ -2,6 +2,7 @@
 
 #include "Database/EventMotion.hpp"
 #include "Database/EventState.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -47,11 +48,22 @@ struct Project {
     const auto text = name.u8string();
     return std::string(text.begin(), text.end());
   }
-  int tileSize;
+  int tileSize{};
   std::vector<MapEntry> maps;
-  Json sets;
+  rpgm::JsonTransaction sets;
 
-  glacier::DiagnosticBag open(fs::path path) {
+  glacier::DiagnosticBag open(const fs::path& path) {
+    Project next;
+    auto result = next.read(path);
+    if (!result.hasErrors()) {
+      *this = std::move(next);
+      ResourceManager::instance()->setBasepath(data.parent_path().string());
+    }
+    return result;
+  }
+
+  // Reading a candidate on a worker must not switch the live resource paths.
+  glacier::DiagnosticBag read(fs::path path) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     std::error_code ec;
     projectFile.clear();
@@ -81,10 +93,10 @@ struct Project {
       diagnostics.error("Invalid tile size");
       return diagnostics;
     }
-    sets = readFile(data / "Tilesets.json");
+    const bool haveSets = sets.read(data / "Tilesets.json", [](const Json& rows) { return rows.is_array(); });
     maps.clear();
     auto info = readFile(data / "MapInfos.json");
-    if (!sets.is_array() || !info.is_array()) {
+    if (!haveSets || !info.is_array()) {
       diagnostics.error("Invalid map index or tileset database");
       return diagnostics;
     }
@@ -103,9 +115,6 @@ struct Project {
       diagnostics.error("The project contains no maps");
       return diagnostics;
     }
-    if (diagnostics.hasErrors())
-      return diagnostics;
-    ResourceManager::instance()->setBasepath(path.string());
     return diagnostics;
   }
 };
@@ -258,11 +267,11 @@ public:
     }
     resetMotion();
     const auto id = source["tilesetId"].get<size_t>();
-    if (id >= project.sets.size()) {
+    if (id >= project.sets.value().size()) {
       diagnostics.error("Invalid tileset index");
       return diagnostics;
     }
-    const auto& set = project.sets[id];
+    const auto& set = project.sets.value()[id];
     if (!set.contains("name") || !set["name"].is_string() || !set.contains("tilesetNames") || !set["tilesetNames"].is_array() || set["tilesetNames"].size() != 9) {
       diagnostics.error("Invalid tileset");
       return diagnostics;

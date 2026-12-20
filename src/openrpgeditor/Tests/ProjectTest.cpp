@@ -46,6 +46,8 @@ int main(int argc, char** argv) {
   if (unnamed.open(root).hasErrors() || !unnamed.title.empty() || unnamed.displayTitle() != "Game")
     return 90;
   std::ofstream(root / "Custom.name.rmmzproject") << "RPGMZ 1.0.0";
+  if (!project.open(root / "missing").hasErrors() || project.maps.empty() || project.projectFile != root / "Game.rpgproject")
+    return 84;
   if (unnamed.open(root / "Custom.name.rmmzproject").hasErrors() || unnamed.displayTitle() != "Custom.name")
     return 91;
   std::ofstream(data / "System.json") << R"({"gameTitle":"Port test"})";

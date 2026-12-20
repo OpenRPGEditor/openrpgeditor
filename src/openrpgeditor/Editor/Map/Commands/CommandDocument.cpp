@@ -26,7 +26,7 @@ void CommandDocument::setProject(const std::filesystem::path& data, bool mz) {
     FileQueue::instance().wait();
 }
 
-void CommandDocument::prepareProject(const std::filesystem::path& data, bool mz) {
+void CommandDocument::prepareProject(const std::filesystem::path& data, bool mz, const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
   auto& s = *m_state;
   if (s.db && s.data == data && s.db->isMZ() == mz)
     return;
@@ -46,7 +46,7 @@ void CommandDocument::prepareProject(const std::filesystem::path& data, bool mz)
   auto& files = FileQueue::instance();
   files.reset();
   files.setBasepath(base.string());
-  s.db->load();
+  s.db->load(tilesetsIndex, eventsIndex);
 }
 namespace {
 bool continuation(int code, int next) {

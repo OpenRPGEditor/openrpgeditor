@@ -7,6 +7,22 @@
 namespace rpgm {
 using RecordNames = std::unordered_map<int, std::string>;
 
+// Commands use the first matching stored ID, which can differ from the slot.
+inline bool indexRecordNames(const nlohmann::ordered_json* rows, RecordNames& names) {
+  if (!rows || !rows->is_array())
+    return false;
+  rpgm::RecordNames staged;
+  for (const auto& row : *rows) {
+    if (row.is_null())
+      continue;
+    if (!row.is_object() || (row.contains("id") && !row.at("id").is_number_integer()) || (row.contains("name") && !row.at("name").is_string()))
+      return false;
+    staged.try_emplace(row.value("id", 0), row.value("name", ""));
+  }
+  names.swap(staged);
+  return true;
+}
+
 // Keep list positions and nulls for consumers using slot numbers. The parser
 // still checks skipped subtrees and must consume the entire file.
 inline nlohmann::ordered_json readRecordNames(std::ifstream& input) {

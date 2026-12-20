@@ -715,8 +715,8 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
   r.popClipRect();
 }
 
-bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory) {
-  if (!loadTilesets(file, directory))
+bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory, rpgm::JsonTransaction* snapshot, const nlohmann::ordered_json* events) {
+  if (!loadTilesets(file, directory, snapshot))
     return false;
   if (m_systemImages.isOpen())
     m_systemImages.reject();
@@ -724,7 +724,7 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
   m_databasePage->pages().setDirectory(file.parent_path());
   if (showingPage())
     m_databasePage->open(m_category);
-  const bool haveItems = m_items->load(file.parent_path() / "Items.json");
+  const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
   m_categories[3]->setEnabled(haveItems);
   if (!haveItems && showingItems())
     showCategory(10);
@@ -768,10 +768,15 @@ bool TilesetEditor::reload() {
   return false;
 }
 
-bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory) {
+bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, rpgm::JsonTransaction* snapshot) {
 #ifdef EDITOR_JSON
-  std::ifstream in(file);
-  auto data = nlohmann::json::parse(in, nullptr, false);
+  rpgm::JsonTransaction local;
+  if (!snapshot) {
+    if (!local.read(file, [](const auto& rows) { return rows.is_array(); }))
+      return false;
+    snapshot = &local;
+  }
+  const auto& data = snapshot->value();
   if (!data.is_array()) {
     return false;
   }
@@ -817,7 +822,7 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
   if (sets.empty()) {
     return false;
   }
-  m_source = data.dump();
+  m_source = snapshot->takeSource();
   m_sets = std::move(sets);
   m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
   m_undo.clear();
@@ -857,7 +862,10 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
   }
   const auto unchanged = [&] {
     std::ifstream current(file);
-    return current && nlohmann::json::parse(current, nullptr, false).dump() == m_source;
+    if (!current)
+      return false;
+    const auto disk = nlohmann::json::parse(current, nullptr, false);
+    return !disk.is_discarded() && disk == nlohmann::json::parse(m_source, nullptr, false);
   };
   if (!unchanged()) {
     m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");

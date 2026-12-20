@@ -199,8 +199,8 @@ struct EffectList::Impl {
         return &type;
     return nullptr;
   }
-  void setProject(const std::filesystem::path& path) {
-    if (project == path)
+  void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) {
+    if (!events && project == path)
       return;
     project = path;
     choices.clear();
@@ -222,7 +222,10 @@ struct EffectList::Impl {
       names(key, field(system, key));
     names("states", readRecordNames(path / "States.json"));
     names("skills", readRecordNames(path / "Skills.json"));
-    names("commonEvents", readRecordNames(path / "CommonEvents.json"));
+    if (events)
+      names("commonEvents", *events);
+    else
+      names("commonEvents", readRecordNames(path / "CommonEvents.json"));
     if (ready)
       refresh(table->selectedRow());
   }
@@ -483,7 +486,7 @@ EffectList::EffectList()
   setTabStop(true);
 }
 EffectList::~EffectList() = default;
-void EffectList::setProject(const std::filesystem::path& path) { m->setProject(path); }
+void EffectList::setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) { m->setProject(path, events); }
 void EffectList::setEntries(bool traits, const Json& entries) {
   if (!m->ready)
     return;

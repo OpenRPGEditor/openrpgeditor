@@ -1,5 +1,6 @@
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/Database.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Database/TrackedVector.hpp"
 #include "Utils/AtomicFile.hpp"
 
@@ -130,6 +131,19 @@ int main(int argc, char** argv) {
   fs::create_directories(root / "other", error);
   if (error)
     return 2;
+  const auto file = root / "transaction.json";
+  rpgm::JsonTransaction snapshot;
+  const auto array = [](const auto& rows) { return rows.is_array(); };
+  std::ofstream(file) << "[1]";
+  if (!snapshot.read(file, array))
+    return 90;
+  for (const auto* bad : {"[2,", "[3] trailing", "{}", ""}) {
+    std::ofstream(file) << bad;
+    if (snapshot.read(file, array) || snapshot.value() != nlohmann::ordered_json::array({1}))
+      return 91;
+  }
+  if (snapshot.takeSource() != "[1]")
+    return 92;
   if (argc == 3) {
     const std::string_view mode(argv[2]);
     if (mode == "--interrupt") {

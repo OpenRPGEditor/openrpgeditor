@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/JsonTransaction.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
@@ -54,7 +55,7 @@ public:
   void undo(bool redo = false);
   bool canUndo() const { return showingPage() ? m_databasePage->pages().canUndo() : showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty(); }
   bool canRedo() const { return showingPage() ? m_databasePage->pages().canRedo() : showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty(); }
-  bool load(const std::filesystem::path& file, const std::filesystem::path& directory = {});
+  bool load(const std::filesystem::path& file, const std::filesystem::path& directory = {}, rpgm::JsonTransaction* snapshot = nullptr, const nlohmann::ordered_json* events = nullptr);
   const std::filesystem::path& directory() const { return m_directory; }
   bool save(const std::filesystem::path& file);
   [[nodiscard]] std::string_view name() const;
@@ -67,7 +68,7 @@ protected:
   void paint(glacier::render::Renderer&, const glacier::Theme&) override;
 
 private:
-  bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory);
+  bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, rpgm::JsonTransaction* snapshot = nullptr);
   struct Set {
     bool operator==(const Set&) const = default;
     std::string name;

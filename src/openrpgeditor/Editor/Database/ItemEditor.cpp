@@ -347,7 +347,7 @@ struct ItemEditor::Impl {
 ItemEditor::ItemEditor()
 : m(std::make_unique<Impl>(*this)) {}
 ItemEditor::~ItemEditor() = default;
-bool ItemEditor::load(const fs::path& file) {
+bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events) {
   std::string source;
   if (!m->ready)
     return false;
@@ -358,7 +358,7 @@ bool ItemEditor::load(const fs::path& file) {
     return m->fail(tr("Invalid item database."));
   m->items = std::move(parsed);
   m->file = file;
-  m->effects->setProject(file.parent_path());
+  m->effects->setProject(file.parent_path(), events);
   m->source = std::move(source);
   m->query.clear();
   m->error.clear();

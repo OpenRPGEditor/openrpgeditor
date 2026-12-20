@@ -6,6 +6,7 @@
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -14,6 +15,7 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <png.h>
 
 #define CHECK(expr)                                                                                                                                                                                    \
   do {                                                                                                                                                                                                 \
@@ -407,5 +409,83 @@ int main() {
   images.open("pictures", "test02");
   frame(images);
   CHECK(!overlay->isVisible() && images.selectedImage2().empty() && images.selectedImage() == "test02");
+  auto* search = child<LineEdit>(images, "imageSearch");
+  auto* clear = child<PushButton>(images, "clearSearch");
+  auto* sheet = child<editor::CheckerboardButton>(images, "imageSheet");
+  auto* preview = child<editor::CheckerboardButton>(images, "imagePreview");
+  CHECK(search && clear && sheet && preview);
+  click(browse, search->geometry());
+  browse({.type = TextInput, .text = "TEST79"});
+  CHECK(files->count() == 2 && files->currentRow() == -1 && images.selectedImage() == "test02");
+  click(browse, files->rowRect(1));
+  click(browse, clear->geometry());
+  CHECK(search->text().empty() && files->count() == 81 && images.selectedImage() == "test79" && files->currentRow() == 80);
+  images.openPair("pictures", "pictures", "test07", "test13");
+  frame(images);
+  browse({.type = TextInput, .text = "22"});
+  CHECK(overlay->count() == 2 && files->count() == 2);
+  click(browse, overlay->rowRect(1));
+  CHECK(images.selectedImage() == "test07" && images.selectedImage2() == "test22");
+
+  const auto writeSheet = [&](const fs::path& path, unsigned width, unsigned height) {
+    png_image image{};
+    image.version = PNG_IMAGE_VERSION;
+    image.width = width;
+    image.height = height;
+    image.format = PNG_FORMAT_RGBA;
+    const std::vector<unsigned char> pixels(PNG_IMAGE_SIZE(image), 255);
+    const auto ok = png_image_write_to_file(&image, path.string().c_str(), 0, pixels.data(), 0, nullptr);
+    png_image_free(&image);
+    return ok;
+  };
+  const auto faces = dir / "img/faces", characters = dir / "img/characters";
+  CHECK(fs::create_directories(faces, ec) && fs::create_directories(characters, ec));
+  CHECK(writeSheet(faces / "Actor.png", 256, 128) && writeSheet(characters / "Party.png", 384, 256) && writeSheet(characters / "!$Solo.png", 96, 128));
+  images.openFace("Actor", 6);
+  frame(images);
+  CHECK(images.faceIndex() == 6 && preview->source().x == .5f && preview->source().y == .5f && preview->source().width == .25f);
+  const auto center = util::rectCenter(sheet->geometry());
+  for (int index = 0; index < 8; ++index) {
+    click(browse, {center.x - 128 + (index % 4) * 64, center.y - 64 + (index / 4) * 64, 64, 64});
+    CHECK(images.faceIndex() == index);
+  }
+  browse({.type = KeyUp});
+  CHECK(images.faceIndex() == 3);
+  click(browse, files->rowRect(0));
+  CHECK(images.selectedImage().empty() && images.faceIndex() == 0);
+  images.openCharacter({{"characterName", "Party"}, {"characterIndex", 0}, {"direction", 2}, {"pattern", 1}});
+  frame(images);
+  click(browse, {center.x + 160, center.y + 96, 32, 32});
+  CHECK(images.image()["characterIndex"] == 7 && images.image()["direction"] == 8 && images.image()["pattern"] == 2);
+  images.openCharacter({{"characterName", "!$Solo"}, {"characterIndex", 0}});
+  frame(images);
+  click(browse, {center.x + 16, center.y, 32, 32});
+  CHECK(images.image()["characterIndex"] == 0 && images.image()["direction"] == 6 && images.image()["pattern"] == 2);
+  editor::MapTiles tiles;
+  tiles.images[6] = Image::fromRGBA8(256, 256, std::vector<std::uint8_t>(256 * 256 * 4, 255));
+  images.openCharacter({{"tileId", 256}}, &tiles);
+  frame(images);
+  click(browse, {center.x + 16, center.y - 96, 16, 16});
+  CHECK(images.image()["tileId"] == 401 && images.image()["characterName"] == "");
+  browse({.type = KeyLeft});
+  CHECK(images.image()["tileId"] == 400);
+
+  std::ofstream(dir / "Actors.json") << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"faceName":"Actor","faceIndex":4}])";
+  CHECK(actors.load(dir / "Actors.json", true));
+  frame(actors);
+  auto* face = child<editor::CheckerboardButton>(actors, "face");
+  CHECK(face);
+  auto editActor = [&](const render::InputEvent& event) { actors.handle(renderer, event, {event.x, event.y}); };
+  click(editActor, face->geometry());
+  CHECK(actors.editingOverlay());
+  renderer.beginFrame(theme);
+  actors.renderOverlay(renderer, theme);
+  renderer.endFrame(false);
+  click(editActor, {center.x + 64, center.y, 64, 64});
+  editActor({.type = KeyEnter});
+  constexpr auto graphic = ProjectFiles::ActorDocument::Graphic::Face;
+  CHECK(!actors.editingOverlay() && actors.document().records()[0].imageIndex(graphic) == 7);
+  actors.undo(false);
+  CHECK(actors.document().records()[0].imageIndex(graphic) == 4);
   return 0;
 }

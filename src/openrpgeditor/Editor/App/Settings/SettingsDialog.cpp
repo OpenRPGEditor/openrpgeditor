@@ -1,6 +1,7 @@
 #include "SettingsDialog.hpp"
 #include "Editor/App/ButtonInput.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
+#include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/SettingsFonts.hpp"
@@ -18,9 +19,24 @@
 namespace editor {
 using namespace glacier;
 namespace {
-constexpr std::array keys{"grid",           "tree_lines",   "dotted",  "rounded", "system_colors", "light", "animations",         "drop_shadows",
-                          "contrast",       "dock_borders", "toolbar", "icons",   "movable",       "vsync", "pseudo_translation", "hide_disabled_values",
-                          "grouped_objects"};
+constexpr std::array keys{"grid",
+                          "tree_lines",
+                          "dotted",
+                          "rounded",
+                          "system_colors",
+                          "light",
+                          "animations",
+                          "drop_shadows",
+                          "contrast",
+                          "dock_borders",
+                          "toolbar",
+                          "icons",
+                          "movable",
+                          "vsync",
+                          "pseudo_translation",
+                          "hide_disabled_values",
+                          "grouped_objects",
+                          "project_font_fallback"};
 static_assert(keys.size() == Preferences::Count);
 
 bool loadForm(JsonLayout& form, std::size_t index, DiagnosticBag& diagnostics) {
@@ -275,7 +291,7 @@ void SettingsDialog::selectFont(size_t index) {
       if (font.regularStyle && !font.italic && !font.family.empty())
         families.insert(font.family);
     for (const auto& font : FontManager::current().registeredFonts())
-      if (!font.family.empty())
+      if (!font.family.empty() && !ProjectFonts::isAlias(font.family))
         families.insert(font.family);
     for (const auto& family : families)
       m_families.emplace(int(m_families.size() + 1), family);

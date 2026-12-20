@@ -25,6 +25,7 @@ struct EditorCommandLine {
     args.add({"--smoke", "Load a project and run startup checks", "", false, "run"});
     args.add({"--gl", "Use OpenGL", "", false, "renderer"});
     args.add({"--vk", "Use Vulkan", "", false, "renderer"});
+    args.add({"--project-fonts", "Use the current project’s fonts for missing characters"});
     args.add({"--plugin", "Run an editor plugin", "FILE"});
     args.add({"--layout", "Load a UI layout", "FILE"});
     args.add({"--design", "Open the layout designer"});

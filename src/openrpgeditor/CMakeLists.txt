@@ -14,6 +14,7 @@ endif()
 add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/Project/ResourceManager.cpp
+    Editor/Project/ProjectFonts.cpp
     Editor/Map/CommandDocument.cpp
     Editor/Picker/AudioPicker.cpp
     Editor/Picker/ImagePicker.cpp
@@ -275,6 +276,11 @@ if(ORE_COMPILE_LAYOUTS)
     -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms
     -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
 endif()
+
+add_executable(ore_project_fonts_test Tests/ProjectFontsTest.cpp)
+target_link_libraries(ore_project_fonts_test PRIVATE ore_project glacier_example_assets)
+list(APPEND editor_targets ore_project_fonts_test)
+add_test(NAME project_fonts COMMAND ore_project_fonts_test "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts/mplus-1m-regular.ttf")
 
 add_executable(ore_interaction_test Tests/EditorInteractionTest.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp

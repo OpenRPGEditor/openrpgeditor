@@ -23,9 +23,10 @@ struct Preferences {
     PseudoTranslation,
     HideDisabledValues,
     GroupedObjects,
+    ProjectFontFallback,
     Count
   };
-  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false};
+  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false, false};
   int buttonSize = glacier::ToolBar::kDefaultButtonSize;
   int scale = 100;
   int alignment = 0;

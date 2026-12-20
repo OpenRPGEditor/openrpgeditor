@@ -71,8 +71,6 @@ std::string folded(std::string text) {
 } // namespace
 DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
   m_form = emplaceChild<JsonLayout>();
-  m_form->factory().registerType<TableView>("TableView");
-  m_form->factory().registerType<TreeView>("TreeView");
   DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   if (!m_form->load(generated::DatabasePage, diagnostics))

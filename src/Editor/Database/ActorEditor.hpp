@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Database/ActorDocument.hpp"
-#include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
 namespace editor {
 class ActorEditor final : public glacier::Widget {
@@ -29,7 +29,7 @@ private:
   std::string rowName(int row, bool showStatus = true) const;
   ProjectFiles::ActorDocument m_document;
   glacier::TableView* m_list{};
-  HeaderedGroupBox* m_general{};
+  glacier::HeaderedGroupBox* m_general{};
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};
   glacier::LineEdit* m_nickname{};

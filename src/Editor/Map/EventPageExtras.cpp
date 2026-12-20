@@ -41,7 +41,7 @@ EventPageExtras::EventPageExtras(Widget* parent)
     updateName(m_active);
   });
   for (size_t i = 0; i < titles.size(); ++i) {
-    auto* group = m_groups[i] = emplaceChild<HeaderedGroupBox>(glacier::tr(titles[i]));
+    auto* group = m_groups[i] = emplaceChild<glacier::HeaderedGroupBox>(glacier::tr(titles[i]));
     group->setCheckable(true);
     group->setInlineHeaderWidth(126);
     group->toggled.connect([this, i](bool enabled) {

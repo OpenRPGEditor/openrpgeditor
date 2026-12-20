@@ -77,6 +77,7 @@
               "children": [
                 {
                   "type": "EventPageExtras",
+                  "baseClass": "Widget",
                   "id": "extras",
                   "stretch": 1
                 }
@@ -89,6 +90,7 @@
               "children": [
                 {
                   "type": "EventImageBox",
+                  "baseClass": "Widget",
                   "id": "image",
                   "width": 144
                 },
@@ -264,6 +266,7 @@
           "children": [
             {
               "type": "CommandView",
+              "baseClass": "TableView",
               "id": "commands",
               "stretch": 1
             },

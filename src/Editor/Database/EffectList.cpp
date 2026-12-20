@@ -91,10 +91,6 @@ Rect viewport(render::Renderer& renderer) {
 }
 bool loadForms(JsonLayout& list, JsonLayout& edit) {
   DiagnosticBag diagnostics;
-  list.factory().registerType<TableView>("TableView");
-  edit.factory().registerType<TableView>("TableView");
-  edit.factory().registerType<ComboBox>("ComboBox");
-  edit.factory().registerType<TabWidget>("TabWidget");
 #if ORE_COMPILE_LAYOUTS
   return list.load(generated::EffectListForm, diagnostics) && edit.load(generated::EffectEntryForm, diagnostics);
 #else

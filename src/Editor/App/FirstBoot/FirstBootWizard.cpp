@@ -128,7 +128,6 @@ bool FirstBootWizard::setup() {
     control.widget = view;
     return control;
   });
-  m_forms[Makers].factory().registerType<ComboBox>("ComboBox");
   DiagnosticBag diagnostics;
   for (size_t i = 0; i < m_forms.size(); ++i) {
     if (!loadPage(m_forms[i], i, diagnostics))

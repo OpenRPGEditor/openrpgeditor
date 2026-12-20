@@ -58,18 +58,6 @@ bool loadForm(JsonLayout& form, std::size_t index, DiagnosticBag& diagnostics) {
 #endif
 }
 
-WidgetFactory::Control createSpinBox(Widget& parent, const WidgetFactory::Properties& props) {
-  for (float value : {props.minimum, props.maximum, props.value, props.step}) {
-    if (std::trunc(value) != value || static_cast<double>(value) < std::numeric_limits<int>::min() || static_cast<double>(value) > std::numeric_limits<int>::max())
-      return {};
-  }
-  if (props.minimum > props.value || props.value > props.maximum || props.step < 1)
-    return {};
-  auto* spin = parent.emplaceChild<SpinBox>(static_cast<int>(props.minimum), static_cast<int>(props.maximum), static_cast<int>(props.value));
-  spin->setSingleStep(static_cast<int>(props.step));
-  return WidgetFactory::describe(*spin);
-}
-
 int integer(const Settings& settings, const char* key, int fallback, int low, int high) {
   const auto value = settings.value(key);
   int parsed = 0;
@@ -122,7 +110,7 @@ void Preferences::applyAlignment() const {
 
 bool SettingsUi::setup(Dialog& dialog) {
   frame = dialog.emplaceChild<JsonLayout>();
-  frame->factory().registerType("TabWidget", [this](Widget& parent, const WidgetFactory::Properties& props) {
+  frame->factory().overrideCreator("TabWidget", [this](Widget& parent, const WidgetFactory::Properties& props) {
     auto* widget = parent.emplaceChild<TabWidget>();
     std::string_view titles = props.text;
     for (auto& page : pages) {
@@ -151,8 +139,6 @@ bool SettingsUi::setup(Dialog& dialog) {
   }
   for (std::size_t i = 0; i < pages.size(); ++i) {
     auto* form = pages[i].emplaceChild<JsonLayout>();
-    if (!form->factory().find("SpinBox"))
-      form->factory().registerType("SpinBox", createSpinBox);
     if (i == 3)
       form->factory().registerType<EllipsisButton>("EllipsisButton");
     if (!loadForm(*form, i + 1, diagnostics))

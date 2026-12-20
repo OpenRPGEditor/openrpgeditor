@@ -35,7 +35,7 @@ using TableSource = std::string_view;
 
 glacier::TableView* loadTable(glacier::JsonLayout& form, TableSource source) {
   glacier::DiagnosticBag diagnostics;
-  form.factory().registerType("TableView", createTable);
+  form.factory().overrideCreator("TableView", createTable);
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = form.load(source, diagnostics);
 #else

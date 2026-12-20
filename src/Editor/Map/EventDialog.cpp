@@ -1,6 +1,7 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/widgets/containers/Viewport.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -27,15 +28,6 @@ using namespace glacier;
 using Kind = ::ClipboardManager::Kind;
 namespace {
 using Json = nlohmann::ordered_json;
-
-class EventViewport final : public Widget {
-public:
-  void render(render::Renderer& renderer, const Theme& theme) override {
-    renderer.pushClipRect(geometry());
-    Widget::render(renderer, theme);
-    renderer.popClipRect();
-  }
-};
 
 struct Choice {
   const char* key;
@@ -76,7 +68,7 @@ std::string pageTitle(const Json& page, int index) {
 EventDialog::EventDialog()
 : Dialog(tr("Event")) {
   setOpen(false);
-  m_viewport = emplaceChild<EventViewport>();
+  m_viewport = emplaceChild<glacier::Viewport>();
   m_form = m_viewport->emplaceChild<JsonLayout>();
   m_horizontal = emplaceChild<ScrollBar>(Orientation::Horizontal);
   m_vertical = emplaceChild<ScrollBar>(Orientation::Vertical);
@@ -88,9 +80,7 @@ EventDialog::EventDialog()
   m_buttons[1] = emplaceChild<PushButton>();
   m_buttons[2] = emplaceChild<PushButton>();
   m_form->factory().registerType<EventImageBox>("EventImageBox");
-  m_form->factory().registerType<TabWidget>("TabWidget");
   m_form->factory().registerType<EventPageExtras>("EventPageExtras");
-  m_form->factory().registerType<ComboBox>("ComboBox");
   m_form->factory().registerType<CommandView>("CommandView");
   DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS

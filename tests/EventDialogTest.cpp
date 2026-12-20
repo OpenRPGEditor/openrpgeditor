@@ -5,8 +5,8 @@
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
-#include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
 #include "Database/Database.hpp"
 
@@ -87,7 +87,7 @@ int main() {
     if (!button || !button->text().contains(name))
       return 31;
   }
-  auto* group = firstChild<editor::HeaderedGroupBox>(*extras);
+  auto* group = firstChild<glacier::HeaderedGroupBox>(*extras);
   if (!group)
     return 3;
   auto* toggle = firstChild<CheckBox>(*group);
@@ -297,7 +297,7 @@ int main() {
     for (auto type : {MouseDown, MouseUp})
       dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
   };
-  auto* condition = dynamic_cast<editor::HeaderedGroupBox*>(extras->findChild("variableId")->parent());
+  auto* condition = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild("variableId")->parent());
   if (!condition)
     return 206;
   auto* variable = firstChild<SpinBox>(*condition);

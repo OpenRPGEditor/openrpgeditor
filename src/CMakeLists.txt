@@ -18,11 +18,9 @@ add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp
     Editor/App/NoticeDialog.cpp
-    Editor/App/Toasts.cpp
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Scripting/Plugins/PluginEditor.cpp
-    Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
@@ -66,14 +64,10 @@ target_compile_definitions(OpenRPGEditor PRIVATE EDITOR_JSON)
 target_link_libraries(OpenRPGEditor PRIVATE ore_project Glacier::UI Glacier::Designer glacier_example_assets)
 set_target_properties(OpenRPGEditor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
-add_executable(ore_headered_group_test ../tests/HeaderedGroupBoxTest.cpp Editor/Widgets/HeaderedGroupBox.cpp)
-target_include_directories(ore_headered_group_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_headered_group_test PRIVATE Glacier::UI)
 add_executable(ore_audio_device_test ../tests/AudioDeviceTest.cpp)
 target_link_libraries(ore_audio_device_test PRIVATE ore_project SDL3::SDL3)
 add_test(NAME audio_device COMMAND ore_audio_device_test)
 
-add_test(NAME headered_group COMMAND ore_headered_group_test)
 
 add_executable(ore_atomic_test ../tests/AtomicFileTest.cpp)
 target_link_libraries(ore_atomic_test PRIVATE librpgm)
@@ -228,7 +222,7 @@ set_target_properties(ore_asbuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT
 target_link_libraries(ore_asbuild PRIVATE librpgm ore_plugin_ui)
 add_test(NAME plugin_compiler COMMAND ${CMAKE_COMMAND}
     -DASBUILD=$<TARGET_FILE:ore_asbuild> -P ${CMAKE_CURRENT_SOURCE_DIR}/../tests/AsBuildTest.cmake)
-add_executable(ore_item_editor_test ../tests/ItemEditorTest.cpp Editor/Database/ItemEditor.cpp Editor/Widgets/HeaderedGroupBox.cpp)
+add_executable(ore_item_editor_test ../tests/ItemEditorTest.cpp Editor/Database/ItemEditor.cpp)
 target_include_directories(ore_item_editor_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_item_editor_test PRIVATE librpgm Glacier::UI nlohmann_json::nlohmann_json glacier_example_assets)
 add_test(NAME item_editor COMMAND ore_item_editor_test)
@@ -325,8 +319,7 @@ add_executable(ore_interaction_test ../tests/EditorInteractionTest.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/PackageDialog.cpp
     Editor/Database/ActorEditor.cpp
-    Editor/Database/ItemEditor.cpp
-    Editor/Widgets/HeaderedGroupBox.cpp)
+    Editor/Database/ItemEditor.cpp)
 target_link_libraries(ore_interaction_test PRIVATE ore_project glacier_example_assets)
 glacier_add_resources(ore_interaction_test assets/editor.grc)
 if(ORE_COMPILE_LAYOUTS)
@@ -358,11 +351,6 @@ endif()
 list(APPEND editor_targets ore_first_boot_test)
 add_test(NAME first_boot COMMAND ore_first_boot_test)
 
-add_executable(ore_toasts_test ../tests/ToastsTest.cpp Editor/App/Toasts.cpp)
-target_include_directories(ore_toasts_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(ore_toasts_test PRIVATE Glacier::UI)
-list(APPEND editor_targets ore_toasts_test)
-add_test(NAME toasts COMMAND ore_toasts_test)
 
 list(APPEND editor_targets ore_atomic_test ore_cell_animation_test)
 add_executable(ore_database_pages_test ../tests/DatabasePagesTest.cpp Editor/Database/DatabasePages.cpp)
@@ -402,7 +390,6 @@ add_test(NAME event_commands COMMAND ore_event_commands_test)
 add_executable(ore_event_dialog_test ../tests/EventDialogTest.cpp
     Editor/Map/Commands/MoveRouteDialog.cpp
     Editor/App/Managers/ClipboardManager.cpp
-    Editor/Widgets/HeaderedGroupBox.cpp
     Editor/Map/Commands/CommandPicker.cpp
     Editor/Map/Commands/EventCommandDialog.cpp
     Editor/Map/EventDialog.cpp

@@ -17,6 +17,7 @@
   },
   {
     "type": "EllipsisButton",
+    "baseClass": "PushButton",
     "id": "ui_font",
     "y": 30,
     "width": 316,
@@ -62,6 +63,7 @@
   },
   {
     "type": "EllipsisButton",
+    "baseClass": "PushButton",
     "id": "command_font",
     "y": 150,
     "width": 316,

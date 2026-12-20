@@ -26,7 +26,7 @@ constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
 
 TilesetEditor::TilesetEditor()
 : m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
-  m_filterGroup = emplaceChild<HeaderedGroupBox>();
+  m_filterGroup = emplaceChild<glacier::HeaderedGroupBox>();
   m_filterGroup->setCheckable(true);
   m_filterGroup->toggled.connect([this](bool) { refreshRecords(); });
   m_filter = m_filterGroup->emplaceChild<LineEdit>();
@@ -58,10 +58,10 @@ TilesetEditor::TilesetEditor()
   });
   m_maximum = emplaceChild<PushButton>();
   m_maximum->setEnabled(false);
-  m_general = emplaceChild<HeaderedGroupBox>();
-  m_images = emplaceChild<HeaderedGroupBox>();
-  m_flags = emplaceChild<HeaderedGroupBox>();
-  m_noteGroup = emplaceChild<HeaderedGroupBox>();
+  m_general = emplaceChild<glacier::HeaderedGroupBox>();
+  m_images = emplaceChild<glacier::HeaderedGroupBox>();
+  m_flags = emplaceChild<glacier::HeaderedGroupBox>();
+  m_noteGroup = emplaceChild<glacier::HeaderedGroupBox>();
   m_name = emplaceChild<LineEdit>();
   m_note = emplaceChild<LineEdit>();
   m_kind = emplaceChild<ComboBox>();

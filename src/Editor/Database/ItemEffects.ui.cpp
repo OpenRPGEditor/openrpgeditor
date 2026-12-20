@@ -5,6 +5,7 @@ namespace glacier::generated {
 const ::glacier::LayoutDefinition ItemEffects{
   .root = {
     .type = "EffectList",
+    .baseClass = "Widget",
     .id = "itemEffects",
   },
 };

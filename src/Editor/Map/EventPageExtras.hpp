@@ -1,6 +1,6 @@
 #pragma once
 #include "Editor/Picker/ObjectPicker.hpp"
-#include "Editor/Widgets/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -33,7 +33,7 @@ private:
   std::array<glacier::LineEdit*, 6> m_blank{};
   glacier::Label* m_compare{};
   nlohmann::ordered_json* m_page{};
-  std::array<HeaderedGroupBox*, 6> m_groups{};
+  std::array<glacier::HeaderedGroupBox*, 6> m_groups{};
   std::array<glacier::PushButton*, 6> m_ids{};
   glacier::SpinBox* m_value{};
   glacier::ComboBox* m_self{};

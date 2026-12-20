@@ -23,6 +23,7 @@ const ::glacier::LayoutDefinition SettingsFonts{
       },
       {
         .type = "EllipsisButton",
+        .baseClass = "PushButton",
         .id = "ui_font",
         .y = 30.0f,
         .width = 316.0f,
@@ -68,6 +69,7 @@ const ::glacier::LayoutDefinition SettingsFonts{
       },
       {
         .type = "EllipsisButton",
+        .baseClass = "PushButton",
         .id = "command_font",
         .y = 150.0f,
         .width = 316.0f,

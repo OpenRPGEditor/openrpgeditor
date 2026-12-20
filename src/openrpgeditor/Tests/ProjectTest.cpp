@@ -177,12 +177,20 @@ int main(int argc, char** argv) {
   if (!state.save().hasErrors() || readFile(file) != map)
     return 5;
   std::ofstream(file) << "{bad";
+  ResourceManager::instance()->setCacheLimits({0, 0});
+  ResourceManager::instance()->trimCache();
+  MapState resident;
+  if (resident.load(project, project.maps.front()).hasErrors() || resident.source != state.source)
+    return 94;
+  ResourceManager::instance()->setCacheLimits({});
   MapState broken;
-  if (!broken.load(project, project.maps.front()).hasErrors())
+  if (!broken.load(project, project.maps.front(), true).hasErrors())
     return 9;
   std::ofstream(file) << map;
   std::ofstream(data / "System.json") << R"({"gameTitle":"Port test","startMapId":2,"startX":0,"startY":0,"partyMembers":[2]})";
   std::ofstream(data / "Actors.json") << R"([null,null,{"characterName":"Actor1","characterIndex":3}])";
+  if (project.open(root).hasErrors())
+    return 93;
   if (state.load(project, project.maps.front()).hasErrors() || state.actors.size() != 2 || state.actors.front().id != 0 || !state.actors.front().occupies(0, 0) ||
       state.graphics.front().source.x < .8f || state.eventName(state.actors.front()) != "Player Start" || state.moveEvent(0, 1, 1) || !state.moveEvent(1, 2, 1) || state.save().hasErrors() ||
       readFile(file) != map)
@@ -221,7 +229,7 @@ int main(int argc, char** argv) {
     return 30;
   map["events"] = Json::array({nullptr});
   std::ofstream(file) << map;
-  if (state.load(project, project.maps.front()).hasErrors() || state.actors.size() != 1 || state.updated() != map)
+  if (state.load(project, project.maps.front(), true).hasErrors() || state.actors.size() != 1 || state.updated() != map)
     return 15;
   ProjectFiles::NewProject copy;
   copy.directory = root / "nested";

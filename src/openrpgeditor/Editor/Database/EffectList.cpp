@@ -77,12 +77,6 @@ const Json& field(const Json& value, std::string_view name) {
 int id(const Json& value) { return value.is_number_integer() && value >= INT_MIN && value <= INT_MAX ? value.get<int>() : 0; }
 double number(const Json& value) { return value.is_number() ? value.get<double>() : 0; }
 std::string display(double v) { return std::format("{:.10g}", v); }
-Json load(const std::filesystem::path& path) {
-  std::ifstream file(path, std::ios::binary);
-  if (!file)
-    return {};
-  return Json::parse(file, nullptr, false);
-}
 void fit(Widget& root) {
   for (auto& child : root.children()) {
     if (auto* widget = dynamic_cast<Widget*>(child.get())) {
@@ -123,7 +117,7 @@ void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann
     changed.emit();
     return;
   }
-  const auto system = load(path / "System.json");
+  const auto system = rpgm::databaseValue(path / "System.json");
   m_mz = system.contains("advanced");
   auto names = [&](const char* key, const Json& array) {
     if (!array.is_array())
@@ -136,8 +130,8 @@ void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann
   };
   for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"})
     names(key, field(system, key));
-  names("states", readRecordNames(path / "States.json"));
-  names("skills", readRecordNames(path / "Skills.json"));
+  names("states", rpgm::databaseValue(path / "States.json"));
+  names("skills", rpgm::databaseValue(path / "Skills.json"));
   if (events)
     names("commonEvents", *events);
   else

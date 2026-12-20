@@ -11,6 +11,11 @@ namespace rpgm {
 class JsonTransaction {
 public:
   using Json = nlohmann::ordered_json;
+  JsonTransaction() = default;
+  JsonTransaction(Json value, std::string source)
+  : m_value(std::move(value))
+  , m_source(std::move(source)) {}
+  [[nodiscard]] const std::string& source() const { return m_source; }
   template <class Validate>
   bool read(const std::filesystem::path& file, Validate validate) {
     std::ifstream input(file, std::ios::binary | std::ios::ate);

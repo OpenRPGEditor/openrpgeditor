@@ -1,8 +1,8 @@
 #pragma once
 
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/EventMotion.hpp"
 #include "Database/EventState.hpp"
-#include "Database/JsonTransaction.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -50,7 +50,8 @@ struct Project {
   }
   int tileSize{};
   std::vector<MapEntry> maps;
-  rpgm::JsonTransaction sets;
+  std::shared_ptr<rpgm::DatabaseDocuments> documents;
+  std::shared_ptr<Database> database;
 
   glacier::DiagnosticBag open(const fs::path& path) {
     Project next;
@@ -77,7 +78,8 @@ struct Project {
     }
 
     data = path / "data";
-    const auto system = readFile(data / "System.json");
+    documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+    const auto& system = documents->value(data / "System.json");
     if (!system.contains("gameTitle") || !system["gameTitle"].is_string() || (system.contains("tileSize") && !system["tileSize"].is_number_integer())) {
       diagnostics.error("Invalid System.json");
       return diagnostics;
@@ -93,17 +95,17 @@ struct Project {
       diagnostics.error("Invalid tile size");
       return diagnostics;
     }
-    const bool haveSets = sets.read(data / "Tilesets.json", [](const Json& rows) { return rows.is_array(); });
+    const bool haveSets = documents->value(data / "Tilesets.json").is_array();
     maps.clear();
-    auto info = readFile(data / "MapInfos.json");
+    const auto& info = documents->value(data / "MapInfos.json");
     if (!haveSets || !info.is_array()) {
       diagnostics.error("Invalid map index or tileset database");
       return diagnostics;
     }
-    for (auto [index, item] : info.items()) {
+    for (const auto& [index, item] : info.items()) {
       if (item.is_null())
         continue;
-      if (!item.is_object() || !item["id"].is_number_integer() || !item["name"].is_string()) {
+      if (!item.is_object() || !item.contains("id") || !item["id"].is_number_integer() || !item.contains("name") || !item["name"].is_string()) {
         diagnostics.error("Invalid record at MapInfos.json index {}", index);
         continue;
       }
@@ -201,11 +203,18 @@ public:
   MapEntry entry;
   std::string tileset;
 
-  glacier::DiagnosticBag load(const Project& project, const MapEntry& map) {
+  std::shared_ptr<rpgm::DatabaseDocuments> documents;
+  glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     entry = map;
     path = project.data / std::format("Map{:03}.json", map.id);
-    source = readFile(path);
+    documents = project.documents;
+    if (!documents) {
+      diagnostics.error("No project loaded");
+      return diagnostics;
+    }
+    const auto input = reload ? rpgm::DatabaseDocuments::read(path) : documents->open(path);
+    source = input ? input->value() : Json{};
     if (!source.is_object() || !source["width"].is_number_integer() || !source["height"].is_number_integer() || !source["tilesetId"].is_number_integer() || !source["events"].is_array() ||
         !source["data"].is_array()) {
       diagnostics.error("Invalid map file {}", path.string());
@@ -239,12 +248,12 @@ public:
     m_eventsModified = false;
     const auto& events = m_events;
     // Slot zero is the editor-only player marker. The engine stores its position in System.json.
-    const auto system = readFile(project.data / "System.json");
+    const auto& system = documents->value(project.data / "System.json");
     if (map.id > 0 && system.contains("startMapId") && system["startMapId"] == map.id && system.contains("startX") && system["startX"].is_number_integer() && system.contains("startY") &&
         system["startY"].is_number_integer()) {
       const auto party = system.find("partyMembers");
       const int leader = party != system.end() && party->is_array() && !party->empty() && party->front().is_number_integer() ? party->front().get<int>() : 1;
-      const auto database = readFile(project.data / "Actors.json");
+      const auto& database = documents->value(project.data / "Actors.json");
       actors.push_back({0, system["startX"].get<int>(), system["startY"].get<int>()});
       auto& route = routes.emplace_back();
       auto& graphic = graphics.emplace_back();
@@ -267,11 +276,12 @@ public:
     }
     resetMotion();
     const auto id = source["tilesetId"].get<size_t>();
-    if (id >= project.sets.value().size()) {
+    const auto& sets = documents->value(project.data / "Tilesets.json");
+    if (id >= sets.size()) {
       diagnostics.error("Invalid tileset index");
       return diagnostics;
     }
-    const auto& set = project.sets.value()[id];
+    const auto& set = sets[id];
     if (!set.contains("name") || !set["name"].is_string() || !set.contains("tilesetNames") || !set["tilesetNames"].is_array() || set["tilesetNames"].size() != 9) {
       diagnostics.error("Invalid tileset");
       return diagnostics;
@@ -294,6 +304,8 @@ public:
         tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
       }
     }
+    if (reload)
+      documents->publish(path, input);
     return diagnostics;
   }
 
@@ -491,6 +503,8 @@ public:
       return diagnostics;
     }
     m_events = next["events"];
+    if (documents)
+      documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, bytes));
     source = std::move(next);
     m_eventsModified = false;
     document.checkpoint();

@@ -26,7 +26,7 @@ public:
     nlohmann::ordered_json original;
   };
 
-  bool load(const std::filesystem::path& file);
+  bool load(const std::filesystem::path& file, bool reload = false);
   bool save();
   void discard();
   [[nodiscard]] const std::vector<Record>& records() const { return m_records; }

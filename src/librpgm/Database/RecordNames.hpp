@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <unordered_map>
@@ -34,5 +35,9 @@ inline nlohmann::ordered_json readRecordNames(std::ifstream& input) {
   if (!input.eof() || !rows.is_array())
     return {};
   return rows;
+}
+inline nlohmann::ordered_json recordNames(const std::filesystem::path& path) {
+  std::ifstream input(path, std::ios::binary);
+  return readRecordNames(input);
 }
 } // namespace rpgm

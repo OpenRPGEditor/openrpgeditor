@@ -1,4 +1,5 @@
 #include "TilesetEditor.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Checkerboard.hpp"
@@ -715,9 +716,7 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
   r.popClipRect();
 }
 
-bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory, rpgm::JsonTransaction* snapshot, const nlohmann::ordered_json* events) {
-  if (!loadTilesets(file, directory, snapshot))
-    return false;
+void TilesetEditor::bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events) {
   if (m_systemImages.isOpen())
     m_systemImages.reject();
   m_file = file;
@@ -735,7 +734,6 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
     showActors(false);
   }
   m_error.clear();
-  return true;
 }
 
 bool TilesetEditor::reload() {
@@ -751,13 +749,13 @@ bool TilesetEditor::reload() {
     return true;
   }
   if (showingItems()) {
-    if (m_items->load(m_file.parent_path() / "Items.json"))
+    if (m_items->load(m_file.parent_path() / "Items.json", nullptr, true))
       return true;
     m_error = m_items->error();
     return false;
   }
   if (showingActors()) {
-    if (m_actors->load(m_file.parent_path() / "Actors.json"))
+    if (m_actors->load(m_file.parent_path() / "Actors.json", true))
       return true;
     m_error = tr(m_actors->document().error());
     return false;
@@ -768,7 +766,7 @@ bool TilesetEditor::reload() {
   return false;
 }
 
-bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, rpgm::JsonTransaction* snapshot) {
+bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, const rpgm::JsonTransaction* snapshot) {
 #ifdef EDITOR_JSON
   rpgm::JsonTransaction local;
   if (!snapshot) {
@@ -822,7 +820,9 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
   if (sets.empty()) {
     return false;
   }
-  m_source = snapshot->takeSource();
+  m_source = snapshot->source();
+  if (snapshot == &local)
+    rpgm::commitDocument(file, data, m_source);
   m_sets = std::move(sets);
   m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
   m_undo.clear();
@@ -891,6 +891,7 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     m_error = tr("Could not replace Tilesets.json.");
   if (!m_error.empty())
     return false;
+  rpgm::commitDocument(file, data, bytes);
   m_source = std::move(bytes);
   checkpoint();
   return true;

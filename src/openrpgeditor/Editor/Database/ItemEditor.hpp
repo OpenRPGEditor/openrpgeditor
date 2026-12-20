@@ -12,7 +12,7 @@ public:
   ItemEditor();
   [[nodiscard]] std::shared_ptr<EffectChoices> effectChoices() const;
   ~ItemEditor() override;
-  bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr);
+  bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr, bool reload = false);
   bool save();
   void checkpoint();
   void discard();

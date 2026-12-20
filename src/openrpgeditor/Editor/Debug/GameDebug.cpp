@@ -1,4 +1,5 @@
 #include "Editor/Debug/GameDebug.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Editor/Debug/DebugForm.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Debug/GameDebugPanel.ui.hpp"
@@ -842,8 +843,8 @@ void GameDebugPanel::setProject(const std::filesystem::path& data) {
   detach();
   m->console.clear();
   m->log.clear();
-  m->system = read(data / "System.json");
-  m->maps = read(data / "MapInfos.json");
+  m->system = rpgm::databaseValue(data / "System.json");
+  m->maps = rpgm::databaseValue(data / "MapInfos.json");
   m->port->setText(std::to_string(projectPort(data)));
   m->filter->setText("");
   m->offline();

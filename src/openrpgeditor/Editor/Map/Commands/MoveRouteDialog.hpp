@@ -50,6 +50,7 @@ private:
   void insertCommand(int code, int before, const std::vector<int>& path);
   bool handlePlacement(const glacier::render::InputEvent& event);
   glacier::ListWidget* m_placement{};
+  int m_playbackRow{-1};
   int m_before{};
   std::vector<int> m_approach;
   void removeSteps();

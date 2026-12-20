@@ -1,0 +1,227 @@
+#include "Editor/Map/EventDialog.hpp"
+#include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Widgets/HeaderedGroupBox.hpp"
+#include <chrono>
+#include <fstream>
+
+namespace {
+template <class T>
+T* firstChild(glacier::Widget& parent) {
+  for (auto& child : parent.children())
+    if (auto* widget = dynamic_cast<T*>(child.get()))
+      return widget;
+  return nullptr;
+}
+} // namespace
+
+int main() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  Application application("Event editor test");
+  render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
+  const auto theme = Theme::glacier();
+  editor::EventDialog dialog;
+  auto original = editor::defaultEvent(3, 4, 5);
+  auto& first = original["pages"][0];
+  first["conditions"]["switch1Id"] = 47;
+  first["image"]["pattern"] = 2;
+  first["custom"] = "first";
+  first["list"].insert(first["list"].begin(), nlohmann::ordered_json{{"code", 108}, {"indent", 0}, {"parameters", {"First page"}}});
+  auto second = editor::defaultEventPage();
+  second["custom"] = "second";
+  original["pages"].push_back(second);
+  dialog.setHideDisabledValues(true);
+  dialog.open(original, 20, 20);
+  if (!dialog.isOpen())
+    return 1;
+  auto frame = [&] {
+    renderer.beginFrame(theme);
+    dialog.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+  frame();
+  auto* tabs = dynamic_cast<TabWidget*>(dialog.findChild("pages"));
+  auto* extras = dynamic_cast<editor::EventPageExtras*>(dialog.findChild("extras"));
+  if (!tabs || !extras || tabs->count() != 2 || !tabs->isTabClosable(0))
+    return 2;
+  std::error_code error;
+  const auto data = std::filesystem::temp_directory_path(error) / std::format("ore-picker-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  if (error || !std::filesystem::create_directory(data, error))
+    return 30;
+  nlohmann::ordered_json system;
+  system["switches"][47] = "Gate";
+  system["switches"][98] = "Bridge";
+  system["variables"][1] = "Counter";
+  std::ofstream(data / "System.json") << system;
+  std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Rin"}])";
+  std::ofstream(data / "Items.json") << R"([null,{"id":1,"name":"Potion"}])";
+  extras->setDataDirectory(data);
+  extras->setGroupedObjects(true);
+  std::filesystem::remove_all(data, error);
+  for (auto [id, name] : {std::pair{"variableId", "Counter"}, {"actorId", "Rin"}, {"itemId", "Potion"}}) {
+    auto* button = dynamic_cast<PushButton*>(extras->findChild(id));
+    if (!button || !button->text().contains(name))
+      return 31;
+  }
+  auto* group = firstChild<editor::HeaderedGroupBox>(*extras);
+  if (!group)
+    return 3;
+  auto* toggle = firstChild<CheckBox>(*group);
+  auto* value = firstChild<PushButton>(*group);
+  auto* blank = firstChild<LineEdit>(*group);
+  if (!toggle || !value || !blank || value->isVisible() || !blank->isVisible() || !value->text().contains("Gate"))
+    return 4;
+  const auto& metrics = renderer.window().displayMetrics();
+  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  auto send = [&](render::InputEventType key) { dialog.handle({.type = key}, viewport); };
+  auto click = [&](Rect rect) {
+    const auto p = util::rectCenter(rect);
+    for (auto type : {MouseDown, MouseUp})
+      dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
+  };
+  dialog.setHideDisabledValues(false);
+  if (!value->isVisible() || value->isEnabled() || blank->isVisible() || dialog.event() != original)
+    return 5;
+  dialog.setHideDisabledValues(true);
+  click(toggle->geometry());
+  if (!value->isVisible() || !value->isEnabled() || !group->isChecked() || blank->isVisible() || !value->text().contains("Gate"))
+    return 6;
+  click(value->geometry());
+  if (!extras->pickerOpen())
+    return 32;
+  frame();
+  dialog.handle({.type = TextInput, .text = "brIDge"}, viewport);
+  send(KeyEnter);
+  if (extras->pickerOpen() || !value->text().contains("Bridge"))
+    return 33;
+  extras->setGroupedObjects(false);
+  click(value->geometry());
+  frame();
+  dialog.handle({.type = TextInput, .text = "0047"}, viewport);
+  send(KeyEscape);
+  if (!dialog.isOpen() || extras->pickerOpen() || !value->text().contains("Bridge"))
+    return 34;
+  frame();
+  click(toggle->geometry());
+  if (value->isVisible() || !blank->isVisible() || dialog.event()["pages"][0]["conditions"]["switch1Id"] != 98)
+    return 7;
+  send(KeyUndo);
+  if (!group->isChecked() || !value->text().contains("Bridge"))
+    return 8;
+  send(KeyUndo);
+  if (!value->text().contains("Gate"))
+    return 9;
+  send(KeyRedo);
+  if (!value->text().contains("Bridge"))
+    return 10;
+  send(KeyUndo);
+  send(KeyUndo);
+  if (dialog.event() != original || value->isVisible())
+    return 11;
+  frame();
+  const auto from = util::rectCenter(tabs->tabRect(0)), to = util::rectCenter(tabs->tabRect(1));
+  dialog.handle({.type = MouseDown, .x = from.x, .y = from.y, .button = 1}, viewport);
+  dialog.handle({.type = MouseMove, .x = to.x, .y = to.y, .leftButtonHeld = true}, viewport);
+  dialog.handle({.type = MouseUp, .x = to.x, .y = to.y, .button = 1}, viewport);
+  if (tabs->currentIndex() != 1 || dialog.event()["pages"][1] != original["pages"][0] || dialog.event()["pages"][0] != second)
+    return 12;
+  send(KeyUndo);
+  if (dialog.event() != original || tabs->currentIndex() != 0)
+    return 13;
+  send(KeyRedo);
+  if (tabs->currentIndex() != 1 || dialog.event()["pages"][0] != second)
+    return 14;
+  click(tabs->tabCloseRect(0));
+  if (tabs->count() != 1 || tabs->isTabClosable(0))
+    return 15;
+  tabs->tabCloseRequested.emit(0);
+  if (dialog.event()["pages"].size() != 1 || dialog.event()["pages"][0] != original["pages"][0])
+    return 16;
+  click(tabs->addButtonRect());
+  if (tabs->count() != 2 || tabs->currentIndex() != 1)
+    return 17;
+  send(KeyEscape);
+  if (dialog.isOpen())
+    return 18;
+  dialog.open(original, 20, 20);
+  send(KeyUndo);
+  if (dialog.event() != original)
+    return 19;
+  dialog.reject();
+  auto command = [](int code, int indent) { return nlohmann::ordered_json{{"code", code}, {"indent", indent}, {"parameters", nlohmann::ordered_json::array()}}; };
+  const auto branches = nlohmann::ordered_json::array({command(111, 0), command(121, 1), command(0, 1), command(411, 0), command(122, 1), command(0, 1), command(412, 0), command(0, 0)});
+  original["pages"][0]["list"] = branches;
+  dialog.open(original, 20, 20);
+  frame();
+  auto* table = dynamic_cast<TableView*>(dialog.findChild("commands"));
+  if (!table || table->rowCount() != 8)
+    return 20;
+  auto select = [&](int row, bool fold = false, bool shift = false, bool control = false) {
+    const auto area = table->geometry();
+    const auto x = area.x + (fold ? 71.f : 135.f);
+    for (float y = area.y; y < area.bottom(); y += 1.f) {
+      if (table->rowAt({x, y}) != row)
+        continue;
+      for (auto kind : {MouseDown, MouseUp})
+        dialog.handle({.type = kind, .x = x, .y = y + 11, .button = 1, .shift = shift, .control = control}, viewport);
+      return;
+    }
+  };
+  const auto guide = table->rowRect(1);
+  dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
+  dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);
+  if (table->rowCount() != 6)
+    return 41;
+  select(0, true);
+  select(0, true);
+  if (table->rowCount() != 6 || dialog.event() != original)
+    return 21;
+  select(1, true);
+  if (table->rowCount() != 4)
+    return 22;
+  select(0, true);
+  select(3, true);
+  if (table->rowCount() != 8)
+    return 23;
+  select(6);
+  if (!table->isRowSelected(3) || !table->isRowSelected(6) || table->isRowSelected(2))
+    return 24;
+  select(4, false, false, true);
+  if (table->isRowSelected(0))
+    return 25;
+  select(3, false, false, true);
+  if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7))
+    return 26;
+  select(4);
+  select(1, false, true);
+  if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7))
+    return 27;
+  send(KeyDelete);
+  if (table->rowCount() != 1 || dialog.event()["pages"][0]["list"][0]["code"] != 0)
+    return 28;
+  send(KeyUndo);
+  if (dialog.event() != original)
+    return 29;
+  editor::ObjectPicker picker;
+  const editor::ObjectPicker::Objects entries{{1, "first"}, {20, "second"}, {21, "third"}, {41, "last"}};
+  picker.open("Test", entries, 20, true);
+  auto* groups = dynamic_cast<TableView*>(picker.findChild("ranges"));
+  auto* results = dynamic_cast<TableView*>(picker.findChild("objects"));
+  if (!groups || !results || !groups->isVisible() || groups->rowCount() != 3 || results->rowCount() != 2)
+    return 35;
+  picker.handle({.type = KeyDown});
+  if (picker.selectedId() != 21 || groups->selectedRow() != 1)
+    return 36;
+  picker.handle({.type = KeyUp});
+  if (picker.selectedId() != 20 || groups->selectedRow() != 0)
+    return 37;
+  picker.open("Test", entries, 41, false);
+  if (groups->isVisible() || results->rowCount() != 4)
+    return 38;
+  picker.handle({.type = TextInput, .text = "not found"});
+  picker.handle({.type = KeyEnter});
+  if (!picker.isOpen() || results->rowCount())
+    return 39;
+  return 0;
+}

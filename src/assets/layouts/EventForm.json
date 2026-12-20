@@ -1,0 +1,357 @@
+{
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Name",
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "LineEdit",
+              "id": "name",
+              "stretch": 1
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "type": "GroupBox",
+          "text": "Note",
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "LineEdit",
+              "id": "note",
+              "stretch": 1
+            }
+          ],
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "add",
+          "text": "New\nEvent Page",
+          "width": 98,
+          "height": 54,
+          "horizontalTextAlignment": "center",
+          "verticalTextAlignment": "center"
+        },
+        {
+          "type": "PushButton",
+          "id": "copy",
+          "text": "Copy\nEvent Page",
+          "width": 98,
+          "height": 54,
+          "horizontalTextAlignment": "center",
+          "verticalTextAlignment": "center"
+        },
+        {
+          "type": "PushButton",
+          "id": "paste",
+          "text": "Paste\nEvent Page",
+          "width": 98,
+          "height": 54,
+          "horizontalTextAlignment": "center",
+          "verticalTextAlignment": "center"
+        },
+        {
+          "type": "PushButton",
+          "id": "remove",
+          "text": "Delete\nEvent Page",
+          "width": 98,
+          "height": 54,
+          "horizontalTextAlignment": "center",
+          "verticalTextAlignment": "center"
+        },
+        {
+          "type": "PushButton",
+          "id": "clear",
+          "text": "Clear\nEvent Page",
+          "width": 98,
+          "height": 54,
+          "horizontalTextAlignment": "center",
+          "verticalTextAlignment": "center"
+        }
+      ],
+      "type": "HBox",
+      "height": 60
+    },
+    {
+      "type": "TabWidget",
+      "id": "pages",
+      "height": 32
+    },
+    {
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "GroupBox",
+              "text": "Page Name",
+              "padding": 6,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "LineEdit",
+                  "id": "pageName",
+                  "stretch": 1
+                }
+              ],
+              "height": 56
+            },
+            {
+              "type": "GroupBox",
+              "text": "Conditions",
+              "padding": 6,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "EventPageExtras",
+                  "id": "extras",
+                  "stretch": 1
+                }
+              ],
+              "height": 218
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "children": [
+                {
+                  "type": "EventImageBox",
+                  "id": "image",
+                  "width": 144
+                },
+                {
+                  "type": "GroupBox",
+                  "text": "Autonomous Movement",
+                  "padding": 6,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "padding": 0,
+                      "spacing": 5,
+                      "children": [
+                        {
+                          "text": "Type",
+                          "width": 55
+                        },
+                        {
+                          "type": "ComboBox",
+                          "id": "moveType",
+                          "stretch": 1
+                        }
+                      ],
+                      "type": "HBox",
+                      "height": 25
+                    },
+                    {
+                      "type": "PushButton",
+                      "id": "route",
+                      "text": "Route...",
+                      "stretch": 1,
+                      "height": 25
+                    },
+                    {
+                      "padding": 0,
+                      "spacing": 5,
+                      "children": [
+                        {
+                          "text": "Speed",
+                          "width": 55
+                        },
+                        {
+                          "type": "ComboBox",
+                          "id": "moveSpeed",
+                          "stretch": 1
+                        }
+                      ],
+                      "type": "HBox",
+                      "height": 25
+                    },
+                    {
+                      "padding": 0,
+                      "spacing": 5,
+                      "children": [
+                        {
+                          "text": "Freq.",
+                          "width": 55
+                        },
+                        {
+                          "type": "ComboBox",
+                          "id": "moveFrequency",
+                          "stretch": 1
+                        }
+                      ],
+                      "type": "HBox",
+                      "height": 25
+                    }
+                  ],
+                  "id": "properties",
+                  "stretch": 1
+                }
+              ],
+              "type": "HBox",
+              "height": 166
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "children": [
+                {
+                  "type": "GroupBox",
+                  "text": "Options",
+                  "padding": 6,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "type": "CheckBox",
+                      "id": "walkAnime",
+                      "text": "Walking",
+                      "stretch": 1
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "stepAnime",
+                      "text": "Stepping",
+                      "stretch": 1
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "directionFix",
+                      "text": "Direction Fix",
+                      "stretch": 1
+                    },
+                    {
+                      "type": "CheckBox",
+                      "id": "through",
+                      "text": "Through",
+                      "stretch": 1
+                    }
+                  ],
+                  "width": 144
+                },
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "type": "GroupBox",
+                      "text": "Priority",
+                      "padding": 6,
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "type": "ComboBox",
+                          "id": "priorityType",
+                          "stretch": 1
+                        }
+                      ],
+                      "stretch": 1
+                    },
+                    {
+                      "type": "GroupBox",
+                      "text": "Trigger",
+                      "padding": 6,
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "type": "ComboBox",
+                          "id": "trigger",
+                          "stretch": 1
+                        }
+                      ],
+                      "stretch": 1
+                    }
+                  ],
+                  "stretch": 1
+                }
+              ],
+              "type": "HBox",
+              "height": 146
+            }
+          ],
+          "width": 406
+        },
+        {
+          "type": "GroupBox",
+          "text": "Contents",
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "CommandView",
+              "id": "commands",
+              "stretch": 1
+            },
+            {
+              "type": "HBox",
+              "height": 30,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "cmdInsert",
+                  "text": "Insert",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "cmdEdit",
+                  "text": "Edit",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "cmdCopy",
+                  "text": "Copy",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "cmdPaste",
+                  "text": "Paste",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "cmdUp",
+                  "text": "Up",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "cmdDown",
+                  "text": "Down",
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "cmdDelete",
+                  "text": "Delete",
+                  "stretch": 1
+                }
+              ]
+            }
+          ],
+          "id": "contents",
+          "stretch": 1
+        }
+      ],
+      "type": "HBox",
+      "stretch": 1
+    }
+  ]
+}

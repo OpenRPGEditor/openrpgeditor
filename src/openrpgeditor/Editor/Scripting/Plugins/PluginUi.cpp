@@ -1,6 +1,9 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 
 #include "Editor/Scripting/Bindings.hpp"
+#include "Editor/Scripting/Plugins/PluginFiles.hpp"
+#include "Editor/Scripting/Plugins/PluginImages.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
 #include <chrono>
@@ -50,9 +53,11 @@ void checkDeadline(asIScriptContext* context, void* param) {
 
 class PluginUi::Session {
 public:
-  explicit Session(PluginUi& panel)
+  Session(PluginUi& panel, const std::filesystem::path& directory, ProjectRoot project)
   : m_panel(panel)
-  , m_diagnostics(panel.diagnostics()) {}
+  , m_diagnostics(panel.diagnostics())
+  , m_directory(directory)
+  , m_project(std::move(project)) {}
 
   ~Session() {
     if (m_context)
@@ -68,7 +73,11 @@ public:
 
     RegisterStdString(m_engine);
     Bindings api(*m_engine);
+    api.scope("plugin").method("readFile", *this, &Session::readPlugin).method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
+    api.scope("project").method("readFile", *this, &Session::readProject).method("lastReadSucceeded", *this, &Session::projectReadSucceeded);
     api.scope("ui")
+        .method("imageButton", *this, &Session::imageButton)
+        .method("setImage", *this, &Session::setImage)
         .method("registerMvCommand", *this, &Session::registerMvCommand)
         .method("registerMzCommand", *this, &Session::registerMzCommand)
         .method("argument", *this, &Session::argument)
@@ -132,11 +141,20 @@ public:
     const auto it = m_commands.find(commandKey(command));
     if (it == m_commands.end())
       return {};
-    auto session = std::make_unique<Session>(target);
+    auto session = std::make_unique<Session>(target, m_directory, m_project);
     session->m_original = command;
     if (!session->build(m_script, m_bindings, &it->second))
       return {};
     return session;
+  }
+
+  void applyImages() {
+    for (const auto& [id, image] : m_images) {
+      if (auto* button = dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id)))
+        button->setIcon(image);
+      else
+        m_diagnostics.warning("Expected an image button named '{}'", id);
+    }
   }
 
   void cancelCommand() {
@@ -181,6 +199,53 @@ public:
   }
 
 private:
+  // Missing optional files can be handled by the script without invalidating its layout.
+  std::string readPlugin(const std::string& name) {
+    std::string bytes;
+    glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
+    m_pluginRead = PluginFiles::read(m_directory, name, bytes, diagnostics);
+    return bytes;
+  }
+
+  std::string readProject(const std::string& name) {
+    std::string bytes;
+    glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
+    m_projectRead = PluginFiles::readProject(m_project ? m_project() : std::filesystem::path{}, name, bytes, diagnostics);
+    return bytes;
+  }
+
+  bool pluginReadSucceeded() const { return m_pluginRead; }
+  bool projectReadSucceeded() const { return m_projectRead; }
+
+  // Store images separately so external layouts and designer edits can reuse them.
+  bool setImage(const std::string& id, const std::string& path) {
+    if ((!m_building && !m_dispatching) || id.empty() || id.size() > 1024)
+      return false;
+    auto* button = m_dispatching ? dynamic_cast<glacier::PushButton*>(m_panel.view().widget(id)) : nullptr;
+    if (m_dispatching && !button)
+      return false;
+    auto image = PluginImages::load(m_directory, path, m_diagnostics);
+    if (image.isNull())
+      return false;
+    const auto old = m_images.find(id);
+    const auto pixels = m_pixels + image.width() * image.height() - (old == m_images.end() ? 0 : old->second.width() * old->second.height());
+    if (pixels > 16 * 1024 * 1024 || (old == m_images.end() && m_images.size() >= 1024))
+      return fail("Plugin image budget exceeded");
+    m_pixels = pixels;
+    if (button)
+      button->setIcon(image);
+    m_images.insert_or_assign(id, std::move(image));
+    return true;
+  }
+  void imageButton(const std::string& id, const std::string& text, const std::string& path) {
+    if (!m_building || id.empty()) {
+      fail("An image button requires a control id in buildUi");
+      return;
+    }
+    button(id, text);
+    setImage(id, path);
+  }
+
   void registerCommand(Command key, const std::string& build, const std::string& apply) {
     if (!m_building || m_apply || key.second.empty() || build.empty() || apply.empty() || build.find('\0') != std::string::npos || apply.find('\0') != std::string::npos) {
       fail("Register named command callbacks only in buildUi");
@@ -310,6 +375,11 @@ private:
 
   PluginUi& m_panel;
   glacier::DiagnosticBag& m_diagnostics;
+  std::filesystem::path m_directory;
+  ProjectRoot m_project;
+  bool m_pluginRead{}, m_projectRead{};
+  std::map<std::string, glacier::Image> m_images;
+  size_t m_pixels{};
   asIScriptEngine* m_engine{};
   asIScriptContext* m_context{};
   asIScriptFunction* m_handler{};
@@ -347,12 +417,23 @@ PluginUi::~PluginUi() {
   m_session.reset();
 }
 
-bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings) {
+std::filesystem::path PluginUi::directoryForScript(const std::filesystem::path& file) {
+  if (file.empty())
+    return {};
+  std::error_code error;
+  const auto path = std::filesystem::absolute(file, error);
+  if (error || path.lexically_normal() != std::filesystem::canonical(path, error) || error)
+    return {};
+  const auto parent = path.lexically_normal().parent_path();
+  return parent.filename() == "src" && parent.parent_path().parent_path().filename() == "plugins" ? parent.parent_path() : parent;
+}
+
+bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory) {
   if (m_running)
     return false;
   m_diagnostics.clear();
   m_running = true;
-  auto next = std::make_unique<Session>(*this);
+  auto next = std::make_unique<Session>(*this, pluginDirectory, m_projectRoot);
   if (!next->build(source, registerBindings))
     next.reset();
   return install(std::move(next));
@@ -387,6 +468,7 @@ bool PluginUi::install(std::unique_ptr<Session> next) {
     loaded = m_view->load(json, m_diagnostics);
     if (loaded) {
       m_session = std::move(next);
+      m_session->applyImages();
       m_source = std::move(json);
       if (isEditing())
         m_editor->setSource(m_source);
@@ -403,6 +485,8 @@ bool PluginUi::loadLayout(std::string_view json) {
   m_diagnostics.clear();
   if (!m_view->load(json, m_diagnostics))
     return false;
+  if (m_session)
+    m_session->applyImages();
   m_source = json;
   if (isEditing())
     m_editor->setSource(m_source);
@@ -432,6 +516,8 @@ bool PluginUi::setEditing(bool editing) {
     m_diagnostics.clear();
     if (!m_view->load(m_editor->source(), m_diagnostics))
       return false;
+    if (m_session)
+      m_session->applyImages();
     m_source = m_editor->source();
   }
   editor().setVisible(editing);

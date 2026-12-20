@@ -65,6 +65,12 @@ DatabasePageEditor::DatabasePageEditor() {
   m_remove = dynamic_cast<PushButton*>(m_form->widget("remove"));
   if (!m_records || !m_fields || !m_heading || !m_status || !m_value || !m_apply || !m_clear || !m_add || !m_remove)
     return;
+  m_effects = emplaceChild<EffectList>();
+  m_effects->setVisible(false);
+  m_effects->changed.connect([this](Json entries) {
+    if (!m_effectKey.empty() && m_record >= 0 && m_record < int(m_rows.size()))
+      commit(m_rows[m_record] / m_effectKey, std::move(entries));
+  });
   m_timeline = emplaceChild<AnimationTimeline>();
   m_timeline->setObjectName("animationTimeline");
   m_timeline->setVisible(false);
@@ -152,6 +158,11 @@ void DatabasePageEditor::setGeometry(const Rect& bounds) {
     m_timeline->setGeometry({bounds.x, bounds.bottom() - height, bounds.width, height});
     form.height = util::max(0.f, bounds.height - height - 8);
   }
+  if (m_effects->isVisible()) {
+    const float width = util::clamp(bounds.width * .34f, 280.f, 440.f);
+    m_effects->setGeometry({bounds.right() - width, bounds.y, width, bounds.height});
+    form.width = util::max(0.f, bounds.width - width - 8.f);
+  }
   m_form->setGeometry(form);
   m_fields->setFirstColumnWidth(m_fields->geometry().width * .5f);
 }
@@ -164,6 +175,7 @@ void DatabasePageEditor::open(int category) {
   m_name.clear();
   if (!m_pages.select(category)) {
     showTimeline(nullptr);
+    showEffects(nullptr);
     m_records->setDummyRow(TableView::DummyRowMode::Disabled);
     m_records->clearRows();
     m_fields->clear();
@@ -231,6 +243,7 @@ void DatabasePageEditor::showRecord(int row) {
   if (row < 0 || row >= int(m_rows.size())) {
     m_name.clear();
     showTimeline(nullptr);
+    showEffects(nullptr);
     m_heading->setText(tr("No matching records"));
     m_fields->clear();
     showValue(-1);
@@ -238,12 +251,28 @@ void DatabasePageEditor::showRecord(int row) {
   }
   const auto& obj = m_pages.document()[m_rows[row]];
   m_name = m_records->cellText(row, 0);
+  showEffects(&obj);
   showTimeline(m_pages.category() == 9 ? &obj : nullptr);
   auto title = m_name;
   if (m_pages.category() == 9)
     title += animationType(obj) == AnimationType::Cells ? tr("   ·   MV cell animation") : tr("   ·   MZ particle effect");
   m_heading->setText(title);
   showFields(m_selected);
+}
+void DatabasePageEditor::showEffects(const Json* record) {
+  m_effectKey.clear();
+  if (record && m_pages.category() >= 1 && m_pages.category() <= 8) {
+    const auto key = m_pages.category() == 2 ? "effects" : "traits";
+    if (record->contains(key) && (*record)[key].is_array()) {
+      m_effectKey = key;
+      m_effects->setProject(m_pages.file().parent_path());
+      m_effects->setEntries(m_effectKey == "traits", (*record)[key]);
+    }
+  }
+  if (m_effects->isVisible() != !m_effectKey.empty()) {
+    m_effects->setVisible(!m_effectKey.empty());
+    setGeometry(geometry());
+  }
 }
 void DatabasePageEditor::showTimeline(const Json* record) {
   const bool visible = record && (!record->contains("frames") || (*record)["frames"].is_array());
@@ -304,6 +333,8 @@ void DatabasePageEditor::showFields(std::string selected) {
         append(m_fields->addRootItem(obj.is_array() ? std::format("[{}]", key) : caption(key)), path / key, value);
   } else {
     std::set<std::string> used{"id"};
+    if (!m_effectKey.empty())
+      used.insert(m_effectKey);
     auto sections = databaseSections(category, m_mz, category == 9 && animationType(obj) == AnimationType::Cells);
     for (auto& section : sections) {
       auto group = Path{} / ("#" + section.title);

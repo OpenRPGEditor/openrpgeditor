@@ -305,7 +305,7 @@ target_link_libraries(ore_database_pages_test PRIVATE librpgm Glacier::UI)
 list(APPEND editor_targets ore_database_pages_test)
 add_test(NAME database_pages COMMAND ore_database_pages_test)
 
-add_executable(ore_animation_timeline_test Tests/AnimationTimelineTest.cpp
+add_executable(ore_animation_timeline_test Tests/AnimationTimelineTest.cpp Editor/Database/EffectList.cpp
     Editor/Database/AnimationTimeline.cpp
     Editor/Database/DatabasePages.cpp
     Editor/Database/DatabasePageEditor.cpp)

@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 #include <set>
 
@@ -11,6 +12,16 @@ public:
   void setGeometry(const glacier::Rect& bounds) override;
   void open(int category);
   void refresh();
+  bool editingEffects() const { return m_effects && m_effects->isVisible() && m_effects->isEditing(); }
+  void pollPopups() {
+    if (editingEffects())
+      m_effects->poll();
+  }
+  void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+    if (editingEffects())
+      m_effects->renderOverlay(renderer, theme);
+  }
+  bool handleEffects(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) { return m_effects && m_effects->handle(renderer, event, cursor); }
   void filter(std::string_view text, bool byName);
   bool handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   std::string_view name() const { return m_name; }
@@ -30,6 +41,9 @@ private:
   void commit(const Path& path, Json value);
   glacier::JsonLayout* m_form{};
   AnimationTimeline* m_timeline{};
+  EffectList* m_effects{};
+  std::string m_effectKey;
+  void showEffects(const Json* record);
   glacier::TableView* m_records{};
   glacier::TreeView* m_fields{};
   glacier::LineEdit* m_value{};

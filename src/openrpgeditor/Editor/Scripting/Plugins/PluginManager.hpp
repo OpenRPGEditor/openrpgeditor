@@ -24,7 +24,9 @@ public:
 
 private:
   struct Entry {
+    // Keep the user-selected installation path for the sandbox and the canonical target for saving.
     Path directory;
+    Path installation;
     PluginInfo info;
     PluginResolution resolution;
     std::string error;

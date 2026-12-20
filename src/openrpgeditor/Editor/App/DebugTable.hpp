@@ -17,17 +17,20 @@ inline void updateDebugRow(glacier::TableView& table, int row, std::vector<std::
   }
 }
 
-inline void updateDiagnostics(glacier::TableView& table, std::span<const glacier::Diagnostic> entries) {
-  if (table.rowCount() > (entries.empty() ? 1 : int(entries.size())))
+inline void updateDiagnostics(glacier::TableView& table, std::span<const glacier::Diagnostic> entries, std::span<const glacier::Diagnostic> preview = {}) {
+  const auto count = entries.size() + preview.size();
+  if (table.rowCount() > (count == 0 ? 1 : int(count)))
     table.clearRows();
-  if (entries.empty()) {
+  if (!count) {
     updateDebugRow(table, 0, {glacier::tr("Ready"), glacier::tr("No plugin diagnostics")});
     return;
   }
   int row = 0;
-  for (const auto& item : entries) {
-    using enum glacier::Diagnostic::Severity;
-    updateDebugRow(table, row++, {item.severity == Error ? glacier::tr("Error") : item.severity == Warning ? glacier::tr("Warning") : glacier::tr("Info"), item.message});
+  for (const auto group : {entries, preview}) {
+    for (const auto& item : group) {
+      using enum glacier::Diagnostic::Severity;
+      updateDebugRow(table, row++, {item.severity == Error ? glacier::tr("Error") : item.severity == Warning ? glacier::tr("Warning") : glacier::tr("Info"), item.message});
+    }
   }
 }
 } // namespace editor

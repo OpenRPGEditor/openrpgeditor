@@ -367,7 +367,7 @@ void EditorTools::update(glacier::render::Renderer& renderer, const glacier::The
     m_tileWindow.update(renderer, theme, *m_tileInfo);
   }
   if (m_pluginWindow.isOpen()) {
-    updateDiagnostics(*m_messages, m_plugin.diagnostics().entries());
+    updateDiagnostics(*m_messages, m_plugin.diagnostics().entries(), m_editor.preview().diagnostics().entries());
     m_pluginWindow.update(renderer, theme, *m_messages);
   }
 }

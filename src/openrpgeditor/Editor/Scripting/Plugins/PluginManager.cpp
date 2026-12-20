@@ -112,7 +112,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
     if (event.id == "reload")
       discover(m_project, m_user);
     if (event.id == "open" && selected()) {
-      const auto path = selected()->directory / "meta.json";
+      const auto path = selected()->installation / "meta.json";
       openRequested.emit(path);
     }
     if (event.id == "load")
@@ -214,6 +214,7 @@ void PluginManager::reload() {
       if (error || !scanned.insert(folder).second || !fs::exists(folder / "meta.json", error))
         continue;
       add(folder, readManifest(folder / "meta.json"), false);
+      m_entries.back().installation = it->path();
     }
   }
   std::vector<PluginCandidate> candidates;
@@ -372,7 +373,7 @@ void PluginManager::load() {
   if (!item || !m_loader || !m_form->widget("load")->isEnabled())
     return;
   DiagnosticBag diagnostics;
-  const bool ok = m_loader(item->directory / "meta.json", diagnostics);
+  const bool ok = m_loader(item->installation / "meta.json", diagnostics);
   for (auto& other : m_entries)
     if (other.resolution.status == PluginStatus::Loaded)
       other.resolution.status = PluginStatus::Ready;

@@ -300,7 +300,7 @@ void PluginEditor::showMessages() {
 }
 
 bool PluginEditor::run() {
-  if (!m_runtime.loadScript(m_script.text(), m_bindings)) {
+  if (!m_runtime.loadScript(m_script.text(), m_bindings, ore::script::PluginUi::directoryForScript(m_current.file))) {
     showMessages();
     select(Mode::Script);
     return fail(m_runtime.diagnostics().lastError());

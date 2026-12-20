@@ -3,6 +3,7 @@
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
@@ -21,11 +22,16 @@ class PluginUi final : public glacier::Widget {
 public:
   using RegisterBindings = std::function<void(Bindings&)>;
 
+  using ProjectRoot = std::function<std::filesystem::path()>;
+  // Resolve the project at each read. Child command editors inherit the provider.
+  void setProjectRootProvider(ProjectRoot provider) { m_projectRoot = std::move(provider); }
+  static std::filesystem::path directoryForScript(const std::filesystem::path& file);
+
   explicit PluginUi(glacier::Widget* parent = nullptr);
   ~PluginUi() override;
 
   // Failed reloads leave the previous panel and its callbacks usable.
-  bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {});
+  bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {}, const std::filesystem::path& pluginDirectory = {});
   // A command form runs in a fresh module. Discard the target to cancel the edit.
   bool openCommandEditor(const nlohmann::ordered_json& command, PluginUi& target) const;
   bool applyCommandEditor(nlohmann::ordered_json& draft) const;
@@ -43,6 +49,7 @@ public:
 
 private:
   class Session;
+  ProjectRoot m_projectRoot;
   glacier::DiagnosticBag m_diagnostics;
   glacier::JsonLayout* m_view;
   glacier::LayoutEditor* m_editor{};

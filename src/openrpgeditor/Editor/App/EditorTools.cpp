@@ -57,6 +57,15 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 , m_pluginWindow(windows, "Plugin Diagnostics", 780, 440)
 , m_development(windows, "Plugin Editor", 1220, 760)
 , m_editor([this](ore::script::Bindings& api) { bindEditor(api); }) {
+  const auto project = [this]() {
+    if (m_map.path.empty())
+      return std::filesystem::path{};
+    std::error_code error;
+    const auto path = std::filesystem::absolute(m_map.path, error);
+    return error ? std::filesystem::path{} : path.parent_path().parent_path();
+  };
+  m_plugin.setProjectRootProvider(project);
+  m_editor.preview().setProjectRootProvider(project);
   m_plugin.diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
 #if ORE_COMPILE_LAYOUTS
   m_tileInfo = loadTable(m_tileForm, glacier::generated::DebugTiles);
@@ -121,7 +130,7 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
       return opened;
     }
   }
-  if (!script.empty() && !m_plugin.loadScript(readText(script), configure))
+  if (!script.empty() && !m_plugin.loadScript(readText(script), configure, ore::script::PluginUi::directoryForScript(script)))
     return false;
   if (!layout.empty() && !m_plugin.loadLayout(readText(layout)))
     return false;

@@ -6,6 +6,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
+#include "Editor/Graphics/EffectPreview.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapTree.hpp"
 #include "Editor/Map/MapViewport.hpp"
@@ -387,6 +388,8 @@ int main(int argc, char** argv) {
   render::RendererConfig config{};
   int page = 0;
   int itemId = 0;
+  int animation = 0;
+  int animationFrame = 5;
   for (int i = 1; i < argc; ++i) {
     std::string_view arg = argv[i];
     if (arg == "--snapshot" && i + 1 < argc)
@@ -413,7 +416,14 @@ int main(int argc, char** argv) {
       gameDebug = true;
     else if (arg == "--debug-windows")
       debug = true;
-    else if (arg.starts_with("--item=")) {
+    else if (arg.starts_with("--animation=") || arg.starts_with("--animation-frame=")) {
+      const bool frame = arg.starts_with("--animation-frame=");
+      auto& value = frame ? animationFrame : animation;
+      const auto end = arg.data() + arg.size();
+      const auto result = std::from_chars(arg.data() + arg.find('=') + 1, end, value);
+      if (result.ec != std::errc{} || result.ptr != end || (frame ? value < 0 || value > 3600 : value < 1))
+        return 2;
+    } else if (arg.starts_with("--item=")) {
       const auto end = arg.data() + arg.size();
       const auto result = std::from_chars(arg.data() + 7, end, itemId);
       if (result.ec != std::errc{} || result.ptr != end || itemId < 1)
@@ -438,6 +448,18 @@ int main(int argc, char** argv) {
   config.windowTitle = "OpenRPGEditor";
   config.initialWidth = 1440;
   config.initialHeight = 900;
+  if (animation) {
+#if ORE_EFFECT_PREVIEW
+    if (source.empty())
+      return 2;
+    config.backend = render::BackendType::OpenGL;
+    config.initialWidth = 816;
+    config.initialHeight = 624;
+#else
+    std::cerr << tr("This build does not include the MZ effect preview.") << '\n';
+    return 2;
+#endif
+  }
   render::Renderer renderer(config);
   struct AudioLifetime {
     ~AudioLifetime() { AudioDevice::shutdown(); }
@@ -490,8 +512,7 @@ int main(int argc, char** argv) {
       nextTranslationCheck = now + translationInterval;
     }
   };
-  const auto capture = [&] {
-    renderer.endFrame(false);
+  const auto saveFrame = [&] {
     std::vector<uint8_t> pixels;
     uint32_t width;
     uint32_t height;
@@ -504,6 +525,18 @@ int main(int argc, char** argv) {
       out.write(reinterpret_cast<char*>(&pixels[i]), 3);
     }
     return out.flush() ? 0 : 1;
+  };
+#if ORE_EFFECT_PREVIEW
+  if (animation) {
+    const auto result = editor::previewEffect(renderer, theme, source, animation, snapshot.empty() ? -1 : animationFrame);
+    if (!result || snapshot.empty())
+      return result ? 0 : 1;
+    return saveFrame();
+  }
+#endif
+  const auto capture = [&] {
+    renderer.endFrame(false);
+    return saveFrame();
   };
   if (chooseAtStartup) {
     std::string error;

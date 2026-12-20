@@ -9,14 +9,14 @@
 #include "Database/Serializable/CommonEventsSerializer.hpp"
 #include "Database/Serializable/EnemiesSerializer.hpp"
 #include "Database/Serializable/ItemsSerializer.hpp"
+#include "Database/Serializable/MapInfosSerializer.hpp"
+#include "Database/Serializable/MapSerializer.hpp"
 #include "Database/Serializable/SkillsSerializer.hpp"
 #include "Database/Serializable/StatesSerializer.hpp"
 #include "Database/Serializable/SystemSerializer.hpp"
 #include "Database/Serializable/TilesetsSerializer.hpp"
 #include "Database/Serializable/TroopsSerializer.hpp"
 #include "Database/Serializable/WeaponsSerializer.hpp"
-#include "Database/Serializable/MapInfosSerializer.hpp"
-#include "Database/Serializable/MapSerializer.hpp"
 
 Database* Database::m_instance = nullptr;
 
@@ -25,8 +25,21 @@ Database::Database(const std::string_view _projectBasePath, const std::string_vi
 , projectFilePath(_projectFilePath)
 , basePath(_projectBasePath)
 , m_isMZ(isMZ) {
+  // Initialize the queue before a static Database could register its destructor.
+  auto& files = FileQueue::instance();
+  if (m_instance)
+    files.reset();
   m_instance = this;
   IModifiable::anyModified().connect<&Database::onAnyModifiableModified>(this);
+}
+
+Database::~Database() {
+  if (m_instance == this) {
+    // Enqueued completions capture this database and its map entries.
+    FileQueue::instance().reset();
+    m_instance = nullptr;
+  }
+  IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
 }
 
 void Database::load() {

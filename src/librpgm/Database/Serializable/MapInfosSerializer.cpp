@@ -27,8 +27,11 @@ void MapInfosSerializer::deserialize(std::ifstream& inFile) {
     auto& mapinfo = m_data.mapInfos().emplace_back();
     value.get_to(mapinfo);
   }
-  if (!m_data.mapInfos().empty())
-    m_data.mapInfos()[0].emplace();
+  if (m_data.mapInfos().empty()) {
+    inFile.setstate(std::ios::failbit);
+    return;
+  }
+  m_data.mapInfos()[0].emplace();
   m_data.mapInfos().shrink_to_fit();
   m_data.buildTree();
 }

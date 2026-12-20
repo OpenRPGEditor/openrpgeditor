@@ -22,6 +22,7 @@ endif()
 check_animation(1 2 5) # Hit Physical, sprites
 check_animation(3 2 4) # Hit Fire, ring
 check_animation(6 2 4) # Slash Physical, tracks
+check_animation(60 8 16) # Blind, subtractive particles
 check_animation(15 6 8) # Pierce Thunder, mixed geometry crossing the camera
 
 if(SPRITES)

@@ -8,6 +8,7 @@
 #include <EffekseerRendererCommon/EffekseerRenderer.SpriteRendererBase.h>
 #include <EffekseerRendererCommon/EffekseerRenderer.TrackRendererBase.h>
 #include <limits>
+#include <optional>
 
 namespace editor {
 namespace {
@@ -16,6 +17,24 @@ namespace ef = Effekseer;
 namespace fs = std::filesystem;
 namespace common = EffekseerRenderer;
 constexpr size_t vertexLimit = 1u << 20;
+
+std::optional<render::BlendMode> particleBlend(ef::AlphaBlendType type) {
+  using enum ef::AlphaBlendType;
+  switch (type) {
+  case Blend:
+    return render::BlendMode::AlphaBlend;
+  case Add:
+    return render::BlendMode::Additive;
+  case Mul:
+    return render::BlendMode::Multiply;
+  case Sub:
+    return render::BlendMode::Subtractive;
+  case Opacity:
+    return render::BlendMode::Opaque;
+  default:
+    return {};
+  }
+}
 
 class EffectTexture final : public ef::Backend::Texture {
 public:
@@ -74,7 +93,12 @@ public:
     }
     state.Collector = shader;
     const auto first = vertices.size();
-    groups.push_back({first, std::move(image), next.AlphaBlend == ef::AlphaBlendType::Add ? render::BlendMode::Additive : render::BlendMode::AlphaBlend});
+    const auto blend = particleBlend(next.AlphaBlend);
+    if (!blend) {
+      error = tr("Unsupported particle blend mode.");
+      return;
+    }
+    groups.push_back({first, std::move(image), *blend});
     vertices.resize(first + count);
     stride = sizeof(common::SimpleVertex);
     data = vertices.data() + first;
@@ -132,8 +156,8 @@ bool EffectSpriteRenderer::supported(ef::EffectNode& node) {
       m_error = tr("This material needs the full effect renderer.");
       return false;
     }
-    if (p.AlphaBlend != ef::AlphaBlendType::Add && p.AlphaBlend != ef::AlphaBlendType::Blend) {
-      m_error = tr("Only normal and additive particle blending are supported.");
+    if (!particleBlend(p.AlphaBlend)) {
+      m_error = tr("Unsupported particle blend mode.");
       return false;
     }
     break;

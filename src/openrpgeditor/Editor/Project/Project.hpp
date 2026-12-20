@@ -6,6 +6,7 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "glacier/core/SpdlogSink.hpp"
+#include <cmath>
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -22,6 +23,10 @@ inline Json readFile(const fs::path& file) {
 struct MapEntry {
   int id;
   std::string name;
+  int parentId{};
+  int order{};
+  float scrollX{};
+  float scrollY{};
 };
 
 struct Project {
@@ -68,7 +73,9 @@ struct Project {
         diagnostics.error("Invalid record at MapInfos.json index {}", index);
         continue;
       }
-      maps.push_back({item.at("id"), item.at("name")});
+      const auto integer = [&](const char* key) { return item.contains(key) && item[key].is_number_integer() ? item[key].get<int>() : 0; };
+      const auto offset = [&](const char* key) { return item.contains(key) && item[key].is_number() ? std::round(item[key].get<float>()) : 0.f; };
+      maps.push_back({item.at("id"), item.at("name"), integer("parentId"), integer("order"), offset("scrollX"), offset("scrollY")});
     }
     if (maps.empty()) {
       diagnostics.error("The project contains no maps");

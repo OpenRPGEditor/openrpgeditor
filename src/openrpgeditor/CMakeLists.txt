@@ -39,7 +39,11 @@ add_executable(ore_bindings_test Tests/BindingsTest.cpp)
 target_link_libraries(ore_bindings_test PRIVATE ore_script)
 add_test(NAME script_bindings COMMAND ore_bindings_test)
 
-foreach(target librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test)
+add_executable(ore_canvas_test Tests/CanvasTest.cpp)
+target_link_libraries(ore_canvas_test PRIVATE ore_project)
+add_test(NAME map_canvas COMMAND ore_canvas_test)
+
+foreach(target librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)
         target_compile_options(${target} PRIVATE /EHs-c-)

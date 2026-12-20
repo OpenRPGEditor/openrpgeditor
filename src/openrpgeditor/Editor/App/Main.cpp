@@ -1,6 +1,7 @@
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
-#include "Editor/Project/Project.hpp"
+#include "Editor/Map/MapTree.hpp"
+#include "Editor/Map/MapViewport.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
 #include <charconv>
@@ -48,9 +49,14 @@ public:
   using Tool = editor::MapDocument::Tool;
   Tool tool = Tool::Pencil;
   int region = 1;
-  Rect bounds{};
+  editor::MapViewport viewport;
+  bool restoreScroll = true;
 
-  void handle(const InputEvent& e) {
+  void handle(const InputEvent& e, Vec2 pointer) {
+    if (viewport.handle(e, pointer))
+      return;
+    const auto origin = viewport.origin();
+    Rect bounds{origin.x, origin.y, float(tiles.tileSize * document.width), float(tiles.tileSize * document.height)};
     using enum InputEventType;
     if (e.type == KeyEscape || e.type == FocusLost) {
       document.cancel();
@@ -60,7 +66,7 @@ public:
       return;
     }
     const float tile = bounds.width / document.width;
-    const bool inside = tile > 0 && bounds.contains({e.x, e.y}) && e.x < bounds.right() && e.y < bounds.bottom();
+    const bool inside = tile > 0 && viewport.view().contains({e.x, e.y}) && bounds.contains({e.x, e.y}) && e.x < bounds.right() && e.y < bounds.bottom();
     int index = -1;
     if (inside) {
       const int x = util::clamp(int((e.x - bounds.x) / tile), 0, document.width - 1), y = util::clamp(int((e.y - bounds.y) / tile), 0, document.height - 1);
@@ -92,28 +98,44 @@ public:
     }
   }
 
-  void paint(render::Renderer& renderer, const Theme&) override {
-    auto g = geometry();
-    const int w = document.width, h = document.height;
-    float tile = util::min(g.width / document.width, g.height / h);
-    if (tile <= 0) {
-      return;
+  void paint(render::Renderer& renderer, const Theme& theme) override {
+    viewport.layout(geometry(), tiles.tileSize * document.width, tiles.tileSize * document.height);
+    if (restoreScroll) {
+      viewport.scrollTo(entry.scrollX, entry.scrollY);
+      restoreScroll = false;
     }
-    Rect map{g.x + (g.width - w * tile) / 2, g.y + (g.height - h * tile) / 2, w * tile, h * tile};
-    bounds = map;
+    renderer.pushClipRect(viewport.view());
+    paintMap(renderer);
+    renderer.popClipRect();
+    viewport.render(renderer, theme);
+  }
+
+  void paintMap(render::Renderer& renderer) {
+    const auto origin = viewport.origin();
+    const auto view = viewport.view();
+    const int w = document.width, h = document.height;
+    const float tile = tiles.tileSize;
+    const Rect map{origin.x, origin.y, w * tile, h * tile};
     using namespace std::chrono;
     const int frame = int(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count() / 500 % 12);
-    for (int i = 0; i < document.count; ++i) {
-      Rect cell{map.x + i % w * tile, map.y + i / w * tile, tile, tile};
-      for (int layer = 0; layer < 4; ++layer) {
-        if (layer == 2) {
-          for (int q = 0; q < 4; ++q) {
-            if (layers[4 * document.count + i] & (1 << q)) {
-              renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
+    const int firstX = int((view.x - map.x) / tile);
+    const int firstY = int((view.y - map.y) / tile);
+    const int lastX = util::min(w, int(std::ceil((view.right() - map.x) / tile)));
+    const int lastY = util::min(h, int(std::ceil((view.bottom() - map.y) / tile)));
+    for (int y = firstY; y < lastY; ++y) {
+      for (int x = firstX; x < lastX; ++x) {
+        const int i = y * w + x;
+        Rect cell{map.x + i % w * tile, map.y + i / w * tile, tile, tile};
+        for (int layer = 0; layer < 4; ++layer) {
+          if (layer == 2) {
+            for (int q = 0; q < 4; ++q) {
+              if (layers[4 * document.count + i] & (1 << q)) {
+                renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, Color::fromHex(0, .5f));
+              }
             }
           }
+          tiles.paint(renderer, cell, layers[layer * document.count + i], frame);
         }
-        tiles.paint(renderer, cell, layers[layer * document.count + i], frame);
       }
     }
     if (!events) {
@@ -191,7 +213,7 @@ int main(int argc, char** argv) {
   TableView eventList, fields;
   ListWidget regions;
 
-  TreeView tree;
+  editor::MapTree tree;
   tree.setBranchLines(TreeView::BranchLines::Solid);
   tree.setBranchRadius(6.f);
   MapCanvas canvas;
@@ -214,9 +236,8 @@ int main(int argc, char** argv) {
     fields.addRow({"Height", std::to_string(canvas.document.height)});
   };
   updateMap();
-  for (const auto& item : project.maps)
-    tree.addRootItem(std::format("{:03}  {}", item.id, item.name));
-  tree.setSelectedRow(0);
+  tree.populate(project);
+  tree.setSelectedRow(tree.rowForMap(0));
   editor::TilesetEditor tileEditor;
   const auto database = project.data / "Tilesets.json";
   if (!tileEditor.load(database)) {
@@ -239,14 +260,13 @@ int main(int argc, char** argv) {
     for (auto* dock : {&events, &tilesets, &maps, &properties}) {
       docks.removeDockWidget(dock);
     }
-    docks.setLeftRatio(.2f);
+    docks.setLeftRatio(.265f);
     docks.setRightRatio(.2f);
     docks.addDockWidget(&events, DockArea::Left);
 
     docks.tabifyDockWidget(&events, &tilesets);
     docks.activateDockWidget(&events);
     docks.splitDockWidget(&events, &maps, DockArea::Bottom, .6f);
-    docks.addDockWidget(&properties, DockArea::Right);
   };
   reset();
   MenuBar menu;
@@ -308,6 +328,14 @@ int main(int argc, char** argv) {
     draw->addAction(action);
   }
   auto* view = menu.addMenu("&View");
+  Action showProperties("Map Properties");
+  view->addAction(&showProperties);
+  showProperties.triggered.connect([&](bool) {
+    if (docks.isDockActive(&properties))
+      docks.removeDockWidget(&properties);
+    else
+      docks.addDockWidget(&properties, DockArea::Right);
+  });
   Action guides("Show Tree Lines"), dotted("Dotted Tree Lines");
   Action rounded("Rounded Tree Lines");
   rounded.setCheckable(true);
@@ -397,20 +425,27 @@ int main(int argc, char** argv) {
   auto changeMap = [&](int row) {
     editor::MapState next;
     if (auto result = next.load(project, project.maps[row]); !result.hasErrors()) {
+      const auto view = canvas.viewport.view();
+      const auto origin = canvas.viewport.origin();
+      project.maps[mapIndex].scrollX = view.x - origin.x;
+      project.maps[mapIndex].scrollY = view.y - origin.y;
+      next.entry = project.maps[row];
       static_cast<editor::MapState&>(canvas) = std::move(next);
+      canvas.restoreScroll = true;
       mapIndex = row;
       updateMap();
       status.showMessage(canvas.entry.name);
     } else {
       status.showMessage(result.lastError());
-      tree.setSelectedRow(mapIndex);
+      tree.setSelectedRow(tree.rowForMap(mapIndex));
     }
   };
-  tree.selectionChanged.connect([&](int row) {
+  tree.selectionChanged.connect([&](int visibleRow) {
+    const int row = tree.mapIndex(visibleRow);
     if (row < 0 || row == mapIndex)
       return;
     if (canvas.updated() != canvas.source) {
-      tree.setSelectedRow(mapIndex);
+      tree.setSelectedRow(tree.rowForMap(mapIndex));
       status.showMessage("Save or reload the current map before switching");
       return;
     }
@@ -586,7 +621,7 @@ int main(int argc, char** argv) {
         tileEditor.handle(renderer, e);
       }
       if (tabs.currentIndex() == 0) {
-        canvas.handle(e);
+        canvas.handle(e, pointer);
         if (regions.selectedRow() != canvas.region) {
           regions.setSelectedRow(canvas.region);
         }

@@ -19,7 +19,10 @@
     "icons/editor/events.svg",
     "icons/editor/layers.svg",
     "icons/editor/map.svg",
-    "layouts/ActorGeneral.json",
+    {
+      "path": "../openrpgeditor/Editor/Database/ActorGeneral.ui.json",
+      "alias": "layouts/ActorGeneral.json"
+    },
     "layouts/DebugTiles.json",
     {
       "path": "../openrpgeditor/Editor/Map/EventForm.ui.json",

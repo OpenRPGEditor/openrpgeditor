@@ -7,7 +7,7 @@
 #include <nlohmann/json.hpp>
 
 #if ORE_COMPILE_LAYOUTS
-#include "ActorGeneral.hpp"
+#include "Editor/Forms/ActorGeneral.hpp"
 #endif
 
 namespace editor {

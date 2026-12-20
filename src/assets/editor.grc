@@ -1,6 +1,8 @@
 {
   "prefix": "/assets",
   "files": [
+    "fonts/mplus-1m-regular.ttf",
+    "fonts/MPLUSRounded1c-Medium.ttf",
     "icons/fontawesome/LICENSE.txt",
     "icons/fontawesome/arrow-rotate-left.svg",
     "icons/fontawesome/arrow-rotate-right.svg",
@@ -16,6 +18,19 @@
     "icons/editor/LICENSE.txt",
     "icons/editor/events.svg",
     "icons/editor/layers.svg",
-    "icons/editor/map.svg"
+    "icons/editor/map.svg",
+    "layouts/ActorGeneral.json",
+    "layouts/DebugTiles.json",
+    "layouts/EventForm.json",
+    "layouts/Notice.json",
+    "layouts/PackageGeneral.json",
+    "layouts/PackageRuntime.json",
+    "layouts/PackageWindow.json",
+    "layouts/PluginDiagnostics.json",
+    "layouts/SettingsFonts.json",
+    "layouts/SettingsFrame.json",
+    "layouts/SettingsGeneral.json",
+    "layouts/SettingsInterface.json",
+    "layouts/SettingsToolbars.json"
   ]
 }

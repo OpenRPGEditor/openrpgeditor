@@ -1,7 +1,48 @@
 #include "Editor/App/EditorTools.hpp"
 
+#if ORE_COMPILE_LAYOUTS
+#include "DebugTiles.hpp"
+#include "PluginDiagnostics.hpp"
+#endif
+
+#include <fstream>
+#include <sstream>
+
 namespace editor {
 namespace {
+// Table layouts use one tab-separated header row. Data and input remain
+// with the native table so scrolling and selection follow the tool window.
+glacier::WidgetFactory::Control createTable(glacier::Widget& parent, const glacier::WidgetFactory::Properties& props) {
+  auto* table = parent.emplaceChild<glacier::TableView>();
+  std::istringstream row(props.text);
+  std::vector<std::string> headers;
+  for (std::string header; std::getline(row, header, '\t');)
+    headers.push_back(header);
+  table->setHeaders(std::move(headers));
+  return glacier::WidgetFactory::describe(*table);
+}
+
+#if ORE_COMPILE_LAYOUTS
+using TableSource = const glacier::LayoutDefinition&;
+#else
+using TableSource = std::string_view;
+#endif
+
+glacier::TableView* loadTable(glacier::JsonLayout& form, TableSource source) {
+  glacier::DiagnosticBag diagnostics;
+  form.factory().registerType("TableView", createTable);
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = form.load(source, diagnostics);
+#else
+  const auto bytes = glacier::Resource::read(source);
+  const bool loaded = bytes && form.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  auto* table = loaded ? dynamic_cast<glacier::TableView*>(form.rootWidget()) : nullptr;
+  if (!table)
+    diagnostics.error("The debug layout requires a TableView root");
+  return table;
+}
+
 std::string readText(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary);
   return {std::istreambuf_iterator<char>(file), {}};
@@ -15,8 +56,15 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
 , m_tileWindow(windows, "Tile Debug", 620, 420)
 , m_pluginWindow(windows, "Plugin Diagnostics", 780, 440) {
   m_plugin.diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
-  m_tileInfo.setHeaders({"Layer", "Value", "Flags", "Pass"});
-  m_messages.setHeaders({"Severity", "Message"});
+#if ORE_COMPILE_LAYOUTS
+  m_tileInfo = loadTable(m_tileForm, glacier::generated::DebugTiles);
+  m_messages = loadTable(m_diagnosticsForm, glacier::generated::PluginDiagnostics);
+#else
+  m_tileInfo = loadTable(m_tileForm, ":/assets/layouts/DebugTiles.json");
+  m_messages = loadTable(m_diagnosticsForm, ":/assets/layouts/PluginDiagnostics.json");
+#endif
+  m_tileDebug.setEnabled(m_tileInfo != nullptr);
+  m_pluginDebug.setEnabled(m_messages != nullptr);
   auto* plugins = menu.addMenu("&Plugins");
   for (auto* item : {&m_preview, &m_edit, &m_save})
     plugins->addAction(item);
@@ -76,42 +124,42 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
   return m_panel.isOpen();
 }
 
-bool EditorTools::openDebuggers() { return m_tileWindow.open() && m_pluginWindow.open(); }
+bool EditorTools::openDebuggers() { return m_tileInfo && m_messages && m_tileWindow.open() && m_pluginWindow.open(); }
 
 void EditorTools::updateTileInfo(int cell) {
   if (cell >= 0 && cell < m_map.document.count)
     m_cell = cell;
   if (m_cell >= m_map.document.count)
     m_cell = 0;
-  m_tileInfo.clearRows();
-  m_tileInfo.addRow({"Position", std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
+  m_tileInfo->clearRows();
+  m_tileInfo->addRow({"Position", std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
   for (int layer = 0; layer < 4; ++layer) {
-    const auto tile = m_map.layers[layer * m_map.document.count + m_cell];
+    const auto tile = m_map.layers[layer].cells()[m_cell];
     const unsigned flags = size_t(tile) < m_map.tiles.flags.size() ? m_map.tiles.flags[tile] : 0;
-    m_tileInfo.addRow({std::format("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags), tile ? (m_map.tiles.isUpper(tile) ? "Upper" : "Lower") : "Empty"});
+    m_tileInfo->addRow({std::format("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags), tile ? (m_map.tiles.isUpper(tile) ? "Upper" : "Lower") : "Empty"});
   }
-  m_tileInfo.addRow({"Shadow", std::to_string(m_map.layers[4 * m_map.document.count + m_cell]), "", ""});
-  m_tileInfo.addRow({"Region", std::to_string(m_map.document.cells()[m_cell]), "", ""});
+  m_tileInfo->addRow({"Shadow", std::to_string(m_map.layers[4].cells()[m_cell]), "", ""});
+  m_tileInfo->addRow({"Region", std::to_string(m_map.document.cells()[m_cell]), "", ""});
 }
 
 void EditorTools::update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell) {
   m_panel.update(renderer, theme, m_plugin);
   if (m_tileWindow.isOpen()) {
     updateTileInfo(cell);
-    m_tileWindow.update(renderer, theme, m_tileInfo);
+    m_tileWindow.update(renderer, theme, *m_tileInfo);
   }
   if (m_pluginWindow.isOpen()) {
     const auto& diagnostics = m_plugin.diagnostics();
-    if (m_messages.rowCount() != int(diagnostics.entries().size()) || m_messages.cellText(0, 0) == "Ready") {
-      m_messages.clearRows();
+    if (m_messages->rowCount() != int(diagnostics.entries().size()) || m_messages->cellText(0, 0) == "Ready") {
+      m_messages->clearRows();
       for (const auto& item : diagnostics.entries()) {
         using enum glacier::Diagnostic::Severity;
-        m_messages.addRow({item.severity == Error ? "Error" : item.severity == Warning ? "Warning" : "Info", item.message});
+        m_messages->addRow({item.severity == Error ? "Error" : item.severity == Warning ? "Warning" : "Info", item.message});
       }
     }
-    if (m_messages.rowCount() == 0)
-      m_messages.addRow({"Ready", "No plugin diagnostics"});
-    m_pluginWindow.update(renderer, theme, m_messages);
+    if (m_messages->rowCount() == 0)
+      m_messages->addRow({"Ready", "No plugin diagnostics"});
+    m_pluginWindow.update(renderer, theme, *m_messages);
   }
 }
 } // namespace editor

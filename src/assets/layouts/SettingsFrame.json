@@ -1,0 +1,48 @@
+[
+  {
+    "type": "TabWidget",
+    "id": "tabs",
+    "x": 10,
+    "y": 36,
+    "width": 570,
+    "height": 320,
+    "text": "General\tUser Interface\tToolbars\tFonts"
+  },
+  {
+    "type": "PushButton",
+    "id": "ok",
+    "text": "OK",
+    "x": 326,
+    "y": 369,
+    "width": 80,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "x": 412,
+    "y": 369,
+    "width": 80,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "apply",
+    "text": "Apply",
+    "x": 498,
+    "y": 369,
+    "width": 80,
+    "height": 28,
+    "enabled": false
+  },
+  {
+    "type": "PushButton",
+    "id": "close",
+    "text": "×",
+    "x": 563,
+    "y": 2,
+    "width": 24,
+    "height": 24
+  }
+]

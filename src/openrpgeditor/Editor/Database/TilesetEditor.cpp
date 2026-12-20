@@ -1,5 +1,7 @@
 #include "TilesetEditor.hpp"
+#include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include <chrono>
 #include <fstream>
 #ifdef EDITOR_JSON
 #include <nlohmann/json.hpp>
@@ -17,9 +19,11 @@ constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
 TilesetEditor::TilesetEditor()
 : m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
   m_filterGroup = emplaceChild<HeaderedGroupBox>("Filter");
-  m_filter = emplaceChild<LineEdit>();
+  m_filterGroup->setCheckable(true);
+  m_filterGroup->toggled.connect([this](bool) { refreshRecords(); });
+  m_filter = m_filterGroup->emplaceChild<LineEdit>();
   m_filter->setPlaceholderText("Search");
-  m_byHeader = emplaceChild<CheckBox>("By header");
+  m_byHeader = m_filterGroup->emplaceChild<CheckBox>("By header");
   m_filter->textChanged.connect([this](auto) { refreshRecords(); });
   m_byHeader->clicked.connect([this] { refreshRecords(); });
   constexpr std::array categories{"Actors",   "Classes",       "Skills", "Items", "Weapons", "Armors",         "Enemies",   "Troops",   "States",        "Animations",
@@ -31,8 +35,7 @@ TilesetEditor::TilesetEditor()
     button->clicked.connect([this, i] { showActors(i == 0); });
     m_categories[i] = button;
   }
-  m_actors = emplaceChild<TableView>();
-  m_actors->setHeaders({"Actor", "Class", "Level"});
+  m_actors = emplaceChild<ActorEditor>();
 
   m_records = emplaceChild<ListWidget>();
   m_records->rowSelected.connect([this](int row) {
@@ -99,13 +102,15 @@ TilesetEditor::TilesetEditor()
     m_footer[i] = emplaceChild<PushButton>(std::array{"OK", "Cancel", "Apply"}[i]);
     m_footer[i]->clicked.connect([this, i] {
       if (i == 1) {
+        m_actors->discard();
         m_sets = m_checkpoint;
         m_undo.clear();
         m_redo.clear();
         selectSet(m_selected);
       } else {
-        checkpoint();
         applied.emit();
+        if (isModified())
+          return;
       }
       if (i != 2) {
         finished.emit(i == 0);
@@ -116,9 +121,10 @@ TilesetEditor::TilesetEditor()
   showActors(false);
 }
 
-std::string_view TilesetEditor::name() const { return m_sets[m_selected].name; }
+std::string_view TilesetEditor::name() const { return m_showActors ? m_actors->name() : std::string_view(m_sets[m_selected].name); }
 
 void TilesetEditor::refreshRecords() {
+  m_actors->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_updating = true;
   m_records->clear();
   m_visibleSets.clear();
@@ -127,7 +133,7 @@ void TilesetEditor::refreshRecords() {
     const auto id = std::to_string(item.index);
     const auto label = std::string(id.size() < 4 ? 4 - id.size() : 0, '0') + id + ": " + item.name;
     const std::string_view match = m_byHeader->isChecked() ? std::string_view(item.name) : std::string_view(label);
-    if (!match.contains(m_filter->text())) {
+    if (m_filterGroup->isChecked() && !match.contains(m_filter->text())) {
       continue;
     }
     m_visibleSets.push_back(i);
@@ -140,6 +146,8 @@ void TilesetEditor::refreshRecords() {
 }
 
 void TilesetEditor::showActors(bool actors) {
+  actors = actors && m_categories[0]->isEnabled();
+  m_actors->hidePopup();
   m_showActors = actors;
   m_categories[0]->setChecked(actors);
   m_categories[10]->setChecked(!actors);
@@ -343,6 +351,10 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
 }
 
 void TilesetEditor::undo(bool redo) {
+  if (m_showActors) {
+    m_actors->undo(redo);
+    return;
+  }
   auto& from = redo ? m_redo : m_undo;
   auto& to = redo ? m_undo : m_redo;
   if (from.empty()) {
@@ -357,6 +369,8 @@ void TilesetEditor::undo(bool redo) {
 
 void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
+  if (m_showActors && m_actors->handlePopup(event))
+    return;
   if (m_kind->isPopupVisible() && m_kind->handlePopupEvent(event)) {
     return;
   }
@@ -397,6 +411,8 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
       }
     }
     if (!m_view.contains(pos)) {
+      m_filterGroup->handleEvent({.type = MouseLeave});
+      m_byHeader->setHovered(false);
       m_hover = -1;
       return;
     }
@@ -418,8 +434,17 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
     field->setText(std::move(value));
     return;
   }
-  if (m_focus.handleEvent(renderer, event)) {
+  if (m_focus.handleEvent(renderer, event) || m_filterGroup->handleEvent(event)) {
     return;
+  }
+  if (m_showActors && m_actors->handle(renderer, event, m_cursor))
+    return;
+  if (event.type == MouseLeave || event.type == MouseMove || event.type == MouseDown) {
+    m_byHeader->setHovered(event.type != MouseLeave && m_byHeader->isEnabled() && m_byHeader->geometry().contains(pos));
+    if (m_byHeader->isHovered() && event.type == MouseDown && event.button == 1) {
+      m_byHeader->click();
+      return;
+    }
   }
   if (event.type == MouseLeave) {
     m_hover = -1;
@@ -464,8 +489,6 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
         return;
       }
     }
-  } else if (event.type == MouseDown) {
-    m_actors->handleClick(m_cursor);
   }
   for (auto& child : children()) {
     auto* button = dynamic_cast<AbstractButton*>(child.get());
@@ -524,6 +547,7 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
   const float markerSize = m_cell * (m_mode == Mode::Direction ? 1.f / 3 : .5f);
   const auto atlas = r.rasterizeAtlas(m_atlas, 4, 5, markerSize);
   const int end = util::min(int(m_rows.size()), m_row + int(m_grid.height / m_cell) + 1);
+  paintCheckerboard(r, {m_grid.x, m_grid.y, m_cell * 8, (end - m_row) * m_cell}, m_grid);
   for (int visual = m_row; visual < end; ++visual) {
     const auto [slot, y] = m_rows[visual];
     const auto& sheet = m_sheets[slot];
@@ -581,6 +605,34 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
 }
 
 bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory) {
+  if (!loadTilesets(file, directory))
+    return false;
+  m_file = file;
+  const bool available = m_actors->load(file.parent_path() / "Actors.json");
+  m_categories[0]->setEnabled(available);
+  if (!available) {
+    m_actors->document() = {};
+    showActors(false);
+  }
+  m_error.clear();
+  return true;
+}
+
+bool TilesetEditor::reload() {
+  m_error.clear();
+  if (m_showActors) {
+    if (m_actors->load(m_file.parent_path() / "Actors.json"))
+      return true;
+    m_error = m_actors->document().error();
+    return false;
+  }
+  if (loadTilesets(m_file, m_directory))
+    return true;
+  m_error = "Could not read Tilesets.json.";
+  return false;
+}
+
+bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory) {
 #ifdef EDITOR_JSON
   std::ifstream in(file);
   auto data = nlohmann::json::parse(in, nullptr, false);
@@ -632,20 +684,6 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
   m_source = data.dump();
   m_sets = std::move(sets);
   m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
-  m_actors->clearRows();
-  std::ifstream actors(file.parent_path() / "Actors.json"), classes(file.parent_path() / "Classes.json");
-  if (actors && classes) {
-    const auto records = nlohmann::json::parse(actors, nullptr, false);
-    const auto jobs = nlohmann::json::parse(classes, nullptr, false);
-    for (const auto& actor : records) {
-      if (!actor.contains("name") || !actor["name"].is_string() || !actor.contains("initialLevel") || !actor["initialLevel"].is_number_integer() || !actor.contains("classId") ||
-          !actor["classId"].is_number_integer())
-        continue;
-      const auto id = actor.value("classId", 0u);
-      const auto job = jobs.is_array() && id < jobs.size() && jobs[id].contains("name") && jobs[id]["name"].is_string() ? jobs[id].value("name", "") : "";
-      m_actors->addRow({actor.value("name", ""), job, std::to_string(actor.value("initialLevel", 1))});
-    }
-  }
   m_undo.clear();
   m_redo.clear();
   selectSet(0);
@@ -659,10 +697,26 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
 #endif
 }
 
-bool TilesetEditor::save(const std::filesystem::path& file) const {
+bool TilesetEditor::save(const std::filesystem::path& file) {
 #ifdef EDITOR_JSON
-  if (m_source.empty())
+  m_error.clear();
+  if (m_source.empty() || file != m_file) {
+    m_error = "Open the database before saving.";
     return false;
+  }
+  auto& actors = m_actors->document();
+  if (m_sets == m_checkpoint) {
+    if (actors.save())
+      return true;
+    m_error = actors.error();
+    return false;
+  }
+  std::ifstream current(file);
+  if (!current || nlohmann::json::parse(current, nullptr, false).dump() != m_source) {
+    m_error = "Tilesets.json changed outside the editor. Reload before saving.";
+    return false;
+  }
+  current.close();
   auto data = nlohmann::json::parse(m_source, nullptr, false);
   for (const auto& set : m_sets) {
     auto& item = data[set.index];
@@ -672,16 +726,29 @@ bool TilesetEditor::save(const std::filesystem::path& file) const {
     item["flags"] = set.flags;
   }
   auto temporary = file;
-  temporary += ".tmp";
-  std::ofstream out(temporary);
-  out << data.dump();
-  out.close();
+  temporary += ".saving-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+  std::ofstream out(temporary, std::ios::binary | std::ios::noreplace);
   if (!out) {
+    m_error = "Could not create a temporary tileset file.";
     return false;
   }
+  auto bytes = data.dump();
+  out << bytes;
+  out.close();
   std::error_code ec;
-  std::filesystem::rename(temporary, file, ec);
-  return !ec;
+  if (!out)
+    m_error = "Could not write Tilesets.json.";
+  else if (!actors.save())
+    m_error = actors.error();
+  else if (std::filesystem::rename(temporary, file, ec); ec)
+    m_error = "Could not replace Tilesets.json.";
+  if (!m_error.empty()) {
+    std::filesystem::remove(temporary, ec);
+    return false;
+  }
+  m_source = std::move(bytes);
+  checkpoint();
+  return true;
 #else
   (void)file;
   return false;

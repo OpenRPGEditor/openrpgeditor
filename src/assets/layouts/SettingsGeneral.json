@@ -1,0 +1,43 @@
+[
+  {
+    "type": "CheckBox",
+    "id": "grid",
+    "text": "Show map grid",
+    "width": 538,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "tree_lines",
+    "text": "Show tree lines",
+    "y": 34,
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "dotted",
+    "text": "Dotted tree lines",
+    "y": 68,
+    "width": 538,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "rounded",
+    "text": "Rounded tree corners",
+    "y": 102,
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "vsync",
+    "text": "Vertical sync",
+    "y": 136,
+    "width": 538,
+    "height": 28
+  }
+]

@@ -1,0 +1,141 @@
+[
+  {
+    "type": "CheckBox",
+    "id": "system_colors",
+    "text": "Use system colors",
+    "width": 269,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "light",
+    "text": "Light theme",
+    "x": 269,
+    "width": 269,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "animations",
+    "text": "UI animations",
+    "y": 34,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "drop_shadows",
+    "text": "Drop shadows",
+    "x": 269,
+    "y": 34,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "contrast",
+    "text": "Automatic text contrast",
+    "y": 68,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "dock_borders",
+    "text": "System borders on floating docks",
+    "x": 269,
+    "y": 68,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "text": "UI scale (%)",
+    "y": 108,
+    "width": 110,
+    "height": 28
+  },
+  {
+    "type": "SpinBox",
+    "id": "ui_scale",
+    "min": 50,
+    "max": 200,
+    "step": 5,
+    "x": 114,
+    "y": 108,
+    "width": 110,
+    "height": 28,
+    "value": 100
+  },
+  {
+    "type": "CheckBox",
+    "id": "pseudo_translation",
+    "text": "Pseudo-translate missing text",
+    "x": 269,
+    "y": 108,
+    "width": 269,
+    "height": 28
+  },
+  {
+    "text": "Dialog button alignment",
+    "y": 155,
+    "width": 538,
+    "height": 26
+  },
+  {
+    "type": "RadioButton",
+    "id": "system",
+    "text": "System",
+    "y": 185,
+    "width": 134.5,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "RadioButton",
+    "id": "left",
+    "text": "Left",
+    "x": 134.5,
+    "y": 185,
+    "width": 134.5,
+    "height": 28
+  },
+  {
+    "type": "RadioButton",
+    "id": "center",
+    "text": "Center",
+    "x": 269.0,
+    "y": 185,
+    "width": 134.5,
+    "height": 28
+  },
+  {
+    "type": "RadioButton",
+    "id": "right",
+    "text": "Right",
+    "x": 403.5,
+    "y": 185,
+    "width": 134.5,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "hide_disabled_values",
+    "text": "Hide values for disabled event conditions",
+    "y": 225,
+    "width": 538,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "grouped_objects",
+    "text": "Group object IDs in ranges like MV/MZ",
+    "y": 255,
+    "width": 538,
+    "height": 28
+  }
+]

@@ -24,7 +24,9 @@ private:
   glacier::StatusBar& m_status;
   ToolWindow m_panel, m_tileWindow, m_pluginWindow;
   ore::script::PluginUi m_plugin;
-  glacier::TableView m_tileInfo, m_messages;
+  glacier::JsonLayout m_tileForm, m_diagnosticsForm;
+  glacier::TableView* m_tileInfo{};
+  glacier::TableView* m_messages{};
   glacier::Action m_preview{"Plugin Panel"}, m_edit{"Edit Plugin Layout"}, m_save{"Save Plugin Layout"}, m_tileDebug{"Tile Debug"}, m_pluginDebug{"Plugin Diagnostics"};
   std::filesystem::path m_layout;
   int m_cell{};

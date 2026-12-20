@@ -1,0 +1,85 @@
+[
+  {
+    "text": "User interface",
+    "buddy": "ui_font",
+    "width": 316,
+    "height": 26
+  },
+  {
+    "text": "Size",
+    "buddy": "ui_font_size",
+    "x": 328,
+    "y": 0,
+    "width": 80,
+    "height": 26
+  },
+  {
+    "type": "EllipsisButton",
+    "id": "ui_font",
+    "y": 30,
+    "width": 316,
+    "height": 32
+  },
+  {
+    "type": "SpinBox",
+    "id": "ui_font_size",
+    "x": 328,
+    "y": 30,
+    "width": 92,
+    "height": 32,
+    "min": 8,
+    "max": 32,
+    "value": 15
+  },
+  {
+    "type": "PushButton",
+    "id": "ui_font_reset",
+    "text": "Reset",
+    "x": 432,
+    "y": 30,
+    "width": 106,
+    "height": 32
+  },
+  {
+    "text": "Event commands",
+    "buddy": "command_font",
+    "y": 128,
+    "width": 316,
+    "height": 26
+  },
+  {
+    "text": "Size",
+    "buddy": "command_font_size",
+    "x": 328,
+    "y": 128,
+    "width": 80,
+    "height": 26
+  },
+  {
+    "type": "EllipsisButton",
+    "id": "command_font",
+    "y": 158,
+    "width": 316,
+    "height": 32
+  },
+  {
+    "type": "SpinBox",
+    "id": "command_font_size",
+    "x": 328,
+    "y": 158,
+    "width": 92,
+    "height": 32,
+    "min": 8,
+    "max": 32,
+    "value": 14
+  },
+  {
+    "type": "PushButton",
+    "id": "command_font_reset",
+    "text": "Reset",
+    "x": 432,
+    "y": 158,
+    "width": 106,
+    "height": 32
+  }
+]

@@ -6,6 +6,7 @@
 
 namespace editor {
 class AnimationTimeline;
+class SystemRecords;
 class DatabasePageEditor final : public glacier::Widget {
 public:
   explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
@@ -32,7 +33,30 @@ public:
 private:
   using Json = nlohmann::ordered_json;
   using Path = Json::json_pointer;
+  // The Advanced view edits the same document and history as each dedicated form.
+  template <class T>
+  void usePanel(T* panel) {
+    m_panel = panel;
+    panel->setVisible(true);
+    m_input = [panel](const glacier::render::InputEvent& event, glacier::Rect viewport) { return panel->handle(event, viewport); };
+    m_project = [this, panel](std::string path) {
+      if constexpr (requires { panel->setRecord(path); })
+        panel->setRecord(std::move(path));
+      else {
+        panel->filter(m_query, m_byName);
+        panel->refresh();
+      }
+    };
+  }
+  void choosePanel();
   void showRecord(int row);
+  SystemRecords* m_system{};
+  glacier::CheckBox* m_advanced{};
+  glacier::Widget* m_panel{};
+  std::function<bool(const glacier::render::InputEvent&, glacier::Rect)> m_input;
+  std::function<void(std::string)> m_project;
+  bool m_open{};
+
   void showTimeline(const Json* record);
   void selectTiming(const std::string& track, int index);
   void showFields(std::string selected = {});

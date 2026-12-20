@@ -386,6 +386,18 @@
     {
       "path": "../Editor/Map/Commands/MessageInputForm.ui.json",
       "alias": "layouts/MessageInputForm.json"
+    },
+    {
+      "path": "../Editor/Database/SystemRecord.ui.json",
+      "alias": "layouts/SystemRecord.json"
+    },
+    {
+      "path": "../Editor/Database/TermsRecord.ui.json",
+      "alias": "layouts/TermsRecord.json"
+    },
+    {
+      "path": "../Editor/Database/TypesRecord.ui.json",
+      "alias": "layouts/TypesRecord.json"
     }
   ]
 }

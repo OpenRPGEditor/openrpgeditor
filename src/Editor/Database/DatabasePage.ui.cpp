@@ -19,9 +19,30 @@ const ::glacier::LayoutDefinition DatabasePage{
         .padding = 0.0f,
         .children = {
           {
-            .type = "Label",
-            .id = "heading",
+            .type = "HBox",
             .height = 28.0f,
+            .spacing = 4.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "Label",
+                .id = "heading",
+                .stretch = 1,
+              },
+              {
+                .type = "CheckBox",
+                .id = "advanced",
+                .text = "Advanced",
+                .translatable = true,
+                .width = 135.0f,
+              },
+            },
+          },
+          {
+            .type = "Widget",
+            .id = "recordBody",
+            .visible = false,
+            .stretch = 1,
           },
           {
             .type = "TreeView",
@@ -30,6 +51,7 @@ const ::glacier::LayoutDefinition DatabasePage{
           },
           {
             .type = "HBox",
+            .id = "valueControls",
             .height = 32.0f,
             .padding = 0.0f,
             .children = {
@@ -56,6 +78,7 @@ const ::glacier::LayoutDefinition DatabasePage{
           },
           {
             .type = "HBox",
+            .id = "actions",
             .height = 32.0f,
             .padding = 0.0f,
             .children = {

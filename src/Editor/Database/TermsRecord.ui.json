@@ -1,0 +1,1051 @@
+{
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "TabWidget",
+      "id": "sections",
+      "height": 33
+    },
+    {
+      "padding": 0,
+      "spacing": 5,
+      "id": "basic",
+      "stretch": 1,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Level",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 3,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Full",
+                      "translatable": true,
+                      "buddy": "terms/basic/0",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/0",
+                      "height": 28
+                    }
+                  ]
+                },
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Abbreviation",
+                      "translatable": true,
+                      "buddy": "terms/basic/1",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/1",
+                      "height": 28
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "HP",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 3,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Full",
+                      "translatable": true,
+                      "buddy": "terms/basic/2",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/2",
+                      "height": 28
+                    }
+                  ]
+                },
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Abbreviation",
+                      "translatable": true,
+                      "buddy": "terms/basic/3",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/3",
+                      "height": 28
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "MP",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 3,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Full",
+                      "translatable": true,
+                      "buddy": "terms/basic/4",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/4",
+                      "height": 28
+                    }
+                  ]
+                },
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Abbreviation",
+                      "translatable": true,
+                      "buddy": "terms/basic/5",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/5",
+                      "height": 28
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "TP",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 3,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Full",
+                      "translatable": true,
+                      "buddy": "terms/basic/6",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/6",
+                      "height": 28
+                    }
+                  ]
+                },
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Abbreviation",
+                      "translatable": true,
+                      "buddy": "terms/basic/7",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/7",
+                      "height": 28
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "EXP",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 3,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Full",
+                      "translatable": true,
+                      "buddy": "terms/basic/8",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/8",
+                      "height": 28
+                    }
+                  ]
+                },
+                {
+                  "padding": 0,
+                  "spacing": 5,
+                  "stretch": 1,
+                  "children": [
+                    {
+                      "text": "Abbreviation",
+                      "translatable": true,
+                      "buddy": "terms/basic/9",
+                      "height": 18
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "terms/basic/9",
+                      "height": 28
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "padding": 0,
+      "spacing": 5,
+      "id": "params",
+      "stretch": 1,
+      "visible": false,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Max HP",
+                  "translatable": true,
+                  "buddy": "terms/params/0",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/0",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Max MP",
+                  "translatable": true,
+                  "buddy": "terms/params/1",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/1",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Attack",
+                  "translatable": true,
+                  "buddy": "terms/params/2",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/2",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Defense",
+                  "translatable": true,
+                  "buddy": "terms/params/3",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/3",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "M.Attack",
+                  "translatable": true,
+                  "buddy": "terms/params/4",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/4",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "M.Defense",
+                  "translatable": true,
+                  "buddy": "terms/params/5",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/5",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Agility",
+                  "translatable": true,
+                  "buddy": "terms/params/6",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/6",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Luck",
+                  "translatable": true,
+                  "buddy": "terms/params/7",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/7",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Hit Rate",
+                  "translatable": true,
+                  "buddy": "terms/params/8",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/8",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Evasion Rate",
+                  "translatable": true,
+                  "buddy": "terms/params/9",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/params/9",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Spring",
+          "id": "paramsSpring",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "padding": 0,
+      "spacing": 5,
+      "id": "commands",
+      "stretch": 1,
+      "visible": false,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Fight",
+                  "translatable": true,
+                  "buddy": "terms/commands/0",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/0",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Escape",
+                  "translatable": true,
+                  "buddy": "terms/commands/1",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/1",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Attack",
+                  "translatable": true,
+                  "buddy": "terms/commands/2",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/2",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Guard",
+                  "translatable": true,
+                  "buddy": "terms/commands/3",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/3",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Item",
+                  "translatable": true,
+                  "buddy": "terms/commands/4",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/4",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Skill",
+                  "translatable": true,
+                  "buddy": "terms/commands/5",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/5",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Equip",
+                  "translatable": true,
+                  "buddy": "terms/commands/6",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/6",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Status",
+                  "translatable": true,
+                  "buddy": "terms/commands/7",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/7",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Formation",
+                  "translatable": true,
+                  "buddy": "terms/commands/8",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/8",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Save",
+                  "translatable": true,
+                  "buddy": "terms/commands/9",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/9",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Game End",
+                  "translatable": true,
+                  "buddy": "terms/commands/10",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/10",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Options",
+                  "translatable": true,
+                  "buddy": "terms/commands/11",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/11",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Weapon",
+                  "translatable": true,
+                  "buddy": "terms/commands/12",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/12",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Armor",
+                  "translatable": true,
+                  "buddy": "terms/commands/13",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/13",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Key Item",
+                  "translatable": true,
+                  "buddy": "terms/commands/14",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/14",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Equip",
+                  "translatable": true,
+                  "buddy": "terms/commands/15",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/15",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Optimize",
+                  "translatable": true,
+                  "buddy": "terms/commands/16",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/16",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Clear",
+                  "translatable": true,
+                  "buddy": "terms/commands/17",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/17",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "New Game",
+                  "translatable": true,
+                  "buddy": "terms/commands/18",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/18",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Continue",
+                  "translatable": true,
+                  "buddy": "terms/commands/19",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/19",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 52,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "To Title",
+                  "translatable": true,
+                  "buddy": "terms/commands/21",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/21",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Cancel",
+                  "translatable": true,
+                  "buddy": "terms/commands/22",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/22",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Buy",
+                  "translatable": true,
+                  "buddy": "terms/commands/24",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/24",
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 5,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Sell",
+                  "translatable": true,
+                  "buddy": "terms/commands/25",
+                  "height": 18
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "terms/commands/25",
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Spring",
+          "id": "commandsSpring",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "padding": 0,
+      "spacing": 5,
+      "id": "messages",
+      "stretch": 1,
+      "visible": false,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "messageList",
+          "tabStop": true,
+          "stretch": 1
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "height": 28,
+          "children": [
+            {
+              "text": "Text",
+              "translatable": true,
+              "width": 45,
+              "buddy": "messageText"
+            },
+            {
+              "type": "LineEdit",
+              "id": "messageText",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

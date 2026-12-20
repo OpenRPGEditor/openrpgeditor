@@ -4,6 +4,7 @@
 #endif
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
+#include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/DatabasePage.ui.hpp"
@@ -94,6 +95,13 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
   m_remove = dynamic_cast<PushButton*>(m_form->widget("remove"));
   if (!m_records || !m_fields || !m_heading || !m_status || !m_value || !m_apply || !m_clear || !m_add || !m_remove)
     return;
+  m_advanced = dynamic_cast<CheckBox*>(m_form->widget("advanced"));
+  if (!m_advanced || !m_form->widget("recordBody"))
+    return;
+  m_advanced->toggled.connect([this](bool) {
+    if (!m_updating)
+      refresh();
+  });
   m_effects = emplaceChild<EffectList>(std::move(choices));
   m_effects->setVisible(false);
   m_effects->changed.connect([this](Json entries) {
@@ -187,7 +195,7 @@ void DatabasePageEditor::setGeometry(const Rect& bounds) {
   Widget::setGeometry(bounds);
   if (!m_ready)
     return;
-  m_records->setFixedWidth(util::clamp(bounds.width * .25f, 155.f, 260.f));
+  m_records->setFixedWidth(util::clamp(bounds.width * .22f, 155.f, 230.f));
   auto form = bounds;
   if (m_timeline->isVisible()) {
     const auto height = util::clamp(bounds.height * .25f, m_timeline->minimumSizeHint().height, m_timeline->sizeHint().height);
@@ -200,6 +208,8 @@ void DatabasePageEditor::setGeometry(const Rect& bounds) {
     form.width = util::max(0.f, bounds.width - width - 8.f);
   }
   m_form->setGeometry(form);
+  if (m_panel)
+    m_panel->setGeometry(m_form->widget("recordBody")->geometry());
   m_fields->setFirstColumnWidth(m_fields->geometry().width * .5f);
 }
 void DatabasePageEditor::open(int category) {
@@ -209,7 +219,13 @@ void DatabasePageEditor::open(int category) {
   m_selected.clear();
   m_expanded.clear();
   m_name.clear();
-  if (!m_pages.select(category)) {
+  m_open = m_pages.select(category);
+  m_updating = true;
+  m_advanced->setChecked(false);
+  m_updating = false;
+  if (!m_open) {
+    choosePanel();
+    m_rows.clear();
     showTimeline(nullptr);
     showEffects(nullptr);
     m_records->setDummyRow(TableView::DummyRowMode::Disabled);
@@ -230,8 +246,34 @@ void DatabasePageEditor::filter(std::string_view text, bool byName) {
   if (isVisible())
     refresh();
 }
+void DatabasePageEditor::choosePanel() {
+  if (m_panel)
+    m_panel->setVisible(false);
+  m_input = {};
+  m_project = {};
+  m_panel = nullptr;
+  const int page = m_open ? m_pages.category() : -1;
+  const bool system = page >= 12 && page <= 14;
+  m_advanced->setVisible(system);
+  if (!m_advanced->isChecked()) {
+    if (system) {
+      if (!m_system) {
+        m_system = emplaceChild<SystemRecords>(m_pages);
+        m_system->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) { imagePairRequested.emit(a, b, first, second); });
+      }
+      usePanel(m_system);
+    }
+  }
+  m_records->setVisible(!m_panel || m_pages.document().is_array());
+  for (auto id : {"fields", "valueControls", "actions"})
+    m_form->widget(id)->setVisible(!m_panel);
+  m_form->widget("recordBody")->setVisible(m_panel);
+  showEffects(nullptr);
+  showTimeline(nullptr);
+  setGeometry(geometry());
+}
 void DatabasePageEditor::refresh() {
-  if (!m_ready || m_pages.category() < 0)
+  if (!m_ready || !m_open || m_pages.category() < 0)
     return;
   const auto& data = m_pages.document();
   const auto old = m_record >= 0 && m_record < int(m_rows.size()) ? m_rows[m_record] : Path{};
@@ -239,6 +281,15 @@ void DatabasePageEditor::refresh() {
   m_records->clearRows();
   m_fields->clear();
   m_rows.clear();
+  choosePanel();
+  if (m_panel && !data.is_array()) {
+    m_record = -1;
+    m_name = m_pages.file().filename().string();
+    m_heading->setText(m_name);
+    m_updating = false;
+    m_project({});
+    return;
+  }
   m_records->setHeaders({tr("Records")});
   const int type = m_pages.category();
   const bool create = type == 16 || type == 18 || type == 19;
@@ -276,6 +327,13 @@ void DatabasePageEditor::refresh() {
 }
 void DatabasePageEditor::showRecord(int row) {
   m_record = row;
+  if (m_panel) {
+    const bool valid = row >= 0 && row < int(m_rows.size());
+    m_name = valid ? m_records->cellText(row, 0) : std::string{};
+    m_heading->setText(valid ? m_name : tr("No matching records"));
+    m_project(valid ? m_rows[row].to_string() : std::string{});
+    return;
+  }
   if (row < 0 || row >= int(m_rows.size())) {
     m_name.clear();
     showTimeline(nullptr);
@@ -438,6 +496,12 @@ void DatabasePageEditor::showValue(int row) {
   m_status->setText(v ? caption(v->type_name()) : "");
 }
 void DatabasePageEditor::setImagePair(const std::string& first, const std::string& second) {
+  if (!m_open)
+    return;
+  if (m_panel && m_panel == m_system) {
+    m_system->setImagePair(first, second);
+    return;
+  }
   const auto* pair = systemImages(m_pages, m_selected);
   if (!pair)
     return;
@@ -507,14 +571,39 @@ bool DatabasePageEditor::handle(const render::InputEvent& event, Vec2 cursor) {
         widget->setFocused(widget == m_timeline);
     return true;
   }
-  if (m_records->handleScrollBarEvent(event))
+  if (m_advanced->isVisible()) {
+    auto point = Vec2{event.x, event.y};
+    if (event.type == MouseMove)
+      m_advanced->setHovered(m_advanced->geometry().contains(point));
+    if (event.type == MouseDown && event.button == 1 && m_advanced->geometry().contains(point)) {
+      m_advanced->click();
+      return true;
+    }
+  }
+  if (m_records->isVisible() && m_records->handleScrollBarEvent(event))
     return true;
   if (event.type == MouseMove)
     m_records->handleMouseMove(cursor);
-  if (event.type == MouseWheel && m_records->handleWheel(event.y, cursor))
+  if (m_records->isVisible() && event.type == MouseWheel && m_records->handleWheel(event.y, cursor))
     return true;
-  if (event.type == MouseDown && event.button == 1 && m_records->handleClick(cursor, event.clicks))
+  if (m_records->isVisible() && event.type == MouseDown && event.button == 1 && m_records->handleClick(cursor, event.clicks))
     return true;
+  if (m_panel) {
+    auto handled = m_input(event, m_panel->geometry());
+    if (handled && m_record >= 0 && m_record < int(m_rows.size())) {
+      const auto& path = m_rows[m_record];
+      const auto& row = m_pages.document()[path];
+      if (row.contains("name") && row["name"].is_string()) {
+        const auto label = std::format("{:04}  {}", row.contains("id") && row["id"].is_number_integer() ? row["id"].get<int>() : m_record + 1, row["name"].get_ref<const std::string&>());
+        if (m_name != label) {
+          m_name = label;
+          m_heading->setText(label);
+          m_records->setCellText(m_record, 0, label);
+        }
+      }
+    }
+    return handled;
+  }
   if (event.type == KeyEnter && m_value->isFocused()) {
     apply();
     return true;

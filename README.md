@@ -1,7 +1,6 @@
 # OpenRPGEditor on GlacierUI
 
-Check out GlacierUI beside OpenRPGEditor. The port uses the [GlacierUI foundation](https://github.com/Antidote/glacierui/pull/1).
-Install its build dependencies, nlohmann_json and spdlog. From the OpenRPGEditor root run
+CMake looks for GlacierUI, spdlog and SDL3_mixer and reports any it needs to build from pinned sources. For an offline build, unpack those checkouts into `vendor/glacierui`, `vendor/spdlog` and `vendor/mixer` along with GlacierUI’s own dependencies. From the OpenRPGEditor root run
 
 ```sh
 cmake -S . -B build -G Ninja

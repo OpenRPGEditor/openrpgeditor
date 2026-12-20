@@ -31,7 +31,7 @@ ClipboardManager& ClipboardManager::instance() {
   return instance;
 }
 
-void ClipboardManager::set(Kind kind, const nlohmann::ordered_json& data) { glacier::ClipboardManager::instance().setJson(mimeTypes(kind, m_mz), data); }
+bool ClipboardManager::set(Kind kind, const nlohmann::ordered_json& data) { return glacier::ClipboardManager::instance().setJson(mimeTypes(kind, m_mz), data); }
 std::optional<nlohmann::ordered_json> ClipboardManager::get(Kind kind) const { return glacier::ClipboardManager::instance().getJson(mimeTypes(kind, m_mz)); }
 bool ClipboardManager::has(Kind kind) const { return glacier::ClipboardManager::instance().has(mimeTypes(kind, m_mz)); }
 void ClipboardManager::setText(std::string_view text) { glacier::ClipboardManager::instance().setText(text); }

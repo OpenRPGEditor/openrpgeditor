@@ -461,8 +461,7 @@ void EventDialog::commandAction(std::string_view action) {
     if (commands.empty())
       return;
     auto& clipboard = ::ClipboardManager::instance();
-    clipboard.set(Kind::EventCommand, commands);
-    if (clipboard.get(Kind::EventCommand) != commands) {
+    if (!clipboard.set(Kind::EventCommand, commands)) {
       m_status->setText(tr("Could not copy commands."));
       return;
     }
@@ -551,8 +550,7 @@ void EventDialog::changePage(PageAction action) {
     if (!page || (action == PageAction::Cut && m_tabs->count() <= 1))
       return;
     auto& clipboard = ::ClipboardManager::instance();
-    clipboard.set(Kind::EventPage, *page);
-    if (clipboard.get(Kind::EventPage) != *page) {
+    if (!clipboard.set(Kind::EventPage, *page)) {
       m_status->setText(tr("Could not copy page."));
       return;
     }

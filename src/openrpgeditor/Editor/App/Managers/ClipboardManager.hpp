@@ -30,7 +30,7 @@ public:
   void setMZ(bool mz) noexcept { m_mz = mz; }
 
   /** Puts what's copied on the clipboard as a kind, in place of what was there */
-  void set(Kind kind, const nlohmann::ordered_json& data);
+  [[nodiscard]] bool set(Kind kind, const nlohmann::ordered_json& data);
   /** What the clipboard holds as a kind, copied here, in MV or in MZ; nullopt if it holds none or it isn't JSON */
   [[nodiscard]] std::optional<nlohmann::ordered_json> get(Kind kind) const;
   /** Whether the clipboard holds a kind, for whether pasting it can be offered; cheap enough to ask every frame */

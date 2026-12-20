@@ -730,8 +730,8 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
           insertSteps(*steps);
       } else if (firstStep() < pastStep()) {
         const auto& list = m_route["list"];
-        clipboard.set(kind, Json(list.begin() + firstStep(), list.begin() + pastStep()));
-        if (event.type == KeyCut)
+        const auto copied = clipboard.set(kind, Json(list.begin() + firstStep(), list.begin() + pastStep()));
+        if (copied && event.type == KeyCut)
           removeSteps();
       }
       return;

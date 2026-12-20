@@ -3,6 +3,7 @@
 #include "Editor/Scripting/Bindings.hpp"
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
 #include "Editor/Scripting/Plugins/PluginImages.hpp"
+#include "Editor/Scripting/Plugins/PluginTranslations.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
@@ -94,9 +95,11 @@ public:
 
     RegisterStdString(m_engine);
     Bindings api(*m_engine);
+    m_translations.bind(api);
     api.scope("plugin").method("readFile", *this, &Session::readPlugin).method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
     api.scope("project").method("readFile", *this, &Session::readProject).method("lastReadSucceeded", *this, &Session::projectReadSucceeded);
     api.scope("ui")
+        .method("loadTranslations", *this, &Session::loadTranslations)
         .method("imageButton", *this, &Session::imageButton)
         .method("setImage", *this, &Session::setImage)
         .method("registerMvCommand", *this, &Session::registerMvCommand)
@@ -130,6 +133,9 @@ public:
       if (!m_apply)
         return fail("Expected a bool command apply callback without parameters");
     }
+    m_translate = module->GetFunctionByDecl("void onLanguageChanged()");
+    if (!m_translate && module->GetFunctionByName("onLanguageChanged"))
+      return fail("Expected void onLanguageChanged()");
     m_handler = module->GetFunctionByDecl("void onUiEvent(const string &in, const string &in, const string &in)");
     if (!m_handler && module->GetFunctionByName("onUiEvent"))
       return fail("Expected void onUiEvent(const string &in id, const string &in action, const string &in value)");
@@ -167,6 +173,8 @@ public:
     if (!m_context || m_context->SetLineCallback(asFUNCTION(checkDeadline), &m_deadline, asCALL_CDECL) < 0)
       return fail("Could not create the plugin script context");
 
+    if (!callbacks && !m_directory.empty())
+      readTranslations("translations.json", true);
     // Global initializers must run under the same time limit as buildUi and event callbacks.
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
     if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(m_entry) < 0)
@@ -193,9 +201,27 @@ public:
       return {};
     auto session = std::make_unique<Session>(target, m_directory, m_project);
     session->m_original = command;
+    session->m_translations = m_translations;
     if (!session->build(m_script, m_bindings, &it->second))
       return {};
     return session;
+  }
+
+  void watchTranslations() {
+    if (!m_translate)
+      return;
+    m_translationChange = glacier::translations().changed.connectScoped([this] {
+      if (m_panel.m_running || m_broken)
+        return;
+      m_panel.m_running = true;
+      m_dispatching = true;
+      if (m_context->Prepare(m_translate) < 0 || !execute()) {
+        m_broken = true;
+        m_diagnostics.error("Disabled onLanguageChanged after a script error");
+      }
+      m_dispatching = false;
+      m_panel.m_running = false;
+    });
   }
 
   void applyImages() {
@@ -250,6 +276,12 @@ public:
 
 private:
   // Missing optional files can be handled by the script without invalidating its layout.
+  bool loadTranslations(const std::string& path) { return readTranslations(path, false); }
+  bool readTranslations(const std::string& path, bool optional) {
+    glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
+    return m_translations.load(m_directory, path, diagnostics, optional);
+  }
+
   std::string readPlugin(const std::string& name) {
     std::string bytes;
     glacier::DiagnosticBag diagnostics([this](const auto& entry) { m_diagnostics.warning("{}", entry.message); });
@@ -427,6 +459,9 @@ private:
   glacier::DiagnosticBag& m_diagnostics;
   std::filesystem::path m_directory;
   ProjectRoot m_project;
+  PluginTranslations m_translations;
+  asIScriptFunction* m_translate{};
+  glacier::ScopedConnection m_translationChange;
   bool m_pluginRead{};
   bool m_projectRead{};
   std::map<std::string, glacier::Image> m_images;
@@ -541,6 +576,7 @@ bool PluginUi::install(std::unique_ptr<Session> next) {
     loaded = m_view->load(json, m_diagnostics);
     if (loaded) {
       m_session = std::move(next);
+      m_session->watchTranslations();
       m_session->applyImages();
       m_source = std::move(json);
       if (isEditing())

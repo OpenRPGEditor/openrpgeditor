@@ -16,6 +16,7 @@ public:
   void open(const nlohmann::ordered_json& command);
   [[nodiscard]] const nlohmann::ordered_json& command() const { return m_command; }
   AudioPicker& audioPicker() { return m_picker; }
+  void layout(glacier::Rect viewport);
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
@@ -29,6 +30,17 @@ private:
     std::optional<std::string> key;
     std::optional<size_t> component{};
   };
+  struct FieldRow {
+    glacier::Label* label{};
+    glacier::SpinBox* spin{};
+    glacier::ComboBox* combo{};
+    glacier::CheckBox* check{};
+    glacier::ScriptEditor* text{};
+    glacier::Widget* active{};
+    std::array<glacier::Widget*, 4> controls() const { return {spin, combo, check, text}; }
+  };
+  void useForm(bool enabled);
+  void changeOption(int row, int option);
   void buildFields();
   void selectField(int row);
   void updateFields();
@@ -57,6 +69,9 @@ private:
   glacier::TableView* m_table{};
   glacier::ListWidget* m_options{};
   std::vector<Field> m_fields;
+  std::vector<FieldRow> m_rows;
+  bool m_direct{};
+  glacier::ComboBox* m_pending{};
   std::string m_error;
   MoveRouteDialog m_route;
   glacier::PushButton* m_editRoute{};

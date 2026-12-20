@@ -133,11 +133,14 @@ void EventPageExtras::openPicker(ObjectPicker& picker, size_t index, int selecte
   picker.open(std::move(title), std::move(objects), selected, m_grouped, std::move(commit));
 }
 
-void EventPageExtras::openSwitchPicker(ObjectPicker& picker, int selected) { openPicker(picker, 0, selected, glacier::tr("Switches")); }
+void EventPageExtras::openControlPicker(ObjectPicker& picker, int selected, bool variable) {
+  openPicker(picker, variable ? 1 : 0, selected, variable ? glacier::tr("Variables") : glacier::tr("Switches"));
+}
 
-std::string EventPageExtras::switchLabel(int id) const {
-  const auto it = m_objects[0].find(id);
-  return it == m_objects[0].end() || it->second.empty() ? std::format("{:04}", id) : std::format("{:04}  {}", id, it->second);
+std::string EventPageExtras::controlLabel(int id, bool variable) const {
+  const auto& objects = m_objects[variable ? 1 : 0];
+  const auto it = objects.find(id);
+  return it == objects.end() || it->second.empty() ? std::format("{:04}", id) : std::format("{:04}  {}", id, it->second);
 }
 
 void EventPageExtras::refreshObjects(const NameProvider& provider) {

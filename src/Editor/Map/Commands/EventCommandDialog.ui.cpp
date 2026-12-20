@@ -190,6 +190,11 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         },
       },
       {
+        .type = "VariableOperandForm",
+        .baseClass = "Widget",
+        .id = "variableForm",
+      },
+      {
         .type = "Label",
         .id = "status",
       },

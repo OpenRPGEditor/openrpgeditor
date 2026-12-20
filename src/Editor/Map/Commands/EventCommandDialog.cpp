@@ -6,6 +6,7 @@
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
 #include "Editor/Map/Commands/ShowTextForm.hpp"
+#include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
@@ -180,6 +181,23 @@ bool supported(int code, const Json& args) {
     return !args.empty() && args[0].is_string();
   if (code == 101)
     return args.size() >= 4 && args[0].is_string() && integer(1, 0, 7) && integer(2, 0, 2) && integer(3, 0, 2) && (args.size() == 4 || args[4].is_string());
+  if (code == 122) {
+    if (!integer(0, 1, 9999) || !integer(1, 1, 9999) || !integer(2, 0, 5) || !integer(3, 0, 4))
+      return false;
+    switch (args[3].get<int>()) {
+    case 0:
+      return integer(4, -99999999, 99999999);
+    case 1:
+      return integer(4, 1, 9999);
+    case 2:
+      return integer(4, -99999999, 99999999) && integer(5, -99999999, 99999999);
+    case 3:
+      return integer(4, 0, 8) && integer(5, -1, 9999) && integer(6, 0, 9999);
+    case 4:
+      return args.size() > 4 && args[4].is_string();
+    }
+    return false;
+  }
   if (code == 121)
     return integer(0, 1, 9999) && integer(1, 1, 9999) && integer(2, 0, 1) && args[0] <= args[1];
   if (code == 230)
@@ -706,6 +724,7 @@ void EventCommandDialog::validateFields() {
 bool EventCommandDialog::loadForm() {
   m_form = emplaceChild<JsonLayout>();
   m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
+  m_form->factory().registerType<VariableOperandForm>("VariableOperandForm", "Events", "Widget");
   m_form->factory().registerType<ShowTextForm>("ShowTextForm", "Events", "Widget");
   FormBindings form(*m_form, "EventCommandDialog");
   if (!form.load<generated::EventCommandDialog>())
@@ -718,6 +737,7 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_table, "fields");
   form.bind(m_options, "options");
   form.bind(m_bodyLabel, "bodyLabel");
+  form.bind(m_variables, "variableForm");
   form.bind(m_message, "showText");
   form.bind(m_batch, "batch");
   form.bind(m_bodyRow, "bodyRow");
@@ -741,7 +761,7 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_change, "changeCommand");
   form.bind(m_buttons[0], "ok");
   form.bind(m_buttons[1], "cancel");
-  if (!form.valid() || !m_message->ready())
+  if (!form.valid() || !m_message->ready() || !m_variables->ready())
     return false;
   auto* rows = m_fieldRows->setLayout<VBoxLayout>();
   rows->setMargins({});
@@ -819,6 +839,7 @@ EventCommandDialog::EventCommandDialog()
   });
   finished.connect([this](DialogCode) {
     m_message->hidePopups();
+    m_variables->category()->hidePopup();
     if (m_switchPicker.isOpen())
       m_switchPicker.reject();
     m_pending = nullptr;
@@ -858,11 +879,28 @@ EventCommandDialog::EventCommandDialog()
     if (!m_loading && m_mode == Mode::Wait)
       m_command["parameters"][0] = value;
   });
-  m_pickSwitch->clicked.connect([this] {
-    if (m_switchSource)
-      m_switchSource->openSwitchPicker(m_switchPicker, m_singleId->value());
+  m_variables->changed.connect([this] {
+    if (!m_loading && m_mode == Mode::Variables) {
+      m_variables->write(m_command["parameters"]);
+      updateSwitches();
+    }
   });
-  m_switchPicker.accepted.connect([this] { m_singleId->setValue(m_switchPicker.selectedId()); });
+  m_variables->chooseVariable.connect([this] {
+    m_operandPicker = true;
+    if (m_switchSource)
+      m_switchSource->openControlPicker(m_switchPicker, m_variables->variableId(), true);
+  });
+  m_pickSwitch->clicked.connect([this] {
+    m_operandPicker = false;
+    if (m_switchSource)
+      m_switchSource->openControlPicker(m_switchPicker, m_singleId->value(), m_mode == Mode::Variables);
+  });
+  m_switchPicker.accepted.connect([this] {
+    if (m_operandPicker)
+      m_variables->setVariableId(m_switchPicker.selectedId());
+    else
+      m_singleId->setValue(m_switchPicker.selectedId());
+  });
   m_switchPicker.finished.connect([this](DialogCode) { updateSwitches(); });
   m_single->toggled.connect([this](bool) { updateSwitches(); });
   m_singleId->valueChanged.connect([this](int) { updateSwitches(); });
@@ -886,7 +924,8 @@ EventCommandDialog::EventCommandDialog()
 }
 
 void EventCommandDialog::updateSwitches() {
-  if (m_loading || m_mode != Mode::Switches)
+  const bool variables = m_mode == Mode::Variables;
+  if (m_loading || (!variables && m_mode != Mode::Switches))
     return;
   const bool single = m_single->isChecked();
   m_first->setEnabled(!single);
@@ -896,11 +935,21 @@ void EventCommandDialog::updateSwitches() {
   m_singleId->setVisible(!m_switchSource);
   m_singleId->setEnabled(single);
   if (m_switchSource)
-    m_pickSwitch->setText(m_switchSource->switchLabel(m_singleId->value()));
+    m_pickSwitch->setText(m_switchSource->controlLabel(m_singleId->value(), variables));
   auto& args = m_command["parameters"];
   args[0] = single ? m_singleId->value() : m_first->value();
   args[1] = single ? m_singleId->value() : m_last->value();
-  m_valid = supported(m_code, args);
+  m_valid = args[0] <= args[1];
+  if (variables) {
+    if (m_switchSource)
+      m_variables->setVariableLabel(m_switchSource->controlLabel(m_variables->variableId(), true));
+    if (!m_valid)
+      m_error = trNoop("Last variable must be at least the first.");
+    else if (args[3] == 2 && args[4] > args[5]) {
+      m_valid = false;
+      m_error = trNoop("Maximum must be at least the minimum.");
+    }
+  }
   validate();
 }
 
@@ -1149,7 +1198,7 @@ void EventCommandDialog::populate() {
     return;
   }
   const bool available = supported(m_code, args);
-  m_mode = !available ? Mode::Fields : m_code == 101 ? Mode::Message : m_code == 121 ? Mode::Switches : m_code == 230 ? Mode::Wait : Mode::Text;
+  m_mode = !available ? Mode::Fields : m_code == 101 ? Mode::Message : m_code == 122 ? Mode::Variables : m_code == 121 ? Mode::Switches : m_code == 230 ? Mode::Wait : Mode::Text;
   m_fields.clear();
   m_table->setEnabled(true);
   m_options->setVisible(false);
@@ -1171,17 +1220,22 @@ void EventCommandDialog::populate() {
   if (m_body->isVisible())
     m_body->setText(args[0].get<std::string>());
   const bool switches = m_mode == Mode::Switches;
+  const bool variables = m_mode == Mode::Variables;
+  m_variables->setVisible(variables);
+  if (variables)
+    m_variables->load(args, m_switchSource != nullptr, m_mz);
   m_waitRow->setVisible(m_mode == Mode::Wait);
   if (m_mode == Mode::Wait)
     m_frames->setValue(args[0].get<int>());
-  m_switchTargets->setVisible(switches);
+  m_switchTargets->setVisible(switches || variables);
   m_operation->setVisible(switches);
-  if (switches) {
+  if (switches || variables) {
     m_singleId->setValue(args[0].get<int>());
     m_first->setValue(args[0].get<int>());
     m_last->setValue(args[1].get<int>());
     (args[0] == args[1] ? m_single : m_range)->setChecked(true);
-    (args[2] == 0 ? m_on : m_off)->setChecked(true);
+    if (switches)
+      (args[2] == 0 ? m_on : m_off)->setChecked(true);
   }
   m_elseBranch->setVisible(m_code == 111);
   m_valid = true;
@@ -1205,7 +1259,7 @@ void EventCommandDialog::populate() {
     m_body->setFocused(true);
   else if (m_mode == Mode::Wait)
     m_frames->setFocused(true);
-  else if (switches)
+  else if (switches || variables)
     (m_single->isChecked() ? m_single : m_range)->setFocused(true);
   else if (m_chooseAudio->isVisible())
     m_chooseAudio->setFocused(true);
@@ -1280,6 +1334,9 @@ void EventCommandDialog::translate() {
     m_message->translate();
   m_elseBranch->setText(tr("Create Else Branch"));
   m_framesLabel->setText(tr("Frames"));
+  m_switchTargets->setTitle(m_mode == Mode::Variables ? tr("Variable") : tr("Switch"));
+  if (m_mode == Mode::Variables)
+    m_variables->translate(m_mz);
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
   validate();
@@ -1324,7 +1381,7 @@ void EventCommandDialog::validate() {
 void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
-  if (m_switchPicker.handle(event) || m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
+  if (m_switchPicker.handle(event) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
     return;
   if (m_window.isOpen()) {
     m_window.handle(event, viewport);
@@ -1476,7 +1533,11 @@ void EventCommandDialog::layout(Rect viewport) {
   }
   if (m_mode == Mode::Wait)
     measure(m_framesLabel);
-  if (m_mode == Mode::Switches) {
+  if (m_mode == Mode::Switches || m_mode == Mode::Variables) {
+    if (m_mode == Mode::Variables) {
+      width = util::max(width, 460.f);
+      m_variables->setFixedHeight(util::clamp(viewport.height - 2 * padding - kTitleBarHeight - footerHeight - 2 * control - 98, 285.f, 365.f));
+    }
     m_switchTargets->setFixedHeight(2 * control + 42);
     m_operation->setFixedHeight(control + 34);
   }
@@ -1553,6 +1614,10 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   }
   if (isMessage())
     m_message->renderPopups(renderer, theme);
+  if (m_mode == Mode::Variables) {
+    m_variables->category()->pollPopupEvents();
+    m_variables->category()->renderPopup(renderer, theme);
+  }
   m_switchPicker.render(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);

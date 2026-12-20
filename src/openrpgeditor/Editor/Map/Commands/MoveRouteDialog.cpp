@@ -1,8 +1,10 @@
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
@@ -158,14 +160,21 @@ std::string display(const Json& command) {
 MoveRouteDialog::MoveRouteDialog()
 : Dialog(tr("Move Route")) {
   setOpen(false);
+  m_undo = emplaceChild<PushButton>();
+  m_redo = emplaceChild<PushButton>();
+  m_undo->clicked.connect([this] { restore(false); });
+  m_redo->clicked.connect([this] { restore(true); });
   m_routeLabel = emplaceChild<Label>();
   m_choiceLabel = emplaceChild<Label>();
   m_parameterLabel = emplaceChild<Label>();
   m_commands = emplaceChild<ListWidget>();
   m_commands->setObjectName("routeSteps");
   m_commands->rowSelected.connect([this](int row) {
-    if (row >= 0)
+    if (row >= 0) {
+      m_anchor = row;
+      m_commands->setSelectionRange(-1, -1);
       select(row);
+    }
   });
   m_up = emplaceChild<PushButton>();
   m_down = emplaceChild<PushButton>();
@@ -173,21 +182,13 @@ MoveRouteDialog::MoveRouteDialog()
   m_delete = emplaceChild<PushButton>();
   m_up->clicked.connect([this] { move(-1); });
   m_down->clicked.connect([this] { move(1); });
-  m_delete->clicked.connect([this] {
-    const int row = m_commands->currentRow();
-    auto& list = m_route["list"];
-    list.erase(list.begin() + row);
-    refresh(row);
-  });
+  m_delete->clicked.connect([this] { removeSteps(); });
   m_choices = emplaceChild<ListWidget>();
   m_choices->setObjectName("movementCommands");
   m_insert = emplaceChild<PushButton>();
   m_insert->clicked.connect([this] {
     const int code = m_choices->currentRow() + 1;
-    const int row = m_commands->currentRow();
-    auto& list = m_route["list"];
-    list.insert(list.begin() + row, Json{{"code", code}, {"parameters", defaults(code)}});
-    refresh(row);
+    insertSteps(Json::array({{{"code", code}, {"parameters", defaults(code)}}}));
   });
   m_parameters = emplaceChild<ScriptEditor>();
   m_parameters->textChanged.connect([this](std::string_view text) {
@@ -206,6 +207,21 @@ MoveRouteDialog::MoveRouteDialog()
       updateRow();
     });
   }
+  m_character = emplaceChild<CheckerboardButton>();
+  m_character->setObjectName("chooseCharacter");
+  m_character->clicked.connect([this] {
+    if (m_character->isVisible())
+      m_imagePicker.openCharacter(characterImage());
+  });
+  m_imagePicker.accepted.connect([this] {
+    const auto& image = m_imagePicker.image();
+    const int row = m_commands->currentRow();
+    auto& args = m_route["list"][row]["parameters"];
+    args[0] = image["characterName"];
+    args[1] = image["characterIndex"];
+    select(row);
+    m_commands->setCellText(row, 0, display(m_route["list"][row]));
+  });
   m_audio = emplaceChild<EllipsisButton>();
   m_audio->setObjectName("chooseAudio");
   m_audio->clicked.connect([this] {
@@ -217,6 +233,8 @@ MoveRouteDialog::MoveRouteDialog()
     updateRow();
   });
   finished.connect([this](DialogCode) {
+    if (m_imagePicker.isOpen())
+      m_imagePicker.reject();
     if (m_picker.isOpen())
       m_picker.reject();
   });
@@ -239,6 +257,8 @@ void MoveRouteDialog::translate() {
   setTitle(tr("Move Route"));
   m_routeLabel->setText(tr("Route"));
   m_choiceLabel->setText(tr("Movement Commands"));
+  m_undo->setText(tr("Undo"));
+  m_redo->setText(tr("Redo"));
   m_up->setText(tr("Up"));
   m_down->setText(tr("Down"));
   m_delete->setText(tr("Delete"));
@@ -265,6 +285,8 @@ void MoveRouteDialog::open(const Json& route) {
     return;
   if (m_picker.isOpen())
     m_picker.reject();
+  if (m_imagePicker.isOpen())
+    m_imagePicker.reject();
   m_route = route;
   auto& list = m_route["list"];
   if (list.empty() || codeOf(list.back()) != 0)
@@ -279,7 +301,10 @@ void MoveRouteDialog::open(const Json& route) {
   m_loading = false;
   m_baseline = m_route;
   setOpen(true);
+  m_history.clear();
+  m_revision = 0;
   refresh(0);
+  record();
   for (auto* widget : FocusChain(*this).tabStops())
     widget->setFocused(widget == m_commands);
 }
@@ -299,6 +324,8 @@ void MoveRouteDialog::select(int row) {
   const bool editable = m_code > 0 && args != command.end() && validParameters(m_code, *args);
   m_parameters->setVisible(editable && (m_code == 41 || m_code == 45));
   m_parameters->setText(m_parameters->isVisible() ? (*args)[0].get<std::string>() : "");
+  m_character->setVisible(editable && m_code == 41);
+  updateCharacter();
   m_audio->setVisible(editable && m_code == 44);
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     m_numbers[i]->setVisible(false);
@@ -345,9 +372,10 @@ void MoveRouteDialog::select(int row) {
 void MoveRouteDialog::updateButtons() {
   const int row = m_commands->currentRow();
   const int last = m_commands->count() - 1;
-  m_up->setEnabled(row > 0 && row < last);
-  m_down->setEnabled(row + 1 < last);
-  m_delete->setEnabled(row < last);
+  const bool hasSteps = firstStep() < pastStep();
+  m_up->setEnabled(hasSteps && firstStep() > 0);
+  m_down->setEnabled(hasSteps && pastStep() < last);
+  m_delete->setEnabled(hasSteps);
   m_parameterLabel->setText(m_code < 0 ? tr("Unknown command. Its settings will be preserved.") : tr(names[m_code]));
   if (m_audio->isVisible() && row >= 0) {
     const auto& name = m_route["list"][row]["parameters"][0]["name"].get_ref<const std::string&>();
@@ -385,27 +413,162 @@ void MoveRouteDialog::updateButtons() {
   }
 }
 
+Json MoveRouteDialog::characterImage() const {
+  const auto& args = m_route["list"][m_commands->currentRow()]["parameters"];
+  return {{"characterName", args[0]}, {"characterIndex", args[1]}};
+}
+
+void MoveRouteDialog::updateCharacter() {
+  if (m_character->isVisible()) {
+    const auto graphic = EventGraphic::loadImage(characterImage());
+    m_character->setImage(graphic.sheet, graphic.source);
+  }
+}
+
 void MoveRouteDialog::updateRow() {
+  updateCharacter();
   const int row = m_commands->currentRow();
   m_commands->setCellText(row, 0, display(m_route["list"][row]));
   updateButtons();
 }
 
-void MoveRouteDialog::move(int offset) {
+int MoveRouteDialog::firstStep() const { return util::min(m_anchor, m_commands->currentRow()); }
+
+int MoveRouteDialog::pastStep() const {
+  // The end command belongs to the route and never travels on the clipboard.
+  return util::min(m_commands->count() - 1, util::max(m_anchor, m_commands->currentRow()) + 1);
+}
+
+void MoveRouteDialog::selectStep(int row, bool extend) {
+  if (row < 0 || row >= m_commands->count())
+    return;
+  const int anchor = extend ? m_anchor : row;
+  m_commands->setCurrentRow(row);
+  m_anchor = anchor;
+  m_commands->setSelectionRange(firstStep(), util::max(row, m_anchor));
+  updateButtons();
+}
+
+void MoveRouteDialog::record() {
   const int row = m_commands->currentRow();
+  if (!m_history.empty() && m_history[m_revision].route == m_route) {
+    m_history[m_revision].row = row;
+    m_history[m_revision].anchor = m_anchor;
+    return;
+  }
+  if (!m_history.empty())
+    m_history.resize(m_revision + 1);
+  if (m_history.size() == 128)
+    m_history.pop_front();
+  m_history.push_back({m_route, row, m_anchor});
+  m_revision = m_history.size() - 1;
+  m_undo->setEnabled(m_revision > 0);
+  m_redo->setEnabled(false);
+}
+
+void MoveRouteDialog::restore(bool redo) {
+  record();
+  if (redo ? m_revision + 1 >= m_history.size() : m_revision == 0)
+    return;
+  m_revision = redo ? m_revision + 1 : m_revision - 1;
+  const auto& state = m_history[m_revision];
+  m_route = state.route;
+  m_loading = true;
+  for (size_t i = 0; i < keys.size(); ++i)
+    m_flags[i]->setChecked(m_route[keys[i]] == true);
+  m_loading = false;
+  refresh(state.anchor);
+  selectStep(state.row, true);
+  m_undo->setEnabled(m_revision > 0);
+  m_redo->setEnabled(m_revision + 1 < m_history.size());
+}
+
+void MoveRouteDialog::insertSteps(const Json& steps) {
+  if (!steps.is_array() || steps.empty())
+    return;
+  for (const auto& step : steps) {
+    const int code = codeOf(step);
+    if (code <= 0 || (!step.contains("parameters") ? !defaults(code).empty() : !validParameters(code, step["parameters"])))
+      return;
+  }
+  record();
+  const int row = firstStep();
   auto& list = m_route["list"];
-  list[row].swap(list[row + offset]);
-  refresh(row + offset);
+  list.insert(list.begin() + row, steps.begin(), steps.end());
+  refresh(row);
+  selectStep(row + int(steps.size()) - 1, true);
+  record();
+}
+
+void MoveRouteDialog::removeSteps() {
+  if (firstStep() >= pastStep())
+    return;
+  record();
+  const int row = firstStep();
+  auto& list = m_route["list"];
+  list.erase(list.begin() + row, list.begin() + pastStep());
+  refresh(row);
+  record();
+}
+
+void MoveRouteDialog::move(int offset) {
+  const int first = firstStep();
+  const int end = pastStep();
+  if (first >= end || first + offset < 0 || end + offset >= m_commands->count())
+    return;
+  record();
+  auto& list = m_route["list"].get_ref<Json::array_t&>();
+  if (offset < 0)
+    std::rotate(list.begin() + first - 1, list.begin() + first, list.begin() + end);
+  else
+    std::rotate(list.begin() + first, list.begin() + end, list.begin() + end + 1);
+  refresh(first + offset);
+  selectStep(end + offset - 1, true);
+  record();
 }
 
 void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
+    return;
+  if (m_imagePicker.handle(event))
     return;
   if (m_picker.isOpen()) {
     m_picker.handle(event, viewport);
     return;
   }
   using enum render::InputEventType;
+  if (event.type != MouseMove && event.type != MouseLeave)
+    record();
+  if (event.type == KeyUndo || event.type == KeyRedo) {
+    restore(event.type == KeyRedo);
+    return;
+  }
+  if (m_commands->isFocused()) {
+    if (event.type == KeyDelete) {
+      removeSteps();
+      return;
+    }
+    if (event.type == KeyCut || event.type == KeyCopy || event.type == KeyPaste) {
+      auto& clipboard = ::ClipboardManager::instance();
+      constexpr auto kind = ::ClipboardManager::Kind::MovementCommand;
+      if (event.type == KeyPaste) {
+        if (auto steps = clipboard.get(kind))
+          insertSteps(*steps);
+      } else if (firstStep() < pastStep()) {
+        const auto& list = m_route["list"];
+        clipboard.set(kind, Json(list.begin() + firstStep(), list.begin() + pastStep()));
+        if (event.type == KeyCut)
+          removeSteps();
+      }
+      return;
+    }
+    if (event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd) {
+      const int last = m_commands->count() - 1;
+      const int row = event.type == KeyHome ? 0 : event.type == KeyEnd ? last : m_commands->currentRow() + (event.type == KeyUp ? -1 : 1);
+      selectStep(util::clamp(row, 0, last), event.shift);
+      return;
+    }
+  }
   if (event.type == KeyEscape) {
     reject();
     return;
@@ -442,7 +605,9 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
       button->click();
     else if (auto* spin = dynamic_cast<SpinBox*>(focus.current()))
       spin->handleClick(point);
-    else if (!m_commands->handleClick(point) && m_choices->handleClick(point) && event.clicks == 2)
+    else if (const int row = m_commands->rowAt(point); row >= 0)
+      selectStep(row, event.shift);
+    else if (m_choices->handleClick(point) && event.clicks == 2)
       m_insert->click();
   } else if (event.type == KeyEnter && focus.current() == m_choices)
     m_insert->click();
@@ -469,7 +634,9 @@ void MoveRouteDialog::render(render::Renderer& renderer, const Theme& theme) {
   m_delete->setGeometry({area.x + step * 2, y, step - 6, 30});
   m_insert->setGeometry({right, y, width, 30});
   m_parameterLabel->setGeometry({area.x, y + 34, area.width, 24});
-  m_parameters->setGeometry({area.x, y + 62, m_code == 41 ? area.width * .5f - 8 : area.width, 78});
+  const float inset = m_character->isVisible() ? 84.f : 0.f;
+  m_character->setGeometry({area.x, y + 62, 78, 78});
+  m_parameters->setGeometry({area.x + inset, y + 62, m_code == 41 ? area.width * .5f - 8 - inset : area.width, 78});
   m_audio->setGeometry({area.x, y + 70, 180, 32});
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     const float x = area.x + i * area.width * .5f;
@@ -478,10 +645,12 @@ void MoveRouteDialog::render(render::Renderer& renderer, const Theme& theme) {
   }
   for (size_t i = 0; i < m_flags.size(); ++i)
     m_flags[i]->setGeometry({area.x + area.width * i / 3, y + 148, area.width / 3, 28});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
+  record();
+  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons, {m_undo, m_redo});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   setModifiedTitle(*this, m_route != m_baseline);
   Dialog::render(renderer, theme);
   m_picker.render(renderer, theme);
+  m_imagePicker.render(renderer, theme);
 }
 } // namespace editor

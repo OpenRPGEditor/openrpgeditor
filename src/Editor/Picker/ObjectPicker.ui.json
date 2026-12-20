@@ -1,0 +1,106 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 30,
+      "padding": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "search",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "clearSearch",
+          "text": "Clear",
+          "translatable": true
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "ranges",
+          "width": 160
+        },
+        {
+          "type": "TableView",
+          "id": "objects",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "editing",
+      "height": 30,
+      "padding": 0,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "changeMaximum",
+          "text": "Change Maximum…",
+          "translatable": true,
+          "width": 160
+        },
+        {
+          "type": "Label",
+          "id": "nameLabel",
+          "text": "Name",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "id": "objectName",
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "maximum",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "id": "message",
+      "height": 26
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 34,
+      "padding": 0,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "apply",
+          "text": "Apply",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

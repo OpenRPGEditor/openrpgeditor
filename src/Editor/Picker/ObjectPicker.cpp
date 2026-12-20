@@ -2,11 +2,19 @@
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/ViewInput.hpp"
 
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Picker/ObjectPicker.ui.hpp"
+#endif
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
+#include "glacier/core/Resource.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <format>
 
 namespace editor {
@@ -18,15 +26,58 @@ bool matches(std::string_view name, std::string_view query) {
   return query.empty() || std::ranges::search(name, query, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).begin() != name.end();
 }
 } // namespace
+bool ObjectPicker::loadForm() {
+  m_form = emplaceChild<JsonLayout>();
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::ObjectPicker, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/ObjectPicker.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  if (!loaded) {
+    diagnostics.error("{}", tr("Could not load the object picker form"));
+    return false;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "ObjectPicker");
+#endif
+  bool valid = true;
+  const auto bind = [&]<typename T>(T*& control, const std::string& id) {
+    control = dynamic_cast<T*>(m_form->widget(id));
+    if (!control) {
+      diagnostics.error("{}", trFormat("Missing object picker control {}", id));
+      valid = false;
+    }
+  };
+  bind(m_search, "search");
+  bind(m_clear, "clearSearch");
+  bind(m_groups, "ranges");
+  bind(m_results, "objects");
+  bind(m_editing, "editing");
+  bind(m_nameLabel, "nameLabel");
+  bind(m_name, "objectName");
+  bind(m_changeMaximum, "changeMaximum");
+  bind(m_maximum, "maximum");
+  bind(m_message, "message");
+  bind(m_buttonRow, "footer");
+  bind(m_buttons[0], "ok");
+  bind(m_buttons[1], "cancel");
+  bind(m_buttons[2], "apply");
+  return valid;
+}
+
 ObjectPicker::ObjectPicker()
 : Dialog({}) {
   setOpen(false);
-  m_search = emplaceChild<LineEdit>();
-  m_groups = emplaceChild<TableView>();
-  m_results = emplaceChild<TableView>();
+  m_ready = loadForm();
+  if (!m_ready)
+    return;
   m_results->setFirstColumnWidth(74);
-  m_groups->setObjectName("ranges");
-  m_results->setObjectName("objects");
+  m_clear->clicked.connect([this] {
+    m_search->setText({});
+    focus(m_search);
+  });
   m_search->textChanged.connect([this](std::string_view) {
     if (!m_rebuilding)
       filter();
@@ -35,38 +86,140 @@ ObjectPicker::ObjectPicker()
     if (!m_rebuilding && row >= 0)
       showGroup(row);
   });
-  m_results->rowSelected.connect([this](int row) {
-    if (row >= 0 && row < int(m_ids.size()))
-      m_selected = m_ids[row];
-    m_buttons[0]->setEnabled(row >= 0);
+  m_results->rowSelected.connect([this](int row) { select(row); });
+  m_name->textChanged.connect([this](std::string_view text) {
+    if (m_rebuilding || !m_commit || m_results->selectedRow() < 0)
+      return;
+    m_objects.at(m_selected) = text;
+    m_results->setCellText(m_results->selectedRow(), 1, std::string(text));
+    modified();
   });
-  m_buttons[0] = emplaceChild<PushButton>();
-  m_buttons[1] = emplaceChild<PushButton>();
-  m_buttons[0]->clicked.connect([this] {
-    if (m_results->selectedRow() >= 0)
-      accept();
+  m_changeMaximum->clicked.connect([this] {
+    if (m_editingMaximum)
+      resizeCatalogue();
+    else
+      editMaximum(true);
   });
+  m_buttons[0]->clicked.connect([this] { commit(true); });
   m_buttons[1]->clicked.connect([this] { reject(); });
+  m_buttons[2]->clicked.connect([this] { commit(false); });
+  m_translation = translations().changed.connectScoped([this] { translate(); });
+  finished.connect([this](DialogCode) { m_commit = {}; });
 }
-void ObjectPicker::open(std::string title, Objects objects, int current, bool grouped) {
+
+void ObjectPicker::open(std::string title, Objects objects, int current, bool grouped, Commit commit) {
+  if (!m_ready)
+    return;
   setTitle(std::move(title));
-  m_selected = current;
-  m_initial = current;
+  m_selected = m_initial = current;
   m_grouped = grouped;
   m_objects = std::move(objects);
+  m_commit = std::move(commit);
+  if (m_commit && !m_objects.empty() && (m_objects.begin()->first != 1 || m_objects.rbegin()->first != int(m_objects.size())))
+    m_commit = {};
+  m_original = m_commit ? m_objects : Objects{};
+  m_editing->setVisible(bool(m_commit));
+  m_buttons[2]->setVisible(bool(m_commit));
+  m_pressed = nullptr;
   m_rebuilding = true;
   m_search->setText({});
+  m_rebuilding = false;
+  editMaximum(false);
+  filter();
+  setOpen(true);
+  focus(m_search);
+}
+
+void ObjectPicker::translate() {
   m_search->setPlaceholderText(tr("Search by ID or name"));
   m_groups->setHeaders({tr("Group")});
   m_results->setHeaders({tr("ID"), tr("Name")});
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
-  m_rebuilding = false;
-  filter();
-  setOpen(true);
-  for (auto* widget : FocusChain(*this).tabStops())
-    widget->setFocused(widget == m_search);
+  m_buttons[2]->setText(tr("Apply"));
+  m_clear->setText(tr("Clear"));
+  m_nameLabel->setText(m_editingMaximum ? tr("Maximum") : tr("Name"));
+  m_changeMaximum->setText(m_editingMaximum ? tr("Set Maximum") : tr("Change Maximum…"));
 }
+
+void ObjectPicker::focus(Widget* widget) {
+  for (auto* stop : FocusChain(*this).tabStops())
+    stop->setFocused(stop == widget);
+  m_replaceText = widget == m_name || widget == m_maximum;
+}
+
+void ObjectPicker::select(int row) {
+  const bool valid = row >= 0 && row < int(m_ids.size());
+  if (valid)
+    m_selected = m_ids[row];
+  m_buttons[0]->setEnabled(valid && !m_editingMaximum);
+  m_name->setEnabled(valid);
+  if (m_commit) {
+    m_rebuilding = true;
+    m_name->setText(valid ? m_objects.at(m_selected) : std::string{});
+    m_rebuilding = false;
+    m_replaceText = true;
+  }
+}
+
+void ObjectPicker::modified() {
+  m_dirty = m_commit && m_original != m_objects;
+  m_buttons[2]->setEnabled(m_dirty && !m_editingMaximum);
+  m_message->setVisible(false);
+}
+
+void ObjectPicker::editMaximum(bool editing) {
+  m_editingMaximum = editing;
+  m_name->setVisible(!editing);
+  m_maximum->setVisible(editing);
+  m_buttons[0]->setEnabled(!editing && m_results->selectedRow() >= 0);
+  modified();
+  translate();
+  if (editing) {
+    m_maximum->setText(std::to_string(m_objects.size()));
+    m_message->setText(tr("Reducing the maximum removes names above the new limit."));
+    m_message->setVisible(true);
+    focus(m_maximum);
+  } else
+    focus(m_results);
+}
+
+void ObjectPicker::resizeCatalogue() {
+  const auto text = m_maximum->text();
+  int limit{};
+  auto result = std::from_chars(text.data(), text.data() + text.size(), limit);
+  if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || limit < 1 || limit > 9999) {
+    m_message->setText(tr("Enter a maximum from 1 to 9999."));
+    m_message->setVisible(true);
+    focus(m_maximum);
+    return;
+  }
+  m_objects.erase(m_objects.upper_bound(limit), m_objects.end());
+  while (int(m_objects.size()) < limit)
+    m_objects.try_emplace(int(m_objects.size()) + 1);
+  m_selected = util::clamp(m_selected, 1, limit);
+  editMaximum(false);
+  m_search->setText({});
+  filter();
+  focus(m_results);
+}
+
+void ObjectPicker::commit(bool close) {
+  if (m_editingMaximum || (close && m_results->selectedRow() < 0))
+    return;
+  if (m_dirty) {
+    if (!m_commit(m_original, m_objects)) {
+      m_message->setText(tr("Could not update names. Reopen the picker and try again."));
+      m_message->setVisible(true);
+      return;
+    }
+    m_original = m_objects;
+    modified();
+  }
+  if (close)
+    accept();
+}
+
 int ObjectPicker::selectedId() const { return m_selected; }
 void ObjectPicker::filter() {
   // Search spans the whole project, even while browsing a specific group.
@@ -108,9 +261,10 @@ void ObjectPicker::showGroup(int group) {
     m_ids.push_back(id);
     m_results->addRow({number, name});
   }
-  m_buttons[0]->setEnabled(!m_ids.empty());
   if (!m_ids.empty())
     m_results->setSelectedRow(selection);
+  else
+    select(-1);
 }
 void ObjectPicker::step(int direction) {
   const int row = m_results->selectedRow() + direction;
@@ -131,51 +285,87 @@ bool ObjectPicker::handle(const render::InputEvent& event) {
   using enum render::InputEventType;
   const Vec2 point{event.x, event.y};
   FocusChain focus(*this);
-  if (event.type == KeyEscape)
-    reject();
-  else if (handleMove(event, m_viewport) || handleViewScrollBars(event, {m_groups, m_results}))
+  if (event.type == KeyEscape) {
+    if (m_editingMaximum)
+      editMaximum(false);
+    else
+      reject();
+  } else if (handleMove(event, m_viewport) || handleViewScrollBars(event, {m_groups, m_results}))
     return true;
   else if (event.type == KeyEnter) {
-    if (m_buttons[1]->isFocused())
-      reject();
-    else if (m_buttons[0]->isEnabled())
-      accept();
-  } else if (event.type == TextInput || event.type == KeyBackspace) {
-    std::string text(m_search->text());
+    if (auto* button = dynamic_cast<PushButton*>(focus.current()))
+      button->click();
+    else if (m_editingMaximum)
+      resizeCatalogue();
+    else if (m_groups->isFocused() && m_groups->isVisible())
+      this->focus(m_results);
+    else
+      commit(true);
+  } else if (event.type == TextInput || event.type == KeyBackspace || event.type == KeyDelete) {
+    auto* field = m_editingMaximum ? m_maximum : m_commit && m_name->isFocused() && m_name->isEnabled() ? m_name : m_search;
+    if (!field->isFocused())
+      this->focus(field);
+    std::string text(field->text());
+    if ((field != m_search && m_replaceText) || event.type == KeyDelete)
+      text.clear();
+    m_replaceText = false;
     if (event.type == TextInput)
       text += event.text;
     else if (!text.empty()) {
-      size_t pos = text.size() - 1;
+      auto pos = text.size() - 1;
       while (pos && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80)
         --pos;
       text.resize(pos);
     }
-    m_search->setText(std::move(text));
+    field->setText(std::move(text));
   } else if (event.type == KeyDown || event.type == KeyUp) {
     if (m_groups->isFocused() && m_groups->isVisible())
       focus.handleEvent(event);
-    else
+    else if (!m_editingMaximum)
       step(event.type == KeyDown ? 1 : -1);
-  } else if (event.type == MouseMove) {
+  } else if (event.type == KeyHome || event.type == KeyEnd) {
+    auto* list = m_groups->isFocused() && m_groups->isVisible() ? m_groups : m_results;
+    if (list->rowCount())
+      list->setSelectedRow(event.type == KeyHome ? 0 : list->rowCount() - 1);
+  } else if (event.type == KeyLeft && m_groups->isVisible() && m_results->isFocused())
+    this->focus(m_groups);
+  else if (event.type == KeyRight && m_groups->isVisible() && m_groups->isFocused())
+    this->focus(m_results);
+  else if (event.type == MouseMove) {
     m_pointer = point;
     m_groups->handleMouseMove(point);
     m_results->handleMouseMove(point);
-    for (auto* button : m_buttons)
-      if (button)
-        button->setHovered(button->geometry().contains(point));
+    for (auto* widget : focus.tabStops())
+      widget->setHovered(widget->geometry().contains(point));
+    if (m_pressed)
+      m_pressed->setPressed(m_pressed->geometry().contains(point));
   } else if (event.type == MouseWheel) {
-    m_groups->handleWheel(event.y, m_pointer);
+    if (m_groups->isVisible())
+      m_groups->handleWheel(event.y, m_pointer);
     m_results->handleWheel(event.y, m_pointer);
   } else if (event.type == MouseDown && event.button == 1) {
     focus.handleEvent(event);
-    m_groups->handleClick(point);
-    if (m_results->handleClick(point) && event.clicks >= 2)
-      accept();
-    for (auto* button : m_buttons)
-      if (button && button->isEnabled() && button->geometry().contains(point))
+    m_replaceText = m_maximum->isFocused() || m_name->isFocused();
+    if (m_groups->isVisible() && m_groups->handleClick(point))
+      return true;
+    if (m_results->handleClick(point)) {
+      if (event.clicks >= 2)
+        commit(true);
+    } else if (auto* button = dynamic_cast<PushButton*>(focus.current()); button && button->geometry().contains(point)) {
+      m_pressed = button;
+      button->setPressed(true);
+    }
+  } else if ((event.type == MouseUp && event.button == 1) || event.type == FocusLost) {
+    if (auto* button = std::exchange(m_pressed, nullptr)) {
+      button->setPressed(false);
+      if (event.type == MouseUp && button->geometry().contains(point))
         button->click();
-  } else
+    }
+  } else {
     focus.handleEvent(event);
+    if (event.type == KeyTab)
+      m_replaceText = m_maximum->isFocused() || m_name->isFocused();
+  }
   return true;
 }
 void ObjectPicker::render(render::Renderer& renderer, const Theme& theme) {
@@ -183,17 +373,12 @@ void ObjectPicker::render(render::Renderer& renderer, const Theme& theme) {
     return;
   const auto& metrics = renderer.window().displayMetrics();
   m_viewport = {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(m_viewport, {540, 610});
+  layoutIn(m_viewport, {540, m_commit ? 652.f : 610.f});
   const auto area = contentsRect().inset(Margins::uniform(12));
-  m_search->setGeometry({area.x, area.y, area.width, 30});
-  const float side = m_groups->isVisible() ? util::min(145.f, area.width * .36f) : 0.f;
-  const float offset = side > 0 ? side + 8 : 0;
-  const float height = util::max(1.f, area.height - 80);
-  m_groups->setGeometry({area.x, area.y + 38, side, height});
-  m_results->setGeometry({area.x + offset, area.y + 38, area.width - offset, height});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
+  m_form->setGeometry(area);
+  m_footer.layout(m_buttonRow->geometry(), m_buttons);
   renderer.drawRectFilled(m_viewport, Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_selected != m_initial);
+  setModifiedTitle(*this, m_dirty || m_selected != m_initial);
   Dialog::render(renderer, theme);
 }
 } // namespace editor

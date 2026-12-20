@@ -348,6 +348,10 @@
     {
       "path": "../Editor/Picker/AudioPicker.ui.json",
       "alias": "layouts/AudioPicker.json"
+    },
+    {
+      "path": "../Editor/Picker/ObjectPicker.ui.json",
+      "alias": "layouts/ObjectPicker.json"
     }
   ]
 }

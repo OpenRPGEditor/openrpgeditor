@@ -1,0 +1,401 @@
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabaseSections.hpp"
+#include "Editor/Graphics/AnimationType.hpp"
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Forms/DatabasePage.hpp"
+#endif
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <format>
+
+namespace editor {
+using namespace glacier;
+namespace {
+using Json = nlohmann::ordered_json;
+std::string caption(std::string_view key) {
+  std::string result;
+  for (unsigned char c : key) {
+    if (std::isupper(c) && !result.empty())
+      result += ' ';
+    result += result.empty() ? char(std::toupper(c)) : char(c);
+  }
+  return tr(result);
+}
+std::string display(const Json& value) {
+  if (value.is_string())
+    return value.get<std::string>();
+  if (value.is_boolean())
+    return value.get<bool>() ? tr("Yes") : tr("No");
+  if (value.is_null())
+    return tr("None");
+  if (value.is_structured())
+    return trFormat("{} entries", value.size());
+  return value.dump();
+}
+std::string folded(std::string text) {
+  for (auto& ch : text)
+    ch = char(std::tolower(static_cast<unsigned char>(ch)));
+  return text;
+}
+} // namespace
+DatabasePageEditor::DatabasePageEditor() {
+  m_form = emplaceChild<JsonLayout>();
+  m_form->factory().registerType<TableView>("TableView");
+  m_form->factory().registerType<TreeView>("TreeView");
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  if (!m_form->load(generated::DatabasePage, diagnostics))
+    return;
+#else
+  const auto bytes = Resource::read(":/assets/layouts/DatabasePage.json");
+  if (!bytes || !m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics))
+    return;
+#endif
+  m_records = dynamic_cast<TableView*>(m_form->widget("records"));
+  m_fields = dynamic_cast<TreeView*>(m_form->widget("fields"));
+  m_value = dynamic_cast<LineEdit*>(m_form->widget("value"));
+  m_heading = dynamic_cast<Label*>(m_form->widget("heading"));
+  m_status = dynamic_cast<Label*>(m_form->widget("status"));
+  m_apply = dynamic_cast<PushButton*>(m_form->widget("apply"));
+  m_clear = dynamic_cast<PushButton*>(m_form->widget("clear"));
+  m_add = dynamic_cast<PushButton*>(m_form->widget("add"));
+  m_remove = dynamic_cast<PushButton*>(m_form->widget("remove"));
+  if (!m_records || !m_fields || !m_heading || !m_status || !m_value || !m_apply || !m_clear || !m_add || !m_remove)
+    return;
+  m_fields->setBranchLines(TreeView::BranchLines::Solid);
+  m_fields->setBranchRadius(4);
+  m_records->rowSelected.connect([this](int row) {
+    if (!m_updating)
+      showRecord(row);
+  });
+  m_fields->selectionChanged.connect([this](int row) {
+    if (!m_updating)
+      showValue(row);
+  });
+  m_fields->expansionChanged.connect([this](int row, bool expanded) {
+    if (m_updating || row < 0 || row >= int(m_paths.size()))
+      return;
+    const auto key = m_paths[row].to_string();
+    if (key.starts_with("/#")) {
+      auto title = m_fields->rowLabel(row);
+      if (expanded)
+        m_collapsed.erase(std::string(title));
+      else
+        m_collapsed.insert(std::string(title));
+    } else if (expanded)
+      m_expanded.insert(key);
+    else
+      m_expanded.erase(key);
+    showFields(key);
+  });
+  m_apply->clicked.connect([this] { apply(); });
+  m_clear->clicked.connect([this] {
+    m_value->setText("");
+    m_value->setFocused(true);
+  });
+  m_add->clicked.connect([this] { changeArray(true); });
+  m_remove->clicked.connect([this] { changeArray(false); });
+  m_records->dummyRowActivated.connect([this] {
+    const auto& data = m_pages.document();
+    if (m_pages.category() == 19) {
+      std::string key(m_value->text());
+      if (key.empty() || data.contains(key)) {
+        m_status->setText(tr("Enter a new, unique key."));
+        return;
+      }
+      m_selected = (Path{} / key).to_string();
+      commit(Path(m_selected), "");
+    } else if (m_pages.category() == 18) {
+      if (!data.contains("docs") || data["docs"].empty())
+        return;
+      auto entry = data["docs"][0];
+      entry["names"].push_back(tr("New topic"));
+      entry["texts"].push_back("");
+      m_expanded.insert("/docs");
+      m_expanded.insert("/docs/0");
+      m_expanded.insert("/docs/0/names");
+      commit(Path("/docs/0"), std::move(entry));
+    } else if (m_pages.category() == 16) {
+      const auto& records = data["templates"];
+      Json next = {{"id", int(records.size() + 1)}, {"name", tr("New template")}, {"type", 0}, {"note", ""}, {"commands", ""}, {"parameters", Json::array()}};
+      m_expanded.insert("/templates");
+      commit(Path("/templates/-"), std::move(next));
+    }
+  });
+  m_ready = true;
+}
+void DatabasePageEditor::setGeometry(const Rect& bounds) {
+  Widget::setGeometry(bounds);
+  if (!m_ready)
+    return;
+  m_records->setFixedWidth(util::clamp(bounds.width * .25f, 155.f, 260.f));
+  m_form->setGeometry(bounds);
+  m_fields->setFirstColumnWidth(m_fields->geometry().width * .5f);
+}
+void DatabasePageEditor::open(int category) {
+  if (!m_ready)
+    return;
+  m_record = -1;
+  m_selected.clear();
+  m_expanded.clear();
+  m_name.clear();
+  if (!m_pages.select(category)) {
+    m_records->setDummyRow(TableView::DummyRowMode::Disabled);
+    m_records->clearRows();
+    m_fields->clear();
+    m_heading->setText(tr("Could not open database page"));
+    showValue(-1);
+    m_status->setText(m_pages.error());
+    return;
+  }
+  std::error_code ec;
+  m_mz = std::filesystem::exists(m_pages.file().parent_path().parent_path() / "Game.rmmzproject", ec);
+  refresh();
+}
+void DatabasePageEditor::filter(std::string_view text, bool byName) {
+  m_query = folded(std::string(text));
+  m_byName = byName;
+  if (isVisible())
+    refresh();
+}
+void DatabasePageEditor::refresh() {
+  if (!m_ready || m_pages.category() < 0)
+    return;
+  const auto& data = m_pages.document();
+  const auto old = m_record >= 0 && m_record < int(m_rows.size()) ? m_rows[m_record] : Path{};
+  m_updating = true;
+  m_records->clearRows();
+  m_fields->clear();
+  m_rows.clear();
+  m_records->setHeaders({tr("Records")});
+  const int type = m_pages.category();
+  const bool create = type == 16 || type == 18 || type == 19;
+  m_records->setDummyRow(create ? TableView::DummyRowMode::Click : TableView::DummyRowMode::Disabled, type == 16 ? tr("+ New template") : type == 18 ? tr("+ New topic") : tr("+ Add translation key"));
+  m_fields->setHeaders({tr("Property"), tr("Value")});
+  const auto add = [&](Path path, std::string label) {
+    if (!m_query.empty() && folded(label).find(m_query) == std::string::npos && (m_byName || folded(data[path].dump()).find(m_query) == std::string::npos))
+      return;
+    m_rows.push_back(path);
+    m_records->addRow({std::move(label)});
+  };
+  if (data.is_array()) {
+    for (size_t i = 0; i < data.size(); ++i) {
+      const auto& obj = data[i];
+      if (!obj.is_object())
+        continue;
+      auto name = obj.contains("name") && obj["name"].is_string() ? obj["name"].get<std::string>() : std::string{};
+      add(Path{} / i, std::format("{:04}  {}", i, name));
+    }
+  } else if (data.is_object()) {
+    const auto category = m_pages.category();
+    const auto path = category == 14 && data.contains("terms") ? Path("/terms") : Path{};
+    add(path, tr("All settings"));
+    for (const auto& section : databaseSections(category, m_mz, false)) {
+      for (const auto& key : section.keys)
+        if (data[path].contains(key))
+          add(path / key, caption(key));
+    }
+  }
+  const auto found = std::ranges::find(m_rows, old);
+  const int row = m_rows.empty() ? -1 : found == m_rows.end() ? 0 : int(found - m_rows.begin());
+  m_records->setSelectedRow(row);
+  m_updating = false;
+  showRecord(row);
+}
+void DatabasePageEditor::showRecord(int row) {
+  m_record = row;
+  if (row < 0 || row >= int(m_rows.size())) {
+    m_name.clear();
+    m_heading->setText(tr("No matching records"));
+    m_fields->clear();
+    showValue(-1);
+    return;
+  }
+  const auto& obj = m_pages.document()[m_rows[row]];
+  m_name = m_records->cellText(row, 0);
+  auto title = m_name;
+  if (m_pages.category() == 9)
+    title += animationType(obj) == AnimationType::Cells ? tr("   ·   MV cell animation") : tr("   ·   MZ particle effect");
+  m_heading->setText(title);
+  showFields(m_selected);
+}
+void DatabasePageEditor::append(TreeNode& node, const Path& path, const Json& value) {
+  m_paths.push_back(path);
+  node.columns = {display(value)};
+  if (!value.is_structured() || value.empty())
+    return;
+  node.expanded = m_expanded.contains(path.to_string());
+  if (!node.expanded) {
+    node.children.emplace_back();
+    return;
+  }
+  for (const auto& [key, child] : value.items()) {
+    auto& entry = node.children.emplace_back();
+    entry.label = value.is_array() ? std::format("[{}]", key) : caption(key);
+    if (child.is_object() && child.contains("name") && child["name"].is_string())
+      entry.label += "  " + child["name"].get<std::string>();
+    append(entry, path / key, child);
+  }
+}
+void DatabasePageEditor::showFields(std::string selected) {
+  if (m_record < 0 || m_record >= int(m_rows.size()))
+    return;
+  m_updating = true;
+  m_fields->clear();
+  m_paths.clear();
+  const auto& root = m_pages.document();
+  const auto& path = m_rows[m_record];
+  const auto& obj = root[path];
+  const auto category = m_pages.category();
+  if (!root.is_array() && !path.empty() && path.to_string() != "/terms") {
+    if (!obj.is_structured())
+      append(m_fields->addRootItem(m_name), path, obj);
+    else
+      for (const auto& [key, value] : obj.items())
+        append(m_fields->addRootItem(obj.is_array() ? std::format("[{}]", key) : caption(key)), path / key, value);
+  } else {
+    std::set<std::string> used{"id"};
+    auto sections = databaseSections(category, m_mz, category == 9 && animationType(obj) == AnimationType::Cells);
+    for (auto& section : sections) {
+      auto group = Path{} / ("#" + section.title);
+      TreeNode* parent = nullptr;
+      for (const auto& key : section.keys) {
+        if (!obj.contains(key) || !used.insert(key).second)
+          continue;
+        if (!parent) {
+          parent = &m_fields->addRootItem(section.title);
+          parent->columns = {""};
+          m_paths.push_back(group);
+          parent->expanded = !m_collapsed.contains(section.title);
+          if (!parent->expanded)
+            parent->children.emplace_back();
+        }
+        if (parent->expanded) {
+          auto& node = parent->children.emplace_back();
+          node.label = caption(key);
+          append(node, path / key, obj[key]);
+        }
+      }
+    }
+    if (category != 13 && category != 17) {
+      if (category == 12)
+        used.insert({"terms", "elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes", "switches", "variables"});
+      for (const auto& [key, value] : obj.items())
+        if (!used.contains(key))
+          append(m_fields->addRootItem(caption(key)), path / key, value);
+    }
+  }
+  const auto found = std::ranges::find(m_paths, Path(selected));
+  int index = found == m_paths.end() ? -1 : int(found - m_paths.begin());
+  if (index < 0)
+    for (size_t i = 0; i < m_paths.size(); ++i)
+      if (root.contains(m_paths[i])) {
+        index = int(i);
+        break;
+      }
+  m_fields->setSelectedRow(index);
+  m_updating = false;
+  showValue(index);
+}
+void DatabasePageEditor::showValue(int row) {
+  const auto& doc = m_pages.document();
+  const auto* path = row >= 0 && row < int(m_paths.size()) ? &m_paths[row] : nullptr;
+  const Json* v = path && doc.contains(*path) ? &doc[*path] : nullptr;
+  m_selected = path ? path->to_string() : "";
+  const bool editable = v && (v->is_string() || v->is_number());
+  const bool locale = m_pages.category() == 19;
+  m_value->setText(editable ? display(*v) : "");
+  m_value->setEnabled(editable || locale);
+  m_value->setPlaceholderText(locale ? tr("New key or translation") : "");
+  m_clear->setEnabled(editable || locale);
+  m_apply->setEnabled(editable || (v && v->is_boolean()));
+  m_apply->setText(v && v->is_boolean() ? tr("Toggle") : tr("Apply"));
+  const bool member = v && !path->empty() && !path->parent_pointer().empty() && doc[path->parent_pointer()].is_array();
+  const bool canAppend = v && v->is_array() && m_pages.category() == 15 && path->to_string().find('/', 1) == std::string::npos;
+  m_add->setText(canAppend ? tr("Add constant") : tr("Duplicate"));
+  const bool variableLength = member && !path->parent_pointer().empty() &&
+                              (path->parent_pointer().back() == "traits" || path->parent_pointer().back() == "effects" || path->parent_pointer().back() == "learnings" ||
+                               path->parent_pointer().back() == "members" || path->parent_pointer().back() == "actions");
+  m_add->setEnabled(variableLength || canAppend);
+  m_remove->setEnabled(variableLength);
+  m_status->setText(v ? caption(v->type_name()) : "");
+}
+void DatabasePageEditor::commit(const Path& path, Json value) {
+  if (!m_pages.set(path.to_string(), std::move(value))) {
+    m_status->setText(m_pages.error());
+    return;
+  }
+  refresh();
+}
+void DatabasePageEditor::apply() {
+  if (!m_apply->isEnabled() || m_selected.empty())
+    return;
+  const Path path(m_selected);
+  const auto& doc = m_pages.document();
+  if (!doc.contains(path))
+    return;
+  const auto& old = doc[path];
+  if (old.is_boolean())
+    return commit(path, !old.get<bool>());
+  if (old.is_string())
+    return commit(path, std::string(m_value->text()));
+  const auto number = Json::parse(m_value->text(), nullptr, false);
+  if (!number.is_number() || (old.is_number_integer() && !number.is_number_integer())) {
+    m_status->setText(tr("Enter a valid number."));
+    return;
+  }
+  commit(path, number);
+}
+void DatabasePageEditor::changeArray(bool add) {
+  if (m_selected.empty() || !(add ? m_add : m_remove)->isEnabled())
+    return;
+  const Path path(m_selected);
+  if (m_pages.category() == 15 && add) {
+    m_expanded.insert(m_selected);
+    commit(path / "-", Json::array({0, tr("New constant")}));
+    return;
+  }
+  const auto parent = path.parent_pointer();
+  auto list = m_pages.document()[parent];
+  size_t slot = 0;
+  const auto& key = path.back();
+  if (std::from_chars(key.data(), key.data() + key.size(), slot).ec != std::errc{} || slot >= list.size())
+    return;
+  if (add) {
+    const auto value = list[slot];
+    list.insert(list.begin() + slot + 1, value);
+  } else
+    list.erase(list.begin() + slot);
+  commit(parent, std::move(list));
+}
+bool DatabasePageEditor::handle(const render::InputEvent& event, Vec2 cursor) {
+  using enum render::InputEventType;
+  if (!m_ready || !isVisible())
+    return false;
+  if (m_records->handleScrollBarEvent(event))
+    return true;
+  if (event.type == MouseMove)
+    m_records->handleMouseMove(cursor);
+  if (event.type == MouseWheel && m_records->handleWheel(event.y, cursor))
+    return true;
+  if (event.type == MouseDown && event.button == 1 && m_records->handleClick(cursor, event.clicks))
+    return true;
+  if (event.type == KeyEnter && m_value->isFocused()) {
+    apply();
+    return true;
+  }
+  if (m_fields->handleEvent(event))
+    return true;
+  for (auto* button : {m_apply, m_clear, m_add, m_remove}) {
+    if (event.type == MouseMove)
+      button->setHovered(button->geometry().contains(cursor));
+    if (event.type == MouseDown && event.button == 1 && button->isEnabled() && button->geometry().contains(cursor)) {
+      button->click();
+      return true;
+    }
+  }
+  return false;
+}
+} // namespace editor

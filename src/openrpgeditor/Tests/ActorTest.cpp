@@ -38,5 +38,47 @@ int main(int argc, char** argv) {
   if (bytes != "external")
     return 8;
   data.discard();
-  return data.canRedo() || data.canUndo() || data.isModified() || data.records()[0] != actor ? 9 : 0;
+  if (data.canRedo() || data.canUndo() || data.isModified() || data.records()[0] != actor)
+    return 9;
+
+  using Json = nlohmann::ordered_json;
+  auto transfer = data.copy(0);
+  if (!transfer.is_array() || transfer.size() != 1 || transfer[0]["name"] != actor.name || transfer[0]["id"] != 1 || transfer[0]["custom"]["active"] != true)
+    return 10;
+  if (!data.paste(0, transfer) || data.isModified() || data.canUndo())
+    return 20;
+  if (!data.paste(1, transfer) || data.records()[1].index != 3 || data.copy(1)[0]["id"] != 3 || data.undo() != 1 || data.isModified())
+    return 11;
+
+  const auto second = transfer.front();
+  transfer.push_back(second);
+  // A sparse database must not paste across a missing slot.
+  if (data.paste(0, transfer) || data.paste(1, transfer) || data.canUndo() || !data.canRedo())
+    return 12;
+  std::ofstream(path) << R"([null,{"id":1,"name":"A","classId":1,"initialLevel":1},{"id":2,"name":"B","classId":1,"initialLevel":1,"local":42}])";
+  if (!data.load(path))
+    return 13;
+  const auto original = data.copy(1);
+  transfer[1]["name"] = "Guest";
+  transfer[1]["traits"] = Json::array({{{"code", 11}, {"dataId", 2}, {"value", 0.5}}});
+  for (const auto& invalid : {Json{{"classId", 0}}, Json{{"initialLevel", 11}}, Json{{"maxLevel", "99"}}, Json{{"id", -1}}, Json{{"faceIndex", 8}}, Json{{"note", false}},
+                              Json{{"equips", Json::array({-1})}}, Json{{"traits", Json::array({nullptr})}}, Json{{"classId", UINT64_MAX}}}) {
+    auto broken = transfer;
+    broken[1].update(invalid);
+    if (data.paste(0, broken) || data.canUndo() || data.isModified() || data.copy(1) != original)
+      return 14;
+  }
+  if (data.paste(0, Json::array()) || data.paste(0, transfer[0]) || data.paste(0, Json::array({nullptr})) || !data.copy(2).is_null() || data.clear(2))
+    return 15;
+  if (!data.paste(0, transfer) || !data.save() || data.isModified())
+    return 16;
+  transfer[1]["id"] = 2;
+  ProjectFiles::ActorDocument reloaded;
+  if (!reloaded.load(path) || reloaded.copy(0)[0] != transfer[0] || reloaded.copy(1)[0] != transfer[1])
+    return 17;
+  if (data.undo() != 0 || data.canUndo() || !data.isModified() || data.copy(1) != original || data.records()[0].name != "A")
+    return 18;
+  if (data.undo(true) != 0 || data.isModified() || !data.clear(1) || !data.records()[1].name.empty() || data.copy(1)[0].contains("custom") || data.undo() != 1 || data.isModified())
+    return 19;
+  return 0;
 }

@@ -17,7 +17,7 @@ struct Formats {
 const Types& mimeTypes(ClipboardManager::Kind kind, bool mz) {
   // Both programs inspect only the first MIME type. The case of each suffix
   // is part of their clipboard format.
-  static const std::array formats{Formats("EventCommand"), Formats("MovementCommand"), Formats("EventPage"), Formats("event"), Formats("map")};
+  static const std::array formats{Formats("EventCommand"), Formats("MovementCommand"), Formats("EventPage"), Formats("event"), Formats("map"), Formats("actors")};
   const auto index = static_cast<size_t>(kind);
   static const Types empty;
   if (index >= formats.size())

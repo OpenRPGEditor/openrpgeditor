@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,12 @@ public:
     int initialLevel = 1;
     int maxLevel = 99;
     bool operator==(const Record&) const = default;
+
+  private:
+    friend class ActorDocument;
+    // Keep the complete source, including extension keys and their order,
+    // with the row when it moves between the document and undo history.
+    nlohmann::ordered_json original;
   };
 
   bool load(const std::filesystem::path& file);
@@ -28,14 +35,20 @@ public:
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
   [[nodiscard]] const std::string& error() const { return m_error; }
   bool update(size_t row, Record record);
+  [[nodiscard]] nlohmann::ordered_json copy(size_t row) const;
+  bool paste(size_t row, const nlohmann::ordered_json& actors);
+  bool clear(size_t row);
   // Return the affected row so a view can follow changes across selections.
   int undo(bool redo = false);
 
 private:
   struct Change {
     size_t row;
-    Record previous;
+    std::vector<Record> previous;
   };
+  static bool decode(const nlohmann::ordered_json& entry, size_t index, Record& actor);
+  static nlohmann::ordered_json encode(const Record& actor);
+  void replace(size_t row, std::vector<Record> records);
   std::filesystem::path m_file;
   std::string m_source;
   std::string m_error;

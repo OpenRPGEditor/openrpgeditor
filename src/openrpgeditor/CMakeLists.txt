@@ -324,6 +324,7 @@ list(APPEND editor_targets ore_project_fonts_test)
 add_test(NAME project_fonts COMMAND ore_project_fonts_test "${CMAKE_CURRENT_SOURCE_DIR}/../assets/fonts/mplus-1m-regular.ttf")
 
 add_executable(ore_interaction_test Tests/EditorInteractionTest.cpp
+    Editor/App/Managers/ClipboardManager.cpp
     Editor/App/FirstBoot/FirstBootWizard.cpp
     Editor/App/Settings/SettingsDialog.cpp
     Editor/App/PackageDialog.cpp

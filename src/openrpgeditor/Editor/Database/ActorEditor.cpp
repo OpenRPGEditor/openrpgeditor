@@ -2,6 +2,7 @@
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
+#include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Database/RecordNames.hpp"
 #include "glacier/core/Translation.hpp"
 
@@ -149,7 +150,15 @@ void ActorEditor::populate(int row) {
   m_initial->setValue(actor.initialLevel);
   m_maximum->setRange(actor.initialLevel, 99);
   m_maximum->setValue(actor.maxLevel);
-  m_class->setCurrentIndex(int(std::ranges::find(m_classes, actor.classId) - m_classes.begin()));
+  const auto index = std::ranges::find(m_classes, actor.classId) - m_classes.begin();
+  if (index == std::ssize(m_classes)) {
+    // A pasted actor can refer to a class absent from this project.
+    m_classes.push_back(actor.classId);
+    auto names = m_class->items();
+    names.push_back(std::format("{:04}", actor.classId));
+    m_class->setItems(std::move(names));
+  }
+  m_class->setCurrentIndex(int(index));
   m_updating = false;
 }
 
@@ -193,6 +202,19 @@ bool ActorEditor::handle(render::Renderer& renderer, const render::InputEvent& e
   using enum render::InputEventType;
   if (!m_ready || !isVisible())
     return false;
+  if (m_row >= 0 && m_list->isFocused() && (event.type == KeyCopy || event.type == KeyPaste || event.type == KeyCut)) {
+    auto& clipboard = ::ClipboardManager::instance();
+    constexpr auto kind = ::ClipboardManager::Kind::Actors;
+    if (event.type == KeyPaste) {
+      if (const auto actors = clipboard.get(kind); actors && (m_query.empty() || actors->size() == 1) && m_document.paste(m_row, *actors))
+        refresh(m_row);
+    } else {
+      const bool copied = clipboard.set(kind, m_document.copy(m_row));
+      if (event.type == KeyCut && copied && m_document.clear(m_row))
+        refresh(m_row);
+    }
+    return true;
+  }
   if (m_list->handleScrollBarEvent(event))
     return true;
   if (event.type == MouseWheel && m_row >= 0 && (m_initial->handleWheel(event.y, cursor) || m_maximum->handleWheel(event.y, cursor)))

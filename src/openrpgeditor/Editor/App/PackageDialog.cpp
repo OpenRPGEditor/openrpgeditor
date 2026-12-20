@@ -4,9 +4,9 @@
 #include <charconv>
 
 #if ORE_COMPILE_LAYOUTS
-#include "PackageGeneral.hpp"
-#include "PackageRuntime.hpp"
-#include "PackageWindow.hpp"
+#include "Editor/Forms/PackageGeneral.hpp"
+#include "Editor/Forms/PackageRuntime.hpp"
+#include "Editor/Forms/PackageWindow.hpp"
 #endif
 
 namespace editor {

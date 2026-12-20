@@ -124,6 +124,10 @@ public:
   }
   bool beginGroup(const common::StandardRendererState& next, ef::CullingType culling) {
     const auto& shader = next.Collector;
+    // Effekseer's standard renderer omits the distortion pass when the host
+    // hasn't supplied a background texture. Other nodes still draw normally.
+    if (shader.IsBackgroundRequiredOnFirstPass && !GetBackground() && next.MaterialType == ef::RendererMaterialType::BackDistortion)
+      return false;
     if (shader.ShaderType != common::RendererShaderType::Unlit) {
       error = tr("Advanced particle rendering needs the full effect renderer.");
       return false;
@@ -183,6 +187,7 @@ public:
       }
 
       common::StandardRendererState material{};
+      material.MaterialType = node.BasicParameterPtr->MaterialType;
       material.CopyMaterialFromParameterToState(&m_backend, node.EffectPointer, node.BasicParameterPtr);
       if (!m_backend.beginGroup(material, node.Culling))
         return;
@@ -328,6 +333,8 @@ bool EffectSpriteRenderer::supported(ef::EffectNode& node) {
   case Model:
   case Sprite: {
     const auto p = node.GetBasicRenderParameter();
+    if (p.MaterialType == ef::RendererMaterialType::BackDistortion && !m_backend->GetBackground())
+      break;
     // With depth testing disabled, OpenGL never writes depth even if ZWrite is set.
     if (p.MaterialType != ef::RendererMaterialType::Default || p.Distortion || p.SoftParticleDistanceFar != 0 || p.SoftParticleDistanceNear != 0 || (p.ZWrite && p.ZTest) || p.EmissiveScaling != 1) {
       m_error = tr("This material needs the full effect renderer.");

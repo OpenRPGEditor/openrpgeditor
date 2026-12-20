@@ -3,6 +3,7 @@
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/PackageDialog.hpp"
+#include "Editor/App/ProjectProgress.hpp"
 #include "Editor/App/ProjectRecovery.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/Translation.hpp"
@@ -480,15 +481,20 @@ int main(int argc, char** argv) {
   std::filesystem::path database;
 
   // Project::open changes the resource root. Restore it if the map or database fails validation.
+  editor::EventDialog eventDialog;
   bool mzProject = false;
   const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
     if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path))
       return tr("Recovery did not finish. Reopen the project to try again.");
+    editor::ProjectProgress progress(renderer, theme, snapshot.empty() && !profile && !smoke);
+    progress.show(0, tr("Loading project…"));
     editor::Project next;
     if (auto result = next.open(path); result.hasErrors())
       return result.lastError();
+    progress.show(10, tr("Loading the first map…"));
     editor::MapState initialMap;
     const auto result = initialMap.load(next, next.maps.front());
+    progress.show(20, tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
     if (result.hasErrors() || !tileEditor.load(nextDatabase)) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
@@ -497,6 +503,8 @@ int main(int argc, char** argv) {
     project = std::move(next);
     const auto systemData = editor::readFile(project.data / "System.json");
     mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
+    eventDialog.prepareProject(project.data, mzProject);
+    progress.finish();
     ::ClipboardManager::instance().setMZ(mzProject);
     database = nextDatabase;
     static_cast<editor::MapState&>(canvas) = std::move(initialMap);
@@ -906,7 +914,6 @@ int main(int argc, char** argv) {
     }
   });
   using Pref = editor::Preferences;
-  editor::EventDialog eventDialog;
   eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) { return editorTools.openCommandEditor(command, target); });
   eventDialog.setTiles(&canvas.tiles);
   editor::MoveRouteDialog routeDialog;

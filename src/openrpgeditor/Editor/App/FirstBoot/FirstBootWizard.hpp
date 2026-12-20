@@ -1,15 +1,34 @@
 #pragma once
-#include "Editor/App/FirstBoot/IWizardPage.hpp"
 
-#include <memory>
-#include <vector>
+#include "glacier/core/SettingsManager.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/dialogs/Wizard.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 
-class FirstBootWizard {
+#include <array>
+
+namespace editor {
+class FirstBootWizard final : public glacier::Wizard {
 public:
-  bool draw();
-  void addPage(const std::shared_ptr<IWizardPage>& page);
+  explicit FirstBootWizard(glacier::SettingsManager& manager);
+  static bool required(const glacier::Settings& settings);
+  bool open(int page = 0);
+  void layout(glacier::Rect viewport) { layoutIn(viewport); }
+  void poll();
+  void handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Rect viewport);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  std::vector<std::shared_ptr<IWizardPage>> m_pages;
-  int m_currentPage = 0;
+  bool setup();
+  bool validateMakers();
+  bool finish();
+  glacier::SettingsManager& m_manager;
+  std::array<glacier::JsonLayout, 5> m_forms;
+  std::array<glacier::ComboBox*, 2> m_versions{};
+  glacier::FileDialog m_picker;
+  glacier::Vec2 m_cursor{};
+  std::string m_folder;
+  bool m_ready = false;
 };
+} // namespace editor

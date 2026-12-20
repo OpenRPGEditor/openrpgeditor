@@ -2,8 +2,6 @@
 
 #include "Database/Database.hpp"
 #include "Database/Map.hpp"
-#include "Database/Serializable/FileQueue.hpp"
-#include "Database/Serializable/MapSerializer.hpp"
 
 #include <fstream>
 
@@ -60,12 +58,9 @@ void MapInfos::rebuildOrdering() {
 }
 
 void MapInfos::loadAllMaps() {
-  for (const auto& mapinfo : m_mapinfos) {
-    if (mapinfo && mapinfo->id() != 0 && !mapinfo->mapLoaded()) {
-      FileQueue::instance().enqueue(std::make_shared<MapSerializer>(std::format("data/Map{:03}.json", mapinfo->id()), mapinfo->id()),
-                                    [this]<typename T>(T&& handle) { mapLoadCallback(std::forward<T>(handle)); });
-    }
-  }
+  for (auto& info : m_mapinfos)
+    if (info)
+      info->map();
 }
 
 MapInfo* MapInfos::createMap(int id, const int width, const int height, const int parent) {
@@ -102,7 +97,7 @@ bool MapInfos::deleteMap(const int id) {
 
   m_mapinfos[id].reset();
   // TODO: We probably should do this in a better way, for now it's commented to prevent accidental data loss
-  //std::filesystem::remove(Database::instance()->basePath / "data" / std::format("Map{:03}.json", id));
+  // std::filesystem::remove(Database::instance()->basePath / "data" / std::format("Map{:03}.json", id));
   buildTree(true);
   rebuildOrdering();
   setModified();
@@ -122,17 +117,6 @@ void MapInfos::restoreMap(const MapInfo& info) {
   buildTree(true);
   rebuildOrdering();
   setModified();
-}
-
-static std::mutex MapInfosMutex;
-void MapInfos::mapLoadCallback(const std::shared_ptr<ISerializable>& data) {
-  if (const auto mapSerializable = std::dynamic_pointer_cast<MapSerializer>(data)) {
-    std::lock_guard lock(MapInfosMutex);
-    auto& mapinfo = m_mapinfos[mapSerializable->mapId()];
-    if (const auto& map = mapSerializable->data(); mapinfo && map.isValid()) {
-      mapinfo->m_map = std::make_unique<Map>(map);
-    }
-  }
 }
 
 void MapInfos::connectSignals() {

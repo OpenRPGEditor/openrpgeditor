@@ -1,24 +1,36 @@
 ﻿#include "Database/MapInfo.hpp"
-#include "Database/Serializable/MapSerializer.hpp"
 #include "Database/Serializable/FileQueue.hpp"
+#include "Database/Serializable/MapSerializer.hpp"
 
 Map* MapInfo::map(const bool loadSync) {
-  if (!m_map) {
-    const auto path = std::format("data/Map{:03}.json", id());
-    if (loadSync || !FileQueue::instance().hasTask(path)) {
-      FileQueue::instance().enqueue(
-          std::make_shared<MapSerializer>(path, id()),
-          [this, loadSync](const std::shared_ptr<ISerializable>& serializer) {
-            m_map = std::make_unique<Map>(std::dynamic_pointer_cast<MapSerializer>(serializer)->data().clone());
-            // Building the map touches its command lists, which counts as changing them, but what was just loaded is
-            // what's on disk
-            m_map->markSaved();
-            RPGM_INFO("Map{:03} loaded{}", id(), loadSync ? " (SYNC)" : "");
-          },
-          loadSync);
-    }
-    return nullptr;
+  if (m_map || id() <= 0)
+    return m_map.get();
+  auto& queue = FileQueue::instance();
+  const auto path = std::format("data/Map{:03}.json", id());
+  if (queue.hasTask(path)) {
+    if (!loadSync)
+      return nullptr;
+    queue.wait();
+    if (m_map)
+      return m_map.get();
   }
+  m_pending = std::make_shared<PendingRead>(this);
+  queue.enqueue(
+      std::make_shared<MapSerializer>(path, id()),
+      [pending = std::weak_ptr(m_pending)](const auto& result) {
+        const auto request = pending.lock();
+        if (!request)
+          return;
+        auto& info = *request->target;
+        const auto source = std::static_pointer_cast<MapSerializer>(result);
+        if (source->mapId() != info.id() || info.m_map || !source->data().isValid())
+          return;
+        info.m_map = std::make_unique<Map>(source->data().clone());
+        info.m_map->markSaved();
+        info.m_pending.reset();
+        RPGM_INFO("Map{:03} loaded", info.id());
+      },
+      loadSync);
   return m_map.get();
 }
 
@@ -34,9 +46,7 @@ void MapInfo::setName(const std::string& name) {
 
 [[nodiscard]] const Map* MapInfo::map(const bool loadSync) const { return const_cast<MapInfo*>(this)->map(loadSync); }
 
-void MapInfo::createMap(const int width, const int height) {
-  m_map = std::make_unique<Map>(width, height);
-}
+void MapInfo::createMap(const int width, const int height) { m_map = std::make_unique<Map>(width, height); }
 
 rpgmutils::signal<void(MapInfo*, Map*)>& MapInfo::mapInfoModified() {
   if (!m_mapInfoModified) {

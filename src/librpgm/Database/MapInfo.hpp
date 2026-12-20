@@ -36,9 +36,9 @@ public:
     m_parentId = other.m_parentId;
     m_scrollX = other.m_scrollX;
     m_scrollY = other.m_scrollY;
-    if (other.m_map) {
-      m_map = std::make_unique<Map>(other.m_map->clone());
-    }
+    m_pending.reset();
+    m_children = other.m_children;
+    m_map = other.m_map ? std::make_unique<Map>(other.m_map->clone()) : nullptr;
     return *this;
   }
   MapInfo(MapInfo&& other) noexcept
@@ -51,10 +51,8 @@ public:
   , m_scrollX(other.m_scrollX)
   , m_scrollY(other.m_scrollY)
   , m_children(std::move(other.m_children)) {
-    if (other.m_map) {
-      m_map = std::make_unique<Map>(other.m_map->clone());
-    }
-  };
+    takeMap(std::move(other));
+  }
   MapInfo& operator=(MapInfo&& other) noexcept {
     IModifiable::operator=(std::move(other));
     m_expanded = other.m_expanded;
@@ -64,9 +62,8 @@ public:
     m_parentId = other.m_parentId;
     m_scrollX = other.m_scrollX;
     m_scrollY = other.m_scrollY;
-    if (other.m_map) {
-      m_map = std::make_unique<Map>(other.m_map->clone());
-    }
+    m_children = std::move(other.m_children);
+    takeMap(std::move(other));
     return *this;
   }
 
@@ -109,14 +106,8 @@ public:
    */
   [[nodiscard]] bool isMapModified() const { return m_map && m_map->isModified(); }
 
-  void closeIfNotModified() {
-    if (!isModified() && !isMapModified()) {
-      m_map.reset();
-    }
-  }
-
   rpgmutils::signal<void(MapInfo*, Map*)>& mapInfoModified();
-  
+
   void createMap(int width, int height);
 
 private:
@@ -143,6 +134,19 @@ private:
 
   std::vector<MapInfo*> m_children;
   std::unique_ptr<Map> m_map;
+  // A pending read follows its record through vector growth. Replacing or
+  // deleting the record expires the weak handle held by the completion.
+  struct PendingRead {
+    MapInfo* target;
+  };
+  std::shared_ptr<PendingRead> m_pending;
+
+  void takeMap(MapInfo&& other) noexcept {
+    m_map = std::move(other.m_map);
+    m_pending = std::move(other.m_pending);
+    if (m_pending)
+      m_pending->target = this;
+  }
 
   std::optional<rpgmutils::signal<void(MapInfo*, Map*)>> m_mapInfoModified;
 };

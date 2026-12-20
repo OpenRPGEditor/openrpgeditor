@@ -138,6 +138,34 @@ bool checkCommandReferences(const fs::path& root) {
   }
   return true;
 }
+bool checkResidentMaps(const fs::path& root) {
+  auto& files = FileQueue::instance();
+  files.reset();
+  files.setBasepath(root.string());
+  const auto path = root / "data/Map001.json";
+  std::ofstream(path) << R"({"width":2,"height":1,"data":[0,0,0,0,0,0,0,0,0,0,0,0],"events":[null]})";
+  MapInfo first;
+  first.setId(1);
+  auto* loaded = first.map(true);
+  if (!loaded || loaded->width() != 2 || first.map() != loaded)
+    return false;
+  MapInfos index;
+  index.mapInfos()[0].emplace();
+  index.mapInfos().emplace_back().emplace().setId(1);
+  index.loadAllMaps();
+  index.mapInfos().reserve(200);
+  auto* pending = index.map(1);
+  if (!pending || !pending->map(true) || files.snapshot().total != 1)
+    return false;
+  auto* resident = pending->map();
+  std::ofstream(path) << "invalid";
+  index.loadAllMaps();
+  if (!resident || resident->width() != 2 || pending->map(true) != resident || files.hasTasks())
+    return false;
+  MapInfo empty;
+  first = empty;
+  return !first.mapLoaded() && !empty.map(true);
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -188,6 +216,8 @@ int main(int argc, char** argv) {
     return 26;
   if (!checkCommandReferences(root))
     return 27;
+  if (!checkResidentMaps(root))
+    return 28;
   std::ofstream(root / "second") << 2;
   std::ofstream(root / "other" / "second") << 3;
   std::ofstream(root / "invalid") << -1;

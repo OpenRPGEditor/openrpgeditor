@@ -217,6 +217,19 @@ if(TARGET Effekseer)
     list(APPEND editor_targets ore_effect_test)
 endif()
 
+if(ORE_COMPILE_LAYOUTS)
+  file(GLOB form_sources CONFIGURE_DEPENDS Editor/Forms/*.cpp)
+  add_library(ore_forms STATIC ${form_sources})
+  target_link_libraries(ore_forms PUBLIC Glacier::UI)
+  list(APPEND editor_targets ore_forms)
+  target_link_libraries(OpenRPGEditor PRIVATE ore_forms)
+  target_link_libraries(ore_item_editor_test PRIVATE ore_forms)
+  target_compile_definitions(ore_item_editor_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+  add_test(NAME generated_forms COMMAND ${CMAKE_COMMAND}
+    -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms
+    -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
+endif()
+
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)
@@ -244,6 +257,7 @@ target_link_libraries(ore_event_dialog_test PRIVATE ore_project ore_plugin_ui)
 target_compile_definitions(ore_event_dialog_test PRIVATE EDITOR_JSON)
 glacier_add_resources(ore_event_dialog_test ../assets/editor.grc)
 if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_event_dialog_test PRIVATE ore_forms)
   add_dependencies(ore_event_dialog_test OpenRPGEditor)
   target_include_directories(ore_event_dialog_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/OpenRPGEditor")
   target_compile_definitions(ore_event_dialog_test PRIVATE ORE_COMPILE_LAYOUTS=1)
@@ -258,17 +272,7 @@ target_link_libraries(ore_color_test PRIVATE librpgm)
 add_test(NAME command_colors COMMAND ore_color_test)
 
 glacier_add_resources(ore_item_editor_test ../assets/editor.grc)
-if(ORE_COMPILE_LAYOUTS)
-  file(GLOB form_sources CONFIGURE_DEPENDS Editor/Forms/*.cpp)
-  add_library(ore_forms STATIC ${form_sources})
-  target_link_libraries(ore_forms PUBLIC Glacier::UI)
-  target_link_libraries(OpenRPGEditor PRIVATE ore_forms)
-  target_link_libraries(ore_item_editor_test PRIVATE ore_forms)
-  target_compile_definitions(ore_item_editor_test PRIVATE ORE_COMPILE_LAYOUTS=1)
-  add_test(NAME generated_forms COMMAND ${CMAKE_COMMAND}
-    -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms
-    -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
-endif()
+
 
 if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(ore_game_debug PRIVATE ore_forms)

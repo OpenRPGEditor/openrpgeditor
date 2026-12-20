@@ -46,6 +46,8 @@ class RegionTranslation {
 public:
   bool begin(const MapDocument& document, int index);
   void translate(int dx, int dy);
+  // Intersect the flood-filled island with an inclusive selection in tile coordinates.
+  bool restrictTo(RegionPoint first, RegionPoint last);
   [[nodiscard]] bool matches(const MapDocument& document) const;
   [[nodiscard]] bool covers(int x, int y) const;
   [[nodiscard]] int at(const MapDocument& document, int x, int y) const;
@@ -59,5 +61,28 @@ private:
   RegionPoint m_low{}, m_high{}, m_offset{};
   std::vector<uint8_t> m_mask;
   std::vector<int> m_cells;
+};
+
+// Corner drags affect the two incident edges. An edge pip moves both
+// endpoints along its normal. All preview state stays outside the document.
+class RegionReshape {
+public:
+  bool begin(const MapDocument& map, const RegionPolygon& polygons, const RegionRing& ring, size_t point, bool edge);
+  void translate(int dx, int dy);
+  [[nodiscard]] bool matches(const MapDocument& map) const { return m_island.matches(map); }
+  [[nodiscard]] int at(const MapDocument& map, int x, int y) const;
+  [[nodiscard]] std::span<const RegionPoint> vertices() const { return m_vertices; }
+  [[nodiscard]] bool covers(int x, int y) const;
+  bool commit(MapDocument& map) const;
+
+private:
+  void mark(std::span<const RegionSpan> spans, int value);
+  RegionTranslation m_island;
+  std::vector<RegionPoint> m_vertices;
+  std::vector<RegionSpan> m_preview;
+  std::vector<int8_t> m_changes;
+  RegionPoint m_start{}, m_end{}, m_offset{};
+  size_t m_first{}, m_last{};
+  int m_id{}, m_width{}, m_height{}, m_sign{};
 };
 } // namespace editor

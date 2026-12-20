@@ -169,6 +169,27 @@ bool RegionTranslation::begin(const MapDocument& map, int index) {
   }
   return true;
 }
+bool RegionTranslation::restrictTo(RegionPoint first, RegionPoint last) {
+  if (!m_width || !m_height || m_offset != RegionPoint{})
+    return false;
+  const int left = util::min(first.x, last.x), right = util::max(first.x, last.x);
+  const int top = util::min(first.y, last.y), bottom = util::max(first.y, last.y);
+  m_low = {m_width, m_height};
+  m_high = {-1, -1};
+  std::erase_if(m_cells, [&](int index) {
+    int x = index % m_width, y = index / m_width;
+    if (x < left || x > right || y < top || y > bottom) {
+      m_mask[index] = 0;
+      return true;
+    }
+    m_low.x = util::min(m_low.x, x);
+    m_low.y = util::min(m_low.y, y);
+    m_high.x = util::max(m_high.x, x);
+    m_high.y = util::max(m_high.y, y);
+    return false;
+  });
+  return !m_cells.empty();
+}
 void RegionTranslation::translate(int dx, int dy) { m_offset = {util::clamp(dx, -m_low.x, m_width - 1 - m_high.x), util::clamp(dy, -m_low.y, m_height - 1 - m_high.y)}; }
 bool RegionTranslation::matches(const MapDocument& map) const { return m_source && map.cells().data() == m_source && map.revision() == m_revision && map.width == m_width && map.height == m_height; }
 bool RegionTranslation::covers(int x, int y) const {
@@ -195,5 +216,85 @@ bool RegionTranslation::commit(MapDocument& map) const {
   for (int index : m_cells)
     next[index + shift] = uint16_t(m_id);
   return map.applyLayer(std::move(next), tr("Move region polygon"));
+}
+
+bool RegionReshape::begin(const MapDocument& map, const RegionPolygon& polygons, const RegionRing& ring, size_t point, bool edge) {
+  if (!valid(map) || map.editing() || point >= ring.count || ring.count < 4)
+    return false;
+  const auto vertices = polygons.vertices(ring);
+  auto start = vertices[point], next = vertices[(point + 1) % ring.count];
+  // Every traced edge keeps its island on the right, including at holes
+  // and diagonal contacts. Pick the incident tile on that side of the edge.
+  int x = start.x - (next.x < start.x || next.y > start.y);
+  int y = start.y - (next.y < start.y || next.x < start.x);
+  if (x < 0 || x >= map.width || y < 0 || y >= map.height || map.cells()[y * map.width + x] != ring.id || !m_island.begin(map, y * map.width + x))
+    return false;
+  m_width = map.width;
+  m_height = map.height;
+  m_id = ring.id;
+  m_first = point;
+  m_last = edge ? (point + 1) % ring.count : point;
+  m_sign = ring.hole() ? -1 : 1;
+  m_start = start;
+  m_end = vertices[m_last];
+  m_offset = {};
+  m_vertices.assign(vertices.begin(), vertices.end());
+  m_changes.assign(map.count, 0);
+  m_preview = RegionPolygon::rasterize(vertices, m_width, m_height);
+  return true;
+}
+void RegionReshape::mark(std::span<const RegionSpan> spans, int value) {
+  for (const auto& span : spans) {
+    const int row = span.y * m_width;
+    for (int x = span.first; x < span.end; ++x)
+      m_changes[row + x] += value;
+  }
+}
+void RegionReshape::translate(int dx, int dy) {
+  if (m_vertices.empty())
+    return;
+  if (m_first != m_last) {
+    if (m_start.x == m_end.x)
+      dy = 0;
+    else
+      dx = 0;
+  }
+  RegionPoint offset{util::clamp(dx, -util::min(m_start.x, m_end.x), m_width - util::max(m_start.x, m_end.x)),
+                     util::clamp(dy, -util::min(m_start.y, m_end.y), m_height - util::max(m_start.y, m_end.y))};
+  if (offset == m_offset)
+    return;
+  m_offset = offset;
+  m_vertices[m_first] = {m_start.x + offset.x, m_start.y + offset.y};
+  m_vertices[m_last] = {m_end.x + offset.x, m_end.y + offset.y};
+  // Subtracting the previous preview keeps the accumulated difference
+  // relative to the unedited ring, even when the pointer doubles back.
+  mark(m_preview, -m_sign);
+  m_preview = RegionPolygon::rasterize(m_vertices, m_width, m_height);
+  mark(m_preview, m_sign);
+}
+bool RegionReshape::covers(int x, int y) const {
+  if (x < 0 || x >= m_width || y < 0 || y >= m_height)
+    return false;
+  int change = m_changes[y * m_width + x];
+  return change > 0 || (change == 0 && m_island.covers(x, y));
+}
+int RegionReshape::at(const MapDocument& map, int x, int y) const {
+  if (!matches(map) || x < 0 || x >= m_width || y < 0 || y >= m_height)
+    return 0;
+  const int index = y * m_width + x;
+  if (m_changes[index] > 0)
+    return m_id;
+  if (m_changes[index] < 0 && m_island.covers(x, y))
+    return 0;
+  return map.cells()[index];
+}
+bool RegionReshape::commit(MapDocument& map) const {
+  if (!matches(map) || m_offset == RegionPoint{})
+    return false;
+  auto next = map.cells();
+  for (int i = 0; i < map.count; ++i)
+    if (m_changes[i])
+      next[i] = uint16_t(at(map, i % m_width, i / m_width));
+  return map.applyLayer(std::move(next), tr("Reshape region polygon"));
 }
 } // namespace editor

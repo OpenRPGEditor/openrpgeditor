@@ -224,6 +224,98 @@ void cacheAndSnap() {
   map.reset(12, 11, MapDocument::Layer(132));
   check(cache.update(map) && cache.rings().empty());
 }
+void editIslands(float tile) {
+  using enum render::InputEventType;
+  MapDocument map;
+  constexpr int w = 14, h = 12;
+  MapDocument::Layer original(w * h);
+  for (int y = 2; y < 7; ++y)
+    for (int x = 2; x < 7; ++x)
+      original[y * w + x] = 7;
+  for (int y = 7; y < 10; ++y)
+    for (int x = 7; x < 10; ++x)
+      original[y * w + x] = 7;
+  original[4 * w + 4] = 5;
+  original[3 * w + 10] = 7;
+  original[4 * w + 11] = 9;
+  map.reset(w, h, original);
+  RegionOverlay tool;
+  tool.enabled = true;
+  const Vec2 origin{4.25f, 7.5f};
+  const Rect view{0, 0, origin.x + w * tile, origin.y + h * tile};
+  auto send = [&](render::InputEventType type, float x = 0, float y = 0, bool shift = false) {
+    render::InputEvent e{.type = type, .x = origin.x + x * tile, .y = origin.y + y * tile, .button = 1, .shift = shift};
+    check(tool.handle(e, map, 7, view, origin, tile));
+  };
+  auto undo = [&] {
+    const auto result = map.cells();
+    check(!tool.active() && map.canUndo() && map.isModified());
+    map.undo();
+    check(!map.canUndo() && map.cells() == original);
+    map.redo();
+    check(map.cells() == result);
+    map.undo();
+  };
+  // Drag the island that touches another only at its north-west corner.
+  send(MouseDown, 8.5f, 8.5f);
+  send(MouseMove, 10.5f, 7.5f);
+  send(MouseUp, 10.5f, 7.5f);
+  check(map.cells()[7 * w + 7] == 0 && map.cells()[6 * w + 6] == 7 && map.cells()[6 * w + 11] == 7);
+  check(map.cells()[4 * w + 4] == 5 && map.cells()[3 * w + 10] == 7);
+  undo();
+  // The short edge pip moves just this side. Other islands keep their cells.
+  send(MouseDown, 4.5f, 2);
+  check(tool.reshaping());
+  send(MouseMove, 5.5f, 1.51f);
+  check(tool.reshape()->at(map, 3, 1) == 0);
+  send(MouseMove, 5.5f, 1.49f);
+  check(tool.reshape()->at(map, 3, 1) == 7 && map.cells() == original);
+  send(MouseUp, 5.5f, 1);
+  check(std::ranges::count(map.cells(), 7) == std::ranges::count(original, 7) + 5);
+  check(map.cells()[4 * w + 4] == 5 && map.cells()[3 * w + 10] == 7);
+  undo();
+  for (auto p : std::array<RegionPoint, 4>{{{2, 2}, {7, 2}, {7, 7}, {2, 7}}}) {
+    send(MouseDown, p.x, p.y);
+    check(tool.reshaping());
+    send(MouseMove, p.x == 2 ? 4 : 5, p.y == 2 ? 4 : 5);
+    check(map.cells() == original);
+    send(KeyEscape);
+    check(map.cells() == original && !tool.active() && !map.canUndo());
+  }
+  send(MouseDown, 7.f + 2.f / tile, 7.f + 2.f / tile);
+  check(tool.reshaping());
+  send(MouseUp, 8.f + 2.f / tile, 8.f + 2.f / tile);
+  check(map.cells()[6 * w + 6] == 7 && map.cells()[7 * w + 7] == 0);
+  undo();
+  send(MouseDown, 2, 2);
+  send(MouseMove, 4, 4);
+  send(MouseUp, 4, 4);
+  check(map.cells()[2 * w + 2] == 0 && map.cells()[4 * w + 4] == 5 && map.cells()[7 * w + 7] == 7);
+  undo();
+  // Shift selection is clipped to the original island, including when the
+  // rectangle crosses diagonal contacts, another island of ID 7 and a hole.
+  send(MouseDown, 5.5f, 5.5f, true);
+  send(MouseMove, 10.5f, 10.5f, true);
+  send(MouseUp, 10.5f, 10.5f);
+  check(tool.selecting() && tool.selection()->covers(5, 5) && tool.selection()->covers(6, 6) && !tool.selection()->covers(7, 7));
+  send(MouseDown, 6.5f, 6.5f);
+  send(MouseMove, 11.5f, 4.5f);
+  check(tool.moving() && map.cells() == original);
+  send(MouseUp, 11.5f, 4.5f);
+  check(map.cells()[5 * w + 5] == 0 && map.cells()[6 * w + 6] == 0 && map.cells()[7 * w + 7] == 7 && map.cells()[5 * w + 4] == 7);
+  check(map.cells()[4 * w + 11] == 7 && map.cells()[3 * w + 10] == 7);
+  undo();
+  send(MouseDown, 2.5f, 2.5f, true);
+  send(MouseUp, 3.5f, 3.5f);
+  send(KeyEscape);
+  check(!tool.active() && !map.canUndo());
+  send(MouseDown, 2, 2);
+  map.applyStroke({{3, 1}}, "External");
+  send(MouseUp, 3, 3);
+  check(map.cells()[3] == 1 && !tool.active() && map.cells()[2 * w + 2] == 7);
+  map.undo();
+  check(map.cells() == original);
+}
 void large() {
   MapDocument map;
   RegionPolygon model;
@@ -245,6 +337,8 @@ int main() {
   outlines();
   for (float tile : {12.f, 24.5f, 48.f, 84.f})
     gestures(tile);
+  for (float tile : {12.f, 24.5f, 48.f, 84.f})
+    editIslands(tile);
   large();
   translation();
   cacheAndSnap();

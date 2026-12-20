@@ -37,6 +37,7 @@ struct MapEntry {
   int order{};
   float scrollX{};
   float scrollY{};
+  bool expanded{true};
 };
 
 struct Project {
@@ -53,6 +54,33 @@ struct Project {
   }
   int tileSize{};
   std::vector<MapEntry> maps;
+  int editMapId{};
+
+  [[nodiscard]] int indexOfMap(int id) const {
+    const auto match = std::ranges::find(maps, id, &MapEntry::id);
+    return match == maps.end() ? -1 : int(match - maps.begin());
+  }
+
+  [[nodiscard]] int initialMapIndex() const {
+    if (const int index = indexOfMap(editMapId); index >= 0)
+      return index;
+    if (maps.empty())
+      return -1;
+    // The array is indexed by ID. The editor order is independent of it.
+    const auto first = std::ranges::min_element(maps, {}, [](const MapEntry& map) { return std::pair{map.parentId != 0, map.order}; });
+    return int(first - maps.begin());
+  }
+
+  void revealMap(int index) {
+    for (size_t remaining = maps.size(); index >= 0 && index < int(maps.size()) && remaining > 0; --remaining) {
+      if (maps[index].parentId <= 0)
+        break;
+      index = indexOfMap(maps[index].parentId);
+      if (index >= 0)
+        maps[index].expanded = true;
+    }
+  }
+
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
   std::shared_ptr<Database> database;
 
@@ -102,6 +130,7 @@ struct Project {
     }
     const bool haveSets = documents->value(data / "Tilesets.json").is_array();
     maps.clear();
+    editMapId = system.contains("editMapId") && system["editMapId"].is_number_integer() ? system["editMapId"].get<int>() : 0;
     const auto& info = documents->value(data / "MapInfos.json");
     if (!haveSets || !info.is_array()) {
       diagnostics.error("Invalid map index or tileset database");
@@ -116,7 +145,8 @@ struct Project {
       }
       const auto integer = [&](const char* key) { return item.contains(key) && item[key].is_number_integer() ? item[key].get<int>() : 0; };
       const auto offset = [&](const char* key) { return item.contains(key) && item[key].is_number() ? item[key].get<float>() : 0.f; };
-      maps.push_back({item.at("id"), item.at("name"), integer("parentId"), integer("order"), offset("scrollX"), offset("scrollY")});
+      maps.push_back({item.at("id"), item.at("name"), integer("parentId"), integer("order"), offset("scrollX"), offset("scrollY"),
+                      item.contains("expanded") && item["expanded"].is_boolean() && item["expanded"].get<bool>()});
     }
     if (maps.empty()) {
       diagnostics.error("The project contains no maps");

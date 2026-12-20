@@ -114,6 +114,22 @@ int main() {
   if (tree.mapIndex(1) != -1)
     return 3;
 
+  // Sparse IDs, saved folding, and the active map must agree with the
+  // project order even when the first array entry is deep in the hierarchy.
+  project.maps = {{1, "Hidden", 425, 211}, {425, "Villa", 355, 210}, {19, "Game Start", 0, 1}, {355, "Island", 0, 209}, {117, "Select", 19, 2}};
+  for (auto& map : project.maps)
+    map.expanded = false;
+  project.editMapId = 42;
+  if (project.initialMapIndex() != 2)
+    return 37;
+  project.editMapId = 425;
+  const int index = project.initialMapIndex();
+  project.revealMap(index);
+  tree.populate(project);
+  tree.setSelectedRow(tree.rowForMap(index));
+  if (index != 1 || tree.selectedRow() != 3 || tree.rowLabel(1) != "Game Start" || tree.rowLabel(2) != "Island" || tree.rowLabel(3) != "Villa" || tree.rowCount() != 4 || tree.rowForMap(0) != -1 ||
+      tree.rowForMap(4) != -1 || tree.mapIndex(3) != 1)
+    return 38;
   editor::MapViewport viewport;
   viewport.layout({10, 20, 1014, 814}, 51 * 48, 50 * 48);
   glacier::render::InputEvent event{};

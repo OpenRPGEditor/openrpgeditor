@@ -8,7 +8,7 @@ namespace editor {
 class MapTree : public glacier::TreeView {
 public:
   void populate(const Project& project) {
-    roots().clear();
+    clear();
     m_indices.clear();
     auto& resources = *ResourceManager::instance();
     const auto mapIcon = resources.loadEditorTexture("icons/editor/map-sheet.svg");
@@ -27,7 +27,7 @@ public:
           continue;
         visited[index] = true;
         const auto& map = project.maps[index];
-        auto& child = node.children.emplace_back(map.name, true, std::vector<glacier::TreeNode>{});
+        auto& child = node.children.emplace_back(map.name, map.expanded, std::vector<glacier::TreeNode>{});
         child.icon = mapIcon;
         m_indices.push_back(index);
         self(self, child, map.id);

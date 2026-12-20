@@ -1100,6 +1100,11 @@ int main(int argc, char** argv) {
       tree.setSelectedRow(tree.rowForMap(mapIndex));
     }
   };
+  tree.expansionChanged.connect([&](int visibleRow, bool expanded) {
+    const int index = tree.mapIndex(visibleRow);
+    if (index >= 0)
+      project.maps[index].expanded = expanded;
+  });
   tree.selectionChanged.connect([&](int visibleRow) {
     const int row = tree.mapIndex(visibleRow);
     if (row < 0 || row == mapIndex)
@@ -1371,7 +1376,9 @@ int main(int argc, char** argv) {
     ResourceManager::instance()->setBasepath(next.data.parent_path().string());
     progress.show(10, tr("Loading the first map…"));
     editor::MapState initialMap;
-    const auto result = initialMap.load(next, next.maps.front());
+    const int initialIndex = next.initialMapIndex();
+    next.revealMap(initialIndex);
+    const auto result = initialMap.load(next, next.maps[initialIndex]);
     progress.show(20, tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
     if (result.hasErrors() || !tileEditor.loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
@@ -1395,7 +1402,7 @@ int main(int argc, char** argv) {
     renderer.window().setTitle(trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
     syncProjectActions();
 
-    mapIndex = 0;
+    mapIndex = initialIndex;
     canvas.setPreview(previewLayers.isChecked());
     tree.populate(project);
     tree.setSelectedRow(tree.rowForMap(mapIndex));

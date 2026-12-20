@@ -1,0 +1,79 @@
+#pragma once
+#include "Editor/Map/CommandDocument.hpp"
+#include "Editor/Map/EventCommandDialog.hpp"
+
+#include "glacier/Glacier.hpp"
+#include <deque>
+#include <filesystem>
+#include <nlohmann/json.hpp>
+#include <set>
+#include <vector>
+
+namespace editor {
+struct MapTiles;
+class CommandView;
+class EventPageExtras;
+class EventImageBox;
+
+class EventDialog final : public glacier::Dialog {
+public:
+  EventDialog();
+  void setTiles(const MapTiles* tiles);
+  void setCommandFont(const glacier::FontDescriptor& font);
+  void configurePickers(const std::filesystem::path& data, bool grouped, bool mz = false);
+  void setHideDisabledValues(bool hide);
+  void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight);
+  [[nodiscard]] const nlohmann::ordered_json& event() const { return m_draft; }
+  void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+
+  glacier::Signal<> applied;
+  glacier::Signal<nlohmann::ordered_json*> routeRequested;
+
+private:
+  void syncTabs(int current);
+  void closePage(int index);
+  void movePage(int from, int to);
+  void showPage();
+  void changePage(std::string_view action);
+  void save(bool close);
+  nlohmann::ordered_json* currentPage();
+
+  nlohmann::ordered_json m_draft;
+  struct Revision {
+    nlohmann::ordered_json event;
+    int page;
+  };
+  void record();
+  void restore(bool redo);
+  std::deque<Revision> m_history;
+  size_t m_revision{};
+  EventImageBox* m_image{};
+  EventCommandDialog m_commandDialog;
+  int m_commandRow{};
+  bool m_insert{};
+  void commandAction(std::string_view action);
+  void refreshCommands(int selected, bool keepFolds = false);
+  void selectCommand(int visualRow, bool extend, bool whole);
+  std::vector<int> m_visibleCommands;
+  std::set<int> m_folded;
+  int m_anchor = -1, m_selectionFirst = -1, m_selectionLast = -1;
+  void commitCommand();
+  EventPageExtras* m_extras{};
+  glacier::TabWidget* m_tabs{};
+  glacier::Widget* m_viewport{};
+  glacier::ScrollBar* m_horizontal{};
+  glacier::ScrollBar* m_vertical{};
+  bool m_ready{}, m_loading{};
+  glacier::JsonLayout* m_form{};
+  glacier::Label* m_status{};
+  CommandDocument m_document;
+  CommandView* m_commands{};
+  glacier::FontDescriptor m_commandFont;
+  glacier::ComboBox* m_pendingPopup{};
+  glacier::DialogButtonBox m_footer;
+  glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::Vec2 m_pointer{};
+  glacier::ScopedConnection m_translationChange;
+};
+} // namespace editor

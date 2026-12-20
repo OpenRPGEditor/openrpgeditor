@@ -1,0 +1,749 @@
+#include "Editor/Map/EventDialog.hpp"
+#include "Database/ColorFormatter.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
+#include "Editor/Map/CommandView.hpp"
+#include "Editor/Map/EventCommands.hpp"
+#include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventImageBox.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
+
+#include <algorithm>
+#include <format>
+
+#if ORE_COMPILE_LAYOUTS
+#include "EventForm.hpp"
+#endif
+
+namespace editor {
+using namespace glacier;
+using Kind = ::ClipboardManager::Kind;
+namespace {
+using Json = nlohmann::ordered_json;
+
+class EventViewport final : public Widget {
+public:
+  void render(render::Renderer& renderer, const Theme& theme) override {
+    renderer.pushClipRect(geometry());
+    Widget::render(renderer, theme);
+    renderer.popClipRect();
+  }
+};
+
+struct Choice {
+  const char* key;
+  int first;
+  int fallback;
+  std::vector<const char*> labels;
+};
+const Choice choices[]{
+    {"trigger", 0, 0, {"Action Button", "Player Touch", "Event Touch", "Autorun", "Parallel"}},
+    {"priorityType", 0, 1, {"Below Characters", "Same as Characters", "Above Characters"}},
+    {"moveType", 0, 0, {"Fixed", "Random", "Approach", "Custom"}},
+    {"moveSpeed", 1, 3, {"1/8 Speed", "1/4 Speed", "1/2 Speed", "Normal", "2× Speed", "4× Speed"}},
+    {"moveFrequency", 1, 3, {"Lowest", "Lower", "Normal", "Higher", "Highest"}},
+};
+constexpr std::array toggles{"walkAnime", "stepAnime", "directionFix", "through"};
+
+std::string text(const Json& object, const char* key) {
+  const auto it = object.find(key);
+  if (it == object.end())
+    return {};
+  if (it->is_string())
+    return it->get<std::string>();
+  return it->is_number_integer() ? it->dump() : std::string{};
+}
+
+int number(const Json& object, const char* key, int fallback) {
+  const auto it = object.find(key);
+  return it != object.end() && it->is_number_integer() && *it >= 0 && *it <= 1000000 ? it->get<int>() : fallback;
+}
+
+std::string pageTitle(const Json& page, int index) {
+  const auto name = text(page, "name");
+  return name.empty() ? std::to_string(index + 1) : std::format("{}  {}", index + 1, name);
+}
+
+} // namespace
+
+EventDialog::EventDialog()
+: Dialog("Event") {
+  setOpen(false);
+  m_viewport = emplaceChild<EventViewport>();
+  m_form = m_viewport->emplaceChild<JsonLayout>();
+  m_horizontal = emplaceChild<ScrollBar>(Orientation::Horizontal);
+  m_vertical = emplaceChild<ScrollBar>(Orientation::Vertical);
+  m_status = emplaceChild<Label>();
+  m_buttons[0] = emplaceChild<PushButton>();
+  m_buttons[1] = emplaceChild<PushButton>();
+  m_buttons[2] = emplaceChild<PushButton>();
+  m_form->factory().registerType<EventImageBox>("EventImageBox");
+  m_form->factory().registerType<TabWidget>("TabWidget");
+  m_form->factory().registerType<EventPageExtras>("EventPageExtras");
+  m_form->factory().registerType<ComboBox>("ComboBox");
+  m_form->factory().registerType<CommandView>("CommandView");
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::EventForm, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/EventForm.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  if (!loaded) {
+    diagnostics.error("Could not load the event form");
+    return;
+  }
+  m_commands = dynamic_cast<CommandView*>(m_form->widget("commands"));
+  m_tabs = dynamic_cast<TabWidget*>(m_form->widget("pages"));
+  m_image = dynamic_cast<EventImageBox*>(m_form->widget("image"));
+  m_extras = dynamic_cast<EventPageExtras*>(m_form->widget("extras"));
+  auto* route = dynamic_cast<PushButton*>(m_form->widget("route"));
+  if (!m_commands || !m_form->widget("properties") || !m_tabs || !m_extras || !m_image || !route)
+    return;
+  for (const auto* id : {"name", "note"})
+    if (!dynamic_cast<LineEdit*>(m_form->widget(id)))
+      return;
+  route->clicked.connect([this] {
+    if (auto* page = currentPage())
+      routeRequested.emit(page);
+  });
+  static_cast<LineEdit*>(m_form->widget("pageName"))->textChanged.connect([this](std::string_view name) {
+    if (auto* page = currentPage(); page && !m_loading) {
+      (*page)["name"] = name;
+      const int index = m_tabs->currentIndex();
+      m_tabs->setTabText(index, pageTitle(*page, index));
+    }
+  });
+  m_commands->foldRequested.connect([this](int visual) {
+    if (visual < 0 || visual >= int(m_visibleCommands.size()))
+      return;
+    const int row = m_visibleCommands[visual];
+    if (!m_folded.erase(row))
+      m_folded.insert(row);
+    refreshCommands(row, true);
+  });
+  for (const auto* action : {"Insert", "Edit", "Copy", "Paste", "Up", "Down", "Delete"}) {
+    auto* button = dynamic_cast<PushButton*>(m_form->widget(std::string("cmd") + action));
+    if (!button)
+      return;
+    button->clicked.connect([this, action] { commandAction(action); });
+  }
+  m_commandDialog.accepted.connect([this] { commitCommand(); });
+  m_tabs->setMovable(true);
+  m_tabs->setScrollButtonsVisible(true);
+  m_tabs->tabAddRequested.connect([this] { changePage("add"); });
+  m_tabs->currentChanged.connect([this](int) {
+    if (!m_loading)
+      showPage();
+  });
+  m_tabs->tabMoved.connect([this](int from, int to) { movePage(from, to); });
+  m_tabs->tabCloseRequested.connect([this](int index) { closePage(index); });
+  for (const auto* id : {"add", "remove", "clear", "copy", "paste"}) {
+    auto* button = dynamic_cast<PushButton*>(m_form->widget(id));
+    if (!button)
+      return;
+    button->clicked.connect([this, id] { changePage(id); });
+  }
+  for (const auto& choice : choices) {
+    auto* combo = dynamic_cast<ComboBox*>(m_form->widget(choice.key));
+    if (!combo)
+      return;
+    combo->currentIndexChanged.connect([this, &choice](int index) {
+      if (auto* page = currentPage(); page && !m_loading)
+        (*page)[choice.key] = choice.first + index;
+      if (std::string_view(choice.key) == "moveType")
+        m_form->widget("route")->setEnabled(index == 3 && currentPage());
+    });
+  }
+  for (const auto* id : toggles) {
+    auto* button = dynamic_cast<CheckBox*>(m_form->widget(id));
+    if (!button)
+      return;
+    button->toggled.connect([this, id](bool checked) {
+      if (auto* page = currentPage(); page && !m_loading)
+        (*page)[id] = checked;
+    });
+  }
+  m_buttons[0]->clicked.connect([this] { save(true); });
+  m_buttons[2]->clicked.connect([this] { save(false); });
+  m_buttons[1]->clicked.connect([this] { reject(); });
+  std::vector<std::function<void()>> captions;
+  const auto collect = [&](auto&& visit, Object& root) -> void {
+    for (const auto& child : root.children()) {
+      if (child.get() == m_extras || child.get() == m_image)
+        continue;
+      if (auto* label = dynamic_cast<Label*>(child.get()); label && !label->text().empty())
+        captions.emplace_back([label, source = std::string(label->text())] { label->setText(tr(source)); });
+      else if (auto* button = dynamic_cast<AbstractButton*>(child.get()))
+        captions.emplace_back([button, source = std::string(button->text())] { button->setText(tr(source)); });
+      else if (auto* box = dynamic_cast<GroupBox*>(child.get()))
+        captions.emplace_back([box, source = std::string(box->title())] { box->setTitle(tr(source)); });
+      visit(visit, *child);
+    }
+  };
+  collect(collect, *m_form);
+  auto translate = [this, captions = std::move(captions)] {
+    setTitle(tr("Event"));
+    m_buttons[0]->setText(tr("OK"));
+    m_buttons[1]->setText(tr("Cancel"));
+    m_buttons[2]->setText(tr("Apply"));
+    for (const auto& update : captions)
+      update();
+    for (const auto& choice : choices) {
+      std::vector<std::string> labels;
+      for (const auto* label : choice.labels)
+        labels.push_back(tr(label));
+      static_cast<ComboBox*>(m_form->widget(choice.key))->setItems(std::move(labels));
+    }
+    if (isOpen())
+      showPage();
+  };
+  translate();
+  m_translationChange = translations().changed.connectScoped(std::move(translate));
+  m_ready = true;
+}
+
+void EventDialog::setCommandFont(const FontDescriptor& font) {
+  if (!m_commands)
+    return;
+  m_commandFont = font;
+  m_commands->setCommandFont(font);
+  if (isOpen()) {
+    const int visual = m_commands->selectedRow();
+    refreshCommands(visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0, true);
+  }
+}
+void EventDialog::configurePickers(const std::filesystem::path& data, bool grouped, bool mz) {
+  m_document.setProject(data, mz);
+  m_commandDialog.setMZ(mz);
+  if (!m_extras)
+    return;
+  m_extras->setDataDirectory(data);
+  m_extras->setGroupedObjects(grouped);
+}
+void EventDialog::setHideDisabledValues(bool hide) {
+  if (m_extras)
+    m_extras->setHideDisabledValues(hide);
+}
+
+void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
+  if (!m_ready || !event.is_object() || mapWidth <= 0 || mapHeight <= 0)
+    return;
+  m_history.clear();
+  m_revision = 0;
+  m_image->setPage(nullptr);
+  m_extras->setPage(nullptr);
+  m_draft = event;
+  m_horizontal->setValue(0);
+  m_vertical->setValue(0);
+  m_pendingPopup = nullptr;
+  m_form->handleEvent({.type = render::InputEventType::FocusLost});
+  for (const auto* id : {"name", "note"})
+    m_form->setValue(id, text(event, id));
+  m_status->setText({});
+  syncTabs(0);
+  record();
+  setOpen(true);
+}
+
+Json* EventDialog::currentPage() {
+  auto pages = m_draft.find("pages");
+  const int index = m_tabs->currentIndex();
+  if (pages == m_draft.end() || !pages->is_array() || index < 0 || size_t(index) >= pages->size())
+    return nullptr;
+  auto& page = (*pages)[index];
+  return page.is_object() ? &page : nullptr;
+}
+
+void EventDialog::syncTabs(int current) {
+  m_loading = true;
+  const auto pages = m_draft.find("pages");
+  const int count = pages != m_draft.end() && pages->is_array() ? static_cast<int>(pages->size()) : 0;
+  while (m_tabs->count() > count)
+    m_tabs->removeTab(m_tabs->count() - 1);
+  while (m_tabs->count() < count)
+    m_tabs->addTab(std::to_string(m_tabs->count() + 1));
+  for (int i = 0; i < count; ++i)
+    m_tabs->setTabText(i, pageTitle((*pages)[i], i));
+  m_tabs->setTabsClosable(count > 1);
+  if (count)
+    m_tabs->setCurrentIndex(current);
+  showPage();
+}
+
+void EventDialog::showPage() {
+  m_loading = true;
+  const auto pages = m_draft.find("pages");
+  const bool absent = pages == m_draft.end();
+  auto* page = currentPage();
+  m_form->widget("pageName")->setEnabled(page != nullptr);
+  m_form->setValue("pageName", page ? text(*page, "name") : std::string{});
+  m_image->setPage(page);
+  m_extras->setPage(page);
+  m_form->widget("copy")->setEnabled(page != nullptr);
+  m_form->widget("paste")->setEnabled(::ClipboardManager::instance().has(Kind::EventPage) && (absent || pages->is_array()));
+  m_form->widget("route")->setEnabled(page && number(*page, "moveType", 0) == 3);
+  m_tabs->setAddButtonVisible(absent || pages->is_array());
+  m_form->widget("add")->setEnabled(absent || pages->is_array());
+  m_form->widget("remove")->setEnabled(m_tabs->count() > 1);
+  m_form->widget("clear")->setEnabled(page != nullptr);
+  m_form->widget("properties")->setEnabled(page != nullptr);
+  for (const auto& choice : choices) {
+    auto* combo = static_cast<ComboBox*>(m_form->widget(choice.key));
+    combo->hidePopup();
+    combo->setEnabled(page != nullptr);
+    combo->setCurrentIndex(page ? number(*page, choice.key, choice.fallback) - choice.first : 0);
+  }
+  for (const auto* id : toggles) {
+    bool checked = false;
+    if (page) {
+      const auto it = page->find(id);
+      checked = it != page->end() && it->is_boolean() && it->get<bool>();
+    }
+    auto* toggle = static_cast<CheckBox*>(m_form->widget(id));
+    toggle->setEnabled(page != nullptr);
+    toggle->setChecked(checked);
+  }
+  refreshCommands(0);
+  m_loading = false;
+}
+
+void EventDialog::setTiles(const MapTiles* tiles) {
+  if (m_image)
+    m_image->setTiles(tiles);
+}
+void EventDialog::refreshCommands(int selected, bool keepFolds) {
+  if (!keepFolds)
+    m_folded.clear();
+  m_visibleCommands.clear();
+  m_anchor = m_selectionFirst = m_selectionLast = -1;
+  m_commands->reset();
+  m_commands->setHeaders({tr("Step"), tr("Command Operation")});
+  m_commands->setColumnAlignment(0, Alignment::Trailing);
+  auto* page = currentPage();
+  if (!page)
+    return;
+  auto list = page->find("list");
+  if (list == page->end() || !list->is_array())
+    return;
+  if (!keepFolds)
+    m_document.load(*list);
+  EventCommandEditor model(*list);
+  int visual = 0;
+  for (int row = 0; row < int(list->size()); ++row) {
+    const auto& command = (*list)[row];
+    const int end = model.foldEnd(row);
+    const bool collapsed = end > row && m_folded.contains(row);
+
+    if (row <= selected)
+      visual = int(m_visibleCommands.size());
+    m_visibleCommands.push_back(row);
+    const auto& line = m_document.line(row);
+    m_commands->append(line.step ? std::to_string(line.step) : std::string{}, end > row, collapsed, number(command, "indent", 0));
+    std::vector<TableView::TextRun> runs;
+    for (const auto& run : line.runs)
+      runs.push_back({run.text, run.rgb ? std::optional(Color::fromHex(*run.rgb)) : std::nullopt});
+    const int type = number(command, "code", 0);
+    m_commands->setCommand(std::move(runs), !line.step || type == 404 || type == 412 || type == 413 || type == 604);
+    if (collapsed)
+      row = end;
+  }
+  for (int index = 0; index < int(m_visibleCommands.size()); ++index) {
+    const int row = m_visibleCommands[index];
+    const int end = model.foldEnd(row);
+    if (end <= row || m_folded.contains(row))
+      continue;
+    const auto next = std::ranges::upper_bound(m_visibleCommands, end);
+    const int code = number((*list)[row], "code", 0);
+    const bool separateEnd = code == 111 || code == 411 || code == 112 || code == 102 || code == 402 || code == 403 || code == 301 || code == 601 || code == 602 || code == 603;
+    const int target = util::min(int(m_visibleCommands.size()) - 1, int(next - m_visibleCommands.begin()) - (separateEnd ? 0 : 1));
+    m_commands->connectRows(index, target, number((*list)[row], "indent", 0));
+  }
+  if (!m_visibleCommands.empty())
+    selectCommand(visual, false, false);
+}
+
+void EventDialog::selectCommand(int visualRow, bool extend, bool whole) {
+  auto* page = currentPage();
+  if (!page || !page->contains("list") || visualRow < 0 || visualRow >= int(m_visibleCommands.size()))
+    return;
+  EventCommandEditor model((*page)["list"]);
+  const int row = m_visibleCommands[visualRow];
+  if (!extend || m_anchor < 0)
+    m_anchor = row;
+  const auto range = model.selection(m_anchor, row, whole);
+  m_selectionFirst = range.first;
+  m_selectionLast = range.last;
+  m_commands->setSelectedRow(visualRow);
+  m_commands->scrollToRow(visualRow);
+  const auto first = std::ranges::lower_bound(m_visibleCommands, range.first);
+  const auto end = std::ranges::upper_bound(m_visibleCommands, range.last);
+  if (first < end)
+    m_commands->setSelectionRange(int(first - m_visibleCommands.begin()), int(end - m_visibleCommands.begin()) - 1);
+  else
+    m_commands->setSelectionRange(-1, -1);
+}
+
+void EventDialog::commitCommand() {
+  auto* page = currentPage();
+  if (!page)
+    return;
+  auto& list = (*page)["list"];
+  if (list.is_null())
+    list = Json::array();
+  if (!list.is_array())
+    return;
+  EventCommandEditor model(list);
+  const int result = m_insert ? model.insert(m_commandRow, m_commandDialog.command()) : model.replace(m_commandRow, m_commandDialog.command());
+  if (result >= 0) {
+    refreshCommands(result);
+    record();
+  } else
+    m_status->setText(tr("Command cannot be placed here."));
+}
+void EventDialog::commandAction(std::string_view action) {
+  auto* page = currentPage();
+  if (!page)
+    return;
+  auto found = page->find("list");
+  if (found != page->end() && !found->is_array())
+    return;
+  Json empty = Json::array();
+  auto& list = found == page->end() ? empty : *found;
+  EventCommandEditor model(list);
+  const int visual = m_commands->selectedRow();
+  const int row = visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0;
+  const EventCommandEditor::Range selection{m_selectionFirst, m_selectionLast};
+  const auto block = model.block(row);
+  if (action == "Insert" || action == "Edit") {
+    m_insert = action == "Insert" || list.empty() || number(list[row], "code", 0) == 0;
+    m_commandRow = row;
+    m_commandDialog.open(m_insert ? Json::object() : model.merged(row));
+    return;
+  }
+  int selected = -1;
+  if (action == "Copy") {
+    auto commands = model.copy(selection);
+    if (!commands.empty())
+      ::ClipboardManager::instance().set(Kind::EventCommand, commands);
+    return;
+  }
+  if (action == "Paste") {
+    auto data = ::ClipboardManager::instance().get(Kind::EventCommand);
+    if (data && data->is_array())
+      selected = model.insert(row, *data);
+  } else if (action == "Delete") {
+    const auto target = model.editable(selection);
+    if (model.erase(selection))
+      selected = target.first;
+  } else if (action == "Up" && block.first > 0)
+    selected = model.move(row, block.first - 1);
+  else if (action == "Down" && block.first >= 0) {
+    const auto next = model.block(block.last + 1);
+    if (next.first == block.last + 1)
+      selected = model.move(row, next.last + 1);
+  }
+  if (selected >= 0) {
+    if (found == page->end())
+      (*page)["list"] = std::move(empty);
+    refreshCommands(selected);
+    record();
+  }
+}
+void EventDialog::changePage(std::string_view action) {
+  auto* page = currentPage();
+  if (action == "copy") {
+    if (page) {
+      ::ClipboardManager::instance().set(Kind::EventPage, *page);
+      m_form->widget("paste")->setEnabled(true);
+      m_status->setText(tr("Page copied"));
+    }
+    return;
+  }
+  if (action == "remove") {
+    closePage(m_tabs->currentIndex());
+    return;
+  }
+  if (action == "clear" && page) {
+    m_image->setPage(nullptr);
+    m_extras->setPage(nullptr);
+    *page = defaultEventPage();
+    syncTabs(m_tabs->currentIndex());
+    return;
+  }
+  Json added;
+  if (action == "add")
+    added = defaultEventPage();
+  else if (action == "paste") {
+    auto data = ::ClipboardManager::instance().get(Kind::EventPage);
+    if (!data || !data->is_object())
+      return;
+    added = std::move(*data);
+  } else
+    return;
+
+  if (!m_draft.contains("pages"))
+    m_draft["pages"] = Json::array();
+  auto& pages = m_draft["pages"];
+  if (!pages.is_array())
+    return;
+  m_image->setPage(nullptr);
+  m_extras->setPage(nullptr);
+  const int index = pages.empty() ? 0 : m_tabs->currentIndex() + 1;
+  pages.insert(pages.begin() + index, added);
+  syncTabs(index);
+}
+
+void EventDialog::closePage(int index) {
+  if (index < 0 || index >= m_tabs->count() || m_tabs->count() <= 1)
+    return;
+  m_image->setPage(nullptr);
+  m_extras->setPage(nullptr);
+  auto& pages = m_draft["pages"];
+  const int selected = m_tabs->currentIndex();
+  pages.erase(size_t(index));
+  syncTabs(util::min(selected - int(index < selected), int(pages.size()) - 1));
+}
+
+void EventDialog::movePage(int from, int to) {
+  if (from == to || from < 0 || to < 0 || from >= m_tabs->count() || to >= m_tabs->count())
+    return;
+  // Move complete page records so custom keys, conditions and command lists
+  // stay together. The numbers on the tabs identify slots in the new order.
+  m_image->setPage(nullptr);
+  m_extras->setPage(nullptr);
+  auto& pages = m_draft["pages"].get_ref<Json::array_t&>();
+  if (from < to)
+    std::rotate(pages.begin() + from, pages.begin() + from + 1, pages.begin() + to + 1);
+  else
+    std::rotate(pages.begin() + to, pages.begin() + from, pages.begin() + from + 1);
+  for (int i = util::min(from, to); i <= util::max(from, to); ++i)
+    m_tabs->setTabText(i, pageTitle(pages[i], i));
+  showPage();
+}
+
+void EventDialog::record() {
+  for (const auto* id : {"name", "note"}) {
+    const auto value = m_form->value(id);
+    if (value != text(m_draft, id))
+      m_draft[id] = value;
+  }
+  const int page = m_tabs->currentIndex();
+  if (!m_history.empty()) {
+    if (m_history[m_revision].event == m_draft) {
+      m_history[m_revision].page = page;
+      return;
+    }
+    m_history.resize(m_revision + 1);
+  }
+  if (m_history.size() == 128)
+    m_history.pop_front();
+  m_history.push_back({m_draft, page});
+  m_revision = m_history.size() - 1;
+}
+
+void EventDialog::restore(bool redo) {
+  if (redo ? m_revision + 1 >= m_history.size() : m_revision == 0)
+    return;
+  m_revision = redo ? m_revision + 1 : m_revision - 1;
+  const auto& revision = m_history[m_revision];
+  m_pendingPopup = nullptr;
+  m_form->handleEvent({.type = render::InputEventType::FocusLost});
+  m_extras->setPage(nullptr);
+  m_image->setPage(nullptr);
+  m_draft = revision.event;
+  for (const auto* id : {"name", "note"})
+    m_form->setValue(id, text(m_draft, id));
+  syncTabs(revision.page);
+  m_status->setText(tr(redo ? "Redo" : "Undo"));
+}
+
+void EventDialog::save(bool close) {
+  record();
+  if (close)
+    accept();
+  else
+    applied.emit();
+}
+
+void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
+  if (!isOpen())
+    return;
+  using enum render::InputEventType;
+  if (m_image->pickerOpen()) {
+    m_image->handle(event);
+    return;
+  }
+  if (m_extras->pickerOpen()) {
+    m_extras->handle(event);
+    return;
+  }
+  if (m_commandDialog.isOpen()) {
+    m_commandDialog.handle(event, viewport);
+    return;
+  }
+  if (m_commands->handleFold(event))
+    return;
+  if (m_commands->isFocused() && (event.type == KeyLeft || event.type == KeyRight)) {
+    const auto selected = m_commands->selectedRow();
+    if (selected >= 0 && selected < int(m_visibleCommands.size())) {
+      const int row = m_visibleCommands[selected];
+      auto* page = currentPage();
+      if (page && EventCommandEditor((*page)["list"]).foldEnd(row) > row && m_folded.contains(row) == (event.type == KeyRight))
+        m_commands->foldRequested.emit(selected);
+    }
+    return;
+  }
+  if (m_commands->isFocused() && (event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd)) {
+    const int last = m_commands->rowCount() - 1;
+    if (last >= 0) {
+      const int index = event.type == KeyHome ? 0 : event.type == KeyEnd ? last : m_commands->selectedRow() + (event.type == KeyUp ? -1 : 1);
+      selectCommand(util::clamp(index, 0, last), event.shift, event.control);
+    }
+    return;
+  }
+  if (m_commands->isFocused() && (event.type == KeyDelete || event.type == KeyEnter)) {
+    commandAction(event.type == KeyDelete ? "Delete" : "Edit");
+    return;
+  }
+  // Record the previous input, including edits made by child dialogs.
+  if (event.type != MouseMove && event.type != MouseLeave)
+    record();
+  if (event.type == KeyUndo || event.type == KeyRedo) {
+    restore(event.type == KeyRedo);
+    return;
+  }
+  for (const auto& choice : choices) {
+    auto* combo = static_cast<ComboBox*>(m_form->widget(choice.key));
+    if (combo->handlePopupEvent(event))
+      return;
+  }
+  const Vec2 point{event.x, event.y};
+  if (event.type == MouseMove)
+    m_pointer = point;
+  if (event.type == MouseDown && event.button == 1 && m_tabs->geometry().contains(point) && m_viewport->geometry().contains(point))
+    FocusChain(*m_form).handleEvent(event);
+  if (m_tabs->handleEvent(event))
+    return;
+  if (m_image->handle(event) || m_extras->handle(event))
+    return;
+  if (event.type == KeyEscape) {
+    reject();
+    return;
+  }
+  if (handleMove(event, viewport))
+    return;
+  for (auto* bar : {m_horizontal, m_vertical}) {
+    if (!bar->isVisible())
+      continue;
+    const bool hit = bar->geometry().contains(point);
+    if (event.type == MouseDown && event.button == 1 && hit)
+      bar->setPressed(true);
+    if (event.type == MouseMove)
+      bar->setHovered(hit);
+    if (bar->isPressed()) {
+      if (event.type == MouseUp || event.type == FocusLost || (event.type == MouseMove && event.leftButtonHeld == false))
+        bar->setPressed(false);
+      else if (event.type == MouseMove || event.type == MouseDown)
+        bar->setValueFromPoint(point);
+      return;
+    }
+  }
+  if (event.type == MouseWheel) {
+    if (event.control && m_commands->geometry().contains(m_pointer)) {
+      auto font = m_commandFont;
+      font.pointSize = util::clamp(font.pointSize + event.y, 8.f, 32.f);
+      if (font.pointSize != m_commandFont.pointSize)
+        setCommandFont(font);
+      return;
+    }
+    if (!m_viewport->geometry().contains(m_pointer))
+      return;
+    if (!event.shift && m_commands->handleWheel(event.y, m_pointer))
+      return;
+    auto* bar = event.shift || !m_vertical->isVisible() ? m_horizontal : m_vertical;
+    bar->setValue(bar->value() - event.y * 32);
+    return;
+  }
+  if (event.type == MouseMove)
+    m_commands->handleMouseMove(point);
+  for (auto* button : m_buttons) {
+    if (!button)
+      continue;
+    const bool hit = button->geometry().contains(point);
+    if (event.type == MouseMove)
+      button->setHovered(hit);
+    if (event.type == MouseDown && event.button == 1 && hit) {
+      button->click();
+      return;
+    }
+  }
+  if (event.type == MouseDown && event.button == 1) {
+    if (!m_viewport->geometry().contains(point))
+      return;
+    if (const int visual = m_commands->rowAt(point); visual >= 0 && visual < int(m_visibleCommands.size())) {
+      FocusChain(*m_form).handleEvent(event);
+      selectCommand(visual, event.shift, event.control);
+      if (event.clicks >= 2)
+        commandAction("Edit");
+      return;
+    }
+    if (auto* combo = dynamic_cast<ComboBox*>(m_form->widgetAt(point)); combo && combo->isEnabled()) {
+      FocusChain(*m_form).handleEvent(event);
+      m_pendingPopup = combo;
+      return;
+    }
+  }
+  if (event.type == KeyEnter || event.type == KeySpace) {
+    if (auto* combo = dynamic_cast<ComboBox*>(FocusChain(*m_form).current())) {
+      m_pendingPopup = combo;
+      return;
+    }
+  }
+  if (!m_form->handleEvent(event) && event.type == KeyEnter)
+    save(true);
+}
+
+void EventDialog::render(render::Renderer& renderer, const Theme& theme) {
+  if (!isOpen())
+    return;
+  m_form->widget("paste")->setEnabled(::ClipboardManager::instance().has(Kind::EventPage));
+  m_form->widget("cmdPaste")->setEnabled(::ClipboardManager::instance().has(Kind::EventCommand));
+  const auto& metrics = renderer.window().displayMetrics();
+  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  layoutIn(viewport, {1090, 850});
+  const auto area = contentsRect().inset(Margins::uniform(14));
+  Rect visible{area.x, area.y, area.width, area.height - 72};
+  constexpr Size minimum{980, 712};
+  if (visible.width < minimum.width)
+    visible.height -= 16;
+  if (visible.height < minimum.height) {
+    visible.width -= 16;
+    if (visible.width < minimum.width && area.width >= minimum.width)
+      visible.height -= 16;
+  }
+  visible.width = util::max(1.f, visible.width);
+  visible.height = util::max(1.f, visible.height);
+  m_horizontal->setGeometry({visible.x, visible.bottom(), visible.width, 16});
+  m_vertical->setGeometry({visible.right(), visible.y, 16, visible.height});
+  m_horizontal->setPageStep(visible.width);
+  m_vertical->setPageStep(visible.height);
+  m_horizontal->setRange(0, minimum.width - visible.width);
+  m_vertical->setRange(0, minimum.height - visible.height);
+  m_viewport->setGeometry(visible);
+  m_form->setGeometry({visible.x - m_horizontal->value(), visible.y - m_vertical->value(), util::max(visible.width, minimum.width), util::max(visible.height, minimum.height)});
+  m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
+  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
+  renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  Dialog::render(renderer, theme);
+  m_extras->renderPopups(renderer, theme);
+  m_image->renderPopups(renderer, theme);
+  m_commandDialog.render(renderer, theme);
+  if (auto* combo = std::exchange(m_pendingPopup, nullptr))
+    combo->showPopup(renderer);
+  for (const auto& choice : choices) {
+    auto* combo = static_cast<ComboBox*>(m_form->widget(choice.key));
+    combo->pollPopupEvents();
+    combo->renderPopup(renderer, theme);
+  }
+}
+} // namespace editor

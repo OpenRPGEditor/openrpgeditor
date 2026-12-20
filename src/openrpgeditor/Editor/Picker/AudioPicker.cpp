@@ -1,4 +1,5 @@
 #include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
@@ -124,6 +125,7 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
       m_audio[p.key] = v;
   }
   m_loading = false;
+  m_baseline = m_audio;
   setOpen(true);
   for (auto* item : FocusChain(*this).tabStops())
     item->setFocused(item == m_list);
@@ -262,6 +264,7 @@ void AudioPicker::render(render::Renderer& renderer, const Theme& theme) {
   }
   m_footer.layout({x, area.bottom() - 34, width, 34}, m_buttons);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, m_audio != m_baseline);
   Dialog::render(renderer, theme);
   for (size_t i = 0; i <= m_dials.size(); ++i) {
     const float y = area.y + 38 + step * i;

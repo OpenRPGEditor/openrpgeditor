@@ -81,6 +81,15 @@ int main() {
   auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));
   if (!reset || !name || dialog.findChild("copy") || dialog.findChild("clear"))
     return 40;
+  const std::string initialName(name->text());
+  name->setText("Modified name");
+  frame();
+  if (!dialog.title().ends_with(" *"))
+    return 204;
+  name->setText(initialName);
+  frame();
+  if (dialog.title().ends_with(" *"))
+    return 205;
   auto click = [&](Rect rect) {
     const auto p = util::rectCenter(rect);
     for (auto type : {MouseDown, MouseUp})
@@ -93,9 +102,15 @@ int main() {
     return 41;
   click(tabs->tabRect(1));
   send(KeyPaste);
+  frame();
+  if (!dialog.title().ends_with(" *"))
+    return 201;
   if (tabs->currentIndex() != 2 || dialog.event()["pages"][2] != original["pages"][0])
     return 42;
   send(KeyUndo);
+  frame();
+  if (dialog.title().ends_with(" *"))
+    return 202;
   if (dialog.event() != original || !tabs->isFocused() || tabs->currentIndex() != 1)
     return 43;
   send(KeyRedo);
@@ -371,6 +386,10 @@ int main() {
   if (!form || form->view().value("text") != "west")
     return 71;
   dialog.handle({.type = TextInput, .text = "ward"}, viewport);
+  frame();
+  const auto* pluginDialog = dynamic_cast<Dialog*>(form->parentWidget());
+  if (!pluginDialog || !pluginDialog->title().ends_with(" *"))
+    return 203;
   if (form->view().value("text") != "westward")
     return 72;
   send(KeyEscape);

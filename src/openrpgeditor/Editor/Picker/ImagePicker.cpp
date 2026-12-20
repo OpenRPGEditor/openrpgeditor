@@ -1,4 +1,5 @@
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -94,6 +95,7 @@ void ImagePicker::populate(std::string directory, int tileId) {
   for (size_t i = 0; i < m_entries.size(); ++i)
     m_names->addItem({});
   m_original = m_image;
+  m_originalSelection = m_selected;
   m_names->setCurrentRow(selected);
   if (m_character)
     m_image = m_original;
@@ -260,6 +262,7 @@ void ImagePicker::render(render::Renderer& renderer, const Theme& theme) {
   m_caption->setGeometry({area.x + 84, area.bottom() - 78, area.width - 84, 32});
   m_footer.layout({area.x + 84, area.bottom() - 36, area.width - 84, 36}, m_buttons);
   renderer.drawRectFilled(m_viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, m_character ? m_image != m_original : m_selected != m_originalSelection);
   Dialog::render(renderer, theme);
   m_preview.setGeometry({area.x, area.bottom() - 74, 74, 74});
   m_preview.render(renderer, theme);

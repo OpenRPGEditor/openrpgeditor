@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/App/ModifiedTitle.hpp"
 
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/Glacier.hpp"
@@ -46,6 +47,13 @@ public:
     if (!editor || !editor(command, *m_form))
       return false;
     m_command = command;
+    m_initialValues.clear();
+    auto& view = m_form->view();
+    for (auto* input : FocusChain(view).tabStops()) {
+      const auto id = input->objectName();
+      if (!id.empty())
+        m_initialValues.emplace_back(std::string(id), view.value(id));
+    }
     translate();
     m_status->setVisible(false);
     m_footer.refresh();
@@ -123,6 +131,8 @@ public:
       m_status->setGeometry({area.x, y - message, area.width, message - gap});
     m_footer.layout({area.x, y, area.width, footer}, m_buttons, {m_standard});
     renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+    const bool modified = std::ranges::any_of(m_initialValues, [&](const auto& field) { return m_form->view().value(field.first) != field.second; });
+    setModifiedTitle(*this, modified);
     Dialog::render(renderer, theme);
   }
 
@@ -148,6 +158,7 @@ private:
     m_status->setVisible(true);
   }
   Json m_command;
+  std::vector<std::pair<std::string, std::string>> m_initialValues;
   ore::script::PluginUi* m_form{};
   glacier::Label* m_status{};
   glacier::PushButton* m_standard{};

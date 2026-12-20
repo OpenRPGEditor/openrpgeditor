@@ -1202,6 +1202,25 @@ int main(int argc, char** argv) {
   Action settingsAction(trNoop("Settings..."));
   edit->addAction(&settingsAction);
 
+  std::optional<std::pair<bool, bool>> titleState;
+  const auto refreshTitles = [&] {
+    const bool mapChanged = canvas.isModified();
+    const bool databaseChanged = tileEditor.isModified();
+    const auto state = std::pair{mapChanged, databaseChanged};
+    if (titleState == state)
+      return;
+    titleState = state;
+    const auto updateDock = [&](DockWidget& dock, std::string title, bool modified) {
+      if (modified)
+        title += " *";
+      dock.setTitle(std::move(title));
+      if (auto* window = docks.floatingWindowFor(&dock))
+        window->setTitle(std::string(dock.title()));
+    };
+    updateDock(mapDock, tr("Map Editor"), mapChanged);
+    updateDock(databaseDock, tr("Database"), databaseChanged);
+    renderer.window().setTitle(trFormat("OpenRPGEditor - [{}]", project.displayTitle() + (mapChanged || databaseChanged ? "*" : "")));
+  };
   // Menu and action object names retain their source text across catalog
   // changes. Toolbars share the actions and pick up the new labels too.
   const auto retranslate = [&] {
@@ -1213,9 +1232,9 @@ int main(int argc, char** argv) {
     mapPanel.setTitle(canvas.events ? tr("Events") : tr("Tilesets"));
     maps.setTitle(tr("Maps"));
     properties.setTitle(tr("Map Properties"));
-    mapDock.setTitle(tr("Map Editor"));
-    databaseDock.setTitle(tr("Database"));
-    for (auto* dock : {&mapPanel, &maps, &properties, &mapDock, &databaseDock})
+    titleState.reset();
+    refreshTitles();
+    for (auto* dock : {&mapPanel, &maps, &properties})
       if (auto* window = docks.floatingWindowFor(dock))
         window->setTitle(std::string(dock->title()));
     eventList.setHeaders({tr("Name"), tr("ID"), tr("Location (X,Y)")});
@@ -1432,6 +1451,7 @@ int main(int argc, char** argv) {
       tools.pollFloatingEvents();
       docks.pollFloatingWindowEvents(content);
     }
+    refreshTitles();
     renderer.beginFrame(theme);
     menu.render(renderer, theme);
     tools.render(renderer, theme);

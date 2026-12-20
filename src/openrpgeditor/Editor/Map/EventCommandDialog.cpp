@@ -1,4 +1,5 @@
 #include "Editor/Map/EventCommandDialog.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
@@ -951,6 +952,8 @@ void EventCommandDialog::open(const Json& command, bool hasElse) {
     m_route.reject();
   m_command = command.is_object() ? command : Json::object();
   auto code = m_command.find("code");
+  m_baseline = m_command;
+  m_hadElse = hasElse;
   m_code = code != m_command.end() && code->is_number_integer() && *code > 0 && *code <= std::numeric_limits<int>::max() ? code->get<int>() : -1;
   m_initial = code == m_command.end() || *code == 0;
   m_drafts.clear();
@@ -1397,6 +1400,7 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   layout(viewport);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, m_command != m_baseline || (m_code == 111 && wantsElseBranch() != m_hadElse));
   Dialog::render(renderer, theme);
   if (auto* combo = std::exchange(m_pending, nullptr))
     combo->showPopup(renderer);

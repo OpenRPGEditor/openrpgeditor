@@ -54,6 +54,7 @@ private:
   glacier::Action m_tileDebug{trNoop("Tile Debug")};
   glacier::Action m_pluginDebug{trNoop("Plugin Diagnostics")};
   std::filesystem::path m_layout;
+  std::string m_savedLayout;
   int m_cell{};
 };
 } // namespace editor

@@ -26,6 +26,7 @@ private:
   std::vector<int> m_ranges;
   std::vector<int> m_ids;
   int m_selected{};
+  int m_initial{};
   bool m_grouped{};
   bool m_rebuilding{};
   glacier::LineEdit* m_search{};

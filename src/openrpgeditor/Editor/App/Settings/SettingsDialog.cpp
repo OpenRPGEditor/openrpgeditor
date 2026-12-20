@@ -1,4 +1,5 @@
 #include "SettingsDialog.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/SettingsFonts.hpp"
@@ -347,7 +348,9 @@ void SettingsDialog::layout(Rect area) {
   for (int i : {Preferences::Dotted, Preferences::Rounded}) {
     m_ui.options[i]->setEnabled(m_ui.options[Preferences::Guides]->isChecked());
   }
-  m_ui.footer[2]->setEnabled(draft() != m_baseline);
+  const bool changed = draft() != m_baseline;
+  setModifiedTitle(*this, changed);
+  m_ui.footer[2]->setEnabled(changed);
 }
 
 void SettingsDialog::handle(render::Renderer& renderer, const render::InputEvent& e, Rect area) {

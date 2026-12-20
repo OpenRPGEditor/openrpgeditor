@@ -1,4 +1,5 @@
 #include "Editor/App/PackageDialog.hpp"
+#include "Editor/App/ModifiedTitle.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <charconv>
@@ -109,6 +110,7 @@ bool PackageDialog::open(const std::filesystem::path& project, int page) {
   if (!m_ready || !m_model.open(project / "package.json") || !m_model.exists())
     return false;
   m_draft = m_model.document();
+  m_savedJson = m_draft.dump(2);
   m_tabs->setCurrentIndex(page);
   populate();
   m_status->setText("package.json");
@@ -120,6 +122,18 @@ void PackageDialog::populate() {
   for (const auto& field : fields)
     m_forms[field.page].setValue(field.key, display(m_draft, field));
   m_json.setText(m_draft.dump(2));
+  // JSON-only keys remain editable when the structured tabs are visible.
+  const auto extras = [](Json document) {
+    for (const auto& field : fields) {
+      if (windowKey(field)) {
+        if (document.contains("window"))
+          document["window"].erase(field.key);
+      } else
+        document.erase(field.key);
+    }
+    return document;
+  };
+  m_extraChanges = m_draft != m_model.document() && extras(m_draft) != extras(m_model.document());
 }
 
 bool PackageDialog::collect() {
@@ -177,6 +191,7 @@ void PackageDialog::save(bool close) {
     m_status->setText(tr(m_model.error()));
     return;
   }
+  m_savedJson = m_draft.dump(2);
   if (close)
     accept();
   else {
@@ -216,6 +231,17 @@ void PackageDialog::handle(const render::InputEvent& event, Rect viewport) {
     m_forms[page].handleEvent(event);
 }
 
+bool PackageDialog::modified() const {
+  if (m_tabs->currentIndex() == 3)
+    return m_json.text() != m_savedJson;
+  if (m_extraChanges)
+    return true;
+  for (const auto& field : fields)
+    if (m_forms[field.page].value(field.key) != display(m_model.document(), field))
+      return true;
+  return false;
+}
+
 void PackageDialog::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen())
     return;
@@ -227,6 +253,7 @@ void PackageDialog::render(render::Renderer& renderer, const Theme& theme) {
   m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  setModifiedTitle(*this, modified());
   Dialog::render(renderer, theme);
 }
 } // namespace editor

@@ -18,6 +18,7 @@ public:
   ~ResourceManager();
 
   void setBasepath(const std::string_view basepath);
+  [[nodiscard]] const std::filesystem::path& audioPath() const { return m_audioPath; }
   SoundBuffer loadBGM(std::string_view path) const;
   SoundBuffer loadBGS(std::string_view path) const;
   SoundBuffer loadSE(std::string_view path) const;

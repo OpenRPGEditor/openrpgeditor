@@ -27,9 +27,6 @@ std::string trimmed(const std::string& text) {
 // Reads a JSON file, changes it, and writes it back, keeping the order of its keys
 template <typename Apply>
 void editJson(const std::filesystem::path& path, const Apply& apply) {
-  if (!exists(path)) {
-    return;
-  }
   nlohmann::ordered_json json;
   if (std::ifstream file(path); file.good()) {
     json = nlohmann::ordered_json::parse(file, nullptr, false);
@@ -101,25 +98,50 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
       "img/titles2"sv,    "js/libs"sv,     "js/plugins"sv, "movies"sv,
   }};
 
-  if (!create_directories(project.directory)) {
-    return std::nullopt;
+  namespace fs = std::filesystem;
+  std::error_code error;
+  if (!project.example.empty()) {
+    if (!fs::is_directory(project.example, error))
+      return std::nullopt;
+    const auto destination = fs::weakly_canonical(project.directory, error);
+    if (error)
+      return std::nullopt;
+    const auto example = fs::canonical(project.example, error);
+    if (error)
+      return std::nullopt;
+    const auto relative = destination.lexically_relative(example);
+    if (!relative.empty() && *relative.begin() != "..")
+      return std::nullopt;
   }
+  if (!fs::create_directories(project.directory, error))
+    return std::nullopt;
   for (const auto& directory : directories) {
-    create_directories(project.directory / directory);
+    fs::create_directories(project.directory / directory, error);
+    if (error)
+      return std::nullopt;
   }
 
   const auto projectFile = project.directory / (project.isMZ ? "Game.rmmzproject" : "Game.rpgproject");
-  std::ofstream(projectFile) << project.version << std::endl;
-
-  if (!project.example.empty() && exists(project.example)) {
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(project.example)) {
-      const auto destination = project.directory / relative(entry.path(), project.example);
-      if (entry.is_directory() && !exists(destination)) {
-        create_directories(destination);
-      } else if (entry.is_regular_file()) {
-        RPGM_DEBUG("Copying {}", destination.generic_string());
-        std::filesystem::copy_file(entry.path(), destination);
-      }
+  if (!project.example.empty()) {
+    fs::recursive_directory_iterator it(project.example, error);
+    for (; !error && it != fs::recursive_directory_iterator{}; it.increment(error)) {
+      const auto relative = it->path().lexically_relative(project.example);
+      if (relative == "Game.rpgproject" || relative == "Game.rmmzproject")
+        continue;
+      const auto destination = project.directory / relative;
+      const auto status = it->symlink_status(error);
+      if (error)
+        break;
+      if (fs::is_directory(status))
+        fs::create_directories(destination, error);
+      else if (fs::is_regular_file(status))
+        fs::copy_file(it->path(), destination, error);
+      if (error)
+        break;
+    }
+    if (error) {
+      RPGM_WARN("Cannot copy project template: {}", error.message());
+      return std::nullopt;
     }
   }
 
@@ -133,6 +155,11 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
       }
     });
   }
+  std::ofstream marker(projectFile);
+  marker << project.version << '\n';
+  marker.close();
+  if (!marker)
+    return std::nullopt;
   return projectFile;
 }
 

@@ -15,7 +15,7 @@ TintPictureCommand::TintPictureCommand(const std::optional<int>& indent, const n
 
 void TintPictureCommand::serializeParameters(nlohmann::ordered_json& out) const {
   out.push_back(picture);
-  auto colorValues = nlohmann::json();
+  auto colorValues = nlohmann::ordered_json::array();
   colorValues.push_back(color.r);
   colorValues.push_back(color.g);
   colorValues.push_back(color.b);

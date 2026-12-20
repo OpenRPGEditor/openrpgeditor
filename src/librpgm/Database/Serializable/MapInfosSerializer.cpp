@@ -13,21 +13,22 @@ void MapInfosSerializer::serialize(std::ofstream& outFile) const {
     data.push_back(mapInfo);
   }
 
-  outFile << data.dump(4);
+  outFile << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
 }
 
 void MapInfosSerializer::deserialize(std::ifstream& inFile) {
-  try {
-    nlohmann::ordered_json data = nlohmann::ordered_json::parse(inFile);
-    m_data.mapInfos().clear();
-    m_data.mapInfos().reserve(data.size());
+  auto data = readData(inFile, true);
+  if (data.is_null())
+    return;
+  m_data.mapInfos().clear();
+  m_data.mapInfos().reserve(data.size());
 
-    for (const auto& [_, value] : data.items()) {
-      auto& mapinfo = m_data.mapInfos().emplace_back();
-      value.get_to(mapinfo);
-    }
+  for (const auto& [_, value] : data.items()) {
+    auto& mapinfo = m_data.mapInfos().emplace_back();
+    value.get_to(mapinfo);
+  }
+  if (!m_data.mapInfos().empty())
     m_data.mapInfos()[0].emplace();
-    m_data.mapInfos().shrink_to_fit();
-    m_data.buildTree();
-  } catch (...) {}
+  m_data.mapInfos().shrink_to_fit();
+  m_data.buildTree();
 }

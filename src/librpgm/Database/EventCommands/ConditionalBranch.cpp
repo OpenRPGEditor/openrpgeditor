@@ -200,7 +200,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
 }
 
 std::string ConditionalBranchCommand::conditionalFormat(const std::string& text, const bool colored) const {
-  return std::format("{}{}{}If{}{}{}", indentText(indent()), symbol(code()), ColorFormatter::getColorCode(code(), colored), colon, text, ColorFormatter::popColor(colored));
+  return std::format("{}{}{}{}{}{}{}", indentText(indent()), symbol(code()), ColorFormatter::getColorCode(code(), colored), tr("If"), colon, text, ColorFormatter::popColor(colored));
 }
 
 std::string ConditionalBranchCommand::stringRep(const Database& db, const bool colored) const {
@@ -236,7 +236,7 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
       sec = std::to_string(timer.sec);
     }
     // TL-NOTE: Comparison operator, minutes, seconds
-    return conditionalFormat(trFormat("Timer {0} {1} min {1} sec", DecodeEnumName(timer.comparison), min, sec), colored);
+    return conditionalFormat(trFormat("Timer {0} {1} min {2} sec", DecodeEnumName(timer.comparison), min, sec), colored);
   }
   if (type == ConditionType::Actor) {
     const auto act = db.actorNameOrId(actor.id);
@@ -282,7 +282,7 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     return conditionalFormat(trFormat("{0} is driven", DecodeEnumName(vehicle.id)), colored);
   }
   if (type == ConditionType::Gold) {
-    return conditionalFormat(std::format("Gold {0} {1}", DecodeEnumName(gold.type), gold.value), colored);
+    return conditionalFormat(trFormat("Gold {0} {1}", DecodeEnumName(gold.type), gold.value), colored);
   }
   if (type == ConditionType::Item) {
     return conditionalFormat(trFormat("Party has {0}", db.itemNameOrId(item.id)), colored);
@@ -309,5 +309,5 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     std::ranges::replace(tmpScript, '\n', ' ');
     return conditionalFormat(tr("Script") + ": " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
   }
-  return indentText(indent()) + diamond.data() + (colored ? "&push-color=255,0,255;Condition&pop-color;&push-color=0,255,0;TBD&pop-color;" : "ConditionType TBD");
+  return conditionalFormat(tr("Unknown condition"), colored);
 }

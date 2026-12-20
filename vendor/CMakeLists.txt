@@ -90,11 +90,6 @@ FetchContent_Declare(liblcf
         GIT_REPOSITORY "https://github.com/EasyRPG/liblcf.git"
 )
 
-FetchContent_Declare(moloader
-        GIT_REPOSITORY "https://github.com/Antidote/moloader.git"
-        GIT_TAG main
-)
-
 FetchContent_Declare(
         cpptrace
         GIT_REPOSITORY https://github.com/jeremy-rifkin/cpptrace.git
@@ -194,7 +189,6 @@ FetchContent_MakeAvailable(
         liblcf
         cpuid
         athena
-        moloader
         cpptrace
         libarchive
         treesitter

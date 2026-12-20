@@ -2,6 +2,7 @@
 
 #include "Database/Database.hpp"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 
@@ -34,12 +35,24 @@ void from_json(const nlohmann::ordered_json& json, GameConstants& constants) {
 
 GameConstants GameConstants::load(const std::filesystem::path& path) {
   if (std::ifstream file(path); file.is_open()) {
-    try {
-      nlohmann::json data = nlohmann::ordered_json::parse(file);
-      GameConstants ret;
-      data.get_to(ret);
-      return ret;
-    } catch (...) {}
+    nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
+    if (!data.is_object())
+      return {};
+    for (const auto& [key, entries] : data.items()) {
+      if (key == "generateJS") {
+        if (!entries.is_boolean())
+          return {};
+        continue;
+      }
+      if (!entries.is_array())
+        return {};
+      for (const auto& pair : entries)
+        if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_string())
+          return {};
+    }
+    GameConstants ret;
+    data.get_to(ret);
+    return ret;
   }
 
   return {};
@@ -47,13 +60,13 @@ GameConstants GameConstants::load(const std::filesystem::path& path) {
 
 bool GameConstants::serialize(const std::filesystem::path& path) {
   std::ofstream file(path);
-  try {
-    if (file.is_open()) {
-      const nlohmann::ordered_json data = *this;
-      file << data.dump(4);
-      return true;
-    }
-  } catch (...) {}
+  if (file.is_open()) {
+    const nlohmann::ordered_json data = *this;
+    file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    if (!file.flush())
+      return false;
+    return true;
+  }
   return false;
 }
 
@@ -61,7 +74,7 @@ void GameConstants::requestMaps() {
   if (!Database::instance()->mapInfos) {
     return;
   }
-  
+
   for (const auto& id : maps | std::views::keys) {
     if (Database::instance()->mapInfos->map(id)) {
       Database::instance()->mapInfos->map(id)->map();

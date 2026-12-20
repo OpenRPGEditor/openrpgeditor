@@ -1,6 +1,7 @@
 #include "Database/ISettingsManager.hpp"
 #include "Utils/Log.hpp"
 
+#include <charconv>
 #include <fstream>
 #include <nlohmann/json.hpp>
 
@@ -10,16 +11,14 @@ bool ISettingsManager::load(const std::filesystem::path& filename) {
   if (!f.is_open()) {
     return false;
   }
-  try {
-    f >> m_settings;
-    m_dirty = false;
-    return true;
-  } catch (const nlohmann::ordered_json::exception& e) {
-    m_settings = nlohmann::ordered_json::object();
-    m_dirty = false;
-    RPGM_WARN("Unable to load settings \"{}\"", e.what());
+  auto settings = nlohmann::ordered_json::parse(f, nullptr, false);
+  if (!settings.is_object()) {
+    RPGM_WARN("Invalid settings in {}", filename.string());
     return false;
   }
+  m_settings = std::move(settings);
+  m_dirty = false;
+  return true;
 }
 
 bool ISettingsManager::save(const std::filesystem::path& filename) {
@@ -31,6 +30,8 @@ bool ISettingsManager::save(const std::filesystem::path& filename) {
     return false;
   }
   f << m_settings.dump(4);
+  if (!f.flush())
+    return false;
   m_dirty = false;
   return true;
 }
@@ -40,6 +41,8 @@ bool ISettingsManager::saveForce(const std::filesystem::path& filename) const {
   if (!f.is_open())
     return false;
   f << m_settings.dump(4);
+  if (!f.flush())
+    return false;
   return true;
 }
 
@@ -72,8 +75,11 @@ std::vector<ISettingsManager::PathSegment> ISettingsManager::parsePath(const std
 
   auto flushToken = [&]() {
     if (!token.empty()) {
-      if (std::ranges::all_of(token, ::isdigit))
-        segments.push_back({{}, std::stoul(token), true});
+      size_t index{};
+      const auto end = token.data() + token.size();
+      const auto [ptr, error] = std::from_chars(token.data(), end, index);
+      if (error == std::errc{} && ptr == end)
+        segments.push_back({{}, index, true});
       else
         segments.push_back({token, 0, false});
       token.clear();
@@ -113,14 +119,13 @@ bool ISettingsManager::readJson(const std::filesystem::path& file, nlohmann::ord
     out = nlohmann::ordered_json::object();
     return false;
   }
-  try {
-    f >> out;
-    return true;
-  } catch (const nlohmann::ordered_json::exception& e) {
-    out = nlohmann::ordered_json::object();
-    RPGM_WARN("Unable to read settings \"{}\"", e.what());
+  auto data = nlohmann::ordered_json::parse(f, nullptr, false);
+  if (!data.is_object()) {
+    RPGM_WARN("Invalid settings in {}", file.string());
     return false;
   }
+  out = std::move(data);
+  return true;
 }
 
 void ISettingsManager::mergeRecursive(nlohmann::ordered_json& base, const nlohmann::ordered_json& overrideJson) {

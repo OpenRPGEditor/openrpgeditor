@@ -5,7 +5,6 @@
 #include <fstream>
 #include <iostream>
 #include <regex>
-#include <unicode/uchar.h>
 
 void to_json(nlohmann::ordered_json& to, const Plugin& plugin) {
   to = {{"name", plugin.name}, {"status", plugin.status}, {"description", plugin.description}, {"parameters", nlohmann::json{}}};

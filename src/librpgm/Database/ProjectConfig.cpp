@@ -6,28 +6,29 @@ ProjectConfig* ProjectConfig::m_instance = nullptr;
 
 ProjectConfig::ProjectConfig() { m_instance = this; }
 bool ProjectConfig::load(const std::filesystem::path& path) {
-  try {
-    if (std::ifstream f(path); f.is_open()) {
-      return loadFromJson(nlohmann::ordered_json::parse(f));
-    }
-  } catch (...) {
-    // scream into the void, we don't care
-  }
-  return false;
+  std::ifstream file(path);
+  return file && loadFromJson(nlohmann::ordered_json::parse(file, nullptr, false));
 }
-
 bool ProjectConfig::loadFromJson(const nlohmann::ordered_json& parser) {
-  try {
-    mapStateList = parser.value("mapStateList", mapStateList);
+  if (!parser.is_object())
+    return false;
+  const auto it = parser.find("mapStateList");
+  if (it == parser.end())
     return true;
-  } catch (...) {}
-
-  return false;
+  if (!it->is_array())
+    return false;
+  for (const auto& pair : *it)
+    if (!pair.is_array() || pair.size() != 2 || !pair[0].is_number_integer() || !pair[1].is_number_integer())
+      return false;
+  it->get_to(mapStateList);
+  return true;
 }
 void ProjectConfig::serialize(const std::filesystem::path& path) {
-  if (!exists(path.parent_path())) {
-    create_directories(path.parent_path());
-  }
+  std::error_code error;
+  if (!path.parent_path().empty())
+    std::filesystem::create_directories(path.parent_path(), error);
+  if (error)
+    return;
 
   if (std::ofstream f(path); f.is_open()) {
     f << serializeToJson().dump(4);
@@ -45,28 +46,26 @@ TransientConfig* TransientConfig::m_instance = nullptr;
 TransientConfig::TransientConfig() { m_instance = this; }
 
 bool TransientConfig::load(const std::filesystem::path& path) {
-  try {
-    if (std::ifstream f(path); f.is_open()) {
-      return loadFromJson(nlohmann::ordered_json::parse(f));
-    }
-  } catch (...) {
-    // scream into the void, we don't care
-  }
-  return false;
+  std::ifstream file(path);
+  return file && loadFromJson(nlohmann::ordered_json::parse(file, nullptr, false));
 }
-
 bool TransientConfig::loadFromJson(const nlohmann::ordered_json& parser) {
-  try {
-    imguiState = parser.value("imguiState", imguiState);
+  if (!parser.is_object())
+    return false;
+  const auto it = parser.find("imguiState");
+  if (it == parser.end())
     return true;
-  } catch (...) {}
-
-  return false;
+  if (!it->is_string())
+    return false;
+  it->get_to(imguiState);
+  return true;
 }
 void TransientConfig::serialize(const std::filesystem::path& path) {
-  if (!exists(path.parent_path())) {
-    create_directories(path.parent_path());
-  }
+  std::error_code error;
+  if (!path.parent_path().empty())
+    std::filesystem::create_directories(path.parent_path(), error);
+  if (error)
+    return;
 
   if (std::ofstream f(path); f.is_open()) {
     f << serializeToJson().dump(4);

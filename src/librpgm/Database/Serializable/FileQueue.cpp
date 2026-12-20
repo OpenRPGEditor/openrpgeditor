@@ -117,6 +117,10 @@ void FileQueue::processReadTask(const std::shared_ptr<ISerializable>& fileData, 
   const fs::path filePath = fs::path(m_basePath) / fs::path(fileData->filepath());
   if (std::ifstream inFile(filePath, std::ios::binary); inFile) {
     fileData->deserialize(inFile);
+    if (inFile.fail()) {
+      RPGM_WARN("Unable to read {}", fileData->filepath());
+      return;
+    }
     callback(fileData);
   } else {
     RPGM_WARN("Error: Failed to open file for deserialization: {}", fileData->filepath());
@@ -128,34 +132,24 @@ void FileQueue::processWriteTask(const std::shared_ptr<ISerializable>& fileData,
     return;
   }
 
-  // Generate a temporary file path in the base directory
-  const fs::path tempFilePath = fs::temp_directory_path() / fs::path(generateRandomFilename("ore"));
-  const fs::path finalFilePath = fs::path(m_basePath) / fs::path(fileData->filepath());
-
-  if (std::ofstream outFile(tempFilePath, std::ios::binary); outFile) {
-    // Serialize data to the temporary file
-    fileData->serialize(outFile);
-
-    // Now that the data is serialized, attempt to move the temporary file to the final destination
-    outFile.close();
-
-    // Rename the temporary file to the target destination if the write succeeded
-    try {
-      if (fs::exists(finalFilePath)) {
-        fs::remove(finalFilePath); // Remove the existing file if it exists
-      }
-
-      fs::rename(tempFilePath, finalFilePath);
-      callback(fileData); // Callback with the successfully serialized data
-    } catch (const std::exception& e) {
-      try {
-        if (fs::exists(finalFilePath)) {
-          fs::remove(finalFilePath); // Remove the existing file if it exists
-        }
-        fs::copy(tempFilePath, finalFilePath); // Rename temp file to the target file
-        fs::remove(tempFilePath);
-        callback(fileData); // Callback with the successfully serialized data
-      } catch (const std::exception& e) {}
-    }
+  const fs::path destination = fs::path(m_basePath) / fileData->filepath();
+  // Keep the temporary file on the same filesystem so the original
+  // survives any failure before the final rename.
+  const auto temporary = destination.parent_path() / generateRandomFilename("ore");
+  std::ofstream output(temporary, std::ios::binary);
+  if (!output) {
+    RPGM_WARN("Cannot open temporary file for {}", fileData->filepath());
+    return;
   }
+  fileData->serialize(output);
+  output.close();
+  std::error_code error;
+  if (output)
+    fs::rename(temporary, destination, error);
+  if (!output || error) {
+    RPGM_WARN("Unable to write {}", fileData->filepath());
+    fs::remove(temporary, error);
+    return;
+  }
+  callback(fileData);
 }

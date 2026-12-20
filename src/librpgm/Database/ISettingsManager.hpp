@@ -3,6 +3,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 class ISettingsManager {
@@ -27,9 +28,7 @@ public:
     const nlohmann::ordered_json* current = jsonAtPath(path);
     if (!current)
       return defaultValue;
-    try {
-      return current->get<T>();
-    } catch (...) { return defaultValue; }
+    return readValue(*current, defaultValue);
   }
 
   template <typename T>
@@ -127,9 +126,7 @@ public:
     if (!arrNode || !arrNode->is_array() || index >= arrNode->size())
       return defaultValue;
 
-    try {
-      return (*arrNode)[index].get<T>();
-    } catch (...) { return defaultValue; }
+    return readValue((*arrNode)[index], defaultValue);
   }
 
   [[nodiscard]] size_t getArraySize(const std::string& path) const;
@@ -141,6 +138,27 @@ public:
   nlohmann::ordered_json getJson() { return m_settings; }
 
 private:
+  template <typename T>
+  static T readValue(const nlohmann::ordered_json& value, const T& fallback) {
+    if constexpr (std::is_same_v<T, bool>) {
+      if (!value.is_boolean())
+        return fallback;
+    } else if constexpr (std::is_integral_v<T> || std::is_enum_v<T>) {
+      if (!value.is_number_integer())
+        return fallback;
+    } else if constexpr (std::is_floating_point_v<T>) {
+      if (!value.is_number())
+        return fallback;
+    } else if constexpr (std::is_same_v<T, std::string>) {
+      if (!value.is_string())
+        return fallback;
+    } else if constexpr (!std::is_same_v<T, nlohmann::ordered_json>) {
+      if (!value.is_object() && !value.is_array())
+        return fallback;
+    }
+    return value.get<T>();
+  }
+
   nlohmann::ordered_json m_settings = nlohmann::ordered_json::object();
   bool m_dirty = false;
 

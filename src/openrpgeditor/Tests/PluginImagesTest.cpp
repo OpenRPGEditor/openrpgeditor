@@ -77,6 +77,21 @@ int translationsTest(const fs::path& plugin) {
     return 25;
   if (panel.view().value("formatted") != "{B} = A" || panel.view().value("broken") != "Hello World" || panel.view().value("triple") != "1 2 3")
     return 26;
+  std::ofstream(plugin / "coordinates.as") << R"(
+#ifdef ORE_EDITOR
+string coordinates() {
+  const int[] point = {12, -4};
+  return format("X {}, Y {}", point[0], point[1]);
+}
+#endif
+)";
+  PluginUi included;
+  if (!included.loadScript(R"(#include "coordinates.as"
+void buildUi() { ui::label("position", coordinates()); })",
+                           {}, plugin) ||
+      included.view().value("position") != "X 12, Y -4")
+    return 71;
+
   PluginUi independent;
   if (!independent.loadScript(R"(void buildUi(){ui::label("text",tr("Ready"));})") || independent.view().value("text") != "Ready" || glacier::tr("Ready") != "Ready")
     return 27;

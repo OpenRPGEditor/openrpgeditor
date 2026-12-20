@@ -225,7 +225,7 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
     }
   }
   const auto configure = [this](ore::script::Bindings& api) { bindEditor(api); };
-  if (!script.empty() && !m_plugin.loadScript(readText(script), configure, ore::script::PluginUi::directoryForScript(script)))
+  if (!script.empty() && !m_plugin.loadScript(readText(script), configure, ore::script::PluginUi::directoryForScript(script), script))
     return false;
   if (!layout.empty() && !m_plugin.loadLayout(readText(layout)))
     return false;

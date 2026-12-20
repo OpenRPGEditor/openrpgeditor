@@ -5,9 +5,12 @@ set(output "${work}/bin/plugin.plug")
 
 # Neither compiler nor verifier may initialize globals or call the entry point.
 file(WRITE "${input}" [=[
+#include "nested/helper.as"
+#include "nested/helper.as"
 int neverRun() { while (true) {} return 0; }
 int global = neverRun();
 void buildUi() {
+  ui::label("test", message());
   int cells = editor::width() * editor::height();
   ui::button("run", editor::mapName());
   ui::imageButton("image", "", "test.png");
@@ -27,6 +30,17 @@ function(run expected)
   set(messages "${diagnostics}" PARENT_SCOPE)
 endfunction()
 
+file(MAKE_DIRECTORY "${work}/src/nested")
+file(WRITE "${work}/src/nested/helper.as" [=[
+#include "value.as"
+#ifdef ORE_EDITOR
+string message() { return format("Test {}", value()); }
+#endif
+]=])
+file(WRITE "${work}/src/nested/value.as" "int value() { return 42; }")
+file(WRITE "${work}/outside.as" "void buildUi() {}")
+file(WRITE "${work}/src/escape.as" [=[#include "../outside.as"]=])
+run(1 --check "${work}/src/escape.as")
 run(0 --check "${input}")
 run(0 "${input}")
 run(0 "${input}" "${work}/custom.plug")

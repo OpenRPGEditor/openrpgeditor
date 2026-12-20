@@ -4,6 +4,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "TileFlags.hpp"
@@ -25,6 +26,17 @@ public:
     m_tilesetsModified = false;
   }
   [[nodiscard]] bool isModified() const { return m_databasePage->pages().isModified() || m_items->isModified() || m_tilesetsModified || m_actors->document().isModified(); }
+  ObjectPicker::Commit editNames(bool variables, ObjectPicker::Objects& names) {
+    if (!m_databasePage->pages().readNames(variables, names))
+      return {};
+    return [this, variables](const auto& before, const auto& after) {
+      if (!m_databasePage->pages().setNames(variables, before, after))
+        return false;
+      if (showingPage() && m_databasePage->pages().file().filename() == "System.json")
+        m_databasePage->refresh();
+      return true;
+    };
+  }
   void showCategory(int category);
   bool showingPage() const { return !showingItems() && !showingActors() && m_category != 10; }
   void showActors(bool actors) { showCategory(actors ? 0 : 10); }

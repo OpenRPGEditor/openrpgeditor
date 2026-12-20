@@ -12,6 +12,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -404,6 +405,48 @@ bool DatabasePages::currentModified() const { return m->current && m->current->m
 bool DatabasePages::isModified() const {
   return std::ranges::any_of(m->documents, [](const auto& pair) { return pair.second.modified(); });
 }
+bool DatabasePages::readNames(bool variables, Names& labels) {
+  const auto path = m->directory / "System.json";
+  if (!m->documents.contains(path)) {
+    const auto file = m->file;
+    const auto category = m->category;
+    auto* current = m->current;
+    if (!m->open(12, path, Schema::System))
+      return false;
+    m->file = file;
+    m->category = category;
+    m->current = current;
+  }
+  const auto& document = m->documents.at(path).data;
+  const auto names = document.find(variables ? "variables" : "switches");
+  if (names == document.end() || names->empty())
+    return false;
+  labels.clear();
+  for (size_t id = 1; id < names->size(); ++id)
+    labels.emplace_hint(labels.end(), int(id), (*names)[id].get<std::string>());
+  return true;
+}
+
+bool DatabasePages::setNames(bool variables, const Names& before, const Names& after) {
+  const auto found = m->documents.find(m->directory / "System.json");
+  if (found == m->documents.end() || after.empty() || after.begin()->first != 1 || after.rbegin()->first != int(after.size()))
+    return false;
+  const auto key = variables ? "variables" : "switches";
+  const auto names = found->second.data.find(key);
+  if (names == found->second.data.end() || names->size() != before.size() + 1)
+    return false;
+  for (const auto& [id, name] : before)
+    if (id <= 0 || size_t(id) >= names->size() || (*names)[id] != name)
+      return false;
+  Json updated = Json::array({(*names)[0]});
+  for (const auto& [id, name] : after)
+    updated.push_back(name);
+  auto* current = std::exchange(m->current, &found->second);
+  const bool ok = set(variables ? "/variables" : "/switches", std::move(updated));
+  m->current = current;
+  return ok;
+}
+
 bool DatabasePages::reload() { return m->current && m->open(m->category, m->file, m->current->schema, true); }
 void DatabasePages::discard() {
   for (auto& [path, page] : m->documents)

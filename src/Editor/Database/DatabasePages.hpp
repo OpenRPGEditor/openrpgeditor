@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -14,6 +15,13 @@ public:
   using Json = nlohmann::ordered_json;
   DatabasePages();
   ~DatabasePages();
+
+  // One-based switch and variable names share the System document's history,
+  // even if another tab is being displayed while a picker is open.
+  using Names = std::map<int, std::string>;
+  bool readNames(bool variables, Names& labels);
+  bool setNames(bool variables, const Names& before, const Names& after);
+
   void setDirectory(const std::filesystem::path& data);
   bool select(int category);
   bool selectMapping(int category);

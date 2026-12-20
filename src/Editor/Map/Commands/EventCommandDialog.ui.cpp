@@ -13,6 +13,55 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         .id = "showText",
       },
       {
+        .type = "HeaderedGroupBox",
+        .id = "scrollGroup",
+        .text = "Text",
+        .translatable = true,
+        .spacing = 5.0f,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "ScriptEditor",
+            .id = "scrollText",
+            .stretch = 1,
+          },
+          {
+            .type = "Widget",
+            .id = "scrollStage",
+            .stretch = 1,
+          },
+        },
+      },
+      {
+        .type = "HeaderedGroupBox",
+        .id = "speedGroup",
+        .text = "Speed",
+        .translatable = true,
+        .spacing = 5.0f,
+        .padding = 0.0f,
+        .children = {
+          {
+            .type = "HBox",
+            .height = 30.0f,
+            .spacing = 8.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "SpinBox",
+                .id = "scrollSpeed",
+                .stretch = 1,
+              },
+              {
+                .type = "PushButton",
+                .id = "scrollPreview",
+                .text = "Preview\342\200\246",
+                .translatable = true,
+              },
+            },
+          },
+        },
+      },
+      {
         .type = "MessageInputForm",
         .baseClass = "Widget",
         .id = "messageInput",
@@ -304,6 +353,12 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         .spacing = 8.0f,
         .padding = 0.0f,
         .children = {
+          {
+            .type = "CheckBox",
+            .id = "noFast",
+            .text = "No Fast Forward",
+            .translatable = true,
+          },
           {
             .type = "CheckBox",
             .id = "batch",

@@ -181,6 +181,8 @@ bool supported(int code, const Json& args) {
   auto integer = [&](size_t i, int low, int high) { return i < args.size() && args[i].is_number_integer() && args[i] >= low && args[i] <= high; };
   if (plainText(code))
     return !args.empty() && args[0].is_string();
+  if (code == 105)
+    return integer(0, 1, 8) && args.size() > 1 && args[1].is_boolean();
   if (code == 101)
     return args.size() >= 4 && args[0].is_string() && integer(1, 0, 7) && integer(2, 0, 2) && integer(3, 0, 2) && (args.size() == 4 || args[4].is_string());
   if (code == 122) {
@@ -750,6 +752,13 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_variables, "variableForm");
   form.bind(m_message, "showText");
   form.bind(m_batch, "batch");
+  form.bind(m_scrollGroup, "scrollGroup");
+  form.bind(m_speedGroup, "speedGroup");
+  form.bind(m_scrollText, "scrollText");
+  form.bind(m_stage, "scrollStage");
+  form.bind(m_speed, "scrollSpeed");
+  form.bind(m_preview, "scrollPreview");
+  form.bind(m_noFast, "noFast");
   form.bind(m_bodyRow, "bodyRow");
   form.bind(m_body, "parameters");
   form.bind(m_waitRow, "numberRow0");
@@ -900,6 +909,17 @@ EventCommandDialog::EventCommandDialog()
     if (!m_loading && m_mode == Mode::Wait)
       m_command["parameters"][0] = value;
   });
+  m_scrollText->setSizePolicy(SizePolicy::ignored());
+  m_speed->setRange(1, 8);
+  m_speed->valueChanged.connect([this](int value) {
+    if (!m_loading && isScrolling())
+      m_command["parameters"][0] = value;
+  });
+  m_noFast->toggled.connect([this](bool enabled) {
+    if (!m_loading && isScrolling())
+      m_command["parameters"][1] = enabled;
+  });
+  m_preview->clicked.connect([this] { previewScroll(!m_stage->isVisible()); });
   m_input->changed.connect([this] {
     if (!m_loading && m_mode == Mode::MessageInput) {
       m_command["parameters"] = m_input->parameters();
@@ -1178,12 +1198,54 @@ void EventCommandDialog::changeOption(int row, int option) {
   }
 }
 
-std::string_view EventCommandDialog::dialogue() const { return m_message->text(); }
+std::string_view EventCommandDialog::dialogue() const { return isScrolling() ? m_scrollText->text() : m_message->text(); }
+void EventCommandDialog::previewScroll(bool enabled) {
+  m_scrollText->setVisible(!enabled);
+  m_stage->setVisible(enabled);
+  m_preview->setText(enabled ? tr("Edit") : tr("Preview…"));
+  m_fast = false;
+  m_lineStarts.clear();
+  if (!enabled)
+    return;
+  const auto text = m_scrollText->text();
+  m_lineStarts.push_back(0);
+  for (size_t i = 0; i < text.size(); ++i)
+    if (text[i] == '\n')
+      m_lineStarts.push_back(i + 1);
+  m_distance = 0;
+  m_previousFrame = std::chrono::steady_clock::now();
+}
+void EventCommandDialog::renderScroll(render::Renderer& renderer, const Theme& theme) {
+  const auto now = std::chrono::steady_clock::now();
+  const float delta = std::chrono::duration<float>(now - m_previousFrame).count();
+  m_previousFrame = now;
+  // MV and MZ advance by half the speed per 60 Hz tick. Fast forward triples it.
+  m_distance += delta * 30.f * m_speed->value() * (m_fast && !m_noFast->isChecked() ? 3.f : 1.f);
+  const auto box = m_stage->geometry();
+  const float line = renderer.measureText("Mg").height + 5;
+  if (m_distance > box.height + line * m_lineStarts.size()) {
+    previewScroll(false);
+    return;
+  }
+  const auto text = m_scrollText->text();
+  float y = box.bottom() - m_distance;
+  renderer.pushClipRect(box);
+  renderer.drawRectFilled(box, theme.palette.surface, 6);
+  size_t first = size_t(util::max(0.f, (box.y - y) / line));
+  y += first * line;
+  for (size_t i = first; i < m_lineStarts.size() && y < box.bottom(); ++i, y += line) {
+    const size_t end = i + 1 == m_lineStarts.size() ? text.size() : m_lineStarts[i + 1] - 1;
+    renderer.drawText({box.x + 8, y}, text.substr(m_lineStarts[i], end - m_lineStarts[i]), theme.palette.textPrimary);
+  }
+  renderer.popClipRect();
+}
 
 void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue) {
   if (!m_ready)
     return;
   m_loading = true;
+  m_originalScroll = command.is_object() && command.contains("code") && command["code"] == 105 ? std::exchange(dialogue, {}) : std::string{};
+  m_scrollText->setText(m_originalScroll);
   m_message->reset(std::move(dialogue));
   m_batch->setChecked(false);
   m_loading = false;
@@ -1261,6 +1323,7 @@ void EventCommandDialog::populate() {
   m_mode = input           ? Mode::MessageInput
            : branch        ? Mode::Conditional
            : !available    ? Mode::Fields
+           : m_code == 105 ? Mode::Scrolling
            : m_code == 101 ? Mode::Message
            : m_code == 122 ? Mode::Variables
            : m_code == 121 ? Mode::Switches
@@ -1280,6 +1343,14 @@ void EventCommandDialog::populate() {
   m_chooseImage->setVisible(args.is_array() && ((m_code == 283 && args.size() >= 2 && args[0].is_string() && args[1].is_string()) || (m_code == 284 && !args.empty() && args[0].is_string()) ||
                                                 (m_code == 231 && args.size() >= 2 && args[1].is_string())));
   const bool message = m_mode == Mode::Message;
+  m_scrollGroup->setVisible(isScrolling());
+  m_speedGroup->setVisible(isScrolling());
+  m_noFast->setVisible(isScrolling());
+  if (isScrolling()) {
+    m_speed->setValue(args[0].get<int>());
+    m_noFast->setChecked(args[1].get<bool>());
+    previewScroll(false);
+  }
   m_message->setVisible(message);
   m_batch->setVisible(message);
   if (message)
@@ -1335,7 +1406,9 @@ void EventCommandDialog::populate() {
   translate();
   for (auto* widget : FocusChain(*this).tabStops())
     widget->setFocused(false);
-  if (input)
+  if (isScrolling())
+    m_scrollText->setFocused(true);
+  else if (input)
     m_input->focusCurrent();
   else if (branch)
     m_branch->focusCurrent();
@@ -1428,6 +1501,8 @@ void EventCommandDialog::translate() {
     m_message->translate();
   m_elseBranch->setText(tr("Create Else Branch"));
   m_framesLabel->setText(tr("Frames"));
+  if (isScrolling())
+    m_preview->setText(m_stage->isVisible() ? tr("Edit") : tr("Preview…"));
   if (m_mode == Mode::MessageInput)
     m_input->translate();
   if (m_mode == Mode::Conditional)
@@ -1503,6 +1578,18 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
     if (row.combo->handlePopupEvent(event))
       return;
   using enum render::InputEventType;
+  if (isScrolling() && m_stage->isVisible()) {
+    if (event.type == KeyEscape) {
+      previewScroll(false);
+      return;
+    }
+    if (event.type == MouseDown && event.button == 1 && m_stage->geometry().contains({event.x, event.y})) {
+      m_fast = true;
+      return;
+    }
+    if (event.type == MouseUp || event.type == FocusLost || event.type == MouseLeave)
+      m_fast = false;
+  }
   if (event.type == KeyEscape) {
     reject();
     return;
@@ -1584,7 +1671,11 @@ void EventCommandDialog::layout(Rect viewport) {
   const float input = util::max(line + 12, 38.f);
   const float footerHeight = util::max(control, metrics.height);
   float bodyHeight = input;
-  if (isMessage()) {
+  if (isScrolling()) {
+    width = util::max(510.f, width + m_noFast->sizeHint().width + gap);
+    m_scrollGroup->setFixedHeight(util::max(200.f, 7 * line + 50));
+    m_speedGroup->setFixedHeight(control + 36);
+  } else if (isMessage()) {
     width = util::max(620.f, width + m_batch->sizeHint().width + gap);
     m_message->setFixedHeight(util::max(268.f, 6 * line + 3 * control + 4 * gap));
   } else if (m_mode == Mode::Text) {
@@ -1699,7 +1790,7 @@ void EventCommandDialog::layout(Rect viewport) {
   const float height = m_form->minimumSizeHint().height + extraHeight;
   layoutIn(viewport, {util::min(width, 760.f) + 2 * padding, kTitleBarHeight + height + 2 * padding});
   m_form->setGeometry(contentsRect().inset(Margins::uniform(padding)));
-  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_change});
+  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_noFast, m_change});
 }
 
 void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) {
@@ -1717,8 +1808,11 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   layout(viewport);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_command != m_baseline || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) || (m_code == 111 && wantsElseBranch() != m_hadElse));
+  setModifiedTitle(*this, m_command != m_baseline || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||
+                              (m_code == 111 && wantsElseBranch() != m_hadElse));
   Dialog::render(renderer, theme);
+  if (isScrolling() && m_stage->isVisible())
+    renderScroll(renderer, theme);
   if (auto* combo = std::exchange(m_pending, nullptr))
     combo->showPopup(renderer);
   for (size_t i = 0; i < m_rows.size(); ++i) {

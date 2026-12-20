@@ -442,7 +442,8 @@ void EventDialog::commitCommand(const Json& command) {
   if (!list.is_array())
     return;
   EventCommandEditor model(list);
-  const bool message = number(command, "code", 0) == 101 && m_commandDialog.isMessage();
+  const int type = number(command, "code", 0);
+  const bool message = (type == 101 && m_commandDialog.isMessage()) || (type == 105 && m_commandDialog.isScrolling());
   const int result = message    ? model.setMessage(m_commandRow, command, m_commandDialog.dialogue(), m_insert, m_commandDialog.batchEntry())
                      : m_insert ? model.insert(m_commandRow, command)
                                 : model.replace(m_commandRow, command);
@@ -476,7 +477,7 @@ void EventDialog::commandAction(std::string_view action) {
     if ((code == 356 || code == 357) && m_pluginDialog.open(command, m_openEditor))
       return;
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
-    auto dialogue = code == 101 ? model.messageText(row) : std::optional<std::string>("");
+    auto dialogue = (code == 101 || code == 105) ? model.messageText(row) : std::optional<std::string>("");
     if (!dialogue) {
       m_status->setText(tr("Cannot edit a message with malformed text lines."));
       return;

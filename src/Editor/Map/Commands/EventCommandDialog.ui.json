@@ -8,6 +8,55 @@
       "baseClass": "Widget"
     },
     {
+      "type": "HeaderedGroupBox",
+      "id": "scrollGroup",
+      "text": "Text",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "ScriptEditor",
+          "id": "scrollText",
+          "stretch": 1
+        },
+        {
+          "type": "Widget",
+          "id": "scrollStage",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "speedGroup",
+      "text": "Speed",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 8,
+          "height": 30,
+          "children": [
+            {
+              "type": "SpinBox",
+              "id": "scrollSpeed",
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "scrollPreview",
+              "text": "Preview…",
+              "translatable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "type": "MessageInputForm",
       "id": "messageInput",
       "baseClass": "Widget"
@@ -298,6 +347,12 @@
       "padding": 0,
       "spacing": 8,
       "children": [
+        {
+          "type": "CheckBox",
+          "id": "noFast",
+          "text": "No Fast Forward",
+          "translatable": true
+        },
         {
           "type": "CheckBox",
           "id": "batch",

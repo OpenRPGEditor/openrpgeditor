@@ -386,6 +386,8 @@ bool DebugMap::handleEvent(const render::InputEvent& e) {
   if (!m->id || !isVisible() || !isEnabled())
     return false;
   FocusChain focus(*this);
+  if (m->table->handleScrollBarEvent(e))
+    return true;
   if (e.type == FocusLost || e.type == MouseLeave) {
     m->pressedEvent = m->panButton = 0;
     m->slider->setPressed(false);

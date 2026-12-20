@@ -193,6 +193,8 @@ bool ActorEditor::handle(render::Renderer& renderer, const render::InputEvent& e
   using enum render::InputEventType;
   if (!m_ready || !isVisible())
     return false;
+  if (m_list->handleScrollBarEvent(event))
+    return true;
   if (event.type == MouseWheel && m_list->handleWheel(event.y, cursor))
     return true;
   if (event.type == MouseMove) {

@@ -13,8 +13,6 @@ struct MapEditor;
 class MapEvent final : public GameCharacter {
 public:
   explicit MapEvent(Event* event);
-  void rebind(Event* event);
-  static MapEvent& forEvent(Event* event);
   MapEvent(const MapEvent&) = delete;
   MapEvent(MapEvent&&) = delete;
   MapEvent& operator=(const MapEvent&) = delete;

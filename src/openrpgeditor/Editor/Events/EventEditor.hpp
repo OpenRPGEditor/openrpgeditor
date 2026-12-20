@@ -1,11 +1,11 @@
 #pragma once
 
 #include "Database/Event.hpp"
-#include "Database/IEventEditor.hpp"
 #include "Database/Template.hpp"
 #include "Editor/App/Undo/SnapshotHistory.hpp"
 #include "Editor/Dialogs/IDialogController.hpp"
-#include "Editor/Events/EVPage.hpp"
+#include <memory>
+class EVPage;
 #include "Editor/Widgets/ObjectPicker.hpp"
 
 #include <optional>
@@ -21,20 +21,20 @@ class MapEvent;
  * Like the event command dialogs, it edits a copy of the event, which is written back to the event when OK or Apply is
  * clicked and thrown away when the dialog is cancelled. The map keeps showing the event as it was until then.
  */
-class EventEditor final : public IEventEditor, public ITypedDialogController<EventEditor> {
+class EventEditor final : public ITypedDialogController<EventEditor> {
 public:
   MapEvent& preview();
   bool isOpen() const override { return m_open; }
-  void open() override;
-  bool confirmed() const override { return m_confirmed; }
+  void open();
+  bool confirmed() const { return m_confirmed; }
 
-  void accept() const override {
+  void accept() const {
     if (m_event) {
       m_event->acceptChanges();
     }
   }
 
-  int getSelectedPage() const override { return m_selectedPage; }
+  int getSelectedPage() const { return m_selectedPage; }
 
   std::tuple<bool, bool> draw() override;
 
@@ -59,12 +59,14 @@ private:
   void drawUndoButtons();
   Event& working() { return *m_working; }
 
-protected:
-  friend IEventEditor* IEventEditor::create(Event* ev);
-
+public:
   explicit EventEditor(Event* event);
+  Event* event() const { return m_event; }
+  int id() const { return m_event->id(); }
 
-  void eventPointerInvalidated() override;
+private:
+  Event* m_event{};
+  std::vector<std::shared_ptr<EVPage>> m_pages;
   std::shared_ptr<MapEvent> m_preview;
 
 private:

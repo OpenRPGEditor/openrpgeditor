@@ -3,7 +3,6 @@
 #include "Database/EventPage.hpp"
 #include "Database/EventState.hpp"
 #include "Database/Globals.hpp"
-#include "Database/IEventEditor.hpp"
 #include <string>
 #include <vector>
 
@@ -60,12 +59,6 @@ public:
     return {id(), x(), y(), active ? static_cast<int>(active->priorityType()) : 0, !active || active->through()};
   }
 
-  IEventEditor* editor() const {
-    if (!m_editor) {
-      m_editor.reset(IEventEditor::create(const_cast<Event*>(this)));
-    }
-    return m_editor.get();
-  }
 
   rpgmutils::signal<void(Event*, int)>& idModified();
   rpgmutils::signal<void(Event*, const std::string&)>& nameModified();
@@ -126,7 +119,6 @@ private:
   std::optional<rpgmutils::signal<void(Event*)>> m_pageRemoved;
   std::optional<rpgmutils::signal<void(Event*, int)>> m_xModified;
   std::optional<rpgmutils::signal<void(Event*, int)>> m_yModified;
-  mutable std::shared_ptr<IEventEditor> m_editor;
 };
 
 void to_json(nlohmann::ordered_json& to, const Event& event);

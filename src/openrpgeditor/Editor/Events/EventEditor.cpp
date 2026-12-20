@@ -1,4 +1,5 @@
 #include "Editor/Events/EventEditor.hpp"
+#include "Editor/Events/EVPage.hpp"
 #include "Editor/Map/MapEvent.hpp"
 #include "Editor/App/MainWindow.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
@@ -31,20 +32,16 @@ MapEvent& EventEditor::preview() {
   return *m_preview;
 }
 
-void EventEditor::eventPointerInvalidated() {
-  if (m_preview)
-    m_preview->rebind(m_event);
-}
-
 EventEditor::EventEditor(Event* event)
-: IEventEditor(event)
-, ITypedDialogController(120, 30, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings, std::to_string(event->id())) {
+: ITypedDialogController(120, 30, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings, std::to_string(event->id()))
+, m_event(event) {
   dialogLayout().setHasApplyButton(true);
 }
 
 void EventEditor::open() {
   if (!m_open && m_event) {
-    m_working.emplace(m_event->clone());
+    m_pages.clear();
+  m_working.emplace(m_event->clone());
     m_selectedPage = std::clamp(m_selectedPage, 0, std::max(0, m_working->pageCount() - 1));
     m_confirmed = false;
     m_history.reset(stateKey(), {m_working->clone(), m_selectedPage});
@@ -71,6 +68,7 @@ void EventEditor::recordHistory() {
 
 void EventEditor::restore(const EditState& state) {
   // The pages are new, and their editors with them
+  m_pages.clear();
   m_working.emplace(state.event.clone());
   m_selectedPage = std::clamp(state.selectedPage, 0, std::max(0, m_working->pageCount() - 1));
 }
@@ -283,18 +281,26 @@ void EventEditor::drawPages() {
     return;
   }
   if (ImGui::BeginTabBar("##orpg_event_editor_page", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_TabListPopupButton | ImGuiTabBarFlags_FittingPolicyScroll)) {
+    auto& pages = working().pages();
+    if (m_pages.size() != pages.size() || (!pages.empty() && m_pages.front()->m_page != pages.data())) {
+      m_pages.clear();
+      for (auto& page : pages) {
+        auto editor = std::make_shared<EVPage>(&page);
+        editor->setParent(this);
+        m_pages.push_back(std::move(editor));
+      }
+    }
     int erasedIdx = 0;
     bool erased = false;
     for (int i = 0; i < working().pageCount(); ++i) {
       if (!working().page(i)) {
         continue;
       }
-      if (i == m_selectedPage && !working().page(i)->editor()->isSelected()) {
-        working().page(i)->editor()->select();
+      if (i == m_selectedPage && !m_pages[i]->isSelected()) {
+        m_pages[i]->select();
       }
       // The page needs its event for what "This Event" means in its routes and commands
-      static_cast<EVPage*>(working().page(i)->editor())->setParent(this);
-      auto [del, selected] = working().page(i)->editor()->draw(working().pageCount() > 1, i);
+      auto [del, selected] = m_pages[i]->draw(working().pageCount() > 1, i);
 
       if (del) {
         erasedIdx = i;
@@ -309,31 +315,27 @@ void EventEditor::drawPages() {
         }
       }
     }
-    const auto curTabBar = ImGui::GetCurrentTabBar();
-    std::vector<std::pair<int, int>> reorderTable;
-    auto& pages = working().pages();
-    int selectedPageId = static_cast<EVPage*>(working().page(m_selectedPage)->editor())->tabItem()->ID;
-    for (int i = 0; i < pages.size(); i++) {
-      auto pageEditor = static_cast<EVPage*>(working().page(i)->editor());
-      for (int j = 0; j < curTabBar->Tabs.size(); j++) {
-        int id = curTabBar->Tabs[j].ID == curTabBar->ReorderRequestTabId ? curTabBar->Tabs[curTabBar->Tabs[j].IndexDuringLayout].ID : curTabBar->Tabs[j].ID;
-        if (pageEditor->tabItem()->ID == id) {
-          if (selectedPageId == pageEditor->tabItem()->ID) {
-            m_selectedPage = j;
-          }
-          reorderTable.emplace_back(id, j);
+    const auto* tabs = ImGui::GetCurrentTabBar();
+    std::vector<size_t> order;
+    for (const auto& tab : tabs->Tabs) {
+      for (size_t i = 0; i < m_pages.size(); ++i) {
+        if (m_pages[i]->tabItem() && m_pages[i]->tabItem()->ID == tab.ID) {
+          order.push_back(i);
           break;
         }
       }
     }
-
-    if (!std::ranges::is_sorted(reorderTable, [](const auto& a, const auto& b) { return a.second < b.second; })) {
-      std::ranges::sort(pages, [&reorderTable](const EventPage& a, const EventPage& b) {
-        auto itA = std::ranges::find_if(reorderTable, [&a](const std::pair<int, int>& a2) { return a2.first == static_cast<EVPage*>(a.editor())->tabItem()->ID; });
-        auto itB = std::ranges::find_if(reorderTable, [&b](const std::pair<int, int>& a2) { return a2.first == static_cast<EVPage*>(b.editor())->tabItem()->ID; });
-        return itA->second < itB->second;
-      });
-      // We need to let the event know it's been modified since we did it ourselves.
+    if (!erased && order.size() == pages.size() && !std::ranges::is_sorted(order)) {
+      std::vector<EventPage> reordered;
+      reordered.reserve(order.size());
+      const int selected = m_selectedPage;
+      for (auto i : order) {
+        if (int(i) == selected)
+          m_selectedPage = int(reordered.size());
+        reordered.push_back(std::move(pages[i]));
+      }
+      m_pages.clear();
+      working().setPages(reordered);
       working().setModified();
     }
 
@@ -342,6 +344,7 @@ void EventEditor::drawPages() {
       m_selectedPage = working().pageCount() - 1;
     }
     if (erased) {
+      m_pages.clear();
       working().removePage(erasedIdx);
       if (erasedIdx == m_selectedPage) {
         m_selectedPage = std::max(0, m_selectedPage - 1);
@@ -460,4 +463,3 @@ void EventEditor::drawLocalization() {
     ImGui::EndPopup();
   }
 }
-IEventEditor* IEventEditor::create(Event* ev) { return new EventEditor(ev); }

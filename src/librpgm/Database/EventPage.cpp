@@ -438,7 +438,6 @@ EventPage::EventPage(const EventPage& other)
 , m_oldtrigger(other.m_oldtrigger)
 , m_oldwalkAnime(other.m_oldwalkAnime)
 , m_oldname(other.m_oldname) {
-  // A copy gets its own editor when it needs one, the original keeps its own
 }
 
 EventPage& EventPage::operator=(const EventPage& other) {
@@ -471,7 +470,6 @@ EventPage& EventPage::operator=(const EventPage& other) {
   m_oldtrigger = other.m_oldtrigger;
   m_oldwalkAnime = other.m_oldwalkAnime;
   m_oldname = other.m_oldname;
-  // Both keep their own editor, they're already bound to them
   return *this;
 }
 EventPage::EventPage(EventPage&& other) noexcept
@@ -503,11 +501,7 @@ EventPage::EventPage(EventPage&& other) noexcept
 , m_oldthrough(other.m_oldthrough)
 , m_oldtrigger(other.m_oldtrigger)
 , m_oldwalkAnime(other.m_oldwalkAnime)
-, m_oldname(other.m_oldname)
-, m_editor(std::move(other.m_editor)) {
-  if (m_editor) {
-    m_editor->setPagePtr(this);
-  }
+, m_oldname(other.m_oldname) {
 }
 
 EventPage& EventPage::operator=(EventPage&& other) noexcept {
@@ -540,10 +534,6 @@ EventPage& EventPage::operator=(EventPage&& other) noexcept {
   m_oldtrigger = other.m_oldtrigger;
   m_oldwalkAnime = other.m_oldwalkAnime;
   m_oldname = std::move(other.m_oldname);
-  m_editor = std::move(other.m_editor);
-  if (m_editor) {
-    m_editor->setPagePtr(this);
-  }
   return *this;
 }
 

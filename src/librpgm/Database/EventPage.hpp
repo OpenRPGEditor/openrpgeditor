@@ -2,7 +2,6 @@
 
 #include "Database/EventPage.hpp"
 #include "Database/Globals.hpp"
-#include "Database/IPageEditor.hpp"
 #include "Database/MovementRoute.hpp"
 #include "Database/TrackedVector.hpp"
 
@@ -249,13 +248,6 @@ public:
   rpgmutils::signal<void(EventPage*, const std::string&)>& nameModified();
 
   void clear();
-  IPageEditor* editor() const {
-    if (!m_editor) {
-      m_editor.reset(IPageEditor::create(const_cast<EventPage*>(this)));
-    }
-
-    return m_editor.get();
-  }
 
   EventPage clone() const { return EventPage(*this, 1); }
   bool operator==(const EventPage& rhs) const {
@@ -340,7 +332,6 @@ private:
   /* OpenRPGMaker Additions */
   std::optional<rpgmutils::signal<void(EventPage*, const std::string&)>> m_nameModified;
 
-  mutable std::shared_ptr<IPageEditor> m_editor;
 };
 void to_json(nlohmann::ordered_json& json, const EventPage& eventPage);
 void from_json(const nlohmann::ordered_json& json, EventPage& eventPage);

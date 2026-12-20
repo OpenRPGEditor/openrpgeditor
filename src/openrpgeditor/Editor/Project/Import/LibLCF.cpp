@@ -6,6 +6,7 @@
 #include "Editor/App/MainWindow.hpp"
 #include "Editor/App/Managers/SettingsManager.hpp"
 
+#include "Database/EventCommands/SetMovementRoute.hpp"
 #include "Database/EventCommands/MovementRoute/ChangeImage.hpp"
 #include "Database/EventCommands/MovementRoute/DirectionFixOFF.hpp"
 #include "Database/EventCommands/MovementRoute/DirectionFixON.hpp"
@@ -244,7 +245,7 @@ void LibLCF::draw() {
       if (ImGui::Button("Convert Page Commands")) {
         if (m_parent->currentMap() != nullptr && m_parent->mapEditor()->selectedEvent() != nullptr) {
           if (m_selectedEvent > -1) {
-            convertCommands(&m_parent->mapEditor()->selectedEvent()->page(m_parent->mapEditor()->selectedEvent()->editor()->getSelectedPage())->list(),
+            convertCommands(&m_parent->mapEditor()->selectedEvent()->page(m_parent->mapEditor()->eventEditor(*m_parent->mapEditor()->selectedEvent()).getSelectedPage())->list(),
                             m_map->events.at(m_selectedEvent).pages.at(m_selectedPage).event_commands);
             if (m_lcf.mapper()->isUnresolved()) {
               m_lcf.mapper()->save(Database::instance()->basePath);

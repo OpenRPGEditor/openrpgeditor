@@ -149,9 +149,6 @@ add_library(
         Database/Weapons.cpp
         Database/Weapons.hpp
         Utils/SignalSlot.hpp
-        Database/IEventEditor.hpp
-        Database/IPageEditor.hpp
-        Database/IEventEditor.cpp
         Utils/JavaMath.cpp
         Utils/Log.cpp
         Utils/Log.hpp

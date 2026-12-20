@@ -2,6 +2,7 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
     Editor/App/ProjectWorkspace.cpp
     Editor/Project/ResourceManager.cpp
@@ -456,6 +457,17 @@ list(APPEND editor_targets ore_designer_registration_test)
 add_test(NAME designer_registration COMMAND ore_designer_registration_test)
 if(UNIX AND NOT APPLE)
   set_tests_properties(designer_registration PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
+
+add_executable(ore_migration_dialog_test ../tests/MigrationDialogTest.cpp)
+target_link_libraries(ore_migration_dialog_test PRIVATE ore_project)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_migration_dialog_test assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_migration_dialog_test)
+add_test(NAME migration_dialog COMMAND ore_migration_dialog_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(migration_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 
 foreach(target IN LISTS editor_targets)

@@ -154,7 +154,7 @@ public:
     renderer.pushClipRect(g);
     renderer.drawRect(g, palette.surface, palette.border, 5);
     if (!m_path.ready()) {
-      const auto message = tr("Open a map to preview this route.");
+      const auto message = glacier::tr("Open a map to preview this route.");
       renderer.drawText(util::centerTextInRect(g, renderer.measureText(message), 0, 0), message, palette.textSecondary);
       renderer.popClipRect();
       return;
@@ -191,11 +191,11 @@ public:
     if (playback)
       paintActor(renderer, 1.f);
     renderer.popClipRect();
-    const auto message = m_unreachable                ? tr("No path to this tile.")
-                         : m_setting                  ? tr("Click the starting tile.")
-                         : m_playing                  ? trFormat("Step {} of {}", m_frameIndex + 1, m_path.steps.size())
-                         : !m_path.known && !m_origin ? tr("Choose a start or click to add moves.")
-                                                      : tr("Drag to draw. Right-click to insert.");
+    const auto message = m_unreachable                ? glacier::tr("No path to this tile.")
+                         : m_setting                  ? glacier::tr("Click the starting tile.")
+                         : m_playing                  ? glacier::trFormat("Step {} of {}", m_frameIndex + 1, m_path.steps.size())
+                         : !m_path.known && !m_origin ? glacier::tr("Choose a start or click to add moves.")
+                                                      : glacier::tr("Drag to draw. Right-click to insert.");
     renderer.drawText({g.x + 7, g.bottom() - 22}, message, m_unreachable ? palette.warning : palette.textSecondary);
     renderer.popClipRect();
   }
@@ -236,9 +236,9 @@ private:
       x += width + 5;
     }
     m_tools[0]->setEnabled(!m_path.steps.empty());
-    m_tools[0]->setText(m_playing ? tr("Pause") : tr("Play"));
-    m_tools[1]->setText(m_setting ? tr("Cancel") : tr("Set start"));
-    m_tools[2]->setText(tr("Reset"));
+    m_tools[0]->setText(m_playing ? glacier::tr("Pause") : glacier::tr("Play"));
+    m_tools[1]->setText(m_setting ? glacier::tr("Cancel") : glacier::tr("Set start"));
+    m_tools[2]->setText(glacier::tr("Reset"));
     m_tools[3]->setText("-");
     m_tools[4]->setText("+");
   }

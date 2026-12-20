@@ -407,7 +407,10 @@ void EventDialog::commitCommand(const Json& command) {
   if (!list.is_array())
     return;
   EventCommandEditor model(list);
-  const int result = m_insert ? model.insert(m_commandRow, command) : model.replace(m_commandRow, command);
+  const bool message = number(command, "code", 0) == 101 && m_commandDialog.isMessage();
+  const int result = message    ? model.setMessage(m_commandRow, command, m_commandDialog.dialogue(), m_insert, m_commandDialog.batchEntry())
+                     : m_insert ? model.insert(m_commandRow, command)
+                                : model.replace(m_commandRow, command);
   if (result >= 0) {
     if (!command.is_array() && number(list[result], "code", 0) == 111)
       model.setElseBranch(result, m_commandDialog.wantsElseBranch());
@@ -438,7 +441,12 @@ void EventDialog::commandAction(std::string_view action) {
     if ((code == 356 || code == 357) && m_pluginDialog.open(command, m_openEditor))
       return;
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
-    m_commandDialog.open(command, !m_insert && model.elseRow(row) >= 0);
+    auto dialogue = code == 101 ? model.messageText(row) : std::optional<std::string>("");
+    if (!dialogue) {
+      m_status->setText(tr("Cannot edit a message with malformed text lines."));
+      return;
+    }
+    m_commandDialog.open(command, !m_insert && model.elseRow(row) >= 0, std::move(*dialogue));
     return;
   }
   EventCommandEditor::Range selection{m_selectionFirst, m_selectionLast};

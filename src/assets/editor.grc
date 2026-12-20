@@ -370,6 +370,10 @@
     {
       "path": "../Editor/Map/Commands/EventCommandField.ui.json",
       "alias": "layouts/EventCommandField.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/ShowTextForm.ui.json",
+      "alias": "layouts/ShowTextForm.json"
     }
   ]
 }

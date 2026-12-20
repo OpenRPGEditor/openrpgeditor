@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "Editor/Project/Project.hpp"
 #include <algorithm>
@@ -7,6 +8,8 @@
 namespace editor {
 class MapTree : public glacier::TreeView {
 public:
+  static constexpr glacier::WidgetType designerType{"MapTree", "Maps", "TreeView", false};
+
   void populate(const Project& project, const std::vector<bool>& visible = {}, bool revealMatches = false) {
     clear();
     m_indices.clear();

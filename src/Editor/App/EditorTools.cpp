@@ -1,5 +1,6 @@
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/App/DebugTable.hpp"
+#include "Editor/App/DesignerWidgets.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 
 #if ORE_LIVE_LAYOUTS
@@ -176,6 +177,7 @@ bool EditorTools::openDesigner(const std::filesystem::path& layout, bool newDocu
     }
   } else {
     m_designer = std::make_unique<glacier::DesignerWindow>(*m_designerWindow.window());
+    registerDesignerWidgets(m_designer->editor().preview().factory());
     m_designer->saved.connect([this](const std::filesystem::path& file) { m_status.showMessage(glacier::trFormat("Saved layout {}", file.filename().string())); });
 #if ORE_LIVE_LAYOUTS
     m_designer->documentChanging.connect([] { LiveLayouts::detach(); });

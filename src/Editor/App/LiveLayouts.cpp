@@ -36,18 +36,6 @@ std::string definition(std::string_view name) {
 #endif
 }
 
-// The preview must never call a creator capturing the live dialog. Use
-// standalone controls for native types and inert stand-ins for host views.
-void registerTypes(WidgetFactory& factory) {
-  factory.registerType<ScriptEditor>("DescriptionEditor");
-  factory.registerType<ScriptEditor>("LicenseView");
-  factory.registerType<TableView>("PluginTable");
-  factory.registerType<TabWidget>("Sections");
-  factory.registerType<PushButton>("EllipsisButton");
-  for (auto name : {"EventImageBox", "EventPageExtras", "CommandView", "EffectList"})
-    factory.registerType<Label>(name);
-}
-
 // Match the existing child objects, including anonymous labels, without
 // traversing any children owned by the custom controls themselves.
 template <class Visitor>
@@ -168,7 +156,7 @@ Json normalize(std::string_view source) {
 } // namespace
 
 void track(glacier::JsonLayout& form, std::string_view name) {
-  if (!form.rootWidget())
+  if (!form.rootWidget() || WidgetFactory::isDesignerPreview())
     return;
   auto root = normalize(definition(name));
   if (!root.is_object())
@@ -177,6 +165,8 @@ void track(glacier::JsonLayout& form, std::string_view name) {
   if (forms.contains(path))
     path = std::format("{} ({}).ui.json", name, form.objectId());
   forms.emplace(path, Form{&form, std::move(root)});
+  if (active)
+    active->preview().factory().importNative(form.factory());
   form.rootWidget()->destroyed.connect([path](Object*) {
     if (current == path)
       detach();
@@ -212,7 +202,7 @@ std::string edit(LayoutEditor& editor, const Path& source, std::function<void(st
         return true;
       }))
     return tr("The running form no longer matches its definition.");
-  registerTypes(editor.preview().factory());
+  editor.preview().factory().importNative(layout.factory());
   if (!editor.setSource(draft.dump(2)))
     return tr("Cannot preview this running form.");
   form.definition = std::move(draft);

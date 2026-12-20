@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "Editor/App/ButtonInput.hpp"
 #include "Editor/Map/Commands/MovementRoutePath.hpp"
@@ -16,6 +17,8 @@ class MovementRoutePreview final : public glacier::Widget {
   using Clock = std::chrono::steady_clock;
 
 public:
+  static constexpr glacier::WidgetType designerType{"MovementRoutePreview", "Events", "Widget", true};
+
   MovementRoutePreview() {
     for (auto& button : m_tools)
       button = emplaceChild<glacier::PushButton>();

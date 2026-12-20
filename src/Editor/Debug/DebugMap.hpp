@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "glacier/widgets/core/Widget.hpp"
 #include <nlohmann/json.hpp>
@@ -6,6 +7,8 @@
 namespace editor {
 class DebugMap final : public glacier::Widget {
 public:
+  static constexpr glacier::WidgetType designerType{"DebugMap", "Debug", "Widget", true};
+
   explicit DebugMap(glacier::Widget* parent = nullptr);
   ~DebugMap() override;
   void setGeometry(const glacier::Rect& rect) override;

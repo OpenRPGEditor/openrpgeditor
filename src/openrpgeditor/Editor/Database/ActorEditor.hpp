@@ -1,0 +1,42 @@
+#pragma once
+
+#include "Database/ActorDocument.hpp"
+#include "Editor/Widgets/HeaderedGroupBox.hpp"
+#include "glacier/Glacier.hpp"
+
+namespace editor {
+class ActorEditor final : public glacier::Widget {
+public:
+  ActorEditor();
+  bool load(const std::filesystem::path& file);
+  void filter(std::string_view query, bool nameOnly);
+  void undo(bool redo);
+  void discard();
+  [[nodiscard]] ProjectFiles::ActorDocument& document() { return m_document; }
+  [[nodiscard]] std::string_view name() const;
+  void setGeometry(const glacier::Rect& area) override;
+  bool handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
+  bool handlePopup(const glacier::render::InputEvent& event) { return m_ready && m_class->isPopupVisible() && m_class->handlePopupEvent(event); }
+  void hidePopup();
+  void pollPopups();
+  void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
+
+private:
+  void populate(int row);
+  void updateRecord();
+  void refresh(int row);
+  std::string rowName(int row) const;
+  ProjectFiles::ActorDocument m_document;
+  glacier::TableView* m_list{};
+  HeaderedGroupBox* m_general{};
+  glacier::JsonLayout* m_form{};
+  glacier::LineEdit *m_name{}, *m_nickname{};
+  glacier::ScriptEditor *m_profile{}, *m_note{};
+  glacier::SpinBox *m_initial{}, *m_maximum{};
+  glacier::ComboBox* m_class{};
+  std::vector<int> m_classes, m_visible;
+  std::string m_query;
+  bool m_nameOnly{}, m_updating{}, m_ready{};
+  int m_row{-1};
+};
+} // namespace editor

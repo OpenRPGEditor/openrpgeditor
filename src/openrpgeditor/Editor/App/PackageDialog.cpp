@@ -1,0 +1,236 @@
+#include "Editor/App/PackageDialog.hpp"
+#include "glacier/core/Translation.hpp"
+
+#include <charconv>
+
+#if ORE_COMPILE_LAYOUTS
+#include "PackageGeneral.hpp"
+#include "PackageRuntime.hpp"
+#include "PackageWindow.hpp"
+#endif
+
+namespace editor {
+using namespace glacier;
+namespace {
+using Json = nlohmann::ordered_json;
+enum class Kind { Text, Number, Toggle };
+struct Field {
+  int page;
+  const char* key;
+  Kind kind = Kind::Text;
+  const char* fallback = "";
+};
+constexpr Field fields[]{{0, "name"},
+                         {0, "version"},
+                         {0, "description"},
+                         {0, "main"},
+                         {0, "title"},
+                         {0, "icon"},
+                         {1, "width", Kind::Number},
+                         {1, "height", Kind::Number},
+                         {1, "min_width", Kind::Number},
+                         {1, "min_height", Kind::Number},
+                         {1, "position"},
+                         {1, "resizable", Kind::Toggle, "true"},
+                         {1, "frame", Kind::Toggle, "true"},
+                         {1, "fullscreen", Kind::Toggle, "false"},
+                         {1, "always_on_top", Kind::Toggle, "false"},
+                         {1, "toolbar", Kind::Toggle, "false"},
+                         {2, "chromium-args"},
+                         {2, "js-flags"},
+                         {2, "nodejs", Kind::Toggle, "true"}};
+
+bool windowKey(const Field& field) { return field.page == 1 || std::string_view(field.key) == "title" || std::string_view(field.key) == "icon"; }
+
+std::string display(const Json& draft, const Field& field) {
+  if (windowKey(field) && !draft.contains("window"))
+    return field.fallback;
+  const auto& object = windowKey(field) ? draft.at("window") : draft;
+  const auto it = object.find(field.key);
+  if (it == object.end())
+    return field.fallback;
+  return it->is_string() ? it->get<std::string>() : it->dump();
+}
+} // namespace
+
+PackageDialog::PackageDialog()
+: Dialog("Package Settings") {
+  setOpen(false);
+  m_tabs = emplaceChild<TabWidget>();
+  m_status = emplaceChild<Label>();
+  m_json.setLanguage({.name = "JSON", .quotes = "\"", .keywords = {"true", "false", "null"}});
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  m_ready = m_forms[0].load(generated::PackageGeneral, diagnostics) && m_forms[1].load(generated::PackageWindow, diagnostics) && m_forms[2].load(generated::PackageRuntime, diagnostics);
+#else
+  m_ready = true;
+  for (int i = 0; i < 3; ++i) {
+    const auto bytes = Resource::read(std::array{":/assets/layouts/PackageGeneral.json", ":/assets/layouts/PackageWindow.json", ":/assets/layouts/PackageRuntime.json"}[i]);
+    if (!bytes || !m_forms[i].load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics))
+      m_ready = false;
+  }
+#endif
+  // Capture only static captions from the form. Editing data and the raw
+  // package.json view must survive a language change untouched.
+  std::vector<std::function<void()>> captions;
+  const auto collectCaptions = [&](auto&& visit, Object& parent) -> void {
+    for (const auto& child : parent.children()) {
+      if (auto* label = dynamic_cast<Label*>(child.get()))
+        captions.emplace_back([label, text = std::string(label->text())] { label->setText(tr(text)); });
+      else if (auto* toggle = dynamic_cast<CheckBox*>(child.get()))
+        captions.emplace_back([toggle, text = std::string(toggle->text())] { toggle->setText(tr(text)); });
+      else if (auto* input = dynamic_cast<LineEdit*>(child.get()); input && !input->placeholderText().empty())
+        captions.emplace_back([input, text = std::string(input->placeholderText())] { input->setPlaceholderText(tr(text)); });
+      visit(visit, *child);
+    }
+  };
+  for (auto& form : m_forms) {
+    collectCaptions(collectCaptions, form);
+    m_tabs->addTab(&form, {});
+  }
+  m_tabs->addTab(&m_json, "JSON");
+  for (auto& button : m_buttons)
+    button = emplaceChild<PushButton>();
+  auto retranslate = [this, captions = std::move(captions)] {
+    setTitle(tr("Package Settings"));
+    m_tabs->setTabText(0, tr("General"));
+    m_tabs->setTabText(1, tr("Window"));
+    m_tabs->setTabText(2, tr("Runtime"));
+    m_buttons[0]->setText(tr("Save"));
+    m_buttons[1]->setText(tr("Cancel"));
+    m_buttons[2]->setText(tr("Apply"));
+    for (const auto& update : captions)
+      update();
+  };
+  retranslate();
+  m_translationChange = translations().changed.connectScoped(std::move(retranslate));
+  m_buttons[0]->clicked.connect([this] { save(true); });
+  m_buttons[1]->clicked.connect([this] { reject(); });
+  m_buttons[2]->clicked.connect([this] { save(false); });
+}
+
+bool PackageDialog::open(const std::filesystem::path& project, int page) {
+  if (!m_ready || !m_model.open(project / "package.json") || !m_model.exists())
+    return false;
+  m_draft = m_model.document();
+  m_tabs->setCurrentIndex(page);
+  populate();
+  m_status->setText("package.json");
+  setOpen(true);
+  return true;
+}
+
+void PackageDialog::populate() {
+  for (const auto& field : fields)
+    m_forms[field.page].setValue(field.key, display(m_draft, field));
+  m_json.setText(m_draft.dump(2));
+}
+
+bool PackageDialog::collect() {
+  if (m_tabs->currentIndex() == 3) {
+    const auto text = m_json.text();
+    auto next = Json::parse(text.begin(), text.end(), nullptr, false);
+    if (next.is_discarded() || !next.is_object()) {
+      m_status->setText(tr("Enter a valid JSON object."));
+      return false;
+    }
+    if (!m_model.validate(next)) {
+      m_status->setText(m_model.error());
+      return false;
+    }
+    m_draft = std::move(next);
+    return true;
+  }
+  auto next = m_draft;
+  for (const auto& field : fields) {
+    const auto value = m_forms[field.page].value(field.key);
+    if (value == display(m_draft, field))
+      continue;
+    auto& target = windowKey(field) ? next["window"] : next;
+    if (value.empty() && std::string_view(field.key) != "name" && std::string_view(field.key) != "main") {
+      target.erase(field.key);
+    } else if (field.kind == Kind::Number) {
+      int number{};
+      const auto parsed = std::from_chars(value.data(), value.data() + value.size(), number);
+      if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || number <= 0) {
+        m_status->setText(trFormat("{} must be a positive integer.", field.key));
+        return false;
+      }
+      target[field.key] = number;
+    } else if (field.kind == Kind::Toggle)
+      target[field.key] = value == "true";
+    else
+      target[field.key] = value;
+  }
+  m_draft = std::move(next);
+  return true;
+}
+
+void PackageDialog::switchPage(int page) {
+  if (page == m_tabs->currentIndex() || !collect())
+    return;
+  m_tabs->setCurrentIndex(page);
+  populate();
+  m_status->setText("package.json");
+}
+
+void PackageDialog::save(bool close) {
+  if (!collect())
+    return;
+  if (!m_model.save(m_draft)) {
+    m_status->setText(m_model.error());
+    return;
+  }
+  if (close)
+    accept();
+  else {
+    populate();
+    m_status->setText(tr("Saved package.json"));
+  }
+}
+
+void PackageDialog::handle(const render::InputEvent& event, Rect viewport) {
+  using enum render::InputEventType;
+  if (event.type == KeyEscape) {
+    reject();
+    return;
+  }
+  if (handleMove(event, viewport))
+    return;
+  const Vec2 pos{event.x, event.y};
+  for (auto* button : m_buttons) {
+    const bool hit = button->geometry().contains(pos);
+    if (event.type == MouseMove)
+      button->setHovered(hit);
+    if (event.type == MouseDown && event.button == 1 && hit) {
+      button->click();
+      return;
+    }
+  }
+  if (event.type == MouseDown && event.button == 1) {
+    if (const int page = m_tabs->tabAt(pos); page >= 0) {
+      switchPage(page);
+      return;
+    }
+  }
+  const int page = m_tabs->currentIndex();
+  if (page == 3)
+    m_json.handleEvent(event);
+  else
+    m_forms[page].handleEvent(event);
+}
+
+void PackageDialog::render(render::Renderer& renderer, const Theme& theme) {
+  if (!isOpen())
+    return;
+  const auto& metrics = renderer.window().displayMetrics();
+  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  layoutIn(viewport, {680, 442});
+  const auto area = contentsRect().inset(Margins::uniform(12));
+  m_tabs->setGeometry({area.x, area.y, area.width, area.height - 72});
+  m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
+  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
+  renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  Dialog::render(renderer, theme);
+}
+} // namespace editor

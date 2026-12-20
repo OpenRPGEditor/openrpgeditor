@@ -5,6 +5,7 @@
 #include "Database/Armors.hpp"
 #include "Database/Classes.hpp"
 #include "Database/CommonEvents.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/Docs.hpp"
 #include "Database/Enemies.hpp"
 #include "Database/GameConstants.hpp"
@@ -39,6 +40,7 @@ struct Database {
   Database& operator=(Database&) = delete;
   Database& operator=(Database&&) = delete;
 
+  std::shared_ptr<rpgm::DatabaseDocuments> documents;
   std::optional<Actors> actors;
   std::optional<Classes> classes;
   std::optional<Skills> skills;

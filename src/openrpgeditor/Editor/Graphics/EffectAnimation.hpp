@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/DatabaseDocuments.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include <filesystem>
 #include <fstream>
@@ -24,10 +25,7 @@ struct EffectAnimation {
     std::error_code error;
     if (std::filesystem::is_regular_file(root, error))
       root = root.parent_path();
-    std::ifstream input(root / "data" / "Animations.json");
-    if (!input)
-      return false;
-    const auto data = nlohmann::ordered_json::parse(input, nullptr, false);
+    const auto data = rpgm::databaseValue(root / "data" / "Animations.json");
     if (!data.is_array() || id <= 0 || static_cast<size_t>(id) >= data.size())
       return false;
     return load(root, data[id]);

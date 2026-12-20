@@ -67,12 +67,12 @@ ActorEditor::ActorEditor() {
   m_class->currentIndexChanged.connect([this](int) { updateRecord(); });
 }
 
-bool ActorEditor::load(const std::filesystem::path& file) {
-  if (!m_ready || !m_document.load(file))
+bool ActorEditor::load(const std::filesystem::path& file, bool reload) {
+  if (!m_ready || !m_document.load(file, reload))
     return false;
   m_classes.clear();
   std::vector<std::string> names;
-  const auto classes = readRecordNames(file.parent_path() / "Classes.json");
+  const auto classes = rpgm::databaseValue(file.parent_path() / "Classes.json");
   for (size_t i = 1; i < classes.size(); ++i) {
     const auto& job = classes[i];
     if (!job.contains("name") || !job["name"].is_string())

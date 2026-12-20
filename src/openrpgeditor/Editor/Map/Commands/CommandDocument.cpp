@@ -3,10 +3,8 @@
 #include "Database/CommandValidation.hpp"
 #include "Database/Database.hpp"
 #include "Database/Globals.hpp"
-#include "Database/Serializable/FileQueue.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/core/String.hpp"
-#include <fstream>
 
 namespace editor {
 std::string CommandTheme::operation(int code) {
@@ -16,8 +14,7 @@ std::string CommandTheme::operation(int code) {
 
 using Json = nlohmann::ordered_json;
 struct CommandDocument::State {
-  std::filesystem::path data;
-  std::unique_ptr<Database> db;
+  std::unique_ptr<Database> empty;
   std::vector<std::shared_ptr<IEventCommand>> nodes;
   std::vector<Line> lines;
 };
@@ -27,34 +24,6 @@ CommandDocument::CommandDocument()
 }
 CommandDocument::~CommandDocument() = default;
 
-void CommandDocument::setProject(const std::filesystem::path& data, bool mz) {
-  prepareProject(data, mz);
-  if (!data.empty())
-    FileQueue::instance().wait();
-}
-
-void CommandDocument::prepareProject(const std::filesystem::path& data, bool mz, const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
-  auto& s = *m_state;
-  if (s.db && s.data == data && s.db->isMZ() == mz)
-    return;
-  s.nodes.clear();
-  s.lines.clear();
-  s.db.reset();
-  s.data = data;
-  const auto base = data.parent_path();
-  const auto marker = base / (mz ? "Game.rmmzproject" : "Game.rpgproject");
-  std::ifstream stream(marker);
-  std::string engine;
-  std::string version;
-  stream >> engine >> version;
-  s.db = std::make_unique<Database>(base.string(), marker.string(), version, mz, Database::Purpose::CommandFormatting);
-  if (data.empty())
-    return;
-  auto& files = FileQueue::instance();
-  files.reset();
-  files.setBasepath(base.string());
-  s.db->load(tilesetsIndex, eventsIndex);
-}
 namespace {
 bool continuation(int code, int next) {
   switch (code) {
@@ -83,8 +52,10 @@ int commandCode(const Json& command) {
 } // namespace
 void CommandDocument::load(const Json& list) {
   auto& s = *m_state;
-  if (!s.db)
-    setProject({}, false);
+  // Standalone command previews have no open project.
+  if (!Database::instance())
+    s.empty = std::make_unique<Database>("", "", "", false, Database::Purpose::CommandFormatting);
+  const auto& database = *Database::instance();
   s.nodes.clear();
   s.lines.clear();
   if (!list.is_array())
@@ -114,7 +85,7 @@ void CommandDocument::load(const Json& list) {
         node = parsed[0];
     }
     s.nodes.push_back(node);
-    std::string rep = node ? node->stringRep(*s.db, true) : glacier::tr("Invalid command");
+    std::string rep = node ? node->stringRep(database, true) : glacier::tr("Invalid command");
     size_t offset = 0;
     for (size_t row = first; row < end; ++row) {
       const auto stop = rep.find('\n', offset);

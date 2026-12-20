@@ -1,4 +1,5 @@
 #include "Editor/Database/DatabasePages.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "glacier/core/Translation.hpp"
 #include "Utils/AtomicFile.hpp"
 
@@ -290,9 +291,16 @@ struct DatabasePages::State {
     auto found = documents.find(path);
     if (reload || found == documents.end()) {
       Document next{schema};
-      if (!safeDirectory(path) || !readBytes(path, next.bytes))
+      if (!safeDirectory(path))
         return fail(trFormat("Cannot read {}.", path.filename().string()));
-      if (next.bytes)
+      auto* documents = rpgm::activeDocuments(directory);
+      const auto input = documents && !reload ? documents->find(path) : nullptr;
+      if (input) {
+        next.bytes = input->source();
+        next.data = input->value();
+      } else if (!readBytes(path, next.bytes))
+        return fail(trFormat("Cannot read {}.", path.filename().string()));
+      else if (next.bytes)
         next.data = Json::parse(*next.bytes, nullptr, false);
       else if (schema == Schema::Records || schema == Schema::System)
         return fail(trFormat("Missing {}.", path.filename().string()));
@@ -300,7 +308,9 @@ struct DatabasePages::State {
         next.data = emptyPage(schema);
       if (!valid(next.data, schema))
         return fail(trFormat("Invalid data in {}.", path.filename().string()));
-      found = documents.insert_or_assign(path, std::move(next)).first;
+      if (documents && !input && next.bytes)
+        documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next.data, *next.bytes));
+      found = this->documents.insert_or_assign(path, std::move(next)).first;
     }
     current = &found->second;
     category = page;
@@ -431,6 +441,7 @@ bool DatabasePages::save() {
   for (auto& pending : prepared) {
     if (!pending.output.commit(pending.page.bytes ? rpgm::AtomicFile::Mode::Replace : rpgm::AtomicFile::Mode::Create))
       return m->fail(trFormat("Cannot save {}.", pending.path.filename().string()));
+    rpgm::commitDocument(pending.path, pending.page.data, pending.bytes);
     pending.page.bytes = std::move(pending.bytes);
     pending.page.checkpoint();
   }

@@ -9,8 +9,6 @@ class CommandDocument {
 public:
   CommandDocument();
   ~CommandDocument();
-  void prepareProject(const std::filesystem::path& data, bool mz, const nlohmann::ordered_json* tilesetsIndex = nullptr, const nlohmann::ordered_json* eventsIndex = nullptr);
-  void setProject(const std::filesystem::path& data, bool mz);
   void load(const nlohmann::ordered_json& list);
   struct Line {
     int step{};

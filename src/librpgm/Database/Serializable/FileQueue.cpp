@@ -206,7 +206,9 @@ void FileQueue::wait() {
 
 void FileQueue::process(Job& job) {
   if (job.task.operation() == Operation::Read) {
-    std::ifstream input(job.path, std::ios::binary);
+    std::ifstream input;
+    if (!job.task.fileData()->input())
+      input.open(job.path, std::ios::binary);
     if (input) {
       const EditStamp::Loading loading;
       job.task.fileData()->deserialize(input);

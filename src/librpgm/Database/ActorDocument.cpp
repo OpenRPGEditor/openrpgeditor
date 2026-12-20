@@ -1,4 +1,5 @@
 #include "Database/ActorDocument.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <algorithm>
 #include <fstream>
@@ -94,13 +95,13 @@ Json ActorDocument::encode(const Record& actor) {
   return entry;
 }
 
-bool ActorDocument::load(const fs::path& file) {
+bool ActorDocument::load(const fs::path& file, bool reload) {
   m_error = "Could not read Actors.json.";
-  std::string bytes;
-  if (!read(file, bytes))
+  const auto input = rpgm::databaseInput(file, reload);
+  if (!input)
     return false;
   m_error = "Invalid actor data in Actors.json.";
-  const auto data = Json::parse(bytes, nullptr, false);
+  const auto& data = input->value();
   if (!data.is_array())
     return false;
   std::vector<Record> records;
@@ -114,7 +115,10 @@ bool ActorDocument::load(const fs::path& file) {
     records.push_back(std::move(actor));
   }
   m_file = file;
-  m_source = std::move(bytes);
+  m_source = input->source();
+  if (reload)
+    if (auto* documents = rpgm::activeDocuments(file.parent_path()))
+      documents->publish(file, input);
   m_saved = std::move(records);
   discard();
   m_error.clear();
@@ -241,6 +245,7 @@ bool ActorDocument::save() {
     m_error = "Could not replace Actors.json.";
   if (!m_error.empty())
     return false;
+  rpgm::commitDocument(m_file, data, bytes);
   m_source = bytes;
   m_saved = m_records;
   m_modified = false;

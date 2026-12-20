@@ -237,8 +237,7 @@ void EventDialog::setCommandFont(const FontDescriptor& font) {
     refreshCommands(visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0, true);
   }
 }
-void EventDialog::configurePickers(const std::filesystem::path& data, bool grouped, bool mz) {
-  m_document.setProject(data, mz);
+void EventDialog::configurePickers(bool grouped, bool mz) {
   m_commandDialog.setMZ(mz);
   if (!m_extras)
     return;

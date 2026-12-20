@@ -438,7 +438,7 @@ int main(int argc, char** argv) {
     std::error_code error;
     if (std::filesystem::is_regular_file(source, error))
       source = source.parent_path();
-    auto records = editor::readFile(source / "data" / "Animations.json");
+    auto records = rpgm::databaseValue(source / "data" / "Animations.json");
     if (!records.is_array() || static_cast<size_t>(animation) >= records.size() || !records[animation].is_object()) {
       std::cerr << trFormat("Could not find animation {}.", animation) << '\n';
       return 2;
@@ -919,7 +919,7 @@ int main(int argc, char** argv) {
     editingId = create ? canvas.nextEventId() : selectedId();
     if (editingId <= 0)
       return;
-    eventDialog.configurePickers(project.data, current.checked[Pref::GroupedObjects], mzProject);
+    eventDialog.configurePickers(current.checked[Pref::GroupedObjects], mzProject);
     eventDialog.setHideDisabledValues(current.checked[Pref::HideDisabledValues]);
     if (create) {
       const int cell = canvas.cursorCell;
@@ -1049,7 +1049,7 @@ int main(int argc, char** argv) {
   int mapIndex = 0;
   auto changeMap = [&](int row, bool reload = false) {
     editor::MapState next;
-    if (auto result = next.load(project, project.maps[row]); !result.hasErrors()) {
+    if (auto result = next.load(project, project.maps[row], reload); !result.hasErrors()) {
       const auto point = canvas.center();
       project.maps[mapIndex].scrollX = point.x;
       project.maps[mapIndex].scrollY = point.y;
@@ -1330,6 +1330,10 @@ int main(int argc, char** argv) {
     glacier::DiagnosticBag diagnostics;
     if (!progress.readProject([&] {
           diagnostics = next.read(path);
+          if (!diagnostics.hasErrors()) {
+            for (const auto* name : {"Actors.json", "Items.json", "Classes.json", "States.json", "Skills.json"})
+              (void)next.documents->open(next.data / name);
+          }
           references.join();
         }))
       return {};
@@ -1341,12 +1345,12 @@ int main(int argc, char** argv) {
     const auto result = initialMap.load(next, next.maps.front());
     progress.show(20, tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
-    if (result.hasErrors() || !tileEditor.load(nextDatabase, {}, &next.sets, &eventsIndex)) {
+    if (result.hasErrors() || !tileEditor.loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
     }
     project = std::move(next);
-    const auto systemData = editor::readFile(project.data / "System.json");
+    const auto& systemData = project.documents->value(project.data / "System.json");
     projectFonts.setProject(project.data.parent_path(), systemData);
     mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
 
@@ -1359,7 +1363,7 @@ int main(int argc, char** argv) {
     canvas.restoreScroll = true;
     renderer.window().setTitle(trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
     syncProjectActions();
-    debugger.setProject(project.data);
+
     mapIndex = 0;
     canvas.setPreview(previewLayers.isChecked());
     tree.populate(project);
@@ -1367,7 +1371,9 @@ int main(int argc, char** argv) {
     updateMap();
     // Present the populated workspace before starting the reference workers.
     progress.show(30, tr("Loading command references…"));
-    eventDialog.prepareProject(project.data, mzProject, &project.sets.value(), &eventsIndex);
+    project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
+    tileEditor.bindDatabase(nextDatabase, &eventsIndex);
+    debugger.setProject(project.data);
     progress.finish();
     return {};
   };

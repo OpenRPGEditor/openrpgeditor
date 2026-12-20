@@ -1,4 +1,5 @@
 #include "Editor/Database/ItemEditor.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -348,19 +349,22 @@ ItemEditor::ItemEditor()
 : m(std::make_unique<Impl>(*this)) {}
 ItemEditor::~ItemEditor() = default;
 std::shared_ptr<EffectChoices> ItemEditor::effectChoices() const { return m->effects ? m->effects->choices() : nullptr; }
-bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events) {
-  std::string source;
+bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events, bool reload) {
   if (!m->ready)
     return false;
-  if (!readFile(file, source))
+  const auto input = rpgm::databaseInput(file, reload);
+  if (!input)
     return m->fail(tr("Cannot read Items.json."));
-  auto parsed = Json::parse(source, nullptr, false);
+  const auto& parsed = input->value();
   if (!parsed.is_array() || parsed.empty() || !parsed[0].is_null() || std::ranges::any_of(parsed, [](const Json& v) { return !v.is_object() && !v.is_null(); }))
     return m->fail(tr("Invalid item database."));
-  m->items = std::move(parsed);
+  m->items = parsed;
   m->file = file;
   m->effects->setProject(file.parent_path(), events);
-  m->source = std::move(source);
+  m->source = input->source();
+  if (reload)
+    if (auto* documents = rpgm::activeDocuments(file.parent_path()))
+      documents->publish(file, input);
   m->query.clear();
   m->error.clear();
   m->past.clear();
@@ -392,6 +396,7 @@ bool ItemEditor::save() {
     return m->fail(tr("Items.json changed outside the editor. Reload before saving."));
   if (!output.commit())
     return m->fail(tr("Could not replace Items.json."));
+  rpgm::commitDocument(m->file, m->items, bytes);
   m->source = std::move(bytes);
   checkpoint();
   return true;

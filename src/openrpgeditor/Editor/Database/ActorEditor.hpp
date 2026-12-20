@@ -8,7 +8,7 @@ namespace editor {
 class ActorEditor final : public glacier::Widget {
 public:
   ActorEditor();
-  bool load(const std::filesystem::path& file);
+  bool load(const std::filesystem::path& file, bool reload = false);
   void filter(std::string_view query, bool nameOnly);
   void undo(bool redo);
   void discard();

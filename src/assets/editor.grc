@@ -60,11 +60,26 @@
       "alias": "layouts/PluginManager.json"
     },
     "plugins/ore.core/meta.json",
-    "layouts/SettingsFonts.json",
-    "layouts/SettingsFrame.json",
-    "layouts/SettingsGeneral.json",
-    "layouts/SettingsInterface.json",
-    "layouts/SettingsToolbars.json",
+    {
+      "path": "../openrpgeditor/Editor/App/Settings/SettingsFonts.ui.json",
+      "alias": "layouts/SettingsFonts.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/Settings/SettingsFrame.ui.json",
+      "alias": "layouts/SettingsFrame.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/Settings/SettingsGeneral.ui.json",
+      "alias": "layouts/SettingsGeneral.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/Settings/SettingsInterface.ui.json",
+      "alias": "layouts/SettingsInterface.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/App/Settings/SettingsToolbars.ui.json",
+      "alias": "layouts/SettingsToolbars.json"
+    },
     {
       "path": "../openrpgeditor/Editor/Database/ItemDamage.ui.json",
       "alias": "layouts/ItemDamage.json"

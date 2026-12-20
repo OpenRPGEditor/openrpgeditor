@@ -92,7 +92,11 @@ int exampleTest(const fs::path& plugin) {
     if (preview != 5 || layer.isModified() || layer.canUndo())
       return 88;
     drag();
-    brush.handle({.type = MouseUp, .button = 1}, 66, layer, 100, false);
+    brush.handle({.type = MouseDown, .button = 3}, 66, layer, 100, false);
+    if (brush.drawing() || layer.canUndo())
+      return 94;
+    drag();
+    brush.handle({.type = MouseUp, .button = 1}, -1, layer, 200, false);
     if (layer.undoText() != "Draw Checkerboard" || std::ranges::count(layer.cells(), 100) != 5)
       return 89;
     layer.undo();

@@ -257,8 +257,12 @@ bool PluginMapTools::bind(asIScriptEngine* engine) {
   if (!method("int get_x() const property", &StrokeHandle::get<&Stroke::x>) || !method("int get_y() const property", &StrokeHandle::get<&Stroke::y>) ||
       !method("int get_startX() const property", &StrokeHandle::get<&Stroke::startX>) || !method("int get_startY() const property", &StrokeHandle::get<&Stroke::startY>) ||
       !method("int get_previousX() const property", &StrokeHandle::get<&Stroke::previousX>) || !method("int get_previousY() const property", &StrokeHandle::get<&Stroke::previousY>) ||
-      !method("int get_mapWidth() const property", &StrokeHandle::get<&Stroke::mapWidth>) || !method("int get_mapHeight() const property", &StrokeHandle::get<&Stroke::mapHeight>) ||
-      !method("bool get_hasSelection() const property", &StrokeHandle::get<&Stroke::hasSelection>) || !method("int get_selectionWidth() const property", &StrokeHandle::get<&Stroke::selectionWidth>) ||
+      !method("int get_quarterX() const property", &StrokeHandle::get<&Stroke::quarterX>) || !method("int get_quarterY() const property", &StrokeHandle::get<&Stroke::quarterY>) ||
+      !method("int get_startQuarterX() const property", &StrokeHandle::get<&Stroke::startQuarterX>) || !method("int get_startQuarterY() const property", &StrokeHandle::get<&Stroke::startQuarterY>) ||
+      !method("int get_previousQuarterX() const property", &StrokeHandle::get<&Stroke::previousQuarterX>) ||
+      !method("int get_previousQuarterY() const property", &StrokeHandle::get<&Stroke::previousQuarterY>) || !method("int get_mapWidth() const property", &StrokeHandle::get<&Stroke::mapWidth>) ||
+      !method("int get_mapHeight() const property", &StrokeHandle::get<&Stroke::mapHeight>) || !method("bool get_hasSelection() const property", &StrokeHandle::get<&Stroke::hasSelection>) ||
+      !method("int get_selectionWidth() const property", &StrokeHandle::get<&Stroke::selectionWidth>) ||
       !method("int get_selectionHeight() const property", &StrokeHandle::get<&Stroke::selectionHeight>) || !method("bool get_regionMode() const property", &StrokeHandle::get<&Stroke::regionMode>) ||
       !method("int get_region() const property", &StrokeHandle::get<&Stroke::region>) || !method("array<MapCell>@ rectangleCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::rectangle) ||
       !method("array<MapCell>@ ellipseCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::ellipse) ||

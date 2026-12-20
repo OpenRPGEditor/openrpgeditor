@@ -31,6 +31,7 @@ public:
   explicit CommandView(glacier::Widget* parent = nullptr)
   : TableView(parent) {
     setFirstColumnWidth(58);
+    setPreserveRunColors(true);
   }
   void setCommandFont(const glacier::FontDescriptor& font) {
     if (!setFont(font))

@@ -1146,6 +1146,9 @@ int main(int argc, char** argv) {
     auto commandFont = resolveFont(current.commandFont, current.commandFontSize, "M+ 1m");
     commandFont.hinting = FontHinting::Slight;
     commandFont.supersample = true;
+    SettingsManager commandColors("OpenRPGEditor", "OpenRPGEditor", "command-colors.ini");
+    commandColors.load();
+    eventDialog.setCommandTheme(editor::CommandTheme(commandColors.settings()));
     eventDialog.setCommandFont(commandFont);
     const auto& checked = current.checked;
     grid.setChecked(checked[Pref::Grid]);

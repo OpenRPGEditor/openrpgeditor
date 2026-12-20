@@ -490,6 +490,10 @@
     {
       "path": "../Editor/Map/MapSampleDialog.ui.json",
       "alias": "layouts/MapSampleDialog.json"
+    },
+    {
+      "path": "../Editor/Project/Git/GitDialog.ui.json",
+      "alias": "layouts/GitDialog.json"
     }
   ]
 }

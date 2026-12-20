@@ -1,0 +1,160 @@
+[
+  {
+    "type": "Label",
+    "id": "branch",
+    "x": 12,
+    "y": 36,
+    "width": 512,
+    "height": 27
+  },
+  {
+    "type": "PushButton",
+    "id": "refresh",
+    "text": "Refresh",
+    "translatable": true,
+    "x": 542,
+    "y": 36,
+    "width": 100,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "pull",
+    "text": "Pull (FF Only)",
+    "translatable": true,
+    "x": 650,
+    "y": 36,
+    "width": 131,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "push",
+    "text": "Push",
+    "translatable": true,
+    "x": 789,
+    "y": 36,
+    "width": 102,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "changes",
+    "text": "Changes",
+    "translatable": true,
+    "x": 12,
+    "y": 72,
+    "width": 98,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "history",
+    "text": "History",
+    "translatable": true,
+    "x": 116,
+    "y": 72,
+    "width": 88,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "stage",
+    "text": "Stage",
+    "translatable": true,
+    "x": 217,
+    "y": 72,
+    "width": 84,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "unstage",
+    "text": "Unstage",
+    "translatable": true,
+    "x": 307,
+    "y": 72,
+    "width": 94,
+    "height": 28
+  },
+  {
+    "type": "TableView",
+    "id": "paths",
+    "x": 12,
+    "y": 107,
+    "width": 389,
+    "height": 392
+  },
+  {
+    "type": "TableView",
+    "id": "preview",
+    "x": 410,
+    "y": 72,
+    "width": 481,
+    "height": 427
+  },
+  {
+    "type": "LineEdit",
+    "id": "message",
+    "x": 12,
+    "y": 508,
+    "width": 679,
+    "height": 29
+  },
+  {
+    "type": "PushButton",
+    "id": "commit",
+    "text": "Commit Staged",
+    "translatable": true,
+    "x": 698,
+    "y": 508,
+    "width": 193,
+    "height": 28
+  },
+  {
+    "type": "Label",
+    "id": "question",
+    "x": 12,
+    "y": 508,
+    "width": 604,
+    "height": 29
+  },
+  {
+    "type": "PushButton",
+    "id": "confirm",
+    "text": "Confirm",
+    "translatable": true,
+    "x": 623,
+    "y": 508,
+    "width": 126,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "translatable": true,
+    "x": 757,
+    "y": 508,
+    "width": 134,
+    "height": 28
+  },
+  {
+    "type": "Label",
+    "id": "status",
+    "x": 12,
+    "y": 547,
+    "width": 751,
+    "height": 33
+  },
+  {
+    "type": "PushButton",
+    "id": "close",
+    "text": "Close",
+    "translatable": true,
+    "x": 785,
+    "y": 548,
+    "width": 106,
+    "height": 28
+  }
+]

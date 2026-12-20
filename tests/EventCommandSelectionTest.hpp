@@ -16,6 +16,16 @@ inline bool testCommandSelection(editor::EventDialog& dialog, editor::CommandVie
         return false;
     return true;
   };
+  const auto target = table.rowRect(1);
+  dialog.handle({.type = MouseDown, .x = target.x + 135, .y = target.y + 11, .button = 3}, viewport);
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (!dialog.isOpen() || table.selectedRow() != 1 || !table.isFocused())
+    return false;
+  dialog.handle({.type = KeyMenu}, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  dialog.handle({.type = KeyEscape}, viewport);
+  if (!dialog.isOpen() || dialog.event() != before)
+    return false;
   click(1, false, false, false);
   click(3, true, false, true);
   if (!selected(0, 3))

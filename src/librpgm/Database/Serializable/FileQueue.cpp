@@ -4,6 +4,43 @@
 
 namespace fs = std::filesystem;
 
+namespace {
+class RecordNameReader final : public ISerializable {
+public:
+  explicit RecordNameReader(std::string_view path)
+  : ISerializable(path, Operation::Read) {}
+
+  void deserialize(std::ifstream& input) override {
+    const auto rows = rpgm::readRecordNames(input);
+    if (!rows.is_array()) {
+      input.setstate(std::ios::failbit);
+      return;
+    }
+    for (const auto& row : rows) {
+      if (row.is_null())
+        continue;
+      if (!row.is_object() || (row.contains("id") && !row.at("id").is_number_integer()) || (row.contains("name") && !row.at("name").is_string())) {
+        input.setstate(std::ios::failbit);
+        return;
+      }
+      // The typed collections return the first matching stored ID, not the slot.
+      names.try_emplace(row.value("id", 0), row.value("name", ""));
+    }
+  }
+
+  void serialize(std::ofstream& output) const override { output.setstate(std::ios::failbit); }
+
+  rpgm::RecordNames names;
+};
+} // namespace
+
+bool FileQueue::enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback) {
+  if (!callback)
+    return false;
+  auto reader = std::make_shared<RecordNameReader>(path);
+  return enqueue(reader, [reader, callback = std::move(callback)](const auto&) { callback(std::move(reader->names)); });
+}
+
 FileQueue::~FileQueue() {
   {
     std::lock_guard lock(m_mutex);

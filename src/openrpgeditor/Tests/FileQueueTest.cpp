@@ -1,4 +1,5 @@
 #include "Database/Serializable/FileQueue.hpp"
+#include "Database/Database.hpp"
 #include "Database/TrackedVector.hpp"
 #include "Utils/AtomicFile.hpp"
 
@@ -53,6 +54,71 @@ int read(const fs::path& path) {
   input >> result;
   return result;
 }
+bool checkNames(const fs::path& root) {
+  const auto path = root / "records.json";
+  const auto owner = std::this_thread::get_id();
+  FileQueue queue;
+  queue.setBasepath(root.string());
+  rpgm::RecordNames names;
+  int published = 0;
+  const auto collect = [&](rpgm::RecordNames records) {
+    ++published;
+    if (std::this_thread::get_id() == owner)
+      names = std::move(records);
+  };
+  std::ofstream(path) << R"([null,{"id":30,"list":[{"id":99,"name":"child"}],"name":"日本語"},null,{"id":30,"name":"duplicate"},{"id":7}])";
+  if (!queue.enqueueRecordNames("records.json", collect) || queue.enqueueRecordNames("records.json", collect) || !awaitResult(queue) || published)
+    return false;
+  queue.wait();
+  if (published != 1 || names != rpgm::RecordNames{{30, "日本語"}, {7, ""}} || queue.snapshot().failed)
+    return false;
+  queue.enqueueRecordNames("records.json", collect);
+  queue.reset();
+  if (published != 1 || queue.hasTasks())
+    return false;
+  for (const auto* broken : {"{}", "[null,12]", R"([{"id":"oops"}])", R"([{"name":42}])", R"([{"name":"first"},{"list":[1,]}])", "[] true"}) {
+    std::ofstream(path) << broken;
+    queue.enqueueRecordNames("records.json", collect);
+    queue.wait();
+  }
+  std::ofstream(path, std::ios::binary) << "[]" << '\0' << "[]";
+  queue.enqueueRecordNames("records.json", collect);
+  queue.wait();
+  return published == 1 && queue.snapshot().failed == 7;
+}
+
+bool checkCommandReferences(const fs::path& root) {
+  const auto data = root / "data";
+  std::error_code error;
+  fs::create_directories(data, error);
+  if (error)
+    return false;
+  for (const auto* file : {"Actors", "Classes", "Skills", "Items", "Weapons", "Armors", "Enemies", "Troops", "States", "MapInfos"})
+    std::ofstream(data / (std::string(file) + ".json")) << "[null]";
+  std::ofstream(data / "System.json") << "{}";
+  std::ofstream(data / "Animations.json") << R"([null,{"id":7,"name":"Flame","frames":[]}])";
+  std::ofstream(data / "Tilesets.json") << R"([null,{"id":20,"name":"Town","flags":[4,9]}])";
+  std::ofstream(data / "CommonEvents.json") << R"([null,{"id":33,"name":"Start","list":[{"code":0,"indent":0,"parameters":[]}]}])";
+  auto& files = FileQueue::instance();
+  files.setBasepath(root.string());
+  for (auto purpose : {Database::Purpose::CommandFormatting, Database::Purpose::Project}) {
+    Database db(root.string(), "Game.rpgproject", "1.6", false, purpose);
+    db.load();
+    files.wait();
+    if (files.snapshot().failed || files.snapshot().completed != 14 || db.animationName(7) != "Flame" || db.tilesetName(20) != "Town" || db.commonEventName(33) != "Start" ||
+        db.commonEventName(1) != Database::InvalidDataName)
+      return false;
+    if (purpose == Database::Purpose::CommandFormatting) {
+      if (db.animations || db.tilesets || db.commonEvents)
+        return false;
+      db.serializeProject();
+      if (files.hasTasks() || files.snapshot().total != 14)
+        return false;
+    } else if (!db.animations || !db.tilesets || !db.commonEvents || db.tilesets->tileset(20)->flags().size() != 2)
+      return false;
+  }
+  return true;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -86,6 +152,10 @@ int main(int argc, char** argv) {
     return rpgm::findPendingSaves(root).empty() ? 0 : 25;
   }
   std::ofstream(destination) << 1;
+  if (!checkNames(root))
+    return 26;
+  if (!checkCommandReferences(root))
+    return 27;
   std::ofstream(root / "second") << 2;
   std::ofstream(root / "other" / "second") << 3;
   std::ofstream(root / "invalid") << -1;

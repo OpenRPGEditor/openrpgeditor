@@ -68,20 +68,22 @@ int main(int argc, char** argv) {
   panel.undo(true);
   if (price->value() != 414)
     return 10;
-  int formula = -1;
-  for (int row = 0; row < tree->rowCount(); ++row)
-    if (tree->cellText(row, 0) == "formula")
-      formula = row;
-  if (formula < 0)
+  auto* formula = dynamic_cast<LineEdit*>(panel.findChild("formula"));
+  if (!formula || formula->geometry().width <= 0 || tree->geometry().y <= formula->geometry().bottom())
     return 11;
-  tree->setSelectedRow(formula);
-  value->setText("a.atk * 2");
-  apply->click();
-  if (tree->cellText(formula, 1) != "a.atk * 2")
+  formula->setText("a.atk * 2");
+  if (formula->text() != "a.atk * 2")
     return 12;
   add->click();
   if (!remove->isEnabled())
     return 13;
+  if (tree->rowCount() < 6)
+    return 18;
+  tree->setSelectedRow(4);
+  value->setText("0.25");
+  apply->click();
+  if (tree->cellText(4, 1) != "0.25")
+    return 19;
   remove->click();
   if (!panel.save() || panel.isModified())
     return 14;

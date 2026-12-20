@@ -1,0 +1,126 @@
+{
+  "padding": 0,
+  "spacing": 3,
+  "children": [
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Speed",
+          "translatable": true,
+          "buddy": "speed",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "speed",
+          "stretch": 1,
+          "min": -2000,
+          "max": 2000
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Success (%)",
+          "translatable": true,
+          "buddy": "successRate",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "successRate",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Repeat",
+          "translatable": true,
+          "buddy": "repeats",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "repeats",
+          "stretch": 1,
+          "min": 1,
+          "max": 9
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "TP Gain",
+          "translatable": true,
+          "buddy": "tpGain",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "tpGain",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Hit Type",
+          "translatable": true,
+          "buddy": "hitType",
+          "width": 103
+        },
+        {
+          "type": "ComboBox",
+          "id": "hitType",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Animation",
+          "translatable": true,
+          "buddy": "animationId",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "animationId",
+          "stretch": 1,
+          "min": -1,
+          "max": 99999
+        }
+      ]
+    }
+  ]
+}

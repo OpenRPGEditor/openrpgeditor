@@ -226,6 +226,12 @@
               "type": "SpinBox",
               "id": "actorId",
               "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "actorIdPicker",
+              "baseClass": "PushButton",
+              "stretch": 1
             }
           ],
           "height": 31
@@ -269,7 +275,7 @@
               "width": 122
             },
             {
-              "type": "ScriptEditor",
+              "type": "LineEdit",
               "id": "actorName",
               "stretch": 1
             }
@@ -296,6 +302,12 @@
               "type": "SpinBox",
               "id": "actorObject2",
               "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "actorObject2Picker",
+              "baseClass": "PushButton",
+              "stretch": 1
             }
           ],
           "height": 31
@@ -319,6 +331,12 @@
             {
               "type": "SpinBox",
               "id": "actorObject3",
+              "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "actorObject3Picker",
+              "baseClass": "PushButton",
               "stretch": 1
             }
           ],
@@ -344,6 +362,12 @@
               "type": "SpinBox",
               "id": "actorObject4",
               "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "actorObject4Picker",
+              "baseClass": "PushButton",
+              "stretch": 1
             }
           ],
           "height": 31
@@ -368,6 +392,12 @@
               "type": "SpinBox",
               "id": "actorObject5",
               "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "actorObject5Picker",
+              "baseClass": "PushButton",
+              "stretch": 1
             }
           ],
           "height": 31
@@ -391,6 +421,12 @@
             {
               "type": "SpinBox",
               "id": "actorObject6",
+              "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "actorObject6Picker",
+              "baseClass": "PushButton",
               "stretch": 1
             }
           ],
@@ -464,6 +500,12 @@
             {
               "type": "SpinBox",
               "id": "stateId",
+              "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "stateIdPicker",
+              "baseClass": "PushButton",
               "stretch": 1
             }
           ],
@@ -572,6 +614,12 @@
               "type": "SpinBox",
               "id": "itemId",
               "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "itemIdPicker",
+              "baseClass": "PushButton",
+              "stretch": 1
             }
           ],
           "height": 31
@@ -591,6 +639,12 @@
             {
               "type": "SpinBox",
               "id": "weaponId",
+              "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "weaponIdPicker",
+              "baseClass": "PushButton",
               "stretch": 1
             },
             {
@@ -617,6 +671,12 @@
             {
               "type": "SpinBox",
               "id": "armorId",
+              "stretch": 1
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "armorIdPicker",
+              "baseClass": "PushButton",
               "stretch": 1
             },
             {

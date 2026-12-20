@@ -13,6 +13,8 @@ public:
   explicit EventPageExtras(glacier::Widget* parent = nullptr);
   using NameProvider = std::function<ObjectPicker::Commit(bool variables, ObjectPicker::Objects& names)>;
   void refreshObjects(const NameProvider& names = {});
+  [[nodiscard]] bool groupedObjects() const { return m_grouped; }
+  [[nodiscard]] bool hideDisabledValues() const { return m_hide; }
   void setGroupedObjects(bool grouped) { m_grouped = grouped; }
   [[nodiscard]] bool pickerOpen() const { return m_picker.isOpen(); }
   void setHideDisabledValues(bool hide);

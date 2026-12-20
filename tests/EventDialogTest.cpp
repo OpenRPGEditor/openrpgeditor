@@ -10,6 +10,7 @@
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
+#include "CommandReferenceTest.hpp"
 #include "Database/Database.hpp"
 
 namespace {
@@ -28,7 +29,7 @@ int main() {
   Application application("Event editor test");
   render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
   auto theme = Theme::glacier();
-  if (!testEventCommandForm())
+  if (!testEventCommandForm() || !testCommandReferences())
     return 249;
   editor::CommandView probe;
   if (editor::CommandTheme::operation(111) != "CommandConditionalBranch" || editor::CommandTheme::operation(357) != "CommandPluginCommandMZ" ||

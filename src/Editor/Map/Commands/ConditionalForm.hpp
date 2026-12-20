@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Map/Commands/CommandReference.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
@@ -12,7 +13,7 @@ public:
   bool load(const nlohmann::ordered_json& args, EventPageExtras* source, bool mz);
   const nlohmann::ordered_json& parameters() const { return m_drafts[m_type]; }
   void translate();
-  bool singleLine(const glacier::ScriptEditor* input) const { return input == m_name; }
+
   void focusCurrent() { m_types[m_type]->setFocused(true); }
   bool handle(const glacier::render::InputEvent& event);
   void renderPopups(glacier::render::Renderer&, const glacier::Theme&);
@@ -34,11 +35,14 @@ private:
   std::array<glacier::PushButton*, 3> m_names{};
   std::array<glacier::SpinBox*, 3> m_ids{};
   glacier::RadioButton *m_constant{}, *m_variable{}, *m_appeared{}, *m_state{};
-  glacier::SpinBox *m_threshold{}, *m_minutes{}, *m_seconds{}, *m_actor{}, *m_enemy{}, *m_enemyState{}, *m_character{}, *m_gold{}, *m_item{}, *m_weapon{}, *m_armor{};
+  glacier::SpinBox *m_threshold{}, *m_minutes{}, *m_seconds{}, *m_enemy{}, *m_character{}, *m_gold{};
   glacier::ComboBox *m_switch{}, *m_comparison{}, *m_letter{}, *m_self{}, *m_timer{}, *m_direction{}, *m_vehicle{}, *m_goldComparison{}, *m_key{}, *m_keyState{};
   std::array<glacier::RadioButton*, 7> m_actorTests{};
-  std::array<glacier::SpinBox*, 5> m_actorObjects{};
-  glacier::ScriptEditor* m_name{};
+  std::array<CommandReference, 5> m_actorObjects{};
+  CommandReference m_actor, m_enemyState, m_item, m_weapon, m_armor;
+  CommandReference* m_picking{};
+
+  glacier::LineEdit* m_name{};
   glacier::CheckBox *m_weaponEquipped{}, *m_armorEquipped{};
   glacier::ScriptEditor* m_script{};
   std::vector<glacier::ComboBox*> m_choices;

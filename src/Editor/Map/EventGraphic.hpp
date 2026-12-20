@@ -35,7 +35,6 @@ struct EventGraphic {
 
   [[nodiscard]] int shiftY() const { return objectCharacter || tileId > 0 ? 0 : 6; }
 
-
   static EventGraphic load(const nlohmann::ordered_json& page) {
     const auto it = page.find("image");
     auto graphic = it == page.end() ? EventGraphic{} : loadImage(*it);
@@ -57,9 +56,9 @@ struct EventGraphic {
     if (result.tileId > 0 || !image.contains("characterName") || !image["characterName"].is_string())
       return result;
     const auto& name = image["characterName"].get_ref<const std::string&>();
-    if (name.empty() || name.find_first_of("/\\") != std::string::npos || name.find(':') != std::string::npos)
+    if (name.empty() || !ResourceManager::validSheetName(name))
       return result;
-    const auto prefix = std::string_view(name).substr(0, name.find_first_not_of("!$"));
+    const auto prefix = ResourceManager::characterPrefix(name);
     result.objectCharacter = prefix.contains('!');
     const bool single = prefix.contains('$');
     const int index = single ? 0 : number("characterIndex", 0);
@@ -119,8 +118,7 @@ struct EventGraphic {
     const auto black = Color::fromHex(0x000000);
     const auto ring = [&](int offset, Color color) {
       const float distance = offset * pixel;
-      renderer.drawRectBorderGradient(box.inset(Margins::uniform(distance)), color, color, pixel,
-                                      util::max(0.f, radius - distance));
+      renderer.drawRectBorderGradient(box.inset(Margins::uniform(distance)), color, color, pixel, util::max(0.f, radius - distance));
     };
     if (detailed)
       ring(-2, black);

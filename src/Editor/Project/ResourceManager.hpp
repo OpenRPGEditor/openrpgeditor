@@ -55,6 +55,12 @@ public:
   glacier::Image loadSVActorImage(std::string_view path);
   glacier::Image loadSVEnemyImage(std::string_view path, int hue = 0);
   glacier::Image loadSystemImage(std::string_view path);
+  // Sheet flags belong to the filename. A folder can also start with ! or $.
+  [[nodiscard]] static constexpr std::string_view characterPrefix(std::string_view path) noexcept {
+    const auto slash = path.find_last_of("/\\");
+    const auto name = slash == path.npos ? path : path.substr(slash + 1);
+    return name.substr(0, name.find_first_not_of("!$"));
+  }
   static bool validSheetName(std::string_view name) {
     if (name.empty())
       return true;

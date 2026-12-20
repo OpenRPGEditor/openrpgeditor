@@ -20,6 +20,39 @@ using glacier::Image;
 namespace fs = std::filesystem;
 
 namespace {
+// Project records store extensionless names, including names like town.v2.
+// Accept explicit extensions from the editor without replacing a dotted stem.
+fs::path assetPath(const fs::path& root, std::string_view name, std::string_view extension) {
+  if (root.empty() || name.empty() || name.find(':') != name.npos || name.find('\0') != name.npos)
+    return {};
+  std::string relative(name);
+  std::ranges::replace(relative, '\\', '/');
+  const fs::path asset(relative);
+  if (asset.has_root_path() || !asset.has_filename() || asset.filename() == ".")
+    return {};
+  auto file = root;
+  for (const auto& segment : asset.parent_path()) {
+    if (segment == ".")
+      continue;
+    if (!ResourceManager::validSheetName(segment.generic_string()))
+      return {};
+    file /= segment;
+    std::error_code ec;
+    if (fs::is_symlink(file, ec) || ec)
+      return {};
+  }
+  const auto leaf = asset.filename();
+  if (!ResourceManager::validSheetName(leaf.generic_string()))
+    return {};
+  file /= leaf;
+  if (leaf.extension() != extension)
+    file += extension;
+  std::error_code ec;
+  if (fs::is_symlink(file, ec) || ec)
+    return {};
+  return file;
+}
+
 struct FileKey {
   std::string id;
   std::uint64_t size{};
@@ -185,13 +218,13 @@ SoundBuffer ResourceManager::loadSound(fs::path path) const {
   return m_cache->get<SoundBuffer>("audio:" + file->id, [&] { return SoundBuffer(path); }, file->size);
 }
 
-SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound((m_bgmPath / path).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadBGM(const std::string_view path) const { return loadSound(assetPath(m_bgmPath, path, ".ogg")); }
 
-SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound((m_bgsPath / path).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadBGS(const std::string_view path) const { return loadSound(assetPath(m_bgsPath, path, ".ogg")); }
 
-SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound((m_sePath / path).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadSE(const std::string_view path) const { return loadSound(assetPath(m_sePath, path, ".ogg")); }
 
-SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound((m_mePath / path).replace_extension(".ogg")); }
+SoundBuffer ResourceManager::loadME(const std::string_view path) const { return loadSound(assetPath(m_mePath, path, ".ogg")); }
 
 Image ResourceManager::loadTexture(fs::path path, int hue) {
   const auto file = identify(path);
@@ -213,49 +246,36 @@ Image ResourceManager::loadTexture(fs::path path, int hue) {
   });
 }
 
-Image ResourceManager::loadImage(const std::string_view path) { return loadTexture((m_imgPath / path).replace_extension(".png")); }
+Image ResourceManager::loadImage(const std::string_view path) { return loadTexture(assetPath(m_imgPath, path, ".png")); }
 
-Image ResourceManager::loadAnimationImage(const std::string_view path) { return loadTexture((m_animationsPath / path).replace_extension(".png")); }
+Image ResourceManager::loadAnimationImage(const std::string_view path) { return loadTexture(assetPath(m_animationsPath, path, ".png")); }
 
-Image ResourceManager::loadBattlebacks1Image(const std::string_view path) { return loadTexture((m_battlebacks1Path / path).replace_extension(".png")); }
+Image ResourceManager::loadBattlebacks1Image(const std::string_view path) { return loadTexture(assetPath(m_battlebacks1Path, path, ".png")); }
 
-Image ResourceManager::loadBattlebacks2Image(const std::string_view path) { return loadTexture((m_battlebacks2Path / path).replace_extension(".png")); }
+Image ResourceManager::loadBattlebacks2Image(const std::string_view path) { return loadTexture(assetPath(m_battlebacks2Path, path, ".png")); }
 
-Image ResourceManager::loadCharacterImage(const std::string_view path) { return loadTexture((m_charactersPath / path).replace_extension(".png")); }
+Image ResourceManager::loadCharacterImage(const std::string_view path) { return loadTexture(assetPath(m_charactersPath, path, ".png")); }
 
-Image ResourceManager::loadEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_enemiesPath / path).replace_extension(".png"), hue); }
+Image ResourceManager::loadEnemyImage(const std::string_view path, const int hue) { return loadTexture(assetPath(m_enemiesPath, path, ".png"), hue); }
 
-Image ResourceManager::loadFaceImage(const std::string_view path) { return loadTexture((m_facesPath / path).replace_extension(".png")); }
+Image ResourceManager::loadFaceImage(const std::string_view path) { return loadTexture(assetPath(m_facesPath, path, ".png")); }
 
-Image ResourceManager::loadParallaxImage(const std::string_view path) { return loadTexture((m_parallaxesPath / path).replace_extension(".png")); }
+Image ResourceManager::loadParallaxImage(const std::string_view path) { return loadTexture(assetPath(m_parallaxesPath, path, ".png")); }
 
-Image ResourceManager::loadPictureImage(const std::string_view path) { return loadTexture((m_picturesPath / path).replace_extension(".png")); }
+Image ResourceManager::loadPictureImage(const std::string_view path) { return loadTexture(assetPath(m_picturesPath, path, ".png")); }
 
-Image ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture((m_sv_actorsPath / path).replace_extension(".png")); }
-Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture((m_sv_enemiesPath / path).replace_extension(".png"), hue); }
-Image ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture((m_systemPath / path).replace_extension(".png")); }
+Image ResourceManager::loadSVActorImage(const std::string_view path) { return loadTexture(assetPath(m_sv_actorsPath, path, ".png")); }
+Image ResourceManager::loadSVEnemyImage(const std::string_view path, const int hue) { return loadTexture(assetPath(m_sv_enemiesPath, path, ".png"), hue); }
+Image ResourceManager::loadSystemImage(const std::string_view path) { return loadTexture(assetPath(m_systemPath, path, ".png")); }
 Image ResourceManager::loadTilesetImage(const std::string_view path) {
   if (path.empty() || !validSheetName(path))
     return {};
-  std::string relative(path);
-  std::replace(relative.begin(), relative.end(), '\\', '/');
-  auto file = m_tilesetsPath;
-  for (const auto& part : std::filesystem::path(relative)) {
-    file /= part;
-    std::error_code ec;
-    if (std::filesystem::is_symlink(file, ec))
-      return {};
-  }
-  file.replace_extension(".png");
-  std::error_code ec;
-  if (std::filesystem::is_symlink(file, ec))
-    return {};
-  return loadTexture(file).withFilter(glacier::render::TextureFilter::Nearest);
+  return loadTexture(assetPath(m_tilesetsPath, path, ".png")).withFilter(glacier::render::TextureFilter::Nearest);
 }
 
-Image ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture((m_titles1Path / path).replace_extension(".png")); }
+Image ResourceManager::loadTitle1Image(const std::string_view path) { return loadTexture(assetPath(m_titles1Path, path, ".png")); }
 
-Image ResourceManager::loadTitle2Image(const std::string_view path) { return loadTexture((m_titles2Path / path).replace_extension(".png")); }
+Image ResourceManager::loadTitle2Image(const std::string_view path) { return loadTexture(assetPath(m_titles2Path, path, ".png")); }
 
 Image ResourceManager::loadTileMarkers(const int width, const int height) {
   auto atlas = loadEditorTexture("icons/tilemarkers.svg");

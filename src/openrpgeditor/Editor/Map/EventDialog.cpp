@@ -73,6 +73,9 @@ EventDialog::EventDialog()
   m_horizontal = emplaceChild<ScrollBar>(Orientation::Horizontal);
   m_vertical = emplaceChild<ScrollBar>(Orientation::Vertical);
   m_status = emplaceChild<Label>();
+  m_resetPage = emplaceChild<PushButton>();
+  m_resetPage->setObjectName("resetPage");
+  m_resetPage->clicked.connect([this] { changePage(PageAction::Clear); });
   m_buttons[0] = emplaceChild<PushButton>();
   m_buttons[1] = emplaceChild<PushButton>();
   m_buttons[2] = emplaceChild<PushButton>();
@@ -130,19 +133,32 @@ EventDialog::EventDialog()
   m_commandDialog.accepted.connect([this] { commitCommand(); });
   m_tabs->setMovable(true);
   m_tabs->setScrollButtonsVisible(true);
-  m_tabs->tabAddRequested.connect([this] { changePage("add"); });
+  m_tabs->tabAddRequested.connect([this] { changePage(PageAction::Add); });
   m_tabs->currentChanged.connect([this](int) {
     if (!m_loading)
       showPage();
   });
   m_tabs->tabMoved.connect([this](int from, int to) { movePage(from, to); });
   m_tabs->tabCloseRequested.connect([this](int index) { closePage(index); });
-  for (const auto* id : {"add", "remove", "clear", "copy", "paste"}) {
-    auto* button = dynamic_cast<PushButton*>(m_form->widget(id));
-    if (!button)
-      return;
-    button->clicked.connect([this, id] { changePage(id); });
-  }
+  auto* menu = m_pageMenu.addMenu("");
+  const auto addAction = [&](PageAction action, std::string shortcut) {
+    auto* item = menu->emplaceChild<Action>("");
+    item->setShortcut(std::move(shortcut));
+    item->triggered.connect([this, action](bool) { changePage(action); });
+    menu->addAction(item);
+    m_pageActions[size_t(action)] = item;
+  };
+#ifdef __APPLE__
+  const std::string modifier = "Cmd+";
+#else
+  const std::string modifier = "Ctrl+";
+#endif
+  addAction(PageAction::Add, "");
+  addAction(PageAction::Cut, modifier + "X");
+  addAction(PageAction::Copy, modifier + "C");
+  addAction(PageAction::Paste, modifier + "V");
+  addAction(PageAction::Remove, "Ctrl+Delete");
+  addAction(PageAction::Clear, "Delete");
   for (const auto& choice : choices) {
     auto* combo = dynamic_cast<ComboBox*>(m_form->widget(choice.key));
     if (!combo)
@@ -183,6 +199,13 @@ EventDialog::EventDialog()
   collect(collect, *m_form);
   auto translate = [this, captions = std::move(captions)] {
     setTitle(tr("Event"));
+    m_pageActions[size_t(PageAction::Add)]->setText(tr("New Event Page"));
+    m_pageActions[size_t(PageAction::Cut)]->setText(tr("Cut Event Page"));
+    m_pageActions[size_t(PageAction::Copy)]->setText(tr("Copy Event Page"));
+    m_pageActions[size_t(PageAction::Paste)]->setText(tr("Paste Event Page"));
+    m_pageActions[size_t(PageAction::Remove)]->setText(tr("Delete Event Page"));
+    m_pageActions[size_t(PageAction::Clear)]->setText(tr("Reset Page"));
+    m_resetPage->setText(tr("Reset Page"));
     m_buttons[0]->setText(tr("OK"));
     m_buttons[1]->setText(tr("Cancel"));
     m_buttons[2]->setText(tr("Apply"));
@@ -228,6 +251,7 @@ void EventDialog::setHideDisabledValues(bool hide) {
 void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
   if (!m_ready || !event.is_object() || mapWidth <= 0 || mapHeight <= 0)
     return;
+  m_pageMenu.closeMenus();
   m_history.clear();
   m_revision = 0;
   m_image->setPage(nullptr);
@@ -241,6 +265,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight) {
     m_form->setValue(id, text(event, id));
   m_status->setText({});
   syncTabs(0);
+  m_tabs->setFocused(true);
   record();
   setOpen(true);
 }
@@ -277,15 +302,11 @@ void EventDialog::showPage() {
   auto* page = currentPage();
   m_form->widget("pageName")->setEnabled(page != nullptr);
   m_form->setValue("pageName", page ? text(*page, "name") : std::string{});
+  m_resetPage->setEnabled(page != nullptr);
   m_image->setPage(page);
   m_extras->setPage(page);
-  m_form->widget("copy")->setEnabled(page != nullptr);
-  m_form->widget("paste")->setEnabled(::ClipboardManager::instance().has(Kind::EventPage) && (absent || pages->is_array()));
   m_form->widget("route")->setEnabled(page && number(*page, "moveType", 0) == 3);
   m_tabs->setAddButtonVisible(absent || pages->is_array());
-  m_form->widget("add")->setEnabled(absent || pages->is_array());
-  m_form->widget("remove")->setEnabled(m_tabs->count() > 1);
-  m_form->widget("clear")->setEnabled(page != nullptr);
   m_form->widget("properties")->setEnabled(page != nullptr);
   for (const auto& choice : choices) {
     auto* combo = static_cast<ComboBox*>(m_form->widget(choice.key));
@@ -421,11 +442,20 @@ void EventDialog::commandAction(std::string_view action) {
     return;
   }
   int selected = -1;
-  if (action == "Copy") {
-    auto commands = model.copy(selection);
-    if (!commands.empty())
-      ::ClipboardManager::instance().set(Kind::EventCommand, commands);
-    return;
+  if (action == "Copy" || action == "Cut") {
+    const auto commands = model.copy(selection);
+    if (commands.empty())
+      return;
+    auto& clipboard = ::ClipboardManager::instance();
+    clipboard.set(Kind::EventCommand, commands);
+    if (clipboard.get(Kind::EventCommand) != commands) {
+      m_status->setText(tr("Could not copy commands."));
+      return;
+    }
+    m_status->setText(tr(action == "Copy" ? "Commands copied" : "Commands cut"));
+    if (action == "Copy")
+      return;
+    action = "Delete";
   }
   if (action == "Paste") {
     auto data = ::ClipboardManager::instance().get(Kind::EventCommand);
@@ -449,21 +479,78 @@ void EventDialog::commandAction(std::string_view action) {
     record();
   }
 }
-void EventDialog::changePage(std::string_view action) {
-  auto* page = currentPage();
-  if (action == "copy") {
-    if (page) {
-      ::ClipboardManager::instance().set(Kind::EventPage, *page);
-      m_form->widget("paste")->setEnabled(true);
-      m_status->setText(tr("Page copied"));
+bool EventDialog::handlePageMenu(const render::InputEvent& event, Rect viewport) {
+  using enum render::InputEventType;
+  const Vec2 point{event.x, event.y};
+  if (m_pageMenu.openMenuIndex() >= 0) {
+    if (event.type == FocusLost) {
+      m_pageMenu.closeMenus();
+      return false;
     }
-    return;
+    if (event.type == MouseDown) {
+      if (event.button == 1)
+        m_pageMenu.handleClick(point);
+      else
+        m_pageMenu.closeMenus();
+    } else if (event.type == MouseMove)
+      m_pageMenu.handleMouseMove(point);
+    else
+      m_pageMenu.handleKey(event);
+    return true;
   }
-  if (action == "remove") {
+  const bool keyboard = event.type == KeyMenu && m_tabs->isFocused();
+  if (!keyboard && !(event.type == MouseDown && event.button == 3 && m_viewport->geometry().contains(point) && m_tabs->geometry().contains(point)))
+    return false;
+  if (!keyboard) {
+    FocusChain(*m_form).handleEvent(event);
+    const int index = m_tabs->tabAt(point);
+    if (index >= 0)
+      m_tabs->setCurrentIndex(index);
+  }
+  record();
+  auto pages = m_draft.find("pages");
+  const bool canAdd = pages == m_draft.end() || pages->is_array();
+  const bool canRemove = m_tabs->count() > 1;
+  m_pageActions[size_t(PageAction::Add)]->setEnabled(canAdd);
+  m_pageActions[size_t(PageAction::Cut)]->setEnabled(canRemove && currentPage());
+  m_pageActions[size_t(PageAction::Copy)]->setEnabled(currentPage());
+  m_pageActions[size_t(PageAction::Paste)]->setEnabled(canAdd && ::ClipboardManager::instance().has(Kind::EventPage));
+  m_pageActions[size_t(PageAction::Remove)]->setEnabled(canRemove);
+  m_pageActions[size_t(PageAction::Clear)]->setEnabled(currentPage());
+  const auto tab = m_tabs->count() ? m_tabs->tabRect(m_tabs->currentIndex()) : m_tabs->geometry();
+  const auto anchor = keyboard ? Vec2{tab.x, tab.bottom()} : point;
+  const auto popup = m_pageMenu.dropdownRect(0);
+  m_pageMenu.setGeometry({util::max(viewport.x, util::min(anchor.x, viewport.right() - popup.width)) - (popup.x - m_pageMenu.geometry().x),
+                          util::max(viewport.y, util::min(anchor.y, viewport.bottom() - popup.height)), 0, 0});
+  m_pageMenu.clearHover();
+  if (keyboard)
+    m_pageMenu.handleKey(event);
+  else
+    m_pageMenu.setOpenMenuIndex(0);
+  return true;
+}
+
+void EventDialog::changePage(PageAction action) {
+  auto* page = currentPage();
+  if (action == PageAction::Copy || action == PageAction::Cut) {
+    if (!page || (action == PageAction::Cut && m_tabs->count() <= 1))
+      return;
+    auto& clipboard = ::ClipboardManager::instance();
+    clipboard.set(Kind::EventPage, *page);
+    if (clipboard.get(Kind::EventPage) != *page) {
+      m_status->setText(tr("Could not copy page."));
+      return;
+    }
+    m_status->setText(tr(action == PageAction::Cut ? "Page cut" : "Page copied"));
+    if (action == PageAction::Copy)
+      return;
+    action = PageAction::Remove;
+  }
+  if (action == PageAction::Remove) {
     closePage(m_tabs->currentIndex());
     return;
   }
-  if (action == "clear" && page) {
+  if (action == PageAction::Clear && page) {
     m_image->setPage(nullptr);
     m_extras->setPage(nullptr);
     *page = defaultEventPage();
@@ -471,9 +558,9 @@ void EventDialog::changePage(std::string_view action) {
     return;
   }
   Json added;
-  if (action == "add")
+  if (action == PageAction::Add)
     added = defaultEventPage();
-  else if (action == "paste") {
+  else if (action == PageAction::Paste) {
     auto data = ::ClipboardManager::instance().get(Kind::EventPage);
     if (!data || !data->is_object())
       return;
@@ -546,6 +633,7 @@ void EventDialog::restore(bool redo) {
     return;
   m_revision = redo ? m_revision + 1 : m_revision - 1;
   const auto& revision = m_history[m_revision];
+  auto* focused = FocusChain(*m_form).current();
   m_pendingPopup = nullptr;
   m_form->handleEvent({.type = render::InputEventType::FocusLost});
   m_extras->setPage(nullptr);
@@ -554,6 +642,8 @@ void EventDialog::restore(bool redo) {
   for (const auto* id : {"name", "note"})
     m_form->setValue(id, text(m_draft, id));
   syncTabs(revision.page);
+  if (focused && std::ranges::contains(FocusChain(*m_form).tabStops(), focused))
+    focused->setFocused(true);
   m_status->setText(tr(redo ? "Redo" : "Undo"));
 }
 
@@ -581,6 +671,8 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
     m_commandDialog.handle(event, viewport);
     return;
   }
+  if (handlePageMenu(event, viewport))
+    return;
   if (m_commands->handleFold(event))
     return;
   if (m_commands->isFocused() && (event.type == KeyLeft || event.type == KeyRight)) {
@@ -608,6 +700,20 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
   // Record the previous input, including edits made by child dialogs.
   if (event.type != MouseMove && event.type != MouseLeave)
     record();
+  if (event.type == KeyCopy || event.type == KeyCut || event.type == KeyPaste) {
+    if (m_tabs->isFocused()) {
+      changePage(event.type == KeyCopy ? PageAction::Copy : event.type == KeyCut ? PageAction::Cut : PageAction::Paste);
+      return;
+    }
+    if (m_commands->isFocused()) {
+      commandAction(event.type == KeyCopy ? "Copy" : event.type == KeyCut ? "Cut" : "Paste");
+      return;
+    }
+  }
+  if (m_tabs->isFocused() && event.type == KeyDelete && !event.control) {
+    changePage(PageAction::Clear);
+    return;
+  }
   if (event.type == KeyUndo || event.type == KeyRedo) {
     restore(event.type == KeyRedo);
     return;
@@ -666,7 +772,7 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
   }
   if (event.type == MouseMove)
     m_commands->handleMouseMove(point);
-  for (auto* button : m_buttons) {
+  for (auto* button : {m_resetPage, m_buttons[0], m_buttons[1], m_buttons[2]}) {
     if (!button)
       continue;
     const bool hit = button->geometry().contains(point);
@@ -706,7 +812,6 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
 void EventDialog::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen())
     return;
-  m_form->widget("paste")->setEnabled(::ClipboardManager::instance().has(Kind::EventPage));
   m_form->widget("cmdPaste")->setEnabled(::ClipboardManager::instance().has(Kind::EventCommand));
   const auto& metrics = renderer.window().displayMetrics();
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
@@ -732,9 +837,10 @@ void EventDialog::render(render::Renderer& renderer, const Theme& theme) {
   m_viewport->setGeometry(visible);
   m_form->setGeometry({visible.x - m_horizontal->value(), visible.y - m_vertical->value(), util::max(visible.width, minimum.width), util::max(visible.height, minimum.height)});
   m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
+  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons, {m_resetPage});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   Dialog::render(renderer, theme);
+  m_pageMenu.renderOpenPopup(renderer, theme);
   m_extras->renderPopups(renderer, theme);
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);

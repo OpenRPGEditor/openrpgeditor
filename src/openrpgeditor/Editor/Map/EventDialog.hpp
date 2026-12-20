@@ -35,7 +35,11 @@ private:
   void closePage(int index);
   void movePage(int from, int to);
   void showPage();
-  void changePage(std::string_view action);
+  enum class PageAction { Add, Cut, Copy, Paste, Remove, Clear };
+  void changePage(PageAction action);
+  bool handlePageMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  glacier::MenuBar m_pageMenu;
+  std::array<glacier::Action*, 6> m_pageActions{};
   void save(bool close);
   nlohmann::ordered_json* currentPage();
 
@@ -71,6 +75,7 @@ private:
   CommandView* m_commands{};
   glacier::FontDescriptor m_commandFont;
   glacier::ComboBox* m_pendingPopup{};
+  glacier::PushButton* m_resetPage{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::Vec2 m_pointer{};

@@ -33,51 +33,6 @@
             }
           ],
           "stretch": 1
-        },
-        {
-          "type": "PushButton",
-          "id": "add",
-          "text": "New\nEvent Page",
-          "width": 98,
-          "height": 54,
-          "horizontalTextAlignment": "center",
-          "verticalTextAlignment": "center"
-        },
-        {
-          "type": "PushButton",
-          "id": "copy",
-          "text": "Copy\nEvent Page",
-          "width": 98,
-          "height": 54,
-          "horizontalTextAlignment": "center",
-          "verticalTextAlignment": "center"
-        },
-        {
-          "type": "PushButton",
-          "id": "paste",
-          "text": "Paste\nEvent Page",
-          "width": 98,
-          "height": 54,
-          "horizontalTextAlignment": "center",
-          "verticalTextAlignment": "center"
-        },
-        {
-          "type": "PushButton",
-          "id": "remove",
-          "text": "Delete\nEvent Page",
-          "width": 98,
-          "height": 54,
-          "horizontalTextAlignment": "center",
-          "verticalTextAlignment": "center"
-        },
-        {
-          "type": "PushButton",
-          "id": "clear",
-          "text": "Clear\nEvent Page",
-          "width": 98,
-          "height": 54,
-          "horizontalTextAlignment": "center",
-          "verticalTextAlignment": "center"
         }
       ],
       "type": "HBox",

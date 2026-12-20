@@ -185,6 +185,13 @@ MoveRouteDialog::MoveRouteDialog()
     for (auto* item : FocusChain(*this).tabStops())
       item->setFocused(item == m_commands);
   });
+  m_preview->strokeFinished.connect([this](int before, std::vector<int> moves) {
+    auto steps = Json::array();
+    for (int code : moves)
+      steps.push_back({{"code", code}, {"parameters", Json::array()}});
+    insertSteps(steps, before);
+    selectStep(before + int(moves.size()), false);
+  });
   m_preview->movesRequested.connect([this](std::vector<int> moves) {
     auto commands = Json::array();
     for (int code : moves)

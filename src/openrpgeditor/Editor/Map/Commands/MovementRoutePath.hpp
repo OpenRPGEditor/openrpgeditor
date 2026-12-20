@@ -198,13 +198,18 @@ public:
     }
   }
 
-  [[nodiscard]] std::vector<int> pathTo(int insertAt, Point target) const {
-    const auto state = stateAt(insertAt);
+  [[nodiscard]] std::vector<int> pathTo(int insertAt, Point target) const { return pathFrom(stateAt(insertAt), target); }
+
+  [[nodiscard]] std::vector<int> pathFrom(const State& state, Point target) const {
     if (!ready() || !inside(target) || !inside(state.at) || state.at == target)
       return {};
     const auto index = [&](Point p) { return p.y * width() + p.x; };
     constexpr int dx[]{0, 0, -1, 1, 0};
     constexpr int dy[]{0, 1, 0, 0, -1};
+    // Most drag samples are immediate neighbors. Avoid a map-sized search for them.
+    for (int code = 1; code <= 4; ++code)
+      if (state.at.x + dx[code] == target.x && state.at.y + dy[code] == target.y && canMove(state.at, dx[code], dy[code], state.through))
+        return {code};
     std::vector<unsigned char> from(size_t(width()) * height());
     from[index(state.at)] = 5;
     std::deque<Point> queue{state.at};

@@ -24,7 +24,10 @@
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/PreviewClock.hpp"
+#include "Editor/Map/RegionEditor.hpp"
+#include "Editor/Map/RegionOverlay.hpp"
 #include "Editor/Map/RegionTile.hpp"
+#include "Editor/Map/RegionTools.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
@@ -90,6 +93,7 @@ public:
   std::vector<Cell> tableEdges;
   std::array<int, 4> visibleRange{};
   std::filesystem::path batchedMap;
+  editor::RegionOverlay regionOverlay;
   double mapMicros{};
   bool grid = true;
   bool prisonMode = true;
@@ -155,6 +159,7 @@ public:
   }
 
   void setPreview(bool enabled) {
+    regionOverlay.cancel();
     pluginBrush.cancel();
     activeLayer().cancel();
     invalidateTiles();
@@ -174,6 +179,8 @@ public:
       zoomTo(zoomIndex + steps);
       return;
     }
+    if (prisonMode && !events && layerIndex == 5 && regionOverlay.enabled && regionOverlay.handle(e, document, brush, viewport.view(), viewport.origin(), tileWidth()))
+      return;
     if (viewport.handle(e, pointer) || !prisonMode)
       return;
     const auto origin = viewport.origin();
@@ -370,14 +377,8 @@ public:
       renderer.drawRectBorder(cell, Color::fromHex(0), 3.f);
       renderer.drawRectBorder(cell.inset(Margins::uniform(1)), Color::fromHex(0xffffff), 1);
     }
-    if (prisonMode && !events && layerIndex == 5) {
-      for (int y = firstY; y < lastY; ++y) {
-        for (int x = firstX; x < lastX; ++x) {
-          const auto id = document.cells()[y * w + x];
-          editor::paintRegion(renderer, bounds({x, y, id}), id);
-        }
-      }
-    }
+    if (prisonMode && !events && layerIndex == 5)
+      regionOverlay.paint(renderer, theme, document, regions, brush, view, origin, tile);
     if (prisonMode && !events) {
       pluginBrush.preview(brush, [&](int x, int y, int value) {
         const auto cell = bounds({x, y, value});
@@ -608,13 +609,32 @@ int main(int argc, char** argv) {
     fields.addRow({names[3], std::to_string(canvas.document.width)});
     fields.addRow({names[4], std::to_string(canvas.document.height)});
   };
+  editor::RegionEditor regionEditor;
+  editor::RegionTools regionTools(canvas.regionOverlay);
+  if (!regionTools.ready())
+    return 1;
   editor::TilePaletteView palette(canvas.tiles);
+  const auto syncRegions = [&] {
+    palette.setRegionTools(project.extensionsEnabled ? &regionTools.widget() : nullptr, project.extensionsEnabled ? &canvas.regions : nullptr);
+    regionTools.setRegion(canvas.brush, canvas.regions);
+  };
+  regionEditor.accepted.connect([&] { palette.selectRegion(regionEditor.selectedRegion()); });
+  regionEditor.jumpRequested.connect([&](int x, int y) {
+    auto view = canvas.viewport.view();
+    canvas.viewport.scrollTo((x + .5f) * canvas.tileWidth() - view.width / 2, (y + .5f) * canvas.tileWidth() - view.height / 2);
+    canvas.restoreScroll = false;
+  });
   palette.picked.connect([&](int layer, int id) {
+    canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
     canvas.activeLayer().cancel();
     canvas.invalidateTiles();
     canvas.layerIndex = layer;
     canvas.brush = id;
+    if (layer == 5)
+      regionTools.setRegion(id, canvas.regions);
+    else
+      regionTools.setPolygon(false);
   });
   DockWidget mapDock(trNoop("Map Editor"));
   DockWidget databaseDock(trNoop("Database"));
@@ -664,6 +684,7 @@ int main(int argc, char** argv) {
   Action regionMode(trNoop("Map"));
   Action tiles(trNoop("Tilesets"));
   Action pencil(trNoop("Pencil"));
+  Action polygon(trNoop("Region Polygon"));
   Action rectangle(trNoop("Box"));
   Action fill(trNoop("Fill"));
   Action erase(trNoop("Erase"));
@@ -675,6 +696,7 @@ int main(int argc, char** argv) {
   for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
     brushes.addAction(action);
   }
+  brushes.addAction(&polygon);
   pencil.setChecked(true);
   Action openProject(trNoop("Open Project..."));
 #ifdef __APPLE__
@@ -711,6 +733,7 @@ int main(int argc, char** argv) {
   for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
     draw->addAction(action);
   }
+  draw->addAction(&polygon);
   auto* view = menu.addMenu(trNoop("&View"));
   Action zoomIn(trNoop("Zoom In"));
   Action zoomOut(trNoop("Zoom Out"));
@@ -863,6 +886,7 @@ int main(int argc, char** argv) {
     if (!hasProject())
       return;
     canvas.dragRow = -1;
+    canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
     canvas.activeLayer().cancel();
     canvas.invalidateTiles();
@@ -897,10 +921,30 @@ int main(int argc, char** argv) {
     action->triggered.connect([&, action](bool) {
       canvas.pluginBrush.select();
       using Tool = MapCanvas::Tool;
+      regionTools.setPolygon(false);
       canvas.tool = action == &pencil ? Tool::Pencil : action == &rectangle ? Tool::Rectangle : action == &fill ? Tool::Fill : Tool::Eraser;
       show(1);
     });
   }
+  regionTools.defineRequested.connect([&] {
+    if (!regionEditor.open(canvas, canvas.brush))
+      notify(Toast::Error, tr("Unable to open the region definitions for this map."));
+  });
+  polygon.triggered.connect([&](bool) {
+    if (!hasProject() || !project.extensionsEnabled)
+      return;
+    canvas.pluginBrush.select();
+    show(1);
+    if (canvas.layerIndex != 5 || canvas.brush == 0)
+      palette.selectRegion(1);
+    regionTools.setPolygon(true);
+    status.showMessage(tr("Click corners to draw. Drag pips or islands. Shift-drag a selection. Enter finishes, Esc cancels."));
+  });
+  regionTools.polygonChanged.connect([&](bool active) { (active ? polygon : pencil).trigger(); });
+  palette.picked.connect([&](int layer, int) {
+    if (layer != 5 && polygon.isChecked())
+      pencil.trigger();
+  });
   undo.triggered.connect([&](bool) {
     if (databaseActive) {
       tileEditor.undo();
@@ -908,6 +952,7 @@ int main(int argc, char** argv) {
       if (canvas.canUndoEvent())
         updateEvents(canvas.undoEvent());
     } else {
+      canvas.regionOverlay.cancel();
       canvas.pluginBrush.cancel();
       canvas.activeLayer().undo();
       canvas.invalidateTiles();
@@ -920,6 +965,7 @@ int main(int argc, char** argv) {
       if (canvas.canUndoEvent(true))
         updateEvents(canvas.undoEvent(true));
     } else {
+      canvas.regionOverlay.cancel();
       canvas.pluginBrush.cancel();
       canvas.activeLayer().redo();
       canvas.invalidateTiles();
@@ -1068,6 +1114,11 @@ int main(int argc, char** argv) {
     databaseDock.setContentWidget(active ? &tileEditor : nullptr);
     editorTools.setProjectAvailable(active);
     enableExtensions.setEnabled(active && !project.extensionsEnabled);
+    polygon.setEnabled(active && project.extensionsEnabled);
+    regionTools.setPolygon(false);
+    if (polygon.isChecked())
+      pencil.setChecked(true);
+    syncRegions();
     for (auto* action : {&save, &load, &openMap, &openDb, &editPackage, &eventMode, &regionMode, &tiles, &grid, &previewLayers, &pencil, &rectangle, &fill, &erase, &zoomIn, &zoomOut, &actualSize})
       action->setEnabled(active);
   };
@@ -1093,6 +1144,7 @@ int main(int argc, char** argv) {
       project.maps[mapIndex].scrollX = point.x;
       project.maps[mapIndex].scrollY = point.y;
       next.entry = project.maps[row];
+      canvas.regionOverlay.cancel();
       canvas.pluginBrush.cancel();
       static_cast<editor::MapState&>(canvas) = std::move(next);
       canvas.restoreScroll = true;
@@ -1100,6 +1152,7 @@ int main(int argc, char** argv) {
       canvas.batchedMap.clear();
       mapIndex = row;
       mapBrowser.select(mapIndex);
+      syncRegions();
       updateMap();
       if (reload)
         notify(Toast::Success, trFormat("Reloaded {}", canvas.path.filename().string()));
@@ -1435,6 +1488,7 @@ int main(int argc, char** argv) {
     }
     if (hasProject())
       saveWorkspace();
+    canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
     editorTools.projectClosed();
     project = std::move(next);
@@ -1502,7 +1556,12 @@ int main(int argc, char** argv) {
     openPackage(-1);
   });
 
-  const auto updatePluginActions = [&] { editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] { show(1); }); };
+  const auto updatePluginActions = [&] {
+    editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
+      regionTools.setPolygon(false);
+      show(1);
+    });
+  };
   // Include installed tools in the first frame, even while the saved project opens.
   if (interactive)
     updatePluginActions();
@@ -1592,8 +1651,11 @@ int main(int argc, char** argv) {
         databaseActive = false;
       }
       canvas.handle(e, source ? floatingPointers[source] : pointer);
-      if (!canvas.events && e.type == InputEventType::MouseDown && e.button == 3)
+      if (!canvas.events && e.type == InputEventType::MouseDown && e.button == 3 && (!canvas.regionOverlay.enabled || canvas.layerIndex != 5) && canvas.viewport.view().contains(pos)) {
         palette.sample(canvas.brush);
+        if (canvas.layerIndex == 5)
+          regionTools.setRegion(canvas.brush, canvas.regions);
+      }
     }
     auto route = [&](DockWidget& dock, auto& widget) {
       if (source ? source != &dock : (!docks.isDockActive(&dock) || dock.isFloating())) {
@@ -1715,7 +1777,7 @@ int main(int argc, char** argv) {
       }
 #endif
       if (e.type == InputEventType::Quit) {
-        if (routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen())
+        if (regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen())
           continue;
         if (!editorTools.requestDesignerClose())
           continue;
@@ -1723,6 +1785,7 @@ int main(int argc, char** argv) {
           renderer.window().close();
           break;
         }
+        canvas.regionOverlay.cancel();
         canvas.pluginBrush.cancel();
         canvas.activeLayer().commit();
         const auto closeEditor = [&] { renderer.window().close(); };
@@ -1747,6 +1810,10 @@ int main(int argc, char** argv) {
               renderer.window().close();
             },
             closeEditor);
+        continue;
+      }
+      if (regionEditor.isOpen()) {
+        regionEditor.handle(renderer, e, viewport);
         continue;
       }
       if (routeDialog.isOpen()) {
@@ -1805,7 +1872,7 @@ int main(int argc, char** argv) {
 #else
     constexpr bool choosingForm = false;
 #endif
-    const bool modal = choosingForm || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+    const bool modal = choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       tileEditor.pollPopups();
     }
@@ -1839,6 +1906,10 @@ int main(int argc, char** argv) {
     package.render(renderer, theme);
     eventDialog.render(renderer, theme);
     routeDialog.render(renderer, theme);
+    if (regionEditor.isOpen()) {
+      regionEditor.layout(viewport);
+      regionEditor.render(renderer, theme);
+    }
 #if ORE_LIVE_LAYOUTS
     formPicker.render(renderer, theme);
 #endif
@@ -1889,6 +1960,7 @@ int main(int argc, char** argv) {
     }
   } while (renderer.window().isOpen());
   saveWorkspace();
+  canvas.regionOverlay.cancel();
   canvas.pluginBrush.cancel();
   editorTools.projectClosed();
 }

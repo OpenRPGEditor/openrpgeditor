@@ -10,6 +10,7 @@ add_library(ore_project STATIC
     Editor/Map/MapTreeDocument.cpp
     Editor/Map/MapOperations.cpp
     Editor/Map/RegionEditor.cpp
+    Editor/Map/RegionTools.cpp
     Editor/Map/RegionOverlay.cpp
     Editor/Map/RegionPolygon.cpp
     Editor/Project/MigrationDialog.cpp

@@ -3,6 +3,7 @@
 #include "Database/TileHelper.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/MapViewport.hpp"
+#include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 
@@ -44,6 +45,21 @@ public:
     return -1;
   }
 
+  void setRegionTools(glacier::JsonLayout* controls, const RegionDefinitions* definitions) {
+    m_controls = controls;
+    m_definitions = definitions;
+    layout();
+  }
+  void selectRegion(int id) {
+    if (id < 0 || id > 255)
+      return;
+    m_selection[5] = id;
+    selectPage(5);
+    auto row = (id / 8) * m_size;
+    if (row < m_view.offset().y || row + m_size > m_view.offset().y + m_view.view().height)
+      m_view.scrollTo(0, row - (m_view.view().height - m_size) / 2);
+  }
+
   void selectPage(int page) {
     if (page < 0 || page > 5)
       return;
@@ -68,6 +84,10 @@ public:
 
   void handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer) {
     using enum glacier::render::InputEventType;
+    if (hasControls() && !m_view.dragging() && m_controls->handleEvent(event)) {
+      m_hover = -1;
+      return;
+    }
     if (m_view.handle(event, pointer)) {
       m_hover = event.type == MouseWheel ? cellAt(pointer) : -1;
       return;
@@ -93,6 +113,9 @@ private:
   static constexpr std::array kStarts{2048, 2816, 4352, 5888, 1536};
   const MapTiles& m_tiles;
   MapViewport m_view;
+  glacier::JsonLayout* m_controls{};
+  const RegionDefinitions* m_definitions{};
+  [[nodiscard]] bool hasControls() const { return m_page == 5 && m_controls && geometry().height >= 164; }
   std::array<float, 6> m_scroll{};
   std::array<int, 6> m_selection{0, 1, 0, 0, 0, 0};
   int m_page = 0;
@@ -138,6 +161,10 @@ private:
   void layout() {
     auto frame = geometry();
     frame.height = glacier::util::max(0.f, frame.height - 34);
+    if (hasControls()) {
+      frame.height -= 98;
+      m_controls->setGeometry({frame.x, frame.bottom() + 5, frame.width, 89});
+    }
     m_size = glacier::util::max(1.f, std::floor((frame.width - 14) / 8));
     m_view.layout(frame, 8 * m_size, rows() * m_size);
   }
@@ -156,7 +183,7 @@ private:
       const int id = tileAt(i);
 
       if (m_page == 5) {
-        paintRegion(renderer, box, id, true);
+        paintRegion(renderer, box, id, true, m_definitions ? m_definitions->color(id) : std::nullopt);
       } else {
         const int shape = TileHelper::isFloorTypeAutotile(id) ? 47 : TileHelper::isWallTypeAutotile(id) ? 15 : TileHelper::isWaterfallTypeAutotile(id) ? 3 : 0;
         m_tiles.paint(renderer, box, id + shape, 0);
@@ -169,6 +196,8 @@ private:
     }
     renderer.popClipRect();
     m_view.render(renderer, theme);
+    if (hasControls())
+      m_controls->render(renderer, theme);
     constexpr std::array labels{"A", "B", "C", "D", "E", "R"};
     for (int i = 0; i < 6; ++i) {
       if (!hasPage(i))

@@ -1,4 +1,5 @@
 #include "Editor/Map/RegionEditor.hpp"
+#include "Editor/Map/RegionTools.hpp"
 #include "Editor/Project/Project.hpp"
 #include <chrono>
 #include <cstdio>
@@ -39,6 +40,28 @@ int main() {
   editor::RegionEditor dialog;
   CHECK(!dialog.open(map, 1));
   CHECK(fs::create_directory(root / "oreconfig", ec) && map.reloadRegions(true));
+  editor::RegionOverlay overlay;
+  editor::RegionTools tools(overlay);
+  CHECK(tools.ready() && !overlay.enabled);
+  auto& panel = tools.widget();
+  panel.setGeometry({10, 10, 355, 89});
+  int calls = 0;
+  tools.polygonChanged.connect([&](bool) { ++calls; });
+  auto toggle = [&](std::string_view id) {
+    auto point = util::rectCenter(panel.widget(id)->geometry());
+    for (auto type : {MouseMove, MouseDown, MouseUp})
+      panel.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
+  };
+  toggle("polygon");
+  CHECK(overlay.enabled && calls == 1);
+  tools.setPolygon(false);
+  CHECK(!overlay.enabled && calls == 1);
+  toggle("ids");
+  toggle("edges");
+  toggle("isolate");
+  CHECK(!overlay.showIds && !overlay.showOutlines && overlay.showNames && overlay.isolate);
+  tools.setRegion(2, map.regions);
+  CHECK(panel.widget("define")->isEnabled());
   auto send = [&](render::InputEvent event) {
     dialog.handle(renderer, event, area);
     dialog.layout(area);

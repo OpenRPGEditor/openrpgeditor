@@ -34,7 +34,15 @@ add_subdirectory("${PROJECT_SOURCE_DIR}/extern/angelscript_addon_cmake" "${PROJE
 add_library(ore_script INTERFACE)
 target_include_directories(ore_script INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ore_script INTERFACE angelscript_addons)
-target_link_libraries(OpenRPGEditor PRIVATE ore_script)
+
+add_library(ore_plugin_ui STATIC Editor/Scripting/Plugins/PluginUi.cpp)
+add_library(OpenRPGEditor::PluginUi ALIAS ore_plugin_ui)
+target_link_libraries(ore_plugin_ui PUBLIC ore_script Glacier::UI PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
+add_executable(ore_plugin_ui_test Tests/PluginUiTest.cpp)
+target_link_libraries(ore_plugin_ui_test PRIVATE ore_plugin_ui)
+add_test(NAME plugin_ui COMMAND ore_plugin_ui_test)
+
 add_executable(ore_bindings_test Tests/BindingsTest.cpp)
 target_link_libraries(ore_bindings_test PRIVATE ore_script)
 add_test(NAME script_bindings COMMAND ore_bindings_test)
@@ -43,7 +51,7 @@ add_executable(ore_canvas_test Tests/CanvasTest.cpp Editor/Map/Tilemap/MapTiles.
 target_link_libraries(ore_canvas_test PRIVATE ore_project)
 add_test(NAME map_canvas COMMAND ore_canvas_test)
 
-set(editor_targets librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
+set(editor_targets ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     target_link_libraries(OpenRPGEditor PRIVATE Effekseer)
     add_executable(ore_effect_test Tests/EffectTest.cpp)

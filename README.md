@@ -20,3 +20,28 @@ For MZ effects, CMake looks for an installed Effekseer runtime, then uses
 the checkout in `vendor/Effekseer` or fetches the pinned version. To prepare
 an offline build, run `git submodule update --init vendor/Effekseer` while
 connected. Pass `-DORE_WITH_EFFEKSEER=OFF` to skip the runtime.
+
+## Plugin forms
+
+Link `OpenRPGEditor::PluginUi` and embed an `ore::script::PluginUi` widget.
+Call `loadLayout(json)` for a data-only form or `loadScript(source)` for
+AngelScript. The host can register more functions through the optional
+`Bindings` callback. Forward input to `handleEvent` and render the widget
+like any other GlacierUI control.
+
+```angelscript
+void buildUi() {
+    ui::load("""["Map name",{"type":"LineEdit","id":"map"},{"type":"PushButton","text":"Clear","action":"clear"}]""");
+}
+
+void onUiEvent(const string &in id, const string &in action, const string &in value) {
+    if (action == "clear")
+        ui::setValue("map", "");
+}
+```
+
+For a form that depends on runtime data, build it in `buildUi()` with
+`ui::label`, `ui::lineEdit`, `ui::checkBox` and `ui::button`. Group controls
+with `ui::beginRow()` and `ui::endRow()`. Both paths use the same event
+callback. Call `setEditing(true)` to open the embedded designer. Passing
+`false` applies a valid layout and leaves an invalid draft open for repair.

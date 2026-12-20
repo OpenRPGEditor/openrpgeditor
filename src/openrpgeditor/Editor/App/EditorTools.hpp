@@ -13,6 +13,7 @@ public:
   EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status);
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
   bool openDebuggers();
+  void setProjectAvailable(bool available) { m_tileDebug.setEnabled(available && m_tileInfo); }
   bool openPluginEditor();
   bool openPluginManager();
   bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {

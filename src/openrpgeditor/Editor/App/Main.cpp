@@ -6,6 +6,7 @@
 #include "Editor/App/ProjectProgress.hpp"
 #include "Editor/App/ProjectRecovery.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
+#include "Editor/App/StartupProject.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
@@ -484,6 +485,14 @@ int main(int argc, char** argv) {
     ~AudioLifetime() { AudioDevice::shutdown(); }
   } audioLifetime;
   Theme theme = editorTheme();
+  const bool interactive = snapshot.empty() && !profile && !smoke;
+  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
+  uiSettings.load();
+  if (interactive) {
+    const auto file = editor::startup::legacyConfig();
+    if (!file.empty() && editor::startup::importLegacy(uiSettings.settings(), file) && !uiSettings.save())
+      std::cerr << tr("Could not migrate startup settings.") << '\n';
+  }
   editor::Project project;
   MapCanvas canvas;
   editor::TilesetEditor tileEditor;
@@ -514,6 +523,8 @@ int main(int argc, char** argv) {
     mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
     eventDialog.prepareProject(project.data, mzProject);
     progress.finish();
+    if (interactive && editor::startup::remember(uiSettings.settings(), project.projectFile) && !uiSettings.save())
+      std::cerr << tr("Could not save the last project.") << '\n';
     ::ClipboardManager::instance().setMZ(mzProject);
     database = nextDatabase;
     static_cast<editor::MapState&>(canvas) = std::move(initialMap);
@@ -564,8 +575,6 @@ int main(int argc, char** argv) {
     renderer.endFrame(false);
     return saveFrame();
   };
-  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
-  uiSettings.load();
   if (setupPage || (snapshot.empty() && !profile && !smoke && !fileDialog && editor::FirstBootWizard::required(uiSettings.settings()))) {
     editor::FirstBootWizard wizard(uiSettings);
     if (!wizard.open(setupPage ? setupPage - 1 : 0))
@@ -594,40 +603,21 @@ int main(int argc, char** argv) {
     if (wizard.result() != DialogCode::Accepted)
       return 0;
   }
+  std::string startupError;
   if (chooseAtStartup) {
-    std::string error;
-    while (project.maps.empty()) {
-      const auto directory = uiSettings.settings().value("projectBaseDirectory");
-      chooseProject(source.empty() ? std::filesystem::path(std::u8string(directory.begin(), directory.end())) : source.parent_path());
-      while (picker.isOpen() && renderer.window().isOpen()) {
-        pollTranslations(Clock::now());
-        const auto metrics = renderer.window().displayMetrics();
-        const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-        picker.poll();
-        InputEvent input;
-        while (picker.isOpen() && renderer.window().pollEvent(input))
-          picker.handle(input, viewport);
-        if (!picker.isOpen())
-          break;
-        renderer.beginFrame(theme);
-        if (!error.empty())
-          renderer.drawText({12, viewport.height - 28}, error, theme.palette.textPrimary);
-        picker.render(renderer, theme);
-        if (!snapshot.empty())
-          return capture();
-        renderer.endFrame();
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
-      }
-      if (!renderer.window().isOpen() || picker.result() != DialogCode::Accepted)
-        return 0;
-      source = picker.selectedPath();
-      error = loadProject(source);
+    if (interactive && !fileDialog) {
+      source = editor::startup::lastProject(uiSettings.settings());
+      if (!source.empty())
+        startupError = loadProject(source);
+      else if (!uiSettings.settings().value("lastProject").empty())
+        startupError = tr("The last project is unavailable. Choose File > Open Project to continue.");
     }
   } else if (const auto error = loadProject(source); !error.empty()) {
     std::cerr << error << '\n';
     return 1;
   }
 
+  const auto hasProject = [&] { return !project.maps.empty(); };
   WindowManager windows(renderer.device());
   DockManager docks(&windows);
 
@@ -659,9 +649,11 @@ int main(int argc, char** argv) {
     fields.addRow({names[3], std::to_string(canvas.document.width)});
     fields.addRow({names[4], std::to_string(canvas.document.height)});
   };
-  updateMap();
-  tree.populate(project);
-  tree.setSelectedRow(tree.rowForMap(0));
+  if (hasProject()) {
+    updateMap();
+    tree.populate(project);
+    tree.setSelectedRow(tree.rowForMap(0));
+  }
   editor::TilePaletteView palette(canvas.tiles);
   palette.picked.connect([&](int layer, int id) {
     canvas.activeLayer().cancel();
@@ -669,7 +661,8 @@ int main(int argc, char** argv) {
     canvas.layerIndex = layer;
     canvas.brush = id;
   });
-  palette.selectPage(page == 1 ? 5 : 0);
+  if (hasProject())
+    palette.selectPage(page == 1 ? 5 : 0);
   DockWidget mapDock(trNoop("Map Editor"));
   DockWidget databaseDock(trNoop("Database"));
   const auto documentAreas = static_cast<DockArea>(int(DockArea::Center) | int(DockArea::Floating));
@@ -686,8 +679,7 @@ int main(int argc, char** argv) {
   mapDock.setObjectName("mapEditor");
   databaseDock.setObjectName("databaseEditor");
   mapPanel.setObjectName("mapPanel");
-  mapDock.setContentWidget(&canvas);
-  databaseDock.setContentWidget(&tileEditor);
+
   mapPanel.setContentWidget(&eventList);
   maps.setContentWidget(&tree);
   properties.setContentWidget(&fields);
@@ -730,6 +722,11 @@ int main(int argc, char** argv) {
   }
   pencil.setChecked(true);
   Action openProject(trNoop("Open Project..."));
+#ifdef __APPLE__
+  openProject.setShortcut("Cmd+O");
+#else
+  openProject.setShortcut("Ctrl+O");
+#endif
   Action openMap(trNoop("Map Editor"));
   Action openDb(trNoop("Database"));
   Action grid(trNoop("Toggle Grid"));
@@ -837,7 +834,8 @@ int main(int argc, char** argv) {
   editor::EditorTools editorTools(windows, canvas, menu, status);
   editor::GameDebug debugger(windows);
   debugger.addTo(*editorTools.debugMenu());
-  debugger.setProject(project.data);
+  if (hasProject())
+    debugger.setProject(project.data);
   if (gameDebug && !debugger.open())
     return 1;
   if (!editorTools.load(plugin, layout, design))
@@ -861,6 +859,8 @@ int main(int argc, char** argv) {
   databaseTools.addAction(&tiles);
   colors.setCheckable(true);
   auto show = [&](int which) {
+    if (!hasProject())
+      return;
     canvas.dragRow = -1;
     canvas.activeLayer().cancel();
     canvas.invalidateTiles();
@@ -1035,6 +1035,8 @@ int main(int argc, char** argv) {
       status.showMessage(tr("Regenerated package.json"));
   };
   const auto openPackage = [&](int page) {
+    if (!hasProject())
+      return;
     if (!recovery.open(project.data.parent_path() / "package.json") && !recovery.malformed()) {
       notice.show(tr("Package Settings"), tr("Could not read package.json"), tr(recovery.error()));
       return;
@@ -1061,7 +1063,18 @@ int main(int argc, char** argv) {
   about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI.")); });
   if (argc > 1 && std::string_view(argv[1]) == "--about")
     about.trigger();
+  const auto syncProjectActions = [&] {
+    const bool active = hasProject();
+    mapDock.setContentWidget(active ? &canvas : nullptr);
+    databaseDock.setContentWidget(active ? &tileEditor : nullptr);
+    editorTools.setProjectAvailable(active);
+    for (auto* action : {&save, &load, &openMap, &openDb, &editPackage, &eventMode, &regionMode, &tiles, &grid, &previewLayers, &pencil, &rectangle, &fill, &erase, &zoomIn, &zoomOut, &actualSize})
+      action->setEnabled(active);
+  };
+  syncProjectActions();
   const auto canChangeProject = [&] {
+    if (!hasProject())
+      return true;
     if (tileEditor.isModified() || canvas.activeLayer().editing() || canvas.updated() != canvas.source) {
       notice.show(tr("Open Project"), tr("The current project has unsaved changes."), tr("Save or reload your changes before opening another project."));
       return false;
@@ -1070,7 +1083,7 @@ int main(int argc, char** argv) {
   };
   openProject.triggered.connect([&](bool) {
     if (canChangeProject())
-      chooseProject(project.data.parent_path());
+      chooseProject(hasProject() ? project.data.parent_path() : editor::startup::path(uiSettings.settings().value("projectBaseDirectory")));
   });
   int mapIndex = 0;
   picker.accepted.connect([&] {
@@ -1080,6 +1093,7 @@ int main(int argc, char** argv) {
       notice.show(tr("Open Project"), tr("Could not open this project."), error);
       return;
     }
+    syncProjectActions();
     debugger.setProject(project.data);
     mapIndex = 0;
     canvas.setPreview(previewLayers.isChecked());
@@ -1224,7 +1238,6 @@ int main(int argc, char** argv) {
     icons();
   };
   applyPreferences(current);
-  const bool interactive = snapshot.empty() && !profile && !smoke;
   if (interactive && uiSettings.settings().value("workspace") == "1") {
     if (uiSettings.settings().value("dock.visible.Map Properties") == "1")
       docks.addDockWidget(&properties, DockArea::Right);
@@ -1259,6 +1272,8 @@ int main(int argc, char** argv) {
 
   std::optional<std::pair<bool, bool>> titleState;
   const auto refreshTitles = [&] {
+    if (!hasProject())
+      return;
     const bool mapChanged = canvas.isModified();
     const bool databaseChanged = tileEditor.isModified();
     const auto state = std::pair{mapChanged, databaseChanged};
@@ -1295,7 +1310,7 @@ int main(int argc, char** argv) {
     eventList.setHeaders({tr("Name"), tr("ID"), tr("Location (X,Y)")});
     fields.setHeaders({tr("Property"), tr("Value")});
     const auto names = propertyNames();
-    for (int row = 0; row < int(names.size()); ++row)
+    for (int row = 0; row < fields.rowCount() && row < int(names.size()); ++row)
       fields.setCellText(row, 0, names[row]);
   };
   retranslate();
@@ -1311,13 +1326,15 @@ int main(int argc, char** argv) {
     if (row >= 0 && !canvas.events)
       show(0);
   });
+  if (!hasProject())
+    status.showMessage(startupError.empty() ? tr("No project open") : startupError);
   show(page);
-  if (argc > 1 && std::string_view(argv[1]) == "--items") {
+  if (hasProject() && argc > 1 && std::string_view(argv[1]) == "--items") {
     show(2);
     if (!tileEditor.showItems(itemId))
       notice.show(tr("Items"), tr("Could not load Items.json."), {});
   }
-  if (argc > 1) {
+  if (hasProject() && argc > 1) {
     constexpr std::array<std::string_view, 20> databaseModes{"--actors", "--classes",   "--skills",     "--items",        "--weapons",       "--armors", "--enemies",
                                                              "--troops", "--states",    "--animations", "--tileset-view", "--common-events", "--system", "--types",
                                                              "--terms",  "--constants", "--templates",  "--mappings",     "--documentation", "--locale"};
@@ -1327,21 +1344,23 @@ int main(int argc, char** argv) {
       tileEditor.showCategory(int(mode - databaseModes.begin()));
     }
   }
-  if (argc > 1 && std::string_view(argv[1]) == "--event" && !notice.isOpen()) {
+  if (hasProject() && argc > 1 && std::string_view(argv[1]) == "--event" && !notice.isOpen()) {
     show(0);
     if (!selectedId())
       canvas.cursorCell = 0;
     openEvent(!selectedId());
   }
-  if (argc > 1 && std::string_view(argv[1]) == "--directions") {
+  if (hasProject() && argc > 1 && std::string_view(argv[1]) == "--directions") {
     show(2);
     tileEditor.selectMode(editor::Mode::Direction);
   }
-  if (fileDialog && !chooseAtStartup)
+  if (fileDialog)
     openProject.trigger();
   Vec2 pointer{};
   std::unordered_map<DockWidget*, Vec2> floatingPointers;
   auto content = [&](DockWidget* source, const InputEvent& e) {
+    if (!hasProject())
+      return;
     Vec2 pos{e.x, e.y};
     if (source && e.type == InputEventType::MouseMove) {
       floatingPointers[source] = pos;
@@ -1405,7 +1424,10 @@ int main(int argc, char** argv) {
     for (auto& series : samples)
       series.reserve(1000);
   const auto refreshHistoryActions = [&] {
-    if (databaseActive) {
+    if (!hasProject()) {
+      undo.setEnabled(false);
+      redo.setEnabled(false);
+    } else if (databaseActive) {
       undo.setEnabled(tileEditor.canUndo());
       redo.setEnabled(tileEditor.canRedo());
     } else if (canvas.events) {
@@ -1437,18 +1459,21 @@ int main(int argc, char** argv) {
     status.setGeometry({0, h - 24, w, 24});
     docks.layout(util::rectInset(tools.layoutIn({0, 26, w, util::max(0.f, h - 50)}), Margins::uniform(theme.metrics.framePaddingY)));
     const bool editingTiles = databaseActive;
-    const bool editingEvents = !databaseActive && canvas.events && canvas.prisonMode;
+    const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
     editEvent.setEnabled(editingEvents && selectedId() > 0);
     removeEvent.setEnabled(editingEvents && selectedId() > 0);
     newEvent.setEnabled(editingEvents && canvas.cursorCell >= 0 && selectedId() == 0);
     refreshHistoryActions();
-    status.setSections(editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.categoryTitle(), fps}
-                                    : std::vector<std::string>{trFormat("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
-                                                               !canvas.prisonMode       ? tr("Game Preview")
-                                                               : canvas.events          ? tr("Events")
-                                                               : canvas.layerIndex == 5 ? trFormat("Region {}", canvas.brush)
-                                                                                        : trFormat("Tile {}", canvas.brush),
-                                                               fps});
+    if (!hasProject())
+      status.setSections({});
+    else
+      status.setSections(editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.categoryTitle(), fps}
+                                      : std::vector<std::string>{trFormat("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
+                                                                 !canvas.prisonMode       ? tr("Game Preview")
+                                                                 : canvas.events          ? tr("Events")
+                                                                 : canvas.layerIndex == 5 ? trFormat("Region {}", canvas.brush)
+                                                                                          : trFormat("Tile {}", canvas.brush),
+                                                                 fps});
     const bool choosing = picker.isOpen();
     picker.poll();
     InputEvent e{};
@@ -1456,6 +1481,10 @@ int main(int argc, char** argv) {
       if (e.type == InputEventType::Quit) {
         if (routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen())
           continue;
+        if (!hasProject()) {
+          renderer.window().close();
+          break;
+        }
         canvas.activeLayer().commit();
         const auto closeEditor = [&] { renderer.window().close(); };
         if (!tileEditor.isModified() && !canvas.isModified()) {
@@ -1505,6 +1534,10 @@ int main(int argc, char** argv) {
         preferences.handle(renderer, e, viewport);
         continue;
       }
+      if (e.type == InputEventType::KeyOpen) {
+        openProject.trigger();
+        continue;
+      }
       // Multiple history shortcuts may arrive in one frame.
       refreshHistoryActions();
       if (e.type == InputEventType::KeyUndo || e.type == InputEventType::KeyRedo) {
@@ -1535,7 +1568,7 @@ int main(int argc, char** argv) {
     if (!renderer.window().isOpen())
       break;
     const bool modal = eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
-    if (!modal && docks.isDockActive(&databaseDock)) {
+    if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       tileEditor.pollPopups();
     }
     if (!modal && !preferences.isOpen()) {
@@ -1563,15 +1596,19 @@ int main(int argc, char** argv) {
       return capture();
     }
     renderer.endFrame();
-    if (!modal && docks.isDockActive(&databaseDock)) {
+    if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       tileEditor.renderPopups(renderer, theme);
     }
-    const auto origin = canvas.viewport.origin();
-    const int x = int((pointer.x - origin.x) / canvas.tileWidth());
-    const int y = int((pointer.y - origin.y) / canvas.tileWidth());
-    const bool onMap = !editingTiles && canvas.viewport.view().contains(pointer) && x >= 0 && x < canvas.document.width && y >= 0 && y < canvas.document.height;
+    int cell = -1;
+    if (hasProject() && !editingTiles && canvas.viewport.view().contains(pointer)) {
+      const auto origin = canvas.viewport.origin();
+      const int x = int((pointer.x - origin.x) / canvas.tileWidth());
+      const int y = int((pointer.y - origin.y) / canvas.tileWidth());
+      if (x >= 0 && x < canvas.document.width && y >= 0 && y < canvas.document.height)
+        cell = y * canvas.document.width + x;
+    }
     if (!modal)
-      editorTools.update(renderer, theme, onMap ? y * canvas.document.width + x : -1);
+      editorTools.update(renderer, theme, cell);
     debugger.update(renderer, theme);
     tools.renderFloating(renderer, theme);
     docks.renderFloatingWindows(renderer, theme);

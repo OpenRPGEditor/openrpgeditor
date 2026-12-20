@@ -4,8 +4,8 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
-#include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "TileFlags.hpp"
 #include <array>
 #include <filesystem>
@@ -106,11 +106,11 @@ private:
   std::vector<PaletteRow> m_rows;
   std::vector<Set> m_checkpoint;
   bool m_tilesetsModified{};
-  HeaderedGroupBox* m_filterGroup;
-  HeaderedGroupBox* m_general;
-  HeaderedGroupBox* m_images;
-  HeaderedGroupBox* m_flags;
-  HeaderedGroupBox* m_noteGroup;
+  glacier::HeaderedGroupBox* m_filterGroup;
+  glacier::HeaderedGroupBox* m_general;
+  glacier::HeaderedGroupBox* m_images;
+  glacier::HeaderedGroupBox* m_flags;
+  glacier::HeaderedGroupBox* m_noteGroup;
   glacier::LineEdit* m_filter;
   glacier::LineEdit* m_name;
   glacier::LineEdit* m_note;

@@ -5,8 +5,8 @@
 #endif
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
-#include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #if ORE_COMPILE_LAYOUTS
@@ -34,18 +34,7 @@ namespace fs = std::filesystem;
 enum class Form { Editor, General, Invocation, Damage, Effects, Note };
 bool loadForm(JsonLayout& form, Form kind, DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
-  factory.registerType<TableView>("TableView");
   factory.registerType<EffectList>("EffectList");
-  factory.registerType<SpinBox>("SpinBox");
-  factory.registerType<ScriptEditor>("ScriptEditor");
-  factory.registerType<ComboBox>("ComboBox");
-  factory.registerType("HeaderedGroupBox", [](Widget& parent, const WidgetFactory::Properties& properties) {
-    auto* box = parent.emplaceChild<HeaderedGroupBox>(properties.text);
-    WidgetFactory::Control control;
-    control.widget = box;
-    control.setText = [box](std::string title) { box->setTitle(std::move(title)); };
-    return control;
-  });
 #if ORE_COMPILE_LAYOUTS
   const std::array forms{&generated::ItemForm, &generated::ItemGeneral, &generated::ItemInvocation, &generated::ItemDamage, &generated::ItemEffects, &generated::ItemNote};
   return form.load(*forms[size_t(kind)], diagnostics);
@@ -100,12 +89,12 @@ struct ItemEditor::Impl {
     std::vector<const char*> options;
   };
   struct Section {
-    HeaderedGroupBox* box{};
+    glacier::HeaderedGroupBox* box{};
     JsonLayout* form{};
     std::vector<Control> fields;
 
     bool setup(JsonLayout& parent, const char* id, Form type, DiagnosticBag& diagnostics) {
-      box = dynamic_cast<HeaderedGroupBox*>(parent.widget(id));
+      box = dynamic_cast<glacier::HeaderedGroupBox*>(parent.widget(id));
       if (!box)
         return false;
       form = box->emplaceChild<JsonLayout>();

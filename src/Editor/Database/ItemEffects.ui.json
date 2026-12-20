@@ -1,4 +1,5 @@
 {
   "type": "EffectList",
+  "baseClass": "Widget",
   "id": "itemEffects"
 }

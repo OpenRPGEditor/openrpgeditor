@@ -39,17 +39,11 @@ std::string definition(std::string_view name) {
 // The preview must never call a creator capturing the live dialog. Use
 // standalone controls for native types and inert stand-ins for host views.
 void registerTypes(WidgetFactory& factory) {
-  factory.registerType<ComboBox>("ComboBox");
-  factory.registerType<TabWidget>("TabWidget");
-  factory.registerType<TableView>("TableView");
-  factory.registerType<TreeView>("TreeView");
-  factory.registerType<ScriptEditor>("ScriptEditor");
   factory.registerType<ScriptEditor>("DescriptionEditor");
   factory.registerType<ScriptEditor>("LicenseView");
   factory.registerType<TableView>("PluginTable");
   factory.registerType<TabWidget>("Sections");
   factory.registerType<PushButton>("EllipsisButton");
-  factory.registerType<GroupBox>("HeaderedGroupBox");
   for (auto name : {"EventImageBox", "EventPageExtras", "CommandView", "EffectList"})
     factory.registerType<Label>(name);
 }

@@ -18,7 +18,7 @@ using namespace glacier;
 
 ActorEditor::ActorEditor() {
   m_list = emplaceChild<TableView>();
-  m_general = emplaceChild<HeaderedGroupBox>();
+  m_general = emplaceChild<glacier::HeaderedGroupBox>();
   const auto translate = [this] {
     m_list->setHeaders({tr("Actor")});
     m_general->setTitle(tr("General Settings"));
@@ -26,10 +26,6 @@ ActorEditor::ActorEditor() {
   translate();
   m_translation = translations().changed.connectScoped(translate);
   m_form = m_general->emplaceChild<JsonLayout>();
-  auto& factory = m_form->factory();
-  factory.registerType<ComboBox>("ComboBox");
-  factory.registerType<SpinBox>("SpinBox");
-  factory.registerType<ScriptEditor>("ScriptEditor");
   DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   if (!m_form->load(generated::ActorGeneral, diagnostics))

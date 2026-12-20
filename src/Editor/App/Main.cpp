@@ -12,7 +12,6 @@
 #include "Editor/App/ProjectRecovery.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/StartupProject.hpp"
-#include "Editor/App/Toasts.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/RecordNames.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
@@ -31,6 +30,7 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
 #include <charconv>
 #include <chrono>
@@ -765,9 +765,9 @@ int main(int argc, char** argv) {
   Action layoutDesigner(trNoop("Layout Designer…"));
   toolsMenu->addAction(&layoutDesigner);
   StatusBar status;
-  editor::Toasts toasts;
+  glacier::Toasts toasts;
   ToolTip toolTips;
-  using Toast = editor::Toasts::Kind;
+  using Toast = glacier::Toasts::Kind;
   const auto notify = [&](Toast kind, std::string message) {
     status.showMessage(message);
     toasts.post(kind, std::move(message));

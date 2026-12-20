@@ -6,7 +6,7 @@ using Json = nlohmann::ordered_json;
 
 EventImageBox::EventImageBox(Widget* parent)
 : Widget(parent) {
-  m_group = emplaceChild<HeaderedGroupBox>(tr("Image"));
+  m_group = emplaceChild<glacier::HeaderedGroupBox>(tr("Image"));
   m_button = m_group->emplaceChild<CheckerboardButton>();
   m_button->clicked.connect([this] {
     if (m_page && !pickerOpen())

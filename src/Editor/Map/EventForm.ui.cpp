@@ -86,6 +86,7 @@ const ::glacier::LayoutDefinition EventForm{
                 .children = {
                   {
                     .type = "EventPageExtras",
+                    .baseClass = "Widget",
                     .id = "extras",
                     .stretch = 1,
                   },
@@ -99,6 +100,7 @@ const ::glacier::LayoutDefinition EventForm{
                 .children = {
                   {
                     .type = "EventImageBox",
+                    .baseClass = "Widget",
                     .id = "image",
                     .width = 144.0f,
                   },
@@ -273,6 +275,7 @@ const ::glacier::LayoutDefinition EventForm{
             .children = {
               {
                 .type = "CommandView",
+                .baseClass = "TableView",
                 .id = "commands",
                 .stretch = 1,
               },

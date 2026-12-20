@@ -3,6 +3,7 @@
 
 namespace editor {
 struct MapTiles {
+  [[nodiscard]] static int sheet(int id);
   int tileSize = 48;
   std::array<glacier::Image, 9> images;
   std::vector<unsigned> flags;

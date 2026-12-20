@@ -43,6 +43,20 @@ constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WaterfallAutoTileTab
 }};
 } // namespace
 
+int MapTiles::sheet(int id) {
+  if (!TileHelper::isVisibleTile(id))
+    return -1;
+  if (!TileHelper::isAutoTile(id))
+    return TileHelper::isTileA5(id) ? 4 : 5 + id / 256;
+  if (TileHelper::isTileA1(id))
+    return 0;
+  if (TileHelper::isTileA2(id))
+    return 1;
+  if (TileHelper::isTileA3(id))
+    return 2;
+  return 3;
+}
+
 bool MapTiles::isUpper(int id) const { return id > 0 && size_t(id) < flags.size() && (flags[id] & 0x10); }
 
 bool MapTiles::isTable(int id) const { return TileHelper::isTileA2(id) && size_t(id) < flags.size() && (flags[id] & 0x80); }

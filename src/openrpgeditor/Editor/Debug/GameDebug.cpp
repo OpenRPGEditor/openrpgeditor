@@ -903,7 +903,14 @@ bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
   if (e.type == MouseDown && e.button == 1)
     focus.handleEvent(e);
   const Vec2 point{e.x, e.y};
+  if (!m->propertyPage() && m->grid->handleScrollBarEvent(e))
+    return true;
+  if (m->propertyPage() && m->properties->handleScrollBarEvent(e))
+    return true;
   if (m->wide) {
+    for (auto* view : {m->overview, m->output})
+      if (view->handleScrollBarEvent(e))
+        return true;
     if (e.type == MouseMove)
       m->pointer = point;
     if (e.type == MouseDown)

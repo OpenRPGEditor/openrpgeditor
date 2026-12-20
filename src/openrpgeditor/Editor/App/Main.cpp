@@ -1251,6 +1251,9 @@ int main(int argc, char** argv) {
       if (source ? source != &dock : (!docks.isDockActive(&dock) || dock.isFloating())) {
         return;
       }
+      if constexpr (requires { widget.handleScrollBarEvent(e); })
+        if (widget.handleScrollBarEvent(e))
+          return;
       if (e.type == InputEventType::MouseWheel) {
         if constexpr (requires { widget.handleWheel(e.y, pointer); }) {
           widget.handleWheel(e.y, source ? floatingPointers[source] : pointer);

@@ -473,6 +473,13 @@ void DatabasePages::discard() {
     page.discard();
   m->error.clear();
 }
+const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind) const {
+  const auto group = std::ranges::find(constants::groups, kind, &constants::Group::key);
+  if (group == constants::groups.end() || m->directory.empty())
+    return nullptr;
+  auto it = m->documents.find(m->directory / group->file);
+  return it == m->documents.end() ? nullptr : &it->second.data;
+}
 std::map<int, std::string> DatabasePages::constantNames(std::string_view key) const {
   std::map<int, std::string> names;
   const auto group = std::ranges::find(constants::groups, key, &constants::Group::key);

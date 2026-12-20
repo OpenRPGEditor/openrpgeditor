@@ -31,6 +31,8 @@ public:
   [[nodiscard]] int category() const;
   [[nodiscard]] const std::filesystem::path& file() const;
   [[nodiscard]] const Json& document() const;
+  // Includes unsaved edits. Never loads a document or changes the active selection.
+  [[nodiscard]] const Json* editedCatalogue(std::string_view kind) const;
   [[nodiscard]] const std::string& error() const;
 
   // Absolute JSON pointer. The empty pointer replaces the complete document.

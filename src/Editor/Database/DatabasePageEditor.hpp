@@ -8,6 +8,8 @@ namespace editor {
 class AnimationTimeline;
 class EventCommandDialog;
 class TroopEditor;
+class RecordEditor;
+class RecordPickers;
 class ClassEditor;
 class GameConstants;
 class ProjectTexts;
@@ -22,6 +24,7 @@ public:
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);
+  void setGroupedObjects(bool grouped);
   bool editingEffects() const;
   void pollPopups();
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
@@ -54,6 +57,9 @@ private:
   EffectList* activeEffects() const;
   ClassEditor* m_classes{};
   TroopEditor* m_troops{};
+  bool m_groupedObjects{};
+  RecordEditor* m_recordsPanel{};
+  std::unique_ptr<RecordPickers> m_pickers;
   std::unique_ptr<EventCommandDialog> m_command;
   void editCommand(std::string path, int row);
   SystemRecords* m_system{};

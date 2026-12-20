@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Map/CommandDocument.hpp"
 #include "Editor/Map/EventCommandDialog.hpp"
+#include "Editor/Map/PluginCommandDialog.hpp"
 
 #include "glacier/Glacier.hpp"
 #include <deque>
@@ -18,6 +19,7 @@ class EventImageBox;
 class EventDialog final : public glacier::Dialog {
 public:
   EventDialog();
+  void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) { m_openEditor = std::move(openEditor); }
   void setTiles(const MapTiles* tiles);
   void setCommandFont(const glacier::FontDescriptor& font);
   void configurePickers(const std::filesystem::path& data, bool grouped, bool mz = false);
@@ -54,6 +56,8 @@ private:
   size_t m_revision{};
   EventImageBox* m_image{};
   EventCommandDialog m_commandDialog;
+  PluginCommandDialog m_pluginDialog;
+  PluginCommandDialog::OpenEditor m_openEditor;
   int m_commandRow{};
   bool m_insert{};
   void commandAction(std::string_view action);
@@ -62,7 +66,7 @@ private:
   std::vector<int> m_visibleCommands;
   std::set<int> m_folded;
   int m_anchor = -1, m_selectionFirst = -1, m_selectionLast = -1;
-  void commitCommand();
+  void commitCommand(const nlohmann::ordered_json& command);
   EventPageExtras* m_extras{};
   glacier::TabWidget* m_tabs{};
   glacier::Widget* m_viewport{};

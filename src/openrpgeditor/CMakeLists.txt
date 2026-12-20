@@ -190,7 +190,7 @@ add_executable(ore_event_dialog_test Tests/EventDialogTest.cpp
     Editor/Map/EventPageExtras.cpp
     Editor/Map/EventImageBox.cpp
     Editor/Map/Tilemap/MapTiles.cpp)
-target_link_libraries(ore_event_dialog_test PRIVATE ore_project)
+target_link_libraries(ore_event_dialog_test PRIVATE ore_project ore_plugin_ui)
 target_compile_definitions(ore_event_dialog_test PRIVATE EDITOR_JSON)
 glacier_add_resources(ore_event_dialog_test ../assets/editor.grc)
 if(ORE_COMPILE_LAYOUTS)

@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,9 @@ public:
 
   // Failed reloads leave the previous panel and its callbacks usable.
   bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {});
+  // A command form runs in a fresh module. Discard the target to cancel the edit.
+  bool openCommandEditor(const nlohmann::ordered_json& command, PluginUi& target) const;
+  bool applyCommandEditor(nlohmann::ordered_json& draft) const;
   bool loadLayout(std::string_view json);
   bool handleEvent(const glacier::render::InputEvent& event);
   void setGeometry(const glacier::Rect& rect) override;
@@ -44,6 +48,7 @@ private:
   glacier::LayoutEditor* m_editor{};
   std::string m_source;
   std::unique_ptr<Session> m_session;
-  bool m_running{};
+  mutable bool m_running{};
+  bool install(std::unique_ptr<Session> next);
 };
 } // namespace ore::script

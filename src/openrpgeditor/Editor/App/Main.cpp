@@ -805,6 +805,7 @@ int main(int argc, char** argv) {
   uiSettings.load();
   auto current = Pref::read(uiSettings.settings());
   editor::EventDialog eventDialog;
+  eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) { return editorTools.openCommandEditor(command, target); });
   eventDialog.setTiles(&canvas.tiles);
   editor::MoveRouteDialog routeDialog;
   nlohmann::ordered_json* routePage = nullptr;

@@ -334,6 +334,87 @@ int main() {
         return 63;
     }
   }
+  ore::script::PluginUi plugin;
+  if (!plugin.loadScript(R"(
+    void buildUi(){
+      ui::registerMvCommand("Wind","mvForm","saveMv");
+      ui::registerMzCommand("Weather","Wind","mzForm","saveMz");
+    }
+    void mvForm(){ ui::lineEdit("text",ui::argument("")); }
+    void mzForm(){ ui::lineEdit("text",ui::argument("direction")); }
+    bool saveMv(){return ui::setArgument("",ui::value("text"));}
+    bool saveMz(){return ui::setArgument("direction",ui::value("text")) && ui::value("text")!="invalid";}
+  )"))
+    return 70;
+  ore::script::PluginUi* form = nullptr;
+  dialog.setPluginEditors([&](const Json& item, ore::script::PluginUi& target) {
+    const bool found = plugin.openCommandEditor(item, target);
+    form = found ? &target : nullptr;
+    return found;
+  });
+  auto plugins = Json::array({command(356, 0), command(357, 0), command(657, 0), command(356, 0), command(0, 0)});
+  plugins[0]["parameters"] = {"Wind west"};
+  plugins[1]["parameters"] = Json::array({"Weather", "Wind", "Direction", {{"direction", "north"}}});
+  plugins[2]["parameters"] = {"Direction = north"};
+  plugins[2]["private"] = 17;
+  plugins[3]["parameters"] = {"Other foo"};
+  original["pages"][0]["list"] = plugins;
+  dialog.open(original, 20, 20);
+  frame();
+  auto edit = [&](int row) {
+    select(row);
+    send(KeyEnter);
+    frame();
+  };
+  edit(0);
+  if (!form || form->view().value("text") != "west")
+    return 71;
+  dialog.handle({.type = TextInput, .text = "ward"}, viewport);
+  if (form->view().value("text") != "westward")
+    return 72;
+  send(KeyEscape);
+  if (dialog.event() != original || !dialog.isOpen())
+    return 73;
+  edit(0);
+  if (!form || form->view().value("text") != "west")
+    return 74;
+  auto* standard = dynamic_cast<PushButton*>(form->parentWidget()->findChild("standardEditor"));
+  auto* apply = dynamic_cast<PushButton*>(form->parentWidget()->findChild("applyCommand"));
+  if (!standard || !apply)
+    return 75;
+  form->view().setValue("text", "east");
+  click(standard->geometry());
+  frame();
+  send(KeyEscape);
+  if (!dialog.isOpen() || dialog.event() != original)
+    return 76;
+  edit(2);
+  if (!form || form->view().value("text") != "north")
+    return 77;
+  form->view().setValue("text", "invalid");
+  send(KeyEnter);
+  frame();
+  if (dialog.event() != original)
+    return 78;
+  form->view().setValue("text", "south");
+  click(apply->geometry());
+  auto expectedPlugin = original;
+  auto& changed = expectedPlugin["pages"][0]["list"];
+  changed[1]["parameters"][3]["direction"] = "south";
+  changed[2]["parameters"][0] = "Direction = south";
+  if (dialog.event() != expectedPlugin)
+    return 79;
+  send(KeyUndo);
+  if (dialog.event() != original)
+    return 80;
+  send(KeyRedo);
+  if (dialog.event() != expectedPlugin)
+    return 81;
+  edit(3);
+  send(KeyEscape);
+  if (form || !dialog.isOpen() || dialog.event() != expectedPlugin)
+    return 82;
+  dialog.setPluginEditors({});
   editor::ObjectPicker picker;
   const editor::ObjectPicker::Objects entries{{1, "first"}, {20, "second"}, {21, "third"}, {41, "last"}};
   picker.open("Test", entries, 20, true);

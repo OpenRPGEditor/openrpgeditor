@@ -4,6 +4,7 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
 #include <chrono>
+#include <map>
 #include <nlohmann/json.hpp>
 #include <scriptstdstring/scriptstdstring.h>
 
@@ -11,6 +12,28 @@ namespace ore::script {
 namespace {
 using Json = nlohmann::ordered_json;
 using Clock = std::chrono::steady_clock;
+
+using Command = std::pair<std::string, std::string>;
+struct Callbacks {
+  std::string build;
+  std::string apply;
+};
+
+constexpr std::string_view whitespace = " \t\r\n\v\f";
+
+Command commandKey(const Json& command) {
+  if (!command.contains("code") || !command.contains("parameters"))
+    return {};
+  const auto& args = command["parameters"];
+  if (!args.is_array() || args.empty() || !args[0].is_string())
+    return {};
+  const auto& name = args[0].get_ref<const std::string&>();
+  if (command["code"] == 356)
+    return {"", name.substr(0, name.find_first_of(whitespace))};
+  if (command["code"] == 357 && !name.empty() && args.size() >= 4 && args[1].is_string() && args[3].is_object())
+    return {name, args[1].get<std::string>()};
+  return {};
+}
 
 void compilerMessage(const asSMessageInfo* message, void* param) {
   auto& bag = *static_cast<glacier::DiagnosticBag*>(param);
@@ -38,7 +61,7 @@ public:
       m_engine->ShutDownAndRelease();
   }
 
-  bool build(std::string_view source, const RegisterBindings& registerBindings) {
+  bool build(std::string_view source, const RegisterBindings& registerBindings, const Callbacks* callbacks = nullptr) {
     m_engine = asCreateScriptEngine();
     if (!m_engine || m_engine->SetMessageCallback(asFUNCTION(compilerMessage), &m_diagnostics, asCALL_CDECL) < 0 || m_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false) < 0)
       return fail("Could not initialize the plugin script engine");
@@ -46,6 +69,10 @@ public:
     RegisterStdString(m_engine);
     Bindings api(*m_engine);
     api.scope("ui")
+        .method("registerMvCommand", *this, &Session::registerMvCommand)
+        .method("registerMzCommand", *this, &Session::registerMzCommand)
+        .method("argument", *this, &Session::argument)
+        .method("setArgument", *this, &Session::setArgument)
         .method("load", *this, &Session::load)
         .method("beginRow", *this, &Session::beginRow)
         .method("endRow", *this, &Session::endRow)
@@ -64,9 +91,15 @@ public:
     if (!module || source.empty() || module->AddScriptSection("plugin", source.data(), source.size()) < 0 || module->Build() < 0)
       return m_diagnostics.hasErrors() ? false : fail("Could not compile the plugin");
 
-    auto* buildUi = module->GetFunctionByDecl("void buildUi()");
+    const auto entry = callbacks ? std::format("void {}()", callbacks->build) : "void buildUi()";
+    auto* buildUi = module->GetFunctionByDecl(entry.c_str());
     if (!buildUi)
-      return fail("The plugin must define void buildUi()");
+      return fail(std::format("The plugin must define {}", entry));
+    if (callbacks) {
+      m_apply = module->GetFunctionByDecl(std::format("bool {}()", callbacks->apply).c_str());
+      if (!m_apply)
+        return fail("Expected a bool command apply callback without parameters");
+    }
     m_handler = module->GetFunctionByDecl("void onUiEvent(const string &in, const string &in, const string &in)");
     if (!m_handler && module->GetFunctionByName("onUiEvent"))
       return fail("Expected void onUiEvent(const string &in id, const string &in action, const string &in value)");
@@ -86,9 +119,45 @@ public:
       return false;
     if (m_row)
       return fail("Unclosed ui::beginRow()");
-    if (m_json.empty() && m_items.empty())
-      return fail("buildUi did not supply a layout");
+    if (m_json.empty() && m_items.empty() && m_commands.empty())
+      return fail("The plugin did not supply a layout");
+    if (!m_commands.empty()) {
+      m_script = source;
+      m_bindings = registerBindings;
+    }
     return true;
+  }
+
+  std::unique_ptr<Session> open(const Json& command, PluginUi& target) const {
+    const auto it = m_commands.find(commandKey(command));
+    if (it == m_commands.end())
+      return {};
+    auto session = std::make_unique<Session>(target);
+    session->m_original = command;
+    if (!session->build(m_script, m_bindings, &it->second))
+      return {};
+    return session;
+  }
+
+  void cancelCommand() {
+    if (m_apply)
+      m_broken = true;
+  }
+
+  bool apply(Json& draft) {
+    if (!m_apply || m_broken || commandKey(draft) != commandKey(m_original))
+      return false;
+    m_draft = draft;
+    m_applying = true;
+    const bool success = m_context->Prepare(m_apply) >= 0 && execute();
+    m_applying = false;
+    if (!success)
+      m_broken = true;
+    const bool accepted = success && m_context->GetReturnByte() != 0;
+    if (accepted)
+      draft = std::move(m_draft);
+    m_draft = nullptr;
+    return accepted;
   }
 
   std::string layout() {
@@ -105,12 +174,74 @@ public:
     if (m_context->Prepare(m_handler) < 0 || m_context->SetArgObject(0, &event.id) < 0 || m_context->SetArgObject(1, &event.action) < 0 || m_context->SetArgObject(2, &event.value) < 0 || !execute()) {
       // Stop dispatching to a broken handler until the developer reloads the plugin.
       m_handler = nullptr;
+      m_broken = true;
       m_diagnostics.error("Disabled onUiEvent after handling '{}'", event.id);
     }
     m_dispatching = false;
   }
 
 private:
+  void registerCommand(Command key, const std::string& build, const std::string& apply) {
+    if (!m_building || m_apply || key.second.empty() || build.empty() || apply.empty() || build.find('\0') != std::string::npos || apply.find('\0') != std::string::npos) {
+      fail("Register named command callbacks only in buildUi");
+      return;
+    }
+    if (m_commands.size() >= 1024) {
+      fail("Plugin command editor registration limit exceeded");
+      return;
+    }
+    if (!m_commands.emplace(std::move(key), Callbacks{build, apply}).second)
+      fail("Duplicate command editor registration");
+  }
+
+  void registerMvCommand(const std::string& token, const std::string& build, const std::string& apply) {
+    if (token.find_first_of(whitespace) != std::string::npos)
+      fail("Expected a single MV command token");
+    else
+      registerCommand({"", token}, build, apply);
+  }
+
+  void registerMzCommand(const std::string& plugin, const std::string& command, const std::string& build, const std::string& apply) {
+    if (plugin.empty())
+      fail("Expected an MZ plugin identifier");
+    else
+      registerCommand({plugin, command}, build, apply);
+  }
+
+  std::string argument(const std::string& key) const {
+    if (!m_apply)
+      return {};
+    const auto& args = (m_applying ? m_draft : m_original)["parameters"];
+    if (m_original["code"] == 356) {
+      const auto& line = args[0].get_ref<const std::string&>();
+      const auto start = line.find_first_of(whitespace);
+      return key.empty() && start != std::string::npos ? line.substr(start + 1) : std::string{};
+    }
+    const auto it = args[3].find(key);
+    return it != args[3].end() && it->is_string() ? it->get<std::string>() : std::string{};
+  }
+
+  bool setArgument(const std::string& key, const std::string& value) {
+    if (!m_applying)
+      return false;
+    auto& args = m_draft["parameters"];
+    if (m_draft["code"] == 356) {
+      if (!key.empty())
+        return false;
+      auto& line = args[0].get_ref<std::string&>();
+      const auto start = line.find_first_of(whitespace);
+      if (start != std::string::npos)
+        line.replace(start + 1, std::string::npos, value);
+      else if (!value.empty())
+        line += " " + value;
+    } else {
+      if (args[3].contains(key) && !args[3][key].is_string())
+        return false;
+      args[3][key] = value;
+    }
+    return true;
+  }
+
   bool fail(std::string_view message) {
     if (m_context && m_context->GetState() == asEXECUTION_ACTIVE)
       m_context->Abort();
@@ -174,7 +305,7 @@ private:
   void button(const std::string& id, const std::string& text) { append({{"type", "PushButton"}, {"id", id}, {"text", text}}); }
   void checkBox(const std::string& id, const std::string& text, bool checked) { append({{"type", "CheckBox"}, {"id", id}, {"text", text}, {"checked", checked}}); }
   void lineEdit(const std::string& id, const std::string& text) { append({{"type", "LineEdit"}, {"id", id}, {"text", text}}); }
-  std::string value(const std::string& id) const { return m_dispatching ? m_panel.view().value(id) : std::string{}; }
+  std::string value(const std::string& id) const { return m_dispatching || m_applying ? m_panel.view().value(id) : std::string{}; }
   bool setValue(const std::string& id, const std::string& value) { return m_dispatching && m_panel.view().setValue(id, value); }
 
   PluginUi& m_panel;
@@ -182,6 +313,14 @@ private:
   asIScriptEngine* m_engine{};
   asIScriptContext* m_context{};
   asIScriptFunction* m_handler{};
+  asIScriptFunction* m_apply{};
+  std::map<Command, Callbacks> m_commands;
+  std::string m_script;
+  RegisterBindings m_bindings;
+  Json m_original;
+  Json m_draft;
+  bool m_applying{};
+  bool m_broken{};
   Clock::time_point m_deadline{};
   std::string m_json;
   Json m_items = Json::array();
@@ -214,8 +353,36 @@ bool PluginUi::loadScript(std::string_view source, const RegisterBindings& regis
   m_diagnostics.clear();
   m_running = true;
   auto next = std::make_unique<Session>(*this);
-  bool loaded = next->build(source, registerBindings);
-  if (loaded) {
+  if (!next->build(source, registerBindings))
+    next.reset();
+  return install(std::move(next));
+}
+
+bool PluginUi::openCommandEditor(const Json& command, PluginUi& target) const {
+  if (m_running || target.m_running || this == &target)
+    return false;
+  m_running = true;
+  target.m_running = true;
+  target.m_diagnostics.clear();
+  if (target.m_session)
+    target.m_session->cancelCommand();
+  const bool result = target.install(m_session ? m_session->open(command, target) : nullptr);
+  m_running = false;
+  return result;
+}
+
+bool PluginUi::applyCommandEditor(Json& draft) const {
+  if (!m_session || m_running)
+    return false;
+  m_running = true;
+  const bool result = m_session->apply(draft);
+  m_running = false;
+  return result;
+}
+
+bool PluginUi::install(std::unique_ptr<Session> next) {
+  bool loaded = false;
+  if (next) {
     auto json = next->layout();
     loaded = m_view->load(json, m_diagnostics);
     if (loaded) {

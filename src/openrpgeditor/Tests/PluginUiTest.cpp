@@ -2,6 +2,7 @@
 #include "Editor/Scripting/Bindings.hpp"
 
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include <nlohmann/json.hpp>
 
 namespace {
 struct Host {
@@ -76,5 +77,75 @@ int main() {
     return 10;
   if (panel.loadScript("void buildUi() { while (true) {} }") || !panel.diagnostics().hasErrors())
     return 11;
+  using Json = nlohmann::ordered_json;
+  ore::script::PluginUi form;
+  form.setGeometry({0, 0, 400, 300});
+  const auto commands = R"(
+    string state = "fresh";
+    void buildUi(){
+      state = "panel";
+      ui::registerMvCommand("Move","buildMove","saveMove");
+      ui::registerMzCommand("Weather","Move","buildWeather","saveWeather");
+      ui::registerMvCommand("Fail","missing","saveMove");
+      ui::registerMvCommand("Hang","buildMove","timeout");
+      ui::registerMvCommand("Bad","invalid","saveMove");
+    }
+    void buildMove(){
+      ui::lineEdit("tail",ui::argument(""));
+      ui::button("run",state);
+    }
+    void buildWeather(){ ui::lineEdit("speed",ui::argument("speed")); }
+    void invalid(){ ui::load("{"); }
+    bool timeout(){ui::setArgument("","changed");while(true){}return false;}
+    bool saveMove(){
+      state="changed";
+      return ui::setArgument("",ui::value("tail"));
+    }
+    bool saveWeather(){
+      if(!ui::setArgument("speed",ui::value("speed")))return false;
+      return ui::value("speed")!="cancel";
+    }
+    void onUiEvent(const string &in id,const string &in action,const string &in value){
+      if(id=="run")host::record(state);
+    }
+  )";
+  if (!panel.loadScript(commands, [&](ore::script::Bindings& api) { api.scope("host").method("record", host, &Host::record); }))
+    return 12;
+  Json mv{{"code", 356}, {"indent", 2}, {"parameters", Json::array({"Move  out  7", "extra"})}};
+  const auto original = mv;
+  if (!panel.openCommandEditor(mv, form) || form.view().value("tail") != " out  7" || !click(form, "run") || host.value != "fresh")
+    return 13;
+  if (!form.view().setValue("tail", "in 2") || mv != original || !form.applyCommandEditor(mv) || mv["parameters"] != Json::array({"Move in 2", "extra"}))
+    return 14;
+  if (!panel.openCommandEditor(mv, form) || form.view().value("run") != "fresh" || form.view().value("tail") != "in 2")
+    return 15;
+  ore::script::PluginUi other;
+  if (!other.loadScript(script, [&](ore::script::Bindings& api) { api.scope("host").method("record", host, &Host::record); }) || other.openCommandEditor(mv, form) || form.applyCommandEditor(mv))
+    return 16;
+  for (auto name : {"MoveX", "move", "Other Move", "Fail", "Bad"}) {
+    mv["parameters"][0] = name;
+    if (panel.openCommandEditor(mv, form))
+      return 17;
+  }
+  mv["parameters"][0] = "Hang";
+  if (!panel.openCommandEditor(mv, form) || form.applyCommandEditor(mv) || mv["parameters"][0] != "Hang" || !form.diagnostics().hasErrors())
+    return 18;
+  Json mz{{"code", 357}, {"parameters", Json::array({"Weather", "Move", "Display", {{"speed", "7"}, {"extra", {{"key", true}}}}})}};
+  const auto untouched = mz;
+  if (!panel.openCommandEditor(mz, form) || form.view().value("speed") != "7" || !form.view().setValue("speed", "cancel") || form.applyCommandEditor(mz) || mz != untouched)
+    return 19;
+  if (!form.view().setValue("speed", "12") || !form.applyCommandEditor(mz) || mz["parameters"][3]["speed"] != "12" || mz["parameters"][3]["extra"] != untouched["parameters"][3]["extra"])
+    return 20;
+  for (int i = 0; i < 2; ++i) {
+    auto mismatch = mz;
+    mismatch["parameters"][i] = "Other";
+    if (form.applyCommandEditor(mismatch) || panel.openCommandEditor(mismatch, form))
+      return 21;
+  }
+  mz["parameters"][3] = nullptr;
+  if (panel.openCommandEditor(mz, form) || panel.openCommandEditor(original, panel))
+    return 22;
+  if (panel.loadScript(R"(void buildUi(){ui::registerMvCommand("A","f","g");ui::registerMvCommand("A","f","g");})") || !panel.openCommandEditor(original, form))
+    return 23;
   return 0;
 }

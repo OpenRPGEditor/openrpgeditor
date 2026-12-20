@@ -1,4 +1,6 @@
 #pragma once
+#include "Database/ColorFormatter.hpp"
+#include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/Glacier.hpp"
 
 namespace editor {
@@ -49,11 +51,13 @@ public:
     m_buttons.clear();
     m_levels.clear();
     m_icons.clear();
+    m_ink.clear();
     m_pressed = -1;
   }
   void append(std::string step, bool foldable, bool collapsed, int level) {
     m_levels.push_back(glacier::util::clamp(level, 0, 12));
     m_icons.emplace_back();
+    m_ink.emplace_back();
     addRow({std::move(step), {}});
     if (foldable) {
       m_buttons.emplace_back(std::make_unique<FoldButton>(collapsed, m_side));
@@ -69,7 +73,15 @@ public:
     return {r.x + axis(m_levels[row]) - m_side / 2, r.y + (r.height - m_side) / 2, m_side, m_side};
   }
   [[nodiscard]] const glacier::Image& commandIcon(int row) const { return m_icons[row]; }
-  void setCommand(std::vector<TextRun> runs, glacier::Image icon) {
+  void setCommand(int code, const std::vector<ColorFormatter::Run>& source, glacier::Image icon) {
+    auto& ink = m_ink.back();
+    ink.code = code;
+    ink.operation = "Command" + std::to_string(code);
+    auto& runs = ink.runs;
+    for (const auto& run : source) {
+      ink.tags.push_back(run.rgb);
+      runs.push_back({run.text, {}});
+    }
     m_icons.back() = std::move(icon);
     const int row = rowCount() - 1;
     if (runs.empty())
@@ -82,7 +94,7 @@ public:
     if (!m_icons.back().isNull() && (prefix.starts_with("◆") || prefix.starts_with("：")))
       prefix.erase(0, 3);
     runs.front().leadingSpace = axis(m_levels[row]) - m_stepWidth - 6 + m_side / 2 + 4 + m_side + 5;
-    setCellRuns(row, 1, std::move(runs));
+    setCellRuns(row, 1, runs);
   }
   bool handleFold(const glacier::render::InputEvent& e) {
     using enum glacier::render::InputEventType;
@@ -133,6 +145,22 @@ public:
 protected:
   void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
     using namespace glacier;
+    // Theme and object styles can change while a page is open. Update only
+    // visible rows without rebuilding the document, selection or folds.
+    const int end = util::min(rowCount(), firstVisibleRow() + visibleRowCount() + 1);
+    for (int row = firstVisibleRow(); row < end; ++row) {
+      auto& ink = m_ink[row];
+      bool changed = false;
+      for (size_t i = 0; i < ink.runs.size(); ++i) {
+        const auto color = CommandTheme::resolve(*this, theme, ink.operation, ink.code, ink.tags[i]);
+        if (ink.runs[i].color != color) {
+          ink.runs[i].color = color;
+          changed = true;
+        }
+      }
+      if (changed)
+        setCellRuns(row, 1, ink.runs);
+    }
     TableView::paint(renderer, theme);
     const auto bounds = geometry();
     const int first = firstVisibleRow();
@@ -192,6 +220,13 @@ private:
     return -1;
   }
   std::vector<int> m_levels;
+  struct CommandInk {
+    int code{};
+    std::string operation;
+    std::vector<std::optional<std::uint32_t>> tags;
+    std::vector<TextRun> runs;
+  };
+  std::vector<CommandInk> m_ink;
   std::vector<glacier::Image> m_icons;
   float axis(int level) const { return m_stepWidth + 5 + m_side / 2 + m_indent * level; }
   float m_stepWidth = 58;

@@ -227,14 +227,6 @@ EventDialog::EventDialog()
   m_ready = true;
 }
 
-void EventDialog::setCommandTheme(CommandTheme theme) {
-  m_commandTheme = std::move(theme);
-  if (m_commands && isOpen()) {
-    const int visual = m_commands->selectedRow();
-    refreshCommands(visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0, true);
-  }
-}
-
 void EventDialog::setCommandFont(const FontDescriptor& font) {
   if (!m_commands)
     return;
@@ -376,10 +368,7 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
     const auto& line = m_document.line(row);
     m_commands->append(line.step ? std::to_string(line.step) : std::string{}, end > row, collapsed, number(command, "indent", 0));
     const int type = number(command, "code", 0);
-    std::vector<TableView::TextRun> runs;
-    for (const auto& run : line.runs)
-      runs.push_back({run.text, m_commandTheme.resolve(type, run.rgb)});
-    m_commands->setCommand(std::move(runs), ResourceManager::instance()->loadEditorTexture(commandIconPath(type)));
+    m_commands->setCommand(type, line.runs, ResourceManager::instance()->loadEditorTexture(commandIconPath(type)));
     if (collapsed)
       row = end;
   }

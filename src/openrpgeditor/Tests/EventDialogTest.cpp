@@ -25,13 +25,17 @@ int main() {
   using enum render::InputEventType;
   Application application("Event editor test");
   render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
-  const auto theme = Theme::glacier();
-  Settings overrides;
-  overrides.deserialize("flow=#aabbcc\ncommand.111=#d48df2\ncomments=#invalid\nscripts=#f0d789\n");
-  const editor::CommandTheme palette(overrides);
-  if (palette.resolve(111, 0x268bd2) != Color::fromHex(0xd48df2) || palette.resolve(411, 0x268bd2) != Color::fromHex(0xaabbcc) || palette.resolve(108, 0x008000) != Color::fromHex(0x86d59c) ||
-      palette.resolve(355, 0x8d66c6) != Color::fromHex(0xf0d789) || palette.resolve(111, 0x808080) != Color::fromHex(0xb2bbc8) || palette.resolve(111, std::nullopt))
+  auto theme = Theme::glacier();
+  editor::CommandView probe;
+  if (!theme.setStyleSheet("CommandFlow { color: #aabbcc; } Command111 { color: #d48df2; } CommandScripts { color: #f0d789; }"))
+    return 227;
+  const auto resolve = [&](int code, std::optional<std::uint32_t> rgb) { return editor::CommandTheme::resolve(probe, theme, "Command" + std::to_string(code), code, rgb); };
+  if (resolve(111, 0x268bd2) != Color::fromHex(0xd48df2) || resolve(411, 0x268bd2) != Color::fromHex(0xaabbcc) || resolve(108, 0x008000) != Color::fromHex(0x86d59c) ||
+      resolve(355, 0x8d66c6) != Color::fromHex(0xf0d789) || resolve(111, 0x808080) != Color::fromHex(0xb2bbc8) || resolve(111, std::nullopt))
     return 228;
+  if (!probe.setStyleSheet("Command111 { color: #bb4411; }") || resolve(111, 0x268bd2) != Color::fromHex(0xbb4411))
+    return 243;
+  theme = Theme::glacier();
   editor::EventDialog dialog;
   auto original = editor::defaultEvent(3, 4, 5);
   auto& first = original["pages"][0];
@@ -438,6 +442,14 @@ int main() {
   auto* table = dynamic_cast<editor::CommandView*>(dialog.findChild("commands"));
   if (!table || table->rowCount() != 8)
     return 20;
+  const auto selection = table->selectedRow();
+  if (!theme.setStyleSheet("Command111 { color: #e6ab39; }"))
+    return 244;
+  frame();
+  if (table->selectedRow() != selection || table->rowCount() != 8)
+    return 245;
+  theme = Theme::glacier();
+  frame();
   editor::CommandPicker commandPicker([](int code) { return std::to_string(code); });
   auto* messageButton = dynamic_cast<PushButton*>(commandPicker.findChild("command101"));
   if (!messageButton || !messageButton->icon().isScalable() || !table->commandIcon(0).isScalable())

@@ -949,7 +949,7 @@ int main(int argc, char** argv) {
     editingId = create ? canvas.nextEventId() : selectedId();
     if (editingId <= 0)
       return;
-    eventDialog.configurePickers(current.checked[Pref::GroupedObjects], mzProject);
+    eventDialog.configurePickers(current.checked[Pref::GroupedObjects], mzProject, [&tileEditor](bool variables, auto& names) { return tileEditor.editNames(variables, names); });
     eventDialog.setHideDisabledValues(current.checked[Pref::HideDisabledValues]);
     if (create) {
       const int cell = canvas.cursorCell;

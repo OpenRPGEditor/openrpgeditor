@@ -54,6 +54,16 @@ int main(int argc, char** argv) {
   std::ofstream(system) << R"({"gameTitle":"Test","terms":{"messages":{"new":"Old"}},"variables":["","a"],"switches":["","on"],"elements":["","Fire"],"private":{"x/y~z":1}})";
   std::ofstream(classes) << R"([null,{"id":1,"name":"Hero","mix":[true,3.5,null],"custom":17},null])";
   std::ofstream(events) << R"([null,{"id":1,"name":"Test","list":[{"code":0,"indent":0,"parameters":[]}]}])";
+  editor::DatabasePages::Names switches, variables;
+  if (!pages.select(1) || !pages.readNames(false, switches) || switches[1] != "on" || !pages.readNames(true, variables) || variables[1] != "a" || pages.file() != classes)
+    return 201;
+  const editor::DatabasePages::Names changed{{1, "Gate"}, {2, "Bridge"}};
+  if (!pages.setNames(false, switches, changed) || pages.file() != classes || pages.canUndo() || !pages.isModified() || read(system)["switches"].size() != 2)
+    return 202;
+  if (pages.setNames(false, switches, changed) || pages.setNames(false, changed, {{1, "first"}, {3, "gap"}}) || !pages.readNames(false, switches) || switches != changed)
+    return 203;
+  if (!pages.select(12) || pages.document()["switches"] != Json::array({"", "Gate", "Bridge"}) || !pages.undo() || pages.isModified() || !pages.undo(true) || !pages.undo())
+    return 204;
   if (!pages.select(12) || !pages.set("/private/x~1y~0z", 8) || !pages.select(13) || !pages.set("/elements/1", "Water") || !pages.select(14) || !pages.set("/terms/messages/new", "New"))
     return 6;
   if (!pages.select(17) || !pages.set("/variables/1", "Coins") || !pages.select(12) || pages.document()["elements"][1] != "Water" || !pages.undo() || pages.document()["variables"][1] != "a")

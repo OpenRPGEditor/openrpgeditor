@@ -227,11 +227,11 @@ void EventDialog::setCommandFont(const FontDescriptor& font) {
     refreshCommands(visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0, true);
   }
 }
-void EventDialog::configurePickers(bool grouped, bool mz) {
+void EventDialog::configurePickers(bool grouped, bool mz, const EventPageExtras::NameProvider& names) {
   m_commandDialog.setMZ(mz);
   if (!m_extras)
     return;
-  m_extras->refreshObjects();
+  m_extras->refreshObjects(names);
   m_extras->setGroupedObjects(grouped);
 }
 void EventDialog::setHideDisabledValues(bool hide) {

@@ -11,7 +11,8 @@ namespace editor {
 class EventPageExtras final : public glacier::Widget {
 public:
   explicit EventPageExtras(glacier::Widget* parent = nullptr);
-  void refreshObjects();
+  using NameProvider = std::function<ObjectPicker::Commit(bool variables, ObjectPicker::Objects& names)>;
+  void refreshObjects(const NameProvider& names = {});
   void setGroupedObjects(bool grouped) { m_grouped = grouped; }
   [[nodiscard]] bool pickerOpen() const { return m_picker.isOpen(); }
   void setHideDisabledValues(bool hide);
@@ -25,6 +26,7 @@ private:
   void refresh(size_t i);
   void updateName(size_t i);
   ObjectPicker m_picker;
+  std::array<ObjectPicker::Commit, 2> m_edits;
   std::array<ObjectPicker::Objects, 4> m_objects;
   std::array<int, 6> m_selected{};
   size_t m_active{};

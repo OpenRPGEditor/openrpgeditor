@@ -102,9 +102,23 @@ EventPageExtras::EventPageExtras(Widget* parent)
         if (!m_page || !m_groups[i]->isChecked())
           return;
         m_active = i;
-        auto objects = m_objects[catalogue[i]];
-        objects.try_emplace(m_selected[i], std::string{});
-        m_picker.open(std::string(m_groups[i]->title()), std::move(objects), m_selected[i], m_grouped);
+        const size_t index = catalogue[i];
+        auto objects = m_objects[index];
+        ObjectPicker::Commit commit;
+        // Preserve unresolved references without turning them into new database entries.
+        if (index < m_edits.size() && m_edits[index] && (objects.empty() || objects.contains(m_selected[i]))) {
+          commit = [this, index](const auto& before, const auto& after) {
+            if (!m_edits[index](before, after))
+              return false;
+            m_objects[index] = after;
+            for (size_t field = 0; field < catalogue.size(); ++field)
+              if (catalogue[field] == int(index))
+                updateName(field);
+            return true;
+          };
+        } else
+          objects.try_emplace(m_selected[i], std::string{});
+        m_picker.open(std::string(m_groups[i]->title()), std::move(objects), m_selected[i], m_grouped, std::move(commit));
       });
     }
     group->toggled.connect([this, i](bool enabled) {
@@ -116,7 +130,7 @@ EventPageExtras::EventPageExtras(Widget* parent)
   }
   m_ready = true;
 }
-void EventPageExtras::refreshObjects() {
+void EventPageExtras::refreshObjects(const NameProvider& provider) {
   for (auto& objects : m_objects)
     objects.clear();
   if (const auto* db = Database::instance()) {
@@ -138,6 +152,8 @@ void EventPageExtras::refreshObjects() {
     if (db->actors)
       records(3, db->actors->actorList());
   }
+  for (size_t i = 0; i < m_edits.size(); ++i)
+    m_edits[i] = provider ? provider(i == 1, m_objects[i]) : ObjectPicker::Commit{};
   if (m_page)
     for (size_t i = 0; i < m_ids.size(); ++i)
       if (m_ids[i])

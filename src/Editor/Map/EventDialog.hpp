@@ -2,6 +2,7 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
 
 #include "glacier/Glacier.hpp"
 #include <deque>
@@ -13,7 +14,6 @@
 namespace editor {
 struct MapTiles;
 class CommandView;
-class EventPageExtras;
 class EventImageBox;
 
 class EventDialog final : public glacier::Dialog {
@@ -23,7 +23,7 @@ public:
   void setTiles(const MapTiles* tiles);
   void setRouteMap(const MapState* map) { m_routeMap = map; }
   void setCommandFont(const glacier::FontDescriptor& font);
-  void configurePickers(bool grouped, bool mz = false);
+  void configurePickers(bool grouped, bool mz = false, const EventPageExtras::NameProvider& names = {});
   void setHideDisabledValues(bool hide);
   void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight);
   [[nodiscard]] const nlohmann::ordered_json& event() const { return m_draft; }

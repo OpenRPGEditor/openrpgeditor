@@ -23,6 +23,8 @@ private:
   void focus(glacier::Widget* widget);
   void navigate(int dx, int dy);
   Caption m_caption;
+  glacier::JsonLayout* m_form{};
+  glacier::Widget* m_buttonRow{};
   glacier::TabWidget* m_tabs{};
   std::vector<Entry> m_entries;
   glacier::PushButton* m_cancel{};

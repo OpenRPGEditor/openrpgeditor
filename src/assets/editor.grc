@@ -328,6 +328,10 @@
     {
       "path": "../Editor/Map/Commands/MoveRouteDialog.ui.json",
       "alias": "layouts/MoveRouteDialog.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPicker.ui.json",
+      "alias": "layouts/CommandPicker.json"
     }
   ]
 }

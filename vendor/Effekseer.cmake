@@ -3,12 +3,19 @@ if(NOT ORE_WITH_EFFEKSEER)
     return()
 endif()
 
-set(runtime "${CMAKE_CURRENT_LIST_DIR}/Effekseer")
-if(NOT EXISTS "${runtime}/Dev/Cpp/Effekseer/CMakeLists.txt")
-    message(STATUS "OpenRPGEditor: MZ effects unavailable. Run git submodule update --init vendor/Effekseer to enable them.")
+find_package(Effekseer CONFIG QUIET)
+if(TARGET Effekseer::Effekseer)
+    add_library(Effekseer ALIAS Effekseer::Effekseer)
+endif()
+if(TARGET Effekseer)
+    message(STATUS "OpenRPGEditor: using installed Effekseer")
     return()
 endif()
 
+# Populate without executing the upstream editor's root CMakeLists.
+ore_dependency(Effekseer effekseer/Effekseer b5700082b49bc5f919610880dafddc90211a9a4e
+    SOURCE_SUBDIR ore-runtime-only)
+set(runtime "${Effekseer_SOURCE_DIR}")
 # Build only the runtime. The upstream editor, graphics backends and network tools
 # have their own dependencies and change the parent project's compiler settings.
 include("${runtime}/cmake/FilterFolder.cmake")
@@ -27,4 +34,4 @@ function(ore_add_effekseer)
     add_subdirectory("${runtime}/Dev/Cpp/Effekseer" "${PROJECT_BINARY_DIR}/effekseer" EXCLUDE_FROM_ALL)
 endfunction()
 ore_add_effekseer()
-message(STATUS "OpenRPGEditor: using Effekseer from ${runtime}")
+unset(runtime)

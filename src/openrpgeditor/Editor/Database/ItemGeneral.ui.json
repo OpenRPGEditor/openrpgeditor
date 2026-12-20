@@ -1,0 +1,160 @@
+{
+  "padding": 0,
+  "spacing": 3,
+  "children": [
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Name",
+          "translatable": true,
+          "buddy": "name",
+          "width": 103
+        },
+        {
+          "type": "LineEdit",
+          "id": "name",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Icon",
+          "translatable": true,
+          "buddy": "iconIndex",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "iconIndex",
+          "stretch": 1,
+          "max": 999999
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 2,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Description",
+          "translatable": true,
+          "buddy": "description",
+          "width": 103
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "description",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Item Type",
+          "translatable": true,
+          "buddy": "itypeId",
+          "width": 103
+        },
+        {
+          "type": "ComboBox",
+          "id": "itypeId",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Price",
+          "translatable": true,
+          "buddy": "price",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "price",
+          "stretch": 1,
+          "max": 999999
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Consumable",
+          "translatable": true,
+          "buddy": "consumable",
+          "width": 103
+        },
+        {
+          "type": "CheckBox",
+          "id": "consumable",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Scope",
+          "translatable": true,
+          "buddy": "scope",
+          "width": 103
+        },
+        {
+          "type": "ComboBox",
+          "id": "scope",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Occasion",
+          "translatable": true,
+          "buddy": "occasion",
+          "width": 103
+        },
+        {
+          "type": "ComboBox",
+          "id": "occasion",
+          "stretch": 1
+        }
+      ]
+    }
+  ]
+}

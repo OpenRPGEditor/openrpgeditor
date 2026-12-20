@@ -1,0 +1,103 @@
+{
+  "padding": 0,
+  "spacing": 3,
+  "children": [
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Type",
+          "translatable": true,
+          "buddy": "type",
+          "width": 103
+        },
+        {
+          "type": "ComboBox",
+          "id": "type",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Element",
+          "translatable": true,
+          "buddy": "elementId",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "elementId",
+          "stretch": 1,
+          "min": -1,
+          "max": 99999
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Formula",
+          "translatable": true,
+          "buddy": "formula",
+          "width": 103
+        },
+        {
+          "type": "LineEdit",
+          "id": "formula",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Variance (%)",
+          "translatable": true,
+          "buddy": "variance",
+          "width": 103
+        },
+        {
+          "type": "SpinBox",
+          "id": "variance",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "text": "Critical Hits",
+          "translatable": true,
+          "buddy": "critical",
+          "width": 103
+        },
+        {
+          "type": "CheckBox",
+          "id": "critical",
+          "stretch": 1
+        }
+      ]
+    }
+  ]
+}

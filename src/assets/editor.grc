@@ -34,6 +34,30 @@
     "layouts/SettingsFrame.json",
     "layouts/SettingsGeneral.json",
     "layouts/SettingsInterface.json",
-    "layouts/SettingsToolbars.json"
+    "layouts/SettingsToolbars.json",
+    {
+      "path": "../openrpgeditor/Editor/Database/ItemDamage.ui.json",
+      "alias": "layouts/ItemDamage.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/ItemEffects.ui.json",
+      "alias": "layouts/ItemEffects.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/ItemForm.ui.json",
+      "alias": "layouts/ItemForm.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/ItemGeneral.ui.json",
+      "alias": "layouts/ItemGeneral.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/ItemInvocation.ui.json",
+      "alias": "layouts/ItemInvocation.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/ItemNote.ui.json",
+      "alias": "layouts/ItemNote.json"
+    }
   ]
 }

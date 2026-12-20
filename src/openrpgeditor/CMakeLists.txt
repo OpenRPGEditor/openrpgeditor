@@ -242,3 +242,16 @@ endif()
 add_executable(ore_color_test Tests/ColorFormatterTest.cpp)
 target_link_libraries(ore_color_test PRIVATE librpgm)
 add_test(NAME command_colors COMMAND ore_color_test)
+
+glacier_add_resources(ore_item_editor_test ../assets/editor.grc)
+if(ORE_COMPILE_LAYOUTS)
+  file(GLOB form_sources CONFIGURE_DEPENDS Editor/Forms/*.cpp)
+  add_library(ore_forms STATIC ${form_sources})
+  target_link_libraries(ore_forms PUBLIC Glacier::UI)
+  target_link_libraries(OpenRPGEditor PRIVATE ore_forms)
+  target_link_libraries(ore_item_editor_test PRIVATE ore_forms)
+  target_compile_definitions(ore_item_editor_test PRIVATE ORE_COMPILE_LAYOUTS=1)
+  add_test(NAME generated_forms COMMAND ${CMAKE_COMMAND}
+    -DGUIC=$<TARGET_FILE:guic> -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/checked-forms
+    -P ${PROJECT_SOURCE_DIR}/cmake/CheckForms.cmake)
+endif()

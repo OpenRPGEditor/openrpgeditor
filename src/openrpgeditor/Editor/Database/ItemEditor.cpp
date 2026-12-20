@@ -3,6 +3,15 @@
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Forms/ItemDamage.hpp"
+#include "Editor/Forms/ItemEffects.hpp"
+#include "Editor/Forms/ItemForm.hpp"
+#include "Editor/Forms/ItemGeneral.hpp"
+#include "Editor/Forms/ItemInvocation.hpp"
+#include "Editor/Forms/ItemNote.hpp"
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -18,6 +27,48 @@ namespace {
 using Json = nlohmann::ordered_json;
 using Path = Json::json_pointer;
 namespace fs = std::filesystem;
+
+enum class Form { Editor, General, Invocation, Damage, Effects, Note };
+bool loadForm(JsonLayout& form, Form kind, DiagnosticBag& diagnostics) {
+  auto& factory = form.factory();
+  factory.registerType<TableView>("TableView");
+  factory.registerType<TreeView>("TreeView");
+  factory.registerType<SpinBox>("SpinBox");
+  factory.registerType<ScriptEditor>("ScriptEditor");
+  factory.registerType<ComboBox>("ComboBox");
+  factory.registerType("HeaderedGroupBox", [](Widget& parent, const WidgetFactory::Properties& properties) {
+    auto* box = parent.emplaceChild<HeaderedGroupBox>(properties.text);
+    WidgetFactory::Control control;
+    control.widget = box;
+    control.setText = [box](std::string title) { box->setTitle(std::move(title)); };
+    return control;
+  });
+#if ORE_COMPILE_LAYOUTS
+  const std::array forms{&generated::ItemForm, &generated::ItemGeneral, &generated::ItemInvocation, &generated::ItemDamage, &generated::ItemEffects, &generated::ItemNote};
+  return form.load(*forms[size_t(kind)], diagnostics);
+#else
+  constexpr std::array paths{":/assets/layouts/ItemForm.json",   ":/assets/layouts/ItemGeneral.json", ":/assets/layouts/ItemInvocation.json",
+                             ":/assets/layouts/ItemDamage.json", ":/assets/layouts/ItemEffects.json", ":/assets/layouts/ItemNote.json"};
+  const auto bytes = Resource::read(paths[size_t(kind)]);
+  if (!bytes) {
+    diagnostics.error("{}", trFormat("Cannot read {}", paths[size_t(kind)]));
+    return false;
+  }
+  return form.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+}
+
+// The form's stretch factors determine cell sizes independently of the
+// translated captions or the script editor's preferred document size.
+void fitCells(Widget& parent) {
+  for (const auto& child : parent.children()) {
+    if (auto* widget = dynamic_cast<Widget*>(child.get())) {
+      widget->setSizePolicy(SizePolicy::ignored());
+      if (widget->layout())
+        fitCells(*widget);
+    }
+  }
+}
 
 bool readFile(const fs::path& file, std::string& data) {
   std::ifstream input(file, std::ios::binary);
@@ -80,30 +131,32 @@ struct ItemEditor::Impl {
     Json item;
   };
   struct Control {
-    Label* caption;
     Widget* widget;
     int offset;
-    const char* title;
     std::vector<const char*> options;
   };
   struct Section {
     HeaderedGroupBox* box{};
+    JsonLayout* form{};
     std::vector<Control> fields;
-    void layout(const Rect& rect) {
-      box->setGeometry(rect);
-      const auto g = box->contentsRect();
-      const float step = g.height / (fields.size() + (fields.size() == 8 ? 1 : 0));
-      const float width = util::min(103.f, g.width * .36f);
-      float y = g.y;
-      for (auto& f : fields) {
-        const auto height = step * (f.widget->objectName() == "description" ? 2 : 1);
-        f.caption->setGeometry({g.x, y, width, util::min(step, 30.f)});
-        f.widget->setGeometry({g.x + width, y, g.width - width, height - 3});
-        y += height;
-      }
+
+    bool setup(JsonLayout& parent, const char* id, Form type, DiagnosticBag& diagnostics) {
+      box = dynamic_cast<HeaderedGroupBox*>(parent.widget(id));
+      if (!box)
+        return false;
+      form = box->emplaceChild<JsonLayout>();
+      if (!loadForm(*form, type, diagnostics))
+        return false;
+      fitCells(*form->rootWidget());
+      form->setSizePolicy(SizePolicy::ignored());
+      auto* layout = box->setLayout<VBoxLayout>();
+      layout->setMargins({});
+      layout->addWidget(form, 1);
+      return true;
     }
   };
-  ItemEditor& host;
+  JsonLayout* form;
+  bool ready{};
   fs::path file;
   std::string source;
   std::string error;
@@ -120,8 +173,9 @@ struct ItemEditor::Impl {
   TableView* list;
   Section general;
   Section invocation;
-  HeaderedGroupBox* details;
-  HeaderedGroupBox* notes;
+  Section damage;
+  Section effectsForm;
+  Section notes;
   ScriptEditor* note;
   TreeView* tree;
   LineEdit* value;
@@ -131,51 +185,25 @@ struct ItemEditor::Impl {
   std::vector<ComboBox*> combos;
   std::vector<Path> paths;
   ScopedConnection translation;
-  std::set<std::string> expanded{"/damage", "/effects"};
+  std::set<std::string> expanded{"/effects"};
 
   explicit Impl(ItemEditor& editor)
-  : host(editor) {
-    list = host.emplaceChild<TableView>();
-    list->setObjectName("items");
+  : form(editor.emplaceChild<JsonLayout>()) {
+    DiagnosticBag diagnostics;
+    if (!setup(diagnostics)) {
+      form->setVisible(false);
+      error = diagnostics.hasErrors() ? diagnostics.lastError() : tr("Missing or invalid item controls.");
+      return;
+    }
+    ready = true;
     list->setHeaders({tr("Item")});
     list->rowSelected.connect([this](int row) {
       if (!updating && row >= 0 && row < int(visible.size()))
         populate(visible[row]);
     });
-    general.box = host.emplaceChild<HeaderedGroupBox>(tr("General Settings"));
-    control<LineEdit>(general, trNoop("Name"), "name");
-    spin(general, trNoop("Icon"), "iconIndex", 0, 999999);
-    control<ScriptEditor>(general, trNoop("Description"), "description");
-    combo(general, trNoop("Item Type"), "itypeId", {trNoop("Regular Item"), trNoop("Key Item"), trNoop("Hidden Item A"), trNoop("Hidden Item B")}, 1);
-    spin(general, trNoop("Price"), "price", 0, 999999);
-    control<CheckBox>(general, trNoop("Consumable"), "consumable");
-    combo(general, trNoop("Scope"), "scope",
-          {trNoop("None"), trNoop("One Enemy"), trNoop("All Enemies"), trNoop("One Random Enemy"), trNoop("Two Random Enemies"), trNoop("Three Random Enemies"), trNoop("Four Random Enemies"),
-           trNoop("One Ally"), trNoop("All Allies"), trNoop("One Ally (Dead)"), trNoop("All Allies (Dead)"), trNoop("The User"), trNoop("One Ally (Any)"), trNoop("All Allies (Any)"),
-           trNoop("Everyone")});
-    combo(general, trNoop("Occasion"), "occasion", {trNoop("Always"), trNoop("Battle Screen"), trNoop("Menu Screen"), trNoop("Never")});
-    invocation.box = host.emplaceChild<HeaderedGroupBox>(tr("Invocation"));
-    spin(invocation, trNoop("Speed"), "speed", -2000, 2000);
-    spin(invocation, trNoop("Success (%)"), "successRate", 0, 100);
-    spin(invocation, trNoop("Repeat"), "repeats", 1, 9);
-    spin(invocation, trNoop("TP Gain"), "tpGain", 0, 100);
-    combo(invocation, trNoop("Hit Type"), "hitType", {trNoop("Certain Hit"), trNoop("Physical Attack"), trNoop("Magical Attack")});
-    spin(invocation, trNoop("Animation"), "animationId", -1, 99999);
-    details = host.emplaceChild<HeaderedGroupBox>(tr("Damage and Effects"));
-    tree = details->emplaceChild<TreeView>();
-    tree->setObjectName("itemProperties");
     tree->setHeaders({tr("Property"), tr("Value")});
     tree->setBranchLines(TreeView::BranchLines::Solid);
     tree->setBranchRadius(3.f);
-    tree->setTabStop(true);
-    value = details->emplaceChild<LineEdit>();
-    value->setObjectName("propertyValue");
-    apply = details->emplaceChild<PushButton>(tr("Apply"));
-    apply->setObjectName("applyProperty");
-    add = details->emplaceChild<PushButton>(tr("Add Effect"));
-    add->setObjectName("addEffect");
-    remove = details->emplaceChild<PushButton>(tr("Remove Effect"));
-    remove->setObjectName("removeEffect");
     tree->selectionChanged.connect([this](int) {
       if (!updating)
         selectProperty();
@@ -215,23 +243,13 @@ struct ItemEditor::Impl {
       update("effects", std::move(effects));
       refreshTree("/effects");
     });
-    notes = host.emplaceChild<HeaderedGroupBox>(tr("Note"));
-    note = notes->emplaceChild<ScriptEditor>();
-    note->setObjectName("note");
     note->textChanged.connect([this](auto) { update("note", std::string(note->text())); });
     translation = translations().changed.connectScoped([this] {
       list->setHeaders({tr("Item")});
-      general.box->setTitle(tr("General Settings"));
-      invocation.box->setTitle(tr("Invocation"));
-      details->setTitle(tr("Damage and Effects"));
-      notes->setTitle(tr("Note"));
       tree->setHeaders({tr("Property"), tr("Value")});
-      add->setText(tr("Add Effect"));
-      remove->setText(tr("Remove Effect"));
       updating = true;
-      for (const auto* section : {&general, &invocation}) {
+      for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
-          f.caption->setText(tr(f.title));
           if (auto* box = dynamic_cast<ComboBox*>(f.widget)) {
             const int selected = box->currentIndex();
             std::vector<std::string> translated;
@@ -253,33 +271,88 @@ struct ItemEditor::Impl {
     });
     populate(-1);
   }
+  bool setup(DiagnosticBag& diagnostics) {
+    if (!loadForm(*form, Form::Editor, diagnostics))
+      return false;
+    fitCells(*form->rootWidget());
+    list = dynamic_cast<TableView*>(form->widget("items"));
+    if (!list || !general.setup(*form, "general", Form::General, diagnostics) || !invocation.setup(*form, "invocation", Form::Invocation, diagnostics) ||
+        !damage.setup(*form, "damage", Form::Damage, diagnostics) || !effectsForm.setup(*form, "effects", Form::Effects, diagnostics) || !notes.setup(*form, "notes", Form::Note, diagnostics))
+      return false;
+
+    note = dynamic_cast<ScriptEditor*>(notes.form->widget("note"));
+    tree = dynamic_cast<TreeView*>(effectsForm.form->widget("itemProperties"));
+    value = dynamic_cast<LineEdit*>(effectsForm.form->widget("propertyValue"));
+    apply = dynamic_cast<PushButton*>(effectsForm.form->widget("applyProperty"));
+    add = dynamic_cast<PushButton*>(effectsForm.form->widget("addEffect"));
+    remove = dynamic_cast<PushButton*>(effectsForm.form->widget("removeEffect"));
+    if (!note || !tree || !value || !apply || !add || !remove)
+      return false;
+
+    if (!bind<LineEdit>(general, "name") || !bind<ScriptEditor>(general, "description") || !bind<CheckBox>(general, "consumable") || !bind<SpinBox>(general, "iconIndex") ||
+        !bind<SpinBox>(general, "price"))
+      return false;
+    for (auto* key : {"speed", "successRate", "repeats", "tpGain", "animationId"})
+      if (!bind<SpinBox>(invocation, key))
+        return false;
+    if (!bind<LineEdit>(damage, "formula") || !bind<CheckBox>(damage, "critical") || !bind<SpinBox>(damage, "variance") || !bind<SpinBox>(damage, "elementId"))
+      return false;
+    if (!combo(general, "itypeId", {trNoop("Regular Item"), trNoop("Key Item"), trNoop("Hidden Item A"), trNoop("Hidden Item B")}, 1))
+      return false;
+    if (!combo(general, "scope",
+               {trNoop("None"), trNoop("One Enemy"), trNoop("All Enemies"), trNoop("One Random Enemy"), trNoop("Two Random Enemies"), trNoop("Three Random Enemies"), trNoop("Four Random Enemies"),
+                trNoop("One Ally"), trNoop("All Allies"), trNoop("One Ally (Dead)"), trNoop("All Allies (Dead)"), trNoop("The User"), trNoop("One Ally (Any)"), trNoop("All Allies (Any)"),
+                trNoop("Everyone")}))
+      return false;
+    if (!combo(general, "occasion", {trNoop("Always"), trNoop("Battle Screen"), trNoop("Menu Screen"), trNoop("Never")}))
+      return false;
+    if (!combo(invocation, "hitType", {trNoop("Certain Hit"), trNoop("Physical Attack"), trNoop("Magical Attack")}))
+      return false;
+    return combo(damage, "type", {trNoop("None"), trNoop("HP Damage"), trNoop("MP Damage"), trNoop("HP Recovery"), trNoop("MP Recovery"), trNoop("HP Drain"), trNoop("MP Drain")});
+  }
   template <class T>
-  T* control(Section& section, const char* title, const char* key, int offset = 0) {
-    auto* label = section.box->emplaceChild<Label>(tr(title));
-    auto* w = section.box->emplaceChild<T>();
-    w->setObjectName(key);
-    label->setBuddy(w);
-    section.fields.push_back({label, w, offset, title, {}});
+  T* bind(Section& section, const char* key, int offset = 0) {
+    auto* w = dynamic_cast<T*>(section.form->widget(key));
+    if (!w)
+      return nullptr;
+    section.fields.push_back({w, offset, {}});
+    const auto change = [this, key, nested = &section == &damage](Json next) {
+      if (updating || slot < 0)
+        return;
+      if (!nested) {
+        update(key, std::move(next));
+        return;
+      }
+      auto data = field(items[slot], "damage");
+      if (data.is_null())
+        data = Json::object();
+      if (!data.is_object())
+        return;
+      data[key] = std::move(next);
+      update("damage", std::move(data));
+    };
     if constexpr (std::is_same_v<T, CheckBox>)
-      w->toggled.connect([this, key](bool checked) { update(key, checked); });
+      w->toggled.connect([change](bool checked) { change(checked); });
     else if constexpr (std::is_same_v<T, SpinBox>)
-      w->valueChanged.connect([this, key](int v) { update(key, v); });
+      w->valueChanged.connect([change](int v) { change(v); });
     else if constexpr (std::is_same_v<T, ComboBox>)
-      w->currentIndexChanged.connect([this, key, offset](int i) {
+      w->currentIndexChanged.connect([change, offset](int i) {
         if (i >= 0)
-          update(key, i + offset);
+          change(i + offset);
       });
     else
-      w->textChanged.connect([this, key, w](auto) { update(key, std::string(w->text())); });
+      w->textChanged.connect([change, w](auto) { change(std::string(w->text())); });
     return w;
   }
-  void spin(Section& section, const char* title, const char* key, int low, int high) { control<SpinBox>(section, title, key)->setRange(low, high); }
-  void combo(Section& section, const char* title, const char* key, std::initializer_list<const char*> options, int offset = 0) {
-    auto* box = control<ComboBox>(section, title, key, offset);
+  bool combo(Section& section, const char* key, std::initializer_list<const char*> options, int offset = 0) {
+    auto* box = bind<ComboBox>(section, key, offset);
+    if (!box)
+      return false;
     section.fields.back().options = options;
     combos.push_back(box);
     for (auto* option : options)
       box->addItem(tr(option));
+    return true;
   }
   bool fail(std::string message) {
     error = std::move(message);
@@ -308,15 +381,18 @@ struct ItemEditor::Impl {
     for (auto* combo : combos)
       combo->hidePopup();
     slot = row;
-    for (auto* box : {general.box, invocation.box, details, notes})
+    if (!ready)
+      return;
+    for (auto* box : {general.box, invocation.box, damage.box, effectsForm.box, notes.box})
       box->setVisible(row >= 0);
+    form->setGeometry(form->geometry());
     if (row < 0)
       return;
     updating = true;
     const auto& item = items[row];
-    for (const auto* section : {&general, &invocation}) {
+    for (const auto* section : {&general, &invocation, &damage}) {
       for (const auto& f : section->fields) {
-        const auto& v = field(item, f.widget->objectName());
+        const auto& v = field(section == &damage ? field(item, "damage") : item, f.widget->objectName());
         if (auto* w = dynamic_cast<LineEdit*>(f.widget))
           w->setText(std::string(text(v)));
         else if (auto* w = dynamic_cast<ScriptEditor*>(f.widget))
@@ -331,7 +407,7 @@ struct ItemEditor::Impl {
     }
     note->setText(std::string(text(field(item, "note"))));
     updating = false;
-    refreshTree("/damage");
+    refreshTree("/effects");
   }
   void refresh(int row) {
     updating = true;
@@ -396,8 +472,6 @@ struct ItemEditor::Impl {
     tree->clear();
     paths.clear();
     const auto& item = items[slot];
-    if (item.contains("damage"))
-      append(tree->addRootItem(tr("Damage")), Path("/damage"), item["damage"], true);
     if (item.contains("effects"))
       append(tree->addRootItem(tr("Effects")), Path("/effects"), item["effects"], true);
     const auto found = std::ranges::find(paths, Path(key));
@@ -451,7 +525,7 @@ struct ItemEditor::Impl {
       }
     }
     const auto selected = path->to_string();
-    const auto key = selected.starts_with("/damage") ? "damage" : "effects";
+    constexpr auto key = "effects";
     auto copy = items[slot];
     copy[*path] = std::move(next);
     update(key, std::move(copy[key]));
@@ -464,6 +538,8 @@ ItemEditor::ItemEditor()
 ItemEditor::~ItemEditor() = default;
 bool ItemEditor::load(const fs::path& file) {
   std::string source;
+  if (!m->ready)
+    return false;
   if (!readFile(file, source))
     return m->fail(tr("Cannot read Items.json."));
   auto parsed = Json::parse(source, nullptr, false);
@@ -533,6 +609,8 @@ void ItemEditor::undo(bool redo) {
   m->refresh(slot);
 }
 void ItemEditor::discard() {
+  if (!m->ready)
+    return;
   m->items = m->baseline;
   m->changed.clear();
   m->past.clear();
@@ -543,6 +621,8 @@ void ItemEditor::discard() {
 int ItemEditor::selectedId() const { return m->slot < 0 ? -1 : integer(field(m->items[m->slot], "id"), m->slot); }
 std::string_view ItemEditor::name() const { return m->slot < 0 ? std::string_view{} : text(field(m->items[m->slot], "name")); }
 void ItemEditor::filter(std::string_view query, bool nameOnly) {
+  if (!m->ready)
+    return;
   if (m->query == query && m->nameOnly == nameOnly)
     return;
   m->query = query;
@@ -560,29 +640,23 @@ bool ItemEditor::selectItem(int id) {
 }
 void ItemEditor::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
-  const float listWidth = util::clamp(rect.width * .24f, 145.f, 260.f);
-  m->list->setGeometry({rect.x, rect.y, listWidth, rect.height});
-  const float left = rect.x + listWidth + 6;
-  const float width = (rect.width - listWidth - 12) * .5f;
-  const float general = rect.height * .59f;
-  m->general.layout({left, rect.y, width, general});
-  m->invocation.layout({left, rect.y + general + 6, width, rect.height - general - 6});
-  const float x = left + width + 6;
-  const float height = rect.height * .69f;
-  m->details->setGeometry({x, rect.y, width, height});
-  const auto area = m->details->contentsRect();
-  m->tree->setGeometry({area.x, area.y, area.width, area.height - 65});
-  m->tree->setFirstColumnWidth(area.width * .58f);
-  m->value->setGeometry({area.x, area.bottom() - 61, area.width - 84, 28});
-  m->apply->setGeometry({area.right() - 80, area.bottom() - 61, 80, 28});
-  m->add->setGeometry({area.x, area.bottom() - 28, area.width * .5f - 2, 28});
-  m->remove->setGeometry({area.x + area.width * .5f + 2, area.bottom() - 28, area.width * .5f - 2, 28});
-  m->notes->setGeometry({x, rect.y + height + 6, width, rect.height - height - 6});
-  m->note->setGeometry(m->notes->contentsRect());
+  if (!m->ready)
+    return;
+  const auto listWidth = util::clamp(rect.width * .24f, 145.f, 260.f);
+  m->list->setFixedWidth(listWidth);
+  const float labelWidth = util::min(103.f, ((rect.width - listWidth - 12) * .5f - 12) * .36f);
+  for (auto* section : {&m->general, &m->invocation, &m->damage}) {
+    for (const auto& row : section->form->rootWidget()->children())
+      if (!row->children().empty())
+        if (auto* label = dynamic_cast<Label*>(row->children().front().get()))
+          label->setFixedWidth(util::max(0.f, labelWidth));
+  }
+  m->form->setGeometry(rect);
+  m->tree->setFirstColumnWidth(m->tree->geometry().width * .58f);
 }
 bool ItemEditor::handle(render::Renderer& renderer, const render::InputEvent& event, Vec2 cursor) {
   using enum render::InputEventType;
-  if (!isVisible())
+  if (!m->ready || !isVisible())
     return false;
   if (event.type == MouseWheel && m->list->handleWheel(event.y, cursor))
     return true;

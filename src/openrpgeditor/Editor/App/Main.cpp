@@ -42,8 +42,6 @@ Theme editorTheme() {
 
 class MapCanvas final : public Widget, public editor::MapState {
 public:
-  MapCanvas(const editor::Project& project)
-  : MapState(project, project.maps.front()) {}
   bool grid = true;
   int selected = 0;
   bool events = true;
@@ -155,7 +153,7 @@ public:
 };
 } // namespace
 
-int main(int argc, char** argv) try {
+int main(int argc, char** argv) {
   using namespace glacier;
   using namespace glacier::dock;
   std::filesystem::path source, snapshot;
@@ -175,7 +173,11 @@ int main(int argc, char** argv) try {
     std::cerr << "Usage: OpenRPGEditor <project directory or game file> [--regions | --tileset-view]\n";
     return 2;
   }
-  editor::Project project(source);
+  editor::Project project;
+  if (auto result = project.open(source); !result) {
+    std::cerr << result.error() << '\n';
+    return 1;
+  }
   Application app("OpenRPGEditor", "OpenRPGEditor", "1");
   render::RendererConfig config{};
   config.windowTitle = "OpenRPGEditor — " + project.title;
@@ -192,7 +194,11 @@ int main(int argc, char** argv) try {
   TreeView tree;
   tree.setBranchLines(TreeView::BranchLines::Solid);
   tree.setBranchRadius(6.f);
-  MapCanvas canvas(project);
+  MapCanvas canvas;
+  if (auto result = canvas.load(project, project.maps.front()); !result) {
+    std::cerr << result.error() << '\n';
+    return 1;
+  }
   eventList.setHeaders({"Event", "ID"});
   fields.setHeaders({"Property", "Value"});
   auto updateMap = [&] {
@@ -214,8 +220,10 @@ int main(int argc, char** argv) try {
   tree.setSelectedRow(0);
   editor::TilesetEditor tileEditor;
   const auto database = project.data / "Tilesets.json";
-  if (!tileEditor.load(database))
-    throw std::runtime_error("Could not load Tilesets.json");
+  if (!tileEditor.load(database)) {
+    std::cerr << "Could not load Tilesets.json\n";
+    return 1;
+  }
   for (int i = 0; i < 256; ++i) {
     regions.addItem(i ? "Region " + std::to_string(i) : "Clear region");
   }
@@ -388,14 +396,14 @@ int main(int argc, char** argv) try {
   });
   int mapIndex = 0;
   auto changeMap = [&](int row) {
-    try {
-      editor::MapState next(project, project.maps.at(row));
+    editor::MapState next;
+    if (auto result = next.load(project, project.maps[row]); result) {
       static_cast<editor::MapState&>(canvas) = std::move(next);
       mapIndex = row;
       updateMap();
       status.showMessage(canvas.entry.name);
-    } catch (const std::exception& e) {
-      status.showMessage(e.what());
+    } else {
+      status.showMessage(result.error());
       tree.setSelectedRow(mapIndex);
     }
   };
@@ -410,17 +418,17 @@ int main(int argc, char** argv) try {
     changeMap(row);
   });
   save.triggered.connect([&](bool) {
-    try {
-      if (tabs.currentIndex() == 1) {
-        if (!tileEditor.save(database))
-          throw std::runtime_error("Unable to save Tilesets.json");
-        tileEditor.checkpoint();
-        status.showMessage("Saved Tilesets.json");
-      } else {
-        canvas.save();
-        status.showMessage("Saved " + canvas.path.filename().string());
+    if (tabs.currentIndex() == 1) {
+      if (!tileEditor.save(database)) {
+        status.showMessage("Unable to save Tilesets.json");
+        return;
       }
-    } catch (const std::exception& e) { status.showMessage(e.what()); }
+      tileEditor.checkpoint();
+      status.showMessage("Saved Tilesets.json");
+    } else {
+      auto result = canvas.save();
+      status.showMessage(result ? "Saved " + canvas.path.filename().string() : result.error());
+    }
   });
   load.triggered.connect([&](bool) {
     if (tabs.currentIndex() == 1)
@@ -627,7 +635,4 @@ int main(int argc, char** argv) try {
       return docks.isDockActive(&events) && maps.geometry().height > events.geometry().height ? 0 : 1;
     }
   } while (GLACIER_WITH_SDL3 && renderer.window().isOpen());
-} catch (const std::exception& error) {
-  std::cerr << error.what() << '\n';
-  return 1;
 }

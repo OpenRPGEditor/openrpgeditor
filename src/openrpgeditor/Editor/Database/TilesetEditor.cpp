@@ -582,70 +582,76 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
 
 bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory) {
 #ifdef EDITOR_JSON
-  try {
-    std::ifstream in(file);
-    auto data = nlohmann::json::parse(in);
-    if (!data.is_array()) {
+  std::ifstream in(file);
+  auto data = nlohmann::json::parse(in, nullptr, false);
+  if (!data.is_array()) {
+    return false;
+  }
+  std::vector<Set> sets;
+  for (size_t i = 0; i < data.size(); ++i) {
+    const auto& item = data.at(i);
+    if (item.is_null()) {
+      continue;
+    }
+    if (!item.contains("name") || !item["name"].is_string() || !item.contains("tilesetNames") || !item.contains("flags") || (item.contains("mode") && !item["mode"].is_number_integer()) ||
+        (item.contains("note") && !item["note"].is_string()))
+      return false;
+    for (const auto& sheet : item["tilesetNames"])
+      if (!sheet.is_string())
+        return false;
+    Set set;
+    set.index = int(i);
+    set.name = item.at("name").get<std::string>();
+    set.kind = item.value("mode", 1);
+    set.note = item.value("note", std::string{});
+    if (!item.at("tilesetNames").is_array() || item.at("tilesetNames").size() != set.sheets.size()) {
       return false;
     }
-    std::vector<Set> sets;
-    for (size_t i = 0; i < data.size(); ++i) {
-      const auto& item = data.at(i);
-      if (item.is_null()) {
+    set.sheets = item.at("tilesetNames").get<decltype(set.sheets)>();
+    for (auto& sheet : set.sheets) {
+      if (sheet.find_first_of("/\\") != std::string::npos || sheet.find('\0') != std::string::npos) {
+        return false;
+      }
+    }
+    const auto& flags = item.at("flags");
+    if (!flags.is_array()) {
+      return false;
+    }
+    set.flags.resize(util::max(flags.size(), size_t(8192)));
+    for (size_t j = 0; j < flags.size(); ++j) {
+      if (!flags[j].is_number_integer() || flags[j] < 0 || flags[j] > 65535) {
+        return false;
+      }
+      set.flags[j] = flags[j].get<std::uint16_t>();
+    }
+    sets.push_back(std::move(set));
+  }
+  if (sets.empty()) {
+    return false;
+  }
+  m_source = data.dump();
+  m_sets = std::move(sets);
+  m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
+  m_actors->clearRows();
+  std::ifstream actors(file.parent_path() / "Actors.json"), classes(file.parent_path() / "Classes.json");
+  if (actors && classes) {
+    const auto records = nlohmann::json::parse(actors, nullptr, false);
+    const auto jobs = nlohmann::json::parse(classes, nullptr, false);
+    for (const auto& actor : records) {
+      if (!actor.contains("name") || !actor["name"].is_string() || !actor.contains("initialLevel") || !actor["initialLevel"].is_number_integer() || !actor.contains("classId") ||
+          !actor["classId"].is_number_integer())
         continue;
-      }
-      Set set;
-      set.index = int(i);
-      set.name = item.at("name").get<std::string>();
-      set.kind = item.value("mode", 1);
-      set.note = item.value("note", std::string{});
-      if (!item.at("tilesetNames").is_array() || item.at("tilesetNames").size() != set.sheets.size()) {
-        return false;
-      }
-      set.sheets = item.at("tilesetNames").get<decltype(set.sheets)>();
-      for (auto& sheet : set.sheets) {
-        if (sheet.find_first_of("/\\") != std::string::npos || sheet.find('\0') != std::string::npos) {
-          return false;
-        }
-      }
-      const auto& flags = item.at("flags");
-      if (!flags.is_array()) {
-        return false;
-      }
-      set.flags.resize(util::max(flags.size(), size_t(8192)));
-      for (size_t j = 0; j < flags.size(); ++j) {
-        if (!flags[j].is_number_integer() || flags[j] < 0 || flags[j] > 65535) {
-          return false;
-        }
-        set.flags[j] = flags[j].get<std::uint16_t>();
-      }
-      sets.push_back(std::move(set));
+      const auto id = actor.value("classId", 0u);
+      const auto job = jobs.is_array() && id < jobs.size() && jobs[id].contains("name") && jobs[id]["name"].is_string() ? jobs[id].value("name", "") : "";
+      m_actors->addRow({actor.value("name", ""), job, std::to_string(actor.value("initialLevel", 1))});
     }
-    if (sets.empty()) {
-      return false;
-    }
-    m_source = data.dump();
-    m_sets = std::move(sets);
-    m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
-    m_actors->clearRows();
-    std::ifstream actors(file.parent_path() / "Actors.json"), classes(file.parent_path() / "Classes.json");
-    if (actors && classes) {
-      const auto records = nlohmann::json::parse(actors);
-      const auto jobs = nlohmann::json::parse(classes);
-      for (const auto& actor : records) {
-        if (!actor.is_object())
-          continue;
-        const auto id = actor.value("classId", 0u);
-        const auto job = id < jobs.size() && jobs[id].is_object() ? jobs[id].value("name", "") : "";
-        m_actors->addRow({actor.value("name", ""), job, std::to_string(actor.value("initialLevel", 1))});
-      }
-    }
-    m_undo.clear();
-    m_redo.clear();
-    selectSet(0);
-    checkpoint();
-    return true;
-  } catch (const nlohmann::json::exception&) { return false; }
+  }
+  m_undo.clear();
+  m_redo.clear();
+  selectSet(0);
+  checkpoint();
+  return true;
+
 #else
   (void)file;
   (void)directory;
@@ -657,7 +663,7 @@ bool TilesetEditor::save(const std::filesystem::path& file) const {
 #ifdef EDITOR_JSON
   if (m_source.empty())
     return false;
-  auto data = nlohmann::json::parse(m_source);
+  auto data = nlohmann::json::parse(m_source, nullptr, false);
   for (const auto& set : m_sets) {
     auto& item = data[set.index];
     item["name"] = set.name;

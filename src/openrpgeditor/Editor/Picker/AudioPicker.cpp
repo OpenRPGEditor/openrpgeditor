@@ -1,6 +1,7 @@
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 #include <cctype>
@@ -181,7 +182,7 @@ void AudioPicker::handle(const render::InputEvent& event, Rect viewport) {
     reject();
     return;
   }
-  if (handleMove(event, viewport))
+  if (handleMove(event, viewport) || handleViewScrollBars(event, {m_list}))
     return;
   if (event.type == MouseUp || event.type == FocusLost || (event.type == MouseMove && event.leftButtonHeld == false))
     releaseDial();

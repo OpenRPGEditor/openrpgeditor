@@ -1,5 +1,6 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
+#include "Editor/App/ViewInput.hpp"
 
 #include "glacier/core/String.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -132,7 +133,7 @@ bool ObjectPicker::handle(const render::InputEvent& event) {
   FocusChain focus(*this);
   if (event.type == KeyEscape)
     reject();
-  else if (handleMove(event, m_viewport))
+  else if (handleMove(event, m_viewport) || handleViewScrollBars(event, {m_groups, m_results}))
     return true;
   else if (event.type == KeyEnter) {
     if (m_buttons[1]->isFocused())

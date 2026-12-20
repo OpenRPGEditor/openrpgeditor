@@ -1,6 +1,7 @@
 #include "Editor/Map/EventCommandDialog.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 #include <algorithm>
@@ -1197,7 +1198,7 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
     reject();
     return;
   }
-  if (handleMove(event, viewport))
+  if (handleMove(event, viewport) || handleViewScrollBars(event, {m_table, m_options}))
     return;
   const Vec2 point{event.x, event.y};
   // The focused script field consumes wheel events regardless of pointer position.

@@ -3,6 +3,7 @@
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/CommandView.hpp"
 #include "Editor/Map/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -679,6 +680,8 @@ void EventDialog::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
   if (handlePageMenu(event, viewport))
+    return;
+  if ((event.type != MouseDown || m_viewport->geometry().contains({event.x, event.y})) && handleViewScrollBars(event, {m_commands}))
     return;
   if (m_commands->handleFold(event))
     return;

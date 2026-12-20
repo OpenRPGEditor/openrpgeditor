@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/PluginEditor.hpp"
@@ -392,6 +393,8 @@ bool PluginEditor::handleEvent(const render::InputEvent& event) {
   const Vec2 point{event.x, event.y};
   if (event.type == MouseMove)
     m_pointer = point;
+  if (handleViewScrollBars(event, {&m_list, &m_messages}))
+    return true;
   if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp)
     if (m_tools.handleEvent(event))
       return true;

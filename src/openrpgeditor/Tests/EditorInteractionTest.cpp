@@ -4,6 +4,8 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -193,5 +195,60 @@ int main() {
   picker.handle({.type = MouseMove, .x = point.x, .y = point.y}, area);
   picker.handle({.type = MouseWheel, .y = -2}, area);
   CHECK(pan->value() == -2 && dial->value() == -2 && picker.audio()["pan"] == -2);
+  editor::ObjectPicker objects;
+  editor::ObjectPicker::Objects names;
+  for (int i = 1; i <= 200; ++i)
+    names.emplace(i, std::format("Entry {}", i));
+  objects.open("Items", std::move(names), 1, false);
+  frame(objects);
+  auto* results = child<TableView>(objects, "objects");
+  CHECK(results && results->firstVisibleRow() == 0);
+  const auto scrollToEnd = [](TableView* results, auto sendEvent) {
+    const auto x = results->geometry().right() - 5;
+    const auto top = results->rowRect(0).y + 5;
+    const auto end = results->geometry().bottom() - 1;
+    sendEvent({.type = MouseMove, .x = x, .y = top});
+    sendEvent({.type = MouseDown, .x = x, .y = top, .button = 1, .leftButtonHeld = true});
+    sendEvent({.type = MouseMove, .x = x, .y = end, .leftButtonHeld = true});
+    sendEvent({.type = MouseUp, .x = x, .y = end, .button = 1, .leftButtonHeld = false});
+    const auto lastPage = results->firstVisibleRow();
+    if (lastPage <= 0)
+      return false;
+    sendEvent({.type = MouseMove, .x = x, .y = end, .leftButtonHeld = false});
+    sendEvent({.type = MouseWheel, .y = 1});
+    if (results->firstVisibleRow() >= lastPage)
+      return false;
+    sendEvent({.type = MouseWheel, .y = -1});
+    return results->firstVisibleRow() == lastPage;
+  };
+  CHECK(scrollToEnd(results, [&](const render::InputEvent& e) { objects.handle(e); }) && objects.selectedId() == 1);
+  click([&](const render::InputEvent& event) { objects.handle(event); }, results->rowRect(199));
+  CHECK(objects.selectedId() == 200);
+  ResourceManager::instance()->setBasepath(dir.string());
+  const auto audio = dir / "audio/se", pictures = dir / "img/pictures";
+  CHECK(fs::create_directories(audio, ec) && fs::create_directories(pictures, ec));
+  // Test file selection independently of image or sound decoding.
+  for (int i = 0; i < 80; ++i) {
+    const auto name = std::format("test{:02}", i);
+    std::ofstream(audio / (name + ".ogg"));
+    std::ofstream(pictures / (name + ".png"));
+  }
+  picker.open(editor::AudioCategory::Se, {{"name", ""}});
+  frame(picker);
+  auto* sounds = child<ListWidget>(picker);
+  CHECK(sounds && sounds->count() == 81);
+  auto listen = [&](const render::InputEvent& e) { picker.handle(e, area); };
+  CHECK(scrollToEnd(sounds, listen) && sounds->currentRow() == 0);
+  click(listen, sounds->rowRect(80));
+  CHECK(picker.audio()["name"] == "test79");
+  editor::ImagePicker images;
+  images.open("pictures", {}, [](std::string_view) { return Image{}; });
+  frame(images);
+  auto* files = child<ListWidget>(images);
+  CHECK(files && files->count() == 81);
+  auto browse = [&](const render::InputEvent& e) { images.handle(e); };
+  CHECK(scrollToEnd(files, browse) && images.selectedImage().empty());
+  click(browse, files->rowRect(80));
+  CHECK(images.selectedImage() == "test79");
   return 0;
 }

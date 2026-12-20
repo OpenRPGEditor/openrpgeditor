@@ -1,6 +1,7 @@
 #include "Editor/Map/MoveRouteDialog.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 namespace editor {
@@ -404,7 +405,7 @@ void MoveRouteDialog::handle(const render::InputEvent& event, Rect viewport) {
     reject();
     return;
   }
-  if (handleMove(event, viewport))
+  if (handleMove(event, viewport) || handleViewScrollBars(event, {m_commands, m_choices}))
     return;
   // The focused script field consumes wheel events regardless of pointer position.
   if (event.type == MouseWheel && FocusChain(*this).handleEvent(event))

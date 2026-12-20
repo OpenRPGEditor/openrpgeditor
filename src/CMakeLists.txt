@@ -2,6 +2,7 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Map/MapShiftDialog.cpp
     Editor/Map/MapTreeDocument.cpp
     Editor/Map/MapOperations.cpp
     Editor/Map/RegionEditor.cpp
@@ -500,6 +501,17 @@ add_executable(ore_map_tree_document_test ../tests/MapTreeDocumentTest.cpp)
 target_link_libraries(ore_map_tree_document_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_tree_document_test)
 add_test(NAME map_tree_document COMMAND ore_map_tree_document_test)
+
+add_executable(ore_map_shift_test ../tests/MapShiftDialogTest.cpp)
+target_link_libraries(ore_map_shift_test PRIVATE ore_project)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_map_shift_test assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_map_shift_test)
+add_test(NAME map_shift COMMAND ore_map_shift_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(map_shift PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

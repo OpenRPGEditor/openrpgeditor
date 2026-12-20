@@ -482,6 +482,10 @@
     {
       "path": "../Editor/Map/RegionEditor.ui.json",
       "alias": "layouts/RegionEditor.json"
+    },
+    {
+      "path": "../Editor/Map/MapShiftDialog.ui.json",
+      "alias": "layouts/MapShiftDialog.json"
     }
   ]
 }

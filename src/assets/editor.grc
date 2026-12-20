@@ -340,6 +340,10 @@
     {
       "path": "../Editor/Map/EventImageBox.ui.json",
       "alias": "layouts/EventImageBox.json"
+    },
+    {
+      "path": "../Editor/Picker/ImagePicker.ui.json",
+      "alias": "layouts/ImagePicker.json"
     }
   ]
 }

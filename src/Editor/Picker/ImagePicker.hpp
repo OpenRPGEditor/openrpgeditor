@@ -12,6 +12,8 @@ public:
   void open(std::string directory, std::string selected = {}, Loader loader = {});
   void openPair(std::string directory1, std::string directory2, std::string selected1 = {}, std::string selected2 = {});
   [[nodiscard]] const std::string& selectedImage2() const { return m_front.selected; }
+  void openFace(std::string selected, int index);
+  [[nodiscard]] int faceIndex() const { return m_faceIndex; }
   void openCharacter(const nlohmann::ordered_json& image, const MapTiles* tiles = nullptr);
   [[nodiscard]] const std::string& selectedImage() const { return m_back.selected; }
   [[nodiscard]] const nlohmann::ordered_json& image() const { return m_image; }
@@ -27,11 +29,15 @@ private:
   struct Layer {
     glacier::ListWidget* names{};
     std::vector<Entry> entries;
+    std::vector<int> visible;
+    int active{};
     std::string selected;
     std::string original;
     Loader loader;
   };
+  bool loadForm();
   void setup(bool paired);
+  void filter(Layer& layer);
   void populate(Layer& layer, const std::string& directory, int tileId = 0);
   void showPicker();
   void drawFront(glacier::render::Renderer& renderer, glacier::Rect bounds);
@@ -42,12 +48,18 @@ private:
   void updateCaption();
   [[nodiscard]] glacier::Rect sheetRect() const;
   void paintCursor(glacier::render::Renderer& renderer);
+  glacier::JsonLayout* m_form{};
+  glacier::Widget* m_buttonRow{};
+  glacier::LineEdit* m_search{};
+  glacier::PushButton* m_clear{};
+  bool m_filtering{};
+  bool m_ready{};
   Layer m_back;
   Layer m_front;
   glacier::Image m_overlay;
   bool m_paired{};
   CheckerboardButton* m_sheet{};
-  CheckerboardButton m_preview;
+  CheckerboardButton* m_preview{};
   glacier::Label* m_caption{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
@@ -60,6 +72,9 @@ private:
   int m_y{};
   int m_tileSheet{-1};
   bool m_character{};
+  bool m_face{};
+  int m_faceIndex{};
+  int m_originalFaceIndex{};
   glacier::Rect m_viewport{};
   glacier::Vec2 m_pointer{};
   glacier::ScopedConnection m_translation;

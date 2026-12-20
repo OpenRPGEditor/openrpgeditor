@@ -120,7 +120,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   m_character->clicked.connect([this] { openImage(Graphic::Character); });
   m_battler->clicked.connect([this] { openImage(Graphic::Battler); });
   m_imagePicker.accepted.connect([this] {
-    const int index = m_graphic == Graphic::Character ? number(field(m_imagePicker.image(), "characterIndex")) : m_graphic == Graphic::Face ? m_faceIndex->value() - 1 : 0;
+    const int index = m_graphic == Graphic::Character ? number(field(m_imagePicker.image(), "characterIndex")) : m_graphic == Graphic::Face ? m_imagePicker.faceIndex() : 0;
     if (m_row >= 0 && m_document.setImage(m_row, m_graphic, m_imagePicker.selectedImage(), index)) {
       m_refreshGraphics = true;
       markChanged();
@@ -429,8 +429,10 @@ void ActorEditor::openImage(Graphic graphic) {
   const auto& actor = m_document.records()[m_row];
   if (graphic == Graphic::Character)
     m_imagePicker.openCharacter({{"characterName", actor.image(graphic)}, {"characterIndex", actor.imageIndex(graphic)}, {"direction", 2}, {"pattern", 1}});
+  else if (graphic == Graphic::Face)
+    m_imagePicker.openFace(actor.image(graphic), actor.imageIndex(graphic));
   else
-    m_imagePicker.open(graphic == Graphic::Face ? "faces" : "sv_actors", actor.image(graphic));
+    m_imagePicker.open("sv_actors", actor.image(graphic));
 }
 
 void ActorEditor::showEquipment() {

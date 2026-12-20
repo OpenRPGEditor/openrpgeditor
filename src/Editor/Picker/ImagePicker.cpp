@@ -4,7 +4,14 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Picker/ImagePicker.ui.hpp"
+#endif
 #include <algorithm>
+#include <cctype>
 
 namespace editor {
 using namespace glacier;
@@ -16,33 +23,83 @@ int number(const Json& image, const char* key, int fallback, int maximum) {
 }
 } // namespace
 
+bool ImagePicker::loadForm() {
+  m_form = emplaceChild<JsonLayout>();
+  auto& factory = m_form->factory();
+  factory.registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::ImagePicker, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/ImagePicker.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  if (!loaded) {
+    diagnostics.error("{}", tr("Could not load the image picker form"));
+    return false;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "ImagePicker");
+#endif
+  bool valid = true;
+  const auto bind = [&]<typename T>(T*& control, const std::string& id) {
+    control = dynamic_cast<T*>(m_form->widget(id));
+    if (!control) {
+      diagnostics.error("{}", trFormat("Missing image picker control {}", id));
+      valid = false;
+    }
+  };
+  bind(m_search, "imageSearch");
+  bind(m_clear, "clearSearch");
+  bind(m_back.names, "imageFiles");
+  bind(m_front.names, "overlayFiles");
+  bind(m_sheet, "imageSheet");
+  bind(m_preview, "imagePreview");
+  bind(m_caption, "caption");
+  bind(m_buttonRow, "footer");
+  bind(m_buttons[0], "ok");
+  bind(m_buttons[1], "cancel");
+  return valid;
+}
+
 ImagePicker::ImagePicker()
 : Dialog(tr("Select an Image")) {
   setOpen(false);
-  m_back.names = emplaceChild<ListWidget>();
-  m_back.names->rowSelected.connect([this](int row) {
-    if (row >= 0)
-      select(row);
+  m_ready = loadForm();
+  if (!m_ready)
+    return;
+  m_preview->setTabStop(false);
+  m_sheet->setSizePolicy(SizePolicy::ignored());
+  m_preview->setSizePolicy(SizePolicy::ignored());
+  m_clear->clicked.connect([this] {
+    m_search->setText({});
+    m_clear->setFocused(false);
+    m_search->setFocused(true);
   });
-  m_back.names->setObjectName("imageFiles");
-  m_front.names = emplaceChild<ListWidget>();
-  m_front.names->setObjectName("overlayFiles");
+  m_search->textChanged.connect([this](std::string_view) {
+    if (!m_filtering) {
+      filter(m_back);
+      if (m_paired)
+        filter(m_front);
+    }
+  });
+  m_back.names->rowSelected.connect([this](int row) {
+    if (!m_filtering && row >= 0)
+      select(m_back.visible[row]);
+  });
   m_front.names->rowSelected.connect([this](int row) {
-    if (row < 0 || !m_paired)
+    if (m_filtering || row < 0 || !m_paired)
       return;
-    m_front.selected = m_front.entries[row].name;
+    m_front.active = m_front.visible[row];
+    m_front.selected = m_front.entries[m_front.active].name;
     m_overlay = load(m_front);
     updateCaption();
   });
-  m_sheet = emplaceChild<CheckerboardButton>();
   m_sheet->setOverlay([this](render::Renderer& renderer, Rect bounds) {
     drawFront(renderer, bounds);
     paintCursor(renderer);
   });
-  m_preview.setOverlay([this](render::Renderer& renderer, Rect bounds) { drawFront(renderer, bounds); });
-  m_caption = emplaceChild<Label>();
-  m_buttons[0] = emplaceChild<PushButton>();
-  m_buttons[1] = emplaceChild<PushButton>();
+  m_preview->setOverlay([this](render::Renderer& renderer, Rect bounds) { drawFront(renderer, bounds); });
   m_buttons[0]->clicked.connect([this] { accept(); });
   m_buttons[1]->clicked.connect([this] { reject(); });
   translate();
@@ -53,17 +110,45 @@ void ImagePicker::translate() {
   setTitle(tr("Select an Image"));
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
-  for (auto* layer : {&m_back, &m_front}) {
-    for (size_t i = 0; i < layer->entries.size(); ++i) {
-      const auto& entry = layer->entries[i];
-      layer->names->setCellText(int(i), 0, i == 0 ? tr("(None)") : entry.tileSheet < 0 ? entry.name : trFormat("[Tileset {}]", char('B' + entry.tileSheet)));
-    }
-  }
+  m_search->setPlaceholderText(tr("Search images"));
+  m_clear->setText(tr("Clear"));
+  filter(m_back);
+  if (m_paired)
+    filter(m_front);
   updateCaption();
 }
 
+// Keep selection independent of filtered row numbers, even when the selected file is hidden.
+void ImagePicker::filter(Layer& layer) {
+  m_filtering = true;
+  layer.names->clear();
+  layer.visible.clear();
+  const auto query = m_search->text();
+  int current = -1;
+  for (size_t i = 0; i < layer.entries.size(); ++i) {
+    const auto& entry = layer.entries[i];
+    auto label = i == 0 ? tr("(None)") : entry.tileSheet < 0 ? entry.name : trFormat("[Tileset {}]", char('B' + entry.tileSheet));
+    if (i && !query.empty() && std::ranges::search(label, query, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).begin() == label.end())
+      continue;
+    if (int(i) == layer.active)
+      current = int(layer.visible.size());
+    layer.visible.push_back(int(i));
+    layer.names->addItem(std::move(label));
+  }
+  layer.names->setCurrentRow(current);
+  if (current >= 0)
+    layer.names->scrollToRow(current);
+  m_filtering = false;
+}
+
 void ImagePicker::setup(bool paired) {
+  m_filtering = true;
+  m_search->setText({});
+  m_filtering = false;
   m_character = false;
+  m_face = false;
+  m_tileSheet = -1;
+  m_original = nullptr;
   m_image = nullptr;
   m_tiles = nullptr;
   m_paired = paired;
@@ -73,10 +158,12 @@ void ImagePicker::setup(bool paired) {
   m_front.selected.clear();
   m_overlay = {};
   m_sheet->setImage({});
-  m_preview.setImage({});
+  m_preview->setImage({});
 }
 
 void ImagePicker::open(std::string directory, std::string selected, Loader loader) {
+  if (!m_ready)
+    return;
   setup(false);
   m_back.selected = std::move(selected);
   m_back.loader = std::move(loader);
@@ -85,6 +172,8 @@ void ImagePicker::open(std::string directory, std::string selected, Loader loade
 }
 
 void ImagePicker::openPair(std::string directory1, std::string directory2, std::string selected1, std::string selected2) {
+  if (!m_ready)
+    return;
   setup(true);
   m_back.selected = std::move(selected1);
   m_front.selected = std::move(selected2);
@@ -95,7 +184,21 @@ void ImagePicker::openPair(std::string directory1, std::string directory2, std::
   showPicker();
 }
 
+void ImagePicker::openFace(std::string selected, int index) {
+  if (!m_ready)
+    return;
+  setup(false);
+  m_face = true;
+  m_originalFaceIndex = m_faceIndex = util::clamp(index, 0, 7);
+  m_back.selected = std::move(selected);
+  m_back.loader = [](std::string_view name) { return ResourceManager::instance()->loadFaceImage(name); };
+  populate(m_back, "faces");
+  showPicker();
+}
+
 void ImagePicker::openCharacter(const Json& image, const MapTiles* tiles) {
+  if (!m_ready)
+    return;
   setup(false);
   m_character = true;
   m_image = image.is_object() ? image : Json::object();
@@ -136,12 +239,12 @@ void ImagePicker::populate(Layer& layer, const std::string& directory, int tileI
     selected = int(layer.entries.size());
     layer.entries.push_back({tileId > 0 ? trFormat("Tile {}", tileId) : layer.selected, -1, true});
   }
-  layer.names->clear();
-  for (size_t i = 0; i < layer.entries.size(); ++i)
-    layer.names->addItem({});
   layer.original = layer.selected;
-  layer.names->setCurrentRow(selected);
-  layer.names->scrollToRow(selected);
+  layer.active = selected;
+  if (&layer == &m_back)
+    select(selected);
+  else
+    m_overlay = load(layer);
 }
 
 void ImagePicker::showPicker() {
@@ -152,6 +255,7 @@ void ImagePicker::showPicker() {
 }
 
 void ImagePicker::select(int row) {
+  m_back.active = row;
   const auto& entry = m_back.entries[row];
   const int previousTile = number(m_image, "tileId", 0, 8191);
   m_tileSheet = entry.tileSheet;
@@ -159,10 +263,11 @@ void ImagePicker::select(int row) {
   m_columns = m_rows = 1;
   if (entry.missing) {
     m_image = m_original;
+    m_faceIndex = m_originalFaceIndex;
     if (number(m_original, "tileId", 0, 8191) > 0)
       m_back.selected.clear();
     m_sheet->setImage({});
-    m_preview.setImage({});
+    m_preview->setImage({});
     updateCaption();
     return;
   }
@@ -177,7 +282,12 @@ void ImagePicker::select(int row) {
     y = id / 8 % 16;
   } else if (row > 0) {
     sheet = load(m_back);
-    if (m_character) {
+    if (m_face) {
+      m_columns = 4;
+      m_rows = 2;
+      x = m_faceIndex % 4;
+      y = m_faceIndex / 4;
+    } else if (m_character) {
       const bool single = std::string_view(m_back.selected).substr(0, m_back.selected.find_first_not_of("!$")).contains('$');
       m_columns = single ? 3 : 12;
       m_rows = single ? 4 : 8;
@@ -191,11 +301,13 @@ void ImagePicker::select(int row) {
 }
 
 void ImagePicker::choose(int x, int y) {
-  if (m_back.entries[m_back.names->currentRow()].missing)
+  if (m_back.entries[m_back.active].missing)
     return;
   m_x = util::clamp(x, 0, m_columns - 1);
   m_y = util::clamp(y, 0, m_rows - 1);
-  m_preview.setImage(m_sheet->image(), {float(m_x) / m_columns, float(m_y) / m_rows, 1.f / m_columns, 1.f / m_rows});
+  m_preview->setImage(m_sheet->image(), {float(m_x) / m_columns, float(m_y) / m_rows, 1.f / m_columns, 1.f / m_rows});
+  if (m_face)
+    m_faceIndex = m_y * 4 + m_x;
   if (m_character) {
     // Tiles B through E are stored as two adjacent blocks of eight columns.
     m_image["tileId"] = m_tileSheet < 0 ? 0 : m_tileSheet * 256 + m_x / 8 * 128 + m_y * 8 + m_x % 8;
@@ -208,7 +320,7 @@ void ImagePicker::choose(int x, int y) {
 }
 
 Image ImagePicker::load(const Layer& layer) {
-  if (layer.selected.empty() || layer.selected.find_first_of("/\\:") != std::string::npos || layer.entries[layer.names->currentRow()].missing)
+  if (layer.selected.empty() || layer.selected.find_first_of("/\\:") != std::string::npos || layer.entries[layer.active].missing)
     return {};
   return layer.loader(layer.selected);
 }
@@ -227,12 +339,14 @@ void ImagePicker::updateCaption() {
     m_caption->setText(trFormat("{} + {}", m_back.selected.empty() ? tr("(None)") : m_back.selected, m_front.selected.empty() ? tr("(None)") : m_front.selected));
     return;
   }
-  if (m_back.names->currentRow() <= 0)
+  if (m_back.active <= 0)
     m_caption->setText(tr("(None)"));
   else if (m_sheet->image().isNull())
     m_caption->setText(tr("Image unavailable"));
   else if (m_tileSheet >= 0)
     m_caption->setText(trFormat("Tile {}", number(m_image, "tileId", 0, 1023)));
+  else if (m_face)
+    m_caption->setText(trFormat("Face {}", m_faceIndex + 1));
   else if (m_character) {
     constexpr std::array directions{trNoop("Down"), trNoop("Left"), trNoop("Right"), trNoop("Up")};
     m_caption->setText(trFormat("Index {}    {}    Pattern {}", m_y / 4 * 4 + m_x / 3, tr(directions[m_y % 4]), m_x % 3));
@@ -252,7 +366,7 @@ Rect ImagePicker::sheetRect() const {
 }
 
 void ImagePicker::paintCursor(render::Renderer& renderer) {
-  if (!m_character || m_sheet->image().isNull())
+  if ((!m_character && !m_face) || m_sheet->image().isNull())
     return;
   const auto rect = sheetRect();
   const float w = rect.width / m_columns;
@@ -266,6 +380,19 @@ bool ImagePicker::handle(const render::InputEvent& event) {
   if (!isOpen())
     return false;
   using enum render::InputEventType;
+  if (event.type == TextInput || event.type == KeyBackspace) {
+    std::string text(m_search->text());
+    if (event.type == TextInput)
+      text += event.text;
+    else if (!text.empty()) {
+      auto pos = text.size() - 1;
+      while (pos && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80)
+        --pos;
+      text.resize(pos);
+    }
+    m_search->setText(std::move(text));
+    return true;
+  }
   if (event.type == KeyEscape) {
     reject();
     return true;
@@ -282,6 +409,15 @@ bool ImagePicker::handle(const render::InputEvent& event) {
   }
   if (event.type == MouseWheel && (m_back.names->handleWheel(event.y, m_pointer) || (m_paired && m_front.names->handleWheel(event.y, m_pointer))))
     return true;
+  if (m_search->isFocused() && (event.type == KeyDown || event.type == KeyEnter)) {
+    auto* list = m_paired && m_back.names->count() < 2 ? m_front.names : m_back.names;
+    if (list->count() > 1) {
+      list->setCurrentRow(1);
+      m_search->setFocused(false);
+      list->setFocused(true);
+    }
+    return true;
+  }
   if (m_sheet->isFocused()) {
     if (event.type == KeyLeft || event.type == KeyRight || event.type == KeyUp || event.type == KeyDown) {
       choose(m_x + (event.type == KeyRight) - (event.type == KeyLeft), m_y + (event.type == KeyDown) - (event.type == KeyUp));
@@ -297,7 +433,7 @@ bool ImagePicker::handle(const render::InputEvent& event) {
     return true;
   if (event.type == MouseDown && event.button == 1) {
     if (m_back.names->handleClick(point) || (m_paired && m_front.names->handleClick(point))) {
-      if (event.clicks >= 2 && !m_paired && (!m_character || m_back.names->currentRow() == 0))
+      if (event.clicks >= 2 && !m_paired && ((!m_character && !m_face) || m_back.active == 0))
         accept();
     } else if (m_sheet->isFocused()) {
       const auto rect = sheetRect();
@@ -318,21 +454,13 @@ void ImagePicker::render(render::Renderer& renderer, const Theme& theme) {
     return;
   const auto& metrics = renderer.window().displayMetrics();
   m_viewport = {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(m_viewport, {m_paired ? 1030.f : 820.f, 614});
+  layoutIn(m_viewport, {m_paired ? 1030.f : 820.f, 652});
   const auto area = contentsRect().inset(Margins::uniform(12));
-  const float width = util::min(196.f, area.width * (m_paired ? .22f : .3f));
-  const float height = util::max(0.f, area.height - 80);
-  m_back.names->setGeometry({area.x, area.y, width, height});
-  if (m_paired)
-    m_front.names->setGeometry({area.x + width + 10, area.y, width, height});
-  const float offset = (width + 10) * (m_paired ? 2 : 1);
-  m_sheet->setGeometry({area.x + offset, area.y, area.width - offset, height});
-  m_caption->setGeometry({area.x + 84, area.bottom() - 78, area.width - 84, 32});
-  m_footer.layout({area.x + 84, area.bottom() - 36, area.width - 84, 36}, m_buttons);
+  m_form->setGeometry(area);
+  m_footer.layout(m_buttonRow->geometry(), m_buttons);
   renderer.drawRectFilled(m_viewport, Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_character ? m_image != m_original : m_back.selected != m_back.original || (m_paired && m_front.selected != m_front.original));
+  setModifiedTitle(*this,
+                   m_character ? m_image != m_original : (m_face && m_faceIndex != m_originalFaceIndex) || m_back.selected != m_back.original || (m_paired && m_front.selected != m_front.original));
   Dialog::render(renderer, theme);
-  m_preview.setGeometry({area.x, area.bottom() - 74, 74, 74});
-  m_preview.render(renderer, theme);
 }
 } // namespace editor

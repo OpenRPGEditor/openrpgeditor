@@ -53,6 +53,16 @@
   },
   {
     "type": "PushButton",
+    "id": "names",
+    "text": "Names…",
+    "translatable": true,
+    "x": 245,
+    "y": 498,
+    "width": 105,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
     "id": "ok",
     "text": "Load",
     "translatable": true,

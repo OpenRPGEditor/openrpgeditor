@@ -59,6 +59,16 @@ const ::glacier::LayoutDefinition MapSampleDialog{
       },
       {
         .type = "PushButton",
+        .id = "names",
+        .text = "Names\342\200\246",
+        .translatable = true,
+        .x = 245.0f,
+        .y = 498.0f,
+        .width = 105.0f,
+        .height = 28.0f,
+      },
+      {
+        .type = "PushButton",
         .id = "ok",
         .text = "Load",
         .translatable = true,

@@ -117,5 +117,5 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
     return variableFormat(varText + " " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
   }
 
-  return "ERROR!";
+  return tr("ERROR!");
 }

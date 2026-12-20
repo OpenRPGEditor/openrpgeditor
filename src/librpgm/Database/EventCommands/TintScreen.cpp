@@ -14,7 +14,7 @@ TintScreenCommand::TintScreenCommand(const std::optional<int>& indent, const nlo
 }
 
 void TintScreenCommand::serializeParameters(nlohmann::ordered_json& out) const {
-  auto colorValues = nlohmann::json();
+  auto colorValues = nlohmann::ordered_json::array();
   colorValues.push_back(color.r);
   colorValues.push_back(color.g);
   colorValues.push_back(color.b);

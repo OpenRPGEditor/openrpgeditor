@@ -1,10 +1,3 @@
-add_library(librpgm STATIC
-    ../librpgm/Database/ProjectFiles.cpp
-    ../librpgm/Database/TileHelper.cpp
-    ../librpgm/Utils/Log.cpp)
-target_include_directories(librpgm PUBLIC ../librpgm)
-target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json)
-
 add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/Project/ResourceManager.cpp

@@ -46,7 +46,12 @@ std::string ShowChoiceCommand::stringRep(const Database& db, const bool colored)
   suffix += (defaultType < 0 ? ", -" : ", #" + std::to_string(defaultType + 1));
   suffix += (cancelType < 0 ? ", -" : ", #" + std::to_string(cancelType + 1)) + ")" + ColorFormatter::popColor(colored);
 
-  std::string choiceList = std::accumulate(std::next(choices.begin()), choices.end(), *choices.begin(), [](const std::string& a, const std::string& b) { return a + ", " + b; });
+  std::string choiceList;
+  for (size_t i = 0; i < choices.size(); ++i) {
+    if (i)
+      choiceList += ", ";
+    choiceList += choices[i];
+  }
 
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Choices") + colon.data() + choiceList + ColorFormatter::popColor(colored) + suffix;
 }

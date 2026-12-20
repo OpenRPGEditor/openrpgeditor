@@ -64,7 +64,7 @@ void PluginCommandMZ::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string PluginCommandMZ::stringRep(const Database& db, const bool colored) const {
-  const auto name = UndectorateEnumName(code());
+  const auto name = trNOOP("Plugin Command");
   std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + colon.data() + pluginName + ", " +
                     (commandText.empty() ? commandName : commandText) + ColorFormatter::popColor(colored);
   for (const auto& line : lines) {

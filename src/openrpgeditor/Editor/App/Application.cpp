@@ -25,6 +25,7 @@
 #include "Editor/Scripting/Bindings.hpp"
 #include "Utils/JavaMath.hpp"
 
+#include "glacier/core/Translation.hpp"
 #include "IconsFontAwesome6.h"
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -32,7 +33,6 @@
 #include <iostream>
 #include <libcpuid/libcpuid.h>
 #include <memory>
-#include <moloader/moloader.hpp>
 #include <SDL3/SDL.h>
 #include <utility>
 
@@ -83,7 +83,8 @@ Application::Application() {
   loadSettings();
   const auto locale = SettingsManager::instance().getValue("locale", curlocale.name());
   APP_DEBUG("User config path: {}", m_userConfigPath.generic_string());
-  moloader::load(m_userConfigPath / "locales" / (locale + ".mo"));
+  ore::i18n::lookup = [](const char* source) { return glacier::translations().lookup(source); };
+  (void)glacier::translations().load({m_userConfigPath / "locales" / (locale + ".mo")});
 
   m_renderer = std::make_unique<Renderer>();
   if (!m_renderer->isValid()) {

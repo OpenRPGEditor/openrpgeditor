@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <string>
 
 class ISerializable {
@@ -41,5 +43,14 @@ public:
   const T& data() const { return m_data; }
 
 protected:
+  // RPG data files contain a single object or an ID-indexed array
+  // with null entries for unoccupied IDs. Validate before clearing state.
+  static nlohmann::ordered_json readData(std::ifstream& stream, bool list) {
+    auto data = nlohmann::ordered_json::parse(stream, nullptr, false);
+    if (list ? data.is_array() && std::ranges::all_of(data, [](const auto& entry) { return entry.is_null() || entry.is_object(); }) : data.is_object())
+      return data;
+    stream.setstate(std::ios::failbit);
+    return nullptr;
+  }
   T m_data;
 };

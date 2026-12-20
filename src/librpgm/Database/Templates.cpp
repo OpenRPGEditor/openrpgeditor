@@ -2,6 +2,7 @@
 
 #include "Database/Database.hpp"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 
@@ -15,12 +16,14 @@ void from_json(const nlohmann::ordered_json& j, Templates& templ) { templ.templa
 
 Templates Templates::load(const std::filesystem::path& path) {
   if (std::ifstream file(path); file.is_open()) {
-    try {
-      nlohmann::ordered_json data = nlohmann::ordered_json::parse(file);
-      Templates ret;
-      data.get_to(ret);
-      return ret;
-    } catch (...) {}
+    nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
+    if (!data.is_object())
+      return {};
+    if (data.contains("templates") && (!data["templates"].is_array() || !std::ranges::all_of(data["templates"], [](const auto& item) { return item.is_object(); })))
+      return {};
+    Templates ret;
+    data.get_to(ret);
+    return ret;
   }
 
   return {};
@@ -28,14 +31,14 @@ Templates Templates::load(const std::filesystem::path& path) {
 
 bool Templates::serialize(const std::filesystem::path& path) {
   std::ofstream file(path);
-  try {
-    if (file.is_open()) {
-      const nlohmann::ordered_json data = *this;
-      file << data.dump(4);
-      markSaved();
-      return true;
-    }
-  } catch (...) {}
+  if (file.is_open()) {
+    const nlohmann::ordered_json data = *this;
+    file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    if (!file.flush())
+      return false;
+    markSaved();
+    return true;
+  }
   return false;
 }
 

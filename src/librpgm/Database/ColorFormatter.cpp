@@ -1,7 +1,8 @@
 #include "Database/ColorFormatter.hpp"
 
-#include "Database/CommandParser.hpp"
-#include "Database/Globals.hpp"
+#include "Database/EventCode.hpp"
+#include <charconv>
+#include <map>
 
 #include <string_view>
 
@@ -47,7 +48,7 @@ constexpr auto white       = "&push-color=#FFFFFF;"sv;
 }
 // clang-format on
 
-static std::map<EventCode, std::string_view> CommandColors{
+static const std::map<EventCode, std::string_view> CommandColors{
     // clang-format off
   {EventCode::Event_Dummy,              raw::white},
   {EventCode::Show_Text,                solarized::indigo},
@@ -176,39 +177,54 @@ static std::map<EventCode, std::string_view> CommandColors{
   {EventCode::Next_PluginMZ_Command,    solarized::indigo},
     // clang-format on
 };
-/**
- *
- * @param command
- * @param color
- * @return Returns an ImGui formatted string for the specific command name.
- */
-std::string ColorFormatter::getColorCode(const EventCode command, const bool color) {
-  if (!color) {
-    return "";
-  }
-
-  if (CommandColors.contains(command)) {
-    return CommandColors[command].data();
-  }
-  return raw::gray.data(); // Default to no color
-}
-/**
- *
- * @return Returns Pop() for ImGui color encoding. Used at the end of color encoding to indicate the end of it.
- */
-std::string ColorFormatter::popColor(const bool color) {
-  return color ? "&pop-color;" : ""; // Default to no color
-}
-/**
- *
- * @param preset
- * @param color
- * @return Input: Color enum, returns an ImGui formatted string based off the enum.
- */
-std::string ColorFormatter::getColor(const FormatColor preset, const bool color) {
-  if (!color) {
+std::string ColorFormatter::getColorCode(EventCode command, bool color) {
+  if (!color)
     return {};
+  auto found = CommandColors.find(command);
+  return std::string(found == CommandColors.end() ? raw::gray : found->second);
+}
+
+std::string ColorFormatter::popColor(bool color) { return color ? "&pop-color;" : ""; }
+
+std::vector<ColorFormatter::Run> ColorFormatter::runs(std::string_view text) {
+  constexpr std::string_view push = "&push-color=#";
+  constexpr std::string_view pop = "&pop-color;";
+  std::vector<Run> result;
+  std::vector<std::uint32_t> stack;
+  size_t start = 0;
+  auto flush = [&](size_t end) {
+    if (end > start)
+      result.push_back({std::string(text.substr(start, end - start)), stack.empty() ? std::nullopt : std::optional(stack.back())});
+  };
+  for (size_t pos = 0; pos < text.size();) {
+    const auto rest = text.substr(pos);
+    if (rest.starts_with(pop) && !stack.empty()) {
+      flush(pos);
+      stack.pop_back();
+      pos += pop.size();
+      start = pos;
+    } else if (rest.starts_with(push) && rest.size() >= push.size() + 7 && rest[push.size() + 6] == ';') {
+      const char* hex = rest.data() + push.size();
+      std::uint32_t rgb{};
+      const auto [end, error] = std::from_chars(hex, hex + 6, rgb, 16);
+      if (error != std::errc{} || end != hex + 6) {
+        ++pos;
+        continue;
+      }
+      flush(pos);
+      stack.push_back(rgb);
+      pos += push.size() + 7;
+      start = pos;
+    } else
+      ++pos;
   }
+  flush(text.size());
+  return result;
+}
+
+std::string ColorFormatter::getColor(FormatColor preset, bool color) {
+  if (!color)
+    return {};
   switch (preset) {
   case FormatColor::Gray:
     return raw::gray.data();

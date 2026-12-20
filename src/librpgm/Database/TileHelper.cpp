@@ -89,7 +89,7 @@ int floorDirToShape(const int dir) {
       44, 44, 44, 44, 44, 44, 44, 44, 44, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46,
   };
 
-  return table[dir];
+  return dir >= 0 && dir < int(table.size()) ? table[dir] : 0;
 }
 
 int floorShapeToDir(const int shape) {
@@ -98,36 +98,12 @@ int floorShapeToDir(const int shape) {
       70, 78, 71, 79, 140, 141, 142, 143, 95, 175, 59, 63, 103, 111, 206, 207, 157, 159, 127, 191, 223, 239, 255, 0,
   };
 
-  return table[shape];
+  return shape >= 0 && shape < int(table.size()) ? table[shape] : 0;
 }
 
-[[nodiscard]] int wallDirToShape(const int dir) {
-  int shape = (dir >> 4) & 0x01;
-  if (dir & 0x20) {
-    shape |= 0x02;
-  }
-  if (dir & 0x40) {
-    shape |= 0x04;
-  }
-  if (dir & 0x80) {
-    shape |= 0x08;
-  }
-  return shape;
-}
+int wallDirToShape(const int dir) { return (dir & 0xf0) >> 4; }
 
-[[nodiscard]] int wallShapeToDir(const int shape) {
-  int dir = (shape & 0x01) ? 0x10 : 0;
-  if ((shape & 0x2) != 0) {
-    dir |= 0x20;
-  }
-  if ((shape & 0x4) != 0) {
-    dir |= 0x40;
-  }
-  if ((shape & 0x8) != 0) {
-    dir |= 0x80;
-  }
-  return dir;
-}
+int wallShapeToDir(const int shape) { return (shape & 0x0f) << 4; }
 
 int waterfallShapeToDir(const int shape) {
   int dir = (shape & 0x01) ? 0x10 : 0;

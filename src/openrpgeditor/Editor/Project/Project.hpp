@@ -158,6 +158,11 @@ struct MapState {
       }
     tileset = set.at("name");
     tiles.tileSize = project.tileSize;
+    tiles.flags.clear();
+    if (set.contains("flags") && set["flags"].is_array()) {
+      for (const auto& flag : set["flags"])
+        tiles.flags.push_back(flag.is_number_integer() ? flag.get<unsigned>() : 0);
+    }
     for (size_t i = 0; i < tiles.images.size(); ++i) {
       const std::string name = set.at("tilesetNames").at(i);
       if (!name.empty() && name.find_first_of("/\\") == std::string::npos) {

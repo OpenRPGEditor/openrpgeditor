@@ -43,17 +43,36 @@ constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WaterfallAutoTileTab
 }};
 } // namespace
 
+bool MapTiles::isUpper(int id) const { return id > 0 && size_t(id) < flags.size() && (flags[id] & 0x10); }
+
+bool MapTiles::isTable(int id) const { return TileHelper::isTileA2(id) && size_t(id) < flags.size() && (flags[id] & 0x80); }
+
+void MapTiles::paintTableEdge(render::Renderer& painter, Rect rect, int above, int base, int overlay) const {
+  const auto& image = images[1];
+  if (!isTable(above) || isTable(overlay) || TileHelper::isShadowingTile(base) || image.isNull())
+    return;
+  const int kind = TileHelper::getAutoTileKind(above);
+  const auto& shape = FloorAutoTileTable[TileHelper::getAutoTileShape(above)];
+  const float w = float(tileSize) / image.width(), h = float(tileSize) / image.height();
+  for (int side = 0; side < 2; ++side) {
+    const auto [x, y] = shape[side + 2];
+    const float column = (kind % 8) * 2 + x * .5f;
+    const float row = (kind / 8 - 2) * 3 + y * .5f + .25f;
+    painter.drawImageRegion({rect.x + side * rect.width * .5f, rect.y, rect.width * .5f, rect.height * .25f}, image, {column * w, row * h, .5f * w, .25f * h});
+  }
+}
+
 void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame) const {
   if (!TileHelper::isVisibleTile(tileId)) {
     return;
   }
-  auto draw = [&](int index, Rect dest, float x, float y, float size) {
+  auto draw = [&](int index, Rect dest, float x, float y, float size, float height = 0.f) {
     if (index >= int(images.size()) || images[index].isNull()) {
       return;
     }
     const auto& image = images[index];
     const float w = float(tileSize) / image.width(), h = float(tileSize) / image.height();
-    painter.drawImageRegion(dest, image, {x * w, y * h, size * w, size * h});
+    painter.drawImageRegion(dest, image, {x * w, y * h, size * w, (height > 0 ? height : size) * h});
   };
   if (!TileHelper::isAutoTile(tileId)) {
     draw(TileHelper::isTileA5(tileId) ? 4 : 5 + tileId / 256, rect, (tileId / 128 % 2) * 8 + tileId % 8, tileId / 8 % 16, 1);
@@ -119,7 +138,16 @@ void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame
   for (int i = 0; i < 4; ++i) {
     const auto [x, y] = (*autoTileTable)[shape][i];
     Rect dest{rect.x + (i % 2) * rect.width / 2, rect.y + (i / 2) * rect.height / 2, rect.width / 2, rect.height / 2};
-    draw(setNumber, dest, bx + x * .5f, by + y * .5f, .5f);
+    if (isTable(tileId) && (y == 1 || y == 5)) {
+      // A table keeps the floor underneath its raised lip.
+      const int floorX = y == 1 ? (4 - x) % 4 : x;
+      draw(setNumber, dest, bx + floorX * .5f, by + 1.5f, .5f);
+      dest.height *= .5f;
+      dest.y += dest.height;
+      draw(setNumber, dest, bx + x * .5f, by + y * .5f, .5f, .25f);
+    } else {
+      draw(setNumber, dest, bx + x * .5f, by + y * .5f, .5f);
+    }
   }
 }
 } // namespace editor

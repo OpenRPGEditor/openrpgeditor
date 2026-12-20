@@ -9,6 +9,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
+#include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Graphics/EffectPreview.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapTree.hpp"
@@ -458,17 +459,25 @@ int main(int argc, char** argv) {
   config.windowTitle = "OpenRPGEditor";
   config.initialWidth = 1440;
   config.initialHeight = 900;
+  nlohmann::ordered_json animationRecord;
   if (animation) {
-#if ORE_EFFECT_PREVIEW
     if (source.empty())
       return 2;
-    config.backend = render::BackendType::OpenGL;
+    std::error_code error;
+    if (std::filesystem::is_regular_file(source, error))
+      source = source.parent_path();
+    auto records = editor::readFile(source / "data" / "Animations.json");
+    if (!records.is_array() || static_cast<size_t>(animation) >= records.size() || !records[animation].is_object()) {
+      std::cerr << trFormat("Could not find animation {}.", animation) << '\n';
+      return 2;
+    }
+    animationRecord = std::move(records[animation]);
+#if ORE_EFFECT_PREVIEW
+    if (editor::animationType(animationRecord) == editor::AnimationType::Effekseer)
+      config.backend = render::BackendType::OpenGL;
+#endif
     config.initialWidth = 816;
     config.initialHeight = 624;
-#else
-    std::cerr << tr("This build does not include the MZ effect preview.") << '\n';
-    return 2;
-#endif
   }
   render::Renderer renderer(config);
   struct AudioLifetime {
@@ -545,14 +554,12 @@ int main(int argc, char** argv) {
     }
     return out.flush() ? 0 : 1;
   };
-#if ORE_EFFECT_PREVIEW
   if (animation) {
-    const auto result = editor::previewEffect(renderer, theme, source, animation, snapshot.empty() ? -1 : animationFrame);
+    const auto result = editor::previewEffect(renderer, theme, source, animationRecord, snapshot.empty() ? -1 : animationFrame);
     if (!result || snapshot.empty())
       return result ? 0 : 1;
     return saveFrame();
   }
-#endif
   const auto capture = [&] {
     renderer.endFrame(false);
     return saveFrame();

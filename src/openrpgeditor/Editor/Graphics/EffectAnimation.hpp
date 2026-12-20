@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/Graphics/AnimationType.hpp"
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -26,10 +27,17 @@ struct EffectAnimation {
     std::ifstream input(root / "data" / "Animations.json");
     if (!input)
       return false;
-    const auto data = nlohmann::json::parse(input, nullptr, false);
+    const auto data = nlohmann::ordered_json::parse(input, nullptr, false);
     if (!data.is_array() || id <= 0 || static_cast<size_t>(id) >= data.size())
       return false;
-    const auto& entry = data[id];
+    return load(root, data[id]);
+  }
+
+  bool load(const std::filesystem::path& root, const nlohmann::ordered_json& entry) {
+    *this = {};
+    if (animationType(entry) != AnimationType::Effekseer)
+      return false;
+    std::error_code error;
     if (!entry.contains("effectName") || !entry["effectName"].is_string())
       return false;
     name = entry["effectName"].get<std::string>();

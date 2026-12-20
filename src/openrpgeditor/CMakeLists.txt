@@ -19,11 +19,13 @@ add_library(ore_project STATIC
     Editor/Picker/ImagePicker.cpp
     Editor/Picker/ObjectPicker.cpp
     Editor/Project/Sound.cpp
+    Editor/Graphics/CellAnimation.cpp
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC ../librpgm ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
+    Editor/Graphics/EffectPreview.cpp
     Editor/App/NoticeDialog.cpp
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
@@ -70,6 +72,10 @@ add_executable(ore_atomic_test Tests/AtomicFileTest.cpp)
 target_link_libraries(ore_atomic_test PRIVATE librpgm)
 add_test(NAME atomic_file COMMAND ${CMAKE_COMMAND}
     -DTEST=$<TARGET_FILE:ore_atomic_test> -P "${CMAKE_CURRENT_SOURCE_DIR}/Tests/AtomicFileTest.cmake")
+
+add_executable(ore_cell_animation_test Tests/CellAnimationTest.cpp)
+target_link_libraries(ore_cell_animation_test PRIVATE ore_project PNG::PNG)
+add_test(NAME cell_animation COMMAND ore_cell_animation_test)
 
 add_executable(ore_actor_test Tests/ActorTest.cpp)
 target_link_libraries(ore_actor_test PRIVATE librpgm)
@@ -212,7 +218,6 @@ add_test(NAME item_editor COMMAND ore_item_editor_test)
 set(editor_targets ore_file_queue_test ore_item_editor_test ore_asbuild ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug ore_game_debug_test ore_plugin_editor_test ore_package_test ore_conversion_test ore_conversion ore_convert rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     if(ORE_EFFEKSEER_GL AND TARGET EffekseerRendererGL)
-        target_sources(OpenRPGEditor PRIVATE Editor/Graphics/EffectPreview.cpp)
         target_link_libraries(OpenRPGEditor PRIVATE EffekseerRendererGL OpenGL::GL)
         target_compile_definitions(OpenRPGEditor PRIVATE ORE_EFFECT_PREVIEW=1)
         set(ORE_MZ_TEST_PROJECT "" CACHE PATH "Local MZ starter project for the optional effect rendering test")
@@ -259,7 +264,7 @@ endif()
 list(APPEND editor_targets ore_first_boot_test)
 add_test(NAME first_boot COMMAND ore_first_boot_test)
 
-list(APPEND editor_targets ore_atomic_test)
+list(APPEND editor_targets ore_atomic_test ore_cell_animation_test)
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)

@@ -1,9 +1,12 @@
 #include "Editor/Graphics/EffectPreview.hpp"
+#include "Editor/Graphics/CellAnimation.hpp"
 #include "Editor/Graphics/EffectAnimation.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/render/Renderer.hpp"
+#if ORE_EFFECT_PREVIEW
 #include <EffekseerRendererGL.h>
+#endif
 
 #include <chrono>
 #include <iostream>
@@ -13,7 +16,46 @@ namespace editor {
 namespace {
 using namespace glacier;
 
-class Player {
+class CellPlayer {
+  int m_tick = 0;
+  int m_cached = -1;
+  Image m_frame;
+
+public:
+  CellAnimation animation;
+  bool restart() {
+    m_tick = 0;
+    return true;
+  }
+  bool step(bool loop) {
+    ++m_tick;
+    if (loop && m_tick == animation.frameCount() * CellAnimation::TicksPerFrame)
+      restart();
+    return true;
+  }
+  bool draw(render::Renderer& renderer, const Theme& theme) {
+    const int index = m_tick / CellAnimation::TicksPerFrame;
+    if (index != m_cached) {
+      const auto pixels = animation.render(index, theme.palette.windowBg);
+      m_frame = Image::fromRGBA8(CellAnimation::Width, CellAnimation::Height, pixels).withFilter(render::TextureFilter::Nearest);
+      m_cached = index;
+    }
+    const auto& metrics = renderer.window().displayMetrics();
+    const float width = metrics.logicalViewportWidth();
+    const float height = metrics.logicalViewportHeight();
+    const float scale = util::min(width / CellAnimation::Width, height / CellAnimation::Height);
+    const float w = CellAnimation::Width * scale;
+    const float h = CellAnimation::Height * scale;
+    renderer.beginFrame(theme);
+    if (!m_frame.isNull())
+      renderer.drawImage({(width - w) / 2, (height - h) / 2, w, h}, m_frame);
+    renderer.endFrame(false);
+    return true;
+  }
+};
+
+#if ORE_EFFECT_PREVIEW
+class EffectPlayer {
   EffekseerRendererGL::RendererRef m_renderer;
   Effekseer::ManagerRef m_manager;
   Effekseer::EffectRef m_effect;
@@ -66,7 +108,11 @@ public:
     return true;
   }
 
-  bool draw(const render::DisplayMetrics& metrics) {
+  bool draw(render::Renderer& renderer, const Theme& theme) {
+    auto& window = renderer.window();
+    window.beginPass(theme.palette.windowBg);
+    window.endPass();
+    const auto& metrics = window.displayMetrics();
     const auto width = static_cast<int>(metrics.pixelWidth);
     const auto height = static_cast<int>(metrics.pixelHeight);
     if (!width || !height)
@@ -95,23 +141,11 @@ public:
     return success;
   }
 };
-} // namespace
+#endif
 
-bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::filesystem::path& project, int id, int captureFrame) {
-  EffectAnimation animation;
-  if (!animation.load(project, id)) {
-    std::cerr << trFormat("Could not find MZ effect for animation {}.", id) << '\n';
-    return false;
-  }
+template <typename Player>
+bool play(render::Renderer& renderer, const Theme& theme, Player& player, int captureFrame) {
   auto& window = renderer.window();
-  if (renderer.device().backendType() != render::BackendType::OpenGL || !window.isOpen())
-    return false;
-  window.setTitle(trFormat("OpenRPGEditor — {} — Space to pause, Enter to replay", animation.name));
-  Player player;
-  if (!player.open(animation)) {
-    std::cerr << trFormat("Could not start effect {}.", animation.name) << '\n';
-    return false;
-  }
   for (int i = 0; i < captureFrame; ++i)
     if (!player.step(false))
       return false;
@@ -137,9 +171,7 @@ bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::fi
       });
     if (!valid)
       return false;
-    window.beginPass(theme.palette.windowBg);
-    window.endPass();
-    if (!player.draw(window.displayMetrics()))
+    if (!player.draw(renderer, theme))
       return false;
     if (captureFrame >= 0)
       return true;
@@ -147,5 +179,40 @@ bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::fi
     std::this_thread::sleep_for(std::chrono::milliseconds(8));
   }
   return captureFrame < 0;
+}
+} // namespace
+
+bool previewEffect(render::Renderer& renderer, const Theme& theme, const std::filesystem::path& project, const nlohmann::ordered_json& record, int captureFrame) {
+  auto& window = renderer.window();
+  if (!window.isOpen())
+    return false;
+  if (animationType(record) == AnimationType::Cells) {
+    CellPlayer player;
+    if (!player.animation.load(project, record)) {
+      std::cerr << tr("Could not load animation cells or sprite sheets.") << '\n';
+      return false;
+    }
+    const auto name = record.find("name");
+    const auto title = name != record.end() && name->is_string() ? name->get<std::string>() : tr("Cell animation");
+    window.setTitle(trFormat("OpenRPGEditor — {} — Space to pause, Enter to replay", title));
+    return play(renderer, theme, player, captureFrame);
+  }
+#if ORE_EFFECT_PREVIEW
+  EffectAnimation animation;
+  if (renderer.device().backendType() != render::BackendType::OpenGL || !animation.load(project, record)) {
+    std::cerr << tr("Could not find the selected MZ effect.") << '\n';
+    return false;
+  }
+  window.setTitle(trFormat("OpenRPGEditor — {} — Space to pause, Enter to replay", animation.name));
+  EffectPlayer player;
+  if (!player.open(animation)) {
+    std::cerr << trFormat("Could not start effect {}.", animation.name) << '\n';
+    return false;
+  }
+  return play(renderer, theme, player, captureFrame);
+#else
+  std::cerr << tr("This build does not include the MZ effect preview.") << '\n';
+  return false;
+#endif
 }
 } // namespace editor

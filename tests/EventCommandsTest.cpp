@@ -8,6 +8,28 @@ Json command(int code, Json args = Json::array()) { return {{"code", code}, {"in
 } // namespace
 int main() {
   {
+    auto scrolling = command(105, {3, false});
+    Json page = Json::array({command(112), command(0), command(413), command(0)});
+    page[1]["indent"] = 1;
+    EventCommandEditor model(page);
+    if (model.setMessage(1, scrolling, "A\nB\nC\nD\nE\n", true, false) != 1 || page.size() != 11 || model.messageText(1) != "A\nB\nC\nD\nE\n")
+      return 130;
+    for (int i = 2; i <= 7; ++i)
+      if (page[i]["code"] != 405 || page[i]["indent"] != 1)
+        return 131;
+    page[1]["extra"] = 12;
+    page[2]["parameters"].push_back("keep");
+    scrolling["parameters"] = {8, true};
+    if (model.setMessage(1, scrolling, "Changed\nSecond", false, false) != 1 || page.size() != 7 || page[1]["extra"] != 12 || page[2]["parameters"] != Json::array({"Changed", "keep"}) ||
+        page[4]["code"] != 0 || page[5]["code"] != 413)
+      return 132;
+    page[3]["parameters"] = Json::array({false});
+    const auto invalid = page;
+    if (model.messageText(1) || model.setMessage(1, scrolling, "X", false, false) != -1 || page != invalid)
+      return 133;
+  }
+
+  {
     Json page = Json::array({command(0)});
     EventCommandEditor model(page);
     auto header = command(101, {"Actor1", 3, 0, 2, "Name"});

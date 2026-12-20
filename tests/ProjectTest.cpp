@@ -214,6 +214,8 @@ int main(int argc, char** argv) {
   std::ofstream(data / "Tilesets.json") << R"([null,{"name":"World","tilesetNames":["","","","","","","","",""],"flags":[]}])";
   auto file = data / "Map002.json";
   Json map = {{"width", 3}, {"height", 2}, {"tilesetId", 1}, {"data", std::vector<int>(36)}, {"extra", "preserve"}, {"events", Json::parse(R"([null,null,{"id":2,"x":1,"y":0,"pages":[]}])")}};
+  map["data"][24] = -2147483645;
+  map["data"][25] = 1073741829;
   std::ofstream(file) << map;
   int calls = 0;
   rpgm::setLogHook([&](rpgm::LogLevel level, std::string_view message) {
@@ -238,6 +240,13 @@ int main(int argc, char** argv) {
   MapState state;
   if (project.open(root / "Game.rpgproject").hasErrors() || state.load(project, project.maps.front()).hasErrors())
     return 7;
+  if (state.layers[4].cells()[0] != 3 || state.layers[4].cells()[1] != 5 || state.updated() != map)
+    return 100;
+  state.layers[4].begin(0, MapDocument::Tool::Pencil, 9);
+  state.layers[4].commit();
+  if (state.updated()["data"][24] != -2147483639)
+    return 101;
+  state.layers[4].undo();
   // Opening a tab after an external edit must still use the original input.
   for (const auto* name : records) {
     const auto path = data / name;

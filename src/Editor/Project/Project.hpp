@@ -266,18 +266,28 @@ public:
       diagnostics.error("Invalid map file {}", path.string());
       return diagnostics;
     }
-    for (const auto& cell : source["data"])
-      if (!cell.is_number_integer() || cell < 0 || cell > 65535) {
-        diagnostics.error("Invalid tile");
-        return diagnostics;
-      }
     const int w = source.at("width");
     const int h = source.at("height");
     if (w < 1 || h < 1 || w > 256 || h > 256 || source.at("data").size() != 6 * w * h) {
       diagnostics.error("Invalid map dimensions");
       return diagnostics;
     }
-    const auto cells = source.at("data").get<MapDocument::Layer>();
+    // Native MZ maps can carry extra flags in the upper bits of shadow cells.
+    const auto& data = source.at("data");
+    const std::size_t plane = w * h;
+    MapDocument::Layer cells;
+    cells.reserve(data.size());
+    for (std::size_t i = 0; i < data.size(); ++i) {
+      const auto& cell = data[i];
+      const bool shadow = i >= 4 * plane && i < 5 * plane;
+      const int low = shadow ? INT32_MIN : 0;
+      const int high = shadow ? INT32_MAX : UINT16_MAX;
+      if (!cell.is_number_integer() || (cell.is_number_unsigned() ? cell.get<std::uint64_t>() > static_cast<std::uint64_t>(high) : cell.get<std::int64_t>() < low || cell.get<std::int64_t>() > high)) {
+        diagnostics.error("Invalid tile");
+        return diagnostics;
+      }
+      cells.push_back(static_cast<std::uint16_t>(cell.get<std::int32_t>()));
+    }
     for (int i = 0; i < 5; ++i) {
       const auto begin = cells.begin() + i * w * h;
       layers[i].reset(w, h, MapDocument::Layer(begin, begin + w * h));
@@ -536,8 +546,15 @@ public:
     auto& data = result["data"];
     for (int layer = 0; layer < 6; ++layer) {
       const auto& cells = layer == 5 ? document.cells() : layers[layer].cells();
-      for (int i = 0; i < document.count; ++i)
-        data[layer * document.count + i] = cells[i];
+      for (int i = 0; i < document.count; ++i) {
+        auto& cell = data[layer * document.count + i];
+        if (layer == 4 && cell.is_number_integer()) {
+          const auto flags = static_cast<std::uint32_t>(cell.get<std::int32_t>()) & 0xffff0000u;
+          cell = static_cast<std::int32_t>(flags | cells[i]);
+        } else {
+          cell = cells[i];
+        }
+      }
     }
     return result;
   }

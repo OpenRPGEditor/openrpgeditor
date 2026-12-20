@@ -1,0 +1,283 @@
+{
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "General Settings",
+      "translatable": true,
+      "stretch": 5,
+      "padding": 6,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Name",
+                  "translatable": true,
+                  "buddy": "name",
+                  "width": 48
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "name",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "PushButton",
+              "id": "autoName",
+              "text": "Auto-name",
+              "translatable": true
+            },
+            {
+              "type": "PushButton",
+              "id": "changeBackground",
+              "text": "Change BG…",
+              "translatable": true
+            },
+            {
+              "type": "PushButton",
+              "id": "battleTest",
+              "text": "Battle Test…",
+              "translatable": true
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "stretch": 1,
+          "padding": 0,
+          "spacing": 7,
+          "children": [
+            {
+              "type": "Widget",
+              "stretch": 1,
+              "id": "members"
+            },
+            {
+              "width": 98,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "addMember",
+                  "text": "< Add",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "removeMember",
+                  "text": "Remove >",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "clearMembers",
+                  "text": "Clear",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "alignMembers",
+                  "text": "Align",
+                  "translatable": true
+                }
+              ]
+            },
+            {
+              "type": "TableView",
+              "id": "enemies",
+              "stretch": 1,
+              "tabStop": true
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "buddy": "index",
+              "width": 65,
+              "text": "Member",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "index"
+            },
+            {
+              "type": "Label",
+              "buddy": "x",
+              "width": 18,
+              "text": "X",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "x"
+            },
+            {
+              "type": "Label",
+              "buddy": "y",
+              "width": 18,
+              "text": "Y",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "y"
+            },
+            {
+              "type": "CheckBox",
+              "width": 160,
+              "id": "hidden",
+              "text": "Appear Halfway",
+              "translatable": true
+            }
+          ],
+          "height": 32
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Battle Event",
+      "translatable": true,
+      "stretch": 5,
+      "padding": 6,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "HBox",
+          "stretch": 1,
+          "padding": 0,
+          "spacing": 7,
+          "children": [
+            {
+              "width": 116,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "newPage",
+                  "text": "New Page",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "copyPage",
+                  "text": "Copy Page",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "pastePage",
+                  "text": "Paste Page",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "deletePage",
+                  "text": "Delete Page",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "clearPage",
+                  "text": "Clear Page",
+                  "translatable": true
+                }
+              ]
+            },
+            {
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "TabWidget",
+                  "id": "pages",
+                  "height": 33
+                },
+                {
+                  "type": "HBox",
+                  "height": 28,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "type": "HBox",
+                      "stretch": 1,
+                      "padding": 0,
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "text": "Conditions",
+                          "translatable": true,
+                          "buddy": "pages/0/conditions",
+                          "width": 85
+                        },
+                        {
+                          "type": "EllipsisButton",
+                          "id": "pages/0/conditions",
+                          "baseClass": "PushButton",
+                          "stretch": 1
+                        }
+                      ]
+                    },
+                    {
+                      "type": "HBox",
+                      "width": 170,
+                      "padding": 0,
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "text": "Span",
+                          "translatable": true,
+                          "buddy": "pages/0/span",
+                          "width": 39
+                        },
+                        {
+                          "type": "ComboBox",
+                          "id": "pages/0/span",
+                          "stretch": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "CommandView",
+                  "id": "pages/0/list",
+                  "baseClass": "TableView",
+                  "stretch": 1,
+                  "tabStop": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

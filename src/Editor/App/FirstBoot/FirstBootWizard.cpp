@@ -8,6 +8,7 @@
 #include "glacier/Glacier.hpp"
 
 #if ORE_COMPILE_LAYOUTS
+#include "Editor/App/FirstBoot/FirstBootExtensions.ui.hpp"
 #include "Editor/App/FirstBoot/FirstBootInterface.ui.hpp"
 #include "Editor/App/FirstBoot/FirstBootMakers.ui.hpp"
 #include "Editor/App/FirstBoot/FirstBootProjects.ui.hpp"
@@ -26,8 +27,9 @@ namespace editor {
 using namespace glacier;
 namespace {
 namespace fs = std::filesystem;
-enum Page { Warning, Welcome, Interface, Makers, Projects };
-constexpr std::array titles{trNoop("Before you start"), trNoop("Welcome to OpenRPGEditor"), trNoop("Interface scale"), trNoop("RPG Maker installations"), trNoop("Project folder")};
+enum Page { Warning, Welcome, Interface, Makers, Projects, Extensions };
+constexpr std::array titles{trNoop("Before you start"),        trNoop("Welcome to OpenRPGEditor"), trNoop("Interface scale"),
+                            trNoop("RPG Maker installations"), trNoop("Project folder"),           trNoop("Optional project features")};
 constexpr std::array engines{"MV", "MZ"};
 
 int integer(const Settings& settings, std::string_view key, int minimum, int maximum, int fallback) {
@@ -91,11 +93,12 @@ std::vector<fs::path> steamLibraries(const fs::path& home) {
 
 bool loadPage(JsonLayout& page, size_t index, DiagnosticBag& diagnostics) {
 #if ORE_COMPILE_LAYOUTS
-  const std::array forms{&generated::FirstBootWarning, &generated::FirstBootWelcome, &generated::FirstBootInterface, &generated::FirstBootMakers, &generated::FirstBootProjects};
+  const std::array forms{&generated::FirstBootWarning, &generated::FirstBootWelcome,  &generated::FirstBootInterface,
+                         &generated::FirstBootMakers,  &generated::FirstBootProjects, &generated::FirstBootExtensions};
   return page.load(*forms[index], diagnostics);
 #else
-  constexpr std::array paths{":/assets/layouts/FirstBootWarning.json", ":/assets/layouts/FirstBootWelcome.json", ":/assets/layouts/FirstBootInterface.json", ":/assets/layouts/FirstBootMakers.json",
-                             ":/assets/layouts/FirstBootProjects.json"};
+  constexpr std::array paths{":/assets/layouts/FirstBootWarning.json", ":/assets/layouts/FirstBootWelcome.json",  ":/assets/layouts/FirstBootInterface.json",
+                             ":/assets/layouts/FirstBootMakers.json",  ":/assets/layouts/FirstBootProjects.json", ":/assets/layouts/FirstBootExtensions.json"};
   const auto bytes = Resource::read(paths[index]);
   if (!bytes) {
     diagnostics.error("{}", trFormat("Cannot read {}", paths[index]));
@@ -133,12 +136,14 @@ bool FirstBootWizard::setup() {
     if (!loadPage(m_forms[i], i, diagnostics))
       return false;
 #if ORE_LIVE_LAYOUTS
-    LiveLayouts::track(m_forms[i], std::array{"FirstBootWarning", "FirstBootWelcome", "FirstBootInterface", "FirstBootMakers", "FirstBootProjects"}[i]);
+    LiveLayouts::track(m_forms[i], std::array{"FirstBootWarning", "FirstBootWelcome", "FirstBootInterface", "FirstBootMakers", "FirstBootProjects", "FirstBootExtensions"}[i]);
 #endif
     addPage(tr(titles[i]), &m_forms[i], [this, i] {
       if (i == Makers)
         return validateMakers();
-      return i != Projects || finish();
+      if (i == Projects)
+        return validateProjects();
+      return i != Extensions || finish();
     });
   }
   auto* scale = dynamic_cast<Slider*>(m_forms[Interface].widget("scale"));
@@ -199,7 +204,8 @@ bool FirstBootWizard::open(int page) {
   }
   const auto documents = home / "Documents";
   m_forms[Projects].setValue("projects", settings.value("projectBaseDirectory", toText(directory(documents) ? documents : home)));
-  for (auto index : {Makers, Projects})
+  m_forms[Extensions].setValue("projectExtensions", settings.value("projectExtensions") == "1" ? "true" : "false");
+  for (auto index : {Makers, Projects, Extensions})
     m_forms[index].setValue("error", "");
   Wizard::open();
   setCurrentIndex(page);
@@ -221,21 +227,27 @@ bool FirstBootWizard::validateMakers() {
   form.setValue("error", supplied ? "" : tr("Choose an existing RPG Maker MV or MZ installation folder."));
   return supplied;
 }
+bool FirstBootWizard::validateProjects() {
+  auto& form = m_forms[Projects];
+  const bool valid = directory(fromText(form.value("projects")));
+  form.setValue("error", valid ? "" : tr("Choose an existing project folder."));
+  return valid;
+}
 bool FirstBootWizard::finish() {
   if (!validateMakers()) {
     setCurrentIndex(Makers);
     return false;
   }
-  auto& form = m_forms[Projects];
-  const auto folder = form.value("projects");
-  if (!directory(fromText(folder))) {
-    form.setValue("error", tr("Choose an existing project folder."));
+  if (!validateProjects()) {
+    setCurrentIndex(Projects);
     return false;
   }
+  auto& form = m_forms[Extensions];
   auto& settings = m_manager.settings();
   const auto previous = settings;
   settings.setValue("ranFirstBootWizard", "1");
-  settings.setValue("projectBaseDirectory", folder);
+  settings.setValue("projectBaseDirectory", m_forms[Projects].value("projects"));
+  settings.setValue("projectExtensions", form.value("projectExtensions") == "true" ? "1" : "0");
   const auto* scale = static_cast<Slider*>(m_forms[Interface].widget("scale"));
   settings.setValue("ui_scale", std::to_string(int(scale->value() + 0.5f)));
   for (size_t i = 0; i < engines.size(); ++i) {

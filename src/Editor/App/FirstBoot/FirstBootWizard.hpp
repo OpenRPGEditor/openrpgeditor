@@ -22,9 +22,10 @@ public:
 private:
   bool setup();
   bool validateMakers();
+  bool validateProjects();
   bool finish();
   glacier::SettingsManager& m_manager;
-  std::array<glacier::JsonLayout, 5> m_forms;
+  std::array<glacier::JsonLayout, 6> m_forms;
   std::array<glacier::ComboBox*, 2> m_versions{};
   glacier::FileDialog m_picker;
   glacier::Vec2 m_cursor{};

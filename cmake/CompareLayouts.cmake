@@ -73,7 +73,7 @@ function(capture build mode)
   set(${build}_hash "${hash}" PARENT_SCOPE)
 endfunction()
 
-foreach(mode IN ITEMS first-boot=1 first-boot=2 first-boot=3 first-boot=4 first-boot=5 items actors event fonts settings about tileset-view directions file-dialog regions package package-window package-runtime package-json)
+foreach(mode IN ITEMS first-boot=1 first-boot=2 first-boot=3 first-boot=4 first-boot=5 first-boot=6 items actors event fonts settings about tileset-view directions file-dialog regions package package-window package-runtime package-json)
   capture(COMPILED "${mode}")
   capture(RUNTIME "${mode}")
   # An ignored mode flag can produce the same default view in both builds.

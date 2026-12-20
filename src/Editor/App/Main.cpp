@@ -754,6 +754,8 @@ int main(int argc, char** argv) {
   view->addAction(&restore);
   auto* toolsMenu = menu.addMenu(trNoop("&Tools"));
   toolsMenu->addAction(&openDb);
+  Action enableExtensions(trNoop("Enable ORE features for this project…"));
+  toolsMenu->addAction(&enableExtensions);
   Action layoutDesigner(trNoop("Layout Designer…"));
   toolsMenu->addAction(&layoutDesigner);
   StatusBar status;
@@ -1059,6 +1061,7 @@ int main(int argc, char** argv) {
     mapDock.setContentWidget(active ? &canvas : nullptr);
     databaseDock.setContentWidget(active ? &tileEditor : nullptr);
     editorTools.setProjectAvailable(active);
+    enableExtensions.setEnabled(active && !project.extensionsEnabled);
     for (auto* action : {&save, &load, &openMap, &openDb, &editPackage, &eventMode, &regionMode, &tiles, &grid, &previewLayers, &pencil, &rectangle, &fill, &erase, &zoomIn, &zoomOut, &actualSize})
       action->setEnabled(active);
   };
@@ -1385,6 +1388,13 @@ int main(int argc, char** argv) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
     }
+    if (interactive && !next.extensionsEnabled && (editor::hasLegacyProjectSettings(next.data.parent_path()) || uiSettings.settings().value("projectExtensions") == "1")) {
+      next.extensionsEnabled = editor::enableProjectExtensions(next.data.parent_path());
+      if (!next.extensionsEnabled)
+        notify(Toast::Warning, tr("Could not enable ORE features. Check permissions for the oreconfig folder."));
+      else if (!initialMap.reloadRegions(true))
+        notify(Toast::Warning, tr("Could not read region definitions. The existing file will be preserved."));
+    }
     canvas.pluginBrush.cancel();
     editorTools.projectClosed();
     project = std::move(next);
@@ -1416,6 +1426,23 @@ int main(int argc, char** argv) {
     progress.finish();
     return {};
   };
+
+  enableExtensions.triggered.connect([&](bool) {
+    if (!hasProject() || project.extensionsEnabled || !canChangeProject())
+      return;
+    const auto root = project.data.parent_path();
+    notice.show(tr("Enable ORE features?"), tr("Enable optional features and reopen this project?"), tr("This creates oreconfig or renames an existing ORE editor folder."), [&, root] {
+      if (root != project.data.parent_path() || !canChangeProject())
+        return;
+      if (!editor::enableProjectExtensions(root)) {
+        notify(Toast::Error, tr("Could not enable ORE features. Check permissions for the oreconfig folder."));
+        return;
+      }
+      const auto path = project.projectFile.empty() ? root : project.projectFile;
+      if (const auto error = loadProject(path); !error.empty())
+        notify(Toast::Error, error);
+    });
+  });
 
   picker.accepted.connect([&] {
     if (!canChangeProject())

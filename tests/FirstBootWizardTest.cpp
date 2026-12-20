@@ -1,5 +1,6 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/StartupProject.hpp"
+#include "Editor/Project/ProjectExtensions.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include <fstream>
@@ -30,9 +31,9 @@ int main() {
   CHECK(editor::FirstBootWizard::required(settings));
   editor::FirstBootWizard wizard(manager);
   CHECK(wizard.open());
-  CHECK(wizard.count() == 5);
+  CHECK(wizard.count() == 6);
   wizard.layout({0, 0, 1280, 720});
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < wizard.count(); ++i) {
     auto* page = dynamic_cast<glacier::JsonLayout*>(wizard.page(i));
     CHECK(page);
     CHECK(dynamic_cast<glacier::GridLayout*>(page->rootWidget()->layout()));
@@ -67,6 +68,12 @@ int main() {
   CHECK(!wizard.next());
   CHECK(projects.setValue("projects", temp.string()));
   CHECK(wizard.next());
+  CHECK(wizard.isOpen() && wizard.currentIndex() == 5);
+  auto& extensions = *static_cast<glacier::JsonLayout*>(wizard.page(5));
+  CHECK(extensions.value("projectExtensions") == "false");
+  CHECK(settings.value("projectExtensions").empty());
+  CHECK(extensions.setValue("projectExtensions", "true"));
+  CHECK(wizard.next());
   CHECK(!wizard.isOpen());
   settings.clear();
   CHECK(manager.load());
@@ -77,9 +84,18 @@ int main() {
   CHECK(settings.value("rpgMakerMZVersion") == "1");
   CHECK(settings.value("rpgMakerMZLocation") == temp.string());
   CHECK(settings.value("projectBaseDirectory") == temp.string());
+  CHECK(settings.value("projectExtensions") == "1");
   CHECK(wizard.open(4));
   CHECK(wizard.currentIndex() == 4);
   CHECK(scale->value() == 150);
+  CHECK(wizard.next());
+  CHECK(extensions.value("projectExtensions") == "true");
+  CHECK(extensions.setValue("projectExtensions", "false"));
+  wizard.reject();
+  CHECK(settings.value("projectExtensions") == "1");
+  CHECK(wizard.open(5) && extensions.value("projectExtensions") == "true");
+  CHECK(extensions.setValue("projectExtensions", "false"));
+  CHECK(wizard.next() && settings.value("projectExtensions") == "0");
   wizard.reject();
   const auto legacy = temp / "config.json";
   const auto marker = temp / "Example.rmmzproject";
@@ -109,6 +125,35 @@ int main() {
   CHECK(editor::startup::lastProject(settings).empty());
   std::ofstream(legacy) << "invalid";
   CHECK(!editor::startup::importLegacy(settings, legacy));
+  const auto game = temp / "test-project";
+  CHECK(fs::create_directories(game / "data", ec));
+  CHECK(fs::create_directory(game / ".ore", ec));
+  std::ofstream(game / ".ore/transient.json") << R"({"imguiState":"unchanged"})";
+  CHECK(fs::create_directory(game / "editor", ec));
+  std::ofstream(game / "editor/config.json") << R"({"mapStateList":[]})";
+  std::ofstream(game / "editor/unknown") << "keep";
+  const auto project = game / "Game.rpgproject";
+  std::ofstream(project) << "RPGMV 1.6.3";
+  CHECK(!editor::projectExtensionsEnabled(game));
+  CHECK(editor::enableProjectExtensions(game));
+  CHECK(editor::projectExtensionsEnabled(project));
+  CHECK(editor::enableProjectExtensions(game));
+  CHECK(!fs::exists(game / "editor") && fs::exists(game / "oreconfig/unknown"));
+  CHECK(fs::file_size(project) == 11);
+  CHECK(fs::exists(game / ".ore/transient.json"));
+  const auto otherGame = temp / "another-project";
+  CHECK(fs::create_directories(otherGame / "data", ec));
+  CHECK(fs::create_directory(otherGame / "editor", ec));
+  CHECK(editor::hasLegacyProjectSettings(otherGame));
+  std::ofstream(otherGame / "oreconfig") << "conflict";
+  CHECK(!editor::enableProjectExtensions(otherGame));
+  CHECK(fs::remove(otherGame / "oreconfig", ec));
+  CHECK(editor::enableProjectExtensions(otherGame));
+  CHECK(!editor::hasLegacyProjectSettings(otherGame) && fs::is_empty(otherGame / "oreconfig"));
+  CHECK(fs::create_directory(otherGame / "editor", ec));
+  std::ofstream(otherGame / "editor/old.json") << "preserve";
+  CHECK(editor::enableProjectExtensions(otherGame));
+  CHECK(fs::exists(otherGame / "editor/old.json") && fs::is_empty(otherGame / "oreconfig"));
   CHECK(fs::remove_all(temp, ec) > 0 && !ec);
   return 0;
 }

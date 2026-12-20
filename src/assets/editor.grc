@@ -354,6 +354,10 @@
     {
       "path": "../Editor/Picker/ObjectPicker.ui.json",
       "alias": "layouts/ObjectPicker.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootExtensions.ui.json",
+      "alias": "layouts/FirstBootExtensions.json"
     }
   ]
 }

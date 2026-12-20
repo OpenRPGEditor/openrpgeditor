@@ -34,7 +34,7 @@ struct EditorCommandLine {
     args.add({"--game-debug", "Open the game debugger"});
     args.add({"--debug-windows", "Open the debug tools"});
     args.add({"--game-preview", "Show the map in game preview mode"});
-    args.add({"--first-boot", "Run the setup wizard, starting at page 1 by default", "[=1..5]", false, "view", "1"});
+    args.add({"--first-boot", "Run the setup wizard, starting at page 1 by default", "[=1..6]", false, "view", "1"});
     args.add({"--animation", "Preview an animation by database ID", "ID", false, "view"});
     args.add({"--effect-sprites", "Preview unlit MZ sprites with Glacier instead of the full OpenGL effect renderer"});
     args.add({"--animation-frame", "Capture frame 0 to 3600 (default 5)", "N"});
@@ -60,7 +60,7 @@ struct EditorCommandLine {
       return true;
     constexpr int last = std::numeric_limits<int>::max();
     if (!args.integer("--item", itemId, 1, last) || !args.integer("--animation", animation, 1, last) || !args.integer("--animation-frame", animationFrame, 0, 3600) ||
-        !args.integer("--first-boot", setupPage, 1, 5))
+        !args.integer("--first-boot", setupPage, 1, 6))
       return fail(args.error());
     for (size_t i = 0; i < databaseModes.size(); ++i)
       if (args.has(databaseModes[i]))

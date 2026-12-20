@@ -1,8 +1,8 @@
 ﻿#pragma once
 
 #include "Database/CommandParser.hpp"
-#include "Database/Globals.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
+#include "Database/Globals.hpp"
 
 class CommonEvent final : public IModifiable {
   friend class CommonEventsSerializer;
@@ -66,7 +66,7 @@ private:
   TrackedVector<std::shared_ptr<IEventCommand>> m_commands;
   std::string m_name{};
   int m_switchId{};
-  CommonEventTriggerType m_trigger;
+  CommonEventTriggerType m_trigger{};
 
   std::optional<int> m_oldid;
   std::optional<TrackedVector<std::shared_ptr<IEventCommand>>> m_oldcommands;

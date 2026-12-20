@@ -26,6 +26,8 @@ public:
   };
 
   static ClipboardManager& instance();
+  /** Set the preferred clipboard format when a project is opened. */
+  void setMZ(bool mz) noexcept { m_mz = mz; }
 
   /** Puts what's copied on the clipboard as a kind, in place of what was there */
   void set(Kind kind, const nlohmann::ordered_json& data);
@@ -38,4 +40,5 @@ public:
 
 private:
   ClipboardManager() = default;
+  bool m_mz = false;
 };

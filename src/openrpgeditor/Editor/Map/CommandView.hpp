@@ -1,0 +1,196 @@
+#pragma once
+#include "glacier/Glacier.hpp"
+
+namespace editor {
+class FoldButton final : public glacier::PushButton {
+public:
+  FoldButton(bool collapsed, float side)
+  : m_collapsed(collapsed) {
+    setFixedSize({side, side});
+    setTextAlignment(glacier::Alignment::Center, glacier::Alignment::Center);
+  }
+
+protected:
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    const auto& palette = theme.palette;
+    const auto fill = isPressed() ? palette.accent : isHovered() ? palette.surfaceHover : palette.surface;
+    renderer.drawRect(geometry(), fill, isHovered() ? palette.accent : palette.border, 2, 1);
+    const float span = geometry().width * .25f;
+    const auto middle = glacier::util::rectCenter(geometry());
+    const auto ink = isPressed() ? theme.palette.accentText : theme.palette.buttonText.value_or(theme.palette.textPrimary);
+    renderer.drawLine({middle.x - span, middle.y}, {middle.x + span, middle.y}, ink, 1.5f);
+    if (m_collapsed)
+      renderer.drawLine({middle.x, middle.y - span}, {middle.x, middle.y + span}, ink, 1.5f);
+  }
+
+private:
+  bool m_collapsed;
+};
+class CommandView final : public glacier::TableView {
+public:
+  explicit CommandView(glacier::Widget* parent = nullptr)
+  : TableView(parent) {
+    setFirstColumnWidth(58);
+  }
+  void setCommandFont(const glacier::FontDescriptor& font) {
+    if (!setFont(font))
+      return;
+    const auto digit = glacier::FontManager::current().shape("0", font).totalAdvance;
+    m_stepWidth = glacier::util::max(40.f, glacier::util::ceil(5 * digit) + 10);
+    m_side = glacier::util::max(12.f, 2 * glacier::util::floor(rowHeight() * .35f));
+    m_indent = glacier::util::max(m_side + 4, glacier::util::ceil(3 * digit));
+    setFirstColumnWidth(m_stepWidth);
+  }
+  glacier::Signal<int> foldRequested;
+  void reset() {
+    clearRows();
+    m_guides.clear();
+    m_buttons.clear();
+    m_levels.clear();
+    m_pressed = -1;
+  }
+  void append(std::string step, bool foldable, bool collapsed, int level) {
+    m_levels.push_back(glacier::util::clamp(level, 0, 12));
+    addRow({std::move(step), {}});
+    if (foldable) {
+      m_buttons.emplace_back(std::make_unique<FoldButton>(collapsed, m_side));
+    } else
+      m_buttons.emplace_back();
+  }
+  void connectRows(int first, int last, int level) {
+    if (last > first)
+      m_guides.push_back({first, last, glacier::util::clamp(level, 0, 12)});
+  }
+  [[nodiscard]] glacier::Rect buttonRect(int row) const {
+    const auto r = rowRect(row);
+    return {r.x + axis(m_levels[row]) - m_side / 2, r.y + (r.height - m_side) / 2, m_side, m_side};
+  }
+  void setCommand(std::vector<TextRun> runs, bool elbow) {
+    const int row = rowCount() - 1;
+    if (runs.empty())
+      return;
+    // Librpgm emits indentation and a command marker before its formatted runs.
+    // Reserve that marker's space for the fold control or the closing elbow.
+    auto& prefix = runs.front().text;
+    prefix.erase(0, prefix.find_first_not_of(' '));
+    const bool corner = elbow || m_buttons[row];
+    if (corner && (prefix.starts_with("◆") || prefix.starts_with("：")))
+      prefix.erase(0, 3);
+    runs.front().leadingSpace = axis(m_levels[row]) - m_stepWidth - 6 + (corner ? m_side / 2 + 4 : -m_side / 2 + 1);
+    setCellRuns(row, 1, std::move(runs));
+  }
+  bool handleFold(const glacier::render::InputEvent& e) {
+    using enum glacier::render::InputEventType;
+    if (e.type == FocusLost || e.type == MouseLeave || e.type == KeyEscape) {
+      m_pointer = {-1, -1};
+      if (m_pressed >= 0)
+        m_buttons[m_pressed]->setPressed(false);
+      m_pressed = -1;
+      return false;
+    }
+    if (e.type != MouseDown && e.type != MouseUp && e.type != MouseMove)
+      return false;
+    const glacier::Vec2 p{e.x, e.y};
+    const int row = rowAt(p);
+    if (e.type == MouseDown && e.button == 1 && row >= 0) {
+      if (const int owner = guideAt(p); owner >= 0 && (!m_buttons[row] || !buttonRect(row).contains(p))) {
+        if (e.clicks == 2)
+          foldRequested.emit(owner);
+        return true;
+      }
+    }
+    const bool hit = row >= 0 && m_buttons[row] && buttonRect(row).contains(p);
+    if (e.type == MouseMove) {
+      m_pointer = p;
+      if (m_pressed >= 0)
+        m_buttons[m_pressed]->setPressed(row == m_pressed && hit);
+      return false;
+    }
+    if (e.button != 1)
+      return false;
+    if (e.type == MouseDown && hit) {
+      m_pressed = row;
+      m_buttons[row]->setPressed(true);
+      return true;
+    }
+    if (e.type == MouseUp && m_pressed >= 0) {
+      const int pressed = std::exchange(m_pressed, -1);
+      m_buttons[pressed]->setPressed(false);
+      if (hit && row == pressed) {
+        m_buttons[row]->click();
+        foldRequested.emit(row);
+      }
+      return true;
+    }
+    return false;
+  }
+
+protected:
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    using namespace glacier;
+    TableView::paint(renderer, theme);
+    const auto bounds = geometry();
+    const int first = firstVisibleRow(), last = util::min(rowCount(), first + visibleRowCount() + 1);
+    const float top = rowRect(first).y;
+    if (top >= bounds.bottom())
+      return;
+    renderer.pushClipRect({bounds.x, top, bounds.width, bounds.bottom() - top});
+    const int hovered = guideAt(m_pointer);
+
+    for (const auto& guide : m_guides) {
+      if (guide.last < first || guide.first >= last)
+        continue;
+      const auto color = hovered == guide.first ? theme.palette.textPrimary : theme.palette.textDisabled;
+      const float x = bounds.x + axis(guide.level);
+      const float start = util::rectCenter(rowRect(guide.first)).y;
+      const float end = util::rectCenter(rowRect(guide.last)).y;
+      const float target = m_buttons[guide.last] ? util::rectCenter(buttonRect(guide.last)).x : x + m_side / 2 + 2;
+      renderer.drawLine({x + m_side / 2 + 2, start}, {x + 5, start}, color, 1.5f);
+      renderer.drawBezier({x + 5, start}, {x + 2.24f, start}, {x, start + 2.24f}, {x, start + 5}, color, 1.5f);
+      renderer.drawLine({x, start + 5}, {x, end - 5}, color, 1.5f);
+      renderer.drawBezier({x, end - 5}, {x, end - 2.24f}, {x + 2.24f, end}, {x + 5, end}, color, 1.5f);
+      if (target > x + 5)
+        renderer.drawLine({x + 5, end}, {target, end}, color, 1.5f);
+    }
+    for (int row = first; row < last; ++row) {
+      if (auto& button = m_buttons[row]) {
+        button->setGeometry(buttonRect(row));
+        button->setHovered(hoveredRow() == row && buttonRect(row).contains(m_pointer));
+        button->render(renderer, theme);
+      }
+    }
+    renderer.popClipRect();
+  }
+
+private:
+  int guideAt(glacier::Vec2 point) const {
+    using namespace glacier;
+    if (rowAt(point) < 0)
+      return -1;
+    const float px = point.x - geometry().x;
+    if (px < axis(0) - 8)
+      return -1;
+    for (const auto& g : m_guides) {
+      const float x = axis(g.level);
+      const float y = util::rectCenter(rowRect(g.first)).y;
+      const float end = util::rectCenter(rowRect(g.last)).y;
+      const float dy = point.y - y, remaining = end - point.y;
+      if (dy < -3 || remaining < -3 || px < x - 3)
+        continue;
+      if (((dy <= 3 || remaining <= 3) && px <= x + m_side / 2 + 2) || px <= x + 2.5f)
+        return g.first;
+    }
+    return -1;
+  }
+  std::vector<int> m_levels;
+  float axis(int level) const { return m_stepWidth + 5 + m_side / 2 + m_indent * level; }
+  float m_stepWidth = 58, m_side = 16, m_indent = 27;
+  struct Guide {
+    int first, last, level;
+  };
+  std::vector<Guide> m_guides;
+  std::vector<std::unique_ptr<glacier::PushButton>> m_buttons;
+  int m_pressed = -1;
+  glacier::Vec2 m_pointer{};
+};
+} // namespace editor

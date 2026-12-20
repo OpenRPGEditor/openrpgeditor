@@ -1,0 +1,70 @@
+#pragma once
+
+#include "Editor/Map/CommandPicker.hpp"
+#include "Editor/Map/MoveRouteDialog.hpp"
+#include "Editor/Picker/AudioPicker.hpp"
+#include <array>
+#include <map>
+#include <nlohmann/json.hpp>
+
+namespace editor {
+class EventCommandDialog final : public glacier::Dialog {
+public:
+  EventCommandDialog();
+  void setMZ(bool mz) { m_mz = mz; }
+  CommandPicker& commandPicker() { return m_window; }
+  void open(const nlohmann::ordered_json& command);
+  [[nodiscard]] const nlohmann::ordered_json& command() const { return m_command; }
+  AudioPicker& audioPicker() { return m_picker; }
+  void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+
+private:
+  enum class Mode { Text, Message, Switches, Wait, Fields };
+  struct Field {
+    size_t index;
+    std::string label;
+    int low, high;
+    std::vector<std::pair<int, const char*>> options;
+    std::optional<std::string> key;
+    std::optional<size_t> component{};
+  };
+  void buildFields();
+  void selectField(int row);
+  void updateFields();
+  void validateFields();
+  nlohmann::ordered_json& fieldValue(const Field& field);
+  void choose(int code);
+  void populate();
+  void translate();
+  void validate();
+  void edit(std::string_view text);
+
+  nlohmann::ordered_json m_command;
+  std::map<int, nlohmann::ordered_json> m_drafts;
+  std::map<int, nlohmann::ordered_json> m_conditions;
+  CommandPicker m_window;
+  bool m_mz{}, m_initial{};
+  int m_code{};
+  Mode m_mode = Mode::Fields;
+  bool m_loading{}, m_valid{};
+  glacier::PushButton* m_change{};
+  glacier::Label *m_heading{}, *m_bodyLabel{}, *m_speakerLabel{}, *m_status{};
+  glacier::ScriptEditor *m_body{}, *m_speaker{};
+  std::array<glacier::Label*, 3> m_numberLabels{};
+  std::array<glacier::SpinBox*, 3> m_numbers{};
+  glacier::CheckBox* m_on{};
+  glacier::TableView* m_table{};
+  glacier::ListWidget* m_options{};
+  std::vector<Field> m_fields;
+  std::string m_error;
+  MoveRouteDialog m_route;
+  glacier::PushButton* m_editRoute{};
+  AudioPicker m_picker;
+  glacier::PushButton* m_chooseAudio{};
+  glacier::DialogButtonBox m_footer;
+  glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::Vec2 m_pointer{};
+  glacier::ScopedConnection m_translationChange;
+};
+} // namespace editor

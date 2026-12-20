@@ -16,6 +16,7 @@
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <set>
 
 namespace editor {
 using namespace glacier;
@@ -109,18 +110,36 @@ constexpr std::string_view eventSnapshot = R"JS((function(){
 #endif
 } // namespace
 struct GameDebugPanel::Impl {
-  Label *portLabel{}, *status{}, *summary{}, *detail{};
-  LineEdit *port{}, *filter{}, *value{};
-  PushButton *connect{}, *refresh{}, *apply{}, *clear{}, *copy{};
+  Label* portLabel{};
+  Label* status{};
+  Label* summary{};
+  Label* detail{};
+  LineEdit* port{};
+  LineEdit* filter{};
+  LineEdit* value{};
+  PushButton* connect{};
+  PushButton* refresh{};
+  PushButton* apply{};
+  PushButton* clear{};
+  PushButton* copy{};
   TabWidget* tabs{};
-  TableView *grid{}, *overview{}, *output{};
-  TabWidget *side{}, *bottom{};
-  Label *heading{}, *stateHeading{}, *mapHeading{}, *count{};
+  TableView* grid{};
+  TableView* overview{};
+  TableView* output{};
+  TabWidget* side{};
+  TabWidget* bottom{};
+  Label* heading{};
+  Label* stateHeading{};
+  Label* mapHeading{};
+  Label* count{};
   CheckBox* follow{};
   DebugMap* map{};
   DebugState* tree{};
   Widget* activePane{};
-  bool wide{}, pendingMap{}, pendingSelection{}, pendingDump{};
+  bool wide{};
+  bool pendingMap{};
+  bool pendingSelection{};
+  bool pendingDump{};
   void updateLog() {
     if (!wide)
       return;
@@ -153,17 +172,25 @@ struct GameDebugPanel::Impl {
         overview->addRow({display(field(actor, "name")), std::format("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
   }
   Vec2 pointer{};
-  Json system, maps, state, events;
-  std::array<Json, 2> names, values;
+  Json system;
+  Json maps;
+  Json state;
+  Json events;
+  std::array<Json, 2> names;
+  std::array<Json, 2> values;
   using Lines = std::deque<std::pair<std::string, std::string>>;
-  Lines console, log;
+  Lines console;
+  Lines log;
   std::vector<int> ids;
-  bool dirty = true, changing = false;
+  bool dirty = true;
+  bool changing = false;
   ScopedConnection language;
 #if ORE_GAME_DEBUGGER
   ws::GameInspector inspector;
-  Clock::time_point nextState{}, nextValues{};
-  bool statePending{}, eventsPending{};
+  Clock::time_point nextState{};
+  Clock::time_point nextValues{};
+  bool statePending{};
+  bool eventsPending{};
   std::array<bool, 2> valuePending{};
 #endif
 
@@ -235,25 +262,131 @@ struct GameDebugPanel::Impl {
     labels();
     rebuild(true);
   }
+  struct Property {
+    int id;
+    std::string path;
+    Json scalar;
+    bool nested;
+    size_t end{};
+  };
+  TreeView* properties{};
+  std::vector<Property> entries;
+  std::vector<size_t> visible;
+  std::set<std::string> expanded;
+  bool modified{};
+  bool propertyPage() const { return tab() == Switches || tab() == Variables; }
+  const Property* property() const {
+    const int row = properties->selectedRow();
+    return row >= 0 && row < int(visible.size()) ? &entries[visible[row]] : nullptr;
+  }
+  void indexProperties() {
+    visible.clear();
+    for (size_t i = 0; i < entries.size();) {
+      visible.push_back(i);
+      const auto& entry = entries[i];
+      i = expanded.contains(entry.path) ? i + 1 : entry.end;
+    }
+  }
+  void addProperty(TreeNode& node, int id, const std::string& path, const std::string& name, const Json& v, bool nested) {
+    const auto index = entries.size();
+    entries.push_back({id, path, debug::editable(v) ? v : Json{}, nested});
+    node.expanded = expanded.contains(path);
+    const bool object = v.is_object() && !v.contains("__type") && !v.contains("__ref");
+    std::string text;
+    if (v.is_array())
+      text = std::format("Array({})", v.size());
+    else if (object)
+      text = v.contains("__class") ? display(field(v, "__class")) : std::format("Object({})", v.size());
+    else if (v.is_object())
+      text = display(field(v, v.contains("__ref") ? "__ref" : "__type"));
+    else if (!nested && v.is_null())
+      text = "—";
+    else if (!nested && tab() == Switches && v.is_boolean())
+      text = v == true ? "ON" : "OFF";
+    else
+      text = v.dump(-1, ' ', false, Json::error_handler_t::replace);
+    node.columns = {name, std::move(text)};
+    node.columnColors = {std::nullopt, debug::color(v)};
+    if (!object && !v.is_array()) {
+      entries[index].end = entries.size();
+      return;
+    }
+    for (const auto& [key, child] : v.items()) {
+      if (key == "__class")
+        continue;
+      const auto label = v.is_array() ? "[" + key + "]" : key;
+      const auto suffix = v.is_array() ? label : "[" + Json(key).dump() + "]";
+      addProperty(node.children.emplace_back(), id, path + suffix, label, child, true);
+    }
+    entries[index].end = entries.size();
+  }
+
+  void rebuildProperties(bool reset) {
+    const auto previous = reset || !property() ? std::string{} : property()->path;
+    const int first = reset ? 0 : properties->firstVisibleRow();
+    changing = true;
+    properties->clear();
+    properties->setHeaders({tr("ID"), tr("Name"), tr("Value")});
+    entries.clear();
+    const int index = tab() - Switches;
+    const auto& labels = names[index];
+    const auto& data = values[index];
+    const size_t count = util::max(labels.is_array() ? labels.size() : size_t{}, data.is_array() ? data.size() : size_t{});
+    for (size_t i = 1; i < count; ++i) {
+      const auto id = std::format("{:04}", i);
+      const auto name = labels.is_array() && i < labels.size() ? display(labels[i]) : std::string{};
+      Json v;
+      if (data.is_array()) {
+        if (index == 1)
+          v = debug::variable(data, int(i));
+        else if (i >= data.size() || data[i].is_null() || field(data[i], "__type") == "undefined")
+          v = false;
+        else
+          v = data[i];
+      }
+      const auto term = filter->text();
+      if (!matches(id, term) && !matches(name, term) && !matches(display(v), term) && !(v.is_boolean() && matches(v == true ? "ON" : "OFF", term)))
+        continue;
+      const auto path = std::format("{}._data[{}]", index ? "$gameVariables" : "$gameSwitches", i);
+      addProperty(properties->addRootItem(id), int(i), path, name, v, false);
+    }
+    indexProperties();
+    if (!visible.empty()) {
+      const auto it = std::ranges::find_if(visible, [&](size_t i) { return entries[i].path == previous; });
+      properties->setSelectedRow(it == visible.end() ? 0 : int(it - visible.begin()));
+      const int top = it == visible.end() ? 0 : first;
+      properties->scrollToRow(top);
+      properties->scrollToRow(util::min(int(visible.size()) - 1, top + properties->visibleRowCount() - 1));
+    }
+    changing = false;
+    selection(!property() || previous != property()->path || !modified);
+  }
   int selected() const {
+    if (propertyPage())
+      return property() ? property()->id : -1;
     int row = grid->selectedRow();
     return row >= 0 && row < int(ids.size()) ? ids[row] : -1;
   }
   void selection(bool reset) {
     const int id = selected();
-    const bool editable = live() && id > 0 && (tab() == Switches || tab() == Variables) && values[tab() - Switches].is_array() && (tab() == Switches || debug::variable(values[1], id).is_number());
-    apply->setVisible(tab() == Switches || tab() == Variables);
+    const auto* entry = propertyPage() ? property() : nullptr;
+    const bool editable = live() && entry && (entry->nested ? debug::editable(entry->scalar) : tab() == Switches ? entry->scalar.is_boolean() : entry->scalar.is_number());
+    const bool toggle = editable && entry->scalar.is_boolean();
+    apply->setVisible(propertyPage());
     apply->setEnabled(editable);
-    apply->setText(tr(tab() == Switches ? "Toggle switch" : "Set variable"));
-    value->setVisible(tab() == Variables);
-    value->setEnabled(editable);
+    apply->setText(tr(toggle ? (tab() == Switches ? "Toggle switch" : "Toggle") : tab() == Switches ? "Toggle switch" : "Set variable"));
+    value->setVisible(tab() == Variables || (editable && !toggle));
+    value->setEnabled(editable && !toggle);
     clear->setVisible(wide || tab() == Console || tab() == Log);
     copy->setEnabled(id >= 0);
-    if (reset) {
-      value->setText(tab() == Variables && editable ? std::string(grid->cellText(grid->selectedRow(), 2)) : "");
+    if (reset || !value->isEnabled()) {
+      value->setText(editable && !toggle ? display(entry->scalar) : "");
+      modified = false;
     }
     std::string text;
-    if (id >= 0) {
+    if (entry)
+      text = entry->path + "   " + std::string(properties->cellText(properties->selectedRow(), 1)) + "   " + std::string(properties->cellText(properties->selectedRow(), 2));
+    else if (id >= 0) {
       for (int col = 0; col < grid->columnCount(); ++col) {
         if (col)
           text += "   ";
@@ -261,18 +394,6 @@ struct GameDebugPanel::Impl {
       }
     }
     detail->setText(text);
-  }
-  std::string dataValue(int index, int id) const {
-    const auto& array = values[index];
-    if (!array.is_array())
-      return "—";
-    if (index == 1)
-      return debug::variable(array, id).dump();
-    if (id >= int(array.size()) || array[id].is_null())
-      return index == 0 ? "OFF" : "0";
-    if (index == 0)
-      return array[id] == true ? "ON" : "OFF";
-    return array[id].dump(-1, ' ', false, Json::error_handler_t::replace);
   }
   void rebuild(bool reset = false) {
     const int previous = reset ? -1 : selected();
@@ -284,6 +405,13 @@ struct GameDebugPanel::Impl {
     summary->setText(title);
     if (wide)
       updateOverview();
+    grid->setVisible(!propertyPage());
+    properties->setVisible(propertyPage());
+    if (propertyPage()) {
+      rebuildProperties(reset);
+      dirty = false;
+      return;
+    }
     std::vector<int> newIds;
     std::vector<std::vector<std::string>> rows;
     auto add = [&](int id, std::vector<std::string> row) {
@@ -312,13 +440,6 @@ struct GameDebugPanel::Impl {
              {std::pair{"gameTitle", "Game title"}, {"startMapId", "Start map"}, {"startX", "Start X"}, {"startY", "Start Y"}, {"currencyUnit", "Currency"}, {"partyMembers", "Starting party"}})
           add(id++, {tr(label), display(field(system, key))});
       }
-    } else if (page == Switches || page == Variables) {
-      grid->setHeaders({tr("ID"), tr("Name"), tr("Value")});
-      const int index = page - Switches;
-      const auto& list = names[index];
-      const size_t count = list.is_array() ? list.size() : 0;
-      for (size_t i = 1; i < count; ++i)
-        add(int(i), {std::format("{:04}", i), i < list.size() && list.is_array() ? display(list[i]) : "", dataValue(index, int(i))});
     } else if (page == Events) {
       grid->setHeaders(live() ? std::vector<std::string>{tr("ID"), tr("Event"), tr("Position"), tr("Page"), tr("Status")} : std::vector<std::string>{tr("Map ID"), tr("Map"), tr("Parent ID")});
       const auto& list = live() ? events : maps;
@@ -327,7 +448,8 @@ struct GameDebugPanel::Impl {
         for (const auto& event : list) {
           if (!event.is_object())
             continue;
-          const auto name = display(field(event, "name")), number = display(field(event, "id"));
+          const auto name = display(field(event, "name"));
+          const auto number = display(field(event, "id"));
           if (live())
             add(id++, {number, name, display(field(event, "x")) + ", " + display(field(event, "y")), display(field(event, "page")),
                        tr(field(event, "erased") == true    ? "Erased"
@@ -357,9 +479,6 @@ struct GameDebugPanel::Impl {
         for (size_t j = 0; j < rows[i].size(); ++j)
           if (grid->cellText(int(i), int(j)) != rows[i][j])
             grid->setCellText(int(i), int(j), std::move(rows[i][j]));
-    if (page == Switches || page == Variables)
-      for (int i = 0; i < int(ids.size()); ++i)
-        debug::colorize(*grid, i, 2, page == Variables ? debug::variable(values[1], ids[i]) : Json(dataValue(0, ids[i]) == "ON"));
     changing = false;
     selection(reset || previous != selected() || !value->isFocused());
     dirty = false;
@@ -370,7 +489,7 @@ struct GameDebugPanel::Impl {
       if (valuePending[i])
         continue;
       valuePending[i] =
-          inspector.request("get", {{"path", i ? "$gameVariables._data" : "$gameSwitches._data"}, {"depth", 3}, {"maxItems", 100000}}, [this, i](const Json& result, std::string_view error) {
+          inspector.request("get", {{"path", i ? "$gameVariables._data" : "$gameSwitches._data"}, {"depth", 16}, {"maxItems", 100000}}, [this, i](const Json& result, std::string_view error) {
             valuePending[i] = false;
             if (!error.empty() || !result.is_array())
               values[i] = Json{};
@@ -395,7 +514,8 @@ struct GameDebugPanel::Impl {
       tree->setDump({});
   }
   void requestSelection() {
-    const int id = map->selectedEvent(), mapId = map->mapId();
+    const int id = map->selectedEvent();
+    const int mapId = map->mapId();
     if (!live() || id <= 0 || pendingSelection)
       return;
     pendingSelection = inspector.request("get", {{"path", std::format("$gameMap._events[{}]", id)}, {"depth", 3}}, [this, id, mapId](const Json& result, std::string_view error) {
@@ -503,26 +623,25 @@ struct GameDebugPanel::Impl {
     });
   }
   void edit() {
-    const int id = selected();
-    const bool variable = tab() == Variables;
-    if (id <= 0 || !live() || !apply->isEnabled())
+    const auto* entry = property();
+    if (!entry || !propertyPage() || !live() || !apply->isEnabled())
       return;
-    Json next;
-    if (variable) {
-      if (!debug::variable(values[1], id).is_number())
-        return;
-      next = debug::number(value->text());
-      if (!next.is_number()) {
-        message(tr("Enter a valid number."));
-        return;
-      }
-    } else
-      next = dataValue(0, id) != "ON";
-    auto method = variable ? "$gameVariables.setValue" : "$gameSwitches.setValue";
-    inspector.request("call", {{"path", method}, {"args", Json::array({id, next})}}, [this](const Json&, std::string_view error) {
+    const auto next = debug::edited(entry->scalar, value->text());
+    if (next.is_null()) {
+      message(tr("Enter a valid number."));
+      return;
+    }
+    auto done = [this](const Json&, std::string_view error) {
       message(error.empty() ? tr("Value applied to the play-test.") : std::string(error));
       nextValues = {};
-    });
+    };
+    modified = false;
+    if (entry->nested)
+      inspector.request("set", {{"path", entry->path}, {"value", next}}, done);
+    else {
+      const auto method = tab() == Variables ? "$gameVariables.setValue" : "$gameSwitches.setValue";
+      inspector.request("call", {{"path", method}, {"args", Json::array({entry->id, next})}}, done);
+    }
   }
 #endif
 };
@@ -551,6 +670,12 @@ GameDebugPanel::GameDebugPanel()
     m->tabs->addTab(title);
   m->grid = emplaceChild<TableView>();
   m->grid->setObjectName("data");
+  m->properties = emplaceChild<TreeView>();
+  m->properties->setObjectName("properties");
+  m->properties->setTabStop(true);
+  m->properties->setBranchLines(TreeView::BranchLines::Solid);
+  m->properties->setBranchRadius(3.f);
+  m->properties->setHeaders({tr("ID"), tr("Name"), tr("Value")});
   m->heading = emplaceChild<Label>();
   m->mapHeading = emplaceChild<Label>();
   m->stateHeading = emplaceChild<Label>();
@@ -589,6 +714,22 @@ GameDebugPanel::GameDebugPanel()
     m->rebuild(true);
   });
   m->filter->textChanged.connect([this](std::string_view) { m->rebuild(); });
+  m->value->textChanged.connect([this](auto) { m->modified = true; });
+  m->properties->selectionChanged.connect([this](int) {
+    if (!m->changing)
+      m->selection(true);
+  });
+  m->properties->expansionChanged.connect([this](int row, bool open) {
+    if (m->changing || row < 0 || row >= int(m->visible.size()))
+      return;
+    const auto& path = m->entries[m->visible[row]].path;
+    if (open)
+      m->expanded.insert(path);
+    else
+      m->expanded.erase(path);
+    m->indexProperties();
+    m->selection(true);
+  });
   m->grid->rowSelected.connect([this](int) {
     if (!m->changing)
       m->selection(true);
@@ -684,7 +825,9 @@ void GameDebugPanel::poll() {
 void GameDebugPanel::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
   auto area = rect.inset(Margins::uniform(8));
-  float x = area.x, y = area.y, w = area.width;
+  const float x = area.x;
+  float y = area.y;
+  const float w = area.width;
   m->portLabel->setGeometry({x, y, 80, 30});
   m->port->setGeometry({x + 84, y, 78, 30});
   m->connect->setGeometry({x + 168, y, 120, 30});
@@ -704,8 +847,15 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
     m->rebuild(true);
   }
   if (wide) {
-    const float l = util::max(400.f, w * .30f), r = util::max(278.f, w * .23f), cx = x + l + 7, rx = area.right() - r, cw = rx - cx - 7;
-    const float top = y + 38, h = (area.height - 46) * .73f, bot = top + h + 7, split = top + h * .42f;
+    const float l = util::max(400.f, w * .30f);
+    const float r = util::max(278.f, w * .23f);
+    const float cx = x + l + 7;
+    const float rx = area.right() - r;
+    const float cw = rx - cx - 7;
+    const float top = y + 38;
+    const float h = (area.height - 46) * .73f;
+    const float bot = top + h + 7;
+    const float split = top + h * .42f;
     m->status->setGeometry({x + 398, y, 310, 30});
     m->summary->setGeometry({x + 710, y, w - 710, 30});
     m->heading->setGeometry({x, top, l, 24});
@@ -716,7 +866,8 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
     m->map->setGeometry({cx, top + 26, cw, h - 26});
     m->side->setGeometry({rx, top, r, 30});
     m->filter->setGeometry({rx, top + 33, r, 28});
-    m->grid->setGeometry({rx, top + 65, r, h - 102});
+    m->properties->setGeometry({rx, top + 65, r, h - 102});
+    m->properties->setFirstColumnWidth(80);
     m->copy->setGeometry({rx, top + h - 32, 84, 32});
     m->value->setGeometry({rx + 88, top + h - 32, r - 210, 32});
     m->apply->setGeometry({rx + r - 118, top + h - 32, 118, 32});
@@ -731,6 +882,8 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
   m->summary->setGeometry({x, y + 38, w, 26});
   m->tabs->setGeometry({x, y + 70, w, 32});
   m->grid->setGeometry({x, y + 108, w, util::max(22.f, area.height - 212)});
+  m->properties->setGeometry(m->grid->geometry());
+  m->properties->setFirstColumnWidth(118);
   m->detail->setGeometry({x, area.bottom() - 98, w, 26});
   m->status->setGeometry({x, area.bottom() - 28, w, 26});
   y = area.bottom() - 66;
@@ -779,22 +932,34 @@ bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
     return true;
   if (e.type == MouseMove) {
     m->pointer = point;
-    m->grid->handleMouseMove(point);
+    if (m->propertyPage())
+      m->properties->handleEvent(e);
+    else
+      m->grid->handleMouseMove(point);
     for (auto* item : focus.tabStops())
       item->setHovered(item->geometry().contains(point));
   }
   if (e.type == MouseWheel)
-    return m->grid->handleWheel(e.y, m->pointer);
+    return m->propertyPage() ? m->properties->handleEvent(e) : m->grid->handleWheel(e.y, m->pointer);
   if (e.type == MouseDown && e.button == 1) {
     auto* item = focus.current();
     if (!item || !item->geometry().contains(point))
       return false;
     if (auto* button = dynamic_cast<PushButton*>(item))
       button->click();
-    else if (item == m->grid) {
+    else if (item == m->grid)
       m->grid->handleClick(point);
-      if (e.clicks >= 2 && m->tab() == Switches && m->grid->rowAt(point) >= 0)
-        m->apply->click();
+    else if (item == m->properties) {
+      if (!m->properties->handleEvent(e))
+        return false;
+      if (e.clicks == 2 && m->apply->isEnabled() && m->properties->rowAt(point) >= 0) {
+        if (!m->value->isEnabled())
+          m->apply->click();
+        else {
+          m->properties->setFocused(false);
+          m->value->setFocused(true);
+        }
+      }
     }
     return true;
   }
@@ -831,14 +996,23 @@ bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
     field->setText(std::move(text));
     return true;
   }
-  if (current == m->grid) {
+  if (current == m->grid || current == m->properties) {
     if (e.type == KeyCopy) {
       m->copy->click();
       return true;
     }
-    if (e.type == KeyEnter && m->tab() == Switches) {
-      m->apply->click();
-      return true;
+    if (current == m->properties) {
+      if ((e.type == KeyEnter || e.type == KeySpace) && m->apply->isEnabled()) {
+        if (!m->value->isEnabled())
+          m->apply->click();
+        else {
+          m->properties->setFocused(false);
+          m->value->setFocused(true);
+        }
+        return true;
+      }
+      if (e.type != MouseMove && m->properties->handleEvent(e))
+        return true;
     }
   }
   return focus.handleEvent(e);

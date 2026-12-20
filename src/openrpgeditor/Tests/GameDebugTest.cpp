@@ -36,18 +36,19 @@ int main(int argc, char** argv) {
   if (!std::filesystem::create_directory(data, ec))
     return 2;
   std::ofstream(path / "package.json") << R"({"chromium-args":"--remote-debugging-port=9438 --other"})";
-  std::ofstream(data / "System.json") << R"({"gameTitle":"Debug Test","switches":["","Gate","Lamp"],"variables":["","Score"]})";
+  std::ofstream(data / "System.json") << R"({"gameTitle":"Debug Test","switches":["","Gate","Lamp",""],"variables":["","Score"]})";
   std::ofstream(data / "MapInfos.json") << R"([null,{"id":1,"name":"Forest","parentId":0}])";
   editor::GameDebugPanel panel;
   panel.setGeometry({0, 0, 900, 600});
   panel.setProject(data);
-  auto* tabs = dynamic_cast<TabWidget*>(panel.findChild("debugTabs"));
-  auto* grid = dynamic_cast<TableView*>(panel.findChild("data"));
-  auto* port = dynamic_cast<LineEdit*>(panel.findChild("debugPort"));
-  auto* apply = dynamic_cast<PushButton*>(panel.findChild("apply"));
-  auto* value = dynamic_cast<LineEdit*>(panel.findChild("value"));
-  auto* filter = dynamic_cast<LineEdit*>(panel.findChild("filter"));
-  if (!tabs || !grid || !port || !apply || !value || !filter || port->text() != "9438" || grid->cellText(0, 1) != "Debug Test")
+  auto* tabs = dynamic_cast<TabWidget*>(panel.findChild("debugTabs", false));
+  auto* grid = dynamic_cast<TableView*>(panel.findChild("data", false));
+  auto* properties = dynamic_cast<TreeView*>(panel.findChild("properties", false));
+  auto* port = dynamic_cast<LineEdit*>(panel.findChild("debugPort", false));
+  auto* apply = dynamic_cast<PushButton*>(panel.findChild("apply", false));
+  auto* value = dynamic_cast<LineEdit*>(panel.findChild("value", false));
+  auto* filter = dynamic_cast<LineEdit*>(panel.findChild("filter", false));
+  if (!tabs || !grid || !properties || !port || !apply || !value || !filter || port->text() != "9438" || grid->cellText(0, 1) != "Debug Test")
     return 3;
   auto click = [&](Rect area) {
     const auto p = util::rectCenter(area);
@@ -55,11 +56,11 @@ int main(int argc, char** argv) {
       panel.handleEvent({.type = kind, .x = p.x, .y = p.y, .button = 1});
   };
   click(tabs->tabRect(1));
-  if (grid->rowCount() != 2 || grid->cellText(1, 1) != "Lamp" || apply->isEnabled())
+  if (properties->rowCount() != 3 || !properties->cellText(2, 1).empty() || properties->cellText(1, 1) != "Lamp" || apply->isEnabled())
     return 4;
   click(filter->geometry());
   panel.handleEvent({.type = TextInput, .text = "lAmP"});
-  if (grid->rowCount() != 1 || grid->cellText(0, 0) != "0002")
+  if (properties->rowCount() != 1 || properties->cellText(0, 0) != "0002")
     return 5;
   click(tabs->tabRect(3));
   if (grid->cellText(0, 1) != "Forest" || !filter->text().empty())
@@ -71,10 +72,10 @@ int main(int argc, char** argv) {
   std::ofstream(data / "System.json") << "invalid";
   panel.setProject(data);
   tabs->setCurrentIndex(1);
-  if (grid->rowCount() != 0 || apply->isEnabled())
+  if (properties->rowCount() != 0 || apply->isEnabled())
     return 8;
   // Explicit opt-in for a disposable test play with switch 1 off and variable 1 equal to 7.
-  if (argc == 3 && std::string_view(argv[1]) == "--live") {
+  if (argc == 3 && (std::string_view(argv[1]) == "--live" || std::string_view(argv[1]) == "--nested")) {
     std::uint16_t number{};
     std::string_view arg = argv[2];
     auto result = std::from_chars(arg.data(), arg.data() + arg.size(), number);
@@ -88,25 +89,59 @@ int main(int argc, char** argv) {
           return true;
         std::this_thread::sleep_for(10ms);
       }
-      auto* status = dynamic_cast<Label*>(panel.findChild("status"));
+      auto* status = dynamic_cast<Label*>(panel.findChild("status", false));
       if (status)
         std::cerr << status->text() << "\n";
       return false;
     };
-    if (!until([&] { return panel.isLive() && apply->isEnabled() && grid->cellText(0, 2) == "OFF"; }))
+    if (!until([&] { return panel.isLive() && apply->isEnabled() && properties->cellText(0, 2) == "OFF"; }))
       return 10;
     click(apply->geometry());
-    if (!until([&] { return grid->cellText(0, 2) == "ON"; }))
+    if (!until([&] { return properties->cellText(0, 2) == "ON"; }))
       return 11;
     click(tabs->tabRect(2));
-    if (!until([&] { return grid->cellText(0, 2) == "7"; }))
+    if (!until([&] { return properties->cellText(0, 2) == "7"; }))
       return 12;
     click(value->geometry());
     panel.handleEvent({.type = KeyDelete});
     panel.handleEvent({.type = TextInput, .text = "42"});
     panel.handleEvent({.type = KeyEnter});
-    if (!until([&] { return grid->cellText(0, 2) == "42"; }))
+    if (!until([&] { return properties->cellText(0, 2) == "42"; }))
       return 13;
+    if (std::string_view(argv[1]) == "--nested") {
+      if (properties->rowCount() != 5 || properties->cellText(2, 2) != "0" || !properties->cellText(4, 1).empty())
+        return 18;
+      click(properties->rowRect(1));
+      if (apply->isEnabled())
+        return 19;
+      properties->setExpanded(1, true);
+      if (properties->cellText(2, 1) != "a b")
+        return 20;
+      properties->setExpanded(2, true);
+      click(properties->rowRect(3));
+      if (!apply->isEnabled() || !value->isEnabled() || value->text() != "Ember")
+        return 21;
+      value->setText("Frost");
+      click(apply->geometry());
+      if (!until([&] { return properties->cellText(3, 2) == "\"Frost\""; }))
+        return 22;
+      click(properties->rowRect(4));
+      if (!apply->isEnabled() || value->isEnabled())
+        return 23;
+      click(apply->geometry());
+      if (!until([&] { return properties->cellText(4, 2) == "false"; }))
+        return 24;
+      click(properties->rowRect(5));
+      if (!value->isEnabled())
+        return 25;
+      value->setText("2.5");
+      click(apply->geometry());
+      if (!until([&] { return properties->cellText(5, 2) == "2.5"; }))
+        return 26;
+      click(properties->rowRect(7));
+      if (apply->isEnabled())
+        return 27;
+    }
     click(tabs->tabRect(5));
     if (grid->rowCount() < 2)
       return 14;

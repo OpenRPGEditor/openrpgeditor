@@ -2,6 +2,7 @@
 
 #include "glacier/util/Math.hpp"
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -19,6 +20,7 @@ public:
   using Stroke = std::unordered_map<int, std::uint16_t>;
   using Layer = std::vector<std::uint16_t>;
   [[nodiscard]] const Layer& cells() const { return m_cells; }
+  [[nodiscard]] std::uint64_t revision() const { return m_revision; }
   [[nodiscard]] bool editing() const { return m_anchor >= 0; }
   [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
   [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
@@ -41,6 +43,7 @@ public:
 
     m_value = tool == Tool::Eraser ? 0 : value;
     if (tool == Tool::Fill) {
+      touch();
       fill(index);
       m_modified = m_cells != m_saved;
     } else {
@@ -52,6 +55,7 @@ public:
     if (!editing() || index < 0 || index >= count || m_tool == Tool::Fill) {
       return;
     }
+    touch();
     int x = m_last % width;
     int y = m_last / width;
     const int endX = index % width;
@@ -91,16 +95,29 @@ public:
 
   void cancel() {
     if (editing()) {
+      touch();
       m_cells = m_before;
       m_modified = m_cells != m_saved;
       m_anchor = -1;
     }
+  }
+  // Large fills would otherwise allocate one hash node per covered tile.
+  bool applyLayer(Layer next, std::string label) {
+    if (editing() || next.size() != m_cells.size() || next == m_cells)
+      return false;
+    touch();
+    m_before = std::move(m_cells);
+    m_cells = std::move(next);
+    m_modified = m_cells != m_saved;
+    record(std::move(label));
+    return true;
   }
   void applyStroke(const Stroke& changes, std::string label) {
     if (changes.empty())
       return;
     cancel();
     m_before = m_cells;
+    touch();
     for (const auto& [index, value] : changes)
       if (index >= 0 && index < count)
         m_cells[index] = value;
@@ -122,6 +139,7 @@ public:
 
   void reset(int w, int h, Layer layer) {
     cancel();
+    touch();
     width = w;
     height = h;
     count = w * h;
@@ -149,6 +167,7 @@ private:
     if (from.empty()) {
       return;
     }
+    touch();
     to.push_back({std::move(m_cells), std::move(from.back().label)});
     m_cells = std::move(from.back().cells);
     m_modified = m_cells != m_saved;
@@ -173,6 +192,13 @@ private:
       }
     }
   }
+  // A different map can replace this object, reusing the same layer
+  // allocation. A per-instance counter alone cannot identify that change.
+  void touch() {
+    static std::atomic_uint64_t next{1};
+    m_revision = next.fetch_add(1, std::memory_order_relaxed);
+  }
+  std::uint64_t m_revision{};
   Layer m_cells{};
   Layer m_saved;
   bool m_modified{};

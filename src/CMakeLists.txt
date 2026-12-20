@@ -2,6 +2,8 @@ add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
 add_library(ore_project STATIC
+    Editor/Map/RegionOverlay.cpp
+    Editor/Map/RegionPolygon.cpp
     Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
     Editor/App/ProjectWorkspace.cpp
@@ -469,6 +471,11 @@ add_test(NAME migration_dialog COMMAND ore_migration_dialog_test)
 if(UNIX AND NOT APPLE)
   set_tests_properties(migration_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
+
+add_executable(ore_region_polygon_test ../tests/RegionPolygonTest.cpp)
+target_link_libraries(ore_region_polygon_test PRIVATE ore_project)
+list(APPEND editor_targets ore_region_polygon_test)
+add_test(NAME region_polygon COMMAND ore_region_polygon_test)
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

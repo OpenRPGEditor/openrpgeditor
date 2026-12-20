@@ -1,4 +1,5 @@
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 
 #include <chrono>
@@ -45,12 +46,8 @@ int main(int argc, char** argv) {
     return 4;
   auto* name = dynamic_cast<LineEdit*>(panel.findChild("name"));
   auto* price = dynamic_cast<SpinBox*>(panel.findChild("price"));
-  auto* tree = dynamic_cast<TreeView*>(panel.findChild("itemProperties"));
-  auto* apply = dynamic_cast<PushButton*>(panel.findChild("applyProperty"));
-  auto* value = dynamic_cast<LineEdit*>(panel.findChild("propertyValue"));
-  auto* add = dynamic_cast<PushButton*>(panel.findChild("addEffect"));
-  auto* remove = dynamic_cast<PushButton*>(panel.findChild("removeEffect"));
-  if (!name || !price || !tree || !apply || !value || !add || !remove)
+  auto* effects = dynamic_cast<editor::EffectList*>(panel.findChild("itemEffects"));
+  if (!name || !price || !effects)
     return 5;
   if (!panel.selectItem(3) || panel.selectedId() != 3 || panel.selectItem(0))
     return 6;
@@ -69,22 +66,35 @@ int main(int argc, char** argv) {
   if (price->value() != 414)
     return 10;
   auto* formula = dynamic_cast<LineEdit*>(panel.findChild("formula"));
-  if (!formula || formula->geometry().width <= 0 || tree->geometry().y <= formula->geometry().bottom())
+  if (!formula || formula->geometry().width <= 0 || effects->geometry().y <= formula->geometry().bottom())
     return 11;
   formula->setText("a.atk * 2");
   if (formula->text() != "a.atk * 2")
     return 12;
-  add->click();
-  if (!remove->isEnabled())
+  render::Renderer renderer({.backend = render::BackendType::Null});
+  const auto area = effects->geometry();
+  const Vec2 add{area.x + area.width / 6, area.bottom() - 12};
+  using enum render::InputEventType;
+  panel.handle(renderer, {.type = MouseDown, .x = add.x, .y = add.y, .button = 1}, add);
+  panel.handle(renderer, {.type = MouseUp, .x = add.x, .y = add.y, .button = 1}, add);
+  if (!panel.isEditingEffect())
     return 13;
-  if (tree->rowCount() < 6)
+  const Vec2 rate{680, 281};
+  panel.handle(renderer, {.type = MouseDown, .x = rate.x, .y = rate.y, .button = 1}, rate);
+  panel.handle(renderer, {.type = MouseUp, .x = rate.x, .y = rate.y, .button = 1}, rate);
+  panel.handle(renderer, {.type = KeyBackspace}, rate);
+  panel.handle(renderer, {.type = TextInput, .text = "25"}, rate);
+  panel.handle(renderer, {.type = KeyEnter}, add);
+  if (panel.isEditingEffect())
     return 18;
-  tree->setSelectedRow(4);
-  value->setText("0.25");
-  apply->click();
-  if (tree->cellText(4, 1) != "0.25")
+  panel.undo();
+  panel.undo(true);
+  if (!panel.canUndo() || !panel.save())
     return 19;
-  remove->click();
+  const auto updated = read(file);
+  if (updated[1]["effects"].size() != data[1]["effects"].size() + 1 || updated[1]["effects"].back()["value1"] != 0.25)
+    return 20;
+  panel.undo();
   if (!panel.save() || panel.isModified())
     return 14;
   data[1]["name"] = "Smoke test";

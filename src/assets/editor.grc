@@ -139,6 +139,14 @@
     {
       "path": "../openrpgeditor/Editor/Database/DatabasePage.ui.json",
       "alias": "layouts/DatabasePage.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/EffectEntryForm.ui.json",
+      "alias": "layouts/EffectEntryForm.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/EffectListForm.ui.json",
+      "alias": "layouts/EffectListForm.json"
     }
   ]
 }

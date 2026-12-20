@@ -441,6 +441,12 @@ void TilesetEditor::undo(bool redo) {
 
 void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
+  if (showingItems() && m_items->isEditingEffect()) {
+    if (event.type == MouseMove)
+      m_cursor = {event.x, event.y};
+    m_items->handle(renderer, event, m_cursor);
+    return;
+  }
   if (showingItems() && m_items->handlePopup(event))
     return;
   if (showingActors() && m_actors->handlePopup(event))
@@ -615,6 +621,8 @@ void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
   for (auto* button : m_footer) {
     button->render(renderer, theme);
   }
+  if (showingItems())
+    m_items->renderOverlay(renderer, theme);
 }
 
 void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {

@@ -154,10 +154,13 @@ int main() {
   items.setGeometry(area);
   CHECK(items.load(dir / "Items.json"));
   frame(items);
-  auto* add = child<PushButton>(items, "addEffect");
+  auto* add = child<Widget>(items, "itemEffects");
   CHECK(add);
   auto edit = [&](const render::InputEvent& e) { items.handle(renderer, e, {e.x, e.y}); };
-  click(edit, add->geometry());
+  const auto areaEffects = add->geometry();
+  click(edit, {areaEffects.x, areaEffects.bottom() - 24, areaEffects.width / 3, 24});
+  CHECK(items.isEditingEffect());
+  edit({.type = KeyEnter});
   CHECK(items.isModified() && items.canUndo());
   items.undo();
   CHECK(!items.isModified());

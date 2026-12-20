@@ -1,5 +1,6 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/App/Translation.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 #include "Utils/AtomicFile.hpp"
@@ -15,7 +16,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
 #include <climits>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -25,14 +25,13 @@ namespace editor {
 using namespace glacier;
 namespace {
 using Json = nlohmann::ordered_json;
-using Path = Json::json_pointer;
 namespace fs = std::filesystem;
 
 enum class Form { Editor, General, Invocation, Damage, Effects, Note };
 bool loadForm(JsonLayout& form, Form kind, DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
   factory.registerType<TableView>("TableView");
-  factory.registerType<TreeView>("TreeView");
+  factory.registerType<EffectList>("EffectList");
   factory.registerType<SpinBox>("SpinBox");
   factory.registerType<ScriptEditor>("ScriptEditor");
   factory.registerType<ComboBox>("ComboBox");
@@ -84,45 +83,6 @@ const Json& field(const Json& value, std::string_view key) {
 }
 std::string_view text(const Json& value) { return value.is_string() ? std::string_view(value.get_ref<const std::string&>()) : std::string_view{}; }
 int integer(const Json& value, int fallback = 0) { return value.is_number_integer() && value >= INT_MIN && value <= INT_MAX ? value.get<int>() : fallback; }
-std::string describe(const Json& v) {
-  if (v.is_array())
-    return trFormat("Array ({})", v.size());
-  if (v.is_object())
-    return trFormat("Object ({})", v.size());
-  return v.is_string() ? std::string(text(v)) : v.dump();
-}
-std::string effectName(int code) {
-  switch (code) {
-  case 11:
-    return tr("Recover HP");
-  case 12:
-    return tr("Recover MP");
-  case 13:
-    return tr("Gain TP");
-  case 21:
-    return tr("Add State");
-  case 22:
-    return tr("Remove State");
-  case 31:
-    return tr("Add Buff");
-  case 32:
-    return tr("Add Debuff");
-  case 33:
-    return tr("Remove Buff");
-  case 34:
-    return tr("Remove Debuff");
-  case 41:
-    return tr("Escape");
-  case 42:
-    return tr("Grow");
-  case 43:
-    return tr("Learn Skill");
-  case 44:
-    return tr("Common Event");
-  default:
-    return trFormat("Effect {}", code);
-  }
-}
 } // namespace
 
 struct ItemEditor::Impl {
@@ -177,15 +137,9 @@ struct ItemEditor::Impl {
   Section effectsForm;
   Section notes;
   ScriptEditor* note;
-  TreeView* tree;
-  LineEdit* value;
-  PushButton* apply;
-  PushButton* add;
-  PushButton* remove;
+  EffectList* effects{};
   std::vector<ComboBox*> combos;
-  std::vector<Path> paths;
   ScopedConnection translation;
-  std::set<std::string> expanded{"/effects"};
 
   explicit Impl(ItemEditor& editor)
   : form(editor.emplaceChild<JsonLayout>()) {
@@ -201,52 +155,10 @@ struct ItemEditor::Impl {
       if (!updating && row >= 0 && row < int(visible.size()))
         populate(visible[row]);
     });
-    tree->setHeaders({tr("Property"), tr("Value")});
-    tree->setBranchLines(TreeView::BranchLines::Solid);
-    tree->setBranchRadius(3.f);
-    tree->selectionChanged.connect([this](int) {
-      if (!updating)
-        selectProperty();
-    });
-    tree->expansionChanged.connect([this](int row, bool open) {
-      if (updating || row < 0 || row >= int(paths.size()))
-        return;
-      const auto key = paths[row].to_string();
-      if (open)
-        expanded.insert(key);
-      else
-        expanded.erase(key);
-      refreshTree(key);
-    });
-    apply->clicked.connect([this] { applyValue(); });
-    add->clicked.connect([this] {
-      if (slot < 0)
-        return;
-      auto effects = field(items[slot], "effects");
-      if (effects.is_null())
-        effects = Json::array();
-      if (!effects.is_array())
-        return;
-      const auto key = std::format("/effects/{}", effects.size());
-      effects.push_back(Json{{"code", 11}, {"dataId", 0}, {"value1", 0.0}, {"value2", 0.0}});
-      expanded.insert("/effects");
-      expanded.insert(key);
-      update("effects", std::move(effects));
-      refreshTree(key);
-    });
-    remove->clicked.connect([this] {
-      const int i = effect();
-      if (i < 0)
-        return;
-      auto effects = items[slot]["effects"];
-      effects.erase(effects.begin() + i);
-      update("effects", std::move(effects));
-      refreshTree("/effects");
-    });
+    effects->changed.connect([this](Json entries) { update("effects", std::move(entries)); });
     note->textChanged.connect([this](auto) { update("note", std::string(note->text())); });
     translation = translations().changed.connectScoped([this] {
       list->setHeaders({tr("Item")});
-      tree->setHeaders({tr("Property"), tr("Value")});
       updating = true;
       for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
@@ -261,13 +173,6 @@ struct ItemEditor::Impl {
         }
       }
       updating = false;
-      if (slot >= 0) {
-        const auto* path = selectedPath();
-        const std::string draft(value->text());
-        refreshTree(path ? path->to_string() : "");
-        if (value->isEnabled())
-          value->setText(draft);
-      }
     });
     populate(-1);
   }
@@ -281,12 +186,8 @@ struct ItemEditor::Impl {
       return false;
 
     note = dynamic_cast<ScriptEditor*>(notes.form->widget("note"));
-    tree = dynamic_cast<TreeView*>(effectsForm.form->widget("itemProperties"));
-    value = dynamic_cast<LineEdit*>(effectsForm.form->widget("propertyValue"));
-    apply = dynamic_cast<PushButton*>(effectsForm.form->widget("applyProperty"));
-    add = dynamic_cast<PushButton*>(effectsForm.form->widget("addEffect"));
-    remove = dynamic_cast<PushButton*>(effectsForm.form->widget("removeEffect"));
-    if (!note || !tree || !value || !apply || !add || !remove)
+    effects = dynamic_cast<EffectList*>(effectsForm.form->widget("itemEffects"));
+    if (!note || !effects)
       return false;
 
     if (!bind<LineEdit>(general, "name") || !bind<ScriptEditor>(general, "description") || !bind<CheckBox>(general, "consumable") || !bind<SpinBox>(general, "iconIndex") ||
@@ -407,7 +308,9 @@ struct ItemEditor::Impl {
     }
     note->setText(std::string(text(field(item, "note"))));
     updating = false;
-    refreshTree("/effects");
+    const auto& entries = field(item, "effects");
+    effects->setEnabled(entries.is_null() || entries.is_array());
+    effects->setEntries(false, entries);
   }
   void refresh(int row) {
     updating = true;
@@ -431,107 +334,6 @@ struct ItemEditor::Impl {
     updating = false;
     populate(visible.empty() ? -1 : visible[selected]);
   }
-  void append(TreeNode& node, const Path& path, const Json& data, bool shown) {
-    if (shown)
-      paths.push_back(path);
-    node.expanded = expanded.contains(path.to_string());
-    node.columns.push_back(describe(data));
-    if (!data.is_structured())
-      return;
-    for (const auto& [key, child] : data.items()) {
-      auto& entry = node.children.emplace_back();
-      if (path.to_string() == "/effects")
-        entry.label = key + ": " + effectName(integer(field(child, "code")));
-      else if (data.is_array())
-        entry.label = "[" + key + "]";
-      else if (key == "formula")
-        entry.label = tr("formula");
-      else if (key == "critical")
-        entry.label = tr("Critical");
-      else if (key == "type")
-        entry.label = tr("Type");
-      else if (key == "variance")
-        entry.label = tr("Variance");
-      else if (key == "code")
-        entry.label = tr("Code");
-      else if (key == "elementId")
-        entry.label = tr("Element");
-      else if (key == "dataId")
-        entry.label = tr("Data ID");
-      else if (key == "value1")
-        entry.label = tr("Value 1");
-      else if (key == "value2")
-        entry.label = tr("Value 2");
-      else
-        entry.label = key;
-      append(entry, path / key, child, shown && node.expanded);
-    }
-  }
-  void refreshTree(const std::string& key) {
-    updating = true;
-    tree->clear();
-    paths.clear();
-    const auto& item = items[slot];
-    if (item.contains("effects"))
-      append(tree->addRootItem(tr("Effects")), Path("/effects"), item["effects"], true);
-    const auto found = std::ranges::find(paths, Path(key));
-    if (found != paths.end())
-      tree->setSelectedRow(int(found - paths.begin()));
-    updating = false;
-    selectProperty();
-  }
-  const Path* selectedPath() const {
-    const int row = tree->selectedRow();
-    return slot >= 0 && row >= 0 && row < int(paths.size()) ? &paths[row] : nullptr;
-  }
-  int effect() const {
-    const auto* path = selectedPath();
-    if (!path || !field(items[slot], "effects").is_array())
-      return -1;
-    const auto key = path->to_string();
-    if (!key.starts_with("/effects/"))
-      return -1;
-    int i = -1;
-    const auto parsed = std::from_chars(key.data() + 9, key.data() + key.size(), i);
-    return parsed.ec == std::errc{} && i >= 0 && i < int(items[slot]["effects"].size()) ? i : -1;
-  }
-  void selectProperty() {
-    const auto* path = selectedPath();
-    static const Json missing;
-    const auto& data = path ? items[slot][*path] : missing;
-    const bool editable = data.is_number() || data.is_string() || data.is_boolean();
-    value->setEnabled(editable && !data.is_boolean());
-    value->setText(editable ? describe(data) : "");
-    apply->setText(data.is_boolean() ? tr("Toggle") : tr("Apply"));
-    apply->setEnabled(editable);
-    remove->setEnabled(effect() >= 0);
-    add->setEnabled(!items[slot].contains("effects") || items[slot]["effects"].is_array() || items[slot]["effects"].is_null());
-  }
-  void applyValue() {
-    const auto* path = selectedPath();
-    if (!path || !apply->isEnabled())
-      return;
-    const auto& original = items[slot][*path];
-    Json next;
-    if (original.is_boolean())
-      next = !original.get<bool>();
-    else if (original.is_string())
-      next = std::string(value->text());
-    else {
-      next = Json::parse(value->text(), nullptr, false);
-      if (!next.is_number() || (original.is_number_integer() && !next.is_number_integer())) {
-        fail(tr("Enter a valid number."));
-        return;
-      }
-    }
-    const auto selected = path->to_string();
-    constexpr auto key = "effects";
-    auto copy = items[slot];
-    copy[*path] = std::move(next);
-    update(key, std::move(copy[key]));
-    error.clear();
-    refreshTree(selected);
-  }
 };
 ItemEditor::ItemEditor()
 : m(std::make_unique<Impl>(*this)) {}
@@ -547,6 +349,7 @@ bool ItemEditor::load(const fs::path& file) {
     return m->fail(tr("Invalid item database."));
   m->items = std::move(parsed);
   m->file = file;
+  m->effects->setProject(file.parent_path());
   m->source = std::move(source);
   m->query.clear();
   m->error.clear();
@@ -643,12 +446,13 @@ void ItemEditor::setGeometry(const Rect& rect) {
           label->setFixedWidth(util::max(0.f, labelWidth));
   }
   m->form->setGeometry(rect);
-  m->tree->setFirstColumnWidth(m->tree->geometry().width * .58f);
 }
 bool ItemEditor::handle(render::Renderer& renderer, const render::InputEvent& event, Vec2 cursor) {
   using enum render::InputEventType;
   if (!m->ready || !isVisible())
     return false;
+  if (m->slot >= 0 && m->effects->handle(renderer, event, cursor))
+    return true;
   if (m->list->handleScrollBarEvent(event))
     return true;
   if (event.type == MouseWheel && m->list->handleWheel(event.y, cursor))
@@ -659,12 +463,6 @@ bool ItemEditor::handle(render::Renderer& renderer, const render::InputEvent& ev
     return true;
   if (m->slot < 0)
     return false;
-  if (event.type == KeyEnter && m->value->isFocused()) {
-    m->applyValue();
-    return true;
-  }
-  if (m->tree->handleEvent(event))
-    return true;
   for (auto* widget : FocusChain(*this).tabStops()) {
     if (event.type == MouseWheel)
       if (auto* spin = dynamic_cast<SpinBox*>(widget); spin && spin->handleWheel(event.y, cursor))
@@ -701,7 +499,14 @@ void ItemEditor::hidePopup() {
   for (auto* combo : m->combos)
     combo->hidePopup();
 }
+bool ItemEditor::isEditingEffect() const { return m->ready && m->effects->isEditing(); }
+void ItemEditor::renderOverlay(render::Renderer& renderer, const Theme& theme) {
+  if (isEditingEffect())
+    m->effects->renderOverlay(renderer, theme);
+}
 void ItemEditor::pollPopups() {
+  if (m->ready)
+    m->effects->poll();
   for (auto* combo : m->combos)
     combo->pollPopupEvents();
 }

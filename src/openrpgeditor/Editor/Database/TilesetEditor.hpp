@@ -51,14 +51,16 @@ private:
   bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory);
   struct Set {
     bool operator==(const Set&) const = default;
-    std::string name, note;
+    std::string name;
+    std::string note;
     int kind = 1;
     int index = 0;
     std::array<std::string, 9> sheets{};
     std::vector<std::uint16_t> flags = std::vector<std::uint16_t>(8192);
   };
   struct Change {
-    int set, base;
+    int set;
+    int base;
     std::vector<std::uint16_t> previous;
   };
   void refreshRecords();
@@ -68,17 +70,27 @@ private:
   int tileAt(int x, int y) const;
   glacier::Rect m_grid{};
   float m_cell = 0;
-  int m_selected = 0, m_page = 0, m_row = 0, m_hover = -1;
+  int m_selected = 0;
+  int m_page = 0;
+  int m_row = 0;
+  int m_hover = -1;
   Mode m_mode = Mode::Passage;
   glacier::Image m_atlas;
   std::array<glacier::Image, 9> m_sheets;
   struct PaletteRow {
-    int sheet, row;
+    int sheet;
+    int row;
   };
   std::vector<PaletteRow> m_rows;
   std::vector<Set> m_checkpoint;
-  HeaderedGroupBox *m_filterGroup, *m_general, *m_images, *m_flags, *m_noteGroup;
-  glacier::LineEdit *m_filter, *m_name, *m_note;
+  HeaderedGroupBox* m_filterGroup;
+  HeaderedGroupBox* m_general;
+  HeaderedGroupBox* m_images;
+  HeaderedGroupBox* m_flags;
+  HeaderedGroupBox* m_noteGroup;
+  glacier::LineEdit* m_filter;
+  glacier::LineEdit* m_name;
+  glacier::LineEdit* m_note;
   glacier::ComboBox* m_kind;
   glacier::CheckBox* m_byHeader;
   glacier::ListWidget* m_records;
@@ -89,7 +101,8 @@ private:
   std::array<glacier::PushButton*, 9> m_slots{};
   std::array<glacier::Label*, 11> m_captions{};
   std::vector<int> m_visibleSets;
-  bool m_showActors = false, m_updating = false;
+  bool m_showActors = false;
+  bool m_updating = false;
   glacier::Rect m_view{};
   glacier::ScrollBar m_horizontal{glacier::Orientation::Horizontal};
   glacier::ScrollBar m_vertical;
@@ -97,9 +110,12 @@ private:
   float m_grabOffset = 0;
 
   std::vector<Set> m_sets;
-  std::vector<Change> m_undo, m_redo;
-  std::filesystem::path m_directory, m_file;
-  std::string m_source, m_error;
+  std::vector<Change> m_undo;
+  std::vector<Change> m_redo;
+  std::filesystem::path m_directory;
+  std::filesystem::path m_file;
+  std::string m_source;
+  std::string m_error;
 
   std::array<glacier::PushButton*, 7> m_modes{};
   std::array<glacier::PushButton*, 5> m_pages{};

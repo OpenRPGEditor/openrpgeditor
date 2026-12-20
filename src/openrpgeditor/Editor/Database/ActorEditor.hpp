@@ -30,13 +30,19 @@ private:
   glacier::TableView* m_list{};
   HeaderedGroupBox* m_general{};
   glacier::JsonLayout* m_form{};
-  glacier::LineEdit *m_name{}, *m_nickname{};
-  glacier::ScriptEditor *m_profile{}, *m_note{};
-  glacier::SpinBox *m_initial{}, *m_maximum{};
+  glacier::LineEdit* m_name{};
+  glacier::LineEdit* m_nickname{};
+  glacier::ScriptEditor* m_profile{};
+  glacier::ScriptEditor* m_note{};
+  glacier::SpinBox* m_initial{};
+  glacier::SpinBox* m_maximum{};
   glacier::ComboBox* m_class{};
-  std::vector<int> m_classes, m_visible;
+  std::vector<int> m_classes;
+  std::vector<int> m_visible;
   std::string m_query;
-  bool m_nameOnly{}, m_updating{}, m_ready{};
+  bool m_nameOnly{};
+  bool m_updating{};
+  bool m_ready{};
   int m_row{-1};
 };
 } // namespace editor

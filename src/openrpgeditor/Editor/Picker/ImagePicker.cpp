@@ -108,8 +108,6 @@ void ImagePicker::select(int row) {
   m_tileSheet = entry.tileSheet;
   m_selected = entry.name;
   m_columns = m_rows = 1;
-  int x = 0, y = 0;
-  Image sheet;
   if (entry.missing) {
     m_image = m_original;
     if (number(m_original, "tileId", 0, 8191) > 0)
@@ -119,6 +117,9 @@ void ImagePicker::select(int row) {
     updateCaption();
     return;
   }
+  int x = 0;
+  int y = 0;
+  Image sheet;
   if (m_tileSheet >= 0) {
     sheet = m_tiles->images[5 + m_tileSheet];
     m_columns = m_rows = 16;
@@ -178,7 +179,8 @@ Rect ImagePicker::sheetRect() const {
   if (image.isNull() || bounds.width <= 0 || bounds.height <= 0)
     return {};
   const float scale = util::min(1.f, util::min(bounds.width / image.width(), bounds.height / image.height()));
-  const float w = scale * image.width(), h = scale * image.height();
+  const float w = scale * image.width();
+  const float h = scale * image.height();
   return {bounds.x + (bounds.width - w) / 2, bounds.y + (bounds.height - h) / 2, w, h};
 }
 
@@ -186,7 +188,8 @@ void ImagePicker::paintCursor(render::Renderer& renderer) {
   if (!m_character || m_sheet->image().isNull())
     return;
   const auto rect = sheetRect();
-  const float w = rect.width / m_columns, h = rect.height / m_rows;
+  const float w = rect.width / m_columns;
+  const float h = rect.height / m_rows;
   const Rect cell{rect.x + m_x * w, rect.y + m_y * h, w, h};
   renderer.drawRectBorder(cell, Color::fromHex(0x151515), 3);
   renderer.drawRectBorder(cell.inset(Margins::uniform(1)), Color::fromHex(0xffffff), 1);

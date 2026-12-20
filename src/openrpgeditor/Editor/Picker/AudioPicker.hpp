@@ -27,7 +27,8 @@ private:
   AudioCategory m_category{};
   Sound m_sound;
   glacier::ListWidget* m_list{};
-  glacier::PushButton *m_play{}, *m_stop{};
+  glacier::PushButton* m_play{};
+  glacier::PushButton* m_stop{};
   glacier::Label* m_status{};
   std::array<glacier::Label*, 3> m_labels{};
   std::array<glacier::Dial*, 3> m_dials{};
@@ -36,7 +37,8 @@ private:
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::Vec2 m_pointer{};
   glacier::Dial* m_drag{};
-  bool m_loading{}, m_failed{};
+  bool m_loading{};
+  bool m_failed{};
   glacier::ScopedConnection m_translationChange;
 };
 } // namespace editor

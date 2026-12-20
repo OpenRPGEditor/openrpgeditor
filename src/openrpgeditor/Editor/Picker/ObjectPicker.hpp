@@ -23,11 +23,14 @@ private:
   void showGroup(int group);
   void step(int direction);
   Objects m_objects;
-  std::vector<int> m_ranges, m_ids;
+  std::vector<int> m_ranges;
+  std::vector<int> m_ids;
   int m_selected{};
-  bool m_grouped{}, m_rebuilding{};
+  bool m_grouped{};
+  bool m_rebuilding{};
   glacier::LineEdit* m_search{};
-  glacier::TableView *m_groups{}, *m_results{};
+  glacier::TableView* m_groups{};
+  glacier::TableView* m_results{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::Rect m_viewport{};

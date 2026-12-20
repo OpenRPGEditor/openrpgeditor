@@ -11,7 +11,9 @@
 namespace editor {
 class MapDocument {
 public:
-  int width = 0, height = 0, count = 0;
+  int width = 0;
+  int height = 0;
+  int count = 0;
   enum class Tool { Pencil, Rectangle, Fill, Eraser };
   using Layer = std::vector<std::uint16_t>;
   [[nodiscard]] const Layer& cells() const { return m_cells; }
@@ -40,8 +42,10 @@ public:
     if (!editing() || index < 0 || index >= count || m_tool == Tool::Fill) {
       return;
     }
-    int x = m_last % width, y = m_last / width;
-    const int endX = index % width, endY = index / width;
+    int x = m_last % width;
+    int y = m_last / width;
+    const int endX = index % width;
+    const int endY = index / width;
     if (m_tool == Tool::Rectangle) {
       m_cells = m_before;
       for (int j = glacier::util::min(y, endY); j <= glacier::util::max(y, endY); ++j) {
@@ -52,7 +56,8 @@ public:
       return;
     }
     // Bresenham's line algorithm covers tiles skipped by fast pointer motion.
-    const int dx = glacier::util::abs(endX - x), dy = -glacier::util::abs(endY - y);
+    const int dx = glacier::util::abs(endX - x);
+    const int dy = -glacier::util::abs(endY - y);
     int error = dx + dy;
     for (;;) {
       m_cells[y * width + x] = m_value;
@@ -134,9 +139,12 @@ private:
       }
     }
   }
-  Layer m_cells{}, m_before{};
-  std::deque<Layer> m_undo, m_redo;
-  int m_anchor = -1, m_last = 0;
+  Layer m_cells{};
+  Layer m_before{};
+  std::deque<Layer> m_undo;
+  std::deque<Layer> m_redo;
+  int m_anchor = -1;
+  int m_last = 0;
   Tool m_tool = Tool::Pencil;
 
   std::uint16_t m_value = 0;

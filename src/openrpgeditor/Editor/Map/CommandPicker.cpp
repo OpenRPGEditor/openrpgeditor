@@ -169,16 +169,16 @@ void CommandPicker::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen())
     return;
   const auto& metrics = renderer.window().displayMetrics();
-  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   // Keep the window stationary as translated captions and column counts vary between tabs.
   float desiredWidth = 790.f;
   for (const auto& item : m_entries)
     desiredWidth = util::max(desiredWidth, item.button->sizeHint().width * tabs[item.tab].columns.size() + 76.f);
-  const int columns = int(tabs[m_tabs->currentIndex()].columns.size());
+  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   layoutIn(viewport, {desiredWidth, 456});
   const auto area = contentsRect().inset(Margins::uniform(12));
   m_tabs->setGeometry({area.x, area.y, area.width, area.height - 46});
   const float top = area.y + TabWidget::kTabBarHeight + 12;
+  const int columns = int(tabs[m_tabs->currentIndex()].columns.size());
   const float dx = (area.width - 16) / columns;
   const float dy = (area.bottom() - top - 50) / 7;
   for (const auto& item : m_entries)

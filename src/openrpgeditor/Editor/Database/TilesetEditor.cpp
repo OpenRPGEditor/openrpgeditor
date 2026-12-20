@@ -242,7 +242,8 @@ void TilesetEditor::setGeometry(const Rect& rect) {
 void TilesetEditor::layoutControls() {
   const auto g = geometry();
   const float bar = 15;
-  const float minWidth = 814, minHeight = 518;
+  const float minWidth = 814;
+  const float minHeight = 518;
   const float availableHeight = util::max(0.f, g.height - 44);
   const bool horizontal = g.width - (availableHeight < minHeight ? bar : 0) < minWidth;
   const bool vertical = availableHeight - (horizontal ? bar : 0) < minHeight;
@@ -258,18 +259,20 @@ void TilesetEditor::layoutControls() {
   m_horizontal.setPageStep(m_view.width);
   m_vertical.setPageStep(m_view.height);
   const float origin = g.x - m_horizontal.value();
-  const float x = origin + 5, y = g.y + 5 - m_vertical.value(), body = height - 10;
+  const float x = origin + 5;
+  const float y = g.y + 5 - m_vertical.value();
   const float sidebar = util::clamp(width * .138f, 108.f, 148.f);
-  const float listWidth = util::clamp(width * .152f, 112.f, 208.f);
   m_filterGroup->setGeometry({x, y, sidebar, 81});
   m_filter->setGeometry({x + 6, y + 25, sidebar - 12, 25});
   m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
+  const float body = height - 10;
   const float line = util::min(27.f, (body - 88) / 20);
   for (int i = 0; i < 20; ++i) {
     m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
   }
   const float records = x + sidebar + 5;
   m_actors->setGeometry({records, y, width - sidebar - 16, body});
+  const float listWidth = util::clamp(width * .152f, 112.f, 208.f);
   m_records->setGeometry({records, y, listWidth, body - 34});
   m_maximum->setGeometry({records, y + body - 29, listWidth, 29});
   const float left = records + listWidth + 5;
@@ -278,14 +281,14 @@ void TilesetEditor::layoutControls() {
   m_general->setGeometry({left, y, form, 96});
   m_images->setGeometry({left, y + 102, form, body - 102});
   for (int i = 0; i < 11; ++i) {
-    const float top = i < 2 ? y + 27 + 32 * i : y + 129 + (i - 2) * util::min(39.f, (body - 134) / 9);
-    const float label = util::min(form * .38f, 56.f);
     if (i >= 2 && i < 7 && form < 202) {
       m_captions[i]->setText(pages[i - 2]);
     } else if (i >= 2 && i < 7) {
       m_captions[i]->setText(std::array{"A1 (Animation)", "A2 (Ground)", "A3 (Buildings)", "A4 (Walls)", "A5 (Normal)"}[i - 2]);
     }
+    const float label = util::min(form * .38f, 56.f);
     const float labelWidth = form >= 202 && i >= 2 ? 105 : label;
+    const float top = i < 2 ? y + 27 + 32 * i : y + 129 + (i - 2) * util::min(39.f, (body - 134) / 9);
     m_captions[i]->setGeometry({left + 6, top, labelWidth, 26});
     Widget* field = m_name;
     if (i == 1) {
@@ -303,7 +306,8 @@ void TilesetEditor::layoutControls() {
       tab->setGeometry({m_grid.x + shown++ * 40, m_grid.bottom() + 6, 37, 28});
     }
   }
-  const float right = m_grid.right() + 8, rightWidth = origin + width - right - 5;
+  const float right = m_grid.right() + 8;
+  const float rightWidth = origin + width - right - 5;
   m_flags->setGeometry({right, y, rightWidth, 263});
   for (int i = 0; i < 7; ++i) {
     m_modes[i]->setGeometry({right + 6, y + 26 + i * 33.f, rightWidth - 12, 29});
@@ -336,13 +340,13 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
   if (id <= 0 || id >= 8192 || (m_mode == Mode::Direction && id >= 2048 && id < 4352)) {
     return;
   }
-  const int count = id >= 2048 ? 48 : 1;
   const int base = id >= 2048 ? id - (id - 2048) % 48 : id;
   auto& flags = m_sets[m_selected].flags;
   auto first = flags.begin() + base;
   if (m_undo.size() == 256) {
     m_undo.erase(m_undo.begin());
   }
+  const int count = id >= 2048 ? 48 : 1;
   m_undo.push_back({m_selected, base, {first, first + count}});
   m_redo.clear();
   // Ground and autotile pages have no above-character passage state.
@@ -505,7 +509,8 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
   if (!m_grid.contains(m_cursor) || m_cell < 1 || m_showActors) {
     return;
   }
-  const float x = (event.x - m_grid.x) / m_cell, y = (event.y - m_grid.y) / m_cell;
+  const float x = (event.x - m_grid.x) / m_cell;
+  const float y = (event.y - m_grid.y) / m_cell;
   m_hover = tileAt(int(x), int(y) + m_row);
   if (event.type == MouseDown && (event.button == 1 || event.button == 3)) {
     edit(m_hover, event.button == 3, directionAt(x - int(x), y - int(y)));
@@ -558,7 +563,6 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
       continue;
     }
     for (int x = 0; x < 8; ++x) {
-      int id = tileAt(x, visual);
       Rect cell{m_grid.x + x * m_cell, m_grid.y + (visual - m_row) * m_cell, m_cell, m_cell};
       {
         // Representative swatches for animated and multi-shape groups.
@@ -574,6 +578,7 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
           r.drawImageRegion(cell, sheet, {float(x + 8 * (y / 16)) / columns, float(y % 16) / lines, 1.f / columns, 1.f / lines});
         }
       }
+      int id = tileAt(x, visual);
       r.drawRectBorder(cell, id == m_hover ? colors.accent : Color::fromHex(0x111111, .4f), id == m_hover ? 2 : 1, 0);
       if (id <= 0 || (m_mode == Mode::Direction && slot < 2)) {
         continue;
@@ -593,7 +598,8 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
       if (m_mode == Mode::Direction) {
         marker(3, 0, 0, 1.f / 3);
         for (int i = 0; i < 4; ++i) {
-          constexpr int dx[] = {0, -1, 1, 0}, dy[] = {1, 0, 0, -1};
+          constexpr int dx[] = {0, -1, 1, 0};
+          constexpr int dy[] = {1, 0, 0, -1};
           marker(flags & (1 << i) ? 3 : i + 4, dx[i], dy[i], 1.f / 3);
         }
       } else {

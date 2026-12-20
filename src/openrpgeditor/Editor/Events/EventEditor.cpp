@@ -388,7 +388,6 @@ void EventEditor::drawLocalization() {
         Database::instance()->locales->loadMap(Database::instance()->basePath / std::format("locales/en/Map0{:03}.json", mapId));
 
         std::vector<std::string> lines = splitString(m_localizationInput, '\n');
-        std::vector<std::string> choiceLines;
 
         int localeIndex{1};
         for (auto& line : lines) {
@@ -400,6 +399,7 @@ void EventEditor::drawLocalization() {
           }
         }
 
+        std::vector<std::string> choiceLines;
         for (auto& cmd : working().page(m_selectedPage)->list()) {
           if (cmd->code() == EventCode::Show_Choices) {
             if (cmd->hasStringReference("{}", SearchType::Text)) {

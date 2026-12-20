@@ -26,7 +26,8 @@ private:
   struct Field {
     size_t index;
     std::string label;
-    int low, high;
+    int low;
+    int high;
     std::vector<std::pair<int, const char*>> options;
     std::optional<std::string> key;
     std::optional<size_t> component{};
@@ -57,13 +58,19 @@ private:
   std::map<int, nlohmann::ordered_json> m_drafts;
   std::map<int, nlohmann::ordered_json> m_conditions;
   CommandPicker m_window;
-  bool m_mz{}, m_initial{};
+  bool m_mz{};
+  bool m_initial{};
   int m_code{};
   Mode m_mode = Mode::Fields;
-  bool m_loading{}, m_valid{};
+  bool m_loading{};
+  bool m_valid{};
   glacier::PushButton* m_change{};
-  glacier::Label *m_heading{}, *m_bodyLabel{}, *m_speakerLabel{}, *m_status{};
-  glacier::ScriptEditor *m_body{}, *m_speaker{};
+  glacier::Label* m_heading{};
+  glacier::Label* m_bodyLabel{};
+  glacier::Label* m_speakerLabel{};
+  glacier::Label* m_status{};
+  glacier::ScriptEditor* m_body{};
+  glacier::ScriptEditor* m_speaker{};
   std::array<glacier::Label*, 3> m_numberLabels{};
   std::array<glacier::SpinBox*, 3> m_numbers{};
   glacier::CheckBox* m_on{};

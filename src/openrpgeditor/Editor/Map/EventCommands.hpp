@@ -14,7 +14,8 @@ class EventCommandEditor {
 public:
   using Json = nlohmann::ordered_json;
   struct Range {
-    int first = -1, last = -1; // inclusive
+    int first = -1;
+    int last = -1; // inclusive
   };
 
   explicit EventCommandEditor(Json& list)

@@ -169,7 +169,8 @@ bool parseDependency(const Json& json, PluginDependency& dependency, std::string
 std::optional<PluginInfo> PluginInfo::parse(const Json& json, std::string& error) {
   error.clear();
   PluginInfo info;
-  std::string versionText = "0.0.0", type = "plugin";
+  std::string versionText = "0.0.0";
+  std::string type = "plugin";
   if (!json.is_object() || !stringField(json, "name", info.name) || !stringField(json, "author", info.author) || !stringField(json, "email", info.email) ||
       !stringField(json, "identifier", info.identifier) || !stringField(json, "license", info.license) || !stringField(json, "description", info.description) ||
       !boolField(json, "compiled", info.compiled) || !stringField(json, "created", info.dateCreated) || !stringField(json, "last-modified", info.lastModified) ||

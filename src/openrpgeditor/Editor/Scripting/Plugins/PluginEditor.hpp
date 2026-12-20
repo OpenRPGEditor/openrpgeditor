@@ -25,8 +25,12 @@ public:
 
 private:
   struct Project {
-    Path file, layout;
-    std::string name, version, identifier, author;
+    Path file;
+    Path layout;
+    std::string name;
+    std::string version;
+    std::string identifier;
+    std::string author;
   };
   enum class Mode { Script, Design, Preview };
   static bool describe(const Path& file, Project& result);
@@ -41,15 +45,21 @@ private:
   glacier::ScriptEditor m_script;
   glacier::LayoutEditor m_design;
   ore::script::PluginUi m_runtime;
-  glacier::TableView m_list, m_messages;
-  glacier::Label m_title, m_status;
+  glacier::TableView m_list;
+  glacier::TableView m_messages;
+  glacier::Label m_title;
+  glacier::Label m_status;
   glacier::FileDialog m_dialog;
-  Path m_projectRoot, m_userRoot;
+  Path m_projectRoot;
+  Path m_userRoot;
   std::vector<Project> m_projects;
   Project m_current;
-  std::string m_savedScript, m_savedLayout;
+  std::string m_savedScript;
+  std::string m_savedLayout;
   Mode m_mode = Mode::Script;
-  bool m_creating{}, m_ready{}, m_hasLayout{};
+  bool m_creating{};
+  bool m_ready{};
+  bool m_hasLayout{};
   glacier::Vec2 m_pointer{};
 };
 } // namespace editor

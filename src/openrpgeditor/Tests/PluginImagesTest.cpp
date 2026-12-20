@@ -90,7 +90,7 @@ int exercise(const fs::path& plugin, const fs::path& project) {
   std::ofstream(main) << "";
   if (PluginUi::directoryForScript(main) != plugin)
     return 17;
-  PluginUi panel, child;
+  PluginUi panel;
   auto active = project;
   panel.setProjectRootProvider([&active] { return active; });
   const auto script = R"(
@@ -121,6 +121,7 @@ int exercise(const fs::path& plugin, const fs::path& project) {
   if (!hasIcon(panel) || !panel.loadLayout(R"([{"type":"PushButton","id":"art"}])") || !hasIcon(panel))
     return 19;
   auto command = nlohmann::ordered_json::parse(R"({"code":356,"parameters":["Art"]})", nullptr, false);
+  PluginUi child;
   if (!panel.openCommandEditor(command, child) || !hasIcon(child))
     return 20;
   active = project / "second";

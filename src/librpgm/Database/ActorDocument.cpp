@@ -24,8 +24,8 @@ bool valid(const ActorDocument::Record& actor) { return actor.classId > 0 && act
 } // namespace
 
 bool ActorDocument::load(const fs::path& file) {
-  std::string bytes;
   m_error = "Could not read Actors.json.";
+  std::string bytes;
   if (!read(file, bytes))
     return false;
   m_error = "Invalid actor data in Actors.json.";

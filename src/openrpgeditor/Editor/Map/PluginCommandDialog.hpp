@@ -108,7 +108,8 @@ public:
     const auto& metrics = renderer.window().displayMetrics();
     const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
     const auto size = m_form->view().sizeHint();
-    constexpr float padding = 12, gap = 8;
+    constexpr float padding = 12;
+    constexpr float gap = 8;
     const auto buttons = m_footer.metrics();
     const float footer = util::max(buttons.height, 32.f);
     const float width = m_standard->sizeHint().width + 2 * (buttons.spacing + util::max(buttons.width, m_buttons[1]->sizeHint().width));

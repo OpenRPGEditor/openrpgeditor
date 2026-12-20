@@ -397,7 +397,6 @@ struct GameDebugPanel::Impl {
   }
   void rebuild(bool reset = false) {
     const int previous = reset ? -1 : selected();
-    const int page = tab();
     const auto& player = field(state, "player");
     auto title = display(live() ? field(state, "title") : field(system, "gameTitle"));
     if (live())
@@ -421,6 +420,7 @@ struct GameDebugPanel::Impl {
       rows.push_back(std::move(row));
     };
     grid->setFirstColumnWidth(wide ? 62 : 100);
+    const int page = tab();
     if (page == Overview) {
       grid->setHeaders({tr("Property"), tr("Value")});
       grid->setFirstColumnWidth(190);
@@ -851,17 +851,16 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
     const float r = util::max(278.f, w * .23f);
     const float cx = x + l + 7;
     const float rx = area.right() - r;
-    const float cw = rx - cx - 7;
     const float top = y + 38;
     const float h = (area.height - 46) * .73f;
-    const float bot = top + h + 7;
-    const float split = top + h * .42f;
     m->status->setGeometry({x + 398, y, 310, 30});
     m->summary->setGeometry({x + 710, y, w - 710, 30});
     m->heading->setGeometry({x, top, l, 24});
+    const float split = top + h * .42f;
     m->overview->setGeometry({x, top + 25, l, split - top - 27});
     m->stateHeading->setGeometry({x, split, l, 25});
     m->tree->setGeometry({x, split + 26, l, top + h - split - 26});
+    const float cw = rx - cx - 7;
     m->mapHeading->setGeometry({cx, top, cw, 24});
     m->map->setGeometry({cx, top + 26, cw, h - 26});
     m->side->setGeometry({rx, top, r, 30});
@@ -871,6 +870,7 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
     m->copy->setGeometry({rx, top + h - 32, 84, 32});
     m->value->setGeometry({rx + 88, top + h - 32, r - 210, 32});
     m->apply->setGeometry({rx + r - 118, top + h - 32, 118, 32});
+    const float bot = top + h + 7;
     m->bottom->setGeometry({x, bot, 300, 30});
     m->clear->setGeometry({x + 308, bot, 80, 30});
     m->follow->setGeometry({x + 400, bot, 125, 30});
@@ -894,10 +894,10 @@ void GameDebugPanel::setGeometry(const Rect& rect) {
 }
 bool GameDebugPanel::handleEvent(const render::InputEvent& e) {
   using enum render::InputEventType;
-  const Vec2 point{e.x, e.y};
   FocusChain focus(*this);
   if (e.type == MouseDown && e.button == 1)
     focus.handleEvent(e);
+  const Vec2 point{e.x, e.y};
   if (m->wide) {
     if (e.type == MouseMove)
       m->pointer = point;

@@ -20,14 +20,16 @@ int main() {
   using Json = nlohmann::json;
   editor::DebugMap map;
   map.setGeometry({20, 40, 700, 540});
-  int requested = 0, selected = 0, requests = 0;
-  std::string path;
-  Json value;
+  int requested = 0;
+  int requests = 0;
   map.passabilityRequested.connect([&](int id) {
     requested = id;
     ++requests;
   });
+  int selected = 0;
   map.selectionChanged.connect([&](int id) { selected = id; });
+  std::string path;
+  Json value;
   map.valueEdited.connect([&](std::string p, Json v) {
     path = std::move(p);
     value = std::move(v);
@@ -46,13 +48,6 @@ int main() {
   map.setPassability({{"mapId", 3}, {"tiles", std::string(3200, '#')}});
   require(map.hasPassability());
   const auto send = [&](render::InputEventType type, Vec2 p, int button = 1) { return map.handleEvent({.type = type, .x = p.x, .y = p.y, .button = button}); };
-  const auto press = [&](const char* id) {
-    auto* button = dynamic_cast<AbstractButton*>(map.findChild(id));
-    require(button && button->isVisible() && button->isEnabled());
-    const auto center = util::rectCenter(button->geometry());
-    require(send(MouseDown, center));
-    send(MouseUp, center);
-  };
   const auto eventPoint = util::rectCenter(map.tileRect(38.25f, 20));
   require(send(MouseMove, eventPoint));
   require(map.handleEvent({.type = MouseWheel, .y = 4, .control = true}));
@@ -62,6 +57,13 @@ int main() {
   require(send(MouseMove, eventPoint + Vec2{40, 30}));
   require(send(MouseUp, eventPoint + Vec2{40, 30}, 3));
   require(util::abs(util::rectCenter(map.tileRect(38.25f, 20)).x - zoomed.x - 40) < .01f);
+  const auto press = [&](const char* id) {
+    auto* button = dynamic_cast<AbstractButton*>(map.findChild(id));
+    require(button && button->isVisible() && button->isEnabled());
+    const auto center = util::rectCenter(button->geometry());
+    require(send(MouseDown, center));
+    send(MouseUp, center);
+  };
   press("actual");
   require(map.tileRect(0, 0).width == 48);
   press("follow");

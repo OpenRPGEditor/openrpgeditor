@@ -168,7 +168,11 @@ private:
       data = std::move(*m_output);
   }
 
-  std::string m_engine, m_space, m_type, m_command, m_error;
+  std::string m_engine;
+  std::string m_space;
+  std::string m_type;
+  std::string m_command;
+  std::string m_error;
   Json m_empty;
   const Json* m_item = &m_empty;
   std::optional<Json> m_output;

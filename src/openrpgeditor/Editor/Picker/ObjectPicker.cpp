@@ -70,9 +70,9 @@ void ObjectPicker::filter() {
   m_rebuilding = true;
   m_ranges.clear();
   m_groups->clearRows();
-  int group = 0;
   const bool grouped = m_grouped && m_search->text().empty();
   m_groups->setVisible(grouped);
+  int group = 0;
   if (grouped) {
     for (const auto& [id, name] : m_objects) {
       const int start = rangeStart(id);

@@ -100,7 +100,6 @@ void Preferences::applyAlignment() const {
 }
 
 bool SettingsUi::setup(Dialog& dialog) {
-  DiagnosticBag diagnostics;
   frame = dialog.emplaceChild<JsonLayout>();
   frame->factory().registerType("TabWidget", [this](Widget& parent, const WidgetFactory::Properties& props) {
     auto* widget = parent.emplaceChild<TabWidget>();
@@ -118,6 +117,7 @@ bool SettingsUi::setup(Dialog& dialog) {
       return WidgetFactory::Control{};
     return WidgetFactory::describe(*widget);
   });
+  DiagnosticBag diagnostics;
   if (!loadForm(*frame, 0, diagnostics))
     return false;
   tabs = dynamic_cast<TabWidget*>(frame->widget("tabs"));
@@ -218,7 +218,6 @@ bool SettingsUi::setup(Dialog& dialog) {
 
 void SettingsUi::layout(Dialog& dialog, Rect area) {
   constexpr Size design{590, 410};
-  constexpr float pageInset = 26;
   dialog.layoutIn(area, design);
   const auto g = dialog.geometry();
   frame->setGeometry(g);
@@ -231,6 +230,7 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
   tabs->setGeometry(tabRect);
   box.layout({g.x + 12, g.bottom() - 49, g.width - 24, 44}, footer);
 
+  constexpr float pageInset = 26;
   constexpr float designWidth = design.width - 2 * pageInset;
   const Rect content{g.x + pageInset, g.y + 83, util::max(g.width - 2 * pageInset, 0.f), util::max(g.height - 137, 0.f)};
   for (auto* form : forms) {

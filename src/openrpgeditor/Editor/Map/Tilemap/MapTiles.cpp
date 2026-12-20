@@ -67,7 +67,8 @@ void MapTiles::paintTableEdge(render::Renderer& painter, Rect rect, int above, i
     return;
   const int kind = TileHelper::getAutoTileKind(above);
   const auto& shape = FloorAutoTileTable[TileHelper::getAutoTileShape(above)];
-  const float w = float(tileSize) / image.width(), h = float(tileSize) / image.height();
+  const float w = float(tileSize) / image.width();
+  const float h = float(tileSize) / image.height();
   for (int side = 0; side < 2; ++side) {
     const auto [x, y] = shape[side + 2];
     const float column = (kind % 8) * 2 + x * .5f;
@@ -85,7 +86,8 @@ void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame
       return;
     }
     const auto& image = images[index];
-    const float w = float(tileSize) / image.width(), h = float(tileSize) / image.height();
+    const float w = float(tileSize) / image.width();
+    const float h = float(tileSize) / image.height();
     painter.drawImageRegion(dest, image, {x * w, y * h, size * w, (height > 0 ? height : size) * h});
   };
   if (!TileHelper::isAutoTile(tileId)) {
@@ -94,7 +96,6 @@ void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame
   }
   const auto* autoTileTable = &FloorAutoTileTable;
   const int kind = TileHelper::getAutoTileKind(tileId);
-  const int shape = TileHelper::getAutoTileShape(tileId);
   const float tx = kind % 8;
   const float ty = floor(kind / 8);
   float bx = 0;
@@ -149,6 +150,7 @@ void MapTiles::paint(render::Renderer& painter, Rect rect, int tileId, int frame
   static constexpr std::array water{0, 1, 2, 1};
   bx += animX * water[frame % 4];
   by += animY * (frame % 3);
+  const int shape = TileHelper::getAutoTileShape(tileId);
   // The native shader selects one of the four source patches per fragment.
   // Raised tables composite two samples, so keep those on the layered path.
   if (tileSize % 2 == 0 && !isTable(tileId) && painter.drawAtlasPatches(rect, images[setNumber], int(bx * tileSize), int(by * tileSize), tileSize / 2, (*autoTileTable)[shape]))

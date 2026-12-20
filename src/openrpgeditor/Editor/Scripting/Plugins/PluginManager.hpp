@@ -28,9 +28,12 @@ private:
     PluginInfo info;
     PluginResolution resolution;
     std::string error;
-    nlohmann::ordered_json original, draft;
+    nlohmann::ordered_json original;
+    nlohmann::ordered_json draft;
     std::vector<std::string> messages;
-    bool builtin{}, enabled{true}, initialEnabled{true};
+    bool builtin{};
+    bool enabled{true};
+    bool initialEnabled{true};
     [[nodiscard]] bool modified() const { return draft != original || enabled != initialEnabled; }
   };
   Entry* selected();
@@ -43,7 +46,8 @@ private:
   void cancel();
   void translate();
   void message(std::string text);
-  Path m_project, m_user;
+  Path m_project;
+  Path m_user;
   std::vector<Entry> m_entries;
   glacier::SettingsManager m_settings{"OpenRPGEditor", "OpenRPGEditor", "plugins.ini"};
   Loader m_loader;
@@ -57,6 +61,7 @@ private:
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::ScopedConnection m_translation;
   glacier::Vec2 m_pointer{};
-  bool m_loading{}, m_ready{};
+  bool m_loading{};
+  bool m_ready{};
 };
 } // namespace editor

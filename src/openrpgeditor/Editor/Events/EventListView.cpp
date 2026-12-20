@@ -22,8 +22,8 @@ void EventListView::draw() {
           if (event) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
-            bool selectedHere = false;
             ImGui::BeginDisabled(event->id() == 0);
+            bool selectedHere = false;
             if (ImGui::Selectable(trFormat("{}##event_{}", event->id() == 0 ? trNOOP("Player Start") : Database::instance()->eventNameOrId(event->id()).c_str(), event->id()).c_str(),
                                   m_parent->mapEditor()->selectedEvent() == &*event,
                                   ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_SpanAllColumns | static_cast<int>(ImGuiSelectableFlags_SelectOnNav))) {

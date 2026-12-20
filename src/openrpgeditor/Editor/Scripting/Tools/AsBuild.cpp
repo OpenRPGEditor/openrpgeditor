@@ -17,7 +17,6 @@ struct OfflineEditor {
   int height() const { return 0; }
 };
 bool publish(const fs::path& output, std::string_view bytes) {
-  std::error_code error;
   auto temporary = output;
   temporary += std::format(".{}.tmp", std::chrono::steady_clock::now().time_since_epoch().count());
   std::ofstream file(temporary, std::ios::binary | std::ios::noreplace);
@@ -25,6 +24,7 @@ bool publish(const fs::path& output, std::string_view bytes) {
     return false;
   file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
   file.close();
+  std::error_code error;
   if (file) {
     fs::rename(temporary, output, error);
     if (!error)
@@ -60,10 +60,10 @@ int main(int argc, char** argv) {
     std::cerr << "Cannot read script text from " << input << '\n';
     return 1;
   }
-  OfflineEditor editor;
   PluginUi compiler;
   compiler.diagnostics() = glacier::DiagnosticBag([](const auto& entry) { std::cerr << entry.message << '\n'; });
   std::string bytecode;
+  OfflineEditor editor;
   if (!compiler.compileScript(source, input.string(), bytecode, [&](Bindings& api) { EditorBindings::bind(api, editor); }))
     return 1;
   if (!check && !publish(output, bytecode)) {

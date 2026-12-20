@@ -13,11 +13,11 @@ namespace {
 // Table layouts use one tab-separated header row. Data and input remain
 // with the native table so scrolling and selection follow the tool window.
 glacier::WidgetFactory::Control createTable(glacier::Widget& parent, const glacier::WidgetFactory::Properties& props) {
-  auto* table = parent.emplaceChild<glacier::TableView>();
   std::istringstream row(props.text);
   std::vector<std::string> headers;
   for (std::string header; std::getline(row, header, '\t');)
     headers.push_back(header);
+  auto* table = parent.emplaceChild<glacier::TableView>();
   table->setHeaders(std::move(headers));
   return glacier::WidgetFactory::describe(*table);
 }
@@ -151,7 +151,6 @@ void EditorTools::bindEditor(ore::script::Bindings& api) { ore::script::EditorBi
 bool EditorTools::load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit) {
   m_layout = layout;
   m_save.setEnabled(false);
-  const auto configure = [this](ore::script::Bindings& api) { bindEditor(api); };
   if (!script.empty()) {
     const bool opened = m_editor.open(script, layout);
     if (script.extension() != ".as") {
@@ -160,6 +159,7 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
       return opened;
     }
   }
+  const auto configure = [this](ore::script::Bindings& api) { bindEditor(api); };
   if (!script.empty() && !m_plugin.loadScript(readText(script), configure, ore::script::PluginUi::directoryForScript(script)))
     return false;
   if (!layout.empty() && !m_plugin.loadLayout(readText(layout)))

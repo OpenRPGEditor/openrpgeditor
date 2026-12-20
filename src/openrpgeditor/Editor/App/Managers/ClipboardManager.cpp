@@ -10,7 +10,8 @@ struct Formats {
   explicit Formats(const std::string& name)
   : mv{"application/rpgmv-" + name, "application/rpgmz-" + name}
   , mz{mv[1], mv[0]} {}
-  Types mv, mz;
+  Types mv;
+  Types mz;
 };
 
 const Types& mimeTypes(ClipboardManager::Kind kind, bool mz) {

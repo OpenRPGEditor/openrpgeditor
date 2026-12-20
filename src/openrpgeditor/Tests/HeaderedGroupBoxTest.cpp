@@ -21,8 +21,9 @@ int main() {
   auto* toggle = dynamic_cast<CheckBox*>(focus.tabStops().front());
   if (!toggle || toggle->text() != "Filter")
     return 3;
-  int clicks = 0, changes = 0;
+  int clicks = 0;
   group.clicked.connect([&](bool) { ++clicks; });
+  int changes = 0;
   group.toggled.connect([&](bool) { ++changes; });
   const auto mouse = [&](render::InputEventType type, float x) { return group.handleEvent({.type = type, .x = x, .y = 50, .button = 1}); };
   if (!mouse(MouseDown, 36) || !mouse(MouseUp, 200) || !group.isChecked() || clicks)

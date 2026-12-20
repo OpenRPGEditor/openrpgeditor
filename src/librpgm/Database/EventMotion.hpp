@@ -17,10 +17,17 @@ struct EventMotion {
   int speed{3};
   int frequency{3};
   int direction{2};
-  bool fixed{}, repeat{}, skip{}, through{}, walking{true}, stepping{};
+  bool fixed{};
+  bool repeat{};
+  bool skip{};
+  bool through{};
+  bool walking{true};
+  bool stepping{};
   std::vector<RouteCommand> route;
-  int x{}, y{};
-  float realX{}, realY{};
+  int x{};
+  int y{};
+  float realX{};
+  float realY{};
 
   void start(const EventState& event) {
     x = event.x;
@@ -66,7 +73,8 @@ struct EventMotion {
 
     bool success = true;
     if (code >= 1 && code <= 13) {
-      int dx = 0, dy = 0;
+      int dx = 0;
+      int dy = 0;
       if (code <= 8) {
         constexpr std::array xs{0, 0, -1, 1, 0, -1, 1, -1, 1};
         constexpr std::array ys{0, 1, 0, 0, -1, 1, 1, -1, -1};
@@ -117,7 +125,8 @@ struct EventMotion {
 
 private:
   size_t m_index{};
-  int m_wait{}, m_idle{};
+  int m_wait{};
+  int m_idle{};
   unsigned m_seed{};
 
   void advance() {

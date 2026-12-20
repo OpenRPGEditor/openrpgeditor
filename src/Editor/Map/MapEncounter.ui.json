@@ -1,0 +1,121 @@
+[
+  {
+    "type": "GroupBox",
+    "text": "Troop and Weight",
+    "translatable": true,
+    "x": 10,
+    "y": 36,
+    "width": 370,
+    "height": 84,
+    "children": [
+      {
+        "text": "Troop",
+        "translatable": true,
+        "x": 10,
+        "y": 2,
+        "width": 240,
+        "height": 21
+      },
+      {
+        "text": "Weight",
+        "translatable": true,
+        "x": 261,
+        "y": 2,
+        "width": 99,
+        "height": 21
+      },
+      {
+        "type": "EllipsisButton",
+        "id": "troopId",
+        "baseClass": "PushButton",
+        "x": 10,
+        "y": 25,
+        "width": 240,
+        "height": 27
+      },
+      {
+        "type": "SpinBox",
+        "id": "weight",
+        "x": 261,
+        "y": 25,
+        "width": 99,
+        "height": 27
+      }
+    ]
+  },
+  {
+    "type": "GroupBox",
+    "text": "Range",
+    "translatable": true,
+    "x": 10,
+    "y": 128,
+    "width": 370,
+    "height": 130,
+    "children": [
+      {
+        "type": "RadioButton",
+        "id": "all",
+        "text": "Entire Map",
+        "translatable": true,
+        "x": 10,
+        "y": 5,
+        "width": 350,
+        "height": 27
+      },
+      {
+        "type": "RadioButton",
+        "id": "regions",
+        "text": "Specify by Region ID",
+        "translatable": true,
+        "x": 10,
+        "y": 35,
+        "width": 350,
+        "height": 27
+      },
+      {
+        "type": "SpinBox",
+        "id": "region0",
+        "x": 30,
+        "y": 70,
+        "width": 104,
+        "height": 27
+      },
+      {
+        "type": "SpinBox",
+        "id": "region1",
+        "x": 142,
+        "y": 70,
+        "width": 104,
+        "height": 27
+      },
+      {
+        "type": "SpinBox",
+        "id": "region2",
+        "x": 254,
+        "y": 70,
+        "width": 104,
+        "height": 27
+      }
+    ]
+  },
+  {
+    "type": "PushButton",
+    "id": "ok",
+    "text": "OK",
+    "translatable": true,
+    "x": 195,
+    "y": 269,
+    "width": 82,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "translatable": true,
+    "x": 285,
+    "y": 269,
+    "width": 82,
+    "height": 28
+  }
+]

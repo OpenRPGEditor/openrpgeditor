@@ -498,6 +498,14 @@
     {
       "path": "../Editor/Map/RegionTools.ui.json",
       "alias": "layouts/RegionTools.json"
+    },
+    {
+      "path": "../Editor/Map/MapEncounter.ui.json",
+      "alias": "layouts/MapEncounter.json"
+    },
+    {
+      "path": "../Editor/Map/MapPropertiesDialog.ui.json",
+      "alias": "layouts/MapPropertiesDialog.json"
     }
   ]
 }

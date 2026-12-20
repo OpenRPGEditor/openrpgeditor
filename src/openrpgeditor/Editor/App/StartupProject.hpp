@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/App/UserData.hpp"
 #include "glacier/core/Settings.hpp"
 #include <cmath>
 #include <cstdlib>
@@ -15,23 +16,8 @@ inline std::filesystem::path path(std::string_view text) {
 }
 
 inline std::filesystem::path legacyConfig() {
-  std::filesystem::path root;
-#if defined(_WIN32)
-  if (const auto* appData = _wgetenv(L"APPDATA"))
-    root = appData;
-#elif defined(__APPLE__)
-  if (const auto* home = std::getenv("HOME"))
-    root = path(home) / "Library/Application Support";
-#else
-  if (const auto* data = std::getenv("XDG_DATA_HOME"); data && *data)
-    root = path(data);
-  else if (const auto* home = std::getenv("HOME"))
-    root = path(home) / ".local/share";
-#endif
-  if (!root.is_absolute())
-    return {};
-  // Keep the original spelling of the organization ID.
-  return root / "io.gitgud.antidote.openrgpeditor" / "OpenRPGEditor" / "config.json";
+  const auto directory = userDataDirectory();
+  return directory.empty() ? directory : directory / "config.json";
 }
 
 inline bool validMarker(const std::filesystem::path& marker) {

@@ -1738,6 +1738,13 @@ int main(int argc, char** argv) {
       docks.pollFloatingWindowEvents(content);
     }
     refreshTitles();
+    // The Wayland EGL surface can still have its initial size until the first swap.
+    // Present the layout at the negotiated scale before reading the back buffer.
+    if (!snapshot.empty() && metrics.platform == render::PlatformKind::Wayland && config.backend == render::BackendType::SDL3) {
+      renderer.beginFrame(theme);
+      paintMain();
+      renderer.endFrame();
+    }
     renderer.beginFrame(theme);
     paintMain();
     tools.renderPreview(renderer, theme);

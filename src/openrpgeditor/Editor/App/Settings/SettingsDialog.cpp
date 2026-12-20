@@ -100,15 +100,15 @@ Preferences Preferences::read(const Settings& settings) {
 
 void Preferences::write(Settings& settings) const {
   for (int i = 0; i < Count; ++i) {
-    settings.setValue(keys[i], checked[i] ? "1" : "0");
+    settings.setValue(keys[i], checked[i]);
   }
-  settings.setValue("toolbar_button_size", std::to_string(buttonSize));
+  settings.setValue("toolbar_button_size", buttonSize);
   settings.setValue("ui_font", uiFont);
-  settings.setValue("ui_font_size", std::to_string(uiFontSize));
+  settings.setValue("ui_font_size", uiFontSize);
   settings.setValue("command_font", commandFont);
-  settings.setValue("command_font_size", std::to_string(commandFontSize));
-  settings.setValue("ui_scale", std::to_string(scale));
-  settings.setValue("dialog_alignment", std::to_string(alignment));
+  settings.setValue("command_font_size", commandFontSize);
+  settings.setValue("ui_scale", scale);
+  settings.setValue("dialog_alignment", alignment);
 }
 
 void Preferences::applyAlignment() const {

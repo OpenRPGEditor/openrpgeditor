@@ -457,7 +457,7 @@ int main(int argc, char** argv) {
   } audioLifetime;
   Theme theme = editorTheme();
   const bool interactive = snapshot.empty() && !profile && !smoke;
-  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
+  SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.json");
   uiSettings.load();
   if (interactive) {
     const auto file = editor::startup::legacyConfig();

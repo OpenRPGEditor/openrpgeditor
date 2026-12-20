@@ -23,7 +23,7 @@ int main() {
   CHECK(!ec);
   const auto temp = base / ("ore-first-boot-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   CHECK(fs::create_directory(temp, ec));
-  glacier::SettingsManager manager("interface.ini");
+  glacier::SettingsManager manager("interface.json");
   manager.setConfigDirectory(temp);
   auto& settings = manager.settings();
   settings.setValue("unrelated", "preserved");

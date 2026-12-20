@@ -5,6 +5,7 @@ if(NOT TARGET librpgm)
         ../librpgm/Database/ProjectFiles.cpp
         ../librpgm/Database/PackageManifest.cpp
         ../librpgm/Database/TileHelper.cpp
+        ../librpgm/Utils/AtomicFile.cpp
         ../librpgm/Utils/Log.cpp)
     target_include_directories(librpgm PUBLIC ../librpgm)
     target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json)
@@ -64,6 +65,11 @@ target_link_libraries(ore_audio_device_test PRIVATE ore_project SDL3::SDL3)
 add_test(NAME audio_device COMMAND ore_audio_device_test)
 
 add_test(NAME headered_group COMMAND ore_headered_group_test)
+
+add_executable(ore_atomic_test Tests/AtomicFileTest.cpp)
+target_link_libraries(ore_atomic_test PRIVATE librpgm)
+add_test(NAME atomic_file COMMAND ${CMAKE_COMMAND}
+    -DTEST=$<TARGET_FILE:ore_atomic_test> -P "${CMAKE_CURRENT_SOURCE_DIR}/Tests/AtomicFileTest.cmake")
 
 add_executable(ore_actor_test Tests/ActorTest.cpp)
 target_link_libraries(ore_actor_test PRIVATE librpgm)
@@ -245,6 +251,7 @@ endif()
 list(APPEND editor_targets ore_first_boot_test)
 add_test(NAME first_boot COMMAND ore_first_boot_test)
 
+list(APPEND editor_targets ore_atomic_test)
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)

@@ -236,7 +236,9 @@ add_library(librpgm STATIC
     Database/Weapons.cpp
     Utils/JavaMath.cpp
     Utils/Log.cpp
+    Utils/AtomicFile.cpp
 )
+set_source_files_properties(Utils/AtomicFile.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 target_compile_features(librpgm PUBLIC cxx_std_23)
 target_include_directories(librpgm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/i18n)
 target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json magic_enum::magic_enum)

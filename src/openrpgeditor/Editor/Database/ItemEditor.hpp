@@ -27,6 +27,8 @@ public:
   bool handlePopup(const glacier::render::InputEvent& event);
   void hidePopup();
   void pollPopups();
+  [[nodiscard]] bool isEditingEffect() const;
+  void renderOverlay(glacier::render::Renderer&, const glacier::Theme&);
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
 
 private:

@@ -1,0 +1,128 @@
+{
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "TabWidget",
+      "id": "categories",
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "types",
+          "width": 202
+        },
+        {
+          "padding": 0,
+          "spacing": 4,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "Label",
+              "id": "targetLabel",
+              "height": 22
+            },
+            {
+              "type": "ComboBox",
+              "id": "target",
+              "height": 28,
+              "tabStop": true
+            },
+            {
+              "type": "Label",
+              "id": "amountLabel",
+              "height": 22
+            },
+            {
+              "type": "HBox",
+              "padding": 0,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "amountLess",
+                  "text": "-",
+                  "width": 30
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "amount",
+                  "stretch": 1,
+                  "tabStop": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "amountMore",
+                  "text": "+",
+                  "width": 30
+                }
+              ],
+              "height": 28
+            },
+            {
+              "type": "Label",
+              "id": "fixedLabel",
+              "height": 22
+            },
+            {
+              "type": "HBox",
+              "padding": 0,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "fixedLess",
+                  "text": "-",
+                  "width": 30
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "fixed",
+                  "stretch": 1,
+                  "tabStop": true
+                },
+                {
+                  "type": "PushButton",
+                  "id": "fixedMore",
+                  "text": "+",
+                  "width": 30
+                }
+              ],
+              "height": 28
+            },
+            {
+              "type": "Label",
+              "id": "error",
+              "height": 23
+            },
+            {
+              "type": "Spring"
+            }
+          ]
+        }
+      ],
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 30
+    }
+  ]
+}

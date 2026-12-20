@@ -4,56 +4,8 @@
 namespace glacier::generated {
 const ::glacier::LayoutDefinition ItemEffects{
   .root = {
-    .spacing = 4.0f,
-    .padding = 0.0f,
-    .children = {
-      {
-        .type = "TreeView",
-        .id = "itemProperties",
-        .tabStop = true,
-        .stretch = 1,
-      },
-      {
-        .type = "HBox",
-        .height = 28.0f,
-        .spacing = 4.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .type = "LineEdit",
-            .id = "propertyValue",
-            .stretch = 1,
-          },
-          {
-            .type = "PushButton",
-            .id = "applyProperty",
-            .width = 80.0f,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 28.0f,
-        .spacing = 4.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .type = "PushButton",
-            .id = "addEffect",
-            .text = "Add Effect",
-            .translatable = true,
-            .stretch = 1,
-          },
-          {
-            .type = "PushButton",
-            .id = "removeEffect",
-            .text = "Remove Effect",
-            .translatable = true,
-            .stretch = 1,
-          },
-        },
-      },
-    },
+    .type = "EffectList",
+    .id = "itemEffects",
   },
 };
 } // namespace glacier::generated

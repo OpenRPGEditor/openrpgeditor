@@ -1,4 +1,5 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Editor/Map/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
@@ -284,6 +285,45 @@ int main() {
   send(KeyUndo);
   if (dialog.event() != original)
     return 29;
+  // The engine stores shop goods and text lines at the same depth as their
+  // header. Moving from an attached row must move the entire command.
+  using Json = nlohmann::ordered_json;
+  auto* up = dynamic_cast<PushButton*>(dialog.findChild("cmdUp"));
+  if (!up)
+    return 59;
+  for (const bool shop : {false, true}) {
+    const int header = shop ? 302 : 101;
+    const int continuation = shop ? 605 : 401;
+    auto list = Json::array({command(112, 0), command(header, 1), command(continuation, 1), command(continuation, 1), command(0, 1), command(413, 0), command(0, 0)});
+    list[1]["parameters"] = shop ? Json::array({0, 1, 0, 0, false}) : Json::array({"", 0, 0, 2});
+    list[2]["parameters"] = shop ? Json::array({1, 2, 1, 75}) : Json::array({"First line"});
+    list[3]["parameters"] = shop ? Json::array({2, 3, 0, 0}) : Json::array({"Second line"});
+    list[3]["extension"] = "preserved";
+    original["pages"][0]["list"] = list;
+    auto moved = original;
+    auto& expected = moved["pages"][0]["list"];
+    expected = Json::array({list[1], list[2], list[3], list[0], list[4], list[5], list[6]});
+    for (int i = 0; i < 3; ++i)
+      expected[i]["indent"] = 0;
+    auto restored = expected;
+    editor::EventCommandEditor commands(restored);
+    if (commands.move(2, 4) != 1 || restored != list)
+      return 64;
+    for (int row : {1, 3}) {
+      dialog.open(original, 20, 20);
+      frame();
+      select(row);
+      click(up->geometry());
+      if (dialog.event() != moved)
+        return shop ? 60 : 61;
+      send(KeyUndo);
+      if (dialog.event() != original)
+        return 62;
+      send(KeyRedo);
+      if (dialog.event() != moved)
+        return 63;
+    }
+  }
   editor::ObjectPicker picker;
   const editor::ObjectPicker::Objects entries{{1, "first"}, {20, "second"}, {21, "third"}, {41, "last"}};
   picker.open("Test", entries, 20, true);

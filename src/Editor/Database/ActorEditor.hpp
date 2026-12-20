@@ -1,13 +1,16 @@
 #pragma once
 
 #include "Database/ActorDocument.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Editor/Database/EffectList.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
-#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
 namespace editor {
 class ActorEditor final : public glacier::Widget {
 public:
-  ActorEditor();
+  explicit ActorEditor(std::shared_ptr<EffectChoices> choices = {});
   bool load(const std::filesystem::path& file, bool reload = false);
   void filter(std::string_view query, bool nameOnly);
   void undo(bool redo);
@@ -18,18 +21,43 @@ public:
   void setGeometry(const glacier::Rect& area) override;
   bool handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   bool handlePopup(const glacier::render::InputEvent& event) { return m_ready && m_class->isPopupVisible() && m_class->handlePopupEvent(event); }
+  [[nodiscard]] bool editingOverlay() const;
+  void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void hidePopup();
   void pollPopups();
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme);
 
+protected:
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+
 private:
+  using Graphic = ProjectFiles::ActorDocument::Graphic;
+  void openImage(Graphic graphic);
+  void showImages();
+  void showEquipment();
+  void editEquipment(int slot);
+  void markChanged();
   void populate(int row);
   void updateRecord();
   void refresh(int row);
   std::string rowName(int row, bool showStatus = true) const;
   ProjectFiles::ActorDocument m_document;
   glacier::TableView* m_list{};
-  glacier::HeaderedGroupBox* m_general{};
+  glacier::TableView* m_equipment{};
+  EffectList* m_traits{};
+  CheckerboardButton* m_face{};
+  CheckerboardButton* m_character{};
+  CheckerboardButton* m_battler{};
+  glacier::SpinBox* m_faceIndex{};
+  ImagePicker m_imagePicker;
+  ObjectPicker m_equipmentPicker;
+  Graphic m_graphic{};
+  int m_equipmentSlot{};
+  bool m_refreshGraphics{};
+  std::filesystem::path m_data;
+  rpgm::DatabaseDocuments::Input m_jobs;
+  rpgm::DatabaseDocuments::Input m_weapons;
+  rpgm::DatabaseDocuments::Input m_armors;
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};
   glacier::LineEdit* m_nickname{};

@@ -4,141 +4,284 @@
 namespace glacier::generated {
 const ::glacier::LayoutDefinition ActorGeneral{
   .root = {
+    .type = "HBox",
     .spacing = 6.0f,
-    .padding = 6.0f,
+    .padding = 0.0f,
     .children = {
       {
-        .type = "HBox",
-        .height = 30.0f,
+        .stretch = 55,
+        .spacing = 6.0f,
         .padding = 0.0f,
         .children = {
           {
-            .text = "Name",
+            .type = "GroupBox",
+            .text = "General Settings",
             .translatable = true,
-            .buddy = "name",
-            .width = 108.0f,
+            .stretch = 38,
+            .spacing = 4.0f,
+            .padding = 5.0f,
+            .children = {
+              {
+                .type = "HBox",
+                .height = 50.0f,
+                .spacing = 3.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "Name",
+                        .translatable = true,
+                        .buddy = "name",
+                        .height = 20.0f,
+                      },
+                      {
+                        .type = "LineEdit",
+                        .id = "name",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "Nickname",
+                        .translatable = true,
+                        .buddy = "nickname",
+                        .height = 20.0f,
+                      },
+                      {
+                        .type = "LineEdit",
+                        .id = "nickname",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                .type = "HBox",
+                .height = 50.0f,
+                .spacing = 3.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .stretch = 2,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "Class",
+                        .translatable = true,
+                        .buddy = "classId",
+                        .height = 20.0f,
+                      },
+                      {
+                        .type = "ComboBox",
+                        .id = "classId",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "Initial Level",
+                        .translatable = true,
+                        .buddy = "initialLevel",
+                        .height = 20.0f,
+                      },
+                      {
+                        .type = "SpinBox",
+                        .id = "initialLevel",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "Max Level",
+                        .translatable = true,
+                        .buddy = "maxLevel",
+                        .height = 20.0f,
+                      },
+                      {
+                        .type = "SpinBox",
+                        .id = "maxLevel",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                .text = "Profile",
+                .translatable = true,
+                .buddy = "profile",
+                .height = 20.0f,
+              },
+              {
+                .type = "ScriptEditor",
+                .id = "profile",
+                .stretch = 1,
+              },
+            },
           },
           {
-            .type = "LineEdit",
-            .id = "name",
-            .stretch = 1,
+            .type = "GroupBox",
+            .text = "Images",
+            .translatable = true,
+            .stretch = 28,
+            .spacing = 4.0f,
+            .padding = 5.0f,
+            .children = {
+              {
+                .type = "HBox",
+                .stretch = 1,
+                .spacing = 3.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .type = "HBox",
+                        .height = 24.0f,
+                        .spacing = 3.0f,
+                        .padding = 0.0f,
+                        .children = {
+                          {
+                            .text = "Face",
+                            .translatable = true,
+                            .buddy = "face",
+                            .stretch = 1,
+                          },
+                          {
+                            .type = "SpinBox",
+                            .id = "faceIndex",
+                            .width = 53.0f,
+                          },
+                        },
+                      },
+                      {
+                        .type = "CheckerboardButton",
+                        .baseClass = "PushButton",
+                        .id = "face",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "Character",
+                        .translatable = true,
+                        .buddy = "character",
+                        .height = 24.0f,
+                      },
+                      {
+                        .type = "CheckerboardButton",
+                        .baseClass = "PushButton",
+                        .id = "character",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                  {
+                    .stretch = 1,
+                    .spacing = 3.0f,
+                    .padding = 0.0f,
+                    .children = {
+                      {
+                        .text = "[SV] Battler",
+                        .translatable = true,
+                        .buddy = "battler",
+                        .height = 24.0f,
+                      },
+                      {
+                        .type = "CheckerboardButton",
+                        .baseClass = "PushButton",
+                        .id = "battler",
+                        .stretch = 1,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          {
+            .type = "GroupBox",
+            .text = "Initial Equipment",
+            .translatable = true,
+            .stretch = 34,
+            .spacing = 4.0f,
+            .padding = 5.0f,
+            .children = {
+              {
+                .type = "TableView",
+                .id = "equips",
+                .stretch = 1,
+              },
+            },
           },
         },
       },
       {
-        .type = "HBox",
-        .height = 30.0f,
+        .stretch = 45,
+        .spacing = 6.0f,
         .padding = 0.0f,
         .children = {
           {
-            .text = "Nickname",
+            .type = "GroupBox",
+            .text = "Traits",
             .translatable = true,
-            .buddy = "nickname",
-            .width = 108.0f,
+            .stretch = 65,
+            .spacing = 4.0f,
+            .padding = 5.0f,
+            .children = {
+              {
+                .type = "EffectList",
+                .baseClass = "Widget",
+                .id = "traits",
+                .stretch = 1,
+              },
+            },
           },
           {
-            .type = "LineEdit",
-            .id = "nickname",
-            .stretch = 1,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 30.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .text = "Class",
-            .translatable = true,
-            .buddy = "classId",
-            .width = 108.0f,
-          },
-          {
-            .type = "ComboBox",
-            .id = "classId",
-            .stretch = 1,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 30.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .text = "Initial Level",
-            .translatable = true,
-            .buddy = "initialLevel",
-            .width = 108.0f,
-          },
-          {
-            .type = "SpinBox",
-            .id = "initialLevel",
-            .stretch = 1,
-            .minimum = 1.0f,
-            .maximum = 99.0f,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 30.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .text = "Max Level",
-            .translatable = true,
-            .buddy = "maxLevel",
-            .width = 108.0f,
-          },
-          {
-            .type = "SpinBox",
-            .id = "maxLevel",
-            .stretch = 1,
-            .minimum = 1.0f,
-            .maximum = 99.0f,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 78.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .text = "Profile",
-            .translatable = true,
-            .buddy = "profile",
-            .width = 108.0f,
-          },
-          {
-            .type = "ScriptEditor",
-            .id = "profile",
-            .stretch = 1,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 116.0f,
-        .padding = 0.0f,
-        .children = {
-          {
+            .type = "GroupBox",
             .text = "Note",
             .translatable = true,
-            .buddy = "note",
-            .width = 108.0f,
-          },
-          {
-            .type = "ScriptEditor",
-            .id = "note",
-            .stretch = 1,
+            .stretch = 35,
+            .spacing = 4.0f,
+            .padding = 5.0f,
+            .children = {
+              {
+                .type = "ScriptEditor",
+                .id = "note",
+                .stretch = 1,
+              },
+            },
           },
         },
-      },
-      {
-        .type = "Spring",
       },
     },
   },

@@ -80,5 +80,33 @@ int main(int argc, char** argv) {
     return 18;
   if (data.undo(true) != 0 || data.isModified() || !data.clear(1) || !data.records()[1].name.empty() || data.copy(1)[0].contains("custom") || data.undo() != 1 || data.isModified())
     return 19;
+  using enum ProjectFiles::ActorDocument::Graphic;
+  const auto before = data.copy(1);
+  auto traits = before[0]["traits"];
+  traits.push_back({{"code", 55}, {"dataId", 1}, {"value", 1.0}, {"extension", "preserved"}});
+  if (data.setImage(1, Face, "Faces", 8) || data.setImage(1, Battler, "Hero", 1) || data.setEquipment(1, 5, 12, 5) || data.setEquipment(1, 0, -1, 5) || data.setTraits(1, Json::array({nullptr})) ||
+      data.isModified())
+    return 21;
+  if (!data.setImage(1, Face, "Faces", 7) || !data.setImage(1, Character, "Actors", 3) || !data.setImage(1, Battler, "Hero") || !data.setEquipment(1, 4, 12, 5) || !data.setTraits(1, traits) ||
+      !data.isRecordModified(1) || data.isRecordModified(0))
+    return 22;
+  const auto& edited = data.records()[1];
+  if (edited.image(Face) != "Faces" || edited.imageIndex(Face) != 7 || edited.imageIndex(Character) != 3 || edited.image(Battler) != "Hero" || edited.equipment(3) != 0 || edited.equipment(4) != 12 ||
+      edited.traits() != traits)
+    return 23;
+  auto renamed = edited;
+  renamed.name = "Hero";
+  if (!data.update(1, renamed) || data.copy(1)[0]["custom"] != before[0]["custom"] || data.copy(1)[0]["traits"] != traits)
+    return 24;
+  for (int step = 0; step < 6; ++step)
+    if (data.undo() != 1)
+      return 25;
+  if (data.isModified() || data.copy(1) != before)
+    return 26;
+  for (int step = 0; step < 6; ++step)
+    if (data.undo(true) != 1)
+      return 27;
+  if (!data.save() || !reloaded.load(path, true) || reloaded.copy(1) != data.copy(1))
+    return 28;
   return 0;
 }

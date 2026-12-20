@@ -38,6 +38,14 @@ struct MapEntry {
 struct Project {
   fs::path data;
   std::string title;
+  fs::path projectFile;
+  [[nodiscard]] std::string displayTitle() const {
+    if (!title.empty())
+      return title;
+    const auto name = projectFile.empty() ? data.parent_path().lexically_normal().filename() : projectFile.stem();
+    const auto text = name.u8string();
+    return std::string(text.begin(), text.end());
+  }
   int tileSize;
   std::vector<MapEntry> maps;
   Json sets;
@@ -45,11 +53,13 @@ struct Project {
   glacier::DiagnosticBag open(fs::path path) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     std::error_code ec;
+    projectFile.clear();
     if (fs::is_regular_file(path, ec)) {
       if (!ProjectFiles::readVersion(path)) {
         diagnostics.error("Unsupported project version");
         return diagnostics;
       }
+      projectFile = path;
       path = path.parent_path();
     }
 
@@ -60,6 +70,11 @@ struct Project {
       return diagnostics;
     }
     title = system["gameTitle"].get<std::string>();
+    if (projectFile.empty()) {
+      const auto marker = path / ((system.contains("advanced") || system.contains("tileSize")) ? "Game.rmmzproject" : "Game.rpgproject");
+      if (fs::is_regular_file(marker, ec))
+        projectFile = marker;
+    }
     tileSize = system.value("tileSize", 48);
     if (tileSize <= 0) {
       diagnostics.error("Invalid tile size");

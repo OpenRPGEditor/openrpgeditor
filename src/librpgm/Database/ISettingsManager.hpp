@@ -1,10 +1,27 @@
 #pragma once
 #include <filesystem>
-#include <fstream>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
+
+namespace rpgm {
+// Bind a settings object to one source. A missing file permits creation,
+// while a malformed file stays read-only until explicitly reloaded.
+class SettingsFile {
+public:
+  bool read(const std::filesystem::path& file, nlohmann::ordered_json& settings);
+  bool write(const std::filesystem::path& file, const nlohmann::ordered_json& settings);
+  [[nodiscard]] bool matches(const std::filesystem::path& file) const { return m_valid && m_file == file; }
+  [[nodiscard]] bool existed() const { return m_original.has_value(); }
+
+private:
+  std::filesystem::path m_file;
+  std::optional<std::string> m_original;
+  bool m_valid{};
+};
+} // namespace rpgm
 
 class ISettingsManager {
 protected:
@@ -16,6 +33,7 @@ public:
   ISettingsManager(ISettingsManager&&) = delete;
   ISettingsManager& operator=(ISettingsManager&&) = delete;
 
+  void clear();
   [[nodiscard]] bool load(const std::filesystem::path& filename);
   [[nodiscard]] bool save(const std::filesystem::path& filename);
 
@@ -135,7 +153,10 @@ public:
 
   [[nodiscard]] std::string dump(const int indent = 4) const { return m_settings.dump(indent); }
 
-  nlohmann::ordered_json getJson() { return m_settings; }
+  nlohmann::ordered_json getJson() const { return m_settings; }
+
+protected:
+  mutable rpgm::SettingsFile m_source;
 
 private:
   template <typename T>
@@ -172,14 +193,15 @@ private:
 
   [[nodiscard]] const nlohmann::ordered_json* jsonAtPath(const std::string& path) const;
 
-  static bool readJson(const std::filesystem::path& file, nlohmann::ordered_json& out);
-
   static void mergeRecursive(nlohmann::ordered_json& base, const nlohmann::ordered_json& overrideJson);
 };
 
 class TransientSettingsManager : public ISettingsManager {
 public:
   static TransientSettingsManager& instance();
+  [[nodiscard]] bool loadProject(const std::filesystem::path& project);
+  [[nodiscard]] bool canSaveProject(const std::filesystem::path& project) const;
+  [[nodiscard]] bool saveProject(const std::filesystem::path& project);
 
 private:
   TransientSettingsManager() = default;

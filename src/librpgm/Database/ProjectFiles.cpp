@@ -105,10 +105,10 @@ void updatePackage(const std::filesystem::path& projectDirectory, const std::str
 }
 
 std::optional<std::filesystem::path> create(const NewProject& project) {
-  static constexpr std::array<std::string_view, 24> directories{{
-      "data"sv,           "editor"sv,      "fonts"sv,      "audio/bgm"sv,      "audio/bgs"sv,    "audio/me"sv,      "audio/se"sv,       "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
-      "img/characters"sv, "img/enemies"sv, "img/faces"sv,  "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,     "img/tilesets"sv,     "img/titles1"sv,
-      "img/titles2"sv,    "js/libs"sv,     "js/plugins"sv, "movies"sv,
+  static constexpr std::array<std::string_view, 23> directories{{
+      "data"sv,           "fonts"sv,       "audio/bgm"sv, "audio/bgs"sv,      "audio/me"sv,     "audio/se"sv,      "img/animations"sv, "img/battlebacks1"sv, "img/battlebacks2"sv,
+      "img/characters"sv, "img/enemies"sv, "img/faces"sv, "img/parallaxes"sv, "img/pictures"sv, "img/sv_actors"sv, "img/sv_enemies"sv, "img/system"sv,       "img/tilesets"sv,
+      "img/titles1"sv,    "img/titles2"sv, "js/libs"sv,   "js/plugins"sv,     "movies"sv,
   }};
 
   namespace fs = std::filesystem;
@@ -128,6 +128,8 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
   }
   if (!fs::create_directories(project.directory, error))
     return std::nullopt;
+  if (project.extensionsEnabled && !fs::create_directory(project.directory / "oreconfig", error))
+    return std::nullopt;
   for (const auto& directory : directories) {
     fs::create_directories(project.directory / directory, error);
     if (error)
@@ -138,6 +140,10 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
     fs::recursive_directory_iterator it(project.example, error);
     for (; !error && it != fs::recursive_directory_iterator{}; it.increment(error)) {
       const auto relative = it->path().lexically_relative(project.example);
+      if (relative == ".ore" || relative == "editor" || (!project.extensionsEnabled && relative == "oreconfig")) {
+        it.disable_recursion_pending();
+        continue;
+      }
       if (relative == "Game.rpgproject" || relative == "Game.rmmzproject")
         continue;
       const auto destination = project.directory / relative;

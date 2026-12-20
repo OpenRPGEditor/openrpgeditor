@@ -45,6 +45,7 @@ struct NewProject {
   std::filesystem::path example;
   // Given to System.json and package.json, empty to keep the example's
   std::string gameTitle;
+  bool extensionsEnabled{};
 };
 
 /**

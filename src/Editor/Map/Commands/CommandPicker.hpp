@@ -1,5 +1,6 @@
 #pragma once
 #include "glacier/Glacier.hpp"
+#include <nlohmann/json_fwd.hpp>
 namespace editor {
 class CommandPicker final : public glacier::Dialog {
 public:
@@ -10,7 +11,17 @@ public:
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
+  glacier::Signal<const nlohmann::ordered_json&> presetSelected;
+
 private:
+  struct Preset {
+    std::string name, commands;
+  };
+  void loadPresets();
+  void updatePresets(int invalid = 0);
+  std::vector<Preset> m_presets;
+  glacier::ComboBox* m_preset{};
+  bool m_showPresets{};
   struct Entry {
     int code;
     int tab;

@@ -3,6 +3,11 @@
   "spacing": 12,
   "children": [
     {
+      "type": "ComboBox",
+      "id": "commandPreset",
+      "height": 28
+    },
+    {
       "type": "TabWidget",
       "id": "commandTabs",
       "stretch": 1

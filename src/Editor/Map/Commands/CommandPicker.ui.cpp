@@ -8,6 +8,11 @@ const ::glacier::LayoutDefinition CommandPicker{
     .padding = 0.0f,
     .children = {
       {
+        .type = "ComboBox",
+        .id = "commandPreset",
+        .height = 28.0f,
+      },
+      {
         .type = "TabWidget",
         .id = "commandTabs",
         .stretch = 1,

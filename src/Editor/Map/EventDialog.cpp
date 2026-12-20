@@ -409,7 +409,7 @@ void EventDialog::commitCommand(const Json& command) {
   EventCommandEditor model(list);
   const int result = m_insert ? model.insert(m_commandRow, command) : model.replace(m_commandRow, command);
   if (result >= 0) {
-    if (number(list[result], "code", 0) == 111)
+    if (!command.is_array() && number(list[result], "code", 0) == 111)
       model.setElseBranch(result, m_commandDialog.wantsElseBranch());
     refreshCommands(result);
     record();

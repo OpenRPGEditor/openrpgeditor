@@ -9,6 +9,7 @@ class MapSampleDialog final : public glacier::Dialog {
 public:
   explicit MapSampleDialog(MapPresetStore store = {});
   void open(const std::filesystem::path& makerRoot = {});
+  [[nodiscard]] bool loadSampleNames(const std::filesystem::path& index);
   void layout(glacier::Rect area);
   void handle(const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -24,6 +25,7 @@ private:
   std::vector<MapPresetStore::Entry> m_entries;
   std::optional<MapPresetStore::Contents> m_preset;
   glacier::PushButton* m_library{};
+  glacier::PushButton* m_names{};
   glacier::Label* m_description{};
   glacier::JsonLayout* m_form{};
   glacier::ListWidget* m_list{};
@@ -39,6 +41,9 @@ private:
   std::vector<std::filesystem::path> m_files;
   rpgm::DatabaseDocuments::Input m_selected;
   bool m_ready{};
-  bool m_chooseFolder{};
+  enum class Browse { None, Folder, Names };
+  Browse m_request{};
+  bool m_selectingNames{};
+  bool m_showingLibrary{};
 };
 } // namespace editor

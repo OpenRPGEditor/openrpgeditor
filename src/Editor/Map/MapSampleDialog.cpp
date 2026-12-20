@@ -2,6 +2,8 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapSampleDialog.ui.hpp"
+#include "Editor/Map/MapSampleNames.hpp"
+#include <charconv>
 
 namespace editor {
 using namespace glacier;
@@ -44,6 +46,7 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
   bindings.bind(m_caption, "caption");
   bindings.bind(m_browse, "browse");
   bindings.bind(m_library, "library");
+  bindings.bind(m_names, "names");
   bindings.bind(m_description, "description");
   bindings.bind(m_footer[0], "ok");
   bindings.bind(m_footer[1], "cancel");
@@ -52,8 +55,15 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
     return;
   m_list->rowSelected.connect([this](int row) { select(row); });
   m_library->clicked.connect([this] { browse({}); });
-  m_browse->clicked.connect([this] { m_chooseFolder = true; });
-  m_picker.accepted.connect([this] { browse(m_picker.selectedPath()); });
+  m_browse->clicked.connect([this] { m_request = Browse::Folder; });
+  m_names->clicked.connect([this] { m_request = Browse::Names; });
+  m_names->setToolTip(tr("Choose an extracted Dialog_MapLoader.qml for the sample names."));
+  m_picker.accepted.connect([this] {
+    if (!m_selectingNames)
+      browse(m_picker.selectedPath());
+    else if (!loadSampleNames(m_picker.selectedPath()))
+      m_description->setText(tr("This name index does not match the sample maps."));
+  });
   m_footer[0]->clicked.connect([this] { confirm(); });
   m_footer[1]->clicked.connect([this] { reject(); });
 }
@@ -61,7 +71,7 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
 void MapSampleDialog::open(const fs::path& makerRoot) {
   if (!m_ready)
     return;
-  m_chooseFolder = false;
+  m_request = Browse::None;
   setOpen(true);
   browse(makerRoot);
 }
@@ -71,7 +81,8 @@ void MapSampleDialog::browse(const fs::path& root) {
   m_list->clear();
   m_files.clear();
   m_entries.clear();
-  m_library->setEnabled(!root.empty());
+  m_showingLibrary = root.empty();
+  m_library->setEnabled(!m_showingLibrary);
   setTitle(root.empty() ? tr("Load Map Preset") : tr("Import Sample Map"));
   if (root.empty()) {
     m_entries = m_store.entries();
@@ -89,6 +100,13 @@ void MapSampleDialog::browse(const fs::path& root) {
   }
   for (const auto& file : m_files)
     m_list->addItem(displayName(file));
+  m_names->setVisible(!m_files.empty());
+  if (!m_files.empty()) {
+    const auto sibling = m_folder.parent_path() / "qml";
+    std::error_code ec;
+    if (!loadSampleNames(m_folder / "Dialog_MapLoader.qml") && fs::is_directory(fs::symlink_status(sibling, ec)) && fs::is_directory(fs::symlink_status(sibling / "Map", ec)))
+      (void)loadSampleNames(sibling / "Map/Dialog_MapLoader.qml");
+  }
   if (m_list->count() == 0) {
     select(-1);
     m_browse->setFocused(true);
@@ -96,6 +114,31 @@ void MapSampleDialog::browse(const fs::path& root) {
     m_list->setCurrentRow(0);
     m_list->setFocused(true);
   }
+}
+
+bool MapSampleDialog::loadSampleNames(const fs::path& index) {
+  if (m_files.empty())
+    return false;
+  const auto rows = MapSampleNames::read(index);
+  if (rows.empty())
+    return false;
+  // The number in MapNNN is the one-based key. Missing files must not shift
+  // all later labels, and a short index must not partially relabel the list.
+  std::vector<std::string> labels;
+  for (const auto& path : m_files) {
+    const auto stem = displayName(path);
+    size_t id{};
+    if (std::from_chars(stem.data() + 3, stem.data() + stem.size(), id).ec != std::errc{} || id == 0 || id > rows.size())
+      return false;
+    const auto& row = rows[id - 1];
+    labels.push_back((row.child ? "    " : "") + row.label);
+  }
+  for (int row = 0; row < int(labels.size()); ++row)
+    m_list->setCellText(row, 0, std::move(labels[row]));
+  if (m_selected)
+    m_caption->setText(trFormat("{} ({} × {})", name(), map()["width"].get<int>(), map()["height"].get<int>()));
+  m_description->setText({});
+  return true;
 }
 
 void MapSampleDialog::select(int row) {
@@ -106,7 +149,7 @@ void MapSampleDialog::select(int row) {
   m_description->setToolTip({});
   m_preview->setText({});
   m_footer[0]->setEnabled(false);
-  if (!m_library->isEnabled()) {
+  if (m_showingLibrary) {
     if (row < 0 || row >= int(m_entries.size())) {
       m_caption->setText(tr("No saved presets. Save a map or browse for samples."));
       return;
@@ -160,7 +203,10 @@ std::string MapSampleDialog::name() const {
     return {};
   if (map().contains("displayName") && !map()["displayName"].get_ref<const std::string&>().empty())
     return map()["displayName"].get<std::string>();
-  return std::string(m_list->currentText());
+  auto label = m_list->currentText();
+  if (label.starts_with("    "))
+    label.remove_prefix(4);
+  return std::string(label);
 }
 
 void MapSampleDialog::confirm() {
@@ -174,7 +220,7 @@ void MapSampleDialog::layout(Rect area) {
   layoutIn(area, {670, 536});
   const auto bounds = geometry();
   m_form->setGeometry(bounds);
-  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer, {m_library, m_browse});
+  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer, {m_library, m_browse, m_names});
 }
 
 void MapSampleDialog::handle(const render::InputEvent& event, Rect area) {
@@ -213,9 +259,17 @@ void MapSampleDialog::handle(const render::InputEvent& event, Rect area) {
 void MapSampleDialog::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen())
     return;
-  if (std::exchange(m_chooseFolder, false)) {
+  if (const auto pending = std::exchange(m_request, Browse::None); pending != Browse::None) {
     std::error_code ec;
-    m_picker.open({.mode = FileDialog::Mode::Directory, .title = tr("Choose a sample folder"), .directory = fs::is_directory(m_folder, ec) ? m_folder : fs::path{}}, &renderer.window());
+    m_selectingNames = pending == Browse::Names;
+    FileDialog::Options options;
+    options.mode = m_selectingNames ? FileDialog::Mode::OpenFile : FileDialog::Mode::Directory;
+    options.title = m_selectingNames ? tr("Choose a sample name index") : tr("Choose a sample folder");
+    if (fs::is_directory(m_folder, ec))
+      options.directory = m_folder;
+    if (m_selectingNames)
+      options.filters = {{tr("Sample names"), "*.qml"}};
+    m_picker.open(std::move(options), &renderer.window());
   }
   m_picker.poll();
   renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38f));

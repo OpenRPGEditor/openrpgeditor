@@ -68,5 +68,37 @@ int main(int argc, char** argv) {
   dialog.handle(click, area);
   if (dialog.isOpen() || accepted != 2 || dialog.map() != last)
     return 11;
+
+  // An optional index supplies the labels, never a map path or executable code.
+  const auto loose = base / "loose";
+  fs::create_directories(loose / "resources/maps", ec);
+  fs::create_directories(loose / "resources/qml/Map", ec);
+  if (ec)
+    return 12;
+  std::ofstream(loose / "resources/maps/Map001.json") << first;
+  std::ofstream(loose / "resources/maps/Map003.json") << last;
+  const auto index = loose / "resources/qml/Map/Dialog_MapLoader.qml";
+  std::ofstream(index) << R"(property var mapNames: [qsTr("North", "Zone"), qsTr("East"), qsTr("South"),])";
+  dialog.open(loose);
+  dialog.layout(area);
+  if (list->count() != 2 || list->currentText() != "North" || dialog.name() != "Forest")
+    return 13;
+  dialog.handle({.type = KeyEnd}, area);
+  if (dialog.name() != "South" || dialog.map() != last)
+    return 14;
+  const auto explicitIndex = base / "names.qml";
+  std::ofstream(explicitIndex) << R"(property var sampleMapData: [[0, qsTr("Village","Zone")], [0, qsTr("Tower")], [1, qsTr("Tower \"B\"","Zone")]])";
+  if (!dialog.loadSampleNames(explicitIndex) || dialog.name() != "Tower \"B\"" || list->currentRow() != 1 || !list->currentText().starts_with("    "))
+    return 15;
+  std::ofstream(explicitIndex) << R"(property var mapNames: [qsTr("one")])";
+  if (dialog.loadSampleNames(explicitIndex) || dialog.name() != "Tower \"B\"")
+    return 16;
+  std::ofstream(explicitIndex) << R"(property var mapNames: [qsTr("one"), run(), qsTr("three")])";
+  if (dialog.loadSampleNames(explicitIndex))
+    return 17;
+  fs::create_symlink(index, base / "linked.qml", ec);
+  if (!ec && dialog.loadSampleNames(base / "linked.qml"))
+    return 18;
+  dialog.reject();
   return 0;
 }

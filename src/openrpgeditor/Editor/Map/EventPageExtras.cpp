@@ -1,4 +1,5 @@
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/String.hpp"
@@ -11,7 +12,7 @@ namespace {
 using Json = nlohmann::ordered_json;
 // Switches share a catalogue. Self switch letters use their own combo.
 constexpr std::array catalogue{0, 0, 1, -1, 2, 3};
-constexpr std::array titles{"Switch 1", "Switch 2", "Variable", "Self Switch", "Item", "Actor"};
+constexpr std::array titles{trNoop("Switch 1"), trNoop("Switch 2"), trNoop("Variable"), trNoop("Self Switch"), trNoop("Item"), trNoop("Actor")};
 constexpr std::array valid{"switch1Valid", "switch2Valid", "variableValid", "selfSwitchValid", "itemValid", "actorValid"};
 constexpr std::array keys{"switch1Id", "switch2Id", "variableId", "selfSwitchCh", "itemId", "actorId"};
 template <class T>
@@ -78,6 +79,10 @@ EventPageExtras::EventPageExtras(Widget* parent)
       }
     }
   }
+  m_translation = translations().changed.connectScoped([this] {
+    for (size_t i = 0; i < titles.size(); ++i)
+      m_groups[i]->setTitle(tr(titles[i]));
+  });
   setPage(nullptr);
 }
 void EventPageExtras::setDataDirectory(const std::filesystem::path& data) {

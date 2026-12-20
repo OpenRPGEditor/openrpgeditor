@@ -1,4 +1,5 @@
 #include "Editor/Map/EventCommandDialog.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 #include <algorithm>
@@ -39,112 +40,112 @@ struct Command {
 // Only the parameters change when switching types. The owning event list
 // manages indentation and the continuation records of multiline commands.
 const Command commands[] = {
-    {127, "Change Weapons", {1, 0, 0, 1, false}},
-    {128, "Change Armors", {1, 0, 0, 1, false}},
-    {129, "Change Party Member", {1, 0, false}},
-    {134, "Change Save Access", {0}},
-    {135, "Change Menu Access", {0}},
-    {136, "Change Encounter", {0}},
-    {137, "Change Formation Access", {0}},
-    {138, "Change Window Color", Json::array({Json::array({0, 0, 0})})},
-    {202, "Set Vehicle Location", {0, 0, 1, 0, 0}},
-    {203, "Set Event Location", {0, 0, 0, 0, 0}},
-    {204, "Scroll Map", {2, 1, 4}},
-    {206, "Get on/off Vehicle", Json::array()},
-    {211, "Change Transparency", {0}},
-    {212, "Show Animation", {0, 1, false}},
-    {213, "Show Balloon Icon", {0, 1, false}},
-    {216, "Change Player Followers", {0}},
-    {217, "Gather Followers", Json::array()},
-    {223, "Tint Screen", {{0, 0, 0, 0}, 60, true}},
-    {224, "Flash Screen", {{255, 255, 255, 170}, 60, true}},
-    {225, "Shake Screen", {5, 5, 60, true}},
-    {231, "Show Picture", {1, "", 0, 0, 0, 0, 100, 100, 255, 0}},
-    {232, "Move Picture", {1, 0, 0, 0, 0, 0, 100, 100, 255, 0, 60, true}},
-    {233, "Rotate Picture", {1, 0}},
-    {234, "Tint Picture", {1, {0, 0, 0, 0}, 60, true}},
-    {235, "Erase Picture", {1}},
-    {236, "Set Weather Effect", {"none", 5, 60, true}},
-    {261, "Play Movie", {""}},
-    {281, "Change Map Display Name", {0}},
-    {282, "Change Tileset", {1}},
-    {283, "Change Battle Back", {"", ""}},
-    {284, "Change Parallax", {"", false, false, 0, 0}},
-    {302, "Shop Processing", {0, 1, 0, 0, false}},
-    {303, "Name Input Processing", {1, 8}},
-    {311, "Change HP", {0, 1, 0, 0, 1, false}},
-    {312, "Change MP", {0, 1, 0, 0, 1}},
-    {313, "Change State", {0, 1, 0, 1}},
-    {314, "Recover All", {0, 1}},
-    {315, "Change EXP", {0, 1, 0, 0, 1, false}},
-    {316, "Change Level", {0, 1, 0, 0, 1, false}},
-    {317, "Change Parameter", {0, 1, 0, 0, 0, 1}},
-    {318, "Change Skill", {0, 1, 0, 1}},
-    {319, "Change Equipment", {1, 1, 0}},
-    {320, "Change Name", {1, ""}},
-    {321, "Change Class", {1, 1, false}},
-    {322, "Change Actor Images", {1, "", 0, "", 0, ""}},
-    {323, "Change Vehicle Image", {0, "", 0}},
-    {324, "Change Nickname", {1, ""}},
-    {325, "Change Profile", {1, ""}},
-    {326, "Change TP", {0, 1, 0, 0, 1}},
-    {331, "Change Enemy HP", {0, 0, 0, 1, false}},
-    {332, "Change Enemy MP", {0, 0, 0, 1}},
-    {333, "Change Enemy State", {0, 0, 1}},
-    {334, "Enemy Recover All", {0}},
-    {335, "Enemy Appear", {0}},
-    {336, "Enemy Transform", {0, 1}},
-    {337, "Show Battle Animation", {0, 1, false}},
-    {340, "Abort Battle", Json::array()},
-    {342, "Change Enemy TP", {0, 0, 0, 1}},
-    {101, "Show Text", {"", 0, 0, 2}},
-    {401, "Text", {""}},
-    {102, "Show Choices", {{"Yes", "No"}, 1, 0, 2, 0}},
-    {103, "Input Number", {1, 1}},
-    {104, "Select Item", {1, 1}},
-    {105, "Show Scrolling Text", {2, false}},
-    {405, "Scrolling Text", {""}},
-    {108, "Comment", {""}},
-    {111, "Conditional Branch", {0, 1, 0}},
-    {112, "Loop", Json::array()},
-    {113, "Break Loop", Json::array()},
-    {115, "Exit Event Processing", Json::array()},
-    {117, "Common Event", {1}},
-    {118, "Label", {""}},
-    {119, "Jump to Label", {""}},
-    {121, "Control Switches", {1, 1, 0}},
-    {122, "Control Variables", {1, 1, 0, 0, 0}},
-    {123, "Control Self Switch", {"A", 0}},
-    {124, "Control Timer", {0, 60}},
-    {125, "Change Gold", {0, 0, 0}},
-    {126, "Change Items", {1, 0, 0, 1}},
-    {132, "Change Battle BGM", Json::array({defaultAudio})},
-    {133, "Change Victory ME", Json::array({defaultAudio})},
-    {139, "Change Defeat ME", Json::array({defaultAudio})},
-    {140, "Change Vehicle BGM", Json::array({0, defaultAudio})},
-    {201, "Transfer Player", {0, 1, 0, 0, 0, 0}},
-    {205, "Set Movement Route", Json::array({-1, {{"list", Json::array({{{"code", 0}, {"parameters", Json::array()}}})}, {"repeat", false}, {"skippable", false}, {"wait", true}}})},
-    {214, "Erase Event", Json::array()},
-    {221, "Fadeout Screen", Json::array()},
-    {222, "Fadein Screen", Json::array()},
-    {230, "Wait", {60}},
-    {241, "Play BGM", Json::array({defaultAudio})},
-    {242, "Fadeout BGM", {10}},
-    {243, "Save BGM", Json::array()},
-    {244, "Resume BGM", Json::array()},
-    {245, "Play BGS", Json::array({defaultAudio})},
-    {246, "Fadeout BGS", {10}},
-    {249, "Play ME", Json::array({defaultAudio})},
-    {250, "Play SE", Json::array({defaultAudio})},
-    {251, "Stop SE", Json::array()},
-    {301, "Battle Processing", {0, 1, false, false}},
-    {351, "Open Menu Screen", Json::array()},
-    {352, "Open Save Screen", Json::array()},
-    {353, "Game Over", Json::array()},
-    {354, "Return to Title Screen", Json::array()},
-    {355, "Script", {""}},
-    {356, "Plugin Command (MV)", {""}},
-    {357, "Plugin Command (MZ)", {"", "", "", Json::object()}}};
+    {127, trNoop("Change Weapons"), {1, 0, 0, 1, false}},
+    {128, trNoop("Change Armors"), {1, 0, 0, 1, false}},
+    {129, trNoop("Change Party Member"), {1, 0, false}},
+    {134, trNoop("Change Save Access"), {0}},
+    {135, trNoop("Change Menu Access"), {0}},
+    {136, trNoop("Change Encounter"), {0}},
+    {137, trNoop("Change Formation Access"), {0}},
+    {138, trNoop("Change Window Color"), Json::array({Json::array({0, 0, 0})})},
+    {202, trNoop("Set Vehicle Location"), {0, 0, 1, 0, 0}},
+    {203, trNoop("Set Event Location"), {0, 0, 0, 0, 0}},
+    {204, trNoop("Scroll Map"), {2, 1, 4}},
+    {206, trNoop("Get on/off Vehicle"), Json::array()},
+    {211, trNoop("Change Transparency"), {0}},
+    {212, trNoop("Show Animation"), {0, 1, false}},
+    {213, trNoop("Show Balloon Icon"), {0, 1, false}},
+    {216, trNoop("Change Player Followers"), {0}},
+    {217, trNoop("Gather Followers"), Json::array()},
+    {223, trNoop("Tint Screen"), {{0, 0, 0, 0}, 60, true}},
+    {224, trNoop("Flash Screen"), {{255, 255, 255, 170}, 60, true}},
+    {225, trNoop("Shake Screen"), {5, 5, 60, true}},
+    {231, trNoop("Show Picture"), {1, "", 0, 0, 0, 0, 100, 100, 255, 0}},
+    {232, trNoop("Move Picture"), {1, 0, 0, 0, 0, 0, 100, 100, 255, 0, 60, true}},
+    {233, trNoop("Rotate Picture"), {1, 0}},
+    {234, trNoop("Tint Picture"), {1, {0, 0, 0, 0}, 60, true}},
+    {235, trNoop("Erase Picture"), {1}},
+    {236, trNoop("Set Weather Effect"), {"none", 5, 60, true}},
+    {261, trNoop("Play Movie"), {""}},
+    {281, trNoop("Change Map Display Name"), {0}},
+    {282, trNoop("Change Tileset"), {1}},
+    {283, trNoop("Change Battle Back"), {"", ""}},
+    {284, trNoop("Change Parallax"), {"", false, false, 0, 0}},
+    {302, trNoop("Shop Processing"), {0, 1, 0, 0, false}},
+    {303, trNoop("Name Input Processing"), {1, 8}},
+    {311, trNoop("Change HP"), {0, 1, 0, 0, 1, false}},
+    {312, trNoop("Change MP"), {0, 1, 0, 0, 1}},
+    {313, trNoop("Change State"), {0, 1, 0, 1}},
+    {314, trNoop("Recover All"), {0, 1}},
+    {315, trNoop("Change EXP"), {0, 1, 0, 0, 1, false}},
+    {316, trNoop("Change Level"), {0, 1, 0, 0, 1, false}},
+    {317, trNoop("Change Parameter"), {0, 1, 0, 0, 0, 1}},
+    {318, trNoop("Change Skill"), {0, 1, 0, 1}},
+    {319, trNoop("Change Equipment"), {1, 1, 0}},
+    {320, trNoop("Change Name"), {1, ""}},
+    {321, trNoop("Change Class"), {1, 1, false}},
+    {322, trNoop("Change Actor Images"), {1, "", 0, "", 0, ""}},
+    {323, trNoop("Change Vehicle Image"), {0, "", 0}},
+    {324, trNoop("Change Nickname"), {1, ""}},
+    {325, trNoop("Change Profile"), {1, ""}},
+    {326, trNoop("Change TP"), {0, 1, 0, 0, 1}},
+    {331, trNoop("Change Enemy HP"), {0, 0, 0, 1, false}},
+    {332, trNoop("Change Enemy MP"), {0, 0, 0, 1}},
+    {333, trNoop("Change Enemy State"), {0, 0, 1}},
+    {334, trNoop("Enemy Recover All"), {0}},
+    {335, trNoop("Enemy Appear"), {0}},
+    {336, trNoop("Enemy Transform"), {0, 1}},
+    {337, trNoop("Show Battle Animation"), {0, 1, false}},
+    {340, trNoop("Abort Battle"), Json::array()},
+    {342, trNoop("Change Enemy TP"), {0, 0, 0, 1}},
+    {101, trNoop("Show Text"), {"", 0, 0, 2}},
+    {401, trNoop("Text"), {""}},
+    {102, trNoop("Show Choices"), {{"Yes", "No"}, 1, 0, 2, 0}},
+    {103, trNoop("Input Number"), {1, 1}},
+    {104, trNoop("Select Item"), {1, 1}},
+    {105, trNoop("Show Scrolling Text"), {2, false}},
+    {405, trNoop("Scrolling Text"), {""}},
+    {108, trNoop("Comment"), {""}},
+    {111, trNoop("Conditional Branch"), {0, 1, 0}},
+    {112, trNoop("Loop"), Json::array()},
+    {113, trNoop("Break Loop"), Json::array()},
+    {115, trNoop("Exit Event Processing"), Json::array()},
+    {117, trNoop("Common Event"), {1}},
+    {118, trNoop("Label"), {""}},
+    {119, trNoop("Jump to Label"), {""}},
+    {121, trNoop("Control Switches"), {1, 1, 0}},
+    {122, trNoop("Control Variables"), {1, 1, 0, 0, 0}},
+    {123, trNoop("Control Self Switch"), {"A", 0}},
+    {124, trNoop("Control Timer"), {0, 60}},
+    {125, trNoop("Change Gold"), {0, 0, 0}},
+    {126, trNoop("Change Items"), {1, 0, 0, 1}},
+    {132, trNoop("Change Battle BGM"), Json::array({defaultAudio})},
+    {133, trNoop("Change Victory ME"), Json::array({defaultAudio})},
+    {139, trNoop("Change Defeat ME"), Json::array({defaultAudio})},
+    {140, trNoop("Change Vehicle BGM"), Json::array({0, defaultAudio})},
+    {201, trNoop("Transfer Player"), {0, 1, 0, 0, 0, 0}},
+    {205, trNoop("Set Movement Route"), Json::array({-1, {{"list", Json::array({{{"code", 0}, {"parameters", Json::array()}}})}, {"repeat", false}, {"skippable", false}, {"wait", true}}})},
+    {214, trNoop("Erase Event"), Json::array()},
+    {221, trNoop("Fadeout Screen"), Json::array()},
+    {222, trNoop("Fadein Screen"), Json::array()},
+    {230, trNoop("Wait"), {60}},
+    {241, trNoop("Play BGM"), Json::array({defaultAudio})},
+    {242, trNoop("Fadeout BGM"), {10}},
+    {243, trNoop("Save BGM"), Json::array()},
+    {244, trNoop("Resume BGM"), Json::array()},
+    {245, trNoop("Play BGS"), Json::array({defaultAudio})},
+    {246, trNoop("Fadeout BGS"), {10}},
+    {249, trNoop("Play ME"), Json::array({defaultAudio})},
+    {250, trNoop("Play SE"), Json::array({defaultAudio})},
+    {251, trNoop("Stop SE"), Json::array()},
+    {301, trNoop("Battle Processing"), {0, 1, false, false}},
+    {351, trNoop("Open Menu Screen"), Json::array()},
+    {352, trNoop("Open Save Screen"), Json::array()},
+    {353, trNoop("Game Over"), Json::array()},
+    {354, trNoop("Return to Title Screen"), Json::array()},
+    {355, trNoop("Script"), {""}},
+    {356, trNoop("Plugin Command (MV)"), {""}},
+    {357, trNoop("Plugin Command (MZ)"), {"", "", "", Json::object()}}};
 
 const Command* definition(int code) {
   const auto it = std::ranges::find(commands, code, &Command::code);
@@ -181,10 +182,10 @@ using Item = std::pair<int, const char*>;
 using Options = std::vector<Item>;
 const Json conditionDefaults[] = {{0, 1, 0}, {1, 1, 0, 0, 0}, {2, "A", 0},   {3, 60, 0},     {4, 1, 0},  {5, 0, 0}, {6, -1, 2},
                                   {7, 0, 0}, {8, 1},          {9, 1, false}, {10, 1, false}, {11, "ok"}, {12, ""},  {13, 0}};
-const Options onOff{{0, "ON"}, {1, "OFF"}};
-const Options change{{0, "Increase"}, {1, "Decrease"}};
-const Options source{{0, "Constant"}, {1, "Variable"}};
-const Options directions{{0, "Retain"}, {2, "Down"}, {4, "Left"}, {6, "Right"}, {8, "Up"}};
+const Options onOff{{0, trNoop("ON")}, {1, trNoop("OFF")}};
+const Options change{{0, trNoop("Increase")}, {1, trNoop("Decrease")}};
+const Options source{{0, trNoop("Constant")}, {1, trNoop("Variable")}};
+const Options directions{{0, trNoop("Retain")}, {2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}};
 
 std::string lines(const Json& choices) {
   std::string result;
@@ -213,28 +214,28 @@ void EventCommandDialog::buildFields() {
   auto select = [&](size_t index, const char* label, Options options) { field(index, label, 0, 0, std::move(options)); };
   auto is = [&](size_t i, int value) { return i < args.size() && args[i] == value; };
   auto quantity = [&](size_t i) {
-    select(i, "Operation", change);
-    select(i + 1, "Amount source", source);
-    field(i + 2, is(i + 1, 1) ? "Variable ID" : "Amount", is(i + 1, 1) ? 1 : 0, is(i + 1, 1) ? 9999 : 99999999);
+    select(i, trNoop("Operation"), change);
+    select(i + 1, trNoop("Amount source"), source);
+    field(i + 2, is(i + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(i + 1, 1) ? 1 : 0, is(i + 1, 1) ? 9999 : 99999999);
   };
   switch (m_code) {
   case 127:
   case 128:
-    field(0, m_code == 127 ? "Weapon ID" : "Armor ID", 1);
+    field(0, m_code == 127 ? trNoop("Weapon ID") : trNoop("Armor ID"), 1);
     quantity(1);
-    field(4, "Include equipment");
+    field(4, trNoop("Include equipment"));
     break;
   case 129:
-    field(0, "Actor ID", 1);
-    select(1, "Operation", {{0, "Add"}, {1, "Remove"}});
-    field(2, "Initialize");
+    field(0, trNoop("Actor ID"), 1);
+    select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
+    field(2, trNoop("Initialize"));
     break;
   case 134:
   case 135:
   case 136:
   case 137:
   case 281:
-    select(0, "Access", {{0, "Enable"}, {1, "Disable"}});
+    select(0, trNoop("Access"), {{0, trNoop("Enable")}, {1, trNoop("Disable")}});
     break;
   case 138:
   case 223:
@@ -242,116 +243,116 @@ void EventCommandDialog::buildFields() {
   case 234: {
     const size_t offset = m_code == 234 ? 1 : 0;
     if (offset)
-      field(0, "Picture ID", 1, 100);
+      field(0, trNoop("Picture ID"), 1, 100);
     if (args.size() > offset && args[offset].is_array()) {
       const auto& color = args[offset];
-      constexpr std::array labels{"Red", "Green", "Blue", "Gray"};
+      constexpr std::array labels{trNoop("Red"), trNoop("Green"), trNoop("Blue"), trNoop("Gray")};
       for (size_t i = 0; i < color.size() && i < 4; ++i)
         if (color[i].is_number_integer())
-          m_fields.push_back({offset, i == 3 && m_code == 224 ? "Intensity" : labels[i], i == 3 || m_code == 224 ? 0 : -255, 255, {}, {}, i});
+          m_fields.push_back({offset, i == 3 && m_code == 224 ? trNoop("Intensity") : labels[i], i == 3 || m_code == 224 ? 0 : -255, 255, {}, {}, i});
     }
     if (m_code != 138) {
-      field(offset + 1, "Frames", 1, 999);
-      field(offset + 2, "Wait for completion");
+      field(offset + 1, trNoop("Frames"), 1, 999);
+      field(offset + 2, trNoop("Wait for completion"));
     }
     break;
   }
   case 202:
-    select(0, "Vehicle", {{0, "Boat"}, {1, "Ship"}, {2, "Airship"}});
-    select(1, "Destination", {{0, "Direct"}, {1, "Variables"}});
-    field(2, is(1, 1) ? "Map variable ID" : "Map ID", 1);
-    field(3, is(1, 1) ? "X variable ID" : "X", is(1, 1) ? 1 : 0);
-    field(4, is(1, 1) ? "Y variable ID" : "Y", is(1, 1) ? 1 : 0);
+    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
+    select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
+    field(2, is(1, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
+    field(3, is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0);
+    field(4, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
     break;
   case 203:
-    field(0, "Event ID (0 this event)");
-    select(1, "Destination", {{0, "Direct"}, {1, "Variables"}, {2, "Exchange"}});
-    field(2, is(1, 2) ? "Exchange with event" : is(1, 1) ? "X variable ID" : "X", is(1, 1) ? 1 : 0);
+    field(0, trNoop("Event ID (0 this event)"));
+    select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}, {2, trNoop("Exchange")}});
+    field(2, is(1, 2) ? trNoop("Exchange with event") : is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0);
     if (!is(1, 2))
-      field(3, is(1, 1) ? "Y variable ID" : "Y", is(1, 1) ? 1 : 0);
-    select(4, "Direction", directions);
+      field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
+    select(4, trNoop("Direction"), directions);
     break;
   case 204:
-    select(0, "Direction", {{2, "Down"}, {4, "Left"}, {6, "Right"}, {8, "Up"}});
-    field(1, "Distance", 1, 100);
-    field(2, "Speed", 1, 6);
-    field(3, "Wait for completion");
+    select(0, trNoop("Direction"), {{2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}});
+    field(1, trNoop("Distance"), 1, 100);
+    field(2, trNoop("Speed"), 1, 6);
+    field(3, trNoop("Wait for completion"));
     break;
   case 211:
   case 216:
-    select(0, "State", onOff);
+    select(0, trNoop("State"), onOff);
     break;
   case 212:
   case 213:
-    field(0, "Character ID", -1);
-    field(1, m_code == 212 ? "Animation ID" : "Balloon ID", 1);
-    field(2, "Wait for completion");
+    field(0, trNoop("Character ID"), -1);
+    field(1, m_code == 212 ? trNoop("Animation ID") : trNoop("Balloon ID"), 1);
+    field(2, trNoop("Wait for completion"));
     break;
   case 225:
-    field(0, "Power", 1, 9);
-    field(1, "Speed", 1, 9);
-    field(2, "Frames", 1, 999);
-    field(3, "Wait for completion");
+    field(0, trNoop("Power"), 1, 9);
+    field(1, trNoop("Speed"), 1, 9);
+    field(2, trNoop("Frames"), 1, 999);
+    field(3, trNoop("Wait for completion"));
     break;
   case 231:
   case 232:
-    field(0, "Picture ID", 1, 100);
+    field(0, trNoop("Picture ID"), 1, 100);
     if (m_code == 231)
-      field(1, "Picture name");
-    select(2, "Origin", {{0, "Upper left"}, {1, "Center"}});
-    select(3, "Position", {{0, "Direct"}, {1, "Variables"}});
-    field(4, is(3, 1) ? "X variable ID" : "X", is(3, 1) ? 1 : -9999);
-    field(5, is(3, 1) ? "Y variable ID" : "Y", is(3, 1) ? 1 : -9999);
-    field(6, "Width (%)", -2000, 2000);
-    field(7, "Height (%)", -2000, 2000);
-    field(8, "Opacity", 0, 255);
-    select(9, "Blend mode", {{0, "Normal"}, {1, "Additive"}, {2, "Multiply"}, {3, "Screen"}});
+      field(1, trNoop("Picture name"));
+    select(2, trNoop("Origin"), {{0, trNoop("Upper left")}, {1, trNoop("Center")}});
+    select(3, trNoop("Position"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
+    field(4, is(3, 1) ? trNoop("X variable ID") : trNoop("X"), is(3, 1) ? 1 : -9999);
+    field(5, is(3, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(3, 1) ? 1 : -9999);
+    field(6, trNoop("Width (%)"), -2000, 2000);
+    field(7, trNoop("Height (%)"), -2000, 2000);
+    field(8, trNoop("Opacity"), 0, 255);
+    select(9, trNoop("Blend mode"), {{0, trNoop("Normal")}, {1, trNoop("Additive")}, {2, trNoop("Multiply")}, {3, trNoop("Screen")}});
     if (m_code == 232) {
-      field(10, "Frames", 1, 999);
-      field(11, "Wait for completion");
-      select(12, "Easing", {{0, "Linear"}, {1, "Slow start"}, {2, "Slow end"}, {3, "Slow start and end"}});
+      field(10, trNoop("Frames"), 1, 999);
+      field(11, trNoop("Wait for completion"));
+      select(12, trNoop("Easing"), {{0, trNoop("Linear")}, {1, trNoop("Slow start")}, {2, trNoop("Slow end")}, {3, trNoop("Slow start and end")}});
     }
     break;
   case 233:
   case 235:
-    field(0, "Picture ID", 1, 100);
+    field(0, trNoop("Picture ID"), 1, 100);
     if (m_code == 233)
-      field(1, "Speed", -90, 90);
+      field(1, trNoop("Speed"), -90, 90);
     break;
   case 236:
-    field(0, "Weather (none, rain, storm, snow)");
-    field(1, "Power", 0, 9);
-    field(2, "Frames", 1, 999);
-    field(3, "Wait for completion");
+    field(0, trNoop("Weather (none, rain, storm, snow)"));
+    field(1, trNoop("Power"), 0, 9);
+    field(2, trNoop("Frames"), 1, 999);
+    field(3, trNoop("Wait for completion"));
     break;
   case 261:
-    field(0, "Movie name");
+    field(0, trNoop("Movie name"));
     break;
   case 282:
-    field(0, "Tileset ID", 1);
+    field(0, trNoop("Tileset ID"), 1);
     break;
   case 283:
-    field(0, "Floor image");
-    field(1, "Wall image");
+    field(0, trNoop("Floor image"));
+    field(1, trNoop("Wall image"));
     break;
   case 284:
-    field(0, "Parallax name");
-    field(1, "Loop horizontally");
-    field(2, "Loop vertically");
-    field(3, "Horizontal speed", -32, 32);
-    field(4, "Vertical speed", -32, 32);
+    field(0, trNoop("Parallax name"));
+    field(1, trNoop("Loop horizontally"));
+    field(2, trNoop("Loop vertically"));
+    field(3, trNoop("Horizontal speed"), -32, 32);
+    field(4, trNoop("Vertical speed"), -32, 32);
     break;
   case 302:
-    select(0, "Type", {{0, "Item"}, {1, "Weapon"}, {2, "Armor"}});
-    field(1, "Product ID", 1);
-    select(2, "Price", {{0, "Standard"}, {1, "Custom"}});
+    select(0, trNoop("Type"), {{0, trNoop("Item")}, {1, trNoop("Weapon")}, {2, trNoop("Armor")}});
+    field(1, trNoop("Product ID"), 1);
+    select(2, trNoop("Price"), {{0, trNoop("Standard")}, {1, trNoop("Custom")}});
     if (is(2, 1))
-      field(3, "Amount", 0, 99999999);
-    field(4, "Purchase only");
+      field(3, trNoop("Amount"), 0, 99999999);
+    field(4, trNoop("Purchase only"));
     break;
   case 303:
-    field(0, "Actor ID", 1);
-    field(1, "Maximum characters", 1, 16);
+    field(0, trNoop("Actor ID"), 1);
+    field(1, trNoop("Maximum characters"), 1, 16);
     break;
   case 311:
   case 312:
@@ -362,50 +363,58 @@ void EventCommandDialog::buildFields() {
   case 317:
   case 318:
   case 326:
-    select(0, "Actor", {{0, "Direct"}, {1, "Variable"}});
-    field(1, is(0, 1) ? "Variable ID" : "Actor ID (0 entire party)", is(0, 1) ? 1 : 0);
+    select(0, trNoop("Actor"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}});
+    field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Actor ID (0 entire party)"), is(0, 1) ? 1 : 0);
     if (m_code == 313 || m_code == 318) {
-      select(2, "Operation", {{0, "Add"}, {1, "Remove"}});
-      field(3, m_code == 313 ? "State ID" : "Skill ID", 1);
+      select(2, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
+      field(3, m_code == 313 ? trNoop("State ID") : trNoop("Skill ID"), 1);
     } else if (m_code == 317) {
-      select(2, "Parameter", {{0, "Max HP"}, {1, "Max MP"}, {2, "Attack"}, {3, "Defense"}, {4, "Magic attack"}, {5, "Magic defense"}, {6, "Agility"}, {7, "Luck"}});
+      select(2, trNoop("Parameter"),
+             {{0, trNoop("Max HP")},
+              {1, trNoop("Max MP")},
+              {2, trNoop("Attack")},
+              {3, trNoop("Defense")},
+              {4, trNoop("Magic attack")},
+              {5, trNoop("Magic defense")},
+              {6, trNoop("Agility")},
+              {7, trNoop("Luck")}});
       quantity(3);
     } else if (m_code != 314) {
       quantity(2);
       if (m_code == 311)
-        field(5, "Allow knockout");
+        field(5, trNoop("Allow knockout"));
       if (m_code == 315 || m_code == 316)
-        field(5, "Show level up");
+        field(5, trNoop("Show level up"));
     }
     break;
   case 319:
-    field(0, "Actor ID", 1);
-    field(1, "Equipment type", 1);
-    field(2, "Equipment ID (0 none)");
+    field(0, trNoop("Actor ID"), 1);
+    field(1, trNoop("Equipment type"), 1);
+    field(2, trNoop("Equipment ID (0 none)"));
     break;
   case 320:
   case 324:
   case 325:
-    field(0, "Actor ID", 1);
-    field(1, m_code == 320 ? "Name" : m_code == 324 ? "Nickname" : "Profile");
+    field(0, trNoop("Actor ID"), 1);
+    field(1, m_code == 320 ? trNoop("Name") : m_code == 324 ? trNoop("Nickname") : trNoop("Profile"));
     break;
   case 321:
-    field(0, "Actor ID", 1);
-    field(1, "Class ID", 1);
-    field(2, "Keep level");
+    field(0, trNoop("Actor ID"), 1);
+    field(1, trNoop("Class ID"), 1);
+    field(2, trNoop("Keep level"));
     break;
   case 322:
-    field(0, "Actor ID", 1);
-    field(1, "Character sheet");
-    field(2, "Character index", 0, 7);
-    field(3, "Face sheet");
-    field(4, "Face index", 0, 7);
-    field(5, "Battler image");
+    field(0, trNoop("Actor ID"), 1);
+    field(1, trNoop("Character sheet"));
+    field(2, trNoop("Character index"), 0, 7);
+    field(3, trNoop("Face sheet"));
+    field(4, trNoop("Face index"), 0, 7);
+    field(5, trNoop("Battler image"));
     break;
   case 323:
-    select(0, "Vehicle", {{0, "Boat"}, {1, "Ship"}, {2, "Airship"}});
-    field(1, "Character sheet");
-    field(2, "Character index", 0, 7);
+    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
+    field(1, trNoop("Character sheet"));
+    field(2, trNoop("Character index"), 0, 7);
     break;
   case 331:
   case 332:
@@ -415,153 +424,154 @@ void EventCommandDialog::buildFields() {
   case 336:
   case 337:
   case 342:
-    field(0, "Enemy index", m_code == 335 || m_code == 336 ? 0 : -1, 7);
+    field(0, trNoop("Enemy index"), m_code == 335 || m_code == 336 ? 0 : -1, 7);
     if (m_code == 331 || m_code == 332 || m_code == 342)
       quantity(1);
     if (m_code == 331)
-      field(4, "Allow knockout");
+      field(4, trNoop("Allow knockout"));
     if (m_code == 333) {
-      select(1, "Operation", {{0, "Add"}, {1, "Remove"}});
-      field(2, "State ID", 1);
+      select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
+      field(2, trNoop("State ID"), 1);
     }
     if (m_code == 336)
-      field(1, "Enemy ID", 1);
+      field(1, trNoop("Enemy ID"), 1);
     if (m_code == 337) {
-      field(1, "Animation ID", 1);
-      field(2, "All enemies");
+      field(1, trNoop("Animation ID"), 1);
+      field(2, trNoop("All enemies"));
     }
     break;
   case 102:
     if (!args.empty() && args[0].is_array() && std::ranges::all_of(args[0], [](const Json& item) { return item.is_string(); }))
-      m_fields.push_back({0, "Choices (one per line)", 0, 0, {}, {}});
-    field(1, "Cancel choice", -2, 5);
-    field(2, "Default choice", -1, 5);
-    select(3, "Position", {{0, "Left"}, {1, "Middle"}, {2, "Right"}});
-    select(4, "Background", {{0, "Window"}, {1, "Dim"}, {2, "Transparent"}});
+      m_fields.push_back({0, trNoop("Choices (one per line)"), 0, 0, {}, {}});
+    field(1, trNoop("Cancel choice"), -2, 5);
+    field(2, trNoop("Default choice"), -1, 5);
+    select(3, trNoop("Position"), {{0, trNoop("Left")}, {1, trNoop("Middle")}, {2, trNoop("Right")}});
+    select(4, trNoop("Background"), {{0, trNoop("Window")}, {1, trNoop("Dim")}, {2, trNoop("Transparent")}});
     break;
   case 103:
-    field(0, "Variable ID", 1);
-    field(1, "Digits", 1, 8);
+    field(0, trNoop("Variable ID"), 1);
+    field(1, trNoop("Digits"), 1, 8);
     break;
   case 104:
-    field(0, "Variable ID", 1);
-    select(1, "Item type", {{1, "Regular Item"}, {2, "Key Item"}, {3, "Hidden Item A"}, {4, "Hidden Item B"}});
+    field(0, trNoop("Variable ID"), 1);
+    select(1, trNoop("Item type"), {{1, trNoop("Regular Item")}, {2, trNoop("Key Item")}, {3, trNoop("Hidden Item A")}, {4, trNoop("Hidden Item B")}});
     break;
   case 105:
-    field(0, "Speed", 1, 8);
-    field(1, "Disable fast-forward");
+    field(0, trNoop("Speed"), 1, 8);
+    field(1, trNoop("Disable fast-forward"));
     break;
   case 111: {
-    static constexpr std::array labels{"Switch", "Variable", "Self Switch", "Timer", "Actor", "Enemy", "Character", "Gold", "Item", "Weapon", "Armor", "Button", "Script", "Vehicle"};
+    static constexpr std::array labels{trNoop("Switch"), trNoop("Variable"), trNoop("Self Switch"), trNoop("Timer"), trNoop("Actor"),  trNoop("Enemy"),  trNoop("Character"),
+                                       trNoop("Gold"),   trNoop("Item"),     trNoop("Weapon"),      trNoop("Armor"), trNoop("Button"), trNoop("Script"), trNoop("Vehicle")};
     if (args.empty() || !args[0].is_number_integer() || args[0] < 0 || args[0] >= labels.size())
       break;
     Options conditions;
     for (size_t i = 0; i < labels.size(); ++i)
       conditions.emplace_back(int(i), labels[i]);
-    select(0, "Condition", std::move(conditions));
+    select(0, trNoop("Condition"), std::move(conditions));
     const int type = args[0].get<int>();
     if (type == 0) {
-      field(1, "Switch ID", 1);
-      select(2, "State", onOff);
+      field(1, trNoop("Switch ID"), 1);
+      select(2, trNoop("State"), onOff);
     } else if (type == 1) {
-      field(1, "Variable ID", 1);
-      select(2, "Compare with", source);
-      field(3, is(2, 1) ? "Variable ID" : "Value", is(2, 1) ? 1 : -99999999, is(2, 1) ? 9999 : 99999999);
-      select(4, "Comparison", {{0, "="}, {1, "≥"}, {2, "≤"}, {3, ">"}, {4, "<"}, {5, "≠"}});
+      field(1, trNoop("Variable ID"), 1);
+      select(2, trNoop("Compare with"), source);
+      field(3, is(2, 1) ? trNoop("Variable ID") : trNoop("Value"), is(2, 1) ? 1 : -99999999, is(2, 1) ? 9999 : 99999999);
+      select(4, trNoop("Comparison"), {{0, "="}, {1, "≥"}, {2, "≤"}, {3, ">"}, {4, "<"}, {5, "≠"}});
     } else if (type == 2) {
-      field(1, "Self switch (A–D)");
-      select(2, "State", onOff);
+      field(1, trNoop("Self switch (A–D)"));
+      select(2, trNoop("State"), onOff);
     } else if (type == 3) {
-      field(1, "Seconds", 0, 5999);
-      select(2, "Comparison", {{0, "At least"}, {1, "At most"}});
+      field(1, trNoop("Seconds"), 0, 5999);
+      select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}});
     } else if (type == 4 || type == 5) {
-      field(1, type == 4 ? "Actor ID" : "Enemy index", type == 4 ? 1 : 0, type == 4 ? 9999 : 7);
+      field(1, type == 4 ? trNoop("Actor ID") : trNoop("Enemy index"), type == 4 ? 1 : 0, type == 4 ? 9999 : 7);
       if (type == 4)
-        select(2, "Test", {{0, "In party"}, {1, "Name"}, {2, "Class"}, {3, "Skill"}, {4, "Weapon"}, {5, "Armor"}, {6, "State"}});
+        select(2, trNoop("Test"), {{0, trNoop("In party")}, {1, trNoop("Name")}, {2, trNoop("Class")}, {3, trNoop("Skill")}, {4, trNoop("Weapon")}, {5, trNoop("Armor")}, {6, trNoop("State")}});
       else
-        select(2, "Test", {{0, "Appeared"}, {1, "State"}});
+        select(2, trNoop("Test"), {{0, trNoop("Appeared")}, {1, trNoop("State")}});
       if (!is(2, 0))
-        field(3, type == 4 && is(2, 1) ? "Name" : "Condition ID", 1);
+        field(3, type == 4 && is(2, 1) ? trNoop("Name") : trNoop("Condition ID"), 1);
     } else if (type == 13) {
-      select(1, "Vehicle", {{0, "Boat"}, {1, "Ship"}, {2, "Airship"}});
+      select(1, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
     } else if (type == 6) {
-      field(1, "Character ID", -1);
-      select(2, "Facing", directions);
+      field(1, trNoop("Character ID"), -1);
+      select(2, trNoop("Facing"), directions);
     } else if (type == 7) {
-      field(1, "Gold", 0, 99999999);
-      select(2, "Comparison", {{0, "At least"}, {1, "At most"}, {2, "Less than"}});
+      field(1, trNoop("Gold"), 0, 99999999);
+      select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}, {2, trNoop("Less than")}});
     } else {
       field(1, labels[type], type == 8 || type == 9 || type == 10 ? 1 : 0);
       if (type == 9 || type == 10)
-        field(2, "Include equipment");
+        field(2, trNoop("Include equipment"));
       if (type == 11)
-        select(2, "Button state", {{0, "Pressed"}, {1, "Triggered"}, {2, "Repeated"}});
+        select(2, trNoop("Button state"), {{0, trNoop("Pressed")}, {1, trNoop("Triggered")}, {2, trNoop("Repeated")}});
     }
     break;
   }
   case 117:
-    field(0, "Common event ID", 1);
+    field(0, trNoop("Common event ID"), 1);
     break;
   case 122:
-    field(0, "First variable", 1);
-    field(1, "Last variable", 1);
-    select(2, "Operation", {{0, "Set"}, {1, "Add"}, {2, "Subtract"}, {3, "Multiply"}, {4, "Divide"}, {5, "Modulo"}});
+    field(0, trNoop("First variable"), 1);
+    field(1, trNoop("Last variable"), 1);
+    select(2, trNoop("Operation"), {{0, trNoop("Set")}, {1, trNoop("Add")}, {2, trNoop("Subtract")}, {3, trNoop("Multiply")}, {4, trNoop("Divide")}, {5, trNoop("Modulo")}});
     if (is(3, 0) || is(3, 1))
-      select(3, "Operand", source);
+      select(3, trNoop("Operand"), source);
     if (is(3, 2)) {
-      field(4, "Minimum", -99999999, 99999999);
-      field(5, "Maximum", -99999999, 99999999);
+      field(4, trNoop("Minimum"), -99999999, 99999999);
+      field(5, trNoop("Maximum"), -99999999, 99999999);
     } else if (is(3, 3)) {
-      field(5, "Data ID");
-      field(6, "Property");
+      field(5, trNoop("Data ID"));
+      field(6, trNoop("Property"));
     } else
-      field(4, is(3, 1) ? "Variable ID" : is(3, 4) ? "Script" : "Value", is(3, 1) ? 1 : -99999999, is(3, 1) ? 9999 : 99999999);
+      field(4, is(3, 1) ? trNoop("Variable ID") : is(3, 4) ? trNoop("Script") : trNoop("Value"), is(3, 1) ? 1 : -99999999, is(3, 1) ? 9999 : 99999999);
     break;
   case 123:
-    field(0, "Self switch (A–D)");
-    select(1, "State", onOff);
+    field(0, trNoop("Self switch (A–D)"));
+    select(1, trNoop("State"), onOff);
     break;
   case 124:
-    select(0, "Timer", {{0, "Start"}, {1, "Stop"}});
+    select(0, trNoop("Timer"), {{0, trNoop("Start")}, {1, trNoop("Stop")}});
     if (is(0, 0))
-      field(1, "Seconds", 0, 5999);
+      field(1, trNoop("Seconds"), 0, 5999);
     break;
   case 125:
     quantity(0);
     break;
   case 126:
-    field(0, "Item ID", 1);
+    field(0, trNoop("Item ID"), 1);
     quantity(1);
     break;
   case 140:
-    select(0, "Vehicle", {{0, "Boat"}, {1, "Ship"}, {2, "Airship"}});
+    select(0, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
     break;
   case 201:
-    select(0, "Destination", {{0, "Direct"}, {1, "Variables"}});
-    field(1, is(0, 1) ? "Map variable ID" : "Map ID", 1);
-    field(2, is(0, 1) ? "X variable ID" : "X", is(0, 1) ? 1 : 0);
-    field(3, is(0, 1) ? "Y variable ID" : "Y", is(0, 1) ? 1 : 0);
-    select(4, "Direction", directions);
-    select(5, "Fade", {{0, "Black"}, {1, "White"}, {2, "None"}});
+    select(0, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
+    field(1, is(0, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
+    field(2, is(0, 1) ? trNoop("X variable ID") : trNoop("X"), is(0, 1) ? 1 : 0);
+    field(3, is(0, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(0, 1) ? 1 : 0);
+    select(4, trNoop("Direction"), directions);
+    select(5, trNoop("Fade"), {{0, trNoop("Black")}, {1, trNoop("White")}, {2, trNoop("None")}});
     break;
   case 205:
-    field(0, "Target (−1 player, 0 this event)", -1);
+    field(0, trNoop("Target (−1 player, 0 this event)"), -1);
     break;
   case 242:
   case 246:
-    field(0, "Seconds", 1, 60);
+    field(0, trNoop("Seconds"), 1, 60);
     break;
   case 301:
-    select(0, "Encounter", {{0, "Direct"}, {1, "Variable"}, {2, "Random encounter"}});
+    select(0, trNoop("Encounter"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}, {2, trNoop("Random encounter")}});
     if (!is(0, 2))
-      field(1, is(0, 1) ? "Variable ID" : "Troop ID", 1);
-    field(2, "Allow escape");
-    field(3, "Allow defeat");
+      field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Troop ID"), 1);
+    field(2, trNoop("Allow escape"));
+    field(3, trNoop("Allow defeat"));
     break;
   case 357:
-    field(0, "Plugin");
-    field(1, "Command");
-    field(2, "Display name");
+    field(0, trNoop("Plugin"));
+    field(1, trNoop("Command"));
+    field(2, trNoop("Display name"));
     if (args.size() > 3 && args[3].is_object())
       for (const auto& [key, value] : args[3].items())
         if (value.is_string())
@@ -658,35 +668,35 @@ void EventCommandDialog::validateFields() {
       continue;
     if (field.options.empty()) {
       if (value < field.low || value > field.high)
-        fail("Value outside the allowed range.");
+        fail(trNoop("Value outside the allowed range."));
     } else if (std::ranges::none_of(field.options, [&](const auto& option) { return value == option.first; }))
-      fail("Select a valid option.");
+      fail(trNoop("Select a valid option."));
   }
   if (m_code == 102 && args[0].is_array()) {
     if (args[0].empty() || args[0].size() > 6)
-      fail("Enter one to six choices.");
+      fail(trNoop("Enter one to six choices."));
     else
       for (size_t i = 1; i <= 2 && i < args.size(); ++i)
         if (args[i].is_number_integer() && args[i] >= int(args[0].size()))
-          fail("Choice index exceeds the number of choices.");
+          fail(trNoop("Choice index exceeds the number of choices."));
   }
   if (m_code == 122 && args.size() > 1 && args[0] > args[1])
-    fail("First variable must not exceed the last.");
+    fail(trNoop("First variable must not exceed the last."));
   if (m_code == 122 && args.size() > 5 && args[3] == 2 && args[4] > args[5])
-    fail("Minimum must not exceed maximum.");
+    fail(trNoop("Minimum must not exceed maximum."));
   if (m_code == 123 || (m_code == 111 && args.size() > 1 && args[0] == 2)) {
     const auto& letter = args[m_code == 123 ? 0 : 1];
     if (letter != "A" && letter != "B" && letter != "C" && letter != "D")
-      fail("Choose self switch A, B, C or D.");
+      fail(trNoop("Choose self switch A, B, C or D."));
   }
   if (m_code == 236 && args[0] != "none" && args[0] != "rain" && args[0] != "storm" && args[0] != "snow")
-    fail("Choose none, rain, storm or snow.");
+    fail(trNoop("Choose none, rain, storm or snow."));
   if (m_code == 357 && args.size() > 1 && (args[0] == "" || args[1] == ""))
-    fail("Enter a plugin and a command name.");
+    fail(trNoop("Enter a plugin and a command name."));
 }
 
 EventCommandDialog::EventCommandDialog()
-: Dialog("Event Command")
+: Dialog(tr("Event Command"))
 , m_window([](int code) {
   const auto* item = definition(code);
   return caption(code) + (item && !item->defaults.empty() ? "…" : "");
@@ -1069,7 +1079,7 @@ void EventCommandDialog::edit(std::string_view text) {
       const auto [ptr, error] = std::from_chars(text.data(), end, number);
       if (error != std::errc{} || ptr != end || number < field.low || number > field.high) {
         m_valid = false;
-        m_error = "Enter a whole number in the allowed range.";
+        m_error = trNoop("Enter a whole number in the allowed range.");
         m_table->setEnabled(false);
         validate();
         return;
@@ -1112,11 +1122,11 @@ void EventCommandDialog::translate() {
   m_speakerLabel->setText(tr("Speaker name (MZ)"));
   m_elseBranch->setText(tr("Create Else Branch"));
   m_on->setText(tr("Turn switches ON"));
-  constexpr std::array message{"Face index", "Background", "Position"};
-  constexpr std::array switches{"First switch", "Last switch"};
+  constexpr std::array message{trNoop("Face index"), trNoop("Background"), trNoop("Position")};
+  constexpr std::array switches{trNoop("First switch"), trNoop("Last switch")};
   for (size_t i = 0; i < m_numberLabels.size(); ++i)
     if (m_numberLabels[i]->isVisible())
-      m_numberLabels[i]->setText(tr(m_mode == Mode::Message ? message[i] : m_mode == Mode::Switches ? switches[i] : "Frames"));
+      m_numberLabels[i]->setText(tr(m_mode == Mode::Message ? message[i] : m_mode == Mode::Switches ? switches[i] : trNoop("Frames")));
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
   validate();
@@ -1132,16 +1142,16 @@ void EventCommandDialog::validate() {
   m_chooseAudio->setEnabled(m_chooseAudio->isVisible() && m_valid && args != m_command.end() && args->is_array() && args->size() > index && (*args)[index].is_object());
   std::string hint;
   if (!m_valid)
-    hint = m_mode == Mode::Switches ? "Last switch must be at least the first." : m_error;
+    hint = m_mode == Mode::Switches ? trNoop("Last switch must be at least the first.") : m_error;
   else if (m_mode == Mode::Message)
-    hint = "Enter dialogue in the following Text command.";
+    hint = trNoop("Enter dialogue in the following Text command.");
   else if (m_mode == Mode::Wait)
-    hint = "60 frames = 1 second";
+    hint = trNoop("60 frames = 1 second");
   else if (m_mode == Mode::Text && m_code != 118 && m_code != 119 && m_code != 356)
-    hint = "Enter starts a new line.";
+    hint = trNoop("Enter starts a new line.");
   if (m_mode == Mode::Message) {
-    constexpr std::array backgrounds{"Window", "Dim", "Transparent"};
-    constexpr std::array positions{"Top", "Middle", "Bottom"};
+    constexpr std::array backgrounds{trNoop("Window"), trNoop("Dim"), trNoop("Transparent")};
+    constexpr std::array positions{trNoop("Top"), trNoop("Middle"), trNoop("Bottom")};
     m_numberLabels[1]->setText(tr("Background") + " · " + tr(backgrounds[m_numbers[1]->value()]));
     m_numberLabels[2]->setText(tr("Position") + " · " + tr(positions[m_numbers[2]->value()]));
   }
@@ -1154,9 +1164,9 @@ void EventCommandDialog::validate() {
       return;
     }
     if (m_fields.empty())
-      hint = definition(m_code) && definition(m_code)->defaults.empty() ? "No settings are required." : "Unsupported settings are preserved.";
+      hint = definition(m_code) && definition(m_code)->defaults.empty() ? trNoop("No settings are required.") : trNoop("Unsupported settings are preserved.");
     if (m_code == 102)
-      hint = "Choices start at 0. Use −1 for none and −2 for a cancel branch.";
+      hint = trNoop("Choices start at 0. Use −1 for none and −2 for a cancel branch.");
   }
   m_status->setText(hint.empty() ? std::string{} : tr(hint));
 }

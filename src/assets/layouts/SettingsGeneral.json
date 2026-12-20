@@ -3,6 +3,7 @@
     "type": "CheckBox",
     "id": "grid",
     "text": "Show map grid",
+    "translatable": true,
     "width": 538,
     "height": 28
   },
@@ -10,6 +11,7 @@
     "type": "CheckBox",
     "id": "tree_lines",
     "text": "Show tree lines",
+    "translatable": true,
     "y": 34,
     "width": 538,
     "height": 28,
@@ -19,6 +21,7 @@
     "type": "CheckBox",
     "id": "dotted",
     "text": "Dotted tree lines",
+    "translatable": true,
     "y": 68,
     "width": 538,
     "height": 28
@@ -27,6 +30,7 @@
     "type": "CheckBox",
     "id": "rounded",
     "text": "Rounded tree corners",
+    "translatable": true,
     "y": 102,
     "width": 538,
     "height": 28,
@@ -36,6 +40,7 @@
     "type": "CheckBox",
     "id": "vsync",
     "text": "Vertical sync",
+    "translatable": true,
     "y": 136,
     "width": 538,
     "height": 28

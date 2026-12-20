@@ -29,7 +29,7 @@ public:
       return false;
     auto manifest = nlohmann::json::parse(data, nullptr, false);
     if (!manifest.is_object() || manifest.size() > 128) {
-      diagnostics.warning("Expected a locale map in '{}'", path);
+      diagnostics.warning("{}", glacier::trFormat("Expected a locale map in '{}'", path));
       return false;
     }
     auto next = std::make_shared<Catalogs>();
@@ -38,7 +38,7 @@ public:
     for (const auto& [tag, source] : manifest.items()) {
       const auto key = normalize(tag);
       if (key.empty() || next->contains(key)) {
-        diagnostics.warning("Invalid or duplicate translation locale '{}'", tag);
+        diagnostics.warning("{}", glacier::trFormat("Invalid or duplicate translation locale '{}'", tag));
         return false;
       }
       auto& catalog = (*next)[key];
@@ -49,16 +49,16 @@ public:
         remaining -= data.size();
         const bool valid = file.ends_with(".mo") ? glacier::moloader::mergeBytes(data, catalog) : file.ends_with(".json") && readJson(nlohmann::json::parse(data, nullptr, false), catalog);
         if (!valid) {
-          diagnostics.warning("Cannot decode translation catalog '{}'", file);
+          diagnostics.warning("{}", glacier::trFormat("Cannot decode translation catalog '{}'", file));
           return false;
         }
       } else if (!readJson(source, catalog)) {
-        diagnostics.warning("Expected string translations for '{}'", tag);
+        diagnostics.warning("{}", glacier::trFormat("Expected string translations for '{}'", tag));
         return false;
       }
       entries += catalog.size();
       if (entries > 65536) {
-        diagnostics.warning("Plugin translation catalog exceeds the entry limit");
+        diagnostics.warning("{}", glacier::tr("Plugin translation catalog exceeds the entry limit"));
         return false;
       }
     }

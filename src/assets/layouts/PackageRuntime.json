@@ -9,6 +9,7 @@
       "children": [
         {
           "text": "Chromium flags",
+          "translatable": true,
           "width": 146,
           "buddy": "chromium-args"
         },
@@ -27,6 +28,7 @@
       "children": [
         {
           "text": "JavaScript flags",
+          "translatable": true,
           "width": 146,
           "buddy": "js-flags"
         },
@@ -47,6 +49,7 @@
           "type": "CheckBox",
           "id": "nodejs",
           "text": "Enable Node.js",
+          "translatable": true,
           "stretch": 1
         }
       ]

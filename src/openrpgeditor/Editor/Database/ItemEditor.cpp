@@ -1,4 +1,5 @@
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
 
@@ -34,9 +35,9 @@ std::string_view text(const Json& value) { return value.is_string() ? std::strin
 int integer(const Json& value, int fallback = 0) { return value.is_number_integer() && value >= INT_MIN && value <= INT_MAX ? value.get<int>() : fallback; }
 std::string describe(const Json& v) {
   if (v.is_array())
-    return std::format("Array ({})", v.size());
+    return trFormat("Array ({})", v.size());
   if (v.is_object())
-    return std::format("Object ({})", v.size());
+    return trFormat("Object ({})", v.size());
   return v.is_string() ? std::string(text(v)) : v.dump();
 }
 std::string effectName(int code) {
@@ -82,6 +83,8 @@ struct ItemEditor::Impl {
     Label* caption;
     Widget* widget;
     int offset;
+    const char* title;
+    std::vector<const char*> options;
   };
   struct Section {
     HeaderedGroupBox* box{};
@@ -127,6 +130,7 @@ struct ItemEditor::Impl {
   PushButton* remove;
   std::vector<ComboBox*> combos;
   std::vector<Path> paths;
+  ScopedConnection translation;
   std::set<std::string> expanded{"/damage", "/effects"};
 
   explicit Impl(ItemEditor& editor)
@@ -139,23 +143,24 @@ struct ItemEditor::Impl {
         populate(visible[row]);
     });
     general.box = host.emplaceChild<HeaderedGroupBox>(tr("General Settings"));
-    control<LineEdit>(general, "Name", "name");
-    spin(general, "Icon", "iconIndex", 0, 999999);
-    control<ScriptEditor>(general, "Description", "description");
-    combo(general, "Item Type", "itypeId", {"Regular Item", "Key Item", "Hidden Item A", "Hidden Item B"}, 1);
-    spin(general, "Price", "price", 0, 999999);
-    control<CheckBox>(general, "Consumable", "consumable");
-    combo(general, "Scope", "scope",
-          {"None", "One Enemy", "All Enemies", "One Random Enemy", "Two Random Enemies", "Three Random Enemies", "Four Random Enemies", "One Ally", "All Allies", "One Ally (Dead)",
-           "All Allies (Dead)", "The User", "One Ally (Any)", "All Allies (Any)", "Everyone"});
-    combo(general, "Occasion", "occasion", {"Always", "Battle Screen", "Menu Screen", "Never"});
+    control<LineEdit>(general, trNoop("Name"), "name");
+    spin(general, trNoop("Icon"), "iconIndex", 0, 999999);
+    control<ScriptEditor>(general, trNoop("Description"), "description");
+    combo(general, trNoop("Item Type"), "itypeId", {trNoop("Regular Item"), trNoop("Key Item"), trNoop("Hidden Item A"), trNoop("Hidden Item B")}, 1);
+    spin(general, trNoop("Price"), "price", 0, 999999);
+    control<CheckBox>(general, trNoop("Consumable"), "consumable");
+    combo(general, trNoop("Scope"), "scope",
+          {trNoop("None"), trNoop("One Enemy"), trNoop("All Enemies"), trNoop("One Random Enemy"), trNoop("Two Random Enemies"), trNoop("Three Random Enemies"), trNoop("Four Random Enemies"),
+           trNoop("One Ally"), trNoop("All Allies"), trNoop("One Ally (Dead)"), trNoop("All Allies (Dead)"), trNoop("The User"), trNoop("One Ally (Any)"), trNoop("All Allies (Any)"),
+           trNoop("Everyone")});
+    combo(general, trNoop("Occasion"), "occasion", {trNoop("Always"), trNoop("Battle Screen"), trNoop("Menu Screen"), trNoop("Never")});
     invocation.box = host.emplaceChild<HeaderedGroupBox>(tr("Invocation"));
-    spin(invocation, "Speed", "speed", -2000, 2000);
-    spin(invocation, "Success (%)", "successRate", 0, 100);
-    spin(invocation, "Repeat", "repeats", 1, 9);
-    spin(invocation, "TP Gain", "tpGain", 0, 100);
-    combo(invocation, "Hit Type", "hitType", {"Certain Hit", "Physical Attack", "Magical Attack"});
-    spin(invocation, "Animation", "animationId", -1, 99999);
+    spin(invocation, trNoop("Speed"), "speed", -2000, 2000);
+    spin(invocation, trNoop("Success (%)"), "successRate", 0, 100);
+    spin(invocation, trNoop("Repeat"), "repeats", 1, 9);
+    spin(invocation, trNoop("TP Gain"), "tpGain", 0, 100);
+    combo(invocation, trNoop("Hit Type"), "hitType", {trNoop("Certain Hit"), trNoop("Physical Attack"), trNoop("Magical Attack")});
+    spin(invocation, trNoop("Animation"), "animationId", -1, 99999);
     details = host.emplaceChild<HeaderedGroupBox>(tr("Damage and Effects"));
     tree = details->emplaceChild<TreeView>();
     tree->setObjectName("itemProperties");
@@ -214,6 +219,38 @@ struct ItemEditor::Impl {
     note = notes->emplaceChild<ScriptEditor>();
     note->setObjectName("note");
     note->textChanged.connect([this](auto) { update("note", std::string(note->text())); });
+    translation = translations().changed.connectScoped([this] {
+      list->setHeaders({tr("Item")});
+      general.box->setTitle(tr("General Settings"));
+      invocation.box->setTitle(tr("Invocation"));
+      details->setTitle(tr("Damage and Effects"));
+      notes->setTitle(tr("Note"));
+      tree->setHeaders({tr("Property"), tr("Value")});
+      add->setText(tr("Add Effect"));
+      remove->setText(tr("Remove Effect"));
+      updating = true;
+      for (const auto* section : {&general, &invocation}) {
+        for (const auto& f : section->fields) {
+          f.caption->setText(tr(f.title));
+          if (auto* box = dynamic_cast<ComboBox*>(f.widget)) {
+            const int selected = box->currentIndex();
+            std::vector<std::string> translated;
+            for (const auto* option : f.options)
+              translated.push_back(tr(option));
+            box->setItems(std::move(translated));
+            box->setCurrentIndex(selected);
+          }
+        }
+      }
+      updating = false;
+      if (slot >= 0) {
+        const auto* path = selectedPath();
+        const std::string draft(value->text());
+        refreshTree(path ? path->to_string() : "");
+        if (value->isEnabled())
+          value->setText(draft);
+      }
+    });
     populate(-1);
   }
   template <class T>
@@ -222,7 +259,7 @@ struct ItemEditor::Impl {
     auto* w = section.box->emplaceChild<T>();
     w->setObjectName(key);
     label->setBuddy(w);
-    section.fields.push_back({label, w, offset});
+    section.fields.push_back({label, w, offset, title, {}});
     if constexpr (std::is_same_v<T, CheckBox>)
       w->toggled.connect([this, key](bool checked) { update(key, checked); });
     else if constexpr (std::is_same_v<T, SpinBox>)
@@ -239,6 +276,7 @@ struct ItemEditor::Impl {
   void spin(Section& section, const char* title, const char* key, int low, int high) { control<SpinBox>(section, title, key)->setRange(low, high); }
   void combo(Section& section, const char* title, const char* key, std::initializer_list<const char*> options, int offset = 0) {
     auto* box = control<ComboBox>(section, title, key, offset);
+    section.fields.back().options = options;
     combos.push_back(box);
     for (auto* option : options)
       box->addItem(tr(option));
@@ -330,6 +368,16 @@ struct ItemEditor::Impl {
         entry.label = key + ": " + effectName(integer(field(child, "code")));
       else if (data.is_array())
         entry.label = "[" + key + "]";
+      else if (key == "formula")
+        entry.label = tr("formula");
+      else if (key == "critical")
+        entry.label = tr("Critical");
+      else if (key == "type")
+        entry.label = tr("Type");
+      else if (key == "variance")
+        entry.label = tr("Variance");
+      else if (key == "code")
+        entry.label = tr("Code");
       else if (key == "elementId")
         entry.label = tr("Element");
       else if (key == "dataId")
@@ -380,7 +428,7 @@ struct ItemEditor::Impl {
     const bool editable = data.is_number() || data.is_string() || data.is_boolean();
     value->setEnabled(editable && !data.is_boolean());
     value->setText(editable ? describe(data) : "");
-    apply->setText(tr(data.is_boolean() ? "Toggle" : "Apply"));
+    apply->setText(data.is_boolean() ? tr("Toggle") : tr("Apply"));
     apply->setEnabled(editable);
     remove->setEnabled(effect() >= 0);
     add->setEnabled(!items[slot].contains("effects") || items[slot]["effects"].is_array() || items[slot]["effects"].is_null());

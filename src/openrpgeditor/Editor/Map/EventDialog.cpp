@@ -1,6 +1,7 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "Database/ColorFormatter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Map/CommandView.hpp"
 #include "Editor/Map/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -36,11 +37,11 @@ struct Choice {
   std::vector<const char*> labels;
 };
 const Choice choices[]{
-    {"trigger", 0, 0, {"Action Button", "Player Touch", "Event Touch", "Autorun", "Parallel"}},
-    {"priorityType", 0, 1, {"Below Characters", "Same as Characters", "Above Characters"}},
-    {"moveType", 0, 0, {"Fixed", "Random", "Approach", "Custom"}},
-    {"moveSpeed", 1, 3, {"1/8 Speed", "1/4 Speed", "1/2 Speed", "Normal", "2× Speed", "4× Speed"}},
-    {"moveFrequency", 1, 3, {"Lowest", "Lower", "Normal", "Higher", "Highest"}},
+    {"trigger", 0, 0, {trNoop("Action Button"), trNoop("Player Touch"), trNoop("Event Touch"), trNoop("Autorun"), trNoop("Parallel")}},
+    {"priorityType", 0, 1, {trNoop("Below Characters"), trNoop("Same as Characters"), trNoop("Above Characters")}},
+    {"moveType", 0, 0, {trNoop("Fixed"), trNoop("Random"), trNoop("Approach"), trNoop("Custom")}},
+    {"moveSpeed", 1, 3, {trNoop("1/8 Speed"), trNoop("1/4 Speed"), trNoop("1/2 Speed"), trNoop("Normal"), trNoop("2× Speed"), trNoop("4× Speed")}},
+    {"moveFrequency", 1, 3, {trNoop("Lowest"), trNoop("Lower"), trNoop("Normal"), trNoop("Higher"), trNoop("Highest")}},
 };
 constexpr std::array toggles{"walkAnime", "stepAnime", "directionFix", "through"};
 
@@ -66,7 +67,7 @@ std::string pageTitle(const Json& page, int index) {
 } // namespace
 
 EventDialog::EventDialog()
-: Dialog("Event") {
+: Dialog(tr("Event")) {
   setOpen(false);
   m_viewport = emplaceChild<EventViewport>();
   m_form = m_viewport->emplaceChild<JsonLayout>();
@@ -92,7 +93,7 @@ EventDialog::EventDialog()
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
   if (!loaded) {
-    diagnostics.error("Could not load the event form");
+    diagnostics.error("{}", tr("Could not load the event form"));
     return;
   }
   m_commands = dynamic_cast<CommandView*>(m_form->widget("commands"));
@@ -184,22 +185,7 @@ EventDialog::EventDialog()
   m_buttons[0]->clicked.connect([this] { save(true); });
   m_buttons[2]->clicked.connect([this] { save(false); });
   m_buttons[1]->clicked.connect([this] { reject(); });
-  std::vector<std::function<void()>> captions;
-  const auto collect = [&](auto&& visit, Object& root) -> void {
-    for (const auto& child : root.children()) {
-      if (child.get() == m_extras || child.get() == m_image)
-        continue;
-      if (auto* label = dynamic_cast<Label*>(child.get()); label && !label->text().empty())
-        captions.emplace_back([label, source = std::string(label->text())] { label->setText(tr(source)); });
-      else if (auto* button = dynamic_cast<AbstractButton*>(child.get()))
-        captions.emplace_back([button, source = std::string(button->text())] { button->setText(tr(source)); });
-      else if (auto* box = dynamic_cast<GroupBox*>(child.get()))
-        captions.emplace_back([box, source = std::string(box->title())] { box->setTitle(tr(source)); });
-      visit(visit, *child);
-    }
-  };
-  collect(collect, *m_form);
-  auto translate = [this, captions = std::move(captions)] {
+  auto translate = [this] {
     setTitle(tr("Event"));
     m_pageActions[size_t(PageAction::Add)]->setText(tr("New Event Page"));
     m_pageActions[size_t(PageAction::Cut)]->setText(tr("Cut Event Page"));
@@ -211,8 +197,6 @@ EventDialog::EventDialog()
     m_buttons[0]->setText(tr("OK"));
     m_buttons[1]->setText(tr("Cancel"));
     m_buttons[2]->setText(tr("Apply"));
-    for (const auto& update : captions)
-      update();
     for (const auto& choice : choices) {
       std::vector<std::string> labels;
       for (const auto* label : choice.labels)
@@ -467,7 +451,7 @@ void EventDialog::commandAction(std::string_view action) {
       m_status->setText(tr("Could not copy commands."));
       return;
     }
-    m_status->setText(tr(action == "Copy" ? "Commands copied" : "Commands cut"));
+    m_status->setText(action == "Copy" ? tr("Commands copied") : tr("Commands cut"));
     if (action == "Copy")
       return;
     action = "Delete";
@@ -557,7 +541,7 @@ void EventDialog::changePage(PageAction action) {
       m_status->setText(tr("Could not copy page."));
       return;
     }
-    m_status->setText(tr(action == PageAction::Cut ? "Page cut" : "Page copied"));
+    m_status->setText(action == PageAction::Cut ? tr("Page cut") : tr("Page copied"));
     if (action == PageAction::Copy)
       return;
     action = PageAction::Remove;
@@ -660,7 +644,7 @@ void EventDialog::restore(bool redo) {
   syncTabs(revision.page);
   if (focused && std::ranges::contains(FocusChain(*m_form).tabStops(), focused))
     focused->setFocused(true);
-  m_status->setText(tr(redo ? "Redo" : "Undo"));
+  m_status->setText(redo ? tr("Redo") : tr("Undo"));
 }
 
 void EventDialog::save(bool close) {

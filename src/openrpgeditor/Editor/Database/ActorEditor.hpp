@@ -44,5 +44,6 @@ private:
   bool m_updating{};
   bool m_ready{};
   int m_row{-1};
+  glacier::ScopedConnection m_translation;
 };
 } // namespace editor

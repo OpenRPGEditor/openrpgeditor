@@ -1,4 +1,5 @@
 #include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 #include <cctype>
@@ -14,9 +15,9 @@ struct Parameter {
   int maximum;
   int initial;
 };
-constexpr Parameter params[] = {{"volume", "Volume", 0, 100, 90}, {"pitch", "Pitch", 50, 150, 100}, {"pan", "Pan", -100, 100, 0}};
+constexpr Parameter params[] = {{"volume", trNoop("Volume (%)"), 0, 100, 90}, {"pitch", trNoop("Pitch (%)"), 50, 150, 100}, {"pan", trNoop("Pan"), -100, 100, 0}};
 constexpr const char* folders[] = {"bgm", "bgs", "me", "se"};
-constexpr const char* titles[] = {"Select BGM", "Select BGS", "Select ME", "Select SE"};
+constexpr const char* titles[] = {trNoop("Select BGM"), trNoop("Select BGS"), trNoop("Select ME"), trNoop("Select SE")};
 } // namespace
 AudioPicker::AudioPicker()
 : Dialog("") {
@@ -143,7 +144,7 @@ void AudioPicker::translate() {
   m_play->setText(tr("Play"));
   m_stop->setText(tr("Stop"));
   for (size_t i = 0; i < m_labels.size(); ++i)
-    m_labels[i]->setText(tr(params[i].caption) + (i < 2 ? " (%)" : ""));
+    m_labels[i]->setText(tr(params[i].caption));
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
   m_status->setText(m_failed ? tr("Unable to play audio.") : m_list->currentRow() > 0 && !m_play->isEnabled() ? tr("Audio file not found.") : "");

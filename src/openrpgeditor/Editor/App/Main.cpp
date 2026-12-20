@@ -3,6 +3,7 @@
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/PackageDialog.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Map/EventDialog.hpp"
@@ -371,6 +372,7 @@ int main(int argc, char** argv) {
   Log::installLogHook();
   using namespace glacier;
   using namespace glacier::dock;
+  using editor::trNoop;
   std::filesystem::path source;
   std::filesystem::path snapshot;
   std::filesystem::path plugin;
@@ -425,7 +427,7 @@ int main(int argc, char** argv) {
   }
   const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
   if (source.empty() && (profile || smoke)) {
-    std::cerr << "Provide a project directory or game file for automated runs.\n";
+    std::cerr << tr("Provide a project directory or game file for automated runs.") << '\n';
     return 2;
   }
   Application app("OpenRPGEditor", "OpenRPGEditor", "1");
@@ -457,7 +459,7 @@ int main(int argc, char** argv) {
     const auto nextDatabase = next.data / "Tilesets.json";
     if (result.hasErrors() || !tileEditor.load(nextDatabase)) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
-      return result.hasErrors() ? result.lastError() : "Could not load Tilesets.json";
+      return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
     }
     project = std::move(next);
     const auto systemData = editor::readFile(project.data / "System.json");
@@ -467,7 +469,7 @@ int main(int argc, char** argv) {
     static_cast<editor::MapState&>(canvas) = std::move(initialMap);
     canvas.batchedMap.clear();
     canvas.restoreScroll = true;
-    renderer.window().setTitle("OpenRPGEditor — " + project.title);
+    renderer.window().setTitle(trFormat("OpenRPGEditor — {}", project.title));
     return {};
   };
 
@@ -476,7 +478,7 @@ int main(int argc, char** argv) {
     FileDialog::Options options;
     options.title = tr("Open Project");
     options.directory = directory;
-    options.filters = {{tr("RPG Maker projects"), "*.rpgproject *.rmmzproject"}, "RPG Maker MV;*.rpgproject", "RPG Maker MZ;*.rmmzproject"};
+    options.filters = {{tr("RPG Maker projects"), "*.rpgproject *.rmmzproject"}, {tr("RPG Maker MV"), "*.rpgproject"}, {tr("RPG Maker MZ"), "*.rmmzproject"}};
     options.useNative = !fileDialog && snapshot.empty();
     picker.open(std::move(options), &renderer.window());
   };
@@ -578,13 +580,13 @@ int main(int argc, char** argv) {
     canvas.brush = id;
   });
   palette.selectPage(page == 1 ? 5 : 0);
-  DockWidget mapDock("Map Editor");
-  DockWidget databaseDock("Database");
+  DockWidget mapDock(trNoop("Map Editor"));
+  DockWidget databaseDock(trNoop("Database"));
   const auto documentAreas = static_cast<DockArea>(int(DockArea::Center) | int(DockArea::Floating));
   const auto panelAreas = static_cast<DockArea>(int(DockArea::AllAreas) & ~int(DockArea::Center));
-  DockWidget mapPanel("Events");
-  DockWidget maps("Maps");
-  DockWidget properties("Map Properties");
+  DockWidget mapPanel(trNoop("Events"));
+  DockWidget maps(trNoop("Maps"));
+  DockWidget properties(trNoop("Map Properties"));
   for (auto* panel : {&mapPanel, &maps, &properties})
     panel->setAllowedAreas(panelAreas);
   for (auto* editor : {&mapDock, &databaseDock}) {
@@ -616,18 +618,18 @@ int main(int argc, char** argv) {
   };
   reset();
   ToolBarManager tools;
-  auto& fileTools = tools.addToolBar("File");
-  auto& editTools = tools.addToolBar("Edit");
-  auto& mapTools = tools.addToolBar("Map");
-  auto& drawTools = tools.addToolBar("Drawing");
-  auto& databaseTools = tools.addToolBar("Database");
-  Action eventMode("Events");
-  Action regionMode("Map");
-  Action tiles("Tilesets");
-  Action pencil("Pencil");
-  Action rectangle("Box");
-  Action fill("Fill");
-  Action erase("Erase");
+  auto& fileTools = tools.addToolBar(tr("File"));
+  auto& editTools = tools.addToolBar(tr("Edit"));
+  auto& mapTools = tools.addToolBar(tr("Map"));
+  auto& drawTools = tools.addToolBar(tr("Drawing"));
+  auto& databaseTools = tools.addToolBar(tr("Database"));
+  Action eventMode(trNoop("Events"));
+  Action regionMode(trNoop("Map"));
+  Action tiles(trNoop("Tilesets"));
+  Action pencil(trNoop("Pencil"));
+  Action rectangle(trNoop("Box"));
+  Action fill(trNoop("Fill"));
+  Action erase(trNoop("Erase"));
   ActionGroup modes;
   ActionGroup brushes;
   for (auto* action : {&eventMode, &regionMode, &tiles}) {
@@ -637,14 +639,14 @@ int main(int argc, char** argv) {
     brushes.addAction(action);
   }
   pencil.setChecked(true);
-  Action openProject("Open Project...");
-  Action openMap("Map Editor");
-  Action openDb("Database");
-  Action grid("Toggle Grid");
-  Action undo("Undo");
-  Action redo("Redo");
-  Action save("Save");
-  Action load("Reload");
+  Action openProject(trNoop("Open Project..."));
+  Action openMap(trNoop("Map Editor"));
+  Action openDb(trNoop("Database"));
+  Action grid(trNoop("Toggle Grid"));
+  Action undo(trNoop("Undo"));
+  Action redo(trNoop("Redo"));
+  Action save(trNoop("Save"));
+  Action load(trNoop("Reload"));
   const auto icons = [&] {
     const auto fa = [&](Action& action, const char* name, unsigned rgb) {
       auto color = Color::fromHex(rgb);
@@ -673,45 +675,45 @@ int main(int argc, char** argv) {
   };
   icons();
   MenuBar menu;
-  auto* file = menu.addMenu("&File");
+  auto* file = menu.addMenu(trNoop("&File"));
   file->addAction(&openProject);
   file->addAction(&save);
   file->addAction(&load);
-  auto* edit = menu.addMenu("&Edit");
+  auto* edit = menu.addMenu(trNoop("&Edit"));
   edit->addAction(&undo);
   edit->addAction(&redo);
-  Action editEvent("Edit Event...");
-  Action newEvent("New Event...");
-  Action removeEvent("Delete Event");
+  Action editEvent(trNoop("Edit Event..."));
+  Action newEvent(trNoop("New Event..."));
+  Action removeEvent(trNoop("Delete Event"));
   for (auto* action : {&editEvent, &newEvent, &removeEvent})
     edit->addAction(action);
-  auto* mode = menu.addMenu("&Mode");
+  auto* mode = menu.addMenu(trNoop("&Mode"));
   for (auto* action : {&openMap, &eventMode, &regionMode, &tiles}) {
     mode->addAction(action);
   }
-  auto* draw = menu.addMenu("&Draw");
+  auto* draw = menu.addMenu(trNoop("&Draw"));
   for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
     draw->addAction(action);
   }
-  auto* view = menu.addMenu("&View");
-  Action zoomIn("Zoom In");
-  Action zoomOut("Zoom Out");
-  Action actualSize("Actual Size");
+  auto* view = menu.addMenu(trNoop("&View"));
+  Action zoomIn(trNoop("Zoom In"));
+  Action zoomOut(trNoop("Zoom Out"));
+  Action actualSize(trNoop("Actual Size"));
   for (auto* action : {&zoomIn, &zoomOut, &actualSize})
     view->addAction(action);
   zoomIn.triggered.connect([&](bool) { canvas.zoomTo(canvas.zoomIndex + 1); });
   zoomOut.triggered.connect([&](bool) { canvas.zoomTo(canvas.zoomIndex - 1); });
   actualSize.triggered.connect([&](bool) { canvas.zoomTo(19); });
-  Action vsync("Vertical Sync");
+  Action vsync(trNoop("Vertical Sync"));
   vsync.setCheckable(true);
   view->addAction(&vsync);
-  Action previewLayers("Game Layer Preview");
+  Action previewLayers(trNoop("Game Layer Preview"));
   previewLayers.setCheckable(true);
   previewLayers.setChecked(preview);
   canvas.setPreview(preview);
   view->addAction(&previewLayers);
   previewLayers.triggered.connect([&](bool checked) { canvas.setPreview(checked); });
-  Action showProperties("Map Properties");
+  Action showProperties(trNoop("Map Properties"));
   view->addAction(&showProperties);
   showProperties.triggered.connect([&](bool) {
     if (docks.isDockActive(&properties))
@@ -719,27 +721,27 @@ int main(int argc, char** argv) {
     else
       docks.addDockWidget(&properties, DockArea::Right);
   });
-  Action rounded("Rounded Tree Lines");
+  Action rounded(trNoop("Rounded Tree Lines"));
   rounded.setCheckable(true);
   rounded.setChecked(true);
-  Action guides("Show Tree Lines");
+  Action guides(trNoop("Show Tree Lines"));
   guides.setCheckable(true);
   guides.setChecked(true);
-  Action dotted("Dotted Tree Lines");
+  Action dotted(trNoop("Dotted Tree Lines"));
   dotted.setCheckable(true);
   view->addAction(&grid);
   view->addAction(&guides);
   view->addAction(&dotted);
   view->addAction(&rounded);
-  Action borders("System Dock Borders");
+  Action borders(trNoop("System Dock Borders"));
   borders.setCheckable(true);
   borders.setChecked(true);
   view->addAction(&borders);
-  Action colors("System Colors");
+  Action colors(trNoop("System Colors"));
   view->addAction(&colors);
-  Action restore("Reset Layout");
+  Action restore(trNoop("Reset Layout"));
   view->addAction(&restore);
-  menu.addMenu("&Tools")->addAction(&openDb);
+  menu.addMenu(trNoop("&Tools"))->addAction(&openDb);
   StatusBar status;
   editor::EditorTools editorTools(windows, canvas, menu, status);
   editor::GameDebug debugger(windows);
@@ -910,7 +912,7 @@ int main(int argc, char** argv) {
   eventDialog.applied.connect([&] { commitEvent(false); });
   eventDialog.accepted.connect([&] { commitEvent(true); });
   eventDialog.rejected.connect(rollbackEvent);
-  Action editPackage("Package Settings...");
+  Action editPackage(trNoop("Package Settings..."));
   edit->addAction(&editPackage);
   ProjectFiles::PackageManifest recovery;
   editor::NoticeDialog notice;
@@ -919,7 +921,7 @@ int main(int argc, char** argv) {
     if (!package.ready())
       notice.show(tr("Package Settings"), tr("Could not load the settings layout."), tr("Check the editor resources."));
     else if (!package.open(project.data.parent_path(), page))
-      notice.show(tr("Package Settings"), tr("Could not open package.json"), package.error());
+      notice.show(tr("Package Settings"), tr("Could not open package.json"), tr(package.error()));
   };
   const auto regeneratePackage = [&](int page) {
     const auto system = editor::readFile(project.data / "System.json");
@@ -938,7 +940,7 @@ int main(int argc, char** argv) {
     };
     const bool mz = advanced != system.end() || system.contains("tileSize");
     if (!recovery.regenerate(project.title, mz, dimension("screenWidth", 816), dimension("screenHeight", 624)))
-      notice.show(tr("Package Settings"), tr("Could not regenerate package.json"), recovery.error());
+      notice.show(tr("Package Settings"), tr("Could not regenerate package.json"), tr(recovery.error()));
     else if (page >= 0)
       showPackage(page);
     else
@@ -946,7 +948,7 @@ int main(int argc, char** argv) {
   };
   const auto openPackage = [&](int page) {
     if (!recovery.open(project.data.parent_path() / "package.json") && !recovery.malformed()) {
-      notice.show(tr("Package Settings"), tr("Could not read package.json"), recovery.error());
+      notice.show(tr("Package Settings"), tr("Could not read package.json"), tr(recovery.error()));
       return;
     }
     if (!recovery.exists() || recovery.malformed()) {
@@ -966,8 +968,8 @@ int main(int argc, char** argv) {
         startupPackagePage = i;
   }
   openPackage(startupPackagePage);
-  Action about("About OpenRPGEditor");
-  menu.addMenu("&Help")->addAction(&about);
+  Action about(trNoop("About OpenRPGEditor"));
+  menu.addMenu(trNoop("&Help"))->addAction(&about);
   about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI.")); });
   if (argc > 1 && std::string_view(argv[1]) == "--about")
     about.trigger();
@@ -1164,7 +1166,7 @@ int main(int argc, char** argv) {
       savePreferences(changed);
     });
   }
-  Action settingsAction("Settings...");
+  Action settingsAction(trNoop("Settings..."));
   edit->addAction(&settingsAction);
 
   // Menu and action object names retain their source text across catalog
@@ -1281,7 +1283,7 @@ int main(int argc, char** argv) {
     route(properties, fields);
   };
   auto periodStart = Clock::now();
-  std::string fps = "— FPS";
+  std::string fps = tr("— FPS");
   std::array<std::vector<double>, 3> samples;
   if (profile)
     for (auto& series : samples)
@@ -1305,7 +1307,7 @@ int main(int argc, char** argv) {
     pollTranslations(frameStart);
     const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
     if (elapsed >= .5 && completed) {
-      fps = std::format("{:.0f} FPS", completed / elapsed);
+      fps = trFormat("{:.0f} FPS", completed / elapsed);
       periodStart = frameStart;
       completed = 0;
     }
@@ -1325,10 +1327,11 @@ int main(int argc, char** argv) {
     newEvent.setEnabled(editingEvents && canvas.cursorCell >= 0 && selectedId() == 0);
     refreshHistoryActions();
     status.setSections(editingTiles ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.categoryTitle(), fps}
-                                    : std::vector<std::string>{std::format("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
-                                                               !canvas.prisonMode ? "Game Preview"
-                                                               : canvas.events    ? "Events"
-                                                                                  : std::format("{} {}", canvas.layerIndex == 5 ? "Region" : "Tile", canvas.brush),
+                                    : std::vector<std::string>{trFormat("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
+                                                               !canvas.prisonMode       ? tr("Game Preview")
+                                                               : canvas.events          ? tr("Events")
+                                                               : canvas.layerIndex == 5 ? trFormat("Region {}", canvas.brush)
+                                                                                        : trFormat("Tile {}", canvas.brush),
                                                                fps});
     const bool choosing = picker.isOpen();
     picker.poll();
@@ -1432,14 +1435,14 @@ int main(int argc, char** argv) {
       samples[1].push_back(Micros(drawn - frameStart).count());
       samples[2].push_back(Micros(Clock::now() - frameStart).count());
       if (frames == 1060) {
-        constexpr std::array names{"Map CPU", "Frame CPU before submission", "Full frame including presentation"};
+        const std::array names{tr("Map CPU"), tr("Frame CPU before submission"), tr("Full frame including presentation")};
         for (size_t i = 0; i < samples.size(); ++i) {
           auto& values = samples[i];
           std::ranges::sort(values);
-          std::println("{} in us  median {:.1f}  p95 {:.1f}  worst {:.1f}", names[i], values[500], values[949], values.back());
+          std::println("{}", trFormat("{} in us  median {:.1f}  p95 {:.1f}  worst {:.1f}", names[i], values[500], values[949], values.back()));
         }
-        std::println("Vertices {}  commands {}  over budget {} / 1000", renderer.drawList().vertices.size(), renderer.drawList().commands.size(),
-                     std::ranges::count_if(samples[2], [](double us) { return us > 100; }));
+        std::println("{}", trFormat("Vertices {}  commands {}  over budget {} / 1000", renderer.drawList().vertices.size(), renderer.drawList().commands.size(),
+                                    std::ranges::count_if(samples[2], [](double us) { return us > 100; })));
         if (snapshot.empty())
           return 0;
       }
@@ -1457,6 +1460,6 @@ int main(int argc, char** argv) {
     settings.setValue("dock.visible.Map Properties", "0");
     docks.saveLayout(settings);
     if (!uiSettings.save())
-      std::cerr << "Could not save workspace\n";
+      std::cerr << tr("Could not save workspace") << '\n';
   }
 }

@@ -372,7 +372,7 @@ void PluginEditor::action(std::string_view id) {
                  .title = m_creating ? tr("Name a new plugin folder") : tr("Open a plugin manifest or script"),
                  .directory = directory,
                  .fileName = m_creating ? "MyPlugin" : "",
-                 .filters = m_creating ? std::vector<FileDialog::Filter>{} : std::vector<FileDialog::Filter>{{"Plugin files", "as;json"}},
+                 .filters = m_creating ? std::vector<FileDialog::Filter>{} : std::vector<FileDialog::Filter>{{tr("Plugin files"), "as;json"}},
                  .useNative = false});
 }
 

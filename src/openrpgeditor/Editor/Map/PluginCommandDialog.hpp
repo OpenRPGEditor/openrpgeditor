@@ -29,6 +29,10 @@ public:
       reject();
       standardRequested.emit();
     });
+    m_translation = glacier::translations().changed.connectScoped([this] {
+      if (isOpen())
+        translate();
+    });
     finished.connect([this](glacier::DialogCode) {
       if (m_pressed)
         m_pressed->setPressed(false);
@@ -42,10 +46,7 @@ public:
     if (!editor || !editor(command, *m_form))
       return false;
     m_command = command;
-    setTitle(tr("Plugin Command"));
-    m_standard->setText(tr("Standard Editor"));
-    m_buttons[0]->setText(tr("OK"));
-    m_buttons[1]->setText(tr("Cancel"));
+    translate();
     m_status->setVisible(false);
     m_footer.refresh();
     setOpen(true);
@@ -126,6 +127,14 @@ public:
   }
 
 private:
+  void translate() {
+    using namespace glacier;
+    setTitle(tr("Plugin Command"));
+    m_standard->setText(tr("Standard Editor"));
+    m_buttons[0]->setText(tr("OK"));
+    m_buttons[1]->setText(tr("Cancel"));
+    m_status->setText(tr("Check the command arguments and try again."));
+  }
   void save() {
     if (m_form->applyCommandEditor(m_command)) {
       accept();
@@ -136,7 +145,6 @@ private:
       standardRequested.emit();
       return;
     }
-    m_status->setText(glacier::tr("Check the command arguments and try again."));
     m_status->setVisible(true);
   }
   Json m_command;
@@ -146,5 +154,6 @@ private:
   glacier::PushButton* m_pressed{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::ScopedConnection m_translation;
 };
 } // namespace editor

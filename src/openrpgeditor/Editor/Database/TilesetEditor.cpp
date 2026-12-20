@@ -1,4 +1,5 @@
 #include "TilesetEditor.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <chrono>
@@ -10,7 +11,12 @@
 namespace editor {
 using namespace glacier;
 namespace {
-constexpr std::array names{"Passage", "Passage (4 dir)", "Ladder", "Bush", "Counter", "Damage Floor", "Terrain Tag"};
+constexpr std::array categories{trNoop("Actors"), trNoop("Classes"),        trNoop("Skills"),     trNoop("Items"),    trNoop("Weapons"),       trNoop("Armors"), trNoop("Enemies"),
+                                trNoop("Troops"), trNoop("States"),         trNoop("Animations"), trNoop("Tilesets"), trNoop("Common Events"), trNoop("System"), trNoop("Types"),
+                                trNoop("Terms"),  trNoop("Game Constants"), trNoop("Templates"),  trNoop("Mappings"), trNoop("Documentation"), trNoop("Locale")};
+constexpr std::array captions{
+    trNoop("Name"), trNoop("Mode"), trNoop("A1 (Animation)"), trNoop("A2 (Ground)"), trNoop("A3 (Buildings)"), trNoop("A4 (Walls)"), trNoop("A5 (Normal)"), "B", "C", "D", "E"};
+constexpr std::array names{trNoop("Passage"), trNoop("Passage (4 dir)"), trNoop("Ladder"), trNoop("Bush"), trNoop("Counter"), trNoop("Damage Floor"), trNoop("Terrain Tag")};
 constexpr std::array pages{"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"};
 constexpr std::array starts{2048, 2816, 4352, 5888, 1536, 0, 256, 512, 768};
 constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
@@ -18,18 +24,17 @@ constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
 
 TilesetEditor::TilesetEditor()
 : m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
-  m_filterGroup = emplaceChild<HeaderedGroupBox>("Filter");
+  m_filterGroup = emplaceChild<HeaderedGroupBox>();
   m_filterGroup->setCheckable(true);
   m_filterGroup->toggled.connect([this](bool) { refreshRecords(); });
   m_filter = m_filterGroup->emplaceChild<LineEdit>();
-  m_filter->setPlaceholderText("Search");
-  m_byHeader = m_filterGroup->emplaceChild<CheckBox>("By header");
+
+  m_byHeader = m_filterGroup->emplaceChild<CheckBox>();
   m_filter->textChanged.connect([this](auto) { refreshRecords(); });
   m_byHeader->clicked.connect([this] { refreshRecords(); });
-  constexpr std::array categories{"Actors",   "Classes",       "Skills", "Items", "Weapons", "Armors",         "Enemies",   "Troops",   "States",        "Animations",
-                                  "Tilesets", "Common Events", "System", "Types", "Terms",   "Game Constants", "Templates", "Mappings", "Documentation", "Locale"};
+
   for (int i = 0; i < 20; ++i) {
-    auto* button = emplaceChild<PushButton>(categories[i]);
+    auto* button = emplaceChild<PushButton>();
     button->setCheckable(true);
     button->setEnabled(i == 0 || i == 10);
     button->clicked.connect([this, i] { showCategory(i); });
@@ -44,16 +49,16 @@ TilesetEditor::TilesetEditor()
       selectSet(m_visibleSets[row]);
     }
   });
-  m_maximum = emplaceChild<PushButton>("Change Maximum...");
+  m_maximum = emplaceChild<PushButton>();
   m_maximum->setEnabled(false);
-  m_general = emplaceChild<HeaderedGroupBox>("General Settings");
-  m_images = emplaceChild<HeaderedGroupBox>("Images");
-  m_flags = emplaceChild<HeaderedGroupBox>("Flags");
-  m_noteGroup = emplaceChild<HeaderedGroupBox>("Note");
+  m_general = emplaceChild<HeaderedGroupBox>();
+  m_images = emplaceChild<HeaderedGroupBox>();
+  m_flags = emplaceChild<HeaderedGroupBox>();
+  m_noteGroup = emplaceChild<HeaderedGroupBox>();
   m_name = emplaceChild<LineEdit>();
   m_note = emplaceChild<LineEdit>();
   m_kind = emplaceChild<ComboBox>();
-  m_kind->setItems({"World", "Area"});
+
   m_kind->currentIndexChanged.connect([this](int kind) {
     if (!m_updating) {
       m_sets[m_selected].kind = kind;
@@ -70,9 +75,9 @@ TilesetEditor::TilesetEditor()
       m_sets[m_selected].note = text;
     }
   });
-  constexpr std::array captions{"Name", "Mode", "A1 (Animation)", "A2 (Ground)", "A3 (Buildings)", "A4 (Walls)", "A5 (Normal)", "B", "C", "D", "E"};
+
   for (int i = 0; i < 11; ++i) {
-    m_captions[i] = emplaceChild<Label>(captions[i]);
+    m_captions[i] = emplaceChild<Label>();
   }
   for (int i = 0; i < 9; ++i) {
     auto* button = emplaceChild<PushButton>();
@@ -88,7 +93,7 @@ TilesetEditor::TilesetEditor()
     m_slots[i] = button;
   }
   for (int i = 0; i < 7; ++i) {
-    auto* button = emplaceChild<PushButton>(names[i]);
+    auto* button = emplaceChild<PushButton>();
     button->setCheckable(true);
     m_modes[i] = button;
     button->clicked.connect([this, i] { selectMode(Mode(i)); });
@@ -100,7 +105,7 @@ TilesetEditor::TilesetEditor()
     button->clicked.connect([this, i] { selectPage(i); });
   }
   for (int i = 0; i < 3; ++i) {
-    m_footer[i] = emplaceChild<PushButton>(std::array{"OK", "Cancel", "Apply"}[i]);
+    m_footer[i] = emplaceChild<PushButton>();
     m_footer[i]->clicked.connect([this, i] {
       if (i == 1) {
         m_actors->discard();
@@ -119,8 +124,36 @@ TilesetEditor::TilesetEditor()
       }
     });
   }
+  retranslate();
+  m_translation = translations().changed.connectScoped([this] { retranslate(); });
   selectMode(Mode::Passage);
   showActors(false);
+}
+
+void TilesetEditor::retranslate() {
+  m_filterGroup->setTitle(tr("Filter"));
+  m_filter->setPlaceholderText(tr("Search"));
+  m_byHeader->setText(tr("By header"));
+  m_maximum->setText(tr("Change Maximum..."));
+  m_general->setTitle(tr("General Settings"));
+  m_images->setTitle(tr("Images"));
+  m_flags->setTitle(tr("Flags"));
+  m_noteGroup->setTitle(tr("Note"));
+  for (size_t i = 0; i < m_categories.size(); ++i)
+    m_categories[i]->setText(tr(categories[i]));
+  for (size_t i = 0; i < m_modes.size(); ++i)
+    m_modes[i]->setText(tr(names[i]));
+  for (size_t i = 0; i < m_captions.size(); ++i)
+    m_captions[i]->setText(i >= 7 ? std::string(captions[i]) : tr(captions[i]));
+  m_footer[0]->setText(tr("OK"));
+  m_footer[1]->setText(tr("Cancel"));
+  m_footer[2]->setText(tr("Apply"));
+  const int selected = m_kind->currentIndex();
+  const bool updating = std::exchange(m_updating, true);
+  m_kind->setItems({tr("World"), tr("Area")});
+  if (selected >= 0)
+    m_kind->setCurrentIndex(selected);
+  m_updating = updating;
 }
 
 std::string_view TilesetEditor::name() const { return showingItems() ? m_items->name() : showingActors() ? m_actors->name() : std::string_view(m_sets[m_selected].name); }
@@ -291,7 +324,7 @@ void TilesetEditor::layoutControls() {
     if (i >= 2 && i < 7 && form < 202) {
       m_captions[i]->setText(pages[i - 2]);
     } else if (i >= 2 && i < 7) {
-      m_captions[i]->setText(std::array{"A1 (Animation)", "A2 (Ground)", "A3 (Buildings)", "A4 (Walls)", "A5 (Normal)"}[i - 2]);
+      m_captions[i]->setText(tr(captions[i]));
     }
     const float label = util::min(form * .38f, 56.f);
     const float labelWidth = form >= 202 && i >= 2 ? 105 : label;
@@ -573,7 +606,7 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
     const auto& sheet = m_sheets[slot];
     if (sheet.isNull()) {
       if (visual == m_row || y == 0) {
-        r.drawText({m_grid.x, m_grid.y + (visual - m_row) * m_cell}, "Image unavailable", colors.textSecondary);
+        r.drawText({m_grid.x, m_grid.y + (visual - m_row) * m_cell}, tr("Image unavailable"), colors.textSecondary);
       }
       continue;
     }
@@ -654,12 +687,12 @@ bool TilesetEditor::reload() {
   if (showingActors()) {
     if (m_actors->load(m_file.parent_path() / "Actors.json"))
       return true;
-    m_error = m_actors->document().error();
+    m_error = tr(m_actors->document().error());
     return false;
   }
   if (loadTilesets(m_file, m_directory))
     return true;
-  m_error = "Could not read Tilesets.json.";
+  m_error = tr("Could not read Tilesets.json.");
   return false;
 }
 
@@ -732,7 +765,7 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
 #ifdef EDITOR_JSON
   m_error.clear();
   if (m_source.empty() || file != m_file) {
-    m_error = "Open the database before saving.";
+    m_error = tr("Open the database before saving.");
     return false;
   }
   if (m_items->isModified() && !m_items->save()) {
@@ -743,12 +776,12 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
   if (m_sets == m_checkpoint) {
     if (actors.save())
       return true;
-    m_error = actors.error();
+    m_error = tr(actors.error());
     return false;
   }
   std::ifstream current(file);
   if (!current || nlohmann::json::parse(current, nullptr, false).dump() != m_source) {
-    m_error = "Tilesets.json changed outside the editor. Reload before saving.";
+    m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");
     return false;
   }
   current.close();
@@ -764,7 +797,7 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
   temporary += ".saving-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
   std::ofstream out(temporary, std::ios::binary | std::ios::noreplace);
   if (!out) {
-    m_error = "Could not create a temporary tileset file.";
+    m_error = tr("Could not create a temporary tileset file.");
     return false;
   }
   auto bytes = data.dump();
@@ -772,11 +805,11 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
   out.close();
   std::error_code ec;
   if (!out)
-    m_error = "Could not write Tilesets.json.";
+    m_error = tr("Could not write Tilesets.json.");
   else if (!actors.save())
-    m_error = actors.error();
+    m_error = tr(actors.error());
   else if (std::filesystem::rename(temporary, file, ec); ec)
-    m_error = "Could not replace Tilesets.json.";
+    m_error = tr("Could not replace Tilesets.json.");
   if (!m_error.empty()) {
     std::filesystem::remove(temporary, ec);
     return false;

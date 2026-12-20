@@ -37,5 +37,6 @@ private:
   std::array<glacier::PushButton*, 6> m_ids{};
   glacier::SpinBox* m_value{};
   glacier::ComboBox* m_self{};
+  glacier::ScopedConnection m_translation;
 };
 } // namespace editor

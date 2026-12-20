@@ -1,5 +1,6 @@
 #include "Editor/Scripting/Plugins/PluginImages.hpp"
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
+#include "glacier/core/Translation.hpp"
 
 #include <memory>
 #include <png.h>
@@ -35,7 +36,7 @@ glacier::Image decode(const std::string& bytes) {
 
 glacier::Image PluginImages::load(const std::filesystem::path& pluginDirectory, std::string_view relativeName, glacier::DiagnosticBag& diagnostics) {
   if (!pngName(relativeName)) {
-    diagnostics.error("Plugin images must use PNG format");
+    diagnostics.error("{}", glacier::tr("Plugin images must use PNG format"));
     return {};
   }
   std::string bytes;
@@ -43,7 +44,7 @@ glacier::Image PluginImages::load(const std::filesystem::path& pluginDirectory, 
     return {};
   auto image = decode(bytes);
   if (image.isNull())
-    diagnostics.error("Invalid PNG or dimensions exceed 4096 per side or 4 megapixels");
+    diagnostics.error("{}", glacier::tr("Invalid PNG or dimensions exceed 4096 per side or 4 megapixels"));
   return image;
 }
 } // namespace ore::script

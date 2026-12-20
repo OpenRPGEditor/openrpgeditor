@@ -53,6 +53,7 @@ struct DebugMap::Impl {
   int height{};
   int direction{};
   int selected{};
+  std::string mapName;
   std::string title;
   std::string tiles;
   std::vector<Event> events;
@@ -124,10 +125,17 @@ struct DebugMap::Impl {
     }
     place();
   }
+  void refreshTitle() { title = trFormat("{:03} {}   {} × {}   {} events", id, mapName, width, height, events.size()); }
   void labels() {
+    refreshTitle();
+    info->setText(id ? title : tr("Waiting for a map…"));
+    if (auto event = std::ranges::find(events, selected, &Event::id); event != events.end())
+      caption->setText(trFormat("Event {}: {}", event->id, event->name));
     fit->setText(tr("Fit"));
     follow->setText(tr("Follow player"));
-    apply->setText(tr("Apply"));
+    const int row = table->selectedRow();
+    const bool toggle = row >= 0 && row < int(properties.size()) && properties[row].value.is_boolean();
+    apply->setText(toggle ? tr("Toggle") : tr("Apply"));
     table->setHeaders({tr("Name"), tr("Value")});
   }
   void choose(int row) {
@@ -138,7 +146,7 @@ struct DebugMap::Impl {
     const bool toggle = editable && properties[row].value.is_boolean();
     edit->setEnabled(editable && !toggle);
     apply->setEnabled(editable);
-    apply->setText(tr(toggle ? "Toggle" : "Apply"));
+    apply->setText(toggle ? tr("Toggle") : tr("Apply"));
     edit->setText(editable ? (properties[row].value.is_string() ? properties[row].value.get<std::string>() : properties[row].value.dump()) : "");
     editing = false;
   }
@@ -266,7 +274,8 @@ void DebugMap::setMap(const Json& snapshot) {
                            field(event, "running") == true});
     }
   const auto display = text(snapshot, "displayName");
-  m->title = trFormat("{:03} {}{}   {} × {}   {} events", id, text(snapshot, "name"), display.empty() ? "" : " (“" + display + "”)", width, height, m->events.size());
+  m->mapName = text(snapshot, "name") + (display.empty() ? "" : " (“" + display + "”)");
+  m->refreshTitle();
   if (changed || !m->view.contains(m->pointer))
     m->info->setText(m->title);
   if (m->selected && std::ranges::find(m->events, m->selected, &Event::id) == m->events.end())

@@ -1,4 +1,5 @@
 #include "Editor/Map/MoveRouteDialog.hpp"
+#include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 namespace editor {
@@ -7,52 +8,52 @@ namespace {
 using Json = nlohmann::ordered_json;
 
 // MV and MZ store the command's array index as its code.
-constexpr std::array names{"End",
-                           "Move Down",
-                           "Move Left",
-                           "Move Right",
-                           "Move Up",
-                           "Move Lower Left",
-                           "Move Lower Right",
-                           "Move Upper Left",
-                           "Move Upper Right",
-                           "Move Randomly",
-                           "Move toward Player",
-                           "Move away from Player",
-                           "Move Forward",
-                           "Move Backward",
-                           "Jump",
-                           "Wait",
-                           "Turn Down",
-                           "Turn Left",
-                           "Turn Right",
-                           "Turn Up",
-                           "Turn 90° Right",
-                           "Turn 90° Left",
-                           "Turn 180°",
-                           "Turn 90° Randomly",
-                           "Turn Randomly",
-                           "Turn toward Player",
-                           "Turn away from Player",
-                           "Switch ON",
-                           "Switch OFF",
-                           "Change Speed",
-                           "Change Frequency",
-                           "Walking Animation ON",
-                           "Walking Animation OFF",
-                           "Stepping Animation ON",
-                           "Stepping Animation OFF",
-                           "Direction Fix ON",
-                           "Direction Fix OFF",
-                           "Through ON",
-                           "Through OFF",
-                           "Transparent ON",
-                           "Transparent OFF",
-                           "Change Image",
-                           "Change Opacity",
-                           "Change Blend Mode",
-                           "Play SE",
-                           "Script"};
+constexpr std::array names{trNoop("End"),
+                           trNoop("Move Down"),
+                           trNoop("Move Left"),
+                           trNoop("Move Right"),
+                           trNoop("Move Up"),
+                           trNoop("Move Lower Left"),
+                           trNoop("Move Lower Right"),
+                           trNoop("Move Upper Left"),
+                           trNoop("Move Upper Right"),
+                           trNoop("Move Randomly"),
+                           trNoop("Move toward Player"),
+                           trNoop("Move away from Player"),
+                           trNoop("Move Forward"),
+                           trNoop("Move Backward"),
+                           trNoop("Jump"),
+                           trNoop("Wait"),
+                           trNoop("Turn Down"),
+                           trNoop("Turn Left"),
+                           trNoop("Turn Right"),
+                           trNoop("Turn Up"),
+                           trNoop("Turn 90° Right"),
+                           trNoop("Turn 90° Left"),
+                           trNoop("Turn 180°"),
+                           trNoop("Turn 90° Randomly"),
+                           trNoop("Turn Randomly"),
+                           trNoop("Turn toward Player"),
+                           trNoop("Turn away from Player"),
+                           trNoop("Switch ON"),
+                           trNoop("Switch OFF"),
+                           trNoop("Change Speed"),
+                           trNoop("Change Frequency"),
+                           trNoop("Walking Animation ON"),
+                           trNoop("Walking Animation OFF"),
+                           trNoop("Stepping Animation ON"),
+                           trNoop("Stepping Animation OFF"),
+                           trNoop("Direction Fix ON"),
+                           trNoop("Direction Fix OFF"),
+                           trNoop("Through ON"),
+                           trNoop("Through OFF"),
+                           trNoop("Transparent ON"),
+                           trNoop("Transparent OFF"),
+                           trNoop("Change Image"),
+                           trNoop("Change Opacity"),
+                           trNoop("Change Blend Mode"),
+                           trNoop("Play SE"),
+                           trNoop("Script")};
 constexpr std::array keys{"repeat", "skippable", "wait"};
 
 int codeOf(const Json& command) {
@@ -151,7 +152,7 @@ std::string display(const Json& command) {
 } // namespace
 
 MoveRouteDialog::MoveRouteDialog()
-: Dialog("Move Route") {
+: Dialog(tr("Move Route")) {
   setOpen(false);
   m_routeLabel = emplaceChild<Label>();
   m_choiceLabel = emplaceChild<Label>();
@@ -368,7 +369,7 @@ void MoveRouteDialog::updateButtons() {
     m_labels[0]->setText(tr("Opacity"));
     break;
   case 43: {
-    constexpr std::array blend{"Normal", "Additive", "Multiply", "Screen"};
+    constexpr std::array blend{trNoop("Normal"), trNoop("Additive"), trNoop("Multiply"), trNoop("Screen")};
     if (m_numbers[0]->isVisible())
       m_labels[0]->setText(tr(blend[m_numbers[0]->value()]));
     break;

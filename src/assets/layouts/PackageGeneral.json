@@ -9,6 +9,7 @@
       "children": [
         {
           "text": "Package name",
+          "translatable": true,
           "width": 146,
           "buddy": "name"
         },
@@ -27,6 +28,7 @@
       "children": [
         {
           "text": "Version",
+          "translatable": true,
           "width": 146,
           "buddy": "version"
         },
@@ -45,6 +47,7 @@
       "children": [
         {
           "text": "Description",
+          "translatable": true,
           "width": 146,
           "buddy": "description"
         },
@@ -63,6 +66,7 @@
       "children": [
         {
           "text": "Entry point",
+          "translatable": true,
           "width": 146,
           "buddy": "main"
         },
@@ -81,6 +85,7 @@
       "children": [
         {
           "text": "Window title",
+          "translatable": true,
           "width": 146,
           "buddy": "title"
         },
@@ -99,6 +104,7 @@
       "children": [
         {
           "text": "Window icon",
+          "translatable": true,
           "width": 146,
           "buddy": "icon"
         },

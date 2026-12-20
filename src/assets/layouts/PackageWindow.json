@@ -9,6 +9,7 @@
       "children": [
         {
           "text": "Width",
+          "translatable": true,
           "width": 146,
           "buddy": "width"
         },
@@ -27,6 +28,7 @@
       "children": [
         {
           "text": "Height",
+          "translatable": true,
           "width": 146,
           "buddy": "height"
         },
@@ -45,6 +47,7 @@
       "children": [
         {
           "text": "Minimum width",
+          "translatable": true,
           "width": 146,
           "buddy": "min_width"
         },
@@ -63,6 +66,7 @@
       "children": [
         {
           "text": "Minimum height",
+          "translatable": true,
           "width": 146,
           "buddy": "min_height"
         },
@@ -81,6 +85,7 @@
       "children": [
         {
           "text": "Position",
+          "translatable": true,
           "width": 146,
           "buddy": "position"
         },
@@ -102,27 +107,32 @@
         {
           "type": "CheckBox",
           "id": "resizable",
-          "text": "Resizable"
+          "text": "Resizable",
+          "translatable": true
         },
         {
           "type": "CheckBox",
           "id": "frame",
-          "text": "Window frame"
+          "text": "Window frame",
+          "translatable": true
         },
         {
           "type": "CheckBox",
           "id": "fullscreen",
-          "text": "Fullscreen"
+          "text": "Fullscreen",
+          "translatable": true
         },
         {
           "type": "CheckBox",
           "id": "always_on_top",
-          "text": "Always on top"
+          "text": "Always on top",
+          "translatable": true
         },
         {
           "type": "CheckBox",
           "id": "toolbar",
-          "text": "Toolbar"
+          "text": "Toolbar",
+          "translatable": true
         }
       ]
     },

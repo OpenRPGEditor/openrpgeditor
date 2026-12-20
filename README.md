@@ -23,10 +23,10 @@ connected. Pass `-DORE_WITH_EFFEKSEER=OFF` to skip the runtime.
 
 Run `OpenRPGEditor --animation=1 "/path/to/project"` for an animation preview.
 The full MZ renderer uses OpenGL where available. Add `--effect-sprites`
-to draw unlit sprites through Glacier, or `--vk` to use Glacier’s Vulkan backend.
-The sprite renderer supports PNG textures and normal or additive blending.
-It reports unsupported effects, including models, ribbons, rings, tracks and
-advanced materials. Leave both flags off for those effects. Use
+to draw unlit sprites, rings, ribbons and tracks through Glacier, or `--vk`
+to use Glacier’s Vulkan backend. Both paths support PNG textures with normal
+or additive blending. Leave both flags off for models, advanced materials
+and effects that require depth writes or repeating textures. Use
 `--animation-frame=5 --snapshot frame.ppm` to capture a specific tick.
 Set `ORE_MZ_TEST_PROJECT` to an unmodified MZ starter project to run the
 optional frame and unsupported-effect tests.

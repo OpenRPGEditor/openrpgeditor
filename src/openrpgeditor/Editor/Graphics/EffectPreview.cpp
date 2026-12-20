@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <iostream>
+#include <memory>
 #include <thread>
 
 namespace editor {
@@ -63,7 +64,7 @@ class EffectPlayer {
   EffekseerRendererGL::RendererRef m_renderer;
 #endif
 #if ORE_EFFECT_SPRITES
-  Effekseer::RefPtr<EffectSpriteRenderer> m_sprites;
+  std::unique_ptr<EffectSpriteRenderer> m_sprites;
 #endif
   Effekseer::ManagerRef m_manager;
   Effekseer::EffectRef m_effect;
@@ -79,8 +80,7 @@ public:
       return false;
     if (sprites) {
 #if ORE_EFFECT_SPRITES
-      m_sprites = Effekseer::MakeRefPtr<EffectSpriteRenderer>();
-      m_manager->SetSpriteRenderer(m_sprites);
+      m_sprites = std::make_unique<EffectSpriteRenderer>(*m_manager.Get());
       m_effect = Effekseer::Effect::Create(m_manager, animation.file.u16string().c_str());
       if (!m_sprites->load(m_effect, animation.file)) {
         std::cerr << m_sprites->error() << '\n';

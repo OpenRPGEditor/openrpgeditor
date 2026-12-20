@@ -8,6 +8,11 @@ const ::glacier::LayoutDefinition EventCommandDialog{
     .padding = 0.0f,
     .children = {
       {
+        .type = "ShowTextForm",
+        .baseClass = "Widget",
+        .id = "showText",
+      },
+      {
         .type = "HBox",
         .id = "assetRow",
         .spacing = 8.0f,
@@ -54,29 +59,8 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         .padding = 0.0f,
         .children = {
           {
-            .type = "Label",
-            .id = "faceNameLabel",
-          },
-          {
             .type = "ScriptEditor",
             .id = "parameters",
-            .stretch = 1,
-          },
-        },
-      },
-      {
-        .type = "HBox",
-        .id = "speakerRow",
-        .spacing = 8.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .type = "Label",
-            .id = "speakerLabel",
-          },
-          {
-            .type = "ScriptEditor",
-            .id = "speaker",
             .stretch = 1,
           },
         },
@@ -116,23 +100,6 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         },
       },
       {
-        .type = "HBox",
-        .id = "numberRow2",
-        .spacing = 8.0f,
-        .padding = 0.0f,
-        .children = {
-          {
-            .type = "Label",
-            .id = "numberLabel2",
-          },
-          {
-            .type = "SpinBox",
-            .id = "number2",
-            .stretch = 1,
-          },
-        },
-      },
-      {
         .type = "CheckBox",
         .id = "switchOn",
         .text = "Turn switches ON",
@@ -148,6 +115,12 @@ const ::glacier::LayoutDefinition EventCommandDialog{
         .spacing = 8.0f,
         .padding = 0.0f,
         .children = {
+          {
+            .type = "CheckBox",
+            .id = "batch",
+            .text = "Batch Entry",
+            .translatable = true,
+          },
           {
             .type = "CheckBox",
             .id = "createElseBranch",

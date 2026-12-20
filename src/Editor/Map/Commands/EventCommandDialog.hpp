@@ -9,13 +9,17 @@
 #include <nlohmann/json.hpp>
 
 namespace editor {
+class ShowTextForm;
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
   void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) { m_route.setContext(map, event, page); }
   void setMZ(bool mz) { m_mz = mz; }
   CommandPicker& commandPicker() { return m_window; }
-  void open(const nlohmann::ordered_json& command, bool hasElse = false);
+  void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
+  [[nodiscard]] bool isMessage() const { return m_code == 101 && m_mode == Mode::Message; }
+  [[nodiscard]] std::string_view dialogue() const;
+  [[nodiscard]] bool batchEntry() const { return m_batch->isChecked(); }
   [[nodiscard]] bool wantsElseBranch() const { return m_code == 111 && m_elseBranch->isChecked(); }
   [[nodiscard]] const nlohmann::ordered_json& command() const { return m_command; }
   AudioPicker& audioPicker() { return m_picker; }
@@ -76,19 +80,17 @@ private:
   glacier::Widget* m_buttonRow{};
   glacier::Widget* m_assetRow{};
   glacier::Widget* m_bodyRow{};
-  glacier::Label* m_faceNameLabel{};
-  glacier::Widget* m_speakerRow{};
+  ShowTextForm* m_message{};
+  glacier::CheckBox* m_batch{};
   glacier::Widget* m_fieldRows{};
-  std::array<glacier::Widget*, 3> m_numberRows{};
+  std::array<glacier::Widget*, 2> m_numberRows{};
   glacier::PushButton* m_change{};
   glacier::Label* m_heading{};
   glacier::Label* m_bodyLabel{};
-  glacier::Label* m_speakerLabel{};
   glacier::Label* m_status{};
   glacier::ScriptEditor* m_body{};
-  glacier::ScriptEditor* m_speaker{};
-  std::array<glacier::Label*, 3> m_numberLabels{};
-  std::array<glacier::SpinBox*, 3> m_numbers{};
+  std::array<glacier::Label*, 2> m_numberLabels{};
+  std::array<glacier::SpinBox*, 2> m_numbers{};
   glacier::CheckBox* m_on{};
   glacier::CheckBox* m_elseBranch{};
   glacier::TableView* m_table{};

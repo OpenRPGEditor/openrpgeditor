@@ -5,6 +5,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
 #include "Editor/Map/Commands/EventCommandField.ui.hpp"
+#include "Editor/Map/Commands/ShowTextForm.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 
@@ -704,6 +705,7 @@ void EventCommandDialog::validateFields() {
 bool EventCommandDialog::loadForm() {
   m_form = emplaceChild<JsonLayout>();
   m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
+  m_form->factory().registerType<ShowTextForm>("ShowTextForm", "Events", "Widget");
   FormBindings form(*m_form, "EventCommandDialog");
   if (!form.load<generated::EventCommandDialog>())
     return false;
@@ -715,12 +717,10 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_table, "fields");
   form.bind(m_options, "options");
   form.bind(m_bodyLabel, "bodyLabel");
-  form.bind(m_faceNameLabel, "faceNameLabel");
+  form.bind(m_message, "showText");
+  form.bind(m_batch, "batch");
   form.bind(m_bodyRow, "bodyRow");
   form.bind(m_body, "parameters");
-  form.bind(m_speakerRow, "speakerRow");
-  form.bind(m_speakerLabel, "speakerLabel");
-  form.bind(m_speaker, "speaker");
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     form.bind(m_numberRows[i], std::format("numberRow{}", i));
     form.bind(m_numberLabels[i], std::format("numberLabel{}", i));
@@ -733,12 +733,12 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_change, "changeCommand");
   form.bind(m_buttons[0], "ok");
   form.bind(m_buttons[1], "cancel");
-  if (!form.valid())
+  if (!form.valid() || !m_message->ready())
     return false;
   auto* rows = m_fieldRows->setLayout<VBoxLayout>();
   rows->setMargins({});
   rows->setSpacing(m_form->rootWidget()->layout()->spacing());
-  for (auto* widget : std::array<Widget*, 5>{m_table, m_options, m_body, m_bodyRow, m_speaker})
+  for (auto* widget : std::array<Widget*, 4>{m_table, m_options, m_body, m_bodyRow})
     widget->setSizePolicy(SizePolicy::ignored());
   return true;
 }
@@ -776,7 +776,25 @@ EventCommandDialog::EventCommandDialog()
     else if (m_code == 231)
       m_images.open("pictures", args[1].get<std::string>());
   });
+  m_message->faceRequested.connect([this] {
+    const auto& args = m_message->parameters();
+    m_images.openFace(args[0].get<std::string>(), args[1].get<int>());
+  });
+  m_message->changed.connect([this] {
+    if (!m_loading && isMessage()) {
+      m_command["parameters"] = m_message->parameters();
+      validate();
+    }
+  });
+  m_batch->toggled.connect([this](bool) {
+    if (!m_loading && isMessage())
+      validate();
+  });
   m_images.accepted.connect([this] {
+    if (isMessage()) {
+      m_message->setFace(m_images.selectedImage(), m_images.faceIndex());
+      return;
+    }
     auto& args = m_command["parameters"];
     args[m_code == 231 ? 1 : 0] = m_images.selectedImage();
     if (m_code == 283)
@@ -792,6 +810,7 @@ EventCommandDialog::EventCommandDialog()
     populate();
   });
   finished.connect([this](DialogCode) {
+    m_message->hidePopups();
     m_pending = nullptr;
     for (auto& row : m_rows)
       row.combo->hidePopup();
@@ -823,16 +842,12 @@ EventCommandDialog::EventCommandDialog()
     if (!m_loading)
       edit(text);
   });
-  m_speaker->textChanged.connect([this](std::string_view text) {
-    if (!m_loading && m_mode == Mode::Message)
-      m_command["parameters"][4] = std::string(text);
-  });
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     m_numbers[i]->valueChanged.connect([this, i](int value) {
       if (m_loading)
         return;
       auto& args = m_command["parameters"];
-      args[i + (m_mode == Mode::Message ? 1 : 0)] = value;
+      args[i] = value;
       if (m_mode == Mode::Switches && i == 0 && m_numbers[1]->value() < value)
         m_numbers[1]->setValue(value);
       m_valid = supported(m_code, args);
@@ -1023,9 +1038,15 @@ void EventCommandDialog::changeOption(int row, int option) {
   }
 }
 
-void EventCommandDialog::open(const Json& command, bool hasElse) {
+std::string_view EventCommandDialog::dialogue() const { return m_message->text(); }
+
+void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue) {
   if (!m_ready)
     return;
+  m_loading = true;
+  m_message->reset(std::move(dialogue));
+  m_batch->setChecked(false);
+  m_loading = false;
   m_elseBranch->setChecked(hasElse);
   useForm(false);
   if (m_images.isOpen())
@@ -1104,22 +1125,22 @@ void EventCommandDialog::populate() {
   m_chooseImage->setVisible(args.is_array() && ((m_code == 283 && args.size() >= 2 && args[0].is_string() && args[1].is_string()) || (m_code == 284 && !args.empty() && args[0].is_string()) ||
                                                 (m_code == 231 && args.size() >= 2 && args[1].is_string())));
   const bool message = m_mode == Mode::Message;
-  m_body->setVisible(message || m_mode == Mode::Text);
+  m_message->setVisible(message);
+  m_batch->setVisible(message);
+  if (message)
+    m_message->load(args, m_mz);
+  m_body->setVisible(m_mode == Mode::Text);
   m_bodyLabel->setVisible(false);
   if (m_body->isVisible())
     m_body->setText(args[0].get<std::string>());
-  const bool speaker = message && (m_mz || args.size() > 4);
-  m_speaker->setVisible(speaker);
-  m_speakerLabel->setVisible(speaker);
-  m_speaker->setText(message && args.size() > 4 ? args[4].get<std::string>() : "");
   const bool switches = m_mode == Mode::Switches;
-  const size_t count = message ? 3 : switches ? 2 : m_mode == Mode::Wait ? 1 : 0;
+  const size_t count = switches ? 2 : m_mode == Mode::Wait ? 1 : 0;
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     m_numbers[i]->setVisible(i < count);
     m_numberLabels[i]->setVisible(i < count);
     if (i < count) {
-      m_numbers[i]->setRange(message ? 0 : 1, message ? (i ? 2 : 7) : 9999);
-      m_numbers[i]->setValue(args[i + (message ? 1 : 0)].get<int>());
+      m_numbers[i]->setRange(1, 9999);
+      m_numbers[i]->setValue(args[i].get<int>());
     }
   }
   m_elseBranch->setVisible(m_code == 111);
@@ -1135,7 +1156,9 @@ void EventCommandDialog::populate() {
   translate();
   for (auto* widget : FocusChain(*this).tabStops())
     widget->setFocused(false);
-  if (m_table->isVisible())
+  if (message)
+    m_message->focusText();
+  else if (m_table->isVisible())
     m_table->setFocused(true);
   else if (m_options->isVisible())
     m_options->setFocused(true);
@@ -1212,22 +1235,25 @@ void EventCommandDialog::translate() {
       if (m_options->isVisible())
         selectField(row);
     }
-  } else
-    m_faceNameLabel->setText(tr("Face image name"));
-  m_speakerLabel->setText(tr("Speaker name (MZ)"));
+  } else if (isMessage())
+    m_message->translate();
   m_elseBranch->setText(tr("Create Else Branch"));
   m_on->setText(tr("Turn switches ON"));
-  constexpr std::array message{trNoop("Face index"), trNoop("Background"), trNoop("Position")};
   constexpr std::array switches{trNoop("First switch"), trNoop("Last switch")};
   for (size_t i = 0; i < m_numberLabels.size(); ++i)
     if (m_numberLabels[i]->isVisible())
-      m_numberLabels[i]->setText(tr(m_mode == Mode::Message ? message[i] : m_mode == Mode::Switches ? switches[i] : trNoop("Frames")));
+      m_numberLabels[i]->setText(tr(m_mode == Mode::Switches ? switches[i] : trNoop("Frames")));
   m_buttons[0]->setText(tr("OK"));
   m_buttons[1]->setText(tr("Cancel"));
   validate();
 }
 
 void EventCommandDialog::validate() {
+  if (isMessage()) {
+    m_valid = batchEntry() || !m_message->edited() || !m_message->multiplePages();
+    if (!m_valid)
+      m_error = trNoop("Enable Batch Entry to split dialogue every four lines.");
+  }
   m_buttons[0]->setEnabled(m_valid);
   m_change->setEnabled(m_mode == Mode::Fields ? m_table->isEnabled() : m_valid);
 
@@ -1238,18 +1264,10 @@ void EventCommandDialog::validate() {
   std::string hint;
   if (!m_valid)
     hint = m_mode == Mode::Switches ? trNoop("Last switch must be at least the first.") : m_error;
-  else if (m_mode == Mode::Message)
-    hint = trNoop("Enter dialogue in the following Text command.");
   else if (m_mode == Mode::Wait)
     hint = trNoop("60 frames = 1 second");
   else if (m_mode == Mode::Text && m_code != 118 && m_code != 119 && m_code != 356)
     hint = trNoop("Enter starts a new line.");
-  if (m_mode == Mode::Message) {
-    constexpr std::array backgrounds{trNoop("Window"), trNoop("Dim"), trNoop("Transparent")};
-    constexpr std::array positions{trNoop("Top"), trNoop("Middle"), trNoop("Bottom")};
-    m_numberLabels[1]->setText(tr("Background") + " · " + tr(backgrounds[m_numbers[1]->value()]));
-    m_numberLabels[2]->setText(tr("Position") + " · " + tr(positions[m_numbers[2]->value()]));
-  }
   if (m_mode == Mode::Fields && m_valid) {
     if (m_chooseAudio->isEnabled()) {
       const auto& audio = (*args)[index];
@@ -1269,7 +1287,7 @@ void EventCommandDialog::validate() {
 void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
-  if (m_images.handle(event))
+  if (m_images.handle(event) || (isMessage() && m_message->handlePopup(event)))
     return;
   if (m_window.isOpen()) {
     m_window.handle(event, viewport);
@@ -1334,7 +1352,7 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
     }
   }
   if (auto* input = dynamic_cast<ScriptEditor*>(focus.current()); input && event.type != KeyTab) {
-    if ((m_mode == Mode::Message || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
+    if (((isMessage() && m_message->singleLine(input)) || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});
       return;
@@ -1367,12 +1385,9 @@ void EventCommandDialog::layout(Rect viewport) {
   const float input = util::max(line + 12, 38.f);
   const float footerHeight = util::max(control, metrics.height);
   float bodyHeight = input;
-  m_faceNameLabel->setVisible(m_mode == Mode::Message);
-  if (m_mode == Mode::Message) {
-    width = util::max(width, 440.f);
-    measure(m_faceNameLabel);
-    if (m_speaker->isVisible())
-      measure(m_speakerLabel);
+  if (isMessage()) {
+    width = util::max(620.f, width + m_batch->sizeHint().width + gap);
+    m_message->setFixedHeight(util::max(268.f, 6 * line + 3 * control + 4 * gap));
   } else if (m_mode == Mode::Text) {
     const bool script = m_code == 355 || m_code == 655;
     const bool single = m_code == 118 || m_code == 119 || m_code == 356;
@@ -1432,14 +1447,12 @@ void EventCommandDialog::layout(Rect viewport) {
     width = util::max(width, m_status->sizeHint().width);
   m_bodyRow->setVisible(m_body->isVisible());
   m_assetRow->setVisible(m_heading->isVisible());
-  m_speakerRow->setVisible(m_speaker->isVisible());
   m_fieldRows->setVisible(m_direct);
   if (labelWidth > 0)
     width = util::max(width, labelWidth + 164);
 
   const float label = util::min(labelWidth, util::max(0.f, viewport.width - 2 * padding) * .62f);
-  for (auto* item : {m_heading, m_faceNameLabel, m_speakerLabel})
-    item->setFixedWidth(label);
+  m_heading->setFixedWidth(label);
   for (auto* item : m_numberLabels)
     item->setFixedWidth(label);
   if (m_direct) {
@@ -1454,7 +1467,6 @@ void EventCommandDialog::layout(Rect viewport) {
     m_fieldRows->setFixedHeight(rowsHeight);
   }
   m_assetRow->setFixedHeight(control);
-  m_speakerRow->setFixedHeight(input);
   for (auto* row : m_numberRows)
     row->setFixedHeight(control);
   m_on->setFixedHeight(control);
@@ -1475,7 +1487,7 @@ void EventCommandDialog::layout(Rect viewport) {
   const float height = m_form->minimumSizeHint().height + extraHeight;
   layoutIn(viewport, {util::min(width, 760.f) + 2 * padding, kTitleBarHeight + height + 2 * padding});
   m_form->setGeometry(contentsRect().inset(Margins::uniform(padding)));
-  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_change});
+  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_change});
 }
 
 void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) {
@@ -1493,7 +1505,7 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   layout(viewport);
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_command != m_baseline || (m_code == 111 && wantsElseBranch() != m_hadElse));
+  setModifiedTitle(*this, m_command != m_baseline || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) || (m_code == 111 && wantsElseBranch() != m_hadElse));
   Dialog::render(renderer, theme);
   if (auto* combo = std::exchange(m_pending, nullptr))
     combo->showPopup(renderer);
@@ -1504,6 +1516,8 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
       combo->renderPopup(renderer, theme);
     }
   }
+  if (isMessage())
+    m_message->renderPopups(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);
 }

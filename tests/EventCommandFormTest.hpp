@@ -48,6 +48,39 @@ inline bool testEventCommandForm() {
   branch->click();
   if (form.wantsElseBranch())
     return false;
+  form.open({{"code", 101}, {"parameters", {"Actor", 1, 0, 2}}}, false, "First\nSecond");
+  form.layout(wide);
+  auto* face = dynamic_cast<SpinBox*>(form.findChild("faceIndex"));
+  auto* dialogue = dynamic_cast<ScriptEditor*>(form.findChild("dialogue"));
+  auto* name = dynamic_cast<ScriptEditor*>(form.findChild("speaker"));
+  auto* batch = dynamic_cast<CheckBox*>(form.findChild("batch"));
+  auto* position = dynamic_cast<ComboBox*>(form.findChild("position"));
+  auto* preview = dynamic_cast<PushButton*>(form.findChild("preview"));
+  auto* ok = dynamic_cast<PushButton*>(form.findChild("ok"));
+  if (!face || !dialogue || !name || !batch || !position || !preview || !ok || name->parentWidget()->isVisible() || dialogue->text() != "First\nSecond")
+    return false;
+  face->setValue(5);
+  position->setCurrentIndex(1);
+  dialogue->setText("A\nB\nC\nD\nE");
+  if (ok->isEnabled() || form.command()["parameters"] != Json::array({"Actor", 5, 0, 1}))
+    return false;
+  batch->click();
+  preview->click();
+  if (!ok->isEnabled() || dialogue->isVisible() || !form.batchEntry())
+    return false;
+  preview->click();
+  preview->click();
+  if (!dialogue->isVisible() || form.dialogue() != "A\nB\nC\nD\nE")
+    return false;
+  form.setMZ(true);
+  form.open({{"code", 101}, {"parameters", {"Actor", 1, 0, 2, "Hero"}}});
+  form.layout(wide);
+  if (!name->parentWidget()->isVisible() || name->text() != "Hero" || form.batchEntry() || !form.dialogue().empty())
+    return false;
+  name->setText("New hero");
+  if (form.command()["parameters"][4] != "New hero")
+    return false;
+  form.setMZ(false);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);
   auto* frames = dynamic_cast<SpinBox*>(form.findChild("number0"));

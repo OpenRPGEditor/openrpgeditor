@@ -1636,9 +1636,10 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
       return;
     }
   }
+  if ((event.type == TextInput || event.type == KeyBackspace) && dynamic_cast<LineEdit*>(focus.current()) && m_form->handleEvent(event))
+    return;
   if (auto* input = dynamic_cast<ScriptEditor*>(focus.current()); input && event.type != KeyTab) {
-    if (((m_mode == Mode::Conditional && m_branch->singleLine(input)) || (isMessage() && m_message->singleLine(input)) ||
-         (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
+    if (((isMessage() && m_message->singleLine(input)) || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});
       return;

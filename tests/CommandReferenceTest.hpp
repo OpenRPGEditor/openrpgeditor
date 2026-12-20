@@ -1,0 +1,89 @@
+#pragma once
+#include "Database/Database.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
+inline bool testCommandReferences() {
+  using Json = nlohmann::ordered_json;
+  using namespace glacier;
+  using enum render::InputEventType;
+  constexpr Rect viewport{0, 0, 1024, 768};
+  Database project("", "", "", false, Database::Purpose::CommandFormatting);
+  auto populate = [](auto& rows, const std::string& name) {
+    for (int id : {0, 1, 2, 7}) {
+      auto& row = rows.emplace_back();
+      row.setValid(id != 2);
+      row.setId(id);
+      row.setName(name + std::to_string(id));
+    }
+  };
+  populate(project.actors.emplace().actorList(), "Actor");
+  populate(project.classes.emplace().classes(), "Class");
+  populate(project.skills.emplace().skills(), "Skill");
+  populate(project.items.emplace().items(), "Item");
+  populate(project.weapons.emplace().weapons(), "Weapon");
+  populate(project.armors.emplace().armors(), "Armor");
+  populate(project.states.emplace().states(), "State");
+  editor::EventPageExtras extras;
+  editor::EventCommandDialog form;
+  form.setSwitchSource(&extras);
+  auto open = [&](Json args) {
+    form.open({{"code", 111}, {"parameters", std::move(args)}});
+    form.layout(viewport);
+  };
+  auto button = [&](std::string_view id) { return dynamic_cast<editor::EllipsisButton*>(form.findChild(id)); };
+  auto selectNext = [&](std::string_view id, std::string_view caption) {
+    auto* pick = button(id);
+    if (!pick || !pick->isVisible() || !pick->isEnabled() || !pick->text().starts_with("#0001 ") || !pick->text().contains(caption))
+      return false;
+    pick->click();
+    form.handle({.type = KeyDown}, viewport);
+    form.handle({.type = KeyEnter}, viewport);
+    return pick->text().starts_with("#0007 ") && pick->text().contains(caption);
+  };
+  open({4, 1, 0});
+  if (!selectNext("actorIdPicker", "Actor") || form.command()["parameters"] != Json::array({4, 7, 0}))
+    return false;
+  if (!button("actorObject2Picker") || !button("actorObject2Picker")->text().empty())
+    return false;
+  int test = 2;
+  for (auto name : {"Class", "Skill", "Weapon", "Armor", "State"}) {
+    open({4, 1, test, 1});
+    if (!selectNext(std::format("actorObject{}Picker", test), name) || form.command()["parameters"] != Json::array({4, 1, test, 7}))
+      return false;
+    ++test;
+  }
+  open({5, 0, 1, 1});
+  if (!selectNext("stateIdPicker", "State") || form.command()["parameters"] != Json::array({5, 0, 1, 7}))
+    return false;
+  open({8, 1});
+  if (!selectNext("itemIdPicker", "Item") || form.command()["parameters"] != Json::array({8, 7}))
+    return false;
+  open({9, 1, true});
+  if (!selectNext("weaponIdPicker", "Weapon") || form.command()["parameters"] != Json::array({9, 7, true}))
+    return false;
+  open({10, 1, false});
+  if (!selectNext("armorIdPicker", "Armor") || form.command()["parameters"] != Json::array({10, 7, false}))
+    return false;
+  // An unresolved pasted reference remains selectable. A stale picker may not write a vanished ID.
+  open({8, 45, "extra"});
+  button("itemIdPicker")->click();
+  form.handle({.type = KeyEnter}, viewport);
+  if (form.command()["parameters"] != Json::array({8, 45, "extra"}))
+    return false;
+  open({8, 1});
+  button("itemIdPicker")->click();
+  form.handle({.type = KeyDown}, viewport);
+  project.items.reset();
+  form.handle({.type = KeyEnter}, viewport);
+  if (form.command()["parameters"] != Json::array({8, 1}) || button("itemIdPicker")->isVisible())
+    return false;
+  open({4, 1, 1, "Hero"});
+  auto* actorName = dynamic_cast<LineEdit*>(form.findChild("actorName"));
+  if (!actorName)
+    return false;
+  const auto rect = actorName->geometry();
+  form.handle({.type = MouseDown, .x = rect.x + 10, .y = rect.y + 10, .button = 1}, viewport);
+  form.handle({.type = TextInput, .text = "!"}, viewport);
+  return form.command()["parameters"] == Json::array({4, 1, 1, "Hero!"});
+}

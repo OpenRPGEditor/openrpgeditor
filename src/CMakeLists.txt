@@ -31,6 +31,7 @@ add_executable(OpenRPGEditor
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp
     Editor/Map/Commands/EventCommandDialog.cpp
+    Editor/Map/Commands/CommandReference.cpp
     Editor/Map/Commands/MessageInputForm.cpp
     Editor/Map/Commands/ConditionalForm.cpp
     Editor/Map/Commands/VariableOperandForm.cpp
@@ -430,6 +431,7 @@ add_executable(ore_event_dialog_test ../tests/EventDialogTest.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp
     Editor/Map/Commands/EventCommandDialog.cpp
+    Editor/Map/Commands/CommandReference.cpp
     Editor/Map/Commands/MessageInputForm.cpp
     Editor/Map/Commands/ConditionalForm.cpp
     Editor/Map/Commands/VariableOperandForm.cpp

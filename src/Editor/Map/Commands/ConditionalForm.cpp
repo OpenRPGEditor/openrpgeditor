@@ -67,8 +67,10 @@ ConditionalForm::ConditionalForm(Widget* parent)
     form.bind(m_types[i], std::format("condition{}", i));
   for (size_t i = 0; i < m_actorTests.size(); ++i)
     form.bind(m_actorTests[i], std::format("actorTest{}", i));
+  using Kind = CommandReference::Kind;
+  static constexpr std::array targets{Kind::Class, Kind::Skill, Kind::Weapon, Kind::Armor, Kind::State};
   for (size_t i = 0; i < m_actorObjects.size(); ++i)
-    form.bind(m_actorObjects[i], std::format("actorObject{}", i + 2));
+    m_actorObjects[i].bind(form, std::format("actorObject{}", i + 2), targets[i]);
   form.bind(m_names[0], "switchName");
   form.bind(m_names[1], "variableName");
   form.bind(m_names[2], "compareName");
@@ -82,14 +84,14 @@ ConditionalForm::ConditionalForm(Widget* parent)
   form.bind(m_threshold, "threshold");
   form.bind(m_minutes, "minutes");
   form.bind(m_seconds, "seconds");
-  form.bind(m_actor, "actorId");
+  m_actor.bind(form, "actorId", Kind::Actor);
   form.bind(m_enemy, "enemyIndex");
-  form.bind(m_enemyState, "stateId");
+  m_enemyState.bind(form, "stateId", Kind::State);
   form.bind(m_character, "characterId");
   form.bind(m_gold, "gold");
-  form.bind(m_item, "itemId");
-  form.bind(m_weapon, "weaponId");
-  form.bind(m_armor, "armorId");
+  m_item.bind(form, "itemId", Kind::Item);
+  m_weapon.bind(form, "weaponId", Kind::Weapon);
+  m_armor.bind(form, "armorId", Kind::Armor);
   form.bind(m_switch, "switchState");
   form.bind(m_comparison, "comparison");
   form.bind(m_letter, "letter");
@@ -108,7 +110,7 @@ ConditionalForm::ConditionalForm(Widget* parent)
     return;
   m_ready = true;
   m_loading = true;
-  m_name->setSizePolicy(SizePolicy::ignored());
+
   m_script->setSizePolicy(SizePolicy::ignored());
   for (auto* page : m_pages)
     m_tabs->addTab("");
@@ -145,8 +147,16 @@ ConditionalForm::ConditionalForm(Widget* parent)
       m_pickerField = int(i);
       m_source->openControlPicker(m_picker, m_ids[i]->value(), i != 0);
     });
-  m_picker.accepted.connect([this] { m_ids[m_pickerField]->setValue(m_picker.selectedId()); });
-  m_picker.finished.connect([this](DialogCode) { update(); });
+  m_picker.accepted.connect([this] {
+    if (m_picking)
+      m_picking->accept(m_picker.selectedId());
+    else
+      m_ids[m_pickerField]->setValue(m_picker.selectedId());
+  });
+  m_picker.finished.connect([this](DialogCode) {
+    m_picking = nullptr;
+    update();
+  });
   auto notify = [this](auto) { store(); };
   for (auto* choice : m_choices)
     choice->currentIndexChanged.connect(notify);
@@ -156,10 +166,17 @@ ConditionalForm::ConditionalForm(Widget* parent)
   };
   for (auto* spin : m_ids)
     range(spin, 1, 9999);
-  for (auto* spin : m_actorObjects)
-    range(spin, 1, 9999);
-  for (auto* spin : {m_actor, m_enemyState, m_item, m_weapon, m_armor})
-    range(spin, 1, 9999);
+  auto connectRecord = [this](CommandReference& record) {
+    record.requested.connect([this, &record] {
+      m_picking = &record;
+      record.open(m_picker, m_source && m_source->groupedObjects());
+    });
+    record.changed.connect([this] { store(); });
+  };
+  for (auto& record : m_actorObjects)
+    connectRecord(record);
+  for (auto* record : {&m_actor, &m_enemyState, &m_item, &m_weapon, &m_armor})
+    connectRecord(*record);
   range(m_character, -1, 9999);
   range(m_enemy, 1, 8);
   range(m_gold, 0, 99999999);
@@ -220,22 +237,22 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_timer->setCurrentIndex(n(3, 2));
   m_minutes->setValue(n(3, 1) / 60);
   m_seconds->setValue(n(3, 1) % 60);
-  m_actor->setValue(n(4, 1));
+  m_actor.load(n(4, 1));
   m_actorTest = n(4, 2);
   m_name->setText(m_actorTest == 1 ? m_drafts[4][3].get<std::string>() : std::string{});
   for (size_t i = 0; i < m_actorObjects.size(); ++i)
-    m_actorObjects[i]->setValue(m_actorTest == int(i) + 2 ? n(4, 3) : 1);
+    m_actorObjects[i].load(m_actorTest == int(i) + 2 ? n(4, 3) : 1);
   m_enemy->setValue(n(5, 1) + 1);
   m_appeared->setChecked(n(5, 2) == 0);
   m_state->setChecked(n(5, 2) == 1);
-  m_enemyState->setValue(n(5, 2) == 1 ? n(5, 3) : 1);
+  m_enemyState.load(n(5, 2) == 1 ? n(5, 3) : 1);
   m_character->setValue(n(6, 1));
   m_direction->setCurrentIndex(n(6, 2) / 2 - 1);
   m_gold->setValue(n(7, 1));
   m_goldComparison->setCurrentIndex(n(7, 2));
-  m_item->setValue(n(8, 1));
-  m_weapon->setValue(n(9, 1));
-  m_armor->setValue(n(10, 1));
+  m_item.load(n(8, 1));
+  m_weapon.load(n(9, 1));
+  m_armor.load(n(10, 1));
   m_weaponEquipped->setChecked(m_drafts[9][2] == true);
   m_armorEquipped->setChecked(m_drafts[10][2] == true);
   const auto& key = m_drafts[11][1].get_ref<const std::string&>();
@@ -282,23 +299,24 @@ void ConditionalForm::update() {
   m_timer->setEnabled(m_type == 3);
   m_minutes->setEnabled(m_type == 3);
   m_seconds->setEnabled(m_type == 3);
-  m_actor->setEnabled(m_type == 4);
+  const bool hide = !m_source || m_source->hideDisabledValues();
+  m_actor.setEnabled(m_type == 4, hide);
   for (size_t i = 0; i < m_actorObjects.size(); ++i)
-    m_actorObjects[i]->setEnabled(m_type == 4 && m_actorTest == int(i) + 2);
+    m_actorObjects[i].setEnabled(m_type == 4 && m_actorTest == int(i) + 2, hide);
   m_name->setEnabled(m_type == 4 && m_actorTest == 1);
   m_enemy->setEnabled(m_type == 5);
   m_appeared->setEnabled(m_type == 5);
   m_state->setEnabled(m_type == 5);
-  m_enemyState->setEnabled(m_type == 5 && m_state->isChecked());
+  m_enemyState.setEnabled(m_type == 5 && m_state->isChecked(), hide);
   m_character->setEnabled(m_type == 6);
   m_direction->setEnabled(m_type == 6);
   m_vehicle->setEnabled(m_type == 13);
   m_gold->setEnabled(m_type == 7);
   m_goldComparison->setEnabled(m_type == 7);
-  m_item->setEnabled(m_type == 8);
-  m_weapon->setEnabled(m_type == 9);
+  m_item.setEnabled(m_type == 8, hide);
+  m_weapon.setEnabled(m_type == 9, hide);
   m_weaponEquipped->setEnabled(m_type == 9);
-  m_armor->setEnabled(m_type == 10);
+  m_armor.setEnabled(m_type == 10, hide);
   m_armorEquipped->setEnabled(m_type == 10);
   m_key->setEnabled(m_type == 11);
   m_keyState->setEnabled(m_type == 11);
@@ -328,12 +346,12 @@ void ConditionalForm::store() {
     args[2] = m_timer->currentIndex();
     break;
   case 4:
-    args[1] = m_actor->value();
+    args[1] = m_actor.value();
     args[2] = m_actorTest;
     if (m_actorTest == 1)
       args[3] = std::string(m_name->text());
     else if (m_actorTest > 1)
-      args[3] = m_actorObjects[m_actorTest - 2]->value();
+      args[3] = m_actorObjects[m_actorTest - 2].value();
     else if (args.size() == 4)
       args.erase(3);
     break;
@@ -341,7 +359,7 @@ void ConditionalForm::store() {
     args[1] = m_enemy->value() - 1;
     args[2] = m_state->isChecked() ? 1 : 0;
     if (m_state->isChecked())
-      args[3] = m_enemyState->value();
+      args[3] = m_enemyState.value();
     else if (args.size() == 4)
       args.erase(3);
     break;
@@ -354,14 +372,14 @@ void ConditionalForm::store() {
     args[2] = m_goldComparison->currentIndex();
     break;
   case 8:
-    args[1] = m_item->value();
+    args[1] = m_item.value();
     break;
   case 9:
-    args[1] = m_weapon->value();
+    args[1] = m_weapon.value();
     args[2] = m_weaponEquipped->isChecked();
     break;
   case 10:
-    args[1] = m_armor->value();
+    args[1] = m_armor.value();
     args[2] = m_armorEquipped->isChecked();
     break;
   case 11:

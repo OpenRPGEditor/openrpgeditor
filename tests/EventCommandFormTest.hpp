@@ -175,7 +175,7 @@ inline bool testEventCommandForm() {
   auto* minutes = dynamic_cast<SpinBox*>(form.findChild("minutes"));
   auto* seconds = dynamic_cast<SpinBox*>(form.findChild("seconds"));
   auto* byName = dynamic_cast<RadioButton*>(form.findChild("actorTest1"));
-  auto* actorName = dynamic_cast<ScriptEditor*>(form.findChild("actorName"));
+  auto* actorName = dynamic_cast<LineEdit*>(form.findChild("actorName"));
   auto* enemyState = dynamic_cast<RadioButton*>(form.findChild("enemyState"));
   auto* include = dynamic_cast<CheckBox*>(form.findChild("weaponEquipped"));
   auto* keyState = dynamic_cast<ComboBox*>(form.findChild("keyState"));

@@ -233,6 +233,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
                 .id = "actorId",
                 .stretch = 1,
               },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "actorIdPicker",
+                .stretch = 1,
+              },
             },
           },
           {
@@ -275,7 +281,7 @@ const ::glacier::LayoutDefinition ConditionalForm{
                 .width = 122.0f,
               },
               {
-                .type = "ScriptEditor",
+                .type = "LineEdit",
                 .id = "actorName",
                 .stretch = 1,
               },
@@ -303,6 +309,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
                 .id = "actorObject2",
                 .stretch = 1,
               },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "actorObject2Picker",
+                .stretch = 1,
+              },
             },
           },
           {
@@ -325,6 +337,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
               {
                 .type = "SpinBox",
                 .id = "actorObject3",
+                .stretch = 1,
+              },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "actorObject3Picker",
                 .stretch = 1,
               },
             },
@@ -351,6 +369,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
                 .id = "actorObject4",
                 .stretch = 1,
               },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "actorObject4Picker",
+                .stretch = 1,
+              },
             },
           },
           {
@@ -375,6 +399,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
                 .id = "actorObject5",
                 .stretch = 1,
               },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "actorObject5Picker",
+                .stretch = 1,
+              },
             },
           },
           {
@@ -397,6 +427,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
               {
                 .type = "SpinBox",
                 .id = "actorObject6",
+                .stretch = 1,
+              },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "actorObject6Picker",
                 .stretch = 1,
               },
             },
@@ -470,6 +506,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
               {
                 .type = "SpinBox",
                 .id = "stateId",
+                .stretch = 1,
+              },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "stateIdPicker",
                 .stretch = 1,
               },
             },
@@ -579,6 +621,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
                 .id = "itemId",
                 .stretch = 1,
               },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "itemIdPicker",
+                .stretch = 1,
+              },
             },
           },
           {
@@ -597,6 +645,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
               {
                 .type = "SpinBox",
                 .id = "weaponId",
+                .stretch = 1,
+              },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "weaponIdPicker",
                 .stretch = 1,
               },
               {
@@ -623,6 +677,12 @@ const ::glacier::LayoutDefinition ConditionalForm{
               {
                 .type = "SpinBox",
                 .id = "armorId",
+                .stretch = 1,
+              },
+              {
+                .type = "EllipsisButton",
+                .baseClass = "PushButton",
+                .id = "armorIdPicker",
                 .stretch = 1,
               },
               {

@@ -231,6 +231,41 @@ int main() {
   route.handle({.type = KeyEscape}, viewport);
   if (!route.isOpen() || popup->isVisible() || steps->count() != 1)
     return 234;
+  const Vec2 start{origin.x, origin.y + 4.5f};
+  const auto dragRoute = [&](bool cancel) {
+    route.handle({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}, viewport);
+    route.handle({.type = MouseMove, .x = start.x + 144, .y = start.y, .leftButtonHeld = true}, viewport);
+    route.handle({.type = MouseMove, .x = start.x + 144, .y = start.y + 96, .leftButtonHeld = true}, viewport);
+    if (cancel)
+      route.handle({.type = KeyEscape}, viewport);
+    route.handle({.type = MouseUp, .x = start.x + 144, .y = start.y + 96, .button = 1}, viewport);
+  };
+  dragRoute(true);
+  if (!route.isOpen() || steps->count() != 1)
+    return 235;
+  dragRoute(false);
+  const auto drawn = route.route();
+  if (steps->count() != 6)
+    return 236;
+  for (int i = 0; i < 6; ++i)
+    if (drawn["list"][i]["code"] != (i < 3 ? 3 : i < 5 ? 1 : 0))
+      return 237;
+  routeClick({start.x + 84, start.y}, 3, 1);
+  if (!popup->isVisible())
+    return 238;
+  popup->scrollToRow(14);
+  routeClick(util::rectCenter(popup->rowRect(14)), 1, 1);
+  if (steps->count() != 7 || route.route()["list"][2]["code"] != 15 || route.route()["list"][2]["parameters"][0] != 60)
+    return 239;
+  route.handle({.type = KeyUndo}, viewport);
+  if (route.route() != drawn)
+    return 240;
+  route.handle({.type = KeyUndo}, viewport);
+  if (steps->count() != 1)
+    return 241;
+  route.handle({.type = KeyRedo}, viewport);
+  if (route.route() != drawn)
+    return 242;
   auto& clipboard = glacier::ClipboardManager::instance();
   auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
   auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));

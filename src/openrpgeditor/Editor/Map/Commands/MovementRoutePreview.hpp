@@ -59,6 +59,7 @@ public:
   glacier::Signal<int, bool> stepSelected;
   glacier::Signal<std::vector<int>> movesRequested;
   glacier::Signal<int, std::vector<int>, Vec> placementRequested;
+  glacier::Signal<int, std::vector<int>> strokeFinished;
 
   bool handle(const glacier::render::InputEvent& e) {
     using enum glacier::render::InputEventType;
@@ -66,7 +67,10 @@ public:
       return false;
     layoutTools();
     if (e.type == MouseLeave || e.type == FocusLost || e.type == KeyEscape) {
-      m_down = 0;
+      const bool drawing = m_down == 1 && m_drag;
+      cancelStroke();
+      if (drawing && e.type == KeyEscape)
+        return true;
       m_pointer = {-1, -1};
       if (e.type == KeyEscape && m_setting) {
         m_setting = false;
@@ -75,10 +79,13 @@ public:
     }
     if (e.type == MouseDown || e.type == MouseUp || e.type == MouseMove)
       m_pointer = {e.x, e.y};
-    for (auto* button : m_tools)
-      if (handleButton(*button, e))
-        return true;
+    if (!m_down)
+      for (auto* button : m_tools)
+        if (handleButton(*button, e))
+          return true;
     const bool inside = view().contains(m_pointer);
+    if (m_down && (e.type == MouseDown || e.type == MouseWheel))
+      return true;
     if (e.type == MouseWheel && inside) {
       zoom(e.y * 6, m_pointer);
       return true;
@@ -88,23 +95,43 @@ public:
       m_press = m_pointer;
       m_previous = m_pan;
       m_drag = false;
+      if (e.button == 1 && !m_setting) {
+        m_playing = false;
+        m_strokeIndex = insertionAt(m_press);
+        m_pen = m_path.stateAt(m_strokeIndex);
+        m_points = {m_pen.at};
+        m_stroke.clear();
+        m_lastSample = {-1, -1};
+      }
       return true;
     }
     if (m_down && e.type == MouseMove) {
       if (m_down == 1 && e.leftButtonHeld == false) {
-        m_down = 0;
-        return false;
+        cancelStroke();
+        return true;
       }
       auto delta = m_pointer - m_press;
       if (std::hypot(delta.x, delta.y) > 4)
         m_drag = true;
-      if (m_drag) {
+      if (m_drag && m_down == 1 && !m_setting) {
+        if (inside)
+          extendStroke(tileAt(m_pointer));
+      } else if (m_drag) {
         m_pan = m_previous + delta;
         limitPan();
       }
       return true;
     }
     if (e.type == MouseUp && e.button == m_down && m_down) {
+      if (m_down == 1 && m_drag && !m_setting) {
+        if (inside)
+          extendStroke(tileAt(m_pointer));
+        auto codes = std::move(m_stroke);
+        cancelStroke();
+        if (!codes.empty())
+          strokeFinished.emit(m_strokeIndex, std::move(codes));
+        return true;
+      }
       const bool place = m_down == 3 && !m_drag && inside;
       const bool choose = m_down == 1 && !m_drag && inside;
       m_down = 0;
@@ -148,6 +175,18 @@ public:
       paintActor(renderer, .6f);
     for (size_t i = 0; i < m_path.steps.size(); ++i)
       paintStep(renderer, int(i));
+    if (m_down == 1 && m_drag && !m_setting) {
+      const auto ink = Color::fromHex(0xffd246);
+      for (size_t i = 1; i < m_points.size(); ++i) {
+        const auto from = position(m_points[i - 1]);
+        const auto to = position(m_points[i]);
+        renderer.drawLine(from, to, Color::fromHex(0, .78f), traceWidth() + 2);
+        renderer.drawLine(from, to, ink, traceWidth());
+        arrow(renderer, to, Vec{(to.x - from.x) / m_tile, (to.y - from.y) / m_tile}, m_tile * .21f, ink);
+      }
+      if (!m_points.empty())
+        renderer.drawRectBorder(cell(m_points.back()), ink, traceWidth());
+    }
     if (playback)
       paintActor(renderer, 1.f);
     renderer.popClipRect();
@@ -155,7 +194,7 @@ public:
                          : m_setting                  ? tr("Click the starting tile.")
                          : m_playing                  ? trFormat("Step {} of {}", m_frameIndex + 1, m_path.steps.size())
                          : !m_path.known && !m_origin ? tr("Choose a start or click to add moves.")
-                                                      : tr("Click to move. Right-click to insert. Drag to pan.");
+                                                      : tr("Drag to draw. Right-click to insert.");
     renderer.drawText({g.x + 7, g.bottom() - 22}, message, m_unreachable ? palette.warning : palette.textSecondary);
     renderer.popClipRect();
   }
@@ -209,7 +248,7 @@ private:
     m_pattern = m_path.start.graphic;
   }
   void resetView() {
-    m_down = 0;
+    cancelStroke();
     m_setting = false;
     m_origin.reset();
     m_tile = 48;
@@ -264,29 +303,88 @@ private:
       t *= .45f / std::max(1.f, std::hypot(b.x - a.x, b.y - a.y) / m_tile);
     return {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t) - lift};
   }
-  void requestPlacement() {
-    const auto point = tileAt(m_pointer);
-    if (!m_path.inside(point))
+  void cancelStroke() {
+    m_down = 0;
+    m_drag = false;
+    m_stroke.clear();
+    m_points.clear();
+  }
+
+  void extendStroke(Point target) {
+    if (target == m_lastSample || !m_path.inside(target))
       return;
-    m_unreachable = false;
-    m_setting = false;
-    m_playing = false;
-    // Prefer the selected visit when a route crosses the same tile repeatedly.
+    m_lastSample = target;
+    auto codes = m_path.pathFrom(m_pen, target);
+    m_unreachable = codes.empty() && target != m_pen.at;
+    for (int code : codes) {
+      m_pen.at.x += (code == 3) - (code == 2);
+      m_pen.at.y += (code == 1) - (code == 4);
+      m_points.push_back(m_pen.at);
+      m_stroke.push_back(code);
+    }
+  }
+
+  // An engine movement step is atomic. Project onto the rendered trace,
+  // then snap to the nearer of its two command boundaries.
+  int traceAt(Vec pos, bool boundary) const {
+    float best = std::max(6.f, m_tile * .2f);
+    int hit = -1;
+    for (int i = 0; i < int(m_path.steps.size()); ++i) {
+      const auto& step = m_path.steps[i];
+      if (step.kind == Kind::Other)
+        continue;
+      const auto a = position(step.before.at);
+      const auto b = pathPoint(step, 1);
+      const int samples = step.kind == Kind::Jump ? std::clamp(int(std::hypot(a.x - b.x, a.y - b.y) / 4), 12, 256) : 1;
+      Vec start = a;
+      for (int j = 1; j <= samples; ++j) {
+        const auto end = pathPoint(step, float(j) / samples);
+        const auto v = end - start;
+        const auto delta = pos - start;
+        const float length = v.x * v.x + v.y * v.y;
+        const float t = length > 0 ? std::clamp((delta.x * v.x + delta.y * v.y) / length, 0.f, 1.f) : 1.f;
+        const float distance = std::hypot(delta.x - v.x * t, delta.y - v.y * t);
+        const int candidate = i + int(boundary && (j - 1 + t) * 2 >= samples);
+        if (distance < best || (distance == best && (hit < 0 || std::abs(candidate - m_insert) < std::abs(hit - m_insert)))) {
+          hit = candidate;
+          best = distance;
+        }
+        start = end;
+      }
+    }
+    return hit;
+  }
+
+  int insertionAt(Vec pos) const {
+    if (const int hit = traceAt(pos, true); hit >= 0)
+      return hit;
+    const auto point = tileAt(pos);
     int nearest = -1;
     for (int i = 0; i <= int(m_path.steps.size()); ++i) {
       if (m_path.stateAt(i).at == point && (nearest < 0 || std::abs(i - m_insert) < std::abs(nearest - m_insert)))
         nearest = i;
     }
-    if (nearest >= 0) {
-      placementRequested.emit(nearest, {}, m_pointer);
+    return nearest >= 0 ? nearest : m_insert;
+  }
+
+  void requestPlacement() {
+    m_unreachable = false;
+    m_setting = false;
+    m_playing = false;
+    if (const int hit = traceAt(m_pointer, true); hit >= 0) {
+      placementRequested.emit(hit, {}, m_pointer);
       return;
     }
-    auto moves = m_path.pathTo(m_insert, point);
-    if (moves.empty()) {
+    const auto point = tileAt(m_pointer);
+    if (!m_path.inside(point))
+      return;
+    const int index = insertionAt(m_pointer);
+    auto moves = m_path.pathTo(index, point);
+    if (moves.empty() && m_path.stateAt(index).at != point) {
       m_unreachable = true;
       return;
     }
-    placementRequested.emit(m_insert, std::move(moves), m_pointer);
+    placementRequested.emit(index, std::move(moves), m_pointer);
   }
 
   void click(bool shift) {
@@ -301,24 +399,7 @@ private:
       rebuild();
       return;
     }
-    float best = std::max(5.f, m_tile * .2f);
-    int hit = -1;
-    for (size_t i = 0; i < m_path.steps.size(); ++i) {
-      const auto& step = m_path.steps[i];
-      if (step.kind == Kind::Other)
-        continue;
-      const auto a = position(step.before.at);
-      const auto b = position(step.after.at);
-      const int samples = step.kind == Kind::Jump ? std::clamp(int(std::hypot(a.x - b.x, a.y - b.y) / 4), 12, 256) : 10;
-      for (int j = 1; j <= samples; ++j) {
-        const auto offset = pathPoint(step, float(j) / samples) - m_pointer;
-        const auto d = std::hypot(offset.x, offset.y);
-        if (d <= best) {
-          best = d;
-          hit = int(i);
-        }
-      }
-    }
+    const int hit = traceAt(m_pointer, false);
     if (hit >= 0) {
       stepSelected.emit(hit, shift);
       return;
@@ -477,6 +558,11 @@ private:
   Vec m_pointer{-1, -1};
   Vec m_press{};
   float m_tile = 48;
+  int m_strokeIndex{};
+  Path::State m_pen;
+  Point m_lastSample{};
+  std::vector<Point> m_points;
+  std::vector<int> m_stroke;
   int m_down{};
   bool m_drag{};
   bool m_setting{};

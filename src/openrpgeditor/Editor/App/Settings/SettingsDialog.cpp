@@ -3,11 +3,22 @@
 namespace editor {
 using namespace glacier;
 namespace {
-constexpr std::array keys{"grid", "tree_lines", "dotted", "rounded", "system_colors", "light", "animations", "drop_shadows", "contrast", "dock_borders", "toolbar", "icons", "movable"};
-constexpr std::array titles{"Show map grid", "Show tree lines", "Dotted tree lines", "Rounded tree corners",    "Use system colors",
-                            "Light theme",   "UI animations",   "Drop shadows",      "Automatic text contrast", "System borders on floating docks",
-                            "Show toolbar",  "Icons only",      "Movable toolbar"};
-constexpr std::array pages{0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2};
+constexpr std::array keys{"grid", "tree_lines", "dotted", "rounded", "system_colors", "light", "animations", "drop_shadows", "contrast", "dock_borders", "toolbar", "icons", "movable", "vsync"};
+constexpr std::array titles{"Show map grid",
+                            "Show tree lines",
+                            "Dotted tree lines",
+                            "Rounded tree corners",
+                            "Use system colors",
+                            "Light theme",
+                            "UI animations",
+                            "Drop shadows",
+                            "Automatic text contrast",
+                            "System borders on floating docks",
+                            "Show toolbar",
+                            "Icons only",
+                            "Movable toolbar",
+                            "Vertical sync"};
+constexpr std::array pages{0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 0};
 int integer(const Settings& settings, const char* key, int fallback, int low, int high) {
   const auto value = settings.value(key);
   int parsed = 0;

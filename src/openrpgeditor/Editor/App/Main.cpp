@@ -203,6 +203,8 @@ public:
       if (!events)
         continue;
       Rect r{map.x + actor.x * tile, map.y + actor.y * tile, tile, tile};
+      if (!util::rectOverlaps(r, view))
+        continue;
       renderer.drawRect(r, Color::fromHex(0x173046, .85f), i == selected ? Color::fromHex(0xffc34b) : Color::fromHex(0xffffff), 3, i == selected ? 3 : 1);
       auto label = std::to_string(actor.id);
       renderer.drawText(util::centerTextInRect(r, renderer.measureText(label), 0, 0), label, Color::fromHex(0xffffff));
@@ -279,7 +281,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   Application app("OpenRPGEditor", "OpenRPGEditor", "1");
-  config.vsync = !profile;
+  config.vsync = false;
   config.windowTitle = "OpenRPGEditor — " + project.title;
   config.initialWidth = 1440;
   config.initialHeight = 900;
@@ -406,6 +408,9 @@ int main(int argc, char** argv) {
     draw->addAction(action);
   }
   auto* view = menu.addMenu("&View");
+  Action vsync("Vertical Sync");
+  vsync.setCheckable(true);
+  view->addAction(&vsync);
   Action previewLayers("Game Layer Preview");
   previewLayers.setCheckable(true);
   view->addAction(&previewLayers);
@@ -573,8 +578,21 @@ int main(int argc, char** argv) {
   SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.ini");
   uiSettings.load();
   auto current = Pref::read(uiSettings.settings());
+  bool activeSync = false;
   auto applyPreferences = [&](const Pref& prefs) {
+    const bool sync = !profile && prefs.checked[Pref::VSync];
+    if (sync != activeSync) {
+      if (!renderer.window().setVSync(sync)) {
+        status.showMessage("The display driver rejected the VSync setting");
+        vsync.setChecked(activeSync);
+      } else {
+        activeSync = sync;
+      }
+    }
+    vsync.setChecked(activeSync);
     current = prefs;
+    if (!profile)
+      current.checked[Pref::VSync] = activeSync;
     current.applyAlignment();
     const auto& checked = current.checked;
     grid.setChecked(checked[Pref::Grid]);
@@ -612,8 +630,8 @@ int main(int argc, char** argv) {
   };
   applyPreferences(current);
   preferences.applied.connect(savePreferences);
-  std::array<Action*, 6> toggles{&grid, &guides, &dotted, &rounded, &colors, &borders};
-  constexpr std::array options{Pref::Grid, Pref::Guides, Pref::Dotted, Pref::Rounded, Pref::SystemColors, Pref::Borders};
+  std::array<Action*, 7> toggles{&grid, &guides, &dotted, &rounded, &colors, &borders, &vsync};
+  constexpr std::array options{Pref::Grid, Pref::Guides, Pref::Dotted, Pref::Rounded, Pref::SystemColors, Pref::Borders, Pref::VSync};
   for (size_t i = 0; i < toggles.size(); ++i) {
     toggles[i]->triggered.connect([&, i](bool checked) {
       auto changed = current;

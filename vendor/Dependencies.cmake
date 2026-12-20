@@ -32,7 +32,7 @@ if(GLACIER_SOURCE_DIR)
 else()
     find_package(GlacierUI CONFIG QUIET)
     if(NOT TARGET Glacier::UI)
-        ore_dependency(glacierui Antidote/glacierui d9e2698d6809edfe728f7643ae6ef4a74fffde8b)
+        ore_dependency(glacierui Antidote/glacierui cdde8eb7b98e8316527b8eed275352282bf2f15b)
     endif()
 endif()
 

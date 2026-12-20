@@ -4,8 +4,8 @@
 
 namespace editor {
 struct Preferences {
-  enum Option { Grid, Guides, Dotted, Rounded, SystemColors, Light, Animations, Shadows, Contrast, Borders, Toolbar, Icons, Movable, Count };
-  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true};
+  enum Option { Grid, Guides, Dotted, Rounded, SystemColors, Light, Animations, Shadows, Contrast, Borders, Toolbar, Icons, Movable, VSync, Count };
+  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false};
   int scale = 100;
   int alignment = 0;
   bool operator==(const Preferences&) const = default;

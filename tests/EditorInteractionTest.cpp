@@ -1,3 +1,4 @@
+#include "Database/Database.hpp"
 #include "Editor/App/DebugTable.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
@@ -91,7 +92,7 @@ int main() {
   CHECK(messages.rowCount() == 2 && messages.hoveredRow() == 0);
   diagnostics.clear();
   refresh();
-  CHECK(messages.rowCount() == 1 && messages.cellText(0, 1) == tr("No plugin diagnostics"));
+  CHECK(messages.rowCount() == 1 && messages.cellText(0, 1) == glacier::tr("No plugin diagnostics"));
 
   SettingsManager manager("interface.json");
   manager.setConfigDirectory(dir);
@@ -206,10 +207,37 @@ int main() {
   configure({.type = KeyEscape});
   CHECK(!settings.isOpen());
   std::ofstream(dir / "Items.json") << R"([null,{"id":1,"name":"Herb","price":2,"effects":[],"extra":99}])";
+  Database database(dir.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(dir);
+  {
+    const EditStamp::Loading loading;
+    auto& item = database.items.emplace().items().emplace_back();
+    item.setValid(true);
+    item.setId(1);
+    item.setName("Herb");
+    auto& actor = database.actors.emplace().actorList().emplace_back();
+    actor.setValid(true);
+    actor.setId(1);
+    actor.setName("Hero");
+  }
   editor::ItemEditor items;
   items.setGeometry(area);
   CHECK(items.load(dir / "Items.json"));
   frame(items);
+  auto* itemName = child<LineEdit>(items, "name");
+  CHECK(itemName);
+  itemName->setText("Potion");
+  CHECK(database.itemName(1) == "Potion" && database.documents->value(dir / "Items.json")[1]["name"] == "Herb");
+  items.undo();
+  CHECK(database.itemName(1) == "Herb");
+  items.undo(true);
+  CHECK(items.save() && database.itemName(1) == "Potion" && database.documents->value(dir / "Items.json")[1]["name"] == "Potion");
+  items.undo();
+  CHECK(database.itemName(1) == "Herb");
+  items.discard();
+  CHECK(database.itemName(1) == "Potion" && !database.items->isModified());
+  rpgm::syncRecordName(dir / "other" / "Items.json", 1, "Wrong project");
+  CHECK(database.itemName(1) == "Potion");
   auto* add = child<Widget>(items, "itemEffects");
   CHECK(add);
   auto edit = [&](const render::InputEvent& e) { items.handle(renderer, e, {e.x, e.y}); };
@@ -263,7 +291,8 @@ int main() {
   CHECK(shortcut(KeyPaste) && actors.name() == "Guest" && classId->items()[classId->currentIndex()] == "0077");
   level->setValue(2);
   CHECK(actors.document().records()[0].classId == 77);
-  CHECK(shortcut(KeyCut) && actors.name().empty());
+  CHECK(database.actorName(1) == "Guest");
+  CHECK(shortcut(KeyCut) && actors.name().empty() && database.actorName(1).empty());
   const auto cut = clipboard.getJson({"application/rpgmv-actors"});
   CHECK(cut && (*cut)[0]["id"] == 1 && (*cut)[0]["custom"] == 42 && (*cut)[0]["initialLevel"] == 2);
   actors.undo(false);
@@ -275,6 +304,17 @@ int main() {
   CHECK(shortcut(KeyPaste) && !actors.document().isModified() && actors.document().canRedo());
   actorList->setFocused(false);
   CHECK(!shortcut(KeyCut));
+  CHECK(database.actorName(1) == "Hero");
+  actors.undo(true);
+  CHECK(actors.document().save() && database.actorName(1) == "Guest" && database.documents->value(dir / "Actors.json")[1]["name"] == "Guest");
+  actors.undo(false);
+  CHECK(database.actorName(1) == "Hero");
+  actors.discard();
+  CHECK(database.actorName(1) == "Guest" && !database.actors->isModified());
+  std::ofstream(dir / "Actors.json") << R"([null,{"id":1,"name":"Changed actor","classId":1,"initialLevel":1}])";
+  std::ofstream(dir / "Items.json") << R"([null,{"id":1,"name":"Changed item","effects":[]}])";
+  CHECK(actors.load(dir / "Actors.json", true) && database.actorName(1) == "Changed actor");
+  CHECK(items.load(dir / "Items.json", nullptr, true) && database.itemName(1) == "Changed item");
   editor::AudioPicker picker;
   picker.open(editor::AudioCategory::Se, {{"name", "bell"}, {"pan", 0}});
   frame(picker);

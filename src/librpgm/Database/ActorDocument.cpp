@@ -120,13 +120,18 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
     if (auto* documents = rpgm::activeDocuments(file.parent_path()))
       documents->publish(file, input);
   m_saved = std::move(records);
-  discard();
+  reset(reload);
   m_error.clear();
   return true;
 }
 
-void ActorDocument::discard() {
+void ActorDocument::discard() { reset(m_modified); }
+
+void ActorDocument::reset(bool syncNames) {
   m_records = m_saved;
+  if (syncNames)
+    for (const auto& actor : m_records)
+      rpgm::syncRecordName(m_file, actor.index, actor.name);
   m_modified = false;
   m_undo.clear();
   m_redo.clear();
@@ -194,15 +199,24 @@ bool ActorDocument::clear(size_t row) {
                                   {"traits", Json::array()}}}));
 }
 
+void ActorDocument::exchange(size_t row, std::vector<Record>& records) {
+  for (auto& previous : records) {
+    auto& actor = m_records[row++];
+    std::swap(previous, actor);
+    if (previous.name != actor.name)
+      rpgm::syncRecordName(m_file, actor.index, actor.name);
+  }
+  m_modified = m_records != m_saved;
+}
+
 void ActorDocument::replace(size_t row, std::vector<Record> records) {
   auto first = m_records.begin() + row;
   if (std::equal(records.begin(), records.end(), first))
     return;
   if (m_undo.size() == 256)
     m_undo.erase(m_undo.begin());
-  std::swap_ranges(records.begin(), records.end(), first);
+  exchange(row, records);
   m_undo.push_back({row, std::move(records)});
-  m_modified = m_records != m_saved;
   m_redo.clear();
 }
 
@@ -213,8 +227,7 @@ int ActorDocument::undo(bool redo) {
     return -1;
   auto& change = source.back();
   const auto row = change.row;
-  std::swap_ranges(change.previous.begin(), change.previous.end(), m_records.begin() + row);
-  m_modified = m_records != m_saved;
+  exchange(row, change.previous);
   target.push_back(std::move(change));
   source.pop_back();
   return int(row);

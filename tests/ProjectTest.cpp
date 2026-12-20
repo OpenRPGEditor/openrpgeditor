@@ -4,6 +4,108 @@
 #include <thread>
 
 namespace {
+int regionTest(const std::filesystem::path& root) {
+  using namespace editor;
+  const auto marker = root / "Game.rpgproject";
+  const auto map = root / "data/Map002.json";
+  const auto file = root / "oreconfig/Regions002.json";
+  const auto extensions = root / "oreconfig";
+  std::error_code ec;
+  fs::remove(file, ec);
+  fs::remove(root / "oreconfig/Regions003.json", ec);
+  fs::remove(extensions, ec);
+  Project project;
+  MapState state;
+  if (project.open(marker).hasErrors() || project.extensionsEnabled || state.load(project, project.maps.front()).hasErrors() || state.regions.writable() || state.regions.setName(1, "Disabled"))
+    return 100;
+  std::ofstream(extensions) << "not a directory";
+  if (projectExtensionsEnabled(marker) || !fs::remove(extensions, ec) || !fs::create_directory(extensions, ec))
+    return 101;
+  if (!projectExtensionsEnabled(marker) || !state.reloadRegions(true) || !state.regions.writable())
+    return 102;
+  if (state.regions.setName(0, "Erase") || state.regions.setName(256, "Invalid") || state.regions.setColor(1, 0x1000000) || state.isModified())
+    return 103;
+  if (!state.regions.setName(1, "River") || !state.regions.setName(1, "") || state.isModified() || state.save().hasErrors() || fs::exists(file, ec))
+    return 104;
+  std::ofstream(marker) << "RPGMV 1.6.2";
+  if (project.open(root).hasErrors() || !project.extensionsEnabled || state.load(project, project.maps.front()).hasErrors())
+    return 105;
+  auto draft = state.regions;
+  auto stale = state.regions;
+  if (!draft.setName(1, "River") || !draft.setName(255, "森") || !draft.setColor(255, 0x492896) || state.isModified() || !state.regions.apply(draft) || !state.isModified())
+    return 106;
+  if (!stale.setName(2, "Road") || state.regions.apply(stale) || state.reloadRegions(false) || !state.regions.undo() || state.isModified() || state.regions.canUndo() || !state.regions.redo())
+    return 107;
+  if (state.save().hasErrors() || state.isModified() || !state.regions.undo() || !state.isModified() || !state.regions.redo() || state.isModified())
+    return 108;
+  if (state.load(project, project.maps.front()).hasErrors() || state.regions.name(1) != "River" || state.regions.name(255) != "森" || state.regions.color(255) != 0x492896)
+    return 109;
+
+  auto metadata = readFile(file);
+  metadata["plugin"] = true;
+  metadata["regions"]["1"]["other"] = 42;
+  std::ofstream(file) << metadata;
+  if (!state.reloadRegions(true) || !state.regions.setName(1, "") || !state.regions.setColor(255, std::nullopt) || state.save().hasErrors())
+    return 110;
+  metadata = readFile(file);
+  if (metadata["plugin"] != true || metadata["regions"]["1"] != Json{{"other", 42}} || metadata["regions"]["255"].contains("color"))
+    return 111;
+
+  // The definition file can change independently. A conflict must be
+  // detected before either file is published, including first creation.
+  const auto originalMap = readFile(map);
+  state.document.begin(1, MapDocument::Tool::Pencil, 9);
+  state.document.commit();
+  state.regions.setName(8, "Town");
+  std::ofstream(file) << metadata << ' ';
+  if (!state.save().hasErrors() || !state.isModified() || readFile(map) != originalMap || readFile(file) != metadata)
+    return 112;
+  if (state.load(project, project.maps.front()).hasErrors())
+    return 113;
+  auto other = state.regions;
+  other.setName(7, "Another map");
+  std::ofstream(root / "data/Map003.json") << originalMap;
+  fs::remove(root / "oreconfig/Regions003.json", ec);
+  if (state.load(project, MapEntry{3, "Next"}).hasErrors() || !state.regions.name(255).empty() || state.regions.apply(other) || !state.regions.setName(1, "Gate"))
+    return 114;
+  const auto created = root / "oreconfig/Regions003.json";
+  std::ofstream(created) << "{}";
+  if (!state.save().hasErrors() || readFile(created) != Json::object())
+    return 115;
+  fs::remove(created, ec);
+  if (state.save().hasErrors() || readFile(created)["mapId"] != 3 || readFile(file) != metadata)
+    return 116;
+  state.regions.setName(1, "Road");
+  const auto backup = root / "disabled";
+  fs::rename(extensions, backup, ec);
+  if (ec)
+    return 121;
+  if (!state.save().hasErrors() || readFile(backup / "Regions003.json")["regions"]["1"]["name"] != "Gate")
+    return 117;
+  fs::rename(backup, extensions, ec);
+  if (ec)
+    return 122;
+  for (const std::string invalid : {"broken", R"({"mapId":3,"regions":{}})", R"({"mapId":2,"regions":{"1":{"color":-1}}})", R"({"mapId":2,"regions":{"0":{}}})"}) {
+    std::ofstream(file) << invalid;
+    const auto result = state.load(project, project.maps.front());
+    if (result.hasErrors() || result.entries().empty() || state.regions.writable() || state.regions.setName(1, "Replace"))
+      return 118;
+    state.document.begin(0, MapDocument::Tool::Pencil, state.document.cells()[0] ? 0 : 5);
+    state.document.commit();
+    if (state.save().hasErrors() || state.isModified())
+      return 119;
+    std::ifstream in(file);
+    std::string line;
+    if (!std::getline(in, line) || line != invalid)
+      return 120;
+  }
+  fs::remove(file, ec);
+  fs::remove(created, ec);
+  fs::remove(root / "data/Map003.json", ec);
+  fs::remove(extensions, ec);
+  return 0;
+}
+
 bool cacheTest(const std::filesystem::path& root) {
   namespace fs = std::filesystem;
   // One opaque red pixel.
@@ -326,5 +428,5 @@ int main(int argc, char** argv) {
     state.tickPreview();
   if (state.motion[0].realX != 0 || state.actors[0].x != 0)
     return 24;
-  return 0;
+  return regionTest(root);
 }

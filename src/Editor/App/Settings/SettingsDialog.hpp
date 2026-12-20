@@ -41,6 +41,7 @@ struct Preferences {
 };
 
 struct SettingsUi {
+  [[nodiscard]] int alignmentIndex() const;
   bool setup(glacier::Dialog& dialog);
   void layout(glacier::Dialog& dialog, glacier::Rect area);
 
@@ -71,6 +72,7 @@ class SettingsDialog final : public glacier::Dialog {
 public:
   SettingsDialog();
   void open(const Preferences& current, int page = 0);
+  void setAppliedVSync(bool enabled);
   void layout(glacier::Rect area);
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent&, glacier::Rect area);
   void render(glacier::render::Renderer&, const glacier::Theme&) override;

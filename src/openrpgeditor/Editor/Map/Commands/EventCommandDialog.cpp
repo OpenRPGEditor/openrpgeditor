@@ -1,4 +1,4 @@
-#include "Editor/Map/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"

@@ -1,4 +1,4 @@
-#include "Editor/Map/CommandPicker.hpp"
+#include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/App/Translation.hpp"
 #include <algorithm>
 

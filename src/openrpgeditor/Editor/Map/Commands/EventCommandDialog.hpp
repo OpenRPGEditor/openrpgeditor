@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Editor/Map/CommandPicker.hpp"
-#include "Editor/Map/MoveRouteDialog.hpp"
+#include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
 #include <array>
 #include <map>

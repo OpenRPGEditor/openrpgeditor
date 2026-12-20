@@ -1,4 +1,4 @@
-#include "Editor/Map/EventCommands.hpp"
+#include "Editor/Map/Commands/EventCommands.hpp"
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
 

@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/SettingsManager.hpp"
 #include "glacier/core/Translation.hpp"
 
@@ -163,15 +164,22 @@ bool readRelative(const fs::path& root, std::vector<fs::path> components, std::s
 }
 } // namespace
 bool PluginFiles::read(const fs::path& directory, std::string_view relativeName, std::string& bytes, glacier::DiagnosticBag& diagnostics, size_t maxBytes) {
-  const auto config = glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory();
+  const auto root = directory.parent_path();
   const auto name = directory.filename();
-  if (!config.is_absolute() || directory.parent_path() != config / "plugins" || !validComponent(std::basic_string_view<fs::path::value_type>(name.native()))) {
+  if (!PluginPaths::installed(root) || !validComponent(std::basic_string_view<fs::path::value_type>(name.native()))) {
     bytes.clear();
     diagnostics.error("{}", glacier::tr("Plugin files require an installed plugin directory"));
     return false;
   }
-  std::vector<fs::path> components{config.parent_path().filename(), config.filename(), "plugins", name};
-  return readRelative(config.parent_path().parent_path(), std::move(components), relativeName, bytes, diagnostics, maxBytes);
+  // The user may link an entire development plugin. Never follow a link inside it.
+  std::error_code error;
+  const auto resolved = fs::canonical(directory, error);
+  if (error || resolved == resolved.root_path() || fs::canonical(root, error) != root || error) {
+    bytes.clear();
+    diagnostics.error("{}", glacier::tr("Invalid plugin installation path"));
+    return false;
+  }
+  return readRelative(resolved, {}, relativeName, bytes, diagnostics, maxBytes);
 }
 bool PluginFiles::readProject(const fs::path& projectRoot, std::string_view relativeName, std::string& bytes, glacier::DiagnosticBag& diagnostics, size_t maxBytes) {
   if (!projectRoot.is_absolute() || projectRoot.lexically_normal() == projectRoot.root_path() || projectRoot.native().find(fs::path::value_type{}) != fs::path::string_type::npos) {

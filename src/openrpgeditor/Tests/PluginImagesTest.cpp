@@ -1,6 +1,7 @@
 #include "Editor/Scripting/Plugins/PluginImages.hpp"
 #include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/SettingsManager.hpp"
 #include "glacier/core/Translation.hpp"
@@ -54,6 +55,9 @@ int exampleTest(const fs::path& plugin) {
       return 81;
     if (!panel.loadScript(source, {}, plugin, file) || !panel.source().empty())
       return 82;
+    const auto icon = panel.actionImage("art/icon.PNG");
+    if (icon.isNull() || icon != panel.actionImage("art/icon.PNG") || !panel.actionImage("../art/icon.PNG").isNull())
+      return 92;
     panel.drawPlugin();
     panel.drawPlugin();
     const auto actions = panel.actions();
@@ -310,7 +314,7 @@ int main() {
   if (ec || !fs::create_directory(root, ec))
     return 14;
 #ifdef __linux__
-  if (setenv("XDG_CONFIG_HOME", root.c_str(), 1) != 0)
+  if (setenv("XDG_CONFIG_HOME", root.c_str(), 1) != 0 || setenv("XDG_DATA_HOME", root.c_str(), 1) != 0)
     return 15;
 #endif
   const auto plugin = glacier::SettingsManager("OpenRPGEditor", "OpenRPGEditor").configDirectory() / "plugins" / name;
@@ -319,6 +323,17 @@ int main() {
   int result = exercise(plugin, root / "project");
   if (!result)
     result = exampleTest(plugin);
+#ifdef __linux__
+  if (!result) {
+    const auto linked = PluginPaths::user() / name;
+    fs::create_directories(linked.parent_path(), ec);
+    fs::create_directory_symlink(plugin, linked, ec);
+    if (ec || PluginUi::directoryForScript(linked / "src/main.as") != linked)
+      result = 93;
+    else
+      result = exampleTest(linked);
+  }
+#endif
   fs::remove_all(plugin, ec);
   fs::remove_all(root, ec);
   return result;

@@ -1,4 +1,5 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -13,6 +14,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <set>
 
 namespace editor {
 using namespace glacier;
@@ -180,12 +182,17 @@ void PluginEditor::discover(const Path& projectPlugins, const Path& userPlugins)
 void PluginEditor::refresh() {
   m_projects.clear();
   m_list.clearRows();
-  for (const auto& root : {m_projectRoot, m_userRoot}) {
+  std::set<Path> scanned;
+  for (const auto& root : ore::script::PluginPaths::search(m_projectRoot, m_userRoot)) {
     if (root.empty())
       continue;
     std::error_code ec;
     for (fs::directory_iterator it(root, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
-      if (!it->is_directory(ec) || it->is_symlink(ec))
+      if (!it->is_directory(ec) || (it->is_symlink(ec) && !ore::script::PluginPaths::installed(root)))
+        continue;
+      std::error_code error;
+      const auto folder = fs::canonical(it->path(), error);
+      if (error || !scanned.insert(folder).second || fs::is_symlink(folder / "meta.json", error))
         continue;
       Project project;
       if (describe(it->path(), project) && std::ranges::none_of(m_projects, [&](const auto& item) { return item.file == project.file; }))

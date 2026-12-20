@@ -54,7 +54,11 @@ add_executable(ore_canvas_test Tests/CanvasTest.cpp Editor/Map/Tilemap/MapTiles.
 target_link_libraries(ore_canvas_test PRIVATE ore_project)
 add_test(NAME map_canvas COMMAND ore_canvas_test)
 
-set(editor_targets ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
+add_executable(ore_marshal_test Tests/MarshalTest.cpp)
+target_link_libraries(ore_marshal_test PRIVATE rubymarshal::rubymarshal)
+add_test(NAME marshal_reader COMMAND ore_marshal_test)
+
+set(editor_targets rubymarshal ore_marshal_test ore_plugin_ui ore_plugin_ui_test librpgm ore_project OpenRPGEditor ore_project_test ore_bindings_test ore_canvas_test)
 if(TARGET Effekseer)
     target_link_libraries(OpenRPGEditor PRIVATE Effekseer)
     add_executable(ore_effect_test Tests/EffectTest.cpp)

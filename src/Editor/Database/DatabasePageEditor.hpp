@@ -7,6 +7,7 @@
 namespace editor {
 class AnimationTimeline;
 class EventCommandDialog;
+class MappingEditor;
 class TemplateEditor;
 class TroopEditor;
 class RecordEditor;
@@ -57,6 +58,7 @@ private:
   void showRecord(int row);
   EffectList* activeEffects() const;
   ClassEditor* m_classes{};
+  MappingEditor* m_mappings{};
   TemplateEditor* m_templates{};
   TroopEditor* m_troops{};
   bool m_groupedObjects{};

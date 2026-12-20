@@ -466,6 +466,10 @@
     {
       "path": "../Editor/Database/ProjectTemplates.ui.json",
       "alias": "layouts/ProjectTemplates.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectMappings.ui.json",
+      "alias": "layouts/ProjectMappings.json"
     }
   ]
 }

@@ -1,0 +1,105 @@
+#include "Editor/Database/MappingEditor.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <source_location>
+namespace {
+using namespace glacier;
+namespace fs = std::filesystem;
+using Json = editor::DatabasePages::Json;
+void require(bool passed, std::source_location loc = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Mapping editor test failed at %u\n", loc.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+} // namespace
+int main() {
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-mappings-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  const auto data = root / "data";
+  require(!ec && fs::create_directories(data, ec));
+  editor::DatabasePageEditor host;
+  auto& pages = host.pages();
+  pages.setDirectory(data);
+  auto config = root / "oreconfig";
+  auto input = config / "LCFMapping.json";
+  require(!pages.selectMapping(17) && fs::create_directory(config, ec));
+  host.setGeometry({0, 0, 960, 665});
+  host.open(17);
+  require(pages.file() == input && !pages.isModified() && !fs::exists(input));
+  auto find = [&]<class T>(std::string_view id) {
+    auto* control = dynamic_cast<T*>(host.findChild(id));
+    require(control != nullptr);
+    return control;
+  };
+  auto* tabs = find.operator()<TabWidget>("mappingTabs");
+  auto* groups = find.operator()<TabWidget>("importTabs");
+  auto* list = find.operator()<TableView>("mappingList");
+  auto spin = [&](const char* id) { return find.operator()<SpinBox>(id); };
+  auto name = [&](const char* id) { return find.operator()<LineEdit>(id); };
+  auto click = [&](const char* id) { find.operator()<PushButton>(id)->click(); };
+  require(tabs->currentIndex() == 3 && list->rowCount() == 0);
+  tabs->setCurrentIndex(2);
+  require(tabs->currentIndex() == 3 && pages.file() == input);
+  spin("sourceId")->setValue(11);
+  spin("targetId")->setValue(930);
+  click("applyMapping");
+  require(list->rowCount() == 1 && pages.document()["variable_mapping"][0] == Json::array({11, 930}));
+  click("newMapping");
+  spin("sourceId")->setValue(11);
+  click("applyMapping");
+  require(list->rowCount() == 1 && pages.document()["variable_mapping"][0][1] == 930);
+  for (int i = 1; i < 5; ++i) {
+    groups->setCurrentIndex(i);
+    spin("sourceId")->setValue(71);
+    click("applyMapping");
+    require(list->rowCount() == 1);
+  }
+  for (int i = 5; i < 8; ++i) {
+    groups->setCurrentIndex(i);
+    name("sourceName")->setText("folder/~asset");
+    name("targetName")->setText("Jump1");
+    click("applyMapping");
+    require(list->rowCount() == 1);
+  }
+  require(pages.document()["characterName_mapping"]["folder/~asset"] == "Jump1");
+  click("deleteMapping");
+  require(list->rowCount() == 0 && pages.undo());
+  host.refresh();
+  require(list->rowCount() == 1);
+  require(pages.set("/extra", Json::array({42})));
+  require(fs::remove(config, ec) && !pages.set("/extra", false) && !pages.save() && !fs::exists(input));
+  require(fs::create_directory(config, ec) && pages.save() && pages.reload());
+  require(pages.document()["extra"] == Json::array({42}) && pages.document()["characterName_mapping"]["folder/~asset"] == "Jump1");
+  std::ofstream(data / "System.json") << R"({"variables":["","Counter"],"switches":["","Gate"],"extra":4})";
+  std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"A"},null,{"id":3,"name":"B"}])";
+  tabs->setCurrentIndex(0);
+  require(pages.file() == data / "System.json" && list->rowCount() == 1);
+  name("entryName")->setText("Count");
+  click("marker5");
+  require(pages.document()["variables"][1] == "Count▼");
+  spin("maximum")->setValue(4);
+  click("resize");
+  require(list->rowCount() == 4);
+  spin("maximum")->setValue(2);
+  click("resize");
+  require(list->rowCount() == 4);
+  click("resize");
+  require(list->rowCount() == 2);
+  tabs->setCurrentIndex(1);
+  require(name("entryName")->text() == "Gate");
+  tabs->setCurrentIndex(2);
+  require(list->rowCount() == 2);
+  list->setSelectedRow(1);
+  name("entryName")->setText("Other");
+  require(pages.document()[3]["name"] == "Other" && pages.document()[2].is_null());
+  require(pages.select(11) && pages.undo() && pages.document()[3]["name"] == "B");
+  require(pages.save());
+  std::ofstream(input) << R"({"variable_mapping":[[1,3],[1,4]]})";
+  pages.setDirectory(data);
+  require(!pages.selectMapping(17) && !pages.isModified());
+  fs::remove_all(root, ec);
+}

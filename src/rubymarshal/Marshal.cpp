@@ -5,9 +5,10 @@
 
 namespace rubymarshal {
 namespace {
-constexpr size_t MaxNodes = 1'000'000;
+constexpr size_t MaxItems = 1'000'000;
 constexpr size_t MaxDepth = 128;
 constexpr size_t MaxBytes = 128u << 20;
+constexpr size_t MaxClassName = 1024;
 
 class Reader {
 public:
@@ -15,158 +16,222 @@ public:
   : m_input(input) {}
 
   Document read() {
-    if (m_input.size() > MaxBytes)
+    if (m_input.size() > MaxBytes) {
       fail("Marshal input exceeds size limit");
-    else if (byte() != 4 || byte() != 8)
+    } else if (readByte() != 4 || readByte() != 8) {
       fail("Expected Marshal 4.8");
-    else {
-      m_doc.root = value(0);
-      if (m_doc.offset != m_input.size())
+    } else {
+      m_document.root = readValue(0);
+      if (!failed() && remaining() != 0)
         fail("Trailing bytes");
     }
-    if (!m_doc.error.empty())
-      m_doc.values.clear();
-    return std::move(m_doc);
+
+    if (failed()) {
+      m_document.root = 0;
+      m_document.values.clear();
+    }
+    return std::move(m_document);
   }
 
 private:
+  [[nodiscard]] bool failed() const { return !m_document.error.empty(); }
+  [[nodiscard]] size_t remaining() const { return m_input.size() - m_document.offset; }
+
   Index fail(const char* message) {
-    if (m_doc.error.empty())
-      m_doc.error = message;
+    if (!failed())
+      m_document.error = message;
     return 0;
   }
 
-  uint8_t byte() {
-    if (m_doc.offset == m_input.size()) {
+  uint8_t readByte() {
+    if (remaining() == 0) {
       fail("Truncated Marshal stream");
       return 0;
     }
-    return m_input[m_doc.offset++];
+    return m_input[m_document.offset++];
   }
 
-  int64_t integer() {
-    const int tag = std::bit_cast<int8_t>(byte());
-    if (tag == 0)
-      return 0;
-    if (tag > 4 || tag < -4)
-      return tag > 0 ? tag - 5 : tag + 5;
-    const int count = tag < 0 ? -tag : tag;
-    int64_t result = tag < 0 ? -(int64_t{1} << (count * 8)) : 0;
-    for (int i = 0; i < count; ++i)
-      result += int64_t{byte()} << (i * 8);
+  int64_t readPackedInteger() {
+    // A signed prefix outside [-4, 4] stores a small integer directly.
+    // Otherwise its magnitude counts little-endian bytes and its sign
+    // determines how the result is extended beyond those bytes.
+    const int prefix = std::bit_cast<int8_t>(readByte());
+    if (prefix > 4)
+      return prefix - 5;
+    if (prefix < -4)
+      return prefix + 5;
+
+    const int byteCount = prefix < 0 ? -prefix : prefix;
+    int64_t result = 0;
+    for (int i = 0; i < byteCount; ++i)
+      result |= int64_t{readByte()} << (i * 8);
+    if (prefix < 0)
+      result -= int64_t{1} << (byteCount * 8);
     return result;
   }
 
-  size_t length(size_t stride = 1) {
-    const auto count = integer();
-    if (count < 0 || size_t(count) > (m_input.size() - m_doc.offset) / stride)
+  size_t readLength(size_t width) {
+    const auto count = readPackedInteger();
+    if (count < 0 || static_cast<size_t>(count) > remaining() / width)
       return fail("Invalid Marshal length");
-    return size_t(count) * stride;
+    return static_cast<size_t>(count) * width;
   }
 
-  std::string bytes(size_t stride = 1) {
-    const auto size = length(stride);
-    const auto data = m_input.subspan(m_doc.offset, size);
-    m_doc.offset += size;
-    return {reinterpret_cast<const char*>(data.data()), size};
+  std::string readBytes(size_t width = 1) {
+    const auto length = readLength(width);
+    const auto bytes = m_input.subspan(m_document.offset, length);
+    m_document.offset += length;
+    return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
   }
 
-  void entries(Index index, size_t count, size_t depth, bool attributes = false) {
-    for (size_t i = 0; i < count && m_doc.error.empty(); ++i) {
-      const auto child = value(depth + 1);
-      // Recursion can reallocate the arena.
-      auto& owner = m_doc.values[index];
-      (attributes ? owner.attributes : owner.entries).push_back(child);
-    }
+  Index readReference(const std::vector<Index>& table) {
+    const auto id = readPackedInteger();
+    if (id < 0 || static_cast<size_t>(id) >= table.size())
+      return fail("Invalid Marshal reference");
+    return table[static_cast<size_t>(id)];
   }
 
-  Index value(size_t depth) {
-    if (depth > MaxDepth || ++m_count > MaxNodes)
-      return fail("Marshal nesting or item limit exceeded");
-    const auto tag = byte();
-    if (tag == '@' || tag == ';') {
-      const auto& table = tag == '@' ? m_objects : m_symbols;
-      const auto id = integer();
-      if (id < 0 || size_t(id) >= table.size())
-        return fail("Invalid Marshal reference");
-      return table[id];
-    }
-    if (tag == 'I') {
-      const auto wrapped = value(depth + 1);
-      if (m_doc.error.empty())
-        entries(wrapped, length(2), depth, true);
-      return wrapped;
-    }
-    const auto index = Index(m_doc.values.size());
-    auto& node = m_doc.values.emplace_back();
-    switch (tag) {
-    case '0':
-      return index;
-    case 'T':
-    case 'F':
-      node.kind = Kind::Boolean;
-      node.number = tag == 'T';
-      return index;
-    case 'i':
-      node.kind = Kind::Integer;
-      node.number = integer();
-      return index;
-    case ':':
-      node.kind = Kind::Symbol;
-      node.bytes = bytes();
-      m_symbols.push_back(index);
-      return index;
-    }
+  Index addValue(Kind kind) {
+    const auto index = static_cast<Index>(m_document.values.size());
+    m_document.values.emplace_back().kind = kind;
+    return index;
+  }
+
+  Index addObject(Kind kind) {
+    // Register before reading children so a reference can point to its parent.
+    const auto index = addValue(kind);
     m_objects.push_back(index);
-    switch (tag) {
-    case '"':
-    case 'f':
-      node.kind = tag == '"' ? Kind::String : Kind::Float;
-      node.bytes = bytes();
-      break;
-    case 'l': {
-      node.kind = Kind::Bignum;
-      const auto sign = byte();
-      if (sign != '+' && sign != '-')
-        return fail("Invalid bignum sign");
-      node.number = sign == '-' ? -1 : 1;
-      node.bytes = bytes(2);
-      break;
+    return index;
+  }
+
+  std::vector<Index> readEntries(size_t depth, size_t width) {
+    const auto count = readLength(width);
+    std::vector<Index> entries;
+    if (count > MaxItems - m_itemsRead) {
+      fail("Marshal nesting or item limit exceeded");
+      return entries;
     }
-    case '[':
-    case '{':
-      node.kind = tag == '[' ? Kind::Array : Kind::Hash;
-      entries(index, length(tag == '[' ? 1 : 2), depth);
-      break;
-    case 'S':
-    case 'o':
-    case 'u': {
-      node.kind = tag == 'o' ? Kind::Object : tag == 'S' ? Kind::Struct : Kind::UserData;
-      const auto symbol = value(depth + 1);
-      if (!m_doc.error.empty() || m_doc.values[symbol].kind != Kind::Symbol)
-        return fail("Expected a class symbol");
-      const auto& name = m_doc.values[symbol].bytes;
-      if (name.size() > 1024 || (m_names += name.size()) > MaxBytes)
-        return fail("Marshal class name limit exceeded");
-      m_doc.values[index].name = name;
-      if (tag == 'u')
-        m_doc.values[index].bytes = bytes();
-      else
-        entries(index, length(2), depth);
-      break;
-    }
-    default:
-      return fail("Unsupported Marshal tag");
+
+    // Build separately because reading a child may relocate the value arena.
+    // Nested lengths are untrusted. Grow as we consume actual items.
+    for (size_t i = 0; i < count && !failed(); ++i)
+      entries.push_back(readValue(depth + 1));
+    return entries;
+  }
+
+  Index readAttributes(size_t depth) {
+    const auto wrapped = readValue(depth + 1);
+    if (failed())
+      return 0;
+    auto attributes = readEntries(depth, 2);
+    auto& destination = m_document.values[wrapped].attributes;
+    if (destination.empty())
+      destination = std::move(attributes);
+    else
+      destination.insert(destination.end(), attributes.begin(), attributes.end());
+    return wrapped;
+  }
+
+  Index readCollection(Kind kind, size_t depth) {
+    const auto index = addObject(kind);
+    auto entries = readEntries(depth, kind == Kind::Hash ? 2 : 1);
+    m_document.values[index].entries = std::move(entries);
+    return index;
+  }
+
+  Index readInstance(Kind kind, size_t depth) {
+    const auto index = addObject(kind);
+    const auto symbol = readValue(depth + 1);
+    if (failed() || m_document.values[symbol].kind != Kind::Symbol)
+      return fail("Expected a class symbol");
+
+    const auto& name = m_document.values[symbol].bytes;
+    if (name.size() > MaxClassName || name.size() > MaxBytes - m_classNameBytes)
+      return fail("Marshal class name limit exceeded");
+    m_classNameBytes += name.size();
+    m_document.values[index].name = name;
+
+    if (kind == Kind::UserData) {
+      m_document.values[index].bytes = readBytes();
+    } else {
+      auto fields = readEntries(depth, 2);
+      m_document.values[index].entries = std::move(fields);
     }
     return index;
   }
 
+  Index readBignum() {
+    const auto sign = readByte();
+    if (sign != '+' && sign != '-')
+      return fail("Invalid bignum sign");
+    const auto index = addObject(Kind::Bignum);
+    auto& value = m_document.values[index];
+    value.number = sign == '-' ? -1 : 1;
+    value.bytes = readBytes(2); // Magnitude length is in 16-bit words.
+    return index;
+  }
+
+  Index readValue(size_t depth) {
+    if (depth > MaxDepth || m_itemsRead == MaxItems)
+      return fail("Marshal nesting or item limit exceeded");
+    ++m_itemsRead;
+
+    const auto tag = readByte();
+    switch (tag) {
+    case '0':
+      return addValue(Kind::Nil);
+    case 'T':
+    case 'F': {
+      const auto index = addValue(Kind::Boolean);
+      m_document.values[index].number = tag == 'T';
+      return index;
+    }
+    case 'i': {
+      const auto index = addValue(Kind::Integer);
+      m_document.values[index].number = readPackedInteger();
+      return index;
+    }
+    case ':': {
+      const auto index = addValue(Kind::Symbol);
+      m_document.values[index].bytes = readBytes();
+      m_symbols.push_back(index);
+      return index;
+    }
+    case ';':
+      return readReference(m_symbols);
+    case '@':
+      return readReference(m_objects);
+    case 'I':
+      return readAttributes(depth);
+    case '"':
+    case 'f': {
+      const auto index = addObject(tag == '"' ? Kind::String : Kind::Float);
+      m_document.values[index].bytes = readBytes();
+      return index;
+    }
+    case 'l':
+      return readBignum();
+    case '[':
+      return readCollection(Kind::Array, depth);
+    case '{':
+      return readCollection(Kind::Hash, depth);
+    case 'S':
+      return readInstance(Kind::Struct, depth);
+    case 'o':
+      return readInstance(Kind::Object, depth);
+    case 'u':
+      return readInstance(Kind::UserData, depth);
+    default:
+      return fail("Unsupported Marshal tag");
+    }
+  }
+
   std::span<const uint8_t> m_input;
-  Document m_doc;
+  Document m_document;
   std::vector<Index> m_symbols;
   std::vector<Index> m_objects;
-  size_t m_count{};
-  size_t m_names{};
+  size_t m_itemsRead{};
+  size_t m_classNameBytes{};
 };
 } // namespace
 

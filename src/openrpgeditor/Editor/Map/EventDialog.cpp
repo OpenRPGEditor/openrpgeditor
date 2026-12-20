@@ -459,6 +459,7 @@ void EventDialog::commandAction(std::string_view action) {
     const auto code = number(command, "code", 0);
     if ((code == 356 || code == 357) && m_pluginDialog.open(command, m_openEditor))
       return;
+    m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
     m_commandDialog.open(command, !m_insert && model.elseRow(row) >= 0);
     return;
   }

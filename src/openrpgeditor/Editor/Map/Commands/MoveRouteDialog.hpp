@@ -5,18 +5,40 @@
 #include "glacier/Glacier.hpp"
 #include <deque>
 #include <nlohmann/json.hpp>
+#include <optional>
 
 namespace editor {
+struct MapState;
+class MovementRoutePreview;
 class MoveRouteDialog final : public glacier::Dialog {
 public:
   MoveRouteDialog();
-  void open(const nlohmann::ordered_json& route);
+  void setContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page);
+  void open(const nlohmann::ordered_json& route, std::optional<int> target = {});
+  [[nodiscard]] int target() const { return m_targetId; }
   [[nodiscard]] const nlohmann::ordered_json& route() const { return m_route; }
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
   void translate();
+  void populateTargets();
+  void previewTarget();
+  void syncPreview();
+  const MapState* m_map{};
+  MovementRoutePreview* m_preview{};
+  glacier::ComboBox* m_target{};
+  glacier::GroupBox* m_options{};
+  glacier::PushButton* m_togglePreview{};
+  std::vector<int> m_targetIds;
+  bool m_autonomous{};
+  int m_targetId{};
+  int m_initialTarget{};
+  int m_eventId{};
+  int m_x{-1};
+  int m_y{-1};
+  nlohmann::ordered_json m_page;
+  bool m_showTargets{};
   void refresh(int row);
   void select(int row);
   void updateRow();
@@ -34,6 +56,7 @@ private:
     nlohmann::ordered_json route;
     int row{};
     int anchor{};
+    int target{};
   };
   std::deque<Revision> m_history;
   size_t m_revision{};

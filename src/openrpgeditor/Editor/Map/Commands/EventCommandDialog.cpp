@@ -755,13 +755,15 @@ EventCommandDialog::EventCommandDialog()
     if (m_route.isOpen())
       m_route.reject();
   });
-  m_editRoute = emplaceChild<PushButton>();
-  m_editRoute->setObjectName("editRoute");
-  m_editRoute->clicked.connect([this] {
-    if (m_editRoute->isVisible())
-      m_route.open(m_command["parameters"][1]);
+  m_route.accepted.connect([this] {
+    m_command["parameters"][0] = m_route.target();
+    m_command["parameters"][1] = m_route.route();
+    accept();
   });
-  m_route.accepted.connect([this] { m_command["parameters"][1] = m_route.route(); });
+  m_route.rejected.connect([this] {
+    if (isOpen())
+      reject();
+  });
   m_table = emplaceChild<TableView>();
   m_table->setObjectName("fields");
   m_table->setHeaders({"", ""});
@@ -1025,6 +1027,12 @@ void EventCommandDialog::populate() {
   useForm(false);
   m_loading = true;
   const Json args = m_command.contains("parameters") ? m_command.at("parameters") : Json::array();
+  if (m_code == 205 && args.is_array() && args.size() >= 2 && args[0].is_number_integer() && args[0] >= -1 && args[0] <= std::numeric_limits<int>::max() && args[1].is_object() &&
+      (!args[1].contains("list") || args[1]["list"].is_array())) {
+    m_loading = false;
+    m_route.open(args[1], args[0].get<int>());
+    return;
+  }
   const bool available = supported(m_code, args);
   m_mode = !available ? Mode::Fields : m_code == 101 ? Mode::Message : m_code == 121 ? Mode::Switches : m_code == 230 ? Mode::Wait : Mode::Text;
   m_fields.clear();
@@ -1038,7 +1046,6 @@ void EventCommandDialog::populate() {
     m_table->addRow({"", ""});
   m_chooseImage->setVisible(args.is_array() && ((m_code == 283 && args.size() >= 2 && args[0].is_string() && args[1].is_string()) || (m_code == 284 && !args.empty() && args[0].is_string()) ||
                                                 (m_code == 231 && args.size() >= 2 && args[1].is_string())));
-  m_editRoute->setVisible(m_code == 205 && args.is_array() && args.size() > 1 && args[1].is_object());
   const bool message = m_mode == Mode::Message;
   m_body->setVisible(message || m_mode == Mode::Text);
   m_bodyLabel->setVisible(message);
@@ -1126,18 +1133,17 @@ void EventCommandDialog::edit(std::string_view text) {
 }
 
 void EventCommandDialog::translate() {
-  if (m_initial)
+  if (m_initial || m_route.isOpen())
     return;
   useForm(false);
   setTitle(caption(m_code));
   m_change->setText(tr("Change Command…"));
-  m_heading->setVisible(category(m_code).has_value() || m_editRoute->isVisible() || m_chooseImage->isVisible());
-  m_heading->setText(m_editRoute->isVisible() ? tr("Movement route") : tr("Audio"));
+  m_heading->setVisible(category(m_code).has_value() || m_chooseImage->isVisible());
+  m_heading->setText(tr("Audio"));
   if (m_chooseImage->isVisible())
     m_heading->setText(m_code == 283 ? tr("Battle Background") : tr("Image"));
   m_chooseImage->setText(m_code == 283 ? tr("Choose Images") : tr("Choose Image"));
   m_chooseAudio->setText(tr("Choose Audio"));
-  m_editRoute->setText(tr("Edit Route…"));
   if (m_mode == Mode::Fields) {
     updateFields();
     const auto row = m_table->selectedRow();
@@ -1331,14 +1337,12 @@ void EventCommandDialog::layout(Rect viewport) {
       addPair(m_heading, m_chooseImage, control);
     if (m_chooseAudio->isVisible())
       addPair(m_heading, m_chooseAudio, control);
-    if (m_editRoute->isVisible())
-      addPair(m_heading, m_editRoute, control);
     // Prefer the direct MV-style controls. Long forms retain the scrollable
     // field list when the viewport cannot fit the whole form at readable size.
     float formHeight = kTitleBarHeight + 2 * padding + footerHeight + gap;
     if (!m_status->text().empty())
       formHeight += line + gap;
-    if (m_chooseAudio->isVisible() || m_editRoute->isVisible() || m_chooseImage->isVisible())
+    if (m_chooseAudio->isVisible() || m_chooseImage->isVisible())
       formHeight += control + gap;
     bool direct = !m_fields.empty() && m_fields.size() <= 13 && m_table->isEnabled();
     for (const auto& field : m_fields) {
@@ -1429,6 +1433,10 @@ void EventCommandDialog::layout(Rect viewport) {
 void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen())
     return;
+  if (m_route.isOpen()) {
+    m_route.render(renderer, theme);
+    return;
+  }
   if (m_window.isOpen()) {
     m_window.render(renderer, theme);
     return;
@@ -1450,6 +1458,5 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
   }
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);
-  m_route.render(renderer, theme);
 }
 } // namespace editor

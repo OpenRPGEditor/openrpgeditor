@@ -882,12 +882,14 @@ int main(int argc, char** argv) {
   using Pref = editor::Preferences;
   eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) { return editorTools.openCommandEditor(command, target); });
   eventDialog.setTiles(&canvas.tiles);
+  eventDialog.setRouteMap(&canvas);
   editor::MoveRouteDialog routeDialog;
   nlohmann::ordered_json* routePage = nullptr;
   eventDialog.routeRequested.connect([&](nlohmann::ordered_json* page) {
     if (!page || !page->is_object())
       return;
     routePage = page;
+    routeDialog.setContext(&canvas, eventDialog.event(), *page);
     routeDialog.open(page->contains("moveRoute") ? page->at("moveRoute") : editor::defaultEventPage().at("moveRoute"));
   });
   routeDialog.accepted.connect([&] {

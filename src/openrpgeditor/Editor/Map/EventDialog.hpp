@@ -22,6 +22,7 @@ public:
   EventDialog();
   void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) { m_openEditor = std::move(openEditor); }
   void setTiles(const MapTiles* tiles);
+  void setRouteMap(const MapState* map) { m_routeMap = map; }
   void setCommandTheme(CommandTheme theme);
   void setCommandFont(const glacier::FontDescriptor& font);
   void prepareProject(const std::filesystem::path& data, bool mz) { m_document.prepareProject(data, mz); }
@@ -59,6 +60,7 @@ private:
   std::deque<Revision> m_history;
   size_t m_revision{};
   EventImageBox* m_image{};
+  const MapState* m_routeMap{};
   EventCommandDialog m_commandDialog;
   PluginCommandDialog m_pluginDialog;
   PluginCommandDialog::OpenEditor m_openEditor;

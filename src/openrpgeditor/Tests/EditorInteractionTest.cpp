@@ -64,7 +64,7 @@ int main() {
     panel.render(renderer, theme);
     renderer.endFrame(false);
   };
-  SettingsManager manager("interface.ini");
+  SettingsManager manager("interface.json");
   manager.setConfigDirectory(dir);
   editor::FirstBootWizard wizard(manager);
   CHECK(wizard.open());
@@ -157,6 +157,8 @@ int main() {
   CHECK(prefs.checked[editor::Preferences::ProjectFontFallback]);
   prefs.write(manager.settings());
   CHECK(editor::Preferences::read(manager.settings()) == prefs);
+  CHECK(manager.getJson().at("vsync").is_boolean());
+  CHECK(manager.getJson().at("ui_scale").is_number_integer());
   CHECK(settings.isClosable() && !child<PushButton>(settings, "close"));
   click(configure, fallback->geometry());
   CHECK(apply->isEnabled());

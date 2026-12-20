@@ -1,0 +1,175 @@
+{
+  "type": "GroupBox",
+  "padding": 9,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "Label",
+      "height": 24,
+      "id": "caption"
+    },
+    {
+      "type": "Widget",
+      "stretch": 1,
+      "id": "graph"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "level",
+          "width": 108,
+          "text": "Level",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "level"
+        },
+        {
+          "type": "Label",
+          "buddy": "value",
+          "width": 108,
+          "text": "Value",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "value"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "start",
+          "width": 108,
+          "text": "Level 1",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "start"
+        },
+        {
+          "type": "Label",
+          "buddy": "end",
+          "width": 108,
+          "text": "Level 99",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "end"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "growth",
+          "width": 108,
+          "text": "Growth",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "growth"
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "generate",
+          "text": "Generate Curve",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "rank0",
+          "text": "Rank A",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "rank1",
+          "text": "Rank B",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "rank2",
+          "text": "Rank C",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "rank3",
+          "text": "Rank D",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "rank4",
+          "text": "Rank E",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "accept",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    }
+  ],
+  "text": "Parameter Curve",
+  "translatable": true
+}

@@ -410,6 +410,22 @@
     {
       "path": "../Editor/Database/ProjectLocales.ui.json",
       "alias": "layouts/ProjectLocales.json"
+    },
+    {
+      "path": "../Editor/Database/ClassRecord.ui.json",
+      "alias": "layouts/ClassRecord.json"
+    },
+    {
+      "path": "../Editor/Database/ExperienceCurve.ui.json",
+      "alias": "layouts/ExperienceCurve.json"
+    },
+    {
+      "path": "../Editor/Database/LearningRecord.ui.json",
+      "alias": "layouts/LearningRecord.json"
+    },
+    {
+      "path": "../Editor/Database/ParameterCurve.ui.json",
+      "alias": "layouts/ParameterCurve.json"
     }
   ]
 }

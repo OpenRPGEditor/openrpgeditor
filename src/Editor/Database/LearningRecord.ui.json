@@ -1,0 +1,89 @@
+{
+  "type": "GroupBox",
+  "padding": 9,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "skillLevel",
+          "width": 108,
+          "text": "Level",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "skillLevel"
+        },
+        {
+          "type": "Label",
+          "buddy": "search",
+          "width": 108,
+          "text": "Search",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "stretch": 1,
+          "id": "search"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "TableView",
+      "stretch": 1,
+      "tabStop": true,
+      "id": "skills"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "skillNote",
+          "width": 108,
+          "text": "Note",
+          "translatable": true
+        },
+        {
+          "type": "LineEdit",
+          "stretch": 1,
+          "id": "skillNote"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "accept",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    }
+  ],
+  "text": "Skill to Learn",
+  "translatable": true
+}

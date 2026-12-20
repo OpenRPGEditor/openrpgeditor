@@ -10,8 +10,10 @@ public:
   ImagePicker();
   // Directory is relative to the project's img/ directory. Loader receives the selected basename.
   void open(std::string directory, std::string selected = {}, Loader loader = {});
+  void openPair(std::string directory1, std::string directory2, std::string selected1 = {}, std::string selected2 = {});
+  [[nodiscard]] const std::string& selectedImage2() const { return m_front.selected; }
   void openCharacter(const nlohmann::ordered_json& image, const MapTiles* tiles = nullptr);
-  [[nodiscard]] const std::string& selectedImage() const { return m_selected; }
+  [[nodiscard]] const std::string& selectedImage() const { return m_back.selected; }
   [[nodiscard]] const nlohmann::ordered_json& image() const { return m_image; }
   bool handle(const glacier::render::InputEvent& event);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
@@ -22,24 +24,34 @@ private:
     int tileSheet{-1};
     bool missing{};
   };
-  void populate(std::string directory, int tileId);
+  struct Layer {
+    glacier::ListWidget* names{};
+    std::vector<Entry> entries;
+    std::string selected;
+    std::string original;
+    Loader loader;
+  };
+  void setup(bool paired);
+  void populate(Layer& layer, const std::string& directory, int tileId = 0);
+  void showPicker();
+  void drawFront(glacier::render::Renderer& renderer, glacier::Rect bounds);
+  static glacier::Image load(const Layer& layer);
   void select(int row);
   void choose(int x, int y);
   void translate();
   void updateCaption();
   [[nodiscard]] glacier::Rect sheetRect() const;
   void paintCursor(glacier::render::Renderer& renderer);
-  glacier::ListWidget* m_names{};
+  Layer m_back;
+  Layer m_front;
+  glacier::Image m_overlay;
+  bool m_paired{};
   CheckerboardButton* m_sheet{};
   CheckerboardButton m_preview;
   glacier::Label* m_caption{};
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
-  std::vector<Entry> m_entries;
-  Loader m_loader;
   const MapTiles* m_tiles{};
-  std::string m_selected;
-  std::string m_originalSelection;
   nlohmann::ordered_json m_image;
   nlohmann::ordered_json m_original;
   int m_columns{1};

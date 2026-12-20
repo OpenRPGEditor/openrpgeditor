@@ -1,0 +1,202 @@
+{
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HeaderedGroupBox",
+      "id": "variableOperation",
+      "text": "Operation",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "opSet",
+              "text": "Set",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "opAdd",
+              "text": "Add",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "opSub",
+              "text": "Sub",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "opMul",
+              "text": "Mul",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "opDiv",
+              "text": "Div",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "opMod",
+              "text": "Mod",
+              "translatable": true,
+              "height": 30
+            }
+          ],
+          "type": "HBox"
+        }
+      ],
+      "height": 66
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "operand",
+      "text": "Operand",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "RadioButton",
+                  "id": "useConstant",
+                  "text": "Constant",
+                  "translatable": true,
+                  "height": 30
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "useVariable",
+                  "text": "Variable",
+                  "translatable": true,
+                  "height": 30
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "useRandom",
+                  "text": "Random",
+                  "translatable": true,
+                  "height": 30
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "useGameData",
+                  "text": "Game Data",
+                  "translatable": true,
+                  "height": 30
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "useScript",
+                  "text": "Script",
+                  "translatable": true,
+                  "height": 30
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "SpinBox",
+                  "id": "constant",
+                  "height": 30
+                },
+                {
+                  "type": "EllipsisButton",
+                  "id": "chooseVariable",
+                  "baseClass": "PushButton",
+                  "height": 30
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "operandId",
+                  "height": 30
+                },
+                {
+                  "padding": 0,
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "SpinBox",
+                      "id": "minimum",
+                      "height": 30,
+                      "stretch": 1
+                    },
+                    {
+                      "type": "Label",
+                      "text": "–"
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "maximum",
+                      "height": 30,
+                      "stretch": 1
+                    }
+                  ],
+                  "type": "HBox",
+                  "height": 30,
+                  "id": "randomRange"
+                },
+                {
+                  "padding": 0,
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "ComboBox",
+                      "id": "category",
+                      "stretch": 2
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "dataId",
+                      "height": 30,
+                      "stretch": 1
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "propertyId",
+                      "height": 30,
+                      "stretch": 1
+                    }
+                  ],
+                  "type": "HBox",
+                  "height": 30,
+                  "id": "data"
+                },
+                {
+                  "type": "ScriptEditor",
+                  "id": "expression",
+                  "stretch": 1
+                }
+              ],
+              "stretch": 1
+            }
+          ],
+          "type": "HBox"
+        }
+      ],
+      "stretch": 1
+    }
+  ]
+}

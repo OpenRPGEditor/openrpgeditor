@@ -17,8 +17,8 @@ public:
   [[nodiscard]] bool pickerOpen() const { return m_picker.isOpen(); }
   void setHideDisabledValues(bool hide);
   void setPage(nlohmann::ordered_json* page);
-  void openSwitchPicker(ObjectPicker& picker, int selected);
-  [[nodiscard]] std::string switchLabel(int id) const;
+  void openControlPicker(ObjectPicker& picker, int selected, bool variable);
+  [[nodiscard]] std::string controlLabel(int id, bool variable) const;
   bool handle(const glacier::render::InputEvent& event);
   bool handleWheel(float delta, glacier::Vec2 pointer);
   void renderPopups(glacier::render::Renderer&, const glacier::Theme&);

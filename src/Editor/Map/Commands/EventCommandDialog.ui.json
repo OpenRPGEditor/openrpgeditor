@@ -185,6 +185,11 @@
       ]
     },
     {
+      "type": "VariableOperandForm",
+      "id": "variableForm",
+      "baseClass": "Widget"
+    },
+    {
       "type": "Label",
       "id": "status"
     },

@@ -123,6 +123,47 @@ inline bool testEventCommandForm() {
   form.handle({.type = render::InputEventType::KeyEnter}, wide);
   if (form.command()["parameters"] != Json::array({2, 2, 0}) || !pick->text().contains("Bridge"))
     return false;
+  form.open({{"code", 122}, {"parameters", {1, 1, 0, 0, 7, "extra"}}});
+  form.layout(wide);
+  auto* add = dynamic_cast<RadioButton*>(form.findChild("opAdd"));
+  auto* variable = dynamic_cast<RadioButton*>(form.findChild("useVariable"));
+  auto* random = dynamic_cast<RadioButton*>(form.findChild("useRandom"));
+  auto* game = dynamic_cast<RadioButton*>(form.findChild("useGameData"));
+  auto* script = dynamic_cast<RadioButton*>(form.findChild("useScript"));
+  auto* choose = dynamic_cast<PushButton*>(form.findChild("chooseVariable"));
+  auto* minimum = dynamic_cast<SpinBox*>(form.findChild("minimum"));
+  auto* maximum = dynamic_cast<SpinBox*>(form.findChild("maximum"));
+  auto* category = dynamic_cast<ComboBox*>(form.findChild("category"));
+  auto* expression = dynamic_cast<ScriptEditor*>(form.findChild("expression"));
+  if (!add || !variable || !random || !game || !script || !choose || !minimum || !maximum || !category || !expression || !ok->isEnabled())
+    return false;
+  add->click();
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 0, 7, "extra"}))
+    return false;
+  variable->click();
+  choose->click();
+  form.handle({.type = render::InputEventType::KeyDown}, wide);
+  form.handle({.type = render::InputEventType::KeyEnter}, wide);
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 1, 2, "extra"}))
+    return false;
+  random->click();
+  minimum->setValue(5);
+  if (ok->isEnabled())
+    return false;
+  maximum->setValue(12);
+  if (!ok->isEnabled() || form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"}))
+    return false;
+  game->click();
+  category->setCurrentIndex(3);
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 3, 3, 1, 0, "extra"}))
+    return false;
+  script->click();
+  expression->setText("Math.PI");
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 4, "Math.PI", "extra"}))
+    return false;
+  random->click();
+  if (form.command()["parameters"] != Json::array({1, 1, 1, 2, 5, 12, "extra"}))
+    return false;
   form.setSwitchSource(nullptr);
   form.open({{"code", 230}, {"parameters", {60}}});
   form.layout(wide);

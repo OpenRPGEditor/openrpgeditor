@@ -1,6 +1,8 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
+#include "Editor/App/StartupProject.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/widgets/input/Slider.hpp"
+#include <fstream>
 
 #include <chrono>
 #include <cstdio>
@@ -79,6 +81,34 @@ int main() {
   CHECK(wizard.currentIndex() == 4);
   CHECK(scale->value() == 150);
   wizard.reject();
+  const auto legacy = temp / "config.json";
+  const auto marker = temp / "Example.rmmzproject";
+  std::ofstream(marker) << "RPGMZ 1.0.0";
+  const nlohmann::json original = {{"ranFirstBootWizard", true}, {"lastProject", marker.generic_string()}, {"uiScale", 1.75}, {"rpgMakerMZVersion", 1}, {"projectBaseDirectory", "legacy"}};
+  std::ofstream(legacy) << original;
+  settings.clear();
+  settings.setValue("projectBaseDirectory", "");
+  CHECK(editor::startup::importLegacy(settings, legacy));
+  CHECK(!editor::FirstBootWizard::required(settings));
+  CHECK(settings.value("projectBaseDirectory").empty());
+  CHECK(settings.value("ui_scale") == "175");
+  CHECK(settings.value("rpgMakerMZVersion") == "1");
+  CHECK(editor::startup::lastProject(settings) == marker);
+  CHECK(!editor::startup::importLegacy(settings, legacy));
+  CHECK(!editor::startup::remember(settings, marker));
+  CHECK(fs::remove(marker, ec));
+  CHECK(editor::startup::lastProject(settings).empty());
+  const auto other = temp / "Game.rpgproject";
+  std::ofstream(other) << "RPGMV 1.6.2";
+  CHECK(editor::startup::remember(settings, other));
+  CHECK(editor::startup::lastProject(settings) == other);
+  CHECK(!editor::startup::importLegacy(settings, legacy));
+  CHECK(editor::startup::lastProject(settings) == other);
+  CHECK(nlohmann::json::parse(std::ifstream(legacy), nullptr, false) == original);
+  settings.setValue("lastProject", legacy.generic_string());
+  CHECK(editor::startup::lastProject(settings).empty());
+  std::ofstream(legacy) << "invalid";
+  CHECK(!editor::startup::importLegacy(settings, legacy));
   CHECK(fs::remove_all(temp, ec) > 0 && !ec);
   return 0;
 }

@@ -191,9 +191,11 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
   return m_panel.isOpen();
 }
 
-bool EditorTools::openDebuggers() { return m_tileInfo && m_messages && m_tileWindow.open() && m_pluginWindow.open(); }
+bool EditorTools::openDebuggers() { return m_tileDebug.isEnabled() && m_messages && m_tileWindow.open() && m_pluginWindow.open(); }
 
 void EditorTools::updateTileInfo(int cell) {
+  if (!m_map.document.count || !width())
+    return;
   if (cell >= 0 && cell < m_map.document.count)
     m_cell = cell;
   if (m_cell >= m_map.document.count)

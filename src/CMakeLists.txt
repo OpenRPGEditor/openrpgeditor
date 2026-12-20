@@ -168,6 +168,7 @@ add_test(NAME script_bindings COMMAND ore_bindings_test)
 
 add_executable(ore_canvas_test ../tests/CanvasTest.cpp Editor/Map/Tilemap/MapTiles.cpp)
 target_link_libraries(ore_canvas_test PRIVATE ore_project)
+glacier_add_resources(ore_canvas_test assets/editor.grc)
 add_test(NAME map_canvas COMMAND ore_canvas_test)
 
 add_executable(ore_marshal_test ../tests/MarshalTest.cpp)

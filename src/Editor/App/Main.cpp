@@ -1540,7 +1540,10 @@ int main(int argc, char** argv) {
       }
     } else if (source ? source == &mapPanel : docks.isDockActive(&mapPanel) && !mapPanel.isFloating())
       palette.handle(e, source ? floatingPointers[source] : pointer);
-    route(maps, tree);
+    if (e.type == InputEventType::MouseDown && (!targets(maps) || !tree.geometry().contains(pos)))
+      tree.setFocused(false);
+    if (targets(maps))
+      tree.handleEvent(e);
     route(properties, fields);
   };
   auto periodStart = Clock::now();

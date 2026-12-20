@@ -100,7 +100,14 @@ int main() {
   tree.populate(project);
   if (tree.rowLabel(0) != "Fortress" || tree.mapIndex(0) != -1 || tree.mapIndex(1) != 1 || tree.mapIndex(2) != 0)
     return 1;
-  tree.roots()[0].children[0].expanded = false;
+  const auto& root = tree.roots().front();
+  if (root.icon.isNull() || root.children[0].icon.isNull() || root.icon == root.children[0].icon || root.children[0].icon != root.children[0].children[0].icon)
+    return 34;
+  tree.setGeometry({0, 0, 300, 110});
+  if (!tree.handleClick({48, tree.rowRect(1).y + 10}) || tree.mapIndex(tree.selectedRow()) != 1 || !root.children[0].expanded)
+    return 35;
+  if (!tree.handleClick({29, tree.rowRect(1).y + 10}) || root.children[0].expanded)
+    return 36;
   if (tree.mapIndex(2) != 2 || tree.rowForMap(0) != -1)
     return 2;
   tree.roots()[0].expanded = false;

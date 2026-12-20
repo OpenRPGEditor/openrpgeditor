@@ -10,7 +10,9 @@ public:
   void populate(const Project& project) {
     roots().clear();
     m_indices.clear();
-    auto& root = addRootItem(project.displayTitle());
+    auto& resources = *ResourceManager::instance();
+    const auto mapIcon = resources.loadEditorTexture("icons/editor/map-sheet.svg");
+    auto& root = addRootItem(project.displayTitle(), resources.loadEditorTexture("icons/editor/package.svg"));
     std::unordered_map<int, std::vector<int>> children;
     for (int i = 0; i < int(project.maps.size()); ++i)
       children[project.maps[i].parentId].push_back(i);
@@ -26,6 +28,7 @@ public:
         visited[index] = true;
         const auto& map = project.maps[index];
         auto& child = node.children.emplace_back(map.name, true, std::vector<glacier::TreeNode>{});
+        child.icon = mapIcon;
         m_indices.push_back(index);
         self(self, child, map.id);
       }
@@ -35,6 +38,7 @@ public:
     for (int i = 0; i < int(project.maps.size()); ++i) {
       if (!visited[i]) {
         root.children.push_back({project.maps[i].name, true, {}});
+        root.children.back().icon = mapIcon;
         m_indices.push_back(i);
       }
     }

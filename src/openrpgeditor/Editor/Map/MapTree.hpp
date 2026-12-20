@@ -10,7 +10,7 @@ public:
   void populate(const Project& project) {
     roots().clear();
     m_indices.clear();
-    auto& root = addRootItem(project.title.empty() ? project.data.parent_path().filename().string() : project.title);
+    auto& root = addRootItem(project.displayTitle());
     std::unordered_map<int, std::vector<int>> children;
     for (int i = 0; i < int(project.maps.size()); ++i)
       children[project.maps[i].parentId].push_back(i);

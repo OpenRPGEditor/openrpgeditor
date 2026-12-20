@@ -39,6 +39,16 @@ int main(int argc, char** argv) {
   MapState state;
   if (project.open(root / "Game.rpgproject").hasErrors() || state.load(project, project.maps.front()).hasErrors())
     return 7;
+  if (project.displayTitle() != "Port test")
+    return 89;
+  std::ofstream(data / "System.json") << R"({"gameTitle":""})";
+  Project unnamed;
+  if (unnamed.open(root).hasErrors() || !unnamed.title.empty() || unnamed.displayTitle() != "Game")
+    return 90;
+  std::ofstream(root / "Custom.name.rmmzproject") << "RPGMZ 1.0.0";
+  if (unnamed.open(root / "Custom.name.rmmzproject").hasErrors() || unnamed.displayTitle() != "Custom.name")
+    return 91;
+  std::ofstream(data / "System.json") << R"({"gameTitle":"Port test"})";
   state.document.begin(5, MapDocument::Tool::Pencil, 12);
   state.document.commit();
   state.document.undo();

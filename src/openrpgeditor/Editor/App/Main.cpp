@@ -469,7 +469,7 @@ int main(int argc, char** argv) {
     static_cast<editor::MapState&>(canvas) = std::move(initialMap);
     canvas.batchedMap.clear();
     canvas.restoreScroll = true;
-    renderer.window().setTitle(trFormat("OpenRPGEditor — {}", project.title));
+    renderer.window().setTitle(trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
     return {};
   };
 
@@ -1000,7 +1000,7 @@ int main(int argc, char** argv) {
     tree.setSelectedRow(tree.rowForMap(mapIndex));
     updateMap();
     show(0);
-    status.showMessage(trFormat("Opened {}", project.title));
+    status.showMessage(trFormat("Opened {}", project.displayTitle()));
     openPackage(-1);
   });
 

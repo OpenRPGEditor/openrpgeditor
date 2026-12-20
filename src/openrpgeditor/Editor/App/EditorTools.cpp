@@ -1,4 +1,5 @@
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/App/DebugTable.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 
 #if ORE_LIVE_LAYOUTS
@@ -341,16 +342,17 @@ void EditorTools::updateTileInfo(int cell) {
     m_cell = cell;
   if (m_cell >= m_map.document.count)
     m_cell = 0;
-  m_tileInfo->clearRows();
-  m_tileInfo->addRow({glacier::tr("Position"), std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
+  int row = 0;
+  updateDebugRow(*m_tileInfo, row++, {glacier::tr("Position"), std::format("{}, {}", m_cell % width(), m_cell / width()), "", ""});
   for (int layer = 0; layer < 4; ++layer) {
     const auto tile = m_map.layers[layer].cells()[m_cell];
     const unsigned flags = size_t(tile) < m_map.tiles.flags.size() ? m_map.tiles.flags[tile] : 0;
-    m_tileInfo->addRow({glacier::trFormat("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags),
-                        tile ? (m_map.tiles.isUpper(tile) ? glacier::tr("Upper") : glacier::tr("Lower")) : glacier::tr("Empty")});
+    updateDebugRow(*m_tileInfo, row++,
+                   {glacier::trFormat("Tile {}", layer + 1), std::to_string(tile), std::format("0x{:04X}", flags),
+                    tile ? (m_map.tiles.isUpper(tile) ? glacier::tr("Upper") : glacier::tr("Lower")) : glacier::tr("Empty")});
   }
-  m_tileInfo->addRow({glacier::tr("Shadow"), std::to_string(m_map.layers[4].cells()[m_cell]), "", ""});
-  m_tileInfo->addRow({glacier::tr("Region"), std::to_string(m_map.document.cells()[m_cell]), "", ""});
+  updateDebugRow(*m_tileInfo, row++, {glacier::tr("Shadow"), std::to_string(m_map.layers[4].cells()[m_cell]), "", ""});
+  updateDebugRow(*m_tileInfo, row++, {glacier::tr("Region"), std::to_string(m_map.document.cells()[m_cell]), "", ""});
 }
 
 void EditorTools::update(glacier::render::Renderer& renderer, const glacier::Theme& theme, int cell) {
@@ -365,16 +367,7 @@ void EditorTools::update(glacier::render::Renderer& renderer, const glacier::The
     m_tileWindow.update(renderer, theme, *m_tileInfo);
   }
   if (m_pluginWindow.isOpen()) {
-    const auto& diagnostics = m_plugin.diagnostics();
-    if (m_messages->rowCount() != int(diagnostics.entries().size()) || m_messages->cellText(0, 0) == glacier::tr("Ready")) {
-      m_messages->clearRows();
-      for (const auto& item : diagnostics.entries()) {
-        using enum glacier::Diagnostic::Severity;
-        m_messages->addRow({item.severity == Error ? glacier::tr("Error") : item.severity == Warning ? glacier::tr("Warning") : glacier::tr("Info"), item.message});
-      }
-    }
-    if (m_messages->rowCount() == 0)
-      m_messages->addRow({glacier::tr("Ready"), glacier::tr("No plugin diagnostics")});
+    updateDiagnostics(*m_messages, m_plugin.diagnostics().entries());
     m_pluginWindow.update(renderer, theme, *m_messages);
   }
 }

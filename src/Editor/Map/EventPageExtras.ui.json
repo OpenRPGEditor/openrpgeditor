@@ -1,0 +1,185 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 4,
+  "children": [
+    {
+      "type": "HeaderedGroupBox",
+      "text": "Switch 1",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "switch1Blank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "switch1Id",
+          "stretch": 1,
+          "baseClass": "PushButton"
+        }
+      ],
+      "id": "switch1Valid",
+      "checked": false,
+      "stretch": 1
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "text": "Switch 2",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "switch2Blank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "switch2Id",
+          "stretch": 1,
+          "baseClass": "PushButton"
+        }
+      ],
+      "id": "switch2Valid",
+      "checked": false,
+      "stretch": 1
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "text": "Variable",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 2,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "variableBlank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "variableId",
+          "stretch": 1,
+          "baseClass": "PushButton"
+        },
+        {
+          "type": "LineEdit",
+          "id": "thresholdBlank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "HBox",
+          "id": "threshold",
+          "padding": 0,
+          "spacing": 3,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "Label",
+              "text": "≥",
+              "width": 18
+            },
+            {
+              "type": "SpinBox",
+              "id": "variableValue",
+              "stretch": 1,
+              "min": -99999999,
+              "max": 99999999,
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "id": "variableValid",
+      "checked": false,
+      "stretch": 2
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "text": "Self Switch",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "selfSwitchBlank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "ComboBox",
+          "id": "selfSwitchCh",
+          "stretch": 1
+        }
+      ],
+      "id": "selfSwitchValid",
+      "checked": false,
+      "stretch": 1
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "text": "Item",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "itemBlank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "itemId",
+          "stretch": 1,
+          "baseClass": "PushButton"
+        }
+      ],
+      "id": "itemValid",
+      "checked": false,
+      "stretch": 1
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "text": "Actor",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "actorBlank",
+          "stretch": 1,
+          "enabled": false,
+          "visible": false
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "actorId",
+          "stretch": 1,
+          "baseClass": "PushButton"
+        }
+      ],
+      "id": "actorValid",
+      "checked": false,
+      "stretch": 1
+    }
+  ]
+}

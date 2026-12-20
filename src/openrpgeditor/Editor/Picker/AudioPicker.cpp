@@ -168,7 +168,7 @@ void AudioPicker::play() {
     translate();
     return;
   }
-  m_sound = Sound(SoundBuffer(it->second));
+  m_sound = Sound(ResourceManager::instance()->loadSound(it->second));
   adjust();
   m_sound.play();
   m_failed = !m_sound.isPlaying();

@@ -1,6 +1,83 @@
 #include "Editor/Project/Project.hpp"
 #include "Utils/Log.hpp"
 #include <iostream>
+#include <thread>
+
+namespace {
+bool cacheTest(const std::filesystem::path& root) {
+  namespace fs = std::filesystem;
+  // One opaque red pixel.
+  constexpr unsigned char png[]{0x89, 0x50, 0x4e, 0x47, 0xd, 0xa,  0x1a, 0xa,  0x0,  0x0,  0x0, 0xd, 0x49, 0x48, 0x44, 0x52, 0x0,  0x0,  0x0,  0x1,  0x0,  0x0,  0x0,  0x1,
+                                0x8,  0x6,  0x0,  0x0,  0x0, 0x1f, 0x15, 0xc4, 0x89, 0x0,  0x0, 0x0, 0xd,  0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0,
+                                0x1f, 0x0,  0x5,  0x0,  0x1, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x0, 0x0, 0x0,  0x0,  0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+  const auto dir = root / "img" / "enemies";
+  std::error_code ec;
+  fs::create_directories(dir, ec);
+  if (ec)
+    return false;
+  for (const auto* name : {"A.png", "B.png", "C.png"}) {
+    std::ofstream out(dir / name, std::ios::binary);
+    if (!out.write(reinterpret_cast<const char*>(png), sizeof(png)))
+      return false;
+  }
+  auto& resources = *ResourceManager::instance();
+  resources.setBasepath(root.string());
+  resources.setCacheLimits({2, 8});
+  {
+    const auto a = resources.loadEnemyImage("A");
+    if (a.isNull() || resources.loadImage("enemies/./A.png") != a || resources.loadImage("enemies\\A") != a)
+      return false;
+    const auto variant = resources.loadEnemyImage("A", -240);
+    if (variant == a || variant != resources.loadEnemyImage("A", 120) || variant.isNull() || variant.rgba8()[1] != 255 || a.rgba8()[0] != 255)
+      return false;
+    if (resources.cacheStats().entries != 2 || resources.cacheStats().bytes != 8)
+      return false;
+    resources.setCacheLimits({0, 0});
+    if (resources.loadEnemyImage("A") != a || resources.cacheStats().entries != 2)
+      return false;
+  }
+  resources.trimCache();
+  if (resources.cacheStats().entries)
+    return false;
+  resources.setCacheLimits({2, 8});
+  for (const auto* name : {"A", "B", "A", "C"})
+    if (resources.loadEnemyImage(name).isNull())
+      return false;
+  const auto before = resources.cacheStats();
+  if (before.entries != 2 || resources.loadEnemyImage("A").isNull() || resources.cacheStats().hits != before.hits + 1)
+    return false;
+  if (resources.loadEnemyImage("B").isNull() || resources.cacheStats().misses != before.misses + 1)
+    return false;
+  resources.setCacheLimits({512, 4});
+  if (resources.cacheStats().entries != 1)
+    return false;
+  resources.setCacheLimits({});
+  const auto misses = resources.cacheStats().misses;
+  std::array<glacier::Image, 8> handles;
+  {
+    std::vector<std::jthread> loaders;
+    for (auto& handle : handles)
+      loaders.emplace_back([&resources, &handle] { handle = resources.loadEnemyImage("C"); });
+  }
+  if (resources.cacheStats().misses != misses + 1 || !std::ranges::all_of(handles, [&](const auto& item) { return item == handles.front(); }))
+    return false;
+  fs::create_hard_link(dir / "C.png", dir / "Alias.png", ec);
+  if (!ec) {
+    const auto alias = resources.loadEnemyImage("Alias");
+    fs::remove(dir / "Alias.png", ec);
+    if (alias != handles.front())
+      return false;
+  }
+  std::ofstream(dir / "C.png", std::ios::binary) << "bad";
+  if (!resources.loadEnemyImage("C").isNull() || handles.front().isNull())
+    return false;
+  std::ofstream(dir / "C.png", std::ios::binary).write(reinterpret_cast<const char*>(png), sizeof(png));
+  if (resources.loadEnemyImage("C").isNull())
+    return false;
+
+  return true;
+}
+} // namespace
 
 int main(int argc, char** argv) {
   if (argc != 2)
@@ -10,6 +87,8 @@ int main(int argc, char** argv) {
       ResourceManager::validSheetName("a\\..\\sheet") || ResourceManager::validSheetName("/sheet") || ResourceManager::validSheetName("C:\\sheet"))
     return 88;
   const fs::path root = argv[1];
+  if (!cacheTest(root))
+    return 97;
   auto data = root / "data";
   fs::create_directories(data);
   std::ofstream(root / "Game.rpgproject") << "RPGMV 1.6.2";

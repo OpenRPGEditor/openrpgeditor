@@ -2,7 +2,8 @@
 
 #include "Editor/Project/Sound.hpp"
 
-#include <map>
+#include <cstddef>
+#include <memory>
 #include <string>
 
 #include "glacier/core/Image.hpp"
@@ -17,8 +18,26 @@ public:
   ResourceManager& operator=(ResourceManager&&) = delete;
   ~ResourceManager();
 
+  struct CacheLimits {
+    std::size_t entries{512};
+    std::size_t bytes{256 * 1024 * 1024};
+  };
+  struct CacheStats {
+    std::size_t entries{};
+    std::size_t bytes{};
+    std::size_t hits{};
+    std::size_t misses{};
+    std::size_t evictions{};
+  };
+  // Limits cover retained entries. Live image views and playing sounds pin
+  // their payload until released. Recheck on every access or call trimCache.
+  void setCacheLimits(CacheLimits limits);
+  void trimCache();
+  [[nodiscard]] CacheStats cacheStats() const;
+
   void setBasepath(const std::string_view basepath);
   [[nodiscard]] const std::filesystem::path& audioPath() const { return m_audioPath; }
+  SoundBuffer loadSound(std::filesystem::path path) const;
   SoundBuffer loadBGM(std::string_view path) const;
   SoundBuffer loadBGS(std::string_view path) const;
   SoundBuffer loadSE(std::string_view path) const;
@@ -66,11 +85,10 @@ public:
   std::vector<std::string> getDirectories(const std::string& directoryPath) const;
 
 private:
-  ResourceManager() = default;
-  static SoundBuffer loadSound(std::filesystem::path path);
+  ResourceManager();
+  struct Cache;
+  std::unique_ptr<Cache> m_cache;
   glacier::Image loadTexture(std::filesystem::path path, int hue = 0);
-  std::map<std::string, glacier::Image> m_loadedTextures{}; // Path, and hue if turned -> texture
-  std::map<std::string, glacier::Image> m_editorTextures{}; // Path -> texture
   std::filesystem::path m_basePath{};
   std::filesystem::path m_dataPath{};
   std::filesystem::path m_audioPath{};

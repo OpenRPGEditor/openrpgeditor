@@ -1,4 +1,5 @@
 #include "Database/Serializable/FileQueue.hpp"
+#include "AnimationRoundTrip.hpp"
 #include "CollectionChanges.hpp"
 #include "Database/Database.hpp"
 #include "Database/JsonTransaction.hpp"
@@ -220,6 +221,8 @@ int main(int argc, char** argv) {
     return 27;
   if (!checkSystemRoundTrip(root))
     return 94;
+  if (!animationRoundTrip(root))
+    return 95;
   if (!collectionChanges())
     return 93;
   if (!checkResidentMaps(root))

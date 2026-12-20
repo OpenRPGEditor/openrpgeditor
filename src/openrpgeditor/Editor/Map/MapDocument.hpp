@@ -1,0 +1,144 @@
+#pragma once
+
+#include "glacier/util/Math.hpp"
+#include <array>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace editor {
+class MapDocument {
+public:
+  int width = 0, height = 0, count = 0;
+  enum class Tool { Pencil, Rectangle, Fill, Eraser };
+  using Layer = std::vector<std::uint8_t>;
+  [[nodiscard]] const Layer& cells() const { return m_cells; }
+  [[nodiscard]] bool editing() const { return m_anchor >= 0; }
+  [[nodiscard]] bool canUndo() const { return !m_undo.empty(); }
+  [[nodiscard]] bool canRedo() const { return !m_redo.empty(); }
+
+  void begin(int index, Tool tool, std::uint8_t value) {
+    if (index < 0 || index >= count) {
+      return;
+    }
+    cancel();
+    m_before = m_cells;
+    m_anchor = m_last = index;
+    m_tool = tool;
+
+    m_value = tool == Tool::Eraser ? 0 : value;
+    if (tool == Tool::Fill) {
+      fill(index);
+    } else {
+      drag(index);
+    }
+  }
+
+  void drag(int index) {
+    if (!editing() || index < 0 || index >= count || m_tool == Tool::Fill) {
+      return;
+    }
+    int x = m_last % width, y = m_last / width;
+    const int endX = index % width, endY = index / width;
+    if (m_tool == Tool::Rectangle) {
+      m_cells = m_before;
+      for (int j = glacier::util::min(y, endY); j <= glacier::util::max(y, endY); ++j) {
+        for (int i = glacier::util::min(x, endX); i <= glacier::util::max(x, endX); ++i) {
+          m_cells[j * width + i] = m_value;
+        }
+      }
+      return;
+    }
+    // Bresenham's line algorithm covers tiles skipped by fast pointer motion.
+    const int dx = glacier::util::abs(endX - x), dy = -glacier::util::abs(endY - y);
+    int error = dx + dy;
+    for (;;) {
+      m_cells[y * width + x] = m_value;
+      if (x == endX && y == endY) {
+        break;
+      }
+      const int twice = 2 * error;
+      if (twice >= dy) {
+        error += dy;
+        x += x < endX ? 1 : -1;
+      }
+      if (twice <= dx) {
+        error += dx;
+        y += y < endY ? 1 : -1;
+      }
+    }
+    m_last = index;
+  }
+
+  void cancel() {
+    if (editing()) {
+      m_cells = m_before;
+      m_anchor = -1;
+    }
+  }
+  void commit() {
+    if (!editing()) {
+      return;
+    }
+    m_anchor = -1;
+    if (m_before == m_cells) {
+      return;
+    }
+    if (m_undo.size() == 128) {
+      m_undo.pop_front();
+    }
+    m_undo.push_back(m_before);
+    m_redo.clear();
+  }
+  void undo() { restore(m_undo, m_redo); }
+  void redo() { restore(m_redo, m_undo); }
+
+  void reset(int w, int h, Layer layer) {
+    cancel();
+    width = w;
+    height = h;
+    count = w * h;
+    m_cells = std::move(layer);
+    m_undo.clear();
+    m_redo.clear();
+  }
+
+private:
+  void restore(std::deque<Layer>& from, std::deque<Layer>& to) {
+    cancel();
+    if (from.empty()) {
+      return;
+    }
+    to.push_back(m_cells);
+    m_cells = from.back();
+    from.pop_back();
+  }
+  void fill(int first) {
+    const auto previous = m_cells[first];
+    if (previous == m_value) {
+      return;
+    }
+    std::vector<int> pending{first};
+    m_cells[first] = m_value;
+    while (!pending.empty()) {
+      const int i = pending.back();
+      pending.pop_back();
+      for (int j : {i - 1, i + 1, i - width, i + width}) {
+        if (j < 0 || j >= count || (j / width != i / width && j % width != i % width) || m_cells[j] != previous) {
+          continue;
+        }
+        m_cells[j] = m_value;
+        pending.push_back(j);
+      }
+    }
+  }
+  Layer m_cells{}, m_before{};
+  std::deque<Layer> m_undo, m_redo;
+  int m_anchor = -1, m_last = 0;
+  Tool m_tool = Tool::Pencil;
+
+  std::uint8_t m_value = 0;
+};
+} // namespace editor

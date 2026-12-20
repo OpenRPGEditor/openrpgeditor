@@ -1,0 +1,95 @@
+#pragma once
+#include "glacier/Glacier.hpp"
+#include "TileFlags.hpp"
+#include <array>
+#include <filesystem>
+
+namespace editor {
+class TilesetEditor final : public glacier::Widget {
+public:
+  TilesetEditor();
+  void render(glacier::render::Renderer&, const glacier::Theme&) override;
+  void setGeometry(const glacier::Rect&) override;
+  void handle(glacier::render::Renderer&, const glacier::render::InputEvent&);
+  glacier::Signal<bool> finished;
+  glacier::DialogButtonBox buttons;
+  glacier::Signal<> applied;
+  void checkpoint() { m_checkpoint = m_sets; }
+  void showActors(bool actors);
+  void pollPopups() { m_kind->pollPopupEvents(); }
+  void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) { m_kind->renderPopup(renderer, theme); }
+  void selectMode(Mode mode);
+  void selectSet(int index);
+  void undo(bool redo = false);
+  bool canUndo() const { return !m_undo.empty(); }
+  bool canRedo() const { return !m_redo.empty(); }
+  bool load(const std::filesystem::path& file, const std::filesystem::path& directory = {});
+  const std::filesystem::path& directory() const { return m_directory; }
+  bool save(const std::filesystem::path& file) const;
+  [[nodiscard]] std::string_view name() const;
+  [[nodiscard]] int setCount() const { return int(m_sets.size()); }
+  [[nodiscard]] std::uint16_t flag(int id) const { return m_sets[m_selected].flags.at(id); }
+  [[nodiscard]] glacier::Rect grid() const { return m_grid; }
+  void edit(int id, bool reverse, int direction);
+
+protected:
+  void paint(glacier::render::Renderer&, const glacier::Theme&) override;
+
+private:
+  struct Set {
+    std::string name, note;
+    int kind = 1;
+    int index = 0;
+    std::array<std::string, 9> sheets{};
+    std::vector<std::uint16_t> flags = std::vector<std::uint16_t>(8192);
+  };
+  struct Change {
+    int set, base;
+    std::vector<std::uint16_t> previous;
+  };
+  void refreshRecords();
+  void layoutControls();
+  void selectPage(int page);
+  void changeScroll(int rows);
+  int tileAt(int x, int y) const;
+  glacier::Rect m_grid{};
+  float m_cell = 0;
+  int m_selected = 0, m_page = 0, m_row = 0, m_hover = -1;
+  Mode m_mode = Mode::Passage;
+  glacier::Image m_atlas;
+  std::array<glacier::Image, 9> m_sheets;
+  struct PaletteRow {
+    int sheet, row;
+  };
+  std::vector<PaletteRow> m_rows;
+  std::vector<Set> m_checkpoint;
+  glacier::GroupBox *m_filterGroup, *m_general, *m_images, *m_flags, *m_noteGroup;
+  glacier::LineEdit *m_filter, *m_name, *m_note;
+  glacier::ComboBox* m_kind;
+  glacier::CheckBox* m_byHeader;
+  glacier::ListWidget* m_records;
+  glacier::TableView* m_actors;
+  glacier::PushButton* m_maximum;
+  std::array<glacier::PushButton*, 20> m_categories{};
+  std::array<glacier::PushButton*, 3> m_footer{};
+  std::array<glacier::PushButton*, 9> m_slots{};
+  std::array<glacier::Label*, 11> m_captions{};
+  std::vector<int> m_visibleSets;
+  bool m_showActors = false, m_updating = false;
+  glacier::Rect m_view{};
+  glacier::ScrollBar m_horizontal{glacier::Orientation::Horizontal};
+  glacier::ScrollBar m_vertical;
+  glacier::ScrollBar* m_dragBar = nullptr;
+  float m_grabOffset = 0;
+
+  std::vector<Set> m_sets;
+  std::vector<Change> m_undo, m_redo;
+  std::filesystem::path m_directory;
+  std::string m_source;
+
+  std::array<glacier::PushButton*, 7> m_modes{};
+  std::array<glacier::PushButton*, 5> m_pages{};
+  glacier::FocusChain m_focus{*this};
+  glacier::Vec2 m_cursor{};
+};
+} // namespace editor

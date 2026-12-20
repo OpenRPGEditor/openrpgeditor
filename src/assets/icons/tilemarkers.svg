@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 120" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g id="marker-pass" transform="translate(0 0)">
+    <path d="M12 4a8 8 0 1 0 .01 0" stroke="#111827" stroke-width="5"/>
+    <path d="M12 4a8 8 0 1 0 .01 0" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-block" transform="translate(24 0)">
+    <path d="M5 5L19 19M19 5L5 19" stroke="#111827" stroke-width="5"/>
+    <path d="M5 5L19 19M19 5L5 19" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-ladder" transform="translate(48 0)">
+    <path d="M6 3V21M18 3V21M6 6H18M6 12H18M6 18H18" stroke="#111827" stroke-width="5"/>
+    <path d="M6 3V21M18 3V21M6 6H18M6 12H18M6 18H18" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-dot" transform="translate(72 0)">
+    <path d="M12 10a2 2 0 1 0 .01 0" stroke="#111827" stroke-width="5"/>
+    <path d="M12 10a2 2 0 1 0 .01 0" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-down" transform="translate(0 24)">
+    <path d="M12 4V20M5 13L12 20L19 13" stroke="#111827" stroke-width="5"/>
+    <path d="M12 4V20M5 13L12 20L19 13" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-left" transform="translate(24 24)">
+    <path d="M20 12H4M11 5L4 12L11 19" stroke="#111827" stroke-width="5"/>
+    <path d="M20 12H4M11 5L4 12L11 19" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-right" transform="translate(48 24)">
+    <path d="M4 12H20M13 5L20 12L13 19" stroke="#111827" stroke-width="5"/>
+    <path d="M4 12H20M13 5L20 12L13 19" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-up" transform="translate(72 24)">
+    <path d="M12 20V4M5 11L12 4L19 11" stroke="#111827" stroke-width="5"/>
+    <path d="M12 20V4M5 11L12 4L19 11" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-above" transform="translate(0 48)">
+    <path d="M12 3L14.8 8.9L21 9.7L16.5 14L17.6 20.5L12 17.3L6.4 20.5L7.5 14L3 9.7L9.2 8.9Z" stroke="#111827" stroke-width="5"/>
+    <path d="M12 3L14.8 8.9L21 9.7L16.5 14L17.6 20.5L12 17.3L6.4 20.5L7.5 14L3 9.7L9.2 8.9Z" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-bush" transform="translate(24 48)">
+    <path d="M4 10Q8 5 12 9T20 8M4 17Q8 12 12 16T20 15" stroke="#111827" stroke-width="5"/>
+    <path d="M4 10Q8 5 12 9T20 8M4 17Q8 12 12 16T20 15" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-counter" transform="translate(48 48)">
+    <path d="M12 3L21 12L12 21L3 12Z" stroke="#111827" stroke-width="5"/>
+    <path d="M12 3L21 12L12 21L3 12Z" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-damage" transform="translate(72 48)">
+    <path d="M3 19L7 6L12 19L17 6L21 19Z" stroke="#111827" stroke-width="5"/>
+    <path d="M3 19L7 6L12 19L17 6L21 19Z" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-0" transform="translate(0 72)">
+    <path d="M12 4Q6 4 6 12T12 20T18 12T12 4Z" stroke="#111827" stroke-width="5"/>
+    <path d="M12 4Q6 4 6 12T12 20T18 12T12 4Z" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-1" transform="translate(24 72)">
+    <path d="M7 7L12 4V20M7 20H17" stroke="#111827" stroke-width="5"/>
+    <path d="M7 7L12 4V20M7 20H17" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-2" transform="translate(48 72)">
+    <path d="M6 8C8 1 20 3 17 10Q16 12 6 20H18" stroke="#111827" stroke-width="5"/>
+    <path d="M6 8C8 1 20 3 17 10Q16 12 6 20H18" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-3" transform="translate(72 72)">
+    <path d="M6 5Q17 1 17 8Q17 12 11 12Q18 11 18 16Q17 22 6 19" stroke="#111827" stroke-width="5"/>
+    <path d="M6 5Q17 1 17 8Q17 12 11 12Q18 11 18 16Q17 22 6 19" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-4" transform="translate(0 96)">
+    <path d="M15 20V4L5 15H19" stroke="#111827" stroke-width="5"/>
+    <path d="M15 20V4L5 15H19" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-5" transform="translate(24 96)">
+    <path d="M17 4H7L6 12C20 6 22 24 6 19" stroke="#111827" stroke-width="5"/>
+    <path d="M17 4H7L6 12C20 6 22 24 6 19" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-6" transform="translate(48 96)">
+    <path d="M16 4Q6 4 6 15C6 22 18 22 18 15S7 9 6 15" stroke="#111827" stroke-width="5"/>
+    <path d="M16 4Q6 4 6 15C6 22 18 22 18 15S7 9 6 15" stroke="#fff" stroke-width="2.5"/>
+  </g>
+  <g id="marker-7" transform="translate(72 96)">
+    <path d="M6 4H18L9 20" stroke="#111827" stroke-width="5"/>
+    <path d="M6 4H18L9 20" stroke="#fff" stroke-width="2.5"/>
+  </g>
+</svg>

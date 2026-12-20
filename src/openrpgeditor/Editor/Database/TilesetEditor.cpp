@@ -1,0 +1,683 @@
+#include "TilesetEditor.hpp"
+#include <fstream>
+#ifdef EDITOR_JSON
+#include <nlohmann/json.hpp>
+#endif
+
+namespace editor {
+using namespace glacier;
+namespace {
+constexpr std::array names{"Passage", "Passage (4 dir)", "Ladder", "Bush", "Counter", "Damage Floor", "Terrain Tag"};
+constexpr std::array pages{"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"};
+constexpr std::array starts{2048, 2816, 4352, 5888, 1536, 0, 256, 512, 768};
+constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
+} // namespace
+
+TilesetEditor::TilesetEditor()
+: m_atlas(Image::loadSVG("assets/icons/tilemarkers.svg")) {
+  m_filterGroup = emplaceChild<GroupBox>("Filter");
+  m_filter = emplaceChild<LineEdit>();
+  m_filter->setPlaceholderText("Search");
+  m_byHeader = emplaceChild<CheckBox>("By header");
+  m_filter->textChanged.connect([this](auto) { refreshRecords(); });
+  m_byHeader->clicked.connect([this] { refreshRecords(); });
+  constexpr std::array categories{"Actors",   "Classes",       "Skills", "Items", "Weapons", "Armors",         "Enemies",   "Troops",   "States",        "Animations",
+                                  "Tilesets", "Common Events", "System", "Types", "Terms",   "Game Constants", "Templates", "Mappings", "Documentation", "Locale"};
+  for (int i = 0; i < 20; ++i) {
+    auto* button = emplaceChild<PushButton>(categories[i]);
+    button->setCheckable(true);
+    button->setEnabled(i == 0 || i == 10);
+    button->clicked.connect([this, i] { showActors(i == 0); });
+    m_categories[i] = button;
+  }
+  m_actors = emplaceChild<TableView>();
+  m_actors->setHeaders({"Actor", "Class", "Level"});
+
+  m_records = emplaceChild<ListWidget>();
+  m_records->rowSelected.connect([this](int row) {
+    if (!m_updating && row >= 0 && row < int(m_visibleSets.size())) {
+      selectSet(m_visibleSets[row]);
+    }
+  });
+  m_maximum = emplaceChild<PushButton>("Change Maximum...");
+  m_maximum->setEnabled(false);
+  m_general = emplaceChild<GroupBox>("General Settings");
+  m_images = emplaceChild<GroupBox>("Images");
+  m_flags = emplaceChild<GroupBox>("Flags");
+  m_noteGroup = emplaceChild<GroupBox>("Note");
+  m_name = emplaceChild<LineEdit>();
+  m_note = emplaceChild<LineEdit>();
+  m_kind = emplaceChild<ComboBox>();
+  m_kind->setItems({"World", "Area"});
+  m_kind->currentIndexChanged.connect([this](int kind) {
+    if (!m_updating) {
+      m_sets[m_selected].kind = kind;
+    }
+  });
+  m_name->textChanged.connect([this](auto text) {
+    if (!m_updating) {
+      m_sets[m_selected].name = text;
+      refreshRecords();
+    }
+  });
+  m_note->textChanged.connect([this](auto text) {
+    if (!m_updating) {
+      m_sets[m_selected].note = text;
+    }
+  });
+  constexpr std::array captions{"Name", "Mode", "A1 (Animation)", "A2 (Ground)", "A3 (Buildings)", "A4 (Walls)", "A5 (Normal)", "B", "C", "D", "E"};
+  for (int i = 0; i < 11; ++i) {
+    m_captions[i] = emplaceChild<Label>(captions[i]);
+  }
+  for (int i = 0; i < 9; ++i) {
+    auto* button = emplaceChild<PushButton>();
+    button->clicked.connect([this, i] {
+      selectPage(i < 5 ? 0 : i - 4);
+      for (int row = 0; row < int(m_rows.size()); ++row) {
+        if (m_rows[row].sheet == i) {
+          changeScroll(row);
+          break;
+        }
+      }
+    });
+    m_slots[i] = button;
+  }
+  for (int i = 0; i < 7; ++i) {
+    auto* button = emplaceChild<PushButton>(names[i]);
+    button->setCheckable(true);
+    m_modes[i] = button;
+    button->clicked.connect([this, i] { selectMode(Mode(i)); });
+  }
+  for (int i = 0; i < 5; ++i) {
+    auto* button = emplaceChild<PushButton>(std::string(1, char('A' + i)));
+    m_pages[i] = button;
+    button->setCheckable(true);
+    button->clicked.connect([this, i] { selectPage(i); });
+  }
+  for (int i = 0; i < 3; ++i) {
+    m_footer[i] = emplaceChild<PushButton>(std::array{"OK", "Cancel", "Apply"}[i]);
+    m_footer[i]->clicked.connect([this, i] {
+      if (i == 1) {
+        m_sets = m_checkpoint;
+        m_undo.clear();
+        m_redo.clear();
+        selectSet(m_selected);
+      } else {
+        checkpoint();
+        applied.emit();
+      }
+      if (i != 2) {
+        finished.emit(i == 0);
+      }
+    });
+  }
+  selectMode(Mode::Passage);
+  showActors(false);
+}
+
+std::string_view TilesetEditor::name() const { return m_sets[m_selected].name; }
+
+void TilesetEditor::refreshRecords() {
+  m_updating = true;
+  m_records->clear();
+  m_visibleSets.clear();
+  for (int i = 0; i < setCount(); ++i) {
+    auto& item = m_sets[i];
+    const auto id = std::to_string(item.index);
+    const auto label = std::string(id.size() < 4 ? 4 - id.size() : 0, '0') + id + ": " + item.name;
+    const std::string_view match = m_byHeader->isChecked() ? std::string_view(item.name) : std::string_view(label);
+    if (!match.contains(m_filter->text())) {
+      continue;
+    }
+    m_visibleSets.push_back(i);
+    m_records->addItem(label);
+    if (i == m_selected) {
+      m_records->setCurrentRow(m_records->count() - 1);
+    }
+  }
+  m_updating = false;
+}
+
+void TilesetEditor::showActors(bool actors) {
+  m_showActors = actors;
+  m_categories[0]->setChecked(actors);
+  m_categories[10]->setChecked(!actors);
+  m_actors->setVisible(actors);
+  bool properties = false;
+  for (auto& child : children()) {
+    auto* widget = dynamic_cast<Widget*>(child.get());
+    if (widget == m_records) {
+      properties = true;
+    }
+    if (widget == m_footer[0]) {
+      break;
+    }
+    if (properties) {
+      widget->setVisible(!actors);
+    }
+  }
+  for (auto* page : m_pages) {
+    page->setVisible(!actors && page->isEnabled());
+  }
+  m_kind->hidePopup();
+}
+
+void TilesetEditor::selectMode(Mode mode) {
+  m_mode = mode;
+  for (int i = 0; i < 7; ++i) {
+    m_modes[i]->setChecked(i == int(mode));
+  }
+}
+
+void TilesetEditor::selectSet(int index) {
+  if (index < 0 || index >= setCount()) {
+    return;
+  }
+  m_selected = index;
+  const auto& set = m_sets[index];
+  m_updating = true;
+  m_name->setText(set.name);
+  m_note->setText(set.note);
+  m_kind->setCurrentIndex(set.kind);
+  refreshRecords();
+  for (auto* page : m_pages) {
+    page->setEnabled(false);
+  }
+  for (int i = 0; i < 9; ++i) {
+    const auto& sheet = set.sheets[i];
+    auto* slot = m_slots[i];
+    slot->setText(sheet);
+    slot->setEnabled(!sheet.empty());
+    if (slot->isEnabled()) {
+      m_pages[i < 5 ? 0 : i - 4]->setEnabled(true);
+    }
+    m_sheets[i] = sheet.empty() ? Image{} : Image::loadPNG((m_directory / (sheet + ".png")).string());
+  }
+  for (auto* page : m_pages) {
+    page->setVisible(!m_showActors && page->isEnabled());
+  }
+  if (!m_pages[m_page]->isEnabled()) {
+    for (int i = 0; i < 5; ++i) {
+      if (m_pages[i]->isEnabled()) {
+        m_page = i;
+        break;
+      }
+    }
+  }
+  selectPage(m_page);
+}
+
+void TilesetEditor::selectPage(int page) {
+  m_page = page;
+  m_hover = -1;
+  m_row = 0;
+  for (int i = 0; i < 5; ++i) {
+    m_pages[i]->setChecked(i == page);
+  }
+  m_rows.clear();
+  for (int i = 0; i < 9; ++i) {
+    if ((i < 5 ? 0 : i - 4) != page || !m_slots[i]->isEnabled()) {
+      continue;
+    }
+    for (int y = 0; y < rows[i]; ++y) {
+      m_rows.push_back({i, y});
+    }
+  }
+}
+
+void TilesetEditor::setGeometry(const Rect& rect) {
+  Widget::setGeometry(rect);
+  layoutControls();
+}
+
+void TilesetEditor::layoutControls() {
+  const auto g = geometry();
+  const float bar = 15;
+  const float minWidth = 814, minHeight = 518;
+  const float availableHeight = util::max(0.f, g.height - 44);
+  const bool horizontal = g.width - (availableHeight < minHeight ? bar : 0) < minWidth;
+  const bool vertical = availableHeight - (horizontal ? bar : 0) < minHeight;
+  m_view = {g.x, g.y, util::max(0.f, g.width - (vertical ? bar : 0)), util::max(0.f, availableHeight - (horizontal ? bar : 0))};
+  const float width = util::max(minWidth, m_view.width);
+  const float height = util::max(minHeight, m_view.height);
+  m_horizontal.setGeometry({g.x, m_view.bottom(), m_view.width, bar});
+  m_vertical.setGeometry({m_view.right(), g.y, bar, m_view.height});
+  m_horizontal.setVisible(horizontal);
+  m_vertical.setVisible(vertical);
+  m_horizontal.setRange(0, width - m_view.width);
+  m_vertical.setRange(0, height - m_view.height);
+  m_horizontal.setPageStep(m_view.width);
+  m_vertical.setPageStep(m_view.height);
+  const float origin = g.x - m_horizontal.value();
+  const float x = origin + 5, y = g.y + 5 - m_vertical.value(), body = height - 10;
+  const float sidebar = util::clamp(width * .138f, 108.f, 148.f);
+  const float listWidth = util::clamp(width * .152f, 112.f, 208.f);
+  m_filterGroup->setGeometry({x, y, sidebar, 81});
+  m_filter->setGeometry({x + 6, y + 23, sidebar - 12, 25});
+  m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
+  const float line = util::min(27.f, (body - 88) / 20);
+  for (int i = 0; i < 20; ++i) {
+    m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
+  }
+  const float records = x + sidebar + 5;
+  m_actors->setGeometry({records, y, width - sidebar - 16, body});
+  m_records->setGeometry({records, y, listWidth, body - 34});
+  m_maximum->setGeometry({records, y + body - 29, listWidth, 29});
+  const float left = records + listWidth + 5;
+  const float available = width - (left - origin) - 6;
+  const float form = available * .25f;
+  m_general->setGeometry({left, y, form, 96});
+  m_images->setGeometry({left, y + 102, form, body - 102});
+  for (int i = 0; i < 11; ++i) {
+    const float top = i < 2 ? y + 27 + 32 * i : y + 129 + (i - 2) * util::min(39.f, (body - 134) / 9);
+    const float label = util::min(form * .38f, 56.f);
+    if (i >= 2 && i < 7 && form < 202) {
+      m_captions[i]->setText(pages[i - 2]);
+    } else if (i >= 2 && i < 7) {
+      m_captions[i]->setText(std::array{"A1 (Animation)", "A2 (Ground)", "A3 (Buildings)", "A4 (Walls)", "A5 (Normal)"}[i - 2]);
+    }
+    const float labelWidth = form >= 202 && i >= 2 ? 105 : label;
+    m_captions[i]->setGeometry({left + 6, top, labelWidth, 26});
+    Widget* field = m_name;
+    if (i == 1) {
+      field = m_kind;
+    } else if (i >= 2) {
+      field = m_slots[i - 2];
+    }
+    field->setGeometry({left + labelWidth + 6, top, form - labelWidth - 12, 26});
+  }
+  m_cell = util::min(48.f, util::floor((available - form - 151) / 8));
+  m_grid = {left + form + 7, y, m_cell * 8, body - 35};
+  int shown = 0;
+  for (auto* tab : m_pages) {
+    if (tab->isEnabled()) {
+      tab->setGeometry({m_grid.x + shown++ * 40, m_grid.bottom() + 6, 37, 28});
+    }
+  }
+  const float right = m_grid.right() + 8, rightWidth = origin + width - right - 5;
+  m_flags->setGeometry({right, y, rightWidth, 263});
+  for (int i = 0; i < 7; ++i) {
+    m_modes[i]->setGeometry({right + 6, y + 26 + i * 33.f, rightWidth - 12, 29});
+  }
+  m_noteGroup->setGeometry({right, y + 269, rightWidth, body - 269});
+  m_note->setGeometry({right + 6, y + 295, rightWidth - 12, body - 301});
+  buttons.layout({g.x + 5, g.bottom() - 40, g.width - 10, 38}, m_footer);
+  changeScroll(0);
+}
+
+void TilesetEditor::changeScroll(int amount) {
+  if (m_cell < 1) {
+    return;
+  }
+  m_row = util::clamp(m_row + amount, 0, util::max(0, int(m_rows.size()) - util::max(1, int(m_grid.height / m_cell))));
+}
+
+int TilesetEditor::tileAt(int x, int y) const {
+  if (x < 0 || x >= 8 || y < 0 || y >= int(m_rows.size())) {
+    return -1;
+  }
+  auto [slot, row] = m_rows[y];
+  if (m_sheets[slot].isNull()) {
+    return -1;
+  }
+  return starts[slot] + (8 * row + x) * (slot < 4 ? 48 : 1);
+}
+
+void TilesetEditor::edit(int id, bool reverse, int direction) {
+  if (id <= 0 || id >= 8192 || (m_mode == Mode::Direction && id >= 2048 && id < 4352)) {
+    return;
+  }
+  const int count = id >= 2048 ? 48 : 1;
+  const int base = id >= 2048 ? id - (id - 2048) % 48 : id;
+  auto& flags = m_sets[m_selected].flags;
+  auto first = flags.begin() + base;
+  if (m_undo.size() == 256) {
+    m_undo.erase(m_undo.begin());
+  }
+  m_undo.push_back({m_selected, base, {first, first + count}});
+  m_redo.clear();
+  // Ground and autotile pages have no above-character passage state.
+  const auto value = m_mode == Mode::Passage && id >= 1536 ? static_cast<std::uint16_t>((*first & ~31) | ((*first & 15) == 15 ? 0 : 15)) : changeFlag(*first, m_mode, reverse, direction);
+  std::fill_n(first, count, value);
+}
+
+void TilesetEditor::undo(bool redo) {
+  auto& from = redo ? m_redo : m_undo;
+  auto& to = redo ? m_undo : m_redo;
+  if (from.empty()) {
+    return;
+  }
+  auto& item = from.back();
+  auto& flags = m_sets[item.set].flags;
+  std::swap_ranges(item.previous.begin(), item.previous.end(), flags.begin() + item.base);
+  to.push_back(std::move(item));
+  from.pop_back();
+}
+
+void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (m_kind->isPopupVisible() && m_kind->handlePopupEvent(event)) {
+    return;
+  }
+  const Vec2 pos{event.x, event.y};
+  if (m_dragBar) {
+    if (event.type == MouseUp || event.type == FocusLost || event.type == KeyEscape || event.leftButtonHeld == false) {
+      m_dragBar->setPressed(false);
+      m_dragBar = nullptr;
+    } else if (event.type == MouseMove) {
+      const Vec2 delta = m_dragBar == &m_horizontal ? Vec2{m_grabOffset, 0} : Vec2{0, m_grabOffset};
+      m_dragBar->setValueFromPoint(pos + delta);
+      layoutControls();
+    }
+    return;
+  }
+  if (event.type == MouseMove || event.type == MouseDown) {
+    m_cursor = pos;
+    for (auto* bar : {&m_horizontal, &m_vertical}) {
+      bar->setHovered(bar->isVisible() && bar->geometry().contains(pos));
+      if (bar->isHovered() && event.type == MouseDown && event.button == 1) {
+        m_dragBar = bar;
+        bar->setPressed(true);
+        const auto thumb = bar->thumbRect();
+        const auto diff = util::rectCenter(thumb) - pos;
+        m_grabOffset = thumb.contains(pos) ? (bar == &m_horizontal ? diff.x : diff.y) : 0;
+        if (!thumb.contains(pos)) {
+          bar->setValueFromPoint(pos);
+          layoutControls();
+        }
+        return;
+      }
+    }
+    for (auto* button : m_footer) {
+      button->setHovered(button->geometry().contains(pos));
+      if (button->isHovered() && event.type == MouseDown && event.button == 1) {
+        button->click();
+        return;
+      }
+    }
+    if (!m_view.contains(pos)) {
+      m_hover = -1;
+      return;
+    }
+  }
+  if (event.type == MouseDown && !geometry().contains({event.x, event.y})) {
+    return;
+  }
+  if (auto* field = dynamic_cast<LineEdit*>(m_focus.current()); field && (event.type == TextInput || event.type == KeyBackspace)) {
+    std::string value(field->text());
+    if (event.type == TextInput) {
+      value += event.text;
+    } else if (!value.empty()) {
+      auto pos = value.size() - 1;
+      while (pos > 0 && (static_cast<unsigned char>(value[pos]) & 192) == 128) {
+        --pos;
+      }
+      value.resize(pos);
+    }
+    field->setText(std::move(value));
+    return;
+  }
+  if (m_focus.handleEvent(renderer, event)) {
+    return;
+  }
+  if (event.type == MouseLeave) {
+    m_hover = -1;
+    for (auto& child : children()) {
+      if (auto* widget = dynamic_cast<Widget*>(child.get())) {
+        widget->setHovered(false);
+      }
+    }
+    return;
+  }
+  if (event.type == MouseWheel) {
+    if (!geometry().contains(m_cursor)) {
+      return;
+    }
+    if (!m_showActors && m_records->handleWheel(event.y, m_cursor)) {
+      return;
+    }
+    if (!m_showActors && event.y != 0 && m_grid.contains(m_cursor)) {
+      changeScroll(event.y > 0 ? -2 : 2);
+    } else {
+      if (event.x != 0 || event.shift || !m_vertical.isVisible()) {
+        m_horizontal.setValue(m_horizontal.value() - (event.x != 0 ? event.x : event.y) * 36);
+      } else {
+        m_vertical.setValue(m_vertical.value() - event.y * 36);
+      }
+      layoutControls();
+    }
+    return;
+  }
+  if (event.type != MouseMove && event.type != MouseDown) {
+    return;
+  }
+  m_cursor = {event.x, event.y};
+  if (!m_showActors) {
+    m_records->handleMouseMove(m_cursor);
+    if (event.type == MouseDown && event.button == 1) {
+      if (m_records->handleClick(m_cursor)) {
+        return;
+      }
+      if (m_kind->geometry().contains(m_cursor)) {
+        m_kind->showPopup(renderer);
+        return;
+      }
+    }
+  } else if (event.type == MouseDown) {
+    m_actors->handleClick(m_cursor);
+  }
+  for (auto& child : children()) {
+    auto* button = dynamic_cast<AbstractButton*>(child.get());
+    if (!button || !button->isVisible()) {
+      continue;
+    }
+    button->setHovered(button->geometry().contains(m_cursor));
+    if (event.type == MouseDown && event.button == 1 && button->isHovered()) {
+      button->click();
+      return;
+    }
+  }
+  m_hover = -1;
+  if (!m_grid.contains(m_cursor) || m_cell < 1 || m_showActors) {
+    return;
+  }
+  const float x = (event.x - m_grid.x) / m_cell, y = (event.y - m_grid.y) / m_cell;
+  m_hover = tileAt(int(x), int(y) + m_row);
+  if (event.type == MouseDown && (event.button == 1 || event.button == 3)) {
+    edit(m_hover, event.button == 3, directionAt(x - int(x), y - int(y)));
+  }
+}
+
+void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
+  if (!isVisible()) {
+    return;
+  }
+  renderer.pushClipRect(m_view);
+  paint(renderer, theme);
+  for (const auto& child : children()) {
+    auto* widget = dynamic_cast<Widget*>(child.get());
+    if (widget == m_footer.front()) {
+      break;
+    }
+    if (widget) {
+      widget->render(renderer, theme);
+    }
+  }
+  renderer.popClipRect();
+  m_horizontal.render(renderer, theme);
+  m_vertical.render(renderer, theme);
+  renderer.drawRectFilled({geometry().x, geometry().bottom() - 43, geometry().width, 1}, theme.palette.border);
+  for (auto* button : m_footer) {
+    button->render(renderer, theme);
+  }
+}
+
+void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
+  const auto& colors = theme.palette;
+
+  if (m_showActors || m_cell < 1 || m_grid.height < 1) {
+    return;
+  }
+  r.drawRect(m_grid, colors.base, colors.border, 2, 1);
+  r.pushClipRect(m_grid);
+  const float markerSize = m_cell * (m_mode == Mode::Direction ? 1.f / 3 : .5f);
+  const auto atlas = r.rasterizeAtlas(m_atlas, 4, 5, markerSize);
+  const int end = util::min(int(m_rows.size()), m_row + int(m_grid.height / m_cell) + 1);
+  for (int visual = m_row; visual < end; ++visual) {
+    const auto [slot, y] = m_rows[visual];
+    const auto& sheet = m_sheets[slot];
+    if (sheet.isNull()) {
+      if (visual == m_row || y == 0) {
+        r.drawText({m_grid.x, m_grid.y + (visual - m_row) * m_cell}, "Image unavailable", colors.textSecondary);
+      }
+      continue;
+    }
+    for (int x = 0; x < 8; ++x) {
+      int id = tileAt(x, visual);
+      Rect cell{m_grid.x + x * m_cell, m_grid.y + (visual - m_row) * m_cell, m_cell, m_cell};
+      {
+        // Representative swatches for animated and multi-shape groups.
+        if (slot < 4) {
+          const int column = slot == 0 ? std::array{0, 0, 6, 6, 8, 14, 8, 14, 0, 6, 0, 6, 8, 14, 8, 14}[8 * y + x] : x * 2;
+          const int row = slot == 0 ? (x % 2 + 2 * y) * 3 : slot == 1 ? 3 * y : slot == 2 ? 2 * y : 5 * (y / 2) + 3 * (y % 2);
+          const int height = std::array{12, 12, 8, 15}[slot];
+          const int top = slot == 0 ? std::array{0, 3, 0, 3, 0, 0, 3, 3, 6, 6, 9, 9, 6, 6, 9, 9}[8 * y + x] : row;
+          r.drawImageRegion(cell, sheet, {column / 16.f, float(top) / height, 1.f / 16, 1.f / height});
+        } else {
+          const int columns = slot > 4 ? 16 : 8;
+          const int lines = slot > 4 ? 16 : rows[slot];
+          r.drawImageRegion(cell, sheet, {float(x + 8 * (y / 16)) / columns, float(y % 16) / lines, 1.f / columns, 1.f / lines});
+        }
+      }
+      r.drawRectBorder(cell, id == m_hover ? colors.accent : Color::fromHex(0x111111, .4f), id == m_hover ? 2 : 1, 0);
+      if (id <= 0 || (m_mode == Mode::Direction && slot < 2)) {
+        continue;
+      }
+      auto marker = [&](int index, int dx, int dy, float size) {
+        const float sideLength = m_cell * size;
+        Rect dst{cell.x + (m_cell - sideLength) / 2 + dx * m_cell / 3, cell.y + (m_cell - sideLength) / 2 + dy * m_cell / 3, sideLength, sideLength};
+        if (!atlas.isNull()) {
+          r.drawImageRegion(dst, atlas, {(index % 4) * .25f, (index / 4) * .2f, .25f, .2f}, id == m_hover ? 1.f : .79f);
+        } else {
+          constexpr std::array labels{"O", "X", "H", ".", "v", "<", ">", "^", "*", "~", "D", "!", "0", "1", "2", "3", "4", "5", "6", "7"};
+          r.drawRectFilled(dst, Color::fromHex(0x111111, .75f), 2);
+          r.drawText(util::centerTextInRect(dst, r.measureText(labels[index]), 0, 0), labels[index], Color{});
+        }
+      };
+      const auto flags = flag(id);
+      if (m_mode == Mode::Direction) {
+        marker(3, 0, 0, 1.f / 3);
+        for (int i = 0; i < 4; ++i) {
+          constexpr int dx[] = {0, -1, 1, 0}, dy[] = {1, 0, 0, -1};
+          marker(flags & (1 << i) ? 3 : i + 4, dx[i], dy[i], 1.f / 3);
+        }
+      } else {
+        marker(markerIndex(flags, m_mode), 0, 0, .5f);
+      }
+    }
+  }
+  r.popClipRect();
+}
+
+bool TilesetEditor::load(const std::filesystem::path& file, const std::filesystem::path& directory) {
+#ifdef EDITOR_JSON
+  try {
+    std::ifstream in(file);
+    auto data = nlohmann::json::parse(in);
+    if (!data.is_array()) {
+      return false;
+    }
+    std::vector<Set> sets;
+    for (size_t i = 0; i < data.size(); ++i) {
+      const auto& item = data.at(i);
+      if (item.is_null()) {
+        continue;
+      }
+      Set set;
+      set.index = int(i);
+      set.name = item.at("name").get<std::string>();
+      set.kind = item.value("mode", 1);
+      set.note = item.value("note", std::string{});
+      if (!item.at("tilesetNames").is_array() || item.at("tilesetNames").size() != set.sheets.size()) {
+        return false;
+      }
+      set.sheets = item.at("tilesetNames").get<decltype(set.sheets)>();
+      for (auto& sheet : set.sheets) {
+        if (sheet.find_first_of("/\\") != std::string::npos || sheet.find('\0') != std::string::npos) {
+          return false;
+        }
+      }
+      const auto& flags = item.at("flags");
+      if (!flags.is_array()) {
+        return false;
+      }
+      set.flags.resize(util::max(flags.size(), size_t(8192)));
+      for (size_t j = 0; j < flags.size(); ++j) {
+        if (!flags[j].is_number_integer() || flags[j] < 0 || flags[j] > 65535) {
+          return false;
+        }
+        set.flags[j] = flags[j].get<std::uint16_t>();
+      }
+      sets.push_back(std::move(set));
+    }
+    if (sets.empty()) {
+      return false;
+    }
+    m_source = data.dump();
+    m_sets = std::move(sets);
+    m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
+    m_actors->clearRows();
+    std::ifstream actors(file.parent_path() / "Actors.json"), classes(file.parent_path() / "Classes.json");
+    if (actors && classes) {
+      const auto records = nlohmann::json::parse(actors);
+      const auto jobs = nlohmann::json::parse(classes);
+      for (const auto& actor : records) {
+        if (!actor.is_object())
+          continue;
+        const auto id = actor.value("classId", 0u);
+        const auto job = id < jobs.size() && jobs[id].is_object() ? jobs[id].value("name", "") : "";
+        m_actors->addRow({actor.value("name", ""), job, std::to_string(actor.value("initialLevel", 1))});
+      }
+    }
+    m_undo.clear();
+    m_redo.clear();
+    selectSet(0);
+    checkpoint();
+    return true;
+  } catch (const nlohmann::json::exception&) { return false; }
+#else
+  (void)file;
+  (void)directory;
+  return false;
+#endif
+}
+
+bool TilesetEditor::save(const std::filesystem::path& file) const {
+#ifdef EDITOR_JSON
+  if (m_source.empty())
+    return false;
+  auto data = nlohmann::json::parse(m_source);
+  for (const auto& set : m_sets) {
+    auto& item = data[set.index];
+    item["name"] = set.name;
+    item["mode"] = set.kind;
+    item["note"] = set.note;
+    item["flags"] = set.flags;
+  }
+  auto temporary = file;
+  temporary += ".tmp";
+  std::ofstream out(temporary);
+  out << data.dump();
+  out.close();
+  if (!out) {
+    return false;
+  }
+  std::error_code ec;
+  std::filesystem::rename(temporary, file, ec);
+  return !ec;
+#else
+  (void)file;
+  return false;
+#endif
+}
+} // namespace editor

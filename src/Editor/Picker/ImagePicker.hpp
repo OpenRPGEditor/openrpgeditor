@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Picker/MediaDirectory.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include <nlohmann/json.hpp>
 
@@ -8,7 +9,7 @@ class ImagePicker final : public glacier::Dialog {
 public:
   using Loader = std::function<glacier::Image(std::string_view)>;
   ImagePicker();
-  // Directory is relative to the project's img/ directory. Loader receives the selected basename.
+  // Directory is relative to the project's img/ directory. Loader receives the relative engine key without an extension.
   void open(std::string directory, std::string selected = {}, Loader loader = {});
   void openPair(std::string directory1, std::string directory2, std::string selected1 = {}, std::string selected2 = {});
   [[nodiscard]] const std::string& selectedImage2() const { return m_front.selected; }
@@ -25,9 +26,13 @@ private:
     std::string name;
     int tileSheet{-1};
     bool missing{};
+    bool folder{};
+    std::filesystem::path file;
   };
   struct Layer {
+    MediaDirectory directory;
     glacier::ListWidget* names{};
+    bool missing{};
     std::vector<Entry> entries;
     std::vector<int> visible;
     int active{};
@@ -40,6 +45,9 @@ private:
   void filter(Layer& layer);
   void populate(Layer& layer, const std::string& directory, int tileId = 0);
   void showPicker();
+  void rebuild(Layer& layer, int tileId, bool initial);
+  bool navigate(Layer& layer, bool up);
+  bool folderSelected(const Layer& layer) const;
   void drawFront(glacier::render::Renderer& renderer, glacier::Rect bounds);
   static glacier::Image load(const Layer& layer);
   void select(int row);

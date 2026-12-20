@@ -37,6 +37,7 @@ public:
 
   void setBasepath(const std::string_view basepath);
   [[nodiscard]] const std::filesystem::path& audioPath() const { return m_audioPath; }
+  [[nodiscard]] const std::filesystem::path& imagePath() const { return m_imgPath; }
   SoundBuffer loadSound(std::filesystem::path path) const;
   SoundBuffer loadBGM(std::string_view path) const;
   SoundBuffer loadBGS(std::string_view path) const;

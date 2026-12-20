@@ -1,7 +1,7 @@
 #pragma once
+#include "Editor/Picker/MediaDirectory.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/Glacier.hpp"
-#include <map>
 #include <nlohmann/json.hpp>
 
 namespace editor {
@@ -25,7 +25,10 @@ private:
   void select(int row);
   nlohmann::ordered_json m_audio;
   nlohmann::ordered_json m_baseline;
-  std::map<std::string, std::filesystem::path, std::less<>> m_files;
+  void populate(bool initial);
+  bool navigate(bool up);
+  MediaDirectory m_directory;
+  std::filesystem::path m_selectedFile;
   AudioCategory m_category{};
   Sound m_sound;
   glacier::JsonLayout* m_form{};

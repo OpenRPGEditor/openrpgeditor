@@ -42,6 +42,15 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   setOpen(true);
 }
 
+void NoticeDialog::askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard) {
+  show(tr("Recover Project Data"), trFormat("Recover the completed save for {}?", file), tr("Discard keeps the original. Later leaves both copies untouched."), std::move(recover));
+  m_ok->setText(tr("Recover"));
+  m_cancel->setText(tr("Later"));
+  m_discard->setText(tr("Discard"));
+  m_discard->setVisible(true);
+  m_onDiscard = std::move(discard);
+}
+
 void NoticeDialog::askToSave(std::string project, std::function<void()> save, std::function<void()> discard) {
   show(tr("Unsaved Changes"), trFormat("Save changes to {}?", project), tr("If you discard these changes, they will be lost."), std::move(save));
   m_ok->setText(tr("Save"));

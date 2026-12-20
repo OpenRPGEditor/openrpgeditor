@@ -3,6 +3,7 @@
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/PackageDialog.hpp"
+#include "Editor/App/ProjectRecovery.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
@@ -481,6 +482,8 @@ int main(int argc, char** argv) {
   // Project::open changes the resource root. Restore it if the map or database fails validation.
   bool mzProject = false;
   const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
+    if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path))
+      return tr("Recovery did not finish. Reopen the project to try again.");
     editor::Project next;
     if (auto result = next.open(path); result.hasErrors())
       return result.lastError();

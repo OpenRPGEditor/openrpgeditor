@@ -1,0 +1,251 @@
+#include "Editor/Map/RegionOverlay.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <source_location>
+namespace {
+using namespace editor;
+using namespace glacier;
+void check(bool result, std::source_location where = std::source_location::current()) {
+  if (!result) {
+    std::fprintf(stderr, "Polygon failure at line %u\n", where.line());
+    std::exit(1);
+  }
+}
+void outlines() {
+  MapDocument map;
+  RegionPolygon model;
+  map.reset(3, 3, {1, 1, 1, 1, 0, 1, 1, 1, 1});
+  check(model.update(map) && !model.update(map));
+  check(model.rings().size() == 2 && model.rings()[0].area == 9 && model.rings()[1].area == -1 && model.rings()[1].hole());
+  check(model.edges(4) == 0 && model.edges(0) == 9);
+  map.reset(2, 2, {1, 2, 2, 1});
+  check(model.update(map) && model.rings().size() == 4);
+  for (auto ring : model.rings())
+    check(ring.area == 1 && model.vertices(ring).size() == 4);
+  map.reset(3, 3, {0, 3, 3, 3, 0, 3, 3, 3, 3});
+  check(model.update(map) && model.rings().size() == 2);
+  // Exercise every possible 4x4 bitmap, including diagonal kisses and
+  // pinched holes. Winding-weighted rasterization must recover every cell.
+  for (unsigned mask = 0; mask < 65536; ++mask) {
+    MapDocument::Layer layer(16);
+    for (int i = 0; i < 16; ++i)
+      layer[i] = (mask >> i) & 1;
+    map.reset(4, 4, layer);
+    check(model.update(map));
+    std::array<int, 16> restored{};
+    for (auto ring : model.rings()) {
+      auto vertices = model.vertices(ring);
+      check(vertices.size() >= 4 && ring.area != 0);
+      std::array<bool, 25> seen{};
+      for (auto point : vertices) {
+        check(point.x >= 0 && point.x <= 4 && point.y >= 0 && point.y <= 4);
+        check(!std::exchange(seen[point.y * 5 + point.x], true));
+      }
+      int64_t area = 0;
+      for (auto span : RegionPolygon::rasterize(vertices, 4, 4)) {
+        area += span.end - span.first;
+        for (int x = span.first; x < span.end; ++x)
+          restored[span.y * 4 + x] += ring.hole() ? -1 : 1;
+      }
+      check(area == std::abs(ring.area));
+    }
+    check(std::ranges::equal(layer, restored));
+  }
+}
+void gestures(float tile) {
+  using enum render::InputEventType;
+  MapDocument map;
+  map.reset(10, 7, MapDocument::Layer(70));
+  RegionOverlay tool;
+  RegionPolygon model;
+  check(model.update(map) && model.rings().empty());
+  const Rect view{15, 12, 550, 420};
+  const Vec2 origin{view.x - tile, view.y - tile};
+  int brush = 218;
+  auto send = [&](render::InputEventType type, int x = 0, int y = 0, int button = 1, int clicks = 1) {
+    render::InputEvent event{.type = type};
+    event.x = origin.x + x * tile;
+    event.y = origin.y + y * tile;
+    event.button = button;
+    event.clicks = clicks;
+    return tool.handle(event, map, brush, view, origin, tile);
+  };
+  check(!send(MouseDown, 2, 2));
+  tool.enabled = true;
+  check(!send(MouseDown, 0, 0) && !send(MouseDown, 12, 5));
+  check(send(MouseDown, 2, 2) && send(MouseDown, 5, 2) && send(MouseMove, 5, 5));
+  check(!tool.preview().empty() && tool.points().size() == 2 && !map.canUndo() && !map.isModified());
+  check(send(MouseDown, 5, 5) && send(KeyBackspace) && tool.points().size() == 2);
+  check(send(MouseDown, 5, 5) && send(MouseDown, 3, 4, 3) && tool.points().size() == 2);
+  check(send(MouseDown, 5, 5) && send(MouseDown, 2, 5) && send(MouseDown, 2, 2));
+  check(!tool.active() && map.canUndo() && std::ranges::count(map.cells(), brush) == 9 && map.cells()[22] == brush);
+  check(model.update(map) && model.rings().size() == 1 && model.rings().front().area == 9);
+  map.undo();
+  check(!map.canUndo() && !map.isModified() && model.update(map) && model.rings().empty());
+  map.redo();
+  check(map.isModified() && model.update(map) && model.rings().size() == 1);
+  brush = 0;
+  send(MouseDown, 2, 2);
+  send(MouseDown, 5, 2);
+  send(MouseDown, 5, 5);
+  send(MouseDown, 2, 5);
+  send(KeyEnter);
+  check(!map.isModified() && map.canUndo());
+  map.undo();
+  check(map.cells()[22] == 218);
+  send(MouseDown, 2, 2);
+  send(MouseDown, 5, 2);
+  send(MouseDown, 5, 5, 1, 2);
+  check(!tool.active() && map.cells()[24] == 0);
+  map.undo();
+  check(map.cells()[24] == 218);
+  send(MouseDown, 2, 2);
+  send(MouseDown, 5, 2);
+  send(KeyEscape);
+  check(!tool.active() && map.canRedo());
+  send(MouseDown, 3, 3);
+  send(FocusLost);
+  check(!tool.active());
+  map.begin(22, MapDocument::Tool::Pencil, 17);
+  check(model.update(map) && map.cells()[22] == 17);
+  map.cancel();
+  check(model.update(map) && map.cells()[22] == 218);
+}
+void translation() {
+  using enum render::InputEventType;
+  MapDocument map;
+  // A ring surrounds ID 4. A second ID 7 touches only at the corner.
+  // The destination overlaps the source and already contains IDs 8 and 5.
+  const MapDocument::Layer original{0, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 0, 8, 0, 0, 7, 4, 7, 5, 0, 0, 0, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0};
+  map.reset(7, 5, original);
+  RegionOverlay tool;
+  const Rect view{4, 6, 340, 240};
+  const Vec2 origin{-44, -42};
+  auto send = [&](render::InputEventType type, float x = 1.5f, float y = 1.5f, bool held = true) {
+    render::InputEvent e{.type = type};
+    e.x = origin.x + x * 48;
+    e.y = origin.y + y * 48;
+    e.button = 1;
+    e.leftButtonHeld = held;
+    return tool.handle(e, map, 22, view, origin, 48);
+  };
+  check(!tool.enabled && !send(MouseDown));
+  map.begin(8, MapDocument::Tool::Pencil, 16);
+  check(!send(MouseUp));
+  map.commit();
+  check(map.cells()[8] == 16 && std::ranges::count(map.cells(), 16) == 1);
+  map.undo();
+  check(map.cells() == original);
+  tool.enabled = true;
+  tool.showOutlines = false;
+  check(send(MouseDown) && send(MouseMove, 4.5f) && tool.moving());
+  auto* preview = tool.translation();
+  check(preview->offset() == RegionPoint{3, 0} && preview->at(map, 5, 2) == 0 && preview->at(map, 4, 2) == 7);
+  check(send(MouseMove, 3.5f));
+  check(preview->at(map, 1, 1) == 0 && preview->at(map, 3, 1) == 7 && preview->at(map, 5, 1) == 7);
+  check(preview->at(map, 4, 2) == 5 && preview->at(map, 2, 2) == 4 && preview->at(map, 4, 4) == 7);
+  check(original == map.cells() && !map.canUndo());
+  check(send(MouseUp, 3.5f) && !tool.active() && map.canUndo());
+  auto moved = map.cells();
+  check(moved[8] == 0 && moved[10] == 7 && moved[12] == 7 && moved[18] == 5 && moved[16] == 4 && moved[32] == 7);
+  check(std::ranges::count(moved, 7) == 9);
+  map.undo();
+  check(!map.canUndo() && map.cells() == original);
+  map.redo();
+  check(map.cells() == moved);
+  map.undo();
+  for (auto cancel : {KeyEscape, FocusLost, MouseMove}) {
+    check(send(MouseDown) && send(MouseMove, 6.5f, 8.5f));
+    check(tool.translation()->offset() == RegionPoint{3, 1});
+    check(send(cancel, 3.5f, 1.5f, false));
+    check(!tool.active() && map.cells() == original && map.canRedo());
+  }
+  check(send(MouseDown) && send(MouseMove, -100, -100) && send(MouseUp, -100, -100));
+  check(map.cells()[0] == 7 && map.cells()[16] == 7 && map.cells()[32] == 7);
+  check(std::ranges::count(map.cells(), 7) == 9);
+  map.undo();
+  check(map.cells() == original);
+  check(send(MouseDown) && send(MouseMove, 4, 3));
+  map.applyStroke({{1, 9}}, "external");
+  check(send(MouseUp, 4, 3) && !tool.active() && map.cells()[1] == 9 && map.cells()[8] == 7);
+  map.undo();
+  check(map.cells() == original);
+  tool.isolate = true;
+  check(send(MouseDown) && send(MouseMove, 3.5f) && !tool.moving());
+  tool.cancel();
+}
+void cacheAndSnap() {
+  using enum render::InputEventType;
+  MapDocument map;
+  map.reset(12, 11, MapDocument::Layer(132));
+  RegionOverlay overlay;
+  overlay.enabled = true;
+  RegionPolygon cache;
+  check(cache.update(map) && !cache.update(map));
+  const Rect view{3, 2, 530, 410};
+  const Vec2 origin{-7.75f, -13.125f};
+  auto send = [&](render::InputEventType type, float x, float y, float tile) {
+    render::InputEvent e{.type = type};
+    e.button = 1;
+    e.x = origin.x + x * tile;
+    e.y = origin.y + y * tile;
+    check(overlay.handle(e, map, 8, view, origin, tile));
+  };
+  send(MouseDown, 2.49f, 1.51f, 27.125f);
+  send(MouseDown, 7.8f, 2.3f, 27.125f);
+  send(MouseMove, 6.88f, 7.84f, 33.75f);
+  check(overlay.preview().size() > 0);
+  const auto* spans = overlay.preview().data();
+  send(MouseMove, 7.4f, 8.49f, 33.75f);
+  check(overlay.preview().data() == spans);
+  send(MouseDown, 7.1f, 7.88f, 33.75f);
+  const std::array<RegionPoint, 3> triangle{{{2, 2}, {8, 2}, {7, 8}}};
+  check(std::ranges::equal(overlay.points(), triangle));
+  check(std::ranges::equal(overlay.preview(), RegionPolygon::rasterize(triangle, 12, 11)));
+  check(!cache.update(map));
+  send(KeyEnter, 0, 0, 33.75f);
+  check(cache.update(map) && cache.rings().size() == 1);
+  auto points = cache.vertices(cache.rings()[0]);
+  map.checkpoint();
+  check(!cache.update(map) && points.data() == cache.vertices(cache.rings()[0]).data());
+  check(!RegionPolygon::paint(map, triangle, 8) && !cache.update(map));
+  map.undo();
+  check(cache.update(map) && cache.rings().empty());
+  map.redo();
+  check(cache.update(map) && cache.rings().size() == 1);
+  // Copy assignment can reuse the layer allocation with the same dimensions.
+  MapDocument other;
+  other.reset(12, 11, MapDocument::Layer(132, 11));
+  map = other;
+  check(cache.update(map) && cache.rings().front().area == 132);
+  map.applyStroke({{21, 0}}, "erase");
+  check(cache.update(map) && cache.rings().size() == 2);
+  map.reset(12, 11, MapDocument::Layer(132));
+  check(cache.update(map) && cache.rings().empty());
+}
+void large() {
+  MapDocument map;
+  RegionPolygon model;
+  constexpr int w = 2048, h = 1024;
+  map.reset(w, h, MapDocument::Layer(w * h));
+  const std::array<RegionPoint, 6> polygon{{{-10, -10}, {w + 10, -10}, {w, 10}, {4, 10}, {4, h}, {-10, h}}};
+  check(!RegionPolygon::paint(map, polygon, -1) && !RegionPolygon::paint(map, polygon, 256));
+  check(RegionPolygon::paint(map, polygon, 255));
+  check(!RegionPolygon::paint(map, polygon, 255));
+  check(model.update(map) && model.rings().size() == 1 && model.rings()[0].area == 10 * w + (h - 10) * 4);
+  check(model.vertices(model.rings().front()).size() == 6);
+  for (int i = 0; i < 1000; ++i)
+    check(!model.update(map));
+  map.undo();
+  check(!map.canUndo() && !map.isModified());
+}
+} // namespace
+int main() {
+  outlines();
+  for (float tile : {12.f, 24.5f, 48.f, 84.f})
+    gestures(tile);
+  large();
+  translation();
+  cacheAndSnap();
+}

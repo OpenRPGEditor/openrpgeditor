@@ -1,0 +1,260 @@
+#include "Editor/Map/RegionOverlay.hpp"
+#include "Editor/Map/RegionTile.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace editor {
+using namespace glacier;
+using namespace glacier::render;
+void RegionOverlay::cancel() {
+  m_candidate = -1;
+  m_move.reset();
+  m_points.clear();
+  m_cursor.reset();
+  m_preview.clear();
+}
+void RegionOverlay::updatePreview(const MapDocument& document, std::optional<RegionPoint> cursor) {
+  m_cursor = cursor;
+  bool append = cursor && active() && *cursor != m_points.back();
+  if (append)
+    m_points.push_back(*cursor);
+  m_preview = RegionPolygon::rasterize(m_points, document.width, document.height);
+  if (append)
+    m_points.pop_back();
+}
+bool RegionOverlay::handle(const InputEvent& e, MapDocument& document, int brush, Rect view, Vec2 origin, float tile) {
+  using enum InputEventType;
+  if (!enabled || brush < 0 || brush > 255 || document.width <= 0 || document.height <= 0 || tile <= 0 || !std::isfinite(tile)) {
+    cancel();
+    return false;
+  }
+  if (e.type == KeyEscape || e.type == FocusLost) {
+    const bool consumed = active();
+    cancel();
+    return consumed;
+  }
+  if (e.type == MouseDown)
+    m_candidate = -1;
+  if (m_candidate >= 0 || moving()) {
+    if ((moving() && !m_move->matches(document)) || (e.type == MouseMove && e.leftButtonHeld == false) || (e.type == MouseDown && e.button == 3 && moving())) {
+      cancel();
+      return true;
+    }
+    if (e.type == MouseMove || (e.type == MouseUp && e.button == 1)) {
+      const float dx = (e.x - origin.x) / tile - m_press.x, dy = (e.y - origin.y) / tile - m_press.y;
+      if (!std::isfinite(dx) || !std::isfinite(dy)) {
+        cancel();
+        return true;
+      }
+      if (!moving() && (std::abs(dx) >= .5f || std::abs(dy) >= .5f)) {
+        if (!m_move.emplace().begin(document, m_candidate)) {
+          cancel();
+          return true;
+        }
+        m_candidate = -1;
+        m_points.clear();
+        m_cursor.reset();
+        m_preview.clear();
+      }
+      if (moving()) {
+        m_move->translate(int(std::round(util::clamp(dx, -float(document.width), float(document.width)))), int(std::round(util::clamp(dy, -float(document.height), float(document.height)))));
+        if (e.type == MouseUp) {
+          m_move->commit(document);
+          cancel();
+        }
+        return true;
+      }
+      if (e.type == MouseUp)
+        m_candidate = -1;
+    }
+    if (moving())
+      return true;
+    if (e.type == KeyBackspace || e.type == KeyEnter)
+      m_candidate = -1;
+  }
+  auto finish = [&] {
+    if (m_points.size() >= 3) {
+      RegionPolygon::paint(document, m_points, brush);
+      cancel();
+    }
+  };
+  if (e.type == KeyEnter && active()) {
+    finish();
+    return true;
+  }
+  if (e.type == KeyBackspace && active()) {
+    m_points.pop_back();
+    updatePreview(document, std::nullopt);
+    return true;
+  }
+  if (e.type != MouseDown && e.type != MouseMove && e.type != MouseUp)
+    return false;
+  const float x = (e.x - origin.x) / tile, y = (e.y - origin.y) / tile;
+  if (!view.contains({e.x, e.y}) || !(x >= 0 && x <= document.width && y >= 0 && y <= document.height)) {
+    if (m_cursor)
+      updatePreview(document, std::nullopt);
+    return false;
+  }
+  RegionPoint point{int(std::round(x)), int(std::round(y))};
+  if (e.type == MouseMove) {
+    if (point != m_cursor)
+      updatePreview(document, point);
+  } else if (e.type == MouseDown && e.button == 3) {
+    if (active())
+      m_points.pop_back();
+    updatePreview(document, std::nullopt);
+  } else if (e.type == MouseDown && e.button == 1) {
+    if (!active() && x < document.width && y < document.height && int64_t(document.width) * document.height == document.count && document.cells().size() == size_t(document.count)) {
+      int index = int(y) * document.width + int(x);
+      auto id = document.cells()[index];
+      if (id && id <= 255 && (!isolate || !brush || id == brush)) {
+        m_candidate = index;
+        m_press = {x, y};
+      }
+    }
+    if (m_points.size() >= 3 && point == m_points.front())
+      finish();
+    else {
+      if (!active() || m_points.back() != point)
+        m_points.push_back(point);
+      updatePreview(document, point);
+      if (e.clicks >= 2)
+        finish();
+    }
+  }
+  return true;
+}
+void RegionOverlay::paint(Renderer& renderer, const Theme& theme, const MapDocument& document, const RegionDefinitions& regions, int brush, Rect view, Vec2 origin, float tile) {
+  const int w = document.width, h = document.height;
+  if (tile <= 0 || !std::isfinite(tile) || w <= 0 || h <= 0 || int64_t(w) * h != document.count || document.cells().size() != size_t(document.count))
+    return;
+  if (moving() && (!enabled || !m_move->matches(document)))
+    cancel();
+  // Keep the polygon cache available while its visual layer is hidden.
+  // A freehand stroke changes every frame, so trace only its visible cells.
+  const bool cached = enabled && !document.editing();
+  if (cached)
+    m_outlines.update(document);
+  const int left = util::clamp(int(std::floor((view.x - origin.x) / tile)), 0, w);
+  const int top = util::clamp(int(std::floor((view.y - origin.y) / tile)), 0, h);
+  const int right = util::clamp(int(std::ceil((view.right() - origin.x) / tile)), 0, w);
+  const int bottom = util::clamp(int(std::ceil((view.bottom() - origin.y) / tile)), 0, h);
+  const auto pos = [&](RegionPoint p) { return Vec2{origin.x + p.x * tile, origin.y + p.y * tile}; };
+  auto tint = [&](int id) {
+    auto color = regionColor(id);
+    if (auto rgb = regions.color(id))
+      color = Color::fromHex(*rgb, color.a);
+    if (highlight && id == brush && id)
+      color.a = .81f;
+    return color;
+  };
+  struct Label {
+    std::string id;
+    Size size{}, nameSize{};
+    bool measured{};
+  };
+  std::array<Label, 256> labels;
+  renderer.pushClipRect(view);
+  const auto shadow = Color::fromHex(0, .77f);
+  const auto white = Color::fromHex(0xffffff);
+  auto caption = [&](Rect bounds, std::string_view text, Size size) {
+    auto p = util::centerTextInRect(bounds, size, 0, 0);
+    renderer.drawText({p.x + 1, p.y + 1}, text, shadow);
+    renderer.drawText(p, text, white);
+  };
+  for (int y = top; y < bottom; ++y) {
+    for (int x = left; x < right; ++x) {
+      const int index = y * w + x;
+      const int id = moving() ? m_move->at(document, x, y) : document.cells()[index];
+      const bool moved = moving() && m_move->covers(x, y);
+      if (!id || id > 255 || (isolate && brush && brush != id))
+        continue;
+      Rect box{origin.x + x * tile, origin.y + y * tile, tile, tile};
+      renderer.drawRectFilled(box, tint(id));
+      if (showOutlines || moved) {
+        auto mask = cached ? m_outlines.edges(index) : uint8_t{};
+        if (!cached) {
+          const auto& cells = document.cells();
+          if (!y || cells[index - w] != id)
+            mask |= 1;
+          if (x == w - 1 || cells[index + 1] != id)
+            mask |= 2;
+          if (y == h - 1 || cells[index + w] != id)
+            mask |= 4;
+          if (!x || cells[index - 1] != id)
+            mask |= 8;
+        }
+        if (moving()) {
+          auto exposed = [&](int a, int b) { return moved ? !m_move->covers(a, b) : m_move->at(document, a, b) != id; };
+          mask = uint8_t(exposed(x, y - 1) | exposed(x + 1, y) << 1 | exposed(x, y + 1) << 2 | exposed(x - 1, y) << 3);
+        }
+        bool selected = moved || (highlight && id == brush);
+        float thickness = selected ? util::min(tile / 4, 2.f) : 1.f;
+        auto edge = Color::fromHex(0xffffff, selected ? .94f : .47f);
+        if (moved)
+          edge = theme.palette.accent;
+        if (mask & 1)
+          renderer.drawRectFilled({box.x, box.y, tile, thickness}, edge);
+        if (mask & 2)
+          renderer.drawRectFilled({box.right() - thickness, box.y, thickness, tile}, edge);
+        if (mask & 4)
+          renderer.drawRectFilled({box.x, box.bottom() - thickness, tile, thickness}, edge);
+        if (mask & 8)
+          renderer.drawRectFilled({box.x, box.y, thickness, tile}, edge);
+      }
+      if (tile < 13 || (!showIds && !showNames))
+        continue;
+      auto& label = labels[id];
+      const auto& name = regions.name(id);
+      if (!label.measured) {
+        label.measured = true;
+        if (showIds) {
+          label.id = std::to_string(id);
+          label.size = renderer.measureText(label.id);
+        }
+        if (showNames && !name.empty())
+          label.nameSize = renderer.measureText(name);
+      }
+      bool named = showNames && !name.empty() && label.nameSize.width + 4 <= tile && label.nameSize.height + label.size.height + 4 <= tile;
+      if (showIds && label.size.width + 2 <= tile && label.size.height + 2 <= tile) {
+        auto bounds = box;
+        if (named)
+          bounds.height -= label.nameSize.height;
+        caption(bounds, label.id, label.size);
+      }
+      if (named) {
+        box.y += label.size.height;
+        box.height -= label.size.height;
+        caption(box, name, label.nameSize);
+      }
+    }
+  }
+  if (enabled && !m_points.empty()) {
+    auto preview = brush ? tint(brush) : white;
+    preview.a = .44f;
+    for (auto span : m_preview) {
+      if (span.y < top || span.y >= bottom || span.end <= left || span.first >= right)
+        continue;
+      renderer.drawRectFilled({origin.x + span.first * tile, origin.y + span.y * tile, (span.end - span.first) * tile, tile}, preview);
+    }
+    auto edge = [&](RegionPoint a, RegionPoint b) {
+      if (a == b)
+        return;
+      renderer.drawLine(pos(a), pos(b), shadow, 4);
+      renderer.drawLine(pos(a), pos(b), theme.palette.accent, 2);
+    };
+    for (size_t i = 1; i < m_points.size(); ++i)
+      edge(m_points[i - 1], m_points[i]);
+    auto cursor = m_cursor.value_or(m_points.back());
+    edge(m_points.back(), cursor);
+    if (m_points.size() >= 2)
+      edge(cursor, m_points.front());
+    for (auto vertex : m_points) {
+      auto p = pos(vertex);
+      float radius = vertex == m_points.front() ? 5.f : 3.5f;
+      renderer.drawRect({p.x - radius, p.y - radius, 2 * radius, 2 * radius}, vertex == m_points.front() ? theme.palette.accent : white, shadow, radius, 1.5f);
+    }
+  }
+  renderer.popClipRect();
+}
+} // namespace editor

@@ -71,12 +71,13 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
     const auto path = std::filesystem::absolute(m_map.path, error);
     return error ? std::filesystem::path{} : path.parent_path().parent_path();
   };
-  m_plugin.setProjectRootProvider(project);
-  m_editor.preview().setProjectRootProvider(project);
-  for (auto* runtime : {&m_plugin, &m_editor.preview()}) {
-    runtime->diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
-    runtime->setLogger([runtime](std::string_view text) { runtime->diagnostics().info("{}", text); });
-  }
+  const auto configure = [project](ore::script::PluginUi& runtime) {
+    runtime.setProjectRootProvider(project);
+    runtime.diagnostics() = glacier::DiagnosticBag(glacier::spdlogSink(Log::logger(Log::Source::Plugin)));
+    runtime.setLogger([&runtime](std::string_view text) { runtime.diagnostics().info("{}", text); });
+  };
+  configure(m_plugin);
+  configure(m_editor.preview());
 #if ORE_COMPILE_LAYOUTS
   m_tileInfo = loadTable(m_tileForm, glacier::generated::DebugTiles);
   m_messages = loadTable(m_diagnosticsForm, glacier::generated::PluginDiagnostics);
@@ -104,21 +105,27 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
     if (openPluginEditor() && !m_editor.open(manifest))
       m_status.showMessage(std::string(m_editor.status()));
   });
-  m_manager.setLoader([this](const std::filesystem::path& manifest, glacier::DiagnosticBag& diagnostics) {
-    if (!openPluginEditor()) {
-      diagnostics.error("{}", glacier::tr("Could not open the plugin editor"));
+  m_manager.setLoader([this, configure, &windows](const std::filesystem::path& manifest, glacier::DiagnosticBag& diagnostics) {
+    auto [it, added] = m_managed.try_emplace(manifest);
+    auto& plugin = it->second;
+    if (added)
+      configure(plugin.runtime);
+    if (!m_editor.loadInto(manifest, plugin.runtime, diagnostics)) {
+      if (added)
+        m_managed.erase(it);
       return false;
     }
-    if (!m_editor.open(manifest)) {
-      diagnostics.error("{}", m_editor.status());
-      return false;
+    const auto source = plugin.runtime.source();
+    if (source.empty() || source == "[]") {
+      if (plugin.panel)
+        plugin.panel->close();
+    } else {
+      if (!plugin.panel)
+        plugin.panel = std::make_unique<ToolWindow>(windows, manifest.parent_path().filename().string(), 1080, 660);
+      if (!plugin.panel->open())
+        diagnostics.warning("{}", glacier::tr("Could not open the plugin panel"));
     }
-    const bool loaded = m_editor.run();
-    for (const auto& item : m_editor.preview().diagnostics().entries())
-      diagnostics.add(item.severity, item.message);
-    if (!loaded && !diagnostics.hasErrors())
-      diagnostics.error("{}", m_editor.status());
-    return loaded;
+    return true;
   });
   m_openEditor.triggered.connect([this](bool) { openPluginEditor(); });
   m_preview.triggered.connect([this](bool) { showPlugin(false); });
@@ -257,6 +264,9 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
 
 void EditorTools::projectOpened() {
   m_projectOpen = true;
+  for (auto& [path, plugin] : m_managed)
+    if (plugin.actions.revision == plugin.runtime.revision())
+      plugin.runtime.projectOpened();
   if (m_scriptActions.revision == m_plugin.revision())
     m_plugin.projectOpened();
   if (m_previewActions.revision == m_editor.preview().revision())
@@ -267,6 +277,8 @@ void EditorTools::projectClosed() {
   if (!m_projectOpen)
     return;
   m_projectOpen = false;
+  for (auto& [path, plugin] : m_managed)
+    plugin.runtime.projectClosed();
   m_plugin.projectClosed();
   m_editor.preview().projectClosed();
 }
@@ -328,6 +340,8 @@ void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBa
     }
     runtime.drawPlugin();
   };
+  for (auto& [path, plugin] : m_managed)
+    refresh(plugin.runtime, plugin.actions);
   refresh(m_plugin, m_scriptActions);
   refresh(m_editor.preview(), m_previewActions);
   plugins.setVisible(drawing.isVisible() && !plugins.items().empty());
@@ -359,6 +373,9 @@ void EditorTools::update(glacier::render::Renderer& renderer, const glacier::The
   m_managerWindow.update(renderer, theme, m_manager);
   if (std::exchange(m_closeManager, false))
     m_managerWindow.close();
+  for (auto& [path, plugin] : m_managed)
+    if (plugin.panel && plugin.panel->isOpen())
+      plugin.panel->update(renderer, theme, plugin.runtime);
   m_development.update(renderer, theme, m_editor);
   m_panel.update(renderer, theme, m_plugin);
   m_panel.setModified(m_plugin.source() != m_savedLayout);
@@ -367,7 +384,11 @@ void EditorTools::update(glacier::render::Renderer& renderer, const glacier::The
     m_tileWindow.update(renderer, theme, *m_tileInfo);
   }
   if (m_pluginWindow.isOpen()) {
-    updateDiagnostics(*m_messages, m_plugin.diagnostics().entries(), m_editor.preview().diagnostics().entries());
+    std::vector<glacier::Diagnostic> entries;
+    entries.append_range(m_editor.preview().diagnostics().entries());
+    for (auto& [path, plugin] : m_managed)
+      entries.append_range(plugin.runtime.diagnostics().entries());
+    updateDiagnostics(*m_messages, m_plugin.diagnostics().entries(), entries);
     m_pluginWindow.update(renderer, theme, *m_messages);
   }
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/App/Translation.hpp"
+#include <map>
 
 #include "Editor/App/ToolWindow.hpp"
 #include "Editor/Map/PluginBrush.hpp"
@@ -29,6 +30,9 @@ public:
   bool openPluginEditor();
   bool openPluginManager();
   bool openCommandEditor(const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
+    for (auto& [path, plugin] : m_managed)
+      if (plugin.runtime.openCommandEditor(command, target))
+        return true;
     return m_editor.preview().openCommandEditor(command, target) || m_plugin.openCommandEditor(command, target);
   }
   glacier::Action& pluginDebuggerAction() noexcept { return m_pluginDebug; }
@@ -49,6 +53,12 @@ private:
     std::vector<std::unique_ptr<glacier::Action>> tools;
     std::vector<std::unique_ptr<glacier::Action>> commands;
   };
+  struct ManagedPlugin {
+    ore::script::PluginUi runtime;
+    PluginActions actions;
+    std::unique_ptr<ToolWindow> panel;
+  };
+  std::map<std::filesystem::path, ManagedPlugin> m_managed;
   PluginActions m_scriptActions;
   PluginActions m_previewActions;
   bool m_projectOpen{};

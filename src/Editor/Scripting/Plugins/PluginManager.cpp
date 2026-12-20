@@ -374,9 +374,6 @@ void PluginManager::load() {
     return;
   DiagnosticBag diagnostics;
   const bool ok = m_loader(item->installation / "meta.json", diagnostics);
-  for (auto& other : m_entries)
-    if (other.resolution.status == PluginStatus::Loaded)
-      other.resolution.status = PluginStatus::Ready;
   item->resolution.status = ok ? PluginStatus::Loaded : PluginStatus::LoadError;
   item->messages.clear();
   for (const auto& entry : diagnostics.entries())

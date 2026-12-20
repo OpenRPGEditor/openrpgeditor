@@ -13,6 +13,7 @@ public:
   bool open(const Path& file, const Path& layout = {});
   bool save();
   bool run();
+  bool loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics) const;
   [[nodiscard]] bool modified() const;
   [[nodiscard]] int projectCount() const { return int(m_projects.size()); }
   [[nodiscard]] glacier::ScriptEditor& script() { return m_script; }

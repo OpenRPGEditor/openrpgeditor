@@ -42,6 +42,17 @@ int main() {
   editor.discover(temp / "plugins", folder);
   if (editor.projectCount() != 2 || !editor.open(other) || !editor.run() || editor.preview().view().value("label") != "Panel")
     return 9;
+  const auto previousScript = std::string(editor.script().text());
+  ore::script::PluginUi managed;
+  DiagnosticBag diagnostics;
+  editor.script().setText("unsaved draft");
+  if (!editor.loadInto(project / "meta.json", managed, diagnostics) || managed.view().value("name") != "Test")
+    return 17;
+  for (int frame = 0; frame < 600; ++frame)
+    managed.drawPlugin();
+  if (editor.script().text() != "unsaved draft" || !editor.modified() || editor.preview().view().value("label") != "Panel")
+    return 18;
+  editor.script().setText(previousScript);
   const auto script = other / "src" / "panel.as";
   const auto previous = std::string(editor.script().text());
   editor.script().setText(original);

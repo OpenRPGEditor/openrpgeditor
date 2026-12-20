@@ -1,6 +1,6 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
 #if ORE_COMPILE_LAYOUTS
-#include <PluginEditor.hpp>
+#include "Editor/Forms/PluginEditor.hpp"
 #endif
 #include <algorithm>
 #include <chrono>

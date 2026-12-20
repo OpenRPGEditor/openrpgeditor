@@ -415,6 +415,8 @@ int main(int argc, char** argv) {
   using namespace glacier;
   using namespace glacier::dock;
   using editor::trNoop;
+  using glacier::tr;
+  using glacier::trFormat;
   editor::EditorCommandLine commandLine;
   if (!commandLine.parse(argc, argv)) {
     std::cerr << commandLine.error << "\nTry OpenRPGEditor --help for usage.\n";

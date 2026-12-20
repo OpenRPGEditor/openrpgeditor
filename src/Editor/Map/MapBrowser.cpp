@@ -7,7 +7,18 @@
 
 namespace editor {
 using namespace glacier;
+using glacier::tr;
 
+namespace {
+MapTreeDocument::Drop placement(TreeView::DropPosition value) {
+  using enum TreeView::DropPosition;
+  if (value == Before)
+    return MapTreeDocument::Drop::Before;
+  if (value == After)
+    return MapTreeDocument::Drop::After;
+  return MapTreeDocument::Drop::Into;
+}
+} // namespace
 MapBrowser::MapBrowser(Project& project)
 : m_project(project) {
   m_form.factory().registerType<MapTree>("MapTree", "Maps", "TreeView");
@@ -38,13 +49,29 @@ MapBrowser::MapBrowser(Project& project)
   m_next->clicked.connect([this] { moveToMatch(1); });
   m_tree->expansionChanged.connect([this](int row, bool expanded) {
     const int index = m_tree->mapIndex(row);
-    if (!m_updating && !filtering() && index >= 0)
-      m_project.maps[index].expanded = expanded;
+    if (!m_updating && !filtering() && index >= 0) {
+      auto& map = m_project.maps[index];
+      if (m_document) {
+        if (!m_document->setExpanded(map.id, expanded))
+          failed.emit(m_document->error());
+      } else
+        map.expanded = expanded;
+    }
   });
   m_tree->selectionChanged.connect([this](int row) {
     const int index = m_tree->mapIndex(row);
     if (!m_updating && index >= 0)
       mapRequested.emit(index);
+  });
+  m_tree->setDropValidator([this](TreeView::Drop drop) { return m_document && m_document->canMove(mapId(drop.source), mapId(drop.target), placement(drop.position)); });
+  m_tree->moveRequested.connect([this](TreeView::Drop drop) {
+    if (!m_document)
+      return;
+    if (m_document->move(mapId(drop.source), mapId(drop.target), placement(drop.position))) {
+      refresh();
+      changed.emit();
+    } else if (!m_document->error().empty())
+      failed.emit(m_document->error());
   });
   refresh();
 }
@@ -56,7 +83,14 @@ void MapBrowser::find() {
     control->setFocused(control == m_search);
 }
 
+void MapBrowser::setDocument(MapTreeDocument& document) {
+  m_document = &document;
+  refresh();
+}
+
 void MapBrowser::open(int index) {
+  if (m_document && index >= 0 && index < int(m_project.maps.size()))
+    m_document->setCurrent(m_project.maps[index].id);
   m_updating = true;
   m_search->setText({});
   m_active = index;
@@ -64,6 +98,8 @@ void MapBrowser::open(int index) {
 }
 
 void MapBrowser::select(int index) {
+  if (!m_updating && m_document && index >= 0 && index < int(m_project.maps.size()))
+    m_document->setCurrent(m_project.maps[index].id);
   m_active = index;
   m_updating = true;
   m_tree->setSelectedRow(m_tree->rowForMap(index));
@@ -71,6 +107,12 @@ void MapBrowser::select(int index) {
 }
 
 void MapBrowser::refresh() {
+  if (m_menu)
+    m_menu->closeMenus();
+  if (m_document && m_document->info(m_project.editMapId))
+    m_active = m_project.indexOfMap(m_project.editMapId);
+  else if (m_active >= int(m_project.maps.size()))
+    m_active = -1;
   m_updating = true;
   const std::string query(m_search->text());
   m_matches.clear();
@@ -93,13 +135,14 @@ void MapBrowser::refresh() {
   } else if (m_active >= 0) {
     m_project.revealMap(m_active);
   }
-  m_tree->populate(m_project, visible, !query.empty());
+  m_tree->populate(m_project, visible, !query.empty(), m_document);
+  m_tree->setDragDropEnabled(m_document && !m_project.maps.empty() && m_document->info(m_project.maps.front().id));
   if (!query.empty()) {
     for (const int index : m_tree->orderedIndices())
       if (matches[index])
         m_matches.push_back(index);
     if (m_matches.empty())
-      m_tree->roots().front().children.emplace_back(tr("No matching maps"));
+      m_tree->roots().front().children.emplace_back(tr("No matching maps")).draggable = false;
   }
   m_previous->setEnabled(!m_matches.empty());
   m_next->setEnabled(!m_matches.empty());
@@ -121,8 +164,214 @@ void MapBrowser::moveToMatch(int direction) {
   m_tree->centerSelection();
 }
 
+int MapBrowser::mapId(int row) const {
+  if (row == 0)
+    return 0;
+  int index = m_tree->mapIndex(row);
+  return index >= 0 && index < int(m_project.maps.size()) ? m_project.maps[index].id : -1;
+}
+
+bool MapBrowser::enabled(Action action, int id) const {
+  if (!m_document || id < 0 || (id && !m_document->info(id)))
+    return false;
+  switch (action) {
+  case Action::New:
+  case Action::Sample:
+    return true;
+  case Action::Delete:
+    return id && m_project.maps.size() > 1;
+  case Action::Paste:
+    return canPaste && canPaste();
+  case Action::Dungeon:
+    return id && canGenerateDungeon && canGenerateDungeon();
+  default:
+    return id != 0;
+  }
+}
+
+void MapBrowser::request(Action action, int id) {
+  if (enabled(action, id))
+    actionRequested.emit(action, id);
+}
+
+void MapBrowser::toggleState(int id, MapStateType state) {
+  if (!m_project.extensionsEnabled || !m_document)
+    return;
+  if (!m_document->setState(id, m_document->state(id) == state ? MapStateType::None : state)) {
+    failed.emit(m_document->error());
+    return;
+  }
+  refresh();
+  changed.emit();
+}
+
+void MapBrowser::showMenu(int row, Vec2 point) {
+  int id = mapId(row);
+  if (id < 0 || m_project.maps.empty() || !m_document->info(m_project.maps.front().id))
+    return;
+  m_tree->cancelDrag();
+  for (auto* widget : FocusChain(m_form).controls())
+    widget->setFocused(widget == m_tree);
+  m_tree->setSelectedRow(row);
+  // A failed map switch restores the active row synchronously.
+  if (m_tree->selectedRow() != row)
+    return;
+  m_commands.clear();
+  auto add = [&](std::string title, std::string shortcut, auto invoke) {
+    auto* item = m_commands.emplace_back(std::make_unique<glacier::Action>(std::move(title))).get();
+    item->setShortcut(std::move(shortcut));
+    item->triggered.connect([invoke](bool) { invoke(); });
+
+    return item;
+  };
+  auto command = [&](Action action, std::string title, std::string shortcut = {}) {
+    auto* item = add(std::move(title), std::move(shortcut), [this, id, action] { request(action, id); });
+    item->setEnabled(enabled(action, id));
+  };
+  if (id)
+    command(Action::Properties, tr("Edit…"), "Enter");
+  command(Action::New, tr("New…"), "Ctrl+N");
+  command(Action::Sample, tr("Load Preset…"));
+  if (id) {
+    command(Action::SavePreset, tr("Save Preset…"));
+    command(Action::Copy, tr("Copy"), "Ctrl+C");
+  }
+  command(Action::Paste, tr("Paste"), "Ctrl+V");
+  if (id)
+    command(Action::Delete, tr("Delete"), "Del");
+  add(tr("Find…"), "Ctrl+F", [this] { find(); });
+  add(tr("Find Next"), "F3", [this] { moveToMatch(1); })->setEnabled(!m_matches.empty());
+  add(tr("Find Previous"), "Shift+F3", [this] { moveToMatch(-1); })->setEnabled(!m_matches.empty());
+  if (id) {
+    command(Action::Shift, tr("Shift…"));
+    if (enabled(Action::Dungeon, id))
+      command(Action::Dungeon, tr("Generate Dungeon…"));
+    if (m_project.extensionsEnabled) {
+      auto status = [&](MapStateType state, std::string label) {
+        auto* item = add(std::move(label), {}, [this, id, state] { toggleState(id, state); });
+        item->setCheckable(true);
+        item->setChecked(m_document->state(id) == state);
+      };
+      status(MapStateType::WorkInProgress, tr("Work in Progress"));
+      status(MapStateType::LowPriority, tr("Low Priority"));
+    }
+  }
+  m_anchor = point;
+  m_first = 0;
+  m_capacity = int(m_commands.size());
+  buildMenuPage();
+}
+
+void MapBrowser::buildMenuPage() {
+  m_pageChanged = false;
+  m_menu = std::make_unique<MenuBar>();
+  auto* menu = m_menu->addMenu({});
+  const int count = int(m_commands.size());
+  const int slots = m_capacity >= count ? count : std::max(1, m_capacity - 2);
+  const int last = std::min(count, m_first + slots);
+  auto page = [&](std::string label, int first) {
+    auto* item = menu->emplaceChild<glacier::Action>(std::move(label), menu);
+    item->triggered.connect([this, first](bool) {
+      m_first = first;
+      m_pageChanged = true;
+    });
+    menu->addAction(item);
+  };
+  if (m_first && m_capacity > 2)
+    page(tr("↑ Previous actions"), std::max(0, m_first - slots));
+  for (int i = m_first; i < last; ++i)
+    menu->addAction(m_commands[i].get());
+  if (last < count)
+    page(tr("↓ More actions"), last);
+  else if (m_first && m_capacity == 2)
+    page(tr("↑ First actions"), 0);
+  const auto point = m_anchor;
+  m_menu->setOpenMenuIndex(0);
+  m_menu->setGeometry({point.x - m_menu->menuHeaderRect(0).x, point.y, 0, 0});
+}
+
+void MapBrowser::renderOverlay(render::Renderer& renderer, const Theme& theme, Rect viewport) {
+  if (!menuOpen())
+    return;
+  // Fit whole menu rows even when the map dock is a short floating window.
+  const auto row = m_menu->actionRect(0, 0);
+  const auto bounds = m_menu->dropdownRect(0);
+  const auto padding = 2 * (row.y - bounds.y);
+  const int capacity = std::clamp(int((viewport.height - padding) / row.height), 2, int(m_commands.size()));
+  if (capacity != m_capacity) {
+    m_capacity = capacity;
+    m_first = 0;
+    buildMenuPage();
+  }
+  auto rect = m_menu->dropdownRect(0);
+  const float x = std::clamp(m_anchor.x, viewport.x, std::max(viewport.x, viewport.right() - rect.width));
+  const float y = std::clamp(m_anchor.y, viewport.y, std::max(viewport.y, viewport.bottom() - rect.height));
+  m_menu->setGeometry({x + m_menu->geometry().x - rect.x, y, 0, 0});
+  m_menu->renderOpenPopup(renderer, theme);
+}
+
 bool MapBrowser::handle(const render::InputEvent& event) {
   using enum render::InputEventType;
+  if (menuOpen()) {
+    if (event.type == MouseDown && event.button == 3)
+      m_menu->closeMenus();
+    else {
+      if (event.type == MouseWheel && m_capacity < int(m_commands.size())) {
+        const int step = std::max(1, m_capacity - 2);
+        int first = m_first + (event.y < 0 ? step : -step);
+        if (first >= 0 && first < int(m_commands.size())) {
+          m_first = first;
+          buildMenuPage();
+        }
+        return true;
+      }
+      if (m_menu->handleEvent(event)) {
+        // Replace the active menu only after the triggering action returned.
+        if (m_pageChanged)
+          buildMenuPage();
+        return true;
+      }
+      return event.type != FocusLost && event.type != Quit && event.type != WindowMoved && event.type != Resize && event.type != DpiChanged;
+    }
+  }
+  if (m_document && event.type == MouseDown && event.button == 3 && m_tree->geometry().contains({event.x, event.y})) {
+    const int row = m_tree->rowAt({event.x, event.y});
+    if (row >= 0)
+      showMenu(row, {event.x, event.y});
+    return true;
+  }
+  if (m_document && m_tree->isFocused() && !m_tree->isDragging()) {
+    const auto row = m_tree->selectedRow();
+    const int id = mapId(row);
+    if (id >= 0) {
+      switch (event.type) {
+      case KeyEnter:
+        if (!id)
+          break;
+        request(Action::Properties, id);
+        return true;
+      case KeyCopy:
+        request(Action::Copy, id);
+        return true;
+      case KeyPaste:
+        request(Action::Paste, id);
+        return true;
+      case KeyDelete:
+        request(Action::Delete, id);
+        return true;
+      case KeyNew:
+        request(Action::New, id);
+        return true;
+      case KeyMenu: {
+        const auto bounds = m_tree->rowRect(row);
+        showMenu(row, {bounds.x + 18, bounds.bottom()});
+        return true;
+      }
+      default:
+        break;
+      }
+    }
+  }
   if (event.type == KeyFind) {
     find();
     return true;
@@ -132,6 +381,10 @@ bool MapBrowser::handle(const render::InputEvent& event) {
       find();
     else
       moveToMatch(event.shift || event.type == KeyUp ? -1 : 1);
+    return true;
+  }
+  if (event.type == KeyEscape && m_tree->isDragging()) {
+    m_tree->cancelDrag();
     return true;
   }
   if (focused() && event.type == KeyEscape && filtering()) {

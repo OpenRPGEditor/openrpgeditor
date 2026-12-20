@@ -1,6 +1,7 @@
 #pragma once
 #include "glacier/widgets/containers/WidgetType.hpp"
 
+#include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Project/Project.hpp"
 #include <algorithm>
 #include <unordered_map>
@@ -10,7 +11,7 @@ class MapTree : public glacier::TreeView {
 public:
   static constexpr glacier::WidgetType designerType{"MapTree", "Maps", "TreeView", false};
 
-  void populate(const Project& project, const std::vector<bool>& visible = {}, bool revealMatches = false) {
+  void populate(const Project& project, const std::vector<bool>& visible = {}, bool revealMatches = false, const MapTreeDocument* document = nullptr) {
     clear();
     m_indices.clear();
     auto& resources = *ResourceManager::instance();
@@ -34,6 +35,13 @@ public:
         const auto& map = project.maps[index];
         auto& child = node.children.emplace_back(map.name, revealMatches || map.expanded, std::vector<glacier::TreeNode>{});
         child.icon = mapIcon;
+        if (document && project.extensionsEnabled) {
+          const auto state = document->state(map.id);
+          if (state == MapStateType::WorkInProgress)
+            child.labelColor = glacier::Color::fromHex(0xe95757);
+          else if (state == MapStateType::LowPriority)
+            child.labelColor = glacier::Color::fromHex(0xe08a36);
+        }
         m_indices.push_back(index);
         self(self, child, map.id);
       }

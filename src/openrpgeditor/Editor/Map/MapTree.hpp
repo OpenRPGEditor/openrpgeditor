@@ -1,0 +1,70 @@
+#pragma once
+
+#include "Editor/Project/Project.hpp"
+#include <algorithm>
+#include <unordered_map>
+
+namespace editor {
+class MapTree : public glacier::TreeView {
+public:
+  void populate(const Project& project) {
+    roots().clear();
+    m_indices.clear();
+    auto& root = addRootItem(project.title.empty() ? project.data.parent_path().filename().string() : project.title);
+    std::unordered_map<int, std::vector<int>> children;
+    for (int i = 0; i < int(project.maps.size()); ++i)
+      children[project.maps[i].parentId].push_back(i);
+    std::vector<bool> visited(project.maps.size());
+    const auto append = [&](auto&& self, glacier::TreeNode& node, int id) -> void {
+      auto it = children.find(id);
+      if (it == children.end())
+        return;
+      std::ranges::stable_sort(it->second, {}, [&](int index) { return project.maps[index].order; });
+      for (int index : it->second) {
+        if (visited[index])
+          continue;
+        visited[index] = true;
+        const auto& map = project.maps[index];
+        auto& child = node.children.emplace_back(map.name, true, std::vector<glacier::TreeNode>{});
+        m_indices.push_back(index);
+        self(self, child, map.id);
+      }
+    };
+    append(append, root, 0);
+    // Keep orphaned or cyclic records reachable for repair.
+    for (int i = 0; i < int(project.maps.size()); ++i) {
+      if (!visited[i]) {
+        root.children.push_back({project.maps[i].name, true, {}});
+        m_indices.push_back(i);
+      }
+    }
+  }
+
+  int mapIndex(int row) { return lookup(row, -1); }
+  int rowForMap(int index) { return lookup(-1, index); }
+
+private:
+  int lookup(int row, int index) {
+    int visible = 0;
+    size_t next = 0;
+    int result = -1;
+    const auto visit = [&](auto&& self, const glacier::TreeNode& node, bool expanded) -> void {
+      for (const auto& child : node.children) {
+        const int current = m_indices[next++];
+        if (expanded) {
+          ++visible;
+          if (visible == row)
+            result = current;
+          if (current == index)
+            result = visible;
+        }
+        self(self, child, expanded && child.expanded);
+      }
+    };
+    if (!roots().empty())
+      visit(visit, roots().front(), roots().front().expanded);
+    return result;
+  }
+  std::vector<int> m_indices;
+};
+} // namespace editor

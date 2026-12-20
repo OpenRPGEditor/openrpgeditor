@@ -56,14 +56,6 @@ void NoticeDialog::askToEnableExtensions(std::function<void()> enable) {
   m_ok->setText(tr("Enable"));
 }
 
-void NoticeDialog::askToMerge(std::string file, std::function<void()> current, std::function<void()> previous) {
-  show(tr("Merge project settings"), trFormat("Which copy of {} should ORE use?", file), tr("The other copy will be saved beside it as a .bak file."), std::move(current));
-  m_ok->setText(tr("Use oreconfig"));
-  m_discard->setText(tr("Use editor"));
-  m_discard->setVisible(true);
-  m_onDiscard = std::move(previous);
-}
-
 bool NoticeDialog::exec(render::Renderer& renderer, const Theme& theme) {
   while (isOpen()) {
     if (!renderer.window().isOpen())

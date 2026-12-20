@@ -470,6 +470,14 @@
     {
       "path": "../Editor/Database/ProjectMappings.ui.json",
       "alias": "layouts/ProjectMappings.json"
+    },
+    {
+      "path": "../Editor/Project/MigrationReview.ui.json",
+      "alias": "layouts/MigrationReview.json"
+    },
+    {
+      "path": "../Editor/Project/MigrationWarning.ui.json",
+      "alias": "layouts/MigrationWarning.json"
     }
   ]
 }

@@ -1,0 +1,83 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "TableView",
+          "id": "files",
+          "stretch": 3
+        },
+        {
+          "type": "TableView",
+          "id": "changes",
+          "stretch": 2
+        }
+      ],
+      "height": 94
+    },
+    {
+      "type": "DiffView",
+      "id": "comparison",
+      "baseClass": "Widget",
+      "stretch": 1
+    },
+    {
+      "type": "Label",
+      "id": "status",
+      "height": 22
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "leftFile",
+          "text": "Keep oreconfig file",
+          "translatable": true,
+          "height": 30,
+          "width": 167
+        },
+        {
+          "type": "PushButton",
+          "id": "rightFile",
+          "text": "Use editor file",
+          "translatable": true,
+          "height": 30,
+          "width": 153
+        },
+        {
+          "type": "CheckBox",
+          "id": "backup",
+          "text": "Back up originals (.bak)",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "apply",
+          "text": "Apply changes",
+          "translatable": true,
+          "height": 30,
+          "width": 148
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true,
+          "height": 30,
+          "width": 108
+        }
+      ],
+      "height": 32
+    }
+  ]
+}

@@ -26,8 +26,8 @@
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Project/MigrationDialog.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
-#include "Editor/Project/ProjectMigration.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
@@ -1412,14 +1412,7 @@ int main(int argc, char** argv) {
     const auto root = next.data.parent_path();
     const bool migrate = interactive && editor::hasLegacyProjectSettings(root);
     if (migrate && !result.hasErrors()) {
-      const auto resolution = editor::migrateProjectSettings(root, [&](const auto& relative) {
-        using enum editor::SettingsChoice;
-        auto choice = Cancel;
-        editor::NoticeDialog prompt;
-        const auto name = relative.generic_u8string();
-        prompt.askToMerge(std::string(name.begin(), name.end()), [&] { choice = UseCurrent; }, [&] { choice = UsePrevious; });
-        return prompt.exec(renderer, theme) ? choice : Cancel;
-      });
+      const auto resolution = editor::offerSettingsMigration(renderer, theme, root);
       if (resolution != editor::MigrationResult::Completed) {
         ResourceManager::instance()->setBasepath(project.data.parent_path().string());
         if (resolution == editor::MigrationResult::Cancelled)

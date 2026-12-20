@@ -1,0 +1,104 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "Label",
+      "id": "summary",
+      "height": 28
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "replace",
+          "text": "Replace",
+          "translatable": true,
+          "height": 30,
+          "width": 178
+        },
+        {
+          "type": "Label",
+          "id": "replaceHelp",
+          "text": "Use editor files instead of oreconfig files. No backups.",
+          "translatable": true,
+          "stretch": 1
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "merge",
+          "text": "Merge with .bak",
+          "translatable": true,
+          "height": 30,
+          "width": 178
+        },
+        {
+          "type": "Label",
+          "id": "mergeHelp",
+          "text": "Keep oreconfig and save incoming conflicts as .bak files.",
+          "translatable": true,
+          "stretch": 1
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "manual",
+          "text": "Resolve manually…",
+          "translatable": true,
+          "height": 30,
+          "width": 178
+        },
+        {
+          "type": "Label",
+          "id": "manualHelp",
+          "text": "Compare files and select which changes to keep.",
+          "translatable": true,
+          "stretch": 1
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "unique",
+          "text": "Files found in only one folder are always kept.",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true,
+          "height": 30,
+          "width": 108
+        }
+      ],
+      "height": 34
+    }
+  ]
+}

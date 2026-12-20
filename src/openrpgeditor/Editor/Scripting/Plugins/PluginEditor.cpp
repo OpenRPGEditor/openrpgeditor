@@ -1,12 +1,14 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
+#include "Utils/AtomicFile.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/PluginEditor.hpp"
 #endif
 #include <algorithm>
-#include <chrono>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 
 namespace editor {
 using namespace glacier;
@@ -44,61 +46,50 @@ bool readText(const fs::path& file, std::string& text) {
 struct Change {
   fs::path path;
   std::string_view contents;
-  bool exists{};
+  std::optional<std::string_view> original;
 };
 
-// Stage every changed file before replacing any original. Keep backups until
-// the entire set is committed, including the script and its optional form.
+// Prepare every script and layout before publishing any of them. Each
+// replacement leaves the old path readable right up to the rename.
 bool writeFiles(const std::vector<Change>& changes) {
-  if (changes.empty())
-    return true;
+  using File = rpgm::AtomicFile;
+  std::vector<std::unique_ptr<File>> staged;
   std::error_code ec;
-  const auto stage = changes.front().path.parent_path() / std::format(".ore-save-{}", std::chrono::steady_clock::now().time_since_epoch().count());
-  if (!fs::create_directory(stage, ec))
-    return false;
-  auto cleanup = [&] { fs::remove_all(stage, ec); };
-  for (size_t i = 0; i < changes.size(); ++i) {
-    const auto& file = changes[i];
-    std::ofstream stream(stage / std::to_string(i), std::ios::binary);
-    stream << file.contents;
-    stream.close();
-    if (!stream || fs::exists(file.path, ec) != file.exists || ec) {
-      cleanup();
+  const auto unchanged = [&](const Change& file) {
+    if (!file.original)
+      return fs::symlink_status(file.path, ec).type() == fs::file_type::not_found;
+    std::string current;
+    return readText(file.path, current) && current == *file.original;
+  };
+  for (const auto& file : changes) {
+    auto output = std::make_unique<File>(file.path);
+    if (!unchanged(file) || !output->stage(file.contents) || !unchanged(file))
       return false;
-    }
+    staged.push_back(std::move(output));
   }
   size_t committed = 0;
   for (const auto& file : changes) {
-    const auto suffix = std::to_string(committed);
-    if (file.exists)
-      fs::rename(file.path, stage / ("old" + suffix), ec);
-    if (ec)
+    if (!staged[committed]->commit(file.original ? File::Mode::Replace : File::Mode::Create))
       break;
-    fs::rename(stage / suffix, file.path, ec);
-    if (ec) {
-      if (file.exists) {
-        fs::rename(stage / ("old" + suffix), file.path, ec);
-        if (ec)
-          return false;
-      }
-      break;
-    }
     ++committed;
   }
-  if (committed == changes.size()) {
-    cleanup();
+  if (committed == changes.size())
     return true;
-  }
+
+  // Roll back completed files only if nobody changed them in the meantime.
   while (committed) {
     const auto& file = changes[--committed];
-    if (file.exists)
-      fs::rename(stage / ("old" + std::to_string(committed)), file.path, ec);
-    else
+    std::string current;
+    if (!readText(file.path, current) || current != file.contents)
+      continue;
+    if (file.original) {
+      File restore(file.path);
+      if (restore.stage(*file.original) && readText(file.path, current) && current == file.contents)
+        (void)restore.commit();
+    } else {
       fs::remove(file.path, ec);
-    if (ec)
-      return false;
+    }
   }
-  cleanup();
   return false;
 }
 
@@ -271,15 +262,15 @@ bool PluginEditor::save() {
     return fail(tr("Create a project to save this script."));
   std::vector<Change> files;
   if (m_script.text() != m_savedScript)
-    files.push_back({m_current.file, m_script.text(), true});
+    files.push_back({m_current.file, m_script.text(), m_savedScript});
   if (m_design.source() != m_savedLayout) {
     if (!m_design.isValid())
       return fail(std::string(m_design.error()));
-    files.push_back({m_current.layout, m_design.source(), m_hasLayout});
+    files.push_back({m_current.layout, m_design.source(), m_hasLayout ? std::optional<std::string_view>(m_savedLayout) : std::nullopt});
   }
   for (const auto& file : files) {
     std::string original;
-    if (file.exists && (!readText(file.path, original) || original != (file.path == m_current.file ? m_savedScript : m_savedLayout)))
+    if (file.original && (!readText(file.path, original) || original != *file.original))
       return fail(trFormat("{} changed on disk. Reopen before saving.", file.path.string()));
   }
   if (!writeFiles(files))

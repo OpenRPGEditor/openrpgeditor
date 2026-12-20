@@ -2,6 +2,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
+#include "Utils/AtomicFile.hpp"
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Forms/ItemDamage.hpp"
@@ -15,7 +16,6 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
-#include <chrono>
 #include <climits>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -566,28 +566,19 @@ bool ItemEditor::save() {
     return m->fail(tr("No item database loaded."));
   if (!isModified())
     return true;
-  auto temporary = m->file;
-  temporary += std::format(".saving-{}", std::chrono::steady_clock::now().time_since_epoch().count());
-  std::ofstream output(temporary, std::ios::binary | std::ios::noreplace);
-  if (!output)
-    return m->fail(tr("Cannot create a temporary item file."));
   auto bytes = m->items.dump(m->source.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::ignore);
   if (m->source.ends_with('\n'))
     bytes += '\n';
-  output << bytes;
-  output.close();
-  std::error_code ec;
+  rpgm::AtomicFile output(m->file);
   std::string current;
-  if (!output || Json::parse(bytes, nullptr, false) != m->items)
-    m->error = tr("Could not write Items.json.");
-  else if (!readFile(m->file, current) || current != m->source)
-    m->error = tr("Items.json changed outside the editor. Reload before saving.");
-  else if (fs::rename(temporary, m->file, ec); ec)
-    m->error = tr("Could not replace Items.json.");
-  if (!m->error.empty()) {
-    fs::remove(temporary, ec);
-    return false;
-  }
+  if (!readFile(m->file, current) || current != m->source)
+    return m->fail(tr("Items.json changed outside the editor. Reload before saving."));
+  if (Json::parse(bytes, nullptr, false) != m->items || !output.stage(bytes))
+    return m->fail(tr("Could not write Items.json."));
+  if (!readFile(m->file, current) || current != m->source)
+    return m->fail(tr("Items.json changed outside the editor. Reload before saving."));
+  if (!output.commit())
+    return m->fail(tr("Could not replace Items.json."));
   m->source = std::move(bytes);
   checkpoint();
   return true;

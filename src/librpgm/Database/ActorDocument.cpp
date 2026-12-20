@@ -1,5 +1,5 @@
 #include "Database/ActorDocument.hpp"
-#include <chrono>
+#include "Utils/AtomicFile.hpp"
 #include <fstream>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -126,27 +126,18 @@ bool ActorDocument::save() {
     m_error = "Actor text contains invalid data.";
     return false;
   }
-  auto temporary = m_file;
-  temporary += ".saving-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-  std::ofstream output(temporary, std::ios::binary | std::ios::noreplace);
-  if (!output) {
-    m_error = "Cannot create a temporary actor file.";
-    return false;
-  }
-  output << bytes;
-  output.close();
+  rpgm::AtomicFile output(m_file);
   std::string current;
-  std::error_code ec;
-  if (!output)
+  if (!read(m_file, current) || current != m_source)
+    m_error = "Actors.json changed outside the editor. Reload before saving.";
+  else if (!output.stage(bytes))
     m_error = "Could not write Actors.json.";
   else if (!read(m_file, current) || current != m_source)
     m_error = "Actors.json changed outside the editor. Reload before saving.";
-  else if (fs::rename(temporary, m_file, ec); ec)
+  else if (!output.commit())
     m_error = "Could not replace Actors.json.";
-  if (!m_error.empty()) {
-    fs::remove(temporary, ec);
+  if (!m_error.empty())
     return false;
-  }
   m_source = bytes;
   m_saved = m_records;
   m_modified = false;

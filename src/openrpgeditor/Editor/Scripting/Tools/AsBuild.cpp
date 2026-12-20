@@ -1,7 +1,7 @@
 #include "Editor/Scripting/Plugins/EditorBindings.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "Utils/AtomicFile.hpp"
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -16,23 +16,6 @@ struct OfflineEditor {
   int width() const { return 0; }
   int height() const { return 0; }
 };
-bool publish(const fs::path& output, std::string_view bytes) {
-  auto temporary = output;
-  temporary += std::format(".{}.tmp", std::chrono::steady_clock::now().time_since_epoch().count());
-  std::ofstream file(temporary, std::ios::binary | std::ios::noreplace);
-  if (!file)
-    return false;
-  file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-  file.close();
-  std::error_code error;
-  if (file) {
-    fs::rename(temporary, output, error);
-    if (!error)
-      return true;
-  }
-  fs::remove(temporary, error);
-  return false;
-}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -79,7 +62,7 @@ int main(int argc, char** argv) {
     return 1;
   if (!check && !output.parent_path().empty())
     fs::create_directories(output.parent_path(), error);
-  if (!check && !publish(output, bytecode)) {
+  if (!check && !rpgm::writeFileAtomic(output, bytecode)) {
     std::cerr << "Cannot save bytecode to " << output << '\n';
     return 1;
   }

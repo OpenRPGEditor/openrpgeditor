@@ -42,7 +42,26 @@ int main() {
   editor.discover(temp / "plugins", folder);
   if (editor.projectCount() != 2 || !editor.open(other) || !editor.run() || editor.preview().view().value("label") != "Panel")
     return 9;
+  const auto script = other / "src" / "panel.as";
+  const auto previous = std::string(editor.script().text());
   editor.script().setText(original);
+  if (!editor.designer().setSource(R"([{"type":"Label","text":"Draft"}])"))
+    return 13;
+  // The optional layout appeared after open. The staged script must not
+  // be installed if creating its companion file would overwrite that edit.
+  const auto layout = other / "layout.json";
+  std::ofstream(layout) << "external";
+  if (editor.save() || !editor.modified())
+    return 14;
+  const auto contentsOf = [](const fs::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(input), {});
+  };
+  if (contentsOf(script) != previous || contentsOf(layout) != "external")
+    return 15;
+  if (!fs::remove(layout, ec) || !editor.save() || editor.modified() || contentsOf(script) != original || contentsOf(layout) != editor.designer().source())
+    return 16;
+  editor.script().setText(previous);
   std::ofstream(other / "src" / "panel.as") << "// external";
   if (editor.save() || !editor.modified())
     return 10;

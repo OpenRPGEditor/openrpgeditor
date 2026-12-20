@@ -2,7 +2,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
-#include <chrono>
+#include "Utils/AtomicFile.hpp"
 #include <fstream>
 #ifdef EDITOR_JSON
 #include <nlohmann/json.hpp>
@@ -785,12 +785,14 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     m_error = tr(actors.error());
     return false;
   }
-  std::ifstream current(file);
-  if (!current || nlohmann::json::parse(current, nullptr, false).dump() != m_source) {
+  const auto unchanged = [&] {
+    std::ifstream current(file);
+    return current && nlohmann::json::parse(current, nullptr, false).dump() == m_source;
+  };
+  if (!unchanged()) {
     m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");
     return false;
   }
-  current.close();
   auto data = nlohmann::json::parse(m_source, nullptr, false);
   for (const auto& set : m_sets) {
     auto& item = data[set.index];
@@ -799,27 +801,18 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     item["note"] = set.note;
     item["flags"] = set.flags;
   }
-  auto temporary = file;
-  temporary += ".saving-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-  std::ofstream out(temporary, std::ios::binary | std::ios::noreplace);
-  if (!out) {
-    m_error = tr("Could not create a temporary tileset file.");
-    return false;
-  }
-  auto bytes = data.dump();
-  out << bytes;
-  out.close();
-  std::error_code ec;
-  if (!out)
+  auto bytes = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+  rpgm::AtomicFile output(file);
+  if (nlohmann::json::parse(bytes, nullptr, false) != data || !output.stage(bytes))
     m_error = tr("Could not write Tilesets.json.");
+  else if (!unchanged())
+    m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");
   else if (!actors.save())
     m_error = tr(actors.error());
-  else if (std::filesystem::rename(temporary, file, ec); ec)
+  else if (!output.commit())
     m_error = tr("Could not replace Tilesets.json.");
-  if (!m_error.empty()) {
-    std::filesystem::remove(temporary, ec);
+  if (!m_error.empty())
     return false;
-  }
   m_source = std::move(bytes);
   checkpoint();
   return true;

@@ -10,6 +10,7 @@
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/SpdlogSink.hpp"
+#include "Utils/AtomicFile.hpp"
 #include <cmath>
 #include <deque>
 #include <format>
@@ -470,19 +471,14 @@ public:
       return diagnostics;
     }
     auto next = updated();
-    auto temp = path;
-    temp += ".ore.tmp";
-    std::ofstream file(temp, std::ios::binary);
-    file << next.dump();
-    file.close();
-    if (!file) {
-      diagnostics.error("Cannot write {}", temp.string());
+    const auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
+    rpgm::AtomicFile output(path);
+    if (Json::parse(bytes, nullptr, false) != next || !output.stage(bytes)) {
+      diagnostics.error("Cannot write {}", path.string());
       return diagnostics;
     }
-    std::error_code ec;
-    fs::rename(temp, path, ec);
-    if (ec) {
-      diagnostics.error("{}", ec.message());
+    if (readFile(path) != source || !output.commit()) {
+      diagnostics.error("Cannot replace {}. Check for external changes.", path.string());
       return diagnostics;
     }
     m_events = next["events"];

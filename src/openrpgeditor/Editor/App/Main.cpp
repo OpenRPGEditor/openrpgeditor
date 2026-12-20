@@ -1,3 +1,4 @@
+#include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
@@ -379,79 +380,37 @@ int main(int argc, char** argv) {
   using namespace glacier;
   using namespace glacier::dock;
   using editor::trNoop;
-  std::filesystem::path source;
-  std::filesystem::path snapshot;
-  std::filesystem::path plugin;
-  std::filesystem::path layout;
-  bool preview = false;
-  bool design = false;
-  bool pluginEditor = false;
-  bool gameDebug = false;
-  bool debug = false;
-  bool profile = false;
-  bool fileDialog = false;
-  int setupPage = 0;
-  render::RendererConfig config{};
-  int page = 0;
-  int itemId = 0;
-  int animation = 0;
-  int animationFrame = 5;
-  for (int i = 1; i < argc; ++i) {
-    std::string_view arg = argv[i];
-    if (arg == "--snapshot" && i + 1 < argc)
-      snapshot = argv[++i];
-    else if (arg == "--plugin" && i + 1 < argc)
-      plugin = argv[++i];
-    else if (arg == "--layout" && i + 1 < argc)
-      layout = argv[++i];
-    else if (arg == "--first-boot")
-      setupPage = 1;
-    else if (arg.starts_with("--first-boot=")) {
-      if (arg.size() != 14 || arg.back() < '1' || arg.back() > '5')
-        return 2;
-      setupPage = arg.back() - '0';
-    } else if (arg == "--file-dialog")
-      fileDialog = true;
-    else if (arg == "--game-preview")
-      preview = true;
-    else if (arg == "--profile")
-      profile = true;
-    else if (arg == "--gl")
-      config.backend = render::BackendType::OpenGL;
-    else if (arg == "--vk")
-      config.backend = render::BackendType::Vulkan;
-    else if (arg == "--design")
-      design = true;
-    else if (arg == "--plugin-editor")
-      pluginEditor = true;
-    else if (arg == "--game-debug")
-      gameDebug = true;
-    else if (arg == "--debug-windows")
-      debug = true;
-    else if (arg.starts_with("--animation=") || arg.starts_with("--animation-frame=")) {
-      const bool frame = arg.starts_with("--animation-frame=");
-      auto& value = frame ? animationFrame : animation;
-      const auto end = arg.data() + arg.size();
-      const auto result = std::from_chars(arg.data() + arg.find('=') + 1, end, value);
-      if (result.ec != std::errc{} || result.ptr != end || (frame ? value < 0 || value > 3600 : value < 1))
-        return 2;
-    } else if (arg.starts_with("--item=")) {
-      const auto end = arg.data() + arg.size();
-      const auto result = std::from_chars(arg.data() + 7, end, itemId);
-      if (result.ec != std::errc{} || result.ptr != end || itemId < 1)
-        return 2;
-    } else if (arg == "--tileset-view")
-      page = 2;
-    else if (arg == "--regions")
-      page = 1;
-    else if (!arg.starts_with("--"))
-      source = argv[i];
-  }
-  const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
-  if (source.empty() && (profile || smoke)) {
-    std::cerr << tr("Provide a project directory or game file for automated runs.") << '\n';
+  editor::EditorCommandLine commandLine;
+  if (!commandLine.parse(argc, argv)) {
+    std::cerr << commandLine.error << "\nTry OpenRPGEditor --help for usage.\n";
     return 2;
   }
+  const auto& args = commandLine.args;
+  if (args.has("--help")) {
+    std::cout << args.help();
+    return 0;
+  }
+  std::filesystem::path source = args.positional();
+  const std::filesystem::path snapshot = args.value("--snapshot");
+  const std::filesystem::path plugin = args.value("--plugin");
+  const std::filesystem::path layout = args.value("--layout");
+  const bool preview = args.has("--game-preview");
+  const bool design = args.has("--design");
+  const bool pluginEditor = args.has("--plugin-editor");
+  const bool gameDebug = args.has("--game-debug");
+  const bool debug = args.has("--debug-windows");
+  const bool profile = args.has("--profile");
+  const bool fileDialog = args.has("--file-dialog");
+  const bool smoke = args.has("--smoke");
+  const int setupPage = commandLine.setupPage;
+  const int animation = commandLine.animation;
+  const int animationFrame = commandLine.animationFrame;
+  int page = args.has("--regions") ? 1 : 0;
+  render::RendererConfig config{};
+  if (args.has("--gl"))
+    config.backend = render::BackendType::OpenGL;
+  if (args.has("--vk"))
+    config.backend = render::BackendType::Vulkan;
   Application app("OpenRPGEditor", "OpenRPGEditor", "1");
   using Clock = std::chrono::steady_clock;
   constexpr auto translationInterval = std::chrono::milliseconds(500);
@@ -1050,18 +1009,11 @@ int main(int argc, char** argv) {
       showPackage(page);
   };
   editPackage.triggered.connect([&](bool) { openPackage(0); });
-  int startupPackagePage = -1;
-  if (argc > 1) {
-    constexpr std::array pages{"--package", "--package-window", "--package-runtime", "--package-json"};
-    for (int i = 0; i < int(pages.size()); ++i)
-      if (std::string_view(argv[1]) == pages[i])
-        startupPackagePage = i;
-  }
-  openPackage(startupPackagePage);
+  openPackage(commandLine.packagePage);
   Action about(trNoop("About OpenRPGEditor"));
   menu.addMenu(trNoop("&Help"))->addAction(&about);
   about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI.")); });
-  if (argc > 1 && std::string_view(argv[1]) == "--about")
+  if (args.has("--about"))
     about.trigger();
   const auto syncProjectActions = [&] {
     const bool active = hasProject();
@@ -1246,7 +1198,7 @@ int main(int argc, char** argv) {
     int index{};
     if (std::from_chars(saved.data(), saved.data() + saved.size(), index).ec == std::errc{})
       canvas.zoomTo(index);
-    if (argc <= 2)
+    if (!args.has("--regions") && !args.has("--event") && commandLine.category < 0 && !preview)
       page = uiSettings.settings().value("editorPage") == "database" ? 2 : uiSettings.settings().value("mapMode") == "tiles" ? 1 : 0;
   }
   editor::SettingsDialog preferences;
@@ -1316,9 +1268,9 @@ int main(int argc, char** argv) {
   retranslate();
   auto translationChange = translations().changed.connectScoped(retranslate);
   settingsAction.triggered.connect([&](bool) { preferences.open(current); });
-  if (argc > 1 && std::string_view(argv[1]) == "--fonts")
+  if (args.has("--fonts"))
     preferences.open(current, 3);
-  if (argc > 1 && std::string_view(argv[1]) == "--settings") {
+  if (args.has("--settings")) {
     preferences.open(current, 1);
   }
   auto eventConnection = eventList.rowSelected.connectScoped([&](int row) {
@@ -1329,28 +1281,21 @@ int main(int argc, char** argv) {
   if (!hasProject())
     status.showMessage(startupError.empty() ? tr("No project open") : startupError);
   show(page);
-  if (hasProject() && argc > 1 && std::string_view(argv[1]) == "--items") {
+  if (hasProject() && commandLine.category >= 0) {
     show(2);
-    if (!tileEditor.showItems(itemId))
-      notice.show(tr("Items"), tr("Could not load Items.json."), {});
+    if (editor::EditorCommandLine::databaseModes[commandLine.category] == "--items") {
+      if (!tileEditor.showItems(commandLine.itemId))
+        notice.show(tr("Items"), tr("Could not load Items.json."), {});
+    } else
+      tileEditor.showCategory(commandLine.category);
   }
-  if (hasProject() && argc > 1) {
-    constexpr std::array<std::string_view, 20> databaseModes{"--actors", "--classes",   "--skills",     "--items",        "--weapons",       "--armors", "--enemies",
-                                                             "--troops", "--states",    "--animations", "--tileset-view", "--common-events", "--system", "--types",
-                                                             "--terms",  "--constants", "--templates",  "--mappings",     "--documentation", "--locale"};
-    const auto mode = std::ranges::find(databaseModes, std::string_view(argv[1]));
-    if (mode != databaseModes.end() && *mode != "--items") {
-      show(2);
-      tileEditor.showCategory(int(mode - databaseModes.begin()));
-    }
-  }
-  if (hasProject() && argc > 1 && std::string_view(argv[1]) == "--event" && !notice.isOpen()) {
+  if (hasProject() && args.has("--event") && !notice.isOpen()) {
     show(0);
     if (!selectedId())
       canvas.cursorCell = 0;
     openEvent(!selectedId());
   }
-  if (hasProject() && argc > 1 && std::string_view(argv[1]) == "--directions") {
+  if (hasProject() && args.has("--directions")) {
     show(2);
     tileEditor.selectMode(editor::Mode::Direction);
   }

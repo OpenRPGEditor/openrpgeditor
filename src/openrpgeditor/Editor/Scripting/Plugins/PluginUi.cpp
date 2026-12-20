@@ -7,6 +7,7 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
 #include <chrono>
+#include <cstring>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <scriptstdstring/scriptstdstring.h>
@@ -15,6 +16,26 @@ namespace ore::script {
 namespace {
 using Json = nlohmann::ordered_json;
 using Clock = std::chrono::steady_clock;
+
+// Only freshly compiled bytes are ever passed to the bytecode loader.
+class Bytecode final : public asIBinaryStream {
+public:
+  int Write(const void* data, asUINT count) override {
+    if (count)
+      bytes.append(static_cast<const char*>(data), count);
+    return 0;
+  }
+  int Read(void* data, asUINT count) override {
+    if (count > bytes.size() - offset)
+      return -1;
+    if (count)
+      std::memcpy(data, bytes.data() + offset, count);
+    offset += count;
+    return 0;
+  }
+  std::string bytes;
+  size_t offset{};
+};
 
 using Command = std::pair<std::string, std::string>;
 struct Callbacks {
@@ -66,7 +87,7 @@ public:
       m_engine->ShutDownAndRelease();
   }
 
-  bool build(std::string_view source, const RegisterBindings& registerBindings, const Callbacks* callbacks = nullptr) {
+  bool initialize(const RegisterBindings& registerBindings) {
     m_engine = asCreateScriptEngine();
     if (!m_engine || m_engine->SetMessageCallback(asFUNCTION(compilerMessage), &m_diagnostics, asCALL_CDECL) < 0 || m_engine->SetEngineProperty(asEP_INIT_GLOBAL_VARS_AFTER_BUILD, false) < 0)
       return fail("Could not initialize the plugin script engine");
@@ -96,13 +117,13 @@ public:
     if (!api.valid())
       return fail(api.error());
 
-    auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
-    if (!module || source.empty() || module->AddScriptSection("plugin", source.data(), source.size()) < 0 || module->Build() < 0)
-      return m_diagnostics.hasErrors() ? false : fail("Could not compile the plugin");
+    return true;
+  }
 
+  bool validate(asIScriptModule* module, const Callbacks* callbacks) {
     const auto entry = callbacks ? std::format("void {}()", callbacks->build) : "void buildUi()";
-    auto* buildUi = module->GetFunctionByDecl(entry.c_str());
-    if (!buildUi)
+    m_entry = module->GetFunctionByDecl(entry.c_str());
+    if (!m_entry)
       return fail(std::format("The plugin must define {}", entry));
     if (callbacks) {
       m_apply = module->GetFunctionByDecl(std::format("bool {}()", callbacks->apply).c_str());
@@ -113,13 +134,42 @@ public:
     if (!m_handler && module->GetFunctionByName("onUiEvent"))
       return fail("Expected void onUiEvent(const string &in id, const string &in action, const string &in value)");
 
+    return true;
+  }
+
+  bool compile(std::string_view source, const std::string& section, const RegisterBindings& registerBindings, const Callbacks* callbacks, Bytecode* output = nullptr) {
+    if (!initialize(registerBindings))
+      return false;
+    auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
+    if (!module || source.empty() || module->AddScriptSection(section.c_str(), source.data(), source.size()) < 0 || module->Build() < 0)
+      return m_diagnostics.hasErrors() ? false : fail("Could not compile the plugin");
+    if (!validate(module, callbacks))
+      return false;
+    if (output && module->SaveByteCode(output) < 0)
+      return fail("Could not serialize the plugin bytecode");
+    return true;
+  }
+
+  bool verify(Bytecode& output, const RegisterBindings& registerBindings) {
+    if (!initialize(registerBindings))
+      return false;
+    auto* module = m_engine->GetModule("plugin", asGM_ALWAYS_CREATE);
+    if (!module || module->LoadByteCode(&output) < 0 || output.offset != output.bytes.size())
+      return fail("Could not reload the compiled plugin bytecode");
+    return validate(module, nullptr);
+  }
+
+  bool build(std::string_view source, const RegisterBindings& registerBindings, const Callbacks* callbacks = nullptr) {
+    if (!compile(source, "plugin", registerBindings, callbacks))
+      return false;
+    auto* module = m_engine->GetModule("plugin", asGM_ONLY_IF_EXISTS);
     m_context = m_engine->CreateContext();
     if (!m_context || m_context->SetLineCallback(asFUNCTION(checkDeadline), &m_deadline, asCALL_CDECL) < 0)
       return fail("Could not create the plugin script context");
 
     // Global initializers must run under the same time limit as buildUi and event callbacks.
     m_deadline = Clock::now() + std::chrono::milliseconds(250);
-    if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(buildUi) < 0)
+    if (module->ResetGlobalVars(m_context) < 0 || m_context->Prepare(m_entry) < 0)
       return fail("Could not initialize the plugin");
     m_building = true;
     const bool built = execute();
@@ -382,6 +432,7 @@ private:
   size_t m_pixels{};
   asIScriptEngine* m_engine{};
   asIScriptContext* m_context{};
+  asIScriptFunction* m_entry{};
   asIScriptFunction* m_handler{};
   asIScriptFunction* m_apply{};
   std::map<Command, Callbacks> m_commands;
@@ -426,6 +477,27 @@ std::filesystem::path PluginUi::directoryForScript(const std::filesystem::path& 
     return {};
   const auto parent = path.lexically_normal().parent_path();
   return parent.filename() == "src" && parent.parent_path().parent_path().filename() == "plugins" ? parent.parent_path() : parent;
+}
+
+bool PluginUi::compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings) {
+  if (m_running)
+    return false;
+  m_running = true;
+  m_diagnostics.clear();
+  Bytecode stream;
+  bool ok;
+  {
+    Session compiler(*this, {}, {});
+    ok = compiler.compile(source, section, registerBindings, nullptr, &stream);
+  }
+  if (ok) {
+    Session verifier(*this, {}, {});
+    ok = verifier.verify(stream, registerBindings);
+  }
+  if (ok)
+    bytecode = std::move(stream.bytes);
+  m_running = false;
+  return ok;
 }
 
 bool PluginUi::loadScript(std::string_view source, const RegisterBindings& registerBindings, const std::filesystem::path& pluginDirectory) {

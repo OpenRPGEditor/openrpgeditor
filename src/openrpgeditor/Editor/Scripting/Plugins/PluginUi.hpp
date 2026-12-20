@@ -30,6 +30,8 @@ public:
   explicit PluginUi(glacier::Widget* parent = nullptr);
   ~PluginUi() override;
 
+  // Compile and reload the resulting bytecode without running initializers or callbacks.
+  bool compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings = {});
   // Failed reloads leave the previous panel and its callbacks usable.
   bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {}, const std::filesystem::path& pluginDirectory = {});
   // A command form runs in a fresh module. Discard the target to cancel the edit.

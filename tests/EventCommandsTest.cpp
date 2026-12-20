@@ -1,3 +1,4 @@
+#include "Database/EventCommands/ShowChoice.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
@@ -67,6 +68,15 @@ int main() {
     return 4;
   if (editor.move(3, 1) != 1 || list != nested || !editor.erase(6) || list != Json::array({end}))
     return 5;
+  // Cancel uses negative values for Branch (-2) and Disallow (-1), not indices.
+  for (int cancel : {-2, -1, 0, 1, 2}) {
+    const Json saved = Json::array({{"Yes", "No"}, cancel});
+    ShowChoiceCommand loaded(0, saved);
+    Json serialized = Json::array();
+    loaded.serializeParameters(serialized);
+    if (serialized != Json::array({{"Yes", "No"}, cancel == 2 ? -2 : cancel}))
+      return 121;
+  }
   const auto choices = command(102, {{"Yes", "No"}, -2, 0, 2, 0});
   if (editor.insert(1, choices) != 0 || editor.block(5).last != 7 || list[5]["code"] != 403 || list[3]["parameters"] != Json::array({1, "No"}))
     return 6;

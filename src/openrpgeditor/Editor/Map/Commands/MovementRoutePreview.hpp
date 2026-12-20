@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Editor/App/ButtonInput.hpp"
-#include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/Commands/MovementRoutePath.hpp"
 #include <chrono>
 
@@ -139,10 +138,14 @@ public:
     const auto hovered = area.contains(m_pointer) ? tileAt(m_pointer) : Point{-1, -1};
     if (m_path.inside(hovered))
       renderer.drawRect(cell(hovered), Color::fromHex(0xffffff, .1f), palette.accent, 2);
-    renderer.drawRectBorder(cell(m_path.start.at), Color::fromHex(0x63e391), 2, 4);
+    renderer.drawRectBorder(cell(m_path.start.at), Color::fromHex(0x5adc78), traceWidth());
+    const bool playback = m_playing || m_frameIndex > 0 || m_tick > 0;
+    if (!playback)
+      paintActor(renderer, .6f);
     for (size_t i = 0; i < m_path.steps.size(); ++i)
       paintStep(renderer, int(i));
-    paintActor(renderer);
+    if (playback)
+      paintActor(renderer, 1.f);
     renderer.popClipRect();
     const auto message = m_unreachable                ? tr("No path to this tile.")
                          : m_setting                  ? tr("Click the starting tile.")
@@ -205,7 +208,7 @@ private:
     m_down = 0;
     m_setting = false;
     m_origin.reset();
-    m_tile = 32;
+    m_tile = 48;
     m_pan = {};
     rebuild();
   }
@@ -246,12 +249,12 @@ private:
     const auto b = position(step.kind == Kind::Blocked ? step.target : step.after.at);
     if (step.kind == Kind::Turn) {
       const int dir = step.after.direction;
-      return a + Vec{((dir == 6) - (dir == 4)) * m_tile * .4f, ((dir == 2) - (dir == 8)) * m_tile * .4f};
+      return a + Vec{((dir == 6) - (dir == 4)) * m_tile * .45f, ((dir == 2) - (dir == 8)) * m_tile * .45f};
     }
     if (step.kind == Kind::Wait)
-      return a + Vec{-m_tile * .28f, -m_tile * .28f};
+      return a + Vec{-m_tile * .25f, -m_tile * .25f};
     if (step.kind == Kind::Unknown)
-      return a + Vec{m_tile * .28f, -m_tile * .28f};
+      return a + Vec{m_tile * .25f, -m_tile * .25f};
     const float lift = step.kind == Kind::Jump ? 4 * t * (1 - t) * std::max(m_tile * .5f, std::hypot(b.x - a.x, b.y - a.y) * .25f) : 0;
     if (step.kind == Kind::Blocked)
       t *= .45f / std::max(1.f, std::hypot(b.x - a.x, b.y - a.y) / m_tile);
@@ -303,7 +306,7 @@ private:
     const auto& map = *m_path.map();
     const auto area = view();
     const auto origin = cell({});
-    paintCheckerboard(renderer, {origin.x, origin.y, m_path.width() * m_tile, m_path.height() * m_tile}, area);
+    renderer.drawRectFilled({origin.x, origin.y, m_path.width() * m_tile, m_path.height() * m_tile}, Color::fromHex(0));
     const auto first = tileAt({area.x, area.y});
     const auto last = tileAt({area.right(), area.bottom()});
     for (int y = std::max(0, first.y); y <= std::min(last.y, m_path.height() - 1); ++y) {
@@ -332,70 +335,81 @@ private:
         const bool left = map.passage(x, y, 2);
         const bool right = map.passage(x, y, 4);
         const bool up = map.passage(x, y, 8);
-        const bool blocked = occupied || !(left || right || up || down);
-        renderer.drawRect(rect, blocked ? Color::fromHex(0x561423, .48f) : Color::fromHex(0x051324, .32f), Color::fromHex(0, .23f));
-        const auto red = Color::fromHex(0xff7878, .58f);
-        if (blocked) {
-          const auto mark = rect.inset(Margins::uniform(m_tile * .24f));
+        renderer.drawRectFilled(rect, Color::fromHex(0, 140.f / 255));
+        const auto red = Color::fromHex(0xff5a5a, 150.f / 255);
+        if (!(left || right || up || down)) {
+          renderer.drawRectFilled(rect, Color::fromHex(0xc82828, 70.f / 255));
+          const auto mark = rect.inset(Margins::uniform(m_tile * .3f));
           renderer.drawLine({mark.x, mark.y}, {mark.right(), mark.bottom()}, red);
           renderer.drawLine({mark.right(), mark.y}, {mark.x, mark.bottom()}, red);
         } else {
+          constexpr float edge = 2.25f;
           if (!left)
-            renderer.drawRectFilled({rect.x, rect.y, 2, m_tile}, red);
+            renderer.drawRectFilled({rect.x, rect.y, edge, m_tile}, red);
           if (!right)
-            renderer.drawRectFilled({rect.right() - 2, rect.y, 2, m_tile}, red);
+            renderer.drawRectFilled({rect.right() - edge, rect.y, edge, m_tile}, red);
           if (!up)
-            renderer.drawRectFilled({rect.x, rect.y, m_tile, 2}, red);
+            renderer.drawRectFilled({rect.x, rect.y, m_tile, edge}, red);
           if (!down)
-            renderer.drawRectFilled({rect.x, rect.bottom() - 2, m_tile, 2}, red);
+            renderer.drawRectFilled({rect.x, rect.bottom() - edge, m_tile, edge}, red);
         }
+        if (occupied)
+          renderer.drawRect(rect.inset(Margins::uniform(m_tile * .15f)), Color::fromHex(0xc82828, 90.f / 255), red, m_tile * .1f, 1.5f);
       }
     }
-    for (size_t i = 0; i < map.actors.size() && i < map.graphics.size(); ++i) {
-      const auto& actor = map.actors[i];
-      if (actor.id != m_path.eventId())
-        map.graphics[i].paintPreview(renderer, map.tiles, cell({actor.x, actor.y}), 0);
-    }
+  }
+  float traceWidth() const { return std::max(2.f, m_tile * .08f); }
+  static void arrow(Renderer& renderer, Vec tip, Vec direction, float size, Color color) {
+    const Vec base = tip - Vec{direction.x * size, direction.y * size};
+    const Vec flank{-direction.y * size * .6f, direction.x * size * .6f};
+    const auto vertex = [&](Vec p) { return glacier::render::Vertex2D{p, {}, color.toABGR32()}; };
+    renderer.drawImageQuad({vertex(tip), vertex(base + flank), vertex(base - flank), vertex(tip)}, {});
   }
   void paintStep(Renderer& renderer, int i) const {
     const auto& step = m_path.steps[i];
+    const bool selected = (i >= m_selected && i <= std::max(m_end, m_selected)) || (m_playing && i == m_frameIndex);
+    const auto color = Color::fromHex(selected ? 0xffd246 : 0x6ec8ff);
+    if (selected)
+      renderer.drawRectBorder(cell(step.after.at), color, traceWidth());
     if (step.kind == Kind::Other)
       return;
-    const bool selected = (i >= m_selected && i <= std::max(m_end, m_selected)) || (m_playing && i == m_frameIndex);
-    const auto color = Color::fromHex(step.kind == Kind::Blocked ? 0xff616b : selected ? 0xffd36a : 0x7cdeff);
+    const auto outline = Color::fromHex(0, 200.f / 255);
     const auto a = position(step.before.at);
     const auto b = pathPoint(step, 1);
-    const float line = selected ? 3.5f : 2;
-    const float size = std::clamp(m_tile * .2f, 4.f, 10.f);
-    if (step.kind == Kind::Wait || step.kind == Kind::Unknown) {
-      renderer.drawRectFilled({b.x - 8, b.y - 8, 16, 16}, Color::fromHex(0x192833), 8);
-      if (step.kind == Kind::Unknown)
-        renderer.drawText({b.x - 4, b.y - 10}, "?", color);
-      else {
-        renderer.drawRectBorder({b.x - 7, b.y - 7, 14, 14}, color, 1, 7);
-        renderer.drawLine({b.x, b.y - 5}, b, color);
-        renderer.drawLine(b, {b.x + 3, b.y}, color);
-      }
+    const float line = traceWidth() * (selected ? 1.6f : 1.f);
+    if (step.kind == Kind::Wait) {
+      const float r = m_tile * .14f;
+      renderer.drawRectBorder({b.x - r, b.y - r, 2 * r, 2 * r}, color, line * .6f, r);
+      renderer.drawLine(b, {b.x, b.y - r * .7f}, color, line * .6f);
+      renderer.drawLine(b, {b.x + r * .5f, b.y}, color, line * .6f);
+    } else if (step.kind == Kind::Unknown) {
+      const float r = std::max(8.f, m_tile * .2f);
+      const Rect badge{b.x - r, b.y - r, 2 * r, 2 * r};
+      renderer.drawRect(badge, Color::fromHex(0xdc96ff, selected ? 1.f : .85f), selected ? color : outline, r, selected ? line : 1.f);
+      renderer.drawText(glacier::util::centerTextInRect(badge, renderer.measureText("?"), 0, 0), "?", Color::fromHex(0));
     } else if (step.kind == Kind::Jump) {
       const float height = (a.y + b.y - 2 * pathPoint(step, .5f).y) * 2 / 3;
-      renderer.drawBezier(a, {std::lerp(a.x, b.x, 1.f / 3), std::lerp(a.y, b.y, 1.f / 3) - height}, {std::lerp(a.x, b.x, 2.f / 3), std::lerp(a.y, b.y, 2.f / 3) - height}, b, color, line);
-      renderer.drawRectFilled({b.x - 3, b.y - 3, 6, 6}, color, 3);
+      const auto control = [&](float t) { return Vec{std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t) - height}; };
+      renderer.drawBezier(a, control(1.f / 3), control(2.f / 3), b, outline, line + 2);
+      renderer.drawBezier(a, control(1.f / 3), control(2.f / 3), b, color, line);
+      renderer.drawRectFilled({b.x - line, b.y - line, 2 * line, 2 * line}, color, line);
     } else if (step.kind == Kind::Blocked) {
-      renderer.drawLine(b - Vec{size, size}, b + Vec{size, size}, color, line);
-      renderer.drawLine(b - Vec{size, -size}, b + Vec{size, -size}, color, line);
+      const float r = m_tile * .15f;
+      for (float dy : {-r, r})
+        renderer.drawLine(b - Vec{r, dy}, b + Vec{r, dy}, Color::fromHex(0xff5050), line * 1.4f);
     } else {
       const float d = std::max(.01f, std::hypot(b.x - a.x, b.y - a.y));
       const Vec v{(b.x - a.x) / d, (b.y - a.y) / d};
-      const auto head = step.kind == Kind::Turn ? a + Vec{v.x * m_tile * .4f, v.y * m_tile * .4f} : pathPoint(step, .8f);
-      const auto base = head - Vec{v.x * size, v.y * size};
-      const Vec side{-v.y * size * .7f, v.x * size * .7f};
-      if (step.kind == Kind::Move)
-        renderer.drawLine(a, b, color, line);
-      renderer.drawLine(head, base - side, color, line);
-      renderer.drawLine(head, base + side, color, line);
+      if (step.kind == Kind::Move) {
+        const auto end = pathPoint(step, .82f);
+        renderer.drawLine(a, end, outline, line + 2);
+        renderer.drawLine(a, end, color, line);
+        arrow(renderer, pathPoint(step, .92f), v, m_tile * .22f, color);
+      } else
+        arrow(renderer, b, v, m_tile * .2f, color);
     }
   }
-  void paintActor(Renderer& renderer) const {
+  void paintActor(Renderer& renderer, float opacity) const {
     const bool active = m_frameIndex < int(m_path.steps.size());
     const auto state = active && (m_tick || m_playing) ? m_path.steps[m_frameIndex].after : m_path.stateAt(m_frameIndex);
     const auto& tiles = m_path.map()->tiles;
@@ -404,13 +418,25 @@ private:
       const auto& step = m_path.steps[m_frameIndex];
       p = step.kind == Kind::Move || step.kind == Kind::Jump ? pathPoint(step, float(m_tick) / step.duration) : position(step.before.at);
     }
-    auto graphic = state.graphic;
-    graphic.direction = state.direction;
-    graphic.pattern = m_pattern.pattern;
-    if (!state.hidden && (graphic.tileId || !graphic.sheet.isNull()))
+    const auto& graphic = state.graphic;
+    if (!state.hidden && !graphic.sheet.isNull()) {
+      auto uv = graphic.source;
+      uv.y += (state.direction - graphic.initialDirection) / 2 * uv.height;
+      uv.x += ((m_pattern.pattern == 3 ? 1 : m_pattern.pattern) - graphic.initialPattern) * uv.width;
+      const float scale = m_tile / tiles.tileSize;
+      const float width = graphic.sheet.width() * uv.width * scale;
+      const float height = graphic.sheet.height() * uv.height * scale;
+      renderer.drawImageRegion({p.x - width / 2, p.y + m_tile / 2 - height, width, height}, graphic.sheet, uv, opacity);
+    } else if (!state.hidden && graphic.tileId) {
       graphic.paintPreview(renderer, tiles, bounds(p), 0);
-    else
-      renderer.drawRect({p.x - 5, p.y - 5, 10, 10}, Color::fromHex(0x57ebba), Color::fromHex(0x10292c), 5);
+    } else {
+      const float radius = m_tile * .3f;
+      const auto shade = Color::fromHex(0, opacity * .78f);
+      renderer.drawRect({p.x - radius, p.y - radius, 2 * radius, 2 * radius}, Color::fromHex(0x5adc78, opacity), shade, radius, 1.5f);
+      const int dir = state.direction;
+      const Vec facing{float((dir == 6) - (dir == 4)), float((dir == 2) - (dir == 8))};
+      arrow(renderer, p + Vec{facing.x * radius * 1.4f, facing.y * radius * 1.4f}, facing, radius * .7f, shade);
+    }
   }
 
   Path m_path;
@@ -421,7 +447,7 @@ private:
   Vec m_previous{};
   Vec m_pointer{-1, -1};
   Vec m_press{};
-  float m_tile = 32;
+  float m_tile = 48;
   int m_down{};
   bool m_drag{};
   bool m_setting{};

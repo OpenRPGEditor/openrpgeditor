@@ -38,6 +38,8 @@ void EditorTools::showPlugin(bool edit) {
     m_status.showMessage("Correct the layout errors before switching to preview");
     return;
   }
+  if (edit)
+    m_plugin.editor().setDesignMode(true);
   m_save.setEnabled(edit && !m_layout.empty());
   if (!m_panel.open())
     m_status.showMessage("Could not create the plugin window");

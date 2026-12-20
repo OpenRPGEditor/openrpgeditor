@@ -1,5 +1,6 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 
@@ -129,6 +130,94 @@ int main() {
   click(load->geometry());
   if (loadedPath != installed / "example/meta.json")
     return 28;
+  // The installation is a symlink to a development checkout. A scan of the project
+  // must not replace the path used by the sandbox or activate project-only code.
+  const auto install = [&](std::string_view folder, std::string_view meta) {
+    fs::create_directories(installed / folder / "src", ec);
+    std::ofstream(installed / folder / "meta.json") << meta;
+    std::ofstream(installed / folder / "src/main.as") << "void buildUi(){}";
+  };
+  install("child", R"({"name":"Child","identifier":"ore.child","dependencies":["ore.linked"]})");
+  install("failure", R"({"name":"Failure","identifier":"ore.failure"})");
+  install("blocked", R"({"name":"Blocked","identifier":"ore.blocked","dependencies":["ore.failure"]})");
+  install("project-dependent", R"({"name":"Needs project","identifier":"ore.needs-project","dependencies":["ore.forecast"]})");
+  install("off", R"({"name":"Off","identifier":"ore.off"})");
+  const auto config = temp / "startup";
+  editor::PluginManager startup(config);
+  auto* rows = dynamic_cast<TableView*>(startup.findChild("plugins"));
+  auto* toggle = dynamic_cast<CheckBox*>(startup.findChild("enabled"));
+  auto* apply = dynamic_cast<PushButton*>(startup.findChild("apply"));
+  auto* log = dynamic_cast<TableView*>(startup.findChild("details"));
+  auto* tabs = dynamic_cast<TabWidget*>(startup.findChild("sections"));
+  if (ec || !rows || !toggle || !apply || !log || !tabs)
+    return 29;
+  const auto status = [&](std::string_view title) -> std::string {
+    for (int i = 0; i < rows->rowCount(); ++i)
+      if (rows->cellText(i, 0) == title) {
+        rows->setSelectedRow(i);
+        return std::string(rows->cellText(i, 2));
+      }
+    return {};
+  };
+  std::vector<fs::path> started;
+  std::vector<fs::path> stopped;
+  startup.setLoader(
+      [&](const fs::path& path, DiagnosticBag& diagnostics) {
+        started.push_back(path);
+        if (path == installed / "failure/meta.json") {
+          diagnostics.error("test failure");
+          return false;
+        }
+        return true;
+      },
+      [&](const fs::path& path) { stopped.push_back(path); });
+  startup.discover(plugins, installed);
+  if (status("Off") != "Ready")
+    return 30;
+  toggle->setChecked(false);
+  if (!startup.save() || !started.empty())
+    return 31;
+  startup.startInstalled();
+  startup.startInstalled();
+  const auto linked = installed / "example/meta.json";
+  const auto child = installed / "child/meta.json";
+  const std::vector<fs::path> expected{installed / "failure/meta.json", linked, child};
+  if (started != expected || !stopped.empty())
+    return 32;
+  startup.discover(plugins, installed);
+  if (status("Linked") != "Loaded" || status("Child") != "Loaded" || status("Off") != "Disabled" || status("Blocked") != "Blocked" || status("Needs project") != "Missing dependency" ||
+      status("Failure") != "Load error")
+    return 33;
+  tabs->setCurrentIndex(3);
+  if (log->rowCount() != 2 || log->cellText(0, 0) != "test failure")
+    return 34;
+  if (status("Linked") != "Loaded")
+    return 35;
+  toggle->setChecked(false);
+  apply->click();
+  if (started != expected || stopped != std::vector<fs::path>{child, linked} || status("Linked") != "Disabled")
+    return 36;
+  toggle->setChecked(true);
+  apply->click();
+  if (started.size() != 5 || started[3] != linked || started[4] != child || status("Child") != "Loaded")
+    return 37;
+  if (status("Off") != "Disabled")
+    return 38;
+  toggle->setChecked(true);
+  startup.handleEvent({.type = render::InputEventType::KeyEscape});
+  if (status("Off") != "Disabled" || started.size() != 5)
+    return 39;
+  for (const auto& explicitPlugin : {linked, plugins / "linked", plugins / "linked/src/main.as"}) {
+    editor::PluginManager explicitManager(config);
+    started.clear();
+    explicitManager.setLoader([&](const fs::path& path, DiagnosticBag&) {
+      started.push_back(path);
+      return true;
+    });
+    explicitManager.startInstalled(explicitPlugin);
+    if (std::ranges::find(started, linked) != started.end() || std::ranges::find(started, child) == started.end() || std::ranges::find(started, installed / "off/meta.json") != started.end())
+      return 40;
+  }
   fs::remove_all(plugins / "linked", ec);
 #endif
   for (int i = 0; i < 90; ++i) {

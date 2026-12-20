@@ -1441,6 +1441,8 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  if (interactive)
+    editorTools.startInstalledPlugins(plugin);
   if (hasProject())
     palette.selectPage(page == 1 ? 5 : 0);
   openPackage(commandLine.packagePage);

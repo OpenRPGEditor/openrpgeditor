@@ -5,6 +5,7 @@
 #include "glacier/Glacier.hpp"
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <nlohmann/json.hpp>
 
 namespace editor {
@@ -12,8 +13,10 @@ class PluginManager final : public glacier::Widget {
 public:
   using Path = std::filesystem::path;
   using Loader = std::function<bool(const Path&, glacier::DiagnosticBag&)>;
+  using Unloader = std::function<void(const Path&)>;
   explicit PluginManager(const Path& settingsDirectory = {});
-  void setLoader(Loader loader);
+  void setLoader(Loader loader, Unloader unloader = {});
+  void startInstalled(const Path& explicitPlugin = {});
   void discover(const Path& projectPlugins, const Path& userPlugins);
   bool save();
   [[nodiscard]] bool modified() const;
@@ -34,12 +37,20 @@ private:
     nlohmann::ordered_json draft;
     std::vector<std::string> messages;
     bool builtin{};
+    bool installed{};
     bool enabled{true};
     bool initialEnabled{true};
     [[nodiscard]] bool modified() const { return draft != original || enabled != initialEnabled; }
   };
   Entry* selected();
-  void reload();
+  struct Attempt {
+    PluginStatus status;
+    std::vector<std::string> messages;
+  };
+  void reload(bool apply = false);
+  void synchronize(bool apply);
+  void run(Entry& item);
+  bool requestedExplicitly(const Entry& item) const;
   void select();
   void details();
   void updateRow();
@@ -53,6 +64,11 @@ private:
   std::vector<Entry> m_entries;
   glacier::SettingsManager m_settings{"OpenRPGEditor", "OpenRPGEditor", "plugins.ini"};
   Loader m_loader;
+  Unloader m_unloader;
+  std::map<Path, Attempt> m_attempts;
+  std::vector<Path> m_active;
+  Path m_explicitPlugin;
+  bool m_started{};
   glacier::JsonLayout* m_form{};
   glacier::TableView* m_list{};
   glacier::TableView* m_details{};

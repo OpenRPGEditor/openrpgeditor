@@ -117,6 +117,12 @@ struct Project {
       diagnostics.error("The project contains no maps");
       return diagnostics;
     }
+    // Share the worker's inputs with the typed readers and the database tabs.
+    // Animation and common event lists use their lightweight name indexes.
+    if (!diagnostics.hasErrors()) {
+      for (const auto* name : {"Actors.json", "Items.json", "Classes.json", "States.json", "Skills.json", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json"})
+        (void)documents->open(data / name);
+    }
     return diagnostics;
   }
 };

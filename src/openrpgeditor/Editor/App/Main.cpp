@@ -1367,10 +1367,6 @@ int main(int argc, char** argv) {
     glacier::DiagnosticBag diagnostics;
     if (!progress.readProject([&] {
           diagnostics = next.read(path);
-          if (!diagnostics.hasErrors()) {
-            for (const auto* name : {"Actors.json", "Items.json", "Classes.json", "States.json", "Skills.json"})
-              (void)next.documents->open(next.data / name);
-          }
           references.join();
         }))
       return {};

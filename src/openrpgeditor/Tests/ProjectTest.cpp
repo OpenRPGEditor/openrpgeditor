@@ -115,9 +115,22 @@ int main(int argc, char** argv) {
   if (!errors.hasErrors() || errors.entries().size() != 2)
     return 11;
   std::ofstream(data / "MapInfos.json") << index;
+  constexpr std::array records{"Weapons.json", "Armors.json", "Enemies.json", "Troops.json"};
+  for (const auto* name : records)
+    std::ofstream(data / name) << "[null]";
   MapState state;
   if (project.open(root / "Game.rpgproject").hasErrors() || state.load(project, project.maps.front()).hasErrors())
     return 7;
+  // Opening a tab after an external edit must still use the original input.
+  for (const auto* name : records) {
+    const auto path = data / name;
+    const auto input = project.documents->find(path);
+    if (!input || input->source() != "[null]")
+      return 98;
+    std::ofstream(path) << "[]";
+    if (project.documents->open(path) != input || project.documents->value(path) != Json::array({nullptr}))
+      return 99;
+  }
   if (project.displayTitle() != "Port test")
     return 89;
   std::ofstream(data / "System.json") << R"({"gameTitle":""})";

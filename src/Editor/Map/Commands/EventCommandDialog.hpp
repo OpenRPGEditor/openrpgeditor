@@ -35,6 +35,7 @@ private:
     std::optional<size_t> component{};
   };
   struct FieldRow {
+    glacier::JsonLayout* form{};
     glacier::Label* label{};
     glacier::SpinBox* spin{};
     glacier::ComboBox* combo{};
@@ -43,6 +44,8 @@ private:
     glacier::Widget* active{};
     std::array<glacier::Widget*, 4> controls() const { return {spin, combo, check, text}; }
   };
+  bool loadForm();
+  bool addFieldRow();
   void useForm(bool enabled);
   void changeOption(int row, int option);
   void buildFields();
@@ -68,6 +71,15 @@ private:
   Mode m_mode = Mode::Fields;
   bool m_loading{};
   bool m_valid{};
+  bool m_ready{};
+  glacier::JsonLayout* m_form{};
+  glacier::Widget* m_buttonRow{};
+  glacier::Widget* m_assetRow{};
+  glacier::Widget* m_bodyRow{};
+  glacier::Label* m_faceNameLabel{};
+  glacier::Widget* m_speakerRow{};
+  glacier::Widget* m_fieldRows{};
+  std::array<glacier::Widget*, 3> m_numberRows{};
   glacier::PushButton* m_change{};
   glacier::Label* m_heading{};
   glacier::Label* m_bodyLabel{};
@@ -84,6 +96,7 @@ private:
   std::vector<Field> m_fields;
   std::vector<FieldRow> m_rows;
   bool m_direct{};
+  bool m_fieldTemplateAvailable{true};
   glacier::ComboBox* m_pending{};
   std::string m_error;
   MoveRouteDialog m_route;

@@ -1,0 +1,31 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "Label",
+      "id": "label"
+    },
+    {
+      "type": "SpinBox",
+      "id": "integer",
+      "stretch": 1
+    },
+    {
+      "type": "ComboBox",
+      "id": "choice",
+      "stretch": 1
+    },
+    {
+      "type": "CheckBox",
+      "id": "flag",
+      "stretch": 1
+    },
+    {
+      "type": "ScriptEditor",
+      "id": "string",
+      "stretch": 1
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "assetLabel"
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "chooseImage",
+          "baseClass": "PushButton",
+          "stretch": 1
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "chooseAudio",
+          "baseClass": "PushButton",
+          "stretch": 1
+        }
+      ],
+      "id": "assetRow"
+    },
+    {
+      "type": "Widget",
+      "id": "fieldRows"
+    },
+    {
+      "type": "TableView",
+      "id": "fields"
+    },
+    {
+      "type": "Label",
+      "id": "bodyLabel"
+    },
+    {
+      "type": "ListWidget",
+      "id": "options"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "faceNameLabel"
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "parameters",
+          "stretch": 1
+        }
+      ],
+      "id": "bodyRow"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "speakerLabel"
+        },
+        {
+          "type": "ScriptEditor",
+          "id": "speaker",
+          "stretch": 1
+        }
+      ],
+      "id": "speakerRow"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "numberLabel0"
+        },
+        {
+          "type": "SpinBox",
+          "id": "number0",
+          "stretch": 1
+        }
+      ],
+      "id": "numberRow0"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "numberLabel1"
+        },
+        {
+          "type": "SpinBox",
+          "id": "number1",
+          "stretch": 1
+        }
+      ],
+      "id": "numberRow1"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "numberLabel2"
+        },
+        {
+          "type": "SpinBox",
+          "id": "number2",
+          "stretch": 1
+        }
+      ],
+      "id": "numberRow2"
+    },
+    {
+      "type": "CheckBox",
+      "id": "switchOn",
+      "text": "Turn switches ON",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "id": "status"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "createElseBranch",
+          "text": "Create Else Branch",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "changeCommand",
+          "text": "Change Command…",
+          "translatable": true
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "id": "footer"
+    }
+  ]
+}

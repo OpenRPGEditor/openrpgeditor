@@ -1,8 +1,12 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.ui.hpp"
+#include "Editor/Map/Commands/EventCommandField.ui.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/layout/VBoxLayout.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -697,6 +701,48 @@ void EventCommandDialog::validateFields() {
     fail(trNoop("Enter a plugin and a command name."));
 }
 
+bool EventCommandDialog::loadForm() {
+  m_form = emplaceChild<JsonLayout>();
+  m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
+  FormBindings form(*m_form, "EventCommandDialog");
+  if (!form.load<generated::EventCommandDialog>())
+    return false;
+  form.bind(m_assetRow, "assetRow");
+  form.bind(m_heading, "assetLabel");
+  form.bind(m_chooseImage, "chooseImage");
+  form.bind(m_chooseAudio, "chooseAudio");
+  form.bind(m_fieldRows, "fieldRows");
+  form.bind(m_table, "fields");
+  form.bind(m_options, "options");
+  form.bind(m_bodyLabel, "bodyLabel");
+  form.bind(m_faceNameLabel, "faceNameLabel");
+  form.bind(m_bodyRow, "bodyRow");
+  form.bind(m_body, "parameters");
+  form.bind(m_speakerRow, "speakerRow");
+  form.bind(m_speakerLabel, "speakerLabel");
+  form.bind(m_speaker, "speaker");
+  for (size_t i = 0; i < m_numbers.size(); ++i) {
+    form.bind(m_numberRows[i], std::format("numberRow{}", i));
+    form.bind(m_numberLabels[i], std::format("numberLabel{}", i));
+    form.bind(m_numbers[i], std::format("number{}", i));
+  }
+  form.bind(m_on, "switchOn");
+  form.bind(m_elseBranch, "createElseBranch");
+  form.bind(m_status, "status");
+  form.bind(m_buttonRow, "footer");
+  form.bind(m_change, "changeCommand");
+  form.bind(m_buttons[0], "ok");
+  form.bind(m_buttons[1], "cancel");
+  if (!form.valid())
+    return false;
+  auto* rows = m_fieldRows->setLayout<VBoxLayout>();
+  rows->setMargins({});
+  rows->setSpacing(m_form->rootWidget()->layout()->spacing());
+  for (auto* widget : std::array<Widget*, 5>{m_table, m_options, m_body, m_bodyRow, m_speaker})
+    widget->setSizePolicy(SizePolicy::ignored());
+  return true;
+}
+
 EventCommandDialog::EventCommandDialog()
 : Dialog(tr("Event Command"))
 , m_window([](int code) {
@@ -704,8 +750,9 @@ EventCommandDialog::EventCommandDialog()
   return caption(code) + (item && !item->defaults.empty() ? "…" : "");
 }) {
   setOpen(false);
-  m_change = emplaceChild<PushButton>();
-  m_change->setObjectName("changeCommand");
+  m_ready = loadForm();
+  if (!m_ready)
+    return;
   m_change->clicked.connect([this] { m_window.open(m_mz, m_code); });
   m_window.presetSelected.connect([this](const Json& commands) {
     if (m_initial) {
@@ -718,9 +765,6 @@ EventCommandDialog::EventCommandDialog()
     if (m_initial)
       reject();
   });
-  m_heading = emplaceChild<Label>();
-  m_chooseImage = emplaceChild<EllipsisButton>();
-  m_chooseImage->setObjectName("chooseImage");
   m_chooseImage->clicked.connect([this] {
     if (!m_chooseImage->isVisible())
       return;
@@ -739,8 +783,6 @@ EventCommandDialog::EventCommandDialog()
       args[1] = m_images.selectedImage2();
     populate();
   });
-  m_chooseAudio = emplaceChild<EllipsisButton>();
-  m_chooseAudio->setObjectName("chooseAudio");
   m_chooseAudio->clicked.connect([this] {
     if (auto type = category(m_code); type && m_chooseAudio->isEnabled())
       m_picker.open(*type, m_command["parameters"][audioIndex(m_code)]);
@@ -770,35 +812,22 @@ EventCommandDialog::EventCommandDialog()
     if (isOpen())
       reject();
   });
-  m_table = emplaceChild<TableView>();
-  m_table->setObjectName("fields");
   m_table->setHeaders({"", ""});
   m_table->setHeaderVisible(false);
   m_table->rowSelected.connect([this](int row) {
     if (!m_loading && !m_direct)
       selectField(row);
   });
-  m_options = emplaceChild<ListWidget>();
-  m_options->setObjectName("options");
   m_options->rowSelected.connect([this](int option) { changeOption(m_table->selectedRow(), option); });
-  m_bodyLabel = emplaceChild<Label>();
-  m_body = emplaceChild<ScriptEditor>();
-  m_body->setObjectName("parameters");
   m_body->textChanged.connect([this](std::string_view text) {
     if (!m_loading)
       edit(text);
   });
-  m_speakerLabel = emplaceChild<Label>();
-  m_speaker = emplaceChild<ScriptEditor>();
-  m_speaker->setObjectName("speaker");
   m_speaker->textChanged.connect([this](std::string_view text) {
     if (!m_loading && m_mode == Mode::Message)
       m_command["parameters"][4] = std::string(text);
   });
   for (size_t i = 0; i < m_numbers.size(); ++i) {
-    m_numberLabels[i] = emplaceChild<Label>();
-    m_numbers[i] = emplaceChild<SpinBox>();
-    m_numbers[i]->setObjectName(std::format("number{}", i));
     m_numbers[i]->valueChanged.connect([this, i](int value) {
       if (m_loading)
         return;
@@ -810,18 +839,11 @@ EventCommandDialog::EventCommandDialog()
       validate();
     });
   }
-  m_elseBranch = emplaceChild<CheckBox>();
-  m_elseBranch->setObjectName("createElseBranch");
   m_elseBranch->setVisible(false);
-  m_on = emplaceChild<CheckBox>();
-  m_on->setObjectName("switchOn");
   m_on->toggled.connect([this](bool on) {
     if (!m_loading && m_mode == Mode::Switches)
       m_command["parameters"][2] = on ? 0 : 1;
   });
-  m_status = emplaceChild<Label>();
-  m_buttons[0] = emplaceChild<PushButton>();
-  m_buttons[1] = emplaceChild<PushButton>();
   m_buttons[0]->clicked.connect([this] {
     if (m_valid)
       accept();
@@ -830,13 +852,71 @@ EventCommandDialog::EventCommandDialog()
   m_translationChange = translations().changed.connectScoped([this] { translate(); });
 }
 
+bool EventCommandDialog::addFieldRow() {
+  FieldRow row;
+  row.form = m_fieldRows->emplaceChild<JsonLayout>();
+  row.form->setVisible(false);
+  FormBindings form(*row.form, "EventCommandField");
+  if (!form.load<generated::EventCommandField>())
+    return false;
+  form.bind(row.label, "label");
+  form.bind(row.spin, "integer");
+  form.bind(row.combo, "choice");
+  form.bind(row.check, "flag");
+  form.bind(row.text, "string");
+  if (!form.valid())
+    return false;
+  row.text->setSizePolicy(SizePolicy::ignored());
+  m_fieldRows->layout()->addWidget(row.form);
+  const auto i = m_rows.size();
+  row.spin->valueChanged.connect([this, i](int value) {
+    if (m_loading || !m_direct || i >= m_fields.size())
+      return;
+    fieldValue(m_fields[i]) = value;
+    updateFields();
+    validateFields();
+    validate();
+  });
+  row.check->toggled.connect([this, i](bool checked) {
+    if (!m_loading && m_direct && i < m_fields.size())
+      changeOption(int(i), checked ? 1 : 0);
+  });
+  row.combo->currentIndexChanged.connect([this, i](int option) {
+    if (!m_loading && m_direct && i < m_fields.size())
+      changeOption(int(i), option);
+  });
+  row.text->textChanged.connect([this, i](std::string_view text) {
+    if (m_loading || !m_direct || i >= m_fields.size())
+      return;
+    fieldValue(m_fields[i]) = std::string(text);
+    updateFields();
+    validateFields();
+    validate();
+  });
+  m_rows.push_back(row);
+  return true;
+}
+
 void EventCommandDialog::useForm(bool enabled) {
   if (enabled == m_direct)
     return;
+  // Cache one form per active field. A missing template still leaves the
+  // scrollable parameter list and its value editor available.
+  if (enabled) {
+    if (!m_fieldTemplateAvailable)
+      return;
+    while (m_rows.size() < m_fields.size())
+      if (!addFieldRow()) {
+        m_fieldTemplateAvailable = false;
+        return;
+      }
+  }
   m_direct = enabled;
   m_pending = nullptr;
   if (!enabled) {
+    m_fieldRows->setVisible(false);
     for (auto& row : m_rows) {
+      row.form->setVisible(false);
       row.combo->hidePopup();
       row.label->setVisible(false);
       for (auto* widget : row.controls()) {
@@ -856,42 +936,11 @@ void EventCommandDialog::useForm(bool enabled) {
     item->setFocused(false);
     item->setVisible(false);
   }
-  while (m_rows.size() < m_fields.size()) {
-    const auto i = m_rows.size();
-    auto& row = m_rows.emplace_back();
-    row.label = emplaceChild<Label>();
-    row.spin = emplaceChild<SpinBox>();
-    row.combo = emplaceChild<ComboBox>();
-    row.check = emplaceChild<CheckBox>();
-    row.text = emplaceChild<ScriptEditor>();
-    row.spin->valueChanged.connect([this, i](int value) {
-      if (m_loading || !m_direct || i >= m_fields.size())
-        return;
-      fieldValue(m_fields[i]) = value;
-      updateFields();
-      validateFields();
-      validate();
-    });
-    row.check->toggled.connect([this, i](bool checked) {
-      if (!m_loading && m_direct && i < m_fields.size())
-        changeOption(int(i), checked ? 1 : 0);
-    });
-    row.combo->currentIndexChanged.connect([this, i](int option) {
-      if (!m_loading && m_direct && i < m_fields.size())
-        changeOption(int(i), option);
-    });
-    row.text->textChanged.connect([this, i](std::string_view text) {
-      if (m_loading || !m_direct || i >= m_fields.size())
-        return;
-      fieldValue(m_fields[i]) = std::string(text);
-      updateFields();
-      validateFields();
-      validate();
-    });
-  }
+  m_fieldRows->setVisible(true);
   m_loading = true;
   for (size_t i = 0; i < m_fields.size(); ++i) {
     auto& row = m_rows[i];
+    row.form->setVisible(true);
     const auto& field = m_fields[i];
     const auto& value = fieldValue(field);
     const auto label = field.key ? field.label : tr(field.label);
@@ -975,6 +1024,8 @@ void EventCommandDialog::changeOption(int row, int option) {
 }
 
 void EventCommandDialog::open(const Json& command, bool hasElse) {
+  if (!m_ready)
+    return;
   m_elseBranch->setChecked(hasElse);
   useForm(false);
   if (m_images.isOpen())
@@ -1054,7 +1105,7 @@ void EventCommandDialog::populate() {
                                                 (m_code == 231 && args.size() >= 2 && args[1].is_string())));
   const bool message = m_mode == Mode::Message;
   m_body->setVisible(message || m_mode == Mode::Text);
-  m_bodyLabel->setVisible(message);
+  m_bodyLabel->setVisible(false);
   if (m_body->isVisible())
     m_body->setText(args[0].get<std::string>());
   const bool speaker = message && (m_mz || args.size() > 4);
@@ -1082,9 +1133,8 @@ void EventCommandDialog::populate() {
   }
   m_loading = false;
   translate();
-  for (const auto& child : children())
-    if (auto* widget = dynamic_cast<Widget*>(child.get()))
-      widget->setFocused(false);
+  for (auto* widget : FocusChain(*this).tabStops())
+    widget->setFocused(false);
   if (m_table->isVisible())
     m_table->setFocused(true);
   else if (m_options->isVisible())
@@ -1163,7 +1213,7 @@ void EventCommandDialog::translate() {
         selectField(row);
     }
   } else
-    m_bodyLabel->setText(m_mode == Mode::Message ? tr("Face image name") : caption(m_code));
+    m_faceNameLabel->setText(tr("Face image name"));
   m_speakerLabel->setText(tr("Speaker name (MZ)"));
   m_elseBranch->setText(tr("Create Else Branch"));
   m_on->setText(tr("Turn switches ON"));
@@ -1299,50 +1349,39 @@ void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) 
 }
 
 void EventCommandDialog::layout(Rect viewport) {
-  // Pair related controls in a single row. The vertical budget comes from the
-  // active command, including the actual number of list rows and text lines.
-  struct Row {
-    Widget* item;
-    Widget* value;
-    float height;
-    bool scrolls;
-  };
+  if (!m_ready)
+    return;
+  // The form owns placement. Only the preferred heights of text editors,
+  // lists and repeated rows depend on the command and available viewport.
   const float line = util::max(22.f, measureDefaultText("Mg").height + 4);
   const float control = util::max(line + 6, 30.f);
-  const float gap = 8;
+  const float gap = m_form->rootWidget()->layout()->spacing();
   const float padding = 12;
   const auto metrics = m_footer.metrics();
   const float actionWidth = util::max(metrics.width, util::max(m_buttons[0]->sizeHint().width, m_buttons[1]->sizeHint().width));
   float width = util::max(m_change->sizeHint().width + 2 * actionWidth + metrics.spacing + 20, measureDefaultText(title()).width + 28);
   const float extra = m_elseBranch->isVisible() ? m_elseBranch->sizeHint().width + gap : 0;
-  const bool inlineElse = width + extra + 2 * padding <= viewport.width;
-  if (inlineElse)
-    width += extra;
+  width += extra;
   float labelWidth = 0;
-  std::vector<Row> rows;
-  const auto addPair = [&](Widget* label, Widget* value, float height) {
-    labelWidth = util::max(labelWidth, label->sizeHint().width);
-    rows.push_back({label, value, height, false});
-  };
-
+  const auto measure = [&](Label* label) { labelWidth = util::max(labelWidth, measureDefaultText(label->text()).width + 8.f); };
   const float input = util::max(line + 12, 38.f);
   const float footerHeight = util::max(control, metrics.height);
+  float bodyHeight = input;
+  m_faceNameLabel->setVisible(m_mode == Mode::Message);
   if (m_mode == Mode::Message) {
     width = util::max(width, 440.f);
-    addPair(m_bodyLabel, m_body, input);
+    measure(m_faceNameLabel);
     if (m_speaker->isVisible())
-      addPair(m_speakerLabel, m_speaker, input);
+      measure(m_speakerLabel);
   } else if (m_mode == Mode::Text) {
     const bool script = m_code == 355 || m_code == 655;
     const bool single = m_code == 118 || m_code == 119 || m_code == 356;
     const int lines = util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), script ? 12 : single ? 1 : (m_code == 108 || m_code == 408) ? 6 : 4, 16);
     width = util::max(width, script || single || m_code == 108 || m_code == 408 ? 400.f : 440.f);
-    rows.push_back({m_body, nullptr, input + (lines - 1) * line, true});
+    bodyHeight = input + (lines - 1) * line;
   } else if (m_mode == Mode::Fields) {
-    if (m_chooseImage->isVisible())
-      addPair(m_heading, m_chooseImage, control);
-    if (m_chooseAudio->isVisible())
-      addPair(m_heading, m_chooseAudio, control);
+    if (m_heading->isVisible())
+      measure(m_heading);
     // Prefer the direct MV-style controls. Long forms retain the scrollable
     // field list when the viewport cannot fit the whole form at readable size.
     float formHeight = kTitleBarHeight + 2 * padding + footerHeight + gap;
@@ -1363,77 +1402,80 @@ void EventCommandDialog::layout(Rect viewport) {
         auto& row = m_rows[i];
         if (row.active == row.check) {
           width = util::max(width, row.check->sizeHint().width);
-          rows.push_back({row.check, nullptr, control, false});
+
         } else {
-          addPair(row.label, row.active, row.active == row.text ? input : control);
+          measure(row.label);
           if (row.active == row.combo)
             width = util::max(width, labelWidth + row.combo->sizeHint().width + gap);
         }
       }
     }
-    if (m_table->isVisible()) {
+    if (m_table->isVisible())
       width = util::max(width, 458.f);
-      rows.push_back({m_table, nullptr, m_table->rowHeight() * util::min(9, m_table->rowCount()) + 4, true});
-    }
     if (m_bodyLabel->isVisible()) {
       width = util::max(width, m_bodyLabel->sizeHint().width);
-      if (m_options->isVisible()) {
-        rows.push_back({m_bodyLabel, nullptr, line, false});
-        rows.push_back({m_options, nullptr, m_options->rowHeight() * util::min(6, m_options->count()) + 4, true});
-      } else if (m_body->isVisible()) {
+      if (m_body->isVisible() && m_table->selectedRow() >= 0) {
         const auto& field = m_fields[m_table->selectedRow()];
         const auto& value = fieldValue(field);
-        if (value.is_number_integer() && m_bodyLabel->sizeHint().width < 260) {
-          addPair(m_bodyLabel, m_body, input);
-        } else {
-          const int minimum = value.is_array() ? 6 : field.label == "Script" ? 6 : m_code == 325 ? 3 : 1;
-          const int lines = util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), minimum, 10);
-          rows.push_back({m_bodyLabel, nullptr, line, false});
-          rows.push_back({m_body, nullptr, input + (lines - 1) * line, true});
-        }
+        const int minimum = value.is_array() || field.label == "Script" ? 6 : m_code == 325 ? 3 : 1;
+        bodyHeight = input + (util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), minimum, 10) - 1) * line;
       }
     }
   }
-  for (size_t i = 0; i < m_numbers.size(); ++i)
+  for (size_t i = 0; i < m_numbers.size(); ++i) {
+    m_numberRows[i]->setVisible(m_numbers[i]->isVisible());
     if (m_numbers[i]->isVisible())
-      addPair(m_numberLabels[i], m_numbers[i], control);
-  if (m_on->isVisible())
-    rows.push_back({m_on, nullptr, control, false});
-  if (!inlineElse && m_elseBranch->isVisible())
-    rows.push_back({m_elseBranch, nullptr, control, false});
-  m_status->setVisible(!m_status->text().empty());
-  if (m_status->isVisible()) {
-    width = util::max(width, m_status->sizeHint().width);
-    rows.push_back({m_status, nullptr, line, false});
+      measure(m_numberLabels[i]);
   }
+  m_status->setVisible(!m_status->text().empty());
+  if (m_status->isVisible())
+    width = util::max(width, m_status->sizeHint().width);
+  m_bodyRow->setVisible(m_body->isVisible());
+  m_assetRow->setVisible(m_heading->isVisible());
+  m_speakerRow->setVisible(m_speaker->isVisible());
+  m_fieldRows->setVisible(m_direct);
   if (labelWidth > 0)
     width = util::max(width, labelWidth + 164);
-  float height = footerHeight;
-  float flexible = 0;
-  for (const auto& row : rows) {
-    height += row.height + gap;
-    if (row.scrolls)
-      flexible += util::max(0.f, row.height - input);
+
+  const float label = util::min(labelWidth, util::max(0.f, viewport.width - 2 * padding) * .62f);
+  for (auto* item : {m_heading, m_faceNameLabel, m_speakerLabel})
+    item->setFixedWidth(label);
+  for (auto* item : m_numberLabels)
+    item->setFixedWidth(label);
+  if (m_direct) {
+    float rowsHeight = 0;
+    for (size_t i = 0; i < m_fields.size(); ++i) {
+      auto& row = m_rows[i];
+      row.label->setFixedWidth(label);
+      const float h = row.active == row.text ? input : control;
+      row.form->setFixedHeight(h);
+      rowsHeight += h + (i ? gap : 0);
+    }
+    m_fieldRows->setFixedHeight(rowsHeight);
   }
+  m_assetRow->setFixedHeight(control);
+  m_speakerRow->setFixedHeight(input);
+  for (auto* row : m_numberRows)
+    row->setFixedHeight(control);
+  m_on->setFixedHeight(control);
+  m_bodyLabel->setFixedHeight(line);
+  m_status->setFixedHeight(line);
+  m_buttonRow->setFixedHeight(footerHeight);
+  // Scrollable rows yield space first on smaller displays.
+  float extraHeight = 0;
+  const auto flexible = [&](Widget* widget, float preferred, float minimum) {
+    if (widget->isVisible())
+      extraHeight += util::max(0.f, preferred - minimum);
+    widget->setMinimumSize({0, util::min(minimum, preferred)});
+    widget->setMaximumSize({100000, preferred});
+  };
+  flexible(m_table, m_table->rowHeight() * util::min(9, m_table->rowCount()) + 4, input);
+  flexible(m_options, m_options->rowHeight() * util::min(6, m_options->count()) + 4, input);
+  flexible(m_bodyRow, bodyHeight, input);
+  const float height = m_form->minimumSizeHint().height + extraHeight;
   layoutIn(viewport, {util::min(width, 760.f) + 2 * padding, kTitleBarHeight + height + 2 * padding});
-  const Rect area = contentsRect().inset(Margins::uniform(padding));
-  // Let lists and multiline editors scroll before compressing fixed controls.
-  const float excess = util::clamp(height - area.height, 0.f, flexible);
-  const float scale = util::clamp(area.height / (height - excess), 0.f, 1.f);
-  const float label = util::min(area.width * .62f, labelWidth);
-  const float valueX = area.x + label + gap;
-  float y = area.y;
-  for (const auto& row : rows) {
-    float h = row.height;
-    if (row.scrolls && flexible > 0)
-      h -= excess * util::max(0.f, h - input) / flexible;
-    h *= scale;
-    row.item->setGeometry({area.x, y, row.value ? label : area.width, h});
-    if (row.value)
-      row.value->setGeometry({valueX, y, util::max(0.f, area.right() - valueX), h});
-    y += h + gap * scale;
-  }
-  m_footer.layout({area.x, y, area.width, footerHeight * scale}, m_buttons, {inlineElse ? m_elseBranch : nullptr, m_change});
+  m_form->setGeometry(contentsRect().inset(Margins::uniform(padding)));
+  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_change});
 }
 
 void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) {

@@ -5,6 +5,7 @@
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "EventCommandFormTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
@@ -26,6 +27,8 @@ int main() {
   Application application("Event editor test");
   render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
   auto theme = Theme::glacier();
+  if (!testEventCommandForm())
+    return 249;
   editor::CommandView probe;
   if (editor::CommandTheme::operation(111) != "CommandConditionalBranch" || editor::CommandTheme::operation(357) != "CommandPluginCommandMZ" ||
       editor::CommandTheme::operation(657) != "CommandNextPluginMZCommand" || editor::CommandTheme::operation(999) != "CommandUnknown")

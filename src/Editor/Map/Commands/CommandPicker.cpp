@@ -2,6 +2,14 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/layout/HBoxLayout.hpp"
+#include "glacier/layout/VBoxLayout.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#endif
+#if ORE_COMPILE_LAYOUTS
+#include "Editor/Map/Commands/CommandPicker.ui.hpp"
+#endif
 #include <algorithm>
 
 namespace editor {
@@ -24,16 +32,44 @@ CommandPicker::CommandPicker(Caption caption)
 : Dialog(tr("Command Window"))
 , m_caption(caption) {
   setOpen(false);
-  m_tabs = emplaceChild<TabWidget>();
-  m_tabs->setObjectName("commandTabs");
+  m_form = emplaceChild<JsonLayout>();
+  DiagnosticBag diagnostics;
+#if ORE_COMPILE_LAYOUTS
+  const bool loaded = m_form->load(generated::CommandPicker, diagnostics);
+#else
+  const auto bytes = Resource::read(":/assets/layouts/CommandPicker.json");
+  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
+#endif
+  m_tabs = dynamic_cast<TabWidget*>(m_form->widget("commandTabs"));
+  m_buttonRow = m_form->widget("footer");
+  m_cancel = dynamic_cast<PushButton*>(m_form->widget("cancel"));
+  if (!loaded || !m_tabs || !m_buttonRow || !m_cancel) {
+    diagnostics.error("{}", tr("Could not load the command picker form"));
+    return;
+  }
+#if ORE_LIVE_LAYOUTS
+  LiveLayouts::track(*m_form, "CommandPicker");
+#endif
   m_tabs->setScrollButtonsVisible(true);
   for (size_t tab = 0; tab < std::size(tabs); ++tab) {
-    m_tabs->addTab(tr(tabs[tab].label));
+    auto* page = m_tabs->emplaceChild<Widget>();
+    auto* columns = page->setLayout<HBoxLayout>();
+    columns->setMargins(Margins::uniform(6));
+    columns->setSpacing(8);
+    m_tabs->addTab(page, tr(tabs[tab].label));
     int x = 0;
     for (const auto& column : tabs[tab].columns) {
+      auto* group = page->emplaceChild<Widget>();
+      group->setSizePolicy(SizePolicy::Ignored, SizePolicy::Expanding);
+      columns->addWidget(group, 1);
+      auto* rows = group->setLayout<VBoxLayout>();
+      rows->setMargins({});
+      rows->setSpacing(7);
       int y = 0;
       for (int code : column) {
-        auto* button = emplaceChild<PushButton>();
+        auto* button = group->emplaceChild<PushButton>();
+        button->setSizePolicy(SizePolicy::Ignored, SizePolicy::Ignored);
+        rows->addWidget(button, 1);
         button->setObjectName("command" + std::to_string(code));
         button->setIcon(ResourceManager::instance()->loadEditorTexture(commandIconPath(code)));
         button->setIconSize({18, 18});
@@ -48,11 +84,14 @@ CommandPicker::CommandPicker(Caption caption)
         if (code != 356)
           ++y;
       }
+      // The MV and MZ plugin commands share one slot. Reserve seven
+      // rows on every page so shorter columns keep their alignment.
+      for (; y < 7; ++y)
+        rows->addStretch();
       ++x;
     }
   }
   m_tabs->currentChanged.connect([this](int index) { showTab(index); });
-  m_cancel = emplaceChild<PushButton>();
   m_cancel->clicked.connect([this] { reject(); });
   translate();
   m_translation = translations().changed.connectScoped([this] { translate(); });
@@ -60,7 +99,6 @@ CommandPicker::CommandPicker(Caption caption)
 
 void CommandPicker::translate() {
   setTitle(tr("Command Window"));
-  m_cancel->setText(tr("Cancel"));
   for (size_t i = 0; i < std::size(tabs); ++i)
     m_tabs->setTabText(int(i), tr(tabs[i].label));
   for (const auto& entry : m_entries)
@@ -85,6 +123,8 @@ void CommandPicker::showTab(int index) {
 }
 
 void CommandPicker::open(bool mz, int current) {
+  if (m_entries.empty())
+    return;
   m_mz = mz;
   m_selection = 0;
   setOpen(true);
@@ -182,15 +222,8 @@ void CommandPicker::render(render::Renderer& renderer, const Theme& theme) {
   const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   layoutIn(viewport, {desiredWidth, 456});
   const auto area = contentsRect().inset(Margins::uniform(12));
-  m_tabs->setGeometry({area.x, area.y, area.width, area.height - 46});
-  const float top = area.y + TabWidget::kTabBarHeight + 12;
-  const int columns = int(tabs[m_tabs->currentIndex()].columns.size());
-  const float dx = (area.width - 16) / columns;
-  const float dy = (area.bottom() - top - 50) / 7;
-  for (const auto& item : m_entries)
-    if (item.button->isVisible())
-      item.button->setGeometry({area.x + 12 + item.column * dx, top + item.row * dy, util::max(1.f, dx - 8), util::max(1.f, dy - 7)});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, {nullptr, m_cancel, nullptr});
+  m_form->setGeometry(area);
+  m_footer.layout(m_buttonRow->geometry(), {nullptr, m_cancel, nullptr});
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   Dialog::render(renderer, theme);
 }

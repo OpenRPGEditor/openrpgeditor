@@ -4,15 +4,17 @@
 #include "glacier/widgets/display/ProgressBar.hpp"
 
 #include <chrono>
+#include <functional>
 #include <thread>
 
 namespace editor {
 class ProjectProgress {
 public:
-  ProjectProgress(glacier::render::Renderer& renderer, const glacier::Theme& theme, bool visible)
+  ProjectProgress(glacier::render::Renderer& renderer, const glacier::Theme& theme, bool visible, std::function<void()> paintMain)
   : m_renderer(renderer)
   , m_theme(theme)
-  , m_visible(visible) {
+  , m_visible(visible)
+  , m_paintMain(std::move(paintMain)) {
     m_theme.metrics.transitionMs = 0;
   }
 
@@ -27,7 +29,13 @@ public:
     m_bar.setValue(value);
     m_bar.setGeometry(bounds);
     m_renderer.beginFrame(m_theme);
+    m_paintMain();
+    const Rect panel{bounds.x - 14, bounds.y - 44, bounds.width + 28, bounds.height + 58};
+    m_renderer.drawDropShadow(panel, m_theme.metrics.cornerRadius);
+    m_renderer.drawRect(panel, m_theme.palette.windowBg, m_theme.palette.border, m_theme.metrics.cornerRadius);
+    m_renderer.pushClipRect({bounds.x, bounds.y - 40, bounds.width, 40});
     m_renderer.drawText({bounds.x, bounds.y - 32}, label, m_theme.palette.textPrimary);
+    m_renderer.popClipRect();
     m_bar.render(m_renderer, m_theme);
     m_renderer.endFrame();
   }
@@ -68,6 +76,7 @@ private:
   glacier::render::Renderer& m_renderer;
   glacier::Theme m_theme;
   bool m_visible;
+  std::function<void()> m_paintMain;
   glacier::ProgressBar m_bar;
 };
 } // namespace editor

@@ -472,40 +472,6 @@ int main(int argc, char** argv) {
   // Project::open changes the resource root. Restore it if the map or database fails validation.
   editor::EventDialog eventDialog;
   bool mzProject = false;
-  const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
-    if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path))
-      return tr("Recovery did not finish. Reopen the project to try again.");
-    editor::ProjectProgress progress(renderer, theme, snapshot.empty() && !profile && !smoke);
-    progress.show(0, tr("Loading project…"));
-    editor::Project next;
-    if (auto result = next.open(path); result.hasErrors())
-      return result.lastError();
-    progress.show(10, tr("Loading the first map…"));
-    editor::MapState initialMap;
-    const auto result = initialMap.load(next, next.maps.front());
-    progress.show(20, tr("Loading tilesets and items…"));
-    const auto nextDatabase = next.data / "Tilesets.json";
-    if (result.hasErrors() || !tileEditor.load(nextDatabase)) {
-      ResourceManager::instance()->setBasepath(project.data.parent_path().string());
-      return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
-    }
-    project = std::move(next);
-    const auto systemData = editor::readFile(project.data / "System.json");
-    projectFonts.setProject(project.data.parent_path(), systemData);
-    mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
-    eventDialog.prepareProject(project.data, mzProject);
-    progress.finish();
-    if (interactive && editor::startup::remember(uiSettings.settings(), project.projectFile) && !uiSettings.save())
-      std::cerr << tr("Could not save the last project.") << '\n';
-    ::ClipboardManager::instance().setMZ(mzProject);
-    database = nextDatabase;
-    static_cast<editor::MapState&>(canvas) = std::move(initialMap);
-    canvas.batchedMap.clear();
-    canvas.restoreScroll = true;
-    renderer.window().setTitle(trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
-    return {};
-  };
-
   FileDialog picker;
   auto chooseProject = [&](const std::filesystem::path& directory) {
     FileDialog::Options options;
@@ -575,20 +541,6 @@ int main(int argc, char** argv) {
     if (wizard.result() != DialogCode::Accepted)
       return 0;
   }
-  std::string startupError;
-  if (chooseAtStartup) {
-    if (interactive && !fileDialog) {
-      source = editor::startup::lastProject(uiSettings.settings());
-      if (!source.empty())
-        startupError = loadProject(source);
-      else if (!uiSettings.settings().value("lastProject").empty())
-        startupError = tr("The last project is unavailable. Choose File > Open Project to continue.");
-    }
-  } else if (const auto error = loadProject(source); !error.empty()) {
-    std::cerr << error << '\n';
-    return 1;
-  }
-
   const auto hasProject = [&] { return !project.maps.empty(); };
   WindowManager windows(renderer.device());
   DockManager docks(&windows);
@@ -621,11 +573,6 @@ int main(int argc, char** argv) {
     fields.addRow({names[3], std::to_string(canvas.document.width)});
     fields.addRow({names[4], std::to_string(canvas.document.height)});
   };
-  if (hasProject()) {
-    updateMap();
-    tree.populate(project);
-    tree.setSelectedRow(tree.rowForMap(0));
-  }
   editor::TilePaletteView palette(canvas.tiles);
   palette.picked.connect([&](int layer, int id) {
     canvas.activeLayer().cancel();
@@ -633,8 +580,6 @@ int main(int argc, char** argv) {
     canvas.layerIndex = layer;
     canvas.brush = id;
   });
-  if (hasProject())
-    palette.selectPage(page == 1 ? 5 : 0);
   DockWidget mapDock(trNoop("Map Editor"));
   DockWidget databaseDock(trNoop("Database"));
   const auto documentAreas = static_cast<DockArea>(int(DockArea::Center) | int(DockArea::Floating));
@@ -845,10 +790,6 @@ int main(int argc, char** argv) {
 #endif
   editor::GameDebug debugger(windows);
   debugger.addTo(*editorTools.debugMenu());
-  if (hasProject())
-    debugger.setProject(project.data);
-  if (gameDebug && !debugger.open())
-    return 1;
   if (designer && !editorTools.openDesigner(layout))
     notify(Toast::Error, tr("Could not open the layout designer"));
   if (!editorTools.load(plugin, designer ? std::filesystem::path{} : layout, design && !designer))
@@ -1063,12 +1004,9 @@ int main(int argc, char** argv) {
       showPackage(page);
   };
   editPackage.triggered.connect([&](bool) { openPackage(0); });
-  openPackage(commandLine.packagePage);
   Action about(trNoop("About OpenRPGEditor"));
   menu.addMenu(trNoop("&Help"))->addAction(&about);
   about.triggered.connect([&](bool) { notice.show(tr("About OpenRPGEditor"), tr("OpenRPGEditor"), tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI.")); });
-  if (args.has("--about"))
-    about.trigger();
   const auto syncProjectActions = [&] {
     const bool active = hasProject();
     mapDock.setContentWidget(active ? &canvas : nullptr);
@@ -1092,26 +1030,6 @@ int main(int argc, char** argv) {
       chooseProject(hasProject() ? project.data.parent_path() : editor::startup::path(uiSettings.settings().value("projectBaseDirectory")));
   });
   int mapIndex = 0;
-  picker.accepted.connect([&] {
-    if (!canChangeProject())
-      return;
-    if (const auto error = loadProject(picker.selectedPath()); !error.empty()) {
-      notice.show(tr("Open Project"), tr("Could not open this project."), error);
-      return;
-    }
-    syncProjectActions();
-    debugger.setProject(project.data);
-    mapIndex = 0;
-    canvas.setPreview(previewLayers.isChecked());
-    palette.selectPage(0);
-    tree.populate(project);
-    tree.setSelectedRow(tree.rowForMap(mapIndex));
-    updateMap();
-    show(0);
-    notify(Toast::Success, trFormat("Opened {}", project.displayTitle()));
-    openPackage(-1);
-  });
-
   auto changeMap = [&](int row, bool reload = false) {
     editor::MapState next;
     if (auto result = next.load(project, project.maps[row]); !result.hasErrors()) {
@@ -1346,6 +1264,102 @@ int main(int argc, char** argv) {
   retranslate();
   auto translationChange = translations().changed.connectScoped(retranslate);
   settingsAction.triggered.connect([&](bool) { preferences.open(current); });
+  const auto layoutMain = [&](float w, float h) {
+    menu.setGeometry({0, 0, w, 26});
+    status.setGeometry({0, h - 24, w, 24});
+    const float toolTop = menu.geometry().bottom() + theme.metrics.framePaddingY;
+    const Rect workspace{0, toolTop, w, util::max(0.f, status.geometry().y - toolTop)};
+    docks.layout(util::rectInset(tools.layoutIn(workspace), Margins::uniform(theme.metrics.framePaddingY)));
+  };
+  const auto paintMain = [&] {
+    menu.render(renderer, theme);
+    tools.render(renderer, theme);
+
+    docks.render(renderer, theme);
+    status.render(renderer, theme);
+  };
+  const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
+    if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path))
+      return tr("Recovery did not finish. Reopen the project to try again.");
+    editor::ProjectProgress progress(renderer, theme, interactive, [&] {
+      const auto metrics = renderer.window().displayMetrics();
+      layoutMain(metrics.logicalViewportWidth(), metrics.logicalViewportHeight());
+      paintMain();
+    });
+    progress.show(0, tr("Loading project…"));
+    editor::Project next;
+    if (auto result = next.open(path); result.hasErrors())
+      return result.lastError();
+    progress.show(10, tr("Loading the first map…"));
+    editor::MapState initialMap;
+    const auto result = initialMap.load(next, next.maps.front());
+    progress.show(20, tr("Loading tilesets and items…"));
+    const auto nextDatabase = next.data / "Tilesets.json";
+    if (result.hasErrors() || !tileEditor.load(nextDatabase)) {
+      ResourceManager::instance()->setBasepath(project.data.parent_path().string());
+      return result.hasErrors() ? result.lastError() : tr("Could not load Tilesets.json");
+    }
+    project = std::move(next);
+    const auto systemData = editor::readFile(project.data / "System.json");
+    projectFonts.setProject(project.data.parent_path(), systemData);
+    mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
+
+    if (interactive && editor::startup::remember(uiSettings.settings(), project.projectFile) && !uiSettings.save())
+      std::cerr << tr("Could not save the last project.") << '\n';
+    ::ClipboardManager::instance().setMZ(mzProject);
+    database = nextDatabase;
+    static_cast<editor::MapState&>(canvas) = std::move(initialMap);
+    canvas.batchedMap.clear();
+    canvas.restoreScroll = true;
+    renderer.window().setTitle(trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
+    syncProjectActions();
+    debugger.setProject(project.data);
+    mapIndex = 0;
+    canvas.setPreview(previewLayers.isChecked());
+    tree.populate(project);
+    tree.setSelectedRow(tree.rowForMap(mapIndex));
+    updateMap();
+    // Present the populated workspace before starting the reference workers.
+    progress.show(30, tr("Loading command references…"));
+    eventDialog.prepareProject(project.data, mzProject);
+    progress.finish();
+    return {};
+  };
+
+  picker.accepted.connect([&] {
+    if (!canChangeProject())
+      return;
+    if (const auto error = loadProject(picker.selectedPath()); !error.empty()) {
+      notice.show(tr("Open Project"), tr("Could not open this project."), error);
+      return;
+    }
+    palette.selectPage(0);
+    show(0);
+    notify(Toast::Success, trFormat("Opened {}", project.displayTitle()));
+    openPackage(-1);
+  });
+
+  std::string startupError;
+  if (chooseAtStartup) {
+    if (interactive && !fileDialog) {
+      source = editor::startup::lastProject(uiSettings.settings());
+      if (!source.empty())
+        startupError = loadProject(source);
+      else if (!uiSettings.settings().value("lastProject").empty())
+        startupError = tr("The last project is unavailable. Choose File > Open Project to continue.");
+    }
+  } else if (const auto error = loadProject(source); !error.empty()) {
+    std::cerr << error << '\n';
+    return 1;
+  }
+
+  if (hasProject())
+    palette.selectPage(page == 1 ? 5 : 0);
+  openPackage(commandLine.packagePage);
+  if (args.has("--about"))
+    about.trigger();
+  if (gameDebug && !debugger.open())
+    return 1;
   if (args.has("--fonts"))
     preferences.open(current, 3);
   if (args.has("--settings")) {
@@ -1478,14 +1492,10 @@ int main(int argc, char** argv) {
     const auto metrics = renderer.window().displayMetrics();
     float w = metrics.logicalViewportWidth();
     float h = metrics.logicalViewportHeight();
-    menu.setGeometry({0, 0, w, 26});
+    layoutMain(w, h);
     const Rect viewport{0, 0, w, h};
     preferences.layout(viewport);
 
-    status.setGeometry({0, h - 24, w, 24});
-    const float toolTop = menu.geometry().bottom() + theme.metrics.framePaddingY;
-    const Rect workspace{0, toolTop, w, util::max(0.f, status.geometry().y - toolTop)};
-    docks.layout(util::rectInset(tools.layoutIn(workspace), Margins::uniform(theme.metrics.framePaddingY)));
     const bool editingTiles = databaseActive;
     const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
     editEvent.setEnabled(editingEvents && selectedId() > 0);
@@ -1622,11 +1632,7 @@ int main(int argc, char** argv) {
     }
     refreshTitles();
     renderer.beginFrame(theme);
-    menu.render(renderer, theme);
-    tools.render(renderer, theme);
-
-    docks.render(renderer, theme);
-    status.render(renderer, theme);
+    paintMain();
     tools.renderPreview(renderer, theme);
     if (!modal && !preferences.isOpen() && menu.openMenuIndex() < 0) {
       for (auto* bar : tools.toolBars())

@@ -1317,9 +1317,15 @@ int main(int argc, char** argv) {
     if (!tileEditor.showItems(itemId))
       notice.show(tr("Items"), tr("Could not load Items.json."), {});
   }
-  if (argc > 1 && std::string_view(argv[1]) == "--actors") {
-    show(2);
-    tileEditor.showActors(true);
+  if (argc > 1) {
+    constexpr std::array<std::string_view, 20> databaseModes{"--actors", "--classes",   "--skills",     "--items",        "--weapons",       "--armors", "--enemies",
+                                                             "--troops", "--states",    "--animations", "--tileset-view", "--common-events", "--system", "--types",
+                                                             "--terms",  "--constants", "--templates",  "--mappings",     "--documentation", "--locale"};
+    const auto mode = std::ranges::find(databaseModes, std::string_view(argv[1]));
+    if (mode != databaseModes.end() && *mode != "--items") {
+      show(2);
+      tileEditor.showCategory(int(mode - databaseModes.begin()));
+    }
   }
   if (argc > 1 && std::string_view(argv[1]) == "--event" && !notice.isOpen()) {
     show(0);

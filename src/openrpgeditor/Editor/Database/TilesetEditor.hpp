@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Widgets/HeaderedGroupBox.hpp"
 #include "glacier/Glacier.hpp"
@@ -21,7 +22,9 @@ public:
     m_checkpoint = m_sets;
     m_tilesetsModified = false;
   }
-  [[nodiscard]] bool isModified() const { return m_items->isModified() || m_tilesetsModified || m_actors->document().isModified(); }
+  [[nodiscard]] bool isModified() const { return m_databasePage->pages().isModified() || m_items->isModified() || m_tilesetsModified || m_actors->document().isModified(); }
+  void showCategory(int category);
+  bool showingPage() const { return !showingItems() && !showingActors() && m_category != 10; }
   void showActors(bool actors) { showCategory(actors ? 0 : 10); }
   bool showItems(int id = 0) {
     if (!m_categories[3]->isEnabled())
@@ -30,7 +33,7 @@ public:
     return !id || m_items->selectItem(id);
   }
   [[nodiscard]] bool showingItems() const { return m_category == 3; }
-  [[nodiscard]] std::string categoryTitle() const { return m_category == 3 ? glacier::tr("Items") : m_category == 0 ? glacier::tr("Actors") : glacier::tr("Tilesets"); }
+  [[nodiscard]] std::string categoryTitle() const;
   [[nodiscard]] bool showingActors() const { return m_category == 0; }
   [[nodiscard]] const std::string& error() const { return m_error; }
   bool reload();
@@ -47,8 +50,8 @@ public:
   void selectMode(Mode mode);
   void selectSet(int index);
   void undo(bool redo = false);
-  bool canUndo() const { return showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty(); }
-  bool canRedo() const { return showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty(); }
+  bool canUndo() const { return showingPage() ? m_databasePage->pages().canUndo() : showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty(); }
+  bool canRedo() const { return showingPage() ? m_databasePage->pages().canRedo() : showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty(); }
   bool load(const std::filesystem::path& file, const std::filesystem::path& directory = {});
   const std::filesystem::path& directory() const { return m_directory; }
   bool save(const std::filesystem::path& file);
@@ -111,8 +114,9 @@ private:
   glacier::ComboBox* m_kind;
   glacier::CheckBox* m_byHeader;
   glacier::ListWidget* m_records;
-  void showCategory(int category);
+
   ItemEditor* m_items;
+  DatabasePageEditor* m_databasePage;
   ActorEditor* m_actors;
   glacier::PushButton* m_maximum;
   std::array<glacier::PushButton*, 20> m_categories{};

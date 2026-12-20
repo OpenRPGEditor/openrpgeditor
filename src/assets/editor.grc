@@ -135,6 +135,10 @@
     {
       "path": "../openrpgeditor/Editor/App/FirstBoot/FirstBootWarning.ui.json",
       "alias": "layouts/FirstBootWarning.json"
+    },
+    {
+      "path": "../openrpgeditor/Editor/Database/DatabasePage.ui.json",
+      "alias": "layouts/DatabasePage.json"
     }
   ]
 }

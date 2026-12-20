@@ -36,12 +36,13 @@ TilesetEditor::TilesetEditor()
   for (int i = 0; i < 20; ++i) {
     auto* button = emplaceChild<PushButton>();
     button->setCheckable(true);
-    button->setEnabled(i == 0 || i == 10);
+
     button->clicked.connect([this, i] { showCategory(i); });
     m_categories[i] = button;
   }
   m_actors = emplaceChild<ActorEditor>();
   m_items = emplaceChild<ItemEditor>();
+  m_databasePage = emplaceChild<DatabasePageEditor>();
 
   m_records = emplaceChild<ListWidget>();
   m_records->rowSelected.connect([this](int row) {
@@ -113,6 +114,9 @@ TilesetEditor::TilesetEditor()
       if (i == 1) {
         m_actors->discard();
         m_items->discard();
+        m_databasePage->pages().discard();
+        if (showingPage())
+          m_databasePage->refresh();
         m_sets = m_checkpoint;
         m_tilesetsModified = false;
         m_undo.clear();
@@ -160,9 +164,13 @@ void TilesetEditor::retranslate() {
   m_updating = updating;
 }
 
-std::string_view TilesetEditor::name() const { return showingItems() ? m_items->name() : showingActors() ? m_actors->name() : std::string_view(m_sets[m_selected].name); }
+std::string TilesetEditor::categoryTitle() const { return tr(categories[m_category]); }
+std::string_view TilesetEditor::name() const {
+  return showingPage() ? m_databasePage->name() : showingItems() ? m_items->name() : showingActors() ? m_actors->name() : std::string_view(m_sets[m_selected].name);
+}
 
 void TilesetEditor::refreshRecords() {
+  m_databasePage->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_items->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_actors->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_updating = true;
@@ -186,12 +194,15 @@ void TilesetEditor::refreshRecords() {
 }
 
 void TilesetEditor::showCategory(int category) {
-  if (!m_categories[category]->isEnabled())
+  if (category < 0 || category >= int(m_categories.size()) || !m_categories[category]->isEnabled())
     category = 10;
   m_actors->hidePopup();
   m_items->hidePopup();
   m_category = category;
-  for (int i : {0, 3, 10})
+  m_databasePage->setVisible(showingPage());
+  if (showingPage())
+    m_databasePage->open(category);
+  for (int i = 0; i < int(m_categories.size()); ++i)
     m_categories[i]->setChecked(m_category == i);
   m_actors->setVisible(showingActors());
   m_items->setVisible(showingItems());
@@ -316,6 +327,7 @@ void TilesetEditor::layoutControls() {
   const float records = x + sidebar + 5;
   m_actors->setGeometry({records, y, width - sidebar - 16, body});
   m_items->setGeometry(m_actors->geometry());
+  m_databasePage->setGeometry(m_actors->geometry());
   const float listWidth = util::clamp(width * .152f, 112.f, 208.f);
   m_records->setGeometry({records, y, listWidth, body - 34});
   m_maximum->setGeometry({records, y + body - 29, listWidth, 29});
@@ -400,6 +412,11 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
 }
 
 void TilesetEditor::undo(bool redo) {
+  if (showingPage()) {
+    if (m_databasePage->pages().undo(redo))
+      m_databasePage->refresh();
+    return;
+  }
   if (showingItems()) {
     m_items->undo(redo);
     return;
@@ -476,6 +493,8 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
   if (event.type == MouseDown && !geometry().contains({event.x, event.y})) {
     return;
   }
+  if (showingPage() && m_databasePage->handle(event, m_cursor))
+    return;
   if (showingItems() && m_items->handle(renderer, event, m_cursor))
     return;
   if (auto* field = dynamic_cast<LineEdit*>(m_focus.current()); field && (event.type == TextInput || event.type == KeyBackspace)) {
@@ -668,6 +687,9 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
   if (!loadTilesets(file, directory))
     return false;
   m_file = file;
+  m_databasePage->pages().setDirectory(file.parent_path());
+  if (showingPage())
+    m_databasePage->open(m_category);
   const bool haveItems = m_items->load(file.parent_path() / "Items.json");
   m_categories[3]->setEnabled(haveItems);
   if (!haveItems && showingItems())
@@ -684,6 +706,14 @@ bool TilesetEditor::load(const std::filesystem::path& file, const std::filesyste
 
 bool TilesetEditor::reload() {
   m_error.clear();
+  if (showingPage()) {
+    if (!m_databasePage->pages().reload()) {
+      m_error = m_databasePage->pages().error();
+      return false;
+    }
+    m_databasePage->refresh();
+    return true;
+  }
   if (showingItems()) {
     if (m_items->load(m_file.parent_path() / "Items.json"))
       return true;
@@ -772,6 +802,10 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
   m_error.clear();
   if (m_source.empty() || file != m_file) {
     m_error = tr("Open the database before saving.");
+    return false;
+  }
+  if (m_databasePage->pages().isModified() && !m_databasePage->pages().save()) {
+    m_error = m_databasePage->pages().error();
     return false;
   }
   if (m_items->isModified() && !m_items->save()) {

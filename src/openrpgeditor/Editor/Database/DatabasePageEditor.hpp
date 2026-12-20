@@ -1,0 +1,52 @@
+#pragma once
+#include "Editor/Database/DatabasePages.hpp"
+#include "glacier/Glacier.hpp"
+#include <set>
+
+namespace editor {
+class DatabasePageEditor final : public glacier::Widget {
+public:
+  DatabasePageEditor();
+  void setGeometry(const glacier::Rect& bounds) override;
+  void open(int category);
+  void refresh();
+  void filter(std::string_view text, bool byName);
+  bool handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
+  std::string_view name() const { return m_name; }
+  DatabasePages& pages() { return m_pages; }
+
+private:
+  using Json = nlohmann::ordered_json;
+  using Path = Json::json_pointer;
+  void showRecord(int row);
+  void showFields(std::string selected = {});
+  void append(glacier::TreeNode& node, const Path& path, const Json& value);
+  void showValue(int row);
+  void apply();
+  void changeArray(bool add);
+  void commit(const Path& path, Json value);
+  glacier::JsonLayout* m_form{};
+  glacier::TableView* m_records{};
+  glacier::TreeView* m_fields{};
+  glacier::LineEdit* m_value{};
+  glacier::Label* m_heading{};
+  glacier::Label* m_status{};
+  glacier::PushButton* m_apply{};
+  glacier::PushButton* m_add{};
+  glacier::PushButton* m_remove{};
+  glacier::PushButton* m_clear{};
+  DatabasePages m_pages;
+  std::vector<Path> m_rows;
+  std::vector<Path> m_paths;
+  std::set<std::string> m_expanded;
+  std::set<std::string> m_collapsed;
+  std::string m_name;
+  std::string m_query;
+  std::string m_selected;
+  int m_record = -1;
+  bool m_byName{};
+  bool m_updating{};
+  bool m_ready{};
+  bool m_mz{};
+};
+} // namespace editor

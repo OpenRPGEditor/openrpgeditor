@@ -43,6 +43,7 @@ add_executable(OpenRPGEditor
     Editor/Map/MoveRouteDialog.cpp
     Editor/Database/ItemEditor.cpp
     Editor/Database/DatabasePages.cpp
+    Editor/Database/DatabasePageEditor.cpp
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor ../assets/editor.grc)

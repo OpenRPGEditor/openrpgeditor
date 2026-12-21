@@ -7,4 +7,5 @@ enable_testing()
 
 include(vendor/Dependencies.cmake)
 include(vendor/Effekseer.cmake)
+include(vendor/QuickJS.cmake)
 add_subdirectory(src)

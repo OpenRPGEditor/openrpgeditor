@@ -392,6 +392,16 @@ target_link_libraries(ore_database_pages_test PRIVATE librpgm Glacier::UI)
 list(APPEND editor_targets ore_database_pages_test)
 add_test(NAME database_pages COMMAND ore_database_pages_test)
 
+add_library(ore_animation_actions STATIC
+    Editor/Database/AnimationActions.cpp
+    Editor/Database/AnimationSampling.cpp)
+target_include_directories(ore_animation_actions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_animation_actions PUBLIC nlohmann_json::nlohmann_json PRIVATE Glacier::UI)
+add_executable(ore_animation_actions_test ../tests/AnimationActionsTest.cpp)
+target_link_libraries(ore_animation_actions_test PRIVATE ore_animation_actions)
+add_test(NAME animation_actions COMMAND ore_animation_actions_test)
+list(APPEND editor_targets ore_animation_actions ore_animation_actions_test)
+
 add_library(ore_database STATIC
     Editor/Database/BattleTest.cpp
     Editor/Database/DatabasePages.cpp

@@ -11,7 +11,6 @@
 #endif
 
 namespace editor {
-using namespace glacier;
 namespace {
 constexpr std::array categories{trNoop("Actors"), trNoop("Classes"),        trNoop("Skills"),     trNoop("Items"),    trNoop("Weapons"),       trNoop("Armors"), trNoop("Enemies"),
                                 trNoop("Troops"), trNoop("States"),         trNoop("Animations"), trNoop("Tilesets"), trNoop("Common Events"), trNoop("System"), trNoop("Types"),
@@ -28,49 +27,67 @@ TilesetEditor::TilesetEditor()
 : m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
   m_filterGroup = emplaceChild<glacier::HeaderedGroupBox>();
   m_filterGroup->setCheckable(true);
-  m_filterGroup->toggled.connect([this](bool) { refreshRecords(); });
-  m_filter = m_filterGroup->emplaceChild<LineEdit>();
+  m_filterGroup->toggled.connect([this](bool) {
+    refreshRecords();
+  });
 
-  m_byHeader = m_filterGroup->emplaceChild<CheckBox>();
-  m_filter->textChanged.connect([this](auto) { refreshRecords(); });
-  m_byHeader->clicked.connect([this] { refreshRecords(); });
+  m_filter = m_filterGroup->emplaceChild<glacier::LineEdit>();
+
+  m_byHeader = m_filterGroup->emplaceChild<glacier::CheckBox>();
+  m_filter->textChanged.connect([this](auto) {
+    refreshRecords();
+  });
+
+  m_byHeader->clicked.connect([this] {
+    refreshRecords();
+  });
 
   for (int i = 0; i < 20; ++i) {
-    auto* button = emplaceChild<PushButton>();
+    auto* button = emplaceChild<glacier::PushButton>();
     button->setCheckable(true);
     button->setVisible(i < DatabasePages::standardCategories);
     button->setEnabled(i < DatabasePages::standardCategories);
 
-    button->clicked.connect([this, i] { showCategory(i); });
+    button->clicked.connect([this, i] {
+      showCategory(i);
+    });
+
     m_categories[i] = button;
   }
+
   m_items = emplaceChild<ItemEditor>();
   m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
   m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices());
   m_databasePage->battleTestRequested.connect([this](int id) {
-    if (m_category == 7 && id > 0)
+    if (m_category == 7 && id > 0) {
       battleTestRequested.emit(id);
+    }
   });
+
   m_databasePage->imagePairRequested.connect([this](std::string directory1, std::string directory2, std::string selected1, std::string selected2) {
     m_systemImages.openPair(std::move(directory1), std::move(directory2), std::move(selected1), std::move(selected2));
   });
-  m_systemImages.accepted.connect([this] { m_databasePage->setImagePair(m_systemImages.selectedImage(), m_systemImages.selectedImage2()); });
 
-  m_records = emplaceChild<ListWidget>();
+  m_systemImages.accepted.connect([this] {
+    m_databasePage->setImagePair(m_systemImages.selectedImage(), m_systemImages.selectedImage2());
+  });
+
+  m_records = emplaceChild<glacier::ListWidget>();
   m_records->rowSelected.connect([this](int row) {
     if (!m_updating && row >= 0 && row < int(m_visibleSets.size())) {
       selectSet(m_visibleSets[row]);
     }
   });
-  m_maximum = emplaceChild<PushButton>();
+
+  m_maximum = emplaceChild<glacier::PushButton>();
   m_maximum->setEnabled(false);
   m_general = emplaceChild<glacier::HeaderedGroupBox>();
   m_images = emplaceChild<glacier::HeaderedGroupBox>();
   m_flags = emplaceChild<glacier::HeaderedGroupBox>();
   m_noteGroup = emplaceChild<glacier::HeaderedGroupBox>();
-  m_name = emplaceChild<LineEdit>();
-  m_note = emplaceChild<LineEdit>();
-  m_kind = emplaceChild<ComboBox>();
+  m_name = emplaceChild<glacier::LineEdit>();
+  m_note = emplaceChild<glacier::LineEdit>();
+  m_kind = emplaceChild<glacier::ComboBox>();
 
   m_kind->currentIndexChanged.connect([this](int kind) {
     if (!m_updating) {
@@ -78,6 +95,7 @@ TilesetEditor::TilesetEditor()
       m_tilesetsModified = m_sets != m_checkpoint;
     }
   });
+
   m_name->textChanged.connect([this](auto text) {
     if (!m_updating) {
       m_sets[m_selected].name = text;
@@ -85,6 +103,7 @@ TilesetEditor::TilesetEditor()
       refreshRecords();
     }
   });
+
   m_note->textChanged.connect([this](auto text) {
     if (!m_updating) {
       m_sets[m_selected].note = text;
@@ -93,10 +112,11 @@ TilesetEditor::TilesetEditor()
   });
 
   for (int i = 0; i < 11; ++i) {
-    m_captions[i] = emplaceChild<Label>();
+    m_captions[i] = emplaceChild<glacier::Label>();
   }
+
   for (int i = 0; i < 9; ++i) {
-    auto* button = emplaceChild<PushButton>();
+    auto* button = emplaceChild<glacier::PushButton>();
     button->clicked.connect([this, i] {
       selectPage(i < 5 ? 0 : i - 4);
       for (int row = 0; row < int(m_rows.size()); ++row) {
@@ -106,29 +126,39 @@ TilesetEditor::TilesetEditor()
         }
       }
     });
+
     m_slots[i] = button;
   }
+
   for (int i = 0; i < 7; ++i) {
-    auto* button = emplaceChild<PushButton>();
+    auto* button = emplaceChild<glacier::PushButton>();
     button->setCheckable(true);
     m_modes[i] = button;
-    button->clicked.connect([this, i] { selectMode(Mode(i)); });
+    button->clicked.connect([this, i] {
+      selectMode(Mode(i));
+    });
   }
+
   for (int i = 0; i < 5; ++i) {
-    auto* button = emplaceChild<PushButton>(std::string(1, char('A' + i)));
+    auto* button = emplaceChild<glacier::PushButton>(std::string(1, char('A' + i)));
     m_pages[i] = button;
     button->setCheckable(true);
-    button->clicked.connect([this, i] { selectPage(i); });
+    button->clicked.connect([this, i] {
+      selectPage(i);
+    });
   }
+
   for (int i = 0; i < 3; ++i) {
-    m_footer[i] = emplaceChild<PushButton>();
+    m_footer[i] = emplaceChild<glacier::PushButton>();
     m_footer[i]->clicked.connect([this, i] {
       if (i == 1) {
         m_actors->discard();
         m_items->discard();
         m_databasePage->pages().discard();
-        if (showingPage())
+        if (showingPage()) {
           m_databasePage->refresh();
+        }
+
         m_sets = m_checkpoint;
         m_tilesetsModified = false;
         m_undo.clear();
@@ -136,47 +166,64 @@ TilesetEditor::TilesetEditor()
         selectSet(m_selected);
       } else {
         applied.emit();
-        if (isModified())
+        if (isModified()) {
           return;
+        }
       }
+
       if (i != 2) {
         finished.emit(i == 0);
       }
     });
   }
+
   retranslate();
-  m_translation = translations().changed.connectScoped([this] { retranslate(); });
+  m_translation = glacier::translations().changed.connectScoped([this] {
+    retranslate();
+  });
+
   selectMode(Mode::Passage);
   showActors(false);
 }
 
 void TilesetEditor::retranslate() {
-  m_filterGroup->setTitle(tr("Filter"));
-  m_filter->setPlaceholderText(tr("Search"));
-  m_byHeader->setText(tr("By header"));
-  m_maximum->setText(tr("Change Maximum..."));
-  m_general->setTitle(tr("General Settings"));
-  m_images->setTitle(tr("Images"));
-  m_flags->setTitle(tr("Flags"));
-  m_noteGroup->setTitle(tr("Note"));
-  for (size_t i = 0; i < m_categories.size(); ++i)
-    m_categories[i]->setText(tr(categories[i]));
-  for (size_t i = 0; i < m_modes.size(); ++i)
-    m_modes[i]->setText(tr(names[i]));
-  for (size_t i = 0; i < m_captions.size(); ++i)
-    m_captions[i]->setText(i >= 7 ? std::string(captions[i]) : tr(captions[i]));
-  m_footer[0]->setText(tr("OK"));
-  m_footer[1]->setText(tr("Cancel"));
-  m_footer[2]->setText(tr("Apply"));
+  m_filterGroup->setTitle(glacier::tr("Filter"));
+  m_filter->setPlaceholderText(glacier::tr("Search"));
+  m_byHeader->setText(glacier::tr("By header"));
+  m_maximum->setText(glacier::tr("Change Maximum..."));
+  m_general->setTitle(glacier::tr("General Settings"));
+  m_images->setTitle(glacier::tr("Images"));
+  m_flags->setTitle(glacier::tr("Flags"));
+  m_noteGroup->setTitle(glacier::tr("Note"));
+  for (size_t i = 0; i < m_categories.size(); ++i) {
+    m_categories[i]->setText(glacier::tr(categories[i]));
+  }
+
+  for (size_t i = 0; i < m_modes.size(); ++i) {
+    m_modes[i]->setText(glacier::tr(names[i]));
+  }
+
+  for (size_t i = 0; i < m_captions.size(); ++i) {
+    m_captions[i]->setText(i >= 7 ? std::string(captions[i]) : glacier::tr(captions[i]));
+  }
+
+  m_footer[0]->setText(glacier::tr("OK"));
+  m_footer[1]->setText(glacier::tr("Cancel"));
+  m_footer[2]->setText(glacier::tr("Apply"));
   const int selected = m_kind->currentIndex();
   const bool updating = std::exchange(m_updating, true);
-  m_kind->setItems({tr("World"), tr("Area")});
-  if (selected >= 0)
+  m_kind->setItems({glacier::tr("World"), glacier::tr("Area")});
+  if (selected >= 0) {
     m_kind->setCurrentIndex(selected);
+  }
+
   m_updating = updating;
 }
 
-std::string TilesetEditor::categoryTitle() const { return tr(categories[m_category]); }
+std::string TilesetEditor::categoryTitle() const {
+  return glacier::tr(categories[m_category]);
+}
+
 std::string_view TilesetEditor::name() const {
   return showingPage() ? m_databasePage->name() : showingItems() ? m_items->name() : showingActors() ? m_actors->name() : std::string_view(m_sets[m_selected].name);
 }
@@ -196,12 +243,14 @@ void TilesetEditor::refreshRecords() {
     if (m_filterGroup->isChecked() && !match.contains(m_filter->text())) {
       continue;
     }
+
     m_visibleSets.push_back(i);
     m_records->addItem(label);
     if (i == m_selected) {
       m_records->setCurrentRow(m_records->count() - 1);
     }
   }
+
   m_updating = false;
 }
 
@@ -209,37 +258,50 @@ bool TilesetEditor::categoryAvailable(int category) const {
   return category >= 0 && category < int(m_categories.size()) && m_categories[category]->isVisible() && m_categories[category]->isEnabled() &&
          (category < DatabasePages::standardCategories || m_databasePage->pages().extensionsEnabled());
 }
+
 void TilesetEditor::showCategory(int category) {
-  if (!categoryAvailable(category))
+  if (!categoryAvailable(category)) {
     category = 10;
-  if (m_systemImages.isOpen())
+  }
+
+  if (m_systemImages.isOpen()) {
     m_systemImages.reject();
+  }
+
   m_actors->hidePopup();
   m_items->hidePopup();
   m_category = category;
   m_databasePage->setVisible(showingPage());
-  if (showingPage())
+  if (showingPage()) {
     m_databasePage->open(category);
-  for (int i = 0; i < int(m_categories.size()); ++i)
+  }
+
+  for (int i = 0; i < int(m_categories.size()); ++i) {
     m_categories[i]->setChecked(m_category == i);
+  }
+
   m_actors->setVisible(showingActors());
   m_items->setVisible(showingItems());
   bool properties = false;
   for (auto& child : children()) {
-    auto* widget = dynamic_cast<Widget*>(child.get());
+    auto* widget = dynamic_cast<glacier::Widget*>(child.get());
     if (widget == m_records) {
       properties = true;
     }
+
     if (widget == m_footer[0]) {
       break;
     }
+
     if (properties) {
       widget->setVisible(m_category == 10);
     }
   }
+
   for (auto* page : m_pages) {
     page->setVisible(m_category == 10 && page->isEnabled());
   }
+
   m_kind->hidePopup();
 }
 
@@ -254,6 +316,7 @@ void TilesetEditor::selectSet(int index) {
   if (index < 0 || index >= setCount()) {
     return;
   }
+
   m_selected = index;
   const auto& set = m_sets[index];
   m_updating = true;
@@ -264,6 +327,7 @@ void TilesetEditor::selectSet(int index) {
   for (auto* page : m_pages) {
     page->setEnabled(false);
   }
+
   for (int i = 0; i < 9; ++i) {
     const auto& sheet = set.sheets[i];
     auto* slot = m_slots[i];
@@ -272,11 +336,14 @@ void TilesetEditor::selectSet(int index) {
     if (slot->isEnabled()) {
       m_pages[i < 5 ? 0 : i - 4]->setEnabled(true);
     }
-    m_sheets[i] = sheet.empty() ? Image{} : ResourceManager::instance()->loadTilesetImage(sheet);
+
+    m_sheets[i] = sheet.empty() ? glacier::Image{} : ResourceManager::instance()->loadTilesetImage(sheet);
   }
+
   for (auto* page : m_pages) {
     page->setVisible(m_category == 10 && page->isEnabled());
   }
+
   if (!m_pages[m_page]->isEnabled()) {
     for (int i = 0; i < 5; ++i) {
       if (m_pages[i]->isEnabled()) {
@@ -285,6 +352,7 @@ void TilesetEditor::selectSet(int index) {
       }
     }
   }
+
   selectPage(m_page);
 }
 
@@ -295,19 +363,21 @@ void TilesetEditor::selectPage(int page) {
   for (int i = 0; i < 5; ++i) {
     m_pages[i]->setChecked(i == page);
   }
+
   m_rows.clear();
   for (int i = 0; i < 9; ++i) {
     if ((i < 5 ? 0 : i - 4) != page || !m_slots[i]->isEnabled()) {
       continue;
     }
+
     for (int y = 0; y < rows[i]; ++y) {
       m_rows.push_back({i, y});
     }
   }
 }
 
-void TilesetEditor::setGeometry(const Rect& rect) {
-  Widget::setGeometry(rect);
+void TilesetEditor::setGeometry(const glacier::Rect& rect) {
+  glacier::Widget::setGeometry(rect);
   layoutControls();
 }
 
@@ -316,12 +386,12 @@ void TilesetEditor::layoutControls() {
   const float bar = 15;
   const float minWidth = 814;
   const float minHeight = 518;
-  const float availableHeight = util::max(0.f, g.height - 44);
+  const float availableHeight = glacier::util::max(0.f, g.height - 44);
   const bool horizontal = g.width - (availableHeight < minHeight ? bar : 0) < minWidth;
   const bool vertical = availableHeight - (horizontal ? bar : 0) < minHeight;
-  m_view = {g.x, g.y, util::max(0.f, g.width - (vertical ? bar : 0)), util::max(0.f, availableHeight - (horizontal ? bar : 0))};
-  const float width = util::max(minWidth, m_view.width);
-  const float height = util::max(minHeight, m_view.height);
+  m_view = {g.x, g.y, glacier::util::max(0.f, g.width - (vertical ? bar : 0)), glacier::util::max(0.f, availableHeight - (horizontal ? bar : 0))};
+  const float width = glacier::util::max(minWidth, m_view.width);
+  const float height = glacier::util::max(minHeight, m_view.height);
   m_horizontal.setGeometry({g.x, m_view.bottom(), m_view.width, bar});
   m_vertical.setGeometry({m_view.right(), g.y, bar, m_view.height});
   m_horizontal.setVisible(horizontal);
@@ -333,21 +403,22 @@ void TilesetEditor::layoutControls() {
   const float origin = g.x - m_horizontal.value();
   const float x = origin + 5;
   const float y = g.y + 5 - m_vertical.value();
-  const float sidebar = util::clamp(width * .138f, 108.f, 148.f);
+  const float sidebar = glacier::util::clamp(width * .138f, 108.f, 148.f);
   m_filterGroup->setGeometry({x, y, sidebar, 81});
   m_filter->setGeometry({x + 6, y + 25, sidebar - 12, 25});
   m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
   const float body = height - 10;
   const int count = m_categories.back()->isVisible() ? int(m_categories.size()) : DatabasePages::standardCategories;
-  const float line = util::min(27.f, (body - 88) / count);
+  const float line = glacier::util::min(27.f, (body - 88) / count);
   for (int i = 0; i < count; ++i) {
     m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
   }
+
   const float records = x + sidebar + 5;
   m_actors->setGeometry({records, y, width - sidebar - 16, body});
   m_items->setGeometry(m_actors->geometry());
   m_databasePage->setGeometry(m_actors->geometry());
-  const float listWidth = util::clamp(width * .152f, 112.f, 208.f);
+  const float listWidth = glacier::util::clamp(width * .152f, 112.f, 208.f);
   m_records->setGeometry({records, y, listWidth, body - 34});
   m_maximum->setGeometry({records, y + body - 29, listWidth, 29});
   const float left = records + listWidth + 5;
@@ -359,21 +430,24 @@ void TilesetEditor::layoutControls() {
     if (i >= 2 && i < 7 && form < 202) {
       m_captions[i]->setText(pages[i - 2]);
     } else if (i >= 2 && i < 7) {
-      m_captions[i]->setText(tr(captions[i]));
+      m_captions[i]->setText(glacier::tr(captions[i]));
     }
-    const float label = util::min(form * .38f, 56.f);
+
+    const float label = glacier::util::min(form * .38f, 56.f);
     const float labelWidth = form >= 202 && i >= 2 ? 105 : label;
-    const float top = i < 2 ? y + 27 + 32 * i : y + 129 + (i - 2) * util::min(39.f, (body - 134) / 9);
+    const float top = i < 2 ? y + 27 + 32 * i : y + 129 + (i - 2) * glacier::util::min(39.f, (body - 134) / 9);
     m_captions[i]->setGeometry({left + 6, top, labelWidth, 26});
-    Widget* field = m_name;
+    glacier::Widget* field = m_name;
     if (i == 1) {
       field = m_kind;
     } else if (i >= 2) {
       field = m_slots[i - 2];
     }
+
     field->setGeometry({left + labelWidth + 6, top, form - labelWidth - 12, 26});
   }
-  m_cell = util::min(48.f, util::floor((available - form - 151) / 8));
+
+  m_cell = glacier::util::min(48.f, glacier::util::floor((available - form - 151) / 8));
   m_grid = {left + form + 7, y, m_cell * 8, body - 35};
   int shown = 0;
   for (auto* tab : m_pages) {
@@ -381,12 +455,14 @@ void TilesetEditor::layoutControls() {
       tab->setGeometry({m_grid.x + shown++ * 40, m_grid.bottom() + 6, 37, 28});
     }
   }
+
   const float right = m_grid.right() + 8;
   const float rightWidth = origin + width - right - 5;
   m_flags->setGeometry({right, y, rightWidth, 263});
   for (int i = 0; i < 7; ++i) {
     m_modes[i]->setGeometry({right + 6, y + 26 + i * 33.f, rightWidth - 12, 29});
   }
+
   m_noteGroup->setGeometry({right, y + 269, rightWidth, body - 269});
   m_note->setGeometry({right + 6, y + 295, rightWidth - 12, body - 301});
   buttons.layout({g.x + 5, g.bottom() - 40, g.width - 10, 38}, m_footer);
@@ -397,17 +473,20 @@ void TilesetEditor::changeScroll(int amount) {
   if (m_cell < 1) {
     return;
   }
-  m_row = util::clamp(m_row + amount, 0, util::max(0, int(m_rows.size()) - util::max(1, int(m_grid.height / m_cell))));
+
+  m_row = glacier::util::clamp(m_row + amount, 0, glacier::util::max(0, int(m_rows.size()) - glacier::util::max(1, int(m_grid.height / m_cell))));
 }
 
 int TilesetEditor::tileAt(int x, int y) const {
   if (x < 0 || x >= 8 || y < 0 || y >= int(m_rows.size())) {
     return -1;
   }
+
   auto [slot, row] = m_rows[y];
   if (m_sheets[slot].isNull()) {
     return -1;
   }
+
   return starts[slot] + (8 * row + x) * (slot < 4 ? 48 : 1);
 }
 
@@ -415,12 +494,14 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
   if (id <= 0 || id >= 8192 || (m_mode == Mode::Direction && id >= 2048 && id < 4352)) {
     return;
   }
+
   const int base = id >= 2048 ? id - (id - 2048) % 48 : id;
   auto& flags = m_sets[m_selected].flags;
   auto first = flags.begin() + base;
   if (m_undo.size() == 256) {
     m_undo.erase(m_undo.begin());
   }
+
   const int count = id >= 2048 ? 48 : 1;
   m_undo.push_back({m_selected, base, {first, first + count}});
   m_redo.clear();
@@ -431,26 +512,34 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
 }
 
 void TilesetEditor::undo(bool redo) {
-  if (m_systemImages.isOpen())
-    return;
-  if (showingPage()) {
-    if (m_databasePage->pages().undo(redo))
-      m_databasePage->refresh();
+  if (m_systemImages.isOpen()) {
     return;
   }
+
+  if (showingPage()) {
+    if (m_databasePage->pages().undo(redo)) {
+      m_databasePage->refresh();
+    }
+
+    return;
+  }
+
   if (showingItems()) {
     m_items->undo(redo);
     return;
   }
+
   if (showingActors()) {
     m_actors->undo(redo);
     return;
   }
+
   auto& from = redo ? m_redo : m_undo;
   auto& to = redo ? m_undo : m_redo;
   if (from.empty()) {
     return;
   }
+
   auto& item = from.back();
   auto& flags = m_sets[item.set].flags;
   std::swap_ranges(item.previous.begin(), item.previous.end(), flags.begin() + item.base);
@@ -459,51 +548,70 @@ void TilesetEditor::undo(bool redo) {
   from.pop_back();
 }
 
-void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent& event) {
-  using enum render::InputEventType;
+void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event) {
+  using enum glacier::render::InputEventType;
   if (m_systemImages.isOpen()) {
     m_systemImages.handle(event);
     return;
   }
+
   if (showingPage() && m_databasePage->editingEffects()) {
-    if (event.type == MouseMove)
+    if (event.type == MouseMove) {
       m_cursor = {event.x, event.y};
+    }
+
     m_databasePage->handleEffects(renderer, event, m_cursor);
     return;
   }
+
   if (showingActors() && m_actors->editingOverlay()) {
-    if (event.type == MouseMove)
+    if (event.type == MouseMove) {
       m_cursor = {event.x, event.y};
+    }
+
     m_actors->handle(renderer, event, m_cursor);
     return;
   }
+
   if (showingItems() && m_items->isEditingEffect()) {
-    if (event.type == MouseMove)
+    if (event.type == MouseMove) {
       m_cursor = {event.x, event.y};
+    }
+
     m_items->handle(renderer, event, m_cursor);
     return;
   }
-  if (showingItems() && m_items->handlePopup(event))
+
+  if (showingItems() && m_items->handlePopup(event)) {
     return;
-  if (showingActors() && m_actors->handlePopup(event))
+  }
+
+  if (showingActors() && m_actors->handlePopup(event)) {
     return;
+  }
+
   if (m_kind->isPopupVisible() && m_kind->handlePopupEvent(event)) {
     return;
   }
-  const Vec2 pos{event.x, event.y};
+
+  const glacier::Vec2 pos{event.x, event.y};
   if (m_dragBar) {
     if (event.type == MouseUp || event.type == FocusLost || event.type == KeyEscape || event.leftButtonHeld == false) {
       m_dragBar->setPressed(false);
       m_dragBar = nullptr;
     } else if (event.type == MouseMove) {
-      const Vec2 delta = m_dragBar == &m_horizontal ? Vec2{m_grabOffset, 0} : Vec2{0, m_grabOffset};
+      const glacier::Vec2 delta = m_dragBar == &m_horizontal ? glacier::Vec2{m_grabOffset, 0} : glacier::Vec2{0, m_grabOffset};
       m_dragBar->setValueFromPoint(pos + delta);
       layoutControls();
     }
+
     return;
   }
-  if (m_category == 10 && (event.type != MouseDown || m_view.contains(pos)) && handleViewScrollBars(event, {m_records}))
+
+  if (m_category == 10 && (event.type != MouseDown || m_view.contains(pos)) && handleViewScrollBars(event, {m_records})) {
     return;
+  }
+
   if (event.type == MouseMove || event.type == MouseDown) {
     m_cursor = pos;
     for (auto* bar : {&m_horizontal, &m_vertical}) {
@@ -512,15 +620,17 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
         m_dragBar = bar;
         bar->setPressed(true);
         const auto thumb = bar->thumbRect();
-        const auto diff = util::rectCenter(thumb) - pos;
+        const auto diff = glacier::util::rectCenter(thumb) - pos;
         m_grabOffset = thumb.contains(pos) ? (bar == &m_horizontal ? diff.x : diff.y) : 0;
         if (!thumb.contains(pos)) {
           bar->setValueFromPoint(pos);
           layoutControls();
         }
+
         return;
       }
     }
+
     for (auto* button : m_footer) {
       button->setHovered(button->geometry().contains(pos));
       if (button->isHovered() && event.type == MouseDown && event.button == 1) {
@@ -528,6 +638,7 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
         return;
       }
     }
+
     if (!m_view.contains(pos)) {
       m_filterGroup->handleEvent({.type = MouseLeave});
       m_byHeader->setHovered(false);
@@ -535,14 +646,20 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
       return;
     }
   }
+
   if (event.type == MouseDown && !geometry().contains({event.x, event.y})) {
     return;
   }
-  if (showingPage() && (m_databasePage->handleEffects(renderer, event, m_cursor) || m_databasePage->handle(event, m_cursor)))
+
+  if (showingPage() && (m_databasePage->handleEffects(renderer, event, m_cursor) || m_databasePage->handle(event, m_cursor))) {
     return;
-  if (showingItems() && m_items->handle(renderer, event, m_cursor))
+  }
+
+  if (showingItems() && m_items->handle(renderer, event, m_cursor)) {
     return;
-  if (auto* field = dynamic_cast<LineEdit*>(m_focus.current()); field && (event.type == TextInput || event.type == KeyBackspace)) {
+  }
+
+  if (auto* field = dynamic_cast<glacier::LineEdit*>(m_focus.current()); field && (event.type == TextInput || event.type == KeyBackspace)) {
     std::string value(field->text());
     if (event.type == TextInput) {
       value += event.text;
@@ -551,16 +668,22 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
       while (pos > 0 && (static_cast<unsigned char>(value[pos]) & 192) == 128) {
         --pos;
       }
+
       value.resize(pos);
     }
+
     field->setText(std::move(value));
     return;
   }
+
   if (m_focus.handleEvent(renderer, event) || m_filterGroup->handleEvent(event)) {
     return;
   }
-  if (showingActors() && m_actors->handle(renderer, event, m_cursor))
+
+  if (showingActors() && m_actors->handle(renderer, event, m_cursor)) {
     return;
+  }
+
   if (event.type == MouseLeave || event.type == MouseMove || event.type == MouseDown) {
     m_byHeader->setHovered(event.type != MouseLeave && m_byHeader->isEnabled() && m_byHeader->geometry().contains(pos));
     if (m_byHeader->isHovered() && event.type == MouseDown && event.button == 1) {
@@ -568,22 +691,27 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
       return;
     }
   }
+
   if (event.type == MouseLeave) {
     m_hover = -1;
     for (auto& child : children()) {
-      if (auto* widget = dynamic_cast<Widget*>(child.get())) {
+      if (auto* widget = dynamic_cast<glacier::Widget*>(child.get())) {
         widget->setHovered(false);
       }
     }
+
     return;
   }
+
   if (event.type == MouseWheel) {
     if (!geometry().contains(m_cursor)) {
       return;
     }
+
     if (m_category == 10 && m_records->handleWheel(event.y, m_cursor)) {
       return;
     }
+
     if (m_category == 10 && event.y != 0 && m_grid.contains(m_cursor)) {
       changeScroll(event.y > 0 ? -2 : 2);
     } else {
@@ -592,13 +720,17 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
       } else {
         m_vertical.setValue(m_vertical.value() - event.y * 36);
       }
+
       layoutControls();
     }
+
     return;
   }
+
   if (event.type != MouseMove && event.type != MouseDown) {
     return;
   }
+
   m_cursor = {event.x, event.y};
   if (m_category == 10) {
     m_records->handleMouseMove(m_cursor);
@@ -606,27 +738,32 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
       if (m_records->handleClick(m_cursor)) {
         return;
       }
+
       if (m_kind->geometry().contains(m_cursor)) {
         m_kind->showPopup(renderer);
         return;
       }
     }
   }
+
   for (auto& child : children()) {
-    auto* button = dynamic_cast<AbstractButton*>(child.get());
+    auto* button = dynamic_cast<glacier::AbstractButton*>(child.get());
     if (!button || !button->isVisible()) {
       continue;
     }
+
     button->setHovered(button->geometry().contains(m_cursor));
     if (event.type == MouseDown && event.button == 1 && button->isHovered()) {
       button->click();
       return;
     }
   }
+
   m_hover = -1;
   if (!m_grid.contains(m_cursor) || m_cell < 1 || m_category != 10) {
     return;
   }
+
   const float x = (event.x - m_grid.x) / m_cell;
   const float y = (event.y - m_grid.y) / m_cell;
   m_hover = tileAt(int(x), int(y) + m_row);
@@ -635,21 +772,24 @@ void TilesetEditor::handle(render::Renderer& renderer, const render::InputEvent&
   }
 }
 
-void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
+void TilesetEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (!isVisible()) {
     return;
   }
+
   renderer.pushClipRect(m_view);
   paint(renderer, theme);
   for (const auto& child : children()) {
-    auto* widget = dynamic_cast<Widget*>(child.get());
+    auto* widget = dynamic_cast<glacier::Widget*>(child.get());
     if (widget == m_footer.front()) {
       break;
     }
+
     if (widget) {
       widget->render(renderer, theme);
     }
   }
+
   renderer.popClipRect();
   m_horizontal.render(renderer, theme);
   m_vertical.render(renderer, theme);
@@ -657,38 +797,48 @@ void TilesetEditor::render(render::Renderer& renderer, const Theme& theme) {
   for (auto* button : m_footer) {
     button->render(renderer, theme);
   }
-  if (showingActors())
+
+  if (showingActors()) {
     m_actors->renderOverlay(renderer, theme);
-  if (showingItems())
+  }
+
+  if (showingItems()) {
     m_items->renderOverlay(renderer, theme);
-  if (showingPage())
+  }
+
+  if (showingPage()) {
     m_databasePage->renderOverlay(renderer, theme);
+  }
+
   m_systemImages.render(renderer, theme);
 }
 
-void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
+void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& theme) {
   const auto& colors = theme.palette;
 
   if (m_category != 10 || m_cell < 1 || m_grid.height < 1) {
     return;
   }
+
   r.drawRect(m_grid, colors.base, colors.border, 2, 1);
   r.pushClipRect(m_grid);
   const float markerSize = m_cell * (m_mode == Mode::Direction ? 1.f / 3 : .5f);
   const auto atlas = r.rasterizeAtlas(m_atlas, 4, 5, markerSize);
-  const int end = util::min(int(m_rows.size()), m_row + int(m_grid.height / m_cell) + 1);
+  const int end = glacier::util::min(int(m_rows.size()), m_row + int(m_grid.height / m_cell) + 1);
   paintCheckerboard(r, {m_grid.x, m_grid.y, m_cell * 8, (end - m_row) * m_cell}, m_grid);
   for (int visual = m_row; visual < end; ++visual) {
     const auto [slot, y] = m_rows[visual];
     const auto& sheet = m_sheets[slot];
     if (sheet.isNull()) {
       if (visual == m_row || y == 0) {
-        r.drawText({m_grid.x, m_grid.y + (visual - m_row) * m_cell}, tr("Image unavailable"), colors.textSecondary);
+        r.drawText({m_grid.x, m_grid.y + (visual - m_row) * m_cell}, glacier::tr("Image unavailable"), colors.textSecondary);
       }
+
       continue;
     }
+
     for (int x = 0; x < 8; ++x) {
-      Rect cell{m_grid.x + x * m_cell, m_grid.y + (visual - m_row) * m_cell, m_cell, m_cell};
+      glacier::Rect cell{m_grid.x + x * m_cell, m_grid.y + (visual - m_row) * m_cell, m_cell, m_cell};
       {
         // Representative swatches for animated and multi-shape groups.
         if (slot < 4) {
@@ -703,22 +853,25 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
           r.drawImageRegion(cell, sheet, {float(x + 8 * (y / 16)) / columns, float(y % 16) / lines, 1.f / columns, 1.f / lines});
         }
       }
+
       int id = tileAt(x, visual);
-      r.drawRectBorder(cell, id == m_hover ? colors.accent : Color::fromHex(0x111111, .4f), id == m_hover ? 2 : 1, 0);
+      r.drawRectBorder(cell, id == m_hover ? colors.accent : glacier::Color::fromHex(0x111111, .4f), id == m_hover ? 2 : 1, 0);
       if (id <= 0 || (m_mode == Mode::Direction && slot < 2)) {
         continue;
       }
+
       auto marker = [&](int index, int dx, int dy, float size) {
         const float sideLength = m_cell * size;
-        Rect dst{cell.x + (m_cell - sideLength) / 2 + dx * m_cell / 3, cell.y + (m_cell - sideLength) / 2 + dy * m_cell / 3, sideLength, sideLength};
+        glacier::Rect dst{cell.x + (m_cell - sideLength) / 2 + dx * m_cell / 3, cell.y + (m_cell - sideLength) / 2 + dy * m_cell / 3, sideLength, sideLength};
         if (!atlas.isNull()) {
           r.drawImageRegion(dst, atlas, {(index % 4) * .25f, (index / 4) * .2f, .25f, .2f}, id == m_hover ? 1.f : .79f);
         } else {
           constexpr std::array labels{"O", "X", "H", ".", "v", "<", ">", "^", "*", "~", "D", "!", "0", "1", "2", "3", "4", "5", "6", "7"};
-          r.drawRectFilled(dst, Color::fromHex(0x111111, .75f), 2);
-          r.drawText(util::centerTextInRect(dst, r.measureText(labels[index]), 0, 0), labels[index], Color{});
+          r.drawRectFilled(dst, glacier::Color::fromHex(0x111111, .75f), 2);
+          r.drawText(glacier::util::centerTextInRect(dst, r.measureText(labels[index]), 0, 0), labels[index], glacier::Color{});
         }
       };
+
       const auto flags = flag(id);
       if (m_mode == Mode::Direction) {
         marker(3, 0, 0, 1.f / 3);
@@ -732,12 +885,15 @@ void TilesetEditor::paint(render::Renderer& r, const Theme& theme) {
       }
     }
   }
+
   r.popClipRect();
 }
 
 void TilesetEditor::bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events) {
-  if (m_systemImages.isOpen())
+  if (m_systemImages.isOpen()) {
     m_systemImages.reject();
+  }
+
   m_file = file;
   m_databasePage->pages().setDirectory(file.parent_path());
   const bool extensions = m_databasePage->pages().extensionsEnabled();
@@ -745,50 +901,70 @@ void TilesetEditor::bindDatabase(const std::filesystem::path& file, const nlohma
     m_categories[i]->setVisible(extensions);
     m_categories[i]->setEnabled(extensions);
   }
-  if (!extensions && m_category >= DatabasePages::standardCategories)
+
+  if (!extensions && m_category >= DatabasePages::standardCategories) {
     showCategory(10);
+  }
+
   const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
-  if (showingPage())
+  if (showingPage()) {
     m_databasePage->open(m_category);
+  }
+
   m_categories[3]->setEnabled(haveItems);
-  if (!haveItems && showingItems())
+  if (!haveItems && showingItems()) {
     showCategory(10);
+  }
+
   const bool available = m_actors->load(file.parent_path() / "Actors.json");
   m_categories[0]->setEnabled(available);
   if (!available) {
     m_actors->document() = {};
     showActors(false);
   }
+
   m_error.clear();
 }
 
 bool TilesetEditor::reload() {
-  if (m_systemImages.isOpen())
+  if (m_systemImages.isOpen()) {
     m_systemImages.reject();
+  }
+
   m_error.clear();
   if (showingPage()) {
     if (!m_databasePage->pages().reload()) {
       m_error = m_databasePage->pages().error();
       return false;
     }
+
     m_databasePage->refresh();
     return true;
   }
+
   if (showingItems()) {
-    if (m_items->load(m_file.parent_path() / "Items.json", nullptr, true))
+    if (m_items->load(m_file.parent_path() / "Items.json", nullptr, true)) {
       return true;
+    }
+
     m_error = m_items->error();
     return false;
   }
+
   if (showingActors()) {
-    if (m_actors->load(m_file.parent_path() / "Actors.json", true))
+    if (m_actors->load(m_file.parent_path() / "Actors.json", true)) {
       return true;
-    m_error = tr(m_actors->document().error());
+    }
+
+    m_error = glacier::tr(m_actors->document().error());
     return false;
   }
-  if (loadTilesets(m_file, m_directory))
+
+  if (loadTilesets(m_file, m_directory)) {
     return true;
-  m_error = tr("Could not read Tilesets.json.");
+  }
+
+  m_error = glacier::tr("Could not read Tilesets.json.");
   return false;
 }
 
@@ -796,26 +972,38 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
 #ifdef EDITOR_JSON
   rpgm::JsonTransaction local;
   if (!snapshot) {
-    if (!local.read(file, [](const auto& rows) { return rows.is_array(); }))
+    if (!local.read(file, [](const auto& rows) {
+          return rows.is_array();
+        })) {
       return false;
+    }
+
     snapshot = &local;
   }
+
   const auto& data = snapshot->value();
   if (!data.is_array()) {
     return false;
   }
+
   std::vector<Set> sets;
   for (size_t i = 0; i < data.size(); ++i) {
     const auto& item = data.at(i);
     if (item.is_null()) {
       continue;
     }
+
     if (!item.contains("name") || !item["name"].is_string() || !item.contains("tilesetNames") || !item.contains("flags") || (item.contains("mode") && !item["mode"].is_number_integer()) ||
-        (item.contains("note") && !item["note"].is_string()))
+        (item.contains("note") && !item["note"].is_string())) {
       return false;
-    for (const auto& sheet : item["tilesetNames"])
-      if (!sheet.is_string())
+    }
+
+    for (const auto& sheet : item["tilesetNames"]) {
+      if (!sheet.is_string()) {
         return false;
+      }
+    }
+
     Set set;
     set.index = int(i);
     set.name = item.at("name").get<std::string>();
@@ -824,31 +1012,40 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
     if (!item.at("tilesetNames").is_array() || item.at("tilesetNames").size() != set.sheets.size()) {
       return false;
     }
+
     set.sheets = item.at("tilesetNames").get<decltype(set.sheets)>();
     for (auto& sheet : set.sheets) {
       if (!ResourceManager::validSheetName(sheet)) {
         return false;
       }
     }
+
     const auto& flags = item.at("flags");
     if (!flags.is_array()) {
       return false;
     }
-    set.flags.resize(util::max(flags.size(), size_t(8192)));
+
+    set.flags.resize(glacier::util::max(flags.size(), size_t(8192)));
     for (size_t j = 0; j < flags.size(); ++j) {
       if (!flags[j].is_number_integer() || flags[j] < 0 || flags[j] > 65535) {
         return false;
       }
+
       set.flags[j] = flags[j].get<std::uint16_t>();
     }
+
     sets.push_back(std::move(set));
   }
+
   if (sets.empty()) {
     return false;
   }
+
   m_source = snapshot->source();
-  if (snapshot == &local)
+  if (snapshot == &local) {
     rpgm::commitDocument(file, data, m_source);
+  }
+
   m_sets = std::move(sets);
   m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
   m_undo.clear();
@@ -865,15 +1062,17 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
 }
 
 void TilesetEditor::overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const {
-  if (const auto* edits = m_databasePage->pages().modifiedDocument(file))
+  if (const auto* edits = m_databasePage->pages().modifiedDocument(file)) {
     data = *edits;
-  else if (file == "Items.json" && m_items->isModified())
+  } else if (file == "Items.json" && m_items->isModified()) {
     data = m_items->items();
-  else if (file == "Actors.json" && data.is_array()) {
+  } else if (file == "Actors.json" && data.is_array()) {
     const auto& actors = m_actors->document();
-    for (size_t row = 0; row < actors.records().size(); ++row)
-      if (actors.isRecordModified(row))
+    for (size_t row = 0; row < actors.records().size(); ++row) {
+      if (actors.isRecordModified(row)) {
         data[actors.records()[row].index] = actors.copy(row)[0];
+      }
+    }
   } else if (file == "Tilesets.json" && m_tilesetsModified && data.is_array()) {
     for (const auto& set : m_sets) {
       auto& item = data[set.index];
@@ -884,38 +1083,49 @@ void TilesetEditor::overlayBattleData(std::string_view file, nlohmann::ordered_j
     }
   }
 }
+
 bool TilesetEditor::save(const std::filesystem::path& file) {
 #ifdef EDITOR_JSON
   m_error.clear();
   if (m_source.empty() || file != m_file) {
-    m_error = tr("Open the database before saving.");
+    m_error = glacier::tr("Open the database before saving.");
     return false;
   }
+
   if (m_databasePage->pages().isModified() && !m_databasePage->pages().save()) {
     m_error = m_databasePage->pages().error();
     return false;
   }
+
   if (m_items->isModified() && !m_items->save()) {
     m_error = m_items->error();
     return false;
   }
+
   if (m_sets == m_checkpoint) {
-    if (m_actors->save())
+    if (m_actors->save()) {
       return true;
-    m_error = tr(m_actors->document().error());
+    }
+
+    m_error = glacier::tr(m_actors->document().error());
     return false;
   }
+
   const auto unchanged = [&] {
     std::ifstream current(file);
-    if (!current)
+    if (!current) {
       return false;
+    }
+
     const auto disk = nlohmann::json::parse(current, nullptr, false);
     return !disk.is_discarded() && disk == nlohmann::json::parse(m_source, nullptr, false);
   };
+
   if (!unchanged()) {
-    m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");
+    m_error = glacier::tr("Tilesets.json changed outside the editor. Reload before saving.");
     return false;
   }
+
   auto data = nlohmann::json::parse(m_source, nullptr, false);
   for (const auto& set : m_sets) {
     auto& item = data[set.index];
@@ -924,18 +1134,23 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     item["note"] = set.note;
     item["flags"] = set.flags;
   }
+
   auto bytes = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
   rpgm::AtomicFile output(file);
-  if (nlohmann::json::parse(bytes, nullptr, false) != data || !output.stage(bytes))
-    m_error = tr("Could not write Tilesets.json.");
-  else if (!unchanged())
-    m_error = tr("Tilesets.json changed outside the editor. Reload before saving.");
-  else if (!m_actors->save())
-    m_error = tr(m_actors->document().error());
-  else if (!output.commit())
-    m_error = tr("Could not replace Tilesets.json.");
-  if (!m_error.empty())
+  if (nlohmann::json::parse(bytes, nullptr, false) != data || !output.stage(bytes)) {
+    m_error = glacier::tr("Could not write Tilesets.json.");
+  } else if (!unchanged()) {
+    m_error = glacier::tr("Tilesets.json changed outside the editor. Reload before saving.");
+  } else if (!m_actors->save()) {
+    m_error = glacier::tr(m_actors->document().error());
+  } else if (!output.commit()) {
+    m_error = glacier::tr("Could not replace Tilesets.json.");
+  }
+
+  if (!m_error.empty()) {
     return false;
+  }
+
   rpgm::commitDocument(file, data, bytes);
   m_source = std::move(bytes);
   checkpoint();

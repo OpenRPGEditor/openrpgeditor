@@ -5,9 +5,17 @@
 
 class Animations final : public IModifiable {
 public:
-  Animations() { m_animations.emplace_back(); }
-  std::vector<Animation>& animations() { return m_animations; }
-  const std::vector<Animation>& animations() const { return m_animations; }
+  Animations() {
+    m_animations.emplace_back();
+  }
+
+  std::vector<Animation>& animations() {
+    return m_animations;
+  }
+
+  const std::vector<Animation>& animations() const {
+    return m_animations;
+  }
 
   [[nodiscard]] Animation* animation(const int id) {
     for (auto& animation : m_animations) {
@@ -15,6 +23,7 @@ public:
         return &animation;
       }
     }
+
     return nullptr;
   }
 
@@ -27,7 +36,10 @@ public:
 
     return nullptr;
   }
-  int count() const { return m_animations.size() - 1; }
+
+  int count() const {
+    return m_animations.size() - 1;
+  }
 
   void resize(int newSize) {
     ++newSize;
@@ -38,6 +50,7 @@ public:
         m_animations[i].setId(i);
       }
     }
+
     setModified();
   }
 

@@ -40,13 +40,19 @@ private:
     bool installed{};
     bool enabled{true};
     bool initialEnabled{true};
-    [[nodiscard]] bool modified() const { return draft != original || enabled != initialEnabled; }
+
+    [[nodiscard]] bool modified() const {
+      return draft != original || enabled != initialEnabled;
+    }
   };
+
   Entry* selected();
+
   struct Attempt {
     PluginStatus status;
     std::vector<std::string> messages;
   };
+
   void reload(bool apply = false);
   void synchronize(bool apply);
   void run(Entry& item);

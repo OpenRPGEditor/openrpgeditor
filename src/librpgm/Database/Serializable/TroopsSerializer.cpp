@@ -22,8 +22,10 @@ void TroopsSerializer::serialize(std::ofstream& os) const {
 
 void TroopsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.troops().clear();
   m_data.troops().reserve(data.size());
 
@@ -36,6 +38,7 @@ void TroopsSerializer::deserialize(std::ifstream& is) {
     } else {
       troop.m_id = i;
     }
+
     ++i;
   }
 }

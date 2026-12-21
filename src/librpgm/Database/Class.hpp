@@ -128,6 +128,7 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& to, const Class::Learning& learning);
 void from_json(const nlohmann::ordered_json& from, Class::Learning& learning);
 void to_json(nlohmann::ordered_json& to, const Class& cls);

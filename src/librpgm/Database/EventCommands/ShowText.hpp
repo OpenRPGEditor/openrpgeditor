@@ -5,11 +5,22 @@
 struct NextTextCommand final : IEventCommand {
   NextTextCommand() = default;
   NextTextCommand(const std::optional<int>& _indent, const nlohmann::ordered_json& parameters);
-  explicit NextTextCommand(const std::optional<int>& indent) { setIndent(indent.value()); }
+
+  explicit NextTextCommand(const std::optional<int>& indent) {
+    setIndent(indent.value());
+  }
+
   ~NextTextCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Next_Text; }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Next_Text;
+  }
+
   void serializeParameters(nlohmann::ordered_json& out) const override;
-  [[nodiscard]] std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<NextTextCommand>(*this); }
+
+  [[nodiscard]] std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<NextTextCommand>(*this);
+  }
 
   std::string text;
 };
@@ -18,12 +29,21 @@ struct ShowTextCommand final : IEventCommand {
   ShowTextCommand() = default;
   ShowTextCommand(const std::optional<int>& _indent, const nlohmann::ordered_json& parameters);
   ~ShowTextCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Show_Text; }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Show_Text;
+  }
+
   void serializeParameters(nlohmann::ordered_json& out) const override;
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
-  [[nodiscard]] std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<ShowTextCommand>(*this); }
 
-  void addText(NextTextCommand* nextText) { text.emplace_back(nextText); }
+  [[nodiscard]] std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<ShowTextCommand>(*this);
+  }
+
+  void addText(NextTextCommand* nextText) {
+    text.emplace_back(nextText);
+  }
 
   void adjustIndent(const int offset) override {
     int originalIndent = this->indent().value();
@@ -35,6 +55,7 @@ struct ShowTextCommand final : IEventCommand {
         nextText->setIndent(originalIndent + offset);
       }
     }
+
     // if (this->indent()) {
     //   this->setIndent(originalIndent + offset);
     // } else {
@@ -57,8 +78,10 @@ struct ShowTextCommand final : IEventCommand {
         }
       }
     }
+
     return false;
   }
+
   bool setStringReference(const std::string& replaceStr, const std::string& str, const SearchType type) override {
     if (type == SearchType::Text) {
       for (auto& cmd : text) {
@@ -70,6 +93,7 @@ struct ShowTextCommand final : IEventCommand {
         }
       }
     }
+
     return true;
   }
 
@@ -82,6 +106,11 @@ struct ShowTextCommand final : IEventCommand {
     return {faceImage, result};
   }
 
-  [[nodiscard]] std::vector<std::string> stringValueNames() const override { return {"faceImage", "text"}; }
-  [[nodiscard]] bool hasStringValues() const override { return true; }
+  [[nodiscard]] std::vector<std::string> stringValueNames() const override {
+    return {"faceImage", "text"};
+  }
+
+  [[nodiscard]] bool hasStringValues() const override {
+    return true;
+  }
 };

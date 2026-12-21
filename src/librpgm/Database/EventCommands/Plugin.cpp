@@ -5,7 +5,9 @@ PluginCommandMV::PluginCommandMV(const std::optional<int>& indent, const nlohman
   parameters.at(0).get_to(command);
 }
 
-void PluginCommandMV::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(command); }
+void PluginCommandMV::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(command);
+}
 
 std::string PluginCommandMV::stringRep(const Database& db, const bool colored) const {
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Plugin Command") + colon.data() + command + ColorFormatter::popColor(colored);
@@ -18,11 +20,16 @@ NextPluginCommandMZ::NextPluginCommandMZ(const std::optional<int>& indent, const
   }
 }
 
-void NextPluginCommandMZ::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(text); }
+void NextPluginCommandMZ::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(text);
+}
 
 PluginCommandMZ::PluginCommandMZ(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
-  const auto string = [&](const std::size_t index) { return index < parameters.size() && parameters[index].is_string() ? parameters[index].get<std::string>() : std::string{}; };
+  const auto string = [&](const std::size_t index) {
+    return index < parameters.size() && parameters[index].is_string() ? parameters[index].get<std::string>() : std::string{};
+  };
+
   pluginName = string(0);
   commandName = string(1);
   commandText = string(2);
@@ -53,6 +60,7 @@ PluginCommandMZ& PluginCommandMZ::operator=(const PluginCommandMZ& other) {
     arguments = std::move(copy.arguments);
     lines = std::move(copy.lines);
   }
+
   return *this;
 }
 
@@ -71,6 +79,7 @@ std::string PluginCommandMZ::stringRep(const Database& db, const bool colored) c
     ret += "\n" + indentText(indent()) + symbol(line->code()) + ColorFormatter::getColorCode(line->code(), colored) + std::string(name.length(), ' ') + colon.data() + line->text +
            ColorFormatter::popColor(colored);
   }
+
   return ret;
 }
 
@@ -79,6 +88,7 @@ std::vector<std::string> PluginCommandMZ::stringValues() const {
   for (const auto& [name, value] : arguments.items()) {
     values.push_back(value.is_string() ? value.get<std::string>() : value.dump());
   }
+
   return values;
 }
 
@@ -87,6 +97,7 @@ std::vector<std::string> PluginCommandMZ::stringValueNames() const {
   for (const auto& [name, value] : arguments.items()) {
     names.push_back(name);
   }
+
   return names;
 }
 
@@ -95,10 +106,13 @@ std::string PluginCommandMZ::argument(const std::string& name) const {
   if (it == arguments.end()) {
     return {};
   }
+
   return it->is_string() ? it->get<std::string>() : it->dump();
 }
 
-void PluginCommandMZ::setArgument(const std::string& name, const std::string& value) { arguments[name] = value; }
+void PluginCommandMZ::setArgument(const std::string& name, const std::string& value) {
+  arguments[name] = value;
+}
 
 void PluginCommandMZ::setLines(const std::vector<std::string>& texts) {
   lines.clear();
@@ -108,6 +122,7 @@ void PluginCommandMZ::setLines(const std::vector<std::string>& texts) {
     if (indent()) {
       line->setIndent(*indent());
     }
+
     lines.push_back(std::move(line));
   }
 }

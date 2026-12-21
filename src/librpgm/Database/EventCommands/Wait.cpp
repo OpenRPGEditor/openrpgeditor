@@ -7,7 +7,9 @@ WaitCommand::WaitCommand(const std::optional<int>& indent, const nlohmann::order
   parameters.at(0).get_to(duration);
 }
 
-void WaitCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(duration); }
+void WaitCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(duration);
+}
 
 std::string WaitCommand::stringRep(const Database& db, const bool colored) const {
   auto ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Wait") + colon.data() + db.framesText(duration) + ColorFormatter::popColor(colored);

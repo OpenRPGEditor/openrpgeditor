@@ -11,6 +11,7 @@
 #include "nlohmann/json.hpp"
 
 class EventImage;
+
 /**
  * @class Map
  * A discrete map unit, contains all information for a given area such as events, tiles, and encounters
@@ -21,6 +22,7 @@ class Map final : public IModifiable {
 public:
   friend void to_json(nlohmann::ordered_json& json, const Map& map);
   friend void from_json(const nlohmann::ordered_json& json, Map& map);
+
   /**
    * @class Encounter
    * Defines encounter probabilities for troops in a given set of regions
@@ -49,7 +51,9 @@ public:
     rpgmutils::signal<void(Encounter*, int)>& troopIdModified();
     rpgmutils::signal<void(Encounter*, int)>& weightModified();
 
-    bool operator==(const Encounter& other) const { return m_regionSet == other.m_regionSet && m_troopId == other.m_troopId && m_weight == other.m_weight; }
+    bool operator==(const Encounter& other) const {
+      return m_regionSet == other.m_regionSet && m_troopId == other.m_troopId && m_weight == other.m_weight;
+    }
 
   protected:
     void acceptValues() override;
@@ -67,6 +71,7 @@ public:
     std::optional<rpgmutils::signal<void(Encounter*, int)>> m_troopIdModified;
     std::optional<rpgmutils::signal<void(Encounter*, int)>> m_weightModified;
   };
+
   Map() = default;
   Map(int width, int height);
 
@@ -208,10 +213,17 @@ public:
 
   void resize(int newWidth, int newHeight);
 
-  bool isValid() const { return m_isValid; }
-  void setValid(const bool valid) { m_isValid = valid; }
+  bool isValid() const {
+    return m_isValid;
+  }
 
-  Map clone() const { return Map(*this, 1); }
+  void setValid(const bool valid) {
+    m_isValid = valid;
+  }
+
+  Map clone() const {
+    return Map(*this, 1);
+  }
 
   bool setEventAtId(int id, const Event& event);
   /**
@@ -269,6 +281,7 @@ private:
       }
     }
   }
+
   bool m_autoplayBgm{};
   bool m_autoplayBgs{};
   std::string m_battleback1Name;

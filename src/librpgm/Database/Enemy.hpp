@@ -208,6 +208,7 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& to, const Enemy& enemy);
 void from_json(const nlohmann::ordered_json& from, Enemy& enemy);
 void to_json(nlohmann::ordered_json& to, const Enemy::Action& action);

@@ -17,6 +17,7 @@ std::string EnemyTransformCommand::stringRep(const Database& db, const bool colo
   if (troopMember >= 0) {
     name = std::format("#{} {}", troopMember + 1, name);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Transform") + colon.data() + " " + name + ", " + db.enemyNameOrId(enemy) +
          ColorFormatter::popColor(colored);
 }

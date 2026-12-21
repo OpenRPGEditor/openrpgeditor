@@ -1,52 +1,72 @@
 ﻿#include "Database/Enemy.hpp"
 
-float Enemy::Action::conditionParam1() const { return m_conditionParam1; }
+float Enemy::Action::conditionParam1() const {
+  return m_conditionParam1;
+}
+
 void Enemy::Action::setConditionParam1(const float conditionParam1) {
   MODIFIABLE_SET_OLD_VALUE(conditionParam1);
   m_conditionParam1 = conditionParam1;
   if (!signalsDisabled()) {
-   emit_signal(conditionParam1Modified(), this, conditionParam1);
+    emit_signal(conditionParam1Modified(), this, conditionParam1);
   }
+
   setModified();
 }
 
-float Enemy::Action::conditionParam2() const { return m_conditionParam2; }
+float Enemy::Action::conditionParam2() const {
+  return m_conditionParam2;
+}
+
 void Enemy::Action::setConditionParam2(const float conditionParam2) {
   MODIFIABLE_SET_OLD_VALUE(conditionParam2);
   m_conditionParam2 = conditionParam2;
   if (!signalsDisabled()) {
-   emit_signal(conditionParam2Modified(), this, conditionParam2);
+    emit_signal(conditionParam2Modified(), this, conditionParam2);
   }
+
   setModified();
 }
 
-ActionCondition Enemy::Action::conditionType() const { return m_conditionType; }
+ActionCondition Enemy::Action::conditionType() const {
+  return m_conditionType;
+}
+
 void Enemy::Action::setConditionType(const ActionCondition conditionType) {
   MODIFIABLE_SET_OLD_VALUE(conditionType);
   m_conditionType = conditionType;
   if (!signalsDisabled()) {
-   emit_signal(conditionTypeModified(), this, conditionType);
+    emit_signal(conditionTypeModified(), this, conditionType);
   }
+
   setModified();
 }
 
-int Enemy::Action::rating() const { return m_rating; }
+int Enemy::Action::rating() const {
+  return m_rating;
+}
+
 void Enemy::Action::setRating(const int rating) {
   MODIFIABLE_SET_OLD_VALUE(rating);
   m_rating = rating;
   if (!signalsDisabled()) {
-  emit_signal(ratingModified(), this, rating);
+    emit_signal(ratingModified(), this, rating);
   }
+
   setModified();
 }
 
-int Enemy::Action::skillId() const { return m_skillId; }
+int Enemy::Action::skillId() const {
+  return m_skillId;
+}
+
 void Enemy::Action::setSkillId(int skillId) {
   MODIFIABLE_SET_OLD_VALUE(skillId);
   m_skillId = skillId;
   if (!signalsDisabled()) {
-  emit_signal(skillIdModified(), this, skillId);
+    emit_signal(skillIdModified(), this, skillId);
   }
+
   setModified();
 }
 
@@ -70,6 +90,7 @@ rpgmutils::signal<void(Enemy::Action*, float)>& Enemy::Action::conditionParam1Mo
   if (!m_conditionParam1Modified) {
     m_conditionParam1Modified.emplace();
   }
+
   return *m_conditionParam1Modified;
 }
 
@@ -77,6 +98,7 @@ rpgmutils::signal<void(Enemy::Action*, float)>& Enemy::Action::conditionParam2Mo
   if (!m_conditionParam2Modified) {
     m_conditionParam2Modified.emplace();
   }
+
   return *m_conditionParam2Modified;
 }
 
@@ -84,6 +106,7 @@ rpgmutils::signal<void(Enemy::Action*, ActionCondition)>& Enemy::Action::conditi
   if (!m_conditionTypeModified) {
     m_conditionTypeModified.emplace();
   }
+
   return *m_conditionTypeModified;
 }
 
@@ -91,6 +114,7 @@ rpgmutils::signal<void(Enemy::Action*, int)>& Enemy::Action::ratingModified() {
   if (!m_ratingModified) {
     m_ratingModified.emplace();
   }
+
   return *m_ratingModified;
 }
 
@@ -98,36 +122,49 @@ rpgmutils::signal<void(Enemy::Action*, int)>& Enemy::Action::skillIdModified() {
   if (!m_skillIdModified) {
     m_skillIdModified.emplace();
   }
+
   return *m_skillIdModified;
 }
 
-int Enemy::DropItem::dataId() const { return m_dataId; }
+int Enemy::DropItem::dataId() const {
+  return m_dataId;
+}
+
 void Enemy::DropItem::setDataId(const int dataId) {
   MODIFIABLE_SET_OLD_VALUE(dataId);
   m_dataId = dataId;
   if (!signalsDisabled()) {
-  emit_signal(dataIdModified(), this, dataId);
+    emit_signal(dataIdModified(), this, dataId);
   }
+
   setModified();
 }
 
-int Enemy::DropItem::denominator() const { return m_denominator; }
+int Enemy::DropItem::denominator() const {
+  return m_denominator;
+}
+
 void Enemy::DropItem::setDenominator(const int denominator) {
   MODIFIABLE_SET_OLD_VALUE(denominator);
   m_denominator = denominator;
   if (!signalsDisabled()) {
-  emit_signal(denominatorModified(), this, denominator);
+    emit_signal(denominatorModified(), this, denominator);
   }
+
   setModified();
 }
 
-int Enemy::DropItem::kind() const { return m_kind; }
+int Enemy::DropItem::kind() const {
+  return m_kind;
+}
+
 void Enemy::DropItem::setKind(const int kind) {
   MODIFIABLE_SET_OLD_VALUE(kind);
   m_kind = kind;
   if (!signalsDisabled()) {
-  emit_signal(kindModified(), this, kind);
+    emit_signal(kindModified(), this, kind);
   }
+
   setModified();
 }
 
@@ -147,150 +184,215 @@ rpgmutils::signal<void(Enemy::DropItem*, int)>& Enemy::DropItem::dataIdModified(
   if (!m_dataIdModified) {
     m_dataIdModified.emplace();
   }
+
   return *m_dataIdModified;
 }
+
 rpgmutils::signal<void(Enemy::DropItem*, int)>& Enemy::DropItem::denominatorModified() {
   if (!m_denominatorModified) {
     m_denominatorModified.emplace();
   }
+
   return *m_denominatorModified;
 }
+
 rpgmutils::signal<void(Enemy::DropItem*, int)>& Enemy::DropItem::kindModified() {
   if (!m_kindModified) {
     m_kindModified.emplace();
   }
+
   return *m_kindModified;
 }
 
-[[nodiscard]] int Enemy::id() const { return m_id; }
+[[nodiscard]] int Enemy::id() const {
+  return m_id;
+}
+
 void Enemy::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
-  emit_signal(idModified(), this, id);
+    emit_signal(idModified(), this, id);
   }
+
   setModified();
 }
 
-std::vector<Enemy::Action>& Enemy::actions() { return m_actions; }
-const std::vector<Enemy::Action>& Enemy::actions() const { return m_actions; }
+std::vector<Enemy::Action>& Enemy::actions() {
+  return m_actions;
+}
+
+const std::vector<Enemy::Action>& Enemy::actions() const {
+  return m_actions;
+}
+
 void Enemy::setActions(const std::vector<Action>& actions) {
   MODIFIABLE_SET_OLD_VALUE(actions);
   m_actions = actions;
   if (!signalsDisabled()) {
-  emit_signal(actionsModified(), this, actions);
+    emit_signal(actionsModified(), this, actions);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Enemy::battlerHue() const { return m_battlerHue; }
+[[nodiscard]] int Enemy::battlerHue() const {
+  return m_battlerHue;
+}
+
 void Enemy::setBattlerHue(const int battlerHue) {
   MODIFIABLE_SET_OLD_VALUE(battlerHue);
   m_battlerHue = battlerHue;
   if (!signalsDisabled()) {
-  emit_signal(battlerHueModified(), this, battlerHue);
+    emit_signal(battlerHueModified(), this, battlerHue);
   }
+
   setModified();
 }
 
-const std::string& Enemy::battlerName() const { return m_battlerName; }
+const std::string& Enemy::battlerName() const {
+  return m_battlerName;
+}
+
 void Enemy::setBattlerName(const std::string& battlerName) {
   MODIFIABLE_SET_OLD_VALUE(battlerName);
   m_battlerName = battlerName;
   if (!signalsDisabled()) {
-  emit_signal(battlerNameModified(), this, battlerName);
+    emit_signal(battlerNameModified(), this, battlerName);
   }
+
   setModified();
 }
 
-std::vector<Enemy::DropItem>& Enemy::dropItems() { return m_dropItems; }
-const std::vector<Enemy::DropItem>& Enemy::dropItems() const { return m_dropItems; }
+std::vector<Enemy::DropItem>& Enemy::dropItems() {
+  return m_dropItems;
+}
+
+const std::vector<Enemy::DropItem>& Enemy::dropItems() const {
+  return m_dropItems;
+}
+
 void Enemy::setDropItems(const std::vector<DropItem>& dropItems) {
   MODIFIABLE_SET_OLD_VALUE(dropItems);
   m_dropItems = dropItems;
   if (!signalsDisabled()) {
-  emit_signal(dropItemsModified(), this, dropItems);
+    emit_signal(dropItemsModified(), this, dropItems);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Enemy::exp() const { return m_exp; }
+[[nodiscard]] int Enemy::exp() const {
+  return m_exp;
+}
+
 void Enemy::setExp(const int exp) {
   MODIFIABLE_SET_OLD_VALUE(exp);
   m_exp = exp;
   if (!signalsDisabled()) {
-  emit_signal(expModified(), this, exp);
+    emit_signal(expModified(), this, exp);
   }
+
   setModified();
 }
 
-std::vector<Trait>& Enemy::traits() { return m_traits; }
+std::vector<Trait>& Enemy::traits() {
+  return m_traits;
+}
+
 void Enemy::setTraits(const std::vector<Trait>& traits) {
   MODIFIABLE_SET_OLD_VALUE(traits);
   m_traits = traits;
   if (!signalsDisabled()) {
-  emit_signal(traitsModified(), this, traits);
+    emit_signal(traitsModified(), this, traits);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Enemy::gold() const { return m_gold; }
+[[nodiscard]] int Enemy::gold() const {
+  return m_gold;
+}
+
 void Enemy::setGold(const int gold) {
   MODIFIABLE_SET_OLD_VALUE(gold);
   m_gold = gold;
   if (!signalsDisabled()) {
-  emit_signal(goldModified(), this, gold);
+    emit_signal(goldModified(), this, gold);
   }
+
   setModified();
 }
 
-const std::string& Enemy::name() const { return m_name; }
+const std::string& Enemy::name() const {
+  return m_name;
+}
+
 void Enemy::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
-  emit_signal(nameModified(), this, name);
+    emit_signal(nameModified(), this, name);
   }
+
   setModified();
 }
 
-const std::string& Enemy::note() const { return m_note; }
+const std::string& Enemy::note() const {
+  return m_note;
+}
+
 void Enemy::setNote(const std::string& note) {
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
-  emit_signal(noteModified(), this, note);
+    emit_signal(noteModified(), this, note);
   }
+
   setModified();
 }
 
-const std::array<int, 8>& Enemy::params() const { return m_params; }
+const std::array<int, 8>& Enemy::params() const {
+  return m_params;
+}
+
 void Enemy::setParams(const std::array<int, 8>& params) {
   MODIFIABLE_SET_OLD_VALUE(params);
   m_params = params;
   if (!signalsDisabled()) {
-  emit_signal(paramsModified(), this, params);
+    emit_signal(paramsModified(), this, params);
   }
+
   setModified();
 }
+
 [[nodiscard]] int Enemy::param(const int idx) const {
   assert(idx >= 0 && idx < m_params.size());
   return m_params[idx];
 }
+
 void Enemy::setParam(const int idx, const int param) {
   assert(idx >= 0 && idx < m_params.size());
   MODIFIABLE_SET_OLD_VALUE(params);
   m_params[idx] = param;
   if (!signalsDisabled()) {
-  emit_signal(paramModified(), this, idx, param);
+    emit_signal(paramModified(), this, idx, param);
   }
+
   setModified();
 }
 
-bool Enemy::isValid() const { return m_isValid; }
-void Enemy::setIsValid(const bool isValid) { m_isValid = isValid; }
+bool Enemy::isValid() const {
+  return m_isValid;
+}
 
-void Enemy::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_actions, m_dropItems, m_traits); }
+void Enemy::setIsValid(const bool isValid) {
+  m_isValid = isValid;
+}
+
+void Enemy::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_actions, m_dropItems, m_traits);
+}
 
 void Enemy::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
@@ -324,72 +426,95 @@ rpgmutils::signal<void(Enemy*, int)>& Enemy::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::vector<Enemy::Action>&)>& Enemy::actionsModified() {
   if (!m_actionsModified) {
     m_actionsModified.emplace();
   }
+
   return *m_actionsModified;
 }
+
 rpgmutils::signal<void(Enemy*, int)>& Enemy::battlerHueModified() {
   if (!m_battlerHueModified) {
     m_battlerHueModified.emplace();
   }
+
   return *m_battlerHueModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::string&)>& Enemy::battlerNameModified() {
   if (!m_battlerNameModified) {
     m_battlerNameModified.emplace();
   }
+
   return *m_battlerNameModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::vector<Enemy::DropItem>&)>& Enemy::dropItemsModified() {
   if (!m_dropItemsModified) {
     m_dropItemsModified.emplace();
   }
+
   return *m_dropItemsModified;
 }
+
 rpgmutils::signal<void(Enemy*, int)>& Enemy::expModified() {
   if (!m_expModified) {
     m_expModified.emplace();
   }
+
   return *m_expModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::vector<Trait>&)>& Enemy::traitsModified() {
   if (!m_traitsModified) {
     m_traitsModified.emplace();
   }
+
   return *m_traitsModified;
 }
+
 rpgmutils::signal<void(Enemy*, int)>& Enemy::goldModified() {
   if (!m_goldModified) {
     m_goldModified.emplace();
   }
+
   return *m_goldModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::string&)>& Enemy::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::string&)>& Enemy::noteModified() {
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
+
   return *m_noteModified;
 }
+
 rpgmutils::signal<void(Enemy*, const std::array<int, 8>&)>& Enemy::paramsModified() {
   if (!m_paramsModified) {
     m_paramsModified.emplace();
   }
+
   return *m_paramsModified;
 }
+
 rpgmutils::signal<void(Enemy*, int, int)>& Enemy::paramModified() {
   if (!m_paramModified) {
     m_paramModified.emplace();
   }
+
   return *m_paramModified;
 }
 
@@ -408,6 +533,7 @@ void to_json(nlohmann::ordered_json& to, const Enemy& enemy) {
       {"params", enemy.m_params},
   };
 }
+
 void from_json(const nlohmann::ordered_json& from, Enemy& enemy) {
   enemy.m_id = from.value("id", enemy.m_id);
   enemy.m_actions = from.value("actions", enemy.m_actions);
@@ -421,6 +547,7 @@ void from_json(const nlohmann::ordered_json& from, Enemy& enemy) {
   enemy.m_note = from.value("note", enemy.m_note);
   enemy.m_params = from.value("params", enemy.m_params);
 }
+
 void to_json(nlohmann::ordered_json& to, const Enemy::Action& action) {
   to = {
       {"conditionParam1", action.m_conditionParam1},
@@ -430,6 +557,7 @@ void to_json(nlohmann::ordered_json& to, const Enemy::Action& action) {
       {"skillId", action.m_skillId},
   };
 }
+
 void from_json(const nlohmann::ordered_json& from, Enemy::Action& action) {
   action.m_conditionParam1 = from.value("conditionParam1", action.m_conditionParam1);
   action.m_conditionParam2 = from.value("conditionParam2", action.m_conditionParam2);

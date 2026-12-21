@@ -28,7 +28,9 @@ public:
     rpgmutils::signal<void(Motion*, MotionType)>& typeModified();
     rpgmutils::signal<void(Motion*, MotionImage)>& weaponImageIdModified();
 
-    bool operator==(const Motion& other) const { return m_type == other.m_type && m_weaponImageId == other.m_weaponImageId; }
+    bool operator==(const Motion& other) const {
+      return m_type == other.m_type && m_weaponImageId == other.m_weaponImageId;
+    }
 
   protected:
     void acceptValues() override;
@@ -42,6 +44,7 @@ public:
     std::optional<rpgmutils::signal<void(Motion*, MotionType)>> m_typeModified;
     std::optional<rpgmutils::signal<void(Motion*, MotionImage)>> m_weaponImageIdModified;
   };
+
   System() = default;
 
   Vehicle& airship();
@@ -174,6 +177,7 @@ public:
 
   [[nodiscard]] std::string switche(int id) const;
   void setSwitch(int id, const std::string& value);
+
   void swapSwitchReference(int targetId, int newId) {
     if (targetId >= 0 && targetId < m_switches.size() && newId >= 0 && newId < m_switches.size()) {
       std::swap(m_switches[targetId], m_switches[newId]);
@@ -210,6 +214,7 @@ public:
       std::swap(m_variables[targetId], m_variables[newId]);
     }
   }
+
   int tileSize() const;
   void setTileSize(int value);
 

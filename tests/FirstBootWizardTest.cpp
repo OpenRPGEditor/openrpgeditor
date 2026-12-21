@@ -38,6 +38,7 @@ int main() {
     CHECK(page);
     CHECK(dynamic_cast<glacier::GridLayout*>(page->rootWidget()->layout()));
   }
+
   CHECK(!wizard.back());
   CHECK(wizard.next());
   CHECK(wizard.back());

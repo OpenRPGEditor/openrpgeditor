@@ -26,26 +26,37 @@ public:
 
   [[nodiscard]] static Input read(const Path& file) {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec) {
       return {};
+    }
+
     auto next = std::make_shared<JsonTransaction>();
-    if (!next->read(file, [](const Json& value) { return value.is_array() || value.is_object(); }))
+    if (!next->read(file, [](const Json& value) {
+          return value.is_array() || value.is_object();
+        })) {
       return {};
+    }
+
     return next;
   }
 
   [[nodiscard]] Input open(const Path& file) {
-    if (auto existing = find(file))
+    if (auto existing = find(file)) {
       return existing;
+    }
+
     auto next = read(file);
-    if (next)
+    if (next) {
       publish(file, next);
+    }
+
     return next;
   }
 
   void publish(const Path& file, Input next) {
-    if (next)
+    if (next) {
       m_files.insert_or_assign(file.lexically_normal(), std::move(next));
+    }
   }
 
   [[nodiscard]] const Json& value(const Path& file) {
@@ -54,7 +65,9 @@ public:
     return input ? input->value() : missing;
   }
 
-  [[nodiscard]] const Path& directory() const { return m_directory; }
+  [[nodiscard]] const Path& directory() const {
+    return m_directory;
+  }
 
 private:
   Path m_directory;
@@ -70,9 +83,12 @@ DatabaseDocuments* activeDocuments(const std::filesystem::path& directory);
 void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_view name);
 
 inline DatabaseDocuments::Input databaseInput(const std::filesystem::path& file, bool reload = false) {
-  if (!reload)
-    if (auto* documents = activeDocuments(file.parent_path()))
+  if (!reload) {
+    if (auto* documents = activeDocuments(file.parent_path())) {
       return documents->open(file);
+    }
+  }
+
   return DatabaseDocuments::read(file);
 }
 
@@ -82,7 +98,8 @@ inline nlohmann::ordered_json databaseValue(const std::filesystem::path& file) {
 }
 
 inline void commitDocument(const std::filesystem::path& file, const nlohmann::ordered_json& value, const std::string& source) {
-  if (auto* documents = activeDocuments(file.parent_path()))
+  if (auto* documents = activeDocuments(file.parent_path())) {
     documents->publish(file, std::make_shared<JsonTransaction>(value, source));
+  }
 }
 } // namespace rpgm

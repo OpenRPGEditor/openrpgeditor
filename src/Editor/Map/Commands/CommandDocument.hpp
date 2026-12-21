@@ -10,10 +10,12 @@ public:
   CommandDocument();
   ~CommandDocument();
   void load(const nlohmann::ordered_json& list);
+
   struct Line {
     int step{};
     std::vector<ColorFormatter::Run> runs;
   };
+
   [[nodiscard]] const Line& line(int index) const;
 
 private:

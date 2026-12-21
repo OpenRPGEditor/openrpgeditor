@@ -32,6 +32,7 @@ enum class PluginStatus {
 };
 
 const char* toString(PluginStatus status);
+
 [[nodiscard]] inline bool isFailure(const PluginStatus status) {
   return status != PluginStatus::Disabled && status != PluginStatus::NotNeeded && status != PluginStatus::Ready && status != PluginStatus::Loaded;
 }

@@ -40,7 +40,9 @@ struct EventMotion {
     m_seed = unsigned(event.id) + 1;
   }
 
-  [[nodiscard]] bool moving() const { return realX != x || realY != y; }
+  [[nodiscard]] bool moving() const {
+    return realX != x || realY != y;
+  }
 
   template <typename CanMove>
   void tick(CanMove canMove, int playerX, int playerY) {
@@ -48,25 +50,35 @@ struct EventMotion {
       advance();
       return;
     }
-    if (!type)
+
+    if (!type) {
       return;
+    }
+
     if (m_wait > 0) {
       --m_wait;
       return;
     }
-    if (++m_idle <= 30 * (5 - frequency))
+
+    if (++m_idle <= 30 * (5 - frequency)) {
       return;
+    }
 
     int code = type == 1 ? 9 : 10;
     int value = 0;
     if (type == 3) {
-      if (route.empty())
+      if (route.empty()) {
         return;
+      }
+
       if (m_index >= route.size() || route[m_index].code == 0) {
-        if (!repeat)
+        if (!repeat) {
           return;
+        }
+
         m_index = 0;
       }
+
       code = route[m_index].code;
       value = route[m_index].value;
     }
@@ -82,18 +94,22 @@ struct EventMotion {
         dy = ys[code];
       } else if ((code == 10 || code == 11) && playerX >= 0) {
         const int sign = code == 10 ? 1 : -1;
-        if (std::abs(playerX - x) > std::abs(playerY - y))
+        if (std::abs(playerX - x) > std::abs(playerY - y)) {
           dx = (playerX > x ? 1 : -1) * sign;
-        else if (playerY != y)
+        } else if (playerY != y) {
           dy = (playerY > y ? 1 : -1) * sign;
+        }
       } else {
         m_seed = m_seed * 1664525u + 1013904223u;
         const int facing = code == 12 ? direction : code == 13 ? 10 - direction : 2 + int(m_seed >> 30) * 2;
         dx = (facing == 6) - (facing == 4);
         dy = (facing == 2) - (facing == 8);
       }
-      if (!fixed && code != 13)
+
+      if (!fixed && code != 13) {
         direction = dx ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
+      }
+
       success = (dx || dy) && canMove(dx, dy);
       m_idle = 0;
       if (success) {
@@ -101,26 +117,29 @@ struct EventMotion {
         y += dy;
         advance();
       }
-    } else if (code == 15)
+    } else if (code == 15) {
       m_wait = std::clamp(value, 1, 36000) - 1;
-    else if (code >= 16 && code <= 19 && !fixed)
+    } else if (code >= 16 && code <= 19 && !fixed) {
       direction = (code - 15) * 2;
-    else if (code == 22 && !fixed)
+    } else if (code == 22 && !fixed) {
       direction = 10 - direction;
-    else if (code == 29)
+    } else if (code == 29) {
       speed = std::clamp(value, 1, 6);
-    else if (code == 30)
+    } else if (code == 30) {
       frequency = std::clamp(value, 1, 5);
-    else if (code == 31 || code == 32)
+    } else if (code == 31 || code == 32) {
       walking = code == 31;
-    else if (code == 33 || code == 34)
+    } else if (code == 33 || code == 34) {
       stepping = code == 33;
-    else if (code == 35 || code == 36)
+    } else if (code == 35 || code == 36) {
       fixed = code == 35;
-    else if (code == 37 || code == 38)
+    } else if (code == 37 || code == 38) {
       through = code == 37;
-    if (type == 3 && (success || skip))
+    }
+
+    if (type == 3 && (success || skip)) {
       ++m_index;
+    }
   }
 
 private:

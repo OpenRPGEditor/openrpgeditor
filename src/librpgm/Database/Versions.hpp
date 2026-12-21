@@ -3,7 +3,7 @@
 #include <array>
 #include <string_view>
 
-using namespace std::string_view_literals;
+using std::string_view_literals::operator""sv;
 // clang-format off
 static constexpr std::array KnownRPGMVVersions = {
   "RPGMV 1.0.0"sv,

@@ -28,6 +28,7 @@ void TilePainter::draw(const int x, const int y, const Stamp& stamp) {
       if (cell[layer] == -1) {
         continue;
       }
+
       write(cellX, cellY, layer, cell[layer]);
       if (TileHelper::isAutoTile(cell[layer])) {
         m_autotiles.updateAround(cellX, cellY, layer);
@@ -43,23 +44,31 @@ void TilePainter::erase(const int x, const int y) {
   }
 }
 
-void TilePainter::drawRegion(const int x, const int y, const int region) { write(x, y, RegionLayer, region); }
+void TilePainter::drawRegion(const int x, const int y, const int region) {
+  write(x, y, RegionLayer, region);
+}
 
 void TilePainter::fill(const std::vector<Cell>& cells, const Stamp& stamp, const int originX, const int originY) {
   if (stamp.width <= 0 || stamp.height <= 0 || stamp.cells.empty()) {
     return;
   }
-  const auto wrap = [](const int value, const int size) { return ((value % size) + size) % size; };
+
+  const auto wrap = [](const int value, const int size) {
+    return ((value % size) + size) % size;
+  };
+
   for (const auto& [x, y] : cells) {
     const auto index = static_cast<size_t>(wrap(y - originY, stamp.height) * stamp.width + wrap(x - originX, stamp.width));
     if (index >= stamp.cells.size()) {
       continue;
     }
+
     const auto& cell = stamp.cells[index];
     for (int layer = 0; layer < 4; ++layer) {
       if (cell[layer] == -1) {
         continue;
       }
+
       write(x, y, layer, cell[layer]);
       if (TileHelper::isAutoTile(cell[layer])) {
         m_autotiles.updateAround(x, y, layer);
@@ -82,8 +91,13 @@ void TilePainter::fillRegion(const std::vector<Cell>& cells, const int region) {
 
 namespace {
 // Quarters are numbered as RPG Maker draws them: top-left, top-right, bottom-left, bottom-right
-int shadowBit(const int quarterX, const int quarterY) { return 1 << (((quarterY & 1) << 1) | (quarterX & 1)); }
-int tileOf(const int quarter) { return quarter >= 0 ? quarter / 2 : (quarter - 1) / 2; }
+int shadowBit(const int quarterX, const int quarterY) {
+  return 1 << (((quarterY & 1) << 1) | (quarterX & 1));
+}
+
+int tileOf(const int quarter) {
+  return quarter >= 0 ? quarter / 2 : (quarter - 1) / 2;
+}
 } // namespace
 
 bool TilePainter::hasShadow(const int quarterX, const int quarterY) const {
@@ -92,6 +106,7 @@ bool TilePainter::hasShadow(const int quarterX, const int quarterY) const {
   if (x < 0 || y < 0 || x >= m_map.width() || y >= m_map.height()) {
     return false;
   }
+
   return (m_map.tileAt(x, y, ShadowLayer) & shadowBit(quarterX, quarterY)) != 0;
 }
 
@@ -101,6 +116,7 @@ void TilePainter::setShadow(const int quarterX, const int quarterY, const bool s
   if (x < 0 || y < 0 || x >= m_map.width() || y >= m_map.height()) {
     return;
   }
+
   const int bits = m_map.tileAt(x, y, ShadowLayer) & 0x0F;
   const int value = shadow ? bits | shadowBit(quarterX, quarterY) : bits & ~shadowBit(quarterX, quarterY);
   if (value != bits) {
@@ -118,6 +134,7 @@ std::vector<TilePainter::Cell> TilePainter::rectangleCells(const int x0, const i
       cells.push_back({x, y});
     }
   }
+
   return cells;
 }
 
@@ -133,16 +150,19 @@ std::vector<TilePainter::Cell> TilePainter::lineCells(int x0, int y0, const int 
     if (x0 == x1 && y0 == y1) {
       break;
     }
+
     const int twice = 2 * error;
     if (twice >= dy) {
       error += dy;
       x0 += stepX;
     }
+
     if (twice <= dx) {
       error += dx;
       y0 += stepY;
     }
   }
+
   return cells;
 }
 
@@ -164,6 +184,7 @@ std::vector<TilePainter::Cell> TilePainter::ellipseCells(const int x0, const int
       }
     }
   }
+
   return cells;
 }
 
@@ -173,15 +194,18 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
   if (x < 0 || y < 0 || x >= width || y >= height) {
     return {};
   }
+
   const auto sameAs = [&map, regions, x, y](const int otherX, const int otherY) {
     if (regions) {
       return map.tileAt(otherX, otherY, RegionLayer) == map.tileAt(x, y, RegionLayer);
     }
+
     for (int layer = 0; layer < 4; ++layer) {
       if (!TileHelper::isSameKindTile(map.tileAt(otherX, otherY, layer), map.tileAt(x, y, layer))) {
         return false;
       }
     }
+
     return true;
   };
 
@@ -199,13 +223,18 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
       if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height || seen[static_cast<size_t>(nextY) * width + nextX]) {
         continue;
       }
+
       seen[static_cast<size_t>(nextY) * width + nextX] = true;
       if (sameAs(nextX, nextY)) {
         pending.push_back({nextX, nextY});
       }
     }
   }
+
   // Row by row, as the other shapes are
-  std::ranges::sort(cells, [](const Cell& a, const Cell& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
+  std::ranges::sort(cells, [](const Cell& a, const Cell& b) {
+    return a.y != b.y ? a.y < b.y : a.x < b.x;
+  });
+
   return cells;
 }

@@ -4,6 +4,7 @@
 #include <functional>
 
 struct SDL_Process;
+
 namespace editor {
 // NW.js runs from a private directory. The editor never writes Test_*.json
 // into the open project or changes the database's save point.
@@ -18,9 +19,18 @@ public:
   bool prepare(rpgm::DatabaseDocuments& documents, int troopId, const Overlay& overlay = {});
   bool launch();
   void poll();
-  [[nodiscard]] bool running() const { return m_process; }
-  [[nodiscard]] const std::filesystem::path& directory() const { return m_directory; }
-  [[nodiscard]] const std::string& error() const { return m_error; }
+
+  [[nodiscard]] bool running() const {
+    return m_process;
+  }
+
+  [[nodiscard]] const std::filesystem::path& directory() const {
+    return m_directory;
+  }
+
+  [[nodiscard]] const std::string& error() const {
+    return m_error;
+  }
 
 private:
   void clear();

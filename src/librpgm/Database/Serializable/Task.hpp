@@ -19,10 +19,21 @@ public:
   : m_fileData(fileData)
   , m_callback(callback) {}
 
-  std::string_view filepath() const { return m_fileData->filepath(); }
-  std::shared_ptr<ISerializable> fileData() const { return m_fileData; }
-  ISerializable::Operation operation() const { return m_fileData->operation(); }
-  std::function<void(std::shared_ptr<ISerializable>)> callback() const { return m_callback; }
+  std::string_view filepath() const {
+    return m_fileData->filepath();
+  }
+
+  std::shared_ptr<ISerializable> fileData() const {
+    return m_fileData;
+  }
+
+  ISerializable::Operation operation() const {
+    return m_fileData->operation();
+  }
+
+  std::function<void(std::shared_ptr<ISerializable>)> callback() const {
+    return m_callback;
+  }
 
 private:
   std::shared_ptr<ISerializable> m_fileData;                      // The file data (serializable object)

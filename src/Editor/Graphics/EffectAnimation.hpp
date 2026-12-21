@@ -23,40 +23,60 @@ struct EffectAnimation {
   bool load(std::filesystem::path root, int id) {
     *this = {};
     std::error_code error;
-    if (std::filesystem::is_regular_file(root, error))
+    if (std::filesystem::is_regular_file(root, error)) {
       root = root.parent_path();
+    }
+
     const auto data = rpgm::databaseValue(root / "data" / "Animations.json");
-    if (!data.is_array() || id <= 0 || static_cast<size_t>(id) >= data.size())
+    if (!data.is_array() || id <= 0 || static_cast<size_t>(id) >= data.size()) {
       return false;
+    }
+
     return load(root, data[id]);
   }
 
   bool load(const std::filesystem::path& root, const nlohmann::ordered_json& entry) {
     *this = {};
-    if (animationType(entry) != AnimationType::Effekseer)
+    if (animationType(entry) != AnimationType::Effekseer) {
       return false;
+    }
+
     std::error_code error;
-    if (!entry.contains("effectName") || !entry["effectName"].is_string())
+    if (!entry.contains("effectName") || !entry["effectName"].is_string()) {
       return false;
+    }
+
     name = entry["effectName"].get<std::string>();
-    if (name.empty() || name.contains('\0') || name.contains('\\'))
+    if (name.empty() || name.contains('\0') || name.contains('\\')) {
       return false;
+    }
+
     const std::filesystem::path relative(name + ".efkefc");
-    if (relative.is_absolute())
+    if (relative.is_absolute()) {
       return false;
-    for (const auto& component : relative)
-      if (component == "..")
+    }
+
+    for (const auto& component : relative) {
+      if (component == "..") {
         return false;
+      }
+    }
+
     file = root / "effects" / relative;
-    if (!std::filesystem::is_regular_file(file, error))
+    if (!std::filesystem::is_regular_file(file, error)) {
       return false;
+    }
+
     const auto number = [](const auto& object, const char* key, float fallback) {
       const auto field = object.find(key);
-      if (field == object.end() || !field->is_number())
+      if (field == object.end() || !field->is_number()) {
         return fallback;
+      }
+
       const auto value = field->template get<double>();
       return value >= -10000 && value <= 10000 ? static_cast<float>(value) : fallback;
     };
+
     scale = number(entry, "scale", 100) / 100;
     speed = number(entry, "speed", 100) / 100;
     offsetX = static_cast<int>(number(entry, "offsetX", 0));
@@ -68,6 +88,7 @@ struct EffectAnimation {
       y = number(rotation, "y", 0) * radians;
       z = number(rotation, "z", 0) * radians;
     }
+
     return speed > 0 && scale > 0;
   }
 };

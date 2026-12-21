@@ -22,15 +22,19 @@ using Stroke = PluginMapTools::Stroke;
 constexpr size_t MaxCells = 1024 * 1024;
 constexpr int MaxCoordinate = 1024 * 1024;
 
-void constructCell(int x, int y, Cell* cell) { new (cell) Cell{x, y}; }
+void constructCell(int x, int y, Cell* cell) {
+  new (cell) Cell{x, y};
+}
 
 CScriptArray* scriptCells(const std::vector<Cell>& cells) {
   auto* type = asGetActiveContext()->GetEngine()->GetTypeInfoByDecl("array<MapCell>");
   auto* array = CScriptArray::Create(type, static_cast<asUINT>(cells.size()));
   if (array) {
-    for (asUINT i = 0; i < array->GetSize(); ++i)
+    for (asUINT i = 0; i < array->GetSize(); ++i) {
       *static_cast<Cell*>(array->At(i)) = cells[i];
+    }
   }
+
   return array;
 }
 
@@ -40,12 +44,20 @@ class StrokeHandle {
 public:
   explicit StrokeHandle(Stroke& stroke)
   : m_stroke(&stroke) {}
-  void addRef() { ++m_references; }
-  void release() {
-    if (--m_references == 0)
-      delete this;
+
+  void addRef() {
+    ++m_references;
   }
-  void detach() { m_stroke = nullptr; }
+
+  void release() {
+    if (--m_references == 0) {
+      delete this;
+    }
+  }
+
+  void detach() {
+    m_stroke = nullptr;
+  }
 
   template <auto Field>
   auto get() const {
@@ -53,40 +65,54 @@ public:
     return active() ? m_stroke->*Field : std::remove_reference_t<Value>{};
   }
 
-  CScriptArray* rectangle(int x0, int y0, int x1, int y1) const { return validBounds(x0, y0, x1, y1) ? scriptCells(TilePainter::rectangleCells(x0, y0, x1, y1)) : nullptr; }
+  CScriptArray* rectangle(int x0, int y0, int x1, int y1) const {
+    return validBounds(x0, y0, x1, y1) ? scriptCells(TilePainter::rectangleCells(x0, y0, x1, y1)) : nullptr;
+  }
 
-  CScriptArray* ellipse(int x0, int y0, int x1, int y1) const { return validBounds(x0, y0, x1, y1) ? scriptCells(TilePainter::ellipseCells(x0, y0, x1, y1)) : nullptr; }
+  CScriptArray* ellipse(int x0, int y0, int x1, int y1) const {
+    return validBounds(x0, y0, x1, y1) ? scriptCells(TilePainter::ellipseCells(x0, y0, x1, y1)) : nullptr;
+  }
 
-  CScriptArray* line(int x0, int y0, int x1, int y1) const { return validBounds(x0, y0, x1, y1, true) ? scriptCells(TilePainter::lineCells(x0, y0, x1, y1)) : nullptr; }
+  CScriptArray* line(int x0, int y0, int x1, int y1) const {
+    return validBounds(x0, y0, x1, y1, true) ? scriptCells(TilePainter::lineCells(x0, y0, x1, y1)) : nullptr;
+  }
 
   CScriptArray* selection(int x, int y) const {
-    if (!active())
+    if (!active()) {
       return nullptr;
+    }
+
     const int width = m_stroke->regionMode ? 1 : std::max(1, m_stroke->selectionWidth);
     const int height = m_stroke->regionMode ? 1 : std::max(1, m_stroke->selectionHeight);
     if (!validPoint(x, y) || width > MaxCoordinate || height > MaxCoordinate) {
       asGetActiveContext()->Abort();
       return nullptr;
     }
+
     return rectangle(x, y, x + width - 1, y + height - 1);
   }
 
   void clearPreview() {
-    if (!active())
+    if (!active()) {
       return;
+    }
+
     m_stroke->preview.clear();
     m_stroke->paintPreview = false;
   }
 
   void setPreview(const CScriptArray* cells) {
     clearPreview();
-    if (m_stroke)
+    if (m_stroke) {
       append(cells, m_stroke->preview);
+    }
   }
 
   void setPaintPreview(const CScriptArray* cells, int x, int y) {
-    if (!active() || !validateOrigin(x, y))
+    if (!active() || !validateOrigin(x, y)) {
       return;
+    }
+
     setPreview(cells);
     m_stroke->previewX = x;
     m_stroke->previewY = y;
@@ -94,57 +120,74 @@ public:
   }
 
   void paint(const CScriptArray* cells, int x, int y) {
-    if (!active() || !validateOrigin(x, y))
+    if (!active() || !validateOrigin(x, y)) {
       return;
+    }
+
     m_stroke->originX = x;
     m_stroke->originY = y;
     append(cells, m_stroke->paint);
   }
 
   void erase(const CScriptArray* cells) {
-    if (active())
+    if (active()) {
       append(cells, m_stroke->erase);
+    }
   }
 
 private:
   bool active() const {
-    if (m_stroke)
+    if (m_stroke) {
       return true;
+    }
+
     asGetActiveContext()->Abort();
     return false;
   }
 
-  static bool validPoint(int x, int y) { return x >= -MaxCoordinate && x <= MaxCoordinate && y >= -MaxCoordinate && y <= MaxCoordinate; }
+  static bool validPoint(int x, int y) {
+    return x >= -MaxCoordinate && x <= MaxCoordinate && y >= -MaxCoordinate && y <= MaxCoordinate;
+  }
 
   static bool validateOrigin(int x, int y) {
-    if (validPoint(x, y))
+    if (validPoint(x, y)) {
       return true;
+    }
+
     asGetActiveContext()->Abort();
     return false;
   }
 
   bool validBounds(int x0, int y0, int x1, int y1, bool lineOnly = false) const {
-    if (!active() || !validateOrigin(x0, y0) || !validateOrigin(x1, y1))
+    if (!active() || !validateOrigin(x0, y0) || !validateOrigin(x1, y1)) {
       return false;
+    }
+
     const uint64_t width = std::abs(x1 - x0) + 1;
     const uint64_t height = std::abs(y1 - y0) + 1;
-    if ((lineOnly ? std::max(width, height) : width * height) <= MaxCells)
+    if ((lineOnly ? std::max(width, height) : width * height) <= MaxCells) {
       return true;
+    }
+
     asGetActiveContext()->Abort();
     return false;
   }
 
   void append(const CScriptArray* cells, std::vector<Cell>& output) const {
-    if (!cells)
+    if (!cells) {
       return;
+    }
+
     if (cells->GetSize() > MaxCells - output.size()) {
       asGetActiveContext()->Abort();
       return;
     }
+
     for (asUINT index = 0; index < cells->GetSize(); ++index) {
       const auto& cell = *static_cast<const Cell*>(cells->At(index));
-      if (cell.x >= 0 && cell.y >= 0 && cell.x < m_stroke->mapWidth && cell.y < m_stroke->mapHeight)
+      if (cell.x >= 0 && cell.y >= 0 && cell.x < m_stroke->mapWidth && cell.y < m_stroke->mapHeight) {
         output.push_back(cell);
+      }
     }
   }
 
@@ -153,8 +196,10 @@ private:
 };
 
 bool prepare(asIScriptContext* context, asIScriptObject* tool, const char* declaration) {
-  if (!tool || !context)
+  if (!tool || !context) {
     return false;
+  }
+
   auto* method = tool->GetObjectType()->GetMethodByDecl(declaration);
   return method && context->Prepare(method) >= 0 && context->SetObject(tool) >= 0;
 }
@@ -168,62 +213,84 @@ void PluginMapTools::Stroke::clearResults() {
   paintPreview = false;
 }
 
-PluginMapTools::~PluginMapTools() { clear(); }
+PluginMapTools::~PluginMapTools() {
+  clear();
+}
 
 void PluginMapTools::clear() {
-  for (const auto& [id, tool] : m_tools)
+  for (const auto& [id, tool] : m_tools) {
     tool->Release();
+  }
+
   m_tools.clear();
 }
 
 asIScriptObject* PluginMapTools::find(std::string_view id) const {
-  for (const auto& [key, tool] : m_tools)
-    if (key == id)
+  for (const auto& [key, tool] : m_tools) {
+    if (key == id) {
       return tool;
+    }
+  }
+
   return nullptr;
 }
 
 std::vector<std::string> PluginMapTools::ids() const {
   std::vector<std::string> result;
   result.reserve(m_tools.size());
-  for (const auto& [key, tool] : m_tools)
+  for (const auto& [key, tool] : m_tools) {
     result.push_back(key);
+  }
+
   return result;
 }
 
 void PluginMapTools::addMapTool(const std::string& id, asIScriptObject* tool) {
   // The incoming script handle transfers its reference to the registry.
-  if (!tool)
+  if (!tool) {
     return;
+  }
+
   if (id.empty() || find(id)) {
     tool->Release();
     return;
   }
+
   m_tools.emplace_back(id, tool);
 }
 
 bool PluginMapTools::describe(asIScriptContext* context, std::string_view id, Tool& tool) const {
   auto* object = find(id);
   const auto read = [&](const char* declaration, auto& result) {
-    if (!prepare(context, object, declaration) || context->Execute() != asEXECUTION_FINISHED)
+    if (!prepare(context, object, declaration) || context->Execute() != asEXECUTION_FINISHED) {
       return false;
+    }
+
     if constexpr (std::is_same_v<decltype(result), bool&>) {
       result = context->GetReturnByte() != 0;
     } else {
       const auto* value = static_cast<const std::string*>(context->GetReturnObject());
-      if (!value)
+      if (!value) {
         return false;
+      }
+
       result = *value;
     }
+
     return true;
   };
+
   Tool next;
   next.id = id;
   if (!read("string name() const", next.name) || !read("string description() const", next.description) || !read("string icon() const", next.icon) || !read("string undoText() const", next.undoText) ||
-      !read("bool needsSelection() const", next.needsSelection) || !read("bool usesQuarters() const", next.usesQuarters))
+      !read("bool needsSelection() const", next.needsSelection) || !read("bool usesQuarters() const", next.usesQuarters)) {
     return false;
-  if (next.name.empty())
+  }
+
+  if (next.name.empty()) {
     next.name = object->GetObjectType()->GetName();
+  }
+
   tool = std::move(next);
   return true;
 }
@@ -232,14 +299,18 @@ bool PluginMapTools::invoke(asIScriptContext* context, std::string_view id, Phas
   static constexpr std::array methods{"void begin(MapStroke@)", "void move(MapStroke@)", "void end(MapStroke@)", "void cancel(MapStroke@)", "void hover(MapStroke@)"};
   stroke.clearResults();
   const auto index = static_cast<size_t>(phase);
-  if (index >= methods.size() || !prepare(context, find(id), methods[index]))
+  if (index >= methods.size() || !prepare(context, find(id), methods[index])) {
     return false;
+  }
+
   auto* handle = new StrokeHandle(stroke);
   const bool success = context->SetArgObject(0, handle) >= 0 && context->Execute() == asEXECUTION_FINISHED;
   handle->detach();
   handle->release();
-  if (!success || phase == Phase::Cancel)
+  if (!success || phase == Phase::Cancel) {
     stroke.clearResults();
+  }
+
   return success;
 }
 
@@ -248,12 +319,14 @@ bool PluginMapTools::bind(asIScriptEngine* engine) {
       engine->RegisterObjectProperty("MapCell", "int x", asOFFSET(Cell, x)) < 0 || engine->RegisterObjectProperty("MapCell", "int y", asOFFSET(Cell, y)) < 0 ||
       engine->RegisterObjectBehaviour("MapCell", asBEHAVE_CONSTRUCT, "void f(int x, int y)", asFUNCTION(constructCell), asCALL_CDECL_OBJLAST) < 0 ||
       engine->RegisterObjectType("MapStroke", 0, asOBJ_REF) < 0 || engine->RegisterObjectBehaviour("MapStroke", asBEHAVE_ADDREF, "void f()", asMETHOD(StrokeHandle, addRef), asCALL_THISCALL) < 0 ||
-      engine->RegisterObjectBehaviour("MapStroke", asBEHAVE_RELEASE, "void f()", asMETHOD(StrokeHandle, release), asCALL_THISCALL) < 0)
+      engine->RegisterObjectBehaviour("MapStroke", asBEHAVE_RELEASE, "void f()", asMETHOD(StrokeHandle, release), asCALL_THISCALL) < 0) {
     return false;
+  }
 
   const auto method = [engine](const char* declaration, auto function) {
     return engine->RegisterObjectMethod("MapStroke", declaration, asSMethodPtr<sizeof(function)>::Convert(function), asCALL_THISCALL) >= 0;
   };
+
   if (!method("int get_x() const property", &StrokeHandle::get<&Stroke::x>) || !method("int get_y() const property", &StrokeHandle::get<&Stroke::y>) ||
       !method("int get_startX() const property", &StrokeHandle::get<&Stroke::startX>) || !method("int get_startY() const property", &StrokeHandle::get<&Stroke::startY>) ||
       !method("int get_previousX() const property", &StrokeHandle::get<&Stroke::previousX>) || !method("int get_previousY() const property", &StrokeHandle::get<&Stroke::previousY>) ||
@@ -269,18 +342,25 @@ bool PluginMapTools::bind(asIScriptEngine* engine) {
       !method("array<MapCell>@ lineCells(int x0, int y0, int x1, int y1) const", &StrokeHandle::line) || !method("array<MapCell>@ selectionCells(int x, int y) const", &StrokeHandle::selection) ||
       !method("void paint(const array<MapCell>@+ cells, int originX, int originY)", &StrokeHandle::paint) || !method("void erase(const array<MapCell>@+ cells)", &StrokeHandle::erase) ||
       !method("void setPreview(const array<MapCell>@+ cells)", &StrokeHandle::setPreview) ||
-      !method("void setPaintPreview(const array<MapCell>@+ cells, int originX, int originY)", &StrokeHandle::setPaintPreview) || !method("void clearPreview()", &StrokeHandle::clearPreview))
+      !method("void setPaintPreview(const array<MapCell>@+ cells, int originX, int originY)", &StrokeHandle::setPaintPreview) || !method("void clearPreview()", &StrokeHandle::clearPreview)) {
     return false;
+  }
 
-  if (engine->RegisterInterface("IScriptableMapTool") < 0)
+  if (engine->RegisterInterface("IScriptableMapTool") < 0) {
     return false;
+  }
+
   for (const char* declaration : {"string name() const", "string description() const", "string icon() const", "string undoText() const", "bool needsSelection() const", "bool usesQuarters() const",
                                   "void begin(MapStroke@ stroke)", "void move(MapStroke@ stroke)", "void end(MapStroke@ stroke)", "void cancel(MapStroke@ stroke)", "void hover(MapStroke@ stroke)"}) {
-    if (engine->RegisterInterfaceMethod("IScriptableMapTool", declaration) < 0)
+    if (engine->RegisterInterfaceMethod("IScriptableMapTool", declaration) < 0) {
       return false;
+    }
   }
-  if (engine->SetDefaultNamespace("editor") < 0)
+
+  if (engine->SetDefaultNamespace("editor") < 0) {
     return false;
+  }
+
   const bool bound = engine->RegisterGlobalFunction("void addMapTool(const string &in id, IScriptableMapTool@ tool)", asMETHOD(PluginMapTools, addMapTool), asCALL_THISCALL_ASGLOBAL, this) >= 0;
   return engine->SetDefaultNamespace("") >= 0 && bound;
 }

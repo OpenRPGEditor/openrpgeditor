@@ -7,7 +7,9 @@ void SystemSerializer::serialize(std::ofstream& os) const {
 
 void SystemSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, false);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data = data.get<System>();
 }

@@ -15,5 +15,6 @@ public:
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 };
+
 void to_json(nlohmann::ordered_json& j, const Docs& templ);
 void from_json(const nlohmann::ordered_json& j, Docs& templ);

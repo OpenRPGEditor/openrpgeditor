@@ -8,10 +8,24 @@
 #include <vector>
 
 namespace editor {
-enum class SettingsChoice { Cancel, UseCurrent, UsePrevious, Combine };
-enum class MigrationResult { Completed, Cancelled, Failed };
+enum class SettingsChoice {
+  Cancel,
+  UseCurrent,
+  UsePrevious,
+  Combine
+};
 
-enum class Comparison { Text, WholeFiles, Directory };
+enum class MigrationResult {
+  Completed,
+  Cancelled,
+  Failed
+};
+
+enum class Comparison {
+  Text,
+  WholeFiles,
+  Directory
+};
 
 struct SettingsConflict {
   std::filesystem::path relative;

@@ -16,13 +16,16 @@ namespace {
 struct Fixture {
   std::filesystem::path path = std::filesystem::temp_directory_path() / ("ore-audio-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".wav");
   std::filesystem::path recording = path.string() + ".raw";
+
   // 8-bit PCM at 8 kHz. For stereo input use different frequencies on the two channels.
   void writeTone(int channels, int frames) const {
     std::ofstream out(path, std::ios::binary);
     auto littleEndian = [&](int value, int bytes) {
-      for (int i = 0; i < bytes; ++i)
+      for (int i = 0; i < bytes; ++i) {
         out.put(char((value >> (i * 8)) & 255));
+      }
     };
+
     out << "RIFF";
     littleEndian(36 + frames * channels, 4);
     out << "WAVEfmt ";
@@ -37,10 +40,12 @@ struct Fixture {
     littleEndian(frames * channels, 4);
     for (int i = 0; i < frames; ++i) {
       out.put(char(i % 20 < 10 ? 96 : 160));
-      if (channels == 2)
+      if (channels == 2) {
         out.put(char(i % 10 < 5 ? 96 : 160));
+      }
     }
   }
+
   ~Fixture() {
     AudioDevice::shutdown();
     std::error_code error;
@@ -59,7 +64,7 @@ struct Fixture {
   } while (false)
 
 int main() {
-  using namespace std::chrono_literals;
+  using std::chrono_literals::operator""ms;
   CHECK(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
   CHECK(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "invalid", SDL_HINT_OVERRIDE));
   Fixture fixture;
@@ -81,8 +86,10 @@ int main() {
   CHECK(moved.volume() == 55 && moved.pitch() == 1.25f && moved.pan() == -0.5f);
   CHECK(!sound.isPlaying() && moved.isPlaying());
   moved.stop();
-  for (int i = 0; i < 100 && moved.isPlaying(); ++i)
+  for (int i = 0; i < 100 && moved.isPlaying(); ++i) {
     std::this_thread::sleep_for(5ms);
+  }
+
   CHECK(!moved.isPlaying());
   moved.play();
   CHECK(moved.isPlaying());
@@ -103,13 +110,17 @@ int main() {
 
   // Record the final stereo stream without opening a physical playback device.
   bool diskAvailable = false;
-  for (int i = 0; i < SDL_GetNumAudioDrivers(); ++i)
-    if (std::string_view(SDL_GetAudioDriver(i)) == "disk")
+  for (int i = 0; i < SDL_GetNumAudioDrivers(); ++i) {
+    if (std::string_view(SDL_GetAudioDriver(i)) == "disk") {
       diskAvailable = true;
+    }
+  }
+
   if (!diskAvailable) {
     std::cout << "Skipping pan capture because SDL was built without its disk driver.\n";
     return 0;
   }
+
   CHECK(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "disk", SDL_HINT_OVERRIDE));
   CHECK(SDL_SetHintWithPriority(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, fixture.recording.string().c_str(), SDL_HINT_OVERRIDE));
   for (int channels : {1, 2}) {
@@ -124,8 +135,10 @@ int main() {
       Sound preview(tone);
       preview.setPan(float(pan));
       preview.play();
-      for (int i = 0; i < 400 && preview.isPlaying(); ++i)
+      for (int i = 0; i < 400 && preview.isPlaying(); ++i) {
         std::this_thread::sleep_for(5ms);
+      }
+
       CHECK(!preview.isPlaying());
       AudioDevice::shutdown();
       std::ifstream in(fixture.recording, std::ios::binary);
@@ -138,17 +151,20 @@ int main() {
         right += frame[1] * frame[1];
         ++frames;
       }
+
       CHECK(frames > 0);
       left = std::sqrt(left / frames);
       right = std::sqrt(right / frames);
       std::cout << channels << " channel(s), pan " << pan << ", L/R RMS " << left << "/" << right << "\n";
-      if (pan < 0)
+      if (pan < 0) {
         CHECK(left > 0.01 && right < 0.00001);
-      else if (pan > 0)
+      } else if (pan > 0) {
         CHECK(right > 0.01 && left < 0.00001);
-      else
+      } else {
         CHECK(left > 0.01 && std::abs(left - right) < left * 0.02);
+      }
     }
   }
+
   return 0;
 }

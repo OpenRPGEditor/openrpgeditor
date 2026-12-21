@@ -9,17 +9,34 @@ namespace editor {
 class AnimationTimeline final : public glacier::Widget {
 public:
   AnimationTimeline();
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "AnimationTimeline"; }
-  [[nodiscard]] glacier::Size sizeHint() const override { return {600, 144}; }
-  [[nodiscard]] glacier::Size minimumSizeHint() const override { return {340, 124}; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "AnimationTimeline";
+  }
+
+  [[nodiscard]] glacier::Size sizeHint() const override {
+    return {600, 144};
+  }
+
+  [[nodiscard]] glacier::Size minimumSizeHint() const override {
+    return {340, 124};
+  }
+
   void setGeometry(const glacier::Rect& rect) override;
   void setRecord(const nlohmann::ordered_json& record, std::string_view slot = {});
   bool handleEvent(const glacier::render::InputEvent& event);
 
   // The database and API use zero-based frames. Captions start at one.
-  [[nodiscard]] int frame() const noexcept { return m_frame; }
+  [[nodiscard]] int frame() const noexcept {
+    return m_frame;
+  }
+
   void setFrame(int frame);
-  [[nodiscard]] bool isPlaying() const noexcept { return m_playing; }
+
+  [[nodiscard]] bool isPlaying() const noexcept {
+    return m_playing;
+  }
+
   void setPlaying(bool playing);
   void advance(std::chrono::steady_clock::time_point now);
   bool addKey(int lane);
@@ -38,6 +55,7 @@ private:
     nlohmann::ordered_json entries;
     glacier::PushButton* add{};
   };
+
   int visibleFrames() const;
   int frameAt(float x) const;
   float frameX(int frame) const;
@@ -62,7 +80,12 @@ private:
   int m_frame = 0;
   int m_lane = -1;
   int m_index = -1;
-  enum class Drag { None, Scrub, Key };
+  enum class Drag {
+    None,
+    Scrub,
+    Key
+  };
+
   Drag m_drag = Drag::None;
   glacier::Vec2 m_cursor{};
   std::chrono::steady_clock::time_point m_start{};

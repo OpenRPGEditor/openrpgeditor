@@ -34,7 +34,9 @@ public:
     rpgmutils::signal<void(Member*, int)>& yModified();
     rpgmutils::signal<void(Member*, bool)>& hiddenModified();
 
-    bool operator==(const Member& other) const { return m_enemyId == other.m_enemyId && m_x == other.m_x && m_y == other.m_y && m_hidden == other.m_hidden; }
+    bool operator==(const Member& other) const {
+      return m_enemyId == other.m_enemyId && m_x == other.m_x && m_y == other.m_y && m_hidden == other.m_hidden;
+    }
 
   protected:
     void acceptValues() override;
@@ -162,6 +164,7 @@ public:
     std::optional<rpgmutils::signal<void(Conditions*, bool)>> m_turnEndingModified;
     std::optional<rpgmutils::signal<void(Conditions*, bool)>> m_turnValidModified;
   };
+
   class Page final : public IModifiable {
     friend void to_json(nlohmann::ordered_json& j, const Page& p);
     friend void from_json(const nlohmann::ordered_json& j, Page& p);
@@ -184,7 +187,9 @@ public:
     rpgmutils::signal<void(Page*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& listModified();
     rpgmutils::signal<void(Page*, int)>& spanModified();
 
-    bool operator==(const Page& other) const { return m_conditions == other.m_conditions && m_list == other.m_list && m_span == other.m_span; }
+    bool operator==(const Page& other) const {
+      return m_conditions == other.m_conditions && m_list == other.m_list && m_span == other.m_span;
+    }
 
   protected:
     void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -231,8 +236,13 @@ public:
   rpgmutils::signal<void(Troop*, const std::string&)>& nameModified();
   rpgmutils::signal<void(Troop*, const std::vector<Page>&)>& pagesModified();
 
-  bool isValid() const { return m_isValid; }
-  void setValid(bool valid) { m_isValid = valid; }
+  bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(bool valid) {
+    m_isValid = valid;
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -264,6 +274,7 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& j, const Troop::Conditions& c);
 void from_json(const nlohmann::ordered_json& j, Troop::Conditions& c);
 void to_json(nlohmann::ordered_json& j, const Troop::Page& p);

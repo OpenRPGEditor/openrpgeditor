@@ -5,14 +5,26 @@
 #include <nlohmann/json.hpp>
 
 namespace editor {
-enum class AudioCategory { Bgm, Bgs, Me, Se };
+enum class AudioCategory {
+  Bgm,
+  Bgs,
+  Me,
+  Se
+};
 
 class AudioPicker final : public glacier::Dialog {
 public:
   AudioPicker();
   void open(AudioCategory category, const nlohmann::ordered_json& audio);
-  [[nodiscard]] const nlohmann::ordered_json& audio() const { return m_audio; }
-  [[nodiscard]] bool isPlaying() const { return m_sound.isPlaying(); }
+
+  [[nodiscard]] const nlohmann::ordered_json& audio() const {
+    return m_audio;
+  }
+
+  [[nodiscard]] bool isPlaying() const {
+    return m_sound.isPlaying();
+  }
+
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 

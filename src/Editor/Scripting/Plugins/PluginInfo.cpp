@@ -16,28 +16,35 @@ std::optional<Version> Version::parse(std::string_view text) {
     if (part == 3) {
       return std::nullopt;
     }
+
     const size_t dot = text.find('.');
     const std::string_view number = text.substr(0, dot);
     const auto [end, error] = std::from_chars(number.data(), number.data() + number.size(), *parts[part]);
     if (number.empty() || error != std::errc{} || end != number.data() + number.size() || *parts[part] < 0) {
       return std::nullopt;
     }
+
     ++part;
     if (dot == std::string_view::npos) {
       break;
     }
+
     text.remove_prefix(dot + 1);
     if (text.empty()) {
       return std::nullopt;
     }
   }
+
   if (part == 0) {
     return std::nullopt;
   }
+
   return version;
 }
 
-std::string Version::toString() const { return std::format("{}.{}.{}", major, minor, patch); }
+std::string Version::toString() const {
+  return std::format("{}.{}.{}", major, minor, patch);
+}
 
 std::optional<VersionRange> VersionRange::parse(std::string_view text) {
   VersionRange range;
@@ -45,26 +52,32 @@ std::optional<VersionRange> VersionRange::parse(std::string_view text) {
   if (range.m_text.empty()) {
     range.m_text = "*";
   }
+
   for (const auto word : text | std::views::split(' ')) {
     std::string_view token(word.begin(), word.end());
     if (token.empty() || token == "*") {
       continue;
     }
+
     // ^ and ~ are a lower bound and an upper bound
     if (token[0] == '^' || token[0] == '~') {
       const auto version = Version::parse(token.substr(1));
       if (!version) {
         return std::nullopt;
       }
+
       // ^0.x stays within its minor version, as 0.x versions break compatibility in minor releases
       const bool major = token[0] == '^' && version->major > 0;
-      if ((major ? version->major : version->minor) == std::numeric_limits<int>::max())
+      if ((major ? version->major : version->minor) == std::numeric_limits<int>::max()) {
         return std::nullopt;
+      }
+
       const Version upper = major ? Version{version->major + 1, 0, 0} : Version{version->major, version->minor + 1, 0};
       range.m_comparators.push_back({Op::GreaterEqual, *version});
       range.m_comparators.push_back({Op::Less, upper});
       continue;
     }
+
     Op op = Op::Equal;
     if (token.starts_with(">=")) {
       op = Op::GreaterEqual;
@@ -81,12 +94,15 @@ std::optional<VersionRange> VersionRange::parse(std::string_view text) {
     } else if (token.starts_with('=')) {
       token.remove_prefix(1);
     }
+
     const auto version = Version::parse(token);
     if (!version) {
       return std::nullopt;
     }
+
     range.m_comparators.push_back({op, *version});
   }
+
   return range;
 }
 
@@ -104,6 +120,7 @@ bool VersionRange::contains(const Version& version) const {
     case Op::GreaterEqual:
       return version >= c.version;
     }
+
     return false;
   });
 }
@@ -122,21 +139,31 @@ std::filesystem::path PluginInfo::bytecodePath(const std::filesystem::path& plug
 
 namespace {
 using Json = nlohmann::ordered_json;
+
 bool stringField(const Json& object, const char* key, std::string& result) {
   const auto it = object.find(key);
-  if (it == object.end())
+  if (it == object.end()) {
     return true;
-  if (!it->is_string())
+  }
+
+  if (!it->is_string()) {
     return false;
+  }
+
   result = it->get<std::string>();
   return true;
 }
+
 bool boolField(const Json& object, const char* key, bool& result) {
   const auto it = object.find(key);
-  if (it == object.end())
+  if (it == object.end()) {
     return true;
-  if (!it->is_boolean())
+  }
+
+  if (!it->is_boolean()) {
     return false;
+  }
+
   result = it->get<bool>();
   return true;
 }
@@ -152,15 +179,18 @@ bool parseDependency(const Json& json, PluginDependency& dependency, std::string
     error = "Invalid dependency entry";
     return false;
   }
+
   if (dependency.identifier.empty()) {
     error = "A dependency has no identifier";
     return false;
   }
+
   const auto range = VersionRange::parse(rangeText);
   if (!range) {
     error = std::format("Dependency {} has an invalid version range '{}'", dependency.identifier, rangeText);
     return false;
   }
+
   dependency.range = *range;
   return true;
 }
@@ -178,33 +208,43 @@ std::optional<PluginInfo> PluginInfo::parse(const Json& json, std::string& error
     error = "Malformed plugin metadata";
     return std::nullopt;
   }
+
   if (info.identifier.empty()) {
     error = "Missing plugin identifier";
     return std::nullopt;
   }
-  if (info.name.empty())
+
+  if (info.name.empty()) {
     info.name = info.identifier;
+  }
+
   const auto version = Version::parse(versionText);
   if (!version) {
     error = std::format("Invalid plugin version '{}'", versionText);
     return std::nullopt;
   }
+
   info.version = *version;
-  if (type == "library")
+  if (type == "library") {
     info.type = Type::Library;
-  else if (type != "plugin") {
+  } else if (type != "plugin") {
     error = "Expected a plugin or library";
     return std::nullopt;
   }
+
   if (const auto it = json.find("dependencies"); it != json.end()) {
     if (!it->is_array()) {
       error = "Expected a list of dependencies";
       return std::nullopt;
     }
-    for (const auto& dependency : *it)
-      if (!parseDependency(dependency, info.dependencies.emplace_back(), error))
+
+    for (const auto& dependency : *it) {
+      if (!parseDependency(dependency, info.dependencies.emplace_back(), error)) {
         return std::nullopt;
+      }
+    }
   }
+
   return info;
 }
 
@@ -225,6 +265,7 @@ void to_json(nlohmann::ordered_json& json, const PluginInfo& info) {
       dependencies.push_back(std::format("{} {}", dependency.identifier, dependency.range.text()));
     }
   }
+
   json = {
       {"name", info.name},
       {"author", info.author},
@@ -247,5 +288,6 @@ std::string availabilityWord(std::string_view identifier) {
   for (const char c : identifier) {
     word += std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : '_';
   }
+
   return word;
 }

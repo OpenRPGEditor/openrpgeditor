@@ -5,86 +5,126 @@
 #endif
 #include <algorithm>
 #include <cctype>
+
 namespace editor {
-using namespace glacier;
-using namespace record;
 using glacier::tr;
 using glacier::trFormat;
+
 namespace {
 constexpr std::array tabs{trNoop("Variables"), trNoop("Switches"), trNoop("Common Events"), trNoop("LCF Import")};
 constexpr std::array catalogues{"variables", "switches", "commonEvents"};
+
 bool matches(std::string text, std::string_view query) {
-  if (query.empty())
+  if (query.empty()) {
     return true;
-  for (auto& c : text)
+  }
+
+  for (auto& c : text) {
     c = char(std::tolower(static_cast<unsigned char>(c)));
+  }
+
   return text.contains(query);
 }
 } // namespace
+
 MappingEditor::MappingEditor(DatabasePages& pages)
 : m_pages(pages)
 , m_form(*this) {
 #if ORE_COMPILE_LAYOUTS
-  if (!m_form.load("ProjectMappings", &generated::ProjectMappings))
+  if (!m_form.load("ProjectMappings", &glacier::generated::ProjectMappings)) {
     return;
+  }
 #else
-  if (!m_form.load("ProjectMappings", nullptr))
+  if (!m_form.load("ProjectMappings", nullptr)) {
     return;
+  }
 #endif
   m_form.layout->setVisible(true);
-  m_tabs = m_form.get<TabWidget>("mappingTabs");
-  m_importTabs = m_form.get<TabWidget>("importTabs");
+  m_tabs = m_form.get<glacier::TabWidget>("mappingTabs");
+  m_importTabs = m_form.get<glacier::TabWidget>("importTabs");
   m_table = m_form.table("mappingList");
-  for (auto title : tabs)
-    m_tabs->addTab(tr(title));
-  for (const auto& group : imports::groups)
-    m_importTabs->addTab(tr(group.title));
+  for (auto title : tabs) {
+    m_tabs->addTab(glacier::tr(title));
+  }
+
+  for (const auto& group : imports::groups) {
+    m_importTabs->addTab(glacier::tr(group.title));
+  }
+
   m_tabs->setScrollButtonsVisible(true);
   m_importTabs->setScrollButtonsVisible(true);
   m_tabs->currentChanged.connect([this](int tab) {
-    if (!m_sync)
+    if (!m_sync) {
       changeTab(tab);
+    }
   });
+
   m_importTabs->currentChanged.connect([this](int) {
-    if (!m_sync && m_tab == 3)
+    if (!m_sync && m_tab == 3) {
       rebuild();
+    }
   });
+
   m_table->setColumnsResizable(true);
   m_table->rowSelected.connect([this](int row) {
-    if (!m_sync)
+    if (!m_sync) {
       select(row);
+    }
   });
+
   m_form.edit("entryName")->textChanged.connect([this](std::string_view value) {
-    if (!m_sync)
+    if (!m_sync) {
       rename(value);
+    }
   });
+
   for (int i = 0; i < 6; ++i) {
     auto* button = m_form.button(std::format("marker{}", i));
     button->clicked.connect([this, button] {
       auto* edit = m_form.edit("entryName");
-      if (edit->isEnabled())
+      if (edit->isEnabled()) {
         edit->setText(std::string(edit->text()) + std::string(button->text()));
+      }
     });
   }
+
   m_form.spin("maximum")->setRange(1, 5000);
-  for (auto id : {"sourceId", "targetId"})
+  for (auto id : {"sourceId", "targetId"}) {
     m_form.spin(id)->setRange(0, std::numeric_limits<int>::max());
-  m_form.button("resize")->clicked.connect([this] { resizeList(); });
+  }
+
+  m_form.button("resize")->clicked.connect([this] {
+    resizeList();
+  });
+
   m_form.button("newMapping")->clicked.connect([this] {
     m_table->setSelectedRow(-1);
     select(-1);
   });
-  m_form.button("applyMapping")->clicked.connect([this] { editMapping(false); });
-  m_form.button("deleteMapping")->clicked.connect([this] { editMapping(true); });
+
+  m_form.button("applyMapping")->clicked.connect([this] {
+    editMapping(false);
+  });
+
+  m_form.button("deleteMapping")->clicked.connect([this] {
+    editMapping(true);
+  });
 }
+
 void MappingEditor::filter(std::string_view text, bool byName) {
   m_filter = text;
   m_byName = byName;
 }
-void MappingEditor::message(std::string value) { m_form.get<Label>("message")->setText(std::move(value)); }
+
+void MappingEditor::message(std::string value) {
+  m_form.get<glacier::Label>("message")->setText(std::move(value));
+}
+
 void MappingEditor::changeTab(int tab) {
-  if (tab < 0 || tab >= int(tabs.size()) || m_pages.category() != 17)
+  if (tab < 0 || tab >= int(tabs.size()) || m_pages.category() != 17) {
     return;
+  }
+
   if (!m_pages.selectMapping(tab == 3 ? 17 : tab == 2 ? 11 : 12)) {
     m_sync = true;
     m_tabs->setCurrentIndex(m_tab);
@@ -92,24 +132,33 @@ void MappingEditor::changeTab(int tab) {
     message(m_pages.error());
     return;
   }
+
   m_tab = tab;
   fileChanged.emit();
   rebuild();
 }
+
 void MappingEditor::refresh() {
-  if (!m_tabs || m_pages.category() != 17)
+  if (!m_tabs || m_pages.category() != 17) {
     return;
+  }
+
   auto file = m_pages.file().filename();
   m_tab = file == "LCFMapping.json" ? 3 : file == "CommonEvents.json" ? 2 : m_tab == 1 ? 1 : 0;
   m_sync = true;
   m_tabs->setCurrentIndex(m_tab);
-  for (int i = 0; i < int(tabs.size()); ++i)
-    m_tabs->setTabText(i, tr(tabs[i]));
-  for (int i = 0; i < int(imports::groups.size()); ++i)
-    m_importTabs->setTabText(i, tr(imports::groups[i].title));
+  for (int i = 0; i < int(tabs.size()); ++i) {
+    m_tabs->setTabText(i, glacier::tr(tabs[i]));
+  }
+
+  for (int i = 0; i < int(imports::groups.size()); ++i) {
+    m_importTabs->setTabText(i, glacier::tr(imports::groups[i].title));
+  }
+
   m_sync = false;
   rebuild();
 }
+
 void MappingEditor::rebuild() {
   m_pendingSize = 0;
   const bool importing = m_tab == 3;
@@ -119,191 +168,249 @@ void MappingEditor::rebuild() {
   m_table->clearRows();
   m_keys.clear();
   m_rows.clear();
-  for (auto id : {"importTabs", "newMapping", "applyMapping", "deleteMapping"})
+  for (auto id : {"importTabs", "newMapping", "applyMapping", "deleteMapping"}) {
     m_form.layout->widget(id)->setVisible(importing);
+  }
+
   m_form.layout->widget("names")->setVisible(!importing);
   m_form.layout->widget("sizeRow")->setVisible(m_tab < 2);
   m_form.layout->widget("ids")->setVisible(importing && group.catalogue);
   m_form.layout->widget("files")->setVisible(importing && !group.catalogue);
   if (!importing) {
-    m_table->setHeaders({tr("ID"), tr("Name")});
+    m_table->setHeaders({glacier::tr("ID"), glacier::tr("Name")});
     m_table->setFirstColumnWidth(92);
     auto names = m_pages.constantNames(catalogues[m_tab]);
     for (auto& [id, name] : names) {
       const auto label = std::format("#{:04}", id);
-      if (!matches(m_byName ? name : label + " " + name, m_filter))
+      if (!matches(m_byName ? name : label + " " + name, m_filter)) {
         continue;
+      }
+
       m_rows.push_back(id);
       m_table->addRow({label, name});
     }
+
     if (m_tab < 2) {
-      auto count = field(m_pages.document(), catalogues[m_tab]).size();
+      auto count = record::field(m_pages.document(), catalogues[m_tab]).size();
       m_form.spin("maximum")->setValue(count > 1 ? int(count - 1) : 1);
       m_form.button("resize")->setEnabled(count <= 5001);
     }
   } else {
-    const auto& entries = field(m_pages.document(), group.key);
+    const auto& entries = record::field(m_pages.document(), group.key);
     if (group.catalogue) {
       auto names = m_pages.constantNames(group.catalogue);
-      m_table->setHeaders({tr("Source ID"), tr("Target ID"), tr("Name")});
+      m_table->setHeaders({glacier::tr("Source ID"), glacier::tr("Target ID"), glacier::tr("Name")});
       m_table->setFirstColumnWidth(140);
       m_table->setColumnWidth(1, 140);
       for (int i = 0; i < int(entries.size()); ++i) {
         auto& item = entries[i];
-        int id = number(item[1]);
-        auto label = id ? names.contains(id) ? names.at(id) : tr("Missing target") : tr("Unassigned");
-        auto source = std::to_string(number(item[0])), target = std::to_string(id);
-        if (!matches(m_byName ? label : label + " " + source + " " + target, m_filter))
+        int id = record::number(item[1]);
+        auto label = id ? names.contains(id) ? names.at(id) : glacier::tr("Missing target") : glacier::tr("Unassigned");
+        auto source = std::to_string(record::number(item[0])), target = std::to_string(id);
+        if (!matches(m_byName ? label : label + " " + source + " " + target, m_filter)) {
           continue;
+        }
+
         m_rows.push_back(i);
         m_table->addRow({source, target, label});
       }
     } else {
-      m_table->setHeaders({tr("Source"), tr("Target")});
+      m_table->setHeaders({glacier::tr("Source"), glacier::tr("Target")});
       m_table->setFirstColumnWidth(0);
       m_table->setColumnWidth(1, 0);
       for (auto& [key, value] : entries.items()) {
         auto label = value.get<std::string>();
-        if (!matches(key + " " + label, m_filter))
+        if (!matches(key + " " + label, m_filter)) {
           continue;
+        }
+
         m_keys.push_back(key);
         m_table->addRow({key, label});
       }
     }
   }
-  m_table->setSelectedRow(m_table->rowCount() ? util::clamp(row, 0, m_table->rowCount() - 1) : -1);
+
+  m_table->setSelectedRow(m_table->rowCount() ? glacier::util::clamp(row, 0, m_table->rowCount() - 1) : -1);
   m_sync = false;
   select(m_table->selectedRow());
   setGeometry(geometry());
 }
+
 void MappingEditor::select(int row) {
   m_sync = true;
   bool valid = row >= 0 && row < m_table->rowCount();
-  message(trFormat("{} entries", m_table->rowCount()));
+  message(glacier::trFormat("{} entries", m_table->rowCount()));
   if (m_tab != 3) {
     auto* name = m_form.edit("entryName");
     name->setEnabled(valid);
     name->setText(valid ? std::string(m_table->cellText(row, 1)) : "");
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 6; ++i) {
       m_form.button(std::format("marker{}", i))->setEnabled(valid);
+    }
   } else {
     const auto& group = imports::groups[m_importTabs->currentIndex()];
     m_form.button("deleteMapping")->setEnabled(valid);
     if (group.catalogue) {
-      auto& entries = field(m_pages.document(), group.key);
-      m_form.spin("sourceId")->setValue(valid ? number(entries[m_rows[row]][0]) : 1);
-      m_form.spin("targetId")->setValue(valid ? number(entries[m_rows[row]][1]) : 0);
+      auto& entries = record::field(m_pages.document(), group.key);
+      m_form.spin("sourceId")->setValue(valid ? record::number(entries[m_rows[row]][0]) : 1);
+      m_form.spin("targetId")->setValue(valid ? record::number(entries[m_rows[row]][1]) : 0);
     } else {
       m_form.edit("sourceName")->setText(valid ? m_keys[row] : "");
       m_form.edit("targetName")->setText(valid ? std::string(m_table->cellText(row, 1)) : "");
     }
   }
+
   m_sync = false;
 }
+
 void MappingEditor::rename(std::string_view name) {
   int row = m_table->selectedRow();
-  if (m_tab >= 3 || row < 0 || size_t(row) >= m_rows.size() || m_pages.category() != 17)
+  if (m_tab >= 3 || row < 0 || size_t(row) >= m_rows.size() || m_pages.category() != 17) {
     return;
+  }
+
   int id = m_rows[row];
   auto path = m_tab == 2 ? std::format("/{}/name", id) : std::format("/{}/{}", catalogues[m_tab], id);
-  if (m_pages.set(path, std::string(name)))
+  if (m_pages.set(path, std::string(name))) {
     m_table->setCellText(row, 1, std::string(name));
-  else
+  } else {
     message(m_pages.error());
+  }
 }
+
 void MappingEditor::resizeList() {
-  if (m_tab >= 2 || m_pages.category() != 17)
+  if (m_tab >= 2 || m_pages.category() != 17) {
     return;
+  }
+
   const auto key = catalogues[m_tab];
-  auto list = field(m_pages.document(), key);
-  if (list.is_null())
-    list = Json::array();
-  if (!list.is_array())
+  auto list = record::field(m_pages.document(), key);
+  if (list.is_null()) {
+    list = record::Json::array();
+  }
+
+  if (!list.is_array()) {
     return;
+  }
+
   const auto size = size_t(m_form.spin("maximum")->value()) + 1;
   if (list.size() > size) {
     if (m_pendingSize != size) {
       m_pendingSize = size;
-      message(trFormat("Entries after {} will be removed. Click Change Maximum again to confirm.", size - 1));
+      message(glacier::trFormat("Entries after {} will be removed. Click Change Maximum again to confirm.", size - 1));
       return;
     }
+
     list.erase(list.begin() + size, list.end());
   }
-  while (list.size() < size)
+
+  while (list.size() < size) {
     list.push_back("");
-  if (m_pages.set(std::format("/{}", key), std::move(list)))
+  }
+
+  if (m_pages.set(std::format("/{}", key), std::move(list))) {
     rebuild();
-  else
+  } else {
     message(m_pages.error());
+  }
 }
+
 void MappingEditor::editMapping(bool remove) {
-  if (m_tab != 3 || m_pages.category() != 17 || m_pages.file().filename() != "LCFMapping.json")
+  if (m_tab != 3 || m_pages.category() != 17 || m_pages.file().filename() != "LCFMapping.json") {
     return;
+  }
+
   const auto& group = imports::groups[m_importTabs->currentIndex()];
-  auto entries = field(m_pages.document(), group.key);
+  auto entries = record::field(m_pages.document(), group.key);
   int row = m_table->selectedRow();
   bool valid = row >= 0 && row < m_table->rowCount();
-  if (remove && !valid)
+  if (remove && !valid) {
     return;
+  }
+
   if (group.catalogue) {
     int index = valid ? m_rows[row] : -1;
     int source = m_form.spin("sourceId")->value(), target = m_form.spin("targetId")->value();
-    if (entries.is_null())
-      entries = Json::array();
-    if (remove)
+    if (entries.is_null()) {
+      entries = record::Json::array();
+    }
+
+    if (remove) {
       entries.erase(entries.begin() + index);
-    else {
-      for (int i = 0; i < int(entries.size()); ++i)
+    } else {
+      for (int i = 0; i < int(entries.size()); ++i) {
         if (i != index && entries[i][0] == source) {
-          message(tr("Source ID already mapped."));
+          message(glacier::tr("Source ID already mapped."));
           return;
         }
-      if (valid)
-        entries[index] = Json::array({source, target});
-      else
-        entries.push_back(Json::array({source, target}));
+      }
+
+      if (valid) {
+        entries[index] = record::Json::array({source, target});
+      } else {
+        entries.push_back(record::Json::array({source, target}));
+      }
     }
   } else {
-    if (entries.is_null())
-      entries = Json::object();
+    if (entries.is_null()) {
+      entries = record::Json::object();
+    }
+
     auto key = std::string(m_form.edit("sourceName")->text());
-    if (valid)
+    if (valid) {
       entries.erase(m_keys[row]);
+    }
+
     if (!remove) {
       if (key.empty() || entries.contains(key)) {
-        message(tr("Enter a unique source name."));
+        message(glacier::tr("Enter a unique source name."));
         return;
       }
+
       entries[key] = std::string(m_form.edit("targetName")->text());
     }
   }
-  if (m_pages.set(std::format("/{}", group.key), std::move(entries)))
+
+  if (m_pages.set(std::format("/{}", group.key), std::move(entries))) {
     rebuild();
-  else
+  } else {
     message(m_pages.error());
+  }
 }
-void MappingEditor::setGeometry(const Rect& rect) {
-  Widget::setGeometry(rect);
+
+void MappingEditor::setGeometry(const glacier::Rect& rect) {
+  glacier::Widget::setGeometry(rect);
   m_form.layout->setGeometry(rect);
 }
-bool MappingEditor::handle(const render::InputEvent& e, Rect viewport) {
-  using enum render::InputEventType;
-  if (!isVisible() || !m_tabs || m_pages.category() != 17)
+
+bool MappingEditor::handle(const glacier::render::InputEvent& e, glacier::Rect viewport) {
+  using enum glacier::render::InputEventType;
+  if (!isVisible() || !m_tabs || m_pages.category() != 17) {
     return false;
-  if (e.type == MouseDown || e.type == MouseMove || e.type == MouseUp)
+  }
+
+  if (e.type == MouseDown || e.type == MouseMove || e.type == MouseUp) {
     m_pointer = {e.x, e.y};
-  if ((e.type == MouseDown || e.type == MouseWheel) && !viewport.contains(m_pointer))
+  }
+
+  if ((e.type == MouseDown || e.type == MouseWheel) && !viewport.contains(m_pointer)) {
     return false;
-  if (m_tabs->handleEvent(e) || (m_tab == 3 && m_importTabs->handleEvent(e)) || m_form.tableInput(*m_table, e, m_pointer))
+  }
+
+  if (m_tabs->handleEvent(e) || (m_tab == 3 && m_importTabs->handleEvent(e)) || m_form.tableInput(*m_table, e, m_pointer)) {
     return true;
+  }
+
   if (m_tab == 3 && e.type == KeyEnter) {
     editMapping(false);
     return true;
   }
+
   if (m_tab == 3 && m_table->isFocused() && e.type == KeyDelete) {
     editMapping(true);
     return true;
   }
+
   return m_form.handle(e, m_pointer);
 }
 } // namespace editor

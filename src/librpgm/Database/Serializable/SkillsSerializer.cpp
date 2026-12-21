@@ -23,8 +23,10 @@ void SkillsSerializer::serialize(std::ofstream& os) const {
 
 void SkillsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.skills().clear();
   m_data.skills().reserve(data.size());
 
@@ -37,6 +39,7 @@ void SkillsSerializer::deserialize(std::ifstream& is) {
     } else {
       skill.m_id = i;
     }
+
     ++i;
   }
 }

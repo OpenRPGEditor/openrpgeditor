@@ -7,53 +7,73 @@
 #include <source_location>
 
 namespace {
-using namespace editor;
-using Drop = MapTreeDocument::Drop;
+using Drop = editor::MapTreeDocument::Drop;
+
 void require(bool ok, std::source_location where = std::source_location::current()) {
   if (!ok) {
     std::fprintf(stderr, "Map tree test failed at line %u\n", where.line());
     std::exit(EXIT_FAILURE);
   }
 }
-Json contents() { return {{"width", 3}, {"height", 2}, {"tilesetId", 1}, {"events", Json::array({nullptr})}, {"data", std::vector<int>(36)}, {"plugin", {{"custom", 47}}}}; }
+
+editor::Json contents() {
+  return {{"width", 3}, {"height", 2}, {"tilesetId", 1}, {"events", editor::Json::array({nullptr})}, {"data", std::vector<int>(36)}, {"plugin", {{"custom", 47}}}};
+}
+
 struct Fixture {
-  fs::path root, data, config, index, system, file;
-  Project project;
-  MapTreeDocument tree;
+  editor::fs::path root, data, config, index, system, file;
+  editor::Project project;
+  editor::MapTreeDocument tree;
+
   Fixture() {
     std::error_code ec;
-    root = fs::temp_directory_path(ec) / std::format("ore-tree-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+    root = editor::fs::temp_directory_path(ec) / std::format("ore-tree-{}", std::chrono::steady_clock::now().time_since_epoch().count());
     data = root / "data";
     config = root / "oreconfig/config.json";
     index = data / "MapInfos.json";
     system = data / "System.json";
     file = data / "Map001.json";
-    require(!ec && fs::create_directories(data, ec) && fs::create_directory(config.parent_path(), ec));
+    require(!ec && editor::fs::create_directories(data, ec) && editor::fs::create_directory(config.parent_path(), ec));
     std::ofstream(root / "Game.rpgproject") << "RPGMV 1.6.2";
     std::ofstream(system) << R"({"gameTitle":"Tree","editMapId":1,"plugin":{"id":8}})";
     std::ofstream(index)
         << R"([null,{"id":1,"order":1,"parentId":0,"name":"A","expanded":true,"scrollX":14.5,"plugin":[1,2]},null,{"id":3,"order":2,"parentId":1,"name":"B"},{"id":4,"order":3,"parentId":3,"name":"C"},{"id":5,"order":4,"parentId":0,"name":"D"}])";
     std::ofstream(config) << R"({"mapStateList":[[3,2]],"extension":{"names":["custom"]}})";
     std::ofstream(data / "Tilesets.json") << R"([null,{"name":"Outside","tilesetNames":["","","","","","","","",""],"flags":[]}])";
-    for (int id : {1, 3, 4, 5})
+    for (int id : {1, 3, 4, 5}) {
       std::ofstream(data / std::format("Map{:03}.json", id)) << contents();
+    }
+
     reopen();
   }
-  void reopen() { require(!project.read(root).hasErrors() && tree.open(project)); }
+
+  void reopen() {
+    require(!project.read(root).hasErrors() && tree.open(project));
+  }
+
   ~Fixture() {
     std::error_code ec;
-    fs::remove_all(root, ec);
+    editor::fs::remove_all(root, ec);
   }
 };
+
 void dragging() {
   Fixture f;
   auto& tree = f.tree;
-  auto parent = [&](int id) { return tree.info(id)->at("parentId").get<int>(); };
-  auto order = [&](int id) { return tree.info(id)->at("order").get<int>(); };
+  auto parent = [&](int id) {
+    return tree.info(id)->at("parentId").get<int>();
+  };
+
+  auto order = [&](int id) {
+    return tree.info(id)->at("order").get<int>();
+  };
+
   require(!tree.canUndo() && !tree.isModified() && !tree.canMove(0, 1, Drop::Into));
   require(!tree.canMove(1, 1, Drop::Before) && !tree.canMove(1, 0, Drop::Before));
-  for (auto placement : {Drop::Into, Drop::Before, Drop::After})
+  for (auto placement : {Drop::Into, Drop::Before, Drop::After}) {
     require(!tree.canMove(1, 4, placement));
+  }
+
   require(!tree.canMove(1, 3, Drop::After) && !tree.canMove(1, 3, Drop::Before));
   require(tree.canMove(1, 3, Drop::Into) && tree.move(1, 3, Drop::Into));
   require(parent(3) == 0 && parent(1) == 3 && parent(4) == 3 && order(3) == 1 && order(4) == 2 && order(1) == 3);
@@ -63,30 +83,31 @@ void dragging() {
   require(tree.move(5, 3, Drop::After) && order(5) == 4);
   require(tree.move(3, 0, Drop::Into) && parent(3) == 0 && order(5) == 2);
   require(tree.setExpanded(1, false) && tree.setCurrent(4) && tree.save() && !tree.isModified());
-  auto index = readFile(f.index);
-  require(index[1]["expanded"] == false && index[1]["scrollX"] == 14.5 && index[1]["plugin"] == Json::array({1, 2}) && index[2].is_null());
-  auto system = readFile(f.system);
+  auto index = editor::readFile(f.index);
+  require(index[1]["expanded"] == false && index[1]["scrollX"] == 14.5 && index[1]["plugin"] == editor::Json::array({1, 2}) && index[2].is_null());
+  auto system = editor::readFile(f.system);
   require(system["editMapId"] == 4 && system["plugin"]["id"] == 8);
   require(f.project.documents->find(f.index)->value() == index && f.project.documents->find(f.system)->value() == system);
   require(tree.undo() && tree.isModified() && tree.redo() && !tree.isModified());
 }
+
 void lifecycle() {
   Fixture f;
   auto& tree = f.tree;
   require(tree.nextId() == 2 && tree.state(3) == MapStateType::LowPriority);
   require(tree.setState(1, MapStateType::WorkInProgress) && tree.undo() && tree.state(1) == MapStateType::None && tree.redo());
-  require(!tree.insert(88, {{"name", "Invalid"}}, contents()) && !tree.insert(0, {{"name", "Invalid"}}, Json::object()));
+  require(!tree.insert(88, {{"name", "Invalid"}}, contents()) && !tree.insert(0, {{"name", "Invalid"}}, editor::Json::object()));
   int id = tree.insert(3, {{"id", 40}, {"name", "Copy"}, {"extra", 3}}, contents());
-  require(id == 2 && f.project.editMapId == 2 && tree.mapModified(id) && !fs::exists(f.data / "Map002.json"));
-  MapState canvas;
+  require(id == 2 && f.project.editMapId == 2 && tree.mapModified(id) && !editor::fs::exists(f.data / "Map002.json"));
+  editor::MapState canvas;
   require(tree.load(canvas, id) && canvas.entry.id == id);
-  canvas.document.begin(2, MapDocument::Tool::Pencil, 87);
+  canvas.document.begin(2, editor::MapDocument::Tool::Pencil, 87);
   canvas.document.commit();
   require(canvas.regions.setName(87, "Pines") && tree.save(&canvas));
   require(!canvas.isModified() && !tree.isModified() && !tree.mapModified(id));
-  require(readFile(f.data / "Map002.json")["data"][32] == 87);
-  require(readFile(f.root / "oreconfig/Regions002.json")["regions"]["87"]["name"] == "Pines");
-  require(readFile(f.config)["extension"]["names"][0] == "custom");
+  require(editor::readFile(f.data / "Map002.json")["data"][32] == 87);
+  require(editor::readFile(f.root / "oreconfig/Regions002.json")["regions"]["87"]["name"] == "Pines");
+  require(editor::readFile(f.config)["extension"]["names"][0] == "custom");
   auto payload = *tree.map(id);
   payload["width"] = 2;
   payload["data"] = std::vector<int>(24);
@@ -94,41 +115,43 @@ void lifecycle() {
   require(tree.edit(id, {{"name", "Small"}, {"id", 99}}, payload));
   require(tree.info(id)->at("extra") == 3 && tree.info(id)->at("id") == id && tree.map(id)->at("plugin")["custom"] == 47);
   require(tree.save() && tree.undo() && tree.map(id)->at("width") == 3 && tree.save());
-  require(readFile(f.data / "Map002.json")["width"] == 3);
+  require(editor::readFile(f.data / "Map002.json")["width"] == 3);
   require(tree.setCurrent(3) && tree.erase(3) && !tree.info(3) && tree.state(3) == MapStateType::None);
   require(f.project.editMapId == 1 && tree.info(2)->at("parentId") == 1 && tree.info(4)->at("parentId") == 1);
-  require(tree.save() && readFile(f.index)[3].is_null() && fs::exists(f.data / "Map003.json") && tree.nextId() == 6);
+  require(tree.save() && editor::readFile(f.index)[3].is_null() && editor::fs::exists(f.data / "Map003.json") && tree.nextId() == 6);
   require(tree.undo() && tree.info(3) && tree.state(3) == MapStateType::LowPriority && tree.save());
   f.reopen();
   require(tree.state(3) == MapStateType::LowPriority && tree.state(1) == MapStateType::WorkInProgress);
 }
+
 void conflicts() {
   Fixture f;
   auto& tree = f.tree;
-  auto before = readFile(f.index);
+  auto before = editor::readFile(f.index);
   auto input = f.project.documents->open(f.file);
   std::ofstream(f.file) << "{}";
   require(tree.map(1) == &input->value());
   auto next = *tree.map(1);
   next["note"] = "changed";
   require(tree.edit(1, {{"name", "Rename"}}, next) && !tree.save() && !tree.error().empty() && tree.isModified());
-  require(readFile(f.index) == before && readFile(f.file) == Json::object());
+  require(editor::readFile(f.index) == before && editor::readFile(f.file) == editor::Json::object());
   std::ofstream(f.file) << input->source();
   std::ofstream(f.index) << "[]";
-  require(!tree.save() && readFile(f.file) == input->value() && tree.isModified());
+  require(!tree.save() && editor::readFile(f.file) == input->value() && tree.isModified());
   std::ofstream(f.index) << f.project.documents->find(f.index)->source();
   require(tree.setCurrent(4));
   std::ofstream(f.system) << R"({"external":true})";
-  require(!tree.save() && readFile(f.index) == before);
+  require(!tree.save() && editor::readFile(f.index) == before);
   std::ofstream(f.system) << f.project.documents->find(f.system)->source();
   require(tree.setState(4, MapStateType::LowPriority));
   std::ofstream(f.config) << "{}";
-  require(!tree.save() && readFile(f.config) == Json::object() && readFile(f.index) == before);
+  require(!tree.save() && editor::readFile(f.config) == editor::Json::object() && editor::readFile(f.index) == before);
   f.reopen();
   require(tree.insert(0, {{"name", "Second"}}, contents()) == 2);
   std::ofstream(f.data / "Map002.json") << "{}";
-  require(!tree.save() && readFile(f.data / "Map002.json") == Json::object() && readFile(f.index) == before);
+  require(!tree.save() && editor::readFile(f.data / "Map002.json") == editor::Json::object() && editor::readFile(f.index) == before);
 }
+
 void typedDatabase() {
   Fixture f;
   auto& tree = f.tree;
@@ -145,66 +168,71 @@ void typedDatabase() {
   require(tree.erase(2) && !index.map(2) && index.currentMap() == index.map(1));
   require(tree.undo() && index.currentMap() == index.map(2) && index.map(2)->name() == "New");
   require(tree.setState(2, MapStateType::WorkInProgress) && tree.save());
-  require(db->config.mapStateList.at(2) == MapStateType::WorkInProgress && readFile(f.system)["editMapId"] == 2);
+  require(db->config.mapStateList.at(2) == MapStateType::WorkInProgress && editor::readFile(f.system)["editMapId"] == 2);
   db->config.mapStateList.clear();
   require(!tree.undo() && !tree.save());
 }
+
 void sparse() {
   Fixture f;
   std::ofstream(f.index) << R"([null,{"id":3,"name":"Three","extra":55},{"id":1,"name":"One"}])";
   f.reopen();
-  require(f.tree.info(3) && f.tree.save() && readFile(f.index).size() == 3);
+  require(f.tree.info(3) && f.tree.save() && editor::readFile(f.index).size() == 3);
   require(f.tree.move(3, 1, Drop::Into) && f.tree.save());
-  auto index = readFile(f.index);
+  auto index = editor::readFile(f.index);
   require(index[2].is_null() && index[3]["extra"] == 55 && index[3]["parentId"] == 1);
 }
+
 void malformed() {
   Fixture f;
   for (int parent : {1, 4, 19}) {
-    auto index = readFile(f.index);
+    auto index = editor::readFile(f.index);
     index[1]["parentId"] = parent;
     std::ofstream(f.index) << index;
     f.project.documents->publish(f.index, rpgm::DatabaseDocuments::read(f.index));
     require(!f.tree.open(f.project) && !f.tree.erase(1) && !f.tree.canMove(1, 3, Drop::Into));
   }
 }
+
 void overlapping() {
   Fixture f;
   auto& tree = f.tree;
-  MapState canvas;
+  editor::MapState canvas;
   require(tree.load(canvas, 1));
-  canvas.document.begin(3, MapDocument::Tool::Pencil, 47);
+  canvas.document.begin(3, editor::MapDocument::Tool::Pencil, 47);
   canvas.document.commit();
   auto map = *tree.map(1);
   map["note"] = "Updated";
   require(tree.edit(1, {{"name", "Village"}}, map));
   require(tree.capture(canvas) && tree.capture(canvas) && tree.save(&canvas));
   require(canvas.entry.name == "Village" && canvas.source["note"] == "Updated" && canvas.source["data"][33] == 47 && !canvas.isModified());
-  canvas.document.begin(3, MapDocument::Tool::Pencil, 88);
+  canvas.document.begin(3, editor::MapDocument::Tool::Pencil, 88);
   canvas.document.commit();
   map = *tree.map(1);
   map["data"][33] = 56;
-  require(tree.edit(1, Json::object(), map) && !tree.save(&canvas) && canvas.isModified() && readFile(f.file)["data"][33] == 47);
+  require(tree.edit(1, editor::Json::object(), map) && !tree.save(&canvas) && canvas.isModified() && editor::readFile(f.file)["data"][33] == 47);
 }
+
 void canvasEdits() {
   Fixture f;
   auto& tree = f.tree;
-  MapState canvas;
+  editor::MapState canvas;
   require(tree.load(canvas, 1));
-  canvas.document.begin(3, MapDocument::Tool::Pencil, 45);
+  canvas.document.begin(3, editor::MapDocument::Tool::Pencil, 45);
   canvas.document.commit();
   require(tree.capture(canvas) && tree.map(1)->at("data")[33] == 45 && tree.isModified());
   require(tree.load(canvas, 1) && canvas.document.cells()[3] == 45);
   require(tree.save(&canvas) && tree.undo() && tree.map(1)->at("data")[33] == 0 && tree.isModified());
-  require(tree.save() && readFile(f.file)["data"][33] == 0);
+  require(tree.save() && editor::readFile(f.file)["data"][33] == 0);
   require(tree.redo() && tree.load(canvas, 1) && canvas.document.cells()[3] == 45);
-  auto system = readFile(f.system);
+  auto system = editor::readFile(f.system);
   system["unrelated"] = 7;
   std::ofstream(f.system) << system;
   f.project.documents->publish(f.system, rpgm::DatabaseDocuments::read(f.system));
-  require(tree.setCurrent(5) && tree.save() && readFile(f.system)["unrelated"] == 7);
+  require(tree.setCurrent(5) && tree.save() && editor::readFile(f.system)["unrelated"] == 7);
 }
 } // namespace
+
 int main() {
   sparse();
   malformed();

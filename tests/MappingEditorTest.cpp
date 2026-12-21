@@ -5,10 +5,11 @@
 #include <cstdlib>
 #include <fstream>
 #include <source_location>
+
 namespace {
-using namespace glacier;
 namespace fs = std::filesystem;
 using Json = editor::DatabasePages::Json;
+
 void require(bool passed, std::source_location loc = std::source_location::current()) {
   if (!passed) {
     std::fprintf(stderr, "Mapping editor test failed at %u\n", loc.line());
@@ -16,6 +17,7 @@ void require(bool passed, std::source_location loc = std::source_location::curre
   }
 }
 } // namespace
+
 int main() {
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-mappings-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -35,12 +37,22 @@ int main() {
     require(control != nullptr);
     return control;
   };
-  auto* tabs = find.operator()<TabWidget>("mappingTabs");
-  auto* groups = find.operator()<TabWidget>("importTabs");
-  auto* list = find.operator()<TableView>("mappingList");
-  auto spin = [&](const char* id) { return find.operator()<SpinBox>(id); };
-  auto name = [&](const char* id) { return find.operator()<LineEdit>(id); };
-  auto click = [&](const char* id) { find.operator()<PushButton>(id)->click(); };
+
+  auto* tabs = find.operator()<glacier::TabWidget>("mappingTabs");
+  auto* groups = find.operator()<glacier::TabWidget>("importTabs");
+  auto* list = find.operator()<glacier::TableView>("mappingList");
+  auto spin = [&](const char* id) {
+    return find.operator()<glacier::SpinBox>(id);
+  };
+
+  auto name = [&](const char* id) {
+    return find.operator()<glacier::LineEdit>(id);
+  };
+
+  auto click = [&](const char* id) {
+    find.operator()<glacier::PushButton>(id)->click();
+  };
+
   require(tabs->currentIndex() == 3 && list->rowCount() == 0);
   tabs->setCurrentIndex(2);
   require(tabs->currentIndex() == 3 && pages.file() == input);
@@ -58,6 +70,7 @@ int main() {
     click("applyMapping");
     require(list->rowCount() == 1);
   }
+
   for (int i = 5; i < 8; ++i) {
     groups->setCurrentIndex(i);
     name("sourceName")->setText("folder/~asset");
@@ -65,6 +78,7 @@ int main() {
     click("applyMapping");
     require(list->rowCount() == 1);
   }
+
   require(pages.document()["characterName_mapping"]["folder/~asset"] == "Jump1");
   click("deleteMapping");
   require(list->rowCount() == 0 && pages.undo());

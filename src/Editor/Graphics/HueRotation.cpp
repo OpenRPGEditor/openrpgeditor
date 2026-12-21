@@ -8,6 +8,7 @@ void rotateHue(const std::span<std::uint8_t> rgba, const int hue) {
   if (offset == 0) {
     return;
   }
+
   for (std::size_t i = 0; i + 3 < rgba.size(); i += 4) {
     const double r = rgba[i];
     const double g = rgba[i + 1];
@@ -28,6 +29,7 @@ void rotateHue(const std::span<std::uint8_t> rgba, const int hue) {
     } else {
       h = 60. * ((r - g) / delta + 4.);
     }
+
     const double l = (min + max) / 2.;
     const double s = delta / (255. - std::abs(2. * l - 255.));
 
@@ -58,6 +60,7 @@ void rotateHue(const std::span<std::uint8_t> rgba, const int hue) {
       cr += c;
       cb += x;
     }
+
     rgba[i] = static_cast<std::uint8_t>(std::clamp(std::round(cr), 0., 255.));
     rgba[i + 1] = static_cast<std::uint8_t>(std::clamp(std::round(cg), 0., 255.));
     rgba[i + 2] = static_cast<std::uint8_t>(std::clamp(std::round(cb), 0., 255.));

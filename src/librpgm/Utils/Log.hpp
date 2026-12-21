@@ -6,14 +6,23 @@
 #include <utility>
 
 namespace rpgm {
-enum class LogLevel { Trace, Debug, Info, Warning, Error, Critical };
+enum class LogLevel {
+  Trace,
+  Debug,
+  Info,
+  Warning,
+  Error,
+  Critical
+};
+
 using LogHook = std::function<void(LogLevel, std::string_view)>;
 
 // Messages are borrowed for the duration of the callback. An empty hook disables logging.
 void setLogHook(LogHook hook);
 void logMessage(LogLevel level, std::string_view message);
 
-template <typename... Args> void log(LogLevel level, std::format_string<Args...> format, Args&&... args) {
+template <typename... Args>
+void log(LogLevel level, std::format_string<Args...> format, Args&&... args) {
   logMessage(level, std::format(format, std::forward<Args>(args)...));
 }
 } // namespace rpgm

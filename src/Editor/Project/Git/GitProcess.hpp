@@ -10,7 +10,10 @@ struct Output {
   std::string out;
   std::string error;
   bool truncated{};
-  explicit operator bool() const { return code == 0 && !truncated; }
+
+  explicit operator bool() const {
+    return code == 0 && !truncated;
+  }
 };
 
 // This process boundary belongs to the editor, never to the script API.

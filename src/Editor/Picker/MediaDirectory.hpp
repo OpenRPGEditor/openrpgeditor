@@ -12,20 +12,32 @@ namespace editor {
 // the extension, while its path retains the actual codec and filename.
 class MediaDirectory {
 public:
-  enum class Type { Image, Audio };
+  enum class Type {
+    Image,
+    Audio
+  };
+
   struct Entry {
     std::string label;
     std::string key;
     std::filesystem::path path;
     bool folder{};
   };
+
   void open(const std::filesystem::path& root, std::string_view category, std::string_view selected, Type type);
-  [[nodiscard]] const std::vector<Entry>& entries() const { return m_entries; }
+
+  [[nodiscard]] const std::vector<Entry>& entries() const {
+    return m_entries;
+  }
+
   void addFolder(glacier::ListWidget& list, std::string label);
   void tintFolders(glacier::ListWidget& list, glacier::Color color);
   [[nodiscard]] bool enter(std::string_view label);
   [[nodiscard]] bool available(const std::filesystem::path& file) const;
-  [[nodiscard]] const std::string& prefix() const { return m_prefix; }
+
+  [[nodiscard]] const std::string& prefix() const {
+    return m_prefix;
+  }
 
 private:
   [[nodiscard]] bool directory(std::string_view prefix) const;

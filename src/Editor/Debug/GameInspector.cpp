@@ -21,6 +21,7 @@ std::string stringField(const nlohmann::json& object, const char* key, const cha
   if (!object.is_object()) {
     return fallback;
   }
+
   const auto it = object.find(key);
   return it != object.end() && it->is_string() ? it->get<std::string>() : std::string(fallback);
 }
@@ -30,6 +31,7 @@ std::string argumentText(const nlohmann::json& arg) {
   if (arg.is_object() && arg.contains("value")) {
     return arg["value"].is_string() ? arg["value"].get<std::string>() : arg["value"].dump();
   }
+
   return stringField(arg, "description", stringField(arg, "unserializableValue", stringField(arg, "type", "?").c_str()).c_str());
 }
 
@@ -42,6 +44,7 @@ std::string consoleText(const nlohmann::json& args) {
   if (!args.is_array() || args.empty()) {
     return text;
   }
+
   std::size_t next = 1;
   const auto& first = args[0];
   if (first.is_object() && first.contains("value") && first["value"].is_string()) {
@@ -51,6 +54,7 @@ std::string consoleText(const nlohmann::json& args) {
         text += format[i];
         continue;
       }
+
       const char spec = format[i + 1];
       if (spec == '%') {
         text += '%';
@@ -67,10 +71,12 @@ std::string consoleText(const nlohmann::json& args) {
               value.erase(dot);
             }
           }
+
           text += value;
         } else {
           text += format.substr(i, 2);
         }
+
         ++i;
       } else {
         text += '%';
@@ -79,10 +85,12 @@ std::string consoleText(const nlohmann::json& args) {
   } else {
     text = argumentText(first);
   }
+
   for (; next < args.size(); ++next) {
     text += ' ';
     text += argumentText(args[next]);
   }
+
   return text;
 }
 
@@ -92,7 +100,9 @@ std::string exceptionText(const nlohmann::json& details, const char* fallback) {
   return details.is_object() && details.contains("exception") ? stringField(details["exception"], "description", text.c_str()) : text;
 }
 
-std::string jsString(const std::string_view text) { return nlohmann::json(std::string(text)).dump(); }
+std::string jsString(const std::string_view text) {
+  return nlohmann::json(std::string(text)).dump();
+}
 
 } // namespace
 
@@ -116,17 +126,22 @@ GameInspector::GameInspector() {
       }
     });
   });
+
   m_socket.setMessageHandler([this](const std::string_view payload, const bool binary) {
     if (!binary) {
       handleCdpMessage(payload);
     }
   });
+
   m_socket.setCloseHandler([this](const std::uint16_t code, const std::string_view reason) {
     if (m_state != State::Idle) {
       disconnect(reason.empty() ? std::format("Connection closed ({})", code) : std::string(reason));
     }
   });
-  m_socket.setErrorHandler([this](const std::string_view message) { m_lastError = std::string(message); });
+
+  m_socket.setErrorHandler([this](const std::string_view message) {
+    m_lastError = std::string(message);
+  });
 }
 
 GameInspector::~GameInspector() {
@@ -146,6 +161,7 @@ bool GameInspector::start(Options options) {
     m_lastError = "GameInspector needs a debug port and the ore_inspector.js source";
     return false;
   }
+
   m_options = std::move(options);
   m_lastError.clear();
   m_state = State::Discovering;
@@ -170,6 +186,7 @@ void GameInspector::cleanupHttp() {
     curl_easy_cleanup(m_httpEasy);
     m_httpEasy = nullptr;
   }
+
   if (m_httpMulti) {
     curl_multi_cleanup(m_httpMulti);
     m_httpMulti = nullptr;
@@ -229,9 +246,11 @@ void GameInspector::pollDiscovery() {
                              m_lastError.empty() ? "" : " (" + m_lastError + ")"));
       return;
     }
+
     if (now < m_nextAttempt) {
       return;
     }
+
     startHttpRequest();
   }
 
@@ -242,6 +261,7 @@ void GameInspector::pollDiscovery() {
     if (message->msg != CURLMSG_DONE) {
       continue;
     }
+
     const CURLcode result = message->data.result;
     long status = 0;
     curl_easy_getinfo(m_httpEasy, CURLINFO_RESPONSE_CODE, &status);
@@ -252,6 +272,7 @@ void GameInspector::pollDiscovery() {
       m_lastError = result != CURLE_OK ? curl_easy_strerror(result) : std::format("HTTP {}", status);
       return;
     }
+
     handleTargets(m_httpBody);
     return;
   }
@@ -263,20 +284,24 @@ void GameInspector::handleTargets(const std::string_view body) {
     m_lastError = "Unexpected /json/list response";
     return;
   }
+
   for (const auto& target : targets) {
     if (stringField(target, "type", "") != "page" || !target.contains("webSocketDebuggerUrl")) {
       continue;
     }
+
     const auto url = stringField(target, "url", "");
     if (url.find(m_options.pageUrlContains) == std::string::npos) {
       continue;
     }
+
     // Discovery is local. Keep the inspector on the same play-test port even
     // if a different service answers the request with a malformed target.
     const auto endpoint = stringField(target, "webSocketDebuggerUrl", "");
     if (!endpoint.starts_with(std::format("ws://127.0.0.1:{}/", m_options.debugPort)) && !endpoint.starts_with(std::format("ws://localhost:{}/", m_options.debugPort))) {
       continue;
     }
+
     m_state = State::Connecting;
     ws::WebSocketClient::Options socketOptions;
     socketOptions.url = endpoint;
@@ -284,8 +309,10 @@ void GameInspector::handleTargets(const std::string_view body) {
     if (!m_socket.connect(socketOptions)) {
       disconnect(m_socket.lastError());
     }
+
     return;
   }
+
   m_lastError = "Game page not listed yet";
 }
 
@@ -298,6 +325,7 @@ void GameInspector::sendCdp(const std::string_view method, nlohmann::json params
   if (handler) {
     m_pending.emplace(id, Pending{std::move(handler), Clock::now()});
   }
+
   m_socket.sendText(message.dump());
 }
 
@@ -311,12 +339,14 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
     if (!message["id"].is_number_unsigned()) {
       return;
     }
+
     const auto it = m_pending.find(message["id"].get<std::uint64_t>());
     if (it != m_pending.end()) {
       auto handler = std::move(it->second.handler);
       m_pending.erase(it);
       handler(message);
     }
+
     return;
   }
 
@@ -327,6 +357,7 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
     if (!payload.is_object()) {
       return;
     }
+
     const auto event = stringField(payload, "event", "");
     if (event == "ready") {
       m_state = State::Ready;
@@ -348,6 +379,7 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
     if (m_state == State::Ready) {
       m_state = State::Injecting;
     }
+
     failAll("Page reloaded");
   } else if (method == "Inspector.detached" || method == "Inspector.targetCrashed") {
     disconnect(method == "Inspector.targetCrashed" ? "Game crashed" : stringField(params, "reason", "Detached"));
@@ -358,6 +390,7 @@ bool GameInspector::request(const std::string_view method, const nlohmann::json&
   if (m_state != State::Ready) {
     return false;
   }
+
   evaluateRaw(std::format("OREInspector.handle({}, {})", jsString(method), params.dump()), std::move(handler), true);
   return true;
 }
@@ -366,6 +399,7 @@ bool GameInspector::evaluate(const std::string_view expression, ResponseHandler 
   if (m_state != State::Ready && m_state != State::Injecting) {
     return false;
   }
+
   evaluateRaw(std::string(expression), std::move(handler), false);
   return true;
 }
@@ -376,10 +410,12 @@ void GameInspector::evaluateRaw(std::string expression, ResponseHandler handler,
             if (!handler) {
               return;
             }
+
             if (message.contains("error")) {
               handler(nullptr, stringField(message["error"], "message", "DevTools error"));
               return;
             }
+
             const auto result = message.is_object() && message.contains("result") && message["result"].is_object() ? message["result"] : nlohmann::json::object();
             if (result.contains("exceptionDetails")) {
               const auto& details = result["exceptionDetails"];
@@ -387,11 +423,13 @@ void GameInspector::evaluateRaw(std::string expression, ResponseHandler handler,
               handler(nullptr, text);
               return;
             }
+
             const auto value = result.contains("result") && result["result"].is_object() && result["result"].contains("value") ? result["result"]["value"] : nlohmann::json();
             if (!parseHandleResult) {
               handler(value, {});
               return;
             }
+
             // OREInspector.handle() returns a JSON string.
             const auto reply = value.is_string() ? nlohmann::json::parse(value.get<std::string>(), nullptr, false) : nlohmann::json();
             if (!reply.is_object()) {
@@ -418,6 +456,7 @@ void GameInspector::disconnect(const std::string_view reason) {
   if (m_state == State::Idle) {
     return;
   }
+
   const std::string reasonCopy(reason);
   m_lastError = reasonCopy;
   cleanupHttp();

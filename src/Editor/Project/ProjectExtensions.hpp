@@ -13,19 +13,27 @@ using rpgm::projectExtensionsEnabled;
 // an ORE marker. Neither MV nor MZ creates it. A local .ore cache is independent.
 [[nodiscard]] inline bool enableProjectExtensions(const std::filesystem::path& root) {
   namespace fs = std::filesystem;
-  if (root.empty())
+  if (root.empty()) {
     return false;
+  }
+
   std::error_code error;
   const auto directory = root / "oreconfig";
   const auto status = fs::symlink_status(directory, error);
-  if (fs::is_directory(status))
+  if (fs::is_directory(status)) {
     return true;
-  if (status.type() != fs::file_type::not_found || !fs::is_directory(root / "data", error))
+  }
+
+  if (status.type() != fs::file_type::not_found || !fs::is_directory(root / "data", error)) {
     return false;
-  if (hasLegacyProjectSettings(root))
+  }
+
+  if (hasLegacyProjectSettings(root)) {
     fs::rename(root / "editor", directory, error);
-  else
+  } else {
     fs::create_directory(directory, error);
+  }
+
   return !error && projectExtensionsEnabled(root);
 }
 } // namespace editor

@@ -10,7 +10,7 @@ PointerAlignment: Left
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: false
 IndentCaseLabels: false
-AllowShortBlocksOnASingleLine: Always
+AllowShortBlocksOnASingleLine: Never
 AlignOperands: true
 AlignTrailingComments: true
 AlwaysBreakBeforeMultilineStrings: true
@@ -18,7 +18,7 @@ AlwaysBreakTemplateDeclarations: Yes
 BreakConstructorInitializersBeforeComma: true
 AlwaysBreakAfterReturnType: None
 AlwaysBreakAfterDefinitionReturnType: None
-AllowShortFunctionsOnASingleLine: All
+AllowShortFunctionsOnASingleLine: Empty
 Cpp11BracedListStyle: true
 NamespaceIndentation: None
 BinPackArguments: true
@@ -27,3 +27,9 @@ SortIncludes: CaseInsensitive
 AccessModifierOffset: -2
 ConstructorInitializerIndentWidth: 0
 PackConstructorInitializers: Never
+AllowShortEnumsOnASingleLine: false
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Empty
+AllowShortLoopsOnASingleLine: false
+InsertBraces: true
+SeparateDefinitionBlocks: Always

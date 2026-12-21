@@ -7,7 +7,9 @@ PlayMECommand::PlayMECommand(const std::optional<int>& indent, const nlohmann::o
   parameters.at(0).get_to(me);
 }
 
-void PlayMECommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(me); }
+void PlayMECommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(me);
+}
 
 std::string PlayMECommand::stringRep(const Database& db, const bool colored) const {
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play ME") + colon.data() + db.audioText(me) + ColorFormatter::popColor(colored);

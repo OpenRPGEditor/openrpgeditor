@@ -11,6 +11,7 @@ Event EventParser::parse(const json& _json) {
   from_json(parser, ret);
   return ret;
 }
+
 EventPage EventParser::parsePage(const json& _json) {
   EventPage ret;
   parser = _json;
@@ -18,4 +19,6 @@ EventPage EventParser::parsePage(const json& _json) {
   return ret;
 }
 
-void EventParser::serialize(nlohmann::ordered_json& data, Event& ev) { to_json(data, ev); }
+void EventParser::serialize(nlohmann::ordered_json& data, Event& ev) {
+  to_json(data, ev);
+}

@@ -8,7 +8,9 @@
 using json = nlohmann::ordered_json;
 
 void recursiveSort(MapInfo& in) {
-  std::ranges::sort(in.m_children, [](const MapInfo* a, const MapInfo* b) { return a->order() < b->order(); });
+  std::ranges::sort(in.m_children, [](const MapInfo* a, const MapInfo* b) {
+    return a->order() < b->order();
+  });
 
   for (auto& mapInfo : in.m_children) {
     recursiveSort(*mapInfo);
@@ -21,17 +23,21 @@ void MapInfos::buildTree(const bool reset) {
       if (!mapInfo) {
         continue;
       }
+
       mapInfo->m_children.clear();
     }
   }
+
   for (auto& mapInfo : m_mapinfos) {
     if (!mapInfo || mapInfo->id() == 0) {
       continue;
     }
+
     if (mapInfo->parentId() >= 0 && mapInfo->parentId() < m_mapinfos.size()) {
       if (!m_mapinfos[mapInfo->parentId()]) {
         continue;
       }
+
       m_mapinfos[mapInfo->parentId()]->m_children.push_back(&mapInfo.value());
     }
   }
@@ -58,9 +64,11 @@ void MapInfos::rebuildOrdering() {
 }
 
 void MapInfos::loadAllMaps() {
-  for (auto& info : m_mapinfos)
-    if (info)
+  for (auto& info : m_mapinfos) {
+    if (info) {
       info->map();
+    }
+  }
 }
 
 MapInfo* MapInfos::createMap(int id, const int width, const int height, const int parent) {
@@ -81,6 +89,7 @@ MapInfo* MapInfos::createMap(int id, const int width, const int height, const in
     if (!m_mapinfos[parent]->children().empty()) {
       m_mapinfos[id]->setOrder(m_mapinfos[parent]->children().back()->order() + 1);
     }
+
     m_mapinfos[id]->setParentId(parent);
   }
 
@@ -109,9 +118,11 @@ void MapInfos::restoreMap(const MapInfo& info) {
   if (id <= 0) {
     return;
   }
+
   if (id >= static_cast<int>(m_mapinfos.size())) {
     m_mapinfos.resize(id + 1);
   }
+
   m_mapinfos[id] = info;
   m_mapinfos[id]->mapInfoModified().connect<&MapInfos::onMapInfoModified>(this);
   buildTree(true);
@@ -124,12 +135,17 @@ void MapInfos::connectSignals() {
     if (!mapinfo) {
       continue;
     }
+
     // Disconnect just in case we already have a connection
     mapinfo->mapInfoModified().disconnect<&MapInfos::onMapInfoModified>(this);
     mapinfo->mapInfoModified().connect<&MapInfos::onMapInfoModified>(this);
   }
 }
 
-void MapInfos::onMapInfoModified(MapInfo* mapInfo, Map* map) { emit_signal(modified(), this); }
+void MapInfos::onMapInfoModified(MapInfo* mapInfo, Map* map) {
+  emit_signal(modified(), this);
+}
 
-void MapInfos::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_mapinfos); }
+void MapInfos::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_mapinfos);
+}

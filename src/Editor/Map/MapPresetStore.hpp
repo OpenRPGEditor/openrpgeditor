@@ -11,6 +11,7 @@ namespace editor {
 class MapPresetStore {
 public:
   using Json = nlohmann::ordered_json;
+
   struct Entry {
     std::string id;
     std::string name;
@@ -21,10 +22,12 @@ public:
     bool mz{};
     bool operator==(const Entry&) const = default;
   };
+
   struct Contents {
     Json map;
     glacier::Image preview;
   };
+
   MapPresetStore();
   explicit MapPresetStore(std::filesystem::path configDirectory);
   [[nodiscard]] std::vector<Entry> entries() const;

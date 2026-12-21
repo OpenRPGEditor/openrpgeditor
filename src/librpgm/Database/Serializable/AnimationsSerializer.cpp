@@ -22,8 +22,10 @@ void AnimationsSerializer::serialize(std::ofstream& os) const {
 
 void AnimationsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   Animations candidate;
   auto& rows = candidate.animations();
   rows.clear();
@@ -37,5 +39,6 @@ void AnimationsSerializer::deserialize(std::ifstream& is) {
       return;
     }
   }
+
   m_data = std::move(candidate);
 }

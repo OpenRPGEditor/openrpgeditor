@@ -26,6 +26,7 @@ std::string ControlTimerCommand::stringRep(const Database& db, const bool colore
     min = "0";
     sec = std::to_string(seconds);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Timer") + colon.data() + DecodeEnumName(control) + ", " +
          // TL-NOTE: Minutes and Seconds
          trFormat("{} min {} sec", min, sec) + ColorFormatter::popColor(colored);

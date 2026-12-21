@@ -52,9 +52,18 @@ public:
   [[nodiscard]] Progress snapshot() const;
   [[nodiscard]] float progress() const;
   [[nodiscard]] int currentTaskNumber() const;
-  [[nodiscard]] int totalTasks() const { return snapshot().total; }
-  [[nodiscard]] std::string currentTaskName() const { return snapshot().path; }
-  [[nodiscard]] Operation operationType() const { return snapshot().operation; }
+
+  [[nodiscard]] int totalTasks() const {
+    return snapshot().total;
+  }
+
+  [[nodiscard]] std::string currentTaskName() const {
+    return snapshot().path;
+  }
+
+  [[nodiscard]] Operation operationType() const {
+    return snapshot().operation;
+  }
 
   // The owner thread publishes results in enqueue order. proc() polls once,
   // while wait() sleeps between completions and drains callback-enqueued work.
@@ -67,7 +76,12 @@ public:
   }
 
 private:
-  enum class Stage { Queued, Running, Ready };
+  enum class Stage {
+    Queued,
+    Running,
+    Ready
+  };
+
   struct Job {
     Task task;
     std::filesystem::path path;

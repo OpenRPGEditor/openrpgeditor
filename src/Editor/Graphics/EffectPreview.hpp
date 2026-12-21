@@ -5,6 +5,7 @@
 
 namespace glacier {
 struct Theme;
+
 namespace render {
 class Renderer;
 }

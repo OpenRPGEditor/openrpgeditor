@@ -14,9 +14,18 @@ public:
   void handle(const glacier::render::InputEvent& event, glacier::Rect area);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
-  [[nodiscard]] bool maze() const { return m_maze->isChecked(); }
-  [[nodiscard]] bool margins() const { return m_margins->isChecked(); }
-  [[nodiscard]] bool wide() const { return m_wide->isChecked(); }
+  [[nodiscard]] bool maze() const {
+    return m_maze->isChecked();
+  }
+
+  [[nodiscard]] bool margins() const {
+    return m_margins->isChecked();
+  }
+
+  [[nodiscard]] bool wide() const {
+    return m_wide->isChecked();
+  }
+
   [[nodiscard]] int roofTile() const;
   [[nodiscard]] int wallTile() const;
   [[nodiscard]] int floorTile() const;

@@ -19,10 +19,10 @@
 #include <limits>
 
 namespace editor {
-using namespace glacier;
 namespace {
 using Json = nlohmann::ordered_json;
 const Json defaultAudio = {{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}};
+
 std::optional<AudioCategory> category(int code) {
   switch (code) {
   case 132:
@@ -41,7 +41,11 @@ std::optional<AudioCategory> category(int code) {
     return {};
   }
 }
-size_t audioIndex(int code) { return code == 140 ? 1 : 0; }
+
+size_t audioIndex(int code) {
+  return code == 140 ? 1 : 0;
+}
+
 struct Command {
   int code;
   const char* name;
@@ -164,30 +168,51 @@ const Command* definition(int code) {
 }
 
 std::string caption(int code) {
-  if (const auto* command = definition(code))
-    return tr(command->name);
-  if (code == 408)
-    return tr("Comment");
-  if (code == 655)
-    return tr("Script");
-  return trFormat("Command {}", code);
+  if (const auto* command = definition(code)) {
+    return glacier::tr(command->name);
+  }
+
+  if (code == 408) {
+    return glacier::tr("Comment");
+  }
+
+  if (code == 655) {
+    return glacier::tr("Script");
+  }
+
+  return glacier::trFormat("Command {}", code);
 }
 
-bool plainText(int code) { return code == 401 || code == 405 || code == 108 || code == 408 || code == 355 || code == 655 || code == 356 || code == 118 || code == 119; }
+bool plainText(int code) {
+  return code == 401 || code == 405 || code == 108 || code == 408 || code == 355 || code == 655 || code == 356 || code == 118 || code == 119;
+}
 
 bool supported(int code, const Json& args) {
-  if (!args.is_array())
+  if (!args.is_array()) {
     return false;
-  auto integer = [&](size_t i, int low, int high) { return i < args.size() && args[i].is_number_integer() && args[i] >= low && args[i] <= high; };
-  if (plainText(code))
+  }
+
+  auto integer = [&](size_t i, int low, int high) {
+    return i < args.size() && args[i].is_number_integer() && args[i] >= low && args[i] <= high;
+  };
+
+  if (plainText(code)) {
     return !args.empty() && args[0].is_string();
-  if (code == 105)
+  }
+
+  if (code == 105) {
     return integer(0, 1, 8) && args.size() > 1 && args[1].is_boolean();
-  if (code == 101)
+  }
+
+  if (code == 101) {
     return args.size() >= 4 && args[0].is_string() && integer(1, 0, 7) && integer(2, 0, 2) && integer(3, 0, 2) && (args.size() == 4 || args[4].is_string());
+  }
+
   if (code == 122) {
-    if (!integer(0, 1, 9999) || !integer(1, 1, 9999) || !integer(2, 0, 5) || !integer(3, 0, 4))
+    if (!integer(0, 1, 9999) || !integer(1, 1, 9999) || !integer(2, 0, 5) || !integer(3, 0, 4)) {
       return false;
+    }
+
     switch (args[3].get<int>()) {
     case 0:
       return integer(4, -99999999, 99999999);
@@ -200,18 +225,29 @@ bool supported(int code, const Json& args) {
     case 4:
       return args.size() > 4 && args[4].is_string();
     }
+
     return false;
   }
-  if (code == 121)
+
+  if (code == 121) {
     return integer(0, 1, 9999) && integer(1, 1, 9999) && integer(2, 0, 1) && args[0] <= args[1];
-  if (code == 123)
+  }
+
+  if (code == 123) {
     return integer(1, 0, 1) && (args[0] == "A" || args[0] == "B" || args[0] == "C" || args[0] == "D");
-  if (code == 124)
+  }
+
+  if (code == 124) {
     return integer(0, 0, 1) && ((args[0] == 1 && args.size() == 1) || integer(1, 0, 5999));
-  if (code == 230)
+  }
+
+  if (code == 230) {
     return integer(0, 1, 9999);
+  }
+
   return false;
 }
+
 using Item = std::pair<int, const char*>;
 using Options = std::vector<Item>;
 const Json conditionDefaults[] = {{0, 1, 0}, {1, 1, 0, 0, 0}, {2, "A", 0},   {3, 60, 0},     {4, 1, 0},  {5, 0, 0}, {6, -1, 2},
@@ -224,34 +260,51 @@ const Options directions{{0, trNoop("Retain")}, {2, trNoop("Down")}, {4, trNoop(
 std::string lines(const Json& choices) {
   std::string result;
   for (size_t i = 0; i < choices.size(); ++i) {
-    if (i)
+    if (i) {
       result += '\n';
+    }
+
     result += choices[i].get_ref<const std::string&>();
   }
+
   return result;
 }
 } // namespace
 
 void EventCommandDialog::buildFields() {
   m_fields.clear();
-  if (!m_command.contains("parameters") || !m_command["parameters"].is_array())
+  if (!m_command.contains("parameters") || !m_command["parameters"].is_array()) {
     return;
+  }
+
   auto& args = m_command["parameters"];
   auto field = [&](size_t index, const char* label, int low = 0, int high = 9999, Options options = {}) {
-    if (index >= args.size())
+    if (index >= args.size()) {
       return;
+    }
+
     const auto& value = args[index];
-    if (!value.is_number_integer() && !value.is_string() && !value.is_boolean())
+    if (!value.is_number_integer() && !value.is_string() && !value.is_boolean()) {
       return;
+    }
+
     m_fields.push_back({index, label, low, high, std::move(options), {}});
   };
-  auto select = [&](size_t index, const char* label, Options options) { field(index, label, 0, 0, std::move(options)); };
-  auto is = [&](size_t i, int value) { return i < args.size() && args[i] == value; };
+
+  auto select = [&](size_t index, const char* label, Options options) {
+    field(index, label, 0, 0, std::move(options));
+  };
+
+  auto is = [&](size_t i, int value) {
+    return i < args.size() && args[i] == value;
+  };
+
   auto quantity = [&](size_t i) {
     select(i, trNoop("Operation"), change);
     select(i + 1, trNoop("Amount source"), source);
     field(i + 2, is(i + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(i + 1, 1) ? 1 : 0, is(i + 1, 1) ? 9999 : 99999999);
   };
+
   switch (m_code) {
   case 127:
   case 128:
@@ -276,19 +329,25 @@ void EventCommandDialog::buildFields() {
   case 224:
   case 234: {
     const size_t offset = m_code == 234 ? 1 : 0;
-    if (offset)
+    if (offset) {
       field(0, trNoop("Picture ID"), 1, 100);
+    }
+
     if (args.size() > offset && args[offset].is_array()) {
       const auto& color = args[offset];
       constexpr std::array labels{trNoop("Red"), trNoop("Green"), trNoop("Blue"), trNoop("Gray")};
-      for (size_t i = 0; i < color.size() && i < 4; ++i)
-        if (color[i].is_number_integer())
+      for (size_t i = 0; i < color.size() && i < 4; ++i) {
+        if (color[i].is_number_integer()) {
           m_fields.push_back({offset, i == 3 && m_code == 224 ? trNoop("Intensity") : labels[i], i == 3 || m_code == 224 ? 0 : -255, 255, {}, {}, i});
+        }
+      }
     }
+
     if (m_code != 138) {
       field(offset + 1, trNoop("Frames"), 1, 999);
       field(offset + 2, trNoop("Wait for completion"));
     }
+
     break;
   }
   case 202:
@@ -302,8 +361,10 @@ void EventCommandDialog::buildFields() {
     field(0, trNoop("Event ID (0 this event)"));
     select(1, trNoop("Destination"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}, {2, trNoop("Exchange")}});
     field(2, is(1, 2) ? trNoop("Exchange with event") : is(1, 1) ? trNoop("X variable ID") : trNoop("X"), is(1, 1) ? 1 : 0);
-    if (!is(1, 2))
+    if (!is(1, 2)) {
       field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
+    }
+
     select(4, trNoop("Direction"), directions);
     break;
   case 204:
@@ -331,8 +392,10 @@ void EventCommandDialog::buildFields() {
   case 231:
   case 232:
     field(0, trNoop("Picture ID"), 1, 100);
-    if (m_code == 231)
+    if (m_code == 231) {
       field(1, trNoop("Picture name"));
+    }
+
     select(2, trNoop("Origin"), {{0, trNoop("Upper left")}, {1, trNoop("Center")}});
     select(3, trNoop("Position"), {{0, trNoop("Direct")}, {1, trNoop("Variables")}});
     field(4, is(3, 1) ? trNoop("X variable ID") : trNoop("X"), is(3, 1) ? 1 : -9999);
@@ -346,12 +409,15 @@ void EventCommandDialog::buildFields() {
       field(11, trNoop("Wait for completion"));
       select(12, trNoop("Easing"), {{0, trNoop("Linear")}, {1, trNoop("Slow start")}, {2, trNoop("Slow end")}, {3, trNoop("Slow start and end")}});
     }
+
     break;
   case 233:
   case 235:
     field(0, trNoop("Picture ID"), 1, 100);
-    if (m_code == 233)
+    if (m_code == 233) {
       field(1, trNoop("Speed"), -90, 90);
+    }
+
     break;
   case 236:
     field(0, trNoop("Weather (none, rain, storm, snow)"));
@@ -380,8 +446,10 @@ void EventCommandDialog::buildFields() {
     select(0, trNoop("Type"), {{0, trNoop("Item")}, {1, trNoop("Weapon")}, {2, trNoop("Armor")}});
     field(1, trNoop("Product ID"), 1);
     select(2, trNoop("Price"), {{0, trNoop("Standard")}, {1, trNoop("Custom")}});
-    if (is(2, 1))
+    if (is(2, 1)) {
       field(3, trNoop("Amount"), 0, 99999999);
+    }
+
     field(4, trNoop("Purchase only"));
     break;
   case 303:
@@ -415,11 +483,15 @@ void EventCommandDialog::buildFields() {
       quantity(3);
     } else if (m_code != 314) {
       quantity(2);
-      if (m_code == 311)
+      if (m_code == 311) {
         field(5, trNoop("Allow knockout"));
-      if (m_code == 315 || m_code == 316)
+      }
+
+      if (m_code == 315 || m_code == 316) {
         field(5, trNoop("Show level up"));
+      }
     }
+
     break;
   case 319:
     field(0, trNoop("Actor ID"), 1);
@@ -459,24 +531,36 @@ void EventCommandDialog::buildFields() {
   case 337:
   case 342:
     field(0, trNoop("Enemy index"), m_code == 335 || m_code == 336 ? 0 : -1, 7);
-    if (m_code == 331 || m_code == 332 || m_code == 342)
+    if (m_code == 331 || m_code == 332 || m_code == 342) {
       quantity(1);
-    if (m_code == 331)
+    }
+
+    if (m_code == 331) {
       field(4, trNoop("Allow knockout"));
+    }
+
     if (m_code == 333) {
       select(1, trNoop("Operation"), {{0, trNoop("Add")}, {1, trNoop("Remove")}});
       field(2, trNoop("State ID"), 1);
     }
-    if (m_code == 336)
+
+    if (m_code == 336) {
       field(1, trNoop("Enemy ID"), 1);
+    }
+
     if (m_code == 337) {
       field(1, trNoop("Animation ID"), 1);
       field(2, trNoop("All enemies"));
     }
+
     break;
   case 102:
-    if (!args.empty() && args[0].is_array() && std::ranges::all_of(args[0], [](const Json& item) { return item.is_string(); }))
+    if (!args.empty() && args[0].is_array() && std::ranges::all_of(args[0], [](const Json& item) {
+          return item.is_string();
+        })) {
       m_fields.push_back({0, trNoop("Choices (one per line)"), 0, 0, {}, {}});
+    }
+
     field(1, trNoop("Cancel choice"), -2, 5);
     field(2, trNoop("Default choice"), -1, 5);
     select(3, trNoop("Position"), {{0, trNoop("Left")}, {1, trNoop("Middle")}, {2, trNoop("Right")}});
@@ -497,11 +581,15 @@ void EventCommandDialog::buildFields() {
   case 111: {
     static constexpr std::array labels{trNoop("Switch"), trNoop("Variable"), trNoop("Self Switch"), trNoop("Timer"), trNoop("Actor"),  trNoop("Enemy"),  trNoop("Character"),
                                        trNoop("Gold"),   trNoop("Item"),     trNoop("Weapon"),      trNoop("Armor"), trNoop("Button"), trNoop("Script"), trNoop("Vehicle")};
-    if (args.empty() || !args[0].is_number_integer() || args[0] < 0 || args[0] >= labels.size())
+    if (args.empty() || !args[0].is_number_integer() || args[0] < 0 || args[0] >= labels.size()) {
       break;
+    }
+
     Options conditions;
-    for (size_t i = 0; i < labels.size(); ++i)
+    for (size_t i = 0; i < labels.size(); ++i) {
       conditions.emplace_back(int(i), labels[i]);
+    }
+
     select(0, trNoop("Condition"), std::move(conditions));
     const int type = args[0].get<int>();
     if (type == 0) {
@@ -520,12 +608,15 @@ void EventCommandDialog::buildFields() {
       select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}});
     } else if (type == 4 || type == 5) {
       field(1, type == 4 ? trNoop("Actor ID") : trNoop("Enemy index"), type == 4 ? 1 : 0, type == 4 ? 9999 : 7);
-      if (type == 4)
+      if (type == 4) {
         select(2, trNoop("Test"), {{0, trNoop("In party")}, {1, trNoop("Name")}, {2, trNoop("Class")}, {3, trNoop("Skill")}, {4, trNoop("Weapon")}, {5, trNoop("Armor")}, {6, trNoop("State")}});
-      else
+      } else {
         select(2, trNoop("Test"), {{0, trNoop("Appeared")}, {1, trNoop("State")}});
-      if (!is(2, 0))
+      }
+
+      if (!is(2, 0)) {
         field(3, type == 4 && is(2, 1) ? trNoop("Name") : trNoop("Condition ID"), 1);
+      }
     } else if (type == 13) {
       select(1, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
     } else if (type == 6) {
@@ -536,11 +627,15 @@ void EventCommandDialog::buildFields() {
       select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}, {2, trNoop("Less than")}});
     } else {
       field(1, labels[type], type == 8 || type == 9 || type == 10 ? 1 : 0);
-      if (type == 9 || type == 10)
+      if (type == 9 || type == 10) {
         field(2, trNoop("Include equipment"));
-      if (type == 11)
+      }
+
+      if (type == 11) {
         select(2, trNoop("Button state"), {{0, trNoop("Pressed")}, {1, trNoop("Triggered")}, {2, trNoop("Repeated")}});
+      }
     }
+
     break;
   }
   case 117:
@@ -550,16 +645,20 @@ void EventCommandDialog::buildFields() {
     field(0, trNoop("First variable"), 1);
     field(1, trNoop("Last variable"), 1);
     select(2, trNoop("Operation"), {{0, trNoop("Set")}, {1, trNoop("Add")}, {2, trNoop("Subtract")}, {3, trNoop("Multiply")}, {4, trNoop("Divide")}, {5, trNoop("Modulo")}});
-    if (is(3, 0) || is(3, 1))
+    if (is(3, 0) || is(3, 1)) {
       select(3, trNoop("Operand"), source);
+    }
+
     if (is(3, 2)) {
       field(4, trNoop("Minimum"), -99999999, 99999999);
       field(5, trNoop("Maximum"), -99999999, 99999999);
     } else if (is(3, 3)) {
       field(5, trNoop("Data ID"));
       field(6, trNoop("Property"));
-    } else
+    } else {
       field(4, is(3, 1) ? trNoop("Variable ID") : is(3, 4) ? trNoop("Script") : trNoop("Value"), is(3, 1) ? 1 : -99999999, is(3, 1) ? 9999 : 99999999);
+    }
+
     break;
   case 123:
     field(0, trNoop("Self switch (A–D)"));
@@ -567,8 +666,10 @@ void EventCommandDialog::buildFields() {
     break;
   case 124:
     select(0, trNoop("Timer"), {{0, trNoop("Start")}, {1, trNoop("Stop")}});
-    if (is(0, 0))
+    if (is(0, 0)) {
       field(1, trNoop("Seconds"), 0, 5999);
+    }
+
     break;
   case 125:
     quantity(0);
@@ -597,8 +698,10 @@ void EventCommandDialog::buildFields() {
     break;
   case 301:
     select(0, trNoop("Encounter"), {{0, trNoop("Direct")}, {1, trNoop("Variable")}, {2, trNoop("Random encounter")}});
-    if (!is(0, 2))
+    if (!is(0, 2)) {
       field(1, is(0, 1) ? trNoop("Variable ID") : trNoop("Troop ID"), 1);
+    }
+
     field(2, trNoop("Allow escape"));
     field(3, trNoop("Allow defeat"));
     break;
@@ -606,18 +709,24 @@ void EventCommandDialog::buildFields() {
     field(0, trNoop("Plugin"));
     field(1, trNoop("Command"));
     field(2, trNoop("Display name"));
-    if (args.size() > 3 && args[3].is_object())
-      for (const auto& [key, value] : args[3].items())
-        if (value.is_string())
+    if (args.size() > 3 && args[3].is_object()) {
+      for (const auto& [key, value] : args[3].items()) {
+        if (value.is_string()) {
           m_fields.push_back({3, key, 0, 0, {}, key});
+        }
+      }
+    }
+
     break;
   }
 }
 
 Json& EventCommandDialog::fieldValue(const Field& field) {
   auto& value = m_command["parameters"][field.index];
-  if (field.component)
+  if (field.component) {
     return value[*field.component];
+  }
+
   return field.key ? value[*field.key] : value;
 }
 
@@ -626,20 +735,23 @@ void EventCommandDialog::updateFields() {
     const auto& field = m_fields[i];
     const auto& value = fieldValue(field);
     std::string text;
-    if (value.is_string())
+    if (value.is_string()) {
       text = value.get<std::string>();
-    else if (value.is_array())
+    } else if (value.is_array()) {
       text = lines(value);
-    else if (value.is_boolean())
-      text = value == true ? tr("Yes") : tr("No");
-    else if (value.is_number_integer()) {
+    } else if (value.is_boolean()) {
+      text = value == true ? glacier::tr("Yes") : glacier::tr("No");
+    } else if (value.is_number_integer()) {
       text = std::to_string(value.get<int64_t>());
-      for (const auto& [id, name] : field.options)
-        if (value == id)
-          text = tr(name);
+      for (const auto& [id, name] : field.options) {
+        if (value == id) {
+          text = glacier::tr(name);
+        }
+      }
     }
+
     std::ranges::replace(text, '\n', ' ');
-    auto label = field.key ? field.label : tr(field.label);
+    auto label = field.key ? field.label : glacier::tr(field.label);
     m_table->setCellText(int(i), 0, label);
     m_table->setCellText(int(i), 1, text);
   }
@@ -655,34 +767,39 @@ void EventCommandDialog::selectField(int row) {
     const auto& field = m_fields[row];
     const auto& value = fieldValue(field);
     m_bodyLabel->setVisible(true);
-    auto label = field.key ? field.label : tr(field.label);
-    if (value.is_number_integer() && field.options.empty())
+    auto label = field.key ? field.label : glacier::tr(field.label);
+    if (value.is_number_integer() && field.options.empty()) {
       label += std::format("  ({} – {})", field.low, field.high);
+    }
+
     m_bodyLabel->setText(label);
     if (!field.options.empty() || value.is_boolean()) {
       m_options->clear();
       m_options->setVisible(true);
       if (value.is_boolean()) {
-        m_options->addItem(tr("No"));
-        m_options->addItem(tr("Yes"));
+        m_options->addItem(glacier::tr("No"));
+        m_options->addItem(glacier::tr("Yes"));
         m_options->setCurrentRow(value == true ? 1 : 0);
       } else {
         for (const auto& [id, label] : field.options) {
-          m_options->addItem(tr(label));
-          if (value == id)
+          m_options->addItem(glacier::tr(label));
+          if (value == id) {
             m_options->setCurrentRow(m_options->count() - 1);
+          }
         }
       }
     } else {
       m_body->setVisible(true);
-      if (value.is_array())
+      if (value.is_array()) {
         m_body->setText(lines(value));
-      else if (value.is_string())
+      } else if (value.is_string()) {
         m_body->setText(value.get<std::string>());
-      else
+      } else {
         m_body->setText(std::to_string(value.get<int64_t>()));
+      }
     }
   }
+
   m_loading = previous;
 }
 
@@ -693,52 +810,77 @@ void EventCommandDialog::validateFields() {
     m_valid = false;
     m_error = message;
   };
-  if (m_fields.empty())
+
+  if (m_fields.empty()) {
     return;
+  }
+
   const auto& args = m_command["parameters"];
   for (const auto& field : m_fields) {
     const auto& value = fieldValue(field);
-    if (!value.is_number_integer())
+    if (!value.is_number_integer()) {
       continue;
+    }
+
     if (field.options.empty()) {
-      if (value < field.low || value > field.high)
+      if (value < field.low || value > field.high) {
         fail(trNoop("Value outside the allowed range."));
-    } else if (std::ranges::none_of(field.options, [&](const auto& option) { return value == option.first; }))
+      }
+    } else if (std::ranges::none_of(field.options, [&](const auto& option) {
+                 return value == option.first;
+               })) {
       fail(trNoop("Select a valid option."));
+    }
   }
+
   if (m_code == 102 && args[0].is_array()) {
-    if (args[0].empty() || args[0].size() > 6)
+    if (args[0].empty() || args[0].size() > 6) {
       fail(trNoop("Enter one to six choices."));
-    else
-      for (size_t i = 1; i <= 2 && i < args.size(); ++i)
-        if (args[i].is_number_integer() && args[i] >= int(args[0].size()))
+    } else {
+      for (size_t i = 1; i <= 2 && i < args.size(); ++i) {
+        if (args[i].is_number_integer() && args[i] >= int(args[0].size())) {
           fail(trNoop("Choice index exceeds the number of choices."));
+        }
+      }
+    }
   }
-  if (m_code == 122 && args.size() > 1 && args[0] > args[1])
+
+  if (m_code == 122 && args.size() > 1 && args[0] > args[1]) {
     fail(trNoop("First variable must not exceed the last."));
-  if (m_code == 122 && args.size() > 5 && args[3] == 2 && args[4] > args[5])
+  }
+
+  if (m_code == 122 && args.size() > 5 && args[3] == 2 && args[4] > args[5]) {
     fail(trNoop("Minimum must not exceed maximum."));
+  }
+
   if (m_code == 123 || (m_code == 111 && args.size() > 1 && args[0] == 2)) {
     const auto& letter = args[m_code == 123 ? 0 : 1];
-    if (letter != "A" && letter != "B" && letter != "C" && letter != "D")
+    if (letter != "A" && letter != "B" && letter != "C" && letter != "D") {
       fail(trNoop("Choose self switch A, B, C or D."));
+    }
   }
-  if (m_code == 236 && args[0] != "none" && args[0] != "rain" && args[0] != "storm" && args[0] != "snow")
+
+  if (m_code == 236 && args[0] != "none" && args[0] != "rain" && args[0] != "storm" && args[0] != "snow") {
     fail(trNoop("Choose none, rain, storm or snow."));
-  if (m_code == 357 && args.size() > 1 && (args[0] == "" || args[1] == ""))
+  }
+
+  if (m_code == 357 && args.size() > 1 && (args[0] == "" || args[1] == "")) {
     fail(trNoop("Enter a plugin and a command name."));
+  }
 }
 
 bool EventCommandDialog::loadForm() {
-  m_form = emplaceChild<JsonLayout>();
+  m_form = emplaceChild<glacier::JsonLayout>();
   m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
   m_form->factory().registerType<MessageInputForm>("MessageInputForm", "Events", "Widget");
   m_form->factory().registerType<ConditionalForm>("ConditionalForm", "Events", "Widget");
   m_form->factory().registerType<VariableOperandForm>("VariableOperandForm", "Events", "Widget");
   m_form->factory().registerType<ShowTextForm>("ShowTextForm", "Events", "Widget");
   FormBindings form(*m_form, "EventCommandDialog");
-  if (!form.load<generated::EventCommandDialog>())
+  if (!form.load<glacier::generated::EventCommandDialog>()) {
     return false;
+  }
+
   form.bind(m_assetRow, "assetRow");
   form.bind(m_heading, "assetLabel");
   form.bind(m_chooseImage, "chooseImage");
@@ -788,219 +930,322 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_change, "changeCommand");
   form.bind(m_buttons[0], "ok");
   form.bind(m_buttons[1], "cancel");
-  if (!form.valid() || !m_message->ready() || !m_variables->ready() || !m_branch->ready() || !m_input->ready())
+  if (!form.valid() || !m_message->ready() || !m_variables->ready() || !m_branch->ready() || !m_input->ready()) {
     return false;
-  auto* rows = m_fieldRows->setLayout<VBoxLayout>();
+  }
+
+  auto* rows = m_fieldRows->setLayout<glacier::VBoxLayout>();
   rows->setMargins({});
   rows->setSpacing(m_form->rootWidget()->layout()->spacing());
-  for (auto* widget : std::array<Widget*, 4>{m_table, m_options, m_body, m_bodyRow})
-    widget->setSizePolicy(SizePolicy::ignored());
+  for (auto* widget : std::array<glacier::Widget*, 4>{m_table, m_options, m_body, m_bodyRow}) {
+    widget->setSizePolicy(glacier::SizePolicy::ignored());
+  }
+
   return true;
 }
 
 EventCommandDialog::EventCommandDialog()
-: Dialog(tr("Event Command"))
+: glacier::Dialog(glacier::tr("Event Command"))
 , m_window([](int code) {
   const auto* item = definition(code);
   return caption(code) + (item && !item->defaults.empty() ? "…" : "");
 }) {
   setOpen(false);
   m_ready = loadForm();
-  if (!m_ready)
+  if (!m_ready) {
     return;
-  m_change->clicked.connect([this] { m_window.open(m_mz, m_code); });
+  }
+
+  m_change->clicked.connect([this] {
+    m_window.open(m_mz, m_code);
+  });
+
   m_window.presetSelected.connect([this](const Json& commands) {
     if (m_initial) {
       m_command = commands;
       accept();
     }
   });
-  m_window.accepted.connect([this] { choose(m_window.selection()); });
+
+  m_window.accepted.connect([this] {
+    choose(m_window.selection());
+  });
+
   m_window.rejected.connect([this] {
-    if (m_initial)
+    if (m_initial) {
       reject();
+    }
   });
+
   m_chooseImage->clicked.connect([this] {
-    if (!m_chooseImage->isVisible())
+    if (!m_chooseImage->isVisible()) {
       return;
+    }
+
     const auto& args = m_command.at("parameters");
-    if (m_code == 283)
+    if (m_code == 283) {
       m_images.openPair("battlebacks1", "battlebacks2", args[0].get<std::string>(), args[1].get<std::string>());
-    else if (m_code == 284)
+    } else if (m_code == 284) {
       m_images.open("parallaxes", args[0].get<std::string>());
-    else if (m_code == 231)
+    } else if (m_code == 231) {
       m_images.open("pictures", args[1].get<std::string>());
+    }
   });
+
   m_message->faceRequested.connect([this] {
     const auto& args = m_message->parameters();
     m_images.openFace(args[0].get<std::string>(), args[1].get<int>());
   });
+
   m_message->changed.connect([this] {
     if (!m_loading && isMessage()) {
       m_command["parameters"] = m_message->parameters();
       validate();
     }
   });
+
   m_batch->toggled.connect([this](bool) {
-    if (!m_loading && isMessage())
+    if (!m_loading && isMessage()) {
       validate();
+    }
   });
+
   m_images.accepted.connect([this] {
     if (isMessage()) {
       m_message->setFace(m_images.selectedImage(), m_images.faceIndex());
       return;
     }
+
     auto& args = m_command["parameters"];
     args[m_code == 231 ? 1 : 0] = m_images.selectedImage();
-    if (m_code == 283)
+    if (m_code == 283) {
       args[1] = m_images.selectedImage2();
+    }
+
     populate();
   });
+
   m_chooseAudio->clicked.connect([this] {
-    if (auto type = category(m_code); type && m_chooseAudio->isEnabled())
+    if (auto type = category(m_code); type && m_chooseAudio->isEnabled()) {
       m_picker.open(*type, m_command["parameters"][audioIndex(m_code)]);
+    }
   });
+
   m_picker.accepted.connect([this] {
     m_command["parameters"][audioIndex(m_code)] = m_picker.audio();
     populate();
   });
-  finished.connect([this](DialogCode) {
+
+  finished.connect([this](glacier::DialogCode) {
     m_message->hidePopups();
     m_input->hidePopups();
     m_branch->hidePopups();
     m_letter->hidePopup();
     m_variables->category()->hidePopup();
-    if (m_switchPicker.isOpen())
+    if (m_switchPicker.isOpen()) {
       m_switchPicker.reject();
+    }
+
     m_pending = nullptr;
-    for (auto& row : m_rows)
+    for (auto& row : m_rows) {
       row.combo->hidePopup();
+    }
+
     m_window.setOpen(false);
-    if (m_images.isOpen())
+    if (m_images.isOpen()) {
       m_images.reject();
-    if (m_picker.isOpen())
+    }
+
+    if (m_picker.isOpen()) {
       m_picker.reject();
-    if (m_route.isOpen())
+    }
+
+    if (m_route.isOpen()) {
       m_route.reject();
+    }
   });
+
   m_route.accepted.connect([this] {
     m_command["parameters"][0] = m_route.target();
     m_command["parameters"][1] = m_route.route();
     accept();
   });
+
   m_route.rejected.connect([this] {
-    if (isOpen())
+    if (isOpen()) {
       reject();
+    }
   });
+
   m_table->setHeaders({"", ""});
   m_table->setHeaderVisible(false);
   m_table->rowSelected.connect([this](int row) {
-    if (!m_loading && !m_direct)
+    if (!m_loading && !m_direct) {
       selectField(row);
+    }
   });
-  m_options->rowSelected.connect([this](int option) { changeOption(m_table->selectedRow(), option); });
+
+  m_options->rowSelected.connect([this](int option) {
+    changeOption(m_table->selectedRow(), option);
+  });
+
   m_body->textChanged.connect([this](std::string_view text) {
-    if (!m_loading)
+    if (!m_loading) {
       edit(text);
+    }
   });
-  for (auto* spin : {m_frames, m_singleId, m_first, m_last})
+
+  for (auto* spin : {m_frames, m_singleId, m_first, m_last}) {
     spin->setRange(1, 9999);
+  }
+
   m_frames->valueChanged.connect([this](int value) {
-    if (!m_loading && m_mode == Mode::Wait)
+    if (!m_loading && m_mode == Mode::Wait) {
       m_command["parameters"][0] = value;
+    }
   });
-  m_scrollText->setSizePolicy(SizePolicy::ignored());
+
+  m_scrollText->setSizePolicy(glacier::SizePolicy::ignored());
   m_speed->setRange(1, 8);
   m_speed->valueChanged.connect([this](int value) {
-    if (!m_loading && isScrolling())
+    if (!m_loading && isScrolling()) {
       m_command["parameters"][0] = value;
+    }
   });
+
   m_noFast->toggled.connect([this](bool enabled) {
-    if (!m_loading && isScrolling())
+    if (!m_loading && isScrolling()) {
       m_command["parameters"][1] = enabled;
+    }
   });
-  m_preview->clicked.connect([this] { previewScroll(!m_stage->isVisible()); });
+
+  m_preview->clicked.connect([this] {
+    previewScroll(!m_stage->isVisible());
+  });
+
   m_input->changed.connect([this] {
     if (!m_loading && m_mode == Mode::MessageInput) {
       m_command["parameters"] = m_input->parameters();
       validate();
     }
   });
+
   m_branch->changed.connect([this] {
-    if (!m_loading && m_mode == Mode::Conditional)
+    if (!m_loading && m_mode == Mode::Conditional) {
       m_command["parameters"] = m_branch->parameters();
+    }
   });
+
   m_variables->changed.connect([this] {
     if (!m_loading && m_mode == Mode::Variables) {
       m_variables->write(m_command["parameters"]);
       updateSwitches();
     }
   });
+
   m_variables->chooseVariable.connect([this] {
     m_operandPicker = true;
-    if (m_switchSource)
+    if (m_switchSource) {
       m_switchSource->openControlPicker(m_switchPicker, m_variables->variableId(), true);
+    }
   });
+
   m_pickSwitch->clicked.connect([this] {
     m_operandPicker = false;
-    if (m_switchSource)
+    if (m_switchSource) {
       m_switchSource->openControlPicker(m_switchPicker, m_singleId->value(), m_mode == Mode::Variables);
+    }
   });
+
   m_switchPicker.accepted.connect([this] {
-    if (m_operandPicker)
+    if (m_operandPicker) {
       m_variables->setVariableId(m_switchPicker.selectedId());
-    else
+    } else {
       m_singleId->setValue(m_switchPicker.selectedId());
+    }
   });
-  m_switchPicker.finished.connect([this](DialogCode) { updateSwitches(); });
-  m_single->toggled.connect([this](bool) { updateSwitches(); });
-  m_singleId->valueChanged.connect([this](int) { updateSwitches(); });
-  m_first->valueChanged.connect([this](int id) {
-    if (!m_loading && m_last->value() < id)
-      m_last->setValue(id);
+
+  m_switchPicker.finished.connect([this](glacier::DialogCode) {
     updateSwitches();
   });
-  m_last->valueChanged.connect([this](int) { updateSwitches(); });
+
+  m_single->toggled.connect([this](bool) {
+    updateSwitches();
+  });
+
+  m_singleId->valueChanged.connect([this](int) {
+    updateSwitches();
+  });
+
+  m_first->valueChanged.connect([this](int id) {
+    if (!m_loading && m_last->value() < id) {
+      m_last->setValue(id);
+    }
+
+    updateSwitches();
+  });
+
+  m_last->valueChanged.connect([this](int) {
+    updateSwitches();
+  });
+
   m_elseBranch->setVisible(false);
   m_on->toggled.connect([this](bool on) {
-    if (!m_loading && (m_mode == Mode::Switches || m_mode == Mode::SelfSwitch))
+    if (!m_loading && (m_mode == Mode::Switches || m_mode == Mode::SelfSwitch)) {
       m_command["parameters"][m_mode == Mode::SelfSwitch ? 1 : 2] = on ? 0 : 1;
+    }
   });
+
   m_letter->setItems({"A", "B", "C", "D"});
   m_letter->currentIndexChanged.connect([this](int index) {
-    if (!m_loading && m_mode == Mode::SelfSwitch && index >= 0 && index < 4)
+    if (!m_loading && m_mode == Mode::SelfSwitch && index >= 0 && index < 4) {
       m_command["parameters"][0] = std::string(1, char('A' + index));
+    }
   });
+
   m_minutes->setRange(0, 99);
   m_seconds->setRange(0, 59);
   const auto updateTimer = [this](int) {
-    if (m_loading || m_mode != Mode::Timer)
+    if (m_loading || m_mode != Mode::Timer) {
       return;
+    }
+
     auto& args = m_command["parameters"];
     args[0] = m_start->isChecked() ? 0 : 1;
     m_minutes->setEnabled(m_start->isChecked());
     m_seconds->setEnabled(m_start->isChecked());
     // librpgm serializes a stop operation without a duration. Leave extended commands intact.
-    if (m_start->isChecked())
+    if (m_start->isChecked()) {
       args[1] = m_minutes->value() * 60 + m_seconds->value();
-    else if (args.size() == 2)
+    } else if (args.size() == 2) {
       args.erase(1);
+    }
   };
+
   m_minutes->valueChanged.connect(updateTimer);
   m_seconds->valueChanged.connect(updateTimer);
   m_start->toggled.connect(updateTimer);
   m_buttons[0]->clicked.connect([this] {
-    if (m_valid)
+    if (m_valid) {
       accept();
+    }
   });
-  m_buttons[1]->clicked.connect([this] { reject(); });
-  m_translationChange = translations().changed.connectScoped([this] { translate(); });
+
+  m_buttons[1]->clicked.connect([this] {
+    reject();
+  });
+
+  m_translationChange = glacier::translations().changed.connectScoped([this] {
+    translate();
+  });
 }
 
 void EventCommandDialog::updateSwitches() {
   const bool variables = m_mode == Mode::Variables;
-  if (m_loading || (!variables && m_mode != Mode::Switches))
+  if (m_loading || (!variables && m_mode != Mode::Switches)) {
     return;
+  }
+
   const bool single = m_single->isChecked();
   m_first->setEnabled(!single);
   m_last->setEnabled(!single);
@@ -1008,84 +1253,109 @@ void EventCommandDialog::updateSwitches() {
   m_pickSwitch->setEnabled(single);
   m_singleId->setVisible(!m_switchSource);
   m_singleId->setEnabled(single);
-  if (m_switchSource)
+  if (m_switchSource) {
     m_pickSwitch->setText(m_switchSource->controlLabel(m_singleId->value(), variables));
+  }
+
   auto& args = m_command["parameters"];
   args[0] = single ? m_singleId->value() : m_first->value();
   args[1] = single ? m_singleId->value() : m_last->value();
   m_valid = args[0] <= args[1];
   if (variables) {
-    if (m_switchSource)
+    if (m_switchSource) {
       m_variables->setVariableLabel(m_switchSource->controlLabel(m_variables->variableId(), true));
-    if (!m_valid)
+    }
+
+    if (!m_valid) {
       m_error = trNoop("Last variable must be at least the first.");
-    else if (args[3] == 2 && args[4] > args[5]) {
+    } else if (args[3] == 2 && args[4] > args[5]) {
       m_valid = false;
       m_error = trNoop("Maximum must be at least the minimum.");
     }
   }
+
   validate();
 }
 
 bool EventCommandDialog::addFieldRow() {
   FieldRow row;
-  row.form = m_fieldRows->emplaceChild<JsonLayout>();
+  row.form = m_fieldRows->emplaceChild<glacier::JsonLayout>();
   row.form->setVisible(false);
   FormBindings form(*row.form, "EventCommandField");
-  if (!form.load<generated::EventCommandField>())
+  if (!form.load<glacier::generated::EventCommandField>()) {
     return false;
+  }
+
   form.bind(row.label, "label");
   form.bind(row.spin, "integer");
   form.bind(row.combo, "choice");
   form.bind(row.check, "flag");
   form.bind(row.text, "string");
-  if (!form.valid())
+  if (!form.valid()) {
     return false;
-  row.text->setSizePolicy(SizePolicy::ignored());
+  }
+
+  row.text->setSizePolicy(glacier::SizePolicy::ignored());
   m_fieldRows->layout()->addWidget(row.form);
   const auto i = m_rows.size();
   row.spin->valueChanged.connect([this, i](int value) {
-    if (m_loading || !m_direct || i >= m_fields.size())
+    if (m_loading || !m_direct || i >= m_fields.size()) {
       return;
+    }
+
     fieldValue(m_fields[i]) = value;
     updateFields();
     validateFields();
     validate();
   });
+
   row.check->toggled.connect([this, i](bool checked) {
-    if (!m_loading && m_direct && i < m_fields.size())
+    if (!m_loading && m_direct && i < m_fields.size()) {
       changeOption(int(i), checked ? 1 : 0);
+    }
   });
+
   row.combo->currentIndexChanged.connect([this, i](int option) {
-    if (!m_loading && m_direct && i < m_fields.size())
+    if (!m_loading && m_direct && i < m_fields.size()) {
       changeOption(int(i), option);
+    }
   });
+
   row.text->textChanged.connect([this, i](std::string_view text) {
-    if (m_loading || !m_direct || i >= m_fields.size())
+    if (m_loading || !m_direct || i >= m_fields.size()) {
       return;
+    }
+
     fieldValue(m_fields[i]) = std::string(text);
     updateFields();
     validateFields();
     validate();
   });
+
   m_rows.push_back(row);
   return true;
 }
 
 void EventCommandDialog::useForm(bool enabled) {
-  if (enabled == m_direct)
+  if (enabled == m_direct) {
     return;
+  }
+
   // Cache one form per active field. A missing template still leaves the
   // scrollable parameter list and its value editor available.
   if (enabled) {
-    if (!m_fieldTemplateAvailable)
+    if (!m_fieldTemplateAvailable) {
       return;
-    while (m_rows.size() < m_fields.size())
+    }
+
+    while (m_rows.size() < m_fields.size()) {
       if (!addFieldRow()) {
         m_fieldTemplateAvailable = false;
         return;
       }
+    }
   }
+
   m_direct = enabled;
   m_pending = nullptr;
   if (!enabled) {
@@ -1100,17 +1370,21 @@ void EventCommandDialog::useForm(bool enabled) {
         widget->setVisible(false);
       }
     }
+
     if (m_mode == Mode::Fields) {
       m_table->setVisible(m_fields.size() > 1);
       selectField(m_table->selectedRow());
     }
+
     return;
   }
+
   const bool focused = m_table->isFocused() || m_options->isFocused() || m_body->isFocused();
-  for (Widget* item : std::array<Widget*, 4>{m_table, m_body, m_bodyLabel, m_options}) {
+  for (glacier::Widget* item : std::array<glacier::Widget*, 4>{m_table, m_body, m_bodyLabel, m_options}) {
     item->setFocused(false);
     item->setVisible(false);
   }
+
   m_fieldRows->setVisible(true);
   m_loading = true;
   for (size_t i = 0; i < m_fields.size(); ++i) {
@@ -1118,7 +1392,7 @@ void EventCommandDialog::useForm(bool enabled) {
     row.form->setVisible(true);
     const auto& field = m_fields[i];
     const auto& value = fieldValue(field);
-    const auto label = field.key ? field.label : tr(field.label);
+    const auto label = field.key ? field.label : glacier::tr(field.label);
     row.label->setText(label);
     row.label->setVisible(!value.is_boolean());
     if (value.is_boolean()) {
@@ -1129,10 +1403,13 @@ void EventCommandDialog::useForm(bool enabled) {
       std::vector<std::string> names;
       int current = 0;
       for (const auto& [id, name] : field.options) {
-        if (value == id)
+        if (value == id) {
           current = int(names.size());
-        names.push_back(tr(name));
+        }
+
+        names.push_back(glacier::tr(name));
       }
+
       row.combo->setItems(std::move(names));
       row.combo->setCurrentIndex(current);
       row.active = row.combo;
@@ -1144,6 +1421,7 @@ void EventCommandDialog::useForm(bool enabled) {
       row.spin->setValue(value.get<int>());
       row.active = row.spin;
     }
+
     row.label->setBuddy(row.active);
     row.active->setObjectName("field" + std::to_string(i));
     for (auto* widget : row.controls()) {
@@ -1151,15 +1429,20 @@ void EventCommandDialog::useForm(bool enabled) {
       widget->setFocused(widget == row.active && focused && int(i) == m_table->selectedRow());
     }
   }
+
   m_loading = false;
 }
 
 void EventCommandDialog::changeOption(int row, int option) {
-  if (m_loading || row < 0 || option < 0 || size_t(row) >= m_fields.size())
+  if (m_loading || row < 0 || option < 0 || size_t(row) >= m_fields.size()) {
     return;
+  }
+
   const bool direct = m_direct;
-  if (direct)
+  if (direct) {
     useForm(false);
+  }
+
   auto& field = m_fields[row];
   auto& value = fieldValue(field);
   if (m_code == 111 && field.index == 0 && size_t(option) < field.options.size()) {
@@ -1168,25 +1451,33 @@ void EventCommandDialog::changeOption(int row, int option) {
     const int next = field.options[option].first;
     const auto it = m_conditions.find(next);
     args = it != m_conditions.end() ? it->second : conditionDefaults[next];
-  } else if (value.is_boolean())
+  } else if (value.is_boolean()) {
     value = option == 1;
-  else if (size_t(option) < field.options.size())
+  } else if (size_t(option) < field.options.size()) {
     value = field.options[option].first;
+  }
+
   if (m_code == 111 && field.index == 2) {
     auto& args = m_command["parameters"];
     if ((args[0] == 4 || args[0] == 5) && args[2] != 0) {
       const bool name = args[0] == 4 && args[2] == 1;
-      if (args.size() < 4 || args[3].is_string() != name)
+      if (args.size() < 4 || args[3].is_string() != name) {
         args[3] = name ? Json("") : Json(1);
+      }
     }
   }
-  if (m_code == 124 && value == 0 && m_command["parameters"].size() == 1)
+
+  if (m_code == 124 && value == 0 && m_command["parameters"].size() == 1) {
     m_command["parameters"].push_back(60);
+  }
+
   m_loading = true;
   buildFields();
   m_table->clearRows();
-  for (size_t i = 0; i < m_fields.size(); ++i)
+  for (size_t i = 0; i < m_fields.size(); ++i) {
     m_table->addRow({"", ""});
+  }
+
   m_table->setSelectedRow(row);
   m_loading = false;
   updateFields();
@@ -1198,24 +1489,33 @@ void EventCommandDialog::changeOption(int row, int option) {
   }
 }
 
-std::string_view EventCommandDialog::dialogue() const { return isScrolling() ? m_scrollText->text() : m_message->text(); }
+std::string_view EventCommandDialog::dialogue() const {
+  return isScrolling() ? m_scrollText->text() : m_message->text();
+}
+
 void EventCommandDialog::previewScroll(bool enabled) {
   m_scrollText->setVisible(!enabled);
   m_stage->setVisible(enabled);
-  m_preview->setText(enabled ? tr("Edit") : tr("Preview…"));
+  m_preview->setText(enabled ? glacier::tr("Edit") : glacier::tr("Preview…"));
   m_fast = false;
   m_lineStarts.clear();
-  if (!enabled)
+  if (!enabled) {
     return;
+  }
+
   const auto text = m_scrollText->text();
   m_lineStarts.push_back(0);
-  for (size_t i = 0; i < text.size(); ++i)
-    if (text[i] == '\n')
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '\n') {
       m_lineStarts.push_back(i + 1);
+    }
+  }
+
   m_distance = 0;
   m_previousFrame = std::chrono::steady_clock::now();
 }
-void EventCommandDialog::renderScroll(render::Renderer& renderer, const Theme& theme) {
+
+void EventCommandDialog::renderScroll(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   const auto now = std::chrono::steady_clock::now();
   const float delta = std::chrono::duration<float>(now - m_previousFrame).count();
   m_previousFrame = now;
@@ -1227,22 +1527,26 @@ void EventCommandDialog::renderScroll(render::Renderer& renderer, const Theme& t
     previewScroll(false);
     return;
   }
+
   const auto text = m_scrollText->text();
   float y = box.bottom() - m_distance;
   renderer.pushClipRect(box);
   renderer.drawRectFilled(box, theme.palette.surface, 6);
-  size_t first = size_t(util::max(0.f, (box.y - y) / line));
+  size_t first = size_t(glacier::util::max(0.f, (box.y - y) / line));
   y += first * line;
   for (size_t i = first; i < m_lineStarts.size() && y < box.bottom(); ++i, y += line) {
     const size_t end = i + 1 == m_lineStarts.size() ? text.size() : m_lineStarts[i + 1] - 1;
     renderer.drawText({box.x + 8, y}, text.substr(m_lineStarts[i], end - m_lineStarts[i]), theme.palette.textPrimary);
   }
+
   renderer.popClipRect();
 }
 
 void EventCommandDialog::open(const Json& command, bool hasElse, std::string dialogue) {
-  if (!m_ready)
+  if (!m_ready) {
     return;
+  }
+
   m_loading = true;
   m_originalScroll = command.is_object() && command.contains("code") && command["code"] == 105 ? std::exchange(dialogue, {}) : std::string{};
   m_scrollText->setText(m_originalScroll);
@@ -1251,12 +1555,18 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   m_loading = false;
   m_elseBranch->setChecked(hasElse);
   useForm(false);
-  if (m_images.isOpen())
+  if (m_images.isOpen()) {
     m_images.reject();
-  if (m_picker.isOpen())
+  }
+
+  if (m_picker.isOpen()) {
     m_picker.reject();
-  if (m_route.isOpen())
+  }
+
+  if (m_route.isOpen()) {
     m_route.reject();
+  }
+
   m_command = command.is_object() ? command : Json::object();
   auto code = m_command.find("code");
   m_baseline = m_command;
@@ -1268,41 +1578,57 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   m_window.setOpen(false);
   setOpen(true);
   if (m_initial) {
-    if (!m_command.contains("indent"))
+    if (!m_command.contains("indent")) {
       m_command["indent"] = 0;
+    }
+
     m_window.open(m_mz);
     return;
   }
+
   populate();
 }
 
 void EventCommandDialog::choose(int code) {
   const auto* command = definition(code);
-  if (!command)
+  if (!command) {
     return;
-  if (!m_initial && code == m_code)
+  }
+
+  if (!m_initial && code == m_code) {
     return;
-  if (!m_initial)
+  }
+
+  if (!m_initial) {
     m_drafts[m_code] = m_command;
+  }
+
   useForm(false);
   m_initial = false;
   m_code = code;
-  if (const auto it = m_drafts.find(code); it != m_drafts.end())
+  if (const auto it = m_drafts.find(code); it != m_drafts.end()) {
     m_command = it->second;
-  else {
+  } else {
     m_command["code"] = code;
     m_command["parameters"] = command->defaults;
-    if (code == 102)
-      m_command["parameters"][0] = Json::array({tr("Yes"), tr("No")});
-    if (m_mz && code == 232)
+    if (code == 102) {
+      m_command["parameters"][0] = Json::array({glacier::tr("Yes"), glacier::tr("No")});
+    }
+
+    if (m_mz && code == 232) {
       m_command["parameters"].push_back(0);
-    if (m_mz && code == 204)
+    }
+
+    if (m_mz && code == 204) {
       m_command["parameters"].push_back(false);
+    }
   }
-  if (command->defaults.empty())
+
+  if (command->defaults.empty()) {
     accept();
-  else
+  } else {
     populate();
+  }
 }
 
 void EventCommandDialog::populate() {
@@ -1315,6 +1641,7 @@ void EventCommandDialog::populate() {
     m_route.open(args[1], args[0].get<int>());
     return;
   }
+
   const bool branch = m_code == 111 && m_branch->load(args, m_switchSource, m_mz);
   m_branch->setVisible(branch);
   const bool input = m_input->load(m_code, args, m_switchSource);
@@ -1335,11 +1662,15 @@ void EventCommandDialog::populate() {
   m_table->setEnabled(true);
   m_options->setVisible(false);
   m_table->clearRows();
-  if (!available)
+  if (!available) {
     buildFields();
+  }
+
   m_table->setVisible(m_fields.size() > 1);
-  for (size_t i = 0; i < m_fields.size(); ++i)
+  for (size_t i = 0; i < m_fields.size(); ++i) {
     m_table->addRow({"", ""});
+  }
+
   m_chooseImage->setVisible(args.is_array() && ((m_code == 283 && args.size() >= 2 && args[0].is_string() && args[1].is_string()) || (m_code == 284 && !args.empty() && args[0].is_string()) ||
                                                 (m_code == 231 && args.size() >= 2 && args[1].is_string())));
   const bool message = m_mode == Mode::Message;
@@ -1351,22 +1682,31 @@ void EventCommandDialog::populate() {
     m_noFast->setChecked(args[1].get<bool>());
     previewScroll(false);
   }
+
   m_message->setVisible(message);
   m_batch->setVisible(message);
-  if (message)
+  if (message) {
     m_message->load(args, m_mz);
+  }
+
   m_body->setVisible(m_mode == Mode::Text);
   m_bodyLabel->setVisible(false);
-  if (m_body->isVisible())
+  if (m_body->isVisible()) {
     m_body->setText(args[0].get<std::string>());
+  }
+
   const bool switches = m_mode == Mode::Switches;
   const bool variables = m_mode == Mode::Variables;
   m_variables->setVisible(variables);
-  if (variables)
+  if (variables) {
     m_variables->load(args, m_switchSource != nullptr, m_mz);
+  }
+
   m_waitRow->setVisible(m_mode == Mode::Wait);
-  if (m_mode == Mode::Wait)
+  if (m_mode == Mode::Wait) {
     m_frames->setValue(args[0].get<int>());
+  }
+
   m_switchTargets->setVisible(switches || variables);
   const bool self = m_mode == Mode::SelfSwitch;
   const bool timer = m_mode == Mode::Timer;
@@ -1376,6 +1716,7 @@ void EventCommandDialog::populate() {
     m_letter->setCurrentIndex(args[0].get_ref<const std::string&>()[0] - 'A');
     (args[1] == 0 ? m_on : m_off)->setChecked(true);
   }
+
   m_timerOperation->setVisible(timer);
   m_timerTime->setVisible(timer);
   if (timer) {
@@ -1386,14 +1727,17 @@ void EventCommandDialog::populate() {
     m_minutes->setValue(seconds / 60);
     m_seconds->setValue(seconds % 60);
   }
+
   if (switches || variables) {
     m_singleId->setValue(args[0].get<int>());
     m_first->setValue(args[0].get<int>());
     m_last->setValue(args[1].get<int>());
     (args[0] == args[1] ? m_single : m_range)->setChecked(true);
-    if (switches)
+    if (switches) {
       (args[2] == 0 ? m_on : m_off)->setChecked(true);
+    }
   }
+
   m_elseBranch->setVisible(m_code == 111);
   m_valid = true;
   if (m_mode == Mode::Fields) {
@@ -1401,55 +1745,64 @@ void EventCommandDialog::populate() {
     selectField(m_table->selectedRow());
     validateFields();
   }
+
   m_loading = false;
   updateSwitches();
   translate();
-  for (auto* widget : FocusChain(*this).tabStops())
+  for (auto* widget : glacier::FocusChain(*this).tabStops()) {
     widget->setFocused(false);
-  if (isScrolling())
+  }
+
+  if (isScrolling()) {
     m_scrollText->setFocused(true);
-  else if (input)
+  } else if (input) {
     m_input->focusCurrent();
-  else if (branch)
+  } else if (branch) {
     m_branch->focusCurrent();
-  else if (message)
+  } else if (message) {
     m_message->focusText();
-  else if (m_table->isVisible())
+  } else if (m_table->isVisible()) {
     m_table->setFocused(true);
-  else if (m_options->isVisible())
+  } else if (m_options->isVisible()) {
     m_options->setFocused(true);
-  else if (m_body->isVisible())
+  } else if (m_body->isVisible()) {
     m_body->setFocused(true);
-  else if (m_mode == Mode::Wait)
+  } else if (m_mode == Mode::Wait) {
     m_frames->setFocused(true);
-  else if (self)
+  } else if (self) {
     m_letter->setFocused(true);
-  else if (timer)
+  } else if (timer) {
     (m_start->isChecked() ? m_start : m_stop)->setFocused(true);
-  else if (switches || variables)
+  } else if (switches || variables) {
     (m_single->isChecked() ? m_single : m_range)->setFocused(true);
-  else if (m_chooseAudio->isVisible())
+  } else if (m_chooseAudio->isVisible()) {
     m_chooseAudio->setFocused(true);
+  }
 }
 
 void EventCommandDialog::edit(std::string_view text) {
   if (m_mode == Mode::Fields) {
     const int row = m_table->selectedRow();
-    if (row < 0 || size_t(row) >= m_fields.size())
+    if (row < 0 || size_t(row) >= m_fields.size()) {
       return;
+    }
+
     const auto& field = m_fields[row];
     auto& value = fieldValue(field);
-    if (value.is_string())
+    if (value.is_string()) {
       value = std::string(text);
-    else if (value.is_array()) {
+    } else if (value.is_array()) {
       Json choices = Json::array();
       while (true) {
         const auto newline = text.find('\n');
         choices.push_back(std::string(text.substr(0, newline)));
-        if (newline == std::string_view::npos)
+        if (newline == std::string_view::npos) {
           break;
+        }
+
         text.remove_prefix(newline + 1);
       }
+
       value = std::move(choices);
     } else {
       int number{};
@@ -1462,56 +1815,76 @@ void EventCommandDialog::edit(std::string_view text) {
         validate();
         return;
       }
+
       value = number;
       m_table->setEnabled(true);
     }
+
     updateFields();
     validateFields();
   } else {
     m_command["parameters"][0] = std::string(text);
   }
+
   validate();
 }
 
 void EventCommandDialog::translate() {
-  if (m_initial || m_route.isOpen())
+  if (m_initial || m_route.isOpen()) {
     return;
+  }
+
   useForm(false);
   setTitle(caption(m_code));
-  m_change->setText(tr("Change Command…"));
+  m_change->setText(glacier::tr("Change Command…"));
   m_heading->setVisible(category(m_code).has_value() || m_chooseImage->isVisible());
-  m_heading->setText(tr("Audio"));
-  if (m_chooseImage->isVisible())
-    m_heading->setText(m_code == 283 ? tr("Battle Background") : tr("Image"));
-  m_chooseImage->setText(m_code == 283 ? tr("Choose Images") : tr("Choose Image"));
-  m_chooseAudio->setText(tr("Choose Audio"));
+  m_heading->setText(glacier::tr("Audio"));
+  if (m_chooseImage->isVisible()) {
+    m_heading->setText(m_code == 283 ? glacier::tr("Battle Background") : glacier::tr("Image"));
+  }
+
+  m_chooseImage->setText(m_code == 283 ? glacier::tr("Choose Images") : glacier::tr("Choose Image"));
+  m_chooseAudio->setText(glacier::tr("Choose Audio"));
   if (m_mode == Mode::Fields) {
     updateFields();
     const auto row = m_table->selectedRow();
     if (row >= 0) {
       const auto& field = m_fields[row];
-      auto label = field.key ? field.label : tr(field.label);
-      if (fieldValue(field).is_number_integer() && field.options.empty())
+      auto label = field.key ? field.label : glacier::tr(field.label);
+      if (fieldValue(field).is_number_integer() && field.options.empty()) {
         label += std::format("  ({} – {})", field.low, field.high);
+      }
+
       m_bodyLabel->setText(label);
-      if (m_options->isVisible())
+      if (m_options->isVisible()) {
         selectField(row);
+      }
     }
-  } else if (isMessage())
+  } else if (isMessage()) {
     m_message->translate();
-  m_elseBranch->setText(tr("Create Else Branch"));
-  m_framesLabel->setText(tr("Frames"));
-  if (isScrolling())
-    m_preview->setText(m_stage->isVisible() ? tr("Edit") : tr("Preview…"));
-  if (m_mode == Mode::MessageInput)
+  }
+
+  m_elseBranch->setText(glacier::tr("Create Else Branch"));
+  m_framesLabel->setText(glacier::tr("Frames"));
+  if (isScrolling()) {
+    m_preview->setText(m_stage->isVisible() ? glacier::tr("Edit") : glacier::tr("Preview…"));
+  }
+
+  if (m_mode == Mode::MessageInput) {
     m_input->translate();
-  if (m_mode == Mode::Conditional)
+  }
+
+  if (m_mode == Mode::Conditional) {
     m_branch->translate();
-  m_switchTargets->setTitle(m_mode == Mode::Variables ? tr("Variable") : tr("Switch"));
-  if (m_mode == Mode::Variables)
+  }
+
+  m_switchTargets->setTitle(m_mode == Mode::Variables ? glacier::tr("Variable") : glacier::tr("Switch"));
+  if (m_mode == Mode::Variables) {
     m_variables->translate(m_mz);
-  m_buttons[0]->setText(tr("OK"));
-  m_buttons[1]->setText(tr("Cancel"));
+  }
+
+  m_buttons[0]->setText(glacier::tr("OK"));
+  m_buttons[1]->setText(glacier::tr("Cancel"));
   validate();
 }
 
@@ -1520,11 +1893,14 @@ void EventCommandDialog::validate() {
     m_error = m_input->error();
     m_valid = m_error.empty();
   }
+
   if (isMessage()) {
     m_valid = batchEntry() || !m_message->edited() || !m_message->multiplePages();
-    if (!m_valid)
+    if (!m_valid) {
       m_error = trNoop("Enable Batch Entry to split dialogue every four lines.");
+    }
   }
+
   m_buttons[0]->setEnabled(m_valid);
   m_change->setEnabled(m_mode == Mode::Fields ? m_table->isEnabled() : m_valid);
 
@@ -1533,232 +1909,312 @@ void EventCommandDialog::validate() {
   m_chooseAudio->setVisible(category(m_code).has_value());
   m_chooseAudio->setEnabled(m_chooseAudio->isVisible() && m_valid && args != m_command.end() && args->is_array() && args->size() > index && (*args)[index].is_object());
   std::string hint;
-  if (!m_valid)
+  if (!m_valid) {
     hint = m_mode == Mode::Switches ? trNoop("Last switch must be at least the first.") : m_error;
-  else if (m_mode == Mode::Wait)
+  } else if (m_mode == Mode::Wait) {
     hint = trNoop("60 frames = 1 second");
-  else if (m_mode == Mode::Text && m_code != 118 && m_code != 119 && m_code != 356)
+  } else if (m_mode == Mode::Text && m_code != 118 && m_code != 119 && m_code != 356) {
     hint = trNoop("Enter starts a new line.");
+  }
+
   if (m_mode == Mode::Fields && m_valid) {
     if (m_chooseAudio->isEnabled()) {
       const auto& audio = (*args)[index];
       const auto name = audio.find("name");
       m_status->setText({});
-      m_chooseAudio->setText(name != audio.end() && name->is_string() && !name->get_ref<const std::string&>().empty() ? name->get<std::string>() : tr("(None)"));
+      m_chooseAudio->setText(name != audio.end() && name->is_string() && !name->get_ref<const std::string&>().empty() ? name->get<std::string>() : glacier::tr("(None)"));
       return;
     }
-    if (m_fields.empty())
+
+    if (m_fields.empty()) {
       hint = definition(m_code) && definition(m_code)->defaults.empty() ? trNoop("No settings are required.") : trNoop("Unsupported settings are preserved.");
-    if (m_code == 102)
+    }
+
+    if (m_code == 102) {
       hint = trNoop("Choices start at 0. Use −1 for none and −2 for a cancel branch.");
+    }
   }
-  m_status->setText(hint.empty() ? std::string{} : tr(hint));
+
+  m_status->setText(hint.empty() ? std::string{} : glacier::tr(hint));
 }
 
-void EventCommandDialog::handle(const render::InputEvent& event, Rect viewport) {
-  if (!isOpen())
+void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
+  if (!isOpen()) {
     return;
+  }
+
   if (m_switchPicker.handle(event) || (m_mode == Mode::MessageInput && !m_window.isOpen() && m_input->handle(event)) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) ||
       (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) ||
-      (isMessage() && m_message->handlePopup(event)))
+      (isMessage() && m_message->handlePopup(event))) {
     return;
+  }
+
   if (m_window.isOpen()) {
     m_window.handle(event, viewport);
     return;
   }
+
   if (m_route.isOpen()) {
     m_route.handle(event, viewport);
     return;
   }
+
   if (m_picker.isOpen()) {
     m_picker.handle(event, viewport);
     return;
   }
-  for (auto& row : m_rows)
-    if (row.combo->handlePopupEvent(event))
+
+  for (auto& row : m_rows) {
+    if (row.combo->handlePopupEvent(event)) {
       return;
-  using enum render::InputEventType;
+    }
+  }
+
+  using enum glacier::render::InputEventType;
   if (isScrolling() && m_stage->isVisible()) {
     if (event.type == KeyEscape) {
       previewScroll(false);
       return;
     }
+
     if (event.type == MouseDown && event.button == 1 && m_stage->geometry().contains({event.x, event.y})) {
       m_fast = true;
       return;
     }
-    if (event.type == MouseUp || event.type == FocusLost || event.type == MouseLeave)
+
+    if (event.type == MouseUp || event.type == FocusLost || event.type == MouseLeave) {
       m_fast = false;
+    }
   }
+
   if (event.type == KeyEscape) {
     reject();
     return;
   }
-  if (handleMove(event, viewport) || handleViewScrollBars(event, {m_table, m_options}))
+
+  if (handleMove(event, viewport) || handleViewScrollBars(event, {m_table, m_options})) {
     return;
-  const Vec2 point{event.x, event.y};
+  }
+
+  const glacier::Vec2 point{event.x, event.y};
   // The focused script field consumes wheel events regardless of pointer position.
-  if (event.type == MouseWheel && FocusChain(*this).handleEvent(event))
+  if (event.type == MouseWheel && glacier::FocusChain(*this).handleEvent(event)) {
     return;
-  if (event.type == MouseWheel && (m_table->handleWheel(event.y, m_pointer) || m_options->handleWheel(event.y, m_pointer)))
+  }
+
+  if (event.type == MouseWheel && (m_table->handleWheel(event.y, m_pointer) || m_options->handleWheel(event.y, m_pointer))) {
     return;
-  FocusChain focus(*this);
+  }
+
+  glacier::FocusChain focus(*this);
   if (event.type == MouseMove) {
     m_pointer = point;
     m_table->handleMouseMove(point);
     m_options->handleMouseMove(point);
-    for (auto& row : m_rows)
-      if (row.spin->isVisible())
+    for (auto& row : m_rows) {
+      if (row.spin->isVisible()) {
         row.spin->handleMouseMove(point);
-    for (auto* spin : {m_frames, m_singleId, m_first, m_last})
+      }
+    }
+
+    for (auto* spin : {m_frames, m_singleId, m_first, m_last}) {
       spin->handleMouseMove(point);
-    for (auto* item : focus.tabStops())
+    }
+
+    for (auto* item : focus.tabStops()) {
       item->setHovered(item->geometry().contains(point));
+    }
   }
+
   if (event.type == MouseDown && event.button == 1) {
     focus.handleEvent(event);
-    if (auto* button = dynamic_cast<AbstractButton*>(focus.current())) {
+    if (auto* button = dynamic_cast<glacier::AbstractButton*>(focus.current())) {
       button->click();
       return;
     }
-    if (auto* spin = dynamic_cast<SpinBox*>(focus.current())) {
+
+    if (auto* spin = dynamic_cast<glacier::SpinBox*>(focus.current())) {
       spin->handleClick(point);
       return;
     }
-    if (auto* table = dynamic_cast<TableView*>(focus.current())) {
+
+    if (auto* table = dynamic_cast<glacier::TableView*>(focus.current())) {
       table->handleClick(point);
       return;
     }
   }
+
   if ((event.type == MouseDown && event.button == 1) || event.type == KeySpace || event.type == KeyEnter) {
-    if (auto* combo = dynamic_cast<ComboBox*>(focus.current())) {
+    if (auto* combo = dynamic_cast<glacier::ComboBox*>(focus.current())) {
       m_pending = combo;
       return;
     }
   }
-  if ((event.type == TextInput || event.type == KeyBackspace) && dynamic_cast<LineEdit*>(focus.current()) && m_form->handleEvent(event))
+
+  if ((event.type == TextInput || event.type == KeyBackspace) && dynamic_cast<glacier::LineEdit*>(focus.current()) && m_form->handleEvent(event)) {
     return;
-  if (auto* input = dynamic_cast<ScriptEditor*>(focus.current()); input && event.type != KeyTab) {
+  }
+
+  if (auto* input = dynamic_cast<glacier::ScriptEditor*>(focus.current()); input && event.type != KeyTab) {
     if (((isMessage() && m_message->singleLine(input)) || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});
       return;
     }
-    if (input->handleEvent(event))
+
+    if (input->handleEvent(event)) {
       return;
+    }
   }
-  if (event.type != MouseDown && focus.handleEvent(event))
+
+  if (event.type != MouseDown && focus.handleEvent(event)) {
     return;
-  if (event.type == KeyEnter && m_valid)
+  }
+
+  if (event.type == KeyEnter && m_valid) {
     accept();
+  }
 }
 
-void EventCommandDialog::layout(Rect viewport) {
-  if (!m_ready)
+void EventCommandDialog::layout(glacier::Rect viewport) {
+  if (!m_ready) {
     return;
+  }
+
   // The form owns placement. Only the preferred heights of text editors,
   // lists and repeated rows depend on the command and available viewport.
-  const float line = util::max(22.f, measureDefaultText("Mg").height + 4);
-  const float control = util::max(line + 6, 30.f);
+  const float line = glacier::util::max(22.f, glacier::measureDefaultText("Mg").height + 4);
+  const float control = glacier::util::max(line + 6, 30.f);
   const float gap = m_form->rootWidget()->layout()->spacing();
   const float padding = 12;
   const auto metrics = m_footer.metrics();
-  const float actionWidth = util::max(metrics.width, util::max(m_buttons[0]->sizeHint().width, m_buttons[1]->sizeHint().width));
-  float width = util::max(m_change->sizeHint().width + 2 * actionWidth + metrics.spacing + 20, measureDefaultText(title()).width + 28);
+  const float actionWidth = glacier::util::max(metrics.width, glacier::util::max(m_buttons[0]->sizeHint().width, m_buttons[1]->sizeHint().width));
+  float width = glacier::util::max(m_change->sizeHint().width + 2 * actionWidth + metrics.spacing + 20, glacier::measureDefaultText(title()).width + 28);
   const float extra = m_elseBranch->isVisible() ? m_elseBranch->sizeHint().width + gap : 0;
   width += extra;
   float labelWidth = 0;
-  const auto measure = [&](Label* label) { labelWidth = util::max(labelWidth, measureDefaultText(label->text()).width + 8.f); };
-  const float input = util::max(line + 12, 38.f);
-  const float footerHeight = util::max(control, metrics.height);
+  const auto measure = [&](glacier::Label* label) {
+    labelWidth = glacier::util::max(labelWidth, glacier::measureDefaultText(label->text()).width + 8.f);
+  };
+
+  const float input = glacier::util::max(line + 12, 38.f);
+  const float footerHeight = glacier::util::max(control, metrics.height);
   float bodyHeight = input;
   if (isScrolling()) {
-    width = util::max(510.f, width + m_noFast->sizeHint().width + gap);
-    m_scrollGroup->setFixedHeight(util::max(200.f, 7 * line + 50));
+    width = glacier::util::max(510.f, width + m_noFast->sizeHint().width + gap);
+    m_scrollGroup->setFixedHeight(glacier::util::max(200.f, 7 * line + 50));
     m_speedGroup->setFixedHeight(control + 36);
   } else if (isMessage()) {
-    width = util::max(620.f, width + m_batch->sizeHint().width + gap);
-    m_message->setFixedHeight(util::max(268.f, 6 * line + 3 * control + 4 * gap));
+    width = glacier::util::max(620.f, width + m_batch->sizeHint().width + gap);
+    m_message->setFixedHeight(glacier::util::max(268.f, 6 * line + 3 * control + 4 * gap));
   } else if (m_mode == Mode::Text) {
     const bool script = m_code == 355 || m_code == 655;
     const bool single = m_code == 118 || m_code == 119 || m_code == 356;
-    const int lines = util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), script ? 12 : single ? 1 : (m_code == 108 || m_code == 408) ? 6 : 4, 16);
-    width = util::max(width, script || single || m_code == 108 || m_code == 408 ? 400.f : 440.f);
+    const int lines = glacier::util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), script ? 12 : single ? 1 : (m_code == 108 || m_code == 408) ? 6 : 4, 16);
+    width = glacier::util::max(width, script || single || m_code == 108 || m_code == 408 ? 400.f : 440.f);
     bodyHeight = input + (lines - 1) * line;
   } else if (m_mode == Mode::Fields) {
-    if (m_heading->isVisible())
+    if (m_heading->isVisible()) {
       measure(m_heading);
+    }
+
     // Prefer the direct MV-style controls. Long forms retain the scrollable
     // field list when the viewport cannot fit the whole form at readable size.
     float formHeight = kTitleBarHeight + 2 * padding + footerHeight + gap;
-    if (!m_status->text().empty())
+    if (!m_status->text().empty()) {
       formHeight += line + gap;
-    if (m_chooseAudio->isVisible() || m_chooseImage->isVisible())
+    }
+
+    if (m_chooseAudio->isVisible() || m_chooseImage->isVisible()) {
       formHeight += control + gap;
+    }
+
     bool direct = !m_fields.empty() && m_fields.size() <= 13 && m_table->isEnabled();
     for (const auto& field : m_fields) {
       const auto& value = fieldValue(field);
-      if (value.is_array() || (value.is_number_integer() && (value < field.low || value > field.high) && field.options.empty()))
+      if (value.is_array() || (value.is_number_integer() && (value < field.low || value > field.high) && field.options.empty())) {
         direct = false;
+      }
+
       formHeight += gap + (value.is_string() ? input : control);
     }
+
     useForm(direct && formHeight <= viewport.height);
     if (m_direct) {
       for (size_t i = 0; i < m_fields.size(); ++i) {
         auto& row = m_rows[i];
         if (row.active == row.check) {
-          width = util::max(width, row.check->sizeHint().width);
+          width = glacier::util::max(width, row.check->sizeHint().width);
 
         } else {
           measure(row.label);
-          if (row.active == row.combo)
-            width = util::max(width, labelWidth + row.combo->sizeHint().width + gap);
+          if (row.active == row.combo) {
+            width = glacier::util::max(width, labelWidth + row.combo->sizeHint().width + gap);
+          }
         }
       }
     }
-    if (m_table->isVisible())
-      width = util::max(width, 458.f);
+
+    if (m_table->isVisible()) {
+      width = glacier::util::max(width, 458.f);
+    }
+
     if (m_bodyLabel->isVisible()) {
-      width = util::max(width, m_bodyLabel->sizeHint().width);
+      width = glacier::util::max(width, m_bodyLabel->sizeHint().width);
       if (m_body->isVisible() && m_table->selectedRow() >= 0) {
         const auto& field = m_fields[m_table->selectedRow()];
         const auto& value = fieldValue(field);
         const int minimum = value.is_array() || field.label == "Script" ? 6 : m_code == 325 ? 3 : 1;
-        bodyHeight = input + (util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), minimum, 10) - 1) * line;
+        bodyHeight = input + (glacier::util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), minimum, 10) - 1) * line;
       }
     }
   }
-  if (m_mode == Mode::Wait)
+
+  if (m_mode == Mode::Wait) {
     measure(m_framesLabel);
+  }
+
   if (m_mode == Mode::MessageInput) {
-    if (m_code == 102)
-      width = util::max(width, 660.f);
+    if (m_code == 102) {
+      width = glacier::util::max(width, 660.f);
+    }
+
     m_input->setFixedHeight(m_code == 102 ? 320.f : 138.f);
   }
+
   if (m_mode == Mode::Conditional) {
-    width = util::max(width, 510.f);
-    m_branch->setFixedHeight(util::max(350.f, 8 * control + 94));
+    width = glacier::util::max(width, 510.f);
+    m_branch->setFixedHeight(glacier::util::max(350.f, 8 * control + 94));
   }
+
   if (m_mode == Mode::Switches || m_mode == Mode::Variables) {
     if (m_mode == Mode::Variables) {
-      width = util::max(width, 460.f);
-      m_variables->setFixedHeight(util::clamp(viewport.height - 2 * padding - kTitleBarHeight - footerHeight - 2 * control - 98, 285.f, 365.f));
+      width = glacier::util::max(width, 460.f);
+      m_variables->setFixedHeight(glacier::util::clamp(viewport.height - 2 * padding - kTitleBarHeight - footerHeight - 2 * control - 98, 285.f, 365.f));
     }
+
     m_switchTargets->setFixedHeight(2 * control + 42);
   }
-  for (auto* group : {m_operation, m_timerOperation, m_timerTime, m_selfTarget})
-    if (group->isVisible())
+
+  for (auto* group : {m_operation, m_timerOperation, m_timerTime, m_selfTarget}) {
+    if (group->isVisible()) {
       group->setFixedHeight(control + 34);
+    }
+  }
+
   m_status->setVisible(!m_status->text().empty());
-  if (m_status->isVisible())
-    width = util::max(width, m_status->sizeHint().width);
+  if (m_status->isVisible()) {
+    width = glacier::util::max(width, m_status->sizeHint().width);
+  }
+
   m_bodyRow->setVisible(m_body->isVisible());
   m_assetRow->setVisible(m_heading->isVisible());
   m_fieldRows->setVisible(m_direct);
-  if (labelWidth > 0)
-    width = util::max(width, labelWidth + 164);
+  if (labelWidth > 0) {
+    width = glacier::util::max(width, labelWidth + 164);
+  }
 
-  const float label = util::min(labelWidth, util::max(0.f, viewport.width - 2 * padding) * .62f);
+  const float label = glacier::util::min(labelWidth, glacier::util::max(0.f, viewport.width - 2 * padding) * .62f);
   m_heading->setFixedWidth(label);
   m_framesLabel->setFixedWidth(label);
   if (m_direct) {
@@ -1770,8 +2226,10 @@ void EventCommandDialog::layout(Rect viewport) {
       row.form->setFixedHeight(h);
       rowsHeight += h + (i ? gap : 0);
     }
+
     m_fieldRows->setFixedHeight(rowsHeight);
   }
+
   m_assetRow->setFixedHeight(control);
   m_waitRow->setFixedHeight(control);
   m_bodyLabel->setFixedHeight(line);
@@ -1779,43 +2237,54 @@ void EventCommandDialog::layout(Rect viewport) {
   m_buttonRow->setFixedHeight(footerHeight);
   // Scrollable rows yield space first on smaller displays.
   float extraHeight = 0;
-  const auto flexible = [&](Widget* widget, float preferred, float minimum) {
-    if (widget->isVisible())
-      extraHeight += util::max(0.f, preferred - minimum);
-    widget->setMinimumSize({0, util::min(minimum, preferred)});
+  const auto flexible = [&](glacier::Widget* widget, float preferred, float minimum) {
+    if (widget->isVisible()) {
+      extraHeight += glacier::util::max(0.f, preferred - minimum);
+    }
+
+    widget->setMinimumSize({0, glacier::util::min(minimum, preferred)});
     widget->setMaximumSize({100000, preferred});
   };
-  flexible(m_table, m_table->rowHeight() * util::min(9, m_table->rowCount()) + 4, input);
-  flexible(m_options, m_options->rowHeight() * util::min(6, m_options->count()) + 4, input);
+
+  flexible(m_table, m_table->rowHeight() * glacier::util::min(9, m_table->rowCount()) + 4, input);
+  flexible(m_options, m_options->rowHeight() * glacier::util::min(6, m_options->count()) + 4, input);
   flexible(m_bodyRow, bodyHeight, input);
   const float height = m_form->minimumSizeHint().height + extraHeight;
-  layoutIn(viewport, {util::min(width, 760.f) + 2 * padding, kTitleBarHeight + height + 2 * padding});
-  m_form->setGeometry(contentsRect().inset(Margins::uniform(padding)));
+  layoutIn(viewport, {glacier::util::min(width, 760.f) + 2 * padding, kTitleBarHeight + height + 2 * padding});
+  m_form->setGeometry(contentsRect().inset(glacier::Margins::uniform(padding)));
   m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_noFast, m_change});
 }
 
-void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) {
-  if (!isOpen())
+void EventCommandDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isOpen()) {
     return;
+  }
+
   if (m_route.isOpen()) {
     m_route.render(renderer, theme);
     return;
   }
+
   if (m_window.isOpen()) {
     m_window.render(renderer, theme);
     return;
   }
+
   const auto& metrics = renderer.window().displayMetrics();
-  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   layout(viewport);
-  renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
+  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
   setModifiedTitle(*this, m_command != m_baseline || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||
                               (m_code == 111 && wantsElseBranch() != m_hadElse));
-  Dialog::render(renderer, theme);
-  if (isScrolling() && m_stage->isVisible())
+  glacier::Dialog::render(renderer, theme);
+  if (isScrolling() && m_stage->isVisible()) {
     renderScroll(renderer, theme);
-  if (auto* combo = std::exchange(m_pending, nullptr))
+  }
+
+  if (auto* combo = std::exchange(m_pending, nullptr)) {
     combo->showPopup(renderer);
+  }
+
   for (size_t i = 0; i < m_rows.size(); ++i) {
     auto* combo = m_rows[i].combo;
     if (combo->isVisible()) {
@@ -1823,20 +2292,29 @@ void EventCommandDialog::render(render::Renderer& renderer, const Theme& theme) 
       combo->renderPopup(renderer, theme);
     }
   }
-  if (isMessage())
+
+  if (isMessage()) {
     m_message->renderPopups(renderer, theme);
+  }
+
   if (m_mode == Mode::Variables) {
     m_variables->category()->pollPopupEvents();
     m_variables->category()->renderPopup(renderer, theme);
   }
-  if (m_mode == Mode::Conditional)
+
+  if (m_mode == Mode::Conditional) {
     m_branch->renderPopups(renderer, theme);
+  }
+
   if (m_mode == Mode::SelfSwitch) {
     m_letter->pollPopupEvents();
     m_letter->renderPopup(renderer, theme);
   }
-  if (m_mode == Mode::MessageInput)
+
+  if (m_mode == Mode::MessageInput) {
     m_input->renderPopups(renderer, theme);
+  }
+
   m_switchPicker.render(renderer, theme);
   m_images.render(renderer, theme);
   m_picker.render(renderer, theme);

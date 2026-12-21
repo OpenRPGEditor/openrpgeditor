@@ -21,6 +21,7 @@ std::string ChangeEquipmentCommand::stringRep(const Database& db, const bool col
   if (isDualWield && eType == 2) {
     eType = 1;
   }
+
   const auto equipTypeName = db.equipTypeName(equipType);
   const auto equipName = equipment == 0 ? trNOOP("None") : eType <= 1 ? db.weaponNameOrId(equipment) : db.armorNameOrId(equipment);
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Equipment") + colon.data() +

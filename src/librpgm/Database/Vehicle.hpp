@@ -68,5 +68,6 @@ private:
   std::optional<rpgmutils::signal<void(Vehicle*, int)>> m_startXModified;
   std::optional<rpgmutils::signal<void(Vehicle*, int)>> m_startYModified;
 };
+
 void to_json(nlohmann::ordered_json& j, const Vehicle& v);
 void from_json(const nlohmann::ordered_json& j, Vehicle& v);

@@ -20,7 +20,6 @@
 #include <set>
 
 namespace editor {
-using namespace glacier;
 namespace {
 constexpr std::array keys{"grid",
                           "tree_lines",
@@ -42,9 +41,10 @@ constexpr std::array keys{"grid",
                           "project_font_fallback"};
 static_assert(keys.size() == Preferences::Count);
 
-bool loadForm(JsonLayout& form, std::size_t index, DiagnosticBag& diagnostics) {
+bool loadForm(glacier::JsonLayout& form, std::size_t index, glacier::DiagnosticBag& diagnostics) {
 #if ORE_COMPILE_LAYOUTS
-  const std::array layouts{&generated::SettingsFrame, &generated::SettingsGeneral, &generated::SettingsInterface, &generated::SettingsToolbars, &generated::SettingsFonts};
+  const std::array layouts{&glacier::generated::SettingsFrame, &glacier::generated::SettingsGeneral, &glacier::generated::SettingsInterface, &glacier::generated::SettingsToolbars,
+                           &glacier::generated::SettingsFonts};
   return form.load(*layouts[index], diagnostics);
 #else
   constexpr std::array paths{":/assets/layouts/SettingsFrame.json", ":/assets/layouts/SettingsGeneral.json", ":/assets/layouts/SettingsInterface.json", ":/assets/layouts/SettingsToolbars.json",
@@ -54,42 +54,50 @@ bool loadForm(JsonLayout& form, std::size_t index, DiagnosticBag& diagnostics) {
     diagnostics.error("{}", trFormat("Cannot read {}", paths[index]));
     return false;
   }
+
   return form.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
 }
 
-int integer(const Settings& settings, const char* key, int fallback, int low, int high) {
+int integer(const glacier::Settings& settings, const char* key, int fallback, int low, int high) {
   const auto value = settings.value(key);
   int parsed = 0;
   const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
   if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || parsed < low || parsed > high) {
     return fallback;
   }
+
   return parsed;
 }
 } // namespace
 
-Preferences Preferences::read(const Settings& settings) {
+Preferences Preferences::read(const glacier::Settings& settings) {
   Preferences result;
   for (int i = 0; i < Count; ++i) {
     result.checked[i] = integer(settings, keys[i], result.checked[i], 0, 1);
   }
+
   result.buttonSize = integer(settings, "toolbar_button_size", result.buttonSize, 20, 64);
   result.scale = integer(settings, "ui_scale", 100, 50, 200);
-  if (const auto family = settings.value("ui_font"); !family.empty())
+  if (const auto family = settings.value("ui_font"); !family.empty()) {
     result.uiFont = family;
-  if (const auto family = settings.value("command_font"); !family.empty())
+  }
+
+  if (const auto family = settings.value("command_font"); !family.empty()) {
     result.commandFont = family;
+  }
+
   result.uiFontSize = integer(settings, "ui_font_size", result.uiFontSize, 8, 32);
   result.commandFontSize = integer(settings, "command_font_size", result.commandFontSize, 8, 32);
   result.alignment = integer(settings, "dialog_alignment", 0, 0, 3);
   return result;
 }
 
-void Preferences::write(Settings& settings) const {
+void Preferences::write(glacier::Settings& settings) const {
   for (int i = 0; i < Count; ++i) {
     settings.setValue(keys[i], checked[i]);
   }
+
   settings.setValue("toolbar_button_size", buttonSize);
   settings.setValue("ui_font", uiFont);
   settings.setValue("ui_font_size", uiFontSize);
@@ -99,128 +107,160 @@ void Preferences::write(Settings& settings) const {
   settings.setValue("dialog_alignment", alignment);
 }
 
-static std::optional<DialogAlignment> buttonAlignment(int alignment) {
-  constexpr std::array choices{DialogAlignment::Left, DialogAlignment::Center, DialogAlignment::Right};
-  if (alignment >= 1 && alignment <= 3)
+static std::optional<glacier::DialogAlignment> buttonAlignment(int alignment) {
+  constexpr std::array choices{glacier::DialogAlignment::Left, glacier::DialogAlignment::Center, glacier::DialogAlignment::Right};
+  if (alignment >= 1 && alignment <= 3) {
     return choices[alignment - 1];
+  }
+
   return {};
 }
 
-void Preferences::applyAlignment() const { DialogButtonBox::setUserAlignment(buttonAlignment(alignment)); }
+void Preferences::applyAlignment() const {
+  glacier::DialogButtonBox::setUserAlignment(buttonAlignment(alignment));
+}
 
 int SettingsUi::alignmentIndex() const {
-  for (size_t i = 0; i < alignment.size(); ++i)
-    if (alignment[i]->isChecked())
+  for (size_t i = 0; i < alignment.size(); ++i) {
+    if (alignment[i]->isChecked()) {
       return static_cast<int>(i);
+    }
+  }
+
   return 0;
 }
 
-bool SettingsUi::setup(Dialog& dialog) {
-  frame = dialog.emplaceChild<JsonLayout>();
-  frame->factory().overrideCreator("TabWidget", [this](Widget& parent, const WidgetFactory::Properties& props) {
-    auto* widget = parent.emplaceChild<TabWidget>();
+bool SettingsUi::setup(glacier::Dialog& dialog) {
+  frame = dialog.emplaceChild<glacier::JsonLayout>();
+  frame->factory().overrideCreator("TabWidget", [this](glacier::Widget& parent, const glacier::WidgetFactory::Properties& props) {
+    auto* widget = parent.emplaceChild<glacier::TabWidget>();
     std::string_view titles = props.text;
     for (auto& page : pages) {
       const auto end = titles.find('\t');
       const auto title = titles.substr(0, end);
-      if (title.empty())
-        return WidgetFactory::Control{};
+      if (title.empty()) {
+        return glacier::WidgetFactory::Control{};
+      }
+
       const auto index = widget->addTab(&page, std::string(title));
       tabTitles[index] = title;
       titles = end == std::string_view::npos ? std::string_view{} : titles.substr(end + 1);
     }
-    if (!titles.empty())
-      return WidgetFactory::Control{};
-    return WidgetFactory::describe(*widget);
+
+    if (!titles.empty()) {
+      return glacier::WidgetFactory::Control{};
+    }
+
+    return glacier::WidgetFactory::describe(*widget);
   });
-  DiagnosticBag diagnostics;
-  if (!loadForm(*frame, 0, diagnostics))
+
+  glacier::DiagnosticBag diagnostics;
+  if (!loadForm(*frame, 0, diagnostics)) {
     return false;
+  }
 #if ORE_LIVE_LAYOUTS
   LiveLayouts::track(*frame, "SettingsFrame");
 #endif
-  tabs = dynamic_cast<TabWidget*>(frame->widget("tabs"));
+  tabs = dynamic_cast<glacier::TabWidget*>(frame->widget("tabs"));
   if (!tabs || tabs->count() != static_cast<int>(pages.size())) {
-    diagnostics.error("{}", tr("SettingsFrame requires a tab widget with all settings pages"));
+    diagnostics.error("{}", glacier::tr("SettingsFrame requires a tab widget with all settings pages"));
     return false;
   }
+
   for (std::size_t i = 0; i < pages.size(); ++i) {
-    auto* form = pages[i].emplaceChild<JsonLayout>();
-    if (i == 3)
+    auto* form = pages[i].emplaceChild<glacier::JsonLayout>();
+    if (i == 3) {
       form->factory().registerType<EllipsisButton>("EllipsisButton");
-    if (!loadForm(*form, i + 1, diagnostics))
+    }
+
+    if (!loadForm(*form, i + 1, diagnostics)) {
       return false;
+    }
 #if ORE_LIVE_LAYOUTS
     LiveLayouts::track(*form, std::array{"SettingsGeneral", "SettingsInterface", "SettingsToolbars", "SettingsFonts"}[i]);
 #endif
     forms[i] = form;
   }
+
   for (int i = 0; i < Preferences::Count; ++i) {
     for (auto* form : forms) {
-      if (auto* option = dynamic_cast<CheckBox*>(form->widget(keys[i]))) {
+      if (auto* option = dynamic_cast<glacier::CheckBox*>(form->widget(keys[i]))) {
         options[i] = option;
         break;
       }
     }
+
     if (!options[i]) {
-      diagnostics.error("{}", trFormat("Settings requires a checkbox named '{}'", keys[i]));
+      diagnostics.error("{}", glacier::trFormat("Settings requires a checkbox named '{}'", keys[i]));
       return false;
     }
+
     clickable.push_back(options[i]);
   }
-  buttonSize = dynamic_cast<SpinBox*>(forms[2]->widget("toolbar_button_size"));
-  scale = dynamic_cast<SpinBox*>(forms[1]->widget("ui_scale"));
+
+  buttonSize = dynamic_cast<glacier::SpinBox*>(forms[2]->widget("toolbar_button_size"));
+  scale = dynamic_cast<glacier::SpinBox*>(forms[1]->widget("ui_scale"));
   if (!buttonSize || !scale) {
-    diagnostics.error("{}", tr("Settings requires spin boxes for the toolbar size and UI scale"));
+    diagnostics.error("{}", glacier::tr("Settings requires spin boxes for the toolbar size and UI scale"));
     return false;
   }
+
   constexpr std::array ids{"ui_font", "command_font"};
   for (size_t i = 0; i < fonts.size(); ++i) {
     auto& controls = fonts[i];
     const std::string id = ids[i];
     controls.family = dynamic_cast<EllipsisButton*>(forms[3]->widget(id));
-    controls.size = dynamic_cast<SpinBox*>(forms[3]->widget(id + "_size"));
-    controls.reset = dynamic_cast<PushButton*>(forms[3]->widget(id + "_reset"));
+    controls.size = dynamic_cast<glacier::SpinBox*>(forms[3]->widget(id + "_size"));
+    controls.reset = dynamic_cast<glacier::PushButton*>(forms[3]->widget(id + "_reset"));
     if (!controls.family || !controls.size || !controls.reset) {
-      diagnostics.error("{}", trFormat("Missing font controls for '{}'", id));
+      diagnostics.error("{}", glacier::trFormat("Missing font controls for '{}'", id));
       return false;
     }
+
     clickable.push_back(controls.reset);
   }
+
   constexpr std::array choices{"system", "left", "center", "right"};
   for (std::size_t i = 0; i < alignment.size(); ++i) {
-    alignment[i] = dynamic_cast<RadioButton*>(forms[1]->widget(choices[i]));
+    alignment[i] = dynamic_cast<glacier::RadioButton*>(forms[1]->widget(choices[i]));
     if (!alignment[i]) {
-      diagnostics.error("{}", trFormat("Missing alignment radio button '{}'", choices[i]));
+      diagnostics.error("{}", glacier::trFormat("Missing alignment radio button '{}'", choices[i]));
       return false;
     }
+
     clickable.push_back(alignment[i]);
   }
+
   constexpr std::array roles{"ok", "cancel", "apply"};
   for (std::size_t i = 0; i < footer.size(); ++i) {
-    footer[i] = dynamic_cast<PushButton*>(frame->widget(roles[i]));
+    footer[i] = dynamic_cast<glacier::PushButton*>(frame->widget(roles[i]));
     if (!footer[i]) {
-      diagnostics.error("{}", trFormat("Missing settings button '{}'", roles[i]));
+      diagnostics.error("{}", glacier::trFormat("Missing settings button '{}'", roles[i]));
       return false;
     }
+
     clickable.push_back(footer[i]);
   }
 
   // JsonLayout owns the translated captions. Selected font names stay literal.
-  for (const auto& font : fonts)
+  for (const auto& font : fonts) {
     clickable.push_back(font.family);
+  }
+
   auto retranslate = [this, &dialog] {
-    dialog.setTitle(tr("Settings"));
-    for (int i = 0; i < tabs->count(); ++i)
-      tabs->setTabText(i, tr(tabTitles[i]));
+    dialog.setTitle(glacier::tr("Settings"));
+    for (int i = 0; i < tabs->count(); ++i) {
+      tabs->setTabText(i, glacier::tr(tabTitles[i]));
+    }
   };
+
   retranslate();
-  translationChanged = translations().changed.connectScoped(std::move(retranslate));
+  translationChanged = glacier::translations().changed.connectScoped(std::move(retranslate));
   return true;
 }
 
-void SettingsUi::layout(Dialog& dialog, Rect area) {
-  constexpr Size design{590, 410};
+void SettingsUi::layout(glacier::Dialog& dialog, glacier::Rect area) {
+  constexpr glacier::Size design{590, 410};
   dialog.layoutIn(area, design);
   const auto g = dialog.geometry();
   frame->setGeometry(g);
@@ -232,7 +272,7 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
 
   constexpr float pageInset = 26;
   constexpr float designWidth = design.width - 2 * pageInset;
-  const Rect content{g.x + pageInset, g.y + 83, util::max(g.width - 2 * pageInset, 0.f), util::max(g.height - 137, 0.f)};
+  const glacier::Rect content{g.x + pageInset, g.y + 83, glacier::util::max(g.width - 2 * pageInset, 0.f), glacier::util::max(g.height - 137, 0.f)};
   for (auto* form : forms) {
     // Keep the authored coordinates while reserving room for the outer focus rings.
     constexpr float focusMargin = 3;
@@ -244,7 +284,7 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
       for (int i = 0; i < form->childCount(); ++i) {
         auto* widget = form->childAt(i);
         auto bounds = widget->geometry();
-        if (form == forms[3] || dynamic_cast<AbstractButton*>(widget) || bounds.width == designWidth) {
+        if (form == forms[3] || dynamic_cast<glacier::AbstractButton*>(widget) || bounds.width == designWidth) {
           bounds.x = content.x + (bounds.x - content.x) * ratio;
           bounds.width *= ratio;
           widget->setGeometry(bounds);
@@ -255,55 +295,81 @@ void SettingsUi::layout(Dialog& dialog, Rect area) {
 }
 
 SettingsDialog::SettingsDialog()
-: Dialog(tr("Settings")) {
+: glacier::Dialog(glacier::tr("Settings")) {
   setOpen(false);
   m_ready = m_ui.setup(*this);
-  if (!m_ready)
+  if (!m_ready) {
     return;
+  }
+
   for (size_t i = 0; i < m_ui.fonts.size(); ++i) {
-    m_ui.fonts[i].family->clicked.connect([this, i] { selectFont(i); });
+    m_ui.fonts[i].family->clicked.connect([this, i] {
+      selectFont(i);
+    });
+
     m_ui.fonts[i].reset->clicked.connect([this, i] {
       const Preferences defaults;
       m_ui.fonts[i].family->setText(i == 0 ? defaults.uiFont : defaults.commandFont);
       m_ui.fonts[i].size->setValue(i == 0 ? defaults.uiFontSize : defaults.commandFontSize);
     });
   }
+
   m_picker.accepted.connect([this] {
     const auto it = m_families.find(m_picker.selectedId());
-    if (it == m_families.end())
+    if (it == m_families.end()) {
       return;
-    auto& manager = FontManager::current();
-    if (manager.findFont(it->second) || manager.registerSystemFont(it->second))
+    }
+
+    auto& manager = glacier::FontManager::current();
+    if (manager.findFont(it->second) || manager.registerSystemFont(it->second)) {
       m_ui.fonts[m_activeFont].family->setText(it->second);
+    }
   });
+
   m_ui.footer[0]->clicked.connect([this] {
     apply();
     accept();
   });
-  m_ui.footer[1]->clicked.connect([this] { reject(); });
-  m_ui.footer[2]->clicked.connect([this] { apply(); });
+
+  m_ui.footer[1]->clicked.connect([this] {
+    reject();
+  });
+
+  m_ui.footer[2]->clicked.connect([this] {
+    apply();
+  });
 }
 
 void SettingsDialog::selectFont(size_t index) {
   if (m_families.empty()) {
     std::set<std::string> families;
-    for (const auto& font : FontManager::systemFonts())
-      if (font.regularStyle && !font.italic && !font.family.empty())
+    for (const auto& font : glacier::FontManager::systemFonts()) {
+      if (font.regularStyle && !font.italic && !font.family.empty()) {
         families.insert(font.family);
-    for (const auto& font : FontManager::current().registeredFonts())
-      if (!font.family.empty() && !ProjectFonts::isAlias(font.family))
+      }
+    }
+
+    for (const auto& font : glacier::FontManager::current().registeredFonts()) {
+      if (!font.family.empty() && !ProjectFonts::isAlias(font.family)) {
         families.insert(font.family);
-    for (const auto& family : families)
+      }
+    }
+
+    for (const auto& family : families) {
       m_families.emplace(int(m_families.size() + 1), family);
+    }
   }
+
   m_activeFont = index;
   int selected = 0;
-  for (const auto& [id, name] : m_families)
+  for (const auto& [id, name] : m_families) {
     if (name == m_ui.fonts[index].family->text()) {
       selected = id;
       break;
     }
-  m_picker.open(index == 0 ? tr("Interface font") : tr("Event command font"), m_families, selected, false);
+  }
+
+  m_picker.open(index == 0 ? glacier::tr("Interface font") : glacier::tr("Event command font"), m_families, selected, false);
 }
 
 void SettingsDialog::setFonts(const Preferences& preferences) {
@@ -314,10 +380,14 @@ void SettingsDialog::setFonts(const Preferences& preferences) {
 }
 
 void SettingsDialog::open(const Preferences& current, int page) {
-  if (!m_ready)
+  if (!m_ready) {
     return;
-  for (auto* item : m_ui.clickable)
+  }
+
+  for (auto* item : m_ui.clickable) {
     item->setPressed(false);
+  }
+
   m_baseline = current;
   m_picker.setOpen(false);
   m_families.clear();
@@ -326,7 +396,8 @@ void SettingsDialog::open(const Preferences& current, int page) {
   for (int i = 0; i < Preferences::Count; ++i) {
     m_ui.options[i]->setChecked(current.checked[i]);
   }
-  m_ui.alignment[util::clamp(current.alignment, 0, 3)]->setChecked(true);
+
+  m_ui.alignment[glacier::util::clamp(current.alignment, 0, 3)]->setChecked(true);
   m_ui.scale->setValue(current.scale);
   m_ui.buttonSize->setValue(current.buttonSize);
   setOpen(true);
@@ -337,6 +408,7 @@ Preferences SettingsDialog::draft() const {
   for (int i = 0; i < Preferences::Count; ++i) {
     result.checked[i] = m_ui.options[i]->isChecked();
   }
+
   result.alignment = m_ui.alignmentIndex();
   result.buttonSize = m_ui.buttonSize->value();
   result.scale = m_ui.scale->value();
@@ -348,8 +420,10 @@ Preferences SettingsDialog::draft() const {
 }
 
 void SettingsDialog::setAppliedVSync(bool enabled) {
-  if (!m_ready || !isOpen())
+  if (!m_ready || !isOpen()) {
     return;
+  }
+
   m_baseline.checked[Preferences::VSync] = enabled;
   m_ui.options[Preferences::VSync]->setChecked(enabled);
 }
@@ -362,92 +436,117 @@ void SettingsDialog::apply() {
   }
 }
 
-void SettingsDialog::layout(Rect area) {
-  if (!m_ready)
+void SettingsDialog::layout(glacier::Rect area) {
+  if (!m_ready) {
     return;
+  }
+
   m_ui.layout(*this, area);
   m_ui.options[Preferences::Light]->setEnabled(!m_ui.options[Preferences::SystemColors]->isChecked());
   for (int i : {Preferences::Dotted, Preferences::Rounded}) {
     m_ui.options[i]->setEnabled(m_ui.options[Preferences::Guides]->isChecked());
   }
+
   const bool changed = draft() != m_baseline;
   setModifiedTitle(*this, changed);
   m_ui.footer[2]->setEnabled(changed);
 }
 
-void SettingsDialog::handle(render::Renderer& renderer, const render::InputEvent& e, Rect area) {
-  if (!m_ready)
+void SettingsDialog::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& e, glacier::Rect area) {
+  if (!m_ready) {
     return;
-  if (m_picker.handle(e))
+  }
+
+  if (m_picker.handle(e)) {
     return;
-  using enum render::InputEventType;
-  Vec2 point{e.x, e.y};
+  }
+
+  using enum glacier::render::InputEventType;
+  glacier::Vec2 point{e.x, e.y};
   if (handleMove(e, area)) {
     layout(area);
     return;
   }
+
   if (e.type == KeyEscape) {
     reject();
     return;
   }
+
   auto& page = m_ui.pages[m_ui.tabs->currentIndex()];
-  FocusChain focus(page);
+  glacier::FocusChain focus(page);
   if (focus.handleEvent(renderer, e)) {
     return;
   }
+
   if (e.type == KeyEnter) {
     m_ui.footer[0]->click();
     return;
   }
+
   if (e.type == MouseDown && e.button == 1) {
     if (int index = m_ui.tabs->tabAt(point); index >= 0) {
       m_ui.tabs->setCurrentIndex(index);
       return;
     }
-    if (m_ui.tabs->currentIndex() == 3)
-      for (const auto& font : m_ui.fonts)
-        if (font.size->handleClick(point))
+
+    if (m_ui.tabs->currentIndex() == 3) {
+      for (const auto& font : m_ui.fonts) {
+        if (font.size->handleClick(point)) {
           return;
+        }
+      }
+    }
+
     if ((m_ui.tabs->currentIndex() == 1 && m_ui.scale->handleClick(point)) || (m_ui.tabs->currentIndex() == 2 && m_ui.buttonSize->handleClick(point))) {
       return;
     }
   }
+
   for (auto* item : m_ui.clickable) {
-    if (item->parentWidget() != m_ui.frame->rootWidget() && item->parentWidget() != m_ui.forms[m_ui.tabs->currentIndex()]->rootWidget())
+    if (item->parentWidget() != m_ui.frame->rootWidget() && item->parentWidget() != m_ui.forms[m_ui.tabs->currentIndex()]->rootWidget()) {
       continue;
-    if (handleButton(*item, e))
+    }
+
+    if (handleButton(*item, e)) {
       return;
+    }
   }
 }
 
-void SettingsDialog::render(render::Renderer& renderer, const Theme& theme) {
+void SettingsDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (!m_ready || !isOpen()) {
     return;
   }
-  renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38f));
-  Dialog::render(renderer, theme);
+
+  renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
+  glacier::Dialog::render(renderer, theme);
   if (m_ui.tabs->currentIndex() == 3) {
-    const auto& manager = FontManager::current();
+    const auto& manager = glacier::FontManager::current();
     for (size_t i = 0; i < m_ui.fonts.size(); ++i) {
       const auto& controls = m_ui.fonts[i];
       const auto* face = manager.findFont(controls.family->text());
-      if (!face)
+      if (!face) {
         continue;
+      }
+
       auto font = *face;
       font.pointSize = float(controls.size->value());
       if (i == 1) {
-        font.hinting = FontHinting::Slight;
+        font.hinting = glacier::FontHinting::Slight;
         font.supersample = true;
       }
+
       const auto field = controls.family->geometry();
-      const Rect preview{field.x, field.bottom() + 8, controls.reset->geometry().right() - field.x, 48};
-      const auto text = i == 0 ? tr("The quick brown fox jumps over the lazy dog.") : tr("Control Switches: #0001 Gate = ON");
+      const glacier::Rect preview{field.x, field.bottom() + 8, controls.reset->geometry().right() - field.x, 48};
+      const auto text = i == 0 ? glacier::tr("The quick brown fox jumps over the lazy dog.") : glacier::tr("Control Switches: #0001 Gate = ON");
       const auto height = renderer.measureText(text, font).height;
       renderer.pushClipRect(preview);
       renderer.drawText({preview.x, preview.y + (preview.height - height) * .5f}, text, theme.palette.textPrimary, font);
       renderer.popClipRect();
     }
   }
+
   m_picker.render(renderer, theme);
 }
 } // namespace editor

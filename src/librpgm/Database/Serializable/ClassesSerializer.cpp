@@ -22,8 +22,10 @@ void ClassesSerializer::serialize(std::ofstream& os) const {
 
 void ClassesSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.classes().clear();
   m_data.classes().reserve(data.size());
   m_data.disableSignals();
@@ -38,8 +40,10 @@ void ClassesSerializer::deserialize(std::ifstream& is) {
     } else {
       cls.m_id = i;
     }
+
     cls.enableSignals();
     ++i;
   }
+
   m_data.enableSignals();
 }

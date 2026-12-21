@@ -22,8 +22,10 @@ void ItemsSerializer::serialize(std::ofstream& os) const {
 
 void ItemsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.items().clear();
   m_data.items().reserve(data.size());
   m_data.disableSignals();
@@ -37,7 +39,9 @@ void ItemsSerializer::deserialize(std::ifstream& is) {
     } else {
       item.m_id = i;
     }
+
     ++i;
   }
+
   m_data.enableSignals();
 }

@@ -117,6 +117,7 @@ private:
   std::optional<rpgmutils::signal<void(EventCondition*, bool)>> m_variableValidModified;
   std::optional<rpgmutils::signal<void(EventCondition*, int)>> m_variableValueModified;
 };
+
 void to_json(nlohmann::ordered_json& to, const EventCondition& cond);
 void from_json(const nlohmann::ordered_json& from, EventCondition& cond);
 
@@ -249,7 +250,10 @@ public:
 
   void clear();
 
-  EventPage clone() const { return EventPage(*this, 1); }
+  EventPage clone() const {
+    return EventPage(*this, 1);
+  }
+
   bool operator==(const EventPage& rhs) const {
     return m_conditions == rhs.m_conditions && m_directionFix == rhs.m_directionFix && m_image == rhs.m_image && m_list == rhs.m_list && m_moveFrequency == rhs.m_moveFrequency &&
            m_moveRoute == rhs.m_moveRoute && m_moveSpeed == rhs.m_moveSpeed && m_moveType == rhs.m_moveType && m_priorityType == rhs.m_priorityType && m_stepAnime == rhs.m_stepAnime &&
@@ -273,6 +277,7 @@ private:
     for (const auto& cmd : other.m_list) {
       m_list.push_back(cmd->clone());
     }
+
     m_moveRoute = other.m_moveRoute.clone();
 
     m_moveSpeed = other.m_moveSpeed;
@@ -285,6 +290,7 @@ private:
     m_walkAnime = other.m_walkAnime;
     m_name = other.m_name;
   };
+
   EventCondition m_conditions{};
   bool m_directionFix{};
   EventImage m_image;
@@ -331,7 +337,7 @@ private:
   std::optional<rpgmutils::signal<void(EventPage*, bool)>> m_walkAnimeModified;
   /* OpenRPGMaker Additions */
   std::optional<rpgmutils::signal<void(EventPage*, const std::string&)>> m_nameModified;
-
 };
+
 void to_json(nlohmann::ordered_json& json, const EventPage& eventPage);
 void from_json(const nlohmann::ordered_json& json, EventPage& eventPage);

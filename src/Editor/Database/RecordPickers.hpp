@@ -5,10 +5,15 @@
 namespace editor {
 class DatabasePages;
 class RecordEditor;
+
 class RecordPickers {
 public:
   RecordPickers(DatabasePages& pages, RecordEditor& editor);
-  void setGroupedObjects(bool grouped) { m_grouped = grouped; }
+
+  void setGroupedObjects(bool grouped) {
+    m_grouped = grouped;
+  }
+
   bool isOpen() const;
   void close();
   bool handle(const glacier::render::InputEvent& event);

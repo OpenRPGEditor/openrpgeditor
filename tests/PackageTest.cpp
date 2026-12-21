@@ -33,8 +33,9 @@ void write(const fs::path& path, const std::string& bytes) {
 } // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 2)
+  if (argc != 2) {
     return 2;
+  }
 
   std::error_code ec;
   const auto directory = fs::path(argv[1]) / ("package-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -90,6 +91,7 @@ int main(int argc, char** argv) {
     require(!package.open(path) && !package.error().empty());
     require(!package.save(candidate) && read(path) == contents);
   }
+
   require(fs::remove(path, ec));
   require(package.open(path) && !package.exists());
   require(package.regenerate("Test Game", true, 1280, 720));

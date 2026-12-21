@@ -1,238 +1,330 @@
 ﻿#include "Database/Item.hpp"
 
-[[nodiscard]] int Item::id() const { return m_id; }
+[[nodiscard]] int Item::id() const {
+  return m_id;
+}
+
 void Item::setId(const int id) {
   if (id == m_id) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
-  emit_signal(idModified(), this, id);
+    emit_signal(idModified(), this, id);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::animationId() const { return m_animationId; }
+[[nodiscard]] int Item::animationId() const {
+  return m_animationId;
+}
+
 void Item::setAnimationId(const int animationId) {
   if (animationId == m_animationId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(animationId);
   m_animationId = animationId;
   if (!signalsDisabled()) {
-  emit_signal(animationIdModified(), this, animationId);
+    emit_signal(animationIdModified(), this, animationId);
   }
+
   setModified();
 }
 
-[[nodiscard]] bool Item::consumable() const { return m_consumable; }
+[[nodiscard]] bool Item::consumable() const {
+  return m_consumable;
+}
+
 void Item::setConsumable(const bool consumable) {
   if (consumable == m_consumable) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(consumable);
   m_consumable = consumable;
   if (!signalsDisabled()) {
-  emit_signal(idModified(), this, m_consumable);
+    emit_signal(idModified(), this, m_consumable);
   }
+
   setModified();
 }
 
-Damage& Item::damage() { return m_damage; }
+Damage& Item::damage() {
+  return m_damage;
+}
+
 void Item::setDamage(const Damage& damage) {
   if (damage == m_damage) {
     return;
   }
+
   m_damage = damage;
   if (!signalsDisabled()) {
-  emit_signal(damageModified(), this, m_damage);
+    emit_signal(damageModified(), this, m_damage);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Item::description() const { return m_description; }
+[[nodiscard]] const std::string& Item::description() const {
+  return m_description;
+}
+
 void Item::setDescription(const std::string& description) {
   if (description == m_description) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(description);
   m_description = description;
   if (!signalsDisabled()) {
-  emit_signal(descriptionModified(), this, m_description);
+    emit_signal(descriptionModified(), this, m_description);
   }
+
   setModified();
 }
 
-std::vector<Effect>& Item::effects() { return m_effects; }
+std::vector<Effect>& Item::effects() {
+  return m_effects;
+}
+
 void Item::setEffects(const std::vector<Effect>& effects) {
   if (effects == m_effects) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(effects);
   m_effects = effects;
   if (!signalsDisabled()) {
-  emit_signal(effectsModified(), this, m_effects);
+    emit_signal(effectsModified(), this, m_effects);
   }
+
   setModified();
 }
 
-[[nodiscard]] HitType Item::hitType() const { return m_hitType; }
+[[nodiscard]] HitType Item::hitType() const {
+  return m_hitType;
+}
+
 void Item::setHitType(const HitType hitType) {
   if (hitType == m_hitType) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(hitType);
   m_hitType = hitType;
   if (!signalsDisabled()) {
-  emit_signal(hitTypeModified(), this, m_hitType);
+    emit_signal(hitTypeModified(), this, m_hitType);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::iconIndex() const { return m_iconIndex; }
+[[nodiscard]] int Item::iconIndex() const {
+  return m_iconIndex;
+}
+
 void Item::setIconIndex(const int iconIndex) {
   if (iconIndex == m_iconIndex) {
     return;
   }
+
   m_iconIndex = iconIndex;
   if (!signalsDisabled()) {
-  emit_signal(iconIndexModified(), this, m_iconIndex);
+    emit_signal(iconIndexModified(), this, m_iconIndex);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::itypeId() const { return m_itypeId; }
+[[nodiscard]] int Item::itypeId() const {
+  return m_itypeId;
+}
+
 void Item::setItypeId(const int itypeId) {
   if (itypeId == m_itypeId) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(itypeId);
   m_itypeId = itypeId;
   if (!signalsDisabled()) {
-  emit_signal(itypeIdModified(), this, m_itypeId);
+    emit_signal(itypeIdModified(), this, m_itypeId);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Item::name() const { return m_name; }
+[[nodiscard]] const std::string& Item::name() const {
+  return m_name;
+}
+
 void Item::setName(const std::string& name) {
   if (name == m_name) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
-  emit_signal(nameModified(), this, m_name);
+    emit_signal(nameModified(), this, m_name);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Item::note() const { return m_note; }
+[[nodiscard]] const std::string& Item::note() const {
+  return m_note;
+}
+
 void Item::setNote(const std::string& note) {
   if (note == m_note) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
-  emit_signal(noteModified(), this, m_note);
+    emit_signal(noteModified(), this, m_note);
   }
+
   setModified();
 }
 
-[[nodiscard]] Occasion Item::occasion() const { return m_occasion; }
+[[nodiscard]] Occasion Item::occasion() const {
+  return m_occasion;
+}
+
 void Item::setOccasion(const Occasion occasion) {
   if (occasion == m_occasion) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(occasion);
   m_occasion = occasion;
   if (!signalsDisabled()) {
-  emit_signal(occasionModified(), this, m_occasion);
+    emit_signal(occasionModified(), this, m_occasion);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::price() const { return m_price; }
+[[nodiscard]] int Item::price() const {
+  return m_price;
+}
+
 void Item::setPrice(const int price) {
   if (price == m_price) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(price);
   m_price = price;
   if (!signalsDisabled()) {
-  emit_signal(priceModified(), this, m_price);
+    emit_signal(priceModified(), this, m_price);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::repeats() const { return m_repeats; }
+[[nodiscard]] int Item::repeats() const {
+  return m_repeats;
+}
+
 void Item::setRepeats(const int repeats) {
   if (repeats == m_repeats) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(repeats);
   m_repeats = repeats;
   if (!signalsDisabled()) {
-  emit_signal(repeatsModified(), this, m_repeats);
+    emit_signal(repeatsModified(), this, m_repeats);
   }
+
   setModified();
 }
 
-[[nodiscard]] Scope Item::scope() const { return m_scope; }
+[[nodiscard]] Scope Item::scope() const {
+  return m_scope;
+}
+
 void Item::setScope(const Scope scope) {
   if (scope == m_scope) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(scope);
   m_scope = scope;
   if (!signalsDisabled()) {
-  emit_signal(scopeModified(), this, m_scope);
+    emit_signal(scopeModified(), this, m_scope);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::speed() const { return m_speed; }
+[[nodiscard]] int Item::speed() const {
+  return m_speed;
+}
+
 void Item::setSpeed(const int speed) {
   if (speed == m_speed) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(speed);
   m_speed = speed;
   if (!signalsDisabled()) {
-  emit_signal(speedModified(), this, m_speed);
+    emit_signal(speedModified(), this, m_speed);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::successRate() const { return m_successRate; }
+[[nodiscard]] int Item::successRate() const {
+  return m_successRate;
+}
+
 void Item::setSuccessRate(const int successRate) {
   if (successRate == m_successRate) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(successRate);
   m_successRate = successRate;
   if (!signalsDisabled()) {
-  emit_signal(successRateModified(), this, m_successRate);
+    emit_signal(successRateModified(), this, m_successRate);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Item::tpGain() const { return m_tpGain; }
+[[nodiscard]] int Item::tpGain() const {
+  return m_tpGain;
+}
+
 void Item::setTpGain(const int tpGain) {
   if (tpGain == m_tpGain) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(tpGain);
   m_tpGain = tpGain;
   if (!signalsDisabled()) {
-  emit_signal(tpGainModified(), this, m_tpGain);
+    emit_signal(tpGainModified(), this, m_tpGain);
   }
+
   setModified();
 }
 
-void Item::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_damage, m_effects); }
+void Item::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_damage, m_effects);
+}
 
 void Item::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
@@ -280,108 +372,143 @@ rpgmutils::signal<void(Item*, int)>& Item::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::animationIdModified() {
   if (!m_animationModified) {
     m_animationModified.emplace();
   }
+
   return *m_animationModified;
 }
+
 rpgmutils::signal<void(Item*, bool)>& Item::consumableModified() {
   if (!m_consumableModified) {
     m_consumableModified.emplace();
   }
+
   return *m_consumableModified;
 }
+
 rpgmutils::signal<void(Item*, const Damage&)>& Item::damageModified() {
   if (!m_damageModified) {
     m_damageModified.emplace();
   }
+
   return *m_damageModified;
 }
+
 rpgmutils::signal<void(Item*, const std::string& description)>& Item::descriptionModified() {
   if (!m_descriptionModified) {
     m_descriptionModified.emplace();
   }
+
   return *m_descriptionModified;
 }
+
 rpgmutils::signal<void(Item*, const std::vector<Effect>&)>& Item::effectsModified() {
   if (!m_effectsModified) {
     m_effectsModified.emplace();
   }
+
   return *m_effectsModified;
 }
+
 rpgmutils::signal<void(Item*, HitType)>& Item::hitTypeModified() {
   if (!m_hitTypeModified) {
     m_hitTypeModified.emplace();
   }
+
   return *m_hitTypeModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::iconIndexModified() {
   if (!m_iconIndexModified) {
     m_iconIndexModified.emplace();
   }
+
   return *m_iconIndexModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::itypeIdModified() {
   if (!m_itypeIdModified) {
     m_itypeIdModified.emplace();
   }
+
   return *m_itypeIdModified;
 }
+
 rpgmutils::signal<void(Item*, const std::string&)>& Item::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
+
 rpgmutils::signal<void(Item*, const std::string&)>& Item::noteModified() {
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
+
   return *m_noteModified;
 }
+
 rpgmutils::signal<void(Item*, Occasion)>& Item::occasionModified() {
   if (!m_occasionModified) {
     m_occasionModified.emplace();
   }
+
   return *m_occasionModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::priceModified() {
   if (!m_priceModified) {
     m_priceModified.emplace();
   }
+
   return *m_priceModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::repeatsModified() {
   if (!m_repeatsModified) {
     m_repeatsModified.emplace();
   }
+
   return *m_repeatsModified;
 }
+
 rpgmutils::signal<void(Item*, Scope)>& Item::scopeModified() {
   if (!m_scopeModified) {
     m_scopeModified.emplace();
   }
+
   return *m_scopeModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::speedModified() {
   if (!m_speedModified) {
     m_speedModified.emplace();
   }
+
   return *m_speedModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::successRateModified() {
   if (!m_successRateModified) {
     m_successRateModified.emplace();
   }
+
   return *m_successRateModified;
 }
+
 rpgmutils::signal<void(Item*, int)>& Item::tpGainModified() {
   if (!m_tpGainModified) {
     m_tpGainModified.emplace();
   }
+
   return *m_tpGainModified;
 }
 
@@ -393,6 +520,7 @@ void to_json(nlohmann::ordered_json& json, const Item& item) {
       {"speed", item.m_speed},     {"successRate", item.m_successRate}, {"tpGain", item.m_tpGain},
   };
 }
+
 void from_json(const nlohmann::ordered_json& json, Item& item) {
   item.m_id = json.value("id", item.m_id);
   item.m_animationId = json.value("animationId", item.m_animationId);

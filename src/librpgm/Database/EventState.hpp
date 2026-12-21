@@ -11,7 +11,12 @@ struct EventState {
   int priority{1};
   bool through{};
 
-  [[nodiscard]] auto order() const noexcept { return std::tuple{priority, y, id}; }
-  [[nodiscard]] bool occupies(int column, int row) const noexcept { return !through && x == column && y == row; }
+  [[nodiscard]] auto order() const noexcept {
+    return std::tuple{priority, y, id};
+  }
+
+  [[nodiscard]] bool occupies(int column, int row) const noexcept {
+    return !through && x == column && y == row;
+  }
 };
 } // namespace rpgm

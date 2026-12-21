@@ -37,18 +37,23 @@ std::string SetMovementRouteCommand::stringRep(const Database& db, const bool co
     if (route.repeat() == true) {
       stringSuffix += trNOOP("Repeat");
     }
+
     if (route.skippable() == true) {
       if (route.repeat() == true) {
         stringSuffix += ", ";
       }
+
       stringSuffix += trNOOP("Skip");
     }
+
     if (route.wait() == true) {
       if (route.repeat() == true || route.skippable() == true) {
         stringSuffix += ", ";
       }
+
       stringSuffix += trNOOP("Wait");
     }
+
     stringSuffix += ")";
   }
 
@@ -64,5 +69,6 @@ std::string SetMovementRouteCommand::stringRep(const Database& db, const bool co
       moveRoute += "\n" + indentText(t->indent()) + stepSymbol + stepColor + stepSpacing + colon.data() + t->stringRep(db) + popColor;
     }
   }
+
   return moveRoute;
 }

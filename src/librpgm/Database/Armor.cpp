@@ -1,53 +1,76 @@
 ﻿#include "Database/Armor.hpp"
 
-[[nodiscard]] int Armor::id() const { return m_id; }
+[[nodiscard]] int Armor::id() const {
+  return m_id;
+}
+
 void Armor::setId(const int id) {
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
     emit_signal(idModified(), this, m_id);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Armor::atypeId() const { return m_atypeId; }
+[[nodiscard]] int Armor::atypeId() const {
+  return m_atypeId;
+}
+
 void Armor::setAtypeId(const int atypeId) {
   MODIFIABLE_SET_OLD_VALUE(atypeId);
   m_atypeId = atypeId;
   if (!signalsDisabled()) {
-   emit_signal(atypeModified(), this, m_atypeId);
+    emit_signal(atypeModified(), this, m_atypeId);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Armor::description() const { return m_description; }
+[[nodiscard]] const std::string& Armor::description() const {
+  return m_description;
+}
+
 void Armor::setDescription(const std::string& description) {
   MODIFIABLE_SET_OLD_VALUE(description);
   m_description = description;
   if (!signalsDisabled()) {
-   emit_signal(descriptionModified(), this, m_description);
+    emit_signal(descriptionModified(), this, m_description);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Armor::etypeId() const { return m_etypeId; }
+[[nodiscard]] int Armor::etypeId() const {
+  return m_etypeId;
+}
+
 void Armor::setEtypeId(const int etypeId) {
   MODIFIABLE_SET_OLD_VALUE(etypeId);
   m_etypeId = etypeId;
   if (!signalsDisabled()) {
-   emit_signal(etypeModified(), this, m_etypeId);
+    emit_signal(etypeModified(), this, m_etypeId);
   }
+
   setModified();
 }
 
-[[nodiscard]] std::vector<Trait>& Armor::traits() { return m_traits; }
-[[nodiscard]] const std::vector<Trait>& Armor::traits() const { return m_traits; }
+[[nodiscard]] std::vector<Trait>& Armor::traits() {
+  return m_traits;
+}
+
+[[nodiscard]] const std::vector<Trait>& Armor::traits() const {
+  return m_traits;
+}
+
 void Armor::setTraits(const std::vector<Trait>& traits) {
   MODIFIABLE_SET_OLD_VALUE(traits);
   m_traits = traits;
   if (!signalsDisabled()) {
-   emit_signal(traitsModified(), this, m_traits);
+    emit_signal(traitsModified(), this, m_traits);
   }
+
   setModified();
 }
 
@@ -66,50 +89,68 @@ void Armor::setTrait(const int index, const Trait& trait) {
   MODIFIABLE_SET_OLD_VALUE(traits);
   m_traits[index] = trait;
   if (!signalsDisabled()) {
-   emit_signal(traitModified(), this, index, trait);
+    emit_signal(traitModified(), this, index, trait);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Armor::iconIndex() const { return m_iconIndex; }
+[[nodiscard]] int Armor::iconIndex() const {
+  return m_iconIndex;
+}
+
 void Armor::setIconIndex(const int iconIndex) {
   MODIFIABLE_SET_OLD_VALUE(iconIndex);
   m_iconIndex = iconIndex;
   if (!signalsDisabled()) {
-   emit_signal(iconIndexModified(), this, m_iconIndex);
+    emit_signal(iconIndexModified(), this, m_iconIndex);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Armor::name() const { return m_name; }
+[[nodiscard]] const std::string& Armor::name() const {
+  return m_name;
+}
+
 void Armor::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
-   emit_signal(nameModified(), this, m_name);
+    emit_signal(nameModified(), this, m_name);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Armor::note() const { return m_note; }
+[[nodiscard]] const std::string& Armor::note() const {
+  return m_note;
+}
+
 void Armor::setNote(const std::string& note) {
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
-   emit_signal(noteModified(), this, m_note);
+    emit_signal(noteModified(), this, m_note);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::array<int, 8>& Armor::params() const { return m_params; }
+[[nodiscard]] const std::array<int, 8>& Armor::params() const {
+  return m_params;
+}
+
 void Armor::setParams(const std::array<int, 8>& params) {
   MODIFIABLE_SET_OLD_VALUE(params);
   m_params = params;
   if (!signalsDisabled()) {
-   emit_signal(paramsModified(), this, m_params);
+    emit_signal(paramsModified(), this, m_params);
   }
+
   setModified();
 }
+
 [[nodiscard]] int Armor::param(const int index) const {
   assert(index >= 0 && index < m_params.size());
   return m_params[index];
@@ -120,24 +161,37 @@ void Armor::setParam(const int index, const int param) {
   MODIFIABLE_SET_OLD_VALUE(params);
   m_params[index] = param;
   if (!signalsDisabled()) {
-   emit_signal(paramModified(), this, index, param);
+    emit_signal(paramModified(), this, index, param);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Armor::price() const { return m_price; }
+[[nodiscard]] int Armor::price() const {
+  return m_price;
+}
+
 void Armor::setPrice(const int price) {
   MODIFIABLE_SET_OLD_VALUE(price);
   m_price = price;
   if (!signalsDisabled()) {
-   emit_signal(priceModified(), this, m_price);
+    emit_signal(priceModified(), this, m_price);
   }
+
   setModified();
 }
-[[nodiscard]] bool Armor::isValid() const { return m_isValid; }
-void Armor::setValid(const bool isValid) { m_isValid = isValid; }
 
-void Armor::forEachChild(const std::function<void(IModifiable&)>& visit) { visitChildren(visit, m_traits); }
+[[nodiscard]] bool Armor::isValid() const {
+  return m_isValid;
+}
+
+void Armor::setValid(const bool isValid) {
+  m_isValid = isValid;
+}
+
+void Armor::forEachChild(const std::function<void(IModifiable&)>& visit) {
+  visitChildren(visit, m_traits);
+}
 
 void Armor::acceptValues() {
   MODIFIABLE_ACCEPT_VALUE(id);
@@ -170,6 +224,7 @@ rpgmutils::signal<void(Armor*, int)>& Armor::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
 
@@ -177,6 +232,7 @@ rpgmutils::signal<void(Armor*, int)>& Armor::atypeModified() {
   if (!m_atypeModified) {
     m_atypeModified.emplace();
   }
+
   return *m_atypeModified;
 }
 
@@ -184,6 +240,7 @@ rpgmutils::signal<void(Armor*, std::string_view)>& Armor::descriptionModified() 
   if (!m_descriptionModified) {
     m_descriptionModified.emplace();
   }
+
   return *m_descriptionModified;
 }
 
@@ -191,6 +248,7 @@ rpgmutils::signal<void(Armor*, int)>& Armor::etypeModified() {
   if (!m_etypeModified) {
     m_etypeModified.emplace();
   }
+
   return *m_etypeModified;
 }
 
@@ -198,6 +256,7 @@ rpgmutils::signal<void(Armor*, const std::vector<Trait>&)>& Armor::traitsModifie
   if (!m_traitsModified) {
     m_traitsModified.emplace();
   }
+
   return *m_traitsModified;
 }
 
@@ -205,6 +264,7 @@ rpgmutils::signal<void(Armor*, int, const Trait&)>& Armor::traitModified() {
   if (!m_traitModified) {
     m_traitModified.emplace();
   }
+
   return *m_traitModified;
 }
 
@@ -212,6 +272,7 @@ rpgmutils::signal<void(Armor*, int)>& Armor::iconIndexModified() {
   if (!m_iconIndexModified) {
     m_iconIndexModified.emplace();
   }
+
   return *m_iconIndexModified;
 }
 
@@ -219,30 +280,39 @@ rpgmutils::signal<void(Armor*, std::string_view)>& Armor::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
+
 rpgmutils::signal<void(Armor*, std::string_view)>& Armor::noteModified() {
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
+
   return *m_noteModified;
 }
+
 rpgmutils::signal<void(Armor*, const std::array<int, 8>&)>& Armor::paramsModified() {
   if (!m_paramsModified) {
     m_paramsModified.emplace();
   }
+
   return *m_paramsModified;
 }
+
 rpgmutils::signal<void(Armor*, int, int)>& Armor::paramModified() {
   if (!m_paramModified) {
     m_paramModified.emplace();
   }
+
   return *m_paramModified;
 }
+
 rpgmutils::signal<void(Armor*, int)>& Armor::priceModified() {
   if (!m_priceModified) {
     m_priceModified.emplace();
   }
+
   return *m_priceModified;
 }
 

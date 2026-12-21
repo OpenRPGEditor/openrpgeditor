@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/RecordForm.hpp"
+
 namespace editor {
 class MappingEditor final : public glacier::Widget {
 public:

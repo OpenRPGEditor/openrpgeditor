@@ -9,7 +9,10 @@ using Json = nlohmann::json;
 struct Conversion {
   Json data;
   std::string error;
-  explicit operator bool() const noexcept { return error.empty(); }
+
+  explicit operator bool() const noexcept {
+    return error.empty();
+  }
 };
 
 Conversion readMarshal(const std::filesystem::path& path);

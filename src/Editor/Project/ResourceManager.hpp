@@ -22,6 +22,7 @@ public:
     std::size_t entries{512};
     std::size_t bytes{256 * 1024 * 1024};
   };
+
   struct CacheStats {
     std::size_t entries{};
     std::size_t bytes{};
@@ -29,6 +30,7 @@ public:
     std::size_t misses{};
     std::size_t evictions{};
   };
+
   // Limits cover retained entries. Live image views and playing sounds pin
   // their payload until released. Recheck on every access or call trimCache.
   void setCacheLimits(CacheLimits limits);
@@ -36,8 +38,15 @@ public:
   [[nodiscard]] CacheStats cacheStats() const;
 
   void setBasepath(const std::string_view basepath);
-  [[nodiscard]] const std::filesystem::path& audioPath() const { return m_audioPath; }
-  [[nodiscard]] const std::filesystem::path& imagePath() const { return m_imgPath; }
+
+  [[nodiscard]] const std::filesystem::path& audioPath() const {
+    return m_audioPath;
+  }
+
+  [[nodiscard]] const std::filesystem::path& imagePath() const {
+    return m_imgPath;
+  }
+
   SoundBuffer loadSound(std::filesystem::path path) const;
   SoundBuffer loadBGM(std::string_view path) const;
   SoundBuffer loadBGS(std::string_view path) const;
@@ -56,27 +65,38 @@ public:
   glacier::Image loadSVActorImage(std::string_view path);
   glacier::Image loadSVEnemyImage(std::string_view path, int hue = 0);
   glacier::Image loadSystemImage(std::string_view path);
+
   // Sheet flags belong to the filename. A folder can also start with ! or $.
   [[nodiscard]] static constexpr std::string_view characterPrefix(std::string_view path) noexcept {
     const auto slash = path.find_last_of("/\\");
     const auto name = slash == path.npos ? path : path.substr(slash + 1);
     return name.substr(0, name.find_first_not_of("!$"));
   }
+
   static bool validSheetName(std::string_view name) {
-    if (name.empty())
+    if (name.empty()) {
       return true;
-    if (name.find(':') != name.npos || name.find('\0') != name.npos)
+    }
+
+    if (name.find(':') != name.npos || name.find('\0') != name.npos) {
       return false;
+    }
+
     for (;;) {
       const auto slash = name.find_first_of("/\\");
       const auto part = name.substr(0, slash);
-      if (part.empty() || part == "." || part == ".." || part.ends_with(' ') || part.ends_with('.'))
+      if (part.empty() || part == "." || part == ".." || part.ends_with(' ') || part.ends_with('.')) {
         return false;
-      if (slash == name.npos)
+      }
+
+      if (slash == name.npos) {
         return true;
+      }
+
       name.remove_prefix(slash + 1);
     }
   }
+
   glacier::Image loadTilesetImage(std::string_view path);
   glacier::Image loadTitle1Image(std::string_view path);
   glacier::Image loadTitle2Image(std::string_view path);

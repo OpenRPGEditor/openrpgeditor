@@ -47,7 +47,10 @@ public:
   // The Eraser: clears layers 0 to 4 at @p x, @p y
   void erase(int x, int y);
   void drawRegion(int x, int y, int region);
-  void eraseRegion(int x, int y) { drawRegion(x, y, 0); }
+
+  void eraseRegion(int x, int y) {
+    drawRegion(x, y, 0);
+  }
 
   /**
    * Fills @p cells with @p stamp repeated, laid out as if its top-left cell were at @p originX, @p originY, so a pattern

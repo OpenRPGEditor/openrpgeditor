@@ -4,17 +4,30 @@
 #include "glacier/Glacier.hpp"
 #include <array>
 #include <nlohmann/json.hpp>
+
 namespace editor {
 class EventPageExtras;
+
 class ConditionalForm final : public glacier::Widget {
 public:
   explicit ConditionalForm(glacier::Widget* parent = nullptr);
-  bool ready() const { return m_ready; }
+
+  bool ready() const {
+    return m_ready;
+  }
+
   bool load(const nlohmann::ordered_json& args, EventPageExtras* source, bool mz);
-  const nlohmann::ordered_json& parameters() const { return m_drafts[m_type]; }
+
+  const nlohmann::ordered_json& parameters() const {
+    return m_drafts[m_type];
+  }
+
   void translate();
 
-  void focusCurrent() { m_types[m_type]->setFocused(true); }
+  void focusCurrent() {
+    m_types[m_type]->setFocused(true);
+  }
+
   bool handle(const glacier::render::InputEvent& event);
   void renderPopups(glacier::render::Renderer&, const glacier::Theme&);
   void hidePopups();

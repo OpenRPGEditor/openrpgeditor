@@ -53,7 +53,6 @@ void setLevel(spdlog::level::level_enum level);
 #define APP_DEBUG(...)
 #endif
 
-
 #define APP_INFO(...) ::Log::logger(::Log::Source::APP).info(__VA_ARGS__)
 #define APP_WARN(...) ::Log::logger(::Log::Source::APP).warn(__VA_ARGS__)
 #define APP_ERROR(...) ::Log::logger(::Log::Source::APP).error(__VA_ARGS__)

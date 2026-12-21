@@ -21,6 +21,7 @@ std::string ChangePartyMemberCommand::stringRep(const Database& db, const bool c
   if (initialize) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Initialize")) + ColorFormatter::popColor(colored);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Party Member") + colon.data() +
          (operation == PartyMemberOperation::_daa__del_Remove ? trNOOP("Remove") : trNOOP("Add")) + " " + actName + ColorFormatter::popColor(colored) + suffix;
 }

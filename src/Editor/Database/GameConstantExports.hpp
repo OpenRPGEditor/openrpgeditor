@@ -12,6 +12,7 @@ struct Group {
   const char* singular;
   const char* fallback;
 };
+
 inline constexpr std::array groups{
     Group{"variables", trNoop("Variables"), "System.json", "VAR_", "Variable", "VARIABLE"},
     Group{"switches", trNoop("Switches"), "System.json", "SW_", "Switch", "SWITCH"},
@@ -29,5 +30,8 @@ inline constexpr std::array groups{
     Group{"commonEvents", trNoop("Common Events"), "CommonEvents.json", "CMN_", "Common Event", "COMMON_EVENT"},
     Group{"maps", trNoop("Maps"), "MapInfos.json", "MAP_", "Map", "MAP"},
 };
-inline bool validAlias(std::string_view alias) { return !alias.empty() && alias.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == alias.npos; }
+
+inline bool validAlias(std::string_view alias) {
+  return !alias.empty() && alias.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == alias.npos;
+}
 } // namespace editor::constants

@@ -5,5 +5,7 @@
 #include <filesystem>
 
 namespace editor {
-inline nlohmann::ordered_json readRecordNames(const std::filesystem::path& path) { return rpgm::recordNames(path); }
+inline nlohmann::ordered_json readRecordNames(const std::filesystem::path& path) {
+  return rpgm::recordNames(path);
+}
 } // namespace editor

@@ -6,7 +6,9 @@ ChangeTilesetCommand::ChangeTilesetCommand(const std::optional<int>& indent, con
   parameters.at(0).get_to(tileset);
 }
 
-void ChangeTilesetCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(tileset); }
+void ChangeTilesetCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(tileset);
+}
 
 std::string ChangeTilesetCommand::stringRep(const Database& db, const bool colored) const {
   const auto tilesetName = db.tilesetNameOrId(tileset);

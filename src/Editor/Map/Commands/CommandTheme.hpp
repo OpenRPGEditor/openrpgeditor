@@ -10,20 +10,28 @@ class CommandTheme {
 public:
   // Use the stored identifier so translations cannot change a selector.
   static std::string operation(int code);
+
   static std::optional<glacier::Color> resolve(const glacier::Widget& view, const glacier::Theme& theme, std::string_view operation, int code, std::optional<std::uint32_t> rgb) {
-    if (!rgb)
+    if (!rgb) {
       return {};
+    }
+
     auto ink = glacier::Color::fromHex(*rgb);
     for (const auto& entry : palette) {
-      if (entry.original != *rgb)
+      if (entry.original != *rgb) {
         continue;
+      }
+
       const bool script = *rgb == 0x8d66c6 && (code == 355 || code == 655 || code == 356 || code == 357 || code == 657);
       const auto color = glacier::Color::fromHex(script ? 0xd7a4ef : entry.ink);
       ink = view.styled(theme, script ? "CommandScripts" : entry.name, {.foreground = color}).foreground;
       break;
     }
-    if (*rgb == 0x808080 || *rgb == 0xffffff || *rgb == 0xffff00)
+
+    if (*rgb == 0x808080 || *rgb == 0xffffff || *rgb == 0xffff00) {
       return ink;
+    }
+
     return view.styled(theme, operation, {.foreground = ink}).foreground;
   }
 
@@ -33,6 +41,7 @@ private:
     std::uint32_t original;
     std::uint32_t ink;
   };
+
   static constexpr Entry palette[]{
       {"CommandDialogue", 0x8d66c6, 0xc9a3ff}, {"CommandComments", 0x008000, 0x86d59c}, {"CommandFlow", 0x268bd2, 0x72c7ff},     {"CommandVariables", 0xcb6a6a, 0xff8d88},
       {"CommandParty", 0xff8c00, 0xffb865},    {"CommandSystem", 0xd33682, 0xf58dca},   {"CommandMovement", 0xc87a7a, 0xf8aa98}, {"CommandScreen", 0x808000, 0xd3d779},

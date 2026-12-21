@@ -20,36 +20,53 @@ public:
   static constexpr glacier::WidgetType designerType{"MovementRoutePreview", "Events", "Widget", true};
 
   MovementRoutePreview() {
-    for (auto& button : m_tools)
+    for (auto& button : m_tools) {
       button = emplaceChild<glacier::PushButton>();
+    }
+
     m_tools[0]->clicked.connect([this] {
-      if (m_frameIndex >= int(m_path.steps.size()))
+      if (m_frameIndex >= int(m_path.steps.size())) {
         resetPlayback();
+      }
+
       m_playing = !m_playing;
       m_time = Clock::now();
     });
+
     m_tools[1]->clicked.connect([this] {
       resetPlayback();
       m_setting = !m_setting;
       m_unreachable = false;
     });
-    m_tools[2]->clicked.connect([this] { resetView(); });
-    m_tools[3]->clicked.connect([this] { zoom(-6, center()); });
-    m_tools[4]->clicked.connect([this] { zoom(6, center()); });
+
+    m_tools[2]->clicked.connect([this] {
+      resetView();
+    });
+
+    m_tools[3]->clicked.connect([this] {
+      zoom(-6, center());
+    });
+
+    m_tools[4]->clicked.connect([this] {
+      zoom(6, center());
+    });
   }
 
   void setMap(const MapState* map, int eventId) {
     m_path.setMap(map, eventId);
     resetView();
   }
+
   void clearCharacter() {
     m_path.clearCharacter();
     resetView();
   }
+
   void setCharacter(int x, int y, const Json& page) {
     m_path.setCharacter(x, y, page);
     resetView();
   }
+
   void setRoute(const Json& route, int selectedBegin, int selectedEnd, int insertAt) {
     m_selected = selectedBegin;
     m_end = selectedEnd;
@@ -59,7 +76,11 @@ public:
       rebuild();
     }
   }
-  [[nodiscard]] int activeStep() const { return (m_playing || m_frameIndex > 0 || m_tick > 0) && m_frameIndex < int(m_path.steps.size()) ? m_frameIndex : -1; }
+
+  [[nodiscard]] int activeStep() const {
+    return (m_playing || m_frameIndex > 0 || m_tick > 0) && m_frameIndex < int(m_path.steps.size()) ? m_frameIndex : -1;
+  }
+
   glacier::Signal<int, bool> stepSelected;
   glacier::Signal<std::vector<int>> movesRequested;
   glacier::Signal<int, std::vector<int>, Vec> placementRequested;
@@ -67,33 +88,47 @@ public:
 
   bool handle(const glacier::render::InputEvent& e) {
     using enum glacier::render::InputEventType;
-    if (!isVisible() || !isEnabled() || !m_path.ready())
+    if (!isVisible() || !isEnabled() || !m_path.ready()) {
       return false;
+    }
+
     layoutTools();
     if (e.type == MouseLeave || e.type == FocusLost || e.type == KeyEscape) {
       const bool drawing = m_down == 1 && m_drag;
       cancelStroke();
-      if (drawing && e.type == KeyEscape)
+      if (drawing && e.type == KeyEscape) {
         return true;
+      }
+
       m_pointer = {-1, -1};
       if (e.type == KeyEscape && m_setting) {
         m_setting = false;
         return true;
       }
     }
-    if (e.type == MouseDown || e.type == MouseUp || e.type == MouseMove)
+
+    if (e.type == MouseDown || e.type == MouseUp || e.type == MouseMove) {
       m_pointer = {e.x, e.y};
-    if (!m_down)
-      for (auto* button : m_tools)
-        if (handleButton(*button, e))
+    }
+
+    if (!m_down) {
+      for (auto* button : m_tools) {
+        if (handleButton(*button, e)) {
           return true;
+        }
+      }
+    }
+
     const bool inside = view().contains(m_pointer);
-    if (m_down && (e.type == MouseDown || e.type == MouseWheel))
+    if (m_down && (e.type == MouseDown || e.type == MouseWheel)) {
       return true;
+    }
+
     if (e.type == MouseWheel && inside) {
       zoom(e.y * 6, m_pointer);
       return true;
     }
+
     if (e.type == MouseDown && inside && e.button >= 1 && e.button <= 3) {
       m_down = e.button;
       m_press = m_pointer;
@@ -107,78 +142,104 @@ public:
         m_stroke.clear();
         m_lastSample = {-1, -1};
       }
+
       return true;
     }
+
     if (m_down && e.type == MouseMove) {
       if (m_down == 1 && e.leftButtonHeld == false) {
         cancelStroke();
         return true;
       }
+
       auto delta = m_pointer - m_press;
-      if (std::hypot(delta.x, delta.y) > 4)
+      if (std::hypot(delta.x, delta.y) > 4) {
         m_drag = true;
+      }
+
       if (m_drag && m_down == 1 && !m_setting) {
-        if (inside)
+        if (inside) {
           extendStroke(tileAt(m_pointer));
+        }
       } else if (m_drag) {
         m_pan = m_previous + delta;
         limitPan();
       }
+
       return true;
     }
+
     if (e.type == MouseUp && e.button == m_down && m_down) {
       if (m_down == 1 && m_drag && !m_setting) {
-        if (inside)
+        if (inside) {
           extendStroke(tileAt(m_pointer));
+        }
+
         auto codes = std::move(m_stroke);
         cancelStroke();
-        if (!codes.empty())
+        if (!codes.empty()) {
           strokeFinished.emit(m_strokeIndex, std::move(codes));
+        }
+
         return true;
       }
+
       const bool place = m_down == 3 && !m_drag && inside;
       const bool choose = m_down == 1 && !m_drag && inside;
       m_down = 0;
-      if (place)
+      if (place) {
         requestPlacement();
-      else if (choose)
+      } else if (choose) {
         click(e.shift);
+      }
+
       return true;
     }
+
     return false;
   }
 
   void render(Renderer& renderer, const glacier::Theme& theme) override {
-    using namespace glacier;
-    if (!isVisible())
+    if (!isVisible()) {
       return;
+    }
+
     const auto g = geometry();
     const auto& palette = theme.palette;
     renderer.pushClipRect(g);
     renderer.drawRect(g, palette.surface, palette.border, 5);
     if (!m_path.ready()) {
       const auto message = glacier::tr("Open a map to preview this route.");
-      renderer.drawText(util::centerTextInRect(g, renderer.measureText(message), 0, 0), message, palette.textSecondary);
+      renderer.drawText(glacier::util::centerTextInRect(g, renderer.measureText(message), 0, 0), message, palette.textSecondary);
       renderer.popClipRect();
       return;
     }
+
     layoutTools();
     tick();
     limitPan();
-    for (auto* button : m_tools)
+    for (auto* button : m_tools) {
       button->render(renderer, theme);
+    }
+
     const auto area = view();
     renderer.pushClipRect(area);
     paintMap(renderer);
     const auto hovered = area.contains(m_pointer) ? tileAt(m_pointer) : Point{-1, -1};
-    if (m_path.inside(hovered))
+    if (m_path.inside(hovered)) {
       renderer.drawRect(cell(hovered), Color::fromHex(0xffffff, .1f), palette.accent, 2);
+    }
+
     renderer.drawRectBorder(cell(m_path.start.at), Color::fromHex(0x5adc78), traceWidth());
     const bool playback = m_playing || m_frameIndex > 0 || m_tick > 0;
-    if (!playback)
+    if (!playback) {
       paintActor(renderer, .6f);
-    for (size_t i = 0; i < m_path.steps.size(); ++i)
+    }
+
+    for (size_t i = 0; i < m_path.steps.size(); ++i) {
       paintStep(renderer, int(i));
+    }
+
     if (m_down == 1 && m_drag && !m_setting) {
       const auto ink = Color::fromHex(0xffd246);
       for (size_t i = 1; i < m_points.size(); ++i) {
@@ -188,11 +249,16 @@ public:
         renderer.drawLine(from, to, ink, traceWidth());
         arrow(renderer, to, Vec{(to.x - from.x) / m_tile, (to.y - from.y) / m_tile}, m_tile * .21f, ink);
       }
-      if (!m_points.empty())
+
+      if (!m_points.empty()) {
         renderer.drawRectBorder(cell(m_points.back()), ink, traceWidth());
+      }
     }
-    if (playback)
+
+    if (playback) {
       paintActor(renderer, 1.f);
+    }
+
     renderer.popClipRect();
     const auto message = m_unreachable                ? glacier::tr("No path to this tile.")
                          : m_setting                  ? glacier::tr("Click the starting tile.")
@@ -208,19 +274,34 @@ private:
     auto g = geometry();
     return {g.x + 2, g.y + 36, std::max(0.f, g.width - 4), std::max(0.f, g.height - 63)};
   }
-  Vec center() const { return glacier::util::rectCenter(view()); }
-  Vec position(Point p) const { return center() + m_pan + Vec{float(p.x - m_path.start.at.x) * m_tile, float(p.y - m_path.start.at.y) * m_tile}; }
+
+  Vec center() const {
+    return glacier::util::rectCenter(view());
+  }
+
+  Vec position(Point p) const {
+    return center() + m_pan + Vec{float(p.x - m_path.start.at.x) * m_tile, float(p.y - m_path.start.at.y) * m_tile};
+  }
+
   Point tileAt(Vec point) const {
     const auto origin = position({});
     return {int(std::floor((point.x - origin.x) / m_tile + .5f)), int(std::floor((point.y - origin.y) / m_tile + .5f))};
   }
-  Rect bounds(Vec p) const { return {p.x - m_tile / 2, p.y - m_tile / 2, m_tile, m_tile}; }
-  Rect cell(Point p) const { return bounds(position(p)); }
+
+  Rect bounds(Vec p) const {
+    return {p.x - m_tile / 2, p.y - m_tile / 2, m_tile, m_tile};
+  }
+
+  Rect cell(Point p) const {
+    return bounds(position(p));
+  }
+
   void limitPan() {
     const auto p = m_path.start.at;
     m_pan.x = std::clamp(m_pan.x, (p.x - m_path.width() + 1) * m_tile, p.x * m_tile);
     m_pan.y = std::clamp(m_pan.y, (p.y - m_path.height() + 1) * m_tile, p.y * m_tile);
   }
+
   void zoom(float amount, Vec anchor) {
     const float size = std::clamp(m_tile + amount, 12.f, 96.f);
     const auto delta = anchor - center() - m_pan;
@@ -228,8 +309,8 @@ private:
     m_tile = size;
     limitPan();
   }
+
   void layoutTools() {
-    using namespace glacier;
     const auto g = geometry();
     const float w = (g.width - 84) / 3;
     float x = g.x + 4;
@@ -238,6 +319,7 @@ private:
       m_tools[i]->setGeometry({x, g.y + 4, width, 28});
       x += width + 5;
     }
+
     m_tools[0]->setEnabled(!m_path.steps.empty());
     m_tools[0]->setText(m_playing ? glacier::tr("Pause") : glacier::tr("Play"));
     m_tools[1]->setText(m_setting ? glacier::tr("Cancel") : glacier::tr("Set start"));
@@ -245,12 +327,14 @@ private:
     m_tools[3]->setText("-");
     m_tools[4]->setText("+");
   }
+
   void resetPlayback() {
     m_playing = false;
     m_frameIndex = 0;
     m_tick = 0;
     m_pattern = m_path.start.graphic;
   }
+
   void resetView() {
     cancelStroke();
     m_setting = false;
@@ -259,16 +343,22 @@ private:
     m_pan = {};
     rebuild();
   }
+
   void rebuild() {
     m_path.build(m_route, m_origin);
-    for (auto* button : m_tools)
+    for (auto* button : m_tools) {
       button->setVisible(m_path.ready());
+    }
+
     m_unreachable = false;
     resetPlayback();
   }
+
   void tick() {
-    if (!m_playing)
+    if (!m_playing) {
       return;
+    }
+
     const auto now = Clock::now();
     const auto elapsed = std::chrono::duration<double>(now - m_time).count();
     const int ticks = int(std::min(15., elapsed * 60));
@@ -283,14 +373,16 @@ private:
         if (step.kind == Kind::Blocked && !(m_route.contains("skippable") && m_route["skippable"] == true)) {
           m_playing = false;
         } else if (++m_frameIndex == int(m_path.steps.size())) {
-          if (m_route.contains("repeat") && m_route["repeat"] == true)
+          if (m_route.contains("repeat") && m_route["repeat"] == true) {
             m_frameIndex = 0;
-          else
+          } else {
             m_playing = false;
+          }
         }
       }
     }
   }
+
   Vec pathPoint(const Path::Step& step, float t) const {
     const auto a = position(step.before.at);
     const auto b = position(step.kind == Kind::Blocked ? step.target : step.after.at);
@@ -298,15 +390,23 @@ private:
       const int dir = step.after.direction;
       return a + Vec{((dir == 6) - (dir == 4)) * m_tile * .45f, ((dir == 2) - (dir == 8)) * m_tile * .45f};
     }
-    if (step.kind == Kind::Wait)
+
+    if (step.kind == Kind::Wait) {
       return a + Vec{-m_tile * .25f, -m_tile * .25f};
-    if (step.kind == Kind::Unknown)
+    }
+
+    if (step.kind == Kind::Unknown) {
       return a + Vec{m_tile * .25f, -m_tile * .25f};
+    }
+
     const float lift = step.kind == Kind::Jump ? 4 * t * (1 - t) * std::max(m_tile * .5f, std::hypot(b.x - a.x, b.y - a.y) * .25f) : 0;
-    if (step.kind == Kind::Blocked)
+    if (step.kind == Kind::Blocked) {
       t *= .45f / std::max(1.f, std::hypot(b.x - a.x, b.y - a.y) / m_tile);
+    }
+
     return {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t) - lift};
   }
+
   void cancelStroke() {
     m_down = 0;
     m_drag = false;
@@ -315,8 +415,10 @@ private:
   }
 
   void extendStroke(Point target) {
-    if (target == m_lastSample || !m_path.inside(target))
+    if (target == m_lastSample || !m_path.inside(target)) {
       return;
+    }
+
     m_lastSample = target;
     auto codes = m_path.pathFrom(m_pen, target);
     m_unreachable = codes.empty() && target != m_pen.at;
@@ -335,8 +437,10 @@ private:
     int hit = -1;
     for (int i = 0; i < int(m_path.steps.size()); ++i) {
       const auto& step = m_path.steps[i];
-      if (step.kind == Kind::Other)
+      if (step.kind == Kind::Other) {
         continue;
+      }
+
       const auto a = position(step.before.at);
       const auto b = pathPoint(step, 1);
       const int samples = step.kind == Kind::Jump ? std::clamp(int(std::hypot(a.x - b.x, a.y - b.y) / 4), 12, 256) : 1;
@@ -353,21 +457,27 @@ private:
           hit = candidate;
           best = distance;
         }
+
         start = end;
       }
     }
+
     return hit;
   }
 
   int insertionAt(Vec pos) const {
-    if (const int hit = traceAt(pos, true); hit >= 0)
+    if (const int hit = traceAt(pos, true); hit >= 0) {
       return hit;
+    }
+
     const auto point = tileAt(pos);
     int nearest = -1;
     for (int i = 0; i <= int(m_path.steps.size()); ++i) {
-      if (m_path.stateAt(i).at == point && (nearest < 0 || std::abs(i - m_insert) < std::abs(nearest - m_insert)))
+      if (m_path.stateAt(i).at == point && (nearest < 0 || std::abs(i - m_insert) < std::abs(nearest - m_insert))) {
         nearest = i;
+      }
     }
+
     return nearest >= 0 ? nearest : m_insert;
   }
 
@@ -379,22 +489,28 @@ private:
       placementRequested.emit(hit, {}, m_pointer);
       return;
     }
+
     const auto point = tileAt(m_pointer);
-    if (!m_path.inside(point))
+    if (!m_path.inside(point)) {
       return;
+    }
+
     const int index = insertionAt(m_pointer);
     auto moves = m_path.pathTo(index, point);
     if (moves.empty() && m_path.stateAt(index).at != point) {
       m_unreachable = true;
       return;
     }
+
     placementRequested.emit(index, std::move(moves), m_pointer);
   }
 
   void click(bool shift) {
     const auto point = tileAt(m_pointer);
-    if (!m_path.inside(point))
+    if (!m_path.inside(point)) {
       return;
+    }
+
     m_unreachable = false;
     if (m_setting) {
       m_origin = point;
@@ -403,20 +519,22 @@ private:
       rebuild();
       return;
     }
+
     const int hit = traceAt(m_pointer, false);
     if (hit >= 0) {
       stepSelected.emit(hit, shift);
       return;
     }
+
     auto codes = m_path.pathTo(m_insert, point);
-    if (!codes.empty())
+    if (!codes.empty()) {
       movesRequested.emit(std::move(codes));
-    else
+    } else {
       m_unreachable = point != m_path.stateAt(m_insert).at;
+    }
   }
 
   void paintMap(Renderer& renderer) const {
-    using namespace glacier;
     const auto& map = *m_path.map();
     const auto area = view();
     const auto origin = cell({});
@@ -432,18 +550,25 @@ private:
             if (!upper && layer == 2) {
               const auto& shadows = map.layers[4].cells();
               if (size_t(i) < shadows.size()) {
-                for (int j = 0; j < 4; ++j)
-                  if (shadows[i] & (1 << j))
+                for (int j = 0; j < 4; ++j) {
+                  if (shadows[i] & (1 << j)) {
                     renderer.drawRectFilled({rect.x + (j % 2) * m_tile / 2, rect.y + (j / 2) * m_tile / 2, m_tile / 2, m_tile / 2}, Color::fromHex(0, .5f));
+                  }
+                }
               }
-              if (y > 0 && map.tiles.isTable(map.layers[1].cells()[i - m_path.width()]))
+
+              if (y > 0 && map.tiles.isTable(map.layers[1].cells()[i - m_path.width()])) {
                 map.tiles.paintTableEdge(renderer, rect, map.layers[1].cells()[i - m_path.width()], map.layers[0].cells()[i], map.layers[1].cells()[i]);
+              }
             }
+
             const auto id = map.layers[layer].cells()[i];
-            if (id && map.tiles.isUpper(id) == upper)
+            if (id && map.tiles.isUpper(id) == upper) {
               map.tiles.paint(renderer, rect, id, 0);
+            }
           }
         }
+
         const bool occupied = m_path.blocked({x, y});
         const bool down = map.passage(x, y, 1);
         const bool left = map.passage(x, y, 2);
@@ -453,32 +578,49 @@ private:
         const auto red = Color::fromHex(0xff5a5a, 150.f / 255);
         if (!(left || right || up || down)) {
           renderer.drawRectFilled(rect, Color::fromHex(0xc82828, 70.f / 255));
-          const auto mark = rect.inset(Margins::uniform(m_tile * .3f));
+          const auto mark = rect.inset(glacier::Margins::uniform(m_tile * .3f));
           renderer.drawLine({mark.x, mark.y}, {mark.right(), mark.bottom()}, red);
           renderer.drawLine({mark.right(), mark.y}, {mark.x, mark.bottom()}, red);
         } else {
           constexpr float edge = 2.25f;
-          if (!left)
+          if (!left) {
             renderer.drawRectFilled({rect.x, rect.y, edge, m_tile}, red);
-          if (!right)
+          }
+
+          if (!right) {
             renderer.drawRectFilled({rect.right() - edge, rect.y, edge, m_tile}, red);
-          if (!up)
+          }
+
+          if (!up) {
             renderer.drawRectFilled({rect.x, rect.y, m_tile, edge}, red);
-          if (!down)
+          }
+
+          if (!down) {
             renderer.drawRectFilled({rect.x, rect.bottom() - edge, m_tile, edge}, red);
+          }
         }
-        if (occupied)
-          renderer.drawRect(rect.inset(Margins::uniform(m_tile * .15f)), Color::fromHex(0xc82828, 90.f / 255), red, m_tile * .1f, 1.5f);
+
+        if (occupied) {
+          renderer.drawRect(rect.inset(glacier::Margins::uniform(m_tile * .15f)), Color::fromHex(0xc82828, 90.f / 255), red, m_tile * .1f, 1.5f);
+        }
       }
     }
   }
-  float traceWidth() const { return std::max(2.f, m_tile * .08f); }
+
+  float traceWidth() const {
+    return std::max(2.f, m_tile * .08f);
+  }
+
   static void arrow(Renderer& renderer, Vec tip, Vec direction, float size, Color color) {
     const Vec base = tip - Vec{direction.x * size, direction.y * size};
     const Vec flank{-direction.y * size * .6f, direction.x * size * .6f};
-    const auto vertex = [&](Vec p) { return glacier::render::Vertex2D{p, {}, color.toABGR32()}; };
+    const auto vertex = [&](Vec p) {
+      return glacier::render::Vertex2D{p, {}, color.toABGR32()};
+    };
+
     renderer.drawImageQuad({vertex(tip), vertex(base + flank), vertex(base - flank), vertex(tip)}, {});
   }
+
   void paintStep(Renderer& renderer, int i) const {
     const auto& step = m_path.steps[i];
     const bool playback = m_playing || m_frameIndex > 0 || m_tick > 0;
@@ -487,12 +629,18 @@ private:
     constexpr auto current = Color::fromHex(0xffd246);
     constexpr auto pending = Color::fromHex(0x6ec8ff);
     auto color = i < m_frameIndex ? complete : pending;
-    if (selected)
+    if (selected) {
       color = playback ? glacier::util::colorLerp(current, complete, float(m_tick) / std::max(1, step.duration)) : current;
-    if (selected)
+    }
+
+    if (selected) {
       renderer.drawRectBorder(cell(step.after.at), color, traceWidth());
-    if (step.kind == Kind::Other)
+    }
+
+    if (step.kind == Kind::Other) {
       return;
+    }
+
     const auto outline = Color::fromHex(0, 200.f / 255);
     const auto a = position(step.before.at);
     const auto b = pathPoint(step, 1);
@@ -509,14 +657,18 @@ private:
       renderer.drawText(glacier::util::centerTextInRect(badge, renderer.measureText("?"), 0, 0), "?", Color::fromHex(0));
     } else if (step.kind == Kind::Jump) {
       const float height = (a.y + b.y - 2 * pathPoint(step, .5f).y) * 2 / 3;
-      const auto control = [&](float t) { return Vec{std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t) - height}; };
+      const auto control = [&](float t) {
+        return Vec{std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t) - height};
+      };
+
       renderer.drawBezier(a, control(1.f / 3), control(2.f / 3), b, outline, line + 2);
       renderer.drawBezier(a, control(1.f / 3), control(2.f / 3), b, color, line);
       renderer.drawRectFilled({b.x - line, b.y - line, 2 * line, 2 * line}, color, line);
     } else if (step.kind == Kind::Blocked) {
       const float r = m_tile * .15f;
-      for (float dy : {-r, r})
+      for (float dy : {-r, r}) {
         renderer.drawLine(b - Vec{r, dy}, b + Vec{r, dy}, Color::fromHex(0xff5050), line * 1.4f);
+      }
     } else {
       const float d = std::max(.01f, std::hypot(b.x - a.x, b.y - a.y));
       const Vec v{(b.x - a.x) / d, (b.y - a.y) / d};
@@ -525,10 +677,12 @@ private:
         renderer.drawLine(a, end, outline, line + 2);
         renderer.drawLine(a, end, color, line);
         arrow(renderer, pathPoint(step, .92f), v, m_tile * .22f, color);
-      } else
+      } else {
         arrow(renderer, b, v, m_tile * .2f, color);
+      }
     }
   }
+
   void paintActor(Renderer& renderer, float opacity) const {
     const bool active = m_frameIndex < int(m_path.steps.size());
     const auto state = active && (m_tick || m_playing) ? m_path.steps[m_frameIndex].after : m_path.stateAt(m_frameIndex);
@@ -538,6 +692,7 @@ private:
       const auto& step = m_path.steps[m_frameIndex];
       p = step.kind == Kind::Move || step.kind == Kind::Jump ? pathPoint(step, float(m_tick) / step.duration) : position(step.before.at);
     }
+
     const auto& graphic = state.graphic;
     if (!state.hidden && !graphic.sheet.isNull()) {
       auto uv = graphic.source;

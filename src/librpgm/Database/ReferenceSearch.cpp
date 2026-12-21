@@ -1,7 +1,9 @@
 #include "Database/ReferenceSearch.hpp"
 
 #include "Database/Database.hpp"
+
 ReferenceSearch::ReferenceSearch() {}
+
 void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
   m_results.clear();
   for (auto& mapInfo : Database::instance()->mapInfos->mapInfos()) {
@@ -14,19 +16,23 @@ void ReferenceSearch::findAllReferences(int targetId, SearchType type) {
         if (!event) {
           continue;
         }
+
         for (auto& [ref, cond] : event->isConditionalReference(targetId, type)) {
           if (!ref) {
             continue;
           }
+
           m_results.emplace_back(mapInfo->id(), event->id(), ref);
         }
       }
     }
   }
+
   searchAllListsByTarget(targetId, type);
   searchAllCommonByTarget(targetId, type);
   searchAllEffectsByTarget(targetId, type);
 }
+
 void ReferenceSearch::findAllReferences(const std::string& text, SearchType type) {
   // Only commands have text, what an earlier search by ID found elsewhere doesn't apply
   m_results.clear();
@@ -35,12 +41,14 @@ void ReferenceSearch::findAllReferences(const std::string& text, SearchType type
   searchAllListsByText(text, type);
   searchAllCommonByText(text, type);
 }
+
 void ReferenceSearch::searchAllListsByTarget(int targetId, SearchType type) {
   m_list.clear();
   for (auto& mapInfo : Database::instance()->mapInfos->mapInfos()) {
     if (!mapInfo || mapInfo->id() == 0) {
       continue;
     }
+
     if (mapInfo->map()) {
       for (auto& event : mapInfo->map()->events()) {
         if (event) {
@@ -51,8 +59,10 @@ void ReferenceSearch::searchAllListsByTarget(int targetId, SearchType type) {
               if (cmd->hasReference(targetId, type)) {
                 m_list.emplace_back(mapInfo->id(), event.value().id(), cmd, pageIndex, stepIndex);
               }
+
               stepIndex++;
             }
+
             pageIndex++;
           }
         }
@@ -60,12 +70,14 @@ void ReferenceSearch::searchAllListsByTarget(int targetId, SearchType type) {
     }
   }
 }
+
 void ReferenceSearch::searchAllListsByText(const std::string& text, SearchType type) {
   m_list.clear();
   for (auto& mapInfo : Database::instance()->mapInfos->mapInfos()) {
     if (!mapInfo || mapInfo->id() == 0) {
       continue;
     }
+
     if (mapInfo->map()) {
       for (auto& event : mapInfo->map()->events()) {
         if (event) {
@@ -76,8 +88,10 @@ void ReferenceSearch::searchAllListsByText(const std::string& text, SearchType t
               if (cmd->hasStringReference(text, type)) {
                 m_list.emplace_back(mapInfo->id(), event.value().id(), cmd, pageIndex, stepIndex);
               }
+
               stepIndex++;
             }
+
             pageIndex++;
           }
         }
@@ -85,6 +99,7 @@ void ReferenceSearch::searchAllListsByText(const std::string& text, SearchType t
     }
   }
 }
+
 void ReferenceSearch::searchAllCommonByTarget(int targetId, SearchType type) {
   m_common.clear();
   for (auto& common : Database::instance()->commonEvents->events()) {
@@ -94,8 +109,10 @@ void ReferenceSearch::searchAllCommonByTarget(int targetId, SearchType type) {
         if (cmd->hasReference(targetId, type)) {
           m_common.emplace_back(common.value().id(), cmd, index);
         }
+
         index++;
       }
+
       if (type == SearchType::Switch) {
         if (common.value().switchId() == targetId) {
           m_common.emplace_back(common.value().id(), -2);
@@ -104,6 +121,7 @@ void ReferenceSearch::searchAllCommonByTarget(int targetId, SearchType type) {
     }
   }
 }
+
 void ReferenceSearch::searchAllCommonByText(const std::string& text, SearchType type) {
   m_common.clear();
   int index{0};
@@ -113,6 +131,7 @@ void ReferenceSearch::searchAllCommonByText(const std::string& text, SearchType 
         if (cmd->hasStringReference(text, type)) {
           m_common.emplace_back(common.value().id(), cmd, index);
         }
+
         index++;
       }
     }
@@ -131,9 +150,11 @@ void ReferenceSearch::searchAllEffectsByTarget(int targetId, SearchType type) {
             m_effects.emplace_back(SpecialDataParent::Skills, skill.id(), index);
           }
         }
+
         index++;
       }
     }
+
     // Items
     index = 0;
     for (auto& item : Database::instance()->items->items()) {
@@ -143,10 +164,12 @@ void ReferenceSearch::searchAllEffectsByTarget(int targetId, SearchType type) {
             m_effects.emplace_back(SpecialDataParent::Items, item.id(), index);
           }
         }
+
         index++;
       }
     }
   }
+
   if (type == SearchType::State) {
     for (auto& skill : Database::instance()->skills->skills()) {
       for (auto& effect : skill.effects()) {
@@ -155,14 +178,17 @@ void ReferenceSearch::searchAllEffectsByTarget(int targetId, SearchType type) {
             m_effects.emplace_back(SpecialDataParent::Skills, skill.id(), index);
           }
         }
+
         if (effect.code() == EffectCode::Remove_State) {
           if (effect.value1() == targetId) {
             m_effects.emplace_back(SpecialDataParent::Skills, skill.id(), index);
           }
         }
       }
+
       index++;
     }
+
     // Items
     index = 0;
     for (auto& item : Database::instance()->items->items()) {
@@ -172,15 +198,18 @@ void ReferenceSearch::searchAllEffectsByTarget(int targetId, SearchType type) {
             m_effects.emplace_back(SpecialDataParent::Items, item.id(), index);
           }
         }
+
         if (effect.code() == EffectCode::Remove_State) {
           if (effect.value1() == targetId) {
             m_effects.emplace_back(SpecialDataParent::Items, item.id(), index);
           }
         }
+
         index++;
       }
     }
   }
+
   if (type == SearchType::Skill) {
     for (auto& skill : Database::instance()->skills->skills()) {
       for (auto& effect : skill.effects()) {
@@ -192,6 +221,7 @@ void ReferenceSearch::searchAllEffectsByTarget(int targetId, SearchType type) {
         }
       }
     } // Items
+
     index = 0;
     for (auto& item : Database::instance()->items->items()) {
       for (auto& effect : item.effects()) {
@@ -200,11 +230,13 @@ void ReferenceSearch::searchAllEffectsByTarget(int targetId, SearchType type) {
             m_effects.emplace_back(SpecialDataParent::Items, item.id(), index);
           }
         }
+
         index++;
       }
     }
   }
 }
+
 void ReferenceSearch::searchAllTraitsByTarget(int targetId, SearchType type) {
   m_traits.clear();
   // actors,classes,weapons,armors,traits,states =>

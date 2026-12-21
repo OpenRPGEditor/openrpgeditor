@@ -11,14 +11,31 @@ namespace editor {
 class VariableOperandForm final : public glacier::Widget {
 public:
   explicit VariableOperandForm(glacier::Widget* parent = nullptr);
-  bool ready() const { return m_ready; }
+
+  bool ready() const {
+    return m_ready;
+  }
+
   void load(const nlohmann::ordered_json& parameters, bool named, bool mz);
   void write(nlohmann::ordered_json& parameters) const;
   void translate(bool mz);
-  int variableId() const { return m_id->value(); }
-  void setVariableId(int id) { m_id->setValue(id); }
-  void setVariableLabel(std::string text) { m_pick->setText(std::move(text)); }
-  glacier::ComboBox* category() const { return m_category; }
+
+  int variableId() const {
+    return m_id->value();
+  }
+
+  void setVariableId(int id) {
+    m_id->setValue(id);
+  }
+
+  void setVariableLabel(std::string text) {
+    m_pick->setText(std::move(text));
+  }
+
+  glacier::ComboBox* category() const {
+    return m_category;
+  }
+
   glacier::Signal<> chooseVariable;
   glacier::Signal<> changed;
 

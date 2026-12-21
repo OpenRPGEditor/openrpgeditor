@@ -5,4 +5,6 @@ MovementChangeBlendModeCommand::MovementChangeBlendModeCommand(const std::option
   parameters.at(0).get_to(mode);
 }
 
-void MovementChangeBlendModeCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(mode); }
+void MovementChangeBlendModeCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(mode);
+}

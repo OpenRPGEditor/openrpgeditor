@@ -26,11 +26,25 @@ private:
 class GameDebug final {
 public:
   explicit GameDebug(glacier::dock::WindowManager& windows);
-  glacier::Action& gameDebuggerAction() noexcept { return m_action; }
-  void addTo(glacier::Menu& menu) { menu.addAction(&m_action); }
-  void setProject(const std::filesystem::path& data) { m_panel.setProject(data); }
+
+  glacier::Action& gameDebuggerAction() noexcept {
+    return m_action;
+  }
+
+  void addTo(glacier::Menu& menu) {
+    menu.addAction(&m_action);
+  }
+
+  void setProject(const std::filesystem::path& data) {
+    m_panel.setProject(data);
+  }
+
   bool open(std::uint16_t port = 0);
-  [[nodiscard]] bool isOpen() const { return m_window.isOpen(); }
+
+  [[nodiscard]] bool isOpen() const {
+    return m_window.isOpen();
+  }
+
   void update(glacier::render::Renderer& renderer, const glacier::Theme& theme);
 
 private:

@@ -5,10 +5,11 @@
 #include <cstdlib>
 #include <fstream>
 #include <source_location>
+
 namespace {
-using namespace glacier;
 namespace fs = std::filesystem;
 using Json = editor::DatabasePages::Json;
+
 void require(bool passed, std::source_location loc = std::source_location::current()) {
   if (!passed) {
     std::fprintf(stderr, "Template editor test failed at %u\n", loc.line());
@@ -16,6 +17,7 @@ void require(bool passed, std::source_location loc = std::source_location::curre
   }
 }
 } // namespace
+
 int main() {
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-templates-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -33,28 +35,29 @@ int main() {
     require(control != nullptr);
     return control;
   };
-  auto* templates = find.operator()<ComboBox>("templates");
-  auto* add = dynamic_cast<PushButton*>(templates->parent()->findChild("add"));
-  auto* remove = dynamic_cast<PushButton*>(templates->parent()->findChild("remove"));
+
+  auto* templates = find.operator()<glacier::ComboBox>("templates");
+  auto* add = dynamic_cast<glacier::PushButton*>(templates->parent()->findChild("add"));
+  auto* remove = dynamic_cast<glacier::PushButton*>(templates->parent()->findChild("remove"));
   require(add && remove && !remove->isEnabled());
   add->click();
   auto& records = pages.document()["templates"];
   require(records.size() == 1 && records[0]["id"] == 1);
-  find.operator()<LineEdit>("name")->setText("Tint");
-  find.operator()<ScriptEditor>("note")->setText("Note");
-  auto* type = find.operator()<ComboBox>("type");
+  find.operator()<glacier::LineEdit>("name")->setText("Tint");
+  find.operator()<glacier::ScriptEditor>("note")->setText("Note");
+  auto* type = find.operator()<glacier::ComboBox>("type");
   type->setCurrentIndex(1);
-  find.operator()<SpinBox>("green")->setValue(-53);
+  find.operator()<glacier::SpinBox>("green")->setValue(-53);
   require(records[0]["name"] == "Tint" && records[0]["note"] == "Note" && records[0]["parameters"][1] == -53);
   type->setCurrentIndex(2);
   require(records[0]["type"] == 3);
   add->click();
   require(records.size() == 2);
-  auto* list = find.operator()<TableView>("commands");
+  auto* list = find.operator()<glacier::TableView>("commands");
   require(list->rowCount() == 1);
   list->setSelectedRow(0);
   list->setFocused(true);
-  host.handle({.type = render::InputEventType::KeyEnter}, {});
+  host.handle({.type = glacier::render::InputEventType::KeyEnter}, {});
   require(host.editingEffects());
   host.open(16);
   require(!host.editingEffects());
@@ -71,11 +74,11 @@ int main() {
   host.refresh();
   templates->setCurrentIndex(1);
   require(!type->isEnabled());
-  find.operator()<ComboBox>("page")->setCurrentIndex(1);
+  find.operator()<glacier::ComboBox>("page")->setCurrentIndex(1);
   require(list->rowCount() == 2);
   list->setSelectedRow(0);
   list->setFocused(true);
-  host.handle({.type = render::InputEventType::KeyDelete}, {});
+  host.handle({.type = glacier::render::InputEventType::KeyDelete}, {});
   const auto& stored = pages.document()["templates"][1]["commands"];
   auto next = Json::parse(stored.get_ref<const std::string&>(), nullptr, false);
   event["pages"][1]["list"].erase(0);

@@ -4,9 +4,17 @@
 
 struct MovementMoveLowerLeftCommand final : IMovementRouteStep {
   MovementMoveLowerLeftCommand() = default;
+
   explicit MovementMoveLowerLeftCommand(const std::optional<int>& indent)
   : IMovementRouteStep(indent) {}
+
   ~MovementMoveLowerLeftCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Move_Lower_Left; }
-  std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<MovementMoveLowerLeftCommand>(*this); }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Move_Lower_Left;
+  }
+
+  std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<MovementMoveLowerLeftCommand>(*this);
+  }
 };

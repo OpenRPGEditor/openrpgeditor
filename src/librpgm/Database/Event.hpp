@@ -25,15 +25,19 @@ public:
   const std::string& note() const;
   void setNote(const std::string& note);
 
-  int pageCount() const { return m_pages.size(); }
+  int pageCount() const {
+    return m_pages.size();
+  }
 
   std::vector<EventPage>& pages();
   const std::vector<EventPage>& pages() const;
   void setPages(const std::vector<EventPage>& pages);
+
   EventPage* page(const int page) {
     if (page < 0 || page >= pages().size()) {
       return nullptr;
     }
+
     return &m_pages[page];
   }
 
@@ -41,6 +45,7 @@ public:
     if (page < 0 || page >= pages().size()) {
       return nullptr;
     }
+
     return &m_pages[page];
   }
 
@@ -59,7 +64,6 @@ public:
     return {id(), x(), y(), active ? static_cast<int>(active->priorityType()) : 0, !active || active->through()};
   }
 
-
   rpgmutils::signal<void(Event*, int)>& idModified();
   rpgmutils::signal<void(Event*, const std::string&)>& nameModified();
   rpgmutils::signal<void(Event*, const std::string&)>& noteModified();
@@ -72,9 +76,14 @@ public:
 
   void swapPages(int a, int b);
 
-  Event clone() const { return Event(*this, 1); }
+  Event clone() const {
+    return Event(*this, 1);
+  }
 
-  bool operator==(const Event& other) const { return m_id == other.m_id && m_name == other.m_name && m_note == other.m_note && m_pages == other.m_pages && m_x == other.m_x && m_y == other.m_y; }
+  bool operator==(const Event& other) const {
+    return m_id == other.m_id && m_name == other.m_name && m_note == other.m_note && m_pages == other.m_pages && m_x == other.m_x && m_y == other.m_y;
+  }
+
   std::map<int, bool> isConditionalReference(int targetId, SearchType type) const override;
   void setEventReference(int pageId, int targetId, int newId, SearchType type);
 
@@ -96,6 +105,7 @@ private:
       m_pages.push_back(page.clone());
     }
   }
+
   int m_id{};
   std::string m_name{};
   std::string m_note{};

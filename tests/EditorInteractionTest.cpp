@@ -26,61 +26,77 @@
   } while (false)
 
 namespace {
-using namespace glacier;
-using enum render::InputEventType;
+using enum glacier::render::InputEventType;
 namespace fs = std::filesystem;
+
 struct Scratch {
   fs::path path;
+
   ~Scratch() {
     std::error_code ec;
     fs::remove_all(path, ec);
   }
 };
+
 template <class Send>
-void click(Send send, Rect box, bool dragOff = false) {
+void click(Send send, glacier::Rect box, bool dragOff = false) {
   const auto x = box.x + box.width / 2, y = box.y + box.height / 2;
   send({.type = MouseMove, .x = x, .y = y, .leftButtonHeld = false});
   send({.type = MouseDown, .x = x, .y = y, .button = 1, .leftButtonHeld = true});
-  if (dragOff)
+  if (dragOff) {
     send({.type = MouseMove, .x = 1, .y = 1, .leftButtonHeld = true});
+  }
+
   send({.type = MouseUp, .x = dragOff ? 1 : x, .y = dragOff ? 1 : y, .button = 1, .leftButtonHeld = false});
 }
+
 template <class T>
-T* child(Object& parent, std::string_view id = {}) {
+T* child(glacier::Object& parent, std::string_view id = {}) {
   for (const auto& item : parent.children()) {
-    if (auto* result = dynamic_cast<T*>(item.get()); result && (id.empty() || result->objectName() == id))
+    if (auto* result = dynamic_cast<T*>(item.get()); result && (id.empty() || result->objectName() == id)) {
       return result;
-    if (auto* result = child<T>(*item, id))
+    }
+
+    if (auto* result = child<T>(*item, id)) {
       return result;
+    }
   }
+
   return nullptr;
 }
 } // namespace
+
 int main() {
   std::error_code ec;
   const auto dir = fs::temp_directory_path(ec) / std::format("ore-interactions-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   CHECK(!ec && fs::create_directory(dir, ec));
   Scratch cleanup{dir};
-  Application app("Editor interaction tests");
-  render::Renderer renderer({.vsync = false, .initialWidth = 1280, .initialHeight = 800});
-  const auto theme = Theme::glacier();
-  constexpr Rect area{0, 0, 1280, 800};
-  auto frame = [&](Widget& panel) {
+  glacier::Application app("Editor interaction tests");
+  glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1280, .initialHeight = 800});
+  const auto theme = glacier::Theme::glacier();
+  constexpr glacier::Rect area{0, 0, 1280, 800};
+  auto frame = [&](glacier::Widget& panel) {
     renderer.beginFrame(theme);
     panel.render(renderer, theme);
     renderer.endFrame(false);
   };
-  TableView messages;
+
+  glacier::TableView messages;
   messages.setGeometry({0, 0, 640, 360});
   messages.setHeaders({"Severity", "Message"});
-  DiagnosticBag diagnostics([](const Diagnostic&) {});
-  const auto refresh = [&] { editor::updateDiagnostics(messages, diagnostics.entries()); };
+  glacier::DiagnosticBag diagnostics([](const glacier::Diagnostic&) {});
+  const auto refresh = [&] {
+    editor::updateDiagnostics(messages, diagnostics.entries());
+  };
+
   refresh();
   frame(messages);
   messages.setSelectedRow(0);
   messages.handleMouseMove({400, messages.rowRect(0).y + 4});
-  for (int i = 0; i < 360; ++i)
+  for (int i = 0; i < 360; ++i) {
     refresh();
+  }
+
   CHECK(messages.hoveredRow() == 0 && messages.selectedRow() == 0 && messages.rowCount() == 1);
   diagnostics.info("Loaded");
   refresh();
@@ -96,11 +112,14 @@ int main() {
   refresh();
   CHECK(messages.rowCount() == 1 && messages.cellText(0, 1) == glacier::tr("No plugin diagnostics"));
 
-  SettingsManager manager("interface.json");
+  glacier::SettingsManager manager("interface.json");
   manager.setConfigDirectory(dir);
   editor::FirstBootWizard wizard(manager);
   CHECK(wizard.open());
-  auto navigate = [&](const render::InputEvent& event) { wizard.handle(renderer, event, area); };
+  auto navigate = [&](const glacier::render::InputEvent& event) {
+    wizard.handle(renderer, event, area);
+  };
+
   wizard.layout(area);
   frame(wizard);
   click(navigate, wizard.nextButton().geometry());
@@ -110,7 +129,7 @@ int main() {
   click(navigate, wizard.nextButton().geometry());
   click(navigate, wizard.nextButton().geometry());
   CHECK(wizard.currentIndex() == 2);
-  auto* slider = child<Slider>(*wizard.page(2), "scale");
+  auto* slider = child<glacier::Slider>(*wizard.page(2), "scale");
   CHECK(slider);
   auto track = slider->geometry();
   track.x += track.width * .85f;
@@ -124,10 +143,13 @@ int main() {
   editor::PackageDialog package;
   CHECK(package.open(dir, 1));
   frame(package);
-  auto send = [&](const render::InputEvent& event) { package.handle(event, area); };
-  auto* tabs = child<TabWidget>(package);
+  auto send = [&](const glacier::render::InputEvent& event) {
+    package.handle(event, area);
+  };
+
+  auto* tabs = child<glacier::TabWidget>(package);
   CHECK(tabs);
-  auto* width = child<LineEdit>(*tabs->page(1), "width");
+  auto* width = child<glacier::LineEdit>(*tabs->page(1), "width");
   CHECK(width);
   click(send, width->geometry());
   send({.type = TextInput, .text = "x"});
@@ -140,7 +162,7 @@ int main() {
   click(send, tabs->tabRect(3));
   frame(package);
   CHECK(tabs->currentIndex() == 3);
-  auto* save = child<PushButton>(package);
+  auto* save = child<glacier::PushButton>(package);
   CHECK(save && save->text() == "Save");
   click(send, save->geometry(), true);
   CHECK(package.isOpen());
@@ -150,16 +172,20 @@ int main() {
   CHECK(result.is_object() && result["window"]["width"] == 818 && result["extra"] == 42);
   editor::SettingsDialog settings;
   editor::Preferences prefs;
-  settings.applied.connect([&](editor::Preferences p) { prefs = p; });
+  settings.applied.connect([&](editor::Preferences p) {
+    prefs = p;
+  });
+
   settings.open(prefs);
   settings.layout(area);
   frame(settings);
-  auto configure = [&](const render::InputEvent& event) {
+  auto configure = [&](const glacier::render::InputEvent& event) {
     settings.handle(renderer, event, area);
     settings.layout(area);
   };
-  auto* apply = child<PushButton>(settings, "apply");
-  auto* pages = child<TabWidget>(settings, "tabs");
+
+  auto* apply = child<glacier::PushButton>(settings, "apply");
+  auto* pages = child<glacier::TabWidget>(settings, "tabs");
   CHECK(apply && pages && !apply->isEnabled());
   configure({.type = KeyTab});
   configure({.type = KeySpace});
@@ -171,25 +197,29 @@ int main() {
   click(configure, pages->tabRect(1));
   CHECK(pages->currentIndex() == 1);
   CHECK(pages->page(1));
-  auto* system = child<RadioButton>(*pages->page(1), "system");
-  auto* sync = child<CheckBox>(*pages->page(1), "vsync");
+  auto* system = child<glacier::RadioButton>(*pages->page(1), "system");
+  auto* sync = child<glacier::CheckBox>(*pages->page(1), "vsync");
   CHECK(system && sync && system->isChecked());
-  auto* form = dynamic_cast<JsonLayout*>(system->parentWidget()->parentWidget());
+  auto* form = dynamic_cast<glacier::JsonLayout*>(system->parentWidget()->parentWidget());
   CHECK(form && form->geometry().x <= system->geometry().x - 2 && form->geometry().x <= sync->geometry().x - 2);
-  auto firstButton = [&] { return util::min(apply->geometry().x, util::min(child<PushButton>(settings, "ok")->geometry().x, child<PushButton>(settings, "cancel")->geometry().x)); };
-  DialogButtonBox::setUserAlignment(DialogAlignment::Right);
+  auto firstButton = [&] {
+    return glacier::util::min(apply->geometry().x, glacier::util::min(child<glacier::PushButton>(settings, "ok")->geometry().x, child<glacier::PushButton>(settings, "cancel")->geometry().x));
+  };
+
+  glacier::DialogButtonBox::setUserAlignment(glacier::DialogAlignment::Right);
   float previous = -1;
   for (auto id : {"left", "center", "right"}) {
-    auto* radio = child<RadioButton>(*pages->page(1), id);
+    auto* radio = child<glacier::RadioButton>(*pages->page(1), id);
     CHECK(radio);
     click(configure, radio->geometry());
     frame(settings);
     CHECK(radio->isChecked() && firstButton() > previous && prefs.alignment == 0);
-    CHECK(DialogButtonBox::userAlignment() == DialogAlignment::Right);
+    CHECK(glacier::DialogButtonBox::userAlignment() == glacier::DialogAlignment::Right);
     previous = firstButton();
   }
+
   click(configure, system->geometry());
-  DialogButtonBox::setUserAlignment({});
+  glacier::DialogButtonBox::setUserAlignment({});
   CHECK(!apply->isEnabled());
   click(configure, sync->geometry());
   CHECK(sync->isChecked() && apply->isEnabled());
@@ -198,9 +228,9 @@ int main() {
   settings.setAppliedVSync(false);
   settings.layout(area);
   CHECK(!sync->isChecked() && !apply->isEnabled());
-  auto* scale = child<SpinBox>(*pages->page(1), "ui_scale");
+  auto* scale = child<glacier::SpinBox>(*pages->page(1), "ui_scale");
   CHECK(scale);
-  const auto position = util::rectCenter(scale->geometry());
+  const auto position = glacier::util::rectCenter(scale->geometry());
   configure({.type = MouseMove, .x = position.x, .y = position.y});
   configure({.type = MouseWheel, .y = 1});
   CHECK(scale->value() == prefs.scale + scale->singleStep());
@@ -208,7 +238,7 @@ int main() {
   CHECK(scale->value() == prefs.scale);
   click(configure, pages->tabRect(3));
   CHECK(pages->currentIndex() == 3 && pages->page(3));
-  auto* fallback = child<CheckBox>(*pages->page(3), "project_font_fallback");
+  auto* fallback = child<glacier::CheckBox>(*pages->page(3), "project_font_fallback");
   CHECK(fallback && !fallback->isChecked());
   click(configure, fallback->geometry());
   CHECK(apply->isEnabled() && !prefs.checked[editor::Preferences::ProjectFontFallback]);
@@ -218,14 +248,17 @@ int main() {
   CHECK(editor::Preferences::read(manager.settings()) == prefs);
   CHECK(manager.getJson().at("vsync").is_boolean());
   CHECK(manager.getJson().at("ui_scale").is_number_integer());
-  CHECK(settings.isClosable() && !child<PushButton>(settings, "close"));
+  CHECK(settings.isClosable() && !child<glacier::PushButton>(settings, "close"));
   click(configure, fallback->geometry());
   CHECK(apply->isEnabled());
   int rejected = 0;
-  settings.rejected.connect([&] { ++rejected; });
+  settings.rejected.connect([&] {
+    ++rejected;
+  });
+
   const auto bounds = settings.geometry();
-  constexpr float side = Window::kTitleBarHeight;
-  const Rect closeButton{bounds.right() - side, bounds.y, side, side};
+  constexpr float side = glacier::Window::kTitleBarHeight;
+  const glacier::Rect closeButton{bounds.right() - side, bounds.y, side, side};
   click(configure, closeButton, true);
   CHECK(settings.isOpen() && rejected == 0);
   click(configure, closeButton);
@@ -249,11 +282,12 @@ int main() {
     actor.setId(1);
     actor.setName("Hero");
   }
+
   editor::ItemEditor items;
   items.setGeometry(area);
   CHECK(items.load(dir / "Items.json"));
   frame(items);
-  auto* itemName = child<LineEdit>(items, "name");
+  auto* itemName = child<glacier::LineEdit>(items, "name");
   CHECK(itemName);
   itemName->setText("Potion");
   CHECK(database.itemName(1) == "Potion" && database.documents->value(dir / "Items.json")[1]["name"] == "Herb");
@@ -267,9 +301,12 @@ int main() {
   CHECK(database.itemName(1) == "Potion" && !database.items->isModified());
   rpgm::syncRecordName(dir / "other" / "Items.json", 1, "Wrong project");
   CHECK(database.itemName(1) == "Potion");
-  auto* add = child<Widget>(items, "itemEffects");
+  auto* add = child<glacier::Widget>(items, "itemEffects");
   CHECK(add);
-  auto edit = [&](const render::InputEvent& e) { items.handle(renderer, e, {e.x, e.y}); };
+  auto edit = [&](const glacier::render::InputEvent& e) {
+    items.handle(renderer, e, {e.x, e.y});
+  };
+
   const auto areaEffects = add->geometry();
   click(edit, {areaEffects.x, areaEffects.bottom() - 24, areaEffects.width / 3, 24});
   CHECK(items.isEditingEffect());
@@ -277,12 +314,13 @@ int main() {
   CHECK(items.isModified() && items.canUndo());
   items.undo();
   CHECK(!items.isModified());
-  auto wheel = [&](auto& panel, SpinBox& spin, float delta) {
-    auto p = util::rectCenter(spin.geometry());
+  auto wheel = [&](auto& panel, glacier::SpinBox& spin, float delta) {
+    auto p = glacier::util::rectCenter(spin.geometry());
     panel.handle(renderer, {.type = MouseMove, .x = p.x, .y = p.y}, p);
     return panel.handle(renderer, {.type = MouseWheel, .y = delta}, p);
   };
-  auto* price = child<SpinBox>(items, "price");
+
+  auto* price = child<glacier::SpinBox>(items, "price");
   CHECK(price);
   CHECK(wheel(items, *price, .5f) && price->value() == 2);
   CHECK(wheel(items, *price, .5f) && price->value() == 3 && items.isModified());
@@ -293,7 +331,7 @@ int main() {
   actors.setGeometry(area);
   CHECK(actors.load(dir / "Actors.json"));
   frame(actors);
-  auto* level = child<SpinBox>(actors, "initialLevel");
+  auto* level = child<glacier::SpinBox>(actors, "initialLevel");
   CHECK(level);
   CHECK(wheel(actors, *level, 2) && level->value() == 3);
   CHECK(actors.document().records().front().initialLevel == 3);
@@ -301,10 +339,13 @@ int main() {
   CHECK(level->value() == 2);
   actors.undo(false);
   CHECK(level->value() == 1 && !actors.document().isModified());
-  auto* actorList = child<TableView>(actors);
-  auto* classId = child<ComboBox>(actors, "classId");
+  auto* actorList = child<glacier::TableView>(actors);
+  auto* classId = child<glacier::ComboBox>(actors, "classId");
   CHECK(actorList && classId);
-  auto shortcut = [&](render::InputEventType type) { return actors.handle(renderer, {.type = type}, {}); };
+  auto shortcut = [&](glacier::render::InputEventType type) {
+    return actors.handle(renderer, {.type = type}, {});
+  };
+
   CHECK(!shortcut(KeyCopy));
   actorList->setFocused(true);
   auto& clipboard = glacier::ClipboardManager::instance();
@@ -362,12 +403,12 @@ int main() {
   editor::AudioPicker picker;
   picker.open(editor::AudioCategory::Se, {{"name", "bell"}, {"pan", 0}});
   frame(picker);
-  auto* pan = child<SpinBox>(picker, "pan");
-  auto* dial = child<Dial>(picker, "panDial");
+  auto* pan = child<glacier::SpinBox>(picker, "pan");
+  auto* dial = child<glacier::Dial>(picker, "panDial");
   for (const auto* name : {"volume", "pitch", "pan"}) {
-    auto* knob = child<Dial>(picker, std::string(name) + "Dial");
-    auto* input = child<SpinBox>(picker, name);
-    CHECK(knob && input && knob->dialStyle() == Dial::Style::Volume);
+    auto* knob = child<glacier::Dial>(picker, std::string(name) + "Dial");
+    auto* input = child<glacier::SpinBox>(picker, name);
+    CHECK(knob && input && knob->dialStyle() == glacier::Dial::Style::Volume);
     CHECK(input->minimum() == knob->minimum() && input->maximum() == knob->maximum());
     CHECK(knob->geometry().width > 50 && knob->geometry().height > 50 && input->geometry().y >= knob->geometry().bottom());
     const int original = input->value();
@@ -376,8 +417,9 @@ int main() {
     input->setValue(original);
     CHECK(knob->value() == original && picker.audio()[name] == original);
   }
+
   CHECK(pan && dial);
-  const auto point = util::rectCenter(pan->geometry());
+  const auto point = glacier::util::rectCenter(pan->geometry());
   picker.handle({.type = MouseMove, .x = point.x, .y = point.y}, area);
   picker.handle({.type = MouseWheel, .y = -2}, area);
   CHECK(pan->value() == -2 && dial->value() == -2 && picker.audio()["pan"] == -2);
@@ -387,13 +429,15 @@ int main() {
   picker.reject();
   editor::ObjectPicker objects;
   editor::ObjectPicker::Objects names;
-  for (int i = 1; i <= 200; ++i)
+  for (int i = 1; i <= 200; ++i) {
     names.emplace(i, std::format("Entry {}", i));
+  }
+
   objects.open("Items", std::move(names), 1, false);
   frame(objects);
-  auto* results = child<TableView>(objects, "objects");
+  auto* results = child<glacier::TableView>(objects, "objects");
   CHECK(results && results->firstVisibleRow() == 0);
-  const auto scrollToEnd = [](TableView* results, auto sendEvent) {
+  const auto scrollToEnd = [](glacier::TableView* results, auto sendEvent) {
     const auto x = results->geometry().right() - 5;
     const auto top = results->rowRect(0).y + 5;
     const auto end = results->geometry().bottom() - 1;
@@ -402,36 +446,57 @@ int main() {
     sendEvent({.type = MouseMove, .x = x, .y = end, .leftButtonHeld = true});
     sendEvent({.type = MouseUp, .x = x, .y = end, .button = 1, .leftButtonHeld = false});
     const auto lastPage = results->firstVisibleRow();
-    if (lastPage <= 0)
+    if (lastPage <= 0) {
       return false;
+    }
+
     sendEvent({.type = MouseMove, .x = x, .y = end, .leftButtonHeld = false});
     sendEvent({.type = MouseWheel, .y = 1});
-    if (results->firstVisibleRow() >= lastPage)
+    if (results->firstVisibleRow() >= lastPage) {
       return false;
+    }
+
     sendEvent({.type = MouseWheel, .y = -1});
     return results->firstVisibleRow() == lastPage;
   };
-  CHECK(scrollToEnd(results, [&](const render::InputEvent& e) { objects.handle(e); }) && objects.selectedId() == 1);
-  click([&](const render::InputEvent& event) { objects.handle(event); }, results->rowRect(199));
+
+  CHECK(scrollToEnd(results,
+                    [&](const glacier::render::InputEvent& e) {
+                      objects.handle(e);
+                    }) &&
+        objects.selectedId() == 1);
+  click(
+      [&](const glacier::render::InputEvent& event) {
+        objects.handle(event);
+      },
+      results->rowRect(199));
   CHECK(objects.selectedId() == 200);
-  const auto browseObjects = [&](const render::InputEvent& event) { objects.handle(event); };
-  auto* ranges = child<TableView>(objects, "ranges");
-  auto* clearQuery = child<PushButton>(objects, "clearSearch");
-  auto* rename = child<LineEdit>(objects, "objectName");
-  auto* resize = child<PushButton>(objects, "changeMaximum");
-  auto* applyNames = child<PushButton>(objects, "apply");
+  const auto browseObjects = [&](const glacier::render::InputEvent& event) {
+    objects.handle(event);
+  };
+
+  auto* ranges = child<glacier::TableView>(objects, "ranges");
+  auto* clearQuery = child<glacier::PushButton>(objects, "clearSearch");
+  auto* rename = child<glacier::LineEdit>(objects, "objectName");
+  auto* resize = child<glacier::PushButton>(objects, "changeMaximum");
+  auto* applyNames = child<glacier::PushButton>(objects, "apply");
   CHECK(ranges && clearQuery && rename && resize && applyNames);
   editor::ObjectPicker::Objects labels;
-  for (int id = 1; id <= 41; ++id)
+  for (int id = 1; id <= 41; ++id) {
     labels.emplace(id, std::format("Gate {}", id));
+  }
+
   int edits = 0;
   auto commitNames = [&](const auto& before, const auto& after) {
-    if (before != labels)
+    if (before != labels) {
       return false;
+    }
+
     labels = after;
     ++edits;
     return true;
   };
+
   objects.open("Switches", labels, 20, true, commitNames);
   frame(objects);
   CHECK(ranges->rowCount() == 3 && results->rowCount() == 20 && rename->text() == "Gate 20");
@@ -475,9 +540,9 @@ int main() {
   objects.open("Items", {{0, "None"}, {88, "Staff"}}, 0, false);
   frame(objects);
   CHECK(!applyNames->isVisible() && !ranges->isVisible());
-  const auto staff = util::rectCenter(results->rowRect(1));
+  const auto staff = glacier::util::rectCenter(results->rowRect(1));
   browseObjects({.type = MouseDown, .x = staff.x, .y = staff.y, .button = 1, .clicks = 2});
-  CHECK(!objects.isOpen() && objects.selectedId() == 88 && objects.result() == DialogCode::Accepted);
+  CHECK(!objects.isOpen() && objects.selectedId() == 88 && objects.result() == glacier::DialogCode::Accepted);
   ResourceManager::instance()->setBasepath(dir.string());
   const auto audio = dir / "audio/se", pictures = dir / "img/pictures";
   CHECK(fs::create_directories(audio, ec) && fs::create_directories(pictures, ec));
@@ -487,26 +552,36 @@ int main() {
     std::ofstream(audio / (name + ".ogg"));
     std::ofstream(pictures / (name + ".png"));
   }
+
   picker.open(editor::AudioCategory::Se, {{"name", ""}});
   frame(picker);
-  auto* sounds = child<ListWidget>(picker);
+  auto* sounds = child<glacier::ListWidget>(picker);
   CHECK(sounds && sounds->count() == 81);
-  auto listen = [&](const render::InputEvent& e) { picker.handle(e, area); };
+  auto listen = [&](const glacier::render::InputEvent& e) {
+    picker.handle(e, area);
+  };
+
   CHECK(scrollToEnd(sounds, listen) && sounds->currentRow() == 0);
   click(listen, sounds->rowRect(80));
   CHECK(picker.audio()["name"] == "test79");
   editor::ImagePicker images;
-  images.open("pictures", {}, [](std::string_view) { return Image{}; });
+  images.open("pictures", {}, [](std::string_view) {
+    return glacier::Image{};
+  });
+
   frame(images);
-  auto* files = child<ListWidget>(images);
+  auto* files = child<glacier::ListWidget>(images);
   CHECK(files && files->count() == 81);
-  auto browse = [&](const render::InputEvent& e) { images.handle(e); };
+  auto browse = [&](const glacier::render::InputEvent& e) {
+    images.handle(e);
+  };
+
   CHECK(scrollToEnd(files, browse) && images.selectedImage().empty());
   click(browse, files->rowRect(80));
   CHECK(images.selectedImage() == "test79");
   images.openPair("pictures", "pictures", "test01", "Missing");
   frame(images);
-  auto* overlay = dynamic_cast<ListWidget*>(images.findChild("overlayFiles"));
+  auto* overlay = dynamic_cast<glacier::ListWidget*>(images.findChild("overlayFiles"));
   CHECK(overlay && overlay->isVisible() && overlay->count() == 82 && images.selectedImage2() == "Missing");
   overlay->scrollToRow(1);
   click(browse, overlay->rowRect(1));
@@ -516,8 +591,8 @@ int main() {
   images.open("pictures", "test02");
   frame(images);
   CHECK(!overlay->isVisible() && images.selectedImage2().empty() && images.selectedImage() == "test02");
-  auto* search = child<LineEdit>(images, "imageSearch");
-  auto* clear = child<PushButton>(images, "clearSearch");
+  auto* search = child<glacier::LineEdit>(images, "imageSearch");
+  auto* clear = child<glacier::PushButton>(images, "clearSearch");
   auto* sheet = child<editor::CheckerboardButton>(images, "imageSheet");
   auto* preview = child<editor::CheckerboardButton>(images, "imagePreview");
   CHECK(search && clear && sheet && preview);
@@ -545,17 +620,19 @@ int main() {
     png_image_free(&image);
     return ok;
   };
+
   const auto faces = dir / "img/faces", characters = dir / "img/characters";
   CHECK(fs::create_directories(faces, ec) && fs::create_directories(characters, ec));
   CHECK(writeSheet(faces / "Actor.png", 256, 128) && writeSheet(characters / "Party.png", 384, 256) && writeSheet(characters / "!$Solo.png", 96, 128));
   images.openFace("Actor", 6);
   frame(images);
   CHECK(images.faceIndex() == 6 && preview->source().x == .5f && preview->source().y == .5f && preview->source().width == .25f);
-  const auto center = util::rectCenter(sheet->geometry());
+  const auto center = glacier::util::rectCenter(sheet->geometry());
   for (int index = 0; index < 8; ++index) {
     click(browse, {center.x - 128 + (index % 4) * 64, center.y - 64 + (index / 4) * 64, 64, 64});
     CHECK(images.faceIndex() == index);
   }
+
   browse({.type = KeyUp});
   CHECK(images.faceIndex() == 3);
   click(browse, files->rowRect(0));
@@ -569,7 +646,7 @@ int main() {
   click(browse, {center.x + 16, center.y, 32, 32});
   CHECK(images.image()["characterIndex"] == 0 && images.image()["direction"] == 6 && images.image()["pattern"] == 2);
   editor::MapTiles tiles;
-  tiles.images[6] = Image::fromRGBA8(256, 256, std::vector<std::uint8_t>(256 * 256 * 4, 255));
+  tiles.images[6] = glacier::Image::fromRGBA8(256, 256, std::vector<std::uint8_t>(256 * 256 * 4, 255));
   images.openCharacter({{"tileId", 256}}, &tiles);
   frame(images);
   click(browse, {center.x + 16, center.y - 96, 16, 16});
@@ -582,7 +659,10 @@ int main() {
   frame(actors);
   auto* face = child<editor::CheckerboardButton>(actors, "face");
   CHECK(face);
-  auto editActor = [&](const render::InputEvent& event) { actors.handle(renderer, event, {event.x, event.y}); };
+  auto editActor = [&](const glacier::render::InputEvent& event) {
+    actors.handle(renderer, event, {event.x, event.y});
+  };
+
   click(editActor, face->geometry());
   CHECK(actors.editingOverlay());
   renderer.beginFrame(theme);

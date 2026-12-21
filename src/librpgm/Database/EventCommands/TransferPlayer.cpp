@@ -27,6 +27,7 @@ std::string TransferPlayerCommand::stringRep(const Database& db, const bool colo
   if (direction != Direction::Retain || fade != Fade::Black) {
     suffix += ColorFormatter::getColor(FormatColor::Gray, colored) + " (";
   }
+
   if (direction != Direction::Retain) {
     suffix += tr("Direction") + ": " + DecodeEnumName(direction);
   }
@@ -35,8 +36,10 @@ std::string TransferPlayerCommand::stringRep(const Database& db, const bool colo
     if (direction != Direction::Retain) {
       suffix += ", ";
     }
+
     suffix += tr("Fade") + ": " + DecodeEnumName(fade);
   }
+
   if (direction != Direction::Retain || fade != Fade::Black) {
     suffix += ")" + ColorFormatter::popColor(colored);
   }
@@ -48,6 +51,7 @@ std::string TransferPlayerCommand::stringRep(const Database& db, const bool colo
     return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Transfer Player") + colon.data() +
            std::format("{{{}}} ({{{}}},{{{}}})", varMap, varX, varY) + ColorFormatter::popColor(colored) + suffix;
   }
+
   const auto mapName = db.mapNameOrId(mapId);
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Transfer Player") + colon.data() + mapName + std::format(" ({},{})", x, y) +
          ColorFormatter::popColor(colored) + suffix;

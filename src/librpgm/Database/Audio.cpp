@@ -1,41 +1,58 @@
 #include "Database/Audio.hpp"
 
-const std::string& Audio::name() const { return m_name; }
+const std::string& Audio::name() const {
+  return m_name;
+}
+
 void Audio::setName(const std::string& name) {
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, name);
   }
+
   setModified();
 }
 
-int Audio::pan() const { return m_pan; }
+int Audio::pan() const {
+  return m_pan;
+}
+
 void Audio::setPan(int pan) {
   MODIFIABLE_SET_OLD_VALUE(pan);
   m_pan = pan;
   if (!signalsDisabled()) {
     emit_signal(panModified(), this, pan);
   }
+
   setModified();
 }
 
-int Audio::pitch() const { return m_pitch; }
+int Audio::pitch() const {
+  return m_pitch;
+}
+
 void Audio::setPitch(int pitch) {
   MODIFIABLE_SET_OLD_VALUE(pitch);
   m_pitch = pitch;
   if (!signalsDisabled()) {
     emit_signal(pitchModified(), this, pitch);
   }
+
   setModified();
 }
-int Audio::volume() const { return m_volume; }
+
+int Audio::volume() const {
+  return m_volume;
+}
+
 void Audio::setVolume(int volume) {
   MODIFIABLE_SET_OLD_VALUE(volume);
   m_volume = volume;
   if (!signalsDisabled()) {
-   emit_signal( volumeModified(), this, volume);
+    emit_signal(volumeModified(), this, volume);
   }
+
   setModified();
 }
 
@@ -57,6 +74,7 @@ rpgmutils::signal<void(Audio*, std::string_view)>& Audio::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
 
@@ -64,6 +82,7 @@ rpgmutils::signal<void(Audio*, int)>& Audio::panModified() {
   if (!m_panModified) {
     m_panModified.emplace();
   }
+
   return *m_panModified;
 }
 
@@ -71,6 +90,7 @@ rpgmutils::signal<void(Audio*, int)>& Audio::pitchModified() {
   if (!m_pitchModified) {
     m_pitchModified.emplace();
   }
+
   return *m_pitchModified;
 }
 
@@ -78,6 +98,7 @@ rpgmutils::signal<void(Audio*, int)>& Audio::volumeModified() {
   if (!m_volumeModified) {
     m_volumeModified.emplace();
   }
+
   return *m_volumeModified;
 }
 

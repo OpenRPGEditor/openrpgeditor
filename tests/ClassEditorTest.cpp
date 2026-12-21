@@ -7,10 +7,11 @@
 #include <cstdlib>
 #include <fstream>
 #include <source_location>
+
 namespace {
-using namespace glacier;
 namespace fs = std::filesystem;
 using Json = editor::DatabasePages::Json;
+
 void require(bool passed, std::source_location line = std::source_location::current()) {
   if (!passed) {
     std::fprintf(stderr, "Class editor test failed at %u\n", line.line());
@@ -18,20 +19,25 @@ void require(bool passed, std::source_location line = std::source_location::curr
   }
 }
 } // namespace
+
 int main() {
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-classes-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));
   const auto data = root / "data";
   std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal"},{"id":2,"name":"Spark"}])";
   Json row = Json::array({41});
-  for (int i = 1; i <= 99; ++i)
+  for (int i = 1; i <= 99; ++i) {
     row.push_back(i + 50);
+  }
+
   auto doc = Json::parse(R"([null,{"id":1,"name":"Mage","expParams":[30,20,30,30],"params":[],"learnings":[{"level":3,"skillId":1,"note":"earlier","future":42}],"traits":[],"note":"","extra":123}])",
                          nullptr, false);
-  for (int n = 0; n < 8; ++n)
+  for (int n = 0; n < 8; ++n) {
     doc[1]["params"].push_back(row);
+  }
+
   doc[1]["params"][1].erase(99);
   doc[1]["params"][2].push_back(222);
   const auto file = data / "Classes.json";
@@ -40,30 +46,39 @@ int main() {
   pages.setDirectory(data);
   require(pages.select(1));
   editor::ClassEditor view(pages);
-  const Rect bounds{0, 0, 710, 625};
+  const glacier::Rect bounds{0, 0, 710, 625};
   view.setGeometry(bounds);
   view.setRecord("/1");
   const auto find = [&]<class T>(std::string_view id) {
     for (auto& item : view.children()) {
-      auto* layout = dynamic_cast<JsonLayout*>(item.get());
-      if (layout && layout->isVisible())
-        if (auto* w = dynamic_cast<T*>(layout->widget(id)))
+      auto* layout = dynamic_cast<glacier::JsonLayout*>(item.get());
+      if (layout && layout->isVisible()) {
+        if (auto* w = dynamic_cast<T*>(layout->widget(id))) {
           return w;
+        }
+      }
     }
+
     require(false);
     return static_cast<T*>(nullptr);
   };
+
   const auto click = [&](std::string_view id) {
-    auto p = util::rectCenter(find.operator()<Widget>(id)->geometry());
+    auto p = glacier::util::rectCenter(find.operator()<glacier::Widget>(id)->geometry());
     require(bounds.contains(p));
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       view.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, bounds);
+    }
   };
-  const auto spin = [&](std::string_view id) { return find.operator()<SpinBox>(id); };
+
+  const auto spin = [&](std::string_view id) {
+    return find.operator()<glacier::SpinBox>(id);
+  };
+
   require(view.effects() && !pages.isModified());
   click("params/0");
   require(spin("start")->value() == 51 && spin("end")->value() == 149);
-  auto rect = find.operator()<Widget>("graph")->geometry();
+  auto rect = find.operator()<glacier::Widget>("graph")->geometry();
   view.handle({.type = MouseDown, .x = rect.x + 1, .y = rect.bottom() - 3, .button = 1}, bounds);
   view.handle({.type = MouseMove, .x = rect.right() - 1, .y = rect.y + 1, .button = 1}, bounds);
   view.handle({.type = MouseUp, .x = rect.right() - 1, .y = rect.y + 1, .button = 1}, bounds);
@@ -92,7 +107,7 @@ int main() {
   require(pages.document()[1]["expParams"][0] == 43);
   click("editSkill");
   spin("skillLevel")->setValue(8);
-  find.operator()<TableView>("skills")->setSelectedRow(1);
+  find.operator()<glacier::TableView>("skills")->setSelectedRow(1);
   click("accept");
   const auto& entry = pages.document()[1]["learnings"][0];
   require(entry["future"] == 42 && entry["skillId"] == 2 && entry["level"] == 8);

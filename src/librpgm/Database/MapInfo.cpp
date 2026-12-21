@@ -3,28 +3,38 @@
 #include "Database/Serializable/MapSerializer.hpp"
 
 Map* MapInfo::map(const bool loadSync) {
-  if (m_map || id() <= 0)
+  if (m_map || id() <= 0) {
     return m_map.get();
+  }
+
   auto& queue = FileQueue::instance();
   const auto path = std::format("data/Map{:03}.json", id());
   if (queue.hasTask(path)) {
-    if (!loadSync)
+    if (!loadSync) {
       return nullptr;
+    }
+
     queue.wait();
-    if (m_map)
+    if (m_map) {
       return m_map.get();
+    }
   }
+
   m_pending = std::make_shared<PendingRead>(this);
   queue.enqueue(
       std::make_shared<MapSerializer>(path, id()),
       [pending = std::weak_ptr(m_pending)](const auto& result) {
         const auto request = pending.lock();
-        if (!request)
+        if (!request) {
           return;
+        }
+
         auto& info = *request->target;
         const auto source = std::static_pointer_cast<MapSerializer>(result);
-        if (source->mapId() != info.id() || info.m_map || !source->data().isValid())
+        if (source->mapId() != info.id() || info.m_map || !source->data().isValid()) {
           return;
+        }
+
         info.m_map = std::make_unique<Map>(source->data().clone());
         info.m_map->markSaved();
         info.m_pending.reset();
@@ -44,14 +54,19 @@ void MapInfo::setName(const std::string& name) {
   emit_signal(mapInfoModified(), this, m_map.get());
 }
 
-[[nodiscard]] const Map* MapInfo::map(const bool loadSync) const { return const_cast<MapInfo*>(this)->map(loadSync); }
+[[nodiscard]] const Map* MapInfo::map(const bool loadSync) const {
+  return const_cast<MapInfo*>(this)->map(loadSync);
+}
 
-void MapInfo::createMap(const int width, const int height) { m_map = std::make_unique<Map>(width, height); }
+void MapInfo::createMap(const int width, const int height) {
+  m_map = std::make_unique<Map>(width, height);
+}
 
 rpgmutils::signal<void(MapInfo*, Map*)>& MapInfo::mapInfoModified() {
   if (!m_mapInfoModified) {
     m_mapInfoModified.emplace();
   }
+
   return *m_mapInfoModified;
 }
 

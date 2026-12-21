@@ -2,29 +2,39 @@
 
 #include <fstream>
 
-MotionType System::Motion::type() const { return m_type; }
+MotionType System::Motion::type() const {
+  return m_type;
+}
+
 void System::Motion::setType(MotionType value) {
   if (m_type == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(type);
   m_type = value;
   if (!signalsDisabled()) {
     emit_signal(typeModified(), this, value);
   }
+
   setModified();
 }
 
-MotionImage System::Motion::weaponImageId() const { return m_weaponImageId; }
+MotionImage System::Motion::weaponImageId() const {
+  return m_weaponImageId;
+}
+
 void System::Motion::setWeaponImageId(MotionImage value) {
   if (m_weaponImageId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(weaponImageId);
   m_weaponImageId = value;
   if (!signalsDisabled()) {
     emit_signal(weaponImageIdModified(), this, value);
   }
+
   setModified();
 }
 
@@ -42,50 +52,70 @@ rpgmutils::signal<void(System::Motion*, MotionType)>& System::Motion::typeModifi
   if (!m_typeModified) {
     m_typeModified.emplace();
   }
+
   return *m_typeModified;
 }
+
 rpgmutils::signal<void(System::Motion*, MotionImage)>& System::Motion::weaponImageIdModified() {
   if (!m_weaponImageIdModified) {
     m_weaponImageIdModified.emplace();
   }
+
   return *m_weaponImageIdModified;
 }
 
-Vehicle& System::airship() { return m_airship; }
-const Vehicle& System::airship() const { return m_airship; }
+Vehicle& System::airship() {
+  return m_airship;
+}
+
+const Vehicle& System::airship() const {
+  return m_airship;
+}
+
 void System::setAirship(const Vehicle& airship) {
   if (airship == m_airship) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(airship);
   m_airship = airship;
   if (!signalsDisabled()) {
     emit_signal(airshipModified(), this, airship);
   }
+
   setModified();
 }
 
-const std::vector<std::string>& System::armorTypes() const { return m_armorTypes; }
+const std::vector<std::string>& System::armorTypes() const {
+  return m_armorTypes;
+}
+
 [[nodiscard]] std::string System::armorType(const int id) const {
   if (id < 0 || id >= m_armorTypes.size()) {
     return {};
   }
+
   return m_armorTypes[id];
 }
+
 void System::setArmorType(int id, const std::string& value) {
   if (id < 0 || id >= m_armorTypes.size()) {
     return;
   }
+
   if (m_armorTypes[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(armorTypes);
   m_armorTypes[id] = value;
   if (!signalsDisabled()) {
     emit_signal(armorTypesModified(), this, m_armorTypes);
   }
+
   setModified();
 }
+
 void System::resizeArmorTypes(int newSize) {
   if (newSize < 0 || newSize == static_cast<int>(m_armorTypes.size())) {
     return;
@@ -101,119 +131,171 @@ void System::resizeArmorTypes(int newSize) {
   setModified();
 }
 
-const std::vector<System::Motion>& System::attackMotions() const { return m_attackMotions; }
+const std::vector<System::Motion>& System::attackMotions() const {
+  return m_attackMotions;
+}
+
 void System::setAttackMotions(const std::vector<Motion>& value) {
   if (m_attackMotions == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(attackMotions);
   m_attackMotions = value;
   if (!signalsDisabled()) {
     emit_signal(attackMotionsModified(), this, value);
   }
+
   setModified();
 }
 
-const Audio& System::battleBgm() const { return m_battleBgm; }
+const Audio& System::battleBgm() const {
+  return m_battleBgm;
+}
+
 void System::setBattleBgm(const Audio& battleBgm) {
   if (m_battleBgm == battleBgm) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(battleBgm);
   m_battleBgm = battleBgm;
   if (!signalsDisabled()) {
     emit_signal(battleBgmModified(), this, m_battleBgm);
   }
+
   setModified();
 }
 
-const std::string& System::battleback1Name() const { return m_battleback1Name; }
+const std::string& System::battleback1Name() const {
+  return m_battleback1Name;
+}
+
 void System::setBattleback1Name(const std::string& value) {
   if (m_battleback1Name == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(battleback1Name);
   m_battleback1Name = value;
   if (!signalsDisabled()) {
     emit_signal(battleback1NameModified(), this, m_battleback1Name);
   }
+
   setModified();
 }
 
-const std::string& System::battleback2Name() const { return m_battleback2Name; }
+const std::string& System::battleback2Name() const {
+  return m_battleback2Name;
+}
+
 void System::setBattleback2Name(const std::string& value) {
   if (m_battleback2Name == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(battleback2Name);
   m_battleback2Name = value;
   if (!signalsDisabled()) {
     emit_signal(battleback2NameModified(), this, m_battleback2Name);
   }
+
   setModified();
 }
 
-int System::battlerHue() const { return m_battlerHue; }
+int System::battlerHue() const {
+  return m_battlerHue;
+}
+
 void System::setBattlerHue(int value) {
   if (m_battlerHue == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(battlerHue);
   m_battlerHue = value;
   if (!signalsDisabled()) {
     emit_signal(battlerHueModified(), this, m_battlerHue);
   }
+
   setModified();
 }
 
-const std::string& System::battlerName() const { return m_battlerName; }
+const std::string& System::battlerName() const {
+  return m_battlerName;
+}
+
 void System::setBattlerName(const std::string& value) {
   if (m_battlerName == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(battlerName);
   m_battlerName = value;
   if (!signalsDisabled()) {
     emit_signal(battlerNameModified(), this, m_battlerName);
   }
+
   setModified();
 }
 
-Vehicle& System::boat() { return m_boat; }
-const Vehicle& System::boat() const { return m_boat; }
+Vehicle& System::boat() {
+  return m_boat;
+}
 
-const std::string& System::currencyUnit() const { return m_currencyUnit; }
+const Vehicle& System::boat() const {
+  return m_boat;
+}
+
+const std::string& System::currencyUnit() const {
+  return m_currencyUnit;
+}
+
 void System::setCurrencyUnit(const std::string& value) {
   if (m_currencyUnit == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(currencyUnit);
   m_currencyUnit = value;
   if (!signalsDisabled()) {
     emit_signal(currencyUnitModified(), this, m_currencyUnit);
   }
+
   setModified();
 }
 
-Audio& System::defeatMe() { return m_defeatMe; }
-const Audio& System::defeatMe() const { return m_defeatMe; }
+Audio& System::defeatMe() {
+  return m_defeatMe;
+}
+
+const Audio& System::defeatMe() const {
+  return m_defeatMe;
+}
+
 void System::setDefeatMe(const Audio& value) {
   if (m_defeatMe == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(defeatMe);
   m_defeatMe = value;
   if (!signalsDisabled()) {
     emit_signal(defeatMeModified(), this, m_defeatMe);
   }
+
   setModified();
 }
 
-int System::editMapId() const { return m_editMapId; }
+int System::editMapId() const {
+  return m_editMapId;
+}
+
 void System::setEditMapId(int value) {
   if (m_editMapId == value) {
     return;
   }
+
   // The map being edited is editor state, switching maps notifies listeners but doesn't make the project unsaved
   m_editMapId = value;
   if (!signalsDisabled()) {
@@ -221,16 +303,21 @@ void System::setEditMapId(int value) {
   }
 }
 
-const std::vector<std::string>& System::elements() const { return m_elements; }
+const std::vector<std::string>& System::elements() const {
+  return m_elements;
+}
+
 void System::setElements(const std::vector<std::string>& value) {
   if (m_elements == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(elements);
   m_elements = value;
   if (!signalsDisabled()) {
     emit_signal(elementsModified(), this, m_elements);
   }
+
   setModified();
 }
 
@@ -238,6 +325,7 @@ void System::setElements(const std::vector<std::string>& value) {
   if (id < 0 || id >= m_elements.size()) {
     return {};
   }
+
   return m_elements[id];
 }
 
@@ -245,16 +333,20 @@ void System::setElement(int id, const std::string& value) {
   if (id < 0 || id >= m_elements.size()) {
     return;
   }
+
   if (m_elements[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(elements);
   m_elements[id] = value;
   if (!signalsDisabled()) {
     emit_signal(elementsModified(), this, m_elements);
   }
+
   setModified();
 }
+
 void System::resizeElements(int newSize) {
   if (newSize < 0 || newSize == static_cast<int>(m_elements.size())) {
     return;
@@ -269,16 +361,22 @@ void System::resizeElements(int newSize) {
 
   setModified();
 }
-const std::vector<std::string>& System::equipTypes() const { return m_equipTypes; }
+
+const std::vector<std::string>& System::equipTypes() const {
+  return m_equipTypes;
+}
+
 void System::setEquipTypes(const std::vector<std::string>& value) {
   if (m_equipTypes == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(equipTypes);
   m_equipTypes = value;
   if (!signalsDisabled()) {
     emit_signal(equipTypesModified(), this, m_equipTypes);
   }
+
   setModified();
 }
 
@@ -286,6 +384,7 @@ void System::setEquipTypes(const std::vector<std::string>& value) {
   if (id < 0 || id >= m_equipTypes.size()) {
     return {};
   }
+
   return m_equipTypes[id];
 }
 
@@ -293,16 +392,20 @@ void System::setEquipType(int id, const std::string& value) {
   if (id < 0 || id >= m_equipTypes.size()) {
     return;
   }
+
   if (m_equipTypes[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(equipTypes);
   m_equipTypes[id] = value;
   if (!signalsDisabled()) {
     emit_signal(equipTypesModified(), this, m_equipTypes);
   }
+
   setModified();
 }
+
 void System::resizeEquipTypes(int newSize) {
   if (newSize < 0 || newSize == static_cast<int>(m_equipTypes.size())) {
     return;
@@ -318,200 +421,277 @@ void System::resizeEquipTypes(int newSize) {
   setModified();
 }
 
-const std::string& System::gameTitle() const { return m_gameTitle; }
+const std::string& System::gameTitle() const {
+  return m_gameTitle;
+}
+
 void System::setGameTitle(const std::string& value) {
   if (m_gameTitle == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(gameTitle);
   m_gameTitle = value;
   if (!signalsDisabled()) {
     emit_signal(gameTitleModified(), this, m_gameTitle);
   }
+
   setModified();
 }
 
-Audio& System::gameoverMe() { return m_gameoverMe; }
-const Audio& System::gameoverMe() const { return m_gameoverMe; }
+Audio& System::gameoverMe() {
+  return m_gameoverMe;
+}
+
+const Audio& System::gameoverMe() const {
+  return m_gameoverMe;
+}
+
 void System::setGameoverMe(const Audio& value) {
   if (m_gameoverMe == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(gameoverMe);
   m_gameoverMe = value;
   if (!signalsDisabled()) {
     emit_signal(gameoverMeModified(), this, m_gameoverMe);
   }
+
   setModified();
 }
 
-const std::string& System::locale() const { return m_locale; }
+const std::string& System::locale() const {
+  return m_locale;
+}
+
 void System::setLocale(const std::string& value) {
   if (m_locale == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(locale);
   m_locale = value;
   if (!signalsDisabled()) {
     emit_signal(localeModified(), this, m_locale);
   }
+
   setModified();
 }
 
-const std::vector<int>& System::magicSkills() const { return m_magicSkills; }
+const std::vector<int>& System::magicSkills() const {
+  return m_magicSkills;
+}
+
 void System::setMagicSkills(const std::vector<int>& value) {
   if (m_magicSkills == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(magicSkills);
   m_magicSkills = value;
   if (!signalsDisabled()) {
     emit_signal(magicSkillsModified(), this, m_magicSkills);
   }
+
   setModified();
 }
 
-const std::array<bool, 6>& System::menuCommands() const { return m_menuCommands; }
+const std::array<bool, 6>& System::menuCommands() const {
+  return m_menuCommands;
+}
+
 void System::setMenuCommands(const std::array<bool, 6>& value) {
   if (m_menuCommands == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(menuCommands);
   m_menuCommands = value;
   if (!signalsDisabled()) {
     emit_signal(menuCommandsModified(), this, m_menuCommands);
   }
+
   setModified();
 }
+
 void System::setMenuCommand(int idx, bool value) {
   if (idx < 0 || idx >= m_menuCommands.size()) {
     return;
   }
+
   if (m_menuCommands[idx] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(menuCommands);
   m_menuCommands[idx] = value;
   if (!signalsDisabled()) {
     emit_signal(menuCommandsModified(), this, m_menuCommands);
   }
+
   setModified();
 }
 
-bool System::optDisplayTp() const { return m_optDisplayTp; }
+bool System::optDisplayTp() const {
+  return m_optDisplayTp;
+}
+
 void System::setOptDisplayTp(bool value) {
   if (m_optDisplayTp == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optDisplayTp);
   m_optDisplayTp = value;
   if (!signalsDisabled()) {
     emit_signal(optDisplayTpModified(), this, m_optDisplayTp);
   }
+
   setModified();
 }
 
-bool System::optDrawTitle() const { return m_optDrawTitle; }
+bool System::optDrawTitle() const {
+  return m_optDrawTitle;
+}
+
 void System::setOptDrawTitle(bool value) {
   if (m_optDrawTitle == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optDrawTitle);
   m_optDrawTitle = value;
   if (!signalsDisabled()) {
     emit_signal(optDrawTitleModified(), this, m_optDrawTitle);
   }
+
   setModified();
 }
 
-bool System::optExtraExp() const { return m_optExtraExp; }
+bool System::optExtraExp() const {
+  return m_optExtraExp;
+}
+
 void System::setOptExtraExp(bool value) {
   if (m_optExtraExp == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optExtraExp);
   m_optExtraExp = value;
   if (!signalsDisabled()) {
     emit_signal(optExtraExpModified(), this, m_optExtraExp);
   }
+
   setModified();
 }
 
-bool System::optFloorDeath() const { return m_optFloorDeath; }
+bool System::optFloorDeath() const {
+  return m_optFloorDeath;
+}
+
 void System::setOptFloorDeath(bool value) {
   if (m_optFloorDeath == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optFloorDeath);
   m_optFloorDeath = value;
   if (!signalsDisabled()) {
     emit_signal(optFloorDeathModified(), this, m_optFloorDeath);
   }
+
   setModified();
 }
 
-bool System::optFollowers() const { return m_optFollowers; }
+bool System::optFollowers() const {
+  return m_optFollowers;
+}
+
 void System::setOptFollowers(bool value) {
   if (m_optFollowers == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optFollowers);
   m_optFollowers = value;
   if (!signalsDisabled()) {
     emit_signal(optFollowersModified(), this, m_optFollowers);
   }
+
   setModified();
 }
 
-bool System::optSideView() const { return m_optSideView; }
+bool System::optSideView() const {
+  return m_optSideView;
+}
+
 void System::setOptSideView(bool value) {
   if (m_optSideView == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optSideView);
   m_optSideView = value;
   if (!signalsDisabled()) {
     emit_signal(optSideViewModified(), this, m_optSideView);
   }
+
   setModified();
 }
 
-bool System::optSlipDeath() const { return m_optSlipDeath; }
+bool System::optSlipDeath() const {
+  return m_optSlipDeath;
+}
+
 void System::setOptSlipDeath(bool value) {
   if (m_optSlipDeath == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optSlipDeath);
   m_optSlipDeath = value;
   if (!signalsDisabled()) {
     emit_signal(optSlipDeathModified(), this, m_optSlipDeath);
   }
+
   setModified();
 }
 
-bool System::optTransparent() const { return m_optTransparent; }
+bool System::optTransparent() const {
+  return m_optTransparent;
+}
+
 void System::setOptTransparent(bool value) {
   if (m_optTransparent == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(optTransparent);
   m_optTransparent = value;
   if (!signalsDisabled()) {
     emit_signal(optTransparentModified(), this, m_optTransparent);
   }
+
   setModified();
 }
 
-const std::vector<int>& System::partyMembers() const { return m_partyMembers; }
+const std::vector<int>& System::partyMembers() const {
+  return m_partyMembers;
+}
+
 void System::setPartyMembers(const std::vector<int>& value) {
   if (m_partyMembers == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(partyMembers);
   m_partyMembers = value;
   if (!signalsDisabled()) {
     emit_signal(partyMembersModified(), this, m_partyMembers);
   }
+
   setModified();
 }
 
@@ -519,49 +699,67 @@ void System::setPartyMember(int id, int value) {
   if (id < 0 || id >= m_partyMembers.size()) {
     return;
   }
+
   if (m_partyMembers[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(partyMembers);
   m_partyMembers[id] = value;
   if (!signalsDisabled()) {
     emit_signal(partyMembersModified(), this, m_partyMembers);
   }
+
   setModified();
 }
+
 void System::addPartyMember(int id) {
   MODIFIABLE_SET_OLD_VALUE(partyMembers);
   m_partyMembers.emplace_back(id);
   if (!signalsDisabled()) {
     emit_signal(partyMembersModified(), this, m_partyMembers);
   }
+
   setModified();
 }
 
-Vehicle& System::ship() { return m_ship; }
-const Vehicle& System::ship() const { return m_ship; }
+Vehicle& System::ship() {
+  return m_ship;
+}
+
+const Vehicle& System::ship() const {
+  return m_ship;
+}
+
 void System::setShip(const Vehicle& ship) {
   if (m_ship == ship) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(ship);
   m_ship = ship;
   if (!signalsDisabled()) {
     emit_signal(shipModified(), this, m_ship);
   }
+
   setModified();
 }
 
-const std::vector<std::string>& System::skillTypes() const { return m_skillTypes; }
+const std::vector<std::string>& System::skillTypes() const {
+  return m_skillTypes;
+}
+
 void System::setSkillTypes(const std::vector<std::string>& value) {
   if (m_skillTypes == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(skillTypes);
   m_skillTypes = value;
   if (!signalsDisabled()) {
     emit_signal(skillTypesModified(), this, m_skillTypes);
   }
+
   setModified();
 }
 
@@ -569,6 +767,7 @@ void System::setSkillTypes(const std::vector<std::string>& value) {
   if (id < 0 || id >= m_skillTypes.size()) {
     return {};
   }
+
   return m_skillTypes[id];
 }
 
@@ -576,14 +775,17 @@ void System::setSkillType(int id, const std::string& value) {
   if (id < 0 || id >= m_skillTypes.size()) {
     return;
   }
+
   if (m_skillTypes[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(skillTypes);
   m_skillTypes[id] = value;
   if (!signalsDisabled()) {
     emit_signal(skillTypesModified(), this, m_skillTypes);
   }
+
   setModified();
 }
 
@@ -602,69 +804,97 @@ void System::resizeSkillTypes(int newSize) {
   setModified();
 }
 
-std::vector<Audio>& System::sounds() { return m_sounds; }
-const std::vector<Audio>& System::sounds() const { return m_sounds; }
+std::vector<Audio>& System::sounds() {
+  return m_sounds;
+}
+
+const std::vector<Audio>& System::sounds() const {
+  return m_sounds;
+}
+
 void System::setSounds(const std::vector<Audio>& value) {
   if (m_sounds == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(sounds);
   m_sounds = value;
   if (!signalsDisabled()) {
     emit_signal(soundsModified(), this, m_sounds);
   }
+
   setModified();
 }
 
-int System::startMapId() const { return m_startMapId; }
+int System::startMapId() const {
+  return m_startMapId;
+}
+
 void System::setStartMapId(int value) {
   if (m_startMapId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(startMapId);
   m_startMapId = value;
   if (!signalsDisabled()) {
     emit_signal(startMapIdModified(), this, m_startMapId);
   }
+
   setModified();
 }
 
-int System::startX() const { return m_startX; }
+int System::startX() const {
+  return m_startX;
+}
+
 void System::setStartX(int value) {
   if (m_startX == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(startX);
   m_startX = value;
   if (!signalsDisabled()) {
     emit_signal(startXModified(), this, m_startX);
   }
+
   setModified();
 }
 
-int System::startY() const { return m_startY; }
+int System::startY() const {
+  return m_startY;
+}
+
 void System::setStartY(int value) {
   if (m_startY == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(startY);
   m_startY = value;
   if (!signalsDisabled()) {
     emit_signal(startYModified(), this, m_startY);
   }
+
   setModified();
 }
 
-const std::vector<std::string>& System::switches() const { return m_switches; }
+const std::vector<std::string>& System::switches() const {
+  return m_switches;
+}
+
 void System::setSwitches(const std::vector<std::string>& value) {
   if (m_switches == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switches);
   m_switches = value;
   if (!signalsDisabled()) {
     emit_signal(switchesModified(), this, m_switches);
   }
+
   setModified();
 }
 
@@ -672,6 +902,7 @@ std::string System::switche(const int id) const {
   if (id < 0 || id >= m_switches.size()) {
     return {};
   }
+
   return m_switches[id];
 }
 
@@ -679,102 +910,145 @@ void System::setSwitch(int id, const std::string& value) {
   if (id < 0 || id >= m_switches.size()) {
     return;
   }
+
   if (m_switches[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(switches);
   m_switches[id] = value;
   if (!signalsDisabled()) {
     emit_signal(switchesModified(), this, m_switches);
   }
+
   setModified();
 }
 
-Terms& System::terms() { return m_terms; }
-const Terms& System::terms() const { return m_terms; }
+Terms& System::terms() {
+  return m_terms;
+}
+
+const Terms& System::terms() const {
+  return m_terms;
+}
+
 void System::setTerms(const Terms& value) {
   if (m_terms == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(terms);
   m_terms = value;
   if (!signalsDisabled()) {
     emit_signal(termsModified(), this, m_terms);
   }
+
   setModified();
 }
 
-const std::vector<Battler>& System::testBattlers() const { return m_testBattlers; }
+const std::vector<Battler>& System::testBattlers() const {
+  return m_testBattlers;
+}
+
 void System::setTestBattlers(const std::vector<Battler>& value) {
   if (m_testBattlers == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(testBattlers);
   m_testBattlers = value;
   if (!signalsDisabled()) {
     emit_signal(testBattlersModified(), this, m_testBattlers);
   }
+
   setModified();
 }
 
-int System::testTroopId() const { return m_testTroopId; }
+int System::testTroopId() const {
+  return m_testTroopId;
+}
+
 void System::setTroopTestId(const int value) {
   if (m_testTroopId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(testTroopId);
   m_testTroopId = value;
   if (!signalsDisabled()) {
     emit_signal(testTroopIdModified(), this, m_testTroopId);
   }
+
   setModified();
 }
 
-const std::string& System::title1Name() const { return m_title1Name; }
+const std::string& System::title1Name() const {
+  return m_title1Name;
+}
+
 void System::setTitle1Name(const std::string& value) {
   if (m_title1Name == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(title1Name);
   m_title1Name = value;
   if (!signalsDisabled()) {
     emit_signal(title1NameModified(), this, m_title1Name);
   }
+
   setModified();
 }
 
-const std::string& System::title2Name() const { return m_title2Name; }
+const std::string& System::title2Name() const {
+  return m_title2Name;
+}
+
 void System::setTitle2Name(const std::string& value) {
   if (m_title2Name == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(title2Name);
   m_title2Name = value;
   if (!signalsDisabled()) {
     emit_signal(title2NameModified(), this, m_title2Name);
   }
+
   setModified();
 }
 
-Audio& System::titleBgm() { return m_titleBgm; }
-const Audio& System::titleBgm() const { return m_titleBgm; }
+Audio& System::titleBgm() {
+  return m_titleBgm;
+}
+
+const Audio& System::titleBgm() const {
+  return m_titleBgm;
+}
+
 void System::setTitleBgm(const Audio& value) {
   if (m_titleBgm == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(titleBgm);
   m_titleBgm = value;
   if (!signalsDisabled()) {
     emit_signal(titleBgmModified(), this, m_titleBgm);
   }
+
   setModified();
 }
 
-const std::vector<std::string>& System::variables() const { return m_variables; }
+const std::vector<std::string>& System::variables() const {
+  return m_variables;
+}
+
 [[nodiscard]] std::string System::variable(const int id) const {
   if (id < 0 || id >= m_variables.size()) {
     return {};
   }
+
   return m_variables[id];
 }
 
@@ -782,11 +1056,13 @@ void System::setVariables(const std::vector<std::string>& value) {
   if (m_variables == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(variables);
   m_variables = value;
   if (!signalsDisabled()) {
     emit_signal(variablesModified(), this, m_variables);
   }
+
   setModified();
 }
 
@@ -794,67 +1070,93 @@ void System::setVariable(int id, const std::string& value) {
   if (id < 0 || id >= m_variables.size()) {
     return;
   }
+
   if (m_variables[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(variables);
   m_variables[id] = value;
   if (!signalsDisabled()) {
     emit_signal(variablesModified(), this, m_variables);
   }
+
   setModified();
 }
 
-int System::tileSize() const { return m_tileSize; }
+int System::tileSize() const {
+  return m_tileSize;
+}
+
 void System::setTileSize(const int value) {
   if (m_tileSize == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(tileSize);
   m_tileSize = value;
   if (!signalsDisabled()) {
     emit_signal(tileSizeModified(), this, m_tileSize);
   }
+
   setModified();
 }
 
-uint32_t System::versionId() { return m_versionId; }
+uint32_t System::versionId() {
+  return m_versionId;
+}
+
 void System::setVersionId(const uint32_t value) {
   if (m_versionId == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(versionId);
   m_versionId = value;
   if (!signalsDisabled()) {
     emit_signal(versionIdModified(), this, m_versionId);
   }
+
   setModified();
 }
 
-Audio& System::victoryMe() { return m_victoryMe; }
-const Audio& System::victoryMe() const { return m_victoryMe; }
+Audio& System::victoryMe() {
+  return m_victoryMe;
+}
+
+const Audio& System::victoryMe() const {
+  return m_victoryMe;
+}
+
 void System::setVictoryMe(const Audio& value) {
   if (m_victoryMe == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(victoryMe);
   m_victoryMe = value;
   if (!signalsDisabled()) {
     emit_signal(victoryMeModified(), this, m_victoryMe);
   }
+
   setModified();
 }
 
-const std::vector<std::string>& System::weaponTypes() const { return m_weaponTypes; }
+const std::vector<std::string>& System::weaponTypes() const {
+  return m_weaponTypes;
+}
+
 void System::setWeaponTypes(const std::vector<std::string>& value) {
   if (m_weaponTypes == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(weaponTypes);
   m_weaponTypes = value;
   if (!signalsDisabled()) {
     emit_signal(weaponTypesModified(), this, value);
   }
+
   setModified();
 }
 
@@ -862,6 +1164,7 @@ void System::setWeaponTypes(const std::vector<std::string>& value) {
   if (id < 0 || id >= m_weaponTypes.size()) {
     return {};
   }
+
   return m_weaponTypes[id];
 }
 
@@ -869,16 +1172,20 @@ void System::setWeaponType(int id, std::string_view value) {
   if (id < 0 || id >= m_weaponTypes.size()) {
     return;
   }
+
   if (m_weaponTypes[id] == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(weaponTypes);
   m_weaponTypes[id] = value;
   if (!signalsDisabled()) {
     emit_signal(weaponTypesModified(), this, m_weaponTypes);
   }
+
   setModified();
 }
+
 void System::resizeWeaponTypes(int newSize) {
   if (newSize < 0 || newSize == static_cast<int>(m_weaponTypes.size())) {
     return;
@@ -894,53 +1201,75 @@ void System::resizeWeaponTypes(int newSize) {
   setModified();
 }
 
-const std::array<int, 3>& System::windowTone() const { return m_windowTone; }
+const std::array<int, 3>& System::windowTone() const {
+  return m_windowTone;
+}
+
 void System::setWindowTone(const std::array<int, 3>& value) {
   if (m_windowTone == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(windowTone);
   m_windowTone = value;
   if (!signalsDisabled()) {
     emit_signal(windowToneModified(), this, m_windowTone);
   }
+
   setModified();
 }
 
-bool System::hasEncryptedImages() const { return m_hasEncryptedImages ? *m_hasEncryptedImages : false; }
+bool System::hasEncryptedImages() const {
+  return m_hasEncryptedImages ? *m_hasEncryptedImages : false;
+}
+
 void System::setHasEncryptedImages(bool value) {
   if (m_hasEncryptedImages == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(hasEncryptedImages);
   m_hasEncryptedImages = value;
   if (!signalsDisabled()) {
     emit_signal(hasEncryptedImagesModified(), this, value);
   }
+
   setModified();
 }
-bool System::hasEncryptedAudio() const { return m_hasEncryptedAudio ? *m_hasEncryptedAudio : false; }
+
+bool System::hasEncryptedAudio() const {
+  return m_hasEncryptedAudio ? *m_hasEncryptedAudio : false;
+}
+
 void System::setHasEncryptedAudio(bool value) {
   if (m_hasEncryptedAudio == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(hasEncryptedAudio);
   m_hasEncryptedAudio = value;
   if (!signalsDisabled()) {
     emit_signal(hasEncryptedAudioModified(), this, value);
   }
+
   setModified();
 }
-std::string System::encryptionKey() const { return m_encryptionKey ? *m_encryptionKey : std::string(); }
+
+std::string System::encryptionKey() const {
+  return m_encryptionKey ? *m_encryptionKey : std::string();
+}
+
 void System::setEncryptionKey(const std::string& value) {
   if (m_encryptionKey == value) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(encryptionKey);
   m_encryptionKey = value;
   if (!signalsDisabled()) {
     emit_signal(encryptionKeyModified(), this, value);
   }
+
   setModified();
 }
 
@@ -1068,300 +1397,399 @@ rpgmutils::signal<void(System*, const Vehicle&)>& System::airshipModified() {
   if (!m_airshipModified) {
     m_airshipModified.emplace();
   }
+
   return *m_airshipModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::armorTypesModified() {
   if (!m_armorTypesModified) {
     m_armorTypesModified.emplace();
   }
+
   return *m_armorTypesModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<System::Motion>&)>& System::attackMotionsModified() {
   if (!m_attackMotionsModified) {
     m_attackMotionsModified.emplace();
   }
+
   return *m_attackMotionsModified;
 }
+
 rpgmutils::signal<void(System*, const Audio&)>& System::battleBgmModified() {
   if (!m_battleBgmModified) {
     m_battleBgmModified.emplace();
   }
+
   return *m_battleBgmModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::battleback1NameModified() {
   if (!m_battleback1NameModified) {
     m_battleback1NameModified.emplace();
   }
+
   return *m_battleback1NameModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::battleback2NameModified() {
   if (!m_battleback2NameModified) {
     m_battleback2NameModified.emplace();
   }
+
   return *m_battleback2NameModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::battlerHueModified() {
   if (!m_battlerHueModified) {
     m_battlerHueModified.emplace();
   }
+
   return *m_battlerHueModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::battlerNameModified() {
   if (!m_battlerNameModified) {
     m_battlerNameModified.emplace();
   }
+
   return *m_battlerNameModified;
 }
+
 rpgmutils::signal<void(System*, const Vehicle&)>& System::boatModified() {
   if (!m_boatModified) {
     m_boatModified.emplace();
   }
+
   return *m_boatModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::currencyUnitModified() {
   if (!m_currencyUnitModified) {
     m_currencyUnitModified.emplace();
   }
+
   return *m_currencyUnitModified;
 }
+
 rpgmutils::signal<void(System*, const Audio&)>& System::defeatMeModified() {
   if (!m_defeatMeModified) {
     m_defeatMeModified.emplace();
   }
+
   return *m_defeatMeModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::editMapIdModified() {
   if (!m_editMapIdModified) {
     m_editMapIdModified.emplace();
   }
+
   return *m_editMapIdModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::elementsModified() {
   if (!m_elementsModified) {
     m_elementsModified.emplace();
   }
+
   return *m_elementsModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::equipTypesModified() {
   if (!m_equipTypesModified) {
     m_equipTypesModified.emplace();
   }
+
   return *m_equipTypesModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::gameTitleModified() {
   if (!m_gameTitleModified) {
     m_gameTitleModified.emplace();
   }
+
   return *m_gameTitleModified;
 }
+
 rpgmutils::signal<void(System*, const Audio&)>& System::gameoverMeModified() {
   if (!m_gameoverMeModified) {
     m_gameoverMeModified.emplace();
   }
+
   return *m_gameoverMeModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::localeModified() {
   if (!m_localeModified) {
     m_localeModified.emplace();
   }
+
   return *m_localeModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<int>&)>& System::magicSkillsModified() {
   if (!m_magicSkillsModified) {
     m_magicSkillsModified.emplace();
   }
+
   return *m_magicSkillsModified;
 }
+
 rpgmutils::signal<void(System*, const std::array<bool, 6>&)>& System::menuCommandsModified() {
   if (!m_menuCommandsModified) {
     m_menuCommandsModified.emplace();
   }
+
   return *m_menuCommandsModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optDisplayTpModified() {
   if (!m_optDisplayTpModified) {
     m_optDisplayTpModified.emplace();
   }
+
   return *m_optDisplayTpModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optDrawTitleModified() {
   if (!m_optDrawTitleModified) {
     m_optDrawTitleModified.emplace();
   }
+
   return *m_optDrawTitleModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optExtraExpModified() {
   if (!m_optExtraExpModified) {
     m_optExtraExpModified.emplace();
   }
+
   return *m_optExtraExpModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optFloorDeathModified() {
   if (!m_optFloorDeathModified) {
     m_optFloorDeathModified.emplace();
   }
+
   return *m_optFloorDeathModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optFollowersModified() {
   if (!m_optFollowersModified) {
     m_optFollowersModified.emplace();
   }
+
   return *m_optFollowersModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optSideViewModified() {
   if (!m_optSideViewModified) {
     m_optSideViewModified.emplace();
   }
+
   return *m_optSideViewModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optSlipDeathModified() {
   if (!m_optSlipDeathModified) {
     m_optSlipDeathModified.emplace();
   }
+
   return *m_optSlipDeathModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::optTransparentModified() {
   if (!m_optTransparentModified) {
     m_optTransparentModified.emplace();
   }
+
   return *m_optTransparentModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<int>&)>& System::partyMembersModified() {
   if (!m_partyMembersModified) {
     m_partyMembersModified.emplace();
   }
+
   return *m_partyMembersModified;
 }
+
 rpgmutils::signal<void(System*, const Vehicle&)>& System::shipModified() {
   if (!m_shipModified) {
     m_shipModified.emplace();
   }
+
   return *m_shipModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::skillTypesModified() {
   if (!m_skillTypesModified) {
     m_skillTypesModified.emplace();
   }
+
   return *m_skillTypesModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<Audio>&)>& System::soundsModified() {
   if (!m_soundsModified) {
     m_soundsModified.emplace();
   }
+
   return *m_soundsModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::startMapIdModified() {
   if (!m_startMapIdModified) {
     m_startMapIdModified.emplace();
   }
+
   return *m_startMapIdModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::startXModified() {
   if (!m_startXModified) {
     m_startXModified.emplace();
   }
+
   return *m_startXModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::startYModified() {
   if (!m_startYModified) {
     m_startYModified.emplace();
   }
+
   return *m_startYModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::switchesModified() {
   if (!m_switchesModified) {
     m_switchesModified.emplace();
   }
+
   return *m_switchesModified;
 }
+
 rpgmutils::signal<void(System*, const Terms&)>& System::termsModified() {
   if (!m_termsModified) {
     m_termsModified.emplace();
   }
+
   return *m_termsModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<Battler>&)>& System::testBattlersModified() {
   if (!m_testBattlersModified) {
     m_testBattlersModified.emplace();
   }
+
   return *m_testBattlersModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::testTroopIdModified() {
   if (!m_testTroopIdModified) {
     m_testTroopIdModified.emplace();
   }
+
   return *m_testTroopIdModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::title1NameModified() {
   if (!m_title1NameModified) {
     m_title1NameModified.emplace();
   }
+
   return *m_title1NameModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::title2NameModified() {
   if (!m_title2NameModified) {
     m_title2NameModified.emplace();
   }
+
   return *m_title2NameModified;
 }
+
 rpgmutils::signal<void(System*, const Audio&)>& System::titleBgmModified() {
   if (!m_titleBgmModified) {
     m_titleBgmModified.emplace();
   }
+
   return *m_titleBgmModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::variablesModified() {
   if (!m_variablesModified) {
     m_variablesModified.emplace();
   }
+
   return *m_variablesModified;
 }
+
 rpgmutils::signal<void(System*, int)>& System::tileSizeModified() {
   if (!m_tileSizeModified) {
     m_tileSizeModified.emplace();
   }
+
   return *m_tileSizeModified;
 }
+
 rpgmutils::signal<void(System*, uint32_t)>& System::versionIdModified() {
   if (!m_versionIdModified) {
     m_versionIdModified.emplace();
   }
+
   return *m_versionIdModified;
 }
+
 rpgmutils::signal<void(System*, const Audio&)>& System::victoryMeModified() {
   if (!m_victoryMeModified) {
     m_victoryMeModified.emplace();
   }
+
   return *m_victoryMeModified;
 }
+
 rpgmutils::signal<void(System*, const std::vector<std::string>&)>& System::weaponTypesModified() {
   if (!m_weaponTypesModified) {
     m_weaponTypesModified.emplace();
   }
+
   return *m_weaponTypesModified;
 }
+
 rpgmutils::signal<void(System*, const std::array<int, 3>&)>& System::windowToneModified() {
   if (!m_windowToneModified) {
     m_windowToneModified.emplace();
   }
+
   return *m_windowToneModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::hasEncryptedImagesModified() {
   if (!m_hasEncryptedImagesModified) {
     m_hasEncryptedImagesModified.emplace();
   }
+
   return *m_hasEncryptedImagesModified;
 }
+
 rpgmutils::signal<void(System*, bool)>& System::hasEncryptedAudioModified() {
   if (!m_hasEncryptedAudioModified) {
     m_hasEncryptedAudioModified.emplace();
   }
+
   return *m_hasEncryptedAudioModified;
 }
+
 rpgmutils::signal<void(System*, const std::string&)>& System::encryptionKeyModified() {
   if (!m_encryptionKeyModified) {
     m_encryptionKeyModified.emplace();
   }
+
   return *m_encryptionKeyModified;
 }
 
@@ -1391,26 +1819,34 @@ void applySystemEdits(Json& destination, const Json& before, const Json& after) 
   if (after.is_object() && before.is_object()) {
     for (const auto& [key, value] : after.items()) {
       const auto previous = before.find(key);
-      if (previous == before.end())
+      if (previous == before.end()) {
         destination[key] = value;
-      else if (*previous != value)
+      } else if (*previous != value) {
         applySystemEdits(destination[key], *previous, value);
+      }
     }
+
     return;
   }
+
   if (after.is_array() && before.is_array() && destination.is_array()) {
     // System arrays are positional. A fixed-size editor field may cover only
     // the first slots, for example the RGB controls in a four-channel tone.
     for (size_t i = 0; i < after.size(); ++i) {
-      if (i >= before.size() || i >= destination.size())
+      if (i >= before.size() || i >= destination.size()) {
         destination[i] = after[i];
-      else if (before[i] != after[i])
+      } else if (before[i] != after[i]) {
         applySystemEdits(destination[i], before[i], after[i]);
+      }
     }
-    if (after.size() < before.size())
+
+    if (after.size() < before.size()) {
       destination.erase(destination.begin() + after.size(), destination.end());
+    }
+
     return;
   }
+
   destination = after;
 }
 } // namespace
@@ -1421,6 +1857,7 @@ void to_json(nlohmann::ordered_json& j, const System& system) {
     j = std::move(fields);
     return;
   }
+
   j = system.m_source->document;
   applySystemEdits(j, system.m_source->fields, fields);
 }
@@ -1475,12 +1912,19 @@ nlohmann::ordered_json System::typedFields(const System& system) {
       {"weaponTypes", system.m_weaponTypes},
       {"windowTone", system.m_windowTone},
   };
-  if (system.m_hasEncryptedImages)
+
+  if (system.m_hasEncryptedImages) {
     j["hasEncryptedImages"] = *system.m_hasEncryptedImages;
-  if (system.m_hasEncryptedAudio)
+  }
+
+  if (system.m_hasEncryptedAudio) {
     j["hasEncryptedAudio"] = *system.m_hasEncryptedAudio;
-  if (system.m_encryptionKey)
+  }
+
+  if (system.m_encryptionKey) {
     j["encryptionKey"] = *system.m_encryptionKey;
+  }
+
   return j;
 }
 
@@ -1532,11 +1976,17 @@ void from_json(const nlohmann::ordered_json& j, System& system) {
   system.m_victoryMe = j.value("victoryMe", system.m_victoryMe);
   system.m_weaponTypes = j.value("weaponTypes", system.m_weaponTypes);
   system.m_windowTone = j.value("windowTone", system.m_windowTone);
-  if (const auto it = j.find("hasEncryptedImages"); it != j.end() && it->is_boolean())
+  if (const auto it = j.find("hasEncryptedImages"); it != j.end() && it->is_boolean()) {
     system.m_hasEncryptedImages = it->get<bool>();
-  if (const auto it = j.find("hasEncryptedAudio"); it != j.end() && it->is_boolean())
+  }
+
+  if (const auto it = j.find("hasEncryptedAudio"); it != j.end() && it->is_boolean()) {
     system.m_hasEncryptedAudio = it->get<bool>();
-  if (const auto it = j.find("encryptionKey"); it != j.end() && it->is_string())
+  }
+
+  if (const auto it = j.find("encryptionKey"); it != j.end() && it->is_string()) {
     system.m_encryptionKey = it->get<std::string>();
+  }
+
   system.m_source = std::make_shared<const System::Source>(j, System::typedFields(system));
 }

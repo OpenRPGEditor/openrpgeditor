@@ -19,6 +19,7 @@ public:
   };
 
   Template() = default;
+
   Template(const int id, const std::string_view name, const std::string_view note, const TemplateType type, const std::string_view commands, const std::vector<int>& parameters)
   : m_id(id)
   , m_name(name)

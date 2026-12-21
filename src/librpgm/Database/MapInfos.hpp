@@ -6,7 +6,10 @@
 
 class MapInfos final : public IModifiable {
 public:
-  MapInfos() { m_mapinfos.emplace_back(); }
+  MapInfos() {
+    m_mapinfos.emplace_back();
+  }
+
   friend class MapInfosSerializer;
 
   [[nodiscard]] MapInfo* map(int id) {
@@ -15,6 +18,7 @@ public:
         return &item.value();
       }
     }
+
     return nullptr;
   }
 
@@ -28,26 +32,48 @@ public:
     return nullptr;
   }
 
-  bool empty() const { return m_mapinfos.empty(); }
+  bool empty() const {
+    return m_mapinfos.empty();
+  }
 
-  MapInfo& root() { return m_mapinfos[0].value(); }
-  const MapInfo& root() const { return m_mapinfos[0].value(); }
+  MapInfo& root() {
+    return m_mapinfos[0].value();
+  }
+
+  const MapInfo& root() const {
+    return m_mapinfos[0].value();
+  }
 
   void buildTree(bool reset = false);
 
-  std::vector<std::optional<MapInfo>>& mapInfos() { return m_mapinfos; }
-  const std::vector<std::optional<MapInfo>>& mapInfos() const { return m_mapinfos; }
+  std::vector<std::optional<MapInfo>>& mapInfos() {
+    return m_mapinfos;
+  }
+
+  const std::vector<std::optional<MapInfo>>& mapInfos() const {
+    return m_mapinfos;
+  }
 
   /**
    * Whether any loaded map has unsaved changes. Maps are saved to their own files, so isModified() doesn't cover them.
    */
   [[nodiscard]] bool hasModifiedMaps() const {
-    return std::ranges::any_of(m_mapinfos, [](const auto& info) { return info && info->isMapModified(); });
+    return std::ranges::any_of(m_mapinfos, [](const auto& info) {
+      return info && info->isMapModified();
+    });
   }
 
-  void setCurrentMap(MapInfo* map) { m_currentMap = map; }
-  MapInfo* currentMap() { return m_currentMap; }
-  const MapInfo* currentMap() const { return m_currentMap; }
+  void setCurrentMap(MapInfo* map) {
+    m_currentMap = map;
+  }
+
+  MapInfo* currentMap() {
+    return m_currentMap;
+  }
+
+  const MapInfo* currentMap() const {
+    return m_currentMap;
+  }
 
   void loadAllMaps();
 
@@ -61,6 +87,7 @@ public:
         return i;
       }
     }
+
     // If there isn't an unoccupied slot, return the array size
     return m_mapinfos.size();
   }

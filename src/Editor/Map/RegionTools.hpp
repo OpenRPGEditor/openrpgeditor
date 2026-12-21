@@ -5,8 +5,15 @@ namespace editor {
 class RegionTools {
 public:
   explicit RegionTools(RegionOverlay& overlay);
-  [[nodiscard]] bool ready() const { return m_ready; }
-  [[nodiscard]] glacier::JsonLayout& widget() { return m_form; }
+
+  [[nodiscard]] bool ready() const {
+    return m_ready;
+  }
+
+  [[nodiscard]] glacier::JsonLayout& widget() {
+    return m_form;
+  }
+
   void setPolygon(bool active);
   void setRegion(int id, const RegionDefinitions& regions);
   glacier::Signal<> defineRequested;

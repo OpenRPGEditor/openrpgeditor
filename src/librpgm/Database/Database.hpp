@@ -27,11 +27,15 @@
 #include "Utils/SignalSlot.hpp"
 
 #include <string_view>
-using namespace std::string_view_literals;
+using std::string_view_literals::operator""sv;
 
 struct Database {
   static constexpr auto InvalidDataName = "?"sv;
-  enum class Purpose { Project, CommandFormatting };
+  enum class Purpose {
+    Project,
+    CommandFormatting
+  };
+
   Database(std::string_view projectBasePath, std::string_view projectFilePath, std::string_view projectVersion, bool isMZ = false, Purpose purpose = Purpose::Project);
   ~Database();
   Database(Database&) = delete;
@@ -71,17 +75,24 @@ struct Database {
 
   void createEmptyProject(std::string_view gameTitle, std::string_view locale);
 
-  static std::string framesText(const int frames) { return std::to_string(frames) + " " + (frames == 0 || frames > 1 ? trNOOP("frames") : trNOOP("frame")); }
+  static std::string framesText(const int frames) {
+    return std::to_string(frames) + " " + (frames == 0 || frames > 1 ? trNOOP("frames") : trNOOP("frame"));
+  }
 
-  static std::string secondsText(const int seconds) { return std::to_string(seconds) + " " + (seconds > 1 ? trNOOP("seconds") : trNOOP("second")); }
+  static std::string secondsText(const int seconds) {
+    return std::to_string(seconds) + " " + (seconds > 1 ? trNOOP("seconds") : trNOOP("second"));
+  }
 
-  static std::string parentheses(const std::string& text) { return "(" + text + ")"; }
+  static std::string parentheses(const std::string& text) {
+    return "(" + text + ")";
+  }
 
   static std::string imageText(const std::string& name, int index = -1) {
     if (!name.empty()) {
       if (index >= 0) {
         return std::format("{}({})", name, index);
       }
+
       return name;
     }
 
@@ -122,6 +133,7 @@ struct Database {
     const auto object = map ? map->event(id) : nullptr;
     return object ? object->name() : InvalidDataName.data();
   }
+
   [[nodiscard]] std::string actorName(const int id) const {
     const auto object = !actors ? nullptr : actors->actor(id);
     return object ? object->name() : InvalidDataName.data();
@@ -146,6 +158,7 @@ struct Database {
     const auto object = !weapons ? nullptr : weapons->weapon(id);
     return object ? object->name() : InvalidDataName.data();
   }
+
   [[nodiscard]] std::string armorName(const int id) const {
     const auto object = !armors ? nullptr : armors->armor(id);
     return object ? object->name() : InvalidDataName.data();
@@ -171,22 +184,28 @@ struct Database {
   }
 
   [[nodiscard]] std::string animationName(const int id) const {
-    if (m_references)
+    if (m_references) {
       return referenceName(m_references->animations, id);
+    }
+
     const auto object = !animations ? nullptr : animations->animation(id);
     return object ? object->name() : InvalidDataName.data();
   }
 
   [[nodiscard]] std::string tilesetName(const int id) const {
-    if (m_references)
+    if (m_references) {
       return referenceName(m_references->tilesets, id);
+    }
+
     const auto object = !tilesets ? nullptr : tilesets->tileset(id);
     return object ? object->name() : InvalidDataName.data();
   }
 
   [[nodiscard]] std::string commonEventName(const int id) const {
-    if (m_references)
+    if (m_references) {
       return referenceName(m_references->commonEvents, id);
+    }
+
     const auto object = !commonEvents ? nullptr : commonEvents->event(id);
     return object ? object->name() : InvalidDataName.data();
   }
@@ -195,6 +214,7 @@ struct Database {
     if (!system || id < 0 || id >= system->switches().size()) {
       return InvalidDataName.data();
     }
+
     return system->switche(id);
   }
 
@@ -202,6 +222,7 @@ struct Database {
     if (!system || id < 0 || id >= system->variables().size()) {
       return InvalidDataName.data();
     }
+
     return system->variable(id);
   }
 
@@ -209,6 +230,7 @@ struct Database {
     if (!system || id < 0 || id >= system->elements().size()) {
       return InvalidDataName.data();
     }
+
     return system->element(id);
   }
 
@@ -216,6 +238,7 @@ struct Database {
     if (!system || id < 0 || id >= system->skillTypes().size()) {
       return InvalidDataName.data();
     }
+
     return system->skillType(id);
   }
 
@@ -223,6 +246,7 @@ struct Database {
     if (!system || id < 0 || id >= system->weaponTypes().size()) {
       return InvalidDataName.data();
     }
+
     return system->weaponType(id);
   }
 
@@ -230,6 +254,7 @@ struct Database {
     if (!system || id < 0 || id >= system->armorTypes().size()) {
       return InvalidDataName.data();
     }
+
     return system->armorType(id);
   }
 
@@ -237,6 +262,7 @@ struct Database {
     if (!system || id < 0 || id >= system->equipTypes().size()) {
       return InvalidDataName.data();
     }
+
     return system->equipType(id);
   }
 
@@ -244,6 +270,7 @@ struct Database {
     if (index < 0) {
       return trNOOP("Entire Troop");
     }
+
     const auto object = !troops ? nullptr : troops->troop(id);
     const auto member = object ? object->member(index) : nullptr;
     return member ? enemyName(member->enemyId()) : InvalidDataName.data();
@@ -264,6 +291,7 @@ struct Database {
     if (!name.empty()) {
       return name.data();
     };
+
     return "#" + makeIdText(id, numDigits);
   }
 
@@ -279,9 +307,11 @@ struct Database {
     if (id == -1) {
       return trNOOP("Player");
     }
+
     if (id == 0) {
       return trNOOP("This Event");
     }
+
     return nameOrId(eventName(id), id, 3);
   }
 
@@ -289,6 +319,7 @@ struct Database {
     if (!event) {
       return InvalidDataName.data();
     }
+
     return nameAndId(event->name(), event->id(), 3);
   }
 
@@ -296,51 +327,169 @@ struct Database {
     if (id == -1) {
       return trNOOP("Player");
     }
+
     if (id == 0) {
       return trNOOP("This Event");
     }
+
     return nameAndId(eventName(id), id, 3);
   }
-  [[nodiscard]] std::string actorNameOrId(const int id) const { return nameOrId(actorName(id), id); }
-  [[nodiscard]] std::string actorNameAndId(const int id) const { return nameAndId(actorName(id), id); }
-  [[nodiscard]] std::string classNameOrId(const int id) const { return nameOrId(className(id), id); }
-  [[nodiscard]] std::string classNameAndId(const int id) const { return nameAndId(className(id), id); }
-  [[nodiscard]] std::string skillNameOrId(const int id) const { return nameOrId(skillName(id), id); }
-  [[nodiscard]] std::string skillNameAndId(const int id) const { return nameAndId(skillName(id), id); }
-  [[nodiscard]] std::string itemNameOrId(const int id) const { return nameOrId(itemName(id), id); }
-  [[nodiscard]] std::string itemNameAndId(const int id) const { return nameAndId(itemName(id), id); }
-  [[nodiscard]] std::string weaponNameOrId(const int id) const { return nameOrId(weaponName(id), id); }
-  [[nodiscard]] std::string weaponNameAndId(const int id) const { return nameAndId(weaponName(id), id); }
-  [[nodiscard]] std::string armorNameOrId(const int id) const { return nameOrId(armorName(id), id); }
-  [[nodiscard]] std::string armorNameAndId(const int id) const { return nameAndId(armorName(id), id); }
-  [[nodiscard]] std::string enemyNameOrId(const int id) const { return nameOrId(enemyName(id), id); }
-  [[nodiscard]] std::string enemyNameAndId(const int id) const { return nameAndId(enemyName(id), id); }
-  [[nodiscard]] std::string troopNameOrId(const int id) const { return nameOrId(troopName(id), id); }
-  [[nodiscard]] std::string troopNameAndId(const int id) const { return nameAndId(troopName(id), id); }
 
-  [[nodiscard]] std::string stateNameOrId(const int id) const { return nameOrId(stateName(id), id); }
-  [[nodiscard]] std::string stateNameAndId(const int id) const { return nameAndId(stateName(id), id); }
-  [[nodiscard]] std::string animationNameOrId(const int id) const { return nameOrId(animationName(id), id); }
-  [[nodiscard]] std::string animationNameAndId(const int id) const { return nameAndId(animationName(id), id); }
-  [[nodiscard]] std::string tilesetNameOrId(const int id) const { return nameOrId(tilesetName(id), id); }
-  [[nodiscard]] std::string tilesetNameAndId(const int id) const { return nameAndId(tilesetName(id), id); }
-  [[nodiscard]] std::string commonEventNameOrId(const int id) const { return nameOrId(commonEventName(id), id); }
-  [[nodiscard]] std::string commonEventNameAndId(const int id) const { return nameAndId(commonEventName(id), id); }
-  [[nodiscard]] std::string switchNameOrId(const int id) const { return nameOrId(switchName(id), id); }
-  [[nodiscard]] std::string switchNameAndId(const int id) const { return nameAndId(switchName(id), id); }
-  [[nodiscard]] std::string variableNameOrId(const int id) const { return nameOrId(variableName(id), id); }
-  [[nodiscard]] std::string variableNameAndId(const int id) const { return nameAndId(variableName(id), id); }
-  [[nodiscard]] std::string mapNameOrId(const int id) const { return nameOrId(mapName(id), id); }
-  [[nodiscard]] std::string mapNameAndId(const int id) const { return nameAndId(mapName(id), id); }
-  [[nodiscard]] std::string skillTypeNameOrId(const int id) const { return nameOrId(skillTypeName(id), id, 2); }
-  [[nodiscard]] std::string skillTypeNameAndId(const int id) const { return nameAndId(skillTypeName(id), id, 2); }
-  [[nodiscard]] std::string weaponTypeNameOrId(const int id) const { return nameOrId(weaponTypeName(id), id, 2); }
-  [[nodiscard]] std::string elementNameOrId(const int id) const { return nameOrId(elementName(id), id, 2); }
-  [[nodiscard]] std::string elementNameAndId(const int id) const { return nameAndId(elementName(id), id, 2); }
-  [[nodiscard]] std::string armorTypeOrId(const int id) const { return nameOrId(armorTypeName(id), id, 2); }
-  [[nodiscard]] std::string armorTypeAndId(const int id) const { return nameAndId(armorTypeName(id), id, 2); }
-  [[nodiscard]] std::string equipTypeNameOrId(const int id) const { return nameOrId(equipTypeName(id), id, 2); }
-  [[nodiscard]] std::string equipTypeNameAndId(const int id) const { return nameAndId(equipTypeName(id), id, 2); }
+  [[nodiscard]] std::string actorNameOrId(const int id) const {
+    return nameOrId(actorName(id), id);
+  }
+
+  [[nodiscard]] std::string actorNameAndId(const int id) const {
+    return nameAndId(actorName(id), id);
+  }
+
+  [[nodiscard]] std::string classNameOrId(const int id) const {
+    return nameOrId(className(id), id);
+  }
+
+  [[nodiscard]] std::string classNameAndId(const int id) const {
+    return nameAndId(className(id), id);
+  }
+
+  [[nodiscard]] std::string skillNameOrId(const int id) const {
+    return nameOrId(skillName(id), id);
+  }
+
+  [[nodiscard]] std::string skillNameAndId(const int id) const {
+    return nameAndId(skillName(id), id);
+  }
+
+  [[nodiscard]] std::string itemNameOrId(const int id) const {
+    return nameOrId(itemName(id), id);
+  }
+
+  [[nodiscard]] std::string itemNameAndId(const int id) const {
+    return nameAndId(itemName(id), id);
+  }
+
+  [[nodiscard]] std::string weaponNameOrId(const int id) const {
+    return nameOrId(weaponName(id), id);
+  }
+
+  [[nodiscard]] std::string weaponNameAndId(const int id) const {
+    return nameAndId(weaponName(id), id);
+  }
+
+  [[nodiscard]] std::string armorNameOrId(const int id) const {
+    return nameOrId(armorName(id), id);
+  }
+
+  [[nodiscard]] std::string armorNameAndId(const int id) const {
+    return nameAndId(armorName(id), id);
+  }
+
+  [[nodiscard]] std::string enemyNameOrId(const int id) const {
+    return nameOrId(enemyName(id), id);
+  }
+
+  [[nodiscard]] std::string enemyNameAndId(const int id) const {
+    return nameAndId(enemyName(id), id);
+  }
+
+  [[nodiscard]] std::string troopNameOrId(const int id) const {
+    return nameOrId(troopName(id), id);
+  }
+
+  [[nodiscard]] std::string troopNameAndId(const int id) const {
+    return nameAndId(troopName(id), id);
+  }
+
+  [[nodiscard]] std::string stateNameOrId(const int id) const {
+    return nameOrId(stateName(id), id);
+  }
+
+  [[nodiscard]] std::string stateNameAndId(const int id) const {
+    return nameAndId(stateName(id), id);
+  }
+
+  [[nodiscard]] std::string animationNameOrId(const int id) const {
+    return nameOrId(animationName(id), id);
+  }
+
+  [[nodiscard]] std::string animationNameAndId(const int id) const {
+    return nameAndId(animationName(id), id);
+  }
+
+  [[nodiscard]] std::string tilesetNameOrId(const int id) const {
+    return nameOrId(tilesetName(id), id);
+  }
+
+  [[nodiscard]] std::string tilesetNameAndId(const int id) const {
+    return nameAndId(tilesetName(id), id);
+  }
+
+  [[nodiscard]] std::string commonEventNameOrId(const int id) const {
+    return nameOrId(commonEventName(id), id);
+  }
+
+  [[nodiscard]] std::string commonEventNameAndId(const int id) const {
+    return nameAndId(commonEventName(id), id);
+  }
+
+  [[nodiscard]] std::string switchNameOrId(const int id) const {
+    return nameOrId(switchName(id), id);
+  }
+
+  [[nodiscard]] std::string switchNameAndId(const int id) const {
+    return nameAndId(switchName(id), id);
+  }
+
+  [[nodiscard]] std::string variableNameOrId(const int id) const {
+    return nameOrId(variableName(id), id);
+  }
+
+  [[nodiscard]] std::string variableNameAndId(const int id) const {
+    return nameAndId(variableName(id), id);
+  }
+
+  [[nodiscard]] std::string mapNameOrId(const int id) const {
+    return nameOrId(mapName(id), id);
+  }
+
+  [[nodiscard]] std::string mapNameAndId(const int id) const {
+    return nameAndId(mapName(id), id);
+  }
+
+  [[nodiscard]] std::string skillTypeNameOrId(const int id) const {
+    return nameOrId(skillTypeName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string skillTypeNameAndId(const int id) const {
+    return nameAndId(skillTypeName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string weaponTypeNameOrId(const int id) const {
+    return nameOrId(weaponTypeName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string elementNameOrId(const int id) const {
+    return nameOrId(elementName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string elementNameAndId(const int id) const {
+    return nameAndId(elementName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string armorTypeOrId(const int id) const {
+    return nameOrId(armorTypeName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string armorTypeAndId(const int id) const {
+    return nameAndId(armorTypeName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string equipTypeNameOrId(const int id) const {
+    return nameOrId(equipTypeName(id), id, 2);
+  }
+
+  [[nodiscard]] std::string equipTypeNameAndId(const int id) const {
+    return nameAndId(equipTypeName(id), id, 2);
+  }
 
   [[nodiscard]] std::pair<Actor*, Class*> featureObjects(const int actorId) const {
     const auto actor = actors ? actors->actor(actorId) : nullptr;
@@ -359,6 +508,7 @@ struct Database {
         ret.push_back(&trait);
       }
     }
+
     if (cls) {
       for (auto& trait : cls->traits()) {
         ret.push_back(&trait);
@@ -377,6 +527,7 @@ struct Database {
         ret.push_back(trait);
       }
     }
+
     ret.shrink_to_fit();
     return ret;
   }
@@ -390,23 +541,30 @@ struct Database {
         ret.push_back(trait->dataId());
       }
     }
+
     ret.shrink_to_fit();
     return ret;
   }
 
   [[nodiscard]] bool isEquipWeaponTypeOk(const int actorId, const int wTypeId) const {
     auto traits = traitsSet(actorId, TraitCode::Equip_Weapon);
-    return std::ranges::find_if(traits, [&wTypeId](const auto& id) { return id == wTypeId; }) != traits.end();
+    return std::ranges::find_if(traits, [&wTypeId](const auto& id) {
+             return id == wTypeId;
+           }) != traits.end();
   }
 
   [[nodiscard]] bool isEquipArmorTypeOk(const int actorId, const int aTypeId) const {
     auto traits = traitsSet(actorId, TraitCode::Equip_Armor);
-    return std::ranges::find_if(traits, [&aTypeId](const auto& id) { return id == aTypeId; }) != traits.end();
+    return std::ranges::find_if(traits, [&aTypeId](const auto& id) {
+             return id == aTypeId;
+           }) != traits.end();
   }
 
   [[nodiscard]] bool isEquipTypeSealed(const int actorId, const int aTypeId) const {
     auto traits = traitsSet(actorId, TraitCode::Seal_Equip);
-    return std::ranges::find_if(traits, [&aTypeId](const auto& id) { return id == aTypeId; }) != traits.end();
+    return std::ranges::find_if(traits, [&aTypeId](const auto& id) {
+             return id == aTypeId;
+           }) != traits.end();
   }
 
   [[nodiscard]] int slotType(const int actorId) const {
@@ -414,39 +572,113 @@ struct Database {
     if (const std::vector<int> set = traitsSet(actorId, TraitCode::Slot_Type); !set.empty()) {
       return *std::ranges::max_element(set);
     }
+
     return 0;
   }
-  [[nodiscard]] bool isDualWield(const int actorId) const { return slotType(actorId) == 1; }
 
-  [[nodiscard]] int slotIdToEquipId(const int actorId, const int slotId) const { return slotId == 1 && isDualWield(actorId) ? 1 : slotId + 1; }
+  [[nodiscard]] bool isDualWield(const int actorId) const {
+    return slotType(actorId) == 1;
+  }
 
-  [[nodiscard]] std::vector<char> encryptionKeyAsBytes() const { return !system ? std::vector<char>() : system->encryptionKeyAsBytes(); }
+  [[nodiscard]] int slotIdToEquipId(const int actorId, const int slotId) const {
+    return slotId == 1 && isDualWield(actorId) ? 1 : slotId + 1;
+  }
 
-  static Database* instance() { return m_instance; }
+  [[nodiscard]] std::vector<char> encryptionKeyAsBytes() const {
+    return !system ? std::vector<char>() : system->encryptionKeyAsBytes();
+  }
 
-  rpgmutils::signal<void()>& actorsLoaded() { return m_actorsLoaded; }
-  rpgmutils::signal<void()>& classesLoaded() { return m_classesLoaded; }
-  rpgmutils::signal<void()>& skillsLoaded() { return m_skillsLoaded; }
-  rpgmutils::signal<void()>& itemsLoaded() { return m_itemsLoaded; }
-  rpgmutils::signal<void()>& weaponsLoaded() { return m_weaponsLoaded; }
-  rpgmutils::signal<void()>& armorsLoaded() { return m_armorsLoaded; }
-  rpgmutils::signal<void()>& enemiesLoaded() { return m_enemiesLoaded; }
-  rpgmutils::signal<void()>& troopsLoaded() { return m_troopsLoaded; }
-  rpgmutils::signal<void()>& statesLoaded() { return m_statesLoaded; }
-  rpgmutils::signal<void()>& animationsLoaded() { return m_animationsLoaded; }
-  rpgmutils::signal<void()>& tilesetsLoaded() { return m_tilesetsLoaded; }
-  rpgmutils::signal<void()>& commonEventsLoaded() { return m_commonEventsLoaded; }
-  rpgmutils::signal<void()>& systemLoaded() { return m_systemLoaded; }
-  rpgmutils::signal<void()>& pluginsLoaded() { return m_pluginsLoaded; }
-  rpgmutils::signal<void()>& mapInfosLoaded() { return m_mapInfosLoaded; }
-  rpgmutils::signal<void()>& gameConstantsLoaded() { return m_gameConstantsLoaded; }
-  rpgmutils::signal<void()>& templatesLoaded() { return m_templatesLoaded; }
-  rpgmutils::signal<void()>& docsLoaded() { return m_docsLoaded; }
-  rpgmutils::signal<void()>& localesLoaded() { return m_localesLoaded; }
-  rpgmutils::signal<void()>& databaseModified() { return m_databaseModified; }
+  static Database* instance() {
+    return m_instance;
+  }
 
-  bool isMZ() const { return m_isMZ; }
-  bool isMV() const { return !m_isMZ; }
+  rpgmutils::signal<void()>& actorsLoaded() {
+    return m_actorsLoaded;
+  }
+
+  rpgmutils::signal<void()>& classesLoaded() {
+    return m_classesLoaded;
+  }
+
+  rpgmutils::signal<void()>& skillsLoaded() {
+    return m_skillsLoaded;
+  }
+
+  rpgmutils::signal<void()>& itemsLoaded() {
+    return m_itemsLoaded;
+  }
+
+  rpgmutils::signal<void()>& weaponsLoaded() {
+    return m_weaponsLoaded;
+  }
+
+  rpgmutils::signal<void()>& armorsLoaded() {
+    return m_armorsLoaded;
+  }
+
+  rpgmutils::signal<void()>& enemiesLoaded() {
+    return m_enemiesLoaded;
+  }
+
+  rpgmutils::signal<void()>& troopsLoaded() {
+    return m_troopsLoaded;
+  }
+
+  rpgmutils::signal<void()>& statesLoaded() {
+    return m_statesLoaded;
+  }
+
+  rpgmutils::signal<void()>& animationsLoaded() {
+    return m_animationsLoaded;
+  }
+
+  rpgmutils::signal<void()>& tilesetsLoaded() {
+    return m_tilesetsLoaded;
+  }
+
+  rpgmutils::signal<void()>& commonEventsLoaded() {
+    return m_commonEventsLoaded;
+  }
+
+  rpgmutils::signal<void()>& systemLoaded() {
+    return m_systemLoaded;
+  }
+
+  rpgmutils::signal<void()>& pluginsLoaded() {
+    return m_pluginsLoaded;
+  }
+
+  rpgmutils::signal<void()>& mapInfosLoaded() {
+    return m_mapInfosLoaded;
+  }
+
+  rpgmutils::signal<void()>& gameConstantsLoaded() {
+    return m_gameConstantsLoaded;
+  }
+
+  rpgmutils::signal<void()>& templatesLoaded() {
+    return m_templatesLoaded;
+  }
+
+  rpgmutils::signal<void()>& docsLoaded() {
+    return m_docsLoaded;
+  }
+
+  rpgmutils::signal<void()>& localesLoaded() {
+    return m_localesLoaded;
+  }
+
+  rpgmutils::signal<void()>& databaseModified() {
+    return m_databaseModified;
+  }
+
+  bool isMZ() const {
+    return m_isMZ;
+  }
+
+  bool isMV() const {
+    return !m_isMZ;
+  }
 
   /**
    * Marks everything in the database as saved, apart from the maps, which are saved to files of their own. Used when
@@ -461,6 +693,7 @@ struct Database {
         object->markSaved();
       }
     }
+
     emit_signal(databaseModified());
   }
 
@@ -511,6 +744,7 @@ struct Database {
     if (dataId <= 0) {
       return trNOOP("None");
     }
+
     if (isWeapon) {
       return weaponNameOrId(dataId);
     }
@@ -518,8 +752,13 @@ struct Database {
     return armorNameOrId(dataId);
   }
 
-  static std::string theNumberOf(const std::string& name) { return trFormat("The number of {}", name); }
-  static std::string AOfB(const std::string& a, const std::string& b) { return trFormat("{0} of {1}", a, b); }
+  static std::string theNumberOf(const std::string& name) {
+    return trFormat("The number of {}", name);
+  }
+
+  static std::string AOfB(const std::string& a, const std::string& b) {
+    return trFormat("{0} of {1}", a, b);
+  }
 
 private:
   struct CommandReferences {
@@ -527,14 +766,22 @@ private:
     rpgm::RecordNames tilesets;
     rpgm::RecordNames commonEvents;
   };
+
   static std::string referenceName(const rpgm::RecordNames& names, int id) {
     const auto it = names.find(id);
     return it == names.end() ? InvalidDataName.data() : it->second;
   }
+
   std::optional<CommandReferences> m_references;
   bool m_isMZ;
-  void onAnyModifiableModified(IModifiable*) { emit_signal(databaseModified()); }
-  void onAnyNonModifiableModified() { emit_signal(databaseModified()); }
+
+  void onAnyModifiableModified(IModifiable*) {
+    emit_signal(databaseModified());
+  }
+
+  void onAnyNonModifiableModified() {
+    emit_signal(databaseModified());
+  }
 
   rpgmutils::signal<void()> m_actorsLoaded;
   rpgmutils::signal<void()> m_classesLoaded;

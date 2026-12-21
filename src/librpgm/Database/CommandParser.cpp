@@ -29,6 +29,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextTextCommand(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::Show_Choices:
@@ -58,6 +59,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextScrollingTextCommand(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::Comment: {
@@ -68,6 +70,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextCommentCommand(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::Conditional_Branch:
@@ -171,6 +174,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         route->addStep(new MovementRouteStepCommand(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::Get_on_fwsl_off_Vehicle:
@@ -298,6 +302,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         shop->addGood(std::make_shared<ShopProcessingGoodCommand>(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::Name_Input_Processing:
@@ -401,6 +406,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         end->addText(new NextScriptCommand(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::Plugin_Command_del_MV:
@@ -414,6 +420,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         command->addLine(new NextPluginCommandMZ(nextIndent, nextParameters));
       }
+
       break;
     }
     case EventCode::End:
@@ -564,8 +571,10 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       std::cout << "Unhandled command: " << magic_enum::enum_name(code) << " (" << static_cast<int>(code) << ")" << std::endl;
       break;
     }
+
     ++index;
   }
+
   ret.clear_dirty();
   return ret;
 }
@@ -575,6 +584,7 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
     if (!cmd) {
       continue;
     }
+
     const auto code = cmd->code();
     bool doParameters = true;
     if ((code >= EventCode::Move_Down && code <= EventCode::Script_del_Movement) || movementRoute) {
@@ -582,6 +592,7 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
                      code == EventCode::Speed || code == EventCode::Play_SE_del_Movement || code == EventCode::Wait_del_Movement || code == EventCode::Script_del_Movement ||
                      code == EventCode::Switch_ON || code == EventCode::Switch_OFF || code == EventCode::Event_Dummy;
     }
+
     cmd->serialize(data.emplace_back(), movementRoute ? code != EventCode::Event_Dummy : true, doParameters);
 
     switch (code) {
@@ -591,8 +602,10 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
         if (!next) {
           continue;
         }
+
         next->serialize(data.emplace_back(), true, true, oldValues);
       }
+
       break;
     }
     case EventCode::Show_Text: {
@@ -601,8 +614,10 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
         if (!next) {
           continue;
         }
+
         next->serialize(data.emplace_back(), true, true, oldValues);
       }
+
       break;
     }
     case EventCode::Comment: {
@@ -611,8 +626,10 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
         if (!next) {
           continue;
         }
+
         next->serialize(data.emplace_back(), true, true, oldValues);
       }
+
       break;
     }
     case EventCode::Script: {
@@ -621,8 +638,10 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
         if (!next) {
           continue;
         }
+
         next->serialize(data.emplace_back(), true, true, oldValues);
       }
+
       break;
     }
     case EventCode::Plugin_Command_del_MZ: {
@@ -631,8 +650,10 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
         if (!next) {
           continue;
         }
+
         next->serialize(data.emplace_back(), true, true, oldValues);
       }
+
       break;
     }
     case EventCode::Set_Movement_Route: {
@@ -641,8 +662,10 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
         if (!next) {
           continue;
         }
+
         next->serialize(data.emplace_back(), true, true, oldValues);
       }
+
       break;
     }
     default:

@@ -12,7 +12,12 @@ struct MapState;
 class MapTreeDocument {
 public:
   using Json = nlohmann::ordered_json;
-  enum class Drop { Into, Before, After };
+  enum class Drop {
+    Into,
+    Before,
+    After
+  };
+
   MapTreeDocument();
   ~MapTreeDocument();
   bool open(Project& project);

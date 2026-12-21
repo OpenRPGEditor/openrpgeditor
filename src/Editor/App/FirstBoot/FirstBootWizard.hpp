@@ -14,7 +14,11 @@ public:
   explicit FirstBootWizard(glacier::SettingsManager& manager);
   static bool required(const glacier::Settings& settings);
   bool open(int page = 0);
-  void layout(glacier::Rect viewport) { layoutIn(viewport); }
+
+  void layout(glacier::Rect viewport) {
+    layoutIn(viewport);
+  }
+
   void poll();
   void handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;

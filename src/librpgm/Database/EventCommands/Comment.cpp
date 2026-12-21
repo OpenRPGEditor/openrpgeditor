@@ -5,14 +5,18 @@ NextCommentCommand::NextCommentCommand(const std::optional<int>& indent, const n
   parameters.at(0).get_to(text);
 }
 
-void NextCommentCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(text); }
+void NextCommentCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(text);
+}
 
 CommentCommand::CommentCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
   parameters.at(0).get_to(text);
 }
 
-void CommentCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(text); }
+void CommentCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(text);
+}
 
 std::string CommentCommand::stringRep(const Database& db, const bool colored) const {
   const auto name = trNOOP("Comment");
@@ -21,7 +25,9 @@ std::string CommentCommand::stringRep(const Database& db, const bool colored) co
     if (!ret.empty()) {
       ret += "\n";
     }
+
     ret += indentText(indent()) + symbol(t->code()) + ColorFormatter::getColorCode(code(), colored) + std::string(name.length(), ' ') + colon.data() + t->text + ColorFormatter::popColor(colored);
   }
+
   return ret;
 }

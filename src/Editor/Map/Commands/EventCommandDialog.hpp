@@ -16,27 +16,74 @@ class ShowTextForm;
 class VariableOperandForm;
 class ConditionalForm;
 class MessageInputForm;
+
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
-  void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) { m_route.setContext(map, event, page); }
-  void setSwitchSource(EventPageExtras* source) { m_switchSource = source; }
-  void setMZ(bool mz) { m_mz = mz; }
-  CommandPicker& commandPicker() { return m_window; }
+
+  void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) {
+    m_route.setContext(map, event, page);
+  }
+
+  void setSwitchSource(EventPageExtras* source) {
+    m_switchSource = source;
+  }
+
+  void setMZ(bool mz) {
+    m_mz = mz;
+  }
+
+  CommandPicker& commandPicker() {
+    return m_window;
+  }
+
   void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
-  [[nodiscard]] bool isMessage() const { return m_code == 101 && m_mode == Mode::Message; }
-  [[nodiscard]] bool isScrolling() const { return m_mode == Mode::Scrolling; }
+
+  [[nodiscard]] bool isMessage() const {
+    return m_code == 101 && m_mode == Mode::Message;
+  }
+
+  [[nodiscard]] bool isScrolling() const {
+    return m_mode == Mode::Scrolling;
+  }
+
   [[nodiscard]] std::string_view dialogue() const;
-  [[nodiscard]] bool batchEntry() const { return isMessage() && m_batch->isChecked(); }
-  [[nodiscard]] bool wantsElseBranch() const { return m_code == 111 && m_elseBranch->isChecked(); }
-  [[nodiscard]] const nlohmann::ordered_json& command() const { return m_command; }
-  AudioPicker& audioPicker() { return m_picker; }
+
+  [[nodiscard]] bool batchEntry() const {
+    return isMessage() && m_batch->isChecked();
+  }
+
+  [[nodiscard]] bool wantsElseBranch() const {
+    return m_code == 111 && m_elseBranch->isChecked();
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json& command() const {
+    return m_command;
+  }
+
+  AudioPicker& audioPicker() {
+    return m_picker;
+  }
+
   void layout(glacier::Rect viewport);
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  enum class Mode { Text, Message, Scrolling, Switches, Variables, Conditional, MessageInput, SelfSwitch, Timer, Wait, Fields };
+  enum class Mode {
+    Text,
+    Message,
+    Scrolling,
+    Switches,
+    Variables,
+    Conditional,
+    MessageInput,
+    SelfSwitch,
+    Timer,
+    Wait,
+    Fields
+  };
+
   struct Field {
     size_t index;
     std::string label;
@@ -46,6 +93,7 @@ private:
     std::optional<std::string> key;
     std::optional<size_t> component{};
   };
+
   struct FieldRow {
     glacier::JsonLayout* form{};
     glacier::Label* label{};
@@ -54,8 +102,12 @@ private:
     glacier::CheckBox* check{};
     glacier::ScriptEditor* text{};
     glacier::Widget* active{};
-    std::array<glacier::Widget*, 4> controls() const { return {spin, combo, check, text}; }
+
+    std::array<glacier::Widget*, 4> controls() const {
+      return {spin, combo, check, text};
+    }
   };
+
   bool loadForm();
   bool addFieldRow();
   void updateSwitches();

@@ -7,16 +7,45 @@
 namespace editor {
 class MapBrowser {
 public:
-  enum class Action { Properties, New, Sample, SavePreset, Copy, Paste, Delete, Shift, Dungeon };
+  enum class Action {
+    Properties,
+    New,
+    Sample,
+    SavePreset,
+    Copy,
+    Paste,
+    Delete,
+    Shift,
+    Dungeon
+  };
+
   explicit MapBrowser(Project& project);
-  [[nodiscard]] bool ready() const { return m_ready; }
-  [[nodiscard]] bool filtering() const { return !m_search->text().empty(); }
+
+  [[nodiscard]] bool ready() const {
+    return m_ready;
+  }
+
+  [[nodiscard]] bool filtering() const {
+    return !m_search->text().empty();
+  }
+
   [[nodiscard]] bool focused() const;
-  glacier::JsonLayout& widget() { return m_form; }
-  MapTree& tree() { return *m_tree; }
+
+  glacier::JsonLayout& widget() {
+    return m_form;
+  }
+
+  MapTree& tree() {
+    return *m_tree;
+  }
+
   void setDocument(MapTreeDocument& document);
   void open(int index);
-  [[nodiscard]] bool menuOpen() const { return m_menu && m_menu->openMenuIndex() >= 0; }
+
+  [[nodiscard]] bool menuOpen() const {
+    return m_menu && m_menu->openMenuIndex() >= 0;
+  }
+
   void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme, glacier::Rect viewport);
   std::function<bool()> canPaste;
   std::function<bool()> canGenerateDungeon;

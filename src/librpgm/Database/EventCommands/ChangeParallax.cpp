@@ -27,12 +27,15 @@ std::string ChangeParallaxCommand::stringRep(const Database& db, const bool colo
     if (loopHorizontally) {
       rep += trNOOP("Loop Horizontally");
     }
+
     if (loopVertically) {
       if (loopHorizontally) {
         rep += ", ";
       }
+
       rep += trNOOP("Loop Vertically");
     }
+
     rep = rep + ")" + ColorFormatter::popColor(colored);
   }
 

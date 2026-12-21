@@ -13,22 +13,24 @@
 
 namespace {
 namespace fs = std::filesystem;
+
 struct Fixture {
   fs::path root;
+
   ~Fixture() {
     std::error_code ec;
     fs::remove_all(root, ec);
   }
 };
 } // namespace
+
 int main() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  Application app("Region editor test");
-  render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
-  auto theme = Theme::glacier();
+  using enum glacier::render::InputEventType;
+  glacier::Application app("Region editor test");
+  glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  auto theme = glacier::Theme::glacier();
   theme.metrics.transitionMs = 0;
-  constexpr Rect area{0, 0, 1200, 800};
+  constexpr glacier::Rect area{0, 0, 1200, 800};
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-regions-dialog-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   CHECK(!ec && fs::create_directory(root, ec));
@@ -46,12 +48,17 @@ int main() {
   auto& panel = tools.widget();
   panel.setGeometry({10, 10, 355, 89});
   int calls = 0;
-  tools.polygonChanged.connect([&](bool) { ++calls; });
+  tools.polygonChanged.connect([&](bool) {
+    ++calls;
+  });
+
   auto toggle = [&](std::string_view id) {
-    auto point = util::rectCenter(panel.widget(id)->geometry());
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    auto point = glacier::util::rectCenter(panel.widget(id)->geometry());
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       panel.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
   };
+
   toggle("polygon");
   CHECK(overlay.enabled && calls == 1);
   tools.setPolygon(false);
@@ -62,28 +69,34 @@ int main() {
   CHECK(!overlay.showIds && !overlay.showOutlines && overlay.showNames && overlay.isolate);
   tools.setRegion(2, map.regions);
   CHECK(panel.widget("define")->isEnabled());
-  auto send = [&](render::InputEvent event) {
+  auto send = [&](glacier::render::InputEvent event) {
     dialog.handle(renderer, event, area);
     dialog.layout(area);
   };
-  auto click = [&](Vec2 point) {
+
+  auto click = [&](glacier::Vec2 point) {
     send({.type = MouseMove, .x = point.x, .y = point.y});
     send({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
     send({.type = MouseUp, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = false});
   };
+
   auto draw = [&] {
     dialog.layout(area);
     renderer.beginFrame(theme);
     dialog.render(renderer, theme);
     renderer.endFrame(false);
   };
+
   CHECK(dialog.open(map, 2));
   draw();
   CHECK(dialog.isOpen() && dialog.selectedRegion() == 2);
-  auto* form = dynamic_cast<JsonLayout*>(dialog.children().back().get());
+  auto* form = dynamic_cast<glacier::JsonLayout*>(dialog.children().back().get());
   CHECK(form);
-  auto hit = [&](const char* id) { click(util::rectCenter(form->widget(id)->geometry())); };
-  auto* table = dynamic_cast<TableView*>(form->widget("regions"));
+  auto hit = [&](const char* id) {
+    click(glacier::util::rectCenter(form->widget(id)->geometry()));
+  };
+
+  auto* table = dynamic_cast<glacier::TableView*>(form->widget("regions"));
   CHECK(table && table->rowCount() == 255 && table->cellText(1, 2) == "3");
   hit("used");
   CHECK(dialog.selectedRegion() == 2 && table->rowCount() == 4);
@@ -102,7 +115,7 @@ int main() {
   send({.type = TextInput, .text = "x"});
   CHECK(!dialog.selectedRegion() && !form->widget("name")->isEnabled() && !form->widget("ok")->isEnabled());
   hit("clear");
-  click(util::rectCenter(table->rowRect(2)));
+  click(glacier::util::rectCenter(table->rowRect(2)));
   CHECK(dialog.selectedRegion() == 9);
   hit("name");
   send({.type = TextInput, .text = "Lake"});
@@ -126,6 +139,7 @@ int main() {
     x = a;
     y = b;
   });
+
   hit("jump");
   CHECK(x == 3 && y == 2 && !dialog.isOpen());
   CHECK(dialog.open(map, 2));

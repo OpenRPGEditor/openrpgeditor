@@ -22,8 +22,10 @@ void EnemiesSerializer::serialize(std::ofstream& os) const {
 
 void EnemiesSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.enemies().clear();
   m_data.enemies().reserve(data.size());
   m_data.disableSignals();
@@ -37,7 +39,9 @@ void EnemiesSerializer::deserialize(std::ifstream& is) {
     } else {
       enemy.m_id = i;
     }
+
     ++i;
   }
+
   m_data.enableSignals();
 }

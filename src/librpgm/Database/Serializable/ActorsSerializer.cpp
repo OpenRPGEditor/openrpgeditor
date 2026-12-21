@@ -22,8 +22,10 @@ void ActorsSerializer::serialize(std::ofstream& os) const {
 
 void ActorsSerializer::deserialize(std::ifstream& is) {
   auto data = readData(is, true);
-  if (data.is_null())
+  if (data.is_null()) {
     return;
+  }
+
   m_data.disableSignals();
   m_data.actorList().clear();
   m_data.actorList().reserve(data.size());
@@ -38,8 +40,10 @@ void ActorsSerializer::deserialize(std::ifstream& is) {
     } else {
       actor.setId(i);
     }
+
     actor.enableSignals();
     ++i;
   }
+
   m_data.enableSignals();
 }

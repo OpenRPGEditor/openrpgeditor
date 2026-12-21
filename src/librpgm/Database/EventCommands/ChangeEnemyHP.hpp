@@ -6,10 +6,17 @@ struct ChangeEnemyHPCommand final : IEventCommand {
   ChangeEnemyHPCommand() = default;
   explicit ChangeEnemyHPCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
   ~ChangeEnemyHPCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Change_Enemy_HP; }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Change_Enemy_HP;
+  }
+
   void serializeParameters(nlohmann::ordered_json& out) const override;
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
-  std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<ChangeEnemyHPCommand>(*this); }
+
+  std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<ChangeEnemyHPCommand>(*this);
+  }
 
   int troopMember{-1};
   QuantityChangeOp troopMemberOp = QuantityChangeOp::_plu__del_Increase;

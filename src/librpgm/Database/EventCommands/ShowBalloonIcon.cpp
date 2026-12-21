@@ -21,6 +21,7 @@ std::string ShowBalloonIconCommand::stringRep(const Database& db, const bool col
   if (waitForCompletion) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Balloon Icon") + colon.data() + evName + DecodeEnumName(index) +
          ColorFormatter::popColor(colored) + suffix;
 }

@@ -318,5 +318,6 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::json& to, const Actor& actor);
 void from_json(const nlohmann::json& from, Actor& actor);

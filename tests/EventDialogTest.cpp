@@ -16,34 +16,49 @@
 namespace {
 template <class T>
 T* firstChild(glacier::Widget& parent) {
-  for (auto& child : parent.children())
-    if (auto* widget = dynamic_cast<T*>(child.get()))
+  for (auto& child : parent.children()) {
+    if (auto* widget = dynamic_cast<T*>(child.get())) {
       return widget;
+    }
+  }
+
   return nullptr;
 }
 } // namespace
 
 int main() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  Application application("Event editor test");
-  render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
-  auto theme = Theme::glacier();
-  if (!testEventCommandForm() || !testCommandReferences())
+  using enum glacier::render::InputEventType;
+  glacier::Application application("Event editor test");
+  glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
+  auto theme = glacier::Theme::glacier();
+  if (!testEventCommandForm() || !testCommandReferences()) {
     return 249;
+  }
+
   editor::CommandView probe;
   if (editor::CommandTheme::operation(111) != "CommandConditionalBranch" || editor::CommandTheme::operation(357) != "CommandPluginCommandMZ" ||
-      editor::CommandTheme::operation(657) != "CommandNextPluginMZCommand" || editor::CommandTheme::operation(999) != "CommandUnknown")
+      editor::CommandTheme::operation(657) != "CommandNextPluginMZCommand" || editor::CommandTheme::operation(999) != "CommandUnknown") {
     return 246;
-  if (!theme.setStyleSheet("CommandFlow { color: #aabbcc; } CommandConditionalBranch { color: #d48df2; } CommandScripts { color: #f0d789; }"))
+  }
+
+  if (!theme.setStyleSheet("CommandFlow { color: #aabbcc; } CommandConditionalBranch { color: #d48df2; } CommandScripts { color: #f0d789; }")) {
     return 227;
-  const auto resolve = [&](int code, std::optional<std::uint32_t> rgb) { return editor::CommandTheme::resolve(probe, theme, editor::CommandTheme::operation(code), code, rgb); };
-  if (resolve(111, 0x268bd2) != Color::fromHex(0xd48df2) || resolve(411, 0x268bd2) != Color::fromHex(0xaabbcc) || resolve(108, 0x008000) != Color::fromHex(0x86d59c) ||
-      resolve(355, 0x8d66c6) != Color::fromHex(0xf0d789) || resolve(111, 0x808080) != Color::fromHex(0xb2bbc8) || resolve(111, std::nullopt))
+  }
+
+  const auto resolve = [&](int code, std::optional<std::uint32_t> rgb) {
+    return editor::CommandTheme::resolve(probe, theme, editor::CommandTheme::operation(code), code, rgb);
+  };
+
+  if (resolve(111, 0x268bd2) != glacier::Color::fromHex(0xd48df2) || resolve(411, 0x268bd2) != glacier::Color::fromHex(0xaabbcc) || resolve(108, 0x008000) != glacier::Color::fromHex(0x86d59c) ||
+      resolve(355, 0x8d66c6) != glacier::Color::fromHex(0xf0d789) || resolve(111, 0x808080) != glacier::Color::fromHex(0xb2bbc8) || resolve(111, std::nullopt)) {
     return 228;
-  if (!probe.setStyleSheet("CommandConditionalBranch { color: #bb4411; }") || resolve(111, 0x268bd2) != Color::fromHex(0xbb4411))
+  }
+
+  if (!probe.setStyleSheet("CommandConditionalBranch { color: #bb4411; }") || resolve(111, 0x268bd2) != glacier::Color::fromHex(0xbb4411)) {
     return 243;
-  theme = Theme::glacier();
+  }
+
+  theme = glacier::Theme::glacier();
   editor::EventDialog dialog;
   auto original = editor::defaultEvent(3, 4, 5);
   auto& first = original["pages"][0];
@@ -57,33 +72,46 @@ int main() {
   auto named = original;
   named["pages"][0]["name"] = "West";
   dialog.open(named, 20, 20);
-  auto* pageName = dynamic_cast<LineEdit*>(dialog.findChild("pageName"));
-  auto* pageTabs = dynamic_cast<TabWidget*>(dialog.findChild("pages"));
-  if (!pageName || !pageTabs || pageName->isVisible() || pageName->isEnabled() || pageTabs->tabText(0) != "1")
+  auto* pageName = dynamic_cast<glacier::LineEdit*>(dialog.findChild("pageName"));
+  auto* pageTabs = dynamic_cast<glacier::TabWidget*>(dialog.findChild("pages"));
+  if (!pageName || !pageTabs || pageName->isVisible() || pageName->isEnabled() || pageTabs->tabText(0) != "1") {
     return 501;
+  }
+
   pageName->setText("Not allowed");
-  if (dialog.event() != named)
+  if (dialog.event() != named) {
     return 502;
+  }
+
   dialog.open(named, 20, 20, true);
-  if (!pageName->isVisible() || !pageName->isEnabled() || pageName->text() != "West" || !pageTabs->tabText(0).contains("West"))
+  if (!pageName->isVisible() || !pageName->isEnabled() || pageName->text() != "West" || !pageTabs->tabText(0).contains("West")) {
     return 503;
+  }
+
   pageName->setText("East");
-  if (dialog.event()["pages"][0]["name"] != "East" || !pageTabs->tabText(0).contains("East"))
+  if (dialog.event()["pages"][0]["name"] != "East" || !pageTabs->tabText(0).contains("East")) {
     return 504;
+  }
+
   dialog.setHideDisabledValues(true);
   dialog.open(original, 20, 20);
-  if (!dialog.isOpen())
+  if (!dialog.isOpen()) {
     return 1;
+  }
+
   auto frame = [&] {
     renderer.beginFrame(theme);
     dialog.render(renderer, theme);
     renderer.endFrame(false);
   };
+
   frame();
-  auto* tabs = dynamic_cast<TabWidget*>(dialog.findChild("pages"));
+  auto* tabs = dynamic_cast<glacier::TabWidget*>(dialog.findChild("pages"));
   auto* extras = dynamic_cast<editor::EventPageExtras*>(dialog.findChild("extras"));
-  if (!tabs || !extras || tabs->count() != 2 || !tabs->isTabClosable(0))
+  if (!tabs || !extras || tabs->count() != 2 || !tabs->isTabClosable(0)) {
     return 2;
+  }
+
   Database project("", "", "", false, Database::Purpose::CommandFormatting);
   auto& system = project.system.emplace();
   std::vector<std::string> switches(99);
@@ -104,478 +132,712 @@ int main() {
   actor.setName("Rin (edited)");
   extras->refreshObjects();
   for (auto [id, name] : {std::pair{"variableId", "Counter"}, {"actorId", "Rin (edited)"}, {"itemId", "Potion"}}) {
-    auto* button = dynamic_cast<PushButton*>(extras->findChild(id));
-    if (!button || !button->text().contains(name))
+    auto* button = dynamic_cast<glacier::PushButton*>(extras->findChild(id));
+    if (!button || !button->text().contains(name)) {
       return 31;
+    }
   }
+
   auto* group = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild("switch1Valid"));
-  if (!group)
+  if (!group) {
     return 3;
-  auto* toggle = firstChild<CheckBox>(*group);
-  auto* value = firstChild<PushButton>(*group);
-  auto* blank = firstChild<LineEdit>(*group);
-  if (!toggle || !value || !blank || value->isVisible() || !blank->isVisible() || !value->text().contains("Gate"))
+  }
+
+  auto* toggle = firstChild<glacier::CheckBox>(*group);
+  auto* value = firstChild<glacier::PushButton>(*group);
+  auto* blank = firstChild<glacier::LineEdit>(*group);
+  if (!toggle || !value || !blank || value->isVisible() || !blank->isVisible() || !value->text().contains("Gate")) {
     return 4;
+  }
+
   const auto& metrics = renderer.window().displayMetrics();
-  const Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   const auto wheelWithTextFocus = [&](auto& editor) {
     renderer.beginFrame(theme);
     editor.render(renderer, theme);
     renderer.endFrame(false);
-    SpinBox* spin = nullptr;
-    ScriptEditor* text = nullptr;
-    for (auto* widget : FocusChain(editor).tabStops()) {
-      if (auto* number = dynamic_cast<SpinBox*>(widget); number && !spin)
+    glacier::SpinBox* spin = nullptr;
+    glacier::ScriptEditor* text = nullptr;
+    for (auto* widget : glacier::FocusChain(editor).tabStops()) {
+      if (auto* number = dynamic_cast<glacier::SpinBox*>(widget); number && !spin) {
         spin = number;
-      if (auto* script = dynamic_cast<ScriptEditor*>(widget))
+      }
+
+      if (auto* script = dynamic_cast<glacier::ScriptEditor*>(widget)) {
         text = script;
+      }
     }
-    if (!spin || !text)
+
+    if (!spin || !text) {
       return false;
-    const auto body = util::rectCenter(text->geometry());
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    }
+
+    const auto body = glacier::util::rectCenter(text->geometry());
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       editor.handle({.type = type, .x = body.x, .y = body.y, .button = 1}, viewport);
-    if (!text->isFocused())
+    }
+
+    if (!text->isFocused()) {
       return false;
-    const auto point = util::rectCenter(spin->geometry());
+    }
+
+    const auto point = glacier::util::rectCenter(spin->geometry());
     editor.handle({.type = MouseMove, .x = point.x, .y = point.y}, viewport);
     editor.handle({.type = MouseWheel, .y = 1}, viewport);
     return text->isFocused();
   };
+
   editor::EventCommandDialog message;
   message.open({{"code", 101}, {"parameters", {"Hero", 0, 0, 2}}});
   message.layout(viewport);
-  if (!wheelWithTextFocus(message) || message.command()["parameters"][1] != 1)
+  if (!wheelWithTextFocus(message) || message.command()["parameters"][1] != 1) {
     return 210;
+  }
+
   message.open({{"code", 283}, {"parameters", {"Floor", "Wall"}}});
-  auto* chooseImage = dynamic_cast<PushButton*>(message.findChild("chooseImage"));
-  if (!chooseImage || !chooseImage->isVisible())
+  auto* chooseImage = dynamic_cast<glacier::PushButton*>(message.findChild("chooseImage"));
+  if (!chooseImage || !chooseImage->isVisible()) {
     return 224;
+  }
+
   chooseImage->click();
   message.handle({.type = KeyHome}, viewport);
   message.handle({.type = KeyEscape}, viewport);
-  if (!message.isOpen() || message.command()["parameters"] != nlohmann::ordered_json::array({"Floor", "Wall"}))
+  if (!message.isOpen() || message.command()["parameters"] != nlohmann::ordered_json::array({"Floor", "Wall"})) {
     return 225;
+  }
+
   chooseImage->click();
   message.handle({.type = KeyHome}, viewport);
   message.handle({.type = KeyEnter}, viewport);
-  if (message.command()["parameters"] != nlohmann::ordered_json::array({"", "Wall"}))
+  if (message.command()["parameters"] != nlohmann::ordered_json::array({"", "Wall"})) {
     return 226;
+  }
+
   message.open({{"code", 284}, {"parameters", {"Forest", true, false, 1, 0}}});
   chooseImage->click();
   message.handle({.type = KeyHome}, viewport);
   message.handle({.type = KeyEnter}, viewport);
-  if (message.command()["parameters"] != nlohmann::ordered_json::array({"", true, false, 1, 0}))
+  if (message.command()["parameters"] != nlohmann::ordered_json::array({"", true, false, 1, 0})) {
     return 227;
+  }
+
   editor::MoveRouteDialog route;
   route.open({{"list", nlohmann::ordered_json::array({{{"code", 41}, {"parameters", {"Hero", 0}}}})}});
-  if (!wheelWithTextFocus(route) || route.route()["list"][0]["parameters"][1] != 1)
+  if (!wheelWithTextFocus(route) || route.route()["list"][0]["parameters"][1] != 1) {
     return 211;
+  }
+
   auto* characterButton = dynamic_cast<editor::CheckerboardButton*>(route.findChild("chooseCharacter"));
-  if (!characterButton || !characterButton->isVisible())
+  if (!characterButton || !characterButton->isVisible()) {
     return 216;
+  }
+
   const auto beforePicker = route.route();
   characterButton->click();
   route.handle({.type = KeyEscape}, viewport);
-  if (!route.isOpen() || route.route() != beforePicker)
+  if (!route.isOpen() || route.route() != beforePicker) {
     return 217;
+  }
+
   characterButton->click();
   route.handle({.type = KeyHome}, viewport);
   route.handle({.type = KeyEnter}, viewport);
-  if (route.route()["list"][0]["parameters"] != nlohmann::ordered_json::array({"", 0}))
+  if (route.route()["list"][0]["parameters"] != nlohmann::ordered_json::array({"", 0})) {
     return 218;
-  auto* steps = dynamic_cast<ListWidget*>(route.findChild("routeSteps"));
-  auto* movements = dynamic_cast<ListWidget*>(route.findChild("movementCommands"));
-  auto* moveDown = dynamic_cast<PushButton*>(route.findChild("moveDown"));
-  if (!steps || !movements || !moveDown || movements->count() != 45 || !steps->cellIcon(0, 0).isScalable())
+  }
+
+  auto* steps = dynamic_cast<glacier::ListWidget*>(route.findChild("routeSteps"));
+  auto* movements = dynamic_cast<glacier::ListWidget*>(route.findChild("movementCommands"));
+  auto* moveDown = dynamic_cast<glacier::PushButton*>(route.findChild("moveDown"));
+  if (!steps || !movements || !moveDown || movements->count() != 45 || !steps->cellIcon(0, 0).isScalable()) {
     return 212;
-  for (int row = 0; row < movements->count(); ++row)
-    if (!movements->cellIcon(row, 0).isScalable())
+  }
+
+  for (int row = 0; row < movements->count(); ++row) {
+    if (!movements->cellIcon(row, 0).isScalable()) {
       return 213;
-  const auto firstMove = util::rectCenter(movements->rowRect(0));
+    }
+  }
+
+  const auto firstMove = glacier::util::rectCenter(movements->rowRect(0));
   route.handle({.type = MouseDown, .x = firstMove.x, .y = firstMove.y, .button = 1, .clicks = 2}, viewport);
   route.handle({.type = MouseUp, .x = firstMove.x, .y = firstMove.y, .button = 1}, viewport);
-  if (steps->count() != 3 || steps->cellIcon(0, 0) != movements->cellIcon(0, 0))
+  if (steps->count() != 3 || steps->cellIcon(0, 0) != movements->cellIcon(0, 0)) {
     return 214;
+  }
+
   moveDown->click();
-  if (route.route()["list"][1]["code"] != 1 || steps->cellIcon(1, 0) != movements->cellIcon(0, 0) || steps->cellIcon(0, 0) != movements->cellIcon(40, 0))
+  if (route.route()["list"][1]["code"] != 1 || steps->cellIcon(1, 0) != movements->cellIcon(0, 0) || steps->cellIcon(0, 0) != movements->cellIcon(40, 0)) {
     return 215;
+  }
+
   const auto movedRoute = route.route();
   route.handle({.type = KeyUndo}, viewport);
-  if (route.route()["list"][0]["code"] != 1)
+  if (route.route()["list"][0]["code"] != 1) {
     return 219;
+  }
+
   route.handle({.type = KeyRedo}, viewport);
-  if (route.route() != movedRoute)
+  if (route.route() != movedRoute) {
     return 220;
-  const auto stepPoint = util::rectCenter(steps->rowRect(0));
+  }
+
+  const auto stepPoint = glacier::util::rectCenter(steps->rowRect(0));
   route.handle({.type = MouseDown, .x = stepPoint.x, .y = stepPoint.y, .button = 1}, viewport);
   route.handle({.type = MouseUp, .x = stepPoint.x, .y = stepPoint.y, .button = 1}, viewport);
   route.handle({.type = KeyEnd, .shift = true}, viewport);
   route.handle({.type = KeyCut}, viewport);
-  if (steps->count() != 1 || route.route()["list"][0]["code"] != 0)
+  if (steps->count() != 1 || route.route()["list"][0]["code"] != 0) {
     return 221;
+  }
+
   route.handle({.type = KeyPaste}, viewport);
-  if (route.route() != movedRoute)
+  if (route.route() != movedRoute) {
     return 222;
+  }
+
   route.handle({.type = KeyEnd}, viewport);
   route.handle({.type = KeyDelete}, viewport);
-  if (route.route() != movedRoute)
+  if (route.route() != movedRoute) {
     return 223;
+  }
+
   editor::MapState map;
   map.document.reset(20, 20, editor::MapDocument::Layer(400));
-  for (auto& layer : map.layers)
+  for (auto& layer : map.layers) {
     layer.reset(20, 20, editor::MapDocument::Layer(400));
+  }
+
   map.tiles.flags = {0};
   route.setContext(&map, {{"id", 1}, {"x", 10}, {"y", 10}}, editor::defaultEventPage());
   auto* preview = dynamic_cast<editor::MovementRoutePreview*>(route.findChild("routePreview"));
-  auto* popup = dynamic_cast<ListWidget*>(route.findChild("placeMovement"));
-  if (!preview || !popup || popup->count() != 45)
+  auto* popup = dynamic_cast<glacier::ListWidget*>(route.findChild("placeMovement"));
+  if (!preview || !popup || popup->count() != 45) {
     return 229;
+  }
+
   const nlohmann::ordered_json emptyRoute = {{"list", nlohmann::ordered_json::array()}};
   route.open(emptyRoute);
   renderer.beginFrame(theme);
   route.render(renderer, theme);
   renderer.endFrame(false);
-  const auto origin = util::rectCenter(preview->geometry());
-  auto routeClick = [&](Vec2 pos, int button, int clicks) {
+  const auto origin = glacier::util::rectCenter(preview->geometry());
+  auto routeClick = [&](glacier::Vec2 pos, int button, int clicks) {
     route.handle({.type = MouseDown, .x = pos.x, .y = pos.y, .button = button, .clicks = clicks}, viewport);
     route.handle({.type = MouseUp, .x = pos.x, .y = pos.y, .button = button, .clicks = clicks}, viewport);
   };
+
   for (int row = 0; row < 45; ++row) {
     route.open(emptyRoute);
     movements->scrollToRow(row);
-    routeClick(util::rectCenter(movements->rowRect(row)), 1, 2);
+    routeClick(glacier::util::rectCenter(movements->rowRect(row)), 1, 2);
     const auto expected = route.route();
-    if (expected["list"].size() != 2 || expected["list"][0]["code"] != row + 1)
+    if (expected["list"].size() != 2 || expected["list"][0]["code"] != row + 1) {
       return 230;
+    }
+
     route.open(emptyRoute);
     routeClick(origin, 3, 1);
-    if (!popup->isVisible())
+    if (!popup->isVisible()) {
       return 231;
+    }
+
     popup->scrollToRow(row);
-    routeClick(util::rectCenter(popup->rowRect(row)), 1, 1);
-    if (popup->isVisible() || route.route() != expected)
+    routeClick(glacier::util::rectCenter(popup->rowRect(row)), 1, 1);
+    if (popup->isVisible() || route.route() != expected) {
       return 232;
+    }
+
     route.handle({.type = KeyUndo}, viewport);
-    if (steps->count() != 1)
+    if (steps->count() != 1) {
       return 233;
+    }
   }
+
   routeClick(origin, 3, 1);
   route.handle({.type = KeyEscape}, viewport);
-  if (!route.isOpen() || popup->isVisible() || steps->count() != 1)
+  if (!route.isOpen() || popup->isVisible() || steps->count() != 1) {
     return 234;
-  const Vec2 start{origin.x, origin.y + 4.5f};
+  }
+
+  const glacier::Vec2 start{origin.x, origin.y + 4.5f};
   const auto dragRoute = [&](bool cancel) {
     route.handle({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}, viewport);
     route.handle({.type = MouseMove, .x = start.x + 144, .y = start.y, .leftButtonHeld = true}, viewport);
     route.handle({.type = MouseMove, .x = start.x + 144, .y = start.y + 96, .leftButtonHeld = true}, viewport);
-    if (cancel)
+    if (cancel) {
       route.handle({.type = KeyEscape}, viewport);
+    }
+
     route.handle({.type = MouseUp, .x = start.x + 144, .y = start.y + 96, .button = 1}, viewport);
   };
+
   dragRoute(true);
-  if (!route.isOpen() || steps->count() != 1)
+  if (!route.isOpen() || steps->count() != 1) {
     return 235;
+  }
+
   dragRoute(false);
   const auto drawn = route.route();
-  if (steps->count() != 6)
+  if (steps->count() != 6) {
     return 236;
-  for (int i = 0; i < 6; ++i)
-    if (drawn["list"][i]["code"] != (i < 3 ? 3 : i < 5 ? 1 : 0))
+  }
+
+  for (int i = 0; i < 6; ++i) {
+    if (drawn["list"][i]["code"] != (i < 3 ? 3 : i < 5 ? 1 : 0)) {
       return 237;
+    }
+  }
+
   routeClick({start.x + 84, start.y}, 3, 1);
-  if (!popup->isVisible())
+  if (!popup->isVisible()) {
     return 238;
+  }
+
   popup->scrollToRow(14);
-  routeClick(util::rectCenter(popup->rowRect(14)), 1, 1);
-  if (steps->count() != 7 || route.route()["list"][2]["code"] != 15 || route.route()["list"][2]["parameters"][0] != 60)
+  routeClick(glacier::util::rectCenter(popup->rowRect(14)), 1, 1);
+  if (steps->count() != 7 || route.route()["list"][2]["code"] != 15 || route.route()["list"][2]["parameters"][0] != 60) {
     return 239;
+  }
+
   route.handle({.type = KeyUndo}, viewport);
-  if (route.route() != drawn)
+  if (route.route() != drawn) {
     return 240;
+  }
+
   route.handle({.type = KeyUndo}, viewport);
-  if (steps->count() != 1)
+  if (steps->count() != 1) {
     return 241;
+  }
+
   route.handle({.type = KeyRedo}, viewport);
-  if (route.route() != drawn)
+  if (route.route() != drawn) {
     return 242;
+  }
+
   auto& clipboard = glacier::ClipboardManager::instance();
-  auto* reset = dynamic_cast<PushButton*>(dialog.findChild("resetPage"));
-  auto* name = dynamic_cast<LineEdit*>(dialog.findChild("name"));
-  if (!reset || !name || dialog.findChild("copy") || dialog.findChild("clear"))
+  auto* reset = dynamic_cast<glacier::PushButton*>(dialog.findChild("resetPage"));
+  auto* name = dynamic_cast<glacier::LineEdit*>(dialog.findChild("name"));
+  if (!reset || !name || dialog.findChild("copy") || dialog.findChild("clear")) {
     return 40;
+  }
+
   const std::string initialName(name->text());
   name->setText("Modified name");
   frame();
-  if (!dialog.title().ends_with(" *"))
+  if (!dialog.title().ends_with(" *")) {
     return 204;
+  }
+
   name->setText(initialName);
   frame();
-  if (dialog.title().ends_with(" *"))
+  if (dialog.title().ends_with(" *")) {
     return 205;
-  auto click = [&](Rect rect) {
-    const auto p = util::rectCenter(rect);
-    for (auto type : {MouseDown, MouseUp})
+  }
+
+  auto click = [&](glacier::Rect rect) {
+    const auto p = glacier::util::rectCenter(rect);
+    for (auto type : {MouseDown, MouseUp}) {
       dialog.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, viewport);
+    }
   };
+
   auto* condition = dynamic_cast<glacier::HeaderedGroupBox*>(extras->findChild("variableId")->parent());
-  if (!condition)
+  if (!condition) {
     return 206;
-  auto* variable = dynamic_cast<SpinBox*>(condition->findChild("variableValue"));
-  auto* enableVariable = firstChild<CheckBox>(*condition);
-  if (!variable || !enableVariable)
+  }
+
+  auto* variable = dynamic_cast<glacier::SpinBox*>(condition->findChild("variableValue"));
+  auto* enableVariable = firstChild<glacier::CheckBox>(*condition);
+  if (!variable || !enableVariable) {
     return 207;
+  }
+
   click(enableVariable->geometry());
   frame();
   click(variable->plusButtonRect());
-  if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1)
+  if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1) {
     return 247;
+  }
+
   click(variable->minusButtonRect());
-  const auto center = util::rectCenter(variable->geometry());
+  const auto center = glacier::util::rectCenter(variable->geometry());
   dialog.handle({.type = MouseMove, .x = center.x, .y = center.y}, viewport);
   dialog.handle({.type = MouseWheel, .y = 1}, viewport);
-  if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1)
+  if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1) {
     return 208;
+  }
+
   dialog.handle({.type = MouseWheel, .y = -1}, viewport);
   click(enableVariable->geometry());
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 209;
+  }
+
   click(tabs->tabRect(0));
-  auto send = [&](render::InputEventType key) { dialog.handle({.type = key}, viewport); };
+  auto send = [&](glacier::render::InputEventType key) {
+    dialog.handle({.type = key}, viewport);
+  };
+
   send(KeyCopy);
-  if (clipboard.getJson({"application/rpgmv-EventPage"}) != original["pages"][0] || clipboard.getJson({"application/rpgmz-EventPage"}) != original["pages"][0])
+  if (clipboard.getJson({"application/rpgmv-EventPage"}) != original["pages"][0] || clipboard.getJson({"application/rpgmz-EventPage"}) != original["pages"][0]) {
     return 41;
+  }
+
   click(tabs->tabRect(1));
   send(KeyPaste);
   frame();
-  if (!dialog.title().ends_with(" *"))
+  if (!dialog.title().ends_with(" *")) {
     return 201;
-  if (tabs->currentIndex() != 2 || dialog.event()["pages"][2] != original["pages"][0])
+  }
+
+  if (tabs->currentIndex() != 2 || dialog.event()["pages"][2] != original["pages"][0]) {
     return 42;
+  }
+
   send(KeyUndo);
   frame();
-  if (dialog.title().ends_with(" *"))
+  if (dialog.title().ends_with(" *")) {
     return 202;
-  if (dialog.event() != original || !tabs->isFocused() || tabs->currentIndex() != 1)
+  }
+
+  if (dialog.event() != original || !tabs->isFocused() || tabs->currentIndex() != 1) {
     return 43;
+  }
+
   send(KeyRedo);
   send(KeyCut);
-  if (dialog.event() != original || tabs->currentIndex() != 1)
+  if (dialog.event() != original || tabs->currentIndex() != 1) {
     return 44;
+  }
+
   send(KeyUndo);
-  if (tabs->count() != 3)
+  if (tabs->count() != 3) {
     return 45;
+  }
+
   send(KeyRedo);
   click(name->geometry());
   send(KeyPaste);
   send(KeyDelete);
-  if (!name->isFocused() || dialog.event() != original)
+  if (!name->isFocused() || dialog.event() != original) {
     return 46;
+  }
+
   click(tabs->tabRect(0));
   send(KeyDelete);
-  if (dialog.event()["pages"][0] != editor::defaultEventPage())
+  if (dialog.event()["pages"][0] != editor::defaultEventPage()) {
     return 47;
+  }
+
   send(KeyUndo);
   click(reset->geometry());
-  if (dialog.event()["pages"][0] != editor::defaultEventPage())
+  if (dialog.event()["pages"][0] != editor::defaultEventPage()) {
     return 48;
+  }
+
   send(KeyUndo);
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 49;
-  const auto target = util::rectCenter(tabs->tabRect(1));
+  }
+
+  const auto target = glacier::util::rectCenter(tabs->tabRect(1));
   dialog.handle({.type = MouseDown, .x = target.x, .y = target.y, .button = 3}, viewport);
   frame();
   send(KeyEscape);
-  if (!dialog.isOpen() || tabs->currentIndex() != 1 || !tabs->isFocused())
+  if (!dialog.isOpen() || tabs->currentIndex() != 1 || !tabs->isFocused()) {
     return 50;
+  }
+
   send(KeyMenu);
   send(KeyUp);
   send(KeyEnter);
-  if (dialog.event()["pages"][1] != editor::defaultEventPage())
+  if (dialog.event()["pages"][1] != editor::defaultEventPage()) {
     return 51;
+  }
+
   send(KeyUndo);
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 52;
+  }
+
   click(tabs->tabRect(0));
   dialog.setHideDisabledValues(false);
-  if (!value->isVisible() || value->isEnabled() || blank->isVisible() || dialog.event() != original)
+  if (!value->isVisible() || value->isEnabled() || blank->isVisible() || dialog.event() != original) {
     return 5;
+  }
+
   dialog.setHideDisabledValues(true);
   click(toggle->geometry());
-  if (!value->isVisible() || !value->isEnabled() || !group->isChecked() || blank->isVisible() || !value->text().contains("Gate"))
+  if (!value->isVisible() || !value->isEnabled() || !group->isChecked() || blank->isVisible() || !value->text().contains("Gate")) {
     return 6;
+  }
+
   click(value->geometry());
-  if (!extras->pickerOpen())
+  if (!extras->pickerOpen()) {
     return 32;
+  }
+
   frame();
   dialog.handle({.type = TextInput, .text = "brIDge"}, viewport);
   send(KeyEnter);
-  if (extras->pickerOpen() || !value->text().contains("Bridge"))
+  if (extras->pickerOpen() || !value->text().contains("Bridge")) {
     return 33;
+  }
+
   extras->setGroupedObjects(false);
   click(value->geometry());
   frame();
   dialog.handle({.type = TextInput, .text = "0047"}, viewport);
   send(KeyEscape);
-  if (!dialog.isOpen() || extras->pickerOpen() || !value->text().contains("Bridge"))
+  if (!dialog.isOpen() || extras->pickerOpen() || !value->text().contains("Bridge")) {
     return 34;
+  }
+
   frame();
   click(toggle->geometry());
-  if (value->isVisible() || !blank->isVisible() || dialog.event()["pages"][0]["conditions"]["switch1Id"] != 98)
+  if (value->isVisible() || !blank->isVisible() || dialog.event()["pages"][0]["conditions"]["switch1Id"] != 98) {
     return 7;
+  }
+
   send(KeyUndo);
-  if (!group->isChecked() || !value->text().contains("Bridge"))
+  if (!group->isChecked() || !value->text().contains("Bridge")) {
     return 8;
+  }
+
   send(KeyUndo);
-  if (!value->text().contains("Gate"))
+  if (!value->text().contains("Gate")) {
     return 9;
+  }
+
   send(KeyRedo);
-  if (!value->text().contains("Bridge"))
+  if (!value->text().contains("Bridge")) {
     return 10;
+  }
+
   send(KeyUndo);
   send(KeyUndo);
-  if (dialog.event() != original || value->isVisible())
+  if (dialog.event() != original || value->isVisible()) {
     return 11;
+  }
+
   frame();
-  const auto from = util::rectCenter(tabs->tabRect(0));
-  const auto to = util::rectCenter(tabs->tabRect(1));
+  const auto from = glacier::util::rectCenter(tabs->tabRect(0));
+  const auto to = glacier::util::rectCenter(tabs->tabRect(1));
   dialog.handle({.type = MouseDown, .x = from.x, .y = from.y, .button = 1}, viewport);
   dialog.handle({.type = MouseMove, .x = to.x, .y = to.y, .leftButtonHeld = true}, viewport);
   dialog.handle({.type = MouseUp, .x = to.x, .y = to.y, .button = 1}, viewport);
-  if (tabs->currentIndex() != 1 || dialog.event()["pages"][1] != original["pages"][0] || dialog.event()["pages"][0] != second)
+  if (tabs->currentIndex() != 1 || dialog.event()["pages"][1] != original["pages"][0] || dialog.event()["pages"][0] != second) {
     return 12;
+  }
+
   send(KeyUndo);
-  if (dialog.event() != original || tabs->currentIndex() != 0)
+  if (dialog.event() != original || tabs->currentIndex() != 0) {
     return 13;
+  }
+
   send(KeyRedo);
-  if (tabs->currentIndex() != 1 || dialog.event()["pages"][0] != second)
+  if (tabs->currentIndex() != 1 || dialog.event()["pages"][0] != second) {
     return 14;
+  }
+
   click(tabs->tabCloseRect(0));
-  if (tabs->count() != 1 || tabs->isTabClosable(0))
+  if (tabs->count() != 1 || tabs->isTabClosable(0)) {
     return 15;
+  }
+
   tabs->tabCloseRequested.emit(0);
-  if (dialog.event()["pages"].size() != 1 || dialog.event()["pages"][0] != original["pages"][0])
+  if (dialog.event()["pages"].size() != 1 || dialog.event()["pages"][0] != original["pages"][0]) {
     return 16;
+  }
+
   click(tabs->addButtonRect());
-  if (tabs->count() != 2 || tabs->currentIndex() != 1)
+  if (tabs->count() != 2 || tabs->currentIndex() != 1) {
     return 17;
+  }
+
   send(KeyEscape);
-  if (dialog.isOpen())
+  if (dialog.isOpen()) {
     return 18;
+  }
+
   dialog.open(original, 20, 20);
   send(KeyUndo);
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 19;
+  }
+
   dialog.reject();
-  auto command = [](int code, int indent) { return nlohmann::ordered_json{{"code", code}, {"indent", indent}, {"parameters", nlohmann::ordered_json::array()}}; };
+  auto command = [](int code, int indent) {
+    return nlohmann::ordered_json{{"code", code}, {"indent", indent}, {"parameters", nlohmann::ordered_json::array()}};
+  };
+
   const auto branches = nlohmann::ordered_json::array({command(111, 0), command(121, 1), command(0, 1), command(411, 0), command(122, 1), command(0, 1), command(412, 0), command(0, 0)});
   original["pages"][0]["list"] = branches;
   dialog.open(original, 20, 20);
   frame();
   auto* table = dynamic_cast<editor::CommandView*>(dialog.findChild("commands"));
-  if (!table || table->rowCount() != 8)
+  if (!table || table->rowCount() != 8) {
     return 20;
+  }
+
   const auto selection = table->selectedRow();
-  if (!theme.setStyleSheet("CommandConditionalBranch { color: #e6ab39; }"))
+  if (!theme.setStyleSheet("CommandConditionalBranch { color: #e6ab39; }")) {
     return 244;
+  }
+
   frame();
-  if (table->selectedRow() != selection || table->rowCount() != 8)
+  if (table->selectedRow() != selection || table->rowCount() != 8) {
     return 245;
-  theme = Theme::glacier();
+  }
+
+  theme = glacier::Theme::glacier();
   frame();
-  editor::CommandPicker commandPicker([](int code) { return std::to_string(code); });
-  auto* messageButton = dynamic_cast<PushButton*>(commandPicker.findChild("command101"));
-  if (!messageButton || !messageButton->icon().isScalable() || !table->commandIcon(0).isScalable())
+  editor::CommandPicker commandPicker([](int code) {
+    return std::to_string(code);
+  });
+
+  auto* messageButton = dynamic_cast<glacier::PushButton*>(commandPicker.findChild("command101"));
+  if (!messageButton || !messageButton->icon().isScalable() || !table->commandIcon(0).isScalable()) {
     return 96;
+  }
+
   const auto guide = table->rowRect(1);
   dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
   dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);
-  if (table->rowCount() != 6)
+  if (table->rowCount() != 6) {
     return 41;
+  }
+
   auto select = [&](int row, bool fold = false, bool shift = false, bool control = false) {
     const auto area = table->geometry();
     const auto x = area.x + (fold ? 71.f : 135.f);
     for (float y = area.y; y < area.bottom(); y += 1.f) {
-      if (table->rowAt({x, y}) != row)
+      if (table->rowAt({x, y}) != row) {
         continue;
-      for (auto kind : {MouseDown, MouseUp})
+      }
+
+      for (auto kind : {MouseDown, MouseUp}) {
         dialog.handle({.type = kind, .x = x, .y = y + 11, .button = 1, .shift = shift, .control = control}, viewport);
+      }
+
       return;
     }
   };
+
   select(0, true);
   select(0, true);
-  if (table->rowCount() != 6 || dialog.event() != original)
+  if (table->rowCount() != 6 || dialog.event() != original) {
     return 21;
+  }
+
   select(1, true);
-  if (table->rowCount() != 4)
+  if (table->rowCount() != 4) {
     return 22;
+  }
+
   select(0, true);
   select(3, true);
-  if (table->rowCount() != 8)
+  if (table->rowCount() != 8) {
     return 23;
-  if (!testCommandSelection(dialog, *table, viewport))
+  }
+
+  if (!testCommandSelection(dialog, *table, viewport)) {
     return 248;
+  }
+
   select(6);
-  if (!table->isRowSelected(3) || !table->isRowSelected(6) || table->isRowSelected(2))
+  if (!table->isRowSelected(3) || !table->isRowSelected(6) || table->isRowSelected(2)) {
     return 24;
+  }
+
   select(4, false, false, true);
-  if (table->isRowSelected(0))
+  if (table->isRowSelected(0)) {
     return 25;
+  }
+
   select(3, false, false, true);
-  if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7))
+  if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7)) {
     return 26;
+  }
+
   select(4);
   select(1, false, true);
-  if (table->isRowSelected(4) || !table->isRowSelected(1))
+  if (table->isRowSelected(4) || !table->isRowSelected(1)) {
     return 65;
+  }
+
   select(0, false, false, true);
-  if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7))
+  if (!table->isRowSelected(0) || !table->isRowSelected(6) || table->isRowSelected(7)) {
     return 27;
+  }
+
   send(KeyCopy);
   auto copied = branches;
   copied.erase(copied.end() - 1);
-  if (clipboard.getJson({"application/rpgmv-EventCommand"}) != copied || clipboard.getJson({"application/rpgmz-EventCommand"}) != copied)
+  if (clipboard.getJson({"application/rpgmv-EventCommand"}) != copied || clipboard.getJson({"application/rpgmz-EventCommand"}) != copied) {
     return 53;
+  }
+
   click(tabs->tabRect(0));
   send(KeyPaste);
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 54;
+  }
+
   select(0);
   send(KeyCut);
-  if (table->rowCount() != 1 || !table->isFocused())
+  if (table->rowCount() != 1 || !table->isFocused()) {
     return 55;
+  }
+
   send(KeyPaste);
-  if (dialog.event() != original || !table->isFocused())
+  if (dialog.event() != original || !table->isFocused()) {
     return 56;
+  }
+
   send(KeyUndo);
-  if (table->rowCount() != 1 || !table->isFocused())
+  if (table->rowCount() != 1 || !table->isFocused()) {
     return 57;
+  }
+
   send(KeyRedo);
-  if (dialog.event() != original || !table->isFocused())
+  if (dialog.event() != original || !table->isFocused()) {
     return 58;
+  }
+
   for (int marker : {3, 6}) {
     select(marker);
     send(KeyEnter);
     send(KeyEscape);
-    if (dialog.isOpen())
+    if (dialog.isOpen()) {
       return 66;
+    }
+
     dialog.open(original, 20, 20);
     frame();
   }
+
   select(0);
   send(KeyDelete);
-  if (table->rowCount() != 1 || dialog.event()["pages"][0]["list"][0]["code"] != 0)
+  if (table->rowCount() != 1 || dialog.event()["pages"][0]["list"][0]["code"] != 0) {
     return 28;
+  }
+
   send(KeyUndo);
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 29;
+  }
+
   // The engine stores shop goods and text lines at the same depth as their
   // header. Moving from an attached row must move the entire command.
   using Json = nlohmann::ordered_json;
-  auto* up = dynamic_cast<PushButton*>(dialog.findChild("cmdUp"));
-  if (!up)
+  auto* up = dynamic_cast<glacier::PushButton*>(dialog.findChild("cmdUp"));
+  if (!up) {
     return 59;
+  }
+
   for (const bool shop : {false, true}) {
     const int header = shop ? 302 : 101;
     const int continuation = shop ? 605 : 401;
@@ -588,27 +850,37 @@ int main() {
     auto moved = original;
     auto& expected = moved["pages"][0]["list"];
     expected = Json::array({list[1], list[2], list[3], list[0], list[4], list[5], list[6]});
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 3; ++i) {
       expected[i]["indent"] = 0;
+    }
+
     auto restored = expected;
     editor::EventCommandEditor commands(restored);
-    if (commands.move(2, 4) != 1 || restored != list)
+    if (commands.move(2, 4) != 1 || restored != list) {
       return 64;
+    }
+
     for (int row : {1, 3}) {
       dialog.open(original, 20, 20);
       frame();
       select(row);
       click(up->geometry());
-      if (dialog.event() != moved)
+      if (dialog.event() != moved) {
         return shop ? 60 : 61;
+      }
+
       send(KeyUndo);
-      if (dialog.event() != original)
+      if (dialog.event() != original) {
         return 62;
+      }
+
       send(KeyRedo);
-      if (dialog.event() != moved)
+      if (dialog.event() != moved) {
         return 63;
+      }
     }
   }
+
   ore::script::PluginUi plugin;
   if (!plugin.loadScript(R"(
     void buildUi(){
@@ -619,14 +891,17 @@ int main() {
     void mzForm(){ ui::lineEdit("text",ui::argument("direction")); }
     bool saveMv(){return ui::setArgument("",ui::value("text"));}
     bool saveMz(){return ui::setArgument("direction",ui::value("text")) && ui::value("text")!="invalid";}
-  )"))
+  )")) {
     return 70;
+  }
+
   ore::script::PluginUi* form = nullptr;
   dialog.setPluginEditors([&](const Json& item, ore::script::PluginUi& target) {
     const bool found = plugin.openCommandEditor(item, target);
     form = found ? &target : nullptr;
     return found;
   });
+
   auto plugins = Json::array({command(356, 0), command(357, 0), command(657, 0), command(356, 0), command(0, 0)});
   plugins[0]["parameters"] = {"Wind west"};
   plugins[1]["parameters"] = Json::array({"Weather", "Wind", "Direction", {{"direction", "north"}}});
@@ -641,78 +916,115 @@ int main() {
     send(KeyEnter);
     frame();
   };
+
   edit(0);
-  if (!form || form->view().value("text") != "west")
+  if (!form || form->view().value("text") != "west") {
     return 71;
+  }
+
   dialog.handle({.type = TextInput, .text = "ward"}, viewport);
   frame();
-  const auto* pluginDialog = dynamic_cast<Dialog*>(form->parentWidget());
-  if (!pluginDialog || !pluginDialog->title().ends_with(" *"))
+  const auto* pluginDialog = dynamic_cast<glacier::Dialog*>(form->parentWidget());
+  if (!pluginDialog || !pluginDialog->title().ends_with(" *")) {
     return 203;
-  if (form->view().value("text") != "westward")
+  }
+
+  if (form->view().value("text") != "westward") {
     return 72;
+  }
+
   send(KeyEscape);
-  if (dialog.event() != original || !dialog.isOpen())
+  if (dialog.event() != original || !dialog.isOpen()) {
     return 73;
+  }
+
   edit(0);
-  if (!form || form->view().value("text") != "west")
+  if (!form || form->view().value("text") != "west") {
     return 74;
-  auto* standard = dynamic_cast<PushButton*>(form->parentWidget()->findChild("standardEditor"));
-  auto* apply = dynamic_cast<PushButton*>(form->parentWidget()->findChild("applyCommand"));
-  if (!standard || !apply)
+  }
+
+  auto* standard = dynamic_cast<glacier::PushButton*>(form->parentWidget()->findChild("standardEditor"));
+  auto* apply = dynamic_cast<glacier::PushButton*>(form->parentWidget()->findChild("applyCommand"));
+  if (!standard || !apply) {
     return 75;
+  }
+
   form->view().setValue("text", "east");
   click(standard->geometry());
   frame();
   send(KeyEscape);
-  if (!dialog.isOpen() || dialog.event() != original)
+  if (!dialog.isOpen() || dialog.event() != original) {
     return 76;
+  }
+
   edit(2);
-  if (!form || form->view().value("text") != "north")
+  if (!form || form->view().value("text") != "north") {
     return 77;
+  }
+
   form->view().setValue("text", "invalid");
   send(KeyEnter);
   frame();
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 78;
+  }
+
   form->view().setValue("text", "south");
   click(apply->geometry());
   auto expectedPlugin = original;
   auto& changed = expectedPlugin["pages"][0]["list"];
   changed[1]["parameters"][3]["direction"] = "south";
   changed[2]["parameters"][0] = "Direction = south";
-  if (dialog.event() != expectedPlugin)
+  if (dialog.event() != expectedPlugin) {
     return 79;
+  }
+
   send(KeyUndo);
-  if (dialog.event() != original)
+  if (dialog.event() != original) {
     return 80;
+  }
+
   send(KeyRedo);
-  if (dialog.event() != expectedPlugin)
+  if (dialog.event() != expectedPlugin) {
     return 81;
+  }
+
   edit(3);
   send(KeyEscape);
-  if (form || !dialog.isOpen() || dialog.event() != expectedPlugin)
+  if (form || !dialog.isOpen() || dialog.event() != expectedPlugin) {
     return 82;
+  }
+
   dialog.setPluginEditors({});
   editor::ObjectPicker picker;
   const editor::ObjectPicker::Objects entries{{1, "first"}, {20, "second"}, {21, "third"}, {41, "last"}};
   picker.open("Test", entries, 20, true);
-  auto* groups = dynamic_cast<TableView*>(picker.findChild("ranges"));
-  auto* results = dynamic_cast<TableView*>(picker.findChild("objects"));
-  if (!groups || !results || !groups->isVisible() || groups->rowCount() != 3 || results->rowCount() != 2)
+  auto* groups = dynamic_cast<glacier::TableView*>(picker.findChild("ranges"));
+  auto* results = dynamic_cast<glacier::TableView*>(picker.findChild("objects"));
+  if (!groups || !results || !groups->isVisible() || groups->rowCount() != 3 || results->rowCount() != 2) {
     return 35;
+  }
+
   picker.handle({.type = KeyDown});
-  if (picker.selectedId() != 21 || groups->selectedRow() != 1)
+  if (picker.selectedId() != 21 || groups->selectedRow() != 1) {
     return 36;
+  }
+
   picker.handle({.type = KeyUp});
-  if (picker.selectedId() != 20 || groups->selectedRow() != 0)
+  if (picker.selectedId() != 20 || groups->selectedRow() != 0) {
     return 37;
+  }
+
   picker.open("Test", entries, 41, false);
-  if (groups->isVisible() || results->rowCount() != 4)
+  if (groups->isVisible() || results->rowCount() != 4) {
     return 38;
+  }
+
   picker.handle({.type = TextInput, .text = "not found"});
   picker.handle({.type = KeyEnter});
-  if (!picker.isOpen() || results->rowCount())
+  if (!picker.isOpen() || results->rowCount()) {
     return 39;
+  }
+
   return 0;
 }

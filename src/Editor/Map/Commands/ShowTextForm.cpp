@@ -6,17 +6,18 @@
 #include <algorithm>
 
 namespace editor {
-using namespace glacier;
-ShowTextForm::ShowTextForm(Widget* parent)
-: Widget(parent) {
-  auto* layout = setLayout<VBoxLayout>();
+ShowTextForm::ShowTextForm(glacier::Widget* parent)
+: glacier::Widget(parent) {
+  auto* layout = setLayout<glacier::VBoxLayout>();
   layout->setMargins({});
-  auto* content = emplaceChild<JsonLayout>();
+  auto* content = emplaceChild<glacier::JsonLayout>();
   layout->addWidget(content);
   content->factory().registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
   FormBindings form(*content, "ShowTextForm");
-  if (!form.load<generated::ShowTextForm>())
+  if (!form.load<glacier::generated::ShowTextForm>()) {
     return;
+  }
+
   form.bind(m_face, "face");
   form.bind(m_index, "faceIndex");
   form.bind(m_dialogue, "dialogue");
@@ -26,14 +27,21 @@ ShowTextForm::ShowTextForm(Widget* parent)
   form.bind(m_position, "position");
   form.bind(m_preview, "preview");
   form.bind(m_stage, "stage");
-  if (!form.valid())
+  if (!form.valid()) {
     return;
+  }
+
   m_ready = true;
-  for (auto* field : std::array<Widget*, 3>{m_dialogue, m_speaker, m_face})
-    field->setSizePolicy(SizePolicy::ignored());
+  for (auto* field : std::array<glacier::Widget*, 3>{m_dialogue, m_speaker, m_face}) {
+    field->setSizePolicy(glacier::SizePolicy::ignored());
+  }
+
   m_index->setRange(0, 7);
-  m_index->setToolTip(tr("Face index (0–7)"));
-  m_face->clicked.connect([this] { faceRequested.emit(); });
+  m_index->setToolTip(glacier::tr("Face index (0–7)"));
+  m_face->clicked.connect([this] {
+    faceRequested.emit();
+  });
+
   m_index->valueChanged.connect([this](int index) {
     if (!m_loading) {
       m_parameters[1] = index;
@@ -41,23 +49,29 @@ ShowTextForm::ShowTextForm(Widget* parent)
       changed.emit();
     }
   });
+
   m_speaker->textChanged.connect([this](std::string_view name) {
     if (!m_loading) {
       m_parameters[4] = std::string(name);
       changed.emit();
     }
   });
+
   m_dialogue->textChanged.connect([this](std::string_view) {
-    if (!m_loading)
+    if (!m_loading) {
       changed.emit();
+    }
   });
-  for (auto* control : {m_background, m_position})
+
+  for (auto* control : {m_background, m_position}) {
     control->currentIndexChanged.connect([this, control](int index) {
       if (!m_loading && index >= 0) {
         m_parameters[control == m_background ? 2 : 3] = index;
         changed.emit();
       }
     });
+  }
+
   m_preview->clicked.connect([this] {
     m_pages = 1 + int(std::ranges::count(text(), '\n')) / 4;
     previewPage(m_page + 1 < m_pages ? m_page + 1 : -1);
@@ -87,8 +101,8 @@ void ShowTextForm::load(const nlohmann::ordered_json& parameters, bool mz) {
 
 void ShowTextForm::translate() {
   m_loading = true;
-  m_background->setItems({tr("Window"), tr("Dim"), tr("Transparent")});
-  m_position->setItems({tr("Top"), tr("Middle"), tr("Bottom")});
+  m_background->setItems({glacier::tr("Window"), glacier::tr("Dim"), glacier::tr("Transparent")});
+  m_position->setItems({glacier::tr("Top"), glacier::tr("Middle"), glacier::tr("Bottom")});
   m_background->setCurrentIndex(m_parameters[2].get<int>());
   m_position->setCurrentIndex(m_parameters[3].get<int>());
   m_loading = false;
@@ -108,54 +122,72 @@ void ShowTextForm::setFace(std::string name, int index) {
 void ShowTextForm::updateFace() {
   const auto& name = m_parameters[0].get_ref<const std::string&>();
   const int index = m_index->value();
-  const auto image = name.empty() ? Image{} : ResourceManager::instance()->loadFaceImage(name);
+  const auto image = name.empty() ? glacier::Image{} : ResourceManager::instance()->loadFaceImage(name);
   m_face->setImage(image, {float(index % 4) / 4, float(index / 4) / 2, .25f, .5f});
-  m_face->setToolTip(name.empty() ? tr("Select a face") : name);
+  m_face->setToolTip(name.empty() ? glacier::tr("Select a face") : name);
 }
 
 void ShowTextForm::previewPage(int page) {
   m_page = page;
   m_dialogue->setVisible(page < 0);
   m_stage->setVisible(page >= 0);
-  m_preview->setText(page < 0 ? tr("Preview…") : page + 1 < m_pages ? tr("Next Page") : tr("Edit"));
+  m_preview->setText(page < 0 ? glacier::tr("Preview…") : page + 1 < m_pages ? glacier::tr("Next Page") : glacier::tr("Edit"));
 }
 
-bool ShowTextForm::multiplePages() const { return std::ranges::count(text(), '\n') >= 4; }
-void ShowTextForm::focusText() { m_dialogue->setFocused(true); }
-bool ShowTextForm::handlePopup(const render::InputEvent& event) { return m_background->handlePopupEvent(event) || m_position->handlePopupEvent(event); }
+bool ShowTextForm::multiplePages() const {
+  return std::ranges::count(text(), '\n') >= 4;
+}
+
+void ShowTextForm::focusText() {
+  m_dialogue->setFocused(true);
+}
+
+bool ShowTextForm::handlePopup(const glacier::render::InputEvent& event) {
+  return m_background->handlePopupEvent(event) || m_position->handlePopupEvent(event);
+}
+
 void ShowTextForm::hidePopups() {
   m_background->hidePopup();
   m_position->hidePopup();
 }
 
-void ShowTextForm::render(render::Renderer& renderer, const Theme& theme) {
-  Widget::render(renderer, theme);
-  if (m_page < 0 || !isVisible())
+void ShowTextForm::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  glacier::Widget::render(renderer, theme);
+  if (m_page < 0 || !isVisible()) {
     return;
+  }
+
   const auto& bounds = m_stage->geometry();
   renderer.pushClipRect(bounds);
   const auto lineHeight = renderer.measureText("Mg").height + 5;
-  const float height = util::min(bounds.height, 4 * lineHeight + 16);
+  const float height = glacier::util::min(bounds.height, 4 * lineHeight + 16);
   const auto y = bounds.y + (bounds.height - height) * m_position->currentIndex() / 2;
-  const Rect box{bounds.x, y, bounds.width, height};
+  const glacier::Rect box{bounds.x, y, bounds.width, height};
   const auto& colors = theme.palette;
-  if (m_background->currentIndex() == 0)
+  if (m_background->currentIndex() == 0) {
     renderer.drawRect(box, colors.surface, colors.border, 6);
-  else if (m_background->currentIndex() == 1)
-    renderer.drawRectFilled(box, Color::fromHex(0, .7f), 6);
+  } else if (m_background->currentIndex() == 1) {
+    renderer.drawRectFilled(box, glacier::Color::fromHex(0, .7f), 6);
+  }
+
   auto lines = text();
   for (int row = 0; row < (m_page + 1) * 4; ++row) {
     auto end = lines.find('\n');
-    if (row >= m_page * 4)
-      renderer.drawText({box.x + 8, box.y + 8 + (row % 4) * lineHeight}, lines.substr(0, end), m_background->currentIndex() == 1 ? Color::fromHex(0xffffff) : colors.textPrimary);
-    if (end == std::string_view::npos)
+    if (row >= m_page * 4) {
+      renderer.drawText({box.x + 8, box.y + 8 + (row % 4) * lineHeight}, lines.substr(0, end), m_background->currentIndex() == 1 ? glacier::Color::fromHex(0xffffff) : colors.textPrimary);
+    }
+
+    if (end == std::string_view::npos) {
       break;
+    }
+
     lines.remove_prefix(end + 1);
   }
+
   renderer.popClipRect();
 }
 
-void ShowTextForm::renderPopups(render::Renderer& renderer, const Theme& theme) {
+void ShowTextForm::renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   for (auto* combo : {m_background, m_position}) {
     combo->pollPopupEvents();
     combo->renderPopup(renderer, theme);

@@ -98,6 +98,7 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       } else {
         enemyName = db.troopMemberName(m_troopId, gameData.value);
       }
+
       return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(gameData.enemySource), enemyName), colored);
     }
     case GameDataType::Character: {

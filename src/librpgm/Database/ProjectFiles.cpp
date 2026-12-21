@@ -15,13 +15,16 @@ namespace {
 constexpr auto DefaultPackageName = "untitled-game"sv;
 constexpr size_t MaxPackageNameLength = 214;
 
-constexpr bool isPackageNameCharacter(const char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~'; }
+constexpr bool isPackageNameCharacter(const char c) {
+  return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~';
+}
 
 std::string trimmed(const std::string& text) {
   const auto first = text.find_first_not_of(" \t\r\n");
   if (first == std::string::npos) {
     return {};
   }
+
   return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
 }
 
@@ -31,21 +34,30 @@ bool editJson(const std::filesystem::path& path, const Apply& apply) {
   using Json = nlohmann::ordered_json;
   std::error_code ec;
   const auto status = std::filesystem::symlink_status(path, ec);
-  if (status.type() == std::filesystem::file_type::not_found)
+  if (status.type() == std::filesystem::file_type::not_found) {
     return true;
-  if (ec || !std::filesystem::is_regular_file(status))
+  }
+
+  if (ec || !std::filesystem::is_regular_file(status)) {
     return false;
+  }
+
   const auto read = [&] {
     std::ifstream input(path);
     return input ? Json::parse(input, nullptr, false) : Json{};
   };
+
   const auto original = read();
-  if (!original.is_object())
+  if (!original.is_object()) {
     return false;
+  }
+
   auto edited = original;
   apply(edited);
-  if (edited == original)
+  if (edited == original) {
     return true;
+  }
+
   const auto bytes = edited.dump(4, ' ', false, Json::error_handler_t::replace);
   rpgm::AtomicFile output(path);
   return Json::parse(bytes, nullptr, false) == edited && output.stage(bytes) && read() == original && output.commit();
@@ -60,10 +72,12 @@ std::optional<ProjectVersion> readVersion(const std::filesystem::path& projectFi
   if (std::ranges::find(KnownRPGMVVersions, result.version) != KnownRPGMVVersions.end()) {
     return result;
   }
+
   if (std::ranges::find(KnownRPGMZVersions, result.version) != KnownRPGMZVersions.end()) {
     result.isMZ = true;
     return result;
   }
+
   return std::nullopt;
 }
 
@@ -80,15 +94,19 @@ std::string packageNameFromTitle(const std::string_view title) {
       name += '-';
     }
   }
+
   while (!name.empty() && (name.front() == '.' || name.front() == '_' || name.front() == '-')) {
     name.erase(name.begin());
   }
+
   if (name.size() > MaxPackageNameLength) {
     name.resize(MaxPackageNameLength);
   }
+
   while (!name.empty() && name.back() == '-') {
     name.pop_back();
   }
+
   return name.empty() ? std::string(DefaultPackageName) : name;
 }
 
@@ -97,11 +115,13 @@ void updatePackage(const std::filesystem::path& projectDirectory, const std::str
         if (!package.contains("name") || !package["name"].is_string() || !isValidPackageName(package["name"].get<std::string>())) {
           package["name"] = packageNameFromTitle(gameTitle);
         }
+
         if (package.contains("window") && package["window"].is_object()) {
           package["window"]["title"] = gameTitle;
         }
-      }))
+      })) {
     RPGM_WARN("Could not update package.json in {}", projectDirectory.string());
+  }
 }
 
 std::optional<std::filesystem::path> create(const NewProject& project) {
@@ -114,26 +134,39 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
   namespace fs = std::filesystem;
   std::error_code error;
   if (!project.example.empty()) {
-    if (!fs::is_directory(project.example, error))
+    if (!fs::is_directory(project.example, error)) {
       return std::nullopt;
+    }
+
     const auto destination = fs::weakly_canonical(project.directory, error);
-    if (error)
+    if (error) {
       return std::nullopt;
+    }
+
     const auto example = fs::canonical(project.example, error);
-    if (error)
+    if (error) {
       return std::nullopt;
+    }
+
     const auto relative = destination.lexically_relative(example);
-    if (!relative.empty() && *relative.begin() != "..")
+    if (!relative.empty() && *relative.begin() != "..") {
       return std::nullopt;
+    }
   }
-  if (!fs::create_directories(project.directory, error))
+
+  if (!fs::create_directories(project.directory, error)) {
     return std::nullopt;
-  if (project.extensionsEnabled && !fs::create_directory(project.directory / "oreconfig", error))
+  }
+
+  if (project.extensionsEnabled && !fs::create_directory(project.directory / "oreconfig", error)) {
     return std::nullopt;
+  }
+
   for (const auto& directory : directories) {
     fs::create_directories(project.directory / directory, error);
-    if (error)
+    if (error) {
       return std::nullopt;
+    }
   }
 
   if (!project.example.empty()) {
@@ -144,19 +177,28 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
         it.disable_recursion_pending();
         continue;
       }
-      if (relative == "Game.rpgproject" || relative == "Game.rmmzproject")
+
+      if (relative == "Game.rpgproject" || relative == "Game.rmmzproject") {
         continue;
+      }
+
       const auto destination = project.directory / relative;
       const auto status = it->symlink_status(error);
-      if (error)
+      if (error) {
         break;
-      if (fs::is_directory(status))
+      }
+
+      if (fs::is_directory(status)) {
         fs::create_directories(destination, error);
-      else if (fs::is_regular_file(status))
+      } else if (fs::is_regular_file(status)) {
         fs::copy_file(it->path(), destination, error);
-      if (error)
+      }
+
+      if (error) {
         break;
+      }
     }
+
     if (error) {
       RPGM_WARN("Cannot copy project template: {}", error.message());
       return std::nullopt;
@@ -165,19 +207,27 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
 
   // The example's System.json and package.json have its own title, the new project gets the one that was entered
   if (!project.gameTitle.empty()) {
-    if (!editJson(project.directory / "data/System.json", [&project](nlohmann::ordered_json& system) { system["gameTitle"] = project.gameTitle; }))
+    if (!editJson(project.directory / "data/System.json", [&project](nlohmann::ordered_json& system) {
+          system["gameTitle"] = project.gameTitle;
+        })) {
       return std::nullopt;
+    }
+
     if (!editJson(project.directory / "package.json", [&project](nlohmann::ordered_json& package) {
           package["name"] = packageNameFromTitle(project.gameTitle);
           if (package.contains("window") && package["window"].is_object()) {
             package["window"]["title"] = project.gameTitle;
           }
-        }))
+        })) {
       return std::nullopt;
+    }
   }
+
   const auto projectFile = project.directory / (project.isMZ ? "Game.rmmzproject" : "Game.rpgproject");
-  if (!rpgm::writeFileAtomic(projectFile, project.version + '\n', rpgm::AtomicFile::Mode::Create))
+  if (!rpgm::writeFileAtomic(projectFile, project.version + '\n', rpgm::AtomicFile::Mode::Create)) {
     return std::nullopt;
+  }
+
   return projectFile;
 }
 

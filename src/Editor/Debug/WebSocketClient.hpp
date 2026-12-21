@@ -118,15 +118,35 @@ public:
   // Drops the connection immediately. The close handler runs with 1006.
   void abort();
 
-  [[nodiscard]] State state() const { return m_state; }
-  [[nodiscard]] bool isOpen() const { return m_state == State::Open; }
-  [[nodiscard]] const std::string& lastError() const { return m_lastError; }
+  [[nodiscard]] State state() const {
+    return m_state;
+  }
+
+  [[nodiscard]] bool isOpen() const {
+    return m_state == State::Open;
+  }
+
+  [[nodiscard]] const std::string& lastError() const {
+    return m_lastError;
+  }
+
   [[nodiscard]] std::size_t pendingSendBytes() const;
 
-  void setOpenHandler(OpenHandler handler) { m_onOpen = std::move(handler); }
-  void setMessageHandler(MessageHandler handler) { m_onMessage = std::move(handler); }
-  void setCloseHandler(CloseHandler handler) { m_onClose = std::move(handler); }
-  void setErrorHandler(ErrorHandler handler) { m_onError = std::move(handler); }
+  void setOpenHandler(OpenHandler handler) {
+    m_onOpen = std::move(handler);
+  }
+
+  void setMessageHandler(MessageHandler handler) {
+    m_onMessage = std::move(handler);
+  }
+
+  void setCloseHandler(CloseHandler handler) {
+    m_onClose = std::move(handler);
+  }
+
+  void setErrorHandler(ErrorHandler handler) {
+    m_onError = std::move(handler);
+  }
 
 private:
   using Clock = std::chrono::steady_clock;

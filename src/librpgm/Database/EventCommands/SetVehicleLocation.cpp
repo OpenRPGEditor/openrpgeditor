@@ -31,6 +31,7 @@ std::string SetVehicleLocationCommand::stringRep(const Database& db, const bool 
     varY = varY.empty() ? std::format("#{:04}", y) : varY;
     return prefix + std::format(" {{{}}} ({{{}}},{{{}}}) ", varMap, varX, varY) + suffix;
   }
+
   const auto map = db.mapInfos->map(mapId);
   return prefix + std::format(" {} ({}, {})", map->name(), x, y) + suffix;
 }

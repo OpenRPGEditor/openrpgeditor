@@ -7,8 +7,10 @@ namespace editor {
 inline bool handleViewScrollBars(const glacier::render::InputEvent& event, std::initializer_list<glacier::TableView*> views) {
   using enum glacier::render::InputEventType;
   bool handled = false;
-  for (auto* view : views)
+  for (auto* view : views) {
     handled |= view->handleScrollBarEvent(event);
+  }
+
   return handled && (event.type != MouseMove || event.leftButtonHeld == true);
 }
 } // namespace editor

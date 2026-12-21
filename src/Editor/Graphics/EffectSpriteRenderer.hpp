@@ -14,7 +14,10 @@ public:
   ~EffectSpriteRenderer();
   bool load(const Effekseer::EffectRef& effect, const std::filesystem::path& file);
   bool draw(glacier::render::Renderer& renderer, Effekseer::Manager& manager, const EffectAnimation& animation);
-  const std::string& error() const { return m_error; }
+
+  const std::string& error() const {
+    return m_error;
+  }
 
 private:
   class Backend;

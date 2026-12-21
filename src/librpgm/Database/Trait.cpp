@@ -14,33 +14,45 @@ void from_json(const nlohmann::ordered_json& j, Trait& t) {
   t.m_value = j.value("value", t.m_value);
 }
 
-TraitCode Trait::code() const { return m_code; }
+TraitCode Trait::code() const {
+  return m_code;
+}
+
 void Trait::setCode(const TraitCode code) {
   MODIFIABLE_SET_OLD_VALUE(code);
   m_code = code;
   if (!signalsDisabled()) {
-  emit_signal(codeModified(), this, code);
+    emit_signal(codeModified(), this, code);
   }
+
   setModified();
 }
 
-[[nodiscard]] int Trait::dataId() const { return m_dataId; }
+[[nodiscard]] int Trait::dataId() const {
+  return m_dataId;
+}
+
 void Trait::setDataId(const int dataId) {
   MODIFIABLE_SET_OLD_VALUE(dataId);
   m_dataId = dataId;
   if (!signalsDisabled()) {
-  emit_signal(dataIdModified(), this, dataId);
+    emit_signal(dataIdModified(), this, dataId);
   }
+
   setModified();
 }
 
-[[nodiscard]] double Trait::value() const { return m_value; }
+[[nodiscard]] double Trait::value() const {
+  return m_value;
+}
+
 void Trait::setValue(const double value) {
   MODIFIABLE_SET_OLD_VALUE(value);
   m_value = value;
   if (!signalsDisabled()) {
-  emit_signal(valueModified(), this, value);
+    emit_signal(valueModified(), this, value);
   }
+
   setModified();
 }
 
@@ -60,6 +72,7 @@ rpgmutils::signal<void(Trait*, TraitCode)>& Trait::codeModified() {
   if (!m_codeModified) {
     m_codeModified.emplace();
   }
+
   return *m_codeModified;
 }
 
@@ -67,6 +80,7 @@ rpgmutils::signal<void(Trait*, int)>& Trait::dataIdModified() {
   if (!m_dataIdModified) {
     m_dataIdModified.emplace();
   }
+
   return *m_dataIdModified;
 }
 
@@ -74,5 +88,6 @@ rpgmutils::signal<void(Trait*, double)>& Trait::valueModified() {
   if (!m_valueModified) {
     m_valueModified.emplace();
   }
+
   return *m_valueModified;
 }

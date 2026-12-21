@@ -10,10 +10,21 @@ class GitDialog final : public glacier::Dialog {
 public:
   GitDialog();
   void setProject(std::filesystem::path projectRoot);
-  void setCanPull(std::function<bool()> canPull) { m_canPull = std::move(canPull); }
+
+  void setCanPull(std::function<bool()> canPull) {
+    m_canPull = std::move(canPull);
+  }
+
   void poll();
-  [[nodiscard]] bool available() const { return m_state.available(); }
-  [[nodiscard]] bool busy() const { return m_worker.joinable() || m_discover; }
+
+  [[nodiscard]] bool available() const {
+    return m_state.available();
+  }
+
+  [[nodiscard]] bool busy() const {
+    return m_worker.joinable() || m_discover;
+  }
+
   bool open();
   void layout(glacier::Rect area);
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent& event, glacier::Rect area);

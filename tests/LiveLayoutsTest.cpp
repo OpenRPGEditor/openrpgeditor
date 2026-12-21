@@ -7,12 +7,11 @@
 #include <cassert>
 #include <nlohmann/json.hpp>
 
-using namespace glacier;
 namespace Live = editor::LiveLayouts;
 using Json = nlohmann::ordered_json;
 
-void load(JsonLayout& layout, std::string_view name) {
-  DiagnosticBag diagnostics;
+void load(glacier::JsonLayout& layout, std::string_view name) {
+  glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   assert(layout.load(name == "PackageGeneral" ? generated::PackageGeneral : generated::SettingsFrame, diagnostics));
 #else
@@ -25,19 +24,24 @@ void load(JsonLayout& layout, std::string_view name) {
 }
 
 int main() {
-  JsonLayout layout;
+  glacier::JsonLayout layout;
   load(layout, "PackageGeneral");
-  auto* name = dynamic_cast<LineEdit*>(layout.widget("name"));
+  auto* name = dynamic_cast<glacier::LineEdit*>(layout.widget("name"));
   const auto initialX = layout.widget("name")->geometry().x;
   assert(name);
   name->setText("unsaved");
   int edits = 0;
-  name->textChanged.connect([&](std::string_view) { ++edits; });
+  name->textChanged.connect([&](std::string_view) {
+    ++edits;
+  });
+
   layout.rootWidget()->layout()->setSpacing(11);
   {
-    LayoutEditor designer;
+    glacier::LayoutEditor designer;
     std::string rejection;
-    assert(Live::edit(designer, "PackageGeneral.ui.json", [&](std::string message) { rejection = std::move(message); }).empty());
+    assert(Live::edit(designer, "PackageGeneral.ui.json", [&](std::string message) {
+             rejection = std::move(message);
+           }).empty());
     auto source = Json::parse(designer.source());
     assert(source["spacing"] == 11);
     assert(designer.preview().value("name") == "unsaved");
@@ -65,11 +69,12 @@ int main() {
     assert(layout.rootWidget()->layout()->spacing() == 23 && name->text() == "new draft" && edits == 1);
     assert(designer.preview().value("name") == "new draft");
   }
+
   assert(Live::sources().size() == 1);
-  LayoutEditor designer;
+  glacier::LayoutEditor designer;
   {
-    JsonLayout frame;
-    frame.factory().registerType<TabWidget>("TabWidget");
+    glacier::JsonLayout frame;
+    frame.factory().registerType<glacier::TabWidget>("TabWidget");
     load(frame, "SettingsFrame");
     auto* button = frame.widget("ok");
     assert(button);
@@ -80,6 +85,7 @@ int main() {
     frame.setGeometry({10, 0, 630, 480});
     assert(frame.widget("ok") == button && button->geometry().x == 312);
   }
+
   assert(Live::sources().size() == 1);
   assert(designer.setSource("[]"));
   assert(Live::edit(designer, "PackageGeneral.ui.json").empty());

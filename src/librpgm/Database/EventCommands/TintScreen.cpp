@@ -29,6 +29,7 @@ std::string TintScreenCommand::stringRep(const Database& db, const bool colored)
   if (waitForCompletion) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Tint Screen") + colon.data() +
          std::format("({},{},{},{}), {}", color.r, color.g, color.b, color.gray, db.framesText(duration)) + ColorFormatter::popColor(colored) + suffix;
 }

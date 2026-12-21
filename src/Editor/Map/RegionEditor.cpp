@@ -10,63 +10,104 @@
 #include <cctype>
 
 namespace editor {
-using namespace glacier;
 namespace {
 bool matches(std::string_view value, std::string_view query) {
-  return query.empty() || std::ranges::search(value, query, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).begin() != value.end();
+  return query.empty() || std::ranges::search(value, query, [](unsigned char a, unsigned char b) {
+                            return std::tolower(a) == std::tolower(b);
+                          }).begin() != value.end();
 }
-Image swatch(Color color) {
+
+glacier::Image swatch(glacier::Color color) {
   const auto bytes = color.toABGR32();
   std::array<uint8_t, 16 * 16 * 4> pixels;
-  for (size_t i = 0; i < pixels.size(); ++i)
+  for (size_t i = 0; i < pixels.size(); ++i) {
     pixels[i] = static_cast<uint8_t>(bytes >> (8 * (i % 4)));
-  return Image::fromRGBA8(16, 16, pixels);
+  }
+
+  return glacier::Image::fromRGBA8(16, 16, pixels);
 }
 } // namespace
 
 RegionEditor::RegionEditor()
-: Dialog(tr("Regions")) {
+: glacier::Dialog(glacier::tr("Regions")) {
   setOpen(false);
   m_ready = setup();
-  if (!m_ready)
+  if (!m_ready) {
     return;
-  m_footer[0]->clicked.connect([this] { commit(false); });
-  m_footer[1]->clicked.connect([this] { reject(); });
-  m_jump->clicked.connect([this] { commit(true); });
+  }
+
+  m_footer[0]->clicked.connect([this] {
+    commit(false);
+  });
+
+  m_footer[1]->clicked.connect([this] {
+    reject();
+  });
+
+  m_jump->clicked.connect([this] {
+    commit(true);
+  });
+
   m_filter->textChanged.connect([this](auto) {
-    if (!m_loading)
+    if (!m_loading) {
       filter();
+    }
   });
-  m_clear->clicked.connect([this] { m_filter->setText(""); });
+
+  m_clear->clicked.connect([this] {
+    m_filter->setText("");
+  });
+
   m_used->toggled.connect([this](bool) {
-    if (!m_loading)
+    if (!m_loading) {
       filter();
+    }
   });
+
   m_table->rowSelected.connect([this](int row) {
-    if (!m_loading)
+    if (!m_loading) {
       select(row);
+    }
   });
+
   m_name->textChanged.connect([this](std::string_view name) {
-    if (m_loading || !m_selected)
+    if (m_loading || !m_selected) {
       return;
-    if (m_draft.setName(m_selected, std::string(name)))
+    }
+
+    if (m_draft.setName(m_selected, std::string(name))) {
       m_table->setCellText(m_table->selectedRow(), 1, std::string(name));
+    }
   });
-  m_reset->clicked.connect([this] { m_custom->setChecked(false); });
-  m_custom->toggled.connect([this](bool) { updateColor(); });
+
+  m_reset->clicked.connect([this] {
+    m_custom->setChecked(false);
+  });
+
+  m_custom->toggled.connect([this](bool) {
+    updateColor();
+  });
+
   for (auto* channel : m_rgb) {
     channel->setRange(0, 255);
-    channel->valueChanged.connect([this](int) { updateColor(); });
+    channel->valueChanged.connect([this](int) {
+      updateColor();
+    });
   }
+
   m_table->setColumnsResizable(true);
-  m_translation = translations().changed.connectScoped([this] { refresh(); });
+  m_translation = glacier::translations().changed.connectScoped([this] {
+    refresh();
+  });
 }
 
 bool RegionEditor::setup() {
-  m_form = emplaceChild<JsonLayout>();
+  m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings form(*m_form, "RegionEditor");
-  if (!form.load<generated::RegionEditor>())
+  if (!form.load<glacier::generated::RegionEditor>()) {
     return false;
+  }
+
   form.bind(m_table, "regions");
   form.bind(m_filter, "filter");
   form.bind(m_name, "name");
@@ -87,8 +128,10 @@ bool RegionEditor::setup() {
 }
 
 bool RegionEditor::open(MapState& map, int selectedRegion) {
-  if (!m_ready || !map.regions.writable() || !projectExtensionsEnabled(map.path.parent_path().parent_path()))
+  if (!m_ready || !map.regions.writable() || !projectExtensionsEnabled(map.path.parent_path().parent_path())) {
     return false;
+  }
+
   m_map = &map;
   m_path = map.path;
   m_draft = map.regions;
@@ -98,14 +141,18 @@ bool RegionEditor::open(MapState& map, int selectedRegion) {
   const auto& cells = map.document.cells();
   for (size_t i = 0; i < cells.size(); ++i) {
     auto id = cells[i];
-    if (!id || id >= m_usage.size())
+    if (!id || id >= m_usage.size()) {
       continue;
+    }
+
     auto& usage = m_usage[id];
-    if (usage.count++ == 0)
+    if (usage.count++ == 0) {
       usage.first = static_cast<int>(i);
+    }
   }
+
   m_loading = true;
-  m_form->handleEvent({.type = render::InputEventType::FocusLost});
+  m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_filter->setText({});
   m_used->setChecked(false);
   m_status->setText({});
@@ -118,19 +165,22 @@ bool RegionEditor::open(MapState& map, int selectedRegion) {
 }
 
 void RegionEditor::refresh() {
-  setTitle(tr("Regions"));
-  m_table->setHeaders({tr("ID"), tr("Name"), tr("Tiles")});
+  setTitle(glacier::tr("Regions"));
+  m_table->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Tiles")});
   m_table->setColumnWidth(0, 78);
   m_table->setColumnWidth(2, 80);
-  m_table->setColumnAlignment(2, Alignment::Trailing);
-  if (isOpen() && !m_loading)
+  m_table->setColumnAlignment(2, glacier::Alignment::Trailing);
+  if (isOpen() && !m_loading) {
     select(m_table->selectedRow());
+  }
 }
 
-Color RegionEditor::color(int id) const {
+glacier::Color RegionEditor::color(int id) const {
   auto base = regionColor(id);
-  if (const auto overrideColor = m_draft.color(id))
-    return Color::fromHex(*overrideColor, base.a);
+  if (const auto overrideColor = m_draft.color(id)) {
+    return glacier::Color::fromHex(*overrideColor, base.a);
+  }
+
   return base;
 }
 
@@ -140,24 +190,35 @@ void RegionEditor::filter() {
   m_ids.clear();
   int selected = -1;
   for (int id = 1; id <= 255; ++id) {
-    if (m_used->isChecked() && !m_usage[id].count)
+    if (m_used->isChecked() && !m_usage[id].count) {
       continue;
+    }
+
     auto number = std::to_string(id);
     const auto& name = m_draft.name(id);
-    if (!matches(number, m_filter->text()) && !matches(name, m_filter->text()))
+    if (!matches(number, m_filter->text()) && !matches(name, m_filter->text())) {
       continue;
+    }
+
     const auto row = m_table->rowCount();
-    if (id == m_selected)
+    if (id == m_selected) {
       selected = row;
+    }
+
     m_ids.push_back(id);
     m_table->addRow({number, name, std::to_string(m_usage[id].count)});
-    if (m_icons[id].isNull())
+    if (m_icons[id].isNull()) {
       m_icons[id] = swatch(color(id));
+    }
+
     m_table->setCellIcon(row, 0, m_icons[id]);
   }
+
   m_clear->setEnabled(!m_filter->text().empty());
-  if (selected < 0 && !m_ids.empty())
+  if (selected < 0 && !m_ids.empty()) {
     selected = 0;
+  }
+
   m_table->setSelectedRow(selected);
   m_loading = false;
   select(selected);
@@ -169,7 +230,7 @@ void RegionEditor::select(int row) {
   m_name->setEnabled(m_selected != 0);
   m_name->setText(m_draft.name(m_selected));
   const auto count = m_usage[m_selected].count;
-  m_count->setText(m_selected ? trFormat("Tiles in use: {}", count) : tr("No matching regions"));
+  m_count->setText(m_selected ? glacier::trFormat("Tiles in use: {}", count) : glacier::tr("No matching regions"));
   m_jump->setEnabled(count > 0);
   m_custom->setEnabled(m_selected != 0);
   const bool custom = m_draft.color(m_selected).has_value();
@@ -180,16 +241,21 @@ void RegionEditor::select(int row) {
     m_rgb[i]->setValue((bytes >> (8 * i)) & 255);
     m_rgb[i]->setEnabled(custom);
   }
+
   m_footer[0]->setEnabled(m_selected != 0);
   m_loading = false;
 }
 
 void RegionEditor::updateColor() {
-  if (m_loading || !m_selected)
+  if (m_loading || !m_selected) {
     return;
+  }
+
   std::optional<uint32_t> rgb;
-  if (m_custom->isChecked())
+  if (m_custom->isChecked()) {
     rgb = (m_rgb[0]->value() << 16) | (m_rgb[1]->value() << 8) | m_rgb[2]->value();
+  }
+
   if (m_draft.setColor(m_selected, rgb)) {
     m_icons[m_selected] = swatch(color(m_selected));
     m_table->setCellIcon(m_table->selectedRow(), 0, m_icons[m_selected]);
@@ -198,24 +264,32 @@ void RegionEditor::updateColor() {
 }
 
 void RegionEditor::commit(bool jump) {
-  if (!m_selected || !m_map)
-    return;
-  const auto first = m_usage[m_selected].first;
-  const auto width = m_map->document.width;
-  if (jump && (first < 0 || width <= 0))
-    return;
-  if (m_map->path != m_path || !projectExtensionsEnabled(m_path.parent_path().parent_path()) || !m_map->regions.writable() || (m_draft.isModified() && !m_map->regions.apply(m_draft))) {
-    m_status->setText(tr("The map or its regions changed. Close and reopen Regions."));
+  if (!m_selected || !m_map) {
     return;
   }
+
+  const auto first = m_usage[m_selected].first;
+  const auto width = m_map->document.width;
+  if (jump && (first < 0 || width <= 0)) {
+    return;
+  }
+
+  if (m_map->path != m_path || !projectExtensionsEnabled(m_path.parent_path().parent_path()) || !m_map->regions.writable() || (m_draft.isModified() && !m_map->regions.apply(m_draft))) {
+    m_status->setText(glacier::tr("The map or its regions changed. Close and reopen Regions."));
+    return;
+  }
+
   accept();
-  if (jump)
+  if (jump) {
     jumpRequested.emit(first % width, first / width);
+  }
 }
 
-void RegionEditor::layout(Rect area) {
-  if (!isOpen() || !m_ready)
+void RegionEditor::layout(glacier::Rect area) {
+  if (!isOpen() || !m_ready) {
     return;
+  }
+
   layoutIn(area, {696, 506});
   const auto bounds = geometry();
   m_form->setGeometry(bounds);
@@ -223,44 +297,57 @@ void RegionEditor::layout(Rect area) {
   setModifiedTitle(*this, m_draft.isModified());
 }
 
-void RegionEditor::handle(render::Renderer&, const render::InputEvent& event, Rect area) {
-  if (!isOpen() || !m_ready || handleMove(event, area))
+void RegionEditor::handle(glacier::render::Renderer&, const glacier::render::InputEvent& event, glacier::Rect area) {
+  if (!isOpen() || !m_ready || handleMove(event, area)) {
     return;
-  using enum render::InputEventType;
+  }
+
+  using enum glacier::render::InputEventType;
   if (event.type == KeyEscape) {
     reject();
     return;
   }
+
   if (event.type == MouseMove) {
     m_pointer = {event.x, event.y};
     m_table->handleMouseMove(m_pointer);
   }
+
   if (event.type == MouseWheel && m_table->geometry().contains(m_pointer)) {
     m_table->handleWheel(event.y, m_pointer);
     return;
   }
-  if (m_table->handleScrollBarEvent(event))
+
+  if (m_table->handleScrollBarEvent(event)) {
     return;
-  const Vec2 point{event.x, event.y};
+  }
+
+  const glacier::Vec2 point{event.x, event.y};
   if (event.type == MouseDown && event.button == 1 && m_table->geometry().contains(point)) {
-    FocusChain(*m_form).handleEvent(event);
+    glacier::FocusChain(*m_form).handleEvent(event);
     m_table->handleClick(point, event.clicks);
     return;
   }
-  if (!m_form->handleEvent(event) && event.type == KeyEnter)
+
+  if (!m_form->handleEvent(event) && event.type == KeyEnter) {
     commit(false);
+  }
 }
 
-void RegionEditor::render(render::Renderer& renderer, const Theme& theme) {
-  if (!isOpen() || !m_ready)
+void RegionEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isOpen() || !m_ready) {
     return;
-  renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38f));
-  Dialog::render(renderer, theme);
-  if (!m_selected)
+  }
+
+  renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
+  glacier::Dialog::render(renderer, theme);
+  if (!m_selected) {
     return;
+  }
+
   const auto bounds = m_sample->geometry();
   renderer.drawRectFilled(bounds, color(m_selected), theme.metrics.cornerRadius);
   const auto label = std::format("{}", m_selected);
-  renderer.drawText(util::centerTextInRect(bounds, renderer.measureText(label), 0, 0), label, theme.palette.textPrimary);
+  renderer.drawText(glacier::util::centerTextInRect(bounds, renderer.measureText(label), 0, 0), label, theme.palette.textPrimary);
 }
 } // namespace editor

@@ -15,22 +15,26 @@ std::string autoName(const std::vector<int>& enemyIds, const std::function<std::
     if (name.empty()) {
       continue;
     }
+
     if (auto it = std::ranges::find(counts, name, &std::pair<std::string, int>::first); it != counts.end()) {
       ++it->second;
     } else {
       counts.emplace_back(std::move(name), 1);
     }
   }
+
   std::string result;
   for (const auto& [name, count] : counts) {
     if (!result.empty()) {
       result += ", ";
     }
+
     result += name;
     if (count > 1) {
       result += "*" + std::to_string(count);
     }
   }
+
   return result;
 }
 
@@ -39,6 +43,7 @@ std::vector<int> alignedX(const std::vector<int>& widths, const int screenWidth)
   if (widths.empty()) {
     return xs;
   }
+
   const double total = std::accumulate(widths.begin(), widths.end(), 0.0);
   const double n = static_cast<double>(widths.size());
   if (total <= screenWidth) {
@@ -58,6 +63,7 @@ std::vector<int> alignedX(const std::vector<int>& widths, const int screenWidth)
       xs.push_back(static_cast<int>(std::lround(first + (last - first) * t)));
     }
   }
+
   return xs;
 }
 

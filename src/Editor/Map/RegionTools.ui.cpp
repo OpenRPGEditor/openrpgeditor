@@ -4,64 +4,44 @@
 namespace glacier::generated {
 const ::glacier::LayoutDefinition RegionTools{
   .root = {
-    .spacing = 4.0f,
     .padding = 0.0f,
     .children = {
       {
-        .type = "HBox",
-        .height = 29.0f,
-        .spacing = 5.0f,
+        .type = "Grid",
+        .id = "controls",
+        .stretch = 1,
+        .columns = 7,
+        .spacing = 4.0f,
         .padding = 0.0f,
         .children = {
           {
             .type = "Label",
             .id = "selected",
-            .stretch = 1,
           },
           {
             .type = "PushButton",
             .id = "define",
             .text = "Regions\342\200\246",
             .translatable = true,
-            .width = 94.0f,
           },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 26.0f,
-        .spacing = 5.0f,
-        .padding = 0.0f,
-        .children = {
           {
             .type = "CheckBox",
             .id = "polygon",
             .text = "Polygon",
             .translatable = true,
-            .stretch = 1,
           },
           {
             .type = "CheckBox",
             .id = "isolate",
             .text = "Isolate",
             .translatable = true,
-            .stretch = 1,
           },
-        },
-      },
-      {
-        .type = "HBox",
-        .height = 26.0f,
-        .spacing = 4.0f,
-        .padding = 0.0f,
-        .children = {
           {
             .type = "CheckBox",
             .id = "ids",
             .text = "IDs",
             .translatable = true,
             .checked = true,
-            .stretch = 1,
           },
           {
             .type = "CheckBox",
@@ -69,7 +49,6 @@ const ::glacier::LayoutDefinition RegionTools{
             .text = "Names",
             .translatable = true,
             .checked = true,
-            .stretch = 2,
           },
           {
             .type = "CheckBox",
@@ -77,7 +56,6 @@ const ::glacier::LayoutDefinition RegionTools{
             .text = "Edges",
             .translatable = true,
             .checked = true,
-            .stretch = 2,
           },
         },
       },

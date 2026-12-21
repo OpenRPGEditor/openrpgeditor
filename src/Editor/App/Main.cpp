@@ -761,7 +761,7 @@ int main(int argc, char** argv) {
 
   editor::TilePaletteView palette(canvas.tiles);
   const auto syncRegions = [&] {
-    palette.setRegionTools(project.extensionsEnabled ? &regionTools.widget() : nullptr, project.extensionsEnabled ? &canvas.regions : nullptr);
+    palette.setRegionTools(project.extensionsEnabled ? &regionTools : nullptr, project.extensionsEnabled ? &canvas.regions : nullptr);
     regionTools.setRegion(canvas.brush, canvas.regions);
   };
 
@@ -1433,7 +1433,7 @@ int main(int argc, char** argv) {
     editorTools.setProjectAvailable(active);
     enableExtensions.setEnabled(active && !project.extensionsEnabled);
     polygon.setEnabled(active && project.extensionsEnabled);
-    regionTools.setPolygon(false);
+    regionTools.reset();
     if (polygon.isChecked()) {
       pencil.setChecked(true);
     }

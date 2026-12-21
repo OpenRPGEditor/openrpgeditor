@@ -1,8 +1,21 @@
 #include "Editor/Map/RegionEditor.hpp"
+#include "Editor/Map/RegionOverlay.hpp"
 #include "Editor/Map/RegionTools.hpp"
 #include "Editor/Project/Project.hpp"
+#include "glacier/core/Application.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
+
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <format>
+#include <string_view>
+#include <system_error>
 #define CHECK(condition)                                                                                                                                                                               \
   do {                                                                                                                                                                                                 \
     if (!(condition)) {                                                                                                                                                                                \
@@ -26,15 +39,15 @@ struct Fixture {
 
 int main() {
   using enum glacier::render::InputEventType;
-  glacier::Application app("Region editor test");
-  glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  const glacier::Application app("Region editor test");
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::OpenGL, .vsync = false, .initialWidth = 1200, .initialHeight = 800});
   auto theme = glacier::Theme::glacier();
   theme.metrics.transitionMs = 0;
   constexpr glacier::Rect area{0, 0, 1200, 800};
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-regions-dialog-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   CHECK(!ec && fs::create_directory(root, ec));
-  Fixture cleanup{root};
+  const Fixture cleanup{root};
   editor::MapState map;
   map.path = root / "data" / "Map007.json";
   map.entry.id = 7;
@@ -46,20 +59,50 @@ int main() {
   editor::RegionTools tools(overlay);
   CHECK(tools.ready() && !overlay.enabled);
   auto& panel = tools.widget();
-  panel.setGeometry({10, 10, 355, 89});
+  tools.setRegion(2, map.regions);
+  const auto resize = [&](float width) {
+    const auto height = tools.heightForWidth(width);
+    panel.setGeometry({.x = 10, .y = 10, .width = width, .height = height});
+    return height;
+  };
+
+  const auto wide = resize(910);
+  CHECK(panel.widget("selected")->geometry().y == panel.widget("edges")->geometry().y);
+  const auto standard = resize(366);
+  CHECK(standard > wide && panel.widget("polygon")->geometry().y == panel.widget("edges")->geometry().y);
+  CHECK(panel.widget("selected")->geometry().y < panel.widget("polygon")->geometry().y);
+  CHECK(resize(240) > standard);
+  CHECK(panel.widget("polygon")->geometry().y < panel.widget("edges")->geometry().y);
+  for (int width = 125; width <= 850; width += 5) {
+    resize(static_cast<float>(width));
+    const auto bounds = panel.geometry();
+    glacier::Rect previous{};
+    for (const auto* id : {"selected", "define", "polygon", "isolate", "ids", "names", "edges"}) {
+      const auto box = panel.widget(id)->geometry();
+      CHECK(box.x >= bounds.x && box.y >= bounds.y && box.right() <= bounds.right() + 0.1F && box.bottom() <= bounds.bottom() + 0.1F);
+      CHECK(box.width > 0 && box.height > 0 && (box.y >= previous.bottom() || box.x >= previous.right()));
+      previous = box;
+    }
+  }
+
+  resize(366);
   int calls = 0;
   tools.polygonChanged.connect([&](bool) {
     ++calls;
   });
 
-  auto toggle = [&](std::string_view id) {
-    auto point = glacier::util::rectCenter(panel.widget(id)->geometry());
-    for (auto type : {MouseMove, MouseDown, MouseUp}) {
+  const auto toggle = [&](std::string_view id) {
+    const auto point = glacier::util::rectCenter(panel.widget(id)->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
       panel.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
     }
   };
 
   toggle("polygon");
+  CHECK(overlay.enabled && calls == 1);
+  resize(240);
+  CHECK(overlay.enabled && calls == 1);
+  resize(740);
   CHECK(overlay.enabled && calls == 1);
   tools.setPolygon(false);
   CHECK(!overlay.enabled && calls == 1);
@@ -67,7 +110,17 @@ int main() {
   toggle("edges");
   toggle("isolate");
   CHECK(!overlay.showIds && !overlay.showOutlines && overlay.showNames && overlay.isolate);
-  tools.setRegion(2, map.regions);
+  toggle("names");
+  CHECK(!overlay.showNames);
+  tools.reset();
+  CHECK(overlay.showIds && overlay.showOutlines && overlay.showNames && !overlay.isolate && !overlay.enabled);
+  int definitions = 0;
+  tools.defineRequested.connect([&] {
+    ++definitions;
+  });
+
+  toggle("define");
+  CHECK(definitions == 1);
   CHECK(panel.widget("define")->isEnabled());
   auto send = [&](glacier::render::InputEvent event) {
     dialog.handle(renderer, event, area);

@@ -32,9 +32,10 @@ prefix=$work/install
 cmake --install "$build" --prefix "$prefix" --component Unspecified
 install -Dm755 "$prefix/bin/$name" "$app/usr/bin/$name"
 install -m755 "$build/ore_asbuild" "$build/ore_convert" "$app/usr/bin/"
-for file in "applications/$name.desktop" "icons/hicolor/scalable/apps/$name.svg" "$name/icon-license.txt"; do
+for file in "applications/$name.desktop" "icons/hicolor/scalable/apps/$name.svg" "$name/icon-license.txt" "$name/QuickJS-NG.LICENSE"; do
     install -Dm644 "$prefix/share/$file" "$app/usr/share/$file"
 done
+cmp "$build/QuickJS-NG.LICENSE" "$app/usr/share/$name/QuickJS-NG.LICENSE"
 install -m644 "$root/LICENSE" "$app/usr/share/$name/LICENSE"
 if command -v desktop-file-validate >/dev/null; then
     desktop-file-validate "$app/usr/share/applications/$name.desktop"

@@ -7,8 +7,6 @@ class Battler final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Battler& battler);
 
 public:
-  Battler() = default;
-
   int actorId() const;
   void setActorId(int actorId);
 

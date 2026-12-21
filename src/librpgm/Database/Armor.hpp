@@ -9,8 +9,6 @@ class Armor final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Armor& armor);
 
 public:
-  Armor() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 

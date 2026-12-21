@@ -11,8 +11,6 @@ class Terms final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, Terms& terms);
 
 public:
-  Terms() = default;
-
   std::vector<std::optional<std::string>>& basic();
   const std::vector<std::optional<std::string>>& basic() const;
   void setBasic(std::vector<std::optional<std::string>>& value);

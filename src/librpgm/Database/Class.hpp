@@ -15,8 +15,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Learning& learning);
 
   public:
-    Learning() = default;
-
     int level() const;
     void setLevel(int level);
 
@@ -46,8 +44,6 @@ public:
     std::optional<rpgmutils::signal<void(Learning*, const std::string&)>> m_noteModified;
     std::optional<rpgmutils::signal<void(Learning*, int)>> m_skillIdModified;
   };
-
-  Class() = default;
 
   [[nodiscard]] int id() const;
   void setId(const int id);

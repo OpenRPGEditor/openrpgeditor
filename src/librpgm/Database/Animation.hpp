@@ -21,7 +21,8 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Color& color);
 
   public:
-    Color() = default;
+    // std::optional checks construction before the enclosing class is complete on Clang.
+    Color();
 
     /**
      *
@@ -103,8 +104,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, FramePart& frame);
 
   public:
-    FramePart() = default;
-
     /**
      *
      * @return
@@ -258,8 +257,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Timing& timing);
 
   public:
-    Timing() = default;
-
     Color& flashColor();
     const Color& flashColor() const;
     void setFlashColor(const Color& color);
@@ -344,8 +341,6 @@ public:
     std::vector<FlashTiming> flashTimings;
     std::vector<SoundTiming> soundTimings;
   };
-
-  Animation() = default;
 
   [[nodiscard]] const std::optional<Effect>& effect() const {
     return m_effect;
@@ -607,3 +602,5 @@ void to_json(nlohmann::ordered_json& to, const Animation::Timing& timing);
 void from_json(const nlohmann::ordered_json& from, Animation::Timing& timing);
 void to_json(nlohmann::ordered_json& to, const Animation& animation);
 void from_json(const nlohmann::ordered_json& from, Animation& animation);
+
+inline Animation::Color::Color() = default;

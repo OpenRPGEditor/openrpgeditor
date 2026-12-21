@@ -18,7 +18,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Action& action);
 
   public:
-    Action() = default;
     float conditionParam1() const;
     void setConditionParam1(float conditionParam1);
 
@@ -69,8 +68,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, DropItem& dropitem);
 
   public:
-    DropItem() = default;
-
     int dataId() const;
     void setDataId(int dataId);
 
@@ -89,9 +86,9 @@ public:
     void restoreValues() override;
 
   private:
-    int m_dataId;
-    int m_denominator;
-    int m_kind;
+    int m_dataId{};
+    int m_denominator{};
+    int m_kind{};
     std::optional<int> m_olddataId;
     std::optional<int> m_olddenominator;
     std::optional<int> m_oldkind;
@@ -100,8 +97,6 @@ public:
     std::optional<rpgmutils::signal<void(DropItem*, int)>> m_denominatorModified;
     std::optional<rpgmutils::signal<void(DropItem*, int)>> m_kindModified;
   };
-
-  Enemy() = default;
 
   [[nodiscard]] int id() const;
   void setId(int id);
@@ -162,17 +157,17 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
+  int m_id{};
   std::vector<Action> m_actions;
-  int m_battlerHue;
+  int m_battlerHue{};
   std::string m_battlerName;
   std::vector<DropItem> m_dropItems;
-  int m_exp;
+  int m_exp{};
   std::vector<Trait> m_traits;
-  int m_gold;
+  int m_gold{};
   std::string m_name;
   std::string m_note;
-  std::array<int, 8> m_params; // Attack, Defence, M.Attack, M.Defence, Agility, Luck, Max HP, Max MP
+  std::array<int, 8> m_params{}; // Attack, Defence, M.Attack, M.Defence, Agility, Luck, Max HP, Max MP
 
   std::optional<int> m_oldid;
   std::optional<std::vector<Action>> m_oldactions;

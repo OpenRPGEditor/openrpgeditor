@@ -9,8 +9,6 @@ class Vehicle final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, Vehicle& v);
 
 public:
-  Vehicle() = default;
-
   Audio& bgm();
   const Audio& bgm() const;
   void setBgm(const Audio& bgm);
@@ -48,11 +46,11 @@ protected:
 
 private:
   Audio m_bgm;
-  int m_characterIndex;
+  int m_characterIndex{};
   std::string m_characterName;
-  int m_startMapId;
-  int m_startX;
-  int m_startY;
+  int m_startMapId{};
+  int m_startX{};
+  int m_startY{};
 
   std::optional<Audio> m_oldbgm;
   std::optional<int> m_oldcharacterIndex;

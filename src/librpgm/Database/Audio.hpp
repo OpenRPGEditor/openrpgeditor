@@ -11,8 +11,6 @@ class Audio final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Audio& audio);
 
 public:
-  Audio() = default;
-
   const std::string& name() const;
   void setName(const std::string& name);
 
@@ -55,5 +53,5 @@ private:
   std::optional<rpgmutils::signal<void(Audio*, int)>> m_volumeModified;
 };
 
-void to_json(nlohmann::json& out, const Audio& audio);
-void from_json(const nlohmann::json& from, Audio& audio);
+void to_json(nlohmann::ordered_json& out, const Audio& audio);
+void from_json(const nlohmann::ordered_json& from, Audio& audio);

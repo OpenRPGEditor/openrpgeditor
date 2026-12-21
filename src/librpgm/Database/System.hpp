@@ -17,8 +17,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Motion& motion);
 
   public:
-    Motion() = default;
-
     MotionType type() const;
     void setType(MotionType value);
 
@@ -44,8 +42,6 @@ public:
     std::optional<rpgmutils::signal<void(Motion*, MotionType)>> m_typeModified;
     std::optional<rpgmutils::signal<void(Motion*, MotionImage)>> m_weaponImageIdModified;
   };
-
-  System() = default;
 
   Vehicle& airship();
   const Vehicle& airship() const;

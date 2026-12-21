@@ -11,8 +11,6 @@ class Actor final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Actor& actor);
 
 public:
-  Actor() = default;
-
   /**
    *
    * @return
@@ -319,5 +317,5 @@ private:
   bool m_isValid{false};
 };
 
-void to_json(nlohmann::json& to, const Actor& actor);
-void from_json(const nlohmann::json& from, Actor& actor);
+void to_json(nlohmann::ordered_json& to, const Actor& actor);
+void from_json(const nlohmann::ordered_json& from, Actor& actor);

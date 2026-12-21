@@ -11,8 +11,6 @@ class Messages final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Messages& messages);
 
 public:
-  Messages() = default;
-
   const std::string& actionFailure();
   void setActionFailure(const std::string&);
   const std::string& actorDamage();

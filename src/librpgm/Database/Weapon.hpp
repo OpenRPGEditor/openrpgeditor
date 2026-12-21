@@ -10,8 +10,6 @@ class Weapon final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, Weapon& w);
 
 public:
-  Weapon() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 
@@ -72,17 +70,17 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
-  int m_animationId;
+  int m_id{};
+  int m_animationId{};
   std::string m_description;
-  int m_etypeId;
+  int m_etypeId{};
   std::vector<Trait> m_traits;
-  int m_iconIndex;
+  int m_iconIndex{};
   std::string m_name;
   std::string m_note;
-  std::array<int, 8> m_params; // Attack, Defence, M.Attack, M.Defence, Agility, Luck, Max HP, Max MP
-  int m_price;
-  int m_wtypeId;
+  std::array<int, 8> m_params{}; // Attack, Defence, M.Attack, M.Defence, Agility, Luck, Max HP, Max MP
+  int m_price{};
+  int m_wtypeId{};
 
   std::optional<int> m_oldid;
   std::optional<int> m_oldanimationId;

@@ -15,8 +15,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Member& m);
 
   public:
-    Member() = default;
-
     int enemyId() const;
     void setEnemyId(int value);
 
@@ -64,7 +62,8 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Conditions& c);
 
   public:
-    Conditions() = default;
+    // std::optional checks construction before the enclosing class is complete on Clang.
+    Conditions();
 
     int actorHp() const;
     void setActorHp(int value);
@@ -170,8 +169,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Page& p);
 
   public:
-    Page() = default;
-
     Conditions& conditions();
     const Conditions& conditions() const;
     void setConditions(const Conditions& value);
@@ -201,7 +198,7 @@ public:
   private:
     Conditions m_conditions;
     TrackedVector<std::shared_ptr<IEventCommand>> m_list;
-    int m_span;
+    int m_span{};
 
     std::optional<Conditions> m_oldconditions;
     std::optional<TrackedVector<std::shared_ptr<IEventCommand>>> m_oldlist;
@@ -211,8 +208,6 @@ public:
     std::optional<rpgmutils::signal<void(Page*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>> m_listModified;
     std::optional<rpgmutils::signal<void(Page*, int)>> m_spanModified;
   };
-
-  Troop() = default;
 
   Member* member(int index);
   const Member* member(int index) const;
@@ -250,7 +245,7 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
+  int m_id{};
   std::vector<Member> m_members;
   std::string m_name;
   std::vector<Page> m_pages;
@@ -283,3 +278,5 @@ void to_json(nlohmann::ordered_json& j, const Troop::Member& m);
 void from_json(const nlohmann::ordered_json& j, Troop::Member& m);
 void to_json(nlohmann::ordered_json& j, const Troop& t);
 void from_json(const nlohmann::ordered_json& j, Troop& t);
+
+inline Troop::Conditions::Conditions() = default;

@@ -597,6 +597,11 @@ target_link_libraries(ore_tileset_flags_test PRIVATE librpgm)
 list(APPEND editor_targets ore_tileset_flags_test)
 add_test(NAME tileset_flags COMMAND ore_tileset_flags_test)
 
+add_executable(ore_model_defaults_test ../tests/ModelDefaultsTest.cpp)
+target_link_libraries(ore_model_defaults_test PRIVATE librpgm)
+list(APPEND editor_targets ore_model_defaults_test)
+add_test(NAME model_defaults COMMAND ore_model_defaults_test)
+
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)
     if(MSVC)

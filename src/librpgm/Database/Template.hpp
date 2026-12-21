@@ -62,7 +62,7 @@ private:
   int m_id = 0;
   std::string m_name;
   std::string m_note;
-  TemplateType m_type;
+  TemplateType m_type{};
   std::string m_commands;
   std::vector<int> m_parameters;
 

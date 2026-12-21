@@ -9,8 +9,6 @@ class State final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, State& state);
 
 public:
-  State() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 
@@ -132,7 +130,7 @@ private:
   std::string m_note;
   StateOverlay m_overlay = StateOverlay::None;
   int m_priority = 50;
-  bool m_releaseByDamage;
+  bool m_releaseByDamage{};
   bool m_removeAtBattleEnd = false;
   bool m_removeByDamage = false;
   bool m_removeByRestriction = false;

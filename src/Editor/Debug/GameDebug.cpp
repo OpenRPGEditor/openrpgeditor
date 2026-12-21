@@ -8,7 +8,10 @@
 #include "Editor/Debug/DebugMap.hpp"
 #include "Editor/Debug/DebugState.hpp"
 #include "Editor/Debug/DebugValue.hpp"
+#include "Editor/Scripting/Preview/PreviewGameState.hpp"
+#include "Editor/Scripting/Preview/ScriptPreview.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Translation.hpp"
 #if ORE_GAME_DEBUGGER
 #include "Editor/Debug/GameInspector.hpp"
 #include "OreInspectorScript.hpp"
@@ -21,6 +24,7 @@
 #include <deque>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
 
@@ -202,14 +206,14 @@ struct GameDebugPanel::Impl {
       return;
     }
 
-    const auto& player = field(state, "player");
-    row(trNoop("Scene"), display(field(state, "scene")));
-    row(trNoop("Map"), display(field(state, "mapId")));
+    const auto& player = field(game->summary, "player");
+    row(trNoop("Scene"), display(field(game->summary, "scene")));
+    row(trNoop("Map"), display(field(game->summary, "mapId")));
     row(trNoop("Player"), std::format("{}, {}", display(field(player, "x")), display(field(player, "y"))));
-    row(trNoop("Gold"), display(field(state, "gold")));
-    row(trNoop("Play time"), glacier::trFormat("{} s", display(field(state, "playtime"))));
-    row(trNoop("Frame"), display(field(state, "frameCount")));
-    const auto& party = field(state, "party");
+    row(trNoop("Gold"), display(field(game->summary, "gold")));
+    row(trNoop("Play time"), glacier::trFormat("{} s", display(field(game->summary, "playtime"))));
+    row(trNoop("Frame"), display(field(game->summary, "frameCount")));
+    const auto& party = field(game->summary, "party");
     if (party.is_array()) {
       for (const auto& actor : party) {
         overview->addRow({display(field(actor, "name")), glacier::trFormat("Lv {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
@@ -220,10 +224,9 @@ struct GameDebugPanel::Impl {
   glacier::Vec2 pointer{};
   Json system;
   Json maps;
-  Json state;
+  std::shared_ptr<PreviewGameState> game = std::make_shared<PreviewGameState>();
   Json events;
   std::array<Json, 2> names;
-  std::array<Json, 2> values;
   using Lines = std::deque<std::pair<std::string, std::string>>;
   Lines console;
   Lines log;
@@ -300,12 +303,12 @@ struct GameDebugPanel::Impl {
   }
 
   void offline() {
-    state = events = Json{};
+    game = std::make_shared<PreviewGameState>();
+    events = Json{};
     pendingMap = pendingSelection = pendingDump = false;
     tree->setLive(false);
     map->clear();
     names = {field(system, "switches"), field(system, "variables")};
-    values = {};
 #if ORE_GAME_DEBUGGER
     statePending = eventsPending = false;
     valuePending = {};
@@ -398,7 +401,7 @@ struct GameDebugPanel::Impl {
     entries.clear();
     const int index = tab() - Switches;
     const auto& labels = names[index];
-    const auto& data = values[index];
+    const auto& data = game->values[index];
     const size_t count = glacier::util::max(labels.is_array() ? labels.size() : size_t{}, data.is_array() ? data.size() : size_t{});
     for (size_t i = 1; i < count; ++i) {
       const auto id = std::format("{:04}", i);
@@ -483,10 +486,11 @@ struct GameDebugPanel::Impl {
 
   void rebuild(bool reset = false) {
     const int previous = reset ? -1 : selected();
-    const auto& player = field(state, "player");
-    auto title = display(live() ? field(state, "title") : field(system, "gameTitle"));
+    const auto& player = field(game->summary, "player");
+    auto title = display(live() ? field(game->summary, "title") : field(system, "gameTitle"));
     if (live()) {
-      title += std::format("    {}    {} {}    ({}, {})", display(field(state, "scene")), glacier::tr("Map"), display(field(state, "mapId")), display(field(player, "x")), display(field(player, "y")));
+      title += std::format("    {}    {} {}    ({}, {})", display(field(game->summary, "scene")), glacier::tr("Map"), display(field(game->summary, "mapId")), display(field(player, "x")),
+                           display(field(player, "y")));
     }
 
     summary->setText(title);
@@ -529,11 +533,11 @@ struct GameDebugPanel::Impl {
                                   {"mapId", trNoop("Map ID")},
                                   {"playtime", trNoop("Seconds played")},
                                   {"gold", trNoop("Gold")}}) {
-          add(id++, {glacier::tr(label), display(field(state, key))});
+          add(id++, {glacier::tr(label), display(field(game->summary, key))});
         }
 
         add(id++, {glacier::tr("Player"), display(player)});
-        const auto& party = field(state, "party");
+        const auto& party = field(game->summary, "party");
         if (party.is_array()) {
           for (const auto& actor : party) {
             add(id++, {display(field(actor, "name")), glacier::trFormat("Level {}    HP {}    MP {}", display(field(actor, "level")), display(field(actor, "hp")), display(field(actor, "mp")))});
@@ -619,9 +623,9 @@ struct GameDebugPanel::Impl {
           inspector.request("get", {{"path", i ? "$gameVariables._data" : "$gameSwitches._data"}, {"depth", 16}, {"maxItems", 100000}}, [this, i](const Json& result, std::string_view error) {
             valuePending[i] = false;
             if (!error.empty() || !result.is_array()) {
-              values[i] = Json{};
+              game->values[i] = Json{};
             } else {
-              values[i] = result;
+              game->values[i] = result;
             }
 
             if (tab() == Switches + i) {
@@ -691,15 +695,17 @@ struct GameDebugPanel::Impl {
           return;
         }
 
-        if (field(state, "scene") != field(result, "scene")) {
+        if (field(game->summary, "scene") != field(result, "scene")) {
           nextValues = {};
         }
 
-        if (tab() == Overview || field(state, "player") != field(result, "player") || field(state, "mapId") != field(result, "mapId") || field(state, "scene") != field(result, "scene")) {
+        if (tab() == Overview || field(game->summary, "player") != field(result, "player") || field(game->summary, "mapId") != field(result, "mapId") ||
+            field(game->summary, "scene") != field(result, "scene")) {
           dirty = true;
         }
 
-        state = result;
+        game->summary = result;
+        ScriptPreview::observe(game);
         if (wide) {
           updateOverview();
         }
@@ -795,8 +801,8 @@ struct GameDebugPanel::Impl {
       }
 
       const int index = type == "variable";
-      if (values[index].is_array()) {
-        values[index][id.get<int>()] = field(data, "value");
+      if (game->values[index].is_array()) {
+        game->values[index][id.get<int>()] = field(data, "value");
         if (tab() == Switches + index) {
           dirty = true;
         }

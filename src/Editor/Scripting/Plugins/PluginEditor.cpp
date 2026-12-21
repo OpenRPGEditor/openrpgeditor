@@ -143,6 +143,7 @@ PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
   m_messages.setFirstColumnWidth(100);
   m_script.setLanguage({.name = "AngelScript", .lineComment = "//", .keywords = {"bool", "break",     "class",     "const", "continue", "else",   "false",  "float", "for",  "if",   "in",
                                                                                  "int",  "interface", "namespace", "null",  "out",      "return", "string", "true",  "uint", "void", "while"}});
+  m_script.setTypeResolver(ore::script::PluginUi::typeResolver(m_bindings));
   m_script.setText(starter);
   m_savedScript = m_script.text();
   m_design.setSource(initialLayout);
@@ -435,6 +436,7 @@ bool PluginEditor::run() {
 
 void PluginEditor::select(Mode mode) {
   m_mode = mode;
+  m_script.hideCompletion();
   m_script.setFocused(mode == Mode::Script);
   if (m_ready) {
     if (auto* button = m_tools.widget("script")) {

@@ -138,12 +138,17 @@ set(ore_core_script "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugins/ore.core/src/mai
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ore_core_script}")
 file(READ "${ore_core_script}" ore_core_source)
 configure_file(Editor/Scripting/Plugins/CoreScript.hpp.in generated/CoreScript.hpp @ONLY)
-add_library(ore_plugin_ui STATIC Editor/Scripting/Plugins/PluginUi.cpp Editor/Scripting/Plugins/PluginMapTools.cpp
+add_library(ore_plugin_ui STATIC
+    Editor/Scripting/ScriptTypes.cpp Editor/Scripting/Plugins/PluginTypes.cpp
+    Editor/Scripting/Plugins/PluginUi.cpp Editor/Scripting/Plugins/PluginMapTools.cpp
     Editor/Scripting/Plugins/PluginFiles.cpp Editor/Scripting/Plugins/PluginImages.cpp)
 add_library(OpenRPGEditor::PluginUi ALIAS ore_plugin_ui)
 target_include_directories(ore_plugin_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(ore_plugin_ui PUBLIC librpgm ore_script Glacier::UI PRIVATE PNG::PNG nlohmann_json::nlohmann_json)
 target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
+add_executable(ore_script_types_test ../tests/ScriptTypesTest.cpp)
+target_link_libraries(ore_script_types_test PRIVATE ore_plugin_ui)
+add_test(NAME script_types COMMAND ore_script_types_test)
 add_executable(ore_plugin_ui_test ../tests/PluginUiTest.cpp)
 target_link_libraries(ore_plugin_ui_test PRIVATE ore_plugin_ui)
 add_test(NAME plugin_ui COMMAND ore_plugin_ui_test)
@@ -617,7 +622,7 @@ target_include_directories(ore_script_preview PUBLIC "${CMAKE_CURRENT_SOURCE_DIR
 target_link_libraries(ore_script_preview PRIVATE ore_quickjs PUBLIC nlohmann_json::nlohmann_json)
 add_executable(ore_script_preview_test ../tests/ScriptPreviewTest.cpp)
 target_link_libraries(ore_script_preview_test PRIVATE ore_script_preview)
-list(APPEND editor_targets ore_script_preview ore_script_preview_test)
+list(APPEND editor_targets ore_script_preview ore_script_preview_test ore_script_types_test)
 add_test(NAME script_preview COMMAND ore_script_preview_test)
 set_tests_properties(script_preview PROPERTIES TIMEOUT 15)
 

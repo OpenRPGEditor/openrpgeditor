@@ -3,6 +3,7 @@
 #include "Editor/Scripting/Plugins/PluginMapTools.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -57,6 +58,9 @@ public:
 
   explicit PluginUi(glacier::Widget* parent = nullptr);
   ~PluginUi() override;
+
+  // Resolve the current draft against registered host declarations only.
+  [[nodiscard]] static glacier::ScriptTypeResolver typeResolver(RegisterBindings registerBindings = {});
 
   // Compile and reload the resulting bytecode without running initializers or callbacks.
   bool compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings = {});

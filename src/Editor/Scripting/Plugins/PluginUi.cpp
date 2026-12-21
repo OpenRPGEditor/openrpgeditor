@@ -6,6 +6,7 @@
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
 #include "Editor/Scripting/Plugins/PluginImages.hpp"
 #include "Editor/Scripting/Plugins/PluginTranslations.hpp"
+#include "Editor/Scripting/Plugins/PluginTypes.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
@@ -184,6 +185,10 @@ public:
     }
 
     return true;
+  }
+
+  [[nodiscard]] ScriptTypes types() const {
+    return pluginTypes(*m_engine, CoreScript);
   }
 
   bool validate(asIScriptModule* module, const Callbacks* callbacks) {
@@ -956,6 +961,21 @@ void PluginUi::drawPlugin() {
   m_running = true;
   m_session->lifecycle("void onDraw()");
   m_running = false;
+}
+
+glacier::ScriptTypeResolver PluginUi::typeResolver(RegisterBindings registerBindings) {
+  return [bindings = std::move(registerBindings), types = std::optional<ScriptTypes>{}](std::string_view source, size_t cursor) mutable {
+    if (!types) {
+      // Capture once, after the editor host is fully constructed. No module,
+      // compiler, user include path or script context participates in queries.
+      PluginUi panel;
+      Session session(panel, {}, {});
+      types.emplace(session.initialize(bindings) ? session.types() : ScriptTypes{});
+      bindings = {};
+    }
+
+    return types->resolve(source, cursor);
+  };
 }
 
 PluginUi::~PluginUi() {

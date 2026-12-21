@@ -1232,6 +1232,7 @@ int main(int argc, char** argv) {
 
     routePage = page;
     routeDialog.setContext(&canvas, eventDialog.event(), *page);
+    routeDialog.setMZ(mzProject);
     routeDialog.open(page->contains("moveRoute") ? page->at("moveRoute") : editor::defaultEventPage().at("moveRoute"));
   });
 

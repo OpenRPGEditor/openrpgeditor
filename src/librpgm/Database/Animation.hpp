@@ -4,6 +4,7 @@
 #include "Database/Globals.hpp"
 #include "Database/IModifiable.hpp"
 
+#include <array>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -20,7 +21,8 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Color& color);
 
   public:
-    Color() = default;
+    // std::optional checks construction before the enclosing class is complete on Clang.
+    Color();
 
     /**
      *
@@ -102,8 +104,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, FramePart& frame);
 
   public:
-    FramePart() = default;
-
     /**
      *
      * @return
@@ -120,25 +120,25 @@ public:
      *
      * @return
      */
-    int x() const;
+    double x() const;
 
     /**
      *
      * @param x
      */
-    void setX(int x);
+    void setX(double x);
 
     /**
      *
      * @return
      */
-    int y() const;
+    double y() const;
 
     /**
      *
      * @param y
      */
-    void setY(int y);
+    void setY(double y);
 
     /**
      *
@@ -210,8 +210,8 @@ public:
 
     /* SIGNALS */
     rpgmutils::signal<void(FramePart*, int)>& patternModified();
-    rpgmutils::signal<void(FramePart*, int)>& xModified();
-    rpgmutils::signal<void(FramePart*, int)>& yModified();
+    rpgmutils::signal<void(FramePart*, double)>& xModified();
+    rpgmutils::signal<void(FramePart*, double)>& yModified();
     rpgmutils::signal<void(FramePart*, int)>& scaleModified();
     rpgmutils::signal<void(FramePart*, int)>& rotationModified();
     rpgmutils::signal<void(FramePart*, Mirror)>& mirrorModified();
@@ -223,19 +223,19 @@ public:
     void restoreValues() override;
 
   private:
-    int m_pattern;
-    int m_x;
-    int m_y;
-    int m_scale;
-    int m_rotation;
-    Mirror m_mirror;
-    int m_opacity;
-    Blend m_blend;
+    int m_pattern{};
+    double m_x{};
+    double m_y{};
+    int m_scale{};
+    int m_rotation{};
+    Mirror m_mirror{};
+    int m_opacity{};
+    Blend m_blend{};
     bool m_show{false};
 
     std::optional<int> m_oldpattern;
-    std::optional<int> m_oldx;
-    std::optional<int> m_oldy;
+    std::optional<double> m_oldx;
+    std::optional<double> m_oldy;
     std::optional<int> m_oldscale;
     std::optional<int> m_oldrotation;
     std::optional<Mirror> m_oldmirror;
@@ -243,8 +243,8 @@ public:
     std::optional<Blend> m_oldblend;
 
     std::optional<rpgmutils::signal<void(FramePart*, int)>> m_patternModified;
-    std::optional<rpgmutils::signal<void(FramePart*, int)>> m_xModified;
-    std::optional<rpgmutils::signal<void(FramePart*, int)>> m_yModified;
+    std::optional<rpgmutils::signal<void(FramePart*, double)>> m_xModified;
+    std::optional<rpgmutils::signal<void(FramePart*, double)>> m_yModified;
     std::optional<rpgmutils::signal<void(FramePart*, int)>> m_scaleModified;
     std::optional<rpgmutils::signal<void(FramePart*, int)>> m_rotationModified;
     std::optional<rpgmutils::signal<void(FramePart*, Mirror)>> m_mirrorModified;
@@ -257,8 +257,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Timing& timing);
 
   public:
-    Timing() = default;
-
     Color& flashColor();
     const Color& flashColor() const;
     void setFlashColor(const Color& color);
@@ -293,6 +291,7 @@ public:
     void restoreValues() override;
 
   private:
+    nlohmann::ordered_json m_source;
     Color m_flashColor;
     int m_flashDuration{};
     FlashScope m_flashScope{};
@@ -304,7 +303,7 @@ public:
     std::optional<int> m_oldflashDuration;
     std::optional<FlashScope> m_oldflashScope;
     std::optional<int> m_oldframe;
-    std::optional<Audio> m_oldse;
+    std::optional<std::optional<Audio>> m_oldse;
 
     std::optional<rpgmutils::signal<void(Timing*, const Color&)>> m_flashColorModified;
     std::optional<rpgmutils::signal<void(Timing*, int)>> m_flashDurationModified;
@@ -313,7 +312,42 @@ public:
     std::optional<rpgmutils::signal<void(Timing*, const Audio&)>> m_seModified;
   };
 
-  Animation() = default;
+  // MZ effects have independent sound and flash tracks. Their order is
+  // significant when more than one cue fires on the same frame.
+  struct Effect {
+    struct Rotation {
+      double x{}, y{}, z{};
+    };
+
+    struct FlashTiming {
+      int frame{};
+      int duration{};
+      std::array<int, 4> color{};
+      nlohmann::ordered_json source;
+    };
+
+    struct SoundTiming {
+      int frame{};
+      std::optional<Audio> se;
+      nlohmann::ordered_json source;
+    };
+
+    int displayType{};
+    std::string effectName;
+    int offsetX{}, offsetY{};
+    Rotation rotation;
+    int scale{100};
+    int speed{100};
+    std::vector<FlashTiming> flashTimings;
+    std::vector<SoundTiming> soundTimings;
+  };
+
+  [[nodiscard]] const std::optional<Effect>& effect() const {
+    return m_effect;
+  }
+
+  void setEffect(std::optional<Effect> effect);
+  [[nodiscard]] bool read(const nlohmann::ordered_json& record);
 
   /**
    *
@@ -480,13 +514,17 @@ public:
    *
    * @return
    */
-  bool isValid() const { return m_isValid; }
+  bool isValid() const {
+    return m_isValid;
+  }
 
   /**
    *
    * @param valid
    */
-  void setValid(const bool valid) { m_isValid = valid; }
+  void setValid(const bool valid) {
+    m_isValid = valid;
+  }
 
   // SIGNALS
   rpgmutils::signal<void(Animation*, int)>& idModified();
@@ -507,6 +545,10 @@ protected:
   void restoreValues() override;
 
 private:
+  // Keep the original key order and extensions without retaining frame arrays.
+  nlohmann::ordered_json m_source;
+  std::optional<Effect> m_effect;
+  std::optional<std::optional<Effect>> m_oldeffect;
   int m_id = 0;
   int m_animation1Hue = 0;
   std::string m_animation1Name;
@@ -560,3 +602,5 @@ void to_json(nlohmann::ordered_json& to, const Animation::Timing& timing);
 void from_json(const nlohmann::ordered_json& from, Animation::Timing& timing);
 void to_json(nlohmann::ordered_json& to, const Animation& animation);
 void from_json(const nlohmann::ordered_json& from, Animation& animation);
+
+inline Animation::Color::Color() = default;

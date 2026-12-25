@@ -1,0 +1,519 @@
+{
+  "prefix": "/assets",
+  "files": [
+    "fonts/mplus-1m-regular.ttf",
+    "fonts/MPLUSRounded1c-Medium.ttf",
+    "icons/fontawesome/LICENSE.txt",
+    "icons/fontawesome/arrow-rotate-left.svg",
+    "icons/fontawesome/arrow-rotate-right.svg",
+    "icons/fontawesome/bucket.svg",
+    "icons/fontawesome/bug.svg",
+    "icons/fontawesome/database.svg",
+    "icons/fontawesome/eraser.svg",
+    "icons/fontawesome/floppy-disk.svg",
+    "icons/fontawesome/folder-open.svg",
+    "icons/fontawesome/pencil.svg",
+    "icons/fontawesome/plug.svg",
+    "icons/fontawesome/square.svg",
+    "icons/fontawesome/table-cells.svg",
+    "icons/ORE-LICENSE.txt",
+    "icons/icon.svg",
+    "icons/BaseAppIcon.png",
+    "icons/castle.svg",
+    "icons/castle.png",
+    "icons/tilemarkers.svg",
+    "icons/editor/LICENSE.txt",
+    "icons/editor/events.svg",
+    "icons/editor/layers.svg",
+    "icons/editor/map.svg",
+    "icons/editor/map-sheet.svg",
+    "icons/editor/package.svg",
+    "icons/commands/1-step-backward.svg",
+    "icons/commands/1-step-forward.svg",
+    "icons/commands/abort-battle.svg",
+    "icons/commands/add-command.svg",
+    "icons/commands/battle-processing.svg",
+    "icons/commands/break-loop.svg",
+    "icons/commands/change-actor-images.svg",
+    "icons/commands/change-armors.svg",
+    "icons/commands/change-battle-back.svg",
+    "icons/commands/change-battle-bgm.svg",
+    "icons/commands/change-blend-mode.svg",
+    "icons/commands/change-class.svg",
+    "icons/commands/change-defeat-me.svg",
+    "icons/commands/change-encounter.svg",
+    "icons/commands/change-enemy-hp.svg",
+    "icons/commands/change-enemy-mp.svg",
+    "icons/commands/change-enemy-state.svg",
+    "icons/commands/change-enemy-tp.svg",
+    "icons/commands/change-equipment.svg",
+    "icons/commands/change-exp.svg",
+    "icons/commands/change-formation-access.svg",
+    "icons/commands/change-gold.svg",
+    "icons/commands/change-hp.svg",
+    "icons/commands/change-image.svg",
+    "icons/commands/change-items.svg",
+    "icons/commands/change-level.svg",
+    "icons/commands/change-map-display-name.svg",
+    "icons/commands/change-menu-access.svg",
+    "icons/commands/change-mp.svg",
+    "icons/commands/change-name.svg",
+    "icons/commands/change-nickname.svg",
+    "icons/commands/change-opacity.svg",
+    "icons/commands/change-parallax.svg",
+    "icons/commands/change-parameter.svg",
+    "icons/commands/change-party-member.svg",
+    "icons/commands/change-player-followers.svg",
+    "icons/commands/change-profile.svg",
+    "icons/commands/change-save-access.svg",
+    "icons/commands/change-skill.svg",
+    "icons/commands/change-state.svg",
+    "icons/commands/change-tileset.svg",
+    "icons/commands/change-tp.svg",
+    "icons/commands/change-transparency.svg",
+    "icons/commands/change-vehicle-bgm.svg",
+    "icons/commands/change-vehicle-image.svg",
+    "icons/commands/change-victory-me.svg",
+    "icons/commands/change-weapons.svg",
+    "icons/commands/change-window-color.svg",
+    "icons/commands/comment.svg",
+    "icons/commands/common-event.svg",
+    "icons/commands/conditional-branch.svg",
+    "icons/commands/control-self-switch.svg",
+    "icons/commands/control-switches.svg",
+    "icons/commands/control-timer.svg",
+    "icons/commands/control-variables.svg",
+    "icons/commands/direction-fix-off.svg",
+    "icons/commands/direction-fix-on.svg",
+    "icons/commands/else.svg",
+    "icons/commands/end-battle.svg",
+    "icons/commands/end-branch.svg",
+    "icons/commands/end-choices.svg",
+    "icons/commands/enemy-appear.svg",
+    "icons/commands/enemy-recover-all.svg",
+    "icons/commands/enemy-transform.svg",
+    "icons/commands/erase-event.svg",
+    "icons/commands/erase-picture.svg",
+    "icons/commands/exit-event-processing.svg",
+    "icons/commands/fadein-screen.svg",
+    "icons/commands/fadeout-bgm.svg",
+    "icons/commands/fadeout-bgs.svg",
+    "icons/commands/fadeout-screen.svg",
+    "icons/commands/flash-screen.svg",
+    "icons/commands/force-action.svg",
+    "icons/commands/frequency.svg",
+    "icons/commands/game-over.svg",
+    "icons/commands/gather-followers.svg",
+    "icons/commands/get-location-info.svg",
+    "icons/commands/get-on-off-vehicle.svg",
+    "icons/commands/if-escape.svg",
+    "icons/commands/if-lose.svg",
+    "icons/commands/if-win.svg",
+    "icons/commands/input-number.svg",
+    "icons/commands/jump-to-label.svg",
+    "icons/commands/jump.svg",
+    "icons/commands/label.svg",
+    "icons/commands/loop.svg",
+    "icons/commands/move-at-random.svg",
+    "icons/commands/move-away-from-player.svg",
+    "icons/commands/move-down.svg",
+    "icons/commands/move-left.svg",
+    "icons/commands/move-lower-left.svg",
+    "icons/commands/move-lower-right.svg",
+    "icons/commands/move-picture.svg",
+    "icons/commands/move-right.svg",
+    "icons/commands/move-toward-player.svg",
+    "icons/commands/move-up.svg",
+    "icons/commands/move-upper-left.svg",
+    "icons/commands/move-upper-right.svg",
+    "icons/commands/movement-route-step.svg",
+    "icons/commands/name-input-processing.svg",
+    "icons/commands/next-comment.svg",
+    "icons/commands/next-pluginmz-command.svg",
+    "icons/commands/next-script.svg",
+    "icons/commands/next-scrolling-text.svg",
+    "icons/commands/next-text.svg",
+    "icons/commands/open-menu-screen.svg",
+    "icons/commands/open-save-screen.svg",
+    "icons/commands/play-bgm.svg",
+    "icons/commands/play-bgs.svg",
+    "icons/commands/play-me.svg",
+    "icons/commands/play-movie.svg",
+    "icons/commands/play-se-movement.svg",
+    "icons/commands/play-se.svg",
+    "icons/commands/plugin-mv.svg",
+    "icons/commands/plugin-mz.svg",
+    "icons/commands/recover-all.svg",
+    "icons/commands/repeat-above.svg",
+    "icons/commands/resume-bgm.svg",
+    "icons/commands/return-to-title-screen.svg",
+    "icons/commands/rotate-picture.svg",
+    "icons/commands/save-bgm.svg",
+    "icons/commands/script-movement.svg",
+    "icons/commands/script.svg",
+    "icons/commands/scroll-map.svg",
+    "icons/commands/select-item.svg",
+    "icons/commands/set-event-location.svg",
+    "icons/commands/set-movement-route.svg",
+    "icons/commands/set-vehicle-location.svg",
+    "icons/commands/set-weather-effect.svg",
+    "icons/commands/shake-screen.svg",
+    "icons/commands/shop-processing-good.svg",
+    "icons/commands/shop-processing.svg",
+    "icons/commands/show-animation.svg",
+    "icons/commands/show-balloon-icon.svg",
+    "icons/commands/show-battle-animation.svg",
+    "icons/commands/show-choices.svg",
+    "icons/commands/show-picture.svg",
+    "icons/commands/show-scrolling-text.svg",
+    "icons/commands/show-text.svg",
+    "icons/commands/speed.svg",
+    "icons/commands/stepping-animation-off.svg",
+    "icons/commands/stepping-animation-on.svg",
+    "icons/commands/stop-se.svg",
+    "icons/commands/switch-off.svg",
+    "icons/commands/switch-on.svg",
+    "icons/commands/through-off.svg",
+    "icons/commands/through-on.svg",
+    "icons/commands/tint-picture.svg",
+    "icons/commands/tint-screen.svg",
+    "icons/commands/transfer-player.svg",
+    "icons/commands/transparent-off.svg",
+    "icons/commands/transparent-on.svg",
+    "icons/commands/turn-180-.svg",
+    "icons/commands/turn-90-left-or-right.svg",
+    "icons/commands/turn-90-left.svg",
+    "icons/commands/turn-90-right.svg",
+    "icons/commands/turn-at-random.svg",
+    "icons/commands/turn-away-from-player.svg",
+    "icons/commands/turn-down.svg",
+    "icons/commands/turn-left.svg",
+    "icons/commands/turn-right.svg",
+    "icons/commands/turn-toward-player.svg",
+    "icons/commands/turn-up.svg",
+    "icons/commands/unknown-command.svg",
+    "icons/commands/wait-movement.svg",
+    "icons/commands/wait.svg",
+    "icons/commands/walking-animation-off.svg",
+    "icons/commands/walking-animation-on.svg",
+    "icons/commands/when-cancel.svg",
+    "icons/commands/when-selected.svg",
+    {
+      "path": "../Editor/Database/ActorGeneral.ui.json",
+      "alias": "layouts/ActorGeneral.json"
+    },
+    {
+      "path": "../Editor/App/DebugTiles.ui.json",
+      "alias": "layouts/DebugTiles.json"
+    },
+    {
+      "path": "../Editor/Map/EventForm.ui.json",
+      "alias": "layouts/EventForm.json"
+    },
+    {
+      "path": "../Editor/App/Notice.ui.json",
+      "alias": "layouts/Notice.json"
+    },
+    {
+      "path": "../Editor/App/PackageGeneral.ui.json",
+      "alias": "layouts/PackageGeneral.json"
+    },
+    {
+      "path": "../Editor/App/PackageRuntime.ui.json",
+      "alias": "layouts/PackageRuntime.json"
+    },
+    {
+      "path": "../Editor/App/PackageWindow.ui.json",
+      "alias": "layouts/PackageWindow.json"
+    },
+    {
+      "path": "../Editor/App/PluginDiagnostics.ui.json",
+      "alias": "layouts/PluginDiagnostics.json"
+    },
+    {
+      "path": "../Editor/Scripting/Plugins/PluginEditor.ui.json",
+      "alias": "layouts/PluginEditor.json"
+    },
+    {
+      "path": "../Editor/Scripting/Plugins/PluginManager.ui.json",
+      "alias": "layouts/PluginManager.json"
+    },
+    "plugins/ore.core/meta.json",
+    {
+      "path": "../Editor/App/Settings/SettingsFonts.ui.json",
+      "alias": "layouts/SettingsFonts.json"
+    },
+    {
+      "path": "../Editor/App/Settings/SettingsFrame.ui.json",
+      "alias": "layouts/SettingsFrame.json"
+    },
+    {
+      "path": "../Editor/App/Settings/SettingsGeneral.ui.json",
+      "alias": "layouts/SettingsGeneral.json"
+    },
+    {
+      "path": "../Editor/App/Settings/SettingsInterface.ui.json",
+      "alias": "layouts/SettingsInterface.json"
+    },
+    {
+      "path": "../Editor/App/Settings/SettingsToolbars.ui.json",
+      "alias": "layouts/SettingsToolbars.json"
+    },
+    {
+      "path": "../Editor/Database/ItemDamage.ui.json",
+      "alias": "layouts/ItemDamage.json"
+    },
+    {
+      "path": "../Editor/Database/ItemEffects.ui.json",
+      "alias": "layouts/ItemEffects.json"
+    },
+    {
+      "path": "../Editor/Database/ItemForm.ui.json",
+      "alias": "layouts/ItemForm.json"
+    },
+    {
+      "path": "../Editor/Database/ItemGeneral.ui.json",
+      "alias": "layouts/ItemGeneral.json"
+    },
+    {
+      "path": "../Editor/Database/ItemInvocation.ui.json",
+      "alias": "layouts/ItemInvocation.json"
+    },
+    {
+      "path": "../Editor/Database/ItemNote.ui.json",
+      "alias": "layouts/ItemNote.json"
+    },
+    {
+      "path": "../Editor/Debug/DebugMap.ui.json",
+      "alias": "layouts/DebugMap.json"
+    },
+    {
+      "path": "../Editor/Debug/DebugState.ui.json",
+      "alias": "layouts/DebugState.json"
+    },
+    {
+      "path": "../Editor/Debug/GameDebugPanel.ui.json",
+      "alias": "layouts/GameDebugPanel.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootProjects.ui.json",
+      "alias": "layouts/FirstBootProjects.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootMakers.ui.json",
+      "alias": "layouts/FirstBootMakers.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootInterface.ui.json",
+      "alias": "layouts/FirstBootInterface.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootWelcome.ui.json",
+      "alias": "layouts/FirstBootWelcome.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootWarning.ui.json",
+      "alias": "layouts/FirstBootWarning.json"
+    },
+    {
+      "path": "../Editor/Database/DatabasePage.ui.json",
+      "alias": "layouts/DatabasePage.json"
+    },
+    {
+      "path": "../Editor/Database/EffectEntryForm.ui.json",
+      "alias": "layouts/EffectEntryForm.json"
+    },
+    {
+      "path": "../Editor/Database/EffectListForm.ui.json",
+      "alias": "layouts/EffectListForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/MoveRouteDialog.ui.json",
+      "alias": "layouts/MoveRouteDialog.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPicker.ui.json",
+      "alias": "layouts/CommandPicker.json"
+    },
+    {
+      "path": "../Editor/Map/EventPageExtras.ui.json",
+      "alias": "layouts/EventPageExtras.json"
+    },
+    {
+      "path": "../Editor/Map/EventImageBox.ui.json",
+      "alias": "layouts/EventImageBox.json"
+    },
+    {
+      "path": "../Editor/Picker/ImagePicker.ui.json",
+      "alias": "layouts/ImagePicker.json"
+    },
+    {
+      "path": "../Editor/Picker/AudioPicker.ui.json",
+      "alias": "layouts/AudioPicker.json"
+    },
+    {
+      "path": "../Editor/Picker/ObjectPicker.ui.json",
+      "alias": "layouts/ObjectPicker.json"
+    },
+    {
+      "path": "../Editor/App/FirstBoot/FirstBootExtensions.ui.json",
+      "alias": "layouts/FirstBootExtensions.json"
+    },
+    {
+      "path": "../Editor/Map/MapBrowser.ui.json",
+      "alias": "layouts/MapBrowser.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/EventCommandDialog.ui.json",
+      "alias": "layouts/EventCommandDialog.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/EventCommandField.ui.json",
+      "alias": "layouts/EventCommandField.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/ShowTextForm.ui.json",
+      "alias": "layouts/ShowTextForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/VariableOperandForm.ui.json",
+      "alias": "layouts/VariableOperandForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/ConditionalForm.ui.json",
+      "alias": "layouts/ConditionalForm.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/MessageInputForm.ui.json",
+      "alias": "layouts/MessageInputForm.json"
+    },
+    {
+      "path": "../Editor/Database/SystemRecord.ui.json",
+      "alias": "layouts/SystemRecord.json"
+    },
+    {
+      "path": "../Editor/Database/TermsRecord.ui.json",
+      "alias": "layouts/TermsRecord.json"
+    },
+    {
+      "path": "../Editor/Database/TypesRecord.ui.json",
+      "alias": "layouts/TypesRecord.json"
+    },
+    {
+      "path": "../Editor/Database/GameConstants.ui.json",
+      "alias": "layouts/GameConstants.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectDocumentation.ui.json",
+      "alias": "layouts/ProjectDocumentation.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectLocales.ui.json",
+      "alias": "layouts/ProjectLocales.json"
+    },
+    {
+      "path": "../Editor/Database/ClassRecord.ui.json",
+      "alias": "layouts/ClassRecord.json"
+    },
+    {
+      "path": "../Editor/Database/ExperienceCurve.ui.json",
+      "alias": "layouts/ExperienceCurve.json"
+    },
+    {
+      "path": "../Editor/Database/LearningRecord.ui.json",
+      "alias": "layouts/LearningRecord.json"
+    },
+    {
+      "path": "../Editor/Database/ParameterCurve.ui.json",
+      "alias": "layouts/ParameterCurve.json"
+    },
+    {
+      "path": "../Editor/Database/TroopRecord.ui.json",
+      "alias": "layouts/TroopRecord.json"
+    },
+    {
+      "path": "../Editor/Database/TroopConditions.ui.json",
+      "alias": "layouts/TroopConditions.json"
+    },
+    {
+      "path": "../Editor/Database/SkillRecord.ui.json",
+      "alias": "layouts/SkillRecord.json"
+    },
+    {
+      "path": "../Editor/Database/EquipmentRecord.ui.json",
+      "alias": "layouts/EquipmentRecord.json"
+    },
+    {
+      "path": "../Editor/Database/StateRecord.ui.json",
+      "alias": "layouts/StateRecord.json"
+    },
+    {
+      "path": "../Editor/Database/EnemyRecord.ui.json",
+      "alias": "layouts/EnemyRecord.json"
+    },
+    {
+      "path": "../Editor/Database/EnemyAction.ui.json",
+      "alias": "layouts/EnemyAction.json"
+    },
+    {
+      "path": "../Editor/Database/EnemyDrop.ui.json",
+      "alias": "layouts/EnemyDrop.json"
+    },
+    {
+      "path": "../Editor/Database/CommonEventRecord.ui.json",
+      "alias": "layouts/CommonEventRecord.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectTemplates.ui.json",
+      "alias": "layouts/ProjectTemplates.json"
+    },
+    {
+      "path": "../Editor/Database/ProjectMappings.ui.json",
+      "alias": "layouts/ProjectMappings.json"
+    },
+    {
+      "path": "../Editor/Project/MigrationReview.ui.json",
+      "alias": "layouts/MigrationReview.json"
+    },
+    {
+      "path": "../Editor/Project/MigrationWarning.ui.json",
+      "alias": "layouts/MigrationWarning.json"
+    },
+    {
+      "path": "../Editor/Map/RegionEditor.ui.json",
+      "alias": "layouts/RegionEditor.json"
+    },
+    {
+      "path": "../Editor/Map/MapShiftDialog.ui.json",
+      "alias": "layouts/MapShiftDialog.json"
+    },
+    {
+      "path": "../Editor/Map/MapSampleDialog.ui.json",
+      "alias": "layouts/MapSampleDialog.json"
+    },
+    {
+      "path": "../Editor/Project/Git/GitDialog.ui.json",
+      "alias": "layouts/GitDialog.json"
+    },
+    {
+      "path": "../Editor/Map/RegionTools.ui.json",
+      "alias": "layouts/RegionTools.json"
+    },
+    {
+      "path": "../Editor/Map/MapEncounter.ui.json",
+      "alias": "layouts/MapEncounter.json"
+    },
+    {
+      "path": "../Editor/Map/MapPropertiesDialog.ui.json",
+      "alias": "layouts/MapPropertiesDialog.json"
+    },
+    {
+      "path": "../Editor/Map/SaveMapPresetDialog.ui.json",
+      "alias": "layouts/SaveMapPresetDialog.json"
+    },
+    {
+      "path": "../Editor/Map/MapDungeonDialog.ui.json",
+      "alias": "layouts/MapDungeonDialog.json"
+    }
+  ]
+}

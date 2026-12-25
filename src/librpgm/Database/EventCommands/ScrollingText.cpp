@@ -5,7 +5,9 @@ NextScrollingTextCommand::NextScrollingTextCommand(const std::optional<int>& ind
   parameters.at(0).get_to(text);
 }
 
-void NextScrollingTextCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(text); }
+void NextScrollingTextCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(text);
+}
 
 ShowScrollTextCommand::ShowScrollTextCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -28,7 +30,9 @@ std::string ShowScrollTextCommand::stringRep(const Database& db, const bool colo
     if (!ret.empty()) {
       ret += "\n";
     }
+
     ret += indentText(indent()) + colon.data() + ColorFormatter::getColorCode(t->code(), colored) + std::string(name.length(), ' ') + colon.data() + t->text + ColorFormatter::popColor(colored);
   }
+
   return ret;
 }

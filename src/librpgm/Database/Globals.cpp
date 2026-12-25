@@ -14,11 +14,13 @@ void ReplaceStr(std::string& str, const std::string& oldStr, const std::string& 
     pos += newStr.length();
   }
 }
+
 std::string DecodeEnumName(std::string_view str) {
   if (str.size() <= 0) {
     return "UNKOWN_ENUM";
   }
-  std::string result = str.data();
+
+  std::string result(str);
 
   /* NOTE: If you add any new encodings make sure
    * to notate them in the comment at the beginning
@@ -47,22 +49,19 @@ std::string DecodeEnumName(std::string_view str) {
   ReplaceStr(result, "_fwsl_", "/");
 
   // Remove the leading underscore if it exists
-  if (result.front() == '_')
+  if (!result.empty() && result.front() == '_') {
     result.erase(0, 1);
+  }
 
   /* Add new encodings *before* this or it will clobber them */
   ReplaceStr(result, "_", " ");
 
-  result.shrink_to_fit();
-  auto trStr = moloader::gettext(result.c_str());
-  return trStr ? trStr : result;
+  return tr(result);
 }
 
-std::string UndectorateEnumName(std::string_view str) {
-  if (str.size() <= 0) {
-    return "UNKNOWN_ENUM";
-  }
-  std::string result = str.data();
+namespace {
+std::string stripEnumDecorations(std::string_view str) {
+  std::string result(str);
 
   /* NOTE: If you add any new encodings make sure
    * to notate them in the comment at the beginning
@@ -91,15 +90,35 @@ std::string UndectorateEnumName(std::string_view str) {
   ReplaceStr(result, "_fwsl_", " ");
 
   // Remove the leading underscore if it exists
-  if (result.front() == '_')
+  if (!result.empty() && result.front() == '_') {
     result.erase(0, 1);
+  }
 
-  /* Add new encodings *before* this or it will clobber them */
+  return result;
+}
+} // namespace
+
+std::string UndectorateEnumName(std::string_view str) {
+  if (str.empty()) {
+    return "UNKNOWN_ENUM";
+  }
+
+  auto result = stripEnumDecorations(str);
   ReplaceStr(result, "_", " ");
+  return tr(result);
+}
 
-  result.shrink_to_fit();
-  auto trStr = moloader::gettext(result.c_str());
-  return trStr ? trStr : result;
+std::string EnumIdentifier(std::string_view str) {
+  if (str.empty()) {
+    return {};
+  }
+
+  auto result = stripEnumDecorations(str);
+  std::erase_if(result, [](char c) {
+    return c == '_' || c == ' ';
+  });
+
+  return result;
 }
 
 std::vector<std::string> splitString(const std::string& str, char delimiter) {
@@ -112,6 +131,7 @@ std::vector<std::string> splitString(const std::string& str, char delimiter) {
     index++;
     tokens.push_back(token);
   }
+
   return tokens;
 }
 

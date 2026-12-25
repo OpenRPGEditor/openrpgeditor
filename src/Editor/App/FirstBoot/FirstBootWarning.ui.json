@@ -1,0 +1,27 @@
+{
+  "type": "Grid",
+  "padding": 12,
+  "spacing": 10,
+  "children": [
+    {
+      "type": "Label",
+      "text": "OpenRPGEditor is experimental.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Saving a project may change or damage your game data.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Back up your projects before opening them in this editor.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Choose Next to continue setup or Cancel to leave.",
+      "translatable": true
+    }
+  ]
+}

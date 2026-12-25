@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="96" height="96" viewBox="0 0 24 24" inkscape:export-xdpi="384" inkscape:export-ydpi="384">
+  <!-- OpenRPGEditor contributors | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ -->
+  <g transform="translate(0 0) scale(0.86)">
+    <g transform="rotate(90 12 12)">
+      <path d="M6 14 16 3 22 2 21 8 10 18Z" fill="#a5dcf6" stroke="#263c58" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M3 21l5-5" fill="none" stroke="#263c58" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3 21l5-5" fill="none" stroke="#f49a4c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4 12l8 8" fill="none" stroke="#263c58" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4 12l8 8" fill="none" stroke="#ffd06b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path d="M6 14 16 3 22 2 21 8 10 18Z" fill="#a5dcf6" stroke="#263c58" stroke-width="1.35" stroke-linejoin="round"/>
+    <path d="M3 21l5-5" fill="none" stroke="#263c58" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M3 21l5-5" fill="none" stroke="#f49a4c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4 12l8 8" fill="none" stroke="#263c58" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4 12l8 8" fill="none" stroke="#ffd06b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(10 9) scale(0.6)">
+    <path d="M7 17Q2 16 2 11A10 9 0 0 1 22 11Q22 16 17 17v5H7Z" fill="#95aabe" stroke="#263c58" stroke-width="1.35" stroke-linejoin="round"/>
+    <circle cx="8" cy="11" r="2.5" fill="#263c58" stroke="#263c58" stroke-width="0"/>
+    <circle cx="16" cy="11" r="2.5" fill="#263c58" stroke="#263c58" stroke-width="0"/>
+    <path d="M12 19v3" fill="none" stroke="#263c58" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

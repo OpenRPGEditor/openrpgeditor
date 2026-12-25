@@ -18,16 +18,24 @@ public:
   using const_reference = typename std::vector<T>::const_reference;
 
   TrackedVector() = default;
+
   TrackedVector(std::initializer_list<T> list)
   : m_data(list) {}
+
   TrackedVector(const_iterator first, const_iterator last)
   : m_data(first, last) {}
 
-  bool is_dirty() const { return m_modified; }
+  bool is_dirty() const {
+    return m_modified;
+  }
+
   /**
    * Records a change made to an element in place, which the vector can't see by itself.
    */
-  void touch() { mark_dirty(); }
+  void touch() {
+    mark_dirty();
+  }
+
   /**
    * Clears the changed state, unless the vector changed after @p savedAt.
    */
@@ -45,31 +53,60 @@ public:
 
   // Reading through non-const access isn't a change. Code that changes an element in place, through a reference or an
   // iterator, calls touch() so the change is tracked.
-  reference front() { return m_data.front(); }
+  reference front() {
+    return m_data.front();
+  }
 
-  const_reference front() const { return m_data.front(); }
+  const_reference front() const {
+    return m_data.front();
+  }
 
-  reference back() { return m_data.back(); }
+  reference back() {
+    return m_data.back();
+  }
 
-  const_reference back() const { return m_data.back(); }
+  const_reference back() const {
+    return m_data.back();
+  }
 
-  reference at(size_type index) { return m_data.at(index); }
+  reference at(size_type index) {
+    return m_data.at(index);
+  }
 
-  const_reference at(size_type index) const { return m_data.at(index); }
+  const_reference at(size_type index) const {
+    return m_data.at(index);
+  }
 
-  iterator begin() { return m_data.begin(); }
-  iterator end() { return m_data.end(); }
+  iterator begin() {
+    return m_data.begin();
+  }
+
+  iterator end() {
+    return m_data.end();
+  }
 
   // Const iterators guarantee no modifications
-  const_iterator begin() const { return m_data.begin(); }
-  const_iterator end() const { return m_data.end(); }
-  const_iterator cbegin() const { return m_data.cbegin(); }
-  const_iterator cend() const { return m_data.cend(); }
+  const_iterator begin() const {
+    return m_data.begin();
+  }
+
+  const_iterator end() const {
+    return m_data.end();
+  }
+
+  const_iterator cbegin() const {
+    return m_data.cbegin();
+  }
+
+  const_iterator cend() const {
+    return m_data.cend();
+  }
 
   void push_back(const T& value) {
     mark_dirty();
     m_data.push_back(value);
   }
+
   void push_back(T&& value) {
     mark_dirty();
     m_data.push_back(std::move(value));
@@ -96,20 +133,34 @@ public:
     return m_data.erase(first, last);
   }
 
-  T& operator[](size_type index) { return m_data[index]; }
-  const T& operator[](size_type index) const { return m_data[index]; }
-  size_type size() const { return m_data.size(); }
-  bool empty() const { return m_data.empty(); }
+  T& operator[](size_type index) {
+    return m_data[index];
+  }
+
+  const T& operator[](size_type index) const {
+    return m_data[index];
+  }
+
+  size_type size() const {
+    return m_data.size();
+  }
+
+  bool empty() const {
+    return m_data.empty();
+  }
 
   void clear() {
     if (empty()) {
       return;
     }
+
     mark_dirty();
     m_data.clear();
   }
 
-  void reserve(size_type capacity) { m_data.reserve(capacity); }
+  void reserve(size_type capacity) {
+    m_data.reserve(capacity);
+  }
 
   void resize(size_type capacity) {
     mark_dirty();
@@ -121,8 +172,13 @@ public:
     m_data.resize(capacity, value);
   }
 
-  bool operator==(const TrackedVector& rhs) const { return m_data == rhs.m_data; }
-  bool operator!=(const TrackedVector& rhs) const { return m_data != rhs.m_data; }
+  bool operator==(const TrackedVector& rhs) const {
+    return m_data == rhs.m_data;
+  }
+
+  bool operator!=(const TrackedVector& rhs) const {
+    return m_data != rhs.m_data;
+  }
 
 private:
   std::vector<T> m_data;
@@ -130,6 +186,10 @@ private:
   std::uint64_t m_lastChange = 0;
 
   void mark_dirty() {
+    if (EditStamp::loading()) {
+      return;
+    }
+
     m_modified = true;
     m_lastChange = EditStamp::next();
   }

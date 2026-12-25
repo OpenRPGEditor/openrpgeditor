@@ -1,0 +1,378 @@
+#include "Editor/Map/MapSampleDialog.hpp"
+#include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/MapOperations.hpp"
+#include "Editor/Map/MapSampleDialog.ui.hpp"
+#include "Editor/Map/MapSampleNames.hpp"
+#include <charconv>
+
+namespace editor {
+namespace fs = std::filesystem;
+
+namespace {
+std::string displayName(const fs::path& path) {
+  const auto text = path.stem().u8string();
+  return {text.begin(), text.end()};
+}
+
+std::vector<fs::path> samples(const fs::path& directory) {
+  std::vector<fs::path> files;
+  std::error_code ec;
+  // A project data folder belongs to its loaded database, never to the sample importer.
+  if (!fs::is_directory(directory, ec) || fs::exists(directory / "MapInfos.json", ec) || ec || fs::exists(directory / "System.json", ec) || ec) {
+    return files;
+  }
+
+  for (fs::directory_iterator it(directory, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
+    const auto& file = it->path();
+    if (file.extension() != ".json" || !fs::is_regular_file(it->symlink_status(ec))) {
+      continue;
+    }
+
+    const auto stem = displayName(file);
+    if (stem.size() == 6 && stem.starts_with("Map") && stem.find_first_not_of("0123456789", 3) == std::string::npos) {
+      files.push_back(file);
+    }
+  }
+
+  std::ranges::sort(files);
+  return files;
+}
+} // namespace
+
+MapSampleDialog::MapSampleDialog(MapPresetStore store)
+: glacier::Dialog(glacier::tr("Load Map Preset"))
+, m_store(std::move(store)) {
+  setOpen(false);
+  m_form = emplaceChild<glacier::JsonLayout>();
+  FormBindings bindings(*m_form, "MapSampleDialog");
+  if (!bindings.load<glacier::generated::MapSampleDialog>()) {
+    return;
+  }
+
+  bindings.bind(m_list, "maps");
+  bindings.bind(m_preview, "preview");
+  bindings.bind(m_caption, "caption");
+  bindings.bind(m_browse, "browse");
+  bindings.bind(m_library, "library");
+  bindings.bind(m_names, "names");
+  bindings.bind(m_description, "description");
+  bindings.bind(m_footer[0], "ok");
+  bindings.bind(m_footer[1], "cancel");
+  m_ready = bindings.valid();
+  if (!m_ready) {
+    return;
+  }
+
+  m_list->rowSelected.connect([this](int row) {
+    select(row);
+  });
+
+  m_library->clicked.connect([this] {
+    browse({});
+  });
+
+  m_browse->clicked.connect([this] {
+    m_request = Browse::Folder;
+  });
+
+  m_names->clicked.connect([this] {
+    m_request = Browse::Names;
+  });
+
+  m_names->setToolTip(glacier::tr("Choose an extracted Dialog_MapLoader.qml for the sample names."));
+  m_picker.accepted.connect([this] {
+    if (!m_selectingNames) {
+      browse(m_picker.selectedPath());
+    } else if (!loadSampleNames(m_picker.selectedPath())) {
+      m_description->setText(glacier::tr("This name index does not match the sample maps."));
+    }
+  });
+
+  m_footer[0]->clicked.connect([this] {
+    confirm();
+  });
+
+  m_footer[1]->clicked.connect([this] {
+    reject();
+  });
+}
+
+void MapSampleDialog::open(const fs::path& makerRoot) {
+  if (!m_ready) {
+    return;
+  }
+
+  m_request = Browse::None;
+  setOpen(true);
+  browse(makerRoot);
+}
+
+void MapSampleDialog::browse(const fs::path& root) {
+  m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+  m_list->clear();
+  m_files.clear();
+  m_entries.clear();
+  m_showingLibrary = root.empty();
+  m_library->setEnabled(!m_showingLibrary);
+  setTitle(root.empty() ? glacier::tr("Load Map Preset") : glacier::tr("Import Sample Map"));
+  if (root.empty()) {
+    m_entries = m_store.entries();
+    for (const auto& preset : m_entries) {
+      m_list->addItem(preset.name);
+    }
+  } else {
+    m_folder = root;
+    for (const auto& directory : {root / "samplemaps", root / "resources" / "maps", root / "maps", root}) {
+      m_files = samples(directory);
+      if (!m_files.empty()) {
+        m_folder = directory;
+        break;
+      }
+    }
+  }
+
+  for (const auto& file : m_files) {
+    m_list->addItem(displayName(file));
+  }
+
+  m_names->setVisible(!m_files.empty());
+  if (!m_files.empty()) {
+    const auto sibling = m_folder.parent_path() / "qml";
+    std::error_code ec;
+    if (!loadSampleNames(m_folder / "Dialog_MapLoader.qml") && fs::is_directory(fs::symlink_status(sibling, ec)) && fs::is_directory(fs::symlink_status(sibling / "Map", ec))) {
+      (void)loadSampleNames(sibling / "Map/Dialog_MapLoader.qml");
+    }
+  }
+
+  if (m_list->count() == 0) {
+    select(-1);
+    m_browse->setFocused(true);
+  } else {
+    m_list->setCurrentRow(0);
+    m_list->setFocused(true);
+  }
+}
+
+bool MapSampleDialog::loadSampleNames(const fs::path& index) {
+  if (m_files.empty()) {
+    return false;
+  }
+
+  const auto rows = MapSampleNames::read(index);
+  if (rows.empty()) {
+    return false;
+  }
+
+  // The number in MapNNN is the one-based key. Missing files must not shift
+  // all later labels, and a short index must not partially relabel the list.
+  std::vector<std::string> labels;
+  for (const auto& path : m_files) {
+    const auto stem = displayName(path);
+    size_t id{};
+    if (std::from_chars(stem.data() + 3, stem.data() + stem.size(), id).ec != std::errc{} || id == 0 || id > rows.size()) {
+      return false;
+    }
+
+    const auto& row = rows[id - 1];
+    labels.push_back((row.child ? "    " : "") + row.label);
+  }
+
+  for (int row = 0; row < int(labels.size()); ++row) {
+    m_list->setCellText(row, 0, std::move(labels[row]));
+  }
+
+  if (m_selected) {
+    m_caption->setText(glacier::trFormat("{} ({} × {})", name(), map()["width"].get<int>(), map()["height"].get<int>()));
+  }
+
+  m_description->setText({});
+  return true;
+}
+
+void MapSampleDialog::select(int row) {
+  m_image = {};
+  m_selected.reset();
+  m_preset.reset();
+  m_description->setText({});
+  m_description->setToolTip({});
+  m_preview->setText({});
+  m_footer[0]->setEnabled(false);
+  if (m_showingLibrary) {
+    if (row < 0 || row >= int(m_entries.size())) {
+      m_caption->setText(glacier::tr("No saved presets. Save a map or browse for samples."));
+      return;
+    }
+
+    const auto& preset = m_entries[row];
+    m_preset = m_store.load(preset);
+    if (!m_preset) {
+      m_caption->setText(glacier::tr("This preset is damaged or has changed."));
+      return;
+    }
+
+    m_image = m_preset->preview;
+    m_caption->setText(glacier::trFormat("{}  •  {} × {}  •  Tileset {}", preset.mz ? "MZ" : "MV", preset.width, preset.height, preset.tilesetId));
+    m_description->setText(preset.description);
+    m_description->setToolTip(preset.description);
+    m_footer[0]->setEnabled(true);
+    return;
+  }
+
+  if (row < 0 || row >= static_cast<int>(m_files.size())) {
+    m_caption->setText(glacier::tr("Choose a folder of sample maps."));
+    return;
+  }
+
+  const auto& file = m_files[row];
+  auto input = rpgm::DatabaseDocuments::read(file);
+  if (!input || !MapOperations::valid(input->value())) {
+    m_caption->setText(glacier::tr("Invalid sample map."));
+    return;
+  }
+
+  m_selected = std::move(input);
+  m_footer[0]->setEnabled(true);
+  m_caption->setText(glacier::trFormat("{} ({} × {})", name(), map()["width"].get<int>(), map()["height"].get<int>()));
+  auto image = file;
+  image.replace_extension(".png");
+  std::error_code ec;
+  if (fs::is_regular_file(fs::symlink_status(image, ec))) {
+    m_image = glacier::Image::loadPNG(image.string());
+  }
+
+  if (m_image.isNull()) {
+    m_preview->setText(glacier::tr("No preview available."));
+  }
+}
+
+const nlohmann::ordered_json& MapSampleDialog::map() const {
+  static const nlohmann::ordered_json empty;
+  if (m_preset) {
+    return m_preset->map;
+  }
+
+  return m_selected ? m_selected->value() : empty;
+}
+
+std::string MapSampleDialog::name() const {
+  if (m_preset) {
+    return std::string(m_list->currentText());
+  }
+
+  if (!m_selected) {
+    return {};
+  }
+
+  if (map().contains("displayName") && !map()["displayName"].get_ref<const std::string&>().empty()) {
+    return map()["displayName"].get<std::string>();
+  }
+
+  auto label = m_list->currentText();
+  if (label.starts_with("    ")) {
+    label.remove_prefix(4);
+  }
+
+  return std::string(label);
+}
+
+void MapSampleDialog::confirm() {
+  if (m_selected || m_preset) {
+    accept();
+  }
+}
+
+void MapSampleDialog::layout(glacier::Rect area) {
+  if (!isOpen()) {
+    return;
+  }
+
+  layoutIn(area, {670, 536});
+  const auto bounds = geometry();
+  m_form->setGeometry(bounds);
+  m_box.layout({bounds.x + 10, bounds.bottom() - 44, bounds.width - 20, 40}, m_footer, {m_library, m_browse, m_names});
+}
+
+void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::Rect area) {
+  using enum glacier::render::InputEventType;
+  if (!isOpen()) {
+    return;
+  }
+
+  if (m_picker.isOpen()) {
+    m_picker.handle(event, area);
+    return;
+  }
+
+  if (handleMove(event, area)) {
+    return;
+  }
+
+  if (event.type == KeyEscape) {
+    reject();
+    return;
+  }
+
+  if (event.type == MouseMove) {
+    m_pointer = {event.x, event.y};
+    m_list->handleMouseMove(m_pointer);
+  }
+
+  if (m_list->handleScrollBarEvent(event)) {
+    return;
+  }
+
+  if (event.type == MouseWheel && m_list->handleWheel(event.y, m_pointer)) {
+    return;
+  }
+
+  const glacier::Vec2 point{event.x, event.y};
+  if (event.type == MouseDown && event.button == 1 && m_list->geometry().contains(point)) {
+    glacier::FocusChain(*m_form).handleEvent(event);
+    if (m_list->handleClick(point, event.clicks) && event.clicks == 2) {
+      confirm();
+    }
+
+    return;
+  }
+
+  if (!m_form->handleEvent(event) && event.type == KeyEnter) {
+    confirm();
+  }
+}
+
+void MapSampleDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!isOpen()) {
+    return;
+  }
+
+  if (const auto pending = std::exchange(m_request, Browse::None); pending != Browse::None) {
+    std::error_code ec;
+    m_selectingNames = pending == Browse::Names;
+    glacier::FileDialog::Options options;
+    options.mode = m_selectingNames ? glacier::FileDialog::Mode::OpenFile : glacier::FileDialog::Mode::Directory;
+    options.title = m_selectingNames ? glacier::tr("Choose a sample name index") : glacier::tr("Choose a sample folder");
+    if (fs::is_directory(m_folder, ec)) {
+      options.directory = m_folder;
+    }
+
+    if (m_selectingNames) {
+      options.filters = {{glacier::tr("Sample names"), "*.qml"}};
+    }
+
+    m_picker.open(std::move(options), &renderer.window());
+  }
+
+  m_picker.poll();
+  renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
+  glacier::Dialog::render(renderer, theme);
+  if (!m_image.isNull()) {
+    const glacier::Rect box = m_preview->geometry();
+    const auto size = m_image.fittedSize({box.width, box.height});
+    renderer.drawImage({box.x + (box.width - size.width) * .5f, box.y + (box.height - size.height) * .5f, size.width, size.height}, m_image);
+  }
+
+  if (m_picker.isOpen()) {
+    m_picker.render(renderer, theme);
+  }
+}
+} // namespace editor

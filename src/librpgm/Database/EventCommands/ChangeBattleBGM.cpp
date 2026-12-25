@@ -7,7 +7,9 @@ ChangeBattleBGMCommand::ChangeBattleBGMCommand(const std::optional<int>& indent,
   parameters.at(0).get_to(bgm);
 }
 
-void ChangeBattleBGMCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(bgm); }
+void ChangeBattleBGMCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(bgm);
+}
 
 std::string ChangeBattleBGMCommand::stringRep(const Database& db, const bool colored) const {
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Battle BGM") + colon.data() + db.audioText(bgm) + ColorFormatter::popColor(colored);

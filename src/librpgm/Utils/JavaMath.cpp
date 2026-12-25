@@ -9,7 +9,9 @@ namespace Math {
 static auto gen = std::mt19937(std::time(nullptr) & 0x7FFFFFFF);
 static bool use2k = false;
 
-void use2kRandom(bool use) { use2k = use; }
+void use2kRandom(bool use) {
+  use2k = use;
+}
 
 double random() {
   auto ret = randomInt(0x7FFFFFFF) / static_cast<double>(0x7FFFFFFF);
@@ -33,8 +35,13 @@ uint32_t randomInt(const uint32_t max) {
     }
   }
 }
-double mod(const double x, const int y) { return fmod(fmod(x, y) + y, y); }
 
-void seed(const int seed) { gen = std::mt19937(seed); }
+double mod(const double x, const int y) {
+  return fmod(fmod(x, y) + y, y);
+}
+
+void seed(const int seed) {
+  gen = std::mt19937(seed);
+}
 
 } // namespace Math

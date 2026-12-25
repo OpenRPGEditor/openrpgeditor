@@ -6,7 +6,9 @@ EnemyAppearCommand::EnemyAppearCommand(const std::optional<int>& indent, const n
   parameters.at(0).get_to(troopMember);
 }
 
-void EnemyAppearCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(troopMember); }
+void EnemyAppearCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(troopMember);
+}
 
 std::string EnemyAppearCommand::stringRep(const Database& db, const bool colored) const {
 

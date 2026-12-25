@@ -1,25 +1,72 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg width="512px" height="512px" viewBox="0 0 512 512" version="1.1" xmlns="http://www.w3.org/2000/svg"
-     xmlns:xlink="http://www.w3.org/1999/xlink">
-  <defs>
-    <linearGradient x1="50%" y1="0%" x2="50%" y2="100%" id="linearGradient-1">
-      <stop stop-color="#E0A1FF" offset="0%"></stop>
-      <stop stop-color="#772FFF" offset="100%"></stop>
-    </linearGradient>
-    <path
-      d="M167.938719,50 L344.061281,50 C385.071143,50 399.94231,54.2699781 414.934902,62.2881044 C429.927495,70.3062306 441.693769,82.072505 449.711896,97.0650976 C457.730022,112.05769 462,126.928857 462,167.938719 L462,344.061281 C462,385.071143 457.730022,399.94231 449.711896,414.934902 C441.693769,429.927495 429.927495,441.693769 414.934902,449.711896 C399.94231,457.730022 385.071143,462 344.061281,462 L167.938719,462 C126.928857,462 112.05769,457.730022 97.0650976,449.711896 C82.072505,441.693769 70.3062306,429.927495 62.2881044,414.934902 C54.2699781,399.94231 50,385.071143 50,344.061281 L50,167.938719 C50,126.928857 54.2699781,112.05769 62.2881044,97.0650976 C70.3062306,82.072505 82.072505,70.3062306 97.0650976,62.2881044 C112.05769,54.2699781 126.928857,50 167.938719,50 Z"
-      id="path-2"></path>
-    <filter x="-4.9%" y="-2.4%" width="109.7%" height="109.7%" filterUnits="objectBoundingBox" id="filter-3">
-      <feOffset dx="0" dy="10" in="SourceAlpha" result="shadowOffsetOuter1"></feOffset>
-      <feGaussianBlur stdDeviation="5" in="shadowOffsetOuter1" result="shadowBlurOuter1"></feGaussianBlur>
-      <feColorMatrix values="0 0 0 0 0   0 0 0 0 0   0 0 0 0 0  0 0 0 0.3 0" type="matrix"
-                     in="shadowBlurOuter1"></feColorMatrix>
-    </filter>
-  </defs>
-  <g id="icon_512x512" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-    <g id="App-Icon-Base-512x512">
-      <use fill="black" fill-opacity="1" filter="url(#filter-3)" xlink:href="#path-2"></use>
-      <use fill="url(#linearGradient-1)" fill-rule="evenodd" xlink:href="#path-2"></use>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="8192" height="8192" viewBox="0 0 512 512">
+<!-- SPDX-License-Identifier: CC-BY-4.0 | OpenRPGEditor contributors -->
+<title>OpenRPGEditor · Event atlas</title>
+<defs>
+<linearGradient id="ice" x2="0" y2="1">
+<stop offset="0%" stop-color="#f5ffff"/>
+<stop offset="33%" stop-color="#75efff"/>
+<stop offset="67%" stop-color="#1389dd"/>
+<stop offset="100%" stop-color="#11418f"/>
+</linearGradient>
+<linearGradient id="deep" x2="0" y2="1">
+<stop offset="0%" stop-color="#195ab4"/>
+<stop offset="50%" stop-color="#132e68"/>
+<stop offset="100%" stop-color="#071837"/>
+</linearGradient>
+<linearGradient id="gold" x2="0" y2="1">
+<stop offset="0%" stop-color="#fffac5"/>
+<stop offset="33%" stop-color="#ffc849"/>
+<stop offset="67%" stop-color="#de7121"/>
+<stop offset="100%" stop-color="#85340e"/>
+</linearGradient>
+<linearGradient id="grass" x2="0" y2="1">
+<stop offset="0%" stop-color="#deff6c"/>
+<stop offset="50%" stop-color="#8ed735"/>
+<stop offset="100%" stop-color="#288748"/>
+</linearGradient>
+<linearGradient id="sea" x2="0" y2="1">
+<stop offset="0%" stop-color="#29f1e1"/>
+<stop offset="50%" stop-color="#1094ba"/>
+<stop offset="100%" stop-color="#104982"/>
+</linearGradient>
+<linearGradient id="red" x2="0" y2="1">
+<stop offset="0%" stop-color="#ffab69"/>
+<stop offset="33%" stop-color="#ff4b42"/>
+<stop offset="67%" stop-color="#d51642"/>
+<stop offset="100%" stop-color="#7c1042"/>
+</linearGradient>
+<linearGradient id="paper" x2="0" y2="1">
+<stop offset="0%" stop-color="#fffbdc"/>
+<stop offset="50%" stop-color="#ffe29a"/>
+<stop offset="100%" stop-color="#eca74b"/>
+</linearGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="binding" stroke="#101a3b" stroke-width="9">
+<path fill="url(#deep)" d="M56 118Q175 82 256 136Q354 86 456 118L493 415Q494 438 469 435Q335 407 278 454Q256 470 234 454Q177 407 43 435Q18 437 19 415Z"/>
+<path fill="url(#gold)" d="M75 101Q191 74 256 133Q326 74 437 101L472 395Q335 370 256 435Q174 372 40 395Z"/>
+<path fill="url(#paper)" stroke="#954717" stroke-width="5" d="M80 83Q189 58 256 119Q332 58 432 83L462 373Q320 355 256 418Q177 353 50 373Z"/>
+</g>
+<g id="land">
+<path fill="url(#grass)" d="M93 98Q188 79 256 139Q335 76 420 97L445 356Q320 343 256 398Q174 339 67 355Z"/>
+<path fill="#286943" d="M76 274Q157 223 227 280Q282 310 355 278L438 233 445 356Q321 344 256 398Q178 341 67 355Z"/>
+<path fill="url(#sea)" stroke="#aaf6fb" stroke-width="5" d="M313 365Q300 319 388 296T385 251Q359 232 435 218L434 202Q339 221 362 259T343 291Q259 302 289 377Z"/>
+<path fill="none" stroke="#923f22" stroke-width="24" d="M124 351C211 338 122 288 256 300S300 227 384 198"/>
+<path fill="none" stroke="#ffde7b" stroke-width="17" d="M124 351C211 338 122 288 256 300S300 227 384 198"/>
+<path fill="url(#ice)" stroke="#234773" stroke-width="4" d="M82 207L133 120 195 220Z"/>
+<path fill="#fff" d="M106 170L133 123 163 172 136 157 124 171 121 158Z"/>
+<path fill="#2c427a" d="M134 159L163 174 191 218 129 212Z"/>
+<path fill="#fff9dd" stroke="#733d28" stroke-width="4" d="M355 204V151H373V184H391V133H409V194Z"/>
+<path fill="#ec4358" stroke="#74313a" stroke-width="4" d="M345 152L364 115 383 152ZM382 135L400 98 419 135Z"/>
+<path fill="#154936" stroke="#9bd844" stroke-width="3" d="M88 297L113 252 101 252 124 207 145 252 134 252 156 297ZM348 342L369 302 360 302 380 268 397 302 389 302 410 342Z"/>
+<path stroke="#562515" opacity=".28" stroke-width="6" d="M256 132V414"/>
+</g>
+<g id="event">
+<ellipse cx="256" cy="303" rx="55" ry="16" fill="#924a1b" stroke="#ffed97" stroke-width="7"/>
+<path fill="url(#gold)" stroke="#682638" stroke-width="8" d="M256 307C225 243 159 188 159 134A97 97 0 0 1 353 134C353 188 287 243 256 307Z"/>
+<path fill="url(#red)" d="M256 277C226 219 173 181 173 134A83 83 0 0 1 339 134C339 181 286 219 256 277Z"/>
+<path stroke="#ffdfb3" stroke-width="8" fill="none" d="M190 122Q201 74 246 68"/>
+<path fill="#fffdf2" d="M256 76Q269 128 312 137Q267 148 256 199Q244 148 200 137Q243 128 256 76Z"/>
+</g>
+</g>
 </svg>

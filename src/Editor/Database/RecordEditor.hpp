@@ -1,0 +1,32 @@
+#pragma once
+#include "glacier/widgets/core/Widget.hpp"
+#include <memory>
+
+namespace editor {
+class DatabasePages;
+class EffectChoices;
+class EffectList;
+
+class RecordEditor final : public glacier::Widget {
+public:
+  explicit RecordEditor(DatabasePages& pages, std::shared_ptr<EffectChoices> choices = {});
+  ~RecordEditor() override;
+  void setRecord(std::string path);
+  void refresh();
+  EffectList* effects() const;
+  void setGeometry(const glacier::Rect& bounds) override;
+  bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+  glacier::Signal<std::string, int> objectRequested;
+  glacier::Signal<std::string, std::string> imageRequested;
+  glacier::Signal<int> iconRequested;
+  glacier::Signal<std::string, int> commandRequested;
+  void setObject(int id);
+  void setImage(std::string name);
+  void setIcon(int index);
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> m;
+};
+} // namespace editor

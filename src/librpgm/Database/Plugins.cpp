@@ -5,7 +5,6 @@
 #include <fstream>
 #include <iostream>
 #include <regex>
-#include <unicode/uchar.h>
 
 void to_json(nlohmann::ordered_json& to, const Plugin& plugin) {
   to = {{"name", plugin.name}, {"status", plugin.status}, {"description", plugin.description}, {"parameters", nlohmann::json{}}};
@@ -47,6 +46,7 @@ Plugins Plugins::load(const std::filesystem::path& path) {
         found = true;
       }
     }
+
     if (!content.empty() && content.back() == ';') {
       content.pop_back();
       for (const auto data = nlohmann::ordered_json::parse(content); auto [_, value] : data.items()) {
@@ -184,6 +184,7 @@ static const std::string_view test = R"(/*:
  * @default 160
  *
  */)";
+
 void Plugins::processPluginScripts(const std::filesystem::path& path) {
   Context ctx;
 
@@ -199,6 +200,7 @@ void Plugins::processPluginScripts(const std::filesystem::path& path) {
     if (match.empty()) {
       break;
     }
+
     const std::string component = match[1].str();
     const std::string lang = match[2].str();
     const std::string comments = match[3].str();
@@ -214,6 +216,7 @@ void Plugins::processPluginScripts(const std::filesystem::path& path) {
     } else if (lang.length() >= 2 && locale.find(lang) == 0) {
       localComments = comments;
     }
+
     t = t.substr(match.position() + match.length());
   }
 
@@ -268,6 +271,7 @@ double stringToDoubleNoExcept(const std::string& str) {
     std::cerr << "Error: Result out of range for double." << std::endl;
     return 0.0; // Or handle as appropriate
   }
+
   // If no error, value contains the converted double
   return value;
 }

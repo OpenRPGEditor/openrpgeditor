@@ -1,0 +1,223 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "General Settings",
+          "translatable": true,
+          "stretch": 1,
+          "height": 96,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Name",
+                  "translatable": true,
+                  "buddy": "name",
+                  "width": 100
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "name",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "EXP Curve",
+                  "translatable": true,
+                  "buddy": "expParams",
+                  "width": 100
+                },
+                {
+                  "type": "EllipsisButton",
+                  "id": "expParams",
+                  "baseClass": "PushButton",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Parameter Curves",
+          "translatable": true,
+          "stretch": 1,
+          "height": 186,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "Grid",
+              "columns": 4,
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "params/0",
+                  "text": "Max HP",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/1",
+                  "text": "Max MP",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/2",
+                  "text": "Attack",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/3",
+                  "text": "Defense",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/4",
+                  "text": "M.Attack",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/5",
+                  "text": "M.Defense",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/6",
+                  "text": "Agility",
+                  "translatable": true,
+                  "height": 74
+                },
+                {
+                  "type": "PushButton",
+                  "id": "params/7",
+                  "text": "Luck",
+                  "translatable": true,
+                  "height": 74
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Skills to Learn",
+          "translatable": true,
+          "stretch": 6,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "TableView",
+              "id": "learnings",
+              "stretch": 1,
+              "tabStop": true
+            },
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 5,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "stretch": 1,
+                  "id": "addSkill",
+                  "text": "Add",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "stretch": 1,
+                  "id": "editSkill",
+                  "text": "Edit",
+                  "translatable": true
+                },
+                {
+                  "type": "PushButton",
+                  "stretch": 1,
+                  "id": "removeSkill",
+                  "text": "Remove",
+                  "translatable": true
+                }
+              ],
+              "height": 32
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Traits",
+          "translatable": true,
+          "stretch": 2,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "EffectList",
+              "id": "traits",
+              "baseClass": "Widget",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Note",
+          "translatable": true,
+          "stretch": 1,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "ScriptEditor",
+              "id": "note",
+              "stretch": 1
+            }
+          ]
+        }
+      ],
+      "width": 280
+    }
+  ]
+}

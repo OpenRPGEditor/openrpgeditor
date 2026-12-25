@@ -9,8 +9,6 @@ class State final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, State& state);
 
 public:
-  State() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 
@@ -79,8 +77,13 @@ public:
   [[nodiscard]] std::vector<Trait>& traits();
   void setTraits(const std::vector<Trait>& traits);
 
-  [[nodiscard]] bool isValid() const { return m_isValid; }
-  void setValid(const bool isValid) { m_isValid = isValid; }
+  [[nodiscard]] bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(const bool isValid) {
+    m_isValid = isValid;
+  }
 
   rpgmutils::signal<void(State*, int)>& idModified();
   rpgmutils::signal<void(State*, AutoRemovalTiming)>& autoRemovalTimingModified();
@@ -127,7 +130,7 @@ private:
   std::string m_note;
   StateOverlay m_overlay = StateOverlay::None;
   int m_priority = 50;
-  bool m_releaseByDamage;
+  bool m_releaseByDamage{};
   bool m_removeAtBattleEnd = false;
   bool m_removeByDamage = false;
   bool m_removeByRestriction = false;
@@ -193,5 +196,6 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& j, const State& state);
 void from_json(const nlohmann::ordered_json& j, State& state);

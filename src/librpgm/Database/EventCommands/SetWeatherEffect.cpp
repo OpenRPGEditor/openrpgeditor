@@ -14,7 +14,10 @@ SetWeatherEffectCommand::SetWeatherEffectCommand(const std::optional<int>& inden
 
 void SetWeatherEffectCommand::serializeParameters(nlohmann::ordered_json& out) const {
   std::string eff = magic_enum::enum_name(effect).data();
-  std::ranges::transform(eff, eff.begin(), [](const char c) { return std::tolower(c); });
+  std::ranges::transform(eff, eff.begin(), [](const char c) {
+    return std::tolower(c);
+  });
+
   out.push_back(eff);
   out.push_back(power);
   out.push_back(duration);
@@ -27,6 +30,7 @@ std::string SetWeatherEffectCommand::stringRep(const Database& db, const bool co
   if (waitForCompletion) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Weather Effect") + colon.data() + DecodeEnumName(effect) + ", " + std::to_string(power) +
          ", " + db.framesText(duration) + ColorFormatter::popColor(colored) + suffix;
 }

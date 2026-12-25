@@ -1,29 +1,40 @@
 #include "Database/Doc.hpp"
+#include <algorithm>
 #include <fstream>
 
-[[nodiscard]] std::vector<std::string> Doc::texts() const { return m_texts; }
+[[nodiscard]] std::vector<std::string> Doc::texts() const {
+  return m_texts;
+}
+
 void Doc::setTexts(const std::vector<std::string> texts) {
   if (m_texts == texts) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(texts);
   m_texts = texts;
   if (!signalsDisabled()) {
-   emit_signal(textsModified(), this, texts);
+    emit_signal(textsModified(), this, texts);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::vector<std::string>& Doc::names() const { return m_names; }
+[[nodiscard]] const std::vector<std::string>& Doc::names() const {
+  return m_names;
+}
+
 void Doc::setNames(const std::vector<std::string>& names) {
   if (m_names == names) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(names);
   m_names = names;
   if (!signalsDisabled()) {
-   emit_signal(namesModified(), this, names);
+    emit_signal(namesModified(), this, names);
   }
+
   setModified();
 }
 
@@ -41,12 +52,15 @@ rpgmutils::signal<void(Doc*, std::vector<std::string>)>& Doc::textsModified() {
   if (!m_textsModified) {
     m_textsModified.emplace();
   }
+
   return *m_textsModified;
 }
+
 rpgmutils::signal<void(Doc*, const std::vector<std::string>&)>& Doc::namesModified() {
   if (!m_namesModified) {
     m_namesModified.emplace();
   }
+
   return *m_namesModified;
 }
 
@@ -64,12 +78,22 @@ void from_json(const nlohmann::ordered_json& j, Doc& doc) {
 
 Doc Doc::load(std::string_view path) {
   if (std::ifstream file(path.data()); file.is_open()) {
-    try {
-      nlohmann::ordered_json data = nlohmann::ordered_json::parse(file);
-      Doc ret;
-      data.get_to(ret);
-      return ret;
-    } catch (...) {}
+    nlohmann::ordered_json data = nlohmann::ordered_json::parse(file, nullptr, false);
+    if (!data.is_object()) {
+      return {};
+    }
+
+    for (const auto* key : {"names", "texts"}) {
+      if (data.contains(key) && (!data[key].is_array() || !std::ranges::all_of(data[key], [](const auto& item) {
+            return item.is_string();
+          }))) {
+        return {};
+      }
+    }
+
+    Doc ret;
+    data.get_to(ret);
+    return ret;
   }
 
   return {};
@@ -77,12 +101,15 @@ Doc Doc::load(std::string_view path) {
 
 bool Doc::serialize(const std::string_view path) {
   std::ofstream file(path.data());
-  try {
-    if (file.is_open()) {
-      const nlohmann::ordered_json data = *this;
-      file << data.dump(4);
-      return true;
+  if (file.is_open()) {
+    const nlohmann::ordered_json data = *this;
+    file << data.dump(4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    if (!file.flush()) {
+      return false;
     }
-  } catch (...) {}
+
+    return true;
+  }
+
   return false;
 }

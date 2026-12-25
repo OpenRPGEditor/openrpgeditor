@@ -14,11 +14,26 @@ class ReferenceSearch {
 public:
   explicit ReferenceSearch();
 
-  [[nodiscard]] const std::vector<SearchResult>& getEvents() const { return m_results; }
-  [[nodiscard]] const std::vector<SearchResult>& getCommands() const { return m_list; }
-  [[nodiscard]] const std::vector<SearchResult>& getCommons() const { return m_common; }
-  [[nodiscard]] const std::vector<SearchResult>& getEffects() const { return m_effects; }
-  [[nodiscard]] const std::vector<SearchResult>& getTraits() const { return m_traits; }
+  [[nodiscard]] const std::vector<SearchResult>& getEvents() const {
+    return m_results;
+  }
+
+  [[nodiscard]] const std::vector<SearchResult>& getCommands() const {
+    return m_list;
+  }
+
+  [[nodiscard]] const std::vector<SearchResult>& getCommons() const {
+    return m_common;
+  }
+
+  [[nodiscard]] const std::vector<SearchResult>& getEffects() const {
+    return m_effects;
+  }
+
+  [[nodiscard]] const std::vector<SearchResult>& getTraits() const {
+    return m_traits;
+  }
+
   void findAllReferences(int targetId, SearchType type);
   void findAllReferences(const std::string& text, SearchType type);
   void searchAllCommonByTarget(int targetId, SearchType type);
@@ -27,10 +42,23 @@ public:
   void searchAllListsByText(const std::string& text, SearchType type);
   void searchAllEffectsByTarget(int targetId, SearchType type);
   void searchAllTraitsByTarget(int targetId, SearchType type);
-  int getCommonSize() { return m_common.size(); }
-  int getListSize() { return m_list.size(); }
-  int getEventSize() { return m_results.size(); }
-  int totalSize() { return getCommonSize() + getListSize() + getEventSize(); }
+
+  int getCommonSize() {
+    return m_common.size();
+  }
+
+  int getListSize() {
+    return m_list.size();
+  }
+
+  int getEventSize() {
+    return m_results.size();
+  }
+
+  int totalSize() {
+    return getCommonSize() + getListSize() + getEventSize();
+  }
+
   void clear() {
     m_results.clear();
     m_list.clear();

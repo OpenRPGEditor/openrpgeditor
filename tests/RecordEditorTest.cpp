@@ -1,0 +1,265 @@
+#include "Editor/Database/RecordEditor.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/EffectList.hpp"
+#include "glacier/Glacier.hpp"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <source_location>
+
+namespace {
+namespace fs = std::filesystem;
+using Json = editor::DatabasePages::Json;
+
+void require(bool passed, std::source_location line = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Record editor test failed at %u\n", line.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+} // namespace
+
+int main() {
+  using enum glacier::render::InputEventType;
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-records-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  require(!ec && fs::create_directories(root / "data", ec));
+  const auto data = root / "data";
+  std::ofstream(data / "System.json")
+      << R"({"advanced":{},"optSideView":true,"switches":["","Open"],"skillTypes":["","Magic"],"weaponTypes":["","Blade","Hammer"],"armorTypes":["","Light","Heavy"],"equipTypes":["","Weapon","Shield","Head"],"elements":["","Ice","Fire"]})";
+  std::ofstream(data / "Skills.json")
+      << R"([null,{"id":1,"name":"Spark","stypeId":1,"scope":14,"message1":" hits %1","damage":{"type":1,"formula":"a.atk*2","elementId":-1,"critical":false,"variance":11,"plugin":42},"effects":[],"note":"","iconIndex":7,"extension":45}])";
+  std::ofstream(data / "Weapons.json") << R"([null,{"id":1,"name":"Sword","wtypeId":1,"etypeId":1,"params":[0,0,10,0,0,0,0,0],"traits":[],"animationId":4}])";
+  std::ofstream(data / "Armors.json") << R"([null,{"id":1,"name":"Shield","atypeId":2,"etypeId":2,"params":[0,0,0,8,0,0,0,0],"traits":[]}])";
+  std::ofstream(data / "Enemies.json")
+      << R"([null,{"id":1,"name":"Bird","battlerName":"","battlerHue":0,"dropItems":[{"kind":1,"dataId":2,"denominator":2,"plugin":42}],"actions":[{"conditionType":2,"conditionParam1":0.29,"conditionParam2":0.85,"skillId":1,"rating":4,"extra":84}],"params":[12,3,4,5,6,7,8,9],"traits":[]}])";
+  std::ofstream(data / "States.json")
+      << R"([null,{"id":1,"name":"Sleep","autoRemovalTiming":0,"minTurns":1,"maxTurns":4,"removeByWalking":false,"stepsToRemove":9,"removeByDamage":false,"releaseByDamage":true,"motion":28,"traits":[]}])";
+  std::ofstream(data / "CommonEvents.json")
+      << R"([null,{"id":1,"name":"Door","trigger":0,"switchId":1,"list":[{"code":108,"indent":0,"parameters":["Hello"]},{"code":0,"indent":0,"parameters":[]}]}])";
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  require(pages.select(2));
+  editor::RecordEditor view(pages);
+  const glacier::Rect bounds{0, 0, 710, 625};
+  view.setGeometry(bounds);
+  view.setRecord("/1");
+  const auto find = [&]<class T>(std::string_view id) {
+    for (auto& item : view.children()) {
+      auto* layout = dynamic_cast<glacier::JsonLayout*>(item.get());
+      if (layout && layout->isVisible()) {
+        if (auto* w = dynamic_cast<T*>(layout->widget(id))) {
+          return w;
+        }
+      }
+    }
+
+    require(false);
+    return static_cast<T*>(nullptr);
+  };
+
+  const auto click = [&](std::string_view id) {
+    auto p = glacier::util::rectCenter(find.operator()<glacier::Widget>(id)->geometry());
+    require(bounds.contains(p));
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
+      view.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, bounds);
+    }
+  };
+
+  const auto spin = [&](std::string_view id) {
+    return find.operator()<glacier::SpinBox>(id);
+  };
+
+  const auto combo = [&](std::string_view id) {
+    return find.operator()<glacier::ComboBox>(id);
+  };
+
+  const auto button = [&](std::string_view id) {
+    return find.operator()<glacier::PushButton>(id);
+  };
+
+  const auto open = [&](int category) {
+    require(pages.select(category));
+    view.setRecord("/1");
+  };
+
+  const auto record = [&]() -> const Json& {
+    return pages.document()[1];
+  };
+
+  require(!pages.isModified());
+  require(combo("scope")->currentIndex() == 14 && combo("damage/elementId")->currentIndex() == 0 && combo("stypeId")->currentText() == "Magic");
+  combo("damage/type")->setCurrentIndex(0);
+  require(!find.operator()<glacier::LineEdit>("damage/formula")->isEnabled() && record()["damage"]["formula"] == "a.atk*2");
+  combo("damage/type")->setCurrentIndex(1);
+  combo("damage/elementId")->setCurrentIndex(3);
+  require(record()["damage"]["elementId"] == 2);
+  find.operator()<glacier::LineEdit>("damage/formula")->setText("a.atk * 3");
+  require(record()["damage"]["formula"] == "a.atk * 3" && record()["damage"]["plugin"] == 42);
+  combo("templates")->setCurrentIndex(1);
+  require(record()["message1"] == "%1 casts %2!" && !record().contains("templates"));
+  find.operator()<glacier::LineEdit>("message1")->setText(" %1 casts %2! ");
+  spin("speed")->setValue(-5000);
+  require(record()["speed"] == -2000);
+  int icon = -1;
+  view.iconRequested.connect([&](int id) {
+    icon = id;
+  });
+
+  click("iconIndex");
+  require(icon == 7);
+  view.setIcon(40);
+  require(record()["iconIndex"] == 40);
+  view.effects()->changed.emit(Json::array({{{"code", 11}, {"dataId", 0}, {"value1", 0.25}, {"value2", 5}}}));
+  require(record()["effects"][0]["value2"] == 5);
+  std::string kind;
+  view.objectRequested.connect([&](std::string type, int) {
+    kind = type;
+  });
+
+  open(4);
+  require(find.operator()<glacier::Widget>("weaponTypeRow")->isVisible() && !find.operator()<glacier::Widget>("armorTypeRow")->isVisible());
+  combo("wtypeId")->setCurrentIndex(2);
+  spin("params/2")->setValue(-45);
+  require(record()["wtypeId"] == 2 && record()["params"][2] == -45);
+  click("animationId");
+  require(kind == "animations");
+  view.setObject(6);
+  require(record()["animationId"] == 6);
+  click("animationId");
+  open(5);
+  view.setObject(5);
+  require(!record().contains("animationId"));
+  require(!find.operator()<glacier::Widget>("weaponTypeRow")->isVisible() && find.operator()<glacier::Widget>("armorTypeRow")->isVisible());
+  combo("etypeId")->setCurrentIndex(1);
+  combo("atypeId")->setCurrentIndex(1);
+  require(record()["etypeId"] == 3 && record()["atypeId"] == 1);
+  open(6);
+  view.imageRequested.connect([&](std::string folder, std::string) {
+    kind = folder;
+  });
+
+  click("battlerName");
+  require(kind == "sv_enemies");
+  view.setImage("Raven");
+  require(record()["battlerName"] == "Raven");
+  click("dropItems/0");
+  combo("kind")->setCurrentIndex(3);
+  click("dataId");
+  require(kind == "armors");
+  view.setObject(17);
+  spin("denominator")->setValue(9);
+  click("accept");
+  const auto& drop = record()["dropItems"][0];
+  require(drop["kind"] == 3 && drop["dataId"] == 17 && drop["denominator"] == 9 && drop["plugin"] == 42);
+  click("edit");
+  require(spin("hpStart")->value() == 29 && spin("hpEnd")->value() == 85);
+  spin("hpStart")->setValue(33);
+  spin("rating")->setValue(9);
+  click("accept");
+  require(record()["actions"][0]["conditionParam1"] == .33 && record()["actions"][0]["extra"] == 84);
+  require(pages.undo());
+  view.refresh();
+  require(record()["actions"][0]["conditionParam1"] == .29);
+  click("add");
+  click("switch");
+  click("switchId");
+  require(kind == "switches");
+  view.setObject(100);
+  click("accept");
+  require(record()["actions"][1]["conditionType"] == 6 && record()["actions"][1]["conditionParam1"] == 100);
+  click("remove");
+  require(record()["actions"].size() == 1);
+  click("edit");
+  spin("rating")->setValue(2);
+  click("cancel");
+  require(record()["actions"][0]["rating"] == 4);
+  open(8);
+  require(!spin("minTurns")->isEnabled() && !spin("stepsToRemove")->isEnabled());
+  combo("autoRemovalTiming")->setCurrentIndex(1);
+  require(spin("maxTurns")->isEnabled());
+  spin("minTurns")->setValue(6);
+  require(record()["minTurns"] == 6 && record()["maxTurns"] == 6);
+  click("removeByWalking");
+  require(spin("stepsToRemove")->isEnabled() && record()["releaseByDamage"] == true && record()["motion"] == 28);
+  open(11);
+  require(!button("switchId")->isEnabled() && record()["switchId"] == 1);
+  combo("trigger")->setCurrentIndex(1);
+  click("switchId");
+  view.setObject(9);
+  require(record()["switchId"] == 9);
+  std::string command;
+  view.commandRequested.connect([&](std::string path, int index) {
+    command = std::format("{}/{}", path, index);
+  });
+
+  auto* list = find.operator()<glacier::TableView>("list");
+  list->setFocused(true);
+  list->setSelectedRow(-1);
+  view.handle({.type = KeyEnter}, bounds);
+  require(command.empty());
+  list->setSelectedRow(0);
+  view.handle({.type = KeyEnter}, bounds);
+  require(command == "/1/list/0");
+  view.handle({.type = KeyDelete}, bounds);
+  require(record()["list"].size() == 1 && record()["list"][0]["code"] == 0);
+  view.handle({.type = KeyDelete}, bounds);
+  require(record()["list"].size() == 1);
+  require(pages.save());
+  open(2);
+  require(pages.reload() && record()["message1"] == " %1 casts %2! " && record()["extension"] == 45);
+  const auto mv = root / "other" / "data";
+  require(fs::create_directories(mv, ec));
+  std::ofstream(mv / "System.json") << "{}";
+  std::ofstream(mv / "Skills.json") << R"([null,{"id":1,"name":"Fire","scope":1,"message1":" test","effects":[]}])";
+  pages.setDirectory(mv);
+  open(2);
+  require(combo("scope")->items().size() == 12);
+  combo("templates")->setCurrentIndex(1);
+  require(record()["message1"] == " casts %1!");
+  editor::DatabasePageEditor host;
+  host.pages().setDirectory(data);
+  host.setGeometry({0, 0, 960, 665});
+  auto openPicker = [&](int page, std::string_view id) {
+    host.open(page);
+    require(!host.editingEffects());
+    auto* pickerButton = dynamic_cast<glacier::PushButton*>(host.findChild(id));
+    require(pickerButton && pickerButton->isEnabled());
+    const auto center = glacier::util::rectCenter(pickerButton->geometry());
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
+      host.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, center);
+    }
+
+    require(host.editingEffects());
+  };
+
+  openPicker(2, "iconIndex");
+  openPicker(4, "animationId");
+  openPicker(6, "battlerName");
+  openPicker(8, "iconIndex");
+  host.setGroupedObjects(true);
+  openPicker(11, "switchId");
+  editor::DatabasePages::Names names;
+  require(host.pages().readNames(false, names));
+  auto changed = names;
+  changed[1] = "Edited";
+  require(host.pages().setNames(false, names, changed));
+  host.open(11);
+  require(host.pages().set("/1/switchId", 1));
+  host.refresh();
+  require(dynamic_cast<glacier::PushButton*>(host.findChild("switchId"))->text() == "Edited");
+  require(host.pages().undo());
+  require(host.pages().setNames(false, changed, names));
+  host.open(11);
+  auto* commands = dynamic_cast<glacier::TableView*>(host.findChild("list"));
+  require(commands && !host.editingEffects());
+  commands->setFocused(true);
+  commands->setSelectedRow(0);
+  host.handle({.type = KeyEnter}, {});
+  require(host.editingEffects());
+  host.open(5);
+  require(!host.editingEffects() && !host.pages().isModified());
+  fs::remove_all(root, ec);
+}

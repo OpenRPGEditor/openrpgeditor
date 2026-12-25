@@ -1,0 +1,206 @@
+[
+  {
+    "text": "Filter",
+    "translatable": true,
+    "x": 12,
+    "y": 38,
+    "width": 58,
+    "height": 21
+  },
+  {
+    "type": "LineEdit",
+    "id": "filter",
+    "x": 70,
+    "y": 35,
+    "width": 183,
+    "height": 27
+  },
+  {
+    "type": "PushButton",
+    "id": "clear",
+    "text": "Clear",
+    "translatable": true,
+    "x": 260,
+    "y": 35,
+    "width": 68,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "used",
+    "text": "Used Only",
+    "translatable": true,
+    "x": 340,
+    "y": 35,
+    "width": 150,
+    "height": 26
+  },
+  {
+    "type": "TableView",
+    "id": "regions",
+    "x": 12,
+    "y": 72,
+    "width": 394,
+    "height": 358
+  },
+  {
+    "type": "GroupBox",
+    "text": "Region",
+    "translatable": true,
+    "x": 416,
+    "y": 72,
+    "width": 268,
+    "height": 152,
+    "children": [
+      {
+        "text": "Name",
+        "translatable": true,
+        "x": 10,
+        "y": 5,
+        "width": 248,
+        "height": 21
+      },
+      {
+        "type": "LineEdit",
+        "id": "name",
+        "x": 10,
+        "y": 28,
+        "width": 248,
+        "height": 27
+      },
+      {
+        "type": "Label",
+        "id": "count",
+        "x": 10,
+        "y": 65,
+        "width": 248,
+        "height": 24
+      },
+      {
+        "type": "PushButton",
+        "id": "jump",
+        "text": "Jump to First Tile",
+        "translatable": true,
+        "x": 10,
+        "y": 94,
+        "width": 248,
+        "height": 28
+      }
+    ]
+  },
+  {
+    "type": "GroupBox",
+    "text": "Color",
+    "translatable": true,
+    "x": 416,
+    "y": 232,
+    "width": 268,
+    "height": 206,
+    "children": [
+      {
+        "type": "CheckBox",
+        "id": "custom",
+        "text": "Custom Color",
+        "translatable": true,
+        "x": 10,
+        "y": 5,
+        "width": 240,
+        "height": 26
+      },
+      {
+        "type": "Widget",
+        "id": "sample",
+        "x": 10,
+        "y": 39,
+        "width": 248,
+        "height": 42
+      },
+      {
+        "text": "Red",
+        "translatable": true,
+        "x": 10,
+        "y": 87,
+        "width": 76,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "red",
+        "x": 10,
+        "y": 110,
+        "width": 76,
+        "height": 27
+      },
+      {
+        "text": "Green",
+        "translatable": true,
+        "x": 96,
+        "y": 87,
+        "width": 76,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "green",
+        "x": 96,
+        "y": 110,
+        "width": 76,
+        "height": 27
+      },
+      {
+        "text": "Blue",
+        "translatable": true,
+        "x": 182,
+        "y": 87,
+        "width": 76,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "blue",
+        "x": 182,
+        "y": 110,
+        "width": 76,
+        "height": 27
+      },
+      {
+        "type": "PushButton",
+        "id": "reset",
+        "text": "Restore Default Color",
+        "translatable": true,
+        "x": 10,
+        "y": 148,
+        "width": 248,
+        "height": 28
+      }
+    ]
+  },
+  {
+    "type": "Label",
+    "id": "status",
+    "x": 12,
+    "y": 442,
+    "width": 672,
+    "height": 24
+  },
+  {
+    "type": "PushButton",
+    "id": "ok",
+    "text": "OK",
+    "translatable": true,
+    "x": 502,
+    "y": 470,
+    "width": 82,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "translatable": true,
+    "x": 594,
+    "y": 470,
+    "width": 82,
+    "height": 28
+  }
+]

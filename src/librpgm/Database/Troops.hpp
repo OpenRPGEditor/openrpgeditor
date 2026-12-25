@@ -6,7 +6,10 @@
 
 class Troops final : public IModifiable {
 public:
-  Troops() { m_troops.emplace_back(); }
+  Troops() {
+    m_troops.emplace_back();
+  }
+
   static Troops load(std::string_view filepath);
 
   bool serialize(std::string_view filename);
@@ -17,6 +20,7 @@ public:
         return &troop;
       }
     }
+
     return nullptr;
   }
 
@@ -29,9 +33,18 @@ public:
 
     return nullptr;
   }
-  std::vector<Troop>& troops() { return m_troops; }
-  const std::vector<Troop>& troops() const { return m_troops; }
-  int count() const { return m_troops.size() - 1; }
+
+  std::vector<Troop>& troops() {
+    return m_troops;
+  }
+
+  const std::vector<Troop>& troops() const {
+    return m_troops;
+  }
+
+  int count() const {
+    return m_troops.size() - 1;
+  }
 
   void resize(int newSize) {
     ++newSize;
@@ -42,6 +55,7 @@ public:
         m_troops[i].setId(i);
       }
     }
+
     setModified();
   }
 

@@ -1,0 +1,16 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "children": [
+    { "type": "PushButton", "text": "New Plugin…", "id": "new", "translatable": true },
+    { "type": "PushButton", "text": "Open…", "id": "open", "translatable": true },
+    { "type": "PushButton", "text": "Refresh", "id": "refresh", "translatable": true },
+    { "type": "Spacer", "stretch": 1 },
+    { "type": "PushButton", "text": "Script", "id": "script", "translatable": true },
+    { "type": "PushButton", "text": "Design UI", "id": "design", "translatable": true },
+    { "type": "PushButton", "text": "Run Preview", "id": "preview", "translatable": true },
+    { "type": "Spacer", "stretch": 1 },
+    { "type": "PushButton", "text": "Revert", "id": "revert", "translatable": true },
+    { "type": "PushButton", "text": "Save", "id": "save", "translatable": true }
+  ]
+}

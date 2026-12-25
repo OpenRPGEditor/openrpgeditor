@@ -5,10 +5,11 @@
 #include "Database/Terms.hpp"
 #include "Database/Vehicle.hpp"
 
+#include <memory>
+
 class System final : public IModifiable {
   friend void to_json(nlohmann::ordered_json& j, const System& system);
   friend void from_json(const nlohmann::ordered_json& j, System& system);
-  friend class SystemSerializer;
 
 public:
   class Motion final : public IModifiable {
@@ -16,8 +17,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Motion& motion);
 
   public:
-    Motion() = default;
-
     MotionType type() const;
     void setType(MotionType value);
 
@@ -27,7 +26,9 @@ public:
     rpgmutils::signal<void(Motion*, MotionType)>& typeModified();
     rpgmutils::signal<void(Motion*, MotionImage)>& weaponImageIdModified();
 
-    bool operator==(const Motion& other) const { return m_type == other.m_type && m_weaponImageId == other.m_weaponImageId; }
+    bool operator==(const Motion& other) const {
+      return m_type == other.m_type && m_weaponImageId == other.m_weaponImageId;
+    }
 
   protected:
     void acceptValues() override;
@@ -41,7 +42,6 @@ public:
     std::optional<rpgmutils::signal<void(Motion*, MotionType)>> m_typeModified;
     std::optional<rpgmutils::signal<void(Motion*, MotionImage)>> m_weaponImageIdModified;
   };
-  System() = default;
 
   Vehicle& airship();
   const Vehicle& airship() const;
@@ -173,6 +173,7 @@ public:
 
   [[nodiscard]] std::string switche(int id) const;
   void setSwitch(int id, const std::string& value);
+
   void swapSwitchReference(int targetId, int newId) {
     if (targetId >= 0 && targetId < m_switches.size() && newId >= 0 && newId < m_switches.size()) {
       std::swap(m_switches[targetId], m_switches[newId]);
@@ -209,6 +210,7 @@ public:
       std::swap(m_variables[targetId], m_variables[newId]);
     }
   }
+
   int tileSize() const;
   void setTileSize(int value);
 
@@ -295,22 +297,26 @@ protected:
   void restoreValues() override;
 
 private:
-  Vehicle m_airship;
+  struct Source;
+  std::shared_ptr<const Source> m_source;
+  static nlohmann::ordered_json typedFields(const System& system);
+
+  Vehicle m_airship{};
   std::vector<std::string> m_armorTypes;
   std::vector<Motion> m_attackMotions;
-  Audio m_battleBgm;
+  Audio m_battleBgm{};
   std::string m_battleback1Name;
   std::string m_battleback2Name;
   int m_battlerHue{};
   std::string m_battlerName;
-  Vehicle m_boat;
+  Vehicle m_boat{};
   std::string m_currencyUnit;
-  Audio m_defeatMe;
+  Audio m_defeatMe{};
   int m_editMapId{};
   std::vector<std::string> m_elements;
   std::vector<std::string> m_equipTypes;
   std::string m_gameTitle;
-  Audio m_gameoverMe;
+  Audio m_gameoverMe{};
   std::string m_locale;
   std::vector<int> m_magicSkills;
   std::array<bool, 6> m_menuCommands{}; // Item, Skill, Equip, Status, Formation, Save;
@@ -323,7 +329,7 @@ private:
   bool m_optSlipDeath{};
   bool m_optTransparent{};
   std::vector<int> m_partyMembers;
-  Vehicle m_ship;
+  Vehicle m_ship{};
   std::vector<std::string> m_skillTypes;
   std::vector<Audio> m_sounds;
   int m_startMapId{};
@@ -335,13 +341,13 @@ private:
   int m_testTroopId{};
   std::string m_title1Name;
   std::string m_title2Name;
-  Audio m_titleBgm;
+  Audio m_titleBgm{};
   std::vector<std::string> m_variables;
   int m_tileSize{48};
   uint32_t m_versionId = 0;
-  Audio m_victoryMe;
+  Audio m_victoryMe{};
   std::vector<std::string> m_weaponTypes;
-  std::array<int, 3> m_windowTone;
+  std::array<int, 3> m_windowTone{};
   std::optional<bool> m_hasEncryptedImages;
   std::optional<bool> m_hasEncryptedAudio;
   std::optional<std::string> m_encryptionKey;

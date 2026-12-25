@@ -93,16 +93,37 @@ public:
    */
   void markSaved(std::uint64_t savedAt = EditStamp::current());
 
-  bool signalsDisabled() const { return m_signalsDisabled; }
-  void disableSignals() { m_signalsDisabled = true; }
-  void enableSignals() { m_signalsDisabled = false; }
+  bool signalsDisabled() const {
+    return m_signalsDisabled || EditStamp::loading();
+  }
 
-  virtual std::map<int, bool> isConditionalReference(int targetId, SearchType type) const { return {}; }
+  void disableSignals() {
+    m_signalsDisabled = true;
+  }
 
-  virtual bool hasReference(int targetId, SearchType type) { return false; }
-  virtual bool setReference(int targetId, int newId, SearchType type) { return false; }
-  virtual bool hasStringReference(const std::string& text, SearchType type) { return false; }
-  virtual bool setStringReference(const std::string& replaceStr, const std::string& text, SearchType type) { return false; }
+  void enableSignals() {
+    m_signalsDisabled = false;
+  }
+
+  virtual std::map<int, bool> isConditionalReference(int targetId, SearchType type) const {
+    return {};
+  }
+
+  virtual bool hasReference(int targetId, SearchType type) {
+    return false;
+  }
+
+  virtual bool setReference(int targetId, int newId, SearchType type) {
+    return false;
+  }
+
+  virtual bool hasStringReference(const std::string& text, SearchType type) {
+    return false;
+  }
+
+  virtual bool setStringReference(const std::string& replaceStr, const std::string& text, SearchType type) {
+    return false;
+  }
 
   /**
    * Fired whenever this object is edited.
@@ -121,6 +142,7 @@ protected:
    * Calls @p visit for each object this one owns. Overridden by objects with children.
    */
   virtual void forEachChild(const std::function<void(IModifiable&)>& visit) {}
+
   void forEachChild(const std::function<void(const IModifiable&)>& visit) const;
 
   /**
@@ -146,7 +168,9 @@ protected:
   /**
    * Whether the object has changes it doesn't record with setModified(), such as edits to a TrackedVector.
    */
-  [[nodiscard]] virtual bool hasUntrackedChanges() const { return false; }
+  [[nodiscard]] virtual bool hasUntrackedChanges() const {
+    return false;
+  }
 
   /**
    * Clears the changes hasUntrackedChanges() reports that were made up to @p savedAt, called by markSaved().

@@ -5,6 +5,10 @@ MovementSpeedCommand::MovementSpeedCommand(const std::optional<int>& indent, con
   parameters.at(0).get_to(speed);
 }
 
-void MovementSpeedCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(speed); }
+void MovementSpeedCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(speed);
+}
 
-std::string MovementSpeedCommand::stringRep(const Database& db, const bool colored) const { return symbol(code()) + DecodeEnumName(code()) + colon.data() + std::to_string(speed); }
+std::string MovementSpeedCommand::stringRep(const Database& db, const bool colored) const {
+  return symbol(code()) + DecodeEnumName(code()) + colon.data() + std::to_string(speed);
+}

@@ -5,6 +5,10 @@ MovementChangeOpacityCommand::MovementChangeOpacityCommand(const std::optional<i
   parameters.at(0).get_to(opacity);
 }
 
-void MovementChangeOpacityCommand::serializeParameters(nlohmann::ordered_json& out) const { out.push_back(opacity); }
+void MovementChangeOpacityCommand::serializeParameters(nlohmann::ordered_json& out) const {
+  out.push_back(opacity);
+}
 
-std::string MovementChangeOpacityCommand::stringRep(const Database& db, const bool colored) const { return symbol(code()) + std::string("Opacity") + colon.data() + std::to_string(opacity); }
+std::string MovementChangeOpacityCommand::stringRep(const Database& db, const bool colored) const {
+  return symbol(code()) + tr("Opacity") + colon.data() + std::to_string(opacity);
+}

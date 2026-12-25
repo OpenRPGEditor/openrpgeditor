@@ -11,7 +11,7 @@ find $SRCDIR -name '*.cpp' -o -name '*.h' -o -name '*.hpp' -o -name '*.inl' -o -
 	xgettext -p ./i18n/locales -o openrpgeditor.pot --package-name="OpenRPG Editor" \
 	--keyword=tr \
 	--keyword=trFormat \
-	--keyword=trNOOP \
+	--keyword=trNoop --keyword=trNOOP \
 	--keyword=trENUM \
 	--add-comments=i18n \
 	--add-comments=TL-NOTE \

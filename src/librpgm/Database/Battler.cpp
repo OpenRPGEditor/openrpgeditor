@@ -1,24 +1,33 @@
 #include "Database/Battler.hpp"
 
-int Battler::actorId() const { return m_actorId; }
+int Battler::actorId() const {
+  return m_actorId;
+}
+
 void Battler::setActorId(int actorId) {
   MODIFIABLE_SET_OLD_VALUE(actorId);
   m_actorId = actorId;
   if (!signalsDisabled()) {
     emit_signal(actorIdModified(), this, actorId);
   }
+
   setModified();
 }
 
-const std::vector<int>& Battler::equips() const { return m_equips; }
+const std::vector<int>& Battler::equips() const {
+  return m_equips;
+}
+
 void Battler::setEquips(const std::vector<int>& equips) {
   MODIFIABLE_SET_OLD_VALUE(equips);
   m_equips = equips;
   if (!signalsDisabled()) {
     emit_signal(equipsModified(), this, m_equips);
   }
+
   setModified();
 }
+
 void Battler::setEquip(int index, int equip) {
   assert(index >= 0 && index < m_equips.size());
   MODIFIABLE_SET_OLD_VALUE(equips);
@@ -26,16 +35,21 @@ void Battler::setEquip(int index, int equip) {
   if (!signalsDisabled()) {
     emit_signal(equipModified(), this, index, equip);
   }
+
   setModified();
 }
 
-int Battler::level() const { return m_level; }
+int Battler::level() const {
+  return m_level;
+}
+
 void Battler::setLevel(int level) {
   MODIFIABLE_SET_OLD_VALUE(level);
   m_level = level;
   if (!signalsDisabled()) {
     emit_signal(levelModified(), this, level);
   }
+
   setModified();
 }
 
@@ -55,6 +69,7 @@ rpgmutils::signal<void(Battler*, int)>& Battler::actorIdModified() {
   if (!m_actorIdModified) {
     m_actorIdModified.emplace();
   }
+
   return *m_actorIdModified;
 }
 
@@ -62,12 +77,15 @@ rpgmutils::signal<void(Battler*, const std::vector<int>&)>& Battler::equipsModif
   if (!m_equipsModified) {
     m_equipsModified.emplace();
   }
+
   return *m_equipsModified;
 }
+
 rpgmutils::signal<void(Battler*, int, int)>& Battler::equipModified() {
   if (!m_equipModified) {
     m_equipModified.emplace();
   }
+
   return *m_equipModified;
 }
 
@@ -75,6 +93,7 @@ rpgmutils::signal<void(Battler*, int)>& Battler::levelModified() {
   if (!m_levelModified) {
     m_levelModified.emplace();
   }
+
   return *m_levelModified;
 }
 
@@ -85,6 +104,7 @@ void to_json(nlohmann::ordered_json& out, const Battler& battler) {
       {"level", battler.m_level},
   };
 }
+
 void from_json(const nlohmann::ordered_json& from, Battler& battler) {
   battler.m_actorId = from.value("actorId", battler.m_actorId);
   battler.m_equips = from.value("equips", battler.m_equips);

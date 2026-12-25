@@ -13,8 +13,6 @@ class Skill final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, Skill& skill);
 
 public:
-  Skill() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 
@@ -113,28 +111,28 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
-  int m_animationId;
+  int m_id{};
+  int m_animationId{};
   Damage m_damage;
   std::string m_description;
   std::vector<Effect> m_effects;
-  int m_iconIndex;
+  int m_iconIndex{};
   std::string m_message1;
   std::string m_message2;
-  int m_mpCost;
+  int m_mpCost{};
   std::string m_name;
   std::string m_note;
-  Occasion m_occasion;
-  HitType m_hitType;
-  int m_repeats;
-  int m_requiredWtypeId1; // In System?
-  int m_requiredWtypeId2; // "" ""
-  Scope m_scope;
-  int m_speed;
-  int m_stypeId; // As defined in System
-  int m_successRate;
-  int m_tpCost;
-  int m_tpGain;
+  Occasion m_occasion{};
+  HitType m_hitType{};
+  int m_repeats{};
+  int m_requiredWtypeId1{}; // In System?
+  int m_requiredWtypeId2{}; // "" ""
+  Scope m_scope{};
+  int m_speed{};
+  int m_stypeId{}; // As defined in System
+  int m_successRate{};
+  int m_tpCost{};
+  int m_tpGain{};
 
   std::optional<int> m_oldid;
   std::optional<int> m_oldanimationId;

@@ -1,0 +1,146 @@
+[
+  {
+    "type": "CheckBox",
+    "id": "system_colors",
+    "text": "Use system colors",
+    "translatable": true,
+    "width": 269,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "light",
+    "text": "Light theme",
+    "translatable": true,
+    "x": 269,
+    "width": 269,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "animations",
+    "text": "UI animations",
+    "translatable": true,
+    "y": 34,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "drop_shadows",
+    "text": "Drop shadows",
+    "translatable": true,
+    "x": 269,
+    "y": 34,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "contrast",
+    "text": "Automatic text contrast",
+    "translatable": true,
+    "y": 68,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "CheckBox",
+    "id": "dock_borders",
+    "text": "System borders on floating docks",
+    "translatable": true,
+    "x": 269,
+    "y": 68,
+    "width": 269,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "text": "UI scale (%)",
+    "translatable": true,
+    "y": 108,
+    "width": 110,
+    "height": 28
+  },
+  {
+    "type": "SpinBox",
+    "id": "ui_scale",
+    "min": 50,
+    "max": 200,
+    "step": 5,
+    "x": 114,
+    "y": 108,
+    "width": 110,
+    "height": 28,
+    "value": 100
+  },
+  {
+    "type": "CheckBox",
+    "id": "pseudo_translation",
+    "text": "Pseudo-translate missing text",
+    "translatable": true,
+    "x": 269,
+    "y": 108,
+    "width": 269,
+    "height": 28
+  },
+  {
+    "text": "Dialog button alignment",
+    "translatable": true,
+    "y": 155,
+    "width": 538,
+    "height": 26
+  },
+  {
+    "type": "RadioButton",
+    "id": "system",
+    "text": "System",
+    "translatable": true,
+    "y": 185,
+    "width": 134.5,
+    "height": 28,
+    "checked": true
+  },
+  {
+    "type": "RadioButton",
+    "id": "left",
+    "text": "Left",
+    "translatable": true,
+    "x": 134.5,
+    "y": 185,
+    "width": 134.5,
+    "height": 28
+  },
+  {
+    "type": "RadioButton",
+    "id": "center",
+    "text": "Center",
+    "translatable": true,
+    "x": 269.0,
+    "y": 185,
+    "width": 134.5,
+    "height": 28
+  },
+  {
+    "type": "RadioButton",
+    "id": "right",
+    "text": "Right",
+    "translatable": true,
+    "x": 403.5,
+    "y": 185,
+    "width": 134.5,
+    "height": 28
+  },
+  {
+    "type": "CheckBox",
+    "id": "vsync",
+    "text": "VSync",
+    "translatable": true,
+    "y": 222,
+    "width": 538,
+    "height": 28
+  }
+]

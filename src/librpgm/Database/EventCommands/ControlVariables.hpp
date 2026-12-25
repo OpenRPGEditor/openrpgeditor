@@ -7,27 +7,39 @@ struct ControlVariables : IEventCommand {
   ControlVariables() {};
   explicit ControlVariables(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
   ~ControlVariables() override {};
-  [[nodiscard]] EventCode code() const override { return EventCode::Control_Variables; }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Control_Variables;
+  }
+
   void serializeParameters(nlohmann::ordered_json& out) const override;
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
   [[nodiscard]] std::string variableFormat(const std::string& text, bool colored) const;
-  std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<ControlVariables>(*this); }
+
+  std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<ControlVariables>(*this);
+  }
+
   bool hasReference(const int targetId, const SearchType type) override {
     if (type == SearchType::Variable) {
       if (start == targetId && end == targetId) {
         return true;
       }
+
       if (operand == VariableControlOperand::Script) {
         const std::string constVal = Database::instance()->gameConstants->variables[targetId];
         if (constVal.empty()) {
           return false;
         }
+
         if (script.contains("gameVariables") && script.contains(constVal)) {
           return true;
         }
       }
+
       return (variable == targetId && operand == VariableControlOperand::Variable);
     }
+
     // ControlVariables can change switches by using scripts
     if (type == SearchType::Switch) {
       if (operand == VariableControlOperand::Script) {
@@ -35,16 +47,19 @@ struct ControlVariables : IEventCommand {
         if (constVal.empty()) {
           return false;
         }
+
         if (script.contains("gameSwitches") && script.contains(constVal)) {
           return true;
         }
       }
     }
+
     if (type == SearchType::Range) {
       if (start != end) {
         return true;
       }
     }
+
     return false;
   };
 
@@ -54,8 +69,10 @@ struct ControlVariables : IEventCommand {
         start = newId;
         end = newId;
       }
+
       return true;
     }
+
     return false;
   }
 
@@ -65,6 +82,7 @@ struct ControlVariables : IEventCommand {
   VariableControlOperand operand = VariableControlOperand::Constant;
   int constant{0};
   int variable{0};
+
   struct {
     int min{0};
     int max{0};
@@ -72,10 +90,12 @@ struct ControlVariables : IEventCommand {
 
   struct {
     GameDataType type = GameDataType::Other;
+
     union {
       OtherDataSource otherSource;
       int value{0};
     };
+
     union {
       ActorDataSource actorSource;
       EnemyDataSource enemySource;
@@ -99,7 +119,11 @@ struct ControlVariables : IEventCommand {
     if (operand == VariableControlOperand::Script) {
       return {"script"};
     }
+
     return {};
   }
-  [[nodiscard]] bool hasStringValues() const override { return operand == VariableControlOperand::Script; }
+
+  [[nodiscard]] bool hasStringValues() const override {
+    return operand == VariableControlOperand::Script;
+  }
 };

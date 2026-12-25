@@ -1,0 +1,42 @@
+{
+  "type": "Grid",
+  "padding": 12,
+  "spacing": 12,
+  "children": [
+    {
+      "type": "CheckBox",
+      "id": "projectExtensions",
+      "text": "Enable OpenRPGEditor features for projects I open",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Name regions and event pages. Manage constants and templates.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Edit mappings, documentation and translations.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "This creates an oreconfig folder in each project.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Existing ORE projects keep their settings in oreconfig.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "text": "Leave this off to enable features per project from Tools.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "id": "error"
+    }
+  ]
+}

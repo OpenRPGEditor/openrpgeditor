@@ -27,6 +27,7 @@ std::string ChangeArmorsCommand::stringRep(const Database& db, const bool colore
   } else {
     oper = std::to_string(operand);
   }
+
   std::string suffix;
   if (includeEquipment) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);

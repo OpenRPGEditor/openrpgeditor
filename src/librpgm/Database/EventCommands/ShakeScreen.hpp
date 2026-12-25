@@ -6,10 +6,17 @@ struct ShakeScreenCommand final : IEventCommand {
   ShakeScreenCommand() = default;
   explicit ShakeScreenCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters);
   ~ShakeScreenCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Shake_Screen; }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Shake_Screen;
+  }
+
   void serializeParameters(nlohmann::ordered_json& out) const override;
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
-  std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<ShakeScreenCommand>(*this); }
+
+  std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<ShakeScreenCommand>(*this);
+  }
 
   int power = 5;
   int speed = 5;

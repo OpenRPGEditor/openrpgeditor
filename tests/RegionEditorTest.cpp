@@ -1,0 +1,214 @@
+#include "Editor/Map/RegionEditor.hpp"
+#include "Editor/Map/RegionOverlay.hpp"
+#include "Editor/Map/RegionTools.hpp"
+#include "Editor/Project/Project.hpp"
+#include "glacier/core/Application.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <format>
+#include <string_view>
+#include <system_error>
+#define CHECK(condition)                                                                                                                                                                               \
+  do {                                                                                                                                                                                                 \
+    if (!(condition)) {                                                                                                                                                                                \
+      std::fprintf(stderr, "RegionEditorTest:%d: %s\n", __LINE__, #condition);                                                                                                                         \
+      return 1;                                                                                                                                                                                        \
+    }                                                                                                                                                                                                  \
+  } while (false)
+
+namespace {
+namespace fs = std::filesystem;
+
+struct Fixture {
+  fs::path root;
+
+  ~Fixture() {
+    std::error_code ec;
+    fs::remove_all(root, ec);
+  }
+};
+} // namespace
+
+int main() {
+  using enum glacier::render::InputEventType;
+  const glacier::Application app("Region editor test");
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::OpenGL, .vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  auto theme = glacier::Theme::glacier();
+  theme.metrics.transitionMs = 0;
+  constexpr glacier::Rect area{0, 0, 1200, 800};
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-regions-dialog-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  CHECK(!ec && fs::create_directory(root, ec));
+  const Fixture cleanup{root};
+  editor::MapState map;
+  map.path = root / "data" / "Map007.json";
+  map.entry.id = 7;
+  map.document.reset(4, 3, {0, 1, 9, 0, 0, 2, 0, 0, 1, 2, 2, 255});
+  editor::RegionEditor dialog;
+  CHECK(!dialog.open(map, 1));
+  CHECK(fs::create_directory(root / "oreconfig", ec) && map.reloadRegions(true));
+  editor::RegionOverlay overlay;
+  editor::RegionTools tools(overlay);
+  CHECK(tools.ready() && !overlay.enabled);
+  auto& panel = tools.widget();
+  tools.setRegion(2, map.regions);
+  const auto resize = [&](float width) {
+    const auto height = tools.heightForWidth(width);
+    panel.setGeometry({.x = 10, .y = 10, .width = width, .height = height});
+    return height;
+  };
+
+  const auto wide = resize(910);
+  CHECK(panel.widget("selected")->geometry().y == panel.widget("edges")->geometry().y);
+  const auto standard = resize(366);
+  CHECK(standard > wide && panel.widget("polygon")->geometry().y == panel.widget("edges")->geometry().y);
+  CHECK(panel.widget("selected")->geometry().y < panel.widget("polygon")->geometry().y);
+  CHECK(resize(240) > standard);
+  CHECK(panel.widget("polygon")->geometry().y < panel.widget("edges")->geometry().y);
+  for (int width = 125; width <= 850; width += 5) {
+    resize(static_cast<float>(width));
+    const auto bounds = panel.geometry();
+    glacier::Rect previous{};
+    for (const auto* id : {"selected", "define", "polygon", "isolate", "ids", "names", "edges"}) {
+      const auto box = panel.widget(id)->geometry();
+      CHECK(box.x >= bounds.x && box.y >= bounds.y && box.right() <= bounds.right() + 0.1F && box.bottom() <= bounds.bottom() + 0.1F);
+      CHECK(box.width > 0 && box.height > 0 && (box.y >= previous.bottom() || box.x >= previous.right()));
+      previous = box;
+    }
+  }
+
+  resize(366);
+  int calls = 0;
+  tools.polygonChanged.connect([&](bool) {
+    ++calls;
+  });
+
+  const auto toggle = [&](std::string_view id) {
+    const auto point = glacier::util::rectCenter(panel.widget(id)->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      panel.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+  };
+
+  toggle("polygon");
+  CHECK(overlay.enabled && calls == 1);
+  resize(240);
+  CHECK(overlay.enabled && calls == 1);
+  resize(740);
+  CHECK(overlay.enabled && calls == 1);
+  tools.setPolygon(false);
+  CHECK(!overlay.enabled && calls == 1);
+  toggle("ids");
+  toggle("edges");
+  toggle("isolate");
+  CHECK(!overlay.showIds && !overlay.showOutlines && overlay.showNames && overlay.isolate);
+  toggle("names");
+  CHECK(!overlay.showNames);
+  tools.reset();
+  CHECK(overlay.showIds && overlay.showOutlines && overlay.showNames && !overlay.isolate && !overlay.enabled);
+  int definitions = 0;
+  tools.defineRequested.connect([&] {
+    ++definitions;
+  });
+
+  toggle("define");
+  CHECK(definitions == 1);
+  CHECK(panel.widget("define")->isEnabled());
+  auto send = [&](glacier::render::InputEvent event) {
+    dialog.handle(renderer, event, area);
+    dialog.layout(area);
+  };
+
+  auto click = [&](glacier::Vec2 point) {
+    send({.type = MouseMove, .x = point.x, .y = point.y});
+    send({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
+    send({.type = MouseUp, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = false});
+  };
+
+  auto draw = [&] {
+    dialog.layout(area);
+    renderer.beginFrame(theme);
+    dialog.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  CHECK(dialog.open(map, 2));
+  draw();
+  CHECK(dialog.isOpen() && dialog.selectedRegion() == 2);
+  auto* form = dynamic_cast<glacier::JsonLayout*>(dialog.children().back().get());
+  CHECK(form);
+  auto hit = [&](const char* id) {
+    click(glacier::util::rectCenter(form->widget(id)->geometry()));
+  };
+
+  auto* table = dynamic_cast<glacier::TableView*>(form->widget("regions"));
+  CHECK(table && table->rowCount() == 255 && table->cellText(1, 2) == "3");
+  hit("used");
+  CHECK(dialog.selectedRegion() == 2 && table->rowCount() == 4);
+  hit("name");
+  send({.type = TextInput, .text = "Forest"});
+  CHECK(dialog.title().ends_with(" *") && map.regions.name(2).empty() && table->cellText(1, 1) == "Forest");
+  hit("custom");
+  CHECK(form->widget("red")->isEnabled());
+  hit("red");
+  send({.type = KeyUp});
+  draw();
+  CHECK(!map.regions.color(2));
+  hit("filter");
+  send({.type = TextInput, .text = "for"});
+  CHECK(dialog.selectedRegion() == 2 && table->rowCount() == 1);
+  send({.type = TextInput, .text = "x"});
+  CHECK(!dialog.selectedRegion() && !form->widget("name")->isEnabled() && !form->widget("ok")->isEnabled());
+  hit("clear");
+  click(glacier::util::rectCenter(table->rowRect(2)));
+  CHECK(dialog.selectedRegion() == 9);
+  hit("name");
+  send({.type = TextInput, .text = "Lake"});
+  hit("ok");
+  CHECK(!dialog.isOpen() && map.regions.name(2) == "Forest" && map.regions.name(9) == "Lake" && map.regions.color(2) == 0x9d6024u);
+  CHECK(map.regions.undo() && !map.regions.isModified() && !map.regions.canUndo());
+  CHECK(map.regions.redo());
+  CHECK(dialog.open(map, 2));
+  draw();
+  hit("reset");
+  CHECK(!form->widget("red")->isEnabled());
+  hit("cancel");
+  CHECK(!dialog.isOpen() && map.regions.color(2).has_value());
+  CHECK(dialog.open(map, 1));
+  draw();
+  hit("filter");
+  send({.type = TextInput, .text = "255"});
+  CHECK(dialog.selectedRegion() == 255 && table->rowCount() == 1);
+  int x = -1, y = -1;
+  dialog.jumpRequested.connect([&](int a, int b) {
+    x = a;
+    y = b;
+  });
+
+  hit("jump");
+  CHECK(x == 3 && y == 2 && !dialog.isOpen());
+  CHECK(dialog.open(map, 2));
+  draw();
+  hit("reset");
+  hit("ok");
+  CHECK(!map.regions.color(2) && map.regions.name(2) == "Forest");
+  CHECK(dialog.open(map, 3));
+  draw();
+  CHECK(!form->widget("jump")->isEnabled());
+  hit("name");
+  send({.type = TextInput, .text = "Stale"});
+  CHECK(map.regions.setName(3, "Changed outside"));
+  hit("ok");
+  CHECK(dialog.isOpen() && map.regions.name(3) == "Changed outside");
+  send({.type = KeyEscape});
+  CHECK(fs::remove(root / "oreconfig", ec) && !dialog.open(map, 1));
+  return 0;
+}

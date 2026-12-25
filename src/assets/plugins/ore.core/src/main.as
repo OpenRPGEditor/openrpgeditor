@@ -17,7 +17,7 @@ shared abstract class EditorPlugin {
   void onDraw() {}
 }
 
-// The class a drawing tool extends, added with editor.addMapTool(). Override what the tool does differently: by
+// The class a drawing tool extends, added with editor::addMapTool(). Override what the tool does differently: by
 // default it draws nothing, needs something selected in the tileset, moves a tile at a time and shows the selection
 // under the cursor. The stroke only works during the call it's given to.
 shared abstract class MapTool : IScriptableMapTool {
@@ -42,16 +42,12 @@ shared abstract class MapTool : IScriptableMapTool {
   void cancel(MapStroke@ stroke) {}
   // Between strokes, each time the cursor moves: what a stroke would draw from here, shown with the tiles it'd get.
   // setPreview() highlights cells that aren't drawn with the selection, as an eraser's.
-  void hover(MapStroke@ stroke) {
-    stroke.setPaintPreview(stroke.selectionCells(stroke.x, stroke.y), stroke.x, stroke.y);
-  }
+  void hover(MapStroke@ stroke) { stroke.setPaintPreview(stroke.selectionCells(stroke.x, stroke.y), stroke.x, stroke.y); }
 }
 
 namespace core {
   // An ID as the database shows it, e.g. 0001
-  shared string padId(int id) {
-    return formatInt(id, "0", 4);
-  }
+  shared string padId(int id) { return formatInt(id, "0", 4); }
 
   // A list of words as a sentence: "a, b and c"
   shared string listOf(const array<string>@ words) {

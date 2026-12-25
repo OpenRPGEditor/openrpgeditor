@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="96" height="96" viewBox="0 0 24 24" inkscape:export-xdpi="384" inkscape:export-ydpi="384">
+  <!-- OpenRPGEditor contributors | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ -->
+  <g transform="translate(0.224 0.36) scale(0.97)">
+    <g transform="translate(0 0) scale(0.85)">
+      <rect x="1" y="3" width="22" height="18" rx="2" fill="#61b7ed" stroke="#263c58" stroke-width="1.35"/>
+      <circle cx="7" cy="8" r="2.5" fill="#ffd06b" stroke="#263c58" stroke-width="1"/>
+      <path d="M2 17 8 12 12 16 17 9 22 16V20H2Z" fill="#55ceac" stroke="#263c58" stroke-width="1" stroke-linejoin="round"/>
+    </g>
+    <circle cx="15" cy="15" r="5.3" fill="#fa7980" stroke="#263c58" stroke-width="1.35"/>
+    <circle cx="19" cy="15" r="4.4" fill="#61b7ed" stroke="#263c58" stroke-width="1.35"/>
+    <circle cx="17" cy="19" r="4.2" fill="#ffd06b" stroke="#263c58" stroke-width="1.35"/>
+  </g>
+</svg>

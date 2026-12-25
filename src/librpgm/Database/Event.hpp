@@ -1,41 +1,10 @@
 #pragma once
 
 #include "Database/EventPage.hpp"
+#include "Database/EventState.hpp"
 #include "Database/Globals.hpp"
-#include "Database/IEventEditor.hpp"
 #include <string>
 #include <vector>
-
-class Event;
-class IEventRenderer {
-public:
-  IEventRenderer() = delete;
-  virtual ~IEventRenderer() = default;
-
-  virtual void draw(float mapScale, bool isHovered, bool selected, bool halfAlpha, bool updateOnly) = 0;
-  virtual void setPage(int page) = 0;
-  virtual EventPage* page() const = 0;
-  virtual int pageIndex() const = 0;
-  virtual double x() const = 0;
-  virtual double y() const = 0;
-  virtual int screenZ() const = 0;
-  virtual uint32_t spriteId() const = 0;
-  virtual bool isThrough() const = 0;
-
-  /* Client code must implement this to create their own event renderer */
-  static IEventRenderer* create(Event* ev);
-
-protected:
-  friend class Event;
-  explicit IEventRenderer(Event* event)
-  : m_event(event) {}
-  virtual void eventPointerInvalidated() = 0;
-  void setEventPtr(Event* event) {
-    m_event = event;
-    eventPointerInvalidated();
-  }
-  Event* m_event{nullptr};
-};
 
 class Event final : public IModifiable {
   friend void to_json(nlohmann::ordered_json& to, const Event& event);
@@ -56,15 +25,19 @@ public:
   const std::string& note() const;
   void setNote(const std::string& note);
 
-  int pageCount() const { return m_pages.size(); }
+  int pageCount() const {
+    return m_pages.size();
+  }
 
   std::vector<EventPage>& pages();
   const std::vector<EventPage>& pages() const;
   void setPages(const std::vector<EventPage>& pages);
+
   EventPage* page(const int page) {
     if (page < 0 || page >= pages().size()) {
       return nullptr;
     }
+
     return &m_pages[page];
   }
 
@@ -72,6 +45,7 @@ public:
     if (page < 0 || page >= pages().size()) {
       return nullptr;
     }
+
     return &m_pages[page];
   }
 
@@ -85,17 +59,9 @@ public:
   int y() const;
   void setY(int y);
 
-  IEventRenderer* renderer() const {
-    if (!m_renderer) {
-      m_renderer.reset(IEventRenderer::create(const_cast<Event*>(this)));
-    }
-    return m_renderer.get();
-  }
-  IEventEditor* editor() const {
-    if (!m_editor) {
-      m_editor.reset(IEventEditor::create(const_cast<Event*>(this)));
-    }
-    return m_editor.get();
+  [[nodiscard]] rpgm::EventState state(int pageIndex = 0) const {
+    const auto* active = page(pageIndex);
+    return {id(), x(), y(), active ? static_cast<int>(active->priorityType()) : 0, !active || active->through()};
   }
 
   rpgmutils::signal<void(Event*, int)>& idModified();
@@ -110,9 +76,14 @@ public:
 
   void swapPages(int a, int b);
 
-  Event clone() const { return Event(*this, 1); }
+  Event clone() const {
+    return Event(*this, 1);
+  }
 
-  bool operator==(const Event& other) const { return m_id == other.m_id && m_name == other.m_name && m_note == other.m_note && m_pages == other.m_pages && m_x == other.m_x && m_y == other.m_y; }
+  bool operator==(const Event& other) const {
+    return m_id == other.m_id && m_name == other.m_name && m_note == other.m_note && m_pages == other.m_pages && m_x == other.m_x && m_y == other.m_y;
+  }
+
   std::map<int, bool> isConditionalReference(int targetId, SearchType type) const override;
   void setEventReference(int pageId, int targetId, int newId, SearchType type);
 
@@ -134,6 +105,7 @@ private:
       m_pages.push_back(page.clone());
     }
   }
+
   int m_id{};
   std::string m_name{};
   std::string m_note{};
@@ -157,8 +129,6 @@ private:
   std::optional<rpgmutils::signal<void(Event*)>> m_pageRemoved;
   std::optional<rpgmutils::signal<void(Event*, int)>> m_xModified;
   std::optional<rpgmutils::signal<void(Event*, int)>> m_yModified;
-  mutable std::shared_ptr<IEventEditor> m_editor;
-  mutable std::shared_ptr<IEventRenderer> m_renderer;
 };
 
 void to_json(nlohmann::ordered_json& to, const Event& event);

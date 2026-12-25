@@ -1,0 +1,143 @@
+{
+  "padding": 12,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Width",
+          "translatable": true,
+          "width": 146,
+          "buddy": "width"
+        },
+        {
+          "type": "LineEdit",
+          "id": "width",
+          "placeholder": "816",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Height",
+          "translatable": true,
+          "width": 146,
+          "buddy": "height"
+        },
+        {
+          "type": "LineEdit",
+          "id": "height",
+          "placeholder": "624",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Minimum width",
+          "translatable": true,
+          "width": 146,
+          "buddy": "min_width"
+        },
+        {
+          "type": "LineEdit",
+          "id": "min_width",
+          "placeholder": "Optional",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Minimum height",
+          "translatable": true,
+          "width": 146,
+          "buddy": "min_height"
+        },
+        {
+          "type": "LineEdit",
+          "id": "min_height",
+          "placeholder": "Optional",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Position",
+          "translatable": true,
+          "width": 146,
+          "buddy": "position"
+        },
+        {
+          "type": "LineEdit",
+          "id": "position",
+          "placeholder": "center",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Grid",
+      "columns": 3,
+      "padding": 0,
+      "spacing": 6,
+      "height": 66,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "resizable",
+          "text": "Resizable",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "frame",
+          "text": "Window frame",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "fullscreen",
+          "text": "Fullscreen",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "always_on_top",
+          "text": "Always on top",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "toolbar",
+          "text": "Toolbar",
+          "translatable": true
+        }
+      ]
+    },
+    {
+      "type": "Spring"
+    }
+  ]
+}

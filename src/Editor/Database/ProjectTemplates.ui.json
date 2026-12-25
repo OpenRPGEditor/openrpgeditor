@@ -1,0 +1,231 @@
+{
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "ComboBox",
+          "stretch": 1,
+          "id": "templates"
+        },
+        {
+          "type": "PushButton",
+          "width": 90,
+          "id": "add",
+          "text": "Add",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "width": 90,
+          "id": "remove",
+          "text": "Delete",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "GroupBox",
+      "padding": 8,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "buddy": "name",
+              "width": 64,
+              "text": "Name",
+              "translatable": true
+            },
+            {
+              "type": "LineEdit",
+              "stretch": 2,
+              "id": "name"
+            },
+            {
+              "type": "Label",
+              "buddy": "type",
+              "width": 64,
+              "text": "Type",
+              "translatable": true
+            },
+            {
+              "type": "ComboBox",
+              "stretch": 1,
+              "id": "type"
+            }
+          ],
+          "height": 32
+        }
+      ],
+      "height": 70,
+      "id": "properties",
+      "text": "Properties",
+      "translatable": true
+    },
+    {
+      "type": "GroupBox",
+      "padding": 8,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "ScriptEditor",
+          "stretch": 1,
+          "id": "note"
+        }
+      ],
+      "height": 145,
+      "id": "notes",
+      "text": "Note",
+      "translatable": true
+    },
+    {
+      "type": "GroupBox",
+      "padding": 8,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "buddy": "page",
+              "width": 64,
+              "text": "Page",
+              "translatable": true
+            },
+            {
+              "type": "ComboBox",
+              "stretch": 1,
+              "id": "page"
+            }
+          ],
+          "height": 32,
+          "id": "pages"
+        },
+        {
+          "type": "CommandView",
+          "baseClass": "TableView",
+          "stretch": 1,
+          "tabStop": true,
+          "id": "commands"
+        },
+        {
+          "type": "Label",
+          "height": 32,
+          "id": "invalid",
+          "text": "This template has invalid command data. Use Advanced to repair it.",
+          "translatable": true
+        }
+      ],
+      "stretch": 1,
+      "id": "contents",
+      "text": "Contents",
+      "translatable": true
+    },
+    {
+      "type": "GroupBox",
+      "padding": 8,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "width": 64,
+              "text": "Red",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "red"
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "width": 64,
+              "text": "Green",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "green"
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "width": 64,
+              "text": "Blue",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "blue"
+            }
+          ],
+          "height": 32
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "width": 64,
+              "id": "channel",
+              "text": "Gray",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "stretch": 1,
+              "id": "fourth"
+            }
+          ],
+          "height": 32
+        }
+      ],
+      "height": 200,
+      "id": "tone",
+      "text": "Color",
+      "translatable": true
+    },
+    {
+      "type": "Widget",
+      "stretch": 1,
+      "id": "spacer"
+    }
+  ]
+}

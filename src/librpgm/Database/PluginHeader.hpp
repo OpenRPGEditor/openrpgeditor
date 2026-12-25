@@ -34,9 +34,15 @@ struct PluginHeaderParameter {
   std::string parent;
   bool require{false};
 
-  [[nodiscard]] const std::string& displayName() const { return text.empty() ? name : text; }
+  [[nodiscard]] const std::string& displayName() const {
+    return text.empty() ? name : text;
+  }
+
   // A list of values: the type ends in []
-  [[nodiscard]] bool isList() const { return type.ends_with("[]"); }
+  [[nodiscard]] bool isList() const {
+    return type.ends_with("[]");
+  }
+
   // The type without [], and the name inside struct<...> for a struct
   [[nodiscard]] std::string baseType() const;
   [[nodiscard]] std::string structName() const;
@@ -51,7 +57,9 @@ struct PluginHeaderCommand {
   std::string description;
   std::vector<PluginHeaderParameter> arguments;
 
-  [[nodiscard]] const std::string& displayName() const { return text.empty() ? name : text; }
+  [[nodiscard]] const std::string& displayName() const {
+    return text.empty() ? name : text;
+  }
 };
 
 /**

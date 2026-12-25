@@ -1,0 +1,211 @@
+#pragma once
+
+#include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
+#include "Editor/Picker/AudioPicker.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
+#include <array>
+#include <chrono>
+#include <map>
+#include <nlohmann/json.hpp>
+
+namespace editor {
+class EventPageExtras;
+class ShowTextForm;
+class VariableOperandForm;
+class ConditionalForm;
+class MessageInputForm;
+
+class EventCommandDialog final : public glacier::Dialog {
+public:
+  EventCommandDialog();
+
+  void setRouteContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page) {
+    m_route.setContext(map, event, page);
+  }
+
+  void setSwitchSource(EventPageExtras* source) {
+    m_switchSource = source;
+  }
+
+  void setMZ(bool mz) {
+    m_mz = mz;
+  }
+
+  CommandPicker& commandPicker() {
+    return m_window;
+  }
+
+  void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
+
+  [[nodiscard]] bool isMessage() const {
+    return m_code == 101 && m_mode == Mode::Message;
+  }
+
+  [[nodiscard]] bool isScrolling() const {
+    return m_mode == Mode::Scrolling;
+  }
+
+  [[nodiscard]] std::string_view dialogue() const;
+
+  [[nodiscard]] bool batchEntry() const {
+    return isMessage() && m_batch->isChecked();
+  }
+
+  [[nodiscard]] bool wantsElseBranch() const {
+    return m_code == 111 && m_elseBranch->isChecked();
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json& command() const {
+    return m_command;
+  }
+
+  AudioPicker& audioPicker() {
+    return m_picker;
+  }
+
+  void layout(glacier::Rect viewport);
+  void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+
+private:
+  enum class Mode {
+    Text,
+    Message,
+    Scrolling,
+    Switches,
+    Variables,
+    Conditional,
+    MessageInput,
+    SelfSwitch,
+    Timer,
+    Wait,
+    Fields
+  };
+
+  struct Field {
+    size_t index;
+    std::string label;
+    int low;
+    int high;
+    std::vector<std::pair<int, const char*>> options;
+    std::optional<std::string> key;
+    std::optional<size_t> component{};
+  };
+
+  struct FieldRow {
+    glacier::JsonLayout* form{};
+    glacier::Label* label{};
+    glacier::SpinBox* spin{};
+    glacier::ComboBox* combo{};
+    glacier::CheckBox* check{};
+    glacier::ScriptEditor* text{};
+    glacier::Widget* active{};
+
+    std::array<glacier::Widget*, 4> controls() const {
+      return {spin, combo, check, text};
+    }
+  };
+
+  bool loadForm();
+  bool addFieldRow();
+  void updateSwitches();
+  void useForm(bool enabled);
+  void changeOption(int row, int option);
+  void buildFields();
+  void selectField(int row);
+  void updateFields();
+  void validateFields();
+  nlohmann::ordered_json& fieldValue(const Field& field);
+  void choose(int code);
+  void populate();
+  void translate();
+  void validate();
+  void edit(std::string_view text);
+
+  nlohmann::ordered_json m_command;
+  nlohmann::ordered_json m_baseline;
+  bool m_hadElse{};
+  std::map<int, nlohmann::ordered_json> m_drafts;
+  std::map<int, nlohmann::ordered_json> m_conditions;
+  CommandPicker m_window;
+  bool m_mz{};
+  bool m_initial{};
+  int m_code{};
+  Mode m_mode = Mode::Fields;
+  bool m_loading{};
+  bool m_valid{};
+  bool m_ready{};
+  glacier::JsonLayout* m_form{};
+  glacier::Widget* m_buttonRow{};
+  glacier::Widget* m_assetRow{};
+  glacier::Widget* m_bodyRow{};
+  ShowTextForm* m_message{};
+  glacier::CheckBox* m_batch{};
+  void previewScroll(bool enabled);
+  void renderScroll(glacier::render::Renderer&, const glacier::Theme&);
+  glacier::Widget *m_scrollGroup{}, *m_speedGroup{}, *m_stage{};
+  glacier::ScriptEditor* m_scrollText{};
+  glacier::SpinBox* m_speed{};
+  glacier::CheckBox* m_noFast{};
+  glacier::PushButton* m_preview{};
+  std::string m_originalScroll;
+  std::vector<size_t> m_lineStarts;
+  std::chrono::steady_clock::time_point m_previousFrame;
+  float m_distance{};
+  bool m_fast{};
+
+  glacier::Widget* m_fieldRows{};
+  glacier::Widget* m_waitRow{};
+  glacier::PushButton* m_change{};
+  glacier::Label* m_heading{};
+  glacier::Label* m_bodyLabel{};
+  glacier::Label* m_status{};
+  glacier::ScriptEditor* m_body{};
+  glacier::Label* m_framesLabel{};
+  glacier::SpinBox* m_frames{};
+  EventPageExtras* m_switchSource{};
+  ObjectPicker m_switchPicker;
+  glacier::HeaderedGroupBox* m_switchTargets{};
+  VariableOperandForm* m_variables{};
+  ConditionalForm* m_branch{};
+  MessageInputForm* m_input{};
+  bool m_operandPicker{};
+  glacier::Widget* m_operation{};
+  glacier::Widget* m_selfTarget{};
+  glacier::ComboBox* m_letter{};
+  glacier::Widget* m_timerOperation{};
+  glacier::Widget* m_timerTime{};
+  glacier::RadioButton* m_start{};
+  glacier::RadioButton* m_stop{};
+  glacier::SpinBox* m_minutes{};
+  glacier::SpinBox* m_seconds{};
+  glacier::RadioButton* m_single{};
+  glacier::RadioButton* m_range{};
+  glacier::RadioButton* m_on{};
+  glacier::RadioButton* m_off{};
+  glacier::PushButton* m_pickSwitch{};
+  glacier::SpinBox* m_singleId{};
+  glacier::SpinBox* m_first{};
+  glacier::SpinBox* m_last{};
+  glacier::CheckBox* m_elseBranch{};
+  glacier::TableView* m_table{};
+  glacier::ListWidget* m_options{};
+  std::vector<Field> m_fields;
+  std::vector<FieldRow> m_rows;
+  bool m_direct{};
+  bool m_fieldTemplateAvailable{true};
+  glacier::ComboBox* m_pending{};
+  std::string m_error;
+  MoveRouteDialog m_route;
+  ImagePicker m_images;
+  glacier::PushButton* m_chooseImage{};
+  AudioPicker m_picker;
+  glacier::PushButton* m_chooseAudio{};
+  glacier::DialogButtonBox m_footer;
+  glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::Vec2 m_pointer{};
+  glacier::ScopedConnection m_translationChange;
+};
+} // namespace editor

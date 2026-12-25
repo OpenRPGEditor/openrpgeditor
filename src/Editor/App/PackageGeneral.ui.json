@@ -1,0 +1,123 @@
+{
+  "padding": 12,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Package name",
+          "translatable": true,
+          "width": 146,
+          "buddy": "name"
+        },
+        {
+          "type": "LineEdit",
+          "id": "name",
+          "placeholder": "my-game",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Version",
+          "translatable": true,
+          "width": 146,
+          "buddy": "version"
+        },
+        {
+          "type": "LineEdit",
+          "id": "version",
+          "placeholder": "1.0.0",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Description",
+          "translatable": true,
+          "width": 146,
+          "buddy": "description"
+        },
+        {
+          "type": "LineEdit",
+          "id": "description",
+          "placeholder": "Optional game description",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Entry point",
+          "translatable": true,
+          "width": 146,
+          "buddy": "main"
+        },
+        {
+          "type": "LineEdit",
+          "id": "main",
+          "placeholder": "index.html",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Window title",
+          "translatable": true,
+          "width": 146,
+          "buddy": "title"
+        },
+        {
+          "type": "LineEdit",
+          "id": "title",
+          "placeholder": "Game title",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "children": [
+        {
+          "text": "Window icon",
+          "translatable": true,
+          "width": 146,
+          "buddy": "icon"
+        },
+        {
+          "type": "LineEdit",
+          "id": "icon",
+          "placeholder": "icon/icon.png",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Spring"
+    }
+  ]
+}

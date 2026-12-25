@@ -11,8 +11,6 @@ public:
   friend void to_json(nlohmann::ordered_json& json, const Item& item);
   friend void from_json(const nlohmann::ordered_json& json, Item& item);
 
-  Item() = default;
-
   [[nodiscard]] int id() const;
   void setId(int id);
 
@@ -86,8 +84,13 @@ public:
   rpgmutils::signal<void(Item*, int)>& successRateModified();
   rpgmutils::signal<void(Item*, int)>& tpGainModified();
 
-  [[nodiscard]] bool isValid() const { return m_isValid; }
-  void setValid(const bool valid) { m_isValid = valid; }
+  [[nodiscard]] bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(const bool valid) {
+    m_isValid = valid;
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -95,24 +98,24 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
-  int m_animationId;
-  bool m_consumable;
+  int m_id{};
+  int m_animationId{};
+  bool m_consumable{};
   Damage m_damage;
   std::string m_description;
   std::vector<Effect> m_effects;
-  HitType m_hitType;
-  int m_iconIndex;
-  int m_itypeId;
+  HitType m_hitType{};
+  int m_iconIndex{};
+  int m_itypeId{};
   std::string m_name;
   std::string m_note;
-  Occasion m_occasion;
-  int m_price;
-  int m_repeats;
-  Scope m_scope;
-  int m_speed;
-  int m_successRate;
-  int m_tpGain;
+  Occasion m_occasion{};
+  int m_price{};
+  int m_repeats{};
+  Scope m_scope{};
+  int m_speed{};
+  int m_successRate{};
+  int m_tpGain{};
 
   std::optional<int> m_oldid;
   std::optional<int> m_oldanimationId;
@@ -161,5 +164,6 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& json, const Item& item);
 void from_json(const nlohmann::ordered_json& json, Item& item);

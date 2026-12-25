@@ -4,9 +4,17 @@
 
 struct MovementTurn180DegCommand final : IMovementRouteStep {
   MovementTurn180DegCommand() = default;
+
   explicit MovementTurn180DegCommand(const std::optional<int>& indent)
   : IMovementRouteStep(indent) {}
+
   ~MovementTurn180DegCommand() override = default;
-  [[nodiscard]] EventCode code() const override { return EventCode::Turn_180_deg; }
-  std::shared_ptr<IEventCommand> clone() const override { return std::make_shared<MovementTurn180DegCommand>(*this); }
+
+  [[nodiscard]] EventCode code() const override {
+    return EventCode::Turn_180_deg;
+  }
+
+  std::shared_ptr<IEventCommand> clone() const override {
+    return std::make_shared<MovementTurn180DegCommand>(*this);
+  }
 };

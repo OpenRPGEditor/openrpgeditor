@@ -1,9 +1,12 @@
 #pragma once
+#include "Database/EventCode.hpp"
+#include "Database/TileFlags.hpp"
 #include "orei18n.hpp"
 #include "Utils/Log.hpp"
 
 #include <optional>
 #include <string>
+#include <type_traits>
 
 #include <magic_enum/magic_enum.hpp>
 
@@ -106,6 +109,7 @@ enum class PartyAbility {
   trENUM("Gold Double", Gold_Double),
   trENUM("Drop Item Double", Drop_Item_Double),
 };
+
 enum class EffectCode {
   trENUM("Recover HP", Recover_HP) = 11,
   trENUM("Recover MP", Recover_MP) = 12,
@@ -475,178 +479,6 @@ enum class PictureDesignationSource {
   trENUM("Designation with variables", Designation_with_variables),
 };
 
-enum class EventCode : int {
-  Event_Dummy = 0,
-  trENUM("Move Down", Move_Down) = 1,
-  trENUM("Move Left", Move_Left) = 2,
-  trENUM("Move Right", Move_Right) = 3,
-  trENUM("Move Up", Move_Up) = 4,
-  trENUM("Move Lower Left", Move_Lower_Left) = 5,
-  trENUM("Move Lower Right", Move_Lower_Right) = 6,
-  trENUM("Move Upper Left", Move_Upper_Left) = 7,
-  trENUM("Move Upper Right", Move_Upper_Right) = 8,
-  trENUM("Move at Random", Move_at_Random) = 9,
-  trENUM("Move toward Player", Move_toward_Player) = 10,
-  trENUM("Move away from Player", Move_away_from_Player) = 11,
-  trENUM("1 Step Forward", _1_Step_Forward) = 12,
-  trENUM("1 Step Backward", _1_Step_Backward) = 13,
-  trENUM("Jump", Jump) = 14,
-  trENUM("Wait", Wait_del_Movement) = 15,
-  trENUM("Turn Down", Turn_Down) = 16,
-  trENUM("Turn Left", Turn_Left) = 17,
-  trENUM("Turn Right", Turn_Right) = 18,
-  trENUM("Turn Up", Turn_Up) = 19,
-  trENUM("Turn 90° Right", trENUM("Turn 90 Right", Turn_90_deg_Right)) = 20,
-  trENUM("Turn 90° Left", trENUM("Turn 90 Left", Turn_90_deg_Left)) = 21,
-  trENUM("Turn 180°", trENUM("Turn 180", Turn_180_deg)) = 22,
-  trENUM("Turn 90° Left or Right", trENUM("Turn 90 Left or Right", Turn_90_deg_Left_or_Right)) = 23,
-  trENUM("Turn at Random", Turn_at_Random) = 24,
-  trENUM("Turn toward Player", Turn_toward_Player) = 25,
-  trENUM("Turn away from Player", Turn_away_from_Player) = 26,
-  trENUM("Switch ON", Switch_ON) = 27,
-  trENUM("Switch OFF", Switch_OFF) = 28,
-  trENUM("Speed", Speed) = 29,
-  trENUM("Frequency", Frequency) = 30,
-  trENUM("Walking Animation ON", Walking_Animation_ON) = 31,
-  trENUM("Walking Animation OFF", Walking_Animation_OFF) = 32,
-  trENUM("Stepping Animation ON", Stepping_Animation_ON) = 33,
-  trENUM("Stepping Animation OFF", Stepping_Animation_OFF) = 34,
-  trENUM("Direction Fix ON", Direction_Fix_ON) = 35,
-  trENUM("Direction Fix OFF", Direction_Fix_OFF) = 36,
-  trENUM("Through ON", Through_ON) = 37,
-  trENUM("Through OFF", Through_OFF) = 38,
-  trENUM("Transparent ON", Transparent_ON) = 39,
-  trENUM("Transparent OFF", Transparent_OFF) = 40,
-  trENUM("Change Image", Change_Image) = 41,
-  trENUM("Change Opacity", Change_Opacity) = 42,
-  trENUM("Change Blend Mode", Change_Blend_Mode) = 43,
-  trENUM("Play SE", Play_SE_del_Movement) = 44,
-  trENUM("Script", Script_del_Movement) = 45,
-  trENUM("Show Text", Show_Text) = 101,
-  trENUM("Show Choices", Show_Choices) = 102,
-  trENUM("Input Number", Input_Number) = 103,
-  trENUM("Select Item", Select_Item) = 104,
-  trENUM("Show Scrolling Text", Show_Scrolling_Text) = 105,
-  trENUM("Comment", Comment) = 108,
-  trENUM("Conditional Branch", Conditional_Branch) = 111,
-  trENUM("Loop", Loop) = 112,
-  trENUM("Break Loop", Break_Loop) = 113,
-  trENUM("Exit Event Processing", Exit_Event_Processing) = 115,
-  trENUM("Common Event", Common_Event) = 117,
-  trENUM("Label", Label) = 118,
-  trENUM("Jump To Label", Jump_To_Label) = 119,
-  trENUM("Control Switches", Control_Switches) = 121,
-  trENUM("Control Variables", Control_Variables) = 122,
-  trENUM("Control Self Switch", Control_Self_Switch) = 123,
-  trENUM("Control Timer", Control_Timer) = 124,
-  trENUM("Change Gold", Change_Gold) = 125,
-  trENUM("Change Items", Change_Items) = 126,
-  trENUM("Change Weapons", Change_Weapons) = 127,
-  trENUM("Change Armors", Change_Armors) = 128,
-  trENUM("Change Party Member", Change_Party_Member) = 129,
-  trENUM("Change Battle BGM", Change_Battle_BGM) = 132,
-  trENUM("Change Victory ME", Change_Victory_ME) = 133,
-  trENUM("Change Save Access", Change_Save_Access) = 134,
-  trENUM("Change Menu Access", Change_Menu_Access) = 135,
-  trENUM("Change Encounter", Change_Encounter) = 136,
-  trENUM("Change Formation Access", Change_Formation_Access) = 137,
-  trENUM("Change Window Color", Change_Window_Color) = 138,
-  trENUM("Change Defeat ME", Change_Defeat_ME) = 139,
-  trENUM("Change Vehicle BGM", Change_Vehicle_BGM) = 140,
-  trENUM("Transfer Player", Transfer_Player) = 201,
-  trENUM("Set Vehicle Location", Set_Vehicle_Location) = 202,
-  trENUM("Set Event Location", Set_Event_Location) = 203,
-  trENUM("Scroll Map", Scroll_Map) = 204,
-  trENUM("Set Movement Route", Set_Movement_Route) = 205,
-  trENUM("Get on/off Vehicle", Get_on_fwsl_off_Vehicle) = 206,
-  trENUM("Change Transparency", Change_Transparency) = 211,
-  trENUM("Show Animation", Show_Animation) = 212,
-  trENUM("Show Balloon Icon", Show_Balloon_Icon) = 213,
-  trENUM("Erase Event", Erase_Event) = 214,
-  trENUM("Change Player Followers", Change_Player_Followers) = 216,
-  trENUM("Gather Followers", Gather_Followers) = 217,
-  trENUM("Fadeout Screen", Fadeout_Screen) = 221,
-  trENUM("Fadein Screen", Fadein_Screen) = 222,
-  trENUM("Tint Screen", Tint_Screen) = 223,
-  trENUM("Flash Screen", Flash_Screen) = 224,
-  trENUM("Shake Screen", Shake_Screen) = 225,
-  trENUM("Wait", Wait) = 230,
-  trENUM("Show Picture", Show_Picture) = 231,
-  trENUM("Move Picture", Move_Picture) = 232,
-  trENUM("Rotate Picture", Rotate_Picture) = 233,
-  trENUM("Tint Picture", Tint_Picture) = 234,
-  trENUM("Erase Picture", Erase_Picture) = 235,
-  trENUM("Set Weather Effect", Set_Weather_Effect) = 236,
-  trENUM("Play BGM", Play_BGM) = 241,
-  trENUM("Fadeout BGM", Fadeout_BGM) = 242,
-  trENUM("Save BGM", Save_BGM) = 243,
-  trENUM("Resume BGM", Resume_BGM) = 244,
-  trENUM("Play BGS", Play_BGS) = 245,
-  trENUM("Fadeout BGS", Fadeout_BGS) = 246,
-  trENUM("Play ME", Play_ME) = 249,
-  trENUM("Play SE", Play_SE) = 250,
-  trENUM("Stop SE", Stop_SE) = 251,
-  trENUM("Play Movie", Play_Movie) = 261,
-  trENUM("Change Map Display Name", Change_Map_Display_Name) = 281,
-  trENUM("Change Tileset", Change_Tileset) = 282,
-  trENUM("Change Battle Back", Change_Battle_Back) = 283,
-  trENUM("Change Parallax", Change_Parallax) = 284,
-  trENUM("Get Location Info", Get_Location_Info) = 285,
-  trENUM("Battle Processing", Battle_Processing) = 301,
-  trENUM("Shop Processing", Shop_Processing) = 302,
-  trENUM("Name Input Processing", Name_Input_Processing) = 303,
-  trENUM("Change HP", Change_HP) = 311,
-  trENUM("Change MP", Change_MP) = 312,
-  trENUM("Change State", Change_State) = 313,
-  trENUM("Recover All", Recover_All) = 314,
-  trENUM("Change EXP", Change_EXP) = 315,
-  trENUM("Change Level", Change_Level) = 316,
-  trENUM("Change Parameter", Change_Parameter) = 317,
-  trENUM("Change Skill", Change_Skill) = 318,
-  trENUM("Change Equipment", Change_Equipment) = 319,
-  trENUM("Change Name", Change_Name) = 320,
-  trENUM("Change Class", Change_Class) = 321,
-  trENUM("Change Actor Images", Change_Actor_Images) = 322,
-  trENUM("Change Vehicle Image", Change_Vehicle_Image) = 323,
-  trENUM("Change Nickname", Change_Nickname) = 324,
-  trENUM("Change Profile", Change_Profile) = 325,
-  trENUM("Change TP", Change_TP) = 326,
-  trENUM("Change Enemy HP", Change_Enemy_HP) = 331,
-  trENUM("Change Enemy MP", Change_Enemy_MP) = 332,
-  trENUM("Change Enemy State", Change_Enemy_State) = 333,
-  trENUM("Enemy Recover All", Enemy_Recover_All) = 334,
-  trENUM("Enemy Appear", Enemy_Appear) = 335,
-  trENUM("Enemy Transform", Enemy_Transform) = 336,
-  trENUM("Show Battle Animation", Show_Battle_Animation) = 337,
-  trENUM("Force Action", Force_Action) = 339,
-  trENUM("Abort Battle", Abort_Battle) = 340,
-  trENUM("Change Enemy TP", Change_Enemy_TP) = 342,
-  trENUM("Open Menu Screen", Open_Menu_Screen) = 351,
-  trENUM("Open Save Screen", Open_Save_Screen) = 352,
-  trENUM("Game Over", Game_Over) = 353,
-  trENUM("Return To Title Screen", Return_To_Title_Screen) = 354,
-  trENUM("Script", Script) = 355,
-  trENUM("Plugin Command", Plugin_Command_del_MV) = 356,
-  trENUM("Plugin Command", Plugin_Command_del_MZ) = 357,
-  trENUM("Next Text", Next_Text) = 401,
-  trENUM("When Selected", When_Selected) = 402,
-  trENUM("When Cancel", When_Cancel) = 403,
-  trENUM("End", End_del_ShowChoices) = 404,
-  trENUM("Next Scrolling Text", Next_Scrolling_Text) = 405,
-  trENUM("Next Comment", Next_Comment) = 408,
-  trENUM("Else", Else) = 411,
-  trENUM("End", End) = 412,
-  trENUM("Repeat Above", Repeat_Above) = 413,
-  trENUM("Movement Route Step", Movement_Route_Step) = 505,
-  trENUM("If Win", If_Win) = 601,
-  trENUM("If Escape", If_Escape) = 602,
-  trENUM("If Lose", If_Lose) = 603,
-  trENUM("End", End_del_Battle_Processing) = 604,
-  trENUM("Shop Processing Good", Shop_Processing_Good) = 605,
-  trENUM("Next Script", Next_Script) = 655,
-  trENUM("Next PluginMZ Command", Next_PluginMZ_Command) = 657,
-};
-
 // magic_enum scans every value in its range for each enum it's used with, so only EventCode goes past the default range
 template <>
 struct magic_enum::customize::enum_range<EventCode> {
@@ -815,12 +647,6 @@ enum class TimerControl {
   trENUM("Stop", Stop),
 };
 
-enum class FormatColor {
-  Gray,
-  Red,
-  Default,
-};
-
 enum class MotionType {
   trENUM("Thrust", Thrust),
   trENUM("Swing", Swing),
@@ -887,6 +713,7 @@ enum class SoundType {
   trENUM("Use Item", Use_Item),
   trENUM("Use Skill", Use_Skill),
 };
+
 enum class Span {
   trENUM("Battle", Battle),
   trENUM("Turn", Turn),
@@ -921,6 +748,7 @@ enum class MapStateType {
   trENUM("Work in Progress", WorkInProgress),
   trENUM("Low Priority", LowPriority),
 };
+
 enum class SpecialDataParent {
   trENUM("Skills", Skills),
   trENUM("Items", Items),
@@ -929,41 +757,40 @@ enum class SpecialDataParent {
   trENUM("Armor", Armor),
   trENUM("Equip", Equip),
 };
-enum class PreviewType { trENUM("Animation", Animation) };
+
+enum class PreviewType {
+  trENUM("Animation", Animation)
+};
 /**
  * @name Flags
  * @brief Allows the developer to set specific tile behaviors
  */
-enum class TileFlags {
-  None = 0,
-  PassageSouth = 1 << 0,                                                //!< If set characters cannot pass through from the south, if unset they can
-  PassageWest = 1 << 1,                                                 //!< If set characters cannot pass through from the west, if unset they can
-  PassageEast = 1 << 2,                                                 //!< If set characters cannot pass through from the east, if unset they can
-  PassageNorth = 1 << 3,                                                //!< If set characters cannot pass through from the north, if unset they can
-  PassageHigherTile = 1 << 4,                                           //!< If set characters cannot pass through from below, if unset they can
-  Impassable = PassageNorth | PassageSouth | PassageEast | PassageWest, //!< If all cardinal direction flags are set characters cannot pass from any direction, if unset they can
-  Ladder = 1 << 5,                                                      //!< If set Tile behaves like a ladder, if unset it doesn't
-  Bush = 1 << 6,                                                        //!< Tile behaves like a bush, if unset it doesn't
-  Counter = 1 << 7,                                                     //!< If unset this flag forces the tile to be moved 12 pixels down, if unset it doesn't
-  Damage = 1 << 8,                                                      //!< If unset this flag causes damage to the player character, if unset they can
-  BoatPassage = 1 << 9,                                                 //!< If unset boats cannot pass through, if unset they can
-  ShipPassage = 1 << 10,                                                //!< If unset ships cannot pass through, if unset they can
-  AirshipPassage = 1 << 11,                                             //!< If unset Airships cannot pass through, if unset they can
-  TerrainTag = 1 << 12,
-};
 
 void ReplaceStr(std::string& str, const std::string& oldStr, const std::string& newStr);
 std::string DecodeEnumName(std::string_view str);
+
 template <typename E>
 static inline std::string DecodeEnumName(E e) {
   return DecodeEnumName(magic_enum::enum_name(e));
 }
 
+// Stable, untranslated identifier. Retain distinguishing suffixes after
+// _del_ so otherwise identical labels remain distinct across game engines.
+std::string EnumIdentifier(std::string_view str);
+
+template <typename E>
+  requires std::is_enum_v<E>
+std::string EnumIdentifier(E e) {
+  return EnumIdentifier(magic_enum::enum_name(e));
+}
+
 std::string UndectorateEnumName(std::string_view str);
+
 template <typename E>
 static inline std::string UndectorateEnumName(E e) {
   return UndectorateEnumName(magic_enum::enum_name(e));
 }
+
 #include "nlohmann/json.hpp"
 // helper boiler plates for json parsing
 

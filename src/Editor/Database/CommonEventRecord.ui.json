@@ -1,0 +1,100 @@
+{
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "General Settings",
+      "translatable": true,
+      "stretch": 1,
+      "height": 64,
+      "padding": 6,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "HBox",
+          "stretch": 1,
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Name",
+                  "translatable": true,
+                  "buddy": "name",
+                  "width": 49
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "name",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Trigger",
+                  "translatable": true,
+                  "buddy": "trigger",
+                  "width": 58
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "trigger",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Switch",
+                  "translatable": true,
+                  "buddy": "switchId",
+                  "width": 55
+                },
+                {
+                  "type": "EllipsisButton",
+                  "id": "switchId",
+                  "baseClass": "PushButton",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Contents",
+      "translatable": true,
+      "stretch": 1,
+      "padding": 6,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "CommandView",
+          "id": "list",
+          "baseClass": "TableView",
+          "stretch": 1,
+          "tabStop": true
+        }
+      ]
+    }
+  ]
+}

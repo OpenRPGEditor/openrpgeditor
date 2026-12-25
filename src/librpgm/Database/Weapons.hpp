@@ -4,15 +4,25 @@
 
 class Weapons final : public IModifiable {
 public:
-  Weapons() { m_weapons.emplace_back(); }
-  std::vector<Weapon>& weapons() { return m_weapons; }
-  [[nodiscard]] const std::vector<Weapon>& weapons() const { return m_weapons; }
+  Weapons() {
+    m_weapons.emplace_back();
+  }
+
+  std::vector<Weapon>& weapons() {
+    return m_weapons;
+  }
+
+  [[nodiscard]] const std::vector<Weapon>& weapons() const {
+    return m_weapons;
+  }
+
   [[nodiscard]] Weapon* weapon(const int id) {
     for (auto& weapon : m_weapons) {
       if (weapon.id() == id && weapon.isValid()) {
         return &weapon;
       }
     }
+
     return nullptr;
   }
 
@@ -26,10 +36,17 @@ public:
     return nullptr;
   }
 
-  std::vector<Weapon>& weaponList() { return m_weapons; }
-  [[nodiscard]] const std::vector<Weapon>& weaponList() const { return m_weapons; }
+  std::vector<Weapon>& weaponList() {
+    return m_weapons;
+  }
 
-  [[nodiscard]] int count() const { return static_cast<int>(m_weapons.size() - 1); }
+  [[nodiscard]] const std::vector<Weapon>& weaponList() const {
+    return m_weapons;
+  }
+
+  [[nodiscard]] int count() const {
+    return static_cast<int>(m_weapons.size() - 1);
+  }
 
   void resize(int newSize) {
     ++newSize;

@@ -1,0 +1,120 @@
+{
+  "type": "GroupBox",
+  "padding": 9,
+  "spacing": 7,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Widget",
+          "stretch": 1,
+          "id": "graph"
+        },
+        {
+          "type": "TableView",
+          "stretch": 1,
+          "id": "levels"
+        }
+      ],
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "basis",
+          "width": 108,
+          "text": "Base Value",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "basis"
+        },
+        {
+          "type": "Label",
+          "buddy": "extra",
+          "width": 108,
+          "text": "Extra Value",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "extra"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "Label",
+          "buddy": "accelA",
+          "width": 108,
+          "text": "Acceleration A",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "accelA"
+        },
+        {
+          "type": "Label",
+          "buddy": "accelB",
+          "width": 108,
+          "text": "Acceleration B",
+          "translatable": true
+        },
+        {
+          "type": "SpinBox",
+          "stretch": 1,
+          "id": "accelB"
+        }
+      ],
+      "height": 32
+    },
+    {
+      "type": "CheckBox",
+      "height": 28,
+      "id": "next",
+      "text": "Show EXP to next level",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "accept",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "stretch": 1,
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "height": 32
+    }
+  ],
+  "text": "EXP Curve",
+  "translatable": true
+}

@@ -1,0 +1,33 @@
+{
+  "padding": 0,
+  "spacing": 12,
+  "children": [
+    {
+      "type": "ComboBox",
+      "id": "commandPreset",
+      "height": 28
+    },
+    {
+      "type": "TabWidget",
+      "id": "commandTabs",
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "height": 34,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

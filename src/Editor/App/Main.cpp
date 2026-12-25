@@ -1,0 +1,2549 @@
+#include "Editor/App/EditorCommandLine.hpp"
+#include "Editor/App/EditorTools.hpp"
+#if ORE_LIVE_LAYOUTS
+#include "Editor/App/LiveLayouts.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
+#endif
+#include "Editor/App/FirstBoot/FirstBootWizard.hpp"
+#include "Editor/App/Managers/ClipboardManager.hpp"
+#include "Editor/App/NoticeDialog.hpp"
+#include "Editor/App/PackageDialog.hpp"
+#include "Editor/App/ProjectProgress.hpp"
+#include "Editor/App/ProjectRecovery.hpp"
+#include "Editor/App/ProjectWorkspace.hpp"
+#include "Editor/App/Settings/SettingsDialog.hpp"
+#include "Editor/App/StartupProject.hpp"
+#include "Editor/App/Translation.hpp"
+#include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/RecordNames.hpp"
+#include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Debug/GameDebug.hpp"
+#include "Editor/Graphics/AnimationType.hpp"
+#include "Editor/Graphics/EffectPreview.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
+#include "Editor/Map/EventDialog.hpp"
+#include "Editor/Map/MapBrowser.hpp"
+#include "Editor/Map/MapViewport.hpp"
+#include "Editor/Map/PreviewClock.hpp"
+#include "Editor/Map/RegionEditor.hpp"
+#include "Editor/Map/RegionOverlay.hpp"
+#include "Editor/Map/RegionTile.hpp"
+#include "Editor/Map/RegionTools.hpp"
+#include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Project/MigrationDialog.hpp"
+#include "Editor/Project/ProjectFonts.hpp"
+#include "Editor/Project/Sound.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/Glacier.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/display/Toasts.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
+#include <charconv>
+#include <chrono>
+#include <iostream>
+#include <print>
+#include <thread>
+#include <unordered_map>
+
+#include <array>
+#include <cmath>
+#include <fstream>
+
+namespace {
+using glacier::render::InputEvent;
+using glacier::render::InputEventType;
+
+constexpr std::string_view editorStyles = R"css(
+    PushButton:checked {
+      background: #2d4963;
+      border: 1px solid #4b7191;
+    }
+  )css";
+
+glacier::Theme editorTheme() {
+  auto theme = glacier::Theme::dark();
+  auto& p = theme.palette;
+  p.windowBg = glacier::Color::fromHex(0x212121);
+  p.surface = glacier::Color::fromHex(0x303234);
+  p.surfaceHover = glacier::Color::fromHex(0x3c4045);
+  p.surfaceActive = glacier::Color::fromHex(0x394b5e);
+  p.base = glacier::Color::fromHex(0x262626);
+  p.border = glacier::Color::fromHex(0x44474a);
+  p.textPrimary = glacier::Color::fromHex(0xf4f4f4);
+  p.textSecondary = glacier::Color::fromHex(0xcfcfcf);
+  p.accent = glacier::Color::fromHex(0x68a9df);
+  theme.metrics.cornerRadius = 6;
+  theme.metrics.headerGradientStrength = .5f;
+  theme.setStyleSheet(editorStyles);
+  return theme;
+}
+
+class MapCanvas final : public glacier::Widget, public editor::MapState {
+public:
+  struct Cell {
+    int x;
+    int y;
+    int id;
+  };
+
+  using SheetBatches = std::array<std::vector<Cell>, 9>;
+  std::array<std::array<SheetBatches, 4>, 2> batches;
+  std::vector<Cell> shadows;
+  std::vector<Cell> tableEdges;
+  std::array<int, 4> visibleRange{};
+  std::filesystem::path batchedMap;
+  editor::RegionOverlay regionOverlay;
+  double mapMicros{};
+  bool grid = true;
+  bool prisonMode = true;
+  int selected = 0;
+  int cursorCell = -1;
+  int dragRow = -1;
+  glacier::Signal<int> eventSelected;
+  glacier::Signal<> editRequested;
+  glacier::Signal<int> eventMoved;
+
+  void revealEvent(int row) {
+    if (row < 0 || row >= int(actors.size())) {
+      return;
+    }
+
+    const auto& actor = actors[row];
+    cursorCell = actor.y * document.width + actor.x;
+    if (restoreScroll) {
+      return;
+    }
+
+    auto view = viewport.view();
+    auto origin = viewport.origin();
+    const float tile = tileWidth();
+    const float x = origin.x + actor.x * tile;
+    const float y = origin.y + actor.y * tile;
+    if (x < view.x || y < view.y || x + tile > view.right() || y + tile > view.bottom()) {
+      viewport.scrollTo((actor.x + .5f) * tile - view.width / 2, (actor.y + .5f) * tile - view.height / 2);
+    }
+  }
+
+  bool events = true;
+  using Tool = editor::MapDocument::Tool;
+  Tool tool = Tool::Pencil;
+  editor::PluginBrush pluginBrush;
+  int layerIndex = 5;
+  int brush = 1;
+
+  editor::MapDocument& activeLayer() {
+    return layerIndex == 5 ? document : layers[layerIndex];
+  }
+
+  void invalidateTiles() {
+    if (layerIndex != 5) {
+      batchedMap.clear();
+    }
+  }
+
+  editor::MapViewport viewport;
+  bool restoreScroll = true;
+  editor::PreviewClock clock;
+  static constexpr std::array scales{5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72};
+  int zoomIndex = 19;
+  float wheelDelta{};
+
+  float zoom() const {
+    return scales[zoomIndex] / 48.f;
+  }
+
+  float tileWidth() const {
+    return tiles.tileSize * zoom();
+  }
+
+  glacier::Vec2 center() const {
+    const auto view = viewport.view();
+    const auto origin = viewport.origin();
+    return {(view.x - origin.x + view.width / 2) / zoom(), (view.y - origin.y + view.height / 2) / zoom()};
+  }
+
+  void zoomTo(int index) {
+    const auto next = glacier::util::clamp(index, 0, int(scales.size()) - 1);
+    if (next == zoomIndex) {
+      return;
+    }
+
+    if (!restoreScroll) {
+      const auto point = center();
+      entry.scrollX = point.x;
+      entry.scrollY = point.y;
+    }
+
+    zoomIndex = next;
+    restoreScroll = true;
+  }
+
+  void setPreview(bool enabled) {
+    regionOverlay.cancel();
+    pluginBrush.cancel();
+    activeLayer().cancel();
+    invalidateTiles();
+    dragRow = -1;
+    prisonMode = !enabled;
+    resetMotion();
+    clock.reset(editor::PreviewClock::Clock::now());
+    for (auto& graphic : graphics) {
+      graphic.reset();
+    }
+  }
+
+  void handle(const InputEvent& e, glacier::Vec2 pointer) {
+    if (e.type == InputEventType::MouseWheel && e.control && viewport.view().contains(pointer)) {
+      wheelDelta += e.y;
+      const int steps = int(wheelDelta);
+      wheelDelta -= steps;
+      zoomTo(zoomIndex + steps);
+      return;
+    }
+
+    if (prisonMode && !events && layerIndex == 5 && regionOverlay.enabled && regionOverlay.handle(e, document, brush, viewport.view(), viewport.origin(), tileWidth())) {
+      return;
+    }
+
+    if (viewport.handle(e, pointer) || !prisonMode) {
+      return;
+    }
+
+    const auto origin = viewport.origin();
+    using enum InputEventType;
+    if (e.type == KeyEscape || e.type == FocusLost) {
+      pluginBrush.cancel();
+      dragRow = -1;
+      cursorCell = -1;
+      activeLayer().cancel();
+      invalidateTiles();
+      return;
+    }
+
+    if (e.type != MouseMove && e.type != MouseDown && e.type != MouseUp) {
+      return;
+    }
+
+    glacier::Rect bounds{origin.x, origin.y, float(tileWidth() * activeLayer().width), float(tileWidth() * activeLayer().height)};
+    const float tile = bounds.width / activeLayer().width;
+    const bool inside = tile > 0 && viewport.view().contains({e.x, e.y}) && bounds.contains({e.x, e.y}) && e.x < bounds.right() && e.y < bounds.bottom();
+    int index = -1;
+    if (inside) {
+      const int x = glacier::util::clamp(int((e.x - bounds.x) / tile), 0, activeLayer().width - 1);
+      const int y = glacier::util::clamp(int((e.y - bounds.y) / tile), 0, activeLayer().height - 1);
+      index = y * activeLayer().width + x;
+    }
+
+    if (events) {
+      if (e.type == MouseDown && e.button == 1 && inside) {
+        cursorCell = index;
+        selected = eventAt(index % document.width, index / document.width);
+        eventSelected.emit(selected);
+        dragRow = e.clicks >= 2 ? -1 : selected;
+        if (e.clicks >= 2) {
+          editRequested.emit();
+        }
+      } else if (dragRow >= 0) {
+        if (e.type == MouseMove && e.leftButtonHeld == false) {
+          dragRow = -1;
+          cursorCell = -1;
+        } else if (e.type == MouseMove) {
+          cursorCell = index;
+        } else if (e.type == MouseUp && e.button == 1) {
+          const int row = std::exchange(dragRow, -1);
+          cursorCell = index;
+          if (inside && row < int(actors.size())) {
+            const int x = index % document.width;
+            const int y = index / document.width;
+            if ((x != actors[row].x || y != actors[row].y) && eventAt(x, y) < 0 && moveEvent(row, x, y)) {
+              eventMoved.emit(row);
+            }
+          }
+        }
+      }
+
+      return;
+    }
+
+    const int quarterX = inside ? int(2 * (e.x - bounds.x) / tile) : -1;
+    const int quarterY = inside ? int(2 * (e.y - bounds.y) / tile) : -1;
+    if (pluginBrush.handle(e, index, activeLayer(), brush, layerIndex == 5, quarterX, quarterY)) {
+      if (e.type == MouseUp) {
+        invalidateTiles();
+      }
+
+      return;
+    }
+
+    if (activeLayer().editing() || (e.type == MouseDown && inside)) {
+      invalidateTiles();
+    }
+
+    if (e.type == MouseDown && inside) {
+      if (e.button == 1) {
+        activeLayer().begin(index, tool, brush);
+      }
+
+      if (e.button == 3) {
+        brush = activeLayer().cells()[index];
+      }
+    } else if (e.type == MouseMove && activeLayer().editing()) {
+      if (e.leftButtonHeld == false) {
+        activeLayer().commit();
+      } else {
+        activeLayer().drag(index);
+      }
+    } else if (e.type == MouseUp && e.button == 1) {
+      activeLayer().drag(index);
+      activeLayer().commit();
+    }
+  }
+
+  void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    viewport.layout(geometry(), tileWidth() * document.width, tileWidth() * document.height);
+    if (restoreScroll) {
+      const auto view = viewport.view();
+      viewport.scrollTo(std::round(entry.scrollX * zoom() - view.width / 2), std::round(entry.scrollY * zoom() - view.height / 2));
+      restoreScroll = false;
+    }
+
+    renderer.pushClipRect(viewport.view());
+    const auto start = std::chrono::steady_clock::now();
+    paintMap(renderer, theme);
+    mapMicros = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
+    renderer.popClipRect();
+    viewport.render(renderer, theme);
+  }
+
+  void paintMap(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+    const auto origin = viewport.origin();
+    const auto view = viewport.view();
+    const int w = document.width;
+    const int h = document.height;
+    const float tile = tileWidth();
+    const glacier::Rect map{origin.x, origin.y, w * tile, h * tile};
+    if (!prisonMode) {
+      clock.advance(editor::PreviewClock::Clock::now(), [&] {
+        tickPreview();
+      });
+    }
+
+    editor::paintCheckerboard(renderer, map, view);
+    const int firstX = int((view.x - map.x) / tile);
+    const int firstY = int((view.y - map.y) / tile);
+    const int lastX = glacier::util::min(w, int(std::ceil((view.right() - map.x) / tile)));
+    const int lastY = glacier::util::min(h, int(std::ceil((view.bottom() - map.y) / tile)));
+    // Cells within a layer never overlap, so they can share a sheet draw.
+    // Shadows, table edges, upper layers and events remain ordering barriers.
+    const std::array range{firstX, firstY, lastX, lastY};
+    if (range != visibleRange || batchedMap != path) {
+      visibleRange = range;
+      batchedMap = path;
+      for (auto& pass : batches) {
+        for (auto& layer : pass) {
+          for (auto& sheet : layer) {
+            sheet.clear();
+          }
+        }
+      }
+
+      shadows.clear();
+      tableEdges.clear();
+      for (int y = firstY; y < lastY; ++y) {
+        for (int x = firstX; x < lastX; ++x) {
+          const int i = y * w + x;
+          if (const auto mask = layers[4].cells()[i]; mask) {
+            shadows.push_back({x, y, mask});
+          }
+
+          if (y > 0 && tiles.isTable(layers[1].cells()[i - w])) {
+            tableEdges.push_back({x, y, i});
+          }
+
+          for (int layer = 0; layer < 4; ++layer) {
+            const int id = layers[layer].cells()[i];
+            const int sheet = editor::MapTiles::sheet(id);
+            if (sheet >= 0 && sheet < int(tiles.images.size())) {
+              batches[tiles.isUpper(id)][layer][sheet].push_back({x, y, id});
+            }
+          }
+        }
+      }
+    }
+
+    const auto bounds = [&](Cell cell) {
+      return glacier::Rect{map.x + cell.x * tile, map.y + cell.y * tile, tile, tile};
+    };
+
+    const int frame = prisonMode ? 0 : int(clock.frame() / 30 % 12);
+    const auto paintTiles = [&](bool upper) {
+      for (int layer = 0; layer < 4; ++layer) {
+        if (!upper && layer == 2) {
+          for (const auto shadow : shadows) {
+            const auto cell = bounds(shadow);
+            for (int q = 0; q < 4; ++q) {
+              if (shadow.id & (1 << q)) {
+                renderer.drawRectFilled({cell.x + q % 2 * tile / 2, cell.y + q / 2 * tile / 2, tile / 2, tile / 2}, glacier::Color::fromHex(0, .5f));
+              }
+            }
+          }
+
+          for (const auto edge : tableEdges) {
+            const auto i = edge.id;
+            tiles.paintTableEdge(renderer, bounds(edge), layers[1].cells()[i - w], layers[0].cells()[i], layers[1].cells()[i]);
+          }
+        }
+
+        for (const auto& sheet : batches[upper][layer]) {
+          for (const auto cell : sheet) {
+            tiles.paint(renderer, bounds(cell), cell.id, frame);
+          }
+        }
+      }
+    };
+
+    paintTiles(false);
+    // Prison mode keeps every event accessible above roof tiles while editing.
+    if (prisonMode) {
+      paintTiles(true);
+    }
+
+    std::vector<int> order;
+    for (int i = 0; i < int(actors.size()); ++i) {
+      order.push_back(i);
+    }
+
+    std::ranges::sort(order, {}, [&](int i) {
+      const auto& actor = actors[i];
+      const float y = (prisonMode ? actor.y : motion[i].realY) * tile - (prisonMode ? 0.f : graphics[i].shiftY() * zoom());
+      return std::tuple{actor.priority, y, actor.id == 0, actor.id};
+    });
+
+    bool upperDrawn = prisonMode;
+    for (int i : order) {
+      const auto& actor = actors[i];
+      if (!upperDrawn && actor.priority > 1) {
+        paintTiles(true);
+        upperDrawn = true;
+      }
+
+      if (prisonMode && !events) {
+        continue;
+      }
+
+      const float x = prisonMode ? actor.x : motion[i].realX;
+      const float y = prisonMode ? actor.y : motion[i].realY;
+      glacier::Rect r{map.x + std::round(x * tile), map.y + std::round(y * tile), tile, tile};
+      if (prisonMode && !glacier::util::rectOverlaps(r, view)) {
+        continue;
+      }
+
+      if (prisonMode) {
+        graphics[i].paintJailed(renderer, tiles, r, i == selected);
+        continue;
+      }
+
+      graphics[i].paintPreview(renderer, tiles, r, frame);
+    }
+
+    if (!upperDrawn) {
+      paintTiles(true);
+    }
+
+    if (prisonMode && events && cursorCell >= 0 && (dragRow >= 0 || selected < 0)) {
+      glacier::Rect cell{map.x + std::round((cursorCell % w) * tile), map.y + std::round((cursorCell / w) * tile), tile, tile};
+      renderer.drawRectBorder(cell, glacier::Color::fromHex(0), 3.f);
+      renderer.drawRectBorder(cell.inset(glacier::Margins::uniform(1)), glacier::Color::fromHex(0xffffff), 1);
+    }
+
+    if (prisonMode && !events && layerIndex == 5) {
+      regionOverlay.paint(renderer, theme, document, regions, brush, view, origin, tile);
+    }
+
+    if (prisonMode && !events) {
+      pluginBrush.preview(brush, [&](int x, int y, int value) {
+        const auto cell = bounds({x, y, value});
+        if (!glacier::util::rectOverlaps(cell, view)) {
+          return;
+        }
+
+        if (layerIndex == 5) {
+          editor::paintRegion(renderer, cell, value);
+        } else {
+          if (value > 0) {
+            tiles.paint(renderer, cell, value, frame);
+          }
+
+          auto tint = theme.palette.accent;
+          tint.a = .25f;
+          renderer.drawRectFilled(cell, tint);
+        }
+
+        renderer.drawRectBorder(cell, theme.palette.accent, 1.f);
+      });
+    }
+
+    if (grid && prisonMode) {
+      auto line = glacier::Color::fromHex(0x243e56, .15f);
+      for (int x = 1; x < w; ++x) {
+        renderer.drawRectFilled({map.x + x * tile, map.y, 1, map.height}, line);
+      }
+
+      for (int y = 1; y < h; ++y) {
+        renderer.drawRectFilled({map.x, map.y + y * tile, map.width, 1}, line);
+      }
+    }
+  }
+};
+} // namespace
+
+int main(int argc, char** argv) {
+  Log::installLogHook();
+  using editor::trNoop;
+  using glacier::tr;
+  using glacier::trFormat;
+  editor::EditorCommandLine commandLine;
+  if (!commandLine.parse(argc, argv)) {
+    std::cerr << commandLine.error << "\nTry OpenRPGEditor --help for usage.\n";
+    return 2;
+  }
+
+  const auto& args = commandLine.args;
+  if (args.has("--help")) {
+    std::cout << args.help();
+    return 0;
+  }
+
+  std::filesystem::path source = args.positional();
+  const std::filesystem::path snapshot = args.value("--snapshot");
+  const std::filesystem::path plugin = args.value("--plugin");
+  const std::filesystem::path layout = args.value("--layout");
+  const bool preview = args.has("--game-preview");
+  const bool design = args.has("--design");
+  const bool designer = args.has("--layout-designer") || (design && plugin.empty());
+  const bool pluginEditor = args.has("--plugin-editor");
+  const bool gameDebug = args.has("--game-debug");
+  const bool debug = args.has("--debug-windows");
+  const bool profile = args.has("--profile");
+  const bool fileDialog = args.has("--file-dialog");
+  const bool smoke = args.has("--smoke");
+  const int setupPage = commandLine.setupPage;
+  const int animation = commandLine.animation;
+  const int animationFrame = commandLine.animationFrame;
+  const bool spritePreview = args.has("--effect-sprites");
+  int page = args.has("--regions") ? 1 : 0;
+  glacier::render::RendererConfig config{};
+  if (args.has("--gl")) {
+    config.backend = glacier::render::BackendType::OpenGL;
+  }
+
+  if (args.has("--vk")) {
+    config.backend = glacier::render::BackendType::Vulkan;
+  }
+
+  glacier::Application app("OpenRPGEditor", "OpenRPGEditor", "1");
+  using Clock = std::chrono::steady_clock;
+  constexpr auto translationInterval = std::chrono::milliseconds(500);
+  auto nextTranslationCheck = Clock::now() + translationInterval;
+  config.vsync = false;
+  config.windowTitle = "OpenRPGEditor";
+  config.initialWidth = 1440;
+  config.initialHeight = 900;
+  nlohmann::ordered_json animationRecord;
+  if (animation) {
+    if (source.empty()) {
+      return 2;
+    }
+
+    std::error_code error;
+    if (std::filesystem::is_regular_file(source, error)) {
+      source = source.parent_path();
+    }
+
+    auto records = rpgm::databaseValue(source / "data" / "Animations.json");
+    if (!records.is_array() || static_cast<size_t>(animation) >= records.size() || !records[animation].is_object()) {
+      std::cerr << glacier::trFormat("Could not find animation {}.", animation) << '\n';
+      return 2;
+    }
+
+    animationRecord = std::move(records[animation]);
+#if ORE_EFFECT_PREVIEW
+    if (!spritePreview && !args.has("--vk") && editor::animationType(animationRecord) == editor::AnimationType::Effekseer) {
+      config.backend = glacier::render::BackendType::OpenGL;
+    }
+#endif
+    config.initialWidth = 816;
+    config.initialHeight = 624;
+  }
+
+  glacier::render::Renderer renderer(config);
+  const auto artwork = [](std::string_view svg, std::string_view png) {
+    auto& resources = *ResourceManager::instance();
+    const auto icon = resources.loadEditorTexture(svg);
+    return icon.isNull() ? resources.loadEditorTexture(png) : icon;
+  };
+
+  renderer.window().setIcon(artwork("icons/icon.svg", "icons/BaseAppIcon.png"));
+
+  struct AudioLifetime {
+    ~AudioLifetime() {
+      AudioDevice::shutdown();
+    }
+  } audioLifetime;
+
+  glacier::Theme theme = editorTheme();
+  const bool interactive = snapshot.empty() && !profile && !smoke;
+  glacier::SettingsManager uiSettings("OpenRPGEditor", "OpenRPGEditor", "interface.json");
+  uiSettings.load();
+  if (interactive) {
+    const auto file = editor::startup::legacyConfig();
+    if (!file.empty() && editor::startup::importLegacy(uiSettings.settings(), file) && !uiSettings.save()) {
+      std::cerr << glacier::tr("Could not migrate startup settings.") << '\n';
+    }
+  }
+
+  editor::Project project;
+  auto& fonts = glacier::FontManager::current();
+  glacier::DiagnosticBag fontDiagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
+  editor::ProjectFonts projectFonts(fonts, fontDiagnostics);
+  MapCanvas canvas;
+  editor::TilesetEditor tileEditor;
+  std::filesystem::path database;
+
+  // Project::open changes the resource root. Restore it if the map or database fails validation.
+  editor::EventDialog eventDialog;
+  bool mzProject = false;
+  glacier::FileDialog picker;
+  auto chooseProject = [&](const std::filesystem::path& directory) {
+    glacier::FileDialog::Options options;
+    options.title = glacier::tr("Open Project");
+    options.directory = directory;
+    options.filters = {{glacier::tr("RPG Maker projects"), "*.rpgproject *.rmmzproject"}, {glacier::tr("RPG Maker MV"), "*.rpgproject"}, {glacier::tr("RPG Maker MZ"), "*.rmmzproject"}};
+    options.useNative = !fileDialog && snapshot.empty();
+    picker.open(std::move(options), &renderer.window());
+  };
+
+  const bool chooseAtStartup = source.empty();
+  const auto pollTranslations = [&](Clock::time_point now) {
+    if (now >= nextTranslationCheck) {
+      (void)glacier::translations().poll();
+      nextTranslationCheck = now + translationInterval;
+    }
+  };
+
+  const auto saveFrame = [&] {
+    std::vector<uint8_t> pixels;
+    uint32_t width;
+    uint32_t height;
+    if (!renderer.window().readPixelsRGBA8(pixels, width, height)) {
+      return 1;
+    }
+
+    std::ofstream out(snapshot, std::ios::binary);
+    out << "P6 " << width << " " << height << " 255\n";
+    for (size_t i = 0; i < pixels.size(); i += 4) {
+      out.write(reinterpret_cast<char*>(&pixels[i]), 3);
+    }
+
+    return out.flush() ? 0 : 1;
+  };
+
+  if (animation) {
+    const auto result = editor::previewEffect(renderer, theme, source, animationRecord, snapshot.empty() ? -1 : animationFrame, spritePreview);
+    if (!result || snapshot.empty()) {
+      return result ? 0 : 1;
+    }
+
+    return saveFrame();
+  }
+
+  const auto capture = [&] {
+    renderer.endFrame(false);
+    return saveFrame();
+  };
+
+  if (setupPage || (snapshot.empty() && !profile && !smoke && !fileDialog && editor::FirstBootWizard::required(uiSettings.settings()))) {
+    editor::FirstBootWizard wizard(uiSettings);
+    if (!wizard.open(setupPage ? setupPage - 1 : 0)) {
+      return 1;
+    }
+
+    while (wizard.isOpen() && renderer.window().isOpen()) {
+      pollTranslations(Clock::now());
+      const auto metrics = renderer.window().displayMetrics();
+      const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+      wizard.layout(viewport);
+      wizard.poll();
+      InputEvent event;
+      while (wizard.isOpen() && renderer.window().pollEvent(event)) {
+        if (event.type == InputEventType::Quit) {
+          return 0;
+        }
+
+        wizard.handle(renderer, event, viewport);
+      }
+
+      if (!wizard.isOpen()) {
+        break;
+      }
+
+      renderer.beginFrame(theme);
+      wizard.render(renderer, theme);
+      if (!snapshot.empty()) {
+        return capture();
+      }
+
+      renderer.endFrame();
+      std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+
+    if (wizard.result() != glacier::DialogCode::Accepted) {
+      return 0;
+    }
+  }
+
+  const auto hasProject = [&] {
+    return !project.maps.empty();
+  };
+
+  glacier::dock::WindowManager windows(renderer.device());
+  glacier::dock::DockManager docks(&windows);
+
+  editor::MapBrowser mapBrowser(project);
+  if (!mapBrowser.ready()) {
+    return 1;
+  }
+
+  auto& tree = mapBrowser.tree();
+  tree.setBranchLines(glacier::TreeView::BranchLines::Solid);
+  tree.setBranchRadius(6.f);
+  const auto location = [](const auto& actor) {
+    return std::format("{},{}", actor.x, actor.y);
+  };
+
+  const auto propertyNames = [] {
+    return std::array{glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Tileset"), glacier::tr("Width"), glacier::tr("Height")};
+  };
+
+  glacier::TableView eventList;
+  auto updateEvents = [&](int restoreId = 0) {
+    canvas.dragRow = -1;
+    canvas.cursorCell = -1;
+    eventList.clearRows();
+    for (const auto& actor : canvas.actors) {
+      eventList.addRow({canvas.eventName(actor), std::format("{:03}", actor.id), location(actor)}, actor.id != 0);
+    }
+
+    const int first = !canvas.actors.empty() && canvas.actors.front().id == 0 ? 1 : 0;
+    const int restored = canvas.eventRow(restoreId);
+    canvas.selected = restoreId > 0 && restored >= 0 ? restored : eventList.isRowEnabled(first) ? first : -1;
+    eventList.setSelectedRow(canvas.selected);
+  };
+
+  glacier::TableView fields;
+  auto updateMap = [&] {
+    updateEvents();
+    fields.clearRows();
+    const auto names = propertyNames();
+    fields.addRow({names[0], std::to_string(canvas.entry.id)});
+    fields.addRow({names[1], canvas.entry.name});
+    fields.addRow({names[2], canvas.tileset});
+    fields.addRow({names[3], std::to_string(canvas.document.width)});
+    fields.addRow({names[4], std::to_string(canvas.document.height)});
+  };
+
+  editor::RegionEditor regionEditor;
+  editor::RegionTools regionTools(canvas.regionOverlay);
+  if (!regionTools.ready()) {
+    return 1;
+  }
+
+  editor::TilePaletteView palette(canvas.tiles);
+  const auto syncRegions = [&] {
+    palette.setRegionTools(project.extensionsEnabled ? &regionTools : nullptr, project.extensionsEnabled ? &canvas.regions : nullptr);
+    regionTools.setRegion(canvas.brush, canvas.regions);
+  };
+
+  regionEditor.accepted.connect([&] {
+    palette.selectRegion(regionEditor.selectedRegion());
+  });
+
+  regionEditor.jumpRequested.connect([&](int x, int y) {
+    auto view = canvas.viewport.view();
+    canvas.viewport.scrollTo((x + .5f) * canvas.tileWidth() - view.width / 2, (y + .5f) * canvas.tileWidth() - view.height / 2);
+    canvas.restoreScroll = false;
+  });
+
+  palette.picked.connect([&](int layer, int id) {
+    canvas.regionOverlay.cancel();
+    canvas.pluginBrush.cancel();
+    canvas.activeLayer().cancel();
+    canvas.invalidateTiles();
+    canvas.layerIndex = layer;
+    canvas.brush = id;
+    if (layer == 5) {
+      regionTools.setRegion(id, canvas.regions);
+    } else {
+      regionTools.setPolygon(false);
+    }
+  });
+
+  glacier::dock::DockWidget mapDock(trNoop("Map Editor"));
+  glacier::dock::DockWidget databaseDock(trNoop("Database"));
+  const auto documentAreas = static_cast<glacier::dock::DockArea>(int(glacier::dock::DockArea::Center) | int(glacier::dock::DockArea::Floating));
+  const auto panelAreas = static_cast<glacier::dock::DockArea>(int(glacier::dock::DockArea::AllAreas) & ~int(glacier::dock::DockArea::Center));
+  glacier::dock::DockWidget mapPanel(trNoop("Events"));
+  glacier::dock::DockWidget maps(trNoop("Maps"));
+  glacier::dock::DockWidget properties(trNoop("Map Properties"));
+  for (auto* panel : {&mapPanel, &maps, &properties}) {
+    panel->setAllowedAreas(panelAreas);
+  }
+
+  for (auto* editor : {&mapDock, &databaseDock}) {
+    editor->setAllowedAreas(documentAreas);
+    editor->setFloatingBounds({120, 100, 1000, 720});
+  }
+
+  mapDock.setObjectName("mapEditor");
+  databaseDock.setObjectName("databaseEditor");
+  mapPanel.setObjectName("mapPanel");
+
+  mapPanel.setContentWidget(&eventList);
+  maps.setContentWidget(&mapBrowser.widget());
+  properties.setContentWidget(&fields);
+
+  bool databaseActive = false;
+  const auto reset = [&] {
+    for (auto* dock : {&mapPanel, &maps, &properties, &mapDock, &databaseDock}) {
+      docks.removeDockWidget(dock);
+    }
+
+    docks.addDockWidget(&mapDock, glacier::dock::DockArea::Center);
+    docks.tabifyDockWidget(&mapDock, &databaseDock);
+    docks.activateDockWidget(databaseActive ? &databaseDock : &mapDock);
+    docks.setLeftRatio(.265f);
+    docks.setRightRatio(.2f);
+    docks.addDockWidget(&mapPanel, glacier::dock::DockArea::Left);
+
+    docks.splitDockWidget(&mapPanel, &maps, glacier::dock::DockArea::Bottom, .6f);
+  };
+
+  reset();
+  glacier::ToolBarManager tools;
+  auto& fileTools = tools.addToolBar(glacier::tr("File"));
+  auto& editTools = tools.addToolBar(glacier::tr("Edit"));
+  auto& mapTools = tools.addToolBar(glacier::tr("Map"));
+  auto& drawTools = tools.addToolBar(glacier::tr("Drawing"));
+  auto& databaseTools = tools.addToolBar(glacier::tr("Database"));
+  auto& pluginTools = tools.addToolBar(glacier::tr("Plugins"));
+  pluginTools.setVisible(false);
+  glacier::Action eventMode(trNoop("Events"));
+  glacier::Action regionMode(trNoop("Map"));
+  glacier::Action tiles(trNoop("Tilesets"));
+  glacier::Action pencil(trNoop("Pencil"));
+  glacier::Action polygon(trNoop("Region Polygon"));
+  glacier::Action rectangle(trNoop("Box"));
+  glacier::Action fill(trNoop("Fill"));
+  glacier::Action erase(trNoop("Erase"));
+  glacier::ActionGroup modes;
+  glacier::ActionGroup brushes;
+  for (auto* action : {&eventMode, &regionMode, &tiles}) {
+    modes.addAction(action);
+  }
+
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    brushes.addAction(action);
+  }
+
+  brushes.addAction(&polygon);
+  pencil.setChecked(true);
+  glacier::Action openProject(trNoop("Open Project..."));
+#ifdef __APPLE__
+  openProject.setShortcut("Cmd+O");
+#else
+  openProject.setShortcut("Ctrl+O");
+#endif
+  glacier::Action openMap(trNoop("Map Editor"));
+  glacier::Action openDb(trNoop("Database"));
+  glacier::Action grid(trNoop("Toggle Grid"));
+  glacier::Action undo(trNoop("Undo"));
+  glacier::Action redo(trNoop("Redo"));
+  renderer.window().deferCloseRequests(true);
+  glacier::Action save(trNoop("Save"));
+  glacier::Action load(trNoop("Reload"));
+  glacier::MenuBar menu;
+  auto* file = menu.addMenu(trNoop("&File"));
+  file->addAction(&openProject);
+  file->addAction(&save);
+  file->addAction(&load);
+  auto* edit = menu.addMenu(trNoop("&Edit"));
+  edit->addAction(&undo);
+  edit->addAction(&redo);
+  glacier::Action editEvent(trNoop("Edit Event..."));
+  glacier::Action newEvent(trNoop("New Event..."));
+  glacier::Action removeEvent(trNoop("Delete Event"));
+  for (auto* action : {&editEvent, &newEvent, &removeEvent}) {
+    edit->addAction(action);
+  }
+
+  auto* mode = menu.addMenu(trNoop("&Mode"));
+  for (auto* action : {&openMap, &eventMode, &regionMode, &tiles}) {
+    mode->addAction(action);
+  }
+
+  auto* draw = menu.addMenu(trNoop("&Draw"));
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    draw->addAction(action);
+  }
+
+  draw->addAction(&polygon);
+  auto* view = menu.addMenu(trNoop("&View"));
+  glacier::Action zoomIn(trNoop("Zoom In"));
+  glacier::Action zoomOut(trNoop("Zoom Out"));
+  glacier::Action actualSize(trNoop("Actual Size"));
+  for (auto* action : {&zoomIn, &zoomOut, &actualSize}) {
+    view->addAction(action);
+  }
+
+  zoomIn.triggered.connect([&](bool) {
+    canvas.zoomTo(canvas.zoomIndex + 1);
+  });
+
+  zoomOut.triggered.connect([&](bool) {
+    canvas.zoomTo(canvas.zoomIndex - 1);
+  });
+
+  actualSize.triggered.connect([&](bool) {
+    canvas.zoomTo(19);
+  });
+
+  glacier::Action vsync(trNoop("Vertical Sync"));
+  vsync.setCheckable(true);
+  view->addAction(&vsync);
+  glacier::Action previewLayers(trNoop("Game Layer Preview"));
+  previewLayers.setCheckable(true);
+  previewLayers.setChecked(preview);
+  canvas.setPreview(preview);
+  view->addAction(&previewLayers);
+  previewLayers.triggered.connect([&](bool checked) {
+    canvas.setPreview(checked);
+  });
+
+  glacier::Action showProperties(trNoop("Map Properties"));
+  view->addAction(&showProperties);
+  showProperties.triggered.connect([&](bool) {
+    if (docks.isDockActive(&properties)) {
+      docks.removeDockWidget(&properties);
+    } else {
+      docks.addDockWidget(&properties, glacier::dock::DockArea::Right);
+    }
+  });
+
+  glacier::Action rounded(trNoop("Rounded Tree Lines"));
+  rounded.setCheckable(true);
+  rounded.setChecked(true);
+  glacier::Action guides(trNoop("Show Tree Lines"));
+  guides.setCheckable(true);
+  guides.setChecked(true);
+  glacier::Action dotted(trNoop("Dotted Tree Lines"));
+  dotted.setCheckable(true);
+  view->addAction(&grid);
+  view->addAction(&guides);
+  view->addAction(&dotted);
+  view->addAction(&rounded);
+  glacier::Action borders(trNoop("System Dock Borders"));
+  borders.setCheckable(true);
+  borders.setChecked(true);
+  view->addAction(&borders);
+  glacier::Action colors(trNoop("System Colors"));
+  view->addAction(&colors);
+  glacier::Action restore(trNoop("Reset Layout"));
+  view->addAction(&restore);
+  auto* toolsMenu = menu.addMenu(trNoop("&Tools"));
+  toolsMenu->addAction(&openDb);
+  glacier::Action enableExtensions(trNoop("Enable ORE features for this project…"));
+  toolsMenu->addAction(&enableExtensions);
+  glacier::Action layoutDesigner(trNoop("Layout Designer…"));
+  toolsMenu->addAction(&layoutDesigner);
+  glacier::StatusBar status;
+  glacier::Toasts toasts;
+  glacier::ToolTip toolTips;
+  using Toast = glacier::Toasts::Kind;
+  const auto notify = [&](Toast kind, std::string message) {
+    status.showMessage(message);
+    toasts.post(kind, std::move(message));
+  };
+
+  editor::EditorTools editorTools(windows, canvas, menu, status);
+  layoutDesigner.triggered.connect([&](bool) {
+    editorTools.openDesigner();
+  });
+#if ORE_LIVE_LAYOUTS
+  Action editForm(trNoop("Edit Running Form…"));
+  toolsMenu->addAction(&editForm);
+  editor::ObjectPicker formPicker;
+  std::vector<std::filesystem::path> forms;
+  editForm.triggered.connect([&](bool) {
+    forms = editor::LiveLayouts::sources();
+    if (forms.empty()) {
+      notify(Toast::Error, tr("No editable forms are open"));
+      return;
+    }
+
+    editor::ObjectPicker::Objects labels;
+    for (size_t i = 0; i < forms.size(); ++i) {
+      labels.emplace(int(i + 1), forms[i].filename().string());
+    }
+
+    formPicker.open(tr("Edit Running Form"), std::move(labels), 1, false);
+  });
+
+  formPicker.accepted.connect([&] {
+    const int selected = formPicker.selectedId();
+    if (selected < 1 || selected > int(forms.size()) || !editorTools.openDesigner({}, true)) {
+      return;
+    }
+
+    editorTools.designer()->setDocument("[]");
+    const auto error = editor::LiveLayouts::edit(editorTools.designer()->editor(), forms[selected - 1], [&](std::string reason) {
+      notify(Toast::Error, std::move(reason));
+    });
+
+    if (!error.empty()) {
+      notify(Toast::Error, error);
+    } else {
+      editorTools.designer()->markClean();
+    }
+  });
+#endif
+  editor::GameDebug debugger(windows);
+  debugger.addTo(*editorTools.debugMenu());
+  if (designer && !editorTools.openDesigner(layout)) {
+    notify(Toast::Error, glacier::tr("Could not open the layout designer"));
+  }
+
+  if (!editorTools.load(plugin, designer ? std::filesystem::path{} : layout, design && !designer)) {
+    notify(Toast::Error, glacier::tr("Plugin setup failed. See Debug > Plugin Diagnostics"));
+  }
+
+  if (interactive) {
+    editorTools.startInstalledPlugins(plugin);
+  }
+
+  if (pluginEditor && !editorTools.openPluginEditor()) {
+    return 1;
+  }
+
+  if (debug && !editorTools.openDebuggers()) {
+    return 1;
+  }
+
+  for (auto* action : {&openProject, &save, &load}) {
+    fileTools.addAction(action);
+  }
+
+  for (auto* action : {&undo, &redo}) {
+    editTools.addAction(action);
+  }
+
+  for (auto* action : {&openMap, &eventMode, &regionMode, &grid}) {
+    mapTools.addAction(action);
+  }
+
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    drawTools.addAction(action);
+  }
+
+  databaseTools.addAction(&tiles);
+  databaseTools.addAction(&debugger.gameDebuggerAction());
+  databaseTools.addAction(&editorTools.pluginDebuggerAction());
+  const auto icons = [&] {
+    const auto fa = [&](glacier::Action& action, const char* name, unsigned rgb) {
+      auto color = glacier::Color::fromHex(rgb);
+      if (theme.palette.windowBg.r > .5f) {
+        color.r *= .52f;
+        color.g *= .52f;
+        color.b *= .52f;
+      }
+
+      action.setIcon(ResourceManager::instance()->loadEditorTexture(std::string("icons/fontawesome/") + name + ".svg", color));
+    };
+
+    openMap.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/map.svg"));
+    eventMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/events.svg"));
+    regionMode.setIcon(ResourceManager::instance()->loadEditorTexture("icons/editor/layers.svg"));
+    fa(tiles, "database", 0x86bdfb);
+    fa(pencil, "pencil", 0xffcc66);
+    fa(rectangle, "square", 0x83b2ea);
+    fa(fill, "bucket", 0x62d6cd);
+    fa(erase, "eraser", 0xf79aaa);
+    fa(undo, "arrow-rotate-left", 0x89bdfb);
+    fa(redo, "arrow-rotate-right", 0x89bdfb);
+    fa(save, "floppy-disk", 0x80d6a8);
+    fa(openProject, "folder-open", 0xecc26f);
+    fa(load, "arrow-rotate-right", 0xbfc7d4);
+    fa(grid, "table-cells", 0xbfc7d4);
+    fa(openDb, "database", 0xa6daba);
+    fa(debugger.gameDebuggerAction(), "bug", 0x83dcb6);
+    fa(editorTools.pluginDebuggerAction(), "plug", 0xd4a6ff);
+  };
+
+  icons();
+
+  colors.setCheckable(true);
+  auto show = [&](int which) {
+    if (!hasProject()) {
+      return;
+    }
+
+    canvas.dragRow = -1;
+    canvas.regionOverlay.cancel();
+    canvas.pluginBrush.cancel();
+    canvas.activeLayer().cancel();
+    canvas.invalidateTiles();
+    if (which != 2) {
+      canvas.events = which == 0;
+    }
+
+    databaseActive = which == 2;
+    docks.activateDockWidget(databaseActive ? &databaseDock : &mapDock);
+    if (which == 2) {
+      tileEditor.showActors(false);
+    }
+
+    if (which != 2) {
+      mapPanel.setTitle(canvas.events ? glacier::tr("Events") : glacier::tr("Tilesets"));
+      if (canvas.events) {
+        mapPanel.setContentWidget(&eventList);
+      } else {
+        mapPanel.setContentWidget(&palette);
+      }
+
+      if (auto* window = docks.floatingWindowFor(&mapPanel)) {
+        window->setTitle(std::string(mapPanel.title()));
+      } else {
+        docks.activateDockWidget(&mapPanel);
+      }
+    }
+
+    (which == 2 ? tiles : which == 1 ? regionMode : eventMode).setChecked(true);
+    status.showMessage(which == 2   ? glacier::tr("Database   •   Select a record to edit")
+                       : which == 1 ? glacier::tr("Drag to paint, right-click to sample")
+                                    : glacier::tr("Double-click to edit or create an event. Drag to move."));
+  };
+
+  eventMode.triggered.connect([&](bool) {
+    show(0);
+  });
+
+  regionMode.triggered.connect([&](bool) {
+    show(1);
+  });
+
+  tiles.triggered.connect([&](bool) {
+    show(2);
+  });
+
+  for (auto* action : {&pencil, &rectangle, &fill, &erase}) {
+    action->triggered.connect([&, action](bool) {
+      canvas.pluginBrush.select();
+      using Tool = MapCanvas::Tool;
+      regionTools.setPolygon(false);
+      canvas.tool = action == &pencil ? Tool::Pencil : action == &rectangle ? Tool::Rectangle : action == &fill ? Tool::Fill : Tool::Eraser;
+      show(1);
+    });
+  }
+
+  regionTools.defineRequested.connect([&] {
+    if (!regionEditor.open(canvas, canvas.brush)) {
+      notify(Toast::Error, glacier::tr("Unable to open the region definitions for this map."));
+    }
+  });
+
+  polygon.triggered.connect([&](bool) {
+    if (!hasProject() || !project.extensionsEnabled) {
+      return;
+    }
+
+    canvas.pluginBrush.select();
+    show(1);
+    if (canvas.layerIndex != 5 || canvas.brush == 0) {
+      palette.selectRegion(1);
+    }
+
+    regionTools.setPolygon(true);
+    status.showMessage(glacier::tr("Click corners to draw. Drag pips or islands. Shift-drag a selection. Enter finishes, Esc cancels."));
+  });
+
+  regionTools.polygonChanged.connect([&](bool active) {
+    (active ? polygon : pencil).trigger();
+  });
+
+  palette.picked.connect([&](int layer, int) {
+    if (layer != 5 && polygon.isChecked()) {
+      pencil.trigger();
+    }
+  });
+
+  undo.triggered.connect([&](bool) {
+    if (databaseActive) {
+      tileEditor.undo();
+    } else if (canvas.events) {
+      if (canvas.canUndoEvent()) {
+        updateEvents(canvas.undoEvent());
+      }
+    } else {
+      canvas.regionOverlay.cancel();
+      canvas.pluginBrush.cancel();
+      canvas.activeLayer().undo();
+      canvas.invalidateTiles();
+    }
+  });
+
+  redo.triggered.connect([&](bool) {
+    if (databaseActive) {
+      tileEditor.undo(true);
+    } else if (canvas.events) {
+      if (canvas.canUndoEvent(true)) {
+        updateEvents(canvas.undoEvent(true));
+      }
+    } else {
+      canvas.regionOverlay.cancel();
+      canvas.pluginBrush.cancel();
+      canvas.activeLayer().redo();
+      canvas.invalidateTiles();
+    }
+  });
+
+  using Pref = editor::Preferences;
+  eventDialog.setPluginEditors([&editorTools](const nlohmann::ordered_json& command, ore::script::PluginUi& target) {
+    return editorTools.openCommandEditor(command, target);
+  });
+
+  eventDialog.setTiles(&canvas.tiles);
+  eventDialog.setRouteMap(&canvas);
+  editor::MoveRouteDialog routeDialog;
+  nlohmann::ordered_json* routePage = nullptr;
+  eventDialog.routeRequested.connect([&](nlohmann::ordered_json* page) {
+    if (!page || !page->is_object()) {
+      return;
+    }
+
+    routePage = page;
+    routeDialog.setContext(&canvas, eventDialog.event(), *page);
+    routeDialog.open(page->contains("moveRoute") ? page->at("moveRoute") : editor::defaultEventPage().at("moveRoute"));
+  });
+
+  routeDialog.accepted.connect([&] {
+    if (routePage) {
+      (*routePage)["moveRoute"] = routeDialog.route();
+    }
+
+    routePage = nullptr;
+  });
+
+  int editingId = 0;
+  int previousSelection = 0;
+  int previousCell = -1;
+  auto selectedId = [&] {
+    return canvas.selected >= 0 && canvas.selected < int(canvas.actors.size()) ? canvas.actors[canvas.selected].id : 0;
+  };
+
+  auto current = Pref::read(uiSettings.settings());
+  auto openEvent = [&](bool create) {
+    if (!canvas.prisonMode || !canvas.events || eventDialog.isOpen()) {
+      return;
+    }
+
+    previousSelection = selectedId();
+    previousCell = canvas.cursorCell;
+    editingId = create ? canvas.nextEventId() : selectedId();
+    if (editingId <= 0) {
+      return;
+    }
+
+    eventDialog.configurePickers(current.checked[Pref::GroupedObjects], mzProject, [&tileEditor](bool variables, auto& names) {
+      return tileEditor.editNames(variables, names);
+    });
+
+    eventDialog.setHideDisabledValues(current.checked[Pref::HideDisabledValues]);
+    const bool extensions = project.extensionsEnabled && editor::projectExtensionsEnabled(project.data.parent_path());
+    if (create) {
+      const int cell = canvas.cursorCell;
+      if (cell < 0 || canvas.eventAt(cell % canvas.document.width, cell / canvas.document.width) >= 0) {
+        notify(Toast::Warning, glacier::tr("Select an empty map tile first."));
+        return;
+      }
+
+      eventDialog.open(editor::defaultEvent(editingId, cell % canvas.document.width, cell / canvas.document.width), canvas.document.width, canvas.document.height, extensions);
+    } else {
+      eventDialog.open(canvas.eventData(editingId), canvas.document.width, canvas.document.height, extensions);
+    }
+  };
+
+  editEvent.triggered.connect([&](bool) {
+    openEvent(false);
+  });
+
+  newEvent.triggered.connect([&](bool) {
+    openEvent(true);
+  });
+
+  removeEvent.triggered.connect([&](bool) {
+    const int id = selectedId();
+    if (id > 0 && canvas.editEvent(id, nullptr)) {
+      updateEvents();
+      notify(Toast::Info, glacier::tr("Event deleted. Undo to restore it."));
+    }
+  });
+
+  canvas.eventSelected.connect([&](int row) {
+    eventList.setSelectedRow(row);
+  });
+
+  canvas.editRequested.connect([&] {
+    openEvent(selectedId() == 0);
+  });
+
+  canvas.eventMoved.connect([&](int row) {
+    eventList.setCellText(row, 2, location(canvas.actors[row]));
+  });
+
+  const auto rollbackEvent = [&] {
+    if (canvas.finishEventPreview(false)) {
+      updateEvents(previousSelection);
+      if (!previousSelection) {
+        canvas.selected = -1;
+        eventList.setSelectedRow(-1);
+      }
+
+      canvas.cursorCell = previousCell;
+      notify(Toast::Info, glacier::tr("Event changes discarded."));
+    }
+  };
+
+  const auto commitEvent = [&](bool accept) {
+    if (canvas.previewEvent(editingId, eventDialog.event())) {
+      if (accept) {
+        canvas.finishEventPreview(true);
+      }
+
+      updateEvents(editingId);
+      canvas.revealEvent(canvas.selected);
+      notify(Toast::Success, glacier::tr("Event updated. Save the map to write changes."));
+    } else {
+      if (accept) {
+        rollbackEvent();
+      }
+
+      notify(Toast::Error, glacier::tr("Invalid event."));
+    }
+  };
+
+  eventDialog.applied.connect([&] {
+    commitEvent(false);
+  });
+
+  eventDialog.accepted.connect([&] {
+    commitEvent(true);
+  });
+
+  eventDialog.rejected.connect(rollbackEvent);
+  glacier::Action editPackage(trNoop("Package Settings..."));
+  edit->addAction(&editPackage);
+  ProjectFiles::PackageManifest recovery;
+  editor::NoticeDialog notice;
+  editor::PackageDialog package;
+  const auto showPackage = [&](int page) {
+    if (!package.ready()) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not load the settings layout."), glacier::tr("Check the editor resources."));
+    } else if (!package.open(project.data.parent_path(), page)) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not open package.json"), glacier::tr(package.error()));
+    }
+  };
+
+  const auto regeneratePackage = [&](int page) {
+    const auto system = editor::readFile(project.data / "System.json");
+    if (!system.is_object() || !system.contains("gameTitle") || system["gameTitle"] != project.title) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Project settings changed."), glacier::tr("Reopen the project before regenerating."));
+      return;
+    }
+
+    const auto advanced = system.find("advanced");
+    const auto dimension = [&](const char* key, int fallback) {
+      if (advanced != system.end() && advanced->is_object() && advanced->contains(key)) {
+        const auto& value = advanced->at(key);
+        if (value.is_number_integer() && value > 0 && value <= 32768) {
+          return value.get<int>();
+        }
+      }
+
+      return fallback;
+    };
+
+    const bool mz = advanced != system.end() || system.contains("tileSize");
+    if (!recovery.regenerate(project.title, mz, dimension("screenWidth", 816), dimension("screenHeight", 624))) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not regenerate package.json"), glacier::tr(recovery.error()));
+    } else if (page >= 0) {
+      showPackage(page);
+    } else {
+      notify(Toast::Success, glacier::tr("Regenerated package.json"));
+    }
+  };
+
+  const auto openPackage = [&](int page) {
+    if (!hasProject()) {
+      return;
+    }
+
+    if (!recovery.open(project.data.parent_path() / "package.json") && !recovery.malformed()) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not read package.json"), glacier::tr(recovery.error()));
+      return;
+    }
+
+    if (!recovery.exists() || recovery.malformed()) {
+      notice.show(glacier::tr("Regenerate package.json?"), recovery.malformed() ? glacier::tr("The package file contains invalid JSON.") : glacier::tr("This project has no package.json."),
+                  recovery.malformed() ? glacier::tr("Keep the original as package.json.bak and regenerate?") : glacier::tr("Generate one using this project's settings?"), [&, page] {
+                    regeneratePackage(page);
+                  });
+      return;
+    }
+
+    if (page >= 0) {
+      showPackage(page);
+    }
+  };
+
+  editPackage.triggered.connect([&](bool) {
+    openPackage(0);
+  });
+
+  glacier::Action about(trNoop("About OpenRPGEditor"));
+  about.setIcon(artwork("icons/castle.svg", "icons/castle.png"));
+  menu.addMenu(trNoop("&Help"))->addAction(&about);
+  about.triggered.connect([&](bool) {
+    notice.show(glacier::tr("About OpenRPGEditor"), glacier::tr("OpenRPGEditor"), glacier::tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI."), {}, about.icon());
+  });
+
+  const auto syncProjectActions = [&] {
+    const bool active = hasProject();
+    mapDock.setContentWidget(active ? &canvas : nullptr);
+    databaseDock.setContentWidget(active ? &tileEditor : nullptr);
+    editorTools.setProjectAvailable(active);
+    enableExtensions.setEnabled(active && !project.extensionsEnabled);
+    polygon.setEnabled(active && project.extensionsEnabled);
+    regionTools.reset();
+    if (polygon.isChecked()) {
+      pencil.setChecked(true);
+    }
+
+    syncRegions();
+    for (auto* action : {&save, &load, &openMap, &openDb, &editPackage, &eventMode, &regionMode, &tiles, &grid, &previewLayers, &pencil, &rectangle, &fill, &erase, &zoomIn, &zoomOut, &actualSize}) {
+      action->setEnabled(active);
+    }
+  };
+
+  syncProjectActions();
+  const auto canChangeProject = [&] {
+    if (!hasProject()) {
+      return true;
+    }
+
+    if (tileEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified()) {
+      notice.show(glacier::tr("Open Project"), glacier::tr("The current project has unsaved changes."), glacier::tr("Save or reload your changes before opening another project."));
+      return false;
+    }
+
+    return true;
+  };
+
+  openProject.triggered.connect([&](bool) {
+    if (canChangeProject()) {
+      chooseProject(hasProject() ? project.data.parent_path() : editor::startup::path(uiSettings.settings().value("projectBaseDirectory")));
+    }
+  });
+
+  int mapIndex = 0;
+  auto changeMap = [&](int row, bool reload = false) {
+    editor::MapState next;
+    if (auto result = next.load(project, project.maps[row], reload); !result.hasErrors()) {
+      const auto point = canvas.center();
+      project.maps[mapIndex].scrollX = point.x;
+      project.maps[mapIndex].scrollY = point.y;
+      next.entry = project.maps[row];
+      canvas.regionOverlay.cancel();
+      canvas.pluginBrush.cancel();
+      static_cast<editor::MapState&>(canvas) = std::move(next);
+      canvas.restoreScroll = true;
+      canvas.setPreview(!canvas.prisonMode);
+      canvas.batchedMap.clear();
+      mapIndex = row;
+      mapBrowser.select(mapIndex);
+      syncRegions();
+      updateMap();
+      if (reload) {
+        notify(Toast::Success, glacier::trFormat("Reloaded {}", canvas.path.filename().string()));
+      } else {
+        status.showMessage(canvas.entry.name);
+      }
+    } else {
+      notify(Toast::Error, result.lastError());
+      mapBrowser.select(mapIndex);
+    }
+  };
+
+  mapBrowser.mapRequested.connect([&](int row) {
+    databaseActive = false;
+    if (row < 0 || row == mapIndex) {
+      return;
+    }
+
+    if (canvas.isModified()) {
+      mapBrowser.select(mapIndex);
+      notify(Toast::Warning, glacier::tr("Save or reload the current map before switching"));
+      return;
+    }
+
+    changeMap(row);
+  });
+
+  save.triggered.connect([&](bool) {
+    if (databaseActive) {
+      if (!tileEditor.save(database)) {
+        notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), tileEditor.error());
+        return;
+      }
+
+      tileEditor.checkpoint();
+      notify(Toast::Success, glacier::tr("Saved database"));
+    } else {
+      auto result = canvas.save();
+      if (result.hasErrors()) {
+        notify(Toast::Error, result.lastError());
+      } else {
+        notify(Toast::Success, glacier::trFormat("Saved {}", canvas.path.filename().string()));
+      }
+    }
+  });
+
+  load.triggered.connect([&](bool) {
+    if (databaseActive) {
+      if (tileEditor.reload()) {
+        notify(Toast::Success, glacier::tr("Reloaded database"));
+      } else {
+        notify(Toast::Error, tileEditor.error());
+      }
+    } else {
+      changeMap(mapIndex, true);
+    }
+  });
+
+  grid.setCheckable(true);
+  grid.setChecked(true);
+  auto mapConnection = openMap.triggered.connectScoped([&](bool) {
+    show(canvas.events ? 0 : 1);
+  });
+
+  auto dbConnection = openDb.triggered.connectScoped([&](bool) {
+    show(2);
+  });
+
+  tileEditor.finished.connect([&](bool) {
+    show(canvas.events ? 0 : 1);
+  });
+
+  tileEditor.applied.connect([&] {
+    save.trigger();
+  });
+
+  editor::BattleTest battleTest;
+  tileEditor.battleTestRequested.connect([&](int troopId) {
+    if (!hasProject() || !project.documents) {
+      return;
+    }
+
+    notice.askToTestBattle(troopId, [&, troopId, documents = project.documents] {
+      if (documents != project.documents) {
+        return;
+      }
+
+      const auto overlay = [&](std::string_view name, nlohmann::ordered_json& value) {
+        tileEditor.overlayBattleData(name, value);
+      };
+
+      if (!battleTest.prepare(*documents, troopId, overlay) || !battleTest.launch()) {
+        notice.show(glacier::tr("Battle Test"), glacier::tr("Could not start the battle test."), battleTest.error());
+      } else {
+        notify(Toast::Info, glacier::tr("Battle test started."));
+      }
+    });
+  });
+
+  auto resetConnection = restore.triggered.connectScoped([&](bool) {
+    tools.redock();
+    reset();
+  });
+
+  if (!fonts.findFont("M+ 1m")) {
+    fonts.registerFont({.family = "M+ 1m", .assetPath = ":/assets/fonts/mplus-1m-regular.ttf", .pointSize = 14});
+  }
+
+  if (!fonts.findFont("Rounded Mplus 1c")) {
+    fonts.registerFont({.family = "Rounded Mplus 1c", .assetPath = ":/assets/fonts/MPLUSRounded1c-Medium.ttf", .pointSize = 14, .weight = glacier::FontWeight::Medium});
+  }
+
+  const auto resolveFont = [&](const std::string& family, int size, std::string_view fallback) {
+    const bool projectAlias = editor::ProjectFonts::isAlias(family);
+    if (!projectAlias && !fonts.findFont(family)) {
+      fonts.registerSystemFont(family);
+    }
+
+    const auto* face = projectAlias ? nullptr : fonts.findFont(family);
+    if (!face) {
+      face = fonts.findFont(fallback);
+    }
+
+    auto font = face ? *face : fonts.defaultFont();
+    font.pointSize = float(glacier::util::clamp(size, 8, 32));
+    return font;
+  };
+
+  auto updateGuides = [&](bool) {
+    using Lines = glacier::TreeView::BranchLines;
+    tree.setBranchLines(!guides.isChecked() ? Lines::None : dotted.isChecked() ? Lines::Dotted : Lines::Solid);
+    dotted.setEnabled(guides.isChecked());
+    rounded.setEnabled(guides.isChecked());
+    tree.setBranchRadius(rounded.isChecked() ? 6.f : 0.f);
+  };
+
+  bool activeSync = false;
+  auto applyPreferences = [&](const Pref& prefs) {
+    const bool sync = !profile && prefs.checked[Pref::VSync];
+    if (sync != activeSync) {
+      if (!renderer.window().setVSync(sync)) {
+        notify(Toast::Warning, glacier::tr("The display driver rejected the VSync setting"));
+        vsync.setChecked(activeSync);
+      } else {
+        activeSync = sync;
+      }
+    }
+
+    vsync.setChecked(activeSync);
+    current = prefs;
+    tileEditor.setGroupedObjects(prefs.checked[Pref::GroupedObjects]);
+    if (!profile) {
+      current.checked[Pref::VSync] = activeSync;
+    }
+
+    current.applyAlignment();
+    projectFonts.setEnabled(args.has("--project-fonts") || current.checked[Pref::ProjectFontFallback]);
+    fonts.setDefaultFont(resolveFont(current.uiFont, current.uiFontSize, "Noto Sans"));
+    auto commandFont = resolveFont(current.commandFont, current.commandFontSize, "M+ 1m");
+    commandFont.hinting = glacier::FontHinting::Slight;
+    commandFont.supersample = true;
+    eventDialog.setCommandFont(commandFont);
+    const auto& checked = current.checked;
+    grid.setChecked(checked[Pref::Grid]);
+    canvas.grid = grid.isChecked();
+    guides.setChecked(checked[Pref::Guides]);
+    dotted.setChecked(checked[Pref::Dotted]);
+    rounded.setChecked(checked[Pref::Rounded]);
+    updateGuides(false);
+    glacier::translations().setPseudoTranslationEnabled(checked[Pref::PseudoTranslation]);
+    colors.setChecked(checked[Pref::SystemColors]);
+    theme = colors.isChecked() ? glacier::Theme::system() : checked[Pref::Light] ? glacier::Theme::light() : editorTheme();
+    if (std::ifstream file(uiSettings.configDirectory() / "theme.css", std::ios::binary); file) {
+      std::string css;
+      if (!colors.isChecked() && !checked[Pref::Light]) {
+        css = editorStyles;
+      }
+
+      css.append(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+      if (file.bad() || !theme.setStyleSheet(css)) {
+        std::cerr << glacier::tr("Could not apply theme.css. Using the built-in theme.") << '\n';
+      }
+    }
+
+    if (!checked[Pref::Animations]) {
+      theme.metrics.transitionMs = 0;
+    }
+
+    theme.metrics.enableDropShadows = checked[Pref::Shadows];
+    theme.metrics.autoTextContrast = checked[Pref::Contrast];
+    borders.setChecked(checked[Pref::Borders]);
+    docks.setFloatingWindowBorders(borders.isChecked());
+    if (!checked[Pref::Toolbar]) {
+      tools.redock();
+    }
+
+    for (auto* bar : tools.toolBars()) {
+      bar->setVisible(checked[Pref::Toolbar]);
+      bar->setIconOnly(checked[Pref::Icons]);
+      bar->setButtonSize(current.buttonSize);
+      bar->setMovable(checked[Pref::Movable]);
+    }
+
+    renderer.window().setUserScale(current.scale / 100.f);
+    icons();
+  };
+
+  applyPreferences(current);
+  const int defaultZoom = canvas.zoomIndex;
+  const auto restoreWorkspace = [&](const std::filesystem::path& root) {
+    if (!interactive) {
+      return;
+    }
+
+    const auto settings = editor::loadWorkspace(root, uiSettings.settings());
+    reset();
+    if (settings.value("dock.visible.Map Properties") == "1") {
+      docks.addDockWidget(&properties, glacier::dock::DockArea::Right);
+    }
+
+    if (settings.value("workspace") == "1") {
+      docks.restoreLayout(settings);
+    }
+
+    const auto saved = settings.value("zoomStep");
+    int index{};
+    const auto parsed = std::from_chars(saved.data(), saved.data() + saved.size(), index);
+    canvas.zoomTo(parsed.ec == std::errc{} && parsed.ptr == saved.data() + saved.size() ? index : defaultZoom);
+    if (!args.has("--regions") && !args.has("--event") && commandLine.category < 0 && !preview) {
+      canvas.events = settings.value("mapMode") != "tiles";
+      page = settings.value("editorPage") == "database" ? 2 : canvas.events ? 0 : 1;
+    }
+  };
+
+  const auto saveWorkspace = [&] {
+    if (!interactive) {
+      return;
+    }
+
+    glacier::Settings settings;
+    settings.setValue("zoomStep", std::to_string(canvas.zoomIndex));
+    settings.setValue("editorPage", databaseActive ? "database" : "map");
+    settings.setValue("mapMode", canvas.events ? "events" : "tiles");
+    settings.setValue("dock.visible.Map Properties", "0");
+    docks.saveLayout(settings);
+    if (!editor::saveWorkspace(project.data.parent_path(), uiSettings.settings(), settings) || (uiSettings.settings().isDirty() && !uiSettings.save())) {
+      std::cerr << glacier::tr("Could not save workspace") << '\n';
+      notify(Toast::Warning, glacier::tr("Could not save workspace"));
+    }
+  };
+
+  restoreWorkspace({});
+  editor::SettingsDialog preferences;
+  auto savePreferences = [&](Pref changed) {
+    applyPreferences(changed);
+    if (changed.checked[Pref::VSync] != current.checked[Pref::VSync]) {
+      preferences.setAppliedVSync(current.checked[Pref::VSync]);
+    }
+
+    current.write(uiSettings.settings());
+    if (!uiSettings.save()) {
+      notify(Toast::Error, glacier::tr("Could not save interface settings"));
+    }
+  };
+
+  preferences.applied.connect(savePreferences);
+  std::array<glacier::Action*, 7> toggles{&grid, &guides, &dotted, &rounded, &colors, &borders, &vsync};
+  constexpr std::array options{Pref::Grid, Pref::Guides, Pref::Dotted, Pref::Rounded, Pref::SystemColors, Pref::Borders, Pref::VSync};
+  for (size_t i = 0; i < toggles.size(); ++i) {
+    toggles[i]->triggered.connect([&, i](bool checked) {
+      auto changed = current;
+      changed.checked[options[i]] = checked;
+      savePreferences(changed);
+    });
+  }
+
+  glacier::Action settingsAction(trNoop("Settings..."));
+  edit->addAction(&settingsAction);
+
+  std::optional<std::pair<bool, bool>> titleState;
+  const auto refreshTitles = [&] {
+    if (!hasProject()) {
+      return;
+    }
+
+    const bool mapChanged = canvas.isModified();
+    const bool databaseChanged = tileEditor.isModified();
+    const auto state = std::pair{mapChanged, databaseChanged};
+    if (titleState == state) {
+      return;
+    }
+
+    titleState = state;
+    const auto updateDock = [&](glacier::dock::DockWidget& dock, std::string title, bool modified) {
+      if (modified) {
+        title += " *";
+      }
+
+      dock.setTitle(std::move(title));
+      if (auto* window = docks.floatingWindowFor(&dock)) {
+        window->setTitle(std::string(dock.title()));
+      }
+    };
+
+    updateDock(mapDock, glacier::tr("Map Editor"), mapChanged);
+    updateDock(databaseDock, glacier::tr("Database"), databaseChanged);
+    renderer.window().setTitle(glacier::trFormat("OpenRPGEditor - [{}]", project.displayTitle() + (mapChanged || databaseChanged ? "*" : "")));
+  };
+
+  // Menu and action object names retain their source text across catalog
+  // changes. Toolbars share the actions and pick up the new labels too.
+  const auto retranslate = [&] {
+    openProject.setToolTip(glacier::tr("Open a project") + " (" + std::string(openProject.shortcut()) + ")");
+    save.setToolTip(glacier::tr("Save the active map or database"));
+    load.setToolTip(glacier::tr("Reload the active map or database from disk"));
+    undo.setToolTip(glacier::tr("Undo the last edit"));
+    redo.setToolTip(glacier::tr("Redo the last undone edit"));
+    openMap.setToolTip(glacier::tr("Show the map editor"));
+    eventMode.setToolTip(glacier::tr("Edit events on the map"));
+    regionMode.setToolTip(glacier::tr("Edit map tiles"));
+    grid.setToolTip(glacier::tr("Show or hide the tile grid"));
+    pencil.setToolTip(glacier::tr("Draw with the selected tile"));
+    rectangle.setToolTip(glacier::tr("Drag to draw a rectangle"));
+    fill.setToolTip(glacier::tr("Fill a connected area"));
+    erase.setToolTip(glacier::tr("Erase tiles"));
+    tiles.setToolTip(glacier::tr("Edit tilesets in the database"));
+    debugger.gameDebuggerAction().setToolTip(glacier::tr("Open the game debugger"));
+    editorTools.pluginDebuggerAction().setToolTip(glacier::tr("Open plugin diagnostics"));
+    for (auto* entry : menu.menus()) {
+      entry->setTitle(glacier::tr(entry->objectName()));
+      for (auto* action : entry->actions()) {
+        action->setText(glacier::tr(action->objectName()));
+      }
+    }
+
+    mapPanel.setTitle(canvas.events ? glacier::tr("Events") : glacier::tr("Tilesets"));
+    maps.setTitle(glacier::tr("Maps"));
+    properties.setTitle(glacier::tr("Map Properties"));
+    titleState.reset();
+    refreshTitles();
+    for (auto* dock : {&mapPanel, &maps, &properties}) {
+      if (auto* window = docks.floatingWindowFor(dock)) {
+        window->setTitle(std::string(dock->title()));
+      }
+    }
+
+    eventList.setHeaders({glacier::tr("Name"), glacier::tr("ID"), glacier::tr("Location (X,Y)")});
+    fields.setHeaders({glacier::tr("Property"), glacier::tr("Value")});
+    const auto names = propertyNames();
+    for (int row = 0; row < fields.rowCount() && row < int(names.size()); ++row) {
+      fields.setCellText(row, 0, names[row]);
+    }
+  };
+
+  retranslate();
+  eventList.setColumnsResizable(true);
+  eventList.setColumnWidth(1, 52);
+  eventList.setColumnWidth(2, 116);
+  eventList.setColumnAlignment(1, glacier::Alignment::Trailing);
+  eventList.setColumnAlignment(2, glacier::Alignment::Center);
+  fields.setColumnsResizable(true);
+  auto translationChange = glacier::translations().changed.connectScoped(retranslate);
+  settingsAction.triggered.connect([&](bool) {
+    preferences.open(current);
+  });
+
+  const auto layoutMain = [&](float w, float h) {
+    menu.setGeometry({0, 0, w, 26});
+    status.setGeometry({0, h - 24, w, 24});
+    const float toolTop = menu.geometry().bottom() + theme.metrics.framePaddingY;
+    const glacier::Rect workspace{0, toolTop, w, glacier::util::max(0.f, status.geometry().y - toolTop)};
+    docks.layout(glacier::util::rectInset(tools.layoutIn(workspace), glacier::Margins::uniform(theme.metrics.framePaddingY)));
+  };
+
+  const auto paintMain = [&] {
+    menu.render(renderer, theme);
+    tools.render(renderer, theme);
+
+    docks.render(renderer, theme);
+    status.render(renderer, theme);
+  };
+
+  bool projectOpened = false;
+  const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
+    projectOpened = false;
+    if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path)) {
+      return glacier::tr("Recovery did not finish. Reopen the project to try again.");
+    }
+
+    editor::ProjectProgress progress(renderer, theme, interactive, [&] {
+      const auto metrics = renderer.window().displayMetrics();
+      layoutMain(metrics.logicalViewportWidth(), metrics.logicalViewportHeight());
+      paintMain();
+    });
+
+    progress.show(0, glacier::tr("Loading project…"));
+    nlohmann::ordered_json eventsIndex;
+    std::jthread references([&] {
+      std::error_code ec;
+      const auto root = std::filesystem::is_regular_file(path, ec) ? path.parent_path() : path;
+      eventsIndex = editor::readRecordNames(root / "data" / "CommonEvents.json");
+    });
+
+    editor::Project next;
+    glacier::DiagnosticBag diagnostics;
+    if (!progress.readProject([&] {
+          diagnostics = next.read(path);
+          references.join();
+        })) {
+      return {};
+    }
+
+    if (diagnostics.hasErrors()) {
+      return diagnostics.lastError();
+    }
+
+    ResourceManager::instance()->setBasepath(next.data.parent_path().string());
+    progress.show(10, glacier::tr("Loading the first map…"));
+    editor::MapState initialMap;
+    const int initialIndex = next.initialMapIndex();
+    next.revealMap(initialIndex);
+    const auto result = initialMap.load(next, next.maps[initialIndex]);
+    const auto root = next.data.parent_path();
+    const bool migrate = interactive && editor::hasLegacyProjectSettings(root);
+    if (migrate && !result.hasErrors()) {
+      const auto resolution = editor::offerSettingsMigration(renderer, theme, root);
+      if (resolution != editor::MigrationResult::Completed) {
+        ResourceManager::instance()->setBasepath(project.data.parent_path().string());
+        if (resolution == editor::MigrationResult::Cancelled) {
+          return {};
+        }
+
+        return glacier::tr("Could not merge editor into oreconfig. Check permissions, links and external changes.");
+      }
+    }
+
+    progress.show(20, glacier::tr("Loading tilesets and items…"));
+    const auto nextDatabase = next.data / "Tilesets.json";
+    if (result.hasErrors() || !tileEditor.loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
+      ResourceManager::instance()->setBasepath(project.data.parent_path().string());
+      return result.hasErrors() ? result.lastError() : glacier::tr("Could not load Tilesets.json");
+    }
+
+    if (migrate || (interactive && !next.extensionsEnabled && uiSettings.settings().value("projectExtensions") == "1")) {
+      next.extensionsEnabled = editor::enableProjectExtensions(next.data.parent_path());
+      if (!next.extensionsEnabled) {
+        notify(Toast::Warning, glacier::tr("Could not enable ORE features. Check permissions for the oreconfig folder."));
+      } else if (!initialMap.reloadRegions(true)) {
+        notify(Toast::Warning, glacier::tr("Could not read region definitions. The existing file will be preserved."));
+      }
+    }
+
+    if (hasProject()) {
+      saveWorkspace();
+    }
+
+    canvas.regionOverlay.cancel();
+    canvas.pluginBrush.cancel();
+    editorTools.projectClosed();
+    project = std::move(next);
+    const auto& systemData = project.documents->value(project.data / "System.json");
+    projectFonts.setProject(project.data.parent_path(), systemData);
+    mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
+
+    if (interactive && editor::startup::remember(uiSettings.settings(), project.projectFile) && !uiSettings.save()) {
+      std::cerr << glacier::tr("Could not save the last project.") << '\n';
+    }
+
+    ::ClipboardManager::instance().setMZ(mzProject);
+    database = nextDatabase;
+    static_cast<editor::MapState&>(canvas) = std::move(initialMap);
+    canvas.batchedMap.clear();
+    canvas.restoreScroll = true;
+    renderer.window().setTitle(glacier::trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
+    syncProjectActions();
+
+    mapIndex = initialIndex;
+    canvas.setPreview(previewLayers.isChecked());
+    mapBrowser.open(mapIndex);
+    updateMap();
+    // Present the populated workspace before starting the reference workers.
+    progress.show(30, glacier::tr("Loading command references…"));
+    project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
+    restoreWorkspace(project.data.parent_path());
+    tileEditor.bindDatabase(nextDatabase, &eventsIndex);
+    debugger.setProject(project.data);
+    editorTools.projectOpened();
+    projectOpened = true;
+    progress.finish();
+    return {};
+  };
+
+  enableExtensions.triggered.connect([&](bool) {
+    if (!hasProject() || project.extensionsEnabled || !canChangeProject()) {
+      return;
+    }
+
+    const auto root = project.data.parent_path();
+    notice.askToEnableExtensions([&, root] {
+      if (root != project.data.parent_path() || !canChangeProject()) {
+        return;
+      }
+
+      if (!editor::enableProjectExtensions(root)) {
+        notify(Toast::Error, glacier::tr("Could not enable ORE features. Check permissions for the oreconfig folder."));
+        return;
+      }
+
+      const auto path = project.projectFile.empty() ? root : project.projectFile;
+      if (const auto error = loadProject(path); !error.empty()) {
+        notify(Toast::Error, error);
+      } else if (projectOpened) {
+        show(page);
+      }
+    });
+  });
+
+  picker.accepted.connect([&] {
+    if (!canChangeProject()) {
+      return;
+    }
+
+    if (const auto error = loadProject(picker.selectedPath()); !error.empty()) {
+      notice.show(glacier::tr("Open Project"), glacier::tr("Could not open this project."), error);
+      return;
+    }
+
+    if (!projectOpened) {
+      return;
+    }
+
+    palette.selectPage(0);
+    show(page);
+    notify(Toast::Success, glacier::trFormat("Opened {}", project.displayTitle()));
+    openPackage(-1);
+  });
+
+  const auto updatePluginActions = [&] {
+    editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
+      regionTools.setPolygon(false);
+      show(1);
+    });
+  };
+
+  // Include installed tools in the first frame, even while the saved project opens.
+  if (interactive) {
+    updatePluginActions();
+  }
+
+  std::string startupError;
+  if (chooseAtStartup) {
+    if (interactive && !fileDialog) {
+      source = editor::startup::lastProject(uiSettings.settings());
+      if (!source.empty()) {
+        startupError = loadProject(source);
+      } else if (!uiSettings.settings().value("lastProject").empty()) {
+        startupError = glacier::tr("The last project is unavailable. Choose File > Open Project to continue.");
+      }
+    }
+  } else if (const auto error = loadProject(source); !error.empty()) {
+    std::cerr << error << '\n';
+    return 1;
+  }
+
+  if (hasProject()) {
+    palette.selectPage(args.has("--regions") ? 5 : 0);
+  }
+
+  openPackage(commandLine.packagePage);
+  if (args.has("--about")) {
+    about.trigger();
+  }
+
+  if (gameDebug && !debugger.open()) {
+    return 1;
+  }
+
+  if (args.has("--fonts")) {
+    preferences.open(current, 3);
+  }
+
+  if (args.has("--settings")) {
+    preferences.open(current, 1);
+  }
+
+  auto eventConnection = eventList.rowSelected.connectScoped([&](int row) {
+    canvas.selected = row;
+    if (row >= 0 && !canvas.events) {
+      show(0);
+    }
+  });
+
+  if (!startupError.empty()) {
+    notify(Toast::Warning, startupError);
+  } else if (!hasProject()) {
+    status.showMessage(glacier::tr("No project open"));
+  }
+
+  show(page);
+  if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::standardCategories || tileEditor.categoryAvailable(commandLine.category))) {
+    show(2);
+    if (editor::EditorCommandLine::databaseModes[commandLine.category] == "--items") {
+      if (!tileEditor.showItems(commandLine.itemId)) {
+        notice.show(glacier::tr("Items"), glacier::tr("Could not load Items.json."), {});
+      }
+    } else {
+      tileEditor.showCategory(commandLine.category);
+    }
+  }
+
+  if (hasProject() && args.has("--event") && !notice.isOpen()) {
+    show(0);
+    if (!selectedId()) {
+      canvas.cursorCell = 0;
+    }
+
+    openEvent(!selectedId());
+  }
+
+  if (hasProject() && args.has("--directions")) {
+    show(2);
+    tileEditor.selectMode(editor::Mode::Direction);
+  }
+
+  if (fileDialog) {
+    openProject.trigger();
+  }
+
+  glacier::Vec2 pointer{};
+  std::unordered_map<glacier::dock::DockWidget*, glacier::Vec2> floatingPointers;
+  auto content = [&](glacier::dock::DockWidget* source, const InputEvent& e) {
+    if (!hasProject()) {
+      return;
+    }
+
+    glacier::Vec2 pos{e.x, e.y};
+    if (source && e.type == InputEventType::MouseMove) {
+      floatingPointers[source] = pos;
+    }
+
+    const auto targets = [&](glacier::dock::DockWidget& dock) {
+      return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock);
+    };
+
+    if (targets(maps)) {
+      const bool inside = mapBrowser.widget().geometry().contains(pos);
+      if ((inside || mapBrowser.focused() || e.type == InputEventType::KeyFind || e.type == InputEventType::KeyFindNext || e.type == InputEventType::MouseMove ||
+           e.type == InputEventType::MouseWheel || e.type == InputEventType::MouseUp) &&
+          mapBrowser.handle(e)) {
+        return;
+      }
+    } else if (e.type == InputEventType::MouseDown && mapBrowser.focused()) {
+      mapBrowser.handle({.type = InputEventType::FocusLost});
+    }
+
+    if (targets(databaseDock)) {
+      if (e.type == InputEventType::MouseDown && tileEditor.geometry().contains(pos)) {
+        databaseActive = true;
+      }
+
+      tileEditor.handle(renderer, e);
+    }
+
+    if (targets(mapDock)) {
+      if (e.type == InputEventType::MouseDown && canvas.geometry().contains(pos)) {
+        databaseActive = false;
+      }
+
+      canvas.handle(e, source ? floatingPointers[source] : pointer);
+      if (!canvas.events && e.type == InputEventType::MouseDown && e.button == 3 && (!canvas.regionOverlay.enabled || canvas.layerIndex != 5) && canvas.viewport.view().contains(pos)) {
+        palette.sample(canvas.brush);
+        if (canvas.layerIndex == 5) {
+          regionTools.setRegion(canvas.brush, canvas.regions);
+        }
+      }
+    }
+
+    auto route = [&](glacier::dock::DockWidget& dock, auto& widget) {
+      if (source ? source != &dock : (!docks.isDockActive(&dock) || dock.isFloating())) {
+        return;
+      }
+
+      if constexpr (requires { widget.handleScrollBarEvent(e); }) {
+        if (widget.handleScrollBarEvent(e)) {
+          return;
+        }
+      }
+
+      if (e.type == InputEventType::MouseWheel) {
+        if constexpr (requires { widget.handleWheel(e.y, pointer); }) {
+          widget.handleWheel(e.y, source ? floatingPointers[source] : pointer);
+        }
+      }
+
+      if (e.type == InputEventType::MouseMove) {
+        widget.handleMouseMove(pos);
+      }
+
+      if (e.type == InputEventType::MouseDown && e.button == 1) {
+        widget.handleClick(pos);
+      }
+    };
+
+    if (canvas.events) {
+      route(mapPanel, eventList);
+      if (targets(mapPanel) && e.type == InputEventType::MouseDown && e.button == 1 && eventList.isRowEnabled(eventList.rowAt(pos))) {
+        databaseActive = false;
+        canvas.revealEvent(canvas.selected);
+        if (e.clicks >= 2) {
+          openEvent(false);
+        }
+      }
+
+      if ((targets(mapDock) || targets(mapPanel)) && !databaseActive && canvas.prisonMode) {
+        if (e.type == InputEventType::KeyEnter) {
+          openEvent(!selectedId());
+        }
+
+        if (e.type == InputEventType::KeyDelete && selectedId()) {
+          removeEvent.trigger();
+        }
+      }
+    } else if (source ? source == &mapPanel : docks.isDockActive(&mapPanel) && !mapPanel.isFloating()) {
+      palette.handle(e, source ? floatingPointers[source] : pointer);
+    }
+
+    route(properties, fields);
+  };
+
+  auto periodStart = Clock::now();
+  std::string fps = glacier::tr("— FPS");
+  std::array<std::vector<double>, 3> samples;
+  if (profile) {
+    for (auto& series : samples) {
+      series.reserve(1000);
+    }
+  }
+
+  std::string undoLabel;
+  std::string redoLabel;
+  const auto refreshHistoryActions = [&] {
+    const bool painting = hasProject() && !databaseActive && !canvas.events;
+    const auto previous = painting ? canvas.activeLayer().undoText() : std::string_view{};
+    const auto next = painting ? canvas.activeLayer().redoText() : std::string_view{};
+    if (undoLabel != previous) {
+      undoLabel = previous;
+      undo.setToolTip(undoLabel.empty() ? glacier::tr("Undo the last edit") : glacier::trFormat("Undo {}", undoLabel));
+    }
+
+    if (redoLabel != next) {
+      redoLabel = next;
+      redo.setToolTip(redoLabel.empty() ? glacier::tr("Redo the last undone edit") : glacier::trFormat("Redo {}", redoLabel));
+    }
+
+    if (!hasProject()) {
+      undo.setEnabled(false);
+      redo.setEnabled(false);
+    } else if (databaseActive) {
+      undo.setEnabled(tileEditor.canUndo());
+      redo.setEnabled(tileEditor.canRedo());
+    } else if (canvas.events) {
+      undo.setEnabled(canvas.prisonMode && canvas.canUndoEvent());
+      redo.setEnabled(canvas.prisonMode && canvas.canUndoEvent(true));
+    } else {
+      undo.setEnabled(canvas.activeLayer().canUndo());
+      redo.setEnabled(canvas.activeLayer().canRedo());
+    }
+  };
+
+  unsigned completed = 0;
+  unsigned frames = 0;
+  bool resumeExit = false;
+  do {
+    const auto frameStart = Clock::now();
+    pollTranslations(frameStart);
+    updatePluginActions();
+    const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
+    if (elapsed >= .5 && completed) {
+      fps = glacier::trFormat("{:.0f} FPS", completed / elapsed);
+      periodStart = frameStart;
+      completed = 0;
+    }
+
+    const auto metrics = renderer.window().displayMetrics();
+    float w = metrics.logicalViewportWidth();
+    float h = metrics.logicalViewportHeight();
+    layoutMain(w, h);
+    const glacier::Rect viewport{0, 0, w, h};
+    preferences.layout(viewport);
+
+    const bool editingTiles = databaseActive;
+    const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
+    editEvent.setEnabled(editingEvents && selectedId() > 0);
+    removeEvent.setEnabled(editingEvents && selectedId() > 0);
+    newEvent.setEnabled(editingEvents && canvas.cursorCell >= 0 && selectedId() == 0);
+    refreshHistoryActions();
+    if (!hasProject()) {
+      status.setSections({});
+    } else {
+      status.setSections(editingTiles
+                             ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.categoryTitle(), fps}
+                             : std::vector<std::string>{glacier::trFormat("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
+                                                        !canvas.prisonMode       ? glacier::tr("Game Preview")
+                                                        : canvas.events          ? glacier::tr("Events")
+                                                        : canvas.layerIndex == 5 ? glacier::trFormat("Region {}", canvas.brush)
+                                                                                 : glacier::trFormat("Tile {}", canvas.brush),
+                                                        fps});
+    }
+
+    const bool choosing = picker.isOpen();
+    picker.poll();
+    InputEvent e{.type = InputEventType::Quit};
+    // Resume the original quit request after the designer accepts its own close dialog.
+    while (std::exchange(resumeExit, false) || renderer.window().pollEvent(e)) {
+      toolTips.handleEvent(e);
+#if ORE_LIVE_LAYOUTS
+      if (formPicker.isOpen()) {
+        formPicker.handle(e);
+        continue;
+      }
+#endif
+      if (e.type == InputEventType::Quit) {
+        if (regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen()) {
+          continue;
+        }
+
+        if (!editorTools.requestDesignerClose()) {
+          continue;
+        }
+
+        if (!hasProject()) {
+          renderer.window().close();
+          break;
+        }
+
+        canvas.regionOverlay.cancel();
+        canvas.pluginBrush.cancel();
+        canvas.activeLayer().commit();
+        const auto closeEditor = [&] {
+          renderer.window().close();
+        };
+
+        if (!tileEditor.isModified() && !canvas.isModified()) {
+          closeEditor();
+          break;
+        }
+
+        notice.askToSave(
+            project.displayTitle(),
+            [&] {
+              if (tileEditor.isModified() && !tileEditor.save(database)) {
+                notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), tileEditor.error());
+                return;
+              }
+
+              if (canvas.isModified()) {
+                const auto result = canvas.save();
+                if (result.hasErrors()) {
+                  notice.show(glacier::tr("Save Map"), glacier::tr("Could not save the map."), result.lastError());
+                  return;
+                }
+              }
+
+              renderer.window().close();
+            },
+            closeEditor);
+        continue;
+      }
+
+      if (regionEditor.isOpen()) {
+        regionEditor.handle(renderer, e, viewport);
+        continue;
+      }
+
+      if (routeDialog.isOpen()) {
+        routeDialog.handle(e, viewport);
+        continue;
+      }
+
+      if (eventDialog.isOpen()) {
+        eventDialog.handle(e, viewport);
+        continue;
+      }
+
+      if (package.isOpen()) {
+        package.handle(e, viewport);
+        continue;
+      }
+
+      if (notice.isOpen()) {
+        notice.handle(e, viewport);
+        continue;
+      }
+
+      if (choosing || picker.isOpen()) {
+        picker.handle(e, viewport);
+        continue;
+      }
+
+      if (preferences.isOpen()) {
+        preferences.handle(renderer, e, viewport);
+        continue;
+      }
+
+      if (menu.openMenuIndex() < 0 && toasts.handle(e)) {
+        continue;
+      }
+
+      if (e.type == InputEventType::KeyOpen) {
+        openProject.trigger();
+        continue;
+      }
+
+      // Multiple history shortcuts may arrive in one frame.
+      refreshHistoryActions();
+      if (e.type == InputEventType::KeyUndo || e.type == InputEventType::KeyRedo) {
+        (e.type == InputEventType::KeyUndo ? undo : redo).trigger();
+        continue;
+      }
+
+      if (e.type == InputEventType::MouseMove) {
+        pointer = {e.x, e.y};
+      }
+
+      if (menu.handleEvent(e)) {
+        continue;
+      }
+
+      const bool wasDatabase = docks.isDockActive(&databaseDock);
+      if (menu.openMenuIndex() < 0 && (tools.handleEvent(renderer, e) || docks.handleEvent(e))) {
+        if (!mapDock.isFloating() && !databaseDock.isFloating() && wasDatabase != docks.isDockActive(&databaseDock)) {
+          show(wasDatabase ? (canvas.events ? 0 : 1) : 2);
+        }
+
+        continue;
+      }
+
+      content(nullptr, e);
+    }
+
+    if (!renderer.window().isOpen()) {
+      break;
+    }
+#if ORE_LIVE_LAYOUTS
+    const bool choosingForm = formPicker.isOpen();
+#else
+    constexpr bool choosingForm = false;
+#endif
+    const bool modal = choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+    if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
+      tileEditor.pollPopups();
+    }
+
+    if (!modal && !preferences.isOpen()) {
+      tools.pollFloatingEvents();
+      docks.pollFloatingWindowEvents(content);
+    }
+
+    if (battleTest.running()) {
+      battleTest.poll();
+      if (!battleTest.running() && !battleTest.error().empty()) {
+        notify(Toast::Error, battleTest.error());
+      }
+    }
+
+    refreshTitles();
+    // The Wayland EGL surface can still have its initial size until the first swap.
+    // Present the layout at the negotiated scale before reading the back buffer.
+    if (!snapshot.empty() && metrics.platform == glacier::render::PlatformKind::Wayland && config.backend == glacier::render::BackendType::SDL3) {
+      renderer.beginFrame(theme);
+      paintMain();
+      renderer.endFrame();
+    }
+
+    renderer.beginFrame(theme);
+    paintMain();
+    tools.renderPreview(renderer, theme);
+    if (!modal && !preferences.isOpen() && menu.openMenuIndex() < 0) {
+      for (auto* bar : tools.toolBars()) {
+        if (!bar->isFloating()) {
+          toolTips.track(*bar);
+        }
+      }
+    }
+
+    toolTips.render(renderer, theme, {0, 0, w, h});
+    if (!modal && !preferences.isOpen()) {
+      toasts.render(renderer, theme, {0, 26, w, glacier::util::max(0.f, h - 50)});
+    }
+
+    menu.renderOpenPopup(renderer, theme);
+    preferences.layout(viewport);
+    preferences.render(renderer, theme);
+    picker.render(renderer, theme);
+    package.render(renderer, theme);
+    eventDialog.render(renderer, theme);
+    routeDialog.render(renderer, theme);
+    if (regionEditor.isOpen()) {
+      regionEditor.layout(viewport);
+      regionEditor.render(renderer, theme);
+    }
+#if ORE_LIVE_LAYOUTS
+    formPicker.render(renderer, theme);
+#endif
+    notice.render(renderer, theme);
+    const auto drawn = Clock::now();
+    if (!snapshot.empty() && (!profile || frames == 1060)) {
+      return capture();
+    }
+
+    renderer.endFrame();
+    if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
+      tileEditor.renderPopups(renderer, theme);
+    }
+
+    int cell = -1;
+    if (hasProject() && !editingTiles && canvas.viewport.view().contains(pointer)) {
+      const auto origin = canvas.viewport.origin();
+      const int x = int((pointer.x - origin.x) / canvas.tileWidth());
+      const int y = int((pointer.y - origin.y) / canvas.tileWidth());
+      if (x >= 0 && x < canvas.document.width && y >= 0 && y < canvas.document.height) {
+        cell = y * canvas.document.width + x;
+      }
+    }
+
+    if (!modal) {
+      editorTools.update(renderer, theme, cell);
+    }
+
+    resumeExit = editorTools.updateDesigner(renderer, theme);
+    debugger.update(renderer, theme);
+    tools.renderFloating(renderer, theme);
+    docks.renderFloatingWindows(renderer, theme);
+    ++completed;
+    if (profile && ++frames > 60 && frames <= 1060) {
+      using Micros = std::chrono::duration<double, std::micro>;
+      samples[0].push_back(canvas.mapMicros);
+      samples[1].push_back(Micros(drawn - frameStart).count());
+      samples[2].push_back(Micros(Clock::now() - frameStart).count());
+      if (frames == 1060) {
+        const std::array names{glacier::tr("Map CPU"), glacier::tr("Frame CPU before submission"), glacier::tr("Full frame including presentation")};
+        for (size_t i = 0; i < samples.size(); ++i) {
+          auto& values = samples[i];
+          std::ranges::sort(values);
+          std::println("{}", glacier::trFormat("{} in us  median {:.1f}  p95 {:.1f}  worst {:.1f}", names[i], values[500], values[949], values.back()));
+        }
+
+        std::println("{}", glacier::trFormat("Vertices {}  commands {}  over budget {} / 1000", renderer.drawList().vertices.size(), renderer.drawList().commands.size(),
+                                             std::ranges::count_if(samples[2], [](double us) {
+                                               return us > 100;
+                                             })));
+        if (snapshot.empty()) {
+          return 0;
+        }
+      }
+    }
+
+    if (smoke) {
+      return docks.isDockActive(&mapPanel) && maps.geometry().height > mapPanel.geometry().height ? 0 : 1;
+    }
+  } while (renderer.window().isOpen());
+  saveWorkspace();
+  canvas.regionOverlay.cancel();
+  canvas.pluginBrush.cancel();
+  editorTools.projectClosed();
+}

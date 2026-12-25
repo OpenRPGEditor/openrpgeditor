@@ -1,0 +1,65 @@
+[
+  {
+    "type": "GroupBox",
+    "text": "Offset",
+    "translatable": true,
+    "x": 10,
+    "y": 36,
+    "width": 236,
+    "height": 84,
+    "children": [
+      {
+        "text": "X:",
+        "translatable": true,
+        "x": 10,
+        "y": 2,
+        "width": 104,
+        "height": 21
+      },
+      {
+        "text": "Y:",
+        "translatable": true,
+        "x": 122,
+        "y": 2,
+        "width": 104,
+        "height": 21
+      },
+      {
+        "type": "SpinBox",
+        "id": "x",
+        "x": 10,
+        "y": 25,
+        "width": 104,
+        "height": 27
+      },
+      {
+        "type": "SpinBox",
+        "id": "y",
+        "x": 122,
+        "y": 25,
+        "width": 104,
+        "height": 27
+      }
+    ]
+  },
+  {
+    "type": "PushButton",
+    "id": "ok",
+    "text": "OK",
+    "translatable": true,
+    "x": 69,
+    "y": 126,
+    "width": 82,
+    "height": 28
+  },
+  {
+    "type": "PushButton",
+    "id": "cancel",
+    "text": "Cancel",
+    "translatable": true,
+    "x": 159,
+    "y": 126,
+    "width": 82,
+    "height": 28
+  }
+]

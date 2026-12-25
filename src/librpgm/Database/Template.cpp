@@ -1,81 +1,114 @@
 ﻿#include "Database/Template.hpp"
 
-[[nodiscard]] int Template::id() const { return m_id; }
+[[nodiscard]] int Template::id() const {
+  return m_id;
+}
+
 void Template::setId(const int id) {
   if (m_id == id) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
     emit_signal(idModified(), this, id);
   }
+
   setModified();
 }
 
-[[nodiscard]] const std::string& Template::name() const { return m_name; }
+[[nodiscard]] const std::string& Template::name() const {
+  return m_name;
+}
+
 void Template::setName(const std::string& name) {
   if (m_name == name) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, name);
   }
+
   setModified();
 }
 
-const std::string& Template::note() const { return m_note; }
+const std::string& Template::note() const {
+  return m_note;
+}
+
 void Template::setNote(const std::string& note) {
   if (m_note == note) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
     emit_signal(noteModified(), this, note);
   }
+
   setModified();
 }
 
-Template::TemplateType Template::type() const { return m_type; }
+Template::TemplateType Template::type() const {
+  return m_type;
+}
+
 void Template::setType(const TemplateType type) {
   if (m_type == type) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(type);
   m_type = type;
   if (!signalsDisabled()) {
     emit_signal(typeModified(), this, type);
   }
+
   setModified();
 }
 
-const std::string& Template::commands() const { return m_commands; }
+const std::string& Template::commands() const {
+  return m_commands;
+}
+
 void Template::setCommands(const std::string& commands) {
   if (m_commands == commands) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(commands);
   m_commands = commands;
   if (!signalsDisabled()) {
     emit_signal(commandsModified(), this, commands);
   }
+
   setModified();
 }
 
-[[nodiscard]] std::vector<int>& Template::parameters() { return m_parameters; }
-[[nodiscard]] const std::vector<int>& Template::parameters() const { return m_parameters; }
+[[nodiscard]] std::vector<int>& Template::parameters() {
+  return m_parameters;
+}
+
+[[nodiscard]] const std::vector<int>& Template::parameters() const {
+  return m_parameters;
+}
+
 void Template::setParameters(const std::vector<int>& parameters) {
   if (m_parameters == parameters) {
     return;
   }
+
   MODIFIABLE_SET_OLD_VALUE(parameters);
   m_parameters = parameters;
   if (!signalsDisabled()) {
     emit_signal(parametersModified(), this, parameters);
   }
+
   setModified();
 }
 
@@ -101,36 +134,47 @@ rpgmutils::signal<void(Template*, int)>& Template::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
+
   return *m_idModified;
 }
+
 rpgmutils::signal<void(Template*, const std::string&)>& Template::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
+
   return *m_nameModified;
 }
+
 rpgmutils::signal<void(Template*, const std::string&)>& Template::noteModified() {
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
+
   return *m_noteModified;
 }
+
 rpgmutils::signal<void(Template*, Template::TemplateType)>& Template::typeModified() {
   if (!m_typeModified) {
     m_typeModified.emplace();
   }
+
   return *m_typeModified;
 }
+
 rpgmutils::signal<void(Template*, const std::string&)>& Template::commandsModified() {
   if (!m_commandsModified) {
     m_commandsModified.emplace();
   }
+
   return *m_commandsModified;
 }
+
 rpgmutils::signal<void(Template*, const std::vector<int>&)>& Template::parametersModified() {
   if (!m_parametersModified) {
     m_parametersModified.emplace();
   }
+
   return *m_parametersModified;
 }
 

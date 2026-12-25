@@ -17,6 +17,7 @@ public:
     templates.push_back(tmpl);
     m_filteredCache.clear();
   }
+
   std::vector<Template>& templateList(Template::TemplateType type) {
     auto it = m_filteredCache.find(type);
     if (it == m_filteredCache.end()) {
@@ -27,13 +28,16 @@ public:
           filteredTemplates.push_back(tmpl);
         }
       }
+
       m_filteredCache[type] = std::move(filteredTemplates);
     }
+
     return m_filteredCache[type];
   }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 };
+
 void to_json(nlohmann::ordered_json& j, const Templates& templ);
 void from_json(const nlohmann::ordered_json& j, Templates& templ);

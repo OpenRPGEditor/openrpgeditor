@@ -1,0 +1,104 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 10,
+  "children": [
+    {
+      "type": "TableView",
+      "id": "records",
+      "width": 228
+    },
+    {
+      "padding": 0,
+      "stretch": 1,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "Label",
+              "id": "heading",
+              "stretch": 1
+            },
+            {
+              "type": "CheckBox",
+              "id": "advanced",
+              "text": "Advanced",
+              "translatable": true,
+              "width": 135
+            }
+          ]
+        },
+        {
+          "type": "Widget",
+          "id": "recordBody",
+          "visible": false,
+          "stretch": 1
+        },
+        {
+          "type": "TreeView",
+          "id": "fields",
+          "stretch": 1
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 32,
+          "children": [
+            {
+              "type": "LineEdit",
+              "id": "value",
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "clear",
+              "text": "Clear",
+              "translatable": true,
+              "width": 84
+            },
+            {
+              "type": "PushButton",
+              "id": "apply",
+              "text": "Apply",
+              "translatable": true,
+              "width": 106
+            }
+          ],
+          "id": "valueControls"
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 32,
+          "children": [
+            {
+              "type": "Label",
+              "id": "status",
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "add",
+              "text": "Duplicate",
+              "translatable": true,
+              "width": 106
+            },
+            {
+              "type": "PushButton",
+              "id": "remove",
+              "text": "Remove",
+              "translatable": true,
+              "width": 106
+            }
+          ],
+          "id": "actions"
+        }
+      ]
+    }
+  ]
+}

@@ -11,8 +11,6 @@ class Audio final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Audio& audio);
 
 public:
-  Audio() = default;
-
   const std::string& name() const;
   void setName(const std::string& name);
 
@@ -30,7 +28,9 @@ public:
   rpgmutils::signal<void(Audio*, int)>& pitchModified();
   rpgmutils::signal<void(Audio*, int)>& volumeModified();
 
-  bool operator==(const Audio& other) const { return m_name == other.m_name && m_pan == other.m_pan && m_pitch == other.m_pitch && m_volume == other.m_volume; }
+  bool operator==(const Audio& other) const {
+    return m_name == other.m_name && m_pan == other.m_pan && m_pitch == other.m_pitch && m_volume == other.m_volume;
+  }
 
 protected:
   void acceptValues() override;
@@ -52,5 +52,6 @@ private:
   std::optional<rpgmutils::signal<void(Audio*, int)>> m_pitchModified;
   std::optional<rpgmutils::signal<void(Audio*, int)>> m_volumeModified;
 };
-void to_json(nlohmann::json& out, const Audio& audio);
-void from_json(const nlohmann::json& from, Audio& audio);
+
+void to_json(nlohmann::ordered_json& out, const Audio& audio);
+void from_json(const nlohmann::ordered_json& from, Audio& audio);

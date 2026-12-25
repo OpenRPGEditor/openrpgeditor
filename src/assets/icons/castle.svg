@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8192" height="8192" viewBox="0 0 512 512">
+<!-- SPDX-License-Identifier: CC-BY-4.0 | OpenRPGEditor contributors -->
+<title>OpenRPGEditor · World builder</title>
+<defs>
+<linearGradient id="deep" x2="0" y2="1">
+<stop offset="0%" stop-color="#195ab4"/>
+<stop offset="50%" stop-color="#132e68"/>
+<stop offset="100%" stop-color="#071837"/>
+</linearGradient>
+<linearGradient id="brass" x2="1" y2="0">
+<stop offset="0%" stop-color="#7f330d"/>
+<stop offset="25%" stop-color="#f7af2f"/>
+<stop offset="50%" stop-color="#fff7b4"/>
+<stop offset="75%" stop-color="#f4af24"/>
+<stop offset="100%" stop-color="#934310"/>
+</linearGradient>
+<linearGradient id="stone" x2="1" y2="0">
+<stop offset="0%" stop-color="#637393"/>
+<stop offset="33%" stop-color="#e6effb"/>
+<stop offset="67%" stop-color="#a6b8d4"/>
+<stop offset="100%" stop-color="#536187"/>
+</linearGradient>
+<linearGradient id="grass" x2="0" y2="1">
+<stop offset="0%" stop-color="#deff6c"/>
+<stop offset="50%" stop-color="#8ed735"/>
+<stop offset="100%" stop-color="#288748"/>
+</linearGradient>
+<linearGradient id="red" x2="0" y2="1">
+<stop offset="0%" stop-color="#ffab69"/>
+<stop offset="33%" stop-color="#ff4b42"/>
+<stop offset="67%" stop-color="#d51642"/>
+<stop offset="100%" stop-color="#7c1042"/>
+</linearGradient>
+<linearGradient id="blue" x2="0" y2="1">
+<stop offset="0%" stop-color="#8decff"/>
+<stop offset="50%" stop-color="#2280f2"/>
+<stop offset="100%" stop-color="#2538a0"/>
+</linearGradient>
+<linearGradient id="paper" x2="0" y2="1">
+<stop offset="0%" stop-color="#fffbdc"/>
+<stop offset="50%" stop-color="#ffe29a"/>
+<stop offset="100%" stop-color="#eca74b"/>
+</linearGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="terrain">
+<path fill="url(#deep)" stroke="#101c3b" stroke-width="10" d="M26 268L249 151 485 265 464 364 254 482 46 366Z"/>
+<path fill="#536787" d="M34 296L251 407V474L51 361Z"/>
+<path fill="#8297ad" d="M38 307L100 338 106 387 52 359ZM109 343L177 378 181 426 114 390ZM185 382L244 411V462L189 429Z"/>
+<path fill="#395277" d="M264 413L319 385 314 437 263 467ZM328 380L396 344 385 397 322 432ZM405 340L473 305 459 360 394 392Z"/>
+<path fill="#467437" stroke="#162f41" stroke-width="7" d="M25 260L249 154 485 262 478 301 433 323 423 345 397 341 253 418 157 369 134 375 122 351 34 303Z"/>
+<path fill="url(#grass)" stroke="#224732" stroke-width="6" d="M25 260L249 146 485 262 252 389Z"/>
+<path fill="none" stroke="#e6ff99" opacity=".75" stroke-width="3" d="M81 232L313 355M140 203L371 323M197 175L432 291M77 288L309 177M135 322L369 207M193 354L426 232"/>
+<path fill="none" stroke="#bb702a" stroke-width="38" d="M162 266C147 335 300 286 269 352"/>
+<path fill="none" stroke="url(#paper)" stroke-width="30" d="M162 266C147 335 300 286 269 352"/>
+<path fill="none" stroke="#b3ea4a" stroke-width="6" d="M31 265L253 388 478 265"/>
+</g>
+<g id="tower" stroke="#182746" stroke-width="7">
+<path fill="url(#stone)" d="M91 150H228L240 257Q167 302 79 257Z"/>
+<path fill="none" opacity=".42" stroke-width="4" d="M89 193Q156 220 230 192M86 225Q154 255 234 223M117 170V201M207 201V232M109 234V265"/>
+<path fill="url(#deep)" stroke="#ffcd6d" d="M137 275V236A23 23 0 0 1 183 236V275Q161 280 137 275Z"/>
+<path fill="url(#stone)" d="M68 130L96 139V158L118 163V143L146 147V167H174V147L202 143V163L224 158V139L252 130 247 179Q160 215 73 179Z"/>
+<path fill="url(#blue)" d="M77 134Q134 86 160 39Q188 89 242 134Q163 167 77 134Z"/>
+<path fill="#66dbff" stroke="none" d="M94 132L157 54 131 142Z"/>
+<path fill="#142b87" stroke="none" d="M168 61L224 135 191 142Z"/>
+<path fill="url(#red)" d="M159 25C189 7 203 48 247 27Q218 76 163 55Z"/>
+<path stroke="#ffbf3e" stroke-width="6" d="M159 24V51"/>
+</g>
+<g id="pencil" transform="translate(265 351) rotate(31)" stroke="#281b38" stroke-width="7">
+<path fill="url(#red)" d="M-38-289V-317Q-38-354 0-354T38-317V-289Z"/>
+<path fill="url(#brass)" d="M-38-301H38V-68L0 0-38-68Z"/>
+<path fill="#ffdc57" stroke="none" d="M-33-255H-9V-78L-34-68Z"/>
+<path fill="#e36d0e" stroke="none" d="M13-255H34V-68L13-78Z"/>
+<path fill="url(#paper)" d="M-38-68L-12-80 11-68 38-78 0 0Z"/>
+<path fill="#243054" d="M-13-25L12-25 0 0Z"/>
+<rect x="-42" y="-305" width="84" height="47" rx="8" fill="url(#brass)"/>
+<path stroke="#995023" stroke-width="3" d="M-37-290H37M-37-275H37"/>
+</g>
+</g>
+</svg>

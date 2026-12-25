@@ -15,8 +15,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& from, Learning& learning);
 
   public:
-    Learning() = default;
-
     int level() const;
     void setLevel(int level);
 
@@ -47,8 +45,6 @@ public:
     std::optional<rpgmutils::signal<void(Learning*, int)>> m_skillIdModified;
   };
 
-  Class() = default;
-
   [[nodiscard]] int id() const;
   void setId(const int id);
 
@@ -70,6 +66,7 @@ public:
   [[nodiscard]] const std::string& note() const;
   void setNote(const std::string& note);
 
+  // Levels 1..99 use indices 0..98. The engine reserves JSON slot zero.
   [[nodiscard]] const std::array<std::array<int, 99>, 8>& params() const;
   void setParams(const std::array<std::array<int, 99>, 8>& params);
 
@@ -97,7 +94,9 @@ private:
   std::vector<Learning> m_learnings;
   std::string m_name;
   std::string m_note;
-  std::array<std::array<int, 99>, 8> m_params;
+  std::array<std::array<int, 99>, 8> m_params{};
+  // Keep the engine sentinel, any plugin levels, and original short rows.
+  std::array<std::vector<int>, 8> m_sourceParams;
 
   std::optional<int> m_oldid;
   std::optional<std::array<int, 4>> m_oldexpParams; // Base, Extra, Acceleration A, Acceleration B
@@ -125,6 +124,7 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& to, const Class::Learning& learning);
 void from_json(const nlohmann::ordered_json& from, Class::Learning& learning);
 void to_json(nlohmann::ordered_json& to, const Class& cls);

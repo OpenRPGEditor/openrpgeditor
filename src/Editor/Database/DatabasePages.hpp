@@ -1,0 +1,61 @@
+#pragma once
+
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+
+namespace editor {
+// Several tabs project different fields of the same file. Their history and
+// saved state belong to the file, independent of the current selection.
+class DatabasePages {
+public:
+  using Json = nlohmann::ordered_json;
+  DatabasePages();
+  ~DatabasePages();
+
+  // One-based switch and variable names share the System document's history,
+  // even if another tab is being displayed while a picker is open.
+  using Names = std::map<int, std::string>;
+  bool readNames(bool variables, Names& labels);
+  bool setNames(bool variables, const Names& before, const Names& after);
+
+  void setDirectory(const std::filesystem::path& data);
+  static constexpr int standardCategories = 15;
+  [[nodiscard]] bool extensionsEnabled() const;
+  bool select(int category);
+  bool selectMapping(int category);
+  bool selectLocale(std::string_view language, int mapId);
+  // Read through the editing cache without moving the active undo stack.
+  [[nodiscard]] const Json* localeDocument(std::string_view language, int mapId);
+  [[nodiscard]] int category() const;
+  [[nodiscard]] const std::filesystem::path& file() const;
+  [[nodiscard]] const Json& document() const;
+  // Includes unsaved edits. Never loads a document or changes the active selection.
+  [[nodiscard]] const Json* editedCatalogue(std::string_view kind) const;
+  [[nodiscard]] const std::string& error() const;
+
+  // Absolute JSON pointer. The empty pointer replaces the complete document.
+  // Replace a containing array or object for structural edits.
+  bool set(std::string_view pointer, Json value);
+  [[nodiscard]] bool canUndo() const;
+  [[nodiscard]] bool canRedo() const;
+  bool undo(bool redo = false);
+  [[nodiscard]] bool isModified() const;
+  [[nodiscard]] bool currentModified() const;
+  [[nodiscard]] const Json* modifiedDocument(std::string_view file) const;
+  bool save();
+  bool saveConstants();
+  bool generateConstants();
+  [[nodiscard]] std::map<int, std::string> constantNames(std::string_view key) const;
+  bool reload();
+  void discard();
+
+private:
+  bool saveImpl(bool onlyConstants);
+  struct State;
+  std::unique_ptr<State> m;
+};
+} // namespace editor

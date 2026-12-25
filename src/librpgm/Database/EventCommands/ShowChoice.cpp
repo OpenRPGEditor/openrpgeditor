@@ -9,6 +9,7 @@ ShowChoiceCommand::ShowChoiceCommand(const std::optional<int>& _indent, const nl
   } else {
     defaultType = 0;
   }
+
   if (parameters.size() > 3) {
     parameters.at(3).get_to(positionType);
   } else {
@@ -21,7 +22,7 @@ ShowChoiceCommand::ShowChoiceCommand(const std::optional<int>& _indent, const nl
     background = TextBackground::Window;
   }
 
-  if (cancelType >= choices.size()) {
+  if (cancelType < -2 || (cancelType >= 0 && static_cast<size_t>(cancelType) >= choices.size())) {
     cancelType = -2;
   }
 }
@@ -32,6 +33,7 @@ void ShowChoiceCommand::serializeParameters(nlohmann::ordered_json& out) const {
   if (defaultType != 0 || positionType != ChoiceWindowPosition::Right || background != TextBackground::Window) {
     out.push_back(defaultType);
   }
+
   if (positionType != ChoiceWindowPosition::Right || background != TextBackground::Window) {
     out.push_back(positionType);
   }
@@ -46,7 +48,14 @@ std::string ShowChoiceCommand::stringRep(const Database& db, const bool colored)
   suffix += (defaultType < 0 ? ", -" : ", #" + std::to_string(defaultType + 1));
   suffix += (cancelType < 0 ? ", -" : ", #" + std::to_string(cancelType + 1)) + ")" + ColorFormatter::popColor(colored);
 
-  std::string choiceList = std::accumulate(std::next(choices.begin()), choices.end(), *choices.begin(), [](const std::string& a, const std::string& b) { return a + ", " + b; });
+  std::string choiceList;
+  for (size_t i = 0; i < choices.size(); ++i) {
+    if (i) {
+      choiceList += ", ";
+    }
+
+    choiceList += choices[i];
+  }
 
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Choices") + colon.data() + choiceList + ColorFormatter::popColor(colored) + suffix;
 }

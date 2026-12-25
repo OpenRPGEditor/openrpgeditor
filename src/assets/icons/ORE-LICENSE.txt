@@ -1,0 +1,10 @@
+OpenRPGEditor application and help artwork
+Open atlas (icon.svg) and world builder (castle.svg)
+Attribution: OpenRPGEditor contributors, 2026
+https://github.com/OpenRPGEditor/openrpgeditor
+
+These two icons and their PNG, ICO and ICNS exports are licensed under
+Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+Other artwork retains its own licensing.

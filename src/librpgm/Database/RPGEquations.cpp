@@ -1,41 +1,53 @@
 #include "Database/RPGEquations.hpp"
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <limits>
 
 namespace rpg::equations {
 uint32_t experienceForLevel(const int level, const int basis, const int extra, const int accelA, const int accelB) {
-  double result = static_cast<double>(basis) * (pow(level - 1, 0.9 + static_cast<double>(accelA) / 250));
-  result *= level * (level + 1) / (6 + pow(level, 2) / 50 / static_cast<double>(accelB));
-  result += (level - 1) * extra;
+  if (level <= 1 || accelB <= 0) {
+    return 0;
+  }
 
-  return round(result);
+  const double n = level;
+  double result = basis == 0 ? 0. : basis * std::pow(n - 1, 0.9 + accelA / 250.);
+  result *= n * (n + 1) / (6 + n * n / 50 / accelB);
+  result += (n - 1) * extra;
+  return static_cast<uint32_t>(std::clamp(std::round(result), 0., double(std::numeric_limits<uint32_t>::max())));
 }
-void generateParameters(const int value1, const int value2, const int growth, std::array<int, 99>& parameters) {
-  const double a = value1;
-  const double b = value2;
-  const double c = growth - 10;
 
-  for (int i = 1; i <= 99; i++) {
-    const double n1 = a + ((b - a) * (i - 1) / 98);
-    const double n2 = a + ((b - a) * (i - 1) * (i - 1) / 98 / 98);
-    const double x = ceil((n2 * c + n1 * (10 - c)) / 10);
-    parameters[i] = static_cast<int>(x);
+// Slots 0..98 store levels 1..99. Only the engine's JSON representation
+// has a spare slot at the beginning.
+void generateParameters(const int value1, const int value2, const int growth, std::array<int, 99>& parameters) {
+  const double delta = double(value2) - value1;
+  const int curve = std::clamp(growth, 0, 20) - 10;
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    const double linear = value1 + delta * i / 98;
+    const double quadratic = value1 + delta * i * i / 98 / 98;
+    const double value = std::ceil((quadratic * curve + linear * (10 - curve)) / 10);
+    parameters[i] = static_cast<int>(std::clamp(value, double(std::min(value1, value2)), double(std::max(value1, value2))));
   }
 }
 
 void quickGenerateParameters(const int rank, const int paramId, const int maxValue, std::array<int, 99>& parameters) {
-  int value1 = 200 + rank * 100 + rand() * 100;
-  int value2 = 4000 + rank * 1000 + rand() * 1000;
-
-  value1 *= maxValue / 10000;
-  value2 *= maxValue / 10000;
-
-  if (paramId >= 2) {
-    value1 += 5;
+  if (maxValue <= 0) {
+    parameters.fill(0);
+    return;
   }
 
-  value1 = round(value1);
-  value2 = round(value2);
-  generateParameters(value1, value2, 10, parameters);
+  const auto scale = [&](int base, int spread) {
+    const double jitter = std::rand() / (RAND_MAX + 1.);
+    const double value = (base + (std::clamp(rank, 0, 4) + jitter) * spread) * maxValue / 10000.;
+    return static_cast<int>(std::clamp(std::round(value) + (paramId >= 2 ? 5. : 0.), 1., double(maxValue)));
+  };
+
+  const int first = scale(200, 100);
+  const int last = scale(4000, 1000);
+  generateParameters(first, last, 10, parameters);
 }
 
+void quickGenerateParameters(const int rank, const int maxValue, std::array<int, 99>& parameters) {
+  quickGenerateParameters(rank, 0, maxValue, parameters);
+}
 } // namespace rpg::equations

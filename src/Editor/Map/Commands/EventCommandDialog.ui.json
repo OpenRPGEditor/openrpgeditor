@@ -1,0 +1,393 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "ShowTextForm",
+      "id": "showText",
+      "baseClass": "Widget"
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "scrollGroup",
+      "text": "Text",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "ScriptEditor",
+          "id": "scrollText",
+          "stretch": 1
+        },
+        {
+          "type": "Widget",
+          "id": "scrollStage",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "speedGroup",
+      "text": "Speed",
+      "translatable": true,
+      "padding": 0,
+      "spacing": 5,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 8,
+          "height": 30,
+          "children": [
+            {
+              "type": "SpinBox",
+              "id": "scrollSpeed",
+              "stretch": 1
+            },
+            {
+              "type": "PushButton",
+              "id": "scrollPreview",
+              "text": "Preview…",
+              "translatable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "MessageInputForm",
+      "id": "messageInput",
+      "baseClass": "Widget"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "assetLabel"
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "chooseImage",
+          "baseClass": "PushButton",
+          "stretch": 1
+        },
+        {
+          "type": "EllipsisButton",
+          "id": "chooseAudio",
+          "baseClass": "PushButton",
+          "stretch": 1
+        }
+      ],
+      "id": "assetRow"
+    },
+    {
+      "type": "Widget",
+      "id": "fieldRows"
+    },
+    {
+      "type": "TableView",
+      "id": "fields"
+    },
+    {
+      "type": "Label",
+      "id": "bodyLabel"
+    },
+    {
+      "type": "ListWidget",
+      "id": "options"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "ScriptEditor",
+          "id": "parameters",
+          "stretch": 1
+        }
+      ],
+      "id": "bodyRow"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "numberLabel0"
+        },
+        {
+          "type": "SpinBox",
+          "id": "number0",
+          "stretch": 1
+        }
+      ],
+      "id": "numberRow0"
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "switchTargets",
+      "text": "Switch",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "RadioButton",
+                  "id": "single",
+                  "text": "Single",
+                  "translatable": true,
+                  "height": 30
+                },
+                {
+                  "type": "RadioButton",
+                  "id": "range",
+                  "text": "Range",
+                  "translatable": true,
+                  "height": 30
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "EllipsisButton",
+                  "id": "pickSwitch",
+                  "baseClass": "PushButton",
+                  "height": 30
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "singleId",
+                  "height": 30
+                },
+                {
+                  "padding": 0,
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "SpinBox",
+                      "id": "firstSwitch",
+                      "stretch": 1
+                    },
+                    {
+                      "type": "Label",
+                      "id": "through",
+                      "text": "–"
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "lastSwitch",
+                      "stretch": 1
+                    }
+                  ],
+                  "type": "HBox",
+                  "height": 30
+                }
+              ],
+              "stretch": 1
+            }
+          ],
+          "type": "HBox"
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "selfTarget",
+      "text": "Self Switch",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "ComboBox",
+              "id": "selfLetter",
+              "height": 30,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "timerOperation",
+      "text": "Operation",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "timerStart",
+              "text": "Start",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "timerStop",
+              "text": "Stop",
+              "translatable": true,
+              "height": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "timerTime",
+      "text": "Time",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "SpinBox",
+              "id": "timerMinutes",
+              "height": 30,
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "min",
+              "translatable": true
+            },
+            {
+              "type": "SpinBox",
+              "id": "timerSeconds",
+              "height": 30,
+              "stretch": 1
+            },
+            {
+              "type": "Label",
+              "text": "sec",
+              "translatable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "operation",
+      "text": "Operation",
+      "translatable": true,
+      "padding": 0,
+      "children": [
+        {
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            {
+              "type": "RadioButton",
+              "id": "switchOn",
+              "text": "ON",
+              "translatable": true,
+              "height": 30
+            },
+            {
+              "type": "RadioButton",
+              "id": "switchOff",
+              "text": "OFF",
+              "translatable": true,
+              "height": 30
+            }
+          ],
+          "type": "HBox"
+        }
+      ]
+    },
+    {
+      "type": "VariableOperandForm",
+      "id": "variableForm",
+      "baseClass": "Widget"
+    },
+    {
+      "type": "ConditionalForm",
+      "id": "conditional",
+      "baseClass": "Widget"
+    },
+    {
+      "type": "Label",
+      "id": "status"
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "noFast",
+          "text": "No Fast Forward",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "batch",
+          "text": "Batch Entry",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "createElseBranch",
+          "text": "Create Else Branch",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "changeCommand",
+          "text": "Change Command…",
+          "translatable": true
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ],
+      "id": "footer"
+    }
+  ]
+}

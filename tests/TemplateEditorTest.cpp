@@ -1,0 +1,90 @@
+#include "Editor/Database/TemplateEditor.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <source_location>
+
+namespace {
+namespace fs = std::filesystem;
+using Json = editor::DatabasePages::Json;
+
+void require(bool passed, std::source_location loc = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Template editor test failed at %u\n", loc.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+} // namespace
+
+int main() {
+  std::error_code ec;
+  const auto root = fs::temp_directory_path(ec) / std::format("ore-templates-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  const auto data = root / "data";
+  require(!ec && fs::create_directories(data, ec));
+  editor::DatabasePageEditor host;
+  auto& pages = host.pages();
+  pages.setDirectory(data);
+  require(!pages.select(16) && fs::create_directory(root / "oreconfig", ec));
+  host.setGeometry({0, 0, 960, 665});
+  host.open(16);
+  require(!pages.isModified() && !fs::exists(data / "Templates.json") && pages.document()["templates"].empty());
+  auto find = [&]<class T>(std::string_view id) {
+    auto* control = dynamic_cast<T*>(host.findChild(id));
+    require(control != nullptr);
+    return control;
+  };
+
+  auto* templates = find.operator()<glacier::ComboBox>("templates");
+  auto* add = dynamic_cast<glacier::PushButton*>(templates->parent()->findChild("add"));
+  auto* remove = dynamic_cast<glacier::PushButton*>(templates->parent()->findChild("remove"));
+  require(add && remove && !remove->isEnabled());
+  add->click();
+  auto& records = pages.document()["templates"];
+  require(records.size() == 1 && records[0]["id"] == 1);
+  find.operator()<glacier::LineEdit>("name")->setText("Tint");
+  find.operator()<glacier::ScriptEditor>("note")->setText("Note");
+  auto* type = find.operator()<glacier::ComboBox>("type");
+  type->setCurrentIndex(1);
+  find.operator()<glacier::SpinBox>("green")->setValue(-53);
+  require(records[0]["name"] == "Tint" && records[0]["note"] == "Note" && records[0]["parameters"][1] == -53);
+  type->setCurrentIndex(2);
+  require(records[0]["type"] == 3);
+  add->click();
+  require(records.size() == 2);
+  auto* list = find.operator()<glacier::TableView>("commands");
+  require(list->rowCount() == 1);
+  list->setSelectedRow(0);
+  list->setFocused(true);
+  host.handle({.type = glacier::render::InputEventType::KeyEnter}, {});
+  require(host.editingEffects());
+  host.open(16);
+  require(!host.editingEffects());
+  templates->setCurrentIndex(0);
+  remove->click();
+  require(records.size() == 1 && records[0]["id"] == 1 && records[0]["type"] == 0);
+  require(pages.undo() && records.size() == 2);
+  require(fs::remove(root / "oreconfig", ec) && !pages.save() && !fs::exists(data / "Templates.json"));
+  require(fs::create_directory(root / "oreconfig", ec) && pages.save() && pages.reload());
+  auto event = Json::parse(
+      R"({"id":9,"unknown":true,"pages":[{"list":[{"code":0,"indent":0,"parameters":[]}]},{"list":[{"code":108,"indent":0,"parameters":["test"]},{"code":0,"indent":0,"parameters":[]}]}]})", nullptr,
+      false);
+  require(pages.set("/templates/1/type", 2) && pages.set("/templates/1/commands", event.dump()));
+  host.refresh();
+  templates->setCurrentIndex(1);
+  require(!type->isEnabled());
+  find.operator()<glacier::ComboBox>("page")->setCurrentIndex(1);
+  require(list->rowCount() == 2);
+  list->setSelectedRow(0);
+  list->setFocused(true);
+  host.handle({.type = glacier::render::InputEventType::KeyDelete}, {});
+  const auto& stored = pages.document()["templates"][1]["commands"];
+  auto next = Json::parse(stored.get_ref<const std::string&>(), nullptr, false);
+  event["pages"][1]["list"].erase(0);
+  require(next == event);
+  require(pages.set("/templates/1/commands", "{bad"));
+  host.refresh();
+  require(!list->isVisible() && pages.document()["templates"][1]["commands"] == "{bad");
+  fs::remove_all(root, ec);
+}

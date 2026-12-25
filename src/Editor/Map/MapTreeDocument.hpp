@@ -1,0 +1,52 @@
+#pragma once
+#include "Database/Globals.hpp"
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
+
+namespace editor {
+struct Project;
+struct MapState;
+
+// Map IDs are persistent keys, never tree rows or Project::maps indices.
+class MapTreeDocument {
+public:
+  using Json = nlohmann::ordered_json;
+  enum class Drop {
+    Into,
+    Before,
+    After
+  };
+
+  MapTreeDocument();
+  ~MapTreeDocument();
+  bool open(Project& project);
+  void reset();
+  [[nodiscard]] bool canMove(int id, int target, Drop where) const;
+  bool move(int id, int target, Drop where);
+  [[nodiscard]] int nextId() const;
+  int insert(int parentId, Json info, Json map);
+  bool erase(int id);
+  bool edit(int id, Json info, Json map);
+  bool setState(int id, MapStateType state);
+  [[nodiscard]] MapStateType state(int id) const;
+  bool setExpanded(int id, bool expanded);
+  bool setCurrent(int id);
+  [[nodiscard]] const Json* info(int id) const;
+  [[nodiscard]] const Json* map(int id);
+  bool capture(const MapState& canvas);
+  bool load(MapState& target, int id);
+  [[nodiscard]] bool mapModified(int id) const;
+  [[nodiscard]] bool canUndo() const;
+  [[nodiscard]] bool canRedo() const;
+  bool undo();
+  bool redo();
+  [[nodiscard]] bool isModified() const;
+  bool save(MapState* canvas = nullptr);
+  [[nodiscard]] const std::string& error() const;
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> m;
+};
+} // namespace editor

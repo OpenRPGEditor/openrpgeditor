@@ -1,0 +1,282 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "stretch": 55,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "General Settings",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 4,
+          "stretch": 38,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 50,
+              "padding": 0,
+              "spacing": 3,
+              "children": [
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "Name",
+                      "translatable": true,
+                      "height": 20,
+                      "buddy": "name"
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "name",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "Nickname",
+                      "translatable": true,
+                      "height": 20,
+                      "buddy": "nickname"
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "nickname",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 50,
+              "padding": 0,
+              "spacing": 3,
+              "children": [
+                {
+                  "stretch": 2,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "Class",
+                      "translatable": true,
+                      "height": 20,
+                      "buddy": "classId"
+                    },
+                    {
+                      "type": "ComboBox",
+                      "id": "classId",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "Initial Level",
+                      "translatable": true,
+                      "height": 20,
+                      "buddy": "initialLevel"
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "initialLevel",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "Max Level",
+                      "translatable": true,
+                      "height": 20,
+                      "buddy": "maxLevel"
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "maxLevel",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Profile",
+              "translatable": true,
+              "height": 20,
+              "buddy": "profile"
+            },
+            {
+              "type": "ScriptEditor",
+              "id": "profile",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Images",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 4,
+          "stretch": 28,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 3,
+              "children": [
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "type": "HBox",
+                      "height": 24,
+                      "padding": 0,
+                      "spacing": 3,
+                      "children": [
+                        {
+                          "text": "Face",
+                          "translatable": true,
+                          "buddy": "face",
+                          "stretch": 1
+                        },
+                        {
+                          "type": "SpinBox",
+                          "id": "faceIndex",
+                          "width": 53
+                        }
+                      ]
+                    },
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "face",
+                      "baseClass": "PushButton",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "Character",
+                      "translatable": true,
+                      "height": 24,
+                      "buddy": "character"
+                    },
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "character",
+                      "baseClass": "PushButton",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 3,
+                  "children": [
+                    {
+                      "text": "[SV] Battler",
+                      "translatable": true,
+                      "height": 24,
+                      "buddy": "battler"
+                    },
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "battler",
+                      "baseClass": "PushButton",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Initial Equipment",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 4,
+          "stretch": 34,
+          "children": [
+            {
+              "type": "TableView",
+              "id": "equips",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stretch": 45,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Traits",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 4,
+          "stretch": 65,
+          "children": [
+            {
+              "type": "EffectList",
+              "id": "traits",
+              "baseClass": "Widget",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Note",
+          "translatable": true,
+          "padding": 5,
+          "spacing": 4,
+          "stretch": 35,
+          "children": [
+            {
+              "type": "ScriptEditor",
+              "id": "note",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

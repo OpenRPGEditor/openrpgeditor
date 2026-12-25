@@ -1,76 +1,110 @@
 #pragma once
 
+#include "Database/RecordNames.hpp"
 #include "Database/Serializable/ISerializable.hpp"
 #include "Database/Serializable/Task.hpp"
+#include "Utils/AtomicFile.hpp"
+
 #include <condition_variable>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <ranges>
 #include <string>
 #include <thread>
-// Base class for a threaded file queue (for serialization and deserialization).
+#include <vector>
+
 class FileQueue {
 public:
   using TaskCallback = std::function<void(std::shared_ptr<ISerializable>)>;
+  using Operation = ISerializable::Operation;
 
-  FileQueue();
+  struct Progress {
+    int completed{};
+    int total{};
+    int failed{};
+    std::string path;
+    Operation operation{Operation::Read};
+    bool ready{};
+  };
+
+  FileQueue() = default;
   virtual ~FileQueue();
 
-  // Set the base path for file operations
-  void setBasepath(const std::string_view basePath);
+  // Pending tasks keep their original base directory.
+  void setBasepath(std::string_view basePath);
+  [[nodiscard]] std::string getBasepath() const;
 
-  // Get the current base path
-  std::string getBasepath() const;
-
-  // Enqueue a task to the queue
+  // Serializers belong exclusively to the queue until their callback or reset.
+  // Synchronous requests drain earlier work before running on the caller.
   bool enqueue(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback, bool sync = false);
 
-  // Reset and clear the queue, also aborts current tasks
+  // Read-only ID lookup for command labels. Never publish a partial database object.
+  bool enqueueRecordNames(std::string_view path, std::function<void(rpgm::RecordNames)> callback);
+
+  // Stop scheduling work, wait for active serializers and discard unpublished results.
   void reset();
+  [[nodiscard]] bool hasTasks() const;
+  [[nodiscard]] bool hasTask(std::string_view path) const;
 
-  bool hasTasks() const { return !(m_taskQueue.empty() && m_pendingQueue.empty()); }
+  // Snapshot all fields together for a consistent progress display.
+  [[nodiscard]] Progress snapshot() const;
+  [[nodiscard]] float progress() const;
+  [[nodiscard]] int currentTaskNumber() const;
 
-  // Get the current progress (0 to 100)
-  float progress() const;
-
-  int currentTaskNumber() const { return m_completedTasks + 1; }
-  int totalTasks() const { return m_totalTasks; }
-  std::string_view currentTaskName() const { return m_currentFilePath; }
-
-  bool hasTask(const std::string_view path) const {
-    return std::ranges::find_if(m_taskQueue, [&path](const Task& task) { return task.filepath() == path; }) != m_taskQueue.end();
+  [[nodiscard]] int totalTasks() const {
+    return snapshot().total;
   }
 
-  // The worker thread method
+  [[nodiscard]] std::string currentTaskName() const {
+    return snapshot().path;
+  }
+
+  [[nodiscard]] Operation operationType() const {
+    return snapshot().operation;
+  }
+
+  // The owner thread publishes results in enqueue order. proc() polls once,
+  // while wait() sleeps between completions and drains callback-enqueued work.
   void proc();
+  void wait();
 
   static FileQueue& instance() {
     static FileQueue instance;
     return instance;
   }
 
-  ISerializable::Operation operationType() const { return m_currentOperation; }
+private:
+  enum class Stage {
+    Queued,
+    Running,
+    Ready
+  };
 
-protected:
-  // The worker loop, to be implemented in subclasses (serialization/deserialization)
-  void processReadTask(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback) const;
-  void processWriteTask(const std::shared_ptr<ISerializable>& fileData, const TaskCallback& callback) const;
-  static bool canInsert(const std::shared_ptr<ISerializable>& fileData, const std::deque<Task>& queue);
+  struct Job {
+    Task task;
+    std::filesystem::path path;
+    std::unique_ptr<rpgm::AtomicFile> output;
+    Stage stage{Stage::Queued};
+    bool success{};
+  };
 
-  // Current base path for file operations
+  static void process(Job& job);
+  static bool publish(Job& job);
+  static void logFailure(const Job& job);
+  void worker();
+  Job* nextJob();
+
+  // Callbacks may enqueue work or reset the queue. Workers only take m_mutex.
+  std::recursive_mutex m_dispatch;
+  mutable std::mutex m_mutex;
+  std::condition_variable m_changed;
   std::string m_basePath;
-
-  // Progress tracking
-  int m_totalTasks = 0;
-  int m_completedTasks = 0;
-
-  // Task queue
-  std::deque<Task> m_taskQueue;
-  std::deque<Task> m_pendingQueue;
-
-  ISerializable::Operation m_currentOperation = ISerializable::Operation::Read;
-  ISerializable::Operation m_pendingOperation = ISerializable::Operation::Write;
-  std::string m_currentFilePath;
+  Progress m_progress;
+  std::deque<Job> m_jobs;
+  bool m_resetting{};
+  bool m_stopping{};
+  int m_active{};
+  std::vector<std::jthread> m_workers;
 };

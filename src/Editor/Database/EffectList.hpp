@@ -1,0 +1,65 @@
+#pragma once
+#include "glacier/widgets/containers/WidgetType.hpp"
+
+#include "glacier/widgets/core/Widget.hpp"
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+
+namespace editor {
+// One lookup index per database window. Entries, selection and undo history
+// remain local to the individual editors.
+class EffectChoices {
+public:
+  void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events = nullptr);
+
+  [[nodiscard]] bool isMZ() const {
+    return m_mz;
+  }
+
+  [[nodiscard]] const std::map<std::string, std::vector<std::string>, std::less<>>& names() const {
+    return m_names;
+  }
+
+  glacier::Signal<> changed;
+
+private:
+  std::filesystem::path m_project;
+  std::map<std::string, std::vector<std::string>, std::less<>> m_names;
+  bool m_mz{};
+};
+
+class EffectList final : public glacier::Widget {
+public:
+  static constexpr glacier::WidgetType designerType{"EffectList", "Database", "Widget", true};
+
+  explicit EffectList(std::shared_ptr<EffectChoices> choices = {});
+  [[nodiscard]] std::shared_ptr<EffectChoices> choices() const;
+  ~EffectList() override;
+  void setProject(const std::filesystem::path& dataDirectory, const nlohmann::ordered_json* events = nullptr);
+  void setEntries(bool traits, const nlohmann::ordered_json& entries);
+  [[nodiscard]] bool isEditing() const;
+  void poll();
+  bool handle(glacier::render::Renderer&, const glacier::render::InputEvent&, glacier::Vec2 cursor);
+  void renderOverlay(glacier::render::Renderer&, const glacier::Theme&);
+  void setGeometry(const glacier::Rect& rect) override;
+
+  [[nodiscard]] glacier::Size sizeHint() const override {
+    return {350, 190};
+  }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "EffectList";
+  }
+
+  glacier::Signal<nlohmann::ordered_json> changed;
+
+protected:
+  void paint(glacier::render::Renderer&, const glacier::Theme&) override;
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> m;
+};
+} // namespace editor

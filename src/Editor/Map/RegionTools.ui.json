@@ -1,0 +1,58 @@
+{
+  "padding": 0,
+  "children": [
+    {
+      "type": "Grid",
+      "id": "controls",
+      "columns": 7,
+      "padding": 0,
+      "spacing": 4,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "Label",
+          "id": "selected"
+        },
+        {
+          "type": "PushButton",
+          "id": "define",
+          "text": "Regions…",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "polygon",
+          "text": "Polygon",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "isolate",
+          "text": "Isolate",
+          "translatable": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "ids",
+          "text": "IDs",
+          "translatable": true,
+          "checked": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "names",
+          "text": "Names",
+          "translatable": true,
+          "checked": true
+        },
+        {
+          "type": "CheckBox",
+          "id": "edges",
+          "text": "Edges",
+          "translatable": true,
+          "checked": true
+        }
+      ]
+    }
+  ]
+}

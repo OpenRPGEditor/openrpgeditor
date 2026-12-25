@@ -37,6 +37,7 @@ std::string MovePictureCommand::stringRep(const Database& db, const bool colored
   if (waitForCompletion) {
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
+
   if (pictureLocation == PictureDesignationSource::Designation_with_variables) {
     std::string varX = db.system->variable(x);
     std::string varY = db.system->variable(y);
@@ -46,6 +47,7 @@ std::string MovePictureCommand::stringRep(const Database& db, const bool colored
            std::format("#{}, {} ({{{}}},{{{}}}), ({}%, {}%), {}, {}, {}", picture, DecodeEnumName(origin), varX, varY, width, height, opacity, DecodeEnumName(blendMode), db.framesText(duration)) +
            ColorFormatter::popColor(colored) + suffix;
   }
+
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Move Picture") + colon.data() +
          std::format("#{}, {} ({},{}), ({}%, {}%), {}, {}, {}", picture, DecodeEnumName(origin), x, y, width, height, opacity, DecodeEnumName(blendMode), db.framesText(duration)) +
          ColorFormatter::popColor(colored) + suffix;

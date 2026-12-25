@@ -9,7 +9,7 @@ ChangeWindowColorCommand::ChangeWindowColorCommand(const std::optional<int>& ind
 }
 
 void ChangeWindowColorCommand::serializeParameters(nlohmann::ordered_json& out) const {
-  auto colors = nlohmann::json();
+  auto colors = nlohmann::ordered_json::array();
   colors.push_back(r);
   colors.push_back(g);
   colors.push_back(b);

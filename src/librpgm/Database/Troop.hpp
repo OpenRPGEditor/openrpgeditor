@@ -15,8 +15,6 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Member& m);
 
   public:
-    Member() = default;
-
     int enemyId() const;
     void setEnemyId(int value);
 
@@ -34,7 +32,9 @@ public:
     rpgmutils::signal<void(Member*, int)>& yModified();
     rpgmutils::signal<void(Member*, bool)>& hiddenModified();
 
-    bool operator==(const Member& other) const { return m_enemyId == other.m_enemyId && m_x == other.m_x && m_y == other.m_y && m_hidden == other.m_hidden; }
+    bool operator==(const Member& other) const {
+      return m_enemyId == other.m_enemyId && m_x == other.m_x && m_y == other.m_y && m_hidden == other.m_hidden;
+    }
 
   protected:
     void acceptValues() override;
@@ -62,7 +62,8 @@ public:
     friend void from_json(const nlohmann::ordered_json& j, Conditions& c);
 
   public:
-    Conditions() = default;
+    // std::optional checks construction before the enclosing class is complete on Clang.
+    Conditions();
 
     int actorHp() const;
     void setActorHp(int value);
@@ -162,13 +163,12 @@ public:
     std::optional<rpgmutils::signal<void(Conditions*, bool)>> m_turnEndingModified;
     std::optional<rpgmutils::signal<void(Conditions*, bool)>> m_turnValidModified;
   };
+
   class Page final : public IModifiable {
     friend void to_json(nlohmann::ordered_json& j, const Page& p);
     friend void from_json(const nlohmann::ordered_json& j, Page& p);
 
   public:
-    Page() = default;
-
     Conditions& conditions();
     const Conditions& conditions() const;
     void setConditions(const Conditions& value);
@@ -184,7 +184,9 @@ public:
     rpgmutils::signal<void(Page*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& listModified();
     rpgmutils::signal<void(Page*, int)>& spanModified();
 
-    bool operator==(const Page& other) const { return m_conditions == other.m_conditions && m_list == other.m_list && m_span == other.m_span; }
+    bool operator==(const Page& other) const {
+      return m_conditions == other.m_conditions && m_list == other.m_list && m_span == other.m_span;
+    }
 
   protected:
     void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -196,7 +198,7 @@ public:
   private:
     Conditions m_conditions;
     TrackedVector<std::shared_ptr<IEventCommand>> m_list;
-    int m_span;
+    int m_span{};
 
     std::optional<Conditions> m_oldconditions;
     std::optional<TrackedVector<std::shared_ptr<IEventCommand>>> m_oldlist;
@@ -206,8 +208,6 @@ public:
     std::optional<rpgmutils::signal<void(Page*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>> m_listModified;
     std::optional<rpgmutils::signal<void(Page*, int)>> m_spanModified;
   };
-
-  Troop() = default;
 
   Member* member(int index);
   const Member* member(int index) const;
@@ -231,8 +231,13 @@ public:
   rpgmutils::signal<void(Troop*, const std::string&)>& nameModified();
   rpgmutils::signal<void(Troop*, const std::vector<Page>&)>& pagesModified();
 
-  bool isValid() const { return m_isValid; }
-  void setValid(bool valid) { m_isValid = valid; }
+  bool isValid() const {
+    return m_isValid;
+  }
+
+  void setValid(bool valid) {
+    m_isValid = valid;
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -240,7 +245,7 @@ protected:
   void restoreValues() override;
 
 private:
-  int m_id;
+  int m_id{};
   std::vector<Member> m_members;
   std::string m_name;
   std::vector<Page> m_pages;
@@ -264,6 +269,7 @@ private:
    */
   bool m_isValid{false};
 };
+
 void to_json(nlohmann::ordered_json& j, const Troop::Conditions& c);
 void from_json(const nlohmann::ordered_json& j, Troop::Conditions& c);
 void to_json(nlohmann::ordered_json& j, const Troop::Page& p);
@@ -272,3 +278,5 @@ void to_json(nlohmann::ordered_json& j, const Troop::Member& m);
 void from_json(const nlohmann::ordered_json& j, Troop::Member& m);
 void to_json(nlohmann::ordered_json& j, const Troop& t);
 void from_json(const nlohmann::ordered_json& j, Troop& t);
+
+inline Troop::Conditions::Conditions() = default;

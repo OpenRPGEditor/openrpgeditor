@@ -1,0 +1,102 @@
+[
+  {
+    "text": "User interface",
+    "translatable": true,
+    "buddy": "ui_font",
+    "width": 316,
+    "height": 26
+  },
+  {
+    "text": "Size",
+    "translatable": true,
+    "buddy": "ui_font_size",
+    "x": 328,
+    "y": 0,
+    "width": 80,
+    "height": 26
+  },
+  {
+    "type": "EllipsisButton",
+    "baseClass": "PushButton",
+    "id": "ui_font",
+    "y": 30,
+    "width": 316,
+    "height": 32
+  },
+  {
+    "type": "SpinBox",
+    "id": "ui_font_size",
+    "x": 328,
+    "y": 30,
+    "width": 92,
+    "height": 32,
+    "min": 8,
+    "max": 32,
+    "value": 15
+  },
+  {
+    "type": "PushButton",
+    "id": "ui_font_reset",
+    "text": "Reset",
+    "translatable": true,
+    "x": 432,
+    "y": 30,
+    "width": 106,
+    "height": 32
+  },
+  {
+    "text": "Event commands",
+    "translatable": true,
+    "buddy": "command_font",
+    "y": 120,
+    "width": 316,
+    "height": 26
+  },
+  {
+    "text": "Size",
+    "translatable": true,
+    "buddy": "command_font_size",
+    "x": 328,
+    "y": 120,
+    "width": 80,
+    "height": 26
+  },
+  {
+    "type": "EllipsisButton",
+    "baseClass": "PushButton",
+    "id": "command_font",
+    "y": 150,
+    "width": 316,
+    "height": 32
+  },
+  {
+    "type": "SpinBox",
+    "id": "command_font_size",
+    "x": 328,
+    "y": 150,
+    "width": 92,
+    "height": 32,
+    "min": 8,
+    "max": 32,
+    "value": 14
+  },
+  {
+    "type": "PushButton",
+    "id": "command_font_reset",
+    "text": "Reset",
+    "translatable": true,
+    "x": 432,
+    "y": 150,
+    "width": 106,
+    "height": 32
+  },
+  {
+    "type": "CheckBox",
+    "id": "project_font_fallback",
+    "text": "Use project fonts for missing characters",
+    "translatable": true,
+    "y": 240,
+    "width": 538,
+    "height": 24
+  }
+]

@@ -3,7 +3,9 @@
 #include "Database/Map.hpp"
 #include "Database/TileHelper.hpp"
 
-int AutotileUpdater::read(const int x, const int y, const int layer) const { return m_map.tileAt(x, y, layer); }
+int AutotileUpdater::read(const int x, const int y, const int layer) const {
+  return m_map.tileAt(x, y, layer);
+}
 
 void AutotileUpdater::write(const int x, const int y, const int layer, const int tileId) {
   m_map.setTileAt(tileId, x, y, layer);
@@ -12,7 +14,9 @@ void AutotileUpdater::write(const int x, const int y, const int layer, const int
   }
 }
 
-bool AutotileUpdater::isValid(const int x, const int y) const { return x >= 0 && y >= 0 && x < m_map.width() && y < m_map.height(); }
+bool AutotileUpdater::isValid(const int x, const int y) const {
+  return x >= 0 && y >= 0 && x < m_map.width() && y < m_map.height();
+}
 
 void AutotileUpdater::updateAll() {
   updateInRect(0, 0, m_map.width(), m_map.height(), 0);
@@ -36,6 +40,7 @@ void AutotileUpdater::updateInRect(const int left, const int top, const int widt
       if (!isValid(left + column, top + row)) {
         break;
       }
+
       update(left + column, top + row, layer, flags);
     }
   }
@@ -138,6 +143,7 @@ int AutotileUpdater::wallTypeTile(const int x, const int y, const int layer, con
   if (!hasSameKindLeft) {
     updatedDirection = (direction & ~flags) | 0x10;
   }
+
   updatedDirection &= ~0x40;
   if (!hasSameKindRight) {
     updatedDirection |= 0x40;
@@ -167,6 +173,7 @@ int AutotileUpdater::directionBit(const int nextX, const int nextY, const int ti
     if (nextTileId < 0) {
       return 0;
     }
+
     ret = flags;
     if (!skipBorder) {
       ret = 0;
@@ -175,5 +182,6 @@ int AutotileUpdater::directionBit(const int nextX, const int nextY, const int ti
       }
     }
   }
+
   return ret;
 }

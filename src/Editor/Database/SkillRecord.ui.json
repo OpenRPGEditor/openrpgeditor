@@ -1,0 +1,591 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 7,
+  "children": [
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "General Settings",
+          "translatable": true,
+          "stretch": 1,
+          "height": 208,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 31,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Name",
+                      "translatable": true,
+                      "buddy": "name",
+                      "width": 84
+                    },
+                    {
+                      "type": "LineEdit",
+                      "id": "name",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "width": 110,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Icon",
+                      "translatable": true,
+                      "buddy": "iconIndex",
+                      "width": 35
+                    },
+                    {
+                      "type": "CheckerboardButton",
+                      "id": "iconIndex",
+                      "baseClass": "PushButton",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 46,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Description",
+                  "translatable": true,
+                  "buddy": "description",
+                  "width": 84
+                },
+                {
+                  "type": "ScriptEditor",
+                  "id": "description",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Skill Type",
+                  "translatable": true,
+                  "buddy": "stypeId",
+                  "width": 84
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "stypeId",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "MP Cost",
+                      "translatable": true,
+                      "buddy": "mpCost",
+                      "width": 70
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "mpCost",
+                      "stretch": 1,
+                      "min": 0,
+                      "max": 9999
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "TP Cost",
+                      "translatable": true,
+                      "buddy": "tpCost",
+                      "width": 70
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "tpCost",
+                      "stretch": 1,
+                      "min": 0,
+                      "max": 999
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Scope",
+                      "translatable": true,
+                      "buddy": "scope",
+                      "width": 50
+                    },
+                    {
+                      "type": "ComboBox",
+                      "id": "scope",
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Occasion",
+                      "translatable": true,
+                      "buddy": "occasion",
+                      "width": 67
+                    },
+                    {
+                      "type": "ComboBox",
+                      "id": "occasion",
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Invocation",
+          "translatable": true,
+          "stretch": 1,
+          "height": 162,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Speed",
+                      "translatable": true,
+                      "buddy": "speed",
+                      "width": 70
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "speed",
+                      "stretch": 1,
+                      "min": -2000,
+                      "max": 2000,
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Success %",
+                      "translatable": true,
+                      "buddy": "successRate",
+                      "width": 75
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "successRate",
+                      "stretch": 1,
+                      "min": 0,
+                      "max": 100
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "Repeats",
+                      "translatable": true,
+                      "buddy": "repeats",
+                      "width": 70
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "repeats",
+                      "stretch": 1,
+                      "min": 1,
+                      "max": 9
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "stretch": 1,
+                  "padding": 0,
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "text": "TP Gain",
+                      "translatable": true,
+                      "buddy": "tpGain",
+                      "width": 75
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "tpGain",
+                      "stretch": 1,
+                      "min": 0,
+                      "max": 100
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Hit Type",
+                  "translatable": true,
+                  "buddy": "hitType",
+                  "width": 84
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "hitType",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Animation",
+                  "translatable": true,
+                  "buddy": "animationId",
+                  "width": 84
+                },
+                {
+                  "type": "EllipsisButton",
+                  "id": "animationId",
+                  "baseClass": "PushButton",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Message",
+          "translatable": true,
+          "stretch": 1,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Line 1",
+                  "translatable": true,
+                  "buddy": "message1",
+                  "width": 84
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "message1",
+                  "stretch": 1
+                },
+                {
+                  "type": "ComboBox",
+                  "width": 112,
+                  "id": "templates"
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Line 2",
+                  "translatable": true,
+                  "buddy": "message2",
+                  "width": 84
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "message2",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Required Weapon",
+          "translatable": true,
+          "stretch": 1,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Weapon Type 1",
+                  "translatable": true,
+                  "buddy": "requiredWtypeId1",
+                  "width": 110
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "requiredWtypeId1",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Weapon Type 2",
+                  "translatable": true,
+                  "buddy": "requiredWtypeId2",
+                  "width": 110
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "requiredWtypeId2",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Damage",
+          "translatable": true,
+          "stretch": 1,
+          "height": 196,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Type",
+                  "translatable": true,
+                  "buddy": "damage/type",
+                  "width": 86
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "damage/type",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Element",
+                  "translatable": true,
+                  "buddy": "damage/elementId",
+                  "width": 86
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "damage/elementId",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Formula",
+                  "translatable": true,
+                  "buddy": "damage/formula",
+                  "width": 86
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "damage/formula",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "stretch": 1,
+              "padding": 0,
+              "spacing": 4,
+              "children": [
+                {
+                  "text": "Variance %",
+                  "translatable": true,
+                  "buddy": "damage/variance",
+                  "width": 86
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "damage/variance",
+                  "stretch": 1,
+                  "min": 0,
+                  "max": 100
+                }
+              ]
+            },
+            {
+              "type": "CheckBox",
+              "id": "damage/critical",
+              "text": "Critical Hits",
+              "translatable": true
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Effects",
+          "translatable": true,
+          "stretch": 3,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "EffectList",
+              "id": "effects",
+              "baseClass": "Widget",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Note",
+          "translatable": true,
+          "stretch": 2,
+          "padding": 6,
+          "spacing": 4,
+          "children": [
+            {
+              "type": "ScriptEditor",
+              "id": "note",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

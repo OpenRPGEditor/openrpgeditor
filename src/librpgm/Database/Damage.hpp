@@ -10,8 +10,6 @@ class Damage final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, Damage& damage);
 
 public:
-  Damage() = default;
-
   bool critical() const;
   void setCritical(bool critical);
 
@@ -42,11 +40,11 @@ protected:
   void restoreValues() override;
 
 private:
-  bool m_critical;
-  int m_elementId;
+  bool m_critical{};
+  int m_elementId{};
   std::string m_formula;
-  DamageType m_type;
-  int m_variance;
+  DamageType m_type{};
+  int m_variance{};
 
   std::optional<bool> m_oldcritical;
   std::optional<int> m_oldelementId;

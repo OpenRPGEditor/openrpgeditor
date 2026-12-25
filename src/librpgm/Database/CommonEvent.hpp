@@ -1,8 +1,8 @@
 ﻿#pragma once
 
 #include "Database/CommandParser.hpp"
-#include "Database/Globals.hpp"
 #include "Database/EventCommands/EventDummy.hpp"
+#include "Database/Globals.hpp"
 
 class CommonEvent final : public IModifiable {
   friend class CommonEventsSerializer;
@@ -33,6 +33,7 @@ public:
       setSwitchId(newId);
       return true;
     }
+
     return false;
   }
 
@@ -42,7 +43,9 @@ public:
   rpgmutils::signal<void(CommonEvent*, int)>& switchIdModified();
   rpgmutils::signal<void(CommonEvent*, CommonEventTriggerType)>& triggerModified();
 
-  CommonEvent clone() const { return CommonEvent(*this, 1); }
+  CommonEvent clone() const {
+    return CommonEvent(*this, 1);
+  }
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -62,11 +65,12 @@ private:
       m_commands.emplace_back(command->clone());
     }
   };
+
   int m_id{};
   TrackedVector<std::shared_ptr<IEventCommand>> m_commands;
   std::string m_name{};
   int m_switchId{};
-  CommonEventTriggerType m_trigger;
+  CommonEventTriggerType m_trigger{};
 
   std::optional<int> m_oldid;
   std::optional<TrackedVector<std::shared_ptr<IEventCommand>>> m_oldcommands;

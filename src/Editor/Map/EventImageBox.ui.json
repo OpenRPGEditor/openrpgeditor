@@ -1,0 +1,15 @@
+{
+  "type": "HeaderedGroupBox",
+  "text": "Image",
+  "translatable": true,
+  "padding": 0,
+  "spacing": 0,
+  "children": [
+    {
+      "type": "CheckerboardButton",
+      "id": "imageButton",
+      "stretch": 1,
+      "baseClass": "PushButton"
+    }
+  ]
+}

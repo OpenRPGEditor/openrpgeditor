@@ -24,7 +24,9 @@ public:
   rpgmutils::signal<void(Trait*, int)>& dataIdModified();
   rpgmutils::signal<void(Trait*, double)>& valueModified();
 
-  bool operator==(const Trait& trait) const { return m_code == trait.m_code && m_dataId == trait.m_dataId && m_value == trait.m_value; }
+  bool operator==(const Trait& trait) const {
+    return m_code == trait.m_code && m_dataId == trait.m_dataId && m_value == trait.m_value;
+  }
 
 protected:
   void acceptValues() override;
@@ -44,5 +46,6 @@ private:
   std::optional<rpgmutils::signal<void(Trait*, int)>> m_dataIdModified;
   std::optional<rpgmutils::signal<void(Trait*, double)>> m_valueModified;
 };
+
 void to_json(nlohmann::ordered_json& j, const Trait& trait);
 void from_json(const nlohmann::ordered_json& j, Trait& trait);

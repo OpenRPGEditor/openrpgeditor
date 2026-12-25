@@ -1,10 +1,14 @@
 #pragma once
 
 #include "Database/Item.hpp"
+#include "Database/RecordChanges.hpp"
 
 class Items final : public IModifiable {
 public:
-  Items() { m_items.emplace_back(); }
+  Items() {
+    m_items.emplace_back();
+  }
+
   static Items load(std::string_view filename);
   void serialize(std::string_view filename);
 
@@ -14,6 +18,7 @@ public:
         return &item;
       }
     }
+
     return nullptr;
   }
 
@@ -26,25 +31,39 @@ public:
 
     return nullptr;
   }
-  std::vector<Item>& items() { return m_items; }
-  const std::vector<Item>& items() const { return m_items; }
 
-  int count() const { return m_items.size() - 1; }
+  std::vector<Item>& items() {
+    return m_items;
+  }
+
+  const std::vector<Item>& items() const {
+    return m_items;
+  }
+
+  int count() const {
+    return m_items.empty() ? 0 : static_cast<int>(m_items.size() - 1);
+  }
 
   void resize(int newSize) {
-    ++newSize;
-    const int oldSize = m_items.size();
-    m_items.resize(newSize);
-    if (newSize > oldSize) {
-      for (int i = oldSize; i < m_items.size(); ++i) {
-        m_items[i].setId(i);
-      }
+    if (m_changes.resize(m_items, newSize, !signalsDisabled(), [](auto& row, int id) {
+          row.setId(id);
+        })) {
+      setModified();
     }
   }
 
 protected:
+  void acceptValues() override {
+    m_changes.accept();
+  }
+
+  void restoreValues() override {
+    m_changes.restore(m_items);
+  }
+
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
 
 private:
+  rpgm::RecordChanges<Item> m_changes;
   std::vector<Item> m_items;
 };

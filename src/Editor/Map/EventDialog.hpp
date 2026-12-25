@@ -1,0 +1,129 @@
+#pragma once
+#include "Editor/Map/Commands/CommandDocument.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/PluginCommandDialog.hpp"
+#include "Editor/Map/EventPageExtras.hpp"
+
+#include "glacier/Glacier.hpp"
+#include <deque>
+#include <filesystem>
+#include <nlohmann/json.hpp>
+#include <set>
+#include <vector>
+
+namespace editor {
+struct MapTiles;
+class CommandView;
+class EventImageBox;
+
+class EventDialog final : public glacier::Dialog {
+public:
+  EventDialog();
+
+  void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) {
+    m_openEditor = std::move(openEditor);
+  }
+
+  void setTiles(const MapTiles* tiles);
+
+  void setRouteMap(const MapState* map) {
+    m_routeMap = map;
+  }
+
+  void setCommandFont(const glacier::FontDescriptor& font);
+  void configurePickers(bool grouped, bool mz = false, const EventPageExtras::NameProvider& names = {});
+  void setHideDisabledValues(bool hide);
+  void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight, bool extensionsEnabled = false);
+
+  [[nodiscard]] const nlohmann::ordered_json& event() const {
+    return m_draft;
+  }
+
+  void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+
+  glacier::Signal<> applied;
+  glacier::Signal<nlohmann::ordered_json*> routeRequested;
+
+private:
+  void syncTabs(int current);
+  void closePage(int index);
+  void movePage(int from, int to);
+  void showPage();
+  enum class PageAction {
+    Add,
+    Cut,
+    Copy,
+    Paste,
+    Remove,
+    Clear
+  };
+
+  void changePage(PageAction action);
+  bool handleContextMenu(const glacier::render::InputEvent& event, glacier::Rect viewport);
+  enum class CommandAction {
+    Insert,
+    Edit,
+    Cut,
+    Copy,
+    Paste,
+    Delete
+  };
+
+  glacier::MenuBar m_commandMenu;
+  std::array<glacier::Action*, 6> m_commandActions{};
+  glacier::MenuBar m_pageMenu;
+  std::array<glacier::Action*, 6> m_pageActions{};
+  void save(bool close);
+  nlohmann::ordered_json* currentPage();
+
+  nlohmann::ordered_json m_draft;
+  nlohmann::ordered_json m_baseline;
+
+  struct Revision {
+    nlohmann::ordered_json event;
+    int page;
+  };
+
+  void record();
+  void restore(bool redo);
+  std::deque<Revision> m_history;
+  size_t m_revision{};
+  EventImageBox* m_image{};
+  const MapState* m_routeMap{};
+  EventCommandDialog m_commandDialog;
+  PluginCommandDialog m_pluginDialog;
+  PluginCommandDialog::OpenEditor m_openEditor;
+  int m_commandRow{};
+  bool m_insert{};
+  void commandAction(std::string_view action);
+  void refreshCommands(int selected, bool keepFolds = false);
+  void selectCommand(int visualRow, bool extend, bool whole, bool alt = false);
+  std::vector<int> m_visibleCommands;
+  std::set<int> m_folded;
+  std::set<int> m_reversed;
+  int m_anchor = -1;
+  int m_selectionFirst = -1;
+  int m_selectionLast = -1;
+  void commitCommand(const nlohmann::ordered_json& command);
+  EventPageExtras* m_extras{};
+  glacier::TabWidget* m_tabs{};
+  glacier::Widget* m_viewport{};
+  glacier::ScrollBar* m_horizontal{};
+  glacier::ScrollBar* m_vertical{};
+  bool m_ready{};
+  bool m_extensionsEnabled{};
+  bool m_loading{};
+  glacier::JsonLayout* m_form{};
+  glacier::Label* m_status{};
+  CommandDocument m_document;
+  CommandView* m_commands{};
+  glacier::FontDescriptor m_commandFont;
+  glacier::ComboBox* m_pendingPopup{};
+  glacier::PushButton* m_resetPage{};
+  glacier::DialogButtonBox m_footer;
+  glacier::DialogButtonBox::Buttons m_buttons{};
+  glacier::Vec2 m_pointer{};
+  glacier::ScopedConnection m_translationChange;
+};
+} // namespace editor

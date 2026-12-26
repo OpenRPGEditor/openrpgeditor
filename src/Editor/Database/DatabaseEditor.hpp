@@ -36,6 +36,11 @@ namespace editor {
 class DatabaseEditor final : public glacier::Widget {
 public:
   DatabaseEditor();
+
+  [[nodiscard]] bool ready() const noexcept {
+    return m_ready;
+  }
+
   void render(glacier::render::Renderer&, const glacier::Theme&) override;
   void setGeometry(const glacier::Rect&) override;
   void handle(glacier::render::Renderer&, const glacier::render::InputEvent&);
@@ -63,7 +68,7 @@ public:
   glacier::Signal<> applied;
 
   [[nodiscard]] bool editingOverlay() const {
-    return m_limitPicker.isOpen() || m_systemImages.isOpen();
+    return m_limitPicker.isOpen() || m_systemImages.isOpen() || (m_tiles != nullptr && m_tiles->editingOverlay());
   }
 
   [[nodiscard]] TilesetEditor& tilesets() {
@@ -113,7 +118,7 @@ public:
   }
 
   bool showItems(int id = 0) {
-    if (!m_categories[ITEMS_CATEGORY]->isEnabled()) {
+    if (!m_ready || !m_categories.at(ITEMS_CATEGORY)->isEnabled()) {
       return false;
     }
 
@@ -138,6 +143,10 @@ public:
   bool reload();
 
   void pollPopups() {
+    if (!m_ready) {
+      return;
+    }
+
     m_tiles->pollPopups();
     m_actors->pollPopups();
     m_items->pollPopups();
@@ -145,6 +154,10 @@ public:
   }
 
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+    if (!m_ready) {
+      return;
+    }
+
     m_tiles->renderPopups(renderer, theme);
     m_actors->renderPopups(renderer, theme);
     m_items->renderPopups(renderer, theme);
@@ -153,6 +166,10 @@ public:
   void undo(bool redo = false);
 
   bool canUndo() const {
+    if (!m_ready) {
+      return false;
+    }
+
     if (activePluginTab() != nullptr) {
       return false;
     }
@@ -169,10 +186,14 @@ public:
       return m_actors->document().canUndo();
     }
 
-    return m_tiles->document().canUndo();
+    return m_tiles->canUndo();
   }
 
   bool canRedo() const {
+    if (!m_ready) {
+      return false;
+    }
+
     if (activePluginTab() != nullptr) {
       return false;
     }
@@ -189,7 +210,7 @@ public:
       return m_actors->document().canRedo();
     }
 
-    return m_tiles->document().canRedo();
+    return m_tiles->canRedo();
   }
 
   void bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events);
@@ -203,6 +224,7 @@ public:
   [[nodiscard]] std::string_view name() const;
 
 private:
+  bool m_ready{};
   TilesetEditor* m_tiles{};
   static constexpr int ACTORS_CATEGORY = 0;
   static constexpr int ITEMS_CATEGORY = 3;
@@ -221,7 +243,7 @@ private:
   void ensureLayout();
   glacier::ScopedConnection m_translation;
   void layoutControls();
-  void updateCategoryHover(glacier::Vec2 point, bool clear);
+  void updateFormHover(glacier::Vec2 point, bool clear);
   glacier::JsonLayout* m_navigation{};
   glacier::JsonLayout* m_frame{};
   glacier::Widget* m_columns{};
@@ -230,7 +252,7 @@ private:
   glacier::Widget* m_divider{};
   glacier::Widget* m_footerRow{};
   bool m_rtl{};
-  glacier::PushButton* m_hoveredCategory{};
+  glacier::PushButton* m_hoveredFormButton{};
   glacier::HeaderedGroupBox* m_filterGroup{};
   glacier::LineEdit* m_filter{};
   glacier::CheckBox* m_byHeader{};

@@ -326,6 +326,10 @@
       "alias": "layouts/DatabasePage.json"
     },
     {
+      "path": "../Editor/Database/TilesetRecord.ui.json",
+      "alias": "layouts/TilesetRecord.json"
+    },
+    {
       "path": "../Editor/Database/DatabaseFrame.ui.json",
       "alias": "layouts/DatabaseFrame.json"
     },

@@ -12,7 +12,9 @@
 #include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
+#include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/LayoutDirection.hpp"
@@ -28,9 +30,11 @@
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <array>
 #include <chrono>
@@ -41,11 +45,13 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <source_location>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -212,6 +218,226 @@ void checkTileFlags(editor::TilesetEditor& page) {
   page.edit(0, false, 0);
   require(!page.document().isModified());
   page.discard();
+}
+
+void checkSheets(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
+  using enum glacier::render::InputEventType;
+  const auto root = file.parent_path().parent_path();
+  const auto folder = root / "img" / "tilesets";
+  std::error_code error;
+  require(fs::create_directories(folder, error));
+
+  // One opaque red pixel.
+  constexpr std::array<unsigned char, 70> png{
+      0x89, 0x50, 0x4e, 0x47, 0xd, 0xa,  0x1a, 0xa,  0x0,  0x0,  0x0, 0xd, 0x49, 0x48, 0x44, 0x52, 0x0,  0x0,  0x0,  0x1,  0x0,  0x0,  0x0,  0x1,
+      0x8,  0x6,  0x0,  0x0,  0x0, 0x1f, 0x15, 0xc4, 0x89, 0x0,  0x0, 0x0, 0xd,  0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0,
+      0x1f, 0x0,  0x5,  0x0,  0x1, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x0, 0x0, 0x0,  0x0,  0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+  };
+  {
+    std::ofstream image(folder / "Town.v2.png", std::ios::binary);
+    for (const auto byte : png) {
+      image.put(static_cast<char>(byte));
+    }
+
+    require(image.good());
+  }
+
+  ResourceManager::instance()->setBasepath(root.string());
+  const auto key = [&](glacier::render::InputEventType type) {
+    panel.handle(renderer, {.type = type});
+  };
+  const auto button = [&](std::string_view name) {
+    auto* control = dynamic_cast<glacier::PushButton*>(panel.findChild(name));
+    require(control != nullptr);
+    return control;
+  };
+
+  const auto original = read(file);
+  for (const auto* slot : {"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"}) {
+    auto* field = button(std::format("tileset{}", slot));
+    require(field->isEnabled() && field->text().empty());
+    field->click();
+    require(panel.editingOverlay());
+    key(KeyDown);
+    key(KeyEscape);
+    require(!panel.editingOverlay() && !panel.isModified());
+  }
+
+  auto* field = button("tilesetE");
+  const auto* page = button("tilesetPageE");
+  require(!page->isVisible());
+  field->click();
+  key(KeyDown);
+  panel.tilesets().selectSet(1);
+  require(!panel.editingOverlay() && !panel.isModified() && field->text().empty());
+  panel.tilesets().selectSet(0);
+  field->click();
+  key(KeyDown);
+  key(KeyEnter);
+  require(!panel.editingOverlay() && field->text() == "Town.v2" && page->isVisible() && page->isChecked());
+  require(panel.isModified() && panel.canUndo());
+  auto expected = original;
+  expected.at(1).at("tilesetNames").at(8) = "Town.v2";
+  auto staged = original;
+  panel.overlayBattleData("Tilesets.json", staged);
+  require(staged == expected && read(file) == original);
+
+  // The newly assigned E sheet should supply the first visible flag.
+  const auto grid = panel.tilesets().grid();
+  // Drag from both rails across an editable sheet through the complete
+  // database event path. Releasing over a tile must not change its flag.
+  panel.handle(renderer, {.type = MouseMove, .x = grid.x + 1, .y = grid.y + 1});
+  panel.handle(renderer, {.type = MouseWheel, .y = 12, .control = true});
+  require(panel.tilesets().zoomPercent() == 400);
+  const auto zoomed = panel.tilesets().grid();
+  const auto middleCell = glacier::util::rectCenter(zoomed);
+  const auto dragRail = [&](float startX, float startY) {
+    panel.handle(renderer, {.type = MouseDown, .x = startX, .y = startY, .button = 1});
+    panel.handle(renderer, {.type = MouseMove, .x = middleCell.x, .y = middleCell.y, .leftButtonHeld = true});
+    panel.handle(renderer, {.type = MouseUp, .x = middleCell.x, .y = middleCell.y, .button = 1});
+    auto afterDrag = original;
+    panel.overlayBattleData("Tilesets.json", afterDrag);
+    require(afterDrag == expected);
+  };
+
+  dragRail(zoomed.x + 4, zoomed.bottom() + 4);
+  dragRail(zoomed.right() + 4, zoomed.y + 4);
+  panel.handle(renderer, {.type = MouseMove, .x = grid.x + 1, .y = grid.y + 1});
+  panel.handle(renderer, {.type = MouseWheel, .y = 32, .shift = true});
+  panel.handle(renderer, {.type = MouseWheel, .y = 32});
+  panel.handle(renderer, {.type = KeyInput, .control = true, .key = glacier::Key::Digit0});
+  panel.handle(renderer, {.type = MouseWheel, .y = 32});
+  require(panel.tilesets().zoomPercent() == 100);
+
+  panel.handle(renderer, {.type = MouseDown, .x = grid.x + 1, .y = grid.y + 1, .button = 1});
+  require(panel.tilesets().flag(768) == 15);
+  panel.undo();
+  require(panel.tilesets().flag(768) == 0 && field->text() == "Town.v2");
+
+  const auto frame = panel.geometry();
+  const auto image = field->geometry();
+  const auto tab = page->geometry();
+  panel.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  panel.handle(renderer, {.type = MouseMove, .x = 1, .y = 1});
+  const auto sheet = panel.tilesets().grid();
+  const auto mirrored = [frame](glacier::Rect before, glacier::Rect after) {
+    return glacier::util::abs(before.x + after.right() - frame.x - frame.right()) < .01f && before.y == after.y && before.width == after.width;
+  };
+
+  require(mirrored(grid, sheet) && mirrored(image, field->geometry()) && mirrored(tab, page->geometry()));
+  panel.tilesets().selectMode(editor::Mode::Direction);
+  const float middle = sheet.y + (sheet.width / 16);
+  panel.handle(renderer, {.type = MouseDown, .x = sheet.x + 1, .y = middle, .button = 1});
+  require(panel.tilesets().flag(768) == 2 && panel.tilesets().flag(775) == 0);
+  panel.handle(renderer, {.type = MouseDown, .x = sheet.right() - 1, .y = middle, .button = 1});
+  require(panel.tilesets().flag(768) == 2 && panel.tilesets().flag(775) == 4);
+  panel.undo();
+  panel.undo();
+  panel.tilesets().selectMode(editor::Mode::Passage);
+
+  panel.setGeometry({.x = 41, .y = 19, .width = 600, .height = 430});
+  const float narrow = panel.tilesets().grid().x;
+  panel.handle(renderer, {.type = MouseMove, .x = 635, .y = 420});
+  panel.handle(renderer, {.type = MouseWheel, .y = -1, .shift = true});
+  require(glacier::util::abs(panel.tilesets().grid().x - narrow - 36) < .01f);
+  panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  panel.setGeometry(frame);
+  require(panel.tilesets().grid().x == grid.x && panel.tilesets().flag(768) == 0 && panel.tilesets().flag(775) == 0);
+  panel.undo();
+  require(!panel.isModified() && field->text().empty() && field->isEnabled() && !page->isVisible());
+  panel.undo(true);
+  require(panel.isModified() && field->text() == "Town.v2" && page->isVisible());
+  require(panel.save(file) && !panel.isModified() && read(file) == expected);
+
+  field->click();
+  key(KeyEnter);
+  require(!panel.isModified());
+  field->click();
+  key(KeyHome);
+  key(KeyEnter);
+  require(field->text().empty() && field->isEnabled() && !page->isVisible() && panel.isModified());
+  require(panel.save(file) && read(file) == original);
+}
+
+void checkTilesetForm(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
+  using enum glacier::render::InputEventType;
+  const auto* navigation = dynamic_cast<glacier::JsonLayout*>(panel.findChild("databaseNavigation"));
+  const auto* record = dynamic_cast<glacier::JsonLayout*>(panel.findChild("tilesetRecord"));
+  require(navigation != nullptr && record != nullptr);
+  auto* filter = dynamic_cast<glacier::LineEdit*>(navigation->widget("databaseFilter"));
+  auto* byHeader = dynamic_cast<glacier::CheckBox*>(navigation->widget("byHeader"));
+  const auto* records = dynamic_cast<glacier::TableView*>(record->findChild("tilesets"));
+  const auto* sheet = dynamic_cast<editor::EllipsisButton*>(record->widget("tilesetA1"));
+  const auto* label = dynamic_cast<glacier::Label*>(record->widget("tilesetA1Label"));
+  auto* note = dynamic_cast<glacier::TextEdit*>(record->widget("tilesetNote"));
+  auto* directions = dynamic_cast<glacier::PushButton*>(record->widget("directions"));
+  const auto* grid = record->widget("tilesetGrid");
+  require(filter != nullptr && byHeader != nullptr && records != nullptr && sheet != nullptr && label != nullptr && note != nullptr && directions != nullptr && grid != nullptr);
+  require(records->rowCount() == 2 && label->text() == "A1 (Animation)" && note->wordWrap() && note->geometry().height > 100);
+  require(grid->geometry() == panel.tilesets().grid() && sheet->geometry().right() < grid->geometry().x);
+  const auto click = [&](glacier::Widget* control) {
+    require(control != nullptr && control->isEnabled() && control->isVisible());
+    const auto point = glacier::util::rectCenter(control->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+  };
+
+  const auto frame = panel.geometry();
+  panel.setGeometry({.x = 41, .y = 19, .width = 600, .height = 430});
+  require(label->text() == "A1" && sheet->geometry().width > 0);
+  panel.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  panel.setGeometry(frame);
+  require(label->text() == "A1 (Animation)" && label->geometry().x >= sheet->geometry().right() - .01f);
+  require(navigation->geometry().x > record->geometry().right() && sheet->geometry().x > panel.tilesets().grid().right());
+  require(note->geometry().right() < panel.tilesets().grid().x && grid->geometry() == panel.tilesets().grid());
+  filter->setText("0002");
+  require(records->rowCount() == 1);
+  click(byHeader);
+  require(byHeader->isChecked() && records->rowCount() == 0);
+  click(byHeader);
+  filter->setText("");
+  require(records->rowCount() == 2);
+  click(navigation->widget("categoryTroops"));
+  require(panel.showingPage() && !record->isVisible());
+  click(navigation->widget("categoryTilesets"));
+  require(record->isVisible() && !panel.showingPage());
+  click(directions);
+  require(directions->isChecked());
+  panel.handle(renderer, {.type = MouseLeave});
+  require(!directions->isHovered());
+  click(record->widget("passage"));
+  require(!directions->isChecked() && !panel.isModified());
+
+  panel.tilesets().selectSet(0);
+  click(note);
+  require(note->isFocused());
+  panel.handle(renderer, {.type = TextInput, .text = "First"});
+  panel.handle(renderer, {.type = KeyEnter});
+  panel.handle(renderer, {.type = TextInput, .text = "Second"});
+  require(note->text() == "First\nSecond" && panel.isModified() && panel.canUndo());
+  panel.undo();
+  require(note->text() == "First\n" && panel.canRedo());
+  panel.undo(true);
+  auto expected = read(file);
+  expected.at(1).emplace("note", "First\nSecond");
+  require(panel.save(file) && !panel.isModified() && read(file) == expected);
+  require(panel.reload() && note->text() == "First\nSecond" && !note->canUndo());
+
+  // Identical text in two different records must not carry undo history across.
+  click(note);
+  panel.handle(renderer, {.type = KeySelectAll});
+  panel.handle(renderer, {.type = KeyDelete});
+  require(note->text().empty() && note->canUndo());
+  panel.tilesets().selectSet(1);
+  require(note->text().empty() && !note->canUndo() && !note->canRedo());
+  panel.undo();
+  require(note->text().empty());
+  panel.tilesets().selectSet(0);
+  click(dynamic_cast<glacier::PushButton*>(panel.findChild("tilesetCancel")));
+  require(note->text() == "First\nSecond" && !panel.isModified());
+  panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  panel.setGeometry(frame);
 }
 
 void checkDatabaseFrame(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
@@ -520,6 +746,24 @@ int main() {
   std::ofstream(data / "Test_System.json") << "{}";
   require(!test.prepare(documents, 8) && test.directory().empty());
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
+  {
+    const auto fixture = root / "sheets" / "data";
+    require(fs::create_directories(fixture, ec) && !ec);
+    fs::copy(data, fixture, fs::copy_options::recursive, ec);
+    require(!ec);
+    const auto file = fixture / rpgm::files::TILESETS;
+    std::ofstream(file)
+        << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[],"plugin":42},{"id":2,"name":"Town","tilesetNames":["","","","","","","","",""],"flags":[16]}])";
+    rpgm::DatabaseDocuments sheets(fixture);
+    editor::DatabaseEditor panel;
+    require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));
+    panel.bindDatabase(file, nullptr);
+    panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
+    checkSheets(panel, renderer, file);
+    checkTilesetForm(panel, renderer, file);
+    ResourceManager::instance()->setBasepath(root.string());
+  }
+
   editor::DatabaseEditor editor;
   const auto db = data / "Tilesets.json";
   {

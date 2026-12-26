@@ -85,6 +85,18 @@ DatabaseEditor::DatabaseEditor()
   }
 
   createPages();
+  if (!m_tiles->ready()) {
+    m_error = glacier::tr("Could not load the tileset record form.");
+    setEnabled(false);
+    return;
+  }
+
+  m_tiles->selectionChanging.connect([this] {
+    if (currentCategory() == TILESETS_CATEGORY && m_limitPicker.isOpen()) {
+      m_limitPicker.reject();
+    }
+  });
+
   for (const auto* column : {m_tiles->recordPanel(), m_actors->recordPanel(), m_items->recordPanel(), m_databasePage->recordPanel()}) {
     if (column != nullptr) {
       auto* button = column->maximumButton();
@@ -154,6 +166,7 @@ DatabaseEditor::DatabaseEditor()
     activateCategory(category);
   });
 
+  m_ready = true;
   showActors(false);
 }
 
@@ -237,6 +250,10 @@ bool DatabaseEditor::loadFrame() {
 }
 
 std::string DatabaseEditor::categoryTitle() const {
+  if (!m_ready) {
+    return glacier::tr("Database");
+  }
+
   return std::string(m_sideTabs.button(currentCategory())->text());
 }
 
@@ -268,7 +285,7 @@ void DatabaseEditor::refreshRecords() {
 }
 
 bool DatabaseEditor::categoryAvailable(int category) const {
-  return m_sideTabs.isAvailable(category) && (category < DatabasePages::STANDARD_CATEGORIES || category >= std::ssize(m_categories) || m_databasePage->pages().extensionsEnabled());
+  return m_ready && m_sideTabs.isAvailable(category) && (category < DatabasePages::STANDARD_CATEGORIES || category >= std::ssize(m_categories) || m_databasePage->pages().extensionsEnabled());
 }
 
 ore::script::PluginUi* DatabaseEditor::activePluginTab() const {
@@ -348,6 +365,10 @@ void DatabaseEditor::updatePluginTabs(const ore::script::PluginUi& owner) {
 }
 
 void DatabaseEditor::showCategory(int category) {
+  if (!m_ready) {
+    return;
+  }
+
   if (!categoryAvailable(category)) {
     category = TILESETS_CATEGORY;
   }
@@ -360,6 +381,7 @@ void DatabaseEditor::showCategory(int category) {
 }
 
 void DatabaseEditor::activateCategory(int category) {
+  m_tiles->closePicker();
   if (m_limitPicker.isOpen()) {
     m_limitPicker.reject();
   }
@@ -389,8 +411,8 @@ void DatabaseEditor::activateCategory(int category) {
   }
 
   m_items->setVisible(showingItems());
-  m_tiles->setVisible(category == TILESETS_CATEGORY);
-  m_tiles->hidePopup();
+  updateFormHover({}, true);
+  m_tiles->activate(category == TILESETS_CATEGORY);
 }
 
 bool DatabaseEditor::showReference(int category, int id, int entry) {
@@ -454,11 +476,16 @@ void DatabaseEditor::ensureLayout() {
 }
 
 void DatabaseEditor::layoutControls() {
+  if (!m_ready) {
+    return;
+  }
+
   if (m_rtl != isRightToLeft()) {
     m_rtl = isRightToLeft();
     m_dragBar = nullptr;
-    updateCategoryHover({}, true);
+    updateFormHover({}, true);
     m_tiles->clearHover();
+    m_tiles->hidePopup();
     for (auto* bar : {&m_horizontal, &m_vertical}) {
       bar->setHovered(false);
       bar->setPressed(false);
@@ -588,6 +615,10 @@ void DatabaseEditor::openMaximum() {
 }
 
 void DatabaseEditor::undo(bool redo) {
+  if (!m_ready) {
+    return;
+  }
+
   if (activePluginTab() != nullptr) {
     return;
   }
@@ -618,33 +649,49 @@ void DatabaseEditor::undo(bool redo) {
   m_tiles->undo(redo);
 }
 
-void DatabaseEditor::updateCategoryHover(glacier::Vec2 point, bool clear) {
-  auto* hit = !clear && m_view.contains(point) ? dynamic_cast<glacier::PushButton*>(m_navigation->widgetAt(point)) : nullptr;
+void DatabaseEditor::updateFormHover(glacier::Vec2 point, bool clear) {
+  glacier::PushButton* hit = nullptr;
+  if (!clear && m_view.contains(point)) {
+    hit = dynamic_cast<glacier::PushButton*>(m_navigation->widgetAt(point));
+    if (hit == nullptr && currentCategory() == TILESETS_CATEGORY) {
+      hit = dynamic_cast<glacier::PushButton*>(m_tiles->widgetAt(point));
+    }
+  }
+
   if (hit != nullptr && !hit->isEnabled()) {
     hit = nullptr;
   }
 
-  if (m_hoveredCategory == hit) {
+  if (m_hoveredFormButton == hit) {
     return;
   }
 
-  if (m_hoveredCategory != nullptr) {
-    m_hoveredCategory->setHovered(false);
+  if (m_hoveredFormButton != nullptr) {
+    m_hoveredFormButton->setHovered(false);
   }
 
-  m_hoveredCategory = hit;
+  m_hoveredFormButton = hit;
   if (hit != nullptr) {
     hit->setHovered(true);
   }
 }
 
 void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event) {
+  if (!m_ready) {
+    return;
+  }
+
   using enum glacier::render::InputEventType;
   ensureLayout();
   if (event.type == MouseLeave || event.type == FocusLost) {
     for (auto* button : m_footer) {
       button->setHovered(false);
     }
+  }
+
+  if (m_tiles->editingOverlay()) {
+    m_tiles->handle(renderer, event, m_cursor);
+    return;
   }
 
   if (m_limitPicker.isOpen()) {
@@ -698,7 +745,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
   const glacier::Vec2 pos{event.x, event.y};
   if (event.type == MouseMove || event.type == MouseDown || event.type == MouseLeave || event.type == FocusLost) {
-    updateCategoryHover(pos, event.type == MouseLeave || event.type == FocusLost || m_dragBar != nullptr);
+    updateFormHover(pos, event.type == MouseLeave || event.type == FocusLost || m_dragBar != nullptr);
   }
 
   if (m_dragBar) {
@@ -803,8 +850,8 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
-  if (event.type == MouseDown && event.button == 1 && m_hoveredCategory != nullptr) {
-    m_hoveredCategory->click();
+  if (event.type == MouseDown && event.button == 1 && m_hoveredFormButton != nullptr) {
+    m_hoveredFormButton->click();
     return;
   }
 
@@ -849,7 +896,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     }
 
     layoutControls();
-    updateCategoryHover(m_cursor, false);
+    updateFormHover(m_cursor, false);
     return;
   }
 
@@ -877,7 +924,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 }
 
 void DatabaseEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (!isVisible()) {
+  if (!m_ready || !isVisible()) {
     return;
   }
 
@@ -919,11 +966,20 @@ void DatabaseEditor::render(glacier::render::Renderer& renderer, const glacier::
     m_databasePage->renderOverlay(renderer, theme);
   }
 
+  if (currentCategory() == TILESETS_CATEGORY) {
+    m_tiles->renderOverlay(renderer, theme);
+  }
+
   m_systemImages.render(renderer, theme);
   m_limitPicker.render(renderer, theme);
 }
 
 void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events) {
+  if (!m_ready) {
+    return;
+  }
+
+  m_tiles->closePicker();
   if (m_limitPicker.isOpen()) {
     m_limitPicker.reject();
   }
@@ -965,6 +1021,11 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
 }
 
 bool DatabaseEditor::reload() {
+  if (!m_ready) {
+    return false;
+  }
+
+  m_tiles->closePicker();
   if (m_limitPicker.isOpen()) {
     m_limitPicker.reject();
   }
@@ -1058,6 +1119,10 @@ void DatabaseEditor::cancelReferenceCheck() {
 }
 
 bool DatabaseEditor::save(const std::filesystem::path& file) {
+  if (!m_ready) {
+    return false;
+  }
+
   m_checkingReferences = false;
 #ifdef EDITOR_JSON
   m_error.clear();

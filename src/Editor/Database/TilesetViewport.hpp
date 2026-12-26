@@ -2,6 +2,7 @@
 #define ORE_EDITOR_DATABASE_TILESET_VIEWPORT_HPP
 
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -23,6 +24,7 @@ public:
 
   TilesetViewport() {
     // Atlas columns stay physical, even when the vertical rail moves left.
+    m_horizontal.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
     layout({}, 0);
   }
 

@@ -1,27 +1,40 @@
 #include "TilesetEditor.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/TileHelper.hpp"
-#include "Editor/App/TranslationKey.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Database/TilesetController.hpp"
+#include "Editor/Database/TilesetRecord.ui.hpp"
 #include "Editor/Map/Checkerboard.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/layout/SizePolicy.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,87 +43,85 @@
 
 namespace editor {
 namespace {
-constexpr std::array CAPTIONS{
-    trNoop("Name"), trNoop("Mode"), trNoop("A1 (Animation)"), trNoop("A2 (Ground)"), trNoop("A3 (Buildings)"), trNoop("A4 (Walls)"), trNoop("A5 (Normal)"), "B", "C", "D", "E"};
-constexpr std::array NAMES{trNoop("Passage"), trNoop("Passage (4 dir)"), trNoop("Ladder"), trNoop("Bush"), trNoop("Counter"), trNoop("Damage Floor"), trNoop("Terrain Tag")};
+constexpr std::array MODE_IDS{"passage", "directions", "ladder", "bush", "counter", "damageFloor", "terrainTag"};
 constexpr std::array PAGES{"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"};
 constexpr std::array STARTS{2048, 2816, 4352, 5888, 1536, 0, 256, 512, 768};
 constexpr std::array ROWS{2, 4, 4, 6, 16, 32, 32, 32, 32};
 } // namespace
 
 TilesetEditor::TilesetEditor()
-: m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0)) {
-  m_column = emplaceChild<RecordPanel>();
-  m_records = m_column->bind("tilesets");
+: m_atlas(ResourceManager::instance()->loadTileMarkers(0, 0))
+, m_recordForm(emplaceChild<glacier::JsonLayout>()) {
+  m_recordForm->setObjectName("tilesetRecord");
+
+  if (!loadForms()) {
+    setEnabled(false);
+    return;
+  }
+
+  m_ready = true;
   m_records->rowSelected.connect([this](int row) {
-    if (!m_updating && row >= 0 && row < int(m_visibleSets.size())) {
-      selectSet(m_visibleSets[row]);
+    if (!m_updating && row >= 0 && std::cmp_less(row, m_visibleSets.size())) {
+      selectSet(m_visibleSets.at(row));
+    }
+  });
+  m_maximum->setEnabled(false);
+  m_sheetPicker.finished.connect([this](glacier::DialogCode result) {
+    const int slot = std::exchange(m_sheetSlot, -1);
+    if (result != glacier::DialogCode::Accepted) {
+      return;
+    }
+
+    if (slot >= 0) {
+      chooseSheet(slot);
     }
   });
 
-  m_maximum = m_column->maximumButton();
-  m_maximum->setObjectName("tilesetMaximum");
-  m_maximum->setEnabled(false);
-  m_general = emplaceChild<glacier::HeaderedGroupBox>();
-  m_images = emplaceChild<glacier::HeaderedGroupBox>();
-  m_flags = emplaceChild<glacier::HeaderedGroupBox>();
-  m_noteGroup = emplaceChild<glacier::HeaderedGroupBox>();
-  m_name = emplaceChild<glacier::LineEdit>();
-  m_note = emplaceChild<glacier::LineEdit>();
-  m_kind = emplaceChild<glacier::ComboBox>();
-
   m_kind->currentIndexChanged.connect([this](int kind) {
-    if (!m_updating) {
+    if (!m_updating && !m_controller.document().records().empty()) {
       m_controller.document().setKind(static_cast<size_t>(m_selected), kind);
     }
   });
-
   m_name->textChanged.connect([this](auto text) {
-    if (!m_updating) {
+    if (!m_updating && !m_controller.document().records().empty()) {
       m_controller.document().setName(static_cast<size_t>(m_selected), text);
       refreshRecords();
     }
   });
-
   m_note->textChanged.connect([this](auto text) {
-    if (!m_updating) {
+    if (!m_updating && !m_controller.document().records().empty()) {
       m_controller.document().setNote(static_cast<size_t>(m_selected), text);
     }
   });
 
-  for (int i = 0; i < 11; ++i) {
-    m_captions[i] = emplaceChild<glacier::Label>();
-  }
-
   for (int i = 0; i < 9; ++i) {
-    auto* button = emplaceChild<glacier::PushButton>();
+    auto* button = m_slots.at(i);
+    button->setSizePolicy(glacier::SizePolicy::ignored());
+    button->setEnabled(false);
     button->clicked.connect([this, i] {
-      selectPage(i < 5 ? 0 : i - 4);
-      for (int row = 0; row < int(m_rows.size()); ++row) {
-        if (m_rows[row].sheet == i) {
-          changeScroll(row);
-          break;
-        }
+      if (m_controller.document().records().empty() || m_sheetPicker.isOpen()) {
+        return;
+      }
+
+      m_sheetPicker.open("tilesets", selectedRecord().sheets.at(static_cast<size_t>(i)), [](std::string_view name) {
+        return ResourceManager::instance()->loadTilesetImage(name);
+      });
+      if (m_sheetPicker.isOpen()) {
+        m_sheetSlot = i;
       }
     });
-
-    m_slots[i] = button;
   }
 
   for (int i = 0; i < 7; ++i) {
-    auto* button = emplaceChild<glacier::PushButton>();
-    button->setCheckable(true);
-    m_modes[i] = button;
+    auto* button = m_modes.at(i);
+    button->setSizePolicy(glacier::SizePolicy::preferred());
     button->clicked.connect([this, i] {
-      selectMode(Mode(i));
+      selectMode(static_cast<Mode>(i));
     });
   }
 
   for (int i = 0; i < 5; ++i) {
-    auto* button = emplaceChild<glacier::PushButton>(std::string(1, char('A' + i)));
-    m_pages[i] = button;
-    button->setCheckable(true);
-    button->clicked.connect([this, i] {
+    m_pages.at(i)->clicked.connect([this, i] {
       selectPage(i);
     });
   }
@@ -118,27 +129,69 @@ TilesetEditor::TilesetEditor()
   retranslate();
   m_translation = glacier::translations().changed.connectScoped([this] {
     retranslate();
+    setGeometry(geometry());
   });
 
   selectMode(Mode::Passage);
 }
 
-void TilesetEditor::retranslate() {
-  m_column->setTitle(glacier::tr("Tilesets"));
-  m_general->setTitle(glacier::tr("General Settings"));
-  m_images->setTitle(glacier::tr("Images"));
-  m_flags->setTitle(glacier::tr("Flags"));
-  m_noteGroup->setTitle(glacier::tr("Note"));
-  for (size_t i = 0; i < m_modes.size(); ++i) {
-    m_modes[i]->setText(glacier::tr(NAMES[i]));
+bool TilesetEditor::loadForms() {
+  m_recordForm->factory().registerNative<EllipsisButton, RecordPanel>();
+  FormBindings record(*m_recordForm, "TilesetRecord");
+  if (!record.load<glacier::generated::TILESET_RECORD>()) {
+    return false;
   }
 
-  for (size_t i = 0; i < m_captions.size(); ++i) {
-    m_captions[i]->setText(i >= 7 ? std::string(CAPTIONS[i]) : glacier::tr(CAPTIONS[i]));
+  record.bind(m_column, "tilesetList");
+  if (m_column == nullptr) {
+    return false;
+  }
+
+  m_records = m_column->bind("tilesets");
+  m_maximum = m_column->maximumButton();
+  m_maximum->setObjectName("tilesetMaximum");
+  record.bind(m_fields, "tilesetFields");
+  record.bind(m_palette, "tilesetPalette");
+  record.bind(m_gridArea, "tilesetGrid");
+  record.bind(m_tabs, "tilesetTabs");
+  record.bind(m_name, "tilesetName");
+  record.bind(m_kind, "tilesetKind");
+  record.bind(m_note, "tilesetNote");
+  record.bind(m_captions.at(0), "tilesetNameLabel");
+  record.bind(m_captions.at(1), "tilesetKindLabel");
+  for (size_t i = 0; i < PAGES.size(); ++i) {
+    record.bind(m_slots.at(i), std::format("tileset{}", PAGES.at(i)));
+    record.bind(m_captions.at(i + 2), std::format("tileset{}Label", PAGES.at(i)));
+  }
+
+  for (size_t i = 0; i < MODE_IDS.size(); ++i) {
+    record.bind(m_modes.at(i), MODE_IDS.at(i));
+  }
+
+  for (size_t i = 0; i < m_pages.size(); ++i) {
+    record.bind(m_pages.at(i), std::format("tilesetPage{}", static_cast<char>('A' + i)));
+  }
+
+  if (!record.valid()) {
+    return false;
+  }
+
+  m_maximum->setSizePolicy(glacier::SizePolicy::preferred());
+  m_name->setSizePolicy(glacier::SizePolicy::ignored());
+  m_kind->setSizePolicy(glacier::SizePolicy::ignored());
+  return true;
+}
+
+void TilesetEditor::retranslate() {
+  // The JSON translation binding restores the long captions before this callback.
+  for (size_t i = 0; i < m_sheetLabels.size(); ++i) {
+    m_sheetLabels.at(i) = m_captions.at(i + 2)->text();
+    m_captions.at(i + 2)->setToolTip(m_sheetLabels.at(i));
   }
 
   const int selected = m_kind->currentIndex();
   const bool updating = std::exchange(m_updating, true);
+  m_column->setTitle(glacier::tr("Tilesets"));
   m_kind->setItems({glacier::tr("World"), glacier::tr("Area")});
   if (selected >= 0) {
     m_kind->setCurrentIndex(selected);
@@ -152,13 +205,52 @@ std::string_view TilesetEditor::name() const {
 }
 
 void TilesetEditor::filter(std::string_view text, bool header) {
+  if (!m_ready) {
+    return;
+  }
+
   m_filter = text;
   m_byHeader = header;
   refreshRecords();
 }
 
+void TilesetEditor::activate(bool active) {
+  if (!m_ready) {
+    return;
+  }
+
+  setVisible(active);
+  m_recordForm->setVisible(active);
+  m_maximum->setVisible(active);
+  if (!active) {
+    closePicker();
+    clearHover();
+    m_note->setFocused(false);
+  }
+
+  for (auto* page : m_pages) {
+    page->setVisible(active && page->isEnabled());
+  }
+
+  m_recordForm->updateLayout();
+  hidePopup();
+}
+
+void TilesetEditor::closePicker() {
+  if (m_sheetPicker.isOpen()) {
+    m_sheetPicker.reject();
+  }
+}
+
 void TilesetEditor::discard() {
+  if (!m_ready) {
+    return;
+  }
+
+  closePicker();
   m_controller.document().discard();
+  m_note->setFocused(false);
+  m_note->clearHistory();
   selectSet(glacier::util::min(m_selected, setCount() - 1));
 }
 
@@ -186,15 +278,27 @@ void TilesetEditor::refreshRecords() {
 }
 
 void TilesetEditor::selectMode(Mode mode) {
+  if (!m_ready) {
+    return;
+  }
+
   m_mode = mode;
   for (int i = 0; i < 7; ++i) {
-    m_modes[i]->setChecked(i == int(mode));
+    m_modes.at(i)->setChecked(i == static_cast<int>(mode));
   }
 }
 
 void TilesetEditor::selectSet(int index) {
-  if (index < 0 || index >= setCount()) {
+  if (!m_ready || index < 0 || index >= setCount()) {
     return;
+  }
+
+  selectionChanging.emit();
+  closePicker();
+
+  if (m_selected != index) {
+    m_note->clearHistory();
+    m_note->setCursorPosition(0);
   }
 
   m_selected = index;
@@ -204,36 +308,66 @@ void TilesetEditor::selectSet(int index) {
   m_note->setText(set.note);
   m_kind->setCurrentIndex(set.kind);
   refreshRecords();
+  updateSheets();
+}
+
+void TilesetEditor::chooseSheet(int slot) {
+  const auto& name = m_sheetPicker.selectedImage();
+  if (!ResourceManager::validSheetName(name)) {
+    return;
+  }
+
+  m_controller.document().setSheet(static_cast<size_t>(m_selected), static_cast<size_t>(slot), name);
+  updateSheets(slot);
+}
+
+void TilesetEditor::updateSheets(int slot) {
   for (auto* page : m_pages) {
     page->setEnabled(false);
   }
 
-  for (int i = 0; i < 9; ++i) {
-    const auto& sheet = set.sheets[i];
-    auto* slot = m_slots[i];
-    slot->setText(sheet);
-    slot->setEnabled(!sheet.empty());
-    if (slot->isEnabled()) {
-      m_pages[i < 5 ? 0 : i - 4]->setEnabled(true);
+  const auto& sheets = selectedRecord().sheets;
+  for (int index = 0; std::cmp_less(index, sheets.size()); ++index) {
+    const auto& name = sheets.at(index);
+    if (!name.empty()) {
+      m_pages.at(index < 5 ? 0 : index - 4)->setEnabled(true);
     }
 
-    m_sheets[i] = sheet.empty() ? glacier::Image{} : ResourceManager::instance()->loadTilesetImage(sheet);
+    if (slot < 0 || index == slot) {
+      m_slots.at(index)->setText(name);
+      m_slots.at(index)->setToolTip(name);
+      m_slots.at(index)->setEnabled(true);
+      m_sheets.at(index) = name.empty() ? glacier::Image{} : ResourceManager::instance()->loadTilesetImage(name);
+    }
+  }
+
+  if (slot >= 0 && !sheets.at(slot).empty()) {
+    m_page = slot < 5 ? 0 : slot - 4;
   }
 
   for (auto* page : m_pages) {
-    page->setVisible(page->isEnabled());
+    page->setVisible(isVisible() && page->isEnabled());
   }
 
-  if (!m_pages[m_page]->isEnabled()) {
+  if (!m_pages.at(m_page)->isEnabled()) {
     for (int i = 0; i < 5; ++i) {
-      if (m_pages[i]->isEnabled()) {
+      if (m_pages.at(i)->isEnabled()) {
         m_page = i;
         break;
       }
     }
   }
 
+  m_tabs->updateLayout();
   selectPage(m_page);
+  if (slot >= 0) {
+    for (int row = 0; std::cmp_less(row, m_rows.size()); ++row) {
+      if (m_rows.at(static_cast<size_t>(row)).sheet == slot) {
+        changeScroll(row);
+        break;
+      }
+    }
+  }
 }
 
 void TilesetEditor::selectPage(int page) {
@@ -241,12 +375,12 @@ void TilesetEditor::selectPage(int page) {
   m_hover.reset();
   m_viewport.resetPage();
   for (int i = 0; i < 5; ++i) {
-    m_pages[i]->setChecked(i == page);
+    m_pages.at(i)->setChecked(i == page);
   }
 
   m_rows.clear();
   for (int i = 0; i < 9; ++i) {
-    if ((i < 5 ? 0 : i - 4) != page || !m_slots[i]->isEnabled()) {
+    if ((i < 5 ? 0 : i - 4) != page || document().records().empty() || selectedRecord().sheets.at(static_cast<size_t>(i)).empty()) {
       continue;
     }
 
@@ -259,60 +393,42 @@ void TilesetEditor::selectPage(int page) {
 
 void TilesetEditor::setGeometry(const glacier::Rect& rect) {
   glacier::Widget::setGeometry(rect);
-  const auto records = rect.x;
-  const auto body = rect.height;
-  const auto pageTop = rect.y;
-  const auto listWidth = RecordPanel::columnWidth(rect.width);
-  m_column->setGeometry({.x = records, .y = pageTop, .width = listWidth, .height = body});
-  const float left = records + listWidth + 5;
-  const float available = rect.right() - left;
-  const float form = available * .25F;
-  m_general->setGeometry({.x = left, .y = pageTop, .width = form, .height = 96});
-  m_images->setGeometry({.x = left, .y = pageTop + 102, .width = form, .height = body - 102});
+  if (m_ready) {
+    layoutRecord(rect);
+    changeScroll(0);
+  }
+}
+
+void TilesetEditor::layoutRecord(glacier::Rect area) {
+  const float list = RecordPanel::columnWidth(area.width);
+  const float available = area.width - list - 5;
+  const float fields = available * .25F;
+  const float tile = glacier::util::clamp(glacier::util::floor((available - fields - 151) / TilesetViewport::COLUMNS), 0.F, 48.F);
+  const auto size = [](glacier::Widget& widget, float value) {
+    if (widget.minimumSize().width != value || widget.maximumSize().width != value) {
+      widget.setFixedWidth(value);
+    }
+  };
+
+  size(*m_column, list);
+  size(*m_fields, fields);
+  size(*m_palette, tile * TilesetViewport::COLUMNS);
+  const float label = glacier::util::min(fields * .38F, 56.F);
+  const bool compact = fields < 202;
   for (size_t i = 0; i < m_captions.size(); ++i) {
-    if (i >= 2 && i < 7 && form < 202) {
-      m_captions.at(i)->setText(PAGES.at(i - 2));
-    } else if (i >= 2 && i < 7) {
-      m_captions.at(i)->setText(glacier::tr(CAPTIONS.at(i)));
-    }
-
-    const float label = glacier::util::min(form * .38F, 56.F);
-    const float labelWidth = form >= 202 && i >= 2 ? 105 : label;
-    const float top = i < 2 ? pageTop + 27 + (32 * static_cast<float>(i)) : pageTop + 129 + (static_cast<float>(i - 2) * glacier::util::min(39.F, (body - 134) / 9));
-    m_captions.at(i)->setGeometry({.x = left + 6, .y = top, .width = labelWidth, .height = 26});
-    glacier::Widget* field = m_name;
-    if (i == 1) {
-      field = m_kind;
-    } else if (i >= 2) {
-      field = m_slots.at(i - 2);
-    }
-
-    field->setGeometry({.x = left + labelWidth + 6, .y = top, .width = form - labelWidth - 12, .height = 26});
-  }
-
-  m_cell = glacier::util::min(48.F, glacier::util::floor((available - form - 151) / 8));
-  m_grid = {.x = left + form + 7, .y = pageTop, .width = m_cell * 8, .height = body - 35};
-  int shown = 0;
-  for (auto* tab : m_pages) {
-    if (tab->isEnabled()) {
-      tab->setGeometry({.x = m_grid.x + (static_cast<float>(shown++) * 40), .y = m_grid.bottom() + 6, .width = 37, .height = 28});
+    size(*m_captions.at(i), i < 2 || compact ? label : 105);
+    if (i >= 2 && i - 2 < m_sheetLabels.size()) {
+      m_captions.at(i)->setText(compact ? PAGES.at(i - 2) : m_sheetLabels.at(i - 2));
     }
   }
 
-  const float right = m_grid.right() + 8;
-  const float rightWidth = rect.right() - right + 1;
-  m_flags->setGeometry({.x = right, .y = pageTop, .width = rightWidth, .height = 263});
-  for (size_t i = 0; i < m_modes.size(); ++i) {
-    m_modes.at(i)->setGeometry({.x = right + 6, .y = pageTop + 26 + (static_cast<float>(i) * 33.F), .width = rightWidth - 12, .height = 29});
-  }
-
-  m_noteGroup->setGeometry({.x = right, .y = pageTop + 269, .width = rightWidth, .height = body - 269});
-  m_note->setGeometry({.x = right + 6, .y = pageTop + 295, .width = rightWidth - 12, .height = body - 301});
-  changeScroll(0);
+  m_recordForm->setGeometry(area);
+  // The form places the entire sheet. Atlas columns and passage bits stay physical.
+  m_grid = m_gridArea->geometry();
 }
 
 void TilesetEditor::changeScroll(int amount) {
-  m_viewport.layout(m_grid, static_cast<int>(m_rows.size()));
+  m_viewport.layout(m_grid, static_cast<int>(m_rows.size()), isRightToLeft());
   m_viewport.scroll(0, static_cast<float>(amount));
   m_cell = m_viewport.cell();
 }
@@ -323,7 +439,7 @@ int TilesetEditor::tileAt(int x, int y) const {
   }
 
   auto [slot, row] = m_rows[y];
-  if (m_sheets[slot].isNull()) {
+  if (m_sheets.at(slot).isNull()) {
     return -1;
   }
 
@@ -366,9 +482,28 @@ void TilesetEditor::resizeSets(int limit) {
 }
 
 void TilesetEditor::undo(bool redo) {
+
+  if (editingOverlay()) {
+    return;
+  }
+
+  if (editingNote()) {
+    if (redo) {
+      m_note->redo();
+    } else {
+      m_note->undo();
+    }
+
+    return;
+  }
+
   const auto selection = m_controller.document().undo(m_selected, redo);
-  if (selection.row >= 0) {
+  if (selection.row >= 0 && (selection.sheet < 0 || selection.row != m_selected)) {
     selectSet(selection.row);
+  }
+
+  if (selection.sheet >= 0) {
+    updateSheets(selection.sheet);
   }
 }
 
@@ -397,6 +532,10 @@ bool TilesetEditor::handleView(const glacier::render::InputEvent& event, glacier
 
 void TilesetEditor::clearHover() {
   m_hover.reset();
+  if (m_ready) {
+    m_note->handleEvent({.type = glacier::render::InputEventType::MouseLeave});
+  }
+
   for (auto& child : children()) {
     if (auto* widget = dynamic_cast<glacier::Widget*>(child.get())) {
       widget->setHovered(false);
@@ -406,6 +545,15 @@ void TilesetEditor::clearHover() {
 
 void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
   using enum glacier::render::InputEventType;
+  if (!m_ready || !isVisible()) {
+    return;
+  }
+
+  if (editingOverlay()) {
+    m_sheetPicker.handle(event);
+    return;
+  }
+
   m_records->handleMouseMove(cursor);
   if (event.type == MouseDown && event.button == 1) {
     if (m_records->handleClick(cursor)) {
@@ -414,19 +562,6 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
 
     if (m_kind->geometry().contains(cursor)) {
       m_kind->showPopup(renderer);
-      return;
-    }
-  }
-
-  for (auto& child : children()) {
-    auto* button = dynamic_cast<glacier::AbstractButton*>(child.get());
-    if (!button || !button->isVisible()) {
-      continue;
-    }
-
-    button->setHovered(button->geometry().contains(cursor));
-    if (event.type == MouseDown && event.button == 1 && button->isHovered()) {
-      button->click();
       return;
     }
   }
@@ -466,7 +601,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
   int symbol = -1;
   for (int visual = first; visual < end; ++visual) {
     const auto [slot, y] = m_rows[visual];
-    const auto& sheet = m_sheets[slot];
+    const auto& sheet = m_sheets.at(slot);
     if (sheet.isNull()) {
       if (visual == first || y == 0) {
         r.drawText({.x = bounds.x, .y = top + (static_cast<float>(visual) * m_cell)}, glacier::tr("Image unavailable"), colors.textSecondary);
@@ -551,7 +686,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
 }
 
 bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, TilesetController::Input input) {
-  if (!m_controller.load(file, std::move(input))) {
+  if (!m_ready || !m_controller.load(file, std::move(input))) {
     return false;
   }
 
@@ -561,7 +696,7 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
 }
 
 bool TilesetEditor::reload() {
-  if (!m_controller.reload()) {
+  if (!m_ready || !m_controller.reload()) {
     return false;
   }
 
@@ -570,6 +705,8 @@ bool TilesetEditor::reload() {
 }
 
 void TilesetEditor::refreshDocument() {
+  closePicker();
+  m_note->clearHistory();
   m_maximum->setEnabled(document().canResize());
   selectSet(0);
 }

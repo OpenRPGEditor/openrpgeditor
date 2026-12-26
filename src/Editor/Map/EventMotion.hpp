@@ -1,11 +1,14 @@
 #ifndef ORE_EVENT_MOTION_HPP
 #define ORE_EVENT_MOTION_HPP
 
+#include "Database/EventCode.hpp"
 #include "Database/EventState.hpp"
+#include "Database/Globals.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 namespace editor {
@@ -59,7 +62,13 @@ struct EventMotion {
       --m_wait;
       return;
     }
-    if (++m_idle <= 30 * (5 - frequency)) {
+    constexpr int ticksPerLevel = 30;
+    const auto threshold = ticksPerLevel * (std::to_underlying(MovementFrequency::Highest) - frequency);
+    if (m_idle <= ticksPerLevel * std::to_underlying(MovementFrequency::Highest)) {
+      ++m_idle;
+    }
+
+    if (m_idle <= threshold) {
       return;
     }
 
@@ -123,10 +132,11 @@ struct EventMotion {
       }
     } else if (code == 15) {
       m_wait = std::clamp(value, 1, 36000) - 1;
-    } else if (code >= 16 && code <= 19 && !fixed) {
-      direction = (code - 15) * 2;
-    } else if (code == 22 && !fixed) {
-      direction = 10 - direction;
+    } else if (code >= std::to_underlying(EventCode::Turn_Down) && code <= std::to_underlying(EventCode::Turn_Up)) {
+      constexpr std::array facings{Direction::Down, Direction::Left, Direction::Right, Direction::Up};
+      turn(std::to_underlying(facings.at(static_cast<std::size_t>(code - std::to_underlying(EventCode::Turn_Down)))));
+    } else if (code == std::to_underlying(EventCode::Turn_180_deg)) {
+      turn(std::to_underlying(Direction::Down) + std::to_underlying(Direction::Up) - direction);
     } else if (code == 29) {
       speed = std::clamp(value, 1, 6);
     } else if (code == 30) {
@@ -151,6 +161,14 @@ private:
   int m_wait{};
   int m_idle{};
   unsigned m_seed{};
+
+  void turn(int facing) {
+    // MV and MZ restart the autonomous movement delay even when direction is locked.
+    m_idle = 0;
+    if (!fixed) {
+      direction = facing;
+    }
+  }
 
   void advance() {
     const float step = static_cast<float>(1U << static_cast<unsigned>(std::clamp(speed, 1, 6))) / 256.0F;

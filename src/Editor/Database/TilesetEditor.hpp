@@ -7,6 +7,7 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/SideTabBar.hpp"
 #include "TileFlags.hpp"
 #include <array>
 #include <filesystem>
@@ -57,33 +58,38 @@ public:
   }
 
   void showCategory(int category);
+
+  [[nodiscard]] int currentCategory() const noexcept {
+    return m_sideTabs.currentIndex();
+  }
+
   [[nodiscard]] bool categoryAvailable(int category) const;
 
   bool showingPage() const {
-    return !showingItems() && !showingActors() && m_category != 10;
+    return !showingItems() && !showingActors() && currentCategory() != TILESETS_CATEGORY;
   }
 
   void showActors(bool actors) {
-    showCategory(actors ? 0 : 10);
+    showCategory(actors ? ACTORS_CATEGORY : TILESETS_CATEGORY);
   }
 
   bool showItems(int id = 0) {
-    if (!m_categories[3]->isEnabled()) {
+    if (!m_categories[ITEMS_CATEGORY]->isEnabled()) {
       return false;
     }
 
-    showCategory(3);
+    showCategory(ITEMS_CATEGORY);
     return !id || m_items->selectItem(id);
   }
 
   [[nodiscard]] bool showingItems() const {
-    return m_category == 3;
+    return currentCategory() == ITEMS_CATEGORY;
   }
 
   [[nodiscard]] std::string categoryTitle() const;
 
   [[nodiscard]] bool showingActors() const {
-    return m_category == 0;
+    return currentCategory() == ACTORS_CATEGORY;
   }
 
   [[nodiscard]] const std::string& error() const {
@@ -145,6 +151,13 @@ protected:
   void paint(glacier::render::Renderer&, const glacier::Theme&) override;
 
 private:
+  static constexpr int ACTORS_CATEGORY = 0;
+  static constexpr int ITEMS_CATEGORY = 3;
+  static constexpr int TROOPS_CATEGORY = 7;
+  static constexpr int TILESETS_CATEGORY = 10;
+
+  void activateCategory(int category);
+
   struct Set {
     bool operator==(const Set&) const = default;
     std::string name;
@@ -208,7 +221,7 @@ private:
   std::array<glacier::PushButton*, 9> m_slots{};
   std::array<glacier::Label*, 11> m_captions{};
   std::vector<int> m_visibleSets;
-  int m_category = 10;
+  glacier::SideTabBar m_sideTabs;
   bool m_updating = false;
   glacier::Rect m_view{};
   glacier::ScrollBar m_horizontal{glacier::Orientation::Horizontal};

@@ -1252,6 +1252,19 @@ int main() {
   editor::ObjectPicker picker;
   const editor::ObjectPicker::Objects entries{{1, "first"}, {20, "second"}, {21, "third"}, {41, "last"}};
   picker.open("Test", entries, 20, true);
+  // A floating dock can be smaller than the main application window.
+  constexpr glacier::Rect dock{.x = 12, .y = 28, .width = 470, .height = 420};
+  renderer.beginFrame(theme);
+  renderer.pushClipRect(dock);
+  picker.render(renderer, theme);
+  const auto clip = renderer.currentClipRect();
+  const auto bounds = picker.geometry();
+  renderer.popClipRect();
+  renderer.endFrame(false);
+  if (bounds.x != clip.x || bounds.y != clip.y || bounds.width != clip.width || bounds.height != clip.height) {
+    return 171;
+  }
+
   auto* groups = dynamic_cast<glacier::TableView*>(picker.findChild("ranges"));
   auto* results = dynamic_cast<glacier::TableView*>(picker.findChild("objects"));
   if (!groups || !results || !groups->isVisible() || groups->rowCount() != 3 || results->rowCount() != 2) {

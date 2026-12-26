@@ -104,8 +104,7 @@ void fit(glacier::Widget& root) {
 }
 
 glacier::Rect viewport(glacier::render::Renderer& renderer) {
-  const auto& dm = renderer.window().displayMetrics();
-  return {0, 0, dm.logicalViewportWidth(), dm.logicalViewportHeight()};
+  return renderer.currentClipRect();
 }
 
 bool loadForms(glacier::JsonLayout& list, glacier::JsonLayout& edit) {

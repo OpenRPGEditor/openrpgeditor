@@ -603,28 +603,12 @@ void DatabasePageEditor::refresh() {
 }
 
 bool DatabasePageEditor::selectReference(int id, int entry) {
-  if (!m_ready || !m_open || id <= 0 || m_pages.category() >= DatabasePages::STANDARD_CATEGORIES) {
+  if (!m_ready || !m_open || !m_pages.hasReference(m_pages.category(), id, entry)) {
     return false;
   }
 
   const bool common = m_pages.category() == COMMON_EVENTS_CATEGORY;
-  if (!common && entry < 0) {
-    return false;
-  }
-
   const auto slot = static_cast<std::size_t>(id);
-  const auto& target = record::at(m_pages.document(), slot);
-  if (!target.is_object() || record::integer(target, "id") != id) {
-    return false;
-  }
-
-  if (entry >= 0) {
-    const auto& entries = record::referenceEntries(target, m_pages.file());
-    if (!entries.is_array() || std::cmp_greater_equal(entry, entries.size())) {
-      return false;
-    }
-  }
-
   // Filtering and null slots make a file ID different from its visible row.
   const auto found = std::ranges::find(m_rows, Path{} / slot);
   if (found == m_rows.end()) {

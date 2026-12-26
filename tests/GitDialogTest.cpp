@@ -1,5 +1,6 @@
 #include "Editor/Project/Git/GitDialog.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -98,9 +99,10 @@ int main() {
     click(glacier::util::rectCenter(form->widget(id)->geometry()));
   };
 
+  auto* work = dynamic_cast<glacier::TreeView*>(form->widget("workFiles"));
   auto* table = dynamic_cast<glacier::TableView*>(form->widget("paths"));
   auto* preview = dynamic_cast<glacier::DiffView*>(form->widget("preview"));
-  CHECK(table && preview && table->rowCount() == 1 && preview->changeCount() > 0 && !preview->changeActionsVisible() && table->cellText(0, 2) == "data/Map001.json");
+  CHECK(table && preview && work && work->rowCount() == 2 && preview->changeCount() > 0 && !preview->changeActionsVisible() && work->rowLabel(0) == "data" && work->rowLabel(1) == "Map001.json");
   CHECK(form->widget("stage")->isEnabled() && !form->widget("unstage")->isEnabled());
   hit("stage");
   CHECK(wait() && form->widget("unstage")->isEnabled());
@@ -116,6 +118,8 @@ int main() {
   hit("history");
   CHECK(wait() && table->rowCount() == 1 && table->cellText(0, 2) == "Name the fortress");
   CHECK(form->widget("summary")->isVisible() && preview->changeCount() > 0);
+  auto* files = dynamic_cast<glacier::TreeView*>(form->widget("files"));
+  CHECK(files && files->isVisible() && files->rowCount() == 2);
   hit("changes");
   CHECK(wait() && !table->rowCount());
   CHECK(git.run({"push", "--set-upstream", "origin", "main"}));
@@ -131,8 +135,22 @@ int main() {
   std::ofstream(project / "data/Map001.json") << "{\n  \"displayName\": \"Fortress Gates\"\n}\n";
   std::ofstream(project / "data/Map002.json") << "{}\n";
   hit("refresh");
-  CHECK(wait() && table->rowCount() == 2 && !form->widget("pull")->isEnabled());
+  CHECK(wait() && work->rowCount() == 3 && !form->widget("pull")->isEnabled());
   draw();
+  CHECK(git.run({"add", "data"}) && git.run({"commit", "-m", "Edit both maps"}));
+  hit("refresh");
+  CHECK(wait());
+  hit("history");
+  CHECK(wait() && files->rowCount() == 3 && files->selectedRow() == 1);
+  files->setExpanded(0, false);
+  CHECK(files->rowCount() == 1 && table->selectedRow() == 0);
+  files->setExpanded(0, true);
+  CHECK(files->rowCount() == 3);
+  click(glacier::util::rectCenter(files->rowRect(2)));
+  CHECK(files->selectedRow() == 2 && table->selectedRow() == 0 && !dialog.busy());
+  CHECK(preview->difference().line(glacier::LineDiff::Side::Right, 0).starts_with("{}"));
+  click(glacier::util::rectCenter(files->rowRect(1)));
+  CHECK(files->selectedRow() == 1 && preview->difference().line(glacier::LineDiff::Side::Right, 1).contains("Fortress Gates"));
   hit("close");
   CHECK(!dialog.isOpen());
   dialog.setProject(project);

@@ -60,56 +60,95 @@ bool readHeader(std::string_view line, Hunk& lines) {
   line.remove_prefix(separator.size());
   return range(line, lines.right, lines.after) && line.starts_with(" @@");
 }
-} // namespace
 
-GitPatch GitPatch::parse(std::string_view text, std::string_view staged, std::string_view unstaged) {
-  GitPatch result;
-  Hunk lines;
-  char previous{};
-  size_t sections{};
-  auto rest = text;
-  if (rest.starts_with("commit ")) {
-    const auto start = rest.find("\ndiff ");
-    const auto size = start == std::string_view::npos ? rest.size() : start + 1;
-    result.summary = rest.substr(0, size);
-    rest.remove_prefix(size);
+// Git's default quoting escapes non-ASCII bytes as octal. Retain escaped
+// controls so a file name cannot insert extra rows into the file list.
+std::string pathName(std::string_view path, bool prefix = true) {
+  path = path.substr(0, path.find_first_of("\t\n"));
+  const bool quoted = path.size() >= 2 && path.starts_with('"') && path.ends_with('"');
+  if (quoted) {
+    path.remove_prefix(1);
+    path.remove_suffix(1);
   }
 
-  std::string_view source;
-  std::string_view file;
-  const auto shared = [&](std::string_view line) {
-    result.left += line;
-    result.right += line;
-    result.leftLines.push_back(0);
-    result.rightLines.push_back(0);
-  };
+  if (prefix && (path.starts_with("a/") || path.starts_with("b/"))) {
+    path.remove_prefix(2);
+  }
 
-  const auto heading = [&] {
-    if (file.empty()) {
-      return;
+  std::string name;
+  while (quoted && !path.empty()) {
+    if (path.starts_with('\\') && path.size() >= 2) {
+      if (path.at(1) == '\\' || path.at(1) == '"') {
+        path.remove_prefix(1);
+      } else if (path.size() >= 4) {
+        const auto octal = path.substr(1, 3);
+        unsigned char value{};
+        const auto result = std::from_chars(octal.data(), octal.data() + octal.size(), value, 8);
+        if (result.ec == std::errc{} && result.ptr == octal.data() + octal.size() && value >= 128) {
+          name += static_cast<char>(value);
+          path.remove_prefix(4);
+          continue;
+        }
+      }
     }
 
-    if (file.starts_with("a/") || file.starts_with("b/")) {
-      file.remove_prefix(2);
+    name += path.front();
+    path.remove_prefix(1);
+  }
+
+  name += path;
+  return name;
+}
+
+std::string headerPath(std::string_view paths) {
+  // Mode-only and binary patches often omit --- and +++. Identical names
+  // can themselves contain the separator " b/".
+  paths = paths.substr(0, paths.find('\n'));
+  const auto middle = paths.size() / 2;
+  if (paths.size() % 2 == 1 && paths.at(middle) == ' ') {
+    const auto first = paths.substr(0, middle);
+    const auto second = paths.substr(middle + 1);
+    if (pathName(first) == pathName(second)) {
+      return pathName(second);
     }
+  }
 
-    shared(file);
-    result.left += '\n';
-    result.right += '\n';
-    file = {};
-  };
+  auto split = paths.rfind(" \"b/");
+  if (split == std::string_view::npos) {
+    split = paths.rfind(" b/");
+  }
 
-  // A malformed or truncated patch must never suggest that a line was removed.
-  const auto raw = [&] {
-    GitPatch fallback;
-    fallback.left = text;
-    fallback.right = text;
-    const auto count = static_cast<size_t>(std::ranges::count(text, '\n'));
-    fallback.leftLines.resize(text.ends_with('\n') ? count : count + 1);
-    fallback.rightLines = fallback.leftLines;
-    return fallback;
-  };
+  return pathName(split == std::string_view::npos ? paths : paths.substr(split + 1));
+}
 
+void metadata(GitPatch& patch, std::string_view text) {
+  patch.hunks.clear();
+  patch.left = text;
+  patch.right = text;
+  const auto count = static_cast<size_t>(std::ranges::count(text, '\n'));
+  patch.leftLines.assign(text.empty() || text.ends_with('\n') ? count : count + 1, 0);
+  patch.rightLines = patch.leftLines;
+}
+
+// A trailing no-newline marker belongs to the hunk but is absent from
+// Git's counts. Measure the displayed ranges only after reading it.
+void finishHunk(GitPatch& patch) {
+  if (patch.hunks.empty()) {
+    return;
+  }
+
+  auto& hunk = patch.hunks.back();
+  hunk.left.length = patch.left.size() - hunk.left.start;
+  hunk.left.lineCount = patch.leftLines.size() - hunk.left.firstLine;
+  hunk.right.length = patch.right.size() - hunk.right.start;
+  hunk.right.lineCount = patch.rightLines.size() - hunk.right.firstLine;
+}
+
+bool readFile(std::string_view rest, GitPatch& patch) {
+  Hunk lines;
+  char previous{};
+  std::string details;
+  constexpr std::string_view prefix = "diff --git ";
   while (!rest.empty()) {
     const auto newline = rest.find('\n');
     const auto line = rest.substr(0, newline == std::string_view::npos ? rest.size() : newline + 1);
@@ -117,13 +156,13 @@ GitPatch GitPatch::parse(std::string_view text, std::string_view staged, std::st
     if (line.starts_with("\\ ") && previous != '\0') {
       // Git emits this marker after the affected line, outside the hunk counts.
       if (previous != '+') {
-        result.left += line;
-        result.leftLines.push_back(0);
+        patch.left += line;
+        patch.leftLines.push_back(0);
       }
 
       if (previous != '-') {
-        result.right += line;
-        result.rightLines.push_back(0);
+        patch.right += line;
+        patch.rightLines.push_back(0);
       }
 
       previous = {};
@@ -132,98 +171,94 @@ GitPatch GitPatch::parse(std::string_view text, std::string_view staged, std::st
 
     if (!lines.active()) {
       previous = {};
-      if (line.starts_with("diff --git ")) {
-        heading();
-        ++sections;
-        source = {};
-        constexpr std::string_view prefix = "diff --git ";
-        file = line.substr(prefix.size());
-        file = file.substr(0, file.find('\n'));
-        if (const auto split = file.rfind(" b/"); split != std::string_view::npos) {
-          file.remove_prefix(split + 1);
+      if (line.starts_with(prefix)) {
+        patch.path = headerPath(line.substr(prefix.size()));
+      } else if (line.starts_with("--- ") || line.starts_with("+++ ")) {
+        const auto path = line.substr(4);
+        if (path != "/dev/null\n" && path != "/dev/null") {
+          patch.path = pathName(path);
+        }
+      } else if (line.starts_with("@@ -")) {
+        if (!readHeader(line, lines)) {
+          return false;
         }
 
-        std::string_view label;
-        if (sections == 1) {
-          label = staged;
-        } else if (sections == 2) {
-          label = unstaged;
+        finishHunk(patch);
+        auto& hunk = patch.hunks.emplace_back();
+        hunk.header = line.substr(0, newline);
+        hunk.left.start = patch.left.size();
+        hunk.left.firstLine = patch.leftLines.size();
+        hunk.right.start = patch.right.size();
+        hunk.right.firstLine = patch.rightLines.size();
+      } else if (!line.starts_with("index ")) {
+        if (line.starts_with("rename to ") || line.starts_with("copy to ")) {
+          patch.path = pathName(line.substr(line.find(" to ") + 4), false);
         }
 
-        if (!label.empty()) {
-          shared(label);
-          result.left += '\n';
-          result.right += '\n';
-        }
-
-        continue;
+        details += line;
       }
 
-      if (sections > 0 && line.starts_with("index ")) {
-        continue;
-      }
-
-      if (line.starts_with("--- ") || line.starts_with("+++ ")) {
-        auto path = line.substr(4);
-        path = path.substr(0, path.find_first_of("\t\n"));
-        if (line.starts_with("--- ")) {
-          source = path;
-        } else {
-          file = path == "/dev/null" ? source : path;
-          heading();
-        }
-
-        continue;
-      }
-
-      if (line.starts_with("Binary files ")) {
-        file = {};
-      }
-
-      if (line.starts_with("@@ -")) {
-        heading();
-      }
-
-      if (line.starts_with("@@ -") && !readHeader(line, lines)) {
-        return raw();
-      }
-
-      shared(line);
       continue;
     }
 
     // Lines beginning with --- and +++ inside a hunk are source text.
     previous = line.front();
     if (previous != '-' && previous != '+' && previous != ' ') {
-      return raw();
+      return false;
     }
 
     if (previous != '+') {
       if (lines.before == 0) {
-        return raw();
+        return false;
       }
 
       --lines.before;
-      result.left += line.substr(1);
-      result.leftLines.push_back(lines.left++);
+      patch.left += line.substr(1);
+      patch.leftLines.push_back(lines.left++);
     }
 
     if (previous != '-') {
       if (lines.after == 0) {
-        return raw();
+        return false;
       }
 
       --lines.after;
-      result.right += line.substr(1);
-      result.rightLines.push_back(lines.right++);
+      patch.right += line.substr(1);
+      patch.rightLines.push_back(lines.right++);
     }
   }
 
-  if (lines.active()) {
-    return raw();
+  finishHunk(patch);
+  if (patch.hunks.empty()) {
+    metadata(patch, details);
   }
 
-  heading();
+  return !lines.active();
+}
+} // namespace
+
+GitPatchSet GitPatchSet::parse(std::string_view text, std::string_view staged, std::string_view unstaged, std::size_t stagedFiles) {
+  GitPatchSet result;
+  if (text.starts_with("commit ")) {
+    const auto start = text.find("\ndiff ");
+    const auto size = start == std::string_view::npos ? text.size() : start + 1;
+    result.summary = text.substr(0, size);
+    text.remove_prefix(size);
+  }
+
+  while (!text.empty()) {
+    const auto next = text.find("\ndiff --git ");
+    const auto file = text.substr(0, next == std::string_view::npos ? text.size() : next + 1);
+    auto& patch = result.files.emplace_back();
+    patch.section = result.files.size() <= stagedFiles ? staged : unstaged;
+    if (!readFile(file, patch)) {
+      // Never interpret a truncated hunk as a deletion.
+      metadata(patch, file);
+    }
+
+    text.remove_prefix(file.size());
+  }
+
   return result;
 }
 } // namespace editor::git

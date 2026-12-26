@@ -1,4 +1,5 @@
 #include "Editor/Project/Git/GitController.hpp"
+#include "Editor/Project/Git/GitPatch.hpp"
 #include "Editor/Project/Git/GitRepository.hpp"
 #include <cstddef>
 #include <filesystem>
@@ -11,7 +12,21 @@ namespace editor::git {
 void GitController::setProject(std::filesystem::path root) {
   cancel();
   setHistory(false);
+  m_patches = {};
   m_model.setProject(std::move(root));
+}
+
+void GitController::loadPatch(std::string_view text, std::string_view staged, std::string_view unstaged) {
+  const auto& changes = m_model.state().changes;
+  if (!m_history && m_row >= 0 && std::cmp_less(m_row, changes.size())) {
+    const auto& file = changes.at(static_cast<std::size_t>(m_row));
+    if (file.staged() && file.unstaged()) {
+      m_patches = GitPatchSet::parse(text, staged, unstaged);
+      return;
+    }
+  }
+
+  m_patches = GitPatchSet::parse(text);
 }
 
 Actions GitController::actions(int row, std::string_view message) const {

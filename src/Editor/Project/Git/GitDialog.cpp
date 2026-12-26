@@ -15,10 +15,16 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <format>
+#include <map>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace editor {
 namespace render = glacier::render;
@@ -34,10 +40,10 @@ using glacier::trFormat;
 using glacier::Vec2;
 
 namespace {
-template <class View>
-void applySourceLines(View& view, git::GitPatch& patch) {
-  if constexpr (requires { view.setLineNumbers(std::move(patch.leftLines), std::move(patch.rightLines)); }) {
-    view.setLineNumbers(std::move(patch.leftLines), std::move(patch.rightLines));
+template <class View, class Lines>
+void applySourceLines(View& view, Lines left, Lines right) {
+  if constexpr (requires { view.setLineNumbers(std::move(left), std::move(right)); }) {
+    view.setLineNumbers(std::move(left), std::move(right));
   }
 }
 
@@ -115,10 +121,10 @@ GitDialog::GitDialog()
     setHistory(true);
   });
   m_stage->clicked.connect([this] {
-    start(Operation::Stage, m_paths->selectedRow());
+    start(Operation::Stage, selected());
   });
   m_unstage->clicked.connect([this] {
-    start(Operation::Unstage, m_paths->selectedRow());
+    start(Operation::Unstage, selected());
   });
   m_commit->clicked.connect([this] {
     start(Operation::Commit);
@@ -159,6 +165,52 @@ GitDialog::GitDialog()
   });
   m_preview->setSizePolicy(glacier::SizePolicy::ignored());
   m_summary->setHeaderVisible(false);
+  for (auto* tree : {&m_workFiles, &m_files}) {
+    tree->view->setBranchLines(glacier::TreeView::BranchLines::Solid);
+    tree->view->expansionChanged.connect([this, tree](int, bool) {
+      // TreeView selects the disclosure row before emitting this signal.
+      // Restore the file by model index without reloading the current hunk.
+      const int file = tree == &m_workFiles ? m_controller.row() : m_file;
+      tree->indexFiles();
+      if (file < 0) {
+        return;
+      }
+
+      const auto entry = std::ranges::find(tree->visible, file);
+      if (entry != tree->visible.end()) {
+        m_loading = true;
+        tree->view->setSelectedRow(static_cast<int>(entry - tree->visible.begin()));
+        m_loading = false;
+        update();
+      }
+    });
+  }
+
+  m_workFiles.view->setColumnsResizable(true);
+  m_workFiles.view->selectionChanged.connect([this](int) {
+    if (!m_loading && !m_controller.history()) {
+      const int row = m_workFiles.selected();
+      if (row >= 0) {
+        preview(row);
+      } else {
+        update();
+      }
+    }
+  });
+
+  m_files.view->selectionChanged.connect([this](int) {
+    const int file = m_files.selected();
+    if (!m_loading && file >= 0) {
+      showFile(file);
+    }
+  });
+
+  m_previousHunk->clicked.connect([this] {
+    showHunk(m_hunk - 1);
+  });
+  m_nextHunk->clicked.connect([this] {
+    showHunk(m_hunk + 1);
+  });
   m_paths->setColumnsResizable(true);
   for (auto* button : {m_changes, m_history, m_stage, m_unstage}) {
     button->setSizePolicy(glacier::SizePolicy::Preferred, glacier::SizePolicy::Fixed);
@@ -189,6 +241,13 @@ bool GitDialog::setup() {
   form.bind(m_message, "message");
   form.bind(m_status, "status");
   form.bind(m_question, "question");
+  form.bind(m_hunkBar, "hunkBar");
+  form.bind(m_hunkTitle, "hunkTitle");
+  form.bind(m_hunkCount, "hunkCount");
+  form.bind(m_previousHunk, "previousHunk");
+  form.bind(m_nextHunk, "nextHunk");
+  form.bind(m_workFiles.view, "workFiles");
+  form.bind(m_files.view, "files");
   form.bind(m_paths, "paths");
   form.bind(m_summary, "summary");
   form.bind(m_preview, "preview");
@@ -264,8 +323,8 @@ void GitDialog::poll() {
     m_status->setText(state.changes.empty() ? tr("Working tree clean") : trFormat("Changed files: {}", state.changes.size()));
   }
 
-  if (!result->showing() && isOpen() && m_paths->rowCount() > 0) {
-    preview(m_paths->selectedRow());
+  if (!result->showing() && isOpen() && selected() >= 0) {
+    preview(selected());
   }
 
   update();
@@ -277,7 +336,7 @@ void GitDialog::poll() {
 void GitDialog::setHistory(bool history) {
   m_controller.setHistory(history);
   populate();
-  if (m_paths->rowCount() > 0) {
+  if (selected() >= 0) {
     preview(0);
   }
 }
@@ -297,7 +356,9 @@ void GitDialog::confirm(Operation operation) {
 
 void GitDialog::update() {
   const bool confirming = m_controller.confirming();
-  const auto actions = m_controller.actions(m_paths->selectedRow(), m_message->text());
+  const auto actions = m_controller.actions(selected(), m_message->text());
+  m_files.view->setEnabled(actions.enabled);
+  m_workFiles.view->setEnabled(actions.enabled);
   m_paths->setEnabled(actions.enabled);
   m_changes->setEnabled(actions.enabled && m_controller.history());
   m_history->setEnabled(actions.enabled && !m_controller.history());
@@ -326,20 +387,17 @@ void GitDialog::populate() {
 
   m_branch->setText(std::move(branch));
   m_paths->clearRows();
+  m_paths->setVisible(m_controller.history());
+  m_workFiles.view->setVisible(!m_controller.history());
   if (m_controller.history()) {
     m_graph.populate(*m_paths, state.history);
+    const int count = m_paths->rowCount();
+    m_paths->setSelectedRow(count > 0 ? util::clamp(m_controller.row(), 0, count - 1) : -1);
   } else {
-    m_paths->setHeaders({tr("Staged"), tr("Local"), tr("Path")});
-    m_paths->setColumnWidth(0, 86);
-    m_paths->setColumnWidth(1, 86);
-    for (const auto& file : state.changes) {
-      m_paths->addRow({file.index == '?' ? std::string{} : describe(file.index), describe(file.worktree), displayPath(file.path)});
-    }
+    populateFiles(m_workFiles, true);
   }
 
   details({});
-  const int selected = util::clamp(m_controller.row(), 0, util::max(0, m_paths->rowCount() - 1));
-  m_paths->setSelectedRow(m_paths->rowCount() > 0 ? selected : -1);
   m_loading = false;
   update();
 }
@@ -353,14 +411,12 @@ void GitDialog::preview(int row) {
 }
 
 void GitDialog::details(std::string_view text) {
-  const auto& state = m_controller.model().state();
-  const int row = m_paths->selectedRow();
-  const auto* change = !m_controller.history() && row >= 0 && std::cmp_less(row, state.changes.size()) ? &state.changes.at(static_cast<std::size_t>(row)) : nullptr;
-  const bool both = change != nullptr && change->staged() && change->unstaged();
-  auto patch = both ? git::GitPatch::parse(text, tr("Staged"), tr("Unstaged")) : git::GitPatch::parse(text);
+  m_controller.loadPatch(text, tr("Staged"), tr("Unstaged"));
+  const auto& patches = m_controller.patches();
+  populateFiles(m_files, false);
   m_summary->clearRows();
   m_summary->setHeaders({tr("Commit details")});
-  std::string_view summary = patch.summary;
+  std::string_view summary = patches.summary;
   while (!summary.empty()) {
     const auto newline = summary.find('\n');
     const auto line = summary.substr(0, newline);
@@ -372,10 +428,162 @@ void GitDialog::details(std::string_view text) {
   }
 
   m_summary->setVisible(m_summary->rowCount() > 0);
+}
+
+int GitDialog::FileTree::selected() const {
+  const int row = view->selectedRow();
+  return row >= 0 && std::cmp_less(row, visible.size()) ? visible.at(static_cast<std::size_t>(row)) : -1;
+}
+
+int GitDialog::selected() const {
+  return m_controller.history() ? m_paths->selectedRow() : m_workFiles.selected();
+}
+
+void GitDialog::populateFiles(FileTree& tree, bool working) {
+  struct Folder {
+    std::map<std::string, Folder> children;
+    std::vector<int> files;
+  };
+
+  const auto& files = m_controller.patches().files;
+  const auto& changes = m_controller.model().state().changes;
+  const auto count = working ? changes.size() : files.size();
+  const auto pathAt = [&](std::size_t index) -> const std::string& {
+    return working ? changes.at(index).path : files.at(index).path;
+  };
+  Folder root;
+  for (std::size_t index = 0; index < count; ++index) {
+    auto* folder = &root;
+    if (!working && !files.at(index).section.empty()) {
+      folder = &folder->children.try_emplace(files.at(index).section).first->second;
+    }
+
+    std::string_view path = pathAt(index);
+    for (auto slash = path.find('/'); slash != std::string_view::npos; slash = path.find('/')) {
+      folder = &folder->children.try_emplace(std::string(path.substr(0, slash))).first->second;
+      path.remove_prefix(slash + 1);
+    }
+
+    folder->files.push_back(static_cast<int>(index));
+  }
+
+  tree.view->clear();
+  tree.leaves.clear();
+  if (working) {
+    tree.view->setHeaders({tr("Path"), tr("Staged"), tr("Local")});
+    tree.view->setColumnWidth(1, 86);
+    tree.view->setColumnWidth(2, 86);
+  } else {
+    tree.view->setHeaders({tr("Changed files")});
+  }
+
+  const auto append = [&](const auto& self, const Folder& folder, std::vector<glacier::TreeNode>& nodes) -> void {
+    for (const auto& [name, child] : folder.children) {
+      auto& node = nodes.emplace_back();
+      node.label = displayPath(name);
+      self(self, child, node.children);
+    }
+
+    for (const int index : folder.files) {
+      const auto& path = pathAt(static_cast<std::size_t>(index));
+      const auto slash = path.rfind('/');
+      nodes.emplace_back().label = displayPath(slash == std::string::npos ? path : path.substr(slash + 1));
+      if (working) {
+        const auto& file = changes.at(static_cast<std::size_t>(index));
+        nodes.back().columns = {file.index == '?' ? std::string{} : describe(file.index), describe(file.worktree)};
+      }
+
+      tree.leaves.push_back(index);
+    }
+  };
+
+  append(append, root, tree.view->roots());
+  tree.indexFiles();
+  if (!working) {
+    tree.view->setVisible(count > 0 && (m_controller.history() || count > 1));
+    if (count == 0) {
+      showFile(-1);
+    }
+  }
+
+  if (count > 0) {
+    const int target = working ? util::min(m_controller.row(), static_cast<int>(count) - 1) : 0;
+    const auto first = std::ranges::find(tree.visible, target);
+    tree.view->setSelectedRow(static_cast<int>(first - tree.visible.begin()));
+  }
+}
+
+void GitDialog::FileTree::indexFiles() {
+  // Expansion changes visible row indices but never the order of the leaves.
+  visible.clear();
+  std::size_t leaf{};
+  const auto visit = [&](const auto& self, const auto& nodes, bool shown) -> void {
+    for (const auto& node : nodes) {
+      if (shown) {
+        visible.push_back(node.children.empty() ? leaves.at(leaf) : -1);
+      }
+
+      if (node.children.empty()) {
+        ++leaf;
+      } else {
+        self(self, node.children, shown && node.expanded);
+      }
+    }
+  };
+
+  visit(visit, view->roots(), true);
+}
+
+void GitDialog::showFile(int row) {
+  m_file = row;
+  m_hunk = 0;
+  m_hunkBar->setVisible(false);
   m_preview->setHeaders(tr("Before"), tr("After"));
-  m_preview->setJsonHighlighting(change != nullptr ? change->path.ends_with(".json") : text.contains(".json\n"));
-  m_preview->setTexts(patch.left, patch.right);
-  applySourceLines(*m_preview, patch);
+  const auto& files = m_controller.patches().files;
+  if (row < 0 || !std::cmp_less(row, files.size())) {
+    m_preview->setTexts({}, {});
+    return;
+  }
+
+  const auto& file = files.at(static_cast<std::size_t>(row));
+  m_preview->setJsonHighlighting(file.path.ends_with(".json"));
+  if (file.hunks.empty()) {
+    m_preview->setTexts(file.left, file.right);
+    applySourceLines(*m_preview, file.leftLines, file.rightLines);
+    return;
+  }
+
+  showHunk(0);
+}
+
+void GitDialog::showHunk(int index) {
+  const auto& files = m_controller.patches().files;
+  if (m_file < 0 || !std::cmp_less(m_file, files.size())) {
+    return;
+  }
+
+  const auto& file = files.at(static_cast<std::size_t>(m_file));
+  if (index < 0 || !std::cmp_less(index, file.hunks.size())) {
+    return;
+  }
+
+  m_hunk = index;
+  const auto& hunk = file.hunks.at(static_cast<std::size_t>(index));
+  m_hunkBar->setVisible(true);
+  m_hunkTitle->setText(hunk.header);
+  m_hunkTitle->setToolTip(hunk.header);
+  m_hunkCount->setText(std::format("{} / {}", index + 1, file.hunks.size()));
+  m_previousHunk->setToolTip(tr("Previous hunk"));
+  m_nextHunk->setToolTip(tr("Next hunk"));
+  m_previousHunk->setEnabled(index > 0);
+  m_nextHunk->setEnabled(std::cmp_less(index + 1, file.hunks.size()));
+  const auto numbers = [](const std::vector<std::size_t>& values, const git::GitHunkSide& side) {
+    const auto lines = std::span(values).subspan(side.firstLine, side.lineCount);
+    return std::vector<std::size_t>(lines.begin(), lines.end());
+  };
+
+  m_preview->setTexts(std::string_view(file.left).substr(hunk.left.start, hunk.left.length), std::string_view(file.right).substr(hunk.right.start, hunk.right.length));
+  applySourceLines(*m_preview, numbers(file.leftLines, hunk.left), numbers(file.rightLines, hunk.right));
 }
 
 void GitDialog::layout(Rect area) {
@@ -418,6 +626,12 @@ void GitDialog::handle(render::Renderer&, const render::InputEvent& event, Rect 
 
   if (m_preview->handleEvent(event)) {
     return;
+  }
+
+  for (auto* tree : {m_workFiles.view, m_files.view}) {
+    if (tree->isVisible() && tree->isEnabled() && tree->handleEvent(event)) {
+      return;
+    }
   }
 
   for (auto* table : {m_paths, m_summary}) {

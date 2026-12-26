@@ -14,7 +14,8 @@ class MediaDirectory {
 public:
   enum class Type {
     Image,
-    Audio
+    Audio,
+    Effect,
   };
 
   struct Entry {

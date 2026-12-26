@@ -1,5 +1,6 @@
 #include "Editor/Database/AnimationActions.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
+#include "Editor/Graphics/CellAnimation.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
@@ -25,7 +26,7 @@ using Row = AnimationActions::Row;
 using glacier::tr;
 using glacier::trFormat;
 
-constexpr int MAX_FRAME = 999999;
+constexpr int MAX_FRAME = MAX_CELL_FRAMES - 1;
 constexpr int CELL_COUNT = 16;
 constexpr int SHEET_SIZE = 100;
 
@@ -333,6 +334,73 @@ const AnimationActions::Action* AnimationActions::at(int row, int frame) const {
 
   const auto& action = *std::prev(next);
   return frame - action.frame < action.length ? &action : nullptr;
+}
+
+int AnimationActions::placeCell(Json& record, int frame, int slot, int pattern, int offsetX, int offsetY) {
+  const auto frames = record.find("frames");
+  if (frames == record.end() || frame < 0 || frame >= count(*frames) || slot < -1 || slot >= CELL_COUNT || pattern < 0 || pattern >= 2 * SHEET_SIZE) {
+    return -1;
+  }
+
+  constexpr int halfWidth = CellAnimation::WIDTH / 2;
+  constexpr int halfHeight = CellAnimation::HEIGHT / 2;
+  if (offsetX < -halfWidth || offsetX > halfWidth || offsetY < -halfHeight || offsetY > halfHeight) {
+    return -1;
+  }
+
+  auto& cells = frames->at(static_cast<std::size_t>(frame));
+  if (!cells.is_array()) {
+    return -1;
+  }
+
+  const auto freeSlot = [&cells](int index) {
+    if (index >= count(cells)) {
+      return true;
+    }
+
+    const auto& cell = cells.at(static_cast<std::size_t>(index));
+    return cell.is_null() || (cell.is_array() && (cell.empty() || (cell.front().is_number_integer() && cell.front() < 0)));
+  };
+
+  if (slot == -1) {
+    slot = 0;
+    while (slot < CELL_COUNT && !freeSlot(slot)) {
+      ++slot;
+    }
+
+    if (slot == CELL_COUNT) {
+      return -1;
+    }
+  }
+
+  const auto index = static_cast<std::size_t>(slot);
+  if (!freeSlot(slot) && cellPattern(cells.at(index)) < 0) {
+    return -1;
+  }
+
+  // MV reads the pattern of every preceding slot, including empty ones.
+  while (cells.size() <= index) {
+    cells.push_back(Json::array({-1}));
+  }
+
+  auto& cell = cells.at(index);
+  if (cell.is_null()) {
+    cell = Json::array();
+  }
+
+  // Only fill missing fields for a new cell. Moving a sparse authored cell
+  // must preserve omitted optional fields and plugin-specific trailing data.
+  const bool fresh = freeSlot(slot);
+  const auto defaults = Json::array({pattern, offsetX, offsetY, 100, 0, 0, 255, 1});
+  const auto required = fresh ? defaults.size() : std::size_t{3};
+  while (cell.size() < required) {
+    cell.push_back(defaults.at(cell.size()));
+  }
+
+  cell.at(0) = pattern;
+  cell.at(1) = offsetX;
+  cell.at(2) = offsetY;
+  return slot;
 }
 
 std::optional<AnimationActions::CellSource> AnimationActions::source(const Json& record, const Action& action) {

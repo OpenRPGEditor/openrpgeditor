@@ -3,6 +3,9 @@
 #include <nlohmann/json.hpp>
 
 namespace editor {
+// Timeline actions store zero-based positions through frame 999999.
+inline constexpr int MAX_CELL_FRAMES = 1'000'000;
+
 enum class AnimationType {
   Unknown,
   Cells,

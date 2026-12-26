@@ -46,9 +46,24 @@ const ::glacier::LayoutDefinition DATABASE_PAGE{
             .stretch = 1,
           },
           {
-            .type = "TreeView",
-            .id = "fields",
+            .type = "HBox",
+            .id = "fieldArea",
             .stretch = 1,
+            .spacing = 8.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "TreeView",
+                .id = "fields",
+                .stretch = 1,
+              },
+              {
+                .type = "Widget",
+                .id = "animationPreviewArea",
+                .visible = false,
+                .stretch = 1,
+              },
+            },
           },
           {
             .type = "HBox",

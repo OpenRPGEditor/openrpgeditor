@@ -53,6 +53,7 @@ public:
   SoundBuffer loadSE(std::string_view path) const;
   [[nodiscard]] SoundBuffer loadSE(const std::filesystem::path& project, std::string_view name) const;
   SoundBuffer loadME(std::string_view path) const;
+  glacier::Image loadProjectImage(const std::filesystem::path& directory, std::string_view filename, int hue = 0);
   glacier::Image loadImage(std::string_view path);
   glacier::Image loadAnimationImage(std::string_view path);
   glacier::Image loadBattlebacks1Image(std::string_view path);

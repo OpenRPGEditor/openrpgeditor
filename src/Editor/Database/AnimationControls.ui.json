@@ -1,0 +1,73 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 4,
+  "children": [
+    {
+      "type": "PushButton",
+      "id": "playAnimation",
+      "text": "Play",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "id": "stepKeys",
+      "padding": 0,
+      "spacing": 4,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "previousKey",
+          "text": "<",
+          "width": 26,
+          "height": 26
+        },
+        {
+          "type": "PushButton",
+          "id": "nextKey",
+          "text": ">",
+          "width": 26,
+          "height": 26
+        }
+      ]
+    },
+    {
+      "type": "PushButton",
+      "id": "loopPlayback",
+      "text": "Loop",
+      "translatable": true,
+      "checked": false
+    },
+    {
+      "type": "PushButton",
+      "id": "toggleFrameDetails",
+      "text": "Expand all",
+      "translatable": true,
+      "width": 108,
+      "checked": false
+    },
+    {
+      "type": "PushButton",
+      "id": "trackVisibility",
+      "text": "Tracks",
+      "translatable": true,
+      "checked": false
+    },
+    {
+      "type": "PushButton",
+      "id": "insertFrame",
+      "text": "Insert frame",
+      "translatable": true
+    },
+    {
+      "type": "Spring",
+      "stretch": 1
+    },
+    {
+      "type": "PushButton",
+      "id": "deleteKey",
+      "text": "Delete key",
+      "translatable": true
+    }
+  ]
+}

@@ -32,6 +32,7 @@ add_library(ore_project STATIC
     Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
     Editor/App/ProjectWorkspace.cpp
+    Editor/Project/FilenameNormalizer.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Map/MapBrowser.cpp

@@ -1,5 +1,6 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Graphics/HueRotation.hpp"
+#include "Editor/Project/FilenameNormalizer.hpp"
 #include <algorithm>
 #include <format>
 #include <list>
@@ -20,53 +21,9 @@ using glacier::Image;
 namespace fs = std::filesystem;
 
 namespace {
-// Project records store extensionless names, including names like town.v2.
-// Accept explicit extensions from the editor without replacing a dotted stem.
 fs::path assetPath(const fs::path& root, std::string_view name, std::string_view extension) {
-  if (root.empty() || name.empty() || name.find(':') != name.npos || name.find('\0') != name.npos) {
-    return {};
-  }
-
-  std::string relative(name);
-  std::ranges::replace(relative, '\\', '/');
-  const fs::path asset(relative);
-  if (asset.has_root_path() || !asset.has_filename() || asset.filename() == ".") {
-    return {};
-  }
-
-  auto file = root;
-  for (const auto& segment : asset.parent_path()) {
-    if (segment == ".") {
-      continue;
-    }
-
-    if (!ResourceManager::validSheetName(segment.generic_string())) {
-      return {};
-    }
-
-    file /= segment;
-    std::error_code ec;
-    if (fs::is_symlink(file, ec) || ec) {
-      return {};
-    }
-  }
-
-  const auto leaf = asset.filename();
-  if (!ResourceManager::validSheetName(leaf.generic_string())) {
-    return {};
-  }
-
-  file /= leaf;
-  if (leaf.extension() != extension) {
-    file += extension;
-  }
-
-  std::error_code ec;
-  if (fs::is_symlink(file, ec) || ec) {
-    return {};
-  }
-
-  return file;
+  const auto relative = editor::FilenameNormalizer::asset(root, name, extension);
+  return relative.empty() ? fs::path{} : root / relative;
 }
 
 struct FileKey {

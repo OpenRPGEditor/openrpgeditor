@@ -1,8 +1,10 @@
 #include "Editor/Database/RecordEditor.hpp"
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/EnemyEntries.hpp"
 #include "Database/Globals.hpp"
+#include "Database/StateRemoval.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordCommands.hpp"
@@ -24,6 +26,7 @@
 #include <format>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace editor {
@@ -376,16 +379,20 @@ struct RecordEditor::Impl {
       return;
     }
 
-    if ((key == "minTurns" && data > value("maxTurns")) || (key == "maxTurns" && data < value("minTurns"))) {
-      auto next = object();
-      next["minTurns"] = data;
-      next["maxTurns"] = data;
-      if (selected.pages.set(selected.path, std::move(next))) {
-        syncing = true;
-        main.spin(key == "minTurns" ? "maxTurns" : "minTurns")->setValue(value(key));
-        syncing = false;
+    if (selected.category == State && (key == "minTurns" || key == "maxTurns")) {
+      const rpgm::StateRemoval removal(object());
+      const int turns = record::number(data);
+      if (removal.timed()) {
+        auto next = key == "minTurns" ? removal.withMinimum(turns) : removal.withMaximum(turns);
+        selected.pages.set(selected.path, std::move(next));
       }
 
+      // Resync both controls from the accepted record, including failed edits.
+      syncing = true;
+      const rpgm::StateRemoval current(object());
+      setImportedValue(*main.spin("minTurns"), current.minimum(), 1, 9999);
+      setImportedValue(*main.spin("maxTurns"), current.maximum(), 1, 9999);
+      syncing = false;
       return;
     }
 
@@ -416,20 +423,20 @@ struct RecordEditor::Impl {
       button->setText(button->isEnabled() ? reference("switches", value("switchId")) : "");
       break;
     }
-    case State:
-      for (auto* key : {"minTurns", "maxTurns"}) {
-        main.spin(key)->setEnabled(value("autoRemovalTiming") != 0);
-      }
-
-      main.spin("stepsToRemove")->setEnabled(record::flag(object(), "removeByWalking"));
-      main.spin("chanceByDamage")->setEnabled(record::flag(object(), "removeByDamage"));
+    case State: {
+      const rpgm::StateRemoval removal(object());
+      main.spin("minTurns")->setEnabled(removal.timed());
+      main.spin("maxTurns")->setEnabled(removal.timed());
+      main.spin("stepsToRemove")->setEnabled(removal.byWalking());
+      main.spin("chanceByDamage")->setEnabled(removal.byDamage());
       break;
+    }
     default:
       break;
     }
   }
 
-  void range(glacier::SpinBox& spin, std::string_view key) {
+  void loadNumber(glacier::SpinBox& spin, std::string_view key, const record::Json& data) const {
     int low = 0, high = 100;
     if (key.starts_with("params/")) {
       bool hp = key.ends_with('0'), mp = key.ends_with('1');
@@ -461,7 +468,7 @@ struct RecordEditor::Impl {
       high = 9999;
     }
 
-    spin.setRange(low, high);
+    setImportedValue(spin, record::number(data, glacier::util::max(0, low)), low, high);
   }
 
   void populate(glacier::ComboBox& combo, std::string_view key) {
@@ -610,7 +617,7 @@ struct RecordEditor::Impl {
     const auto folder = selected.pages.file().parent_path();
     if (folder != directory) {
       directory = folder;
-      auto system = rpgm::databaseInput(folder / "System.json");
+      const auto system = rpgm::databaseInput(rpgm::files::dataFile(folder, rpgm::files::SYSTEM));
       sideView = system && record::flag(system->value(), "optSideView");
     }
 
@@ -642,8 +649,7 @@ struct RecordEditor::Impl {
       }
 
       if (auto* spin = dynamic_cast<glacier::SpinBox*>(widget)) {
-        range(*spin, key);
-        spin->setValue(record::number(data));
+        loadNumber(*spin, key, data);
       }
 
       if (auto* combo = dynamic_cast<glacier::ComboBox*>(widget)) {

@@ -1,38 +1,43 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
+#include "Editor/App/ButtonInput.hpp"
+#include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/EventDialog.ui.hpp"
+#include "Editor/Map/EventForm.ui.hpp"
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
 
+#include "Database/ColorFormatter.hpp"
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
-#include "Editor/Map/Commands/CommandIcon.hpp"
-#include "Editor/Map/EventDialog.hpp"
-#include "Editor/Project/ResourceManager.hpp"
-#include "glacier/widgets/containers/Viewport.hpp"
-#include <memory>
-#include <string>
-#include <utility>
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
-#include "Database/ColorFormatter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/EventImageBox.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "glacier/widgets/containers/Viewport.hpp"
+#include <memory>
+#include <string>
+#include <utility>
 
 #include <algorithm>
 #include <format>
-
-#if ORE_COMPILE_LAYOUTS
-#include "Editor/Map/EventForm.ui.hpp"
-#endif
 
 namespace editor {
 using Kind = ::ClipboardManager::Kind;
@@ -80,37 +85,45 @@ int number(const Json& object, const char* key, int fallback) {
 EventDialog::~EventDialog() = default;
 
 EventDialog::EventDialog()
-: glacier::Dialog(glacier::tr("Event")) {
+: glacier::Dialog(glacier::tr("Event"))
+, m_shell(emplaceChild<glacier::JsonLayout>()) {
   setOpen(false);
-  m_viewport = emplaceChild<glacier::Viewport>();
-  m_form = m_viewport->emplaceChild<glacier::JsonLayout>();
-  m_horizontal = emplaceChild<glacier::ScrollBar>(glacier::Orientation::Horizontal);
-  m_vertical = emplaceChild<glacier::ScrollBar>(glacier::Orientation::Vertical);
-  m_status = emplaceChild<glacier::Label>();
-  m_resetPage = emplaceChild<glacier::PushButton>();
-  m_resetPage->setObjectName("resetPage");
+  FormBindings shell(*m_shell, "EventDialog");
+  if (!shell.load<glacier::generated::EVENT_DIALOG>()) {
+    return;
+  }
+
+  shell.bind(m_area, "eventArea");
+  shell.bind(m_status, "eventStatus");
+  shell.bind(m_buttonRow, "eventFooter");
+  shell.bind(m_resetPage, "resetPage");
+  auto& [acceptButton, cancelButton, applyButton] = m_buttons;
+  shell.bind(acceptButton, "acceptEvent");
+  shell.bind(cancelButton, "cancelEvent");
+  shell.bind(applyButton, "applyEvent");
+  if (!shell.valid()) {
+    return;
+  }
+
+  m_footerHeight = m_buttonRow->minimumSize().height;
   m_resetPage->clicked.connect([this] {
     changePage(PageAction::Clear);
   });
 
-  m_buttons[0] = emplaceChild<glacier::PushButton>();
-  m_buttons[1] = emplaceChild<glacier::PushButton>();
-  m_buttons[2] = emplaceChild<glacier::PushButton>();
+  // The viewport and its coupled scroll bars share the area above the status line.
+  m_viewport = m_area->emplaceChild<glacier::Viewport>();
+  m_viewport->setObjectName("eventView");
+  m_form = m_viewport->emplaceChild<glacier::JsonLayout>();
+  m_horizontal = m_area->emplaceChild<glacier::ScrollBar>(glacier::Orientation::Horizontal);
+  m_vertical = m_area->emplaceChild<glacier::ScrollBar>(glacier::Orientation::Vertical);
+  m_horizontal->setObjectName("eventHorizontal");
+  m_vertical->setObjectName("eventVertical");
+
   m_form->factory().registerType<EventImageBox>("EventImageBox");
   m_form->factory().registerType<EventPageExtras>("EventPageExtras");
   m_form->factory().registerType<CommandView>("CommandView");
-  glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::EVENT_FORM, diagnostics);
-#else
-  const auto bytes = glacier::Resource::read(":/assets/layouts/EventForm.json");
-  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
-#endif
-#if ORE_LIVE_LAYOUTS
-  LiveLayouts::track(*m_form, "EventForm");
-#endif
-  if (!loaded) {
-    diagnostics.error("{}", glacier::tr("Could not load the event form"));
+  FormBindings body(*m_form, "EventForm");
+  if (!body.load<glacier::generated::EVENT_FORM>()) {
     return;
   }
 
@@ -302,10 +315,6 @@ EventDialog::EventDialog()
     m_commandActions[size_t(CommandAction::Copy)]->setText(glacier::tr("Copy"));
     m_commandActions[size_t(CommandAction::Paste)]->setText(glacier::tr("Paste"));
     m_commandActions[size_t(CommandAction::Delete)]->setText(glacier::tr("Delete"));
-    m_resetPage->setText(glacier::tr("Reset Page"));
-    m_buttons[0]->setText(glacier::tr("OK"));
-    m_buttons[1]->setText(glacier::tr("Cancel"));
-    m_buttons[2]->setText(glacier::tr("Apply"));
     for (const auto& choice : CHOICES) {
       std::vector<std::string> labels;
       for (const auto* label : choice.labels) {
@@ -369,6 +378,10 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
   }
 
   m_resetPrompt.reset();
+  m_footer.refresh();
+  m_buttonRow->setFixedHeight(glacier::util::max(m_footerHeight, m_footer.metrics().height));
+  m_bounds = {};
+  m_pointer = {};
   m_pageMenu.closeMenus();
   m_commandMenu.closeMenus();
   m_history.clear();
@@ -993,6 +1006,11 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   using enum glacier::render::InputEventType;
+  m_pointer.update(event);
+  if (m_bounds != viewport || m_rtl != isRightToLeft()) {
+    layoutForm(viewport);
+  }
+
   if (m_resetPrompt) {
     m_resetPrompt->handle(event, viewport);
     if (!m_resetPrompt->isOpen()) {
@@ -1022,7 +1040,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  if (handleContextMenu(event, viewport)) {
+  if (handleContextMenu(event, viewport) || handleBars(event)) {
     return;
   }
 
@@ -1097,15 +1115,12 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   const glacier::Vec2 point{event.x, event.y};
-  if (event.type == MouseMove) {
-    m_pointer = point;
-  }
 
   if (event.type == MouseDown && event.button == 1 && m_tabs->geometry().contains(point) && m_viewport->geometry().contains(point)) {
     glacier::FocusChain(*m_form).handleEvent(event);
   }
 
-  if (m_tabs->handleEvent(event)) {
+  if ((event.type != MouseDown || m_viewport->geometry().contains(point)) && m_tabs->handleEvent(event)) {
     return;
   }
 
@@ -1123,36 +1138,17 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   if (handleMove(event, viewport)) {
+    layoutForm(viewport);
     return;
   }
 
-  for (auto* bar : {m_horizontal, m_vertical}) {
-    if (!bar->isVisible()) {
-      continue;
-    }
-
-    const bool hit = bar->geometry().contains(point);
-    if (event.type == MouseDown && event.button == 1 && hit) {
-      bar->setPressed(true);
-    }
-
-    if (event.type == MouseMove) {
-      bar->setHovered(hit);
-    }
-
-    if (bar->isPressed()) {
-      if (event.type == MouseUp || event.type == FocusLost || (event.type == MouseMove && event.leftButtonHeld == false)) {
-        bar->setPressed(false);
-      } else if (event.type == MouseMove || event.type == MouseDown) {
-        bar->setValueFromPoint(point);
-      }
-
+  if (event.type == MouseWheel) {
+    const auto pointer = m_pointer.position;
+    if (!m_viewport->geometry().contains(pointer)) {
       return;
     }
-  }
 
-  if (event.type == MouseWheel) {
-    if (event.control && m_commands->geometry().contains(m_pointer)) {
+    if (event.control && m_commands->geometry().contains(pointer)) {
       auto font = m_commandFont;
       font.pointSize = glacier::util::clamp(font.pointSize + event.y, 8.f, 32.f);
       if (font.pointSize != m_commandFont.pointSize) {
@@ -1162,16 +1158,15 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
       return;
     }
 
-    if (!m_viewport->geometry().contains(m_pointer)) {
+    if (event.x == 0 && !event.shift && (m_extras->handleWheel(event.y, pointer) || m_commands->handleWheel(event.y, pointer))) {
       return;
     }
 
-    if (!event.shift && (m_extras->handleWheel(event.y, m_pointer) || m_commands->handleWheel(event.y, m_pointer))) {
-      return;
-    }
-
-    auto* bar = event.shift || !m_vertical->isVisible() ? m_horizontal : m_vertical;
-    bar->setValue(bar->value() - event.y * 32);
+    auto* bar = event.x != 0 || event.shift || !m_vertical->isVisible() ? m_horizontal : m_vertical;
+    const float horizontal = m_rtl ? -event.x : event.x;
+    const float delta = event.x == 0 ? event.y : horizontal;
+    bar->setValue(bar->value() - (delta * 32));
+    positionForm();
     return;
   }
 
@@ -1179,18 +1174,8 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     m_commands->handleMouseMove(point);
   }
 
-  for (auto* button : {m_resetPage, m_buttons[0], m_buttons[1], m_buttons[2]}) {
-    if (!button) {
-      continue;
-    }
-
-    const bool hit = button->geometry().contains(point);
-    if (event.type == MouseMove) {
-      button->setHovered(hit);
-    }
-
-    if (event.type == MouseDown && event.button == 1 && hit) {
-      button->click();
+  for (auto* button : {m_resetPage, m_buttons.at(0), m_buttons.at(1), m_buttons.at(2)}) {
+    if (handleButton(*button, event)) {
       return;
     }
   }
@@ -1229,42 +1214,103 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 }
 
+void EventDialog::layoutForm(glacier::Rect viewport) {
+  m_bounds = viewport;
+  if (m_rtl != isRightToLeft()) {
+    m_rtl = isRightToLeft();
+    for (auto* bar : {m_horizontal, m_vertical}) {
+      bar->setPressed(false);
+      bar->setHovered(false);
+    }
+
+    m_pageMenu.closeMenus();
+    m_commandMenu.closeMenus();
+  }
+
+  m_pageMenu.setLayoutDirection(layoutDirection());
+  m_commandMenu.setLayoutDirection(layoutDirection());
+  layoutIn(viewport, {.width = 1090, .height = 850});
+  m_shell->setGeometry(contentsRect());
+  const auto area = m_area->geometry();
+  // EventForm keeps its full logical size when the dialog is smaller.
+  const glacier::Size minimum = m_form->minimumSizeHint().expandedTo({.width = 980, .height = 712});
+  const float height = area.height;
+  const float side = glacier::util::max(0.F, glacier::util::min(16.F, glacier::util::min(height, area.width)));
+  const bool horizontal = area.width < minimum.width || (height < minimum.height && area.width - side < minimum.width);
+  const bool vertical = height - (horizontal ? side : 0) < minimum.height;
+  const glacier::Rect view{.x = area.x, .y = area.y, .width = glacier::util::max(0.F, area.width - (vertical ? side : 0)), .height = height - (horizontal ? side : 0)};
+  m_horizontal->setGeometry(glacier::visualRect({.x = view.x, .y = view.bottom(), .width = view.width, .height = side}, area, m_rtl));
+  m_vertical->setGeometry(glacier::visualRect({.x = view.right(), .y = view.y, .width = side, .height = view.height}, area, m_rtl));
+  m_horizontal->setPageStep(view.width);
+  m_vertical->setPageStep(view.height);
+  m_horizontal->setRange(0, glacier::util::max(0.F, minimum.width - view.width));
+  m_vertical->setRange(0, glacier::util::max(0.F, minimum.height - view.height));
+  m_viewport->setGeometry(glacier::visualRect(view, area, m_rtl));
+  positionForm();
+  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_resetPage});
+}
+
+void EventDialog::positionForm() {
+  const auto view = m_viewport->geometry();
+  const float width = view.width + m_horizontal->maximum();
+  const float height = view.height + m_vertical->maximum();
+  const float left = m_rtl ? view.right() - width + m_horizontal->value() : view.x - m_horizontal->value();
+  m_form->setGeometry({.x = left, .y = view.y - m_vertical->value(), .width = width, .height = height});
+}
+
+bool EventDialog::handleBars(const glacier::render::InputEvent& event) {
+  using enum glacier::render::InputEventType;
+  const glacier::Vec2 point{.x = event.x, .y = event.y};
+  for (auto* bar : {m_horizontal, m_vertical}) {
+    if (event.type == MouseLeave || event.type == FocusLost || !bar->isVisible()) {
+      bar->setHovered(false);
+    }
+
+    if (!bar->isVisible()) {
+      bar->setPressed(false);
+      continue;
+    }
+
+    const bool hit = bar->geometry().contains(point);
+    if (event.type == MouseMove) {
+      bar->setHovered(hit);
+    }
+
+    if (!bar->isPressed() && event.type == MouseDown && event.button == 1 && hit) {
+      const auto thumb = bar->thumbRect();
+      bar->setPressed(true);
+      if (thumb.contains(point)) {
+        m_grab = glacier::util::rectCenter(thumb) - point;
+        return true;
+      }
+
+      m_grab = {};
+    }
+
+    if (bar->isPressed()) {
+      if (event.type == MouseUp || event.type == FocusLost || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false)) {
+        bar->setPressed(false);
+      } else if (event.type == MouseMove || event.type == MouseDown) {
+        bar->setValueFromPoint(point + m_grab);
+        positionForm();
+      }
+
+      return event.type != FocusLost;
+    }
+  }
+
+  return false;
+}
+
 void EventDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (!isOpen()) {
     return;
   }
 
   m_form->widget("cmdPaste")->setEnabled(::ClipboardManager::instance().has(Kind::EventCommand));
-  const auto& metrics = renderer.window().displayMetrics();
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(viewport, {1090, 850});
-  const auto area = contentsRect().inset(glacier::Margins::uniform(14));
-  glacier::Rect visible{area.x, area.y, area.width, area.height - 72};
-  constexpr glacier::Size minimum{980, 712};
-  if (visible.width < minimum.width) {
-    visible.height -= 16;
-  }
-
-  if (visible.height < minimum.height) {
-    visible.width -= 16;
-    if (visible.width < minimum.width && area.width >= minimum.width) {
-      visible.height -= 16;
-    }
-  }
-
-  visible.width = glacier::util::max(1.f, visible.width);
-  visible.height = glacier::util::max(1.f, visible.height);
-  m_horizontal->setGeometry({visible.x, visible.bottom(), visible.width, 16});
-  m_vertical->setGeometry({visible.right(), visible.y, 16, visible.height});
-  m_horizontal->setPageStep(visible.width);
-  m_vertical->setPageStep(visible.height);
-  m_horizontal->setRange(0, minimum.width - visible.width);
-  m_vertical->setRange(0, minimum.height - visible.height);
-  m_viewport->setGeometry(visible);
-  m_form->setGeometry({visible.x - m_horizontal->value(), visible.y - m_vertical->value(), glacier::util::max(visible.width, minimum.width), glacier::util::max(visible.height, minimum.height)});
-  m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons, {m_resetPage});
-  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
+  const auto viewport = renderer.currentClipRect();
+  layoutForm(viewport);
+  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3F));
   setModifiedTitle(*this, m_draft != m_baseline);
   glacier::Dialog::render(renderer, theme);
   m_pageMenu.renderOpenPopup(renderer, theme);

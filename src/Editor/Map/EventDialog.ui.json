@@ -1,0 +1,53 @@
+{
+  "type": "VBox",
+  "padding": 14,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "Widget",
+      "id": "eventArea",
+      "stretch": 1
+    },
+    {
+      "type": "Label",
+      "id": "eventStatus",
+      "height": 28
+    },
+    {
+      "type": "HBox",
+      "id": "eventFooter",
+      "height": 34,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "resetPage",
+          "text": "Reset Page",
+          "translatable": true
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "acceptEvent",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "applyEvent",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancelEvent",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

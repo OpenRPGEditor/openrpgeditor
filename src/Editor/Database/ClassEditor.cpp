@@ -1,7 +1,7 @@
 #include "Editor/Database/ClassEditor.hpp"
-#include "Database/RPGEquations.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
+#include "Editor/Database/RPGEquations.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ClassRecord.ui.hpp"
 #include "Editor/Database/ExperienceCurve.ui.hpp"

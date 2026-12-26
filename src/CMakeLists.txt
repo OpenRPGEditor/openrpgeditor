@@ -6,6 +6,8 @@ target_include_directories(ore_script_types PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
 target_link_libraries(ore_script_types PUBLIC Glacier::UI)
 
 add_library(ore_project STATIC
+    Editor/Database/RPGEquations.cpp
+    Editor/Scripting/Preview/JavaMath.cpp
     Editor/Scripting/GameScriptTypes.cpp
     Editor/Map/MapDungeonDialog.cpp
     Editor/Map/SaveMapPresetDialog.cpp

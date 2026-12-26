@@ -1,0 +1,12 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    { "type": "TabWidget", "id": "categories", "height": 32 },
+    { "type": "LineEdit", "id": "filter" },
+    { "type": "TreeView", "id": "entries", "tabStop": true, "stretch": 1 },
+    { "type": "LineEdit", "id": "variable" },
+    { "type": "PushButton", "id": "apply", "text": "Toggle switch", "translatable": true }
+  ]
+}

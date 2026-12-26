@@ -288,6 +288,10 @@
       "alias": "layouts/DebugMap.json"
     },
     {
+      "path": "../Editor/Map/PreviewStatePanel.ui.json",
+      "alias": "layouts/PreviewStatePanel.json"
+    },
+    {
       "path": "../Editor/Debug/DebugState.ui.json",
       "alias": "layouts/DebugState.json"
     },

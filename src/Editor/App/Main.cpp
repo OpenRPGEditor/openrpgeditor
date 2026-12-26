@@ -6,6 +6,7 @@
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/MapGrid.hpp"
 #include "Editor/Map/Parallax.hpp"
+#include "Editor/Map/PreviewStatePanel.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
 #include "glacier/core/Types.hpp"
 #include <cstdint>
@@ -23,6 +24,7 @@
 #include "Editor/App/ProjectWorkspace.hpp"
 #include "Editor/App/Settings/SettingsDialog.hpp"
 #include "Editor/App/StartupProject.hpp"
+#include "Editor/App/ToolWindow.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/BattleTest.hpp"
 #include "Editor/Database/RecordNames.hpp"
@@ -216,11 +218,8 @@ public:
     dragRow = -1;
     previewSprites.clear();
     prisonMode = !enabled;
-    resetMotion();
+    setPreviewPages(enabled);
     clock.reset(editor::PreviewClock::Clock::now());
-    for (auto& graphic : graphics) {
-      graphic.reset();
-    }
   }
 
   void handle(const InputEvent& e, glacier::Vec2 pointer) {
@@ -989,8 +988,21 @@ int main(int argc, char** argv) {
   previewLayers.setChecked(preview);
   canvas.setPreview(preview);
   view->addAction(&previewLayers);
+  editor::ToolWindow previewWindow(windows, glacier::tr("Preview Game State"), 480, 560);
+  editor::PreviewStatePanel previewPanel(canvas);
+  glacier::Action previewState(trNoop("Preview Game State…"));
+  view->addAction(&previewState);
+  previewState.triggered.connect([&](bool) {
+    if (!canvas.prisonMode && hasProject()) {
+      previewWindow.open();
+    }
+  });
+
   previewLayers.triggered.connect([&](bool checked) {
     canvas.setPreview(checked);
+    if (checked && hasProject()) {
+      previewWindow.open();
+    }
   });
 
   glacier::Action showProperties(trNoop("Map Properties"));
@@ -2501,6 +2513,7 @@ int main(int argc, char** argv) {
     preferences.layout(viewport);
 
     const bool editingTiles = databaseActive;
+    previewState.setEnabled(hasProject() && !canvas.prisonMode);
     const bool editingEvents = hasProject() && !databaseActive && canvas.events && canvas.prisonMode;
     editEvent.setEnabled(editingEvents && selectedId() > 0);
     removeEvent.setEnabled(editingEvents && selectedId() > 0);
@@ -2774,6 +2787,14 @@ int main(int argc, char** argv) {
 
     resumeExit = editorTools.updateDesigner(renderer, theme);
     debugger.update(renderer, theme);
+    if (previewWindow.isOpen()) {
+      if (!hasProject() || canvas.prisonMode) {
+        previewWindow.close();
+      } else {
+        previewPanel.sync();
+        previewWindow.update(renderer, theme, previewPanel);
+      }
+    }
     tools.renderFloating(renderer, theme);
     docks.renderFloatingWindows(renderer, theme);
     ++completed;

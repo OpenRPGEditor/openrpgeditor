@@ -9,6 +9,7 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/EventMotion.hpp"
+#include "Editor/Map/EventPreviewPages.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
@@ -18,9 +19,11 @@
 #include "Utils/AtomicFile.hpp"
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -227,6 +230,7 @@ private:
   };
 
   Json m_events;
+  std::optional<EventPreviewPages> m_gamePages;
   bool m_eventsModified{};
   std::optional<EventChange> m_preview;
   std::deque<EventChange> m_eventUndo;
@@ -238,6 +242,41 @@ public:
   std::vector<EventMotion> routes;
   std::vector<EventMotion> motion;
 
+  [[nodiscard]] bool eventActive(std::size_t row) const {
+    if (row >= actors.size()) {
+      return false;
+    }
+
+    return !m_gamePages || m_gamePages.value().page(actors.at(row).id) >= 0;
+  }
+
+  void setPreviewPages(bool enabled) {
+    std::optional<EventPreviewPages> next;
+    if (enabled) {
+      next.emplace(documents.get());
+    }
+
+    if (next || m_gamePages) {
+      for (std::size_t row = 0; row < actors.size(); ++row) {
+        const int id = actors.at(row).id;
+        if (id <= 0 || static_cast<std::size_t>(id) >= m_events.size()) {
+          continue;
+        }
+
+        const auto& event = m_events.at(static_cast<std::size_t>(id));
+        const int before = m_gamePages ? m_gamePages->page(id) : 0;
+        const int after = next ? next->select(id, event) : 0;
+
+        if (before != after) {
+          decodePage(row, event, after);
+        }
+      }
+    }
+
+    m_gamePages = std::move(next);
+    resetMotion();
+  }
+
   struct AttachmentRows {
     std::size_t target;
     std::size_t source;
@@ -246,7 +285,55 @@ public:
 
   std::vector<AttachmentRows> attachments;
 
-  void resetMotion() {
+  [[nodiscard]] std::shared_ptr<const EventPreviewPages::State> previewState() const {
+    return m_gamePages ? m_gamePages->state() : nullptr;
+  }
+
+  bool setPreviewValue(EventPreviewPages::Kind kind, std::size_t id, std::int64_t value) {
+    if (!m_gamePages) {
+      return false;
+    }
+
+    auto& pages = *m_gamePages;
+    if (!pages.setValue(kind, id, value)) {
+      return false;
+    }
+
+    bool changed = false;
+    for (std::size_t row = 0; row < actors.size(); ++row) {
+      const int eventId = actors.at(row).id;
+      if (eventId <= 0 || static_cast<std::size_t>(eventId) >= m_events.size()) {
+        continue;
+      }
+
+      const auto& event = m_events.at(static_cast<std::size_t>(eventId));
+      const int before = pages.page(eventId);
+      const int after = pages.select(eventId, event);
+      if (before == after) {
+        continue;
+      }
+
+      // The engine changes the page in place, even mid-step.
+      changed = true;
+      decodePage(row, event, after);
+      auto& current = motion.at(row);
+      const auto previous = std::move(current);
+      current = routes.at(row);
+      startMotion(row);
+      current.x = previous.x;
+      current.y = previous.y;
+      current.realX = previous.realX;
+      current.realY = previous.realY;
+    }
+
+    if (changed) {
+      refreshAttachments();
+    }
+
+    return true;
+  }
+
+  void refreshAttachments() {
     attachments.clear();
     for (const auto& route : routes) {
       const auto& link = route.attachment;
@@ -260,10 +347,23 @@ public:
         attachments.push_back({.target = static_cast<std::size_t>(targetRow), .source = static_cast<std::size_t>(sourceRow), .axis = link.axis});
       }
     }
+  }
 
+  void startMotion(std::size_t row) {
+    const auto& route = routes.at(row);
+    auto& graphic = graphics.at(row);
+    motion.at(row).start(actors.at(row));
+    graphic.direction = route.direction;
+    graphic.stepping = route.stepping;
+    graphic.animationWait = (9 - route.speed) * 3;
+    graphic.reset();
+  }
+
+  void resetMotion() {
+    refreshAttachments();
     motion = routes;
-    for (size_t i = 0; i < motion.size(); ++i) {
-      motion[i].start(actors[i]);
+    for (std::size_t row = 0; row < motion.size(); ++row) {
+      startMotion(row);
     }
   }
 
@@ -294,6 +394,10 @@ public:
   }
 
   bool canStep(size_t index, int x, int y, int dx, int dy) const {
+    if (!eventActive(index)) {
+      return false;
+    }
+
     const auto inside = [&](int a, int b) {
       return a >= 0 && b >= 0 && a < document.width && b < document.height;
     };
@@ -327,6 +431,10 @@ public:
   void tickPreview() {
     const bool player = !actors.empty() && actors.front().id == 0;
     for (size_t i = 0; i < motion.size(); ++i) {
+      if (!eventActive(i)) {
+        continue;
+      }
+
       auto& state = motion[i];
       state.tick(
           [&](int dx, int dy) {
@@ -428,6 +536,10 @@ public:
     m_eventRedo.clear();
     m_events = rpgm::mapData::events(source);
     m_eventsModified = false;
+    if (m_gamePages) {
+      m_gamePages.emplace(documents.get());
+    }
+
     const auto& events = m_events;
     // Slot zero is the editor-only player marker. The engine stores its position in System.json.
     const auto& system = documents->value(project.data / "System.json");
@@ -514,13 +626,22 @@ public:
 
 private:
   void decodeEvent(int row, int i, const Json& event) {
-    rpgm::EventState actor{int(i), event["x"].get<int>(), event["y"].get<int>()};
-    auto& route = routes[row];
+    const auto slot = static_cast<std::size_t>(row);
+    actors.at(slot) = {.id = i, .x = event.at("x").get<int>(), .y = event.at("y").get<int>()};
+    decodePage(slot, event, m_gamePages ? m_gamePages->select(i, event) : 0);
+  }
+
+  void decodePage(std::size_t row, const Json& event, int index) {
+    auto& actor = actors.at(row);
+    actor.priority = 1;
+    actor.through = index < 0;
+    auto& route = routes.at(row);
     route = {};
-    auto& graphic = graphics[row];
+    auto& graphic = graphics.at(row);
     graphic = {};
-    if (event.contains("pages") && event["pages"].is_array() && !event["pages"].empty()) {
-      const auto& page = event["pages"].front();
+    const auto pages = event.find("pages");
+    if (index >= 0 && pages != event.end() && pages->is_array() && static_cast<std::size_t>(index) < pages->size()) {
+      const auto& page = pages->at(static_cast<std::size_t>(index));
       graphic = EventGraphic::load(page);
       const auto integer = [&](const char* key, int fallback) {
         return page.contains(key) && page[key].is_number_integer() ? page[key].get<int>() : fallback;
@@ -568,8 +689,6 @@ private:
         actor.through = page["through"].get<bool>();
       }
     }
-
-    actors[row] = actor;
   }
 
   void applyEvent(const EventChange& change, bool reverse) {

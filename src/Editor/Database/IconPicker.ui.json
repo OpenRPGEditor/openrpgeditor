@@ -1,0 +1,54 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "ScrollArea",
+      "id": "icons",
+      "stretch": 1,
+      "tabStop": true,
+      "toolTip": "Select an icon with the arrow keys or double-click to accept.",
+      "translatable": true
+    },
+    {
+      "type": "Label",
+      "id": "missing",
+      "stretch": 1,
+      "visible": false,
+      "text": "IconSet unavailable",
+      "translatable": true
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "padding": 0,
+      "spacing": 6,
+      "height": 40,
+      "children": [
+        {
+          "type": "Label",
+          "id": "index",
+          "text": "Icon Index",
+          "toolTip": "Index number of the selected icon.",
+          "translatable": true
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

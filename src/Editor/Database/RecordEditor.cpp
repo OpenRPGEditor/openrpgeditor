@@ -7,7 +7,9 @@
 #include "Database/StateRemoval.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/RecordCommands.hpp"
+#include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/ScopeChoices.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/util/Math.hpp"
@@ -125,6 +127,7 @@ struct RecordEditor::Impl {
   EffectList* effects{};
   std::unique_ptr<record::RecordCommands> commands;
   bool syncing{}, sideView{};
+  int iconSize{IconSheet::STANDARD_SIZE};
   std::filesystem::path directory;
   std::vector<glacier::Widget*> fields;
   std::map<glacier::ComboBox*, std::vector<int>> values;
@@ -577,13 +580,11 @@ struct RecordEditor::Impl {
     auto* resources = ResourceManager::instance();
     if (auto* button = main.get<CheckerboardButton>("iconIndex")) {
       const int index = value("iconIndex");
-      const auto sheet = resources->loadSystemImage("IconSet").withFilter(glacier::render::TextureFilter::Nearest);
-      const int columns = int(sheet.width()) / 32;
-      const int rows = int(sheet.height()) / 32;
-      if (index <= 0 || columns <= 0 || rows <= 0 || index / columns >= rows) {
+      const auto sheet = owner.iconSheet();
+      if (index <= 0 || !sheet.contains(index)) {
         button->setImage({});
       } else {
-        button->setImage(sheet, {float(index % columns) / columns, float(index / columns) / rows, 1.f / columns, 1.f / rows});
+        button->setImage(sheet.image(), sheet.source(index), sheet.previewScale());
       }
     }
 
@@ -626,14 +627,24 @@ struct RecordEditor::Impl {
     syncing = true;
     show(&main);
     const auto folder = selected.pages.file().parent_path();
-    if (folder != directory) {
-      directory = folder;
-      const auto system = rpgm::databaseInput(rpgm::files::dataFile(folder, rpgm::files::SYSTEM));
-      sideView = system && record::flag(system->value(), "optSideView");
-    }
+    const auto updateSystem = [this](const record::Json& system) {
+      sideView = record::flag(system, "optSideView");
+      const auto* db = ::Database::instance();
+      const bool mz = db && db->basePath == directory.parent_path() ? db->isMZ() : system.contains("advanced") || system.contains("battleSystem");
+      iconSize = mz ? record::integer(system, "iconSize", IconSheet::STANDARD_SIZE) : IconSheet::STANDARD_SIZE;
+    };
 
     if (const auto* system = selected.pages.editedCatalogue("switches")) {
-      sideView = record::flag(*system, "optSideView");
+      directory = folder;
+      updateSystem(*system);
+    } else if (folder != directory) {
+      directory = folder;
+      if (const auto input = rpgm::databaseInput(rpgm::files::dataFile(folder, rpgm::files::SYSTEM))) {
+        updateSystem(input->value());
+      } else {
+        sideView = false;
+        iconSize = IconSheet::STANDARD_SIZE;
+      }
     }
 
     choices->setProject(folder);
@@ -1035,6 +1046,10 @@ void RecordEditor::setObject(int id) {
     m->references[picker == Picker::Skill ? 0 : picker == Picker::State ? 1 : 2] = id;
     m->updateAction(m->condition);
   }
+}
+
+IconSheet RecordEditor::iconSheet() const {
+  return {ResourceManager::instance()->loadSystemImage("IconSet"), m->iconSize};
 }
 
 void RecordEditor::setIcon(int index) {

@@ -1,0 +1,194 @@
+#include "Database/EditStamp.hpp"
+#include "Editor/Map/MapAssembly.hpp"
+
+#include <cstdint>
+#include <cstdlib>
+#include <limits>
+#include <nlohmann/json.hpp>
+#include <print>
+#include <source_location>
+#include <string>
+#include <vector>
+
+namespace {
+using editor::MapAssembly;
+using Json = MapAssembly::Json;
+
+void require(bool condition, std::source_location where = std::source_location::current()) {
+  if (!condition) {
+    std::println(stderr, "Map event link test failed at line {}", where.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+
+Json command(int code, const Json& params, int indent = 0) {
+  return {{"code", code}, {"indent", indent}, {"parameters", params}, {"plugin", {{"id", 1}, {"mapId", 7}}}};
+}
+
+Json event(const Json& list) {
+  return {{"id", 2}, {"x", 10}, {"y", 5}, {"name", "Event 1"}, {"note", "transfer 7,0,0"}, {"pages", Json::array({{{"list", list}, {"conditions", {{"variableId", 1}}}}})}};
+}
+
+std::vector<std::string> remap(Json& value) {
+  const std::vector<MapAssembly::Source> sources{
+      {.mapId = 7, .x = 10, .y = 4, .eventIds = {{1, 2}, {2, 1}, {3, 5}, {5, 6}}, .regionIds = {{1, 8}, {8, 9}}},
+      {.mapId = 9, .x = 2, .y = 11, .eventIds = {{1, 7}}, .regionIds = {{1, 12}}},
+  };
+  std::vector<std::string> warnings;
+  const auto stamp = EditStamp::current();
+  MapAssembly::remapEvent(value, {.mapId = 7, .x = 10, .y = 4}, 40, sources, warnings);
+  require(EditStamp::current() == stamp && !EditStamp::loading());
+  return warnings;
+}
+
+void translated(int code, const Json& before, const Json& after, bool review = false, std::source_location where = std::source_location::current()) {
+  auto input = event(Json::array({command(code, before)}));
+  const auto warnings = remap(input);
+  require(warnings.empty() != review, where);
+  require(input == event(Json::array({command(code, after)})), where);
+}
+
+void destinations() {
+  translated(201, {0, 7, 0, 1, 2, 0, "extra"}, {0, 40, 10, 5, 2, 0, "extra"});
+  translated(201, {0, 9, 3, 0, 8, 1}, {0, 40, 5, 11, 8, 1});
+  translated(202, {2, 0, 9, 0, 4}, {2, 0, 40, 2, 15});
+  translated(202, {0, 0, 7, 0, 0}, {0, 0, 40, 10, 4});
+  translated(201, {0, 8, 0, 0, 2, 0}, {0, 8, 0, 0, 2, 0});
+  translated(202, {1, 0, 8, 7, 9}, {1, 0, 8, 7, 9});
+  translated(201, {0, 0, 1, 2, 2, 0}, {0, 0, 1, 2, 2, 0});
+  translated(201, {1, 7, 1, 2, 2, 0}, {1, 7, 1, 2, 2, 0}, true);
+  translated(202, {1, 1, 9, 3, 2}, {1, 1, 9, 3, 2}, true);
+  translated(203, {1, 0, 0, 1, 2}, {2, 0, 10, 5, 2});
+  translated(203, {0, 0, 1, 2, 8}, {0, 0, 11, 6, 8});
+  translated(203, {2, 1, 1, 2, 4}, {1, 1, 1, 2, 4}, true);
+  translated(285, {1, 2, 0, 3, 0}, {1, 2, 0, 13, 4});
+  translated(285, {1, 6, 1, 2, 1}, {1, 6, 1, 2, 1}, true);
+}
+
+void characters() {
+  translated(203, {1, 2, 2, 0, 0}, {2, 2, 1, 0, 0});
+  translated(203, {3, 2, 5, 0, 0}, {5, 2, 6, 0, 0});
+  translated(203, {0, 2, -1, 0, 8}, {0, 2, -1, 0, 8});
+  translated(285, {1, 0, 2, 1}, {1, 0, 2, 2});
+  translated(285, {1, 0, 2, 1, nullptr}, {1, 0, 2, 2, nullptr});
+  translated(285, {1, 0, 2, 1, 0}, {1, 0, 2, 2, 0});
+  translated(285, {1, 0, 2, -1, 0}, {1, 0, 2, -1, 0});
+  translated(111, {6, 1, 2}, {6, 2, 2});
+  translated(111, {0, 1, 0}, {0, 1, 0});
+  translated(122, {1, 1, 0, 3, 5, 3, 2}, {1, 1, 0, 3, 5, 5, 2});
+  translated(122, {1, 1, 0, 3, 5, 1, 0}, {1, 1, 0, 3, 5, 2, 0}, true);
+  translated(122, {1, 1, 0, 3, 0, 3, 2}, {1, 1, 0, 3, 0, 3, 2});
+  translated(212, {1, 1, false}, {2, 1, false});
+  translated(213, {2, 2, true}, {1, 2, true});
+  translated(212, {-1, 2, false}, {-1, 2, false});
+  translated(213, {0, 1, false}, {0, 1, false});
+  translated(212, {88, 1, false}, {88, 1, false}, true);
+  const Json route = {{"list", Json::array({command(14, {1, 2}), command(0, Json::array())})}, {"plugin", 1}};
+  translated(205, {1, route}, {2, route});
+}
+
+void idComparisons() {
+  auto input = event(Json::array({
+      command(285, {5, 6, 0, 1, 0}),
+      command(111, {1, 5, 0, 1, 0}),
+      command(285, {6, 1, 0, 2, 1}, 1),
+      command(111, {1, 6, 0, 2, 5}, 1),
+      command(285, {6, 1, 0, 0, 0}),
+      command(111, {1, 6, 0, 0, 0}),
+      command(122, {4, 4, 0, 3, 7, 0, 0}),
+      command(111, {1, 4, 0, 7, 0}),
+  }));
+  require(remap(input).empty());
+  require(input == event(Json::array({
+                       command(285, {5, 6, 0, 11, 4}),
+                       command(111, {1, 5, 0, 8, 0}),
+                       command(285, {6, 1, 0, 12, 5}, 1),
+                       command(111, {1, 6, 0, 1, 5}, 1),
+                       command(285, {6, 1, 0, 10, 4}),
+                       command(111, {1, 6, 0, 0, 0}),
+                       command(122, {4, 4, 0, 3, 7, 0, 0}),
+                       command(111, {1, 4, 0, 40, 0}),
+                   })));
+
+  auto missing = event(Json::array({command(285, {5, 1, 0, 1, 0}), command(111, {1, 5, 0, 88, 0})}));
+  require(!remap(missing).empty() && missing.at("pages").at(0).at("list").at(1).at("parameters").at(3) == 88);
+
+  const auto query = command(285, {5, 6, 0, 1, 0});
+  const auto branch = command(111, {1, 5, 0, 1, 0});
+  for (const auto& intervening : {command(118, {"entry"}), command(122, {5, 5, 0, 0, 1}), command(230, {1}), command(9999, {1})}) {
+    auto delayed = event(Json::array({query, intervening, branch}));
+    require(!remap(delayed).empty());
+    require(delayed.at("pages").at(0).at("list").at(2) == branch);
+  }
+
+  for (const auto& ambiguous : {command(111, {1, 5, 0, 1, 3}), command(111, {1, 5, 1, 1, 0}), command(111, {1, 1, 0, 1, 0}), command(111, {1, 5, 0, 1, 0}, 1)}) {
+    auto conditional = event(Json::array({query, ambiguous}));
+    require(!remap(conditional).empty());
+    require(conditional.at("pages").at(0).at("list").at(1) == ambiguous);
+  }
+
+  auto moving = event(Json::array({command(285, {5, 6, 2, 1, 0}), branch}));
+  require(!remap(moving).empty());
+  require(moving == event(Json::array({command(285, {5, 6, 2, 2, 0}), branch})));
+}
+
+void scriptsAndPlugins() {
+  const Json script = {"$gameMap.event(1)"};
+  for (const int code : {355, 655, 356, 357, 657}) {
+    translated(code, script, script, true);
+  }
+
+  translated(111, {12, "$gameMap.regionId(1,2)"}, {12, "$gameMap.regionId(1,2)"}, true);
+  translated(122, {5, 5, 0, 4, "$gameMap.mapId()"}, {5, 5, 0, 4, "$gameMap.mapId()"}, true);
+  const Json step = command(45, script);
+  const Json route = {{"list", Json::array({step})}};
+  translated(205, {3, route}, {5, route}, true);
+  translated(505, Json::array({step}), Json::array({step}), true);
+  auto input = event(Json::array());
+  input.at("pages").push_back({{"moveRoute", route}});
+  const auto before = input;
+  require(!remap(input).empty());
+  require(input == before);
+}
+
+void malformedAndOpaque() {
+  auto input = event(Json::array({
+      nullptr,
+      1,
+      Json::object(),
+      Json{{"code", 201}},
+      Json{{"code", "203"}, {"parameters", {1, 0, 1, 1, 2}}},
+      command(9876, {1, 2, 7, 9}),
+      command(201, {0, 7, 1, 2}),
+      command(201, {0, 7, 1, nullptr, 2, 0}),
+      command(202, {0, 0, 7, 1.0, 2}),
+      command(203, {1, 9, 2, 0, 0}),
+      command(203, {1, 0, 0, 0, nullptr}),
+      command(205, {1, nullptr}),
+      command(212, {1, 2}),
+      command(213, {2, 1, 1}),
+      command(111, {6, 1, "2"}),
+      command(122, {1, 2, 0, 3, 5, 1}),
+      command(285, {5, 2, 0, std::numeric_limits<std::uint64_t>::max(), 2}),
+      command(285, {1, 0, 2, nullptr, 0}),
+      command(285, {1, 0, 3, 1, 0}),
+      command(285, {1, 99, 0, 1, 2}),
+  }));
+  input.at("pages").push_back(nullptr);
+  input.at("pages").push_back({{"list", "opaque"}});
+  const auto before = input.dump();
+  remap(input);
+  require(input.dump() == before);
+  const auto max = std::numeric_limits<int>::max();
+  translated(201, {0, 7, max, 0, 2, 0}, {0, 7, max, 0, 2, 0}, true);
+  translated(203, {1, 0, 0, max, 0}, {1, 0, 0, max, 0}, true);
+}
+} // namespace
+
+int main() {
+  destinations();
+  characters();
+  idComparisons();
+  scriptsAndPlugins();
+  malformedAndOpaque();
+}

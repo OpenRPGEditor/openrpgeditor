@@ -1,0 +1,271 @@
+#include "Editor/Map/MapAssembly.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/JsonTransaction.hpp"
+#include "Database/MapData.hpp"
+#include "Editor/Map/MapOperations.hpp"
+#include "Editor/Map/MapPlacement.hpp"
+#include "Editor/Map/MapTreeDocument.hpp"
+#include "Editor/Project/Project.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <initializer_list>
+#include <limits>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <print>
+#include <source_location>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace {
+using editor::Json;
+using editor::MapAssembly;
+using editor::MapOperations;
+using editor::MapPlacement;
+using editor::MapTreeDocument;
+using editor::Project;
+
+constexpr std::size_t REGION_PLANE = 5;
+constexpr int MAX_REGION = 255;
+constexpr int DEFAULT_DESTINATION = 42;
+
+MapPlacement place(int mapId, int column, int row) {
+  return {.mapId = mapId, .x = column, .y = row};
+}
+
+void require(bool condition, const std::source_location where = std::source_location::current()) {
+  if (!condition) {
+    std::println(stderr, "Map assembly failed at line {}", where.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+
+struct Fixture {
+  Project project;
+  MapTreeDocument tree;
+  Json result;
+  std::string error;
+  std::vector<std::string> warnings;
+  std::vector<MapAssembly::Source> sources;
+
+  Fixture(std::initializer_list<Json> maps) {
+    project.data = "assembly-test/data";
+    project.documents = std::make_shared<rpgm::DatabaseDocuments>(project.data);
+    const auto publish = [&](std::string_view file, const Json& value) {
+      project.documents->publish(rpgm::files::dataFile(project.data, file), std::make_shared<rpgm::JsonTransaction>(value, value.dump()));
+    };
+
+    Json index = Json::array({nullptr});
+    int id = 0;
+
+    for (const auto& map : maps) {
+      ++id;
+      project.maps.push_back({.id = id, .name = std::to_string(id)});
+      index.push_back(MapOperations::info(id, 0, id, std::to_string(id)));
+      publish(rpgm::files::mapName(id), map);
+    }
+
+    publish(rpgm::files::MAP_INFOS, index);
+    publish(rpgm::files::SYSTEM, {{"editMapId", 1}});
+    require(tree.open(project));
+  }
+
+  bool compose(const std::vector<MapPlacement>& parts, int destination = DEFAULT_DESTINATION) {
+    return MapAssembly::compose(tree, parts, destination, result, error, warnings, &sources);
+  }
+};
+
+Json event(int id, int column, int row) {
+  return {{"id", id}, {"name", "Gate"}, {"x", column}, {"y", row}, {"pages", Json::array()}, {"plugin", {{"tag", id}}}};
+}
+
+void planesAndEvents() {
+  auto square = MapOperations::create(2, 2);
+  auto row = MapOperations::create(3, 1);
+
+  for (std::size_t index = 0; index < square.at("data").size(); ++index) {
+    square.at("data").at(index) = 1 + index;
+  }
+
+  for (std::size_t index = 0; index < row.at("data").size(); ++index) {
+    row.at("data").at(index) = 100 + index;
+  }
+
+  square.at("data").at(16) = -2147483645;
+  row.at("data").at(14) = 1073741829;
+  auto& events = square.at("events").get_ref<Json::array_t&>();
+  events.resize(9);
+  events.at(3) = event(3, 1, 0);
+  events.at(8) = event(8, 0, 1);
+  row.at("events") = Json::array({nullptr, nullptr, nullptr, event(3, 2, 0)});
+  square.at("note") = "Base";
+  square.emplace("plugin", Json{{"nested", Json::array({1, 2, 3})}});
+  row.at("encounterStep") = 18;
+
+  Fixture fixture{square, row};
+  require(fixture.compose({place(1, 4, -3), place(2, 1, -2)}));
+  const auto& map = fixture.result;
+  require(fixture.error.empty() && !fixture.warnings.empty() && MapOperations::valid(map));
+  require(map.at("width") == 5 && map.at("height") == 2 && map.at("plugin") == square.at("plugin") && map.at("note") == "Base" && map.at("encounterStep") == 30);
+
+  for (std::size_t plane = 0; plane <= REGION_PLANE; ++plane) {
+    for (std::size_t index = 0; index < 3; ++index) {
+      require(map.at("data").at((10 * plane) + index) == 0);
+      require(map.at("data").at((10 * plane) + index + 5) == row.at("data").at((3 * plane) + index));
+    }
+
+    for (std::size_t index = 0; index < 4; ++index) {
+      require(map.at("data").at((10 * plane) + 3 + (index % 2) + (5 * (index / 2))) == square.at("data").at((4 * plane) + index));
+    }
+  }
+
+  const auto& merged = map.at("events");
+  require(merged.size() == 4 && merged.at(0).is_null());
+  require(merged.at(1).at("id") == 1 && merged.at(1).at("x") == 4 && merged.at(1).at("y") == 0 && merged.at(1).at("plugin") == square.at("events").at(3).at("plugin"));
+  require(merged.at(2).at("id") == 2 && merged.at(2).at("x") == 3 && merged.at(2).at("y") == 1);
+  require(merged.at(3).at("id") == 3 && merged.at(3).at("x") == 2 && merged.at(3).at("y") == 1);
+  require(fixture.sources.size() == 2 && fixture.sources.at(0).x == 3 && fixture.sources.at(0).y == 0 && fixture.sources.at(1).x == 0 && fixture.sources.at(1).y == 1);
+  require(fixture.sources.at(0).eventIds == std::unordered_map<int, int>{{3, 1}, {8, 2}} && fixture.sources.at(1).eventIds == std::unordered_map<int, int>{{3, 3}});
+
+  const auto* first = fixture.tree.map(1);
+  const auto* second = fixture.tree.map(2);
+  require(!fixture.tree.isModified() && first != nullptr && second != nullptr && *first == square && *second == row);
+}
+
+Json rule(int troop, std::vector<int> regions = {}) {
+  return {{"troopId", troop}, {"weight", 4}, {"regionSet", std::move(regions)}, {"plugin", "field"}};
+}
+
+Json strip(const std::vector<int>& regions, Json encounters = Json::array()) {
+  auto map = MapOperations::create(static_cast<int>(regions.size()), 1);
+
+  for (std::size_t index = 0; index < regions.size(); ++index) {
+    map.at("data").at((REGION_PLANE * regions.size()) + index) = regions.at(index);
+  }
+
+  map.at("encounterList") = std::move(encounters);
+  return map;
+}
+
+std::vector<int> troops(const Json& map, int region) {
+  std::vector<int> result;
+
+  for (const auto& row : map.at("encounterList")) {
+    require(row.at("weight") == 4 && row.at("plugin") == "field");
+    const auto& ids = row.at("regionSet");
+
+    if (ids.empty() || std::ranges::contains(ids, Json(region))) {
+      result.push_back(row.at("troopId").get<int>());
+    }
+  }
+
+  return result;
+}
+
+void regions() {
+  const auto base = strip({0, 7}, Json::array({rule(11), rule(12, {7})}));
+  const auto conflict = strip({0, 7, 1}, Json::array({rule(21, {7}), rule(22, {1}), rule(23, {3})}));
+  const auto equivalent = strip({7}, Json::array({rule(21, {7})}));
+
+  Fixture fixture{base, conflict, equivalent, strip({2}), strip({7})};
+  require(fixture.compose({place(1, 0, 0), place(2, 2, 0), place(3, 5, 0), place(4, 6, 0), place(5, 7, 0)}));
+  require(!fixture.warnings.empty() && fixture.sources.at(0).regionIds.empty() && fixture.sources.at(1).regionIds.size() == 1);
+  // Both painted and explicitly referenced IDs are reserved before making
+  // assignments. Equivalent pools share one assignment, even on later maps.
+  require(fixture.sources.at(1).regionIds == std::unordered_map<int, int>{{7, 4}} && fixture.sources.at(2).regionIds == fixture.sources.at(1).regionIds &&
+          fixture.sources.at(4).regionIds == std::unordered_map<int, int>{{7, 5}});
+  constexpr std::array expected{0, 7, 0, 4, 1, 4, 2, 5};
+
+  for (std::size_t index = 0; index < expected.size(); ++index) {
+    require(fixture.result.at("data").at((REGION_PLANE * expected.size()) + index) == expected.at(index));
+  }
+
+  require(troops(fixture.result, 0) == std::vector{11} && troops(fixture.result, 7) == std::vector{11, 12});
+  require(troops(fixture.result, 1) == std::vector{22} && troops(fixture.result, 3) == std::vector{23} && troops(fixture.result, 4) == std::vector{21});
+  require(troops(fixture.result, 2).empty() && troops(fixture.result, 5).empty());
+  require(fixture.result.at("events") == Json::array({nullptr}));
+
+  const auto global = Json::array({rule(42)});
+  Fixture gaps{strip({1}, global), strip({2}, global), strip({0}, global)};
+  require(gaps.compose({place(1, 0, 0), place(2, 1, 0)}) && gaps.result.at("encounterList") == global && gaps.warnings.empty());
+  require(gaps.compose({place(1, 0, 0), place(2, 2, 0)}) && troops(gaps.result, 0).empty() && troops(gaps.result, 1) == std::vector{42} && troops(gaps.result, 2) == std::vector{42});
+  require(gaps.compose({place(1, 0, 0), place(3, 2, 0)}) && troops(gaps.result, 0) == std::vector{42} && !gaps.warnings.empty());
+
+  std::vector<int> all;
+
+  for (int region = 1; region <= MAX_REGION; ++region) {
+    all.push_back(region);
+  }
+
+  Fixture full{strip(all), equivalent};
+  require(full.compose({place(1, 0, 0), place(2, MAX_REGION, 0)}) && !full.warnings.empty() && full.sources.at(1).regionIds.empty() && troops(full.result, 7).empty());
+}
+
+void largeDestination() {
+  auto first = strip({0});
+  const Json transfer{{"code", std::to_underlying(EventCode::Transfer_Player)}, {"indent", 0}, {"parameters", Json::array({0, 2, 0, 0, 2, 0})}};
+  auto gate = event(1, 0, 0);
+  gate.at("pages").push_back({{"list", Json::array({transfer})}});
+  first.at("events") = Json::array({nullptr, gate});
+
+  Fixture fixture{first, strip({0})};
+  require(fixture.compose({place(1, 0, 0), place(2, 1, 0)}, 1000));
+  const auto& command = fixture.result.at("events").at(1).at("pages").at(0).at("list").at(0);
+  require(command.at("parameters") == Json::array({0, 1000, 1, 0, 2, 0}));
+}
+
+void boundaries() {
+  auto invalidEvent = strip({1});
+  invalidEvent.at("events") = Json::array({nullptr, nullptr, event(7, 0, 0)});
+  auto invalidEncounter = strip({1}, Json::array({rule(2)}));
+  invalidEncounter.at("encounterList").at(0).at("regionSet") = "all";
+
+  Fixture fixture{strip({0, 0}), strip({1, 2, 3}), MapOperations::create(1, 1, 2), invalidEvent, invalidEncounter};
+  constexpr int minimum = std::numeric_limits<int>::min();
+  constexpr int maximum = std::numeric_limits<int>::max();
+  require(fixture.compose({place(1, minimum, maximum), place(2, minimum + 2, maximum)}) && fixture.result.at("width") == 5 && fixture.sources.at(1).x == 2);
+  require(fixture.compose({place(1, -3, 0), place(2, 250, 0)}) && fixture.result.at("width") == rpgm::mapData::STANDARD_SIDE);
+
+  const auto before = fixture.result;
+  fixture.warnings = {"preserve"};
+  const auto fails = [&](const std::vector<MapPlacement>& positions, int destination = DEFAULT_DESTINATION) {
+    require(!fixture.compose(positions, destination) && !fixture.error.empty());
+    require(fixture.result == before && fixture.warnings == std::vector<std::string>{"preserve"} && fixture.sources.size() == 2 && fixture.sources.at(1).x == 253 && !fixture.tree.isModified());
+  };
+
+  fails({});
+  fails({place(1, 0, 0)});
+  fails({place(1, 0, 0), place(1, 2, 0)});
+  fails({place(1, 0, 0), place(2, 1, 0)});
+  fails({place(1, minimum, 0), place(2, maximum, 0)});
+  fails({place(1, 0, 0), place(2, 254, 0)});
+  fails({place(1, 0, 0), place(2, 0, rpgm::mapData::STANDARD_SIDE)});
+
+  for (const int id : {3, 4, 5, 6}) {
+    fails({place(1, 0, 0), place(id, 2, 0)});
+  }
+
+  for (const int destination : {-1, 0, 1, 3}) {
+    fails({place(1, 0, 0), place(2, 2, 0)}, destination);
+  }
+
+  require(fixture.compose({place(1, 0, 0), place(2, 2, 0)}) && fixture.error.empty() && fixture.warnings.empty());
+}
+} // namespace
+
+int main() {
+  planesAndEvents();
+  regions();
+  largeDestination();
+  boundaries();
+  return 0;
+}

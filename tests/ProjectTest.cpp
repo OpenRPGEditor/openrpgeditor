@@ -386,8 +386,17 @@ int main(int argc, char** argv) {
     return 84;
   }
 
-  if (unnamed.open(root / "Custom.name.rmmzproject").hasErrors() || unnamed.displayTitle() != "Custom.name") {
+  if (unnamed.open(root / "Custom.name.rmmzproject").hasErrors() || unnamed.displayTitle() != "Custom.name" || !unnamed.isMZ()) {
     return 91;
+  }
+
+  std::ofstream(data / "System.json") << R"({"gameTitle":"Custom MV","tileSize":48,"advanced":{}})";
+  if (unnamed.open(root).hasErrors() || unnamed.isMZ() || unnamed.projectFile != root / "Game.rpgproject") {
+    return 133;
+  }
+
+  if (unnamed.open(root / "Game.rpgproject").hasErrors() || unnamed.isMZ()) {
+    return 134;
   }
 
   std::ofstream(data / "System.json") << R"({"gameTitle":"Port test"})";

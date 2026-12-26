@@ -1,14 +1,22 @@
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Database/CommandPairs.hpp"
+#include "Database/CommandParser.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/TrackedVector.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Types.hpp"
+#include <cstddef>
+#include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <print>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -101,9 +109,89 @@ bool checkGroup(rpgm::CommandPairs::Pair pair) {
   view.selectGroup(view.adjacentRow(-1));
   return view.selectedRow() == 0 && view.isRowSelected(LINES) && view.firstVisibleRow() == 0;
 }
+
+bool checkRoute(const Json& group) {
+  editor::CommandDocument document;
+  document.load(group);
+  const auto& rows = document.rows();
+  const auto* parent = rows.command(0);
+  if (parent == nullptr || parent->code() != EventCode::Set_Movement_Route || !std::cmp_equal(rows.rowCount(), group.size())) {
+    return false;
+  }
+
+  for (int row = 0; row < rows.rowCount(); ++row) {
+    const auto& line = document.line(row);
+    if (rows.selectionRow(row) != 0 || rows.command(row) != parent || line.runs.empty() || line.step != row + 1) {
+      return false;
+    }
+  }
+
+  TrackedVector<std::shared_ptr<IEventCommand>> commands;
+  CommandRows::parseList(group, commands);
+  auto saved = Json::array();
+  CommandParser::serialize(saved, commands);
+  return saved == group;
+}
+
+bool checkCommonEvents(const char* path) {
+  const auto events = Json::parse(std::ifstream(path), nullptr, false);
+  if (!events.is_array()) {
+    return false;
+  }
+
+  constexpr auto route = std::to_underlying(EventCode::Set_Movement_Route);
+  constexpr auto step = std::to_underlying(EventCode::Movement_Route_Step);
+  std::size_t routes = 0;
+  std::size_t records = 0;
+  std::size_t empty = 0;
+  for (const auto& event : events) {
+    const auto list = event.find("list");
+    if (list == event.end() || !list->is_array()) {
+      continue;
+    }
+
+    for (auto first = list->begin(); first != list->end();) {
+      const auto code = first->find("code");
+      if (code == first->end() || *code != route) {
+        if (code != first->end() && *code == step) {
+          return false;
+        }
+
+        ++first;
+        continue;
+      }
+
+      auto end = first + 1;
+      while (end != list->end() && end->contains("code") && end->at("code") == step) {
+        ++end;
+      }
+
+      const Json group(first, end);
+      if (!checkRoute(group)) {
+        std::println("Invalid route in common event {} at step {}", event.value("id", 0), first - list->begin() + 1);
+        return false;
+      }
+
+      ++routes;
+      if (group.size() == 1) {
+        ++empty;
+      }
+
+      records += group.size();
+      first = end;
+    }
+  }
+
+  std::println("{} routes, {} without continuation rows, {} records", routes, empty, records);
+  return routes != 0;
+}
 } // namespace
 
 int main(int argc, char** argv) {
+  if (argc == 3 && std::string_view(argv[1]) == "--common-events") {
+    return checkCommonEvents(argv[2]) ? 0 : 5;
+  }
+
   auto& fonts = glacier::FontManager::current();
   if (argc != 2 || !fonts.registerFont({.family = "M+ 1m", .assetPath = argv[1]})) {
     return 2;
@@ -130,6 +218,12 @@ int main(int argc, char** argv) {
     if (pair.role == rpgm::CommandPairs::Role::Continuation && !checkGroup(pair)) {
       return 1;
     }
+  }
+
+  const Json stop = {{"code", std::to_underlying(EventCode::Event_Dummy)}, {"parameters", Json::array()}};
+  const Json route = {{"list", Json::array({stop})}, {"repeat", false}, {"skippable", false}, {"wait", true}};
+  if (!checkRoute(Json::array({command(EventCode::Set_Movement_Route, {-1, route})}))) {
+    return 6;
   }
 
   return 0;

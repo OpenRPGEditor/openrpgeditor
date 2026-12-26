@@ -7,6 +7,7 @@
 #include "Editor/Map/MapGrid.hpp"
 #include "Editor/Map/Parallax.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
+#include "glacier/core/Types.hpp"
 #include <cstdint>
 #include <span>
 #if ORE_LIVE_LAYOUTS
@@ -58,6 +59,7 @@
 #include <chrono>
 #include <iostream>
 #include <print>
+#include <ranges>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -115,6 +117,13 @@ public:
   editor::Parallax parallax;
   editor::MapGrid gridCache;
   editor::SmallEventMarker marker;
+
+  struct PreviewSprite {
+    glacier::Rect bounds;
+    int row;
+  };
+
+  std::vector<PreviewSprite> previewSprites;
   bool grid = true;
   bool prisonMode = true;
   int selected = 0;
@@ -205,6 +214,7 @@ public:
     activeLayer().cancel();
     invalidateTiles();
     dragRow = -1;
+    previewSprites.clear();
     prisonMode = !enabled;
     resetMotion();
     clock.reset(editor::PreviewClock::Clock::now());
@@ -226,7 +236,24 @@ public:
       return;
     }
 
-    if (viewport.handle(e, pointer) || !prisonMode) {
+    if (viewport.handle(e, pointer)) {
+      return;
+    }
+
+    if (!prisonMode) {
+      if (e.type == InputEventType::MouseDown && e.button == 1 && viewport.view().contains(pointer)) {
+        selected = -1;
+        // Hit test the last presented frame from front to back.
+        for (const auto& sprite : std::views::reverse(previewSprites)) {
+          if (sprite.bounds.contains(pointer)) {
+            selected = sprite.row;
+            break;
+          }
+        }
+
+        eventSelected.emit(selected);
+      }
+
       return;
     }
 
@@ -441,6 +468,7 @@ public:
       return std::tuple{actor.priority, y, actor.id == 0, actor.id};
     });
 
+    previewSprites.clear();
     glacier::Rect selection{};
     bool upperDrawn = prisonMode;
     for (int i : order) {
@@ -475,7 +503,10 @@ public:
         continue;
       }
 
-      graphics.at(i).paintPreview(renderer, tiles, r, frame, i == selected);
+      const auto bounds = graphics.at(i).paintPreview(renderer, tiles, r, frame, i == selected);
+      if (bounds.width > 0 && glacier::util::rectOverlaps(bounds, view)) {
+        previewSprites.push_back({.bounds = bounds, .row = i});
+      }
     }
 
     if (!upperDrawn) {

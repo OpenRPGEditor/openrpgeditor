@@ -197,5 +197,24 @@ int main(int argc, char** argv) {
     return 17;
   }
 
+  std::ofstream(file) << "{}";
+  if (panel.load(file, nullptr, true) || !panel.isModified() || !panel.canUndo() || panel.name() != "Conflicting") {
+    return 28;
+  }
+
+  const auto missing = file.parent_path() / file.stem() / "Items.json";
+  if (panel.load(missing) || panel.error().empty() || panel.isModified() || panel.canUndo() || panel.canRedo() || panel.selectedId() != -1 || !panel.items().empty()) {
+    return 29;
+  }
+
+  if (panel.save() || read(file) != Json::object()) {
+    return 30;
+  }
+
+  std::ofstream(file) << data;
+  if (!panel.load(file) || panel.selectedId() != 1 || panel.isModified()) {
+    return 31;
+  }
+
   return 0;
 }

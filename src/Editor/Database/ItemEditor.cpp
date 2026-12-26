@@ -538,6 +538,21 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
     return false;
   }
 
+  // A failed reload keeps this project's draft. A different project must
+  // never inherit that draft, even if its own item database is unreadable.
+  if (!m->file.empty() && m->file.lexically_normal() != file.lexically_normal()) {
+    m->file.clear();
+    m->source.clear();
+    m->query.clear();
+    m->past.clear();
+    m->future.clear();
+    m->items = nullptr;
+    checkpoint();
+    m->refresh(-1);
+    m->effects->setEntries(false, Json::array());
+    m->effects->setProject({});
+  }
+
   const auto input = rpgm::databaseInput(file, reload);
   if (!input) {
     return m->fail(glacier::tr("Cannot read Items.json."));

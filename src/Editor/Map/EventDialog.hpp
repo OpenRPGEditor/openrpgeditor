@@ -2,6 +2,7 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
+#include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 
 #include "glacier/Glacier.hpp"
@@ -78,6 +79,11 @@ private:
   glacier::MenuBar m_pageMenu;
   std::array<glacier::Action*, 6> m_pageActions{};
   void save(bool close);
+
+  [[nodiscard]] EventPageController pageController() {
+    return {m_draft, m_extensionsEnabled};
+  }
+
   nlohmann::ordered_json* currentPage();
 
   nlohmann::ordered_json m_draft;

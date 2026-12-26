@@ -4,6 +4,7 @@
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "EventCommandFormTest.hpp"
 #include "EventCommandSelectionTest.hpp"
@@ -31,7 +32,45 @@ T* firstChild(glacier::Widget& parent) {
 }
 } // namespace
 
+namespace {
+bool pageControllerTest() {
+  auto draft = editor::defaultEvent(1, 0, 0);
+  editor::EventPageController pages(draft, true);
+  if (pages.remove(0, 0) != -1 || pages.page(-1) != nullptr || pages.page(1) != nullptr || !pages.rename(0, "Start")) {
+    return false;
+  }
+
+  auto next = editor::defaultEventPage();
+  next.update({{"custom", "keep"}, {"name", "End"}});
+  if (pages.insertAfter(0, next) != 1 || pages.insertAfter(0, editor::defaultEventPage()) != 1 || pages.title(2) != "3  End") {
+    return false;
+  }
+
+  const auto before = draft;
+  if (pages.move(0, 3) || pages.move(-1, 1) || pages.remove(0, 3) != -1 || draft != before) {
+    return false;
+  }
+
+  if (!pages.move(2, 0) || pages.page(0) == nullptr || *pages.page(0) != next || pages.remove(1, 2) != 1 || pages.remove(1, 1) != 0 || pages.title(0) != "1  End") {
+    return false;
+  }
+
+  draft = before;
+  editor::EventPageController stock(draft, false);
+  if (pages.count() != 3 || stock.rename(0, "Hidden") || stock.insertAfter(0, next) != 1 || stock.page(1) == nullptr || stock.page(1)->contains("name") || pages.name(0) != "Start") {
+    return false;
+  }
+
+  draft.at("pages") = false;
+  return !pages.canInsert() && !pages.canRemove() && pages.page(0) == nullptr && !pages.move(0, 1);
+}
+} // namespace
+
 int main() {
+  if (!pageControllerTest()) {
+    return 519;
+  }
+
   using enum glacier::render::InputEventType;
   glacier::Application application("Event editor test");
   glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});

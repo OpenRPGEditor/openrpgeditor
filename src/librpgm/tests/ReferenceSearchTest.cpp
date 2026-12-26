@@ -1,4 +1,5 @@
 #include "Database/ReferenceSearch.hpp"
+#include "Database/Database.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
 #include "Database/EventCommands/ConditionalBranch.hpp"
@@ -18,8 +19,10 @@
 #include "Database/EventCommands/ShowPicture.hpp"
 #include "Database/EventCommands/ShowText.hpp"
 #include "Database/EventCommands/TransferPlayer.hpp"
+#include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include <memory>
+#include <optional>
 #include <print>
 #include <unordered_map>
 
@@ -345,9 +348,25 @@ void search(ReferenceSearch& refs) {
   refs.findAllReferences(7, SearchType::Switch);
   check(refs.getListSize() == 2 && refs.getCommands()[1].getStep() == 7, "Continue counting after attached rows");
 }
+
+void reopenProject() {
+  std::optional<Database> project;
+  auto& original = project.emplace("first", "first/Game.rpgproject", "");
+  original.commonEvents.emplace().events().emplace_back().emplace().setId(1);
+  const auto command = std::make_shared<ControlSwitches>();
+  const SearchResult hit(1, command, 0);
+  check(hit.isCurrent() && hit.getCommonEvent() && hit.getCommand() == command, "Resolve a live search hit");
+
+  auto& replacement = project.emplace("second", "second/Game.rpgproject", "");
+  replacement.commonEvents.emplace().events().emplace_back().emplace().setId(1);
+  const SearchResult fresh(1, 0);
+  check(fresh.isCurrent() && fresh.getCommonEvent(), "Resolve the new project at the same address");
+  check(!hit.isCurrent() && !hit.getCommonEvent() && !hit.getCommand(), "Reject matching IDs from a different project");
+}
 } // namespace
 
 int main() {
+  reopenProject();
   commands();
   locations();
   locationRoundtrip();

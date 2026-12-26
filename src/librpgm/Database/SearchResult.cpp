@@ -47,10 +47,11 @@ MapInfo* loadedSearchMap(int id) {
 } // namespace
 
 Event* SearchResult::getEvent() const {
+  if (!isCurrent()) {
+    return nullptr;
+  }
+
   if (m_data) {
-    if (!Database::instance() || m_data->owner.lock().get() != Database::instance()) {
-      return nullptr;
-    }
     if (auto map = m_data->maps.find(m_mapId); map != m_data->maps.end()) {
       if (!map->second.events) {
         return nullptr;
@@ -66,7 +67,7 @@ Event* SearchResult::getEvent() const {
 
 CommonEvent* SearchResult::getCommonEvent() const {
   auto* db = Database::instance();
-  if (!db || m_commonEventId <= 0 || (m_data && m_data->owner.lock().get() != db)) {
+  if (!isCurrent() || m_commonEventId <= 0) {
     return nullptr;
   }
   auto* common = m_data && m_data->commonEvents ? m_data->commonEvents.get() : db->commonEvents ? &*db->commonEvents : nullptr;

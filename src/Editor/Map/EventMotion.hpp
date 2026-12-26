@@ -6,8 +6,12 @@
 #include "Database/Globals.hpp"
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -15,6 +19,71 @@ namespace editor {
 struct RouteCommand {
   int code{};
   int value{};
+};
+
+struct EventAttachment {
+  enum class Axis : std::uint8_t {
+    Horizontal,
+    Vertical,
+  };
+  int target{};
+  int source{};
+  Axis axis{};
+
+  // Only a direct coordinate assignment is supported. Never evaluate project scripts.
+  [[nodiscard]] static EventAttachment parse(std::string_view script) {
+    const auto skipSpace = [&] {
+      script.remove_prefix(std::min(script.size(), script.find_first_not_of(" \t\r\n")));
+    };
+    const auto consume = [&](std::string_view token) {
+      skipSpace();
+      if (!script.starts_with(token)) {
+        return false;
+      }
+
+      script.remove_prefix(token.size());
+      return true;
+    };
+
+    const auto reference = [&](int& id, Axis& coordinate) {
+      if (!consume("$gameMap") || !consume(".") || !consume("_events") || !consume("[")) {
+        return false;
+      }
+
+      skipSpace();
+      if (script.empty() || script.front() == '0') {
+        return false;
+      }
+
+      const auto number = std::from_chars(script.data(), script.data() + script.size(), id);
+      if (number.ec != std::errc{} || id <= 0) {
+        return false;
+      }
+
+      script.remove_prefix(static_cast<std::size_t>(number.ptr - script.data()));
+      if (!consume("]") || !consume(".")) {
+        return false;
+      }
+
+      if (consume("_x")) {
+        coordinate = Axis::Horizontal;
+        return true;
+      }
+
+      coordinate = Axis::Vertical;
+      return consume("_y");
+    };
+
+    EventAttachment link;
+    Axis sourceAxis{};
+    if (!reference(link.target, link.axis) || !consume("=") || !reference(link.source, sourceAxis) || sourceAxis != link.axis || link.target == link.source) {
+      return {};
+    }
+
+    consume(";");
+    skipSpace();
+    return script.empty() ? link : EventAttachment{};
+  }
 };
 
 struct EventMotion {
@@ -29,6 +98,18 @@ struct EventMotion {
   bool walking{true};
   bool stepping{};
   std::vector<RouteCommand> route;
+  EventAttachment attachment;
+
+  void follow(const EventMotion& leader, EventAttachment::Axis axis) {
+    if (axis == EventAttachment::Axis::Horizontal) {
+      x = leader.x;
+      realX = leader.realX;
+    } else {
+      y = leader.y;
+      realY = leader.realY;
+    }
+  }
+
   int x{};
   int y{};
   float realX{};

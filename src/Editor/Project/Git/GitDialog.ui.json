@@ -39,7 +39,9 @@
                 { "type": "PushButton", "id": "unstage", "text": "Unstage", "translatable": true, "stretch": 10 }
               ]
             },
-            { "type": "TableView", "id": "paths", "stretch": 1 }
+            { "type": "TreeView", "id": "workFiles", "stretch": 3 },
+            { "type": "TableView", "id": "paths", "stretch": 3, "visible": false },
+            { "type": "TreeView", "id": "files", "stretch": 2, "visible": false }
           ]
         },
         {
@@ -49,6 +51,20 @@
           "spacing": 5,
           "children": [
             { "type": "TableView", "id": "summary", "height": 90, "visible": false },
+            {
+              "type": "HBox",
+              "id": "hunkBar",
+              "height": 28,
+              "spacing": 5,
+              "padding": 0,
+              "visible": false,
+              "children": [
+                { "type": "Label", "id": "hunkTitle", "stretch": 1 },
+                { "type": "PushButton", "id": "previousHunk", "text": "‹", "width": 30 },
+                { "type": "Label", "id": "hunkCount" },
+                { "type": "PushButton", "id": "nextHunk", "text": "›", "width": 30 }
+              ]
+            },
             { "type": "DiffView", "id": "preview", "stretch": 1 }
           ]
         }

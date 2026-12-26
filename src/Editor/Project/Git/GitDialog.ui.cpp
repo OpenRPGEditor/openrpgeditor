@@ -88,9 +88,21 @@ const ::glacier::LayoutDefinition GitDialog{
                 },
               },
               {
+                .type = "TreeView",
+                .id = "workFiles",
+                .stretch = 3,
+              },
+              {
                 .type = "TableView",
                 .id = "paths",
-                .stretch = 1,
+                .visible = false,
+                .stretch = 3,
+              },
+              {
+                .type = "TreeView",
+                .id = "files",
+                .visible = false,
+                .stretch = 2,
               },
             },
           },
@@ -105,6 +117,37 @@ const ::glacier::LayoutDefinition GitDialog{
                 .id = "summary",
                 .visible = false,
                 .height = 90.0f,
+              },
+              {
+                .type = "HBox",
+                .id = "hunkBar",
+                .visible = false,
+                .height = 28.0f,
+                .spacing = 5.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .type = "Label",
+                    .id = "hunkTitle",
+                    .stretch = 1,
+                  },
+                  {
+                    .type = "PushButton",
+                    .id = "previousHunk",
+                    .text = "\342\200\271",
+                    .width = 30.0f,
+                  },
+                  {
+                    .type = "Label",
+                    .id = "hunkCount",
+                  },
+                  {
+                    .type = "PushButton",
+                    .id = "nextHunk",
+                    .text = "\342\200\272",
+                    .width = 30.0f,
+                  },
+                },
               },
               {
                 .type = "DiffView",

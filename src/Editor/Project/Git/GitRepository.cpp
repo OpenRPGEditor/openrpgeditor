@@ -341,7 +341,7 @@ Result Repository::execute(Operation operation, const Snapshot& expected, int ro
       return error(Failure::Changed);
     }
 
-    output = m_git.run({"show", "--format=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", state.history.at(index).id, "--"});
+    output = m_git.run({"show", "--diff-merges=first-parent", "--format=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", state.history.at(index).id, "--"});
   } else if (operation == Operation::Pull || operation == Operation::Push) {
     if (!state.tracking() || state.remote != expected.remote || state.upstream != expected.upstream || state.fetchUrl != expected.fetchUrl || state.pushUrl != expected.pushUrl) {
       return error(Failure::Changed);

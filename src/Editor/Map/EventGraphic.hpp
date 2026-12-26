@@ -159,7 +159,7 @@ struct EventGraphic {
     return bounds;
   }
 
-  void paintJailed(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, bool selected) const {
+  void paintJailed(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, bool selected, float opacity = 1.F) const {
     const float glow = EventSelection::brightness(renderer, selected);
 
     const float pixel = renderer.pixelSize();
@@ -172,23 +172,23 @@ struct EventGraphic {
     const glacier::Rect box{snap(cell.x + inset), snap(cell.y + inset), side, side};
     const float radius = glacier::util::min(4.f, side / 4);
     const bool detailed = side >= 10 * pixel;
-    renderer.drawRectFilled(box, glacier::Color::rgba(selected ? EventSelection::pulse(renderer.frameTime()) : 0.F, 0.F, 0.F, .5F), radius);
+    renderer.drawRectFilled(box, glacier::Color::rgba(selected ? EventSelection::pulse(renderer.frameTime()) : 0.F, 0.F, 0.F, .5F * opacity), radius);
     if (cell.width >= 16 && (tileId > 0 || !sheet.isNull())) {
       renderer.pushClipRect(box.inset(glacier::Margins::uniform(detailed ? 3 * pixel : pixel)));
       if (tileId > 0) {
-        tiles.paint(renderer, cell, tileId, 0, glow);
+        tiles.paint(renderer, cell, tileId, 0, glow, opacity);
       } else {
         // Keep the page's original frame size, including oversized !$ sheets.
         const float zoom = cell.width / tiles.tileSize;
         const float width = sheet.width() * source.width * zoom;
         const float height = sheet.height() * source.height * zoom;
-        paintEventImage(renderer, glow, {.x = cell.x + ((cell.width - width) / 2), .y = cell.y + ((cell.height - height) / 2), .width = width, .height = height}, sheet, source);
+        paintEventImage(renderer, glow, {.x = cell.x + ((cell.width - width) / 2), .y = cell.y + ((cell.height - height) / 2), .width = width, .height = height}, sheet, source, opacity);
       }
 
       renderer.popClipRect();
     }
 
-    const auto black = glacier::Color::fromHex(0x000000);
+    const auto black = glacier::Color::fromHex(0x000000, opacity);
     const auto ring = [&](int offset, glacier::Color color) {
       const float distance = offset * pixel;
       renderer.drawRectBorderGradient(box.inset(glacier::Margins::uniform(distance)), color, color, pixel, glacier::util::max(0.f, radius - distance));
@@ -198,9 +198,9 @@ struct EventGraphic {
       ring(-2, black);
     }
 
-    const auto gray = glacier::Color::fromHex(0x808080);
+    const auto gray = glacier::Color::fromHex(0x808080, opacity);
     ring(-1, detailed ? gray : black);
-    const auto white = glacier::Color::fromHex(0xffffff);
+    const auto white = glacier::Color::fromHex(0xffffff, opacity);
     ring(0, white);
     if (detailed) {
       ring(1, gray);

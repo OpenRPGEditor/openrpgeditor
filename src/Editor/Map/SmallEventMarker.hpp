@@ -19,7 +19,7 @@ namespace editor {
 // same pixel-aligned marker, so a single texture replaces six rounded meshes.
 class SmallEventMarker {
 public:
-  void paint(glacier::render::Renderer& renderer, glacier::Rect cell, int tileSize) {
+  void paint(glacier::render::Renderer& renderer, glacier::Rect cell, int tileSize, float opacity = 1.F) {
     const float pixel = renderer.pixelSize();
     const float inset = 4.F * cell.width / static_cast<float>(tileSize);
     const int side = static_cast<int>(std::round((cell.width - (2.F * inset)) / pixel));
@@ -35,7 +35,7 @@ public:
     const float left = (std::round((cell.x + inset) / pixel) - PADDING) * pixel;
     const float top = (std::round((cell.y + inset) / pixel) - PADDING) * pixel;
     const float extent = static_cast<float>(m_image.width()) * pixel;
-    renderer.drawImage({.x = left, .y = top, .width = extent, .height = extent}, m_image);
+    renderer.drawImage({.x = left, .y = top, .width = extent, .height = extent}, m_image, opacity);
   }
 
 private:

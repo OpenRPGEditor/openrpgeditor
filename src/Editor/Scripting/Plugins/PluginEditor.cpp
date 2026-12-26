@@ -1,3 +1,7 @@
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #if ORE_LIVE_LAYOUTS
@@ -128,7 +132,7 @@ PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
 #if ORE_COMPILE_LAYOUTS
   m_ready = m_tools.load(glacier::generated::PLUGIN_EDITOR, diagnostics);
 #else
-  auto bytes = Resource::read(":/assets/layouts/PluginEditor.json");
+  auto bytes = glacier::Resource::read(":/assets/layouts/PluginEditor.json");
   m_ready = bytes && m_tools.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
 #if ORE_LIVE_LAYOUTS

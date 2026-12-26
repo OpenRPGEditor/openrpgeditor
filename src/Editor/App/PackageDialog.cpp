@@ -1,3 +1,7 @@
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/App/PackageDialog.hpp"
 #include <array>
 #if ORE_LIVE_LAYOUTS
@@ -83,7 +87,7 @@ PackageDialog::PackageDialog()
 #else
   m_ready = true;
   for (int i = 0; i < 3; ++i) {
-    const auto bytes = Resource::read(std::array{":/assets/layouts/PackageGeneral.json", ":/assets/layouts/PackageWindow.json", ":/assets/layouts/PackageRuntime.json"}[i]);
+    const auto bytes = glacier::Resource::read(std::array{":/assets/layouts/PackageGeneral.json", ":/assets/layouts/PackageWindow.json", ":/assets/layouts/PackageRuntime.json"}.at(i));
     if (!bytes || !m_forms[i].load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
       m_ready = false;
     }

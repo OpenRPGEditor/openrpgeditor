@@ -1,8 +1,12 @@
-#include "Editor/Picker/ImagePicker.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -31,7 +35,7 @@ bool ImagePicker::loadForm() {
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::IMAGE_PICKER, diagnostics);
 #else
-  const auto bytes = Resource::read(":/assets/layouts/ImagePicker.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/ImagePicker.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
   if (!loaded) {

@@ -1,6 +1,11 @@
-#include "Editor/Database/EffectList.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#endif
+
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -125,8 +130,8 @@ bool loadForms(glacier::JsonLayout& list, glacier::JsonLayout& edit) {
 #if ORE_COMPILE_LAYOUTS
   return list.load(glacier::generated::EFFECT_LIST_FORM, diagnostics) && edit.load(glacier::generated::EFFECT_ENTRY_FORM, diagnostics);
 #else
-  auto read = [&](JsonLayout& form, std::string_view path) {
-    auto bytes = Resource::read(path);
+  const auto read = [&](glacier::JsonLayout& form, std::string_view path) {
+    auto bytes = glacier::Resource::read(path);
     return bytes && form.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
   };
 

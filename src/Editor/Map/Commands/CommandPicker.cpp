@@ -1,8 +1,12 @@
-#include "Editor/Map/Commands/CommandPicker.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
@@ -43,7 +47,7 @@ CommandPicker::CommandPicker(Caption caption)
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::COMMAND_PICKER, diagnostics);
 #else
-  const auto bytes = Resource::read(":/assets/layouts/CommandPicker.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/CommandPicker.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
   m_preset = dynamic_cast<glacier::ComboBox*>(m_form->widget("commandPreset"));

@@ -1,10 +1,14 @@
-#include "Editor/Map/Commands/MoveRouteDialog.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
@@ -195,7 +199,7 @@ bool MoveRouteDialog::loadForm() {
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::MOVE_ROUTE_DIALOG, diagnostics);
 #else
-  const auto bytes = Resource::read(":/assets/layouts/MoveRouteDialog.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/MoveRouteDialog.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
   if (!loaded) {

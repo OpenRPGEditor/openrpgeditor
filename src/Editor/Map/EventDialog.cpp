@@ -1,8 +1,12 @@
-#include "Editor/Map/EventDialog.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Database/CommandPairs.hpp"
 #include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
+#include "Editor/Map/EventDialog.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
 #include <memory>
@@ -99,7 +103,7 @@ EventDialog::EventDialog()
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::EVENT_FORM, diagnostics);
 #else
-  const auto bytes = Resource::read(":/assets/layouts/EventForm.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/EventForm.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
 #if ORE_LIVE_LAYOUTS

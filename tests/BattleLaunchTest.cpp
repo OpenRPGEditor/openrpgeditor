@@ -21,6 +21,7 @@
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -211,6 +212,95 @@ void checkTileFlags(editor::TilesetEditor& page) {
   page.edit(0, false, 0);
   require(!page.document().isModified());
   page.discard();
+}
+
+void checkDatabaseFrame(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
+  using enum glacier::render::InputEventType;
+  const auto* frame = dynamic_cast<const glacier::JsonLayout*>(panel.findChild("databaseFrame"));
+  const auto* navigation = dynamic_cast<const glacier::JsonLayout*>(panel.findChild("databaseNavigation"));
+  const auto* record = &panel.tilesets();
+  require(frame != nullptr && navigation != nullptr);
+  const auto* columns = frame->widget("databaseColumns");
+  const auto* divider = frame->widget("databaseDivider");
+  const auto* footer = frame->widget("databaseFooter");
+  const auto* sidebar = frame->widget("navigationArea");
+  const auto* editorArea = frame->widget("editorArea");
+  require(columns != nullptr && divider != nullptr && footer != nullptr && sidebar != nullptr && editorArea != nullptr);
+  const auto* apply = dynamic_cast<const glacier::PushButton*>(frame->widget("databaseApply"));
+  const auto* ok = dynamic_cast<const glacier::PushButton*>(frame->widget("databaseAccept"));
+  const auto* cancel = dynamic_cast<const glacier::PushButton*>(frame->widget("tilesetCancel"));
+  require(apply != nullptr && ok != nullptr && cancel != nullptr);
+
+  const auto check = [&] {
+    require(columns->geometry().bottom() <= divider->geometry().y && divider->geometry().bottom() <= footer->geometry().y);
+    require(navigation->geometry() == sidebar->geometry() && record->geometry() == editorArea->geometry());
+    require(panel.isRightToLeft() ? record->geometry().right() < navigation->geometry().x : navigation->geometry().right() < record->geometry().x);
+    const auto row = footer->geometry();
+    for (const auto* button : {ok, apply, cancel}) {
+      const auto rect = button->geometry();
+      require(rect.width > 0 && rect.height > 0 && !button->text().empty());
+      require(row.contains(rect.pos()) && row.contains({.x = rect.right(), .y = rect.bottom()}));
+    }
+  };
+
+  const auto full = panel.geometry();
+  check();
+  int applied = 0;
+  const auto connection = panel.applied.connectScoped([&applied] {
+    ++applied;
+  });
+  for (const auto direction : {glacier::LayoutDirection::RightToLeft, glacier::LayoutDirection::LeftToRight}) {
+    panel.setGeometry({.x = 41, .y = 19, .width = 600, .height = 430});
+    panel.setLayoutDirection(direction);
+    panel.handle(renderer, {.type = MouseMove, .x = 45, .y = 30});
+    check();
+    const auto original = sidebar->geometry();
+    const auto action = apply->geometry();
+    const auto point = glacier::util::rectCenter(original);
+    panel.handle(renderer, {.type = MouseMove, .x = point.x, .y = point.y});
+    panel.handle(renderer, {.type = MouseWheel, .y = -1, .shift = true});
+    panel.handle(renderer, {.type = MouseWheel, .y = -1});
+    check();
+    const float scroll = panel.isRightToLeft() ? 36.F : -36.F;
+    require(glacier::util::abs(sidebar->geometry().x - original.x - scroll) < .01F && sidebar->geometry().y == original.y - 36);
+    require(apply->geometry() == action);
+    const auto hit = glacier::util::rectCenter(action);
+    panel.handle(renderer, {.type = MouseMove, .x = hit.x, .y = hit.y});
+    require(apply->isHovered());
+    panel.handle(renderer, {.type = MouseDown, .x = hit.x, .y = hit.y, .button = 1});
+    panel.handle(renderer, {.type = MouseUp, .x = hit.x, .y = hit.y, .button = 1});
+    panel.handle(renderer, {.type = MouseLeave});
+    require(!apply->isHovered());
+    panel.setGeometry(full);
+    check();
+  }
+
+  require(applied == 2 && !panel.isModified());
+  int accepted = 0;
+  int rejected = 0;
+  const auto finished = panel.finished.connectScoped([&](bool saved) {
+    if (saved) {
+      ++accepted;
+    } else {
+      ++rejected;
+    }
+  });
+
+  const auto click = [&](const glacier::PushButton& button) {
+    const auto point = glacier::util::rectCenter(button.geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+    }
+  };
+
+  panel.tilesets().edit(1, false, 0);
+  require(panel.isModified());
+  click(*ok);
+  require(panel.isModified() && applied == 3 && accepted == 0 && rejected == 0);
+  click(*cancel);
+  require(!panel.isModified() && applied == 3 && accepted == 0 && rejected == 1);
+  click(*ok);
+  require(applied == 4 && accepted == 1 && rejected == 1);
 }
 
 void checkMarkerGlow() {
@@ -447,6 +537,7 @@ int main() {
   editor.setGroupedObjects(true);
   editor.bindDatabase(db, nullptr);
   editor.setGeometry({0, 0, 1280, 720});
+  checkDatabaseFrame(editor, renderer);
   const auto* navigation = dynamic_cast<const glacier::JsonLayout*>(editor.findChild("databaseNavigation"));
   require(navigation != nullptr && editor.isEnabled());
   const auto* common = navigation->widget("categoryCommonEvents");

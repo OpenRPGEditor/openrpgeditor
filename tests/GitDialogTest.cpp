@@ -89,7 +89,7 @@ int main() {
   CHECK(git.run({"init", "--bare", "-b", "main", "../bare"}));
   CHECK(git.run({"remote", "add", "origin", "../bare"}));
   CHECK(fs::create_directory(project / "data", ec));
-  std::ofstream(project / "data/Map001.json") << "{\n  \"displayName\": \"Fortress\"\n}\n";
+  std::ofstream(project / "data/Map001.json") << "{\n  \"displayName\": \"Fortress\",\n  \"tiles\": [\n1,\n2,\n3,\n4,\n5,\n6,\n7,\n8,\n1\n]\n}\n";
   dialog.setProject(project);
   CHECK(wait() && dialog.available() && dialog.open() && wait());
   draw();
@@ -132,7 +132,7 @@ int main() {
     CHECK(!form->widget("confirm")->isVisible() && !dialog.busy());
   }
 
-  std::ofstream(project / "data/Map001.json") << "{\n  \"displayName\": \"Fortress Gates\"\n}\n";
+  std::ofstream(project / "data/Map001.json") << "{\n  \"displayName\": \"Fortress Gates\",\n  \"tiles\": [\n1,\n2,\n3,\n4,\n5,\n6,\n7,\n8,\n2\n]\n}\n";
   std::ofstream(project / "data/Map002.json") << "{}\n";
   hit("refresh");
   CHECK(wait() && work->rowCount() == 3 && !form->widget("pull")->isEnabled());
@@ -151,6 +151,30 @@ int main() {
   CHECK(preview->difference().line(glacier::LineDiff::Side::Right, 0).starts_with("{}"));
   click(glacier::util::rectCenter(files->rowRect(1)));
   CHECK(files->selectedRow() == 1 && preview->difference().line(glacier::LineDiff::Side::Right, 1).contains("Fortress Gates"));
+  const auto checkRibbons = [&]<class View>(View& view) {
+    if constexpr (requires { view.difference().heading(0); }) {
+      const auto& diff = view.difference();
+      const auto both = [&] {
+        return diff.heading(0).starts_with("@@ -1,5 +1,5 @@") && diff.heading(6).starts_with("@@ -9,6 +9,6 @@") && view.changeCount() == 2;
+      };
+
+      if (!both() || view.currentChange() != 0) {
+        return false;
+      }
+
+      hit("nextHunk");
+      if (!both() || view.currentChange() != 1 || form->widget("nextHunk")->isEnabled()) {
+        return false;
+      }
+
+      hit("previousHunk");
+      return both() && view.currentChange() == 0 && !form->widget("previousHunk")->isEnabled();
+    }
+
+    return true;
+  };
+
+  CHECK(checkRibbons(*preview));
   hit("close");
   CHECK(!dialog.isOpen());
   dialog.setProject(project);

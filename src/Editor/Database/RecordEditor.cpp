@@ -8,6 +8,7 @@
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordCommands.hpp"
+#include "Editor/Database/ScopeChoices.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
@@ -474,6 +475,11 @@ struct RecordEditor::Impl {
   void populate(glacier::ComboBox& combo, std::string_view key) {
     std::vector<std::string> labels;
     auto& ids = values[&combo];
+    if (key == "scope") {
+      populateScopes(combo, choices->isMZ(), value(key), ids);
+      return;
+    }
+
     if (key == "damage/elementId") {
       populateDamageElements(combo, *choices, value(key), ids);
       return;
@@ -507,23 +513,7 @@ struct RecordEditor::Impl {
       return;
     }
 
-    if (key == "scope") {
-      labels = {glacier::tr("None"),
-                glacier::tr("1 Enemy"),
-                glacier::tr("All Enemies"),
-                glacier::tr("1 Random Enemy"),
-                glacier::tr("2 Random Enemies"),
-                glacier::tr("3 Random Enemies"),
-                glacier::tr("4 Random Enemies"),
-                glacier::tr("1 Ally"),
-                glacier::tr("All Allies"),
-                glacier::tr("1 Ally (Dead)"),
-                glacier::tr("All Allies (Dead)"),
-                glacier::tr("The User")};
-      if (choices->isMZ()) {
-        labels.insert(labels.end(), {glacier::tr("1 Ally (Any)"), glacier::tr("All Allies (Any)"), glacier::tr("Everyone")});
-      }
-    } else if (key == "occasion") {
+    if (key == "occasion") {
       labels = {glacier::tr("Always"), glacier::tr("Battle Screen"), glacier::tr("Menu Screen"), glacier::tr("Never")};
     } else if (key == "hitType") {
       labels = {glacier::tr("Certain Hit"), glacier::tr("Physical Attack"), glacier::tr("Magical Attack")};

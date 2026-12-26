@@ -300,6 +300,16 @@ int main(int argc, char* const* argv) {
   pages.setDirectory(mv);
   open(2);
   require(combo("scope")->items().size() == 12);
+  require(pages.set("/1/scope", 14));
+  view.refresh();
+  require(combo("scope")->items().size() == 13 && combo("scope")->currentText() == "#14");
+  combo("scope")->setCurrentIndex(11);
+  require(record().at("scope") == 11 && pages.undo());
+  view.refresh();
+  require(combo("scope")->currentText() == "#14" && pages.undo());
+  view.refresh();
+  require(combo("scope")->items().size() == 12 && combo("scope")->currentIndex() == 1);
+
   combo("templates")->setCurrentIndex(1);
   require(record()["message1"] == " casts %1!");
   editor::DatabasePageEditor host;

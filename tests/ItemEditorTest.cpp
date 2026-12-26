@@ -55,6 +55,69 @@ struct ItemFixture {
   }
 };
 
+int checkScopes(const fs::path& temp) {
+  const auto folder = temp / std::format("item-scopes-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  std::error_code error;
+  if (!fs::create_directory(folder, error)) {
+    return 100;
+  }
+
+  const ItemFixture cleanup(folder);
+  const auto mv = folder / "mv";
+  const auto mz = folder / "mz";
+  if (!fs::create_directory(mv, error) || !fs::create_directory(mz, error)) {
+    return 101;
+  }
+
+  std::ofstream(rpgm::files::dataFile(mv, rpgm::files::SYSTEM)) << "{}";
+  std::ofstream(rpgm::files::dataFile(mz, rpgm::files::SYSTEM)) << R"({"advanced":{}})";
+  const auto mvFile = rpgm::files::dataFile(mv, rpgm::files::ITEMS);
+  const auto mzFile = rpgm::files::dataFile(mz, rpgm::files::ITEMS);
+  std::ofstream(mvFile) << R"([null,{"id":1,"name":"Leaf","scope":11},{"id":2,"name":"Scroll","scope":14},{"id":3,"name":"Book","scope":80001}])";
+  std::ofstream(mzFile) << R"([null,{"id":1,"name":"Leaf","scope":14}])";
+
+  editor::ItemEditor panel;
+  panel.setGeometry({.width = 1040, .height = 680});
+  auto* scope = dynamic_cast<glacier::ComboBox*>(panel.findChild("scope"));
+  if (scope == nullptr || !panel.load(mvFile) || scope->items().size() != 12 || scope->currentText() != "The User") {
+    return 102;
+  }
+
+  if (!panel.selectItem(2) || scope->items().size() != 13 || scope->currentText() != "#14" || panel.isModified()) {
+    return 103;
+  }
+
+  if (!panel.selectItem(3) || scope->items().size() != 13 || scope->currentText() != "#80001" || panel.canUndo()) {
+    return 104;
+  }
+
+  scope->setCurrentIndex(1);
+  if (panel.items().at(3).at("scope") != 1) {
+    return 105;
+  }
+
+  panel.undo();
+  if (scope->currentText() != "#80001" || panel.items() != read(mvFile) || panel.isModified()) {
+    return 106;
+  }
+
+  if (!panel.load(mzFile) || scope->items().size() != 15 || scope->currentText() != "Everyone") {
+    return 107;
+  }
+
+  scope->setCurrentIndex(12);
+  if (scope->currentText() != "1 Ally (Any)" || panel.items().at(1).at("scope") != 12) {
+    return 108;
+  }
+
+  panel.undo();
+  if (!panel.load(mvFile) || scope->items().size() != 12 || panel.canUndo() || panel.isModified()) {
+    return 109;
+  }
+
+  return 0;
+}
+
 int checkSharedItems(const fs::path& temp) {
   const auto folder = temp / std::format("item-snapshot-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   std::error_code error;
@@ -172,6 +235,10 @@ int main(int argc, char** argv) {
   const auto temp = fs::temp_directory_path(ec);
   if (ec) {
     return 1;
+  }
+
+  if (const int result = checkScopes(temp); result != 0) {
+    return result;
   }
 
   if (const int result = checkSharedItems(temp); result != 0) {

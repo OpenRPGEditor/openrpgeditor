@@ -1,6 +1,8 @@
 #pragma once
 #include "Database/ColorFormatter.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
+#include "glacier/core/Font.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/views/RowSelection.hpp"
@@ -40,6 +42,44 @@ public:
   : TableView(parent) {
     setFirstColumnWidth(58);
     setPreserveRunColors(true);
+    setCommandFont(defaultCommandFont());
+    m_fontChange = s_fontChanged.connectScoped([this](const glacier::FontDescriptor& font) {
+      setCommandFont(font);
+    });
+  }
+
+  static void setDefaultCommandFont(const glacier::FontDescriptor& font) {
+    s_preferredFont = font;
+    s_fontChanged.emit(font);
+  }
+
+  [[nodiscard]] static glacier::FontDescriptor defaultCommandFont() {
+    auto& fonts = glacier::FontManager::current();
+    if (!s_preferredFont.family.empty() && fonts.findFont(s_preferredFont.family, s_preferredFont.weight, s_preferredFont.italic) != nullptr) {
+      return s_preferredFont;
+    }
+
+    constexpr auto family = "M+ 1m";
+    if (fonts.findFont(family) == nullptr) {
+      fonts.registerFont({.family = family, .assetPath = ":/assets/fonts/mplus-1m-regular.ttf", .pointSize = 14});
+    }
+
+    // Isolated views and designer plugins may run without the editor resource bundle.
+    for (const auto* name : {family, "Noto Sans Mono", "DejaVu Sans Mono", "Consolas", "Menlo"}) {
+      if (fonts.findFont(name) == nullptr && !fonts.registerSystemFont(name)) {
+        continue;
+      }
+
+      if (const auto* face = fonts.findFont(name)) {
+        auto font = *face;
+        font.pointSize = 14;
+        font.hinting = glacier::FontHinting::Slight;
+        font.supersample = true;
+        return font;
+      }
+    }
+
+    return fonts.defaultFont();
   }
 
   void setCommandFont(const glacier::FontDescriptor& font) {
@@ -280,6 +320,10 @@ protected:
   }
 
 private:
+  inline static glacier::FontDescriptor s_preferredFont{.family = {}};
+  inline static glacier::Signal<const glacier::FontDescriptor&> s_fontChanged;
+  glacier::ScopedConnection m_fontChange;
+
   int guideAt(glacier::Vec2 point) const {
     if (rowAt(point) < 0) {
       return -1;

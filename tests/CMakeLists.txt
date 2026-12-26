@@ -43,6 +43,10 @@ add_executable(ore_package_test ${CMAKE_CURRENT_LIST_DIR}/PackageTest.cpp)
 target_link_libraries(ore_package_test PRIVATE librpgm)
 add_test(NAME package_manifest COMMAND ore_package_test "${CMAKE_CURRENT_BINARY_DIR}/package-test")
 
+add_executable(ore_package_recovery_test "${CMAKE_CURRENT_LIST_DIR}/PackageRecoveryTest.cpp")
+target_link_libraries(ore_package_recovery_test PRIVATE ore_project)
+add_test(NAME package_recovery COMMAND ore_package_recovery_test "${CMAKE_CURRENT_BINARY_DIR}/package-recovery")
+
 add_executable(ore_file_queue_test ${CMAKE_CURRENT_LIST_DIR}/FileQueueTest.cpp)
 target_link_libraries(ore_file_queue_test PRIVATE librpgm)
 add_test(NAME file_queue COMMAND ore_file_queue_test "${CMAKE_CURRENT_BINARY_DIR}/file-queue-test")
@@ -148,7 +152,7 @@ target_link_libraries(ore_effect_list_test PRIVATE librpgm Glacier::UI nlohmann_
 glacier_add_resources(ore_effect_list_test assets/editor.grc)
 add_test(NAME effect_list COMMAND ore_effect_list_test)
 
-list(APPEND editor_targets ore_effect_list_test ore_file_queue_test ore_item_editor_test ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug_test ore_plugin_editor_test ore_package_test ore_conversion_test ore_marshal_test ore_plugin_ui_test ore_project_test ore_bindings_test ore_canvas_test)
+list(APPEND editor_targets ore_effect_list_test ore_file_queue_test ore_item_editor_test ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug_test ore_plugin_editor_test ore_package_test ore_package_recovery_test ore_conversion_test ore_marshal_test ore_plugin_ui_test ore_project_test ore_bindings_test ore_canvas_test)
 
 if(TARGET Effekseer)
     set(ORE_MZ_TEST_PROJECT "" CACHE PATH "Local MZ starter project for the optional effect rendering test")

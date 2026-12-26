@@ -220,6 +220,10 @@
       "alias": "layouts/Notice.json"
     },
     {
+      "path": "../Editor/App/PackageFrame.ui.json",
+      "alias": "layouts/PackageFrame.json"
+    },
+    {
       "path": "../Editor/App/PackageGeneral.ui.json",
       "alias": "layouts/PackageGeneral.json"
     },

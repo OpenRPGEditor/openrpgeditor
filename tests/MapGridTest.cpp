@@ -3,6 +3,7 @@
 #include "glacier/core/Types.hpp"
 #include "glacier/render/RenderTypes.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iostream>
@@ -44,10 +45,22 @@ struct Capture {
   }
 
   void drawImageRegion(glacier::Rect target, const glacier::Image& image, glacier::Rect source, float opacity) {
-    if (!check(image.filter() == glacier::render::TextureFilter::Nearest && opacity == .48F && image.rgba8().size() <= 8192)) {
+    if (!check(image.filter() == glacier::render::TextureFilter::Nearest && opacity == .64F && image.rgba8().size() <= 8192)) {
       return;
     }
 
+    strips.emplace_back(target, image, source);
+  }
+
+  void drawImageQuad(const std::array<glacier::render::Vertex2D, 4>& corners, const glacier::Image& image, glacier::render::BlendMode blend) {
+    const auto& first = corners.front();
+    const auto& last = corners.at(2);
+    if (!check(blend == glacier::render::BlendMode::Additive && image.filter() == glacier::render::TextureFilter::Nearest && image.rgba8().size() <= 8192)) {
+      return;
+    }
+
+    const glacier::Rect target{.x = first.position.x, .y = first.position.y, .width = last.position.x - first.position.x, .height = last.position.y - first.position.y};
+    const glacier::Rect source{.x = first.uv.x, .y = first.uv.y, .width = last.uv.x - first.uv.x, .height = last.uv.y - first.uv.y};
     strips.emplace_back(target, image, source);
   }
 
@@ -69,7 +82,7 @@ int main() {
   Capture first;
   const glacier::Rect bounds{.x = 0, .y = 0, .width = 400, .height = 240};
   grid.paint(first, bounds, bounds, 40);
-  if (!check(first.strips.size() == 2)) {
+  if (!check(first.strips.size() == 4)) {
     return 1;
   }
 
@@ -83,7 +96,7 @@ int main() {
 
   Capture panned;
   grid.paint(panned, {.x = -4100, .y = -100, .width = 10800, .height = 4400}, bounds, 40);
-  if (!check(panned.strips.size() == 2 && panned.hits(20.1F, 20.1F) == 2)) {
+  if (!check(panned.strips.size() == 4 && panned.hits(20.1F, 20.1F) == 2)) {
     return 1;
   }
 
@@ -105,7 +118,7 @@ int main() {
   Capture fractional;
   fractional.scale = 1.75F;
   grid.paint(fractional, bounds, bounds, 40);
-  if (!check(fractional.strips.size() == 2)) {
+  if (!check(fractional.strips.size() == 4)) {
     return 1;
   }
 

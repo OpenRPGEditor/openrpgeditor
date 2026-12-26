@@ -221,7 +221,7 @@ public:
       } else {
         // Run one independent command through the same movement rules as
         // the map canvas. The route editor needs the result even on failure.
-        rpgm::EventMotion motion;
+        EventMotion motion;
         motion.type = 3;
         motion.frequency = 5;
         motion.speed = state.speed;

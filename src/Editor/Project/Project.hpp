@@ -57,6 +57,7 @@ struct Project {
   }
 
   int tileSize{};
+  int characterShift{6};
   std::vector<MapEntry> maps;
   int editMapId{};
 
@@ -441,6 +442,7 @@ public:
 
     tileset = set.at("name");
     tiles.tileSize = project.tileSize;
+    tiles.characterShift = project.characterShift;
     tiles.flags.clear();
     if (set.contains("flags") && set["flags"].is_array()) {
       for (const auto& flag : set["flags"]) {

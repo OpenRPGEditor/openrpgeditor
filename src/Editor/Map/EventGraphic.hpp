@@ -35,8 +35,8 @@ struct EventGraphic {
     animationCount = 0;
   }
 
-  [[nodiscard]] int shiftY() const {
-    return objectCharacter || tileId > 0 ? 0 : 6;
+  [[nodiscard]] int shiftY(const MapTiles& tiles) const {
+    return objectCharacter || tileId > 0 ? 0 : tiles.characterShift;
   }
 
   static EventGraphic load(const nlohmann::ordered_json& page) {
@@ -103,7 +103,7 @@ struct EventGraphic {
     const float zoom = cell.width / tiles.tileSize;
     const float width = sheet.width() * source.width * zoom;
     const float height = sheet.height() * source.height * zoom;
-    const float shift = shiftY() * zoom;
+    const float shift = shiftY(tiles) * zoom;
     auto uv = source;
     uv.y += (direction - initialDirection) / 2 * uv.height;
     uv.x += ((pattern == 3 ? 1 : pattern) - initialPattern) * uv.width;

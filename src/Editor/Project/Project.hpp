@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/EventState.hpp"
 #include "Database/MapData.hpp"
@@ -53,7 +54,22 @@ struct Project {
   fs::path data;
   std::string title;
   fs::path projectFile;
+  std::optional<ProjectFiles::ProjectVersion> version;
   bool extensionsEnabled{};
+
+  // An MV plugin may add MZ fields to System.json. Prefer the selected project marker.
+  [[nodiscard]] bool isMZ() const {
+    if (version) {
+      return version->isMZ;
+    }
+
+    if (!documents) {
+      return false;
+    }
+
+    const auto system = documents->find(rpgm::files::dataFile(data, rpgm::files::SYSTEM));
+    return system && (system->value().contains("advanced") || system->value().contains("tileSize"));
+  }
 
   [[nodiscard]] std::string displayTitle() const {
     if (!title.empty()) {
@@ -124,9 +140,11 @@ struct Project {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     std::error_code ec;
     projectFile.clear();
+    version.reset();
     extensionsEnabled = false;
     if (fs::is_regular_file(path, ec)) {
-      if (!ProjectFiles::readVersion(path)) {
+      version = ProjectFiles::readVersion(path);
+      if (!version) {
         diagnostics.error("Unsupported project version");
         return diagnostics;
       }
@@ -145,9 +163,18 @@ struct Project {
 
     title = system["gameTitle"].get<std::string>();
     if (projectFile.empty()) {
-      const auto marker = path / ((system.contains("advanced") || system.contains("tileSize")) ? "Game.rmmzproject" : "Game.rpgproject");
-      if (fs::is_regular_file(marker, ec)) {
-        projectFile = marker;
+      const bool preferMZ = isMZ();
+      for (const bool mz : {preferMZ, !preferMZ}) {
+        const auto marker = path / (mz ? "Game.rmmzproject" : "Game.rpgproject");
+        if (!fs::is_regular_file(marker, ec)) {
+          continue;
+        }
+
+        if (auto detected = ProjectFiles::readVersion(marker)) {
+          version = std::move(detected);
+          projectFile = marker;
+          break;
+        }
       }
     }
 
@@ -460,6 +487,63 @@ public:
 
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
 
+  // The player marker occupies slot zero, outside the map's event data.
+  // Refresh just that slot so edits and running event routes survive a
+  // database save. The caller rebuilds its event list if the marker moved.
+  bool refreshPlayer(const Project& project) {
+    if (!documents || documents != project.documents || documents->directory() != project.data.lexically_normal() || path.parent_path().lexically_normal() != documents->directory()) {
+      return false;
+    }
+
+    const auto input = documents->find(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
+    if (!input || !input->value().is_object()) {
+      return false;
+    }
+
+    const auto& system = input->value();
+    const auto number = [&](const char* key, int limit) {
+      const auto item = system.find(key);
+      return item != system.end() && item->is_number_integer() && *item >= 0 && *item < limit ? item->get<int>() : -1;
+    };
+    const int column = number("startX", document.width);
+    const int row = number("startY", document.height);
+    const bool present = !actors.empty() && actors.front().id == 0;
+    if (entry.id <= 0 || !system.contains("startMapId") || system.at("startMapId") != entry.id || column < 0 || row < 0) {
+      if (present) {
+        actors.erase(actors.begin());
+        graphics.erase(graphics.begin());
+        routes.erase(routes.begin());
+        motion.erase(motion.begin());
+        refreshAttachments();
+      }
+
+      return present;
+    }
+
+    const bool moved = !present || actors.front().x != column || actors.front().y != row;
+    if (!present) {
+      actors.emplace(actors.begin());
+      graphics.emplace(graphics.begin());
+      routes.emplace(routes.begin());
+      motion.emplace(motion.begin());
+      refreshAttachments();
+    }
+
+    actors.front() = {.id = 0, .x = column, .y = row};
+    graphics.front() = {};
+    const auto party = system.find("partyMembers");
+    const auto leader = party != system.end() && party->is_array() && !party->empty() && party->front().is_number_integer() ? party->front() : Json(1);
+    const auto database = documents->find(rpgm::files::dataFile(project.data, rpgm::files::ACTORS));
+    if (database && database->value().is_array() && leader > 0 && leader < database->value().size()) {
+      graphics.front() = EventGraphic::loadImage(database->value().at(leader.get<std::size_t>()));
+    }
+
+    routes.front().direction = graphics.front().initialDirection;
+    motion.front() = routes.front();
+    motion.front().start(actors.front());
+    return moved;
+  }
+
   glacier::DiagnosticBag load(const Project& project, const MapEntry& map, bool reload = false, const Json* prepared = nullptr) {
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     regions = RegionDefinitions{};
@@ -541,22 +625,7 @@ public:
     }
 
     const auto& events = m_events;
-    // Slot zero is the editor-only player marker. The engine stores its position in System.json.
-    const auto& system = documents->value(project.data / "System.json");
-    if (map.id > 0 && system.contains("startMapId") && system["startMapId"] == map.id && system.contains("startX") && system["startX"].is_number_integer() && system.contains("startY") &&
-        system["startY"].is_number_integer()) {
-      const auto party = system.find("partyMembers");
-      const int leader = party != system.end() && party->is_array() && !party->empty() && party->front().is_number_integer() ? party->front().get<int>() : 1;
-      const auto& database = documents->value(project.data / "Actors.json");
-      actors.push_back({0, system["startX"].get<int>(), system["startY"].get<int>()});
-      auto& route = routes.emplace_back();
-      auto& graphic = graphics.emplace_back();
-      if (database.is_array() && leader > 0 && size_t(leader) < database.size()) {
-        graphic = EventGraphic::loadImage(database[leader]);
-      }
-
-      route.direction = graphic.initialDirection;
-    }
+    refreshPlayer(project);
 
     for (size_t i = 1; i < events.size(); ++i) {
       if (!events[i].is_object()) {
@@ -871,20 +940,25 @@ public:
     return regions.isModified() || m_eventsModified || document.isModified() || std::ranges::any_of(layers, &MapDocument::isModified);
   }
 
-  Json updated() const {
-    auto result = source;
-    if (source.contains("events") || !m_events.empty()) {
-      rpgm::mapData::setEvents(result, m_events);
-    }
-
+  [[nodiscard]] Json updatedEvents() const {
+    auto result = m_events;
     for (const auto& actor : actors) {
       if (actor.id == 0) {
         continue;
       }
 
-      auto& event = result["events"][actor.id];
-      event["x"] = actor.x;
-      event["y"] = actor.y;
+      auto& event = result.at(actor.id);
+      event.at("x") = actor.x;
+      event.at("y") = actor.y;
+    }
+
+    return result;
+  }
+
+  [[nodiscard]] Json updated() const {
+    auto result = source;
+    if (source.contains("events") || !m_events.empty()) {
+      rpgm::mapData::setEvents(result, updatedEvents());
     }
 
     auto& data = result["data"];

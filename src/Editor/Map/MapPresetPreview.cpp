@@ -33,15 +33,6 @@ namespace {
 constexpr std::size_t PREVIEW_PLANES = 5;
 using SheetNames = std::array<std::string, std::tuple_size_v<decltype(MapTiles::images)>>;
 
-bool usesMZ(const Project& project) {
-  if (project.database) {
-    return project.database->isMZ();
-  }
-
-  const auto system = project.documents->find(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
-  return system && (system->value().contains("advanced") || system->value().contains("tileSize"));
-}
-
 const Json* source(const Project& project, MapTreeDocument& tree, int id, std::string& error) {
   error.clear();
 
@@ -197,7 +188,7 @@ std::optional<MapPresetPreview> MapPresetPreview::create(const Project& project,
   MapPresetPreview result;
   result.sourceId = sourceId;
   result.name = tree.info(sourceId)->at("name").get<std::string>();
-  result.mz = usesMZ(project);
+  result.mz = project.database ? project.database->isMZ() : project.isMZ();
   result.map = *original;
 
   if (canvas != nullptr && canvas->documents == project.documents && canvas->entry.id == sourceId && canvas->isModified()) {

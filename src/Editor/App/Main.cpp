@@ -2358,6 +2358,11 @@ int main(int argc, char** argv) {
       return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock);
     };
 
+    if (targets(mapDock) && canvas.viewport.pan(e)) {
+      databaseActive = false;
+      return;
+    }
+
     if (targets(maps)) {
       const bool inside = mapBrowser.widget().geometry().contains(pos);
       if ((inside || mapBrowser.focused() || e.type == InputEventType::KeyFind || e.type == InputEventType::KeyFindNext || e.type == InputEventType::MouseMove ||

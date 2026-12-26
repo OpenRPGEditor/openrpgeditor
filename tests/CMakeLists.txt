@@ -494,3 +494,7 @@ add_test(NAME model_translation COMMAND ore_model_translation_test
 add_executable(ore_reference_search_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/ReferenceSearchTest.cpp")
 target_link_libraries(ore_reference_search_test PRIVATE RPGM::Model)
 add_test(NAME reference_search COMMAND ore_reference_search_test)
+
+add_executable(rpgm_movement_route_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests/MovementRouteTest.cpp")
+target_link_libraries(rpgm_movement_route_test PRIVATE RPGM::Model)
+add_test(NAME movement_route_insert COMMAND rpgm_movement_route_test)

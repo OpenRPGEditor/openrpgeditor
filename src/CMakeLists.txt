@@ -136,6 +136,9 @@ target_include_directories(ore_plugin_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/ge
 target_link_libraries(ore_plugin_ui PUBLIC librpgm ore_script Glacier::UI PRIVATE ore_script_types PNG::PNG nlohmann_json::nlohmann_json)
 target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
 
+add_library(ore_dungeon_generator STATIC Editor/Map/DungeonGenerator.cpp)
+target_link_libraries(ore_dungeon_generator PUBLIC ore_project ore_plugin_ui)
+
 set(ore_manager_sources
     Editor/Scripting/Plugins/PluginManager.cpp
     Editor/Scripting/Plugins/PluginInfo.cpp
@@ -191,7 +194,7 @@ add_executable(ore_asbuild Editor/Scripting/Tools/AsBuild.cpp)
 set_target_properties(ore_asbuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 target_link_libraries(ore_asbuild PRIVATE librpgm ore_plugin_ui)
 
-set(editor_targets ore_normalize ore_filenames ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
+set(editor_targets ore_dungeon_generator ore_normalize ore_filenames ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
 if(TARGET Effekseer)
 
     if(TARGET EffekseerRendererCommon)

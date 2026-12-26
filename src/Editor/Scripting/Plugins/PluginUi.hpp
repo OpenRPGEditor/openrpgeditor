@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Scripting/Plugins/PluginMapTools.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
@@ -41,6 +42,7 @@ public:
   [[nodiscard]] std::vector<std::string> mapTools() const;
   bool describeTool(std::string_view id, PluginMapTools::Tool& tool);
   bool stroke(std::string_view id, PluginMapTools::Phase phase, PluginMapTools::Stroke& stroke);
+  [[nodiscard]] bool generateDungeon(int width, int height, const editor::DungeonGenerator::Options& options, std::vector<int>& tiles);
   [[nodiscard]] glacier::Image actionImage(std::string_view path);
   std::vector<Action> actions();
   bool trigger(std::string_view id);

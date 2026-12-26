@@ -454,8 +454,23 @@ int main() {
     return 207;
   }
 
+  auto* comparison = dynamic_cast<glacier::Label*>(condition->findChild("variableComparison"));
+  auto* emptyThreshold = dynamic_cast<glacier::LineEdit*>(condition->findChild("thresholdBlank"));
+  if (!comparison || comparison->text() != "≥" || !comparison->isVisible() || !emptyThreshold || !emptyThreshold->isVisible() || variable->isVisible()) {
+    return 211;
+  }
+
+  const auto operatorBounds = comparison->geometry();
+  if (operatorBounds.width <= 0 || operatorBounds.right() > emptyThreshold->geometry().x) {
+    return 212;
+  }
+
   click(enableVariable->geometry());
   frame();
+  if (!comparison->isVisible() || comparison->geometry().x != operatorBounds.x || emptyThreshold->isVisible() || !variable->isVisible() || operatorBounds.right() > variable->geometry().x) {
+    return 213;
+  }
+
   click(variable->plusButtonRect());
   if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1) {
     return 247;

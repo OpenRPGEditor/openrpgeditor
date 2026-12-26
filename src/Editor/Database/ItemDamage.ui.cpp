@@ -39,11 +39,9 @@ const ::glacier::LayoutDefinition ITEM_DAMAGE{
             .width = 103.0f,
           },
           {
-            .type = "SpinBox",
+            .type = "ComboBox",
             .id = "elementId",
             .stretch = 1,
-            .minimum = -1.0f,
-            .maximum = 99999.0f,
           },
         },
       },

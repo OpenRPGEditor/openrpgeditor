@@ -1,4 +1,13 @@
 #include "Editor/Database/EffectList.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <utility>
+#include <vector>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -122,8 +131,59 @@ bool loadForms(glacier::JsonLayout& list, glacier::JsonLayout& edit) {
 }
 } // namespace
 
+namespace {
+std::vector<std::string> recordLabels(const Json& rows) {
+  std::vector<std::string> names;
+  if (rows.is_array()) {
+    names.reserve(rows.size());
+    for (const auto& row : rows) {
+      const auto& label = row.is_object() ? field(row, "name") : row;
+      names.push_back(label.is_string() ? label.get<std::string>() : std::string{});
+    }
+  }
+
+  return names;
+}
+} // namespace
+
+void EffectChoices::setElements(const nlohmann::ordered_json& system) {
+  auto elements = recordLabels(field(system, "elements"));
+  const auto current = m_names.find("elements");
+  if (current != m_names.end() && current->second == elements) {
+    return;
+  }
+
+  m_names.insert_or_assign("elements", std::move(elements));
+  changed.emit();
+}
+
+void populateDamageElements(glacier::ComboBox& combo, const EffectChoices& choices, int selected, std::vector<int>& ids) {
+  ids = {-1, 0};
+  std::vector<std::string> labels{glacier::tr("Normal Attack"), glacier::tr("None")};
+  const auto elements = choices.names().find("elements");
+  if (elements != choices.names().end()) {
+    const auto& names = elements->second;
+    for (std::size_t index = 1; index < names.size() && std::in_range<int>(index); ++index) {
+      ids.push_back(static_cast<int>(index));
+      const auto& name = names.at(index);
+      labels.push_back(name.empty() ? std::format("#{}", index) : name);
+    }
+  }
+
+  // Preserve unlisted plugin IDs without allocating the intervening rows.
+  const auto found = std::ranges::find(ids, selected);
+  const auto position = found - ids.begin();
+  if (found == ids.end()) {
+    ids.push_back(selected);
+    labels.push_back(std::format("#{}", selected));
+  }
+
+  combo.setItems(std::move(labels));
+  combo.setCurrentIndex(static_cast<int>(position));
+}
+
 void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events) {
-  if (!events && m_project == path) {
+  if (events == nullptr && m_project == path) {
     return;
   }
 
@@ -135,30 +195,29 @@ void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann
     return;
   }
 
-  const auto system = rpgm::databaseValue(path / "System.json");
-  m_mz = system.contains("advanced");
-  auto names = [&](const char* key, const Json& array) {
-    if (!array.is_array()) {
-      return;
-    }
-
-    auto& values = m_names[key];
-    for (auto& entry : array) {
-      const auto& label = entry.is_object() ? field(entry, "name") : entry;
-      values.push_back(label.is_string() ? label.get<std::string>() : std::string{});
-    }
+  const auto input = [&path](std::string_view name) {
+    return rpgm::databaseInput(rpgm::files::dataFile(path, name));
   };
 
-  for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
-    names(key, field(system, key));
+  if (const auto system = input(rpgm::files::SYSTEM)) {
+    m_mz = system->value().contains("advanced");
+    for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
+      m_names.emplace(key, recordLabels(field(system->value(), key)));
+    }
   }
 
-  names("states", rpgm::databaseValue(path / "States.json"));
-  names("skills", rpgm::databaseValue(path / "Skills.json"));
-  if (events) {
-    names("commonEvents", *events);
+  if (const auto states = input(rpgm::files::STATES)) {
+    m_names.emplace("states", recordLabels(states->value()));
+  }
+
+  if (const auto skills = input(rpgm::files::SKILLS)) {
+    m_names.emplace("skills", recordLabels(skills->value()));
+  }
+
+  if (events != nullptr) {
+    m_names.emplace("commonEvents", recordLabels(*events));
   } else {
-    names("commonEvents", readRecordNames(path / "CommonEvents.json"));
+    m_names.emplace("commonEvents", recordLabels(readRecordNames(rpgm::files::dataFile(path, rpgm::files::COMMON_EVENTS))));
   }
 
   changed.emit();

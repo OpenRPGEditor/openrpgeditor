@@ -1,5 +1,6 @@
 #pragma once
 #include "glacier/widgets/containers/WidgetType.hpp"
+#include <vector>
 
 #include "glacier/widgets/core/Widget.hpp"
 #include <filesystem>
@@ -7,12 +8,18 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 
+namespace glacier {
+class ComboBox;
+}
+
 namespace editor {
 // One lookup index per database window. Entries, selection and undo history
 // remain local to the individual editors.
 class EffectChoices {
 public:
   void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events = nullptr);
+
+  void setElements(const nlohmann::ordered_json& system);
 
   [[nodiscard]] bool isMZ() const {
     return m_mz;
@@ -29,6 +36,8 @@ private:
   std::map<std::string, std::vector<std::string>, std::less<>> m_names;
   bool m_mz{};
 };
+
+void populateDamageElements(glacier::ComboBox& combo, const EffectChoices& choices, int selected, std::vector<int>& ids);
 
 class EffectList final : public glacier::Widget {
 public:

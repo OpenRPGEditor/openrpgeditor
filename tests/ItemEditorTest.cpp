@@ -9,6 +9,7 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <memory>
@@ -179,10 +180,26 @@ int main(int argc, char** argv) {
 
   const auto file = temp / std::format("item-editor-{}.json", std::chrono::steady_clock::now().time_since_epoch().count());
   auto data = Json::parse(
-      R"([null,{"id":1,"name":"Herb","price":1500000,"speed":-2500,"repeats":15,"damage":{"formula":"a.atk","critical":false,"variance":150,"plugin":{"tag":79}},"effects":[],"extra":99},null,{"id":3,"name":"Book"}])",
+      R"([null,{"id":1,"name":"Herb","price":1500000,"speed":-2500,"repeats":15,"damage":{"formula":"a.atk","critical":false,"elementId":80001,"variance":150,"plugin":{"tag":79}},"effects":[],"extra":99},null,{"id":3,"name":"Book"}])",
       nullptr, false);
   if (argc > 1) {
-    data = read(argv[1]);
+    editor::ItemEditor imported;
+    imported.setGeometry({.width = 1040, .height = 680});
+    const auto original = read(argv[1]);
+    if (!imported.load(argv[1])) {
+      return 85;
+    }
+
+    for (int id = 1; id <= imported.maximum(); ++id) {
+      const auto& row = original.at(static_cast<std::size_t>(id));
+      if (row.is_object() && !imported.selectItem(id)) {
+        return 86;
+      }
+    }
+
+    if (imported.items() != original || imported.isModified() || imported.canUndo()) {
+      return 87;
+    }
   }
 
   if (!data.is_array() || data.size() < 4 || !data[1].is_object()) {
@@ -221,9 +238,53 @@ int main(int argc, char** argv) {
     return 79;
   }
 
+  auto* element = dynamic_cast<glacier::ComboBox*>(panel.findChild("elementId"));
+  const auto choices = panel.effectChoices();
+  if (element == nullptr || !choices || element->currentText() != "#80001") {
+    return 88;
+  }
+
+  choices->setElements(Json{{"elements", {"", "Ice", "", "Ice"}}});
+  if (element->currentText() != "#80001" || element->currentIndex() != 5 || panel.isModified()) {
+    return 89;
+  }
+
+  element->setCurrentIndex(4);
+  if (panel.items().at(1).at("damage").at("elementId") != 3) {
+    return 90;
+  }
+
+  choices->setElements(Json{{"elements", {"", "Ice", "", "Fire"}}});
+  if (element->currentText() != "Fire") {
+    return 91;
+  }
+
+  element->setCurrentIndex(3);
+  if (element->currentText() != "#2") {
+    return 92;
+  }
+
+  element->setCurrentIndex(0);
+  if (panel.items().at(1).at("damage").at("elementId") != -1 || element->currentText() != "Normal Attack") {
+    return 93;
+  }
+
+  element->setCurrentIndex(1);
+  if (panel.items().at(1).at("damage").at("elementId") != 0 || element->currentText() != "None") {
+    return 94;
+  }
+
+  for (int step = 0; step < 4; ++step) {
+    panel.undo();
+  }
+
+  if (element->currentText() != "#80001" || panel.isModified() || panel.items() != data) {
+    return 95;
+  }
+
   damageType->setCurrentIndex(1);
   damageType->setCurrentIndex(0);
-  if (variance->isEnabled() || !damageType->isEnabled() || panel.items().at(1).at("damage").at("plugin").at("tag") != 79) {
+  if (element->isEnabled() || variance->isEnabled() || !damageType->isEnabled() || panel.items().at(1).at("damage").at("plugin").at("tag") != 79) {
     return 80;
   }
 
@@ -333,7 +394,7 @@ int main(int argc, char** argv) {
     return 16;
   }
 
-  if (argc == 1) {
+  {
     constexpr int largeCount = 10001;
     if (panel.maximum() != 3 || panel.setMaximum(0) || !panel.setMaximum(largeCount) || !panel.isModified() || !panel.selectItem(largeCount)) {
       return 21;

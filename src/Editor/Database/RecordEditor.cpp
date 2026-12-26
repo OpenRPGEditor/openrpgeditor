@@ -474,6 +474,11 @@ struct RecordEditor::Impl {
   void populate(glacier::ComboBox& combo, std::string_view key) {
     std::vector<std::string> labels;
     auto& ids = values[&combo];
+    if (key == "damage/elementId") {
+      populateDamageElements(combo, *choices, value(key), ids);
+      return;
+    }
+
     ids.clear();
     auto append = [&](int index, std::string title) {
       ids.push_back(index);
@@ -538,12 +543,12 @@ struct RecordEditor::Impl {
     } else if (key == "etypeId") {
       names("equipTypes", 2);
     } else {
-      if (key == "damage/elementId") {
-        append(-1, glacier::tr("Normal Attack"));
-      }
-
       append(0, glacier::tr("None"));
-      names(key == "damage/elementId" ? "elements" : key == "stypeId" ? "skillTypes" : key == "atypeId" ? "armorTypes" : "weaponTypes", 1);
+      if (key == "stypeId") {
+        names("skillTypes", 1);
+      } else {
+        names(key == "atypeId" ? "armorTypes" : "weaponTypes", 1);
+      }
     }
 
     if (ids.empty()) {

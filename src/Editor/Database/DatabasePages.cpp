@@ -959,6 +959,11 @@ void DatabasePages::discard() {
 }
 
 const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind) const {
+  if (kind == "elements" && !m->directory.empty()) {
+    const auto system = m->documents.find(m->directory / rpgm::files::SYSTEM);
+    return system == m->documents.end() ? nullptr : &system->second->data;
+  }
+
   const auto group = std::ranges::find(constants::GROUPS, kind, &constants::Group::key);
   if (group == constants::GROUPS.end() || m->directory.empty()) {
     return nullptr;

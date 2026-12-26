@@ -6,6 +6,7 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
@@ -328,6 +329,12 @@ void DatabaseEditor::activateCategory(int category) {
 
   m_actors->hidePopup();
   m_items->hidePopup();
+  if (const auto* system = m_databasePage->pages().editedCatalogue("elements")) {
+    if (const std::shared_ptr<EffectChoices> choices = m_items->effectChoices()) {
+      choices->setElements(*system);
+    }
+  }
+
   if (auto* panel = activePluginTab()) {
     panel->setGeometry(m_databasePage->geometry());
   }

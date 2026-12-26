@@ -247,6 +247,11 @@ int main(int argc, char** argv) {
     return 6;
   }
 
+  const auto* catalogue = pages.editedCatalogue("elements");
+  if (catalogue == nullptr || catalogue->at("elements").at(1) != "Water" || read(system).at("elements").at(1) != "Fire") {
+    return 80;
+  }
+
   if (!pages.select(17) || !pages.set("/variables/1", "Coins") || !pages.select(12) || pages.document()["elements"][1] != "Water" || !pages.undo() || pages.document()["variables"][1] != "a") {
     return 7;
   }

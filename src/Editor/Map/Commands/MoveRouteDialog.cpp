@@ -7,6 +7,7 @@
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 #if ORE_LIVE_LAYOUTS
@@ -577,6 +578,12 @@ void MoveRouteDialog::select(int row) {
   m_code = codeOf(command);
   m_loading = true;
   const bool editable = m_code > 0 && args != command.end() && validParameters(m_code, *args);
+  if (m_code == 45) {
+    ore::script::configureGameScript(*m_parameters, m_mz, ore::script::GameScriptContext::Movement);
+  } else {
+    m_parameters->setLanguage({});
+  }
+
   m_parameters->setVisible(editable && (m_code == 41 || m_code == 45));
   m_parameters->setText(m_parameters->isVisible() ? (*args)[0].get<std::string>() : "");
   m_character->setVisible(editable && m_code == 41);
@@ -954,6 +961,11 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
   }
 
   if (event.type == KeyEscape) {
+    if (m_parameters->completionVisible()) {
+      m_parameters->hideCompletion();
+      return;
+    }
+
     reject();
     return;
   }
@@ -994,7 +1006,7 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
     glacier::FocusChain(*this).handleEvent(event);
   }
 
-  if (event.type != KeyTab && m_parameters->handleEvent(event)) {
+  if ((event.type != KeyTab || m_parameters->completionVisible()) && m_parameters->handleEvent(event)) {
     return;
   }
 

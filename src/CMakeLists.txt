@@ -1,7 +1,12 @@
 add_subdirectory(librpgm)
 add_subdirectory(rubymarshal)
 
+add_library(ore_script_types STATIC Editor/Scripting/ScriptTypes.cpp)
+target_include_directories(ore_script_types PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_script_types PUBLIC Glacier::UI)
+
 add_library(ore_project STATIC
+    Editor/Scripting/GameScriptTypes.cpp
     Editor/Map/MapDungeonDialog.cpp
     Editor/Map/SaveMapPresetDialog.cpp
     Editor/Map/MapPresetStore.cpp
@@ -45,7 +50,7 @@ add_library(ore_project STATIC
     Editor/Graphics/CellAnimation.cpp
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC librpgm ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
+target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE ore_script_types SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp
@@ -139,12 +144,12 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ore_core_scrip
 file(READ "${ore_core_script}" ore_core_source)
 configure_file(Editor/Scripting/Plugins/CoreScript.hpp.in generated/CoreScript.hpp @ONLY)
 add_library(ore_plugin_ui STATIC
-    Editor/Scripting/ScriptTypes.cpp Editor/Scripting/Plugins/PluginTypes.cpp
+    Editor/Scripting/Plugins/PluginTypes.cpp
     Editor/Scripting/Plugins/PluginUi.cpp Editor/Scripting/Plugins/PluginMapTools.cpp
     Editor/Scripting/Plugins/PluginFiles.cpp Editor/Scripting/Plugins/PluginImages.cpp)
 add_library(OpenRPGEditor::PluginUi ALIAS ore_plugin_ui)
 target_include_directories(ore_plugin_ui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(ore_plugin_ui PUBLIC librpgm ore_script Glacier::UI PRIVATE PNG::PNG nlohmann_json::nlohmann_json)
+target_link_libraries(ore_plugin_ui PUBLIC librpgm ore_script Glacier::UI PRIVATE ore_script_types PNG::PNG nlohmann_json::nlohmann_json)
 target_link_libraries(OpenRPGEditor PRIVATE ore_plugin_ui)
 add_executable(ore_script_types_test ../tests/ScriptTypesTest.cpp)
 target_link_libraries(ore_script_types_test PRIVATE ore_plugin_ui)
@@ -626,6 +631,12 @@ target_link_libraries(ore_script_preview_test PRIVATE ore_script_preview)
 list(APPEND editor_targets ore_script_preview ore_script_preview_test ore_script_types_test)
 add_test(NAME script_preview COMMAND ore_script_preview_test)
 set_tests_properties(script_preview PROPERTIES TIMEOUT 15)
+
+add_executable(ore_game_script_types_test ../tests/GameScriptTypesTest.cpp)
+target_link_libraries(ore_game_script_types_test PRIVATE ore_project)
+glacier_add_resources(ore_game_script_types_test assets/editor.grc)
+list(APPEND editor_targets ore_script_types ore_game_script_types_test)
+add_test(NAME game_script_types COMMAND ore_game_script_types_test)
 
 foreach(target IN LISTS editor_targets)
     target_compile_definitions(${target} PRIVATE JSON_NOEXCEPTION SPDLOG_NO_EXCEPTIONS FMT_EXCEPTIONS=0)

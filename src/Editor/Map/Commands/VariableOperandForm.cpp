@@ -1,6 +1,7 @@
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.ui.hpp"
+#include "Editor/Scripting/GameScriptTypes.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 
 namespace editor {
@@ -136,6 +137,7 @@ void VariableOperandForm::load(const Json& args, bool named, bool mz) {
   m_category->setCurrentIndex(m_operand == 3 ? args[4].get<int>() : 0);
   m_data->setValue(m_operand == 3 ? args[5].get<int>() : 1);
   m_property->setValue(m_operand == 3 ? args[6].get<int>() : 0);
+  ore::script::configureGameScript(*m_script, mz);
   m_script->setText(m_operand == 4 ? args[4].get<std::string>() : std::string{});
   m_loading = false;
 }

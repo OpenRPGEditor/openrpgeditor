@@ -2,6 +2,7 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/ConditionalForm.ui.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 
 namespace editor {
@@ -329,6 +330,7 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_key->setCurrentIndex(int(std::ranges::find(keys, key) - keys.begin()));
   m_keyState->setCurrentIndex(m_drafts[11].size() > 2 ? n(11, 2) : 0);
   m_keyState->setVisible(m_mz || m_drafts[11].size() > 2);
+  ore::script::configureGameScript(*m_script, mz);
   m_script->setText(m_drafts[12][1].get<std::string>());
   m_vehicle->setCurrentIndex(n(13, 1));
   m_tabs->setCurrentIndex(pages[m_type]);

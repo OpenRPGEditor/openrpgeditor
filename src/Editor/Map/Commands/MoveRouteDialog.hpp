@@ -14,6 +14,11 @@ class MovementRoutePreview;
 class MoveRouteDialog final : public glacier::Dialog {
 public:
   MoveRouteDialog();
+
+  void setMZ(bool mz) {
+    m_mz = mz;
+  }
+
   void setContext(const MapState* map, const nlohmann::ordered_json& event, const nlohmann::ordered_json& page);
   void open(const nlohmann::ordered_json& route, std::optional<int> target = {});
 
@@ -47,6 +52,7 @@ private:
   glacier::PushButton* m_togglePreview{};
   std::vector<int> m_targetIds;
   bool m_autonomous{};
+  bool m_mz{};
   int m_targetId{};
   int m_initialTarget{};
   int m_eventId{};

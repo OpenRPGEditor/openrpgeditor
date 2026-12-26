@@ -10,6 +10,7 @@
 #include "Editor/Map/Commands/ShowTextForm.hpp"
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 
@@ -1638,6 +1639,7 @@ void EventCommandDialog::populate() {
   if (m_code == 205 && args.is_array() && args.size() >= 2 && args[0].is_number_integer() && args[0] >= -1 && args[0] <= std::numeric_limits<int>::max() && args[1].is_object() &&
       (!args[1].contains("list") || args[1]["list"].is_array())) {
     m_loading = false;
+    m_route.setMZ(m_mz);
     m_route.open(args[1], args[0].get<int>());
     return;
   }
@@ -1691,6 +1693,12 @@ void EventCommandDialog::populate() {
 
   m_body->setVisible(m_mode == Mode::Text);
   m_bodyLabel->setVisible(false);
+  if (m_code == 355 || m_code == 655) {
+    ore::script::configureGameScript(*m_body, m_mz);
+  } else {
+    m_body->setLanguage({});
+  }
+
   if (m_body->isVisible()) {
     m_body->setText(args[0].get<std::string>());
   }
@@ -1988,6 +1996,11 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
   }
 
   if (event.type == KeyEscape) {
+    if (auto* script = dynamic_cast<glacier::ScriptEditor*>(glacier::FocusChain(*this).current()); script && script->completionVisible()) {
+      script->hideCompletion();
+      return;
+    }
+
     reject();
     return;
   }
@@ -2055,7 +2068,7 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     return;
   }
 
-  if (auto* input = dynamic_cast<glacier::ScriptEditor*>(focus.current()); input && event.type != KeyTab) {
+  if (auto* input = dynamic_cast<glacier::ScriptEditor*>(focus.current()); input && (event.type != KeyTab || input->completionVisible())) {
     if (((isMessage() && m_message->singleLine(input)) || (!m_direct && m_mode == Mode::Fields && m_table->selectedRow() >= 0 && fieldValue(m_fields[m_table->selectedRow()]).is_number_integer())) &&
         event.type == KeyEnter) {
       focus.handleEvent({.type = KeyTab});

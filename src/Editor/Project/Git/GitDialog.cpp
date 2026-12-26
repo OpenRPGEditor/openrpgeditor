@@ -2,9 +2,35 @@
 
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Project/Git/GitDialog.ui.hpp"
-#include <algorithm>
+#include "Editor/Project/Git/GitRepository.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include <cstddef>
+#include <filesystem>
+#include <string>
+#include <utility>
 
 namespace editor {
+namespace render = glacier::render;
+namespace util = glacier::util;
+using glacier::Color;
+using glacier::FocusChain;
+using glacier::JsonLayout;
+using glacier::Rect;
+using glacier::Theme;
+using glacier::tr;
+using glacier::translations;
+using glacier::trFormat;
+using glacier::Vec2;
+
 namespace {
 std::string failure(git::Failure error) {
   using enum git::Failure;
@@ -12,21 +38,21 @@ std::string failure(git::Failure error) {
   case None:
     return {};
   case Unavailable:
-    return glacier::tr("Git is unavailable for this project.");
+    return tr("Git is unavailable for this project.");
   case UnsafeConfig:
-    return glacier::tr("This repository requires Git configuration the editor does not run.");
+    return tr("This repository requires Git configuration the editor does not run.");
   case Changed:
-    return glacier::tr("The repository changed. Review the refreshed list and try again.");
+    return tr("The repository changed. Review the refreshed list and try again.");
   case Invalid:
-    return glacier::tr("Select a file or enter a commit message.");
+    return tr("Select a file or enter a commit message.");
   case Conflict:
-    return glacier::tr("Finish the pending Git operation or resolve conflicts, then refresh.");
+    return tr("Finish the pending Git operation or resolve conflicts, then refresh.");
   case Dirty:
-    return glacier::tr("Commit or move local changes before pulling.");
+    return tr("Commit or move local changes before pulling.");
   case Git:
-    return glacier::tr("Git could not complete the operation.");
+    return tr("Git could not complete the operation.");
   case Limit:
-    return glacier::tr("Git exceeded the output or time limit.");
+    return tr("Git exceeded the output or time limit.");
   }
 
   return {};
@@ -35,26 +61,26 @@ std::string failure(git::Failure error) {
 std::string describe(char state) {
   switch (state) {
   case 'A':
-    return glacier::tr("Added");
+    return tr("Added");
   case 'M':
-    return glacier::tr("Modified");
+    return tr("Modified");
   case 'D':
-    return glacier::tr("Deleted");
+    return tr("Deleted");
   case 'T':
-    return glacier::tr("Type");
+    return tr("Type");
   case '?':
-    return glacier::tr("New");
+    return tr("New");
   case 'U':
-    return glacier::tr("Conflict");
+    return tr("Conflict");
   default:
     return {};
   }
 }
 
 std::string displayPath(std::string path) {
-  for (auto& c : path) {
-    if (static_cast<unsigned char>(c) < 32) {
-      c = ' ';
+  for (auto& ch : path) {
+    if (static_cast<unsigned char>(ch) < 32) {
+      ch = ' ';
     }
   }
 
@@ -63,7 +89,7 @@ std::string displayPath(std::string path) {
 } // namespace
 
 GitDialog::GitDialog()
-: glacier::Dialog(glacier::tr("Git")) {
+: Dialog(tr("Git")) {
   setOpen(false);
   m_ready = setup();
   if (!m_ready) {
@@ -73,61 +99,46 @@ GitDialog::GitDialog()
   m_refresh->clicked.connect([this] {
     start(Operation::Refresh);
   });
-
   m_changes->clicked.connect([this] {
     setHistory(false);
   });
-
   m_history->clicked.connect([this] {
     setHistory(true);
   });
-
   m_stage->clicked.connect([this] {
     start(Operation::Stage, m_paths->selectedRow());
   });
-
   m_unstage->clicked.connect([this] {
     start(Operation::Unstage, m_paths->selectedRow());
   });
-
   m_commit->clicked.connect([this] {
     start(Operation::Commit);
   });
-
   m_pull->clicked.connect([this] {
     confirm(Operation::Pull);
   });
-
   m_push->clicked.connect([this] {
     confirm(Operation::Push);
   });
-
   m_confirm->clicked.connect([this] {
-    if (!m_confirming) {
-      return;
+    if (!m_controller.confirm()) {
+      m_status->setText(tr("Save the open project before pulling."));
+    } else {
+      m_status->setText(tr("Working…"));
     }
 
-    const auto operation = *m_confirming;
-    m_confirming.reset();
-    if (operation == Operation::Pull && (!m_canPull || !m_canPull())) {
-      m_status->setText(glacier::tr("Save the open project before pulling."));
-      update();
-      return;
-    }
-
-    start(operation);
+    update();
   });
 
   m_cancel->clicked.connect([this] {
     m_status->setText({});
-    m_confirming.reset();
+    m_controller.cancel();
     update();
   });
 
   m_close->clicked.connect([this] {
     reject();
   });
-
   m_paths->rowSelected.connect([this](int row) {
     if (!m_loading && row >= 0) {
       preview(row);
@@ -137,18 +148,27 @@ GitDialog::GitDialog()
   m_message->textChanged.connect([this](auto) {
     update();
   });
-
   m_paths->setColumnsResizable(true);
-  m_translation = glacier::translations().changed.connectScoped([this] {
-    setTitle(glacier::tr("Git"));
-    if (!m_confirming) {
+  for (auto* button : {m_changes, m_history, m_stage, m_unstage}) {
+    button->setSizePolicy(glacier::SizePolicy::Preferred, glacier::SizePolicy::Fixed);
+  }
+
+  for (auto* label : {m_branch, m_status}) {
+    label->textChanged.connect([label](std::string_view text) {
+      label->setToolTip(std::string(text));
+    });
+  }
+
+  m_translation = translations().changed.connectScoped([this] {
+    setTitle(tr("Git"));
+    if (!m_controller.confirming()) {
       populate();
     }
   });
 }
 
 bool GitDialog::setup() {
-  m_form = emplaceChild<glacier::JsonLayout>();
+  m_form = emplaceChild<JsonLayout>();
   FormBindings form(*m_form, "GitDialog");
   if (!form.load<glacier::generated::GitDialog>()) {
     return false;
@@ -180,19 +200,9 @@ void GitDialog::setProject(std::filesystem::path projectRoot) {
   }
 
   setOpen(false);
-  m_state = {};
-  m_root = std::move(projectRoot);
-  m_discover = true;
-  m_showHistory = false;
-  m_selected = 0;
-  m_confirming.reset();
+  m_controller.setProject(std::move(projectRoot));
   m_message->setText({});
   m_status->setText({});
-  if (m_worker.joinable()) {
-    m_worker.request_stop();
-  }
-
-  poll();
 }
 
 bool GitDialog::open() {
@@ -200,7 +210,7 @@ bool GitDialog::open() {
     return false;
   }
 
-  m_confirming.reset();
+  m_controller.cancel();
   setOpen(true);
   populate();
   start(Operation::Refresh);
@@ -208,219 +218,190 @@ bool GitDialog::open() {
 }
 
 void GitDialog::start(Operation operation, int row) {
-  if (m_worker.joinable() || m_root.empty()) {
-    return;
+  if (m_controller.start(operation, row, m_message->text())) {
+    m_status->setText(tr("Working…"));
+    update();
   }
-
-  m_operation = operation;
-  m_finished = false;
-  m_worker = std::jthread([this, root = m_root, operation, row, message = std::string(m_message->text()), expected = m_state](std::stop_token stop) {
-    git::Repository repository(root, stop);
-    m_incoming = repository.execute(operation, expected, row, message);
-    m_finished.store(true, std::memory_order_release);
-  });
-
-  m_status->setText(glacier::tr("Working…"));
-  update();
 }
 
 void GitDialog::poll() {
-  if (!m_ready) {
+  const auto result = m_controller.poll();
+  if (!result) {
     return;
   }
 
-  if (m_worker.joinable()) {
-    if (!m_finished.load(std::memory_order_acquire)) {
-      return;
-    }
-
-    m_worker.join();
-    if (!m_discover) {
-      auto result = std::move(m_incoming);
-      const bool showing = m_operation == Operation::Diff || m_operation == Operation::History;
-      if (!showing || !result) {
-        if (result.state.available() || result.failure == git::Failure::Unavailable || result.failure == git::Failure::UnsafeConfig) {
-          m_state = std::move(result.state);
-        }
-
-        if (isOpen()) {
-          populate();
-        }
-      }
-
-      if (!result) {
-        m_status->setText(failure(result.failure));
-        details(result.detail);
-      } else {
-        if (m_operation == Operation::Commit) {
-          m_message->setText({});
-        }
-
-        if (m_state.conflicts) {
-          m_status->setText(failure(git::Failure::Conflict));
-        } else {
-          m_status->setText(m_state.changes.empty() ? glacier::tr("Working tree clean") : glacier::trFormat("Changed files: {}", m_state.changes.size()));
-        }
-
-        details(result.detail);
-        if (m_operation == Operation::Pull) {
-          pulled.emit();
-        }
-
-        if (!showing && isOpen() && m_paths->rowCount() > 0) {
-          preview(m_paths->selectedRow());
-        }
-      }
-
-      update();
-    }
+  if ((!result->showing() || !*result) && isOpen()) {
+    populate();
   }
 
-  if (m_discover) {
-    m_discover = false;
-    start(Operation::Refresh);
+  details(result->detail);
+  if (!*result) {
+    m_status->setText(failure(result->failure));
+    update();
+    return;
+  }
+
+  if (result->operation == Operation::Commit) {
+    m_message->setText({});
+  }
+
+  const auto& state = m_controller.model().state();
+  if (state.conflicts) {
+    m_status->setText(failure(git::Failure::Conflict));
+  } else {
+    m_status->setText(state.changes.empty() ? tr("Working tree clean") : trFormat("Changed files: {}", state.changes.size()));
+  }
+
+  if (!result->showing() && isOpen() && m_paths->rowCount() > 0) {
+    preview(m_paths->selectedRow());
+  }
+
+  update();
+  if (result->operation == Operation::Pull) {
+    pulled.emit();
   }
 }
 
 void GitDialog::setHistory(bool history) {
-  m_showHistory = history;
-  m_selected = 0;
+  m_controller.setHistory(history);
   populate();
-  if (m_paths->rowCount()) {
+  if (m_paths->rowCount() > 0) {
     preview(0);
   }
 }
 
 void GitDialog::confirm(Operation operation) {
-  if (!m_state.tracking() || busy()) {
+  if (!m_controller.request(operation)) {
     return;
   }
 
-  m_confirming = operation;
-  const auto& url = operation == Operation::Pull ? m_state.fetchUrl : m_state.pushUrl;
-  m_status->setText(glacier::trFormat("Remote: {}", displayPath(url.substr(0, url.find_first_of("?#")))));
-  m_question->setText(operation == Operation::Pull ? glacier::trFormat("Fast-forward {} from {} and reload the project?", m_state.branch, m_state.remote)
-                                                   : glacier::trFormat("Push {} to {}?", m_state.branch, m_state.remote));
+  const auto& state = m_controller.model().state();
+  const auto& url = operation == Operation::Pull ? state.fetchUrl : state.pushUrl;
+  m_status->setText(trFormat("Remote: {}", displayPath(url.substr(0, url.find_first_of("?#")))));
+  m_question->setText(operation == Operation::Pull ? trFormat("Fast-forward {} from {} and reload the project?", state.branch, state.remote) : trFormat("Push {} to {}?", state.branch, state.remote));
+  m_question->setToolTip(std::string(m_question->text()));
   update();
 }
 
 void GitDialog::update() {
-  const bool confirming = m_confirming.has_value();
-  const bool enabled = !busy() && !confirming && available();
-  const bool write = enabled && !m_state.conflicts;
-  const int row = m_paths->selectedRow();
-  const auto* file = !m_showHistory && row >= 0 && size_t(row) < m_state.changes.size() ? &m_state.changes[row] : nullptr;
-  m_paths->setEnabled(enabled);
-  m_changes->setEnabled(enabled && m_showHistory);
-  m_history->setEnabled(enabled && !m_showHistory);
-  m_stage->setEnabled(write && file && file->unstaged());
-  m_unstage->setEnabled(write && file && file->staged());
-  m_refresh->setEnabled(!busy() && !confirming);
-  m_pull->setEnabled(write && m_canPull && m_state.changes.empty() && !m_state.fetchUrl.empty());
-  m_push->setEnabled(write && !m_state.head.empty() && !m_state.pushUrl.empty());
+  const bool confirming = m_controller.confirming();
+  const auto actions = m_controller.actions(m_paths->selectedRow(), m_message->text());
+  m_paths->setEnabled(actions.enabled);
+  m_changes->setEnabled(actions.enabled && m_controller.history());
+  m_history->setEnabled(actions.enabled && !m_controller.history());
+  m_stage->setEnabled(actions.stage);
+  m_unstage->setEnabled(actions.unstage);
+  m_refresh->setEnabled(actions.refresh);
+  m_pull->setEnabled(actions.pull);
+  m_push->setEnabled(actions.push);
   m_message->setVisible(!confirming);
-  m_message->setEnabled(enabled);
+  m_message->setEnabled(actions.enabled);
   m_commit->setVisible(!confirming);
-  m_commit->setEnabled(write && !m_state.stagedState.empty() && m_message->text().find_first_not_of(" \t\r\n") != std::string_view::npos);
+  m_commit->setEnabled(actions.commit);
   m_confirm->setVisible(confirming);
   m_cancel->setVisible(confirming);
   m_question->setVisible(confirming);
 }
 
 void GitDialog::populate() {
+  const auto& state = m_controller.model().state();
   m_loading = true;
-  m_message->setPlaceholderText(glacier::tr("Commit message"));
-  auto branch = m_state.branch.empty() ? glacier::trFormat("Detached HEAD {}", m_state.head.substr(0, 8)) : m_state.branch;
-  if (m_state.tracking()) {
-    branch += " → " + m_state.remote + "/" + m_state.upstream.substr(11);
+  m_message->setPlaceholderText(tr("Commit message"));
+  auto branch = state.branch.empty() ? trFormat("Detached HEAD {}", state.head.substr(0, 8)) : state.branch;
+  if (state.tracking()) {
+    branch += " → " + state.remote + "/" + state.upstream.substr(11);
   }
 
   m_branch->setText(std::move(branch));
   m_paths->clearRows();
-  if (m_showHistory) {
-    m_paths->setHeaders({glacier::tr("Commit"), glacier::tr("Date"), glacier::tr("Subject")});
+  if (m_controller.history()) {
+    m_paths->setHeaders({tr("Commit"), tr("Date"), tr("Subject")});
     m_paths->setColumnWidth(0, 86);
     m_paths->setColumnWidth(1, 100);
-    for (const auto& c : m_state.history) {
-      m_paths->addRow({c.id.substr(0, 8), c.date, c.subject});
+    for (const auto& entry : state.history) {
+      m_paths->addRow({entry.id.substr(0, 8), entry.date, entry.subject});
     }
   } else {
-    m_paths->setHeaders({glacier::tr("Staged"), glacier::tr("Local"), glacier::tr("Path")});
+    m_paths->setHeaders({tr("Staged"), tr("Local"), tr("Path")});
     m_paths->setColumnWidth(0, 86);
     m_paths->setColumnWidth(1, 86);
-    for (const auto& file : m_state.changes) {
+    for (const auto& file : state.changes) {
       m_paths->addRow({file.index == '?' ? std::string{} : describe(file.index), describe(file.worktree), displayPath(file.path)});
     }
   }
 
-  m_preview->setHeaders({m_showHistory ? glacier::tr("Commit details") : glacier::tr("Diff")});
+  m_preview->setHeaders({m_controller.history() ? tr("Commit details") : tr("Diff")});
   m_preview->clearRows();
-  m_selected = glacier::util::clamp(m_selected, 0, glacier::util::max(0, m_paths->rowCount() - 1));
-  m_paths->setSelectedRow(m_paths->rowCount() ? m_selected : -1);
+  const int selected = util::clamp(m_controller.row(), 0, util::max(0, m_paths->rowCount() - 1));
+  m_paths->setSelectedRow(m_paths->rowCount() > 0 ? selected : -1);
   m_loading = false;
   update();
 }
 
 void GitDialog::preview(int row) {
-  if (row < 0 || busy() || m_confirming) {
+  if (row < 0 || busy() || m_controller.confirming()) {
     return;
   }
 
-  m_selected = row;
-  start(m_showHistory ? Operation::History : Operation::Diff, row);
+  start(m_controller.history() ? Operation::History : Operation::Diff, row);
 }
 
 void GitDialog::details(std::string_view text) {
   m_preview->clearRows();
   while (!text.empty() && m_preview->rowCount() < 4096) {
-    const auto n = text.find('\n');
+    const auto newline = text.find('\n');
     // Large minified JSON files frequently appear as a single diff line.
     // Bound each row while keeping continuation boundaries valid UTF-8.
-    auto length = std::min<size_t>(n, std::min<size_t>(text.size(), 96));
-    while (length && length < text.size() && (static_cast<unsigned char>(text[length]) & 0xc0) == 0x80) {
+    auto length = util::min(newline, util::min(text.size(), std::size_t{96}));
+    while (length > 0 && length < text.size() && (static_cast<unsigned char>(text.at(length)) & 0xc0U) == 0x80) {
       --length;
     }
 
-    if (!length && n != 0) {
+    if (length == 0 && newline != 0) {
       length = 1;
     }
 
-    auto line = text.substr(0, length);
+    const auto line = text.substr(0, length);
     m_preview->addRow({std::string(line)});
     if (!line.empty() && (line.front() == '-' || line.front() == '+')) {
-      auto color = glacier::Color::fromHex(line.front() == '+' ? 0x53bc83 : 0xee7878);
+      auto color = Color::fromHex(line.front() == '+' ? 0x53bc83 : 0xee7878);
       m_preview->setCellRuns(m_preview->rowCount() - 1, 0, {{std::string(line), color}});
     }
 
-    text.remove_prefix(length + (length == n));
+    text.remove_prefix(length + (length == newline ? 1U : 0U));
   }
 
   if (!text.empty()) {
-    m_preview->addRow({glacier::tr("More lines omitted")});
+    m_preview->addRow({tr("More lines omitted")});
   }
 }
 
-void GitDialog::layout(glacier::Rect area) {
+void GitDialog::layout(Rect area) {
   if (!isOpen()) {
     return;
   }
 
   layoutIn(area, {904, 590});
-  auto g = geometry();
-  m_form->setGeometry(g);
+  m_form->setGeometry(contentsRect().inset({12, 8, 12, 10}));
 }
 
-void GitDialog::handle(glacier::render::Renderer&, const glacier::render::InputEvent& event, glacier::Rect area) {
-  using enum glacier::render::InputEventType;
-  if (!isOpen() || handleMove(event, area)) {
+void GitDialog::handle(render::Renderer&, const render::InputEvent& event, Rect area) {
+  using enum render::InputEventType;
+  if (!isOpen()) {
+    return;
+  }
+
+  if (handleMove(event, area)) {
+    layout(area);
     return;
   }
 
   if (event.type == KeyEscape) {
-    if (m_confirming) {
+    if (m_controller.confirming()) {
       m_status->setText({});
-      m_confirming.reset();
+      m_controller.cancel();
       update();
+      layout(area);
     } else {
       reject();
     }
@@ -428,7 +409,7 @@ void GitDialog::handle(glacier::render::Renderer&, const glacier::render::InputE
     return;
   }
 
-  const glacier::Vec2 point{event.x, event.y};
+  const Vec2 point{event.x, event.y};
   if (event.type == MouseMove) {
     m_pointer = point;
   }
@@ -451,21 +432,27 @@ void GitDialog::handle(glacier::render::Renderer&, const glacier::render::InputE
     }
 
     if (event.type == MouseDown && event.button == 1 && table->geometry().contains(point)) {
-      glacier::FocusChain(*m_form).handleEvent(event);
+      FocusChain(*m_form).handleEvent(event);
       table->handleClick(point, event.clicks);
       return;
     }
   }
 
+  const bool confirming = m_controller.confirming();
   m_form->handleEvent(event);
+  if (confirming != m_controller.confirming()) {
+    // Several queued events can arrive before the next frame. Confirm
+    // and Cancel only receive input in their freshly laid out positions.
+    layout(area);
+  }
 }
 
-void GitDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+void GitDialog::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen()) {
     return;
   }
 
-  renderer.drawRectFilled(renderer.currentClipRect(), glacier::Color::fromHex(0, .38f));
-  glacier::Dialog::render(renderer, theme);
+  renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38f));
+  Dialog::render(renderer, theme);
 }
 } // namespace editor

@@ -31,6 +31,7 @@
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/RegionTools.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Project/Git/GitDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
@@ -875,6 +876,8 @@ int main(int argc, char** argv) {
   renderer.window().deferCloseRequests(true);
   glacier::Action save(trNoop("Save"));
   glacier::Action load(trNoop("Reload"));
+  editor::GitDialog gitDialog;
+  glacier::Action openGit(trNoop("Git Changes and History…"));
   glacier::MenuBar menu;
   auto* file = menu.addMenu(trNoop("&File"));
   file->addAction(&openProject);
@@ -1430,6 +1433,24 @@ int main(int argc, char** argv) {
     notice.show(glacier::tr("About OpenRPGEditor"), glacier::tr("OpenRPGEditor"), glacier::tr("A map and database editor for RPG Maker MV and MZ built with GlacierUI."), {}, about.icon());
   });
 
+  glacier::Menu* gitMenu = nullptr;
+  const auto syncGit = [&] {
+    const bool available = hasProject() && gitDialog.available();
+    if (available && !gitMenu) {
+      gitMenu = menu.addMenu(trNoop("&Git"));
+      gitMenu->setTitle(glacier::tr(gitMenu->objectName()));
+      openGit.setText(glacier::tr(openGit.objectName()));
+      gitMenu->addAction(&openGit);
+    } else if (!available && gitMenu) {
+      menu.closeMenus();
+      menu.clearHover();
+      menu.takeChild(gitMenu);
+      gitMenu = nullptr;
+    }
+
+    openGit.setEnabled(available && !canvas.activeLayer().editing() && !gitDialog.writing());
+  };
+
   const auto syncProjectActions = [&] {
     const bool active = hasProject();
     mapDock.setContentWidget(active ? &canvas : nullptr);
@@ -1449,12 +1470,21 @@ int main(int argc, char** argv) {
   };
 
   syncProjectActions();
+  const auto unsaved = [&] {
+    return tileEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified();
+  };
+
   const auto canChangeProject = [&] {
+    if (gitDialog.writing()) {
+      notice.show(glacier::tr("Open Project"), glacier::tr("Git is updating this project."), glacier::tr("Wait for the Git operation to finish."));
+      return false;
+    }
+
     if (!hasProject()) {
       return true;
     }
 
-    if (tileEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified()) {
+    if (unsaved()) {
       notice.show(glacier::tr("Open Project"), glacier::tr("The current project has unsaved changes."), glacier::tr("Save or reload your changes before opening another project."));
       return false;
     }
@@ -1466,6 +1496,27 @@ int main(int argc, char** argv) {
     if (canChangeProject()) {
       chooseProject(hasProject() ? project.data.parent_path() : editor::startup::path(uiSettings.settings().value("projectBaseDirectory")));
     }
+  });
+
+  openGit.triggered.connect([&](bool) {
+    if (!gitDialog.open()) {
+      notify(Toast::Warning, glacier::tr("The Git repository is no longer available."));
+    }
+  });
+
+  bool pulling = false;
+  bool pulled = false;
+  gitDialog.setCanPull([&] {
+    if (!hasProject() || unsaved()) {
+      return false;
+    }
+
+    pulling = true;
+    return true;
+  });
+
+  gitDialog.pulled.connect([&] {
+    pulled = true;
   });
 
   int mapIndex = 0;
@@ -1969,6 +2020,11 @@ int main(int argc, char** argv) {
     // Present the populated workspace before starting the reference workers.
     progress.show(30, glacier::tr("Loading command references…"));
     project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
+    if (interactive) {
+      gitDialog.setProject(root);
+      syncGit();
+    }
+
     restoreWorkspace(project.data.parent_path());
     tileEditor.bindDatabase(nextDatabase, &eventsIndex);
     debugger.setProject(project.data);
@@ -1976,6 +2032,68 @@ int main(int argc, char** argv) {
     projectOpened = true;
     progress.finish();
     return {};
+  };
+
+  const auto pollGit = [&] {
+    gitDialog.poll();
+    syncGit();
+    if (!pulled) {
+      if (!gitDialog.busy()) {
+        pulling = false;
+      }
+
+      return;
+    }
+
+    // Reload after the completion signal returns, never inside a worker callback.
+    pulled = false;
+    pulling = false;
+    gitDialog.setOpen(false);
+    if (!canChangeProject()) {
+      return;
+    }
+
+    const int currentMap = canvas.entry.id;
+    const int mapPage = canvas.events ? 0 : 1;
+    const int activePage = databaseActive ? 2 : mapPage;
+    const int selectedEvent = selectedId();
+    std::unordered_map<int, glacier::Vec2> positions;
+    for (const auto& map : project.maps) {
+      positions.emplace(map.id, glacier::Vec2{.x = map.scrollX, .y = map.scrollY});
+    }
+
+    positions.insert_or_assign(currentMap, canvas.center());
+    const auto path = project.projectFile.empty() ? project.data.parent_path() : project.projectFile;
+    const auto error = loadProject(path);
+    if (!projectOpened) {
+      notice.show(glacier::tr("Git"), glacier::tr("The pull finished, but the project could not be reloaded."), error.empty() ? glacier::tr("Reopen the project to see the updated files.") : error);
+      return;
+    }
+
+    const int row = project.indexOfMap(currentMap);
+    if (row >= 0 && row != mapIndex) {
+      changeMap(row);
+    }
+
+    for (auto& map : project.maps) {
+      if (const auto found = positions.find(map.id); found != positions.end()) {
+        map.scrollX = found->second.x;
+        map.scrollY = found->second.y;
+      }
+    }
+
+    if (const auto found = positions.find(canvas.entry.id); found != positions.end()) {
+      canvas.entry.scrollX = found->second.x;
+      canvas.entry.scrollY = found->second.y;
+      canvas.restoreScroll = true;
+    }
+
+    if (canvas.entry.id == currentMap) {
+      updateEvents(selectedEvent);
+    }
+
+    show(activePage);
+    notify(Toast::Success, glacier::tr("Pulled changes and reloaded the project."));
   };
 
   enableExtensions.triggered.connect([&](bool) {
@@ -2257,10 +2375,17 @@ int main(int argc, char** argv) {
 
   unsigned completed = 0;
   unsigned frames = 0;
+  bool waitingForGit = false;
   bool resumeExit = false;
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
+    pollGit();
+    if (waitingForGit && !gitDialog.writing()) {
+      waitingForGit = false;
+      resumeExit = true;
+    }
+
     updatePluginActions();
     const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
     if (elapsed >= .5 && completed) {
@@ -2308,6 +2433,12 @@ int main(int argc, char** argv) {
       }
 #endif
       if (e.type == InputEventType::Quit) {
+        if (gitDialog.writing()) {
+          waitingForGit = true;
+          status.showMessage(glacier::tr("Waiting for Git to finish…"));
+          continue;
+        }
+
         if (regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen()) {
           continue;
         }
@@ -2380,6 +2511,14 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (gitDialog.isOpen()) {
+        if (!pulling && !waitingForGit && !gitDialog.writing()) {
+          gitDialog.handle(renderer, e, viewport);
+        }
+
+        continue;
+      }
+
       if (choosing || picker.isOpen()) {
         picker.handle(e, viewport);
         continue;
@@ -2434,7 +2573,7 @@ int main(int argc, char** argv) {
 #else
     constexpr bool choosingForm = false;
 #endif
-    const bool modal = choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+    const bool modal = gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       tileEditor.pollPopups();
     }
@@ -2490,6 +2629,11 @@ int main(int argc, char** argv) {
 #if ORE_LIVE_LAYOUTS
     formPicker.render(renderer, theme);
 #endif
+    if (gitDialog.isOpen()) {
+      gitDialog.layout(viewport);
+      gitDialog.render(renderer, theme);
+    }
+
     notice.render(renderer, theme);
     const auto drawn = Clock::now();
     if (!snapshot.empty() && (!profile || frames == 1060)) {

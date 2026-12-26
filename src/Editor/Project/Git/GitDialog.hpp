@@ -1,9 +1,9 @@
 #pragma once
-#include "Editor/Project/Git/GitRepository.hpp"
+#include "Editor/Project/Git/GitController.hpp"
 #include "glacier/Glacier.hpp"
-#include <atomic>
+#include <filesystem>
 #include <functional>
-#include <thread>
+#include <utility>
 
 namespace editor {
 class GitDialog final : public glacier::Dialog {
@@ -12,17 +12,21 @@ public:
   void setProject(std::filesystem::path projectRoot);
 
   void setCanPull(std::function<bool()> canPull) {
-    m_canPull = std::move(canPull);
+    m_controller.setCanPull(std::move(canPull));
   }
 
   void poll();
 
   [[nodiscard]] bool available() const {
-    return m_state.available();
+    return m_controller.model().available();
   }
 
   [[nodiscard]] bool busy() const {
-    return m_worker.joinable() || m_discover;
+    return m_controller.model().busy();
+  }
+
+  [[nodiscard]] bool writing() const {
+    return m_controller.model().writing();
   }
 
   bool open();
@@ -42,23 +46,15 @@ private:
   void preview(int row);
   void setHistory(bool history);
 
-  std::filesystem::path m_root;
-  git::Snapshot m_state;
-  std::function<bool()> m_canPull;
+  git::GitController m_controller;
   glacier::JsonLayout* m_form{};
-  glacier::Label *m_branch{}, *m_question{}, *m_status{};
+  glacier::Label *m_branch{}, *m_status{};
+  glacier::Label* m_question{};
   glacier::LineEdit* m_message{};
   glacier::TableView *m_paths{}, *m_preview{};
   glacier::PushButton *m_changes{}, *m_history{}, *m_refresh{}, *m_stage{}, *m_unstage{}, *m_commit{}, *m_pull{}, *m_push{}, *m_confirm{}, *m_cancel{}, *m_close{};
   glacier::Vec2 m_pointer{};
   glacier::ScopedConnection m_translation;
-  Operation m_operation = Operation::Refresh;
-  std::optional<Operation> m_confirming;
-  bool m_ready{}, m_discover{}, m_showHistory{}, m_loading{};
-  int m_selected{};
-  git::Result m_incoming;
-  std::atomic<bool> m_finished{};
-  // Last member so that all worker-owned state outlives the thread.
-  std::jthread m_worker;
+  bool m_ready{}, m_loading{};
 };
 } // namespace editor

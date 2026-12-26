@@ -39,6 +39,8 @@ public:
   void setHideDisabledValues(bool hide);
   void open(const nlohmann::ordered_json& event, int mapWidth, int mapHeight, bool extensionsEnabled = false);
 
+  [[nodiscard]] bool selectReference(int page, int step);
+
   [[nodiscard]] const nlohmann::ordered_json& event() const {
     return m_draft;
   }

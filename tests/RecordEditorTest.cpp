@@ -141,6 +141,14 @@ int main() {
     kind = folder;
   });
 
+  const auto stats = Json::array({2000000, 10400, 1200, 1100, 1001, 0, 0, 0});
+  require(pages.set("/1/params", stats));
+  view.refresh();
+  require(spin("params/0")->value() == 2000000 && spin("params/2")->value() == 1200 && spin("params/7")->value() == 0);
+  spin("params/2")->setValue(1199);
+  require(record().at("params").at(2) == 1199 && record().at("params").at(7) == 0);
+  require(pages.undo() && record().at("params") == stats);
+  view.refresh();
   click("battlerName");
   require(kind == "sv_enemies");
   view.setImage("Raven");
@@ -223,8 +231,35 @@ int main() {
   require(spin("maxTurns")->isEnabled());
   spin("minTurns")->setValue(6);
   require(record()["minTurns"] == 6 && record()["maxTurns"] == 6);
+  const auto snapshot = [&record] {
+    return record();
+  };
+
+  const auto linked = snapshot();
+  spin("maxTurns")->setValue(3);
+  require(spin("minTurns")->value() == 3 && record().at("minTurns") == 3 && record().at("maxTurns") == 3);
+  require(pages.undo() && record() == linked);
+  view.refresh();
+  auto imported = record();
+  imported.update(Json{{"minTurns", 10011}, {"maxTurns", 12000}, {"stepsToRemove", 20000}, {"chanceByDamage", 120}, {"priority", 156}, {"plugin", {{"custom", 77}}}});
+  require(pages.set("/1", imported));
+  view.refresh();
+  require(spin("minTurns")->value() == 10011 && spin("maxTurns")->value() == 12000);
+  require(spin("priority")->value() == 156 && spin("stepsToRemove")->value() == 20000 && spin("chanceByDamage")->value() == 120);
+  require(!spin("chanceByDamage")->isEnabled() && !spin("stepsToRemove")->isEnabled());
+  spin("maxTurns")->setValue(11000);
+  auto shortened = imported;
+  shortened.at("maxTurns") = 11000;
+  require(record() == shortened && pages.undo() && record() == imported);
+  view.refresh();
+  combo("autoRemovalTiming")->setCurrentIndex(0);
+  require(!spin("minTurns")->isEnabled() && !spin("maxTurns")->isEnabled());
+  require(record().at("minTurns") == 10011 && record().at("maxTurns") == 12000);
+  click("removeByDamage");
+  require(spin("chanceByDamage")->isEnabled() && spin("chanceByDamage")->value() == 120);
   click("removeByWalking");
   require(spin("stepsToRemove")->isEnabled() && record()["releaseByDamage"] == true && record()["motion"] == 28);
+  const auto savedState = snapshot();
   open(11);
   require(!button("switchId")->isEnabled() && record()["switchId"] == 1);
   combo("trigger")->setCurrentIndex(1);
@@ -249,6 +284,8 @@ int main() {
   view.handle({.type = KeyDelete}, bounds);
   require(record()["list"].size() == 1);
   require(pages.save());
+  open(8);
+  require(pages.reload() && record() == savedState);
   open(6);
   require(pages.reload() && record().at("dropItems") == drops && record().at("actions") == actions);
   open(2);

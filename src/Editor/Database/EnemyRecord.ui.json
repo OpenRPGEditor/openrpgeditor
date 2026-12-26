@@ -85,7 +85,7 @@
               "children": [
                 {
                   "type": "HBox",
-                  "stretch": 1,
+                  "stretch": 17,
                   "padding": 0,
                   "spacing": 4,
                   "children": [
@@ -93,7 +93,7 @@
                       "text": "Max HP",
                       "translatable": true,
                       "buddy": "params/0",
-                      "width": 72
+                      "width": 56
                     },
                     {
                       "type": "SpinBox",
@@ -106,7 +106,7 @@
                 },
                 {
                   "type": "HBox",
-                  "stretch": 1,
+                  "stretch": 15,
                   "padding": 0,
                   "spacing": 4,
                   "children": [
@@ -114,7 +114,7 @@
                       "text": "Max MP",
                       "translatable": true,
                       "buddy": "params/1",
-                      "width": 72
+                      "width": 58
                     },
                     {
                       "type": "SpinBox",

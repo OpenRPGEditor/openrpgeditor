@@ -89,7 +89,7 @@ const ::glacier::LayoutDefinition ENEMY_RECORD{
                 .children = {
                   {
                     .type = "HBox",
-                    .stretch = 1,
+                    .stretch = 17,
                     .spacing = 4.0f,
                     .padding = 0.0f,
                     .children = {
@@ -97,7 +97,7 @@ const ::glacier::LayoutDefinition ENEMY_RECORD{
                         .text = "Max HP",
                         .translatable = true,
                         .buddy = "params/0",
-                        .width = 72.0f,
+                        .width = 56.0f,
                       },
                       {
                         .type = "SpinBox",
@@ -110,7 +110,7 @@ const ::glacier::LayoutDefinition ENEMY_RECORD{
                   },
                   {
                     .type = "HBox",
-                    .stretch = 1,
+                    .stretch = 15,
                     .spacing = 4.0f,
                     .padding = 0.0f,
                     .children = {
@@ -118,7 +118,7 @@ const ::glacier::LayoutDefinition ENEMY_RECORD{
                         .text = "Max MP",
                         .translatable = true,
                         .buddy = "params/1",
-                        .width = 72.0f,
+                        .width = 58.0f,
                       },
                       {
                         .type = "SpinBox",

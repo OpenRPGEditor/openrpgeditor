@@ -252,7 +252,7 @@ const ::glacier::LayoutDefinition STATE_RECORD{
                   },
                   {
                     .type = "HBox",
-                    .width = 149.0f,
+                    .width = 166.0f,
                     .spacing = 4.0f,
                     .padding = 0.0f,
                     .children = {
@@ -286,7 +286,7 @@ const ::glacier::LayoutDefinition STATE_RECORD{
                   },
                   {
                     .type = "HBox",
-                    .width = 149.0f,
+                    .width = 166.0f,
                     .spacing = 4.0f,
                     .padding = 0.0f,
                     .children = {

@@ -249,7 +249,7 @@
                 },
                 {
                   "type": "HBox",
-                  "width": 149,
+                  "width": 166,
                   "padding": 0,
                   "spacing": 4,
                   "children": [
@@ -285,7 +285,7 @@
                 },
                 {
                   "type": "HBox",
-                  "width": 149,
+                  "width": 166,
                   "padding": 0,
                   "spacing": 4,
                   "children": [

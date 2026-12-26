@@ -1,5 +1,7 @@
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/DocumentSource.hpp"
 #include "Database/MapData.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Project/Project.hpp"
@@ -26,6 +28,10 @@ using Payload = std::shared_ptr<const Json>;
 using States = std::map<int, MapStateType>;
 using Branches = std::map<int, std::vector<int>>;
 using Drop = MapTreeDocument::Drop;
+
+bool sameSource(const Input& current, const Input& saved) {
+  return current == saved || (current != nullptr && saved != nullptr && current->source() == saved->source());
+}
 
 const Json& field(const Json& value, std::string_view key) {
   static const Json empty;
@@ -200,8 +206,8 @@ struct MapTreeDocument::Impl {
     return project && documents && documents == project->documents;
   }
 
-  fs::path path(int id) const {
-    return project->data / std::format("Map{:03}.json", id);
+  [[nodiscard]] fs::path path(int id) const {
+    return rpgm::files::dataFile(project->data, rpgm::files::mapName(id));
   }
 
   fs::path configPath() const {
@@ -465,8 +471,8 @@ bool MapTreeDocument::open(Project& project) {
     return m->fail(tr("Open a project first."));
   }
 
-  auto index = docs->find(project.data / "MapInfos.json");
-  auto system = docs->find(project.data / "System.json");
+  const auto index = docs->find(rpgm::files::dataFile(project.data, rpgm::files::MAP_INFOS));
+  const auto system = docs->find(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
   if (!index || !system || !system->value().is_object() || !index->value().is_array() || index->value().empty() || !index->value()[0].is_null()) {
     return m->fail(tr("Map index or system data is missing."));
   }
@@ -882,6 +888,11 @@ bool MapTreeDocument::loadRegions(RegionDefinitions& target, int id) {
     return m->fail(tr("Region definitions are unavailable."));
   }
 
+  // A parked region edit needs the same map baseline as the active canvas.
+  if (map(id) == nullptr) {
+    return false;
+  }
+
   RegionDefinitions next;
   if (!next.open(m->configPath().parent_path() / std::format("Regions{:03}.json", id), id)) {
     return m->fail(next.error());
@@ -1020,8 +1031,8 @@ bool MapTreeDocument::save(MapState* canvas, const std::map<int, RegionDefinitio
       original = item.source->source();
     }
 
-    auto current = m->documents->find(file);
-    if ((current != item.source && (!current || !item.source || current->source() != item.source->source())) || !item.output.stageChecked(item.next->source(), original)) {
+    const auto current = m->documents->find(file);
+    if (!sameSource(current, item.source) || !item.output.stageChecked(item.next->source(), original)) {
       return m->fail(trFormat("Cannot stage {}. Check for external changes before saving.", file.filename().string()));
     }
 
@@ -1036,11 +1047,11 @@ bool MapTreeDocument::save(MapState* canvas, const std::map<int, RegionDefinitio
     }
   }
 
-  if (m->now.index != m->savedIndex() && !prepare(0, project.data / "MapInfos.json", m->indexSource, m->now.index)) {
+  if (m->now.index != m->savedIndex() && !prepare(0, rpgm::files::dataFile(project.data, rpgm::files::MAP_INFOS), m->indexSource, m->now.index)) {
     return false;
   }
 
-  auto systemPath = project.data / "System.json";
+  const auto systemPath = rpgm::files::dataFile(project.data, rpgm::files::SYSTEM);
   auto latest = m->documents->find(systemPath);
   if (!latest) {
     return m->fail(tr("System data unavailable."));
@@ -1073,6 +1084,17 @@ bool MapTreeDocument::save(MapState* canvas, const std::map<int, RegionDefinitio
 
     if (!regions->isModified()) {
       return true;
+    }
+
+    // Changed and newly created maps already have a checked replacement.
+    // A name or color edit alone must also guard its unchanged map.
+    if (std::ranges::find(pending, id, &Pending::id) == pending.end()) {
+      const auto file = m->path(id);
+      const auto current = m->documents->find(file);
+      const auto saved = m->saved.find(id);
+      if (current == nullptr || (saved != m->saved.end() && !sameSource(current, saved->second)) || !rpgm::matchesSource(file, current->source())) {
+        return m->fail(trFormat("Cannot stage region definitions for map {}. Check for external changes.", id));
+      }
     }
 
     auto pendingRegions = m->extensions() ? regions->stage(m->configPath().parent_path() / std::format("Regions{:03}.json", id), id) : nullptr;

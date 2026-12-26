@@ -384,6 +384,21 @@ int main(int argc, char** argv) {
     return 83;
   }
 
+  panel.filter("boOK", true);
+  if (panel.selectedId() != 3 || !panel.selectItem(3, 0)) {
+    return 110;
+  }
+
+  panel.filter("no matching item", true);
+  if (panel.selectedId() != -1 || !panel.name().empty() || panel.selectItem(3, 0) || !panel.hasEffectReference(3, 0)) {
+    return 111;
+  }
+
+  panel.filter("", true);
+  if (panel.selectedId() != 3 || panel.name() != "Book" || panel.isModified()) {
+    return 112;
+  }
+
   panel.filter("0001:", false);
   if (panel.selectItem(3, 0) || panel.isModified()) {
     return 102;

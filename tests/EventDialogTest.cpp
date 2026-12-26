@@ -15,8 +15,12 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/Viewport.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <cmath>
+#include <SDL3/SDL_stdinc.h>
 #include <utility>
 #include <vector>
 
@@ -184,7 +188,8 @@ int main() {
 
   using enum glacier::render::InputEventType;
   glacier::Application application("Event editor test");
-  glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = 1000});
+  const bool compact = SDL_getenv("ORE_TEST_COMPACT") != nullptr;
+  glacier::render::Renderer renderer({.vsync = false, .initialWidth = 1440, .initialHeight = compact ? 720U : 1000U});
   auto theme = glacier::Theme::glacier();
   if (!testEventCommandForm() || !testCommandReferences()) {
     return 249;
@@ -1132,10 +1137,12 @@ int main() {
   // header. Moving from an attached row must move the entire command.
   using Json = nlohmann::ordered_json;
   auto* up = dynamic_cast<glacier::PushButton*>(dialog.findChild("cmdUp"));
-  if (!up) {
+  const auto* panel = firstChild<glacier::Viewport>(dialog);
+  if (up == nullptr || panel == nullptr) {
     return 59;
   }
 
+  bool scrolled = false;
   for (const bool shop : {false, true}) {
     const int header = shop ? 302 : 101;
     const int continuation = shop ? 605 : 401;
@@ -1176,6 +1183,18 @@ int main() {
         return 143;
       }
 
+      if (!panel->geometry().contains(glacier::util::rectCenter(up->geometry()))) {
+        const auto pointer = glacier::util::rectCenter(name->geometry());
+        dialog.handle({.type = MouseMove, .x = pointer.x, .y = pointer.y}, viewport);
+        dialog.handle({.type = MouseWheel, .y = -6}, viewport);
+        frame();
+        if (!panel->geometry().contains(glacier::util::rectCenter(up->geometry()))) {
+          return 509;
+        }
+
+        scrolled = true;
+      }
+
       click(up->geometry());
       if (dialog.event() != moved) {
         return shop ? 60 : 61;
@@ -1191,6 +1210,10 @@ int main() {
         return 63;
       }
     }
+  }
+
+  if (compact && !scrolled) {
+    return 510;
   }
 
   ore::script::PluginUi plugin;

@@ -391,6 +391,36 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
   setOpen(true);
 }
 
+bool EventDialog::selectReference(int page, int step) {
+  if (!isOpen()) {
+    return false;
+  }
+
+  const auto* target = pageController().page(page);
+  if (target == nullptr) {
+    return false;
+  }
+
+  // Validate before changing tabs. A command may have disappeared since the search.
+  if (step >= 0) {
+    const auto list = target->find("list");
+    if (list == target->end() || !list->is_array() || std::cmp_greater_equal(step, list->size())) {
+      return false;
+    }
+  }
+
+  m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+  syncTabs(page);
+  m_tabs->setFocused(step < 0);
+  m_commands->setFocused(step >= 0);
+  if (step >= 0) {
+    // syncTabs unfolds the page, so each source row has the same visual index.
+    selectCommand(step, false, false);
+  }
+
+  return true;
+}
+
 Json* EventDialog::currentPage() {
   return pageController().page(m_tabs->currentIndex());
 }

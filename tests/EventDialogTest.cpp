@@ -234,6 +234,29 @@ int main() {
     return 501;
   }
 
+  auto linked = named;
+  linked.at("pages").at(1).at("list") = nlohmann::ordered_json::parse(
+      R"([{"code":108,"indent":0,"parameters":["note"]},{"code":408,"indent":0,"parameters":["more"]},{"code":408,"indent":0,"parameters":["last"]},{"code":230,"indent":0,"parameters":[5]},{"code":0,"indent":0,"parameters":[]}])",
+      nullptr, false);
+  dialog.open(linked, 20, 20);
+  const auto* linkedRows = dynamic_cast<const editor::CommandView*>(dialog.findChild("commands"));
+  if (linkedRows == nullptr || !dialog.selectReference(1, 2) || pageTabs->currentIndex() != 1 || linkedRows->selectedRow() != 0 || !linkedRows->isFocused() || dialog.event() != linked) {
+    return 505;
+  }
+
+  if (!linkedRows->isRowSelected(1) || !linkedRows->isRowSelected(2) || linkedRows->isRowSelected(3) || !dialog.selectReference(1, 3) || linkedRows->selectedRow() != 3) {
+    return 507;
+  }
+
+  if (dialog.selectReference(3, 1) || dialog.selectReference(0, 99) || pageTabs->currentIndex() != 1 || linkedRows->selectedRow() != 3 || dialog.event() != linked) {
+    return 506;
+  }
+
+  if (!dialog.selectReference(0, -1) || pageTabs->currentIndex() != 0 || !pageTabs->isFocused() || linkedRows->isFocused() || dialog.event() != linked) {
+    return 508;
+  }
+
+  dialog.open(named, 20, 20);
   pageName->setText("Not allowed");
   if (dialog.event() != named) {
     return 502;

@@ -1,10 +1,12 @@
 #pragma once
+#include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include <deque>
 #include <filesystem>
@@ -135,7 +137,18 @@ private:
   std::unique_ptr<NoticeDialog> m_resetPrompt;
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
-  glacier::Vec2 m_pointer{};
+  ViewPointer m_pointer;
+  void layoutForm(glacier::Rect viewport);
+  void positionForm();
+  bool handleBars(const glacier::render::InputEvent& event);
+
+  glacier::JsonLayout* m_shell{};
+  glacier::Widget* m_area{};
+  glacier::Widget* m_buttonRow{};
+  float m_footerHeight{};
+  glacier::Rect m_bounds{};
+  glacier::Vec2 m_grab{};
+  bool m_rtl{};
   glacier::ScopedConnection m_translationChange;
 };
 } // namespace editor

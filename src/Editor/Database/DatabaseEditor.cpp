@@ -329,9 +329,9 @@ void DatabaseEditor::activateCategory(int category) {
 
   m_actors->hidePopup();
   m_items->hidePopup();
-  if (const auto* system = m_databasePage->pages().editedCatalogue("elements")) {
+  if (const auto* system = m_databasePage->pages().editedCatalogue("elements"); system != nullptr && !showingPage()) {
     if (const std::shared_ptr<EffectChoices> choices = m_items->effectChoices()) {
-      choices->setElements(*system);
+      choices->setSystemTypes(*system);
     }
   }
 

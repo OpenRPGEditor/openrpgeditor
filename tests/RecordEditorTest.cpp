@@ -305,6 +305,40 @@ int main(int argc, char* const* argv) {
   editor::DatabasePageEditor host;
   host.pages().setDirectory(data);
   host.setGeometry({0, 0, 960, 665});
+  const auto checkType = [&host](std::string_view key, std::string_view expected) {
+    const auto* field = dynamic_cast<glacier::ComboBox*>(host.findChild(key));
+    require(field != nullptr && field->currentText() == expected);
+    require(!host.pages().currentModified());
+  };
+
+  host.open(13);
+  require(host.pages().set("/skillTypes/1", "Sorcery"));
+  require(host.pages().set("/weaponTypes/2", "Mace"));
+  require(host.pages().set("/armorTypes/1", "Cloth"));
+  require(host.pages().set("/equipTypes/3", "Helmet"));
+  host.open(2);
+  checkType("stypeId", "Sorcery");
+  const auto* weapons = dynamic_cast<glacier::ComboBox*>(host.findChild("requiredWtypeId1"));
+  require(weapons != nullptr && weapons->items().at(2) == "Mace");
+  host.open(4);
+  checkType("wtypeId", "Mace");
+  host.open(5);
+  checkType("atypeId", "Cloth");
+  checkType("etypeId", "Helmet");
+  host.open(13);
+  for (int edit = 0; edit < 4; ++edit) {
+    require(host.pages().undo());
+  }
+
+  host.open(2);
+  checkType("stypeId", "Magic");
+  host.open(4);
+  checkType("wtypeId", "Hammer");
+  host.open(5);
+  checkType("atypeId", "Light");
+  checkType("etypeId", "Head");
+  require(!host.pages().isModified());
+
   auto openPicker = [&](int page, std::string_view id) {
     host.open(page);
     require(!host.editingEffects());

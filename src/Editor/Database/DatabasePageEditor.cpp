@@ -348,6 +348,11 @@ void DatabasePageEditor::open(int category) {
     return;
   }
 
+  if (const auto* system = m_pages.editedCatalogue("elements")) {
+    m_effects->setProject(m_pages.file().parent_path());
+    m_effects->choices()->setSystemTypes(*system);
+  }
+
   std::error_code ec;
   m_mz = std::filesystem::exists(m_pages.file().parent_path().parent_path() / "Game.rmmzproject", ec);
   refresh();

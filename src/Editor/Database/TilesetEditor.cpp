@@ -21,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #ifdef EDITOR_JSON
@@ -87,6 +88,10 @@ TilesetEditor::TilesetEditor()
   };
 
   m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices(), actorNames);
+  m_actors->setCatalogueProvider([this](std::string_view kind) {
+    return m_databasePage->pages().editedCatalogue(kind);
+  });
+
   m_databasePage->battleTestRequested.connect([this](int id) {
     if (currentCategory() == TROOPS_CATEGORY && id > 0) {
       battleTestRequested.emit(id);
@@ -204,9 +209,10 @@ TilesetEditor::TilesetEditor()
     m_footer[i] = emplaceChild<glacier::PushButton>();
     m_footer[i]->clicked.connect([this, i] {
       if (i == 1) {
-        m_actors->discard();
-        m_items->discard();
         m_databasePage->pages().discard();
+        m_actors->discard();
+        m_actors->refreshCatalogues();
+        m_items->discard();
         if (showingPage()) {
           m_databasePage->refresh();
         }
@@ -436,6 +442,10 @@ void TilesetEditor::activateCategory(int category) {
   }
 
   m_actors->setVisible(showingActors());
+  if (showingActors()) {
+    m_actors->refreshCatalogues();
+  }
+
   m_items->setVisible(showingItems());
   bool properties = false;
   for (auto& child : children()) {

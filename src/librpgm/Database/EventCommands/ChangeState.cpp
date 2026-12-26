@@ -31,6 +31,6 @@ std::string ChangeStateCommand::stringRep(const Database& db, const bool colored
   }
 
   const auto stateName = db.stateNameOrId(state);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change State") + colon.data() + actorName + ", " + DecodeEnumName(stateOp) + " " + stateName +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change State") + COLON.data() + actorName + ", " + DecodeEnumName(stateOp) + " " + stateName +
          ColorFormatter::popColor(colored);
 }

@@ -8,7 +8,7 @@
 namespace editor {
 class DebugState final : public glacier::Widget {
 public:
-  static constexpr glacier::WidgetType designerType{"DebugState", "Debug", "Widget", false};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "DebugState", .category = "Debug", .baseClass = "Widget", .customRendering = false};
 
   DebugState();
   ~DebugState() override;

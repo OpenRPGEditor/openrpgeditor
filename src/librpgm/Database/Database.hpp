@@ -30,7 +30,7 @@
 using std::string_view_literals::operator""sv;
 
 struct Database {
-  static constexpr auto InvalidDataName = "?"sv;
+  static constexpr auto INVALID_DATA_NAME = "?"sv;
   enum class Purpose {
     Project,
     CommandFormatting
@@ -131,47 +131,47 @@ struct Database {
   [[nodiscard]] std::string eventName(const int id) const {
     const auto map = !mapInfos ? nullptr : mapInfos->currentMap();
     const auto object = map ? map->event(id) : nullptr;
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string actorName(const int id) const {
     const auto object = !actors ? nullptr : actors->actor(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string className(const int id) const {
     const auto object = !classes ? nullptr : classes->classType(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string skillName(const int id) const {
     const auto object = !skills ? nullptr : skills->skill(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string itemName(const int id) const {
     const auto object = !items ? nullptr : items->item(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string weaponName(const int id) const {
     const auto object = !weapons ? nullptr : weapons->weapon(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string armorName(const int id) const {
     const auto object = !armors ? nullptr : armors->armor(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string enemyName(const int id) const {
     const auto object = !enemies ? nullptr : enemies->enemy(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string troopName(const int id) const {
     const auto object = !troops ? nullptr : troops->troop(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string stateName(const int id) const {
@@ -180,7 +180,7 @@ struct Database {
     }
 
     const auto object = !states ? nullptr : states->state(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string animationName(const int id) const {
@@ -189,7 +189,7 @@ struct Database {
     }
 
     const auto object = !animations ? nullptr : animations->animation(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string tilesetName(const int id) const {
@@ -198,7 +198,7 @@ struct Database {
     }
 
     const auto object = !tilesets ? nullptr : tilesets->tileset(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string commonEventName(const int id) const {
@@ -207,12 +207,12 @@ struct Database {
     }
 
     const auto object = !commonEvents ? nullptr : commonEvents->event(id);
-    return object ? object->name() : InvalidDataName.data();
+    return object ? object->name() : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string switchName(const int id) const {
     if (!system || id < 0 || id >= system->switches().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->switche(id);
@@ -220,7 +220,7 @@ struct Database {
 
   [[nodiscard]] std::string variableName(const int id) const {
     if (!system || id < 0 || id >= system->variables().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->variable(id);
@@ -228,7 +228,7 @@ struct Database {
 
   [[nodiscard]] std::string elementName(const int id) const {
     if (!system || id < 0 || id >= system->elements().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->element(id);
@@ -236,7 +236,7 @@ struct Database {
 
   [[nodiscard]] std::string skillTypeName(const int id) const {
     if (!system || id < 0 || id >= system->skillTypes().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->skillType(id);
@@ -244,7 +244,7 @@ struct Database {
 
   [[nodiscard]] std::string weaponTypeName(const int id) const {
     if (!system || id < 0 || id >= system->weaponTypes().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->weaponType(id);
@@ -252,7 +252,7 @@ struct Database {
 
   [[nodiscard]] std::string armorTypeName(const int id) const {
     if (!system || id < 0 || id >= system->armorTypes().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->armorType(id);
@@ -260,7 +260,7 @@ struct Database {
 
   [[nodiscard]] std::string equipTypeName(const int id) const {
     if (!system || id < 0 || id >= system->equipTypes().size()) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return system->equipType(id);
@@ -273,12 +273,12 @@ struct Database {
 
     const auto object = !troops ? nullptr : troops->troop(id);
     const auto member = object ? object->member(index) : nullptr;
-    return member ? enemyName(member->enemyId()) : InvalidDataName.data();
+    return member ? enemyName(member->enemyId()) : INVALID_DATA_NAME.data();
   }
 
   [[nodiscard]] std::string mapName(const int id) const {
     const auto map = !mapInfos ? nullptr : mapInfos->map(id);
-    return map ? map->name() : InvalidDataName.data();
+    return map ? map->name() : INVALID_DATA_NAME.data();
   }
 
   static std::string makeIdText(const int id, const int numDigits) {
@@ -317,7 +317,7 @@ struct Database {
 
   [[nodiscard]] static std::string eventNameAndId(const Event* event) {
     if (!event) {
-      return InvalidDataName.data();
+      return INVALID_DATA_NAME.data();
     }
 
     return nameAndId(event->name(), event->id(), 3);
@@ -769,7 +769,7 @@ private:
 
   static std::string referenceName(const rpgm::RecordNames& names, int id) {
     const auto it = names.find(id);
-    return it == names.end() ? InvalidDataName.data() : it->second;
+    return it == names.end() ? INVALID_DATA_NAME.data() : it->second;
   }
 
   std::optional<CommandReferences> m_references;

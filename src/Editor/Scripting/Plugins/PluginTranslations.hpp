@@ -25,7 +25,7 @@ public:
   bool load(const std::filesystem::path& directory, const std::string& path, glacier::DiagnosticBag& diagnostics, bool optional = false) {
     std::string data;
     glacier::DiagnosticBag silent([](const auto&) {});
-    if (!PluginFiles::read(directory, path, data, optional ? silent : diagnostics, maxBytes)) {
+    if (!PluginFiles::read(directory, path, data, optional ? silent : diagnostics, MAX_BYTES)) {
       return false;
     }
 
@@ -36,7 +36,7 @@ public:
     }
 
     auto next = std::make_shared<Catalogs>();
-    size_t remaining = maxBytes - data.size();
+    size_t remaining = MAX_BYTES - data.size();
     size_t entries = 0;
     for (const auto& [tag, source] : manifest.items()) {
       const auto key = normalize(tag);
@@ -76,7 +76,7 @@ public:
 
 private:
   using Catalogs = std::map<std::string, glacier::TranslationCatalog>;
-  static constexpr size_t maxBytes = 8 * 1024 * 1024;
+  static constexpr size_t MAX_BYTES = 8 * 1024 * 1024;
   std::shared_ptr<const Catalogs> m_catalogs;
 
   static bool readJson(const nlohmann::json& json, glacier::TranslationCatalog& catalog) {

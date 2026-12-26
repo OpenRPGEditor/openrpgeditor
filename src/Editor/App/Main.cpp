@@ -178,12 +178,12 @@ public:
   editor::MapViewport viewport;
   bool restoreScroll = true;
   editor::PreviewClock clock;
-  static constexpr std::array scales{5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72};
+  static constexpr std::array SCALES{5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72};
   int zoomIndex = 19;
   float wheelDelta{};
 
   float zoom() const {
-    return scales[zoomIndex] / 48.f;
+    return SCALES[zoomIndex] / 48.f;
   }
 
   float tileWidth() const {
@@ -197,7 +197,7 @@ public:
   }
 
   void zoomTo(int index) {
-    const auto next = glacier::util::clamp(index, 0, int(scales.size()) - 1);
+    const auto next = glacier::util::clamp(index, 0, int(SCALES.size()) - 1);
     if (next == zoomIndex) {
       return;
     }
@@ -2312,9 +2312,9 @@ int main(int argc, char** argv) {
   }
 
   show(page);
-  if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::standardCategories || databaseEditor.categoryAvailable(commandLine.category))) {
+  if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::STANDARD_CATEGORIES || databaseEditor.categoryAvailable(commandLine.category))) {
     show(2);
-    if (editor::EditorCommandLine::databaseModes[commandLine.category] == "--items") {
+    if (editor::EditorCommandLine::DATABASE_MODES[commandLine.category] == "--items") {
       if (!databaseEditor.showItems(commandLine.itemId)) {
         notice.show(glacier::tr("Items"), glacier::tr("Could not load Items.json."), {});
       }

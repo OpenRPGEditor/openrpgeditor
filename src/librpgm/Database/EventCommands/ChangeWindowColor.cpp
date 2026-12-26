@@ -17,6 +17,6 @@ void ChangeWindowColorCommand::serializeParameters(nlohmann::ordered_json& out) 
 }
 
 std::string ChangeWindowColorCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Window Color") + colon.data() + std::format("({}, {}, {})", r, g, b) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Window Color") + COLON.data() + std::format("({}, {}, {})", r, g, b) +
          ColorFormatter::popColor(colored);
 }

@@ -7,7 +7,7 @@ namespace editor {
 // Image regions are normalized, so one sheet can be shared by many buttons.
 class CheckerboardButton final : public glacier::PushButton {
 public:
-  static constexpr glacier::WidgetType designerType{"CheckerboardButton", "Images", "PushButton", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "CheckerboardButton", .category = "Images", .baseClass = "PushButton", .customRendering = true};
 
   explicit CheckerboardButton(glacier::Widget* parent = nullptr)
   : PushButton({}, parent) {}

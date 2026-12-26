@@ -20,13 +20,13 @@ void ScriptCommand::serializeParameters(nlohmann::ordered_json& out) const {
 
 std::string ScriptCommand::stringRep(const Database& db, const bool colored) const {
   const auto name = UndectorateEnumName(code());
-  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + colon.data() + script + ColorFormatter::popColor(colored);
+  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + COLON.data() + script + ColorFormatter::popColor(colored);
   for (const auto& t : moreScript) {
     if (!ret.empty()) {
       ret += "\n";
     }
 
-    ret += indentText(indent()) + symbol(t->code()) + ColorFormatter::getColorCode(t->code(), colored) + std::string(name.length(), ' ') + colon.data() + t->script + ColorFormatter::popColor(colored);
+    ret += indentText(indent()) + symbol(t->code()) + ColorFormatter::getColorCode(t->code(), colored) + std::string(name.length(), ' ') + COLON.data() + t->script + ColorFormatter::popColor(colored);
   }
 
   return ret;

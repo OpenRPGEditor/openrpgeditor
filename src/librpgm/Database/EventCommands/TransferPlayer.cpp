@@ -48,11 +48,11 @@ std::string TransferPlayerCommand::stringRep(const Database& db, const bool colo
     auto varMap = db.variableNameOrId(mapId);
     auto varX = db.variableNameOrId(x);
     auto varY = db.variableNameOrId(y);
-    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Transfer Player") + colon.data() +
+    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Transfer Player") + COLON.data() +
            std::format("{{{}}} ({{{}}},{{{}}})", varMap, varX, varY) + ColorFormatter::popColor(colored) + suffix;
   }
 
   const auto mapName = db.mapNameOrId(mapId);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Transfer Player") + colon.data() + mapName + std::format(" ({},{})", x, y) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Transfer Player") + COLON.data() + mapName + std::format(" ({},{})", x, y) +
          ColorFormatter::popColor(colored) + suffix;
 }

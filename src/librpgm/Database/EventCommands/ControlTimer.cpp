@@ -27,7 +27,7 @@ std::string ControlTimerCommand::stringRep(const Database& db, const bool colore
     sec = std::to_string(seconds);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Timer") + colon.data() + DecodeEnumName(control) + ", " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Timer") + COLON.data() + DecodeEnumName(control) + ", " +
          // TL-NOTE: Minutes and Seconds
          rpgm::i18n::trFormat("{} min {} sec", min, sec) + ColorFormatter::popColor(colored);
 }

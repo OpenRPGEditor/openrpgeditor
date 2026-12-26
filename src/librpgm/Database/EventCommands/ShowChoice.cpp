@@ -57,7 +57,7 @@ std::string ShowChoiceCommand::stringRep(const Database& db, const bool colored)
     choiceList += choices[i];
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Choices") + colon.data() + choiceList + ColorFormatter::popColor(colored) + suffix;
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Choices") + COLON.data() + choiceList + ColorFormatter::popColor(colored) + suffix;
 }
 
 WhenSelectedCommand::WhenSelectedCommand(const std::optional<int>& _indent, const nlohmann::ordered_json& parameters)

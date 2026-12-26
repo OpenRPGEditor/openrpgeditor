@@ -43,12 +43,12 @@ std::string MovePictureCommand::stringRep(const Database& db, const bool colored
     std::string varY = db.system->variable(y);
     varX = varX.empty() ? std::format("#{:04}", x) : varX;
     varY = varY.empty() ? std::format("#{:04}", y) : varY;
-    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Move Picture") + colon.data() +
+    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Move Picture") + COLON.data() +
            std::format("#{}, {} ({{{}}},{{{}}}), ({}%, {}%), {}, {}, {}", picture, DecodeEnumName(origin), varX, varY, width, height, opacity, DecodeEnumName(blendMode), db.framesText(duration)) +
            ColorFormatter::popColor(colored) + suffix;
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Move Picture") + colon.data() +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Move Picture") + COLON.data() +
          std::format("#{}, {} ({},{}), ({}%, {}%), {}, {}, {}", picture, DecodeEnumName(origin), x, y, width, height, opacity, DecodeEnumName(blendMode), db.framesText(duration)) +
          ColorFormatter::popColor(colored) + suffix;
 }

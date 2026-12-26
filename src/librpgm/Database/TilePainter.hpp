@@ -17,9 +17,9 @@ class Map;
 class TilePainter {
 public:
   // The layer of the shadows walls cast, each tile's value has one bit per quarter of it
-  static constexpr int ShadowLayer = 4;
+  static constexpr int SHADOW_LAYER = 4;
   // The region layer
-  static constexpr int RegionLayer = 5;
+  static constexpr int REGION_LAYER = 5;
 
   struct Cell {
     int x{0};

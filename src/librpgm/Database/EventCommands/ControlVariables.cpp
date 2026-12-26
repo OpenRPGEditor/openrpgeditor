@@ -86,7 +86,7 @@ void ControlVariables::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string ControlVariables::variableFormat(const std::string& text, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + DecodeEnumName(code()) + colon.data() + text + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + DecodeEnumName(code()) + COLON.data() + text + ColorFormatter::popColor(colored);
 }
 
 std::string ControlVariables::stringRep(const Database& db, const bool colored) const {

@@ -26,6 +26,6 @@ std::string ChangeActorImageCommand::stringRep(const Database& db, const bool co
   std::string battlerString = db.imageText(battlerPicture);
 
   const auto actName = db.actorNameOrId(actor);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Actor Images") + colon.data() + actName + ", " + charString + ", " + faceString + ", " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Actor Images") + COLON.data() + actName + ", " + charString + ", " + faceString + ", " +
          battlerString + ColorFormatter::popColor(colored);
 }

@@ -11,8 +11,8 @@ class IEventCommand : public IModifiable {
   friend class CommandParser;
 
 public:
-  static constexpr std::string_view diamond = "\u25c6";
-  static constexpr std::string_view colon = "\uff1a";
+  static constexpr std::string_view DIAMOND = "\u25c6";
+  static constexpr std::string_view COLON = "\uff1a";
 
   IEventCommand() = default;
   explicit IEventCommand(const std::optional<int>& _indent);

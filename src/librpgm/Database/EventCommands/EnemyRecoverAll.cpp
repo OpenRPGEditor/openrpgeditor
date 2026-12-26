@@ -17,5 +17,5 @@ std::string EnemyRecoverAllCommand::stringRep(const Database& db, const bool col
     name = std::format("#{} {}", troopMember + 1, name);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Recover All") + colon.data() + name + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Recover All") + COLON.data() + name + ColorFormatter::popColor(colored);
 }

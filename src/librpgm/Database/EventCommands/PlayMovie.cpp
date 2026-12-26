@@ -12,5 +12,5 @@ void PlayMovieCommand::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string PlayMovieCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play Movie") + colon.data() + db.imageText(name) + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play Movie") + COLON.data() + db.imageText(name) + ColorFormatter::popColor(colored);
 }

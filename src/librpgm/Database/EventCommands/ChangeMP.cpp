@@ -37,6 +37,6 @@ std::string ChangeMPCommand::stringRep(const Database& db, const bool colored) c
     quantityStr = std::format("{{{}}}", db.variableNameOrId(quantity));
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change MP") + colon.data() + actName + ", " + DecodeEnumName(quantityOp) + quantityStr +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change MP") + COLON.data() + actName + ", " + DecodeEnumName(quantityOp) + quantityStr +
          ColorFormatter::popColor(colored);
 }

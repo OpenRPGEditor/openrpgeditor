@@ -12,7 +12,7 @@
 namespace editor {
 class EventPageExtras final : public glacier::Widget {
 public:
-  static constexpr glacier::WidgetType designerType{"EventPageExtras", "Events", "Widget", false};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "EventPageExtras", .category = "Events", .baseClass = "Widget", .customRendering = false};
 
   explicit EventPageExtras(glacier::Widget* parent = nullptr);
   using NameProvider = std::function<ObjectPicker::Commit(bool variables, ObjectPicker::Objects& names)>;

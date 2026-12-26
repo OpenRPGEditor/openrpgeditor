@@ -10,6 +10,6 @@ void ChangeSaveAccessCommand::serializeParameters(nlohmann::ordered_json& out) c
 }
 
 std::string ChangeSaveAccessCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Save Access") + colon.data() + DecodeEnumName(access) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Save Access") + COLON.data() + DecodeEnumName(access) +
          ColorFormatter::popColor(colored);
 }

@@ -31,6 +31,6 @@ std::string SetWeatherEffectCommand::stringRep(const Database& db, const bool co
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Weather Effect") + colon.data() + DecodeEnumName(effect) + ", " + std::to_string(power) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Weather Effect") + COLON.data() + DecodeEnumName(effect) + ", " + std::to_string(power) +
          ", " + db.framesText(duration) + ColorFormatter::popColor(colored) + suffix;
 }

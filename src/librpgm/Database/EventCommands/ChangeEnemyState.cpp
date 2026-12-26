@@ -24,6 +24,6 @@ std::string ChangeEnemyStateCommand::stringRep(const Database& db, const bool co
   }
 
   const auto stStr = db.stateNameOrId(state);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy State") + colon.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " + stStr +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy State") + COLON.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " + stStr +
          ColorFormatter::popColor(colored);
 }

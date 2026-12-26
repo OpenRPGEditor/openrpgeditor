@@ -45,6 +45,6 @@ std::string ChangeLevelCommand::stringRep(const Database& db, const bool colored
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Show Level Up")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Level") + colon.data() + actName + ", " + DecodeEnumName(quantityOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Level") + COLON.data() + actName + ", " + DecodeEnumName(quantityOp) + " " +
          quantityStr + ColorFormatter::popColor(colored) + suffix;
 }

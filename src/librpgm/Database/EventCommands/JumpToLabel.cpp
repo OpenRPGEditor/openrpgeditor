@@ -10,5 +10,5 @@ void JumpToLabelCommand::serializeParameters(nlohmann::ordered_json& out) const 
 }
 
 std::string JumpToLabelCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Jump to Label") + colon.data() + label + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Jump to Label") + COLON.data() + label + ColorFormatter::popColor(colored);
 }

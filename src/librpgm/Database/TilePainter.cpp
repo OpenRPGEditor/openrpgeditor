@@ -45,7 +45,7 @@ void TilePainter::erase(const int x, const int y) {
 }
 
 void TilePainter::drawRegion(const int x, const int y, const int region) {
-  write(x, y, RegionLayer, region);
+  write(x, y, REGION_LAYER, region);
 }
 
 void TilePainter::fill(const std::vector<Cell>& cells, const Stamp& stamp, const int originX, const int originY) {
@@ -107,7 +107,7 @@ bool TilePainter::hasShadow(const int quarterX, const int quarterY) const {
     return false;
   }
 
-  return (m_map.tileAt(x, y, ShadowLayer) & shadowBit(quarterX, quarterY)) != 0;
+  return (m_map.tileAt(x, y, SHADOW_LAYER) & shadowBit(quarterX, quarterY)) != 0;
 }
 
 void TilePainter::setShadow(const int quarterX, const int quarterY, const bool shadow) {
@@ -117,10 +117,10 @@ void TilePainter::setShadow(const int quarterX, const int quarterY, const bool s
     return;
   }
 
-  const int bits = m_map.tileAt(x, y, ShadowLayer) & 0x0F;
+  const int bits = m_map.tileAt(x, y, SHADOW_LAYER) & 0x0F;
   const int value = shadow ? bits | shadowBit(quarterX, quarterY) : bits & ~shadowBit(quarterX, quarterY);
   if (value != bits) {
-    write(x, y, ShadowLayer, value);
+    write(x, y, SHADOW_LAYER, value);
   }
 }
 
@@ -197,7 +197,7 @@ std::vector<TilePainter::Cell> TilePainter::floodCells(const Map& map, const int
 
   const auto sameAs = [&map, regions, x, y](const int otherX, const int otherY) {
     if (regions) {
-      return map.tileAt(otherX, otherY, RegionLayer) == map.tileAt(x, y, RegionLayer);
+      return map.tileAt(otherX, otherY, REGION_LAYER) == map.tileAt(x, y, REGION_LAYER);
     }
 
     for (int layer = 0; layer < 4; ++layer) {

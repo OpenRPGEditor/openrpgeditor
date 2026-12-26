@@ -10,6 +10,6 @@ void ChangeFormationAccessCommand::serializeParameters(nlohmann::ordered_json& o
 }
 
 std::string ChangeFormationAccessCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Formation Access") + colon.data() + DecodeEnumName(access) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Formation Access") + COLON.data() + DecodeEnumName(access) +
          ColorFormatter::popColor(colored);
 }

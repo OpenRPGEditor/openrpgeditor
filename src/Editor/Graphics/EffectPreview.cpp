@@ -34,7 +34,7 @@ public:
 
   bool step(bool loop) {
     ++m_tick;
-    if (loop && m_tick == animation.frameCount() * CellAnimation::TicksPerFrame) {
+    if (loop && m_tick == animation.frameCount() * CellAnimation::TICKS_PER_FRAME) {
       restart();
     }
 
@@ -42,19 +42,19 @@ public:
   }
 
   bool draw(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-    const int index = m_tick / CellAnimation::TicksPerFrame;
+    const int index = m_tick / CellAnimation::TICKS_PER_FRAME;
     if (index != m_cached) {
       const auto pixels = animation.render(index, theme.palette.windowBg);
-      m_frame = glacier::Image::fromRGBA8(CellAnimation::Width, CellAnimation::Height, pixels).withFilter(glacier::render::TextureFilter::Nearest);
+      m_frame = glacier::Image::fromRGBA8(CellAnimation::WIDTH, CellAnimation::HEIGHT, pixels).withFilter(glacier::render::TextureFilter::Nearest);
       m_cached = index;
     }
 
     const auto& metrics = renderer.window().displayMetrics();
     const float width = metrics.logicalViewportWidth();
     const float height = metrics.logicalViewportHeight();
-    const float scale = glacier::util::min(width / CellAnimation::Width, height / CellAnimation::Height);
-    const float w = CellAnimation::Width * scale;
-    const float h = CellAnimation::Height * scale;
+    const float scale = glacier::util::min(width / CellAnimation::WIDTH, height / CellAnimation::HEIGHT);
+    const float w = CellAnimation::WIDTH * scale;
+    const float h = CellAnimation::HEIGHT * scale;
     renderer.beginFrame(theme);
     if (!m_frame.isNull()) {
       renderer.drawImage({(width - w) / 2, (height - h) / 2, w, h}, m_frame);

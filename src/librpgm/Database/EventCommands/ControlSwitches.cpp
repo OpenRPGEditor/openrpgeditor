@@ -17,11 +17,11 @@ void ControlSwitches::serializeParameters(nlohmann::ordered_json& out) const {
 
 std::string ControlSwitches::stringRep(const Database& db, const bool colored) const {
   if (start != end) {
-    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Switches") + colon.data() + std::format("#{:04}..{:04}", start, end) + " = " +
+    return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Switches") + COLON.data() + std::format("#{:04}..{:04}", start, end) + " = " +
            DecodeEnumName(turnOff) + ColorFormatter::popColor(colored);
   }
 
   const auto swName = db.system->switche(start);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Switches") + colon.data() + db.nameAndId(swName, start) + " = " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Switches") + COLON.data() + db.nameAndId(swName, start) + " = " +
          DecodeEnumName(turnOff) + ColorFormatter::popColor(colored);
 }

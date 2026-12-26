@@ -30,7 +30,7 @@ void ShowPictureCommand::serializeParameters(nlohmann::ordered_json& out) const 
 }
 
 std::string ShowPictureCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Picture") + colon.data() +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Picture") + COLON.data() +
          std::format("#{}, {}, {} ({},{}), ({}%, {}%), {}, {}", number, db.imageText(imageName), DecodeEnumName(origin), value1, value2, zoomX, zoomY, opacityValue, DecodeEnumName(blendMode)) +
          ColorFormatter::popColor(colored);
 }

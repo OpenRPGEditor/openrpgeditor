@@ -13,5 +13,5 @@ void CommonEventCommand::serializeParameters(nlohmann::ordered_json& out) const 
 
 std::string CommonEventCommand::stringRep(const Database& db, const bool colored) const {
   const auto eventName = db.commonEventNameOrId(event);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Common Event") + colon.data() + eventName + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Common Event") + COLON.data() + eventName + ColorFormatter::popColor(colored);
 }

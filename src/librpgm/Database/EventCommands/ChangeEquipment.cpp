@@ -24,6 +24,6 @@ std::string ChangeEquipmentCommand::stringRep(const Database& db, const bool col
 
   const auto equipTypeName = db.equipTypeName(equipType);
   const auto equipName = equipment == 0 ? trNOOP("None") : eType <= 1 ? db.weaponNameOrId(equipment) : db.armorNameOrId(equipment);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Equipment") + colon.data() +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Equipment") + COLON.data() +
          std::format("{}, {} = {}", actorName, equipTypeName, equipName) + ColorFormatter::popColor(colored);
 }

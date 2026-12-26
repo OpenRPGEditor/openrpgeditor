@@ -5,48 +5,58 @@
 #include <type_traits>
 
 namespace ore::script {
-// Specialize for application types registered with AngelScript.
+// Specialize Type<T> with a static NAME for each application type registered with AngelScript.
 template <class T>
 struct Type;
 
 template <>
 struct Type<void> {
-  static constexpr auto name = "void";
+  static constexpr auto NAME = "void";
 };
 
 template <>
 struct Type<bool> {
-  static constexpr auto name = "bool";
+  static constexpr auto NAME = "bool";
 };
 
 template <>
 struct Type<int> {
-  static constexpr auto name = "int";
+  static constexpr auto NAME = "int";
 };
 
 template <>
 struct Type<unsigned> {
-  static constexpr auto name = "uint";
+  static constexpr auto NAME = "uint";
 };
 
 template <>
 struct Type<float> {
-  static constexpr auto name = "float";
+  static constexpr auto NAME = "float";
 };
 
 template <>
 struct Type<double> {
-  static constexpr auto name = "double";
+  static constexpr auto NAME = "double";
 };
 
 template <>
 struct Type<std::string> {
-  static constexpr auto name = "string";
+  static constexpr auto NAME = "string";
 };
 
 template <class T>
+[[nodiscard]] constexpr const auto& bindingName() {
+  if constexpr (requires { Type<T>::NAME; }) {
+    return Type<T>::NAME;
+  } else {
+    // Older external registrations expose the spelling through name.
+    return Type<T>::name;
+  }
+}
+
+template <class T>
 struct Type<const T&> {
-  static inline const std::string name = "const " + std::string(Type<T>::name) + " &in";
+  static inline const std::string NAME = "const " + std::string(bindingName<T>()) + " &in";
 };
 
 class Bindings {
@@ -89,8 +99,8 @@ private:
   template <class R, class... Args>
   static std::string signature(const std::string& name) {
     std::string params;
-    ((params += (params.empty() ? "" : ", ") + std::string(Type<Args>::name)), ...);
-    return std::string(Type<R>::name) + " " + name + "(" + params + ")";
+    ((params += (params.empty() ? "" : ", ") + std::string(bindingName<Args>())), ...);
+    return std::string(bindingName<R>()) + " " + name + "(" + params + ")";
   }
 
   Bindings& add(const std::string& declaration, const asSFuncPtr& fn, asDWORD convention, void* receiver) {

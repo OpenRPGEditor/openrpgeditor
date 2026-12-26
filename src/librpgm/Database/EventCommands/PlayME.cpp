@@ -12,5 +12,5 @@ void PlayMECommand::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string PlayMECommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play ME") + colon.data() + db.audioText(me) + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play ME") + COLON.data() + db.audioText(me) + ColorFormatter::popColor(colored);
 }

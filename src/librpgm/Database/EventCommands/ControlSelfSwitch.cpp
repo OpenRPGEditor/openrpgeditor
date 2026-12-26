@@ -12,6 +12,6 @@ void ControlSelfSwitchCommand::serializeParameters(nlohmann::ordered_json& out) 
 }
 
 std::string ControlSelfSwitchCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Self Switch") + colon.data() + selfSw + " = " + DecodeEnumName(turnOff) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Control Self Switch") + COLON.data() + selfSw + " = " + DecodeEnumName(turnOff) +
          ColorFormatter::popColor(colored);
 }

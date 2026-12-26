@@ -12,5 +12,5 @@ void ChangeDefeatMECommand::serializeParameters(nlohmann::ordered_json& out) con
 }
 
 std::string ChangeDefeatMECommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Defeat ME") + colon.data() + db.audioText(me) + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Defeat ME") + COLON.data() + db.audioText(me) + ColorFormatter::popColor(colored);
 }

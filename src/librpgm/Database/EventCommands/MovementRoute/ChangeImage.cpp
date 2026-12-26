@@ -12,5 +12,5 @@ void MovementChangeImageCommand::serializeParameters(nlohmann::ordered_json& out
 }
 
 std::string MovementChangeImageCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + rpgm::i18n::tr("Image") + colon.data() + db.imageText(image) + " " + db.parentheses(std::to_string(character));
+  return symbol(code()) + rpgm::i18n::tr("Image") + COLON.data() + db.imageText(image) + " " + db.parentheses(std::to_string(character));
 }

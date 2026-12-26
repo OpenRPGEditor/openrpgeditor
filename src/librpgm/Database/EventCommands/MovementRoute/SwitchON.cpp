@@ -10,5 +10,5 @@ void MovementSwitchONCommand::serializeParameters(nlohmann::ordered_json& out) c
 }
 
 std::string MovementSwitchONCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + DecodeEnumName(code()) + colon.data() + std::format("{:04}", id);
+  return symbol(code()) + DecodeEnumName(code()) + COLON.data() + std::format("{:04}", id);
 }

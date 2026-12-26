@@ -27,5 +27,5 @@ std::string BattleProcessingCommand::stringRep(const Database& db, const bool co
     enemy = trNOOP("Same as Random Encounter");
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Battle Processing") + colon.data() + enemy + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Battle Processing") + COLON.data() + enemy + ColorFormatter::popColor(colored);
 }

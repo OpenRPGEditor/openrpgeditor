@@ -10,5 +10,5 @@ void MovementChangeOpacityCommand::serializeParameters(nlohmann::ordered_json& o
 }
 
 std::string MovementChangeOpacityCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + rpgm::i18n::tr("Opacity") + colon.data() + std::to_string(opacity);
+  return symbol(code()) + rpgm::i18n::tr("Opacity") + COLON.data() + std::to_string(opacity);
 }

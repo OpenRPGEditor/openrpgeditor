@@ -10,5 +10,5 @@ void MovementScriptCommand::serializeParameters(nlohmann::ordered_json& out) con
 }
 
 std::string MovementScriptCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + DecodeEnumName(code()) + colon.data() + script;
+  return symbol(code()) + DecodeEnumName(code()) + COLON.data() + script;
 }

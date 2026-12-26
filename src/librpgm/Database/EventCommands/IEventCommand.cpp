@@ -31,7 +31,7 @@ std::string IEventCommand::stringRep(const Database& db, const bool colored) con
 }
 
 std::string IEventCommand::symbol(EventCode code) {
-  return static_cast<int>(code) < 400 ? diamond.data() : colon.data();
+  return static_cast<int>(code) < 400 ? DIAMOND.data() : COLON.data();
 }
 
 std::string IEventCommand::indentText(const std::optional<int>& indent) {

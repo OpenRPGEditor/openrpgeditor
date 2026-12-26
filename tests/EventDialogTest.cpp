@@ -86,13 +86,49 @@ bool checkRouteScroll(const editor::MapState& map) {
     return false;
   }
 
-  preview.setGeometry({.x = area.x, .y = area.y, .width = area.width, .height = 1100});
+  // Leave enough space to keep the existing camera when the rails disappear.
+  constexpr float roomy = 1200;
+  preview.setGeometry({.x = area.x, .y = area.y, .width = area.width, .height = roomy});
   if (preview.visibleArea().width <= visible.width || !preview.handle({.type = MouseWheel, .y = 1}) || !at(9, 11) || !preview.handle({.type = MouseWheel, .x = 1}) || !at(8, 11)) {
     return false;
   }
 
-  preview.setGeometry({.x = area.x, .y = area.y, .width = 1100, .height = 1100});
-  return preview.handle({.type = MouseWheel, .x = 1, .y = 1}) && at(8, 11);
+  // The horizontal rail takes space away from the fitted vertical axis.
+  preview.setCharacter(0, 0, editor::defaultEventPage());
+  const auto strip = preview.visibleArea();
+  constexpr float tileSize = 48;
+  const float pivot = area.y + (roomy * .5F) + 4.5F;
+  const float bottomAligned = 19.5F - ((strip.bottom() - pivot) / tileSize);
+  if (!at(0, bottomAligned) || !preview.handle({.type = MouseWheel, .x = -1}) || !at(1, bottomAligned)) {
+    return false;
+  }
+
+  preview.setCharacter(0, 19, editor::defaultEventPage());
+  const float topAligned = ((pivot - strip.y) / tileSize) - .5F;
+  if (!at(0, topAligned)) {
+    return false;
+  }
+
+  preview.setCharacter(8, 11, editor::defaultEventPage());
+  preview.setGeometry({.x = area.x, .y = area.y, .width = roomy, .height = roomy});
+  if (!preview.handle({.type = MouseWheel, .x = 1, .y = 1}) || !at(8, 11)) {
+    return false;
+  }
+
+  // At an exact fit all four map corners must be reachable without scrolling.
+  const auto large = preview.visibleArea();
+  constexpr float mapSize = 20 * tileSize;
+  preview.setGeometry({.x = area.x, .y = area.y, .width = roomy - large.width + mapSize, .height = roomy - large.height + mapSize});
+  const auto fitted = preview.visibleArea();
+  for (const int corner : {0, 19}) {
+    preview.setCharacter(corner, corner, editor::defaultEventPage());
+    if (!at(9.5F, 9.5F)) {
+      return false;
+    }
+  }
+
+  send(MouseMove, glacier::util::rectCenter(fitted));
+  return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
 }
 
 template <class T>

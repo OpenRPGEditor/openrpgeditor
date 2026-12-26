@@ -2,6 +2,7 @@
 #include "Editor/Map/Parallax.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
@@ -389,11 +390,26 @@ private:
     return true;
   }
 
+  [[nodiscard]] float axisPan(float pan, int start, int count, float nearEdge, float extent) const {
+    const float offset = static_cast<float>(start) * m_tile;
+    const float length = static_cast<float>(count) * m_tile;
+    const float centered = glacier::util::clamp(pan, offset - (length - m_tile), offset);
+    if (length > extent) {
+      return centered;
+    }
+
+    // Without a scroll range both outer tile edges must remain visible.
+    const float first = nearEdge + offset + (m_tile * .5F);
+    return glacier::util::clamp(centered, first, first + (extent - length));
+  }
+
   void limitPan() {
-    const auto p = m_path.start.at;
-    m_pan.x = std::clamp(m_pan.x, (p.x - m_path.width() + 1) * m_tile, p.x * m_tile);
-    m_pan.y = std::clamp(m_pan.y, (p.y - m_path.height() + 1) * m_tile, p.y * m_tile);
-    m_scroll.scrollTo((static_cast<float>(p.x) * m_tile) - m_pan.x, (static_cast<float>(p.y) * m_tile) - m_pan.y);
+    const auto start = m_path.start.at;
+    const auto view = visibleArea();
+    const auto pivot = center();
+    m_pan.x = axisPan(m_pan.x, start.x, m_path.width(), view.x - pivot.x, view.width);
+    m_pan.y = axisPan(m_pan.y, start.y, m_path.height(), view.y - pivot.y, view.height);
+    m_scroll.scrollTo((static_cast<float>(start.x) * m_tile) - m_pan.x, (static_cast<float>(start.y) * m_tile) - m_pan.y);
   }
 
   void zoom(float amount, Vec anchor) {

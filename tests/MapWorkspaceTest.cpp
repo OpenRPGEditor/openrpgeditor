@@ -10,6 +10,7 @@
 #include "Editor/Map/MapSampleDialog.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/MergeMapsDialog.hpp"
+#include "Editor/Map/TilesetUsage.hpp"
 #include "Editor/Project/Project.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Image.hpp"
@@ -34,7 +35,9 @@
 #include <print>
 #include <source_location>
 #include <string>
+#include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -190,6 +193,96 @@ struct Fixture {
     }
   }
 };
+
+void tilesetReferences(render::Renderer& renderer) {
+  Fixture fixture(renderer);
+  auto& project = fixture.project;
+  auto& canvas = fixture.canvas;
+  auto& tree = fixture.tree;
+  const auto& data = fixture.data;
+  const Json command{{"code", std::to_underlying(EventCode::Change_Tileset)}, {"indent", 0}, {"parameters", {8}}};
+  const Json page{{"list", Json::array({command})}};
+  Json common = Json::array({nullptr});
+  Json troops = Json::array({nullptr});
+  writeData(data / files::COMMON_EVENTS, common);
+  writeData(data / files::TROOPS, troops);
+  const auto staged = [&](std::string_view file, Json&) -> const Json* {
+    if (file == files::COMMON_EVENTS && common.size() > 1) {
+      return &common;
+    }
+
+    return file == files::TROOPS && troops.size() > 1 ? &troops : nullptr;
+  };
+
+  editor::TilesetUsage usage(project, canvas, tree, staged);
+  const auto check = [&](int limit) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    for (;;) {
+      if (auto result = usage.check(limit)) {
+        return *result;
+      }
+
+      require(std::chrono::steady_clock::now() < deadline);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  };
+
+  require(!usage.check(1));
+  usage.cancel();
+  require(check(1).contains(files::mapName(9)));
+  auto unopened = mapData(9);
+  unopened.at("tilesetId") = 7;
+  writeData(data / files::mapName(9), unopened);
+  require(check(6).contains(files::mapName(9)) && check(7).empty());
+  require(!project.documents->find(data / files::mapName(9)) && !fixture.workspace.isModified());
+
+  // An unopened map can change between two requests without a publish.
+  unopened.at("tilesetId") = 9;
+  writeData(data / files::mapName(9), unopened);
+  require(check(7).contains(files::mapName(9)));
+  unopened.at("tilesetId") = 7;
+  writeData(data / files::mapName(9), unopened);
+  require(check(7).empty());
+
+  auto event = canvas.eventData(1);
+  event.at("pages").at(0).at("list").push_back(command);
+  require(canvas.editEvent(1, event));
+  require(check(7).contains(files::mapName(1)) && canvas.isModified());
+  require(canvas.undoEvent() == 1 && check(7).empty());
+
+  auto pending = *tree.map(4);
+  pending.at("tilesetId") = 9;
+  require(tree.edit(4, Json::object(), pending));
+  require(check(8).contains(files::mapName(4)) && tree.mapModified(4));
+  require(tree.undo() && check(7).empty());
+
+  common.push_back(page);
+  require(check(7).contains(files::COMMON_EVENTS));
+  common.erase(1);
+  troops.push_back({{"pages", Json::array({page})}});
+  require(check(7).contains(files::TROOPS));
+  troops.erase(1);
+
+  // A newly published map supersedes the earlier background snapshot.
+  auto replacement = mapData(1);
+  replacement.at("events").at(1).at("pages") = Json::array({page});
+  writeData(data / files::mapName(9), replacement);
+  project.documents->publish(data / files::mapName(9), rpgm::DatabaseDocuments::read(data / files::mapName(9)));
+  require(check(7).contains(files::mapName(9)) && check(8).empty());
+  // A published map and index must still match the files on disk.
+  writeData(data / files::mapName(9), unopened);
+  require(check(8).contains(files::mapName(9)));
+  writeData(data / files::mapName(9), replacement);
+  const auto index = data / files::MAP_INFOS;
+  const auto original = readData(index);
+  writeData(index, Json::array({nullptr}));
+  require(check(8).contains(files::MAP_INFOS));
+  writeData(index, original);
+  require(check(8).empty());
+  require(!tree.isModified() && !canvas.isModified());
+  project.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
+  require(!check(8).empty());
+}
 
 void importEvents(render::Renderer& renderer) {
   Fixture fixture(renderer);
@@ -548,6 +641,7 @@ void mergeAndGenerate(render::Renderer& renderer) {
 int main() {
   const glacier::Application application("Map workspace tests");
   render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  tilesetReferences(renderer);
   importEvents(renderer);
   startReferences(renderer);
   playerMarker(renderer);

@@ -20,6 +20,7 @@ add_library(ore_project STATIC
     Editor/Map/MapDungeonDialog.cpp
     Editor/Map/SaveMapPresetDialog.cpp
     Editor/Map/MapPresetStore.cpp
+    Editor/Map/MapPresetPreview.cpp
     Editor/Map/MapPropertiesDialog.cpp
     Editor/Project/Git/GitController.cpp
     Editor/Project/Git/GitGraph.cpp

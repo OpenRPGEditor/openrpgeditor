@@ -61,8 +61,8 @@ TilesetEditor::TilesetEditor()
 
   m_ready = true;
   m_records->rowSelected.connect([this](int row) {
-    if (!m_updating && row >= 0 && std::cmp_less(row, m_visibleSets.size())) {
-      selectSet(m_visibleSets.at(row));
+    if (!m_updating && m_filter.select(row)) {
+      showSelection();
     }
   });
   m_maximum->setEnabled(false);
@@ -78,18 +78,19 @@ TilesetEditor::TilesetEditor()
   });
 
   m_kind->currentIndexChanged.connect([this](int kind) {
-    if (!m_updating && !m_controller.document().records().empty()) {
+    if (!m_updating && hasSelection()) {
       m_controller.document().setKind(static_cast<size_t>(m_selected), kind);
     }
   });
   m_name->textChanged.connect([this](auto text) {
-    if (!m_updating && !m_controller.document().records().empty()) {
+    if (!m_updating && hasSelection()) {
       m_controller.document().setName(static_cast<size_t>(m_selected), text);
-      refreshRecords();
+      // Keep the active row pinned until the next search, even mid-rename.
+      m_records->setCellText(m_filter.row(), 0, recordLabel(m_selected));
     }
   });
   m_note->textChanged.connect([this](auto text) {
-    if (!m_updating && !m_controller.document().records().empty()) {
+    if (!m_updating && hasSelection()) {
       m_controller.document().setNote(static_cast<size_t>(m_selected), text);
     }
   });
@@ -99,7 +100,7 @@ TilesetEditor::TilesetEditor()
     button->setSizePolicy(glacier::SizePolicy::ignored());
     button->setEnabled(false);
     button->clicked.connect([this, i] {
-      if (m_controller.document().records().empty() || m_sheetPicker.isOpen()) {
+      if (!hasSelection() || m_sheetPicker.isOpen()) {
         return;
       }
 
@@ -152,6 +153,7 @@ bool TilesetEditor::loadForms() {
   m_maximum->setObjectName("tilesetMaximum");
   record.bind(m_fields, "tilesetFields");
   record.bind(m_palette, "tilesetPalette");
+  record.bind(m_options, "tilesetOptions");
   record.bind(m_gridArea, "tilesetGrid");
   record.bind(m_tabs, "tilesetTabs");
   record.bind(m_name, "tilesetName");
@@ -201,17 +203,13 @@ void TilesetEditor::retranslate() {
 }
 
 std::string_view TilesetEditor::name() const {
-  return m_controller.document().records().empty() ? std::string_view{} : std::string_view(m_controller.document().records().at(static_cast<size_t>(m_selected)).name);
+  return hasSelection() ? std::string_view(selectedRecord().name) : std::string_view{};
 }
 
-void TilesetEditor::filter(std::string_view text, bool header) {
-  if (!m_ready) {
-    return;
+void TilesetEditor::filter(std::string_view query, bool nameOnly) {
+  if (m_ready && m_filter.setQuery(query, nameOnly)) {
+    refreshRecords(m_selected, false);
   }
-
-  m_filter = text;
-  m_byHeader = header;
-  refreshRecords();
 }
 
 void TilesetEditor::activate(bool active) {
@@ -229,7 +227,7 @@ void TilesetEditor::activate(bool active) {
   }
 
   for (auto* page : m_pages) {
-    page->setVisible(active && page->isEnabled());
+    page->setVisible(active && hasSelection() && page->isEnabled());
   }
 
   m_recordForm->updateLayout();
@@ -254,27 +252,33 @@ void TilesetEditor::discard() {
   selectSet(glacier::util::min(m_selected, setCount() - 1));
 }
 
-void TilesetEditor::refreshRecords() {
+std::string TilesetEditor::recordLabel(int index) const {
+  const auto& record = document().records().at(static_cast<std::size_t>(index));
+  return std::format("{:04}: {}", record.index, record.name);
+}
+
+void TilesetEditor::refreshRecords(int preferred, bool force) {
+  const int previous = m_filter.slot();
   m_updating = true;
   m_records->clearRows();
-  m_visibleSets.clear();
-  for (int i = 0; i < setCount(); ++i) {
-    const auto& item = m_controller.document().records().at(static_cast<size_t>(i));
-    const auto id = std::to_string(item.index);
-    const auto label = std::string(id.size() < 4 ? 4 - id.size() : 0, '0') + id + ": " + item.name;
-    const std::string_view match = m_byHeader ? std::string_view(item.name) : std::string_view(label);
-    if (!match.contains(m_filter)) {
-      continue;
-    }
-
-    m_visibleSets.push_back(i);
-    m_records->addRow({label});
-    if (i == m_selected) {
-      m_records->setSelectedRow(m_records->rowCount() - 1);
+  m_filter.begin(preferred);
+  for (int index = 0; index < setCount(); ++index) {
+    const auto& record = document().records().at(static_cast<std::size_t>(index));
+    auto label = recordLabel(index);
+    if (m_filter.append(index, record.name, label)) {
+      m_records->addRow({std::move(label)});
     }
   }
 
+  if (hasSelection()) {
+    m_records->setSelectedRow(m_filter.row());
+    m_records->scrollToRow(m_filter.row());
+  }
+
   m_updating = false;
+  if (force || previous != m_filter.slot()) {
+    showSelection();
+  }
 }
 
 void TilesetEditor::selectMode(Mode mode) {
@@ -289,31 +293,48 @@ void TilesetEditor::selectMode(Mode mode) {
 }
 
 void TilesetEditor::selectSet(int index) {
-  if (!m_ready || index < 0 || index >= setCount()) {
+  if (m_ready && index >= 0 && index < setCount()) {
+    refreshRecords(index, true);
+  }
+}
+
+void TilesetEditor::showSelection() {
+  selectionChanging.emit();
+  closePicker();
+  hidePopup();
+  m_hover.reset();
+  const bool selected = hasSelection();
+  m_fields->setVisible(selected);
+  m_palette->setVisible(selected);
+  m_options->setVisible(selected);
+  if (!selected) {
+    m_note->setFocused(false);
+    m_name->setFocused(false);
+    m_rows.clear();
+    m_sheets = {};
+    m_recordForm->updateLayout();
     return;
   }
 
-  selectionChanging.emit();
-  closePicker();
-
-  if (m_selected != index) {
+  if (m_selected != m_filter.slot()) {
     m_note->clearHistory();
     m_note->setCursorPosition(0);
   }
 
-  m_selected = index;
-  const auto& set = m_controller.document().records().at(static_cast<size_t>(index));
+  m_selected = m_filter.slot();
+  const auto& record = selectedRecord();
   m_updating = true;
-  m_name->setText(set.name);
-  m_note->setText(set.note);
-  m_kind->setCurrentIndex(set.kind);
-  refreshRecords();
+  m_name->setText(record.name);
+  m_note->setText(record.note);
+  m_kind->setCurrentIndex(record.kind);
+  m_updating = false;
+  layoutRecord(geometry());
   updateSheets();
 }
 
 void TilesetEditor::chooseSheet(int slot) {
   const auto& name = m_sheetPicker.selectedImage();
-  if (!ResourceManager::validSheetName(name)) {
+  if (!hasSelection() || !ResourceManager::validSheetName(name)) {
     return;
   }
 
@@ -380,7 +401,7 @@ void TilesetEditor::selectPage(int page) {
 
   m_rows.clear();
   for (int i = 0; i < 9; ++i) {
-    if ((i < 5 ? 0 : i - 4) != page || document().records().empty() || selectedRecord().sheets.at(static_cast<size_t>(i)).empty()) {
+    if ((i < 5 ? 0 : i - 4) != page || !hasSelection() || selectedRecord().sheets.at(static_cast<size_t>(i)).empty()) {
       continue;
     }
 
@@ -447,7 +468,7 @@ int TilesetEditor::tileAt(int x, int y) const {
 }
 
 void TilesetEditor::edit(int id, bool reverse, int direction) {
-  if (m_controller.document().records().empty() || id <= 0 || id >= TileHelper::TILE_ID_MAX || (m_mode == Mode::Direction && id >= TileHelper::TILE_ID_A1 && id < TileHelper::TILE_ID_A3)) {
+  if (!hasSelection() || id <= 0 || id >= TileHelper::TILE_ID_MAX || (m_mode == Mode::Direction && id >= TileHelper::TILE_ID_A1 && id < TileHelper::TILE_ID_A3)) {
     return;
   }
 
@@ -502,13 +523,13 @@ void TilesetEditor::undo(bool redo) {
     selectSet(selection.row);
   }
 
-  if (selection.sheet >= 0) {
+  if (selection.sheet >= 0 && hasSelection() && selection.row == m_selected) {
     updateSheets(selection.sheet);
   }
 }
 
 bool TilesetEditor::handleScrollBar(const glacier::render::InputEvent& event) {
-  if (m_viewport.handleBar(event)) {
+  if (hasSelection() && m_viewport.handleBar(event)) {
     m_hover.reset();
     return true;
   }
@@ -521,7 +542,7 @@ bool TilesetEditor::handleView(const glacier::render::InputEvent& event, glacier
     return true;
   }
 
-  if (!m_viewport.handle(event, cursor)) {
+  if (!hasSelection() || !m_viewport.handle(event, cursor)) {
     return false;
   }
 
@@ -560,14 +581,14 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
       return;
     }
 
-    if (m_kind->geometry().contains(cursor)) {
+    if (hasSelection() && m_kind->geometry().contains(cursor)) {
       m_kind->showPopup(renderer);
       return;
     }
   }
 
   m_hover.reset();
-  if (!grid().contains(cursor) || m_cell < 1) {
+  if (!hasSelection() || !grid().contains(cursor) || m_cell < 1) {
     return;
   }
 
@@ -584,7 +605,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
   const auto& colors = theme.palette;
   const auto bounds = grid();
 
-  if (m_cell < 1 || bounds.height < 1) {
+  if (!hasSelection() || m_cell < 1 || bounds.height < 1) {
     return;
   }
 

@@ -1,6 +1,7 @@
 #include "Editor/Project/Git/GitController.hpp"
 #include "Editor/Project/Git/GitPatch.hpp"
 #include "Editor/Project/Git/GitRepository.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -12,11 +13,13 @@ namespace editor::git {
 void GitController::setProject(std::filesystem::path root) {
   cancel();
   setHistory(false);
+  m_file = -1;
   m_patches = {};
   m_model.setProject(std::move(root));
 }
 
 void GitController::loadPatch(std::string_view text, std::string_view staged, std::string_view unstaged) {
+  selectFile(-1);
   const auto& changes = m_model.state().changes;
   if (!m_history && m_row >= 0 && std::cmp_less(m_row, changes.size())) {
     const auto& file = changes.at(static_cast<std::size_t>(m_row));
@@ -27,6 +30,41 @@ void GitController::loadPatch(std::string_view text, std::string_view staged, st
   }
 
   m_patches = GitPatchSet::parse(text);
+}
+
+void GitController::selectFile(int file) {
+  m_file = file;
+  if (file >= 0 && std::cmp_less(file, m_patches.files.size())) {
+    const auto& patch = m_patches.files.at(static_cast<std::size_t>(file));
+    if (!patch.hunks.empty() && patch.gaps.empty()) {
+      m_model.requestBase(patch.baseBlob);
+      return;
+    }
+  }
+
+  m_model.requestBase({});
+}
+
+bool GitController::pollContext() {
+  auto base = m_model.pollBase();
+  if (!base || m_file < 0 || !std::cmp_less(m_file, m_patches.files.size())) {
+    return false;
+  }
+
+  auto& patch = m_patches.files.at(static_cast<std::size_t>(m_file));
+  return patch.setBase(*base) && std::ranges::any_of(patch.gaps, [](const GitGap& gap) {
+           return gap.lineCount > 0;
+         });
+}
+
+bool GitController::reveal(int index, bool fromTop) {
+  if (index < 0 || m_file < 0 || !std::cmp_less(m_file, m_patches.files.size())) {
+    return false;
+  }
+
+  auto& gaps = m_patches.files.at(static_cast<std::size_t>(m_file)).gaps;
+  constexpr std::size_t contextLines = 20;
+  return std::cmp_less(index, gaps.size()) && gaps.at(static_cast<std::size_t>(index)).reveal(fromTop, contextLines);
 }
 
 Actions GitController::actions(int row, std::string_view message) const {

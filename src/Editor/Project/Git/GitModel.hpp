@@ -27,6 +27,13 @@ struct Completion {
 class GitModel final {
 public:
   void setProject(std::filesystem::path root);
+  void requestBase(std::string blob);
+  [[nodiscard]] std::optional<std::string> pollBase();
+
+  [[nodiscard]] bool loadingBase() const {
+    return m_reader.joinable();
+  }
+
   bool start(Operation operation, int row = -1, std::string message = {});
   [[nodiscard]] std::optional<Completion> poll();
 
@@ -52,5 +59,10 @@ private:
   std::atomic<bool> m_finished{};
   // Join before destroying the result slot or the completion flag.
   std::jthread m_worker;
+
+  std::string m_requested;
+  std::optional<std::string> m_base;
+  std::atomic<bool> m_read{};
+  std::jthread m_reader;
 };
 } // namespace editor::git

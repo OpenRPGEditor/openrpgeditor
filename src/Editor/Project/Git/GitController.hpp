@@ -40,6 +40,9 @@ public:
     return m_patches;
   }
 
+  void selectFile(int file);
+  bool pollContext();
+  bool reveal(int index, bool fromTop);
   void loadPatch(std::string_view text, std::string_view staged, std::string_view unstaged);
 
   [[nodiscard]] bool history() const {
@@ -73,6 +76,7 @@ private:
   GitPatchSet m_patches;
   std::function<bool()> m_canPull;
   std::optional<Operation> m_pending;
+  int m_file{-1};
   int m_row{};
   bool m_history{};
 };

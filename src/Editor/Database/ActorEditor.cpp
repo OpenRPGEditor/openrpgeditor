@@ -321,6 +321,31 @@ void ActorEditor::filter(std::string_view query, bool nameOnly) {
   refresh(m_row);
 }
 
+bool ActorEditor::selectTrait(int id, int trait) {
+  if (!m_ready || id <= 0 || trait < 0) {
+    return false;
+  }
+
+  const auto& records = m_document.records();
+  const auto found = std::ranges::find_if(m_visible, [&](int row) {
+    return std::cmp_equal(records.at(static_cast<std::size_t>(row)).index, id);
+  });
+
+  if (found == m_visible.end()) {
+    return false;
+  }
+
+  const auto& traits = records.at(static_cast<std::size_t>(*found)).traits();
+  if (!traits.is_array() || std::cmp_greater_equal(trait, traits.size())) {
+    return false;
+  }
+
+  const int row = static_cast<int>(found - m_visible.begin());
+  m_list->setSelectedRow(row);
+  m_list->scrollToRow(row);
+  return m_traits->selectEntry(trait);
+}
+
 void ActorEditor::refresh(int row) {
   m_updating = true;
   m_list->clearRows();

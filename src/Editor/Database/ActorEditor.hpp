@@ -33,6 +33,7 @@ public:
   void refreshCatalogues();
   bool load(const std::filesystem::path& file, bool reload = false);
   void filter(std::string_view query, bool nameOnly);
+  [[nodiscard]] bool selectTrait(int id, int trait);
 
   [[nodiscard]] int maximum() const {
     return m_document.maximum();

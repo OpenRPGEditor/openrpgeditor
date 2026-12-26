@@ -1,4 +1,5 @@
-#pragma once
+#ifndef RPGM_DATABASE_PLUGIN_HEADER_HPP
+#define RPGM_DATABASE_PLUGIN_HEADER_HPP
 
 #include <filesystem>
 #include <map>
@@ -62,16 +63,28 @@ struct PluginHeaderCommand {
   }
 };
 
-/**
- * What a game plugin's header says about it: the comment block that starts with "/*:" at the top of its .js file, in
- * the project's language if it has one ("/*:ja"), and the structs its parameters use ("/*~struct~Name:").
- */
+// A deployment reference in a database note. Keep the declared database
+// key verbatim because plugins can support additional data sources.
+struct PluginNoteParameter {
+  std::string name;
+  std::string dir;
+  std::string type;
+  std::string data;
+  bool require{}; // Explicit MV @noteRequire. MZ file references are implicit.
+};
+
+// The localized /*: block and the /*~struct~Name: definitions it references.
 struct PluginHeader {
   std::string target;
   std::string description;
   std::string author;
   std::string url;
   std::string help;
+  std::vector<std::string> basePlugins;
+  std::vector<std::string> orderAfter;
+  std::vector<std::string> orderBefore;
+  std::vector<std::string> requiredAssets;
+  std::vector<PluginNoteParameter> noteParameters;
   std::vector<PluginHeaderParameter> parameters;
   std::vector<PluginHeaderCommand> commands;
   std::map<std::string, std::vector<PluginHeaderParameter>> structs;
@@ -86,3 +99,5 @@ struct PluginHeader {
 
   [[nodiscard]] const PluginHeaderCommand* command(std::string_view name) const;
 };
+
+#endif

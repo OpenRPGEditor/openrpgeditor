@@ -2,9 +2,20 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <cstddef>
+#include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iterator>
+#include <map>
+#include <optional>
 #include <sstream>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace {
 std::string trimmed(std::string_view text) {
@@ -20,7 +31,7 @@ std::string trimmed(std::string_view text) {
 std::optional<double> number(const std::string& text) {
   double value = 0.0;
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-  if (error != std::errc{} || end == text.data()) {
+  if (error != std::errc{} || end != text.data() + text.size() || !std::isfinite(value)) {
     return std::nullopt;
   }
 
@@ -47,7 +58,7 @@ std::vector<Block> commentBlocks(const std::string_view source) {
     position = end + 2;
     // The opening runs to the end of its line: ":", ":ja", "~struct~Name:" or "~struct~Name:ja"
     const std::size_t lineEnd = std::min(comment.find('\n'), comment.size());
-    std::string opening = trimmed(comment.substr(0, lineEnd));
+    const std::string opening = trimmed(comment.substr(0, lineEnd));
     Block block;
     if (opening.starts_with("~struct~")) {
       const std::size_t colon = opening.find(':');
@@ -69,9 +80,8 @@ std::vector<Block> commentBlocks(const std::string_view source) {
     while (std::getline(lines, line)) {
       std::string_view view = line;
       const auto first = view.find_first_not_of(" \t");
-      view = first == std::string_view::npos ? std::string_view{} : view.substr(first);
-      if (view.starts_with('*')) {
-        view.remove_prefix(1);
+      if (first != std::string_view::npos && view.at(first) == '*') {
+        view.remove_prefix(first + 1);
         if (view.starts_with(' ')) {
           view.remove_prefix(1);
         }
@@ -97,11 +107,17 @@ std::vector<std::pair<std::string, std::string>> tags(const std::string& text) {
   std::istringstream lines(text);
   std::string line;
   while (std::getline(lines, line)) {
-    const std::string stripped = trimmed(line);
-    if (stripped.starts_with('@')) {
-      const std::size_t space = stripped.find_first_of(" \t");
-      result.emplace_back(stripped.substr(1, space == std::string::npos ? std::string::npos : space - 1),
-                          space == std::string::npos ? std::string{} : trimmed(std::string_view(stripped).substr(space)));
+    std::string_view content = line;
+    const auto start = content.find_first_not_of(" \t");
+    if (start != std::string_view::npos && content.at(start) == '@') {
+      content.remove_prefix(start + 1);
+      // Help text sometimes starts with a divider directly after the tag.
+      constexpr std::string_view letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+      const auto end = content.find_first_not_of(letters);
+      const auto tag = content.substr(0, end);
+      content.remove_prefix(tag.size());
+      const auto first = content.find_first_not_of(" \t");
+      result.emplace_back(tag, first == std::string_view::npos ? std::string_view{} : content.substr(first));
     } else if (!result.empty()) {
       // Continues the tag before it, as @help and @desc do
       result.back().second += '\n';
@@ -131,7 +147,9 @@ bool setParameterTag(PluginHeaderParameter& parameter, const std::string& tag, c
   } else if (tag == "max") {
     parameter.max = number(value);
   } else if (tag == "decimals") {
-    parameter.decimals = static_cast<int>(number(value).value_or(0));
+    int digits{};
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), digits);
+    parameter.decimals = error == std::errc{} && end == value.data() + value.size() && digits >= 0 ? digits : 0;
   } else if (tag == "dir") {
     parameter.dir = value;
   } else if (tag == "on") {
@@ -168,29 +186,49 @@ std::vector<PluginHeaderParameter> structParameters(const std::string& text) {
   return parameters;
 }
 
-// The block in the project's language, else the unmarked one ("/*:"), else English ("/*:en"), else the first
-const Block* pick(const std::vector<const Block*>& blocks, const std::string_view locale) {
-  const auto withLanguage = [&](const auto& matches) -> const Block* {
-    const auto it = std::ranges::find_if(blocks, matches);
-    return it == blocks.end() ? nullptr : *it;
+// System locales use underscores and localized plugin headers may use dashes.
+std::string languageKey(std::string_view locale) {
+  std::string key(locale);
+  for (auto& letter : key) {
+    if (letter == '_') {
+      letter = '-';
+    } else if (letter >= 'A' && letter <= 'Z') {
+      letter = static_cast<char>(letter - 'A' + 'a');
+    }
+  }
+
+  return key;
+}
+
+const Block* pick(const std::vector<const Block*>& blocks, std::string_view locale) {
+  const auto find = [&](std::string_view key) -> const Block* {
+    const auto match = std::ranges::find_if(blocks, [&](const Block* block) {
+      return languageKey(block->language) == key;
+    });
+
+    return match == blocks.end() ? nullptr : *match;
   };
 
-  if (const Block* block = withLanguage([&](const Block* b) {
-        return b->language.size() >= 2 && locale.starts_with(b->language);
-      })) {
-    return block;
+  auto key = languageKey(locale);
+  while (!key.empty()) {
+    if (const auto* match = find(key)) {
+      return match;
+    }
+
+    const auto dash = key.rfind('-');
+    if (dash == std::string::npos) {
+      break;
+    }
+
+    key.resize(dash);
   }
 
-  if (const Block* block = withLanguage([](const Block* b) {
-        return b->language.empty();
-      })) {
-    return block;
+  if (const auto* fallback = find("")) {
+    return fallback;
   }
 
-  if (const Block* block = withLanguage([](const Block* b) {
-        return b->language == "en";
-      })) {
-    return block;
+  if (const auto* english = find("en")) {
+    return english;
   }
 
   return blocks.empty() ? nullptr : blocks.front();
@@ -226,12 +264,12 @@ PluginHeader PluginHeader::parse(const std::string_view source, const std::strin
 
   for (const auto& [name, candidates] : structs) {
     if (const Block* block = pick(candidates, locale)) {
-      header.structs[name] = structParameters(block->text);
+      header.structs.emplace(name, structParameters(block->text));
     }
   }
 
   const Block* block = pick(main, locale);
-  if (!block) {
+  if (block == nullptr) {
     return header;
   }
 
@@ -249,6 +287,26 @@ PluginHeader PluginHeader::parse(const std::string_view source, const std::strin
       header.url = value;
     } else if (tag == "help") {
       header.help = value;
+    } else if (tag == "base") {
+      header.basePlugins.push_back(value);
+    } else if (tag == "orderAfter") {
+      header.orderAfter.push_back(value);
+    } else if (tag == "orderBefore") {
+      header.orderBefore.push_back(value);
+    } else if (tag == "requiredAssets") {
+      header.requiredAssets.push_back(value);
+    } else if (tag == "noteParam") {
+      parameter = nullptr;
+      command = nullptr;
+      header.noteParameters.emplace_back().name = value;
+    } else if (tag == "noteDir" && !header.noteParameters.empty()) {
+      header.noteParameters.back().dir = value;
+    } else if (tag == "noteType" && !header.noteParameters.empty()) {
+      header.noteParameters.back().type = value;
+    } else if (tag == "noteData" && !header.noteParameters.empty()) {
+      header.noteParameters.back().data = value;
+    } else if (tag == "noteRequire" && !header.noteParameters.empty()) {
+      header.noteParameters.back().require = value == "1" || value == "true";
     } else if (tag == "param") {
       command = nullptr;
       parameter = &header.parameters.emplace_back(PluginHeaderParameter{.name = value});
@@ -256,14 +314,14 @@ PluginHeader PluginHeader::parse(const std::string_view source, const std::strin
       parameter = nullptr;
       command = &header.commands.emplace_back(PluginHeaderCommand{.name = value});
     } else if (tag == "arg") {
-      if (command) {
+      if (command != nullptr) {
         parameter = &command->arguments.emplace_back(PluginHeaderParameter{.name = value});
       }
-    } else if (parameter) {
+    } else if (parameter != nullptr) {
       setParameterTag(*parameter, tag, value);
-    } else if (command && tag == "text") {
+    } else if (command != nullptr && tag == "text") {
       command->text = value;
-    } else if (command && tag == "desc") {
+    } else if (command != nullptr && tag == "desc") {
       command->description = value;
     }
   }
@@ -282,8 +340,8 @@ std::optional<PluginHeader> PluginHeader::load(const std::filesystem::path& file
 }
 
 const PluginHeaderCommand* PluginHeader::command(const std::string_view name) const {
-  const auto it = std::ranges::find_if(commands, [&](const PluginHeaderCommand& c) {
-    return c.name == name;
+  const auto it = std::ranges::find_if(commands, [&](const PluginHeaderCommand& command) {
+    return command.name == name;
   });
 
   return it == commands.end() ? nullptr : &*it;

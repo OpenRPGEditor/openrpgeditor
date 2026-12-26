@@ -2,10 +2,14 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/SideTabBar.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <fstream>
+#include <string>
 #ifdef EDITOR_JSON
 #include <nlohmann/json.hpp>
 #endif
@@ -42,24 +46,25 @@ TilesetEditor::TilesetEditor()
     refreshRecords();
   });
 
-  for (int i = 0; i < 20; ++i) {
+  auto slot = m_categories.begin();
+  for (const auto* name : categories) {
     auto* button = emplaceChild<glacier::PushButton>();
+    const auto index = m_sideTabs.count();
     button->setCheckable(true);
-    button->setVisible(i < DatabasePages::standardCategories);
-    button->setEnabled(i < DatabasePages::standardCategories);
+    button->setVisible(index < DatabasePages::standardCategories);
+    button->setEnabled(index < DatabasePages::standardCategories);
 
-    button->clicked.connect([this, i] {
-      showCategory(i);
-    });
+    button->setObjectName(std::string("category") + name);
+    m_sideTabs.addTab(*button);
 
-    m_categories[i] = button;
+    *slot++ = button;
   }
 
   m_items = emplaceChild<ItemEditor>();
   m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
   m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices());
   m_databasePage->battleTestRequested.connect([this](int id) {
-    if (m_category == 7 && id > 0) {
+    if (currentCategory() == TROOPS_CATEGORY && id > 0) {
       battleTestRequested.emit(id);
     }
   });
@@ -182,6 +187,10 @@ TilesetEditor::TilesetEditor()
     retranslate();
   });
 
+  m_sideTabs.currentChanged.connect([this](int category) {
+    activateCategory(category);
+  });
+
   selectMode(Mode::Passage);
   showActors(false);
 }
@@ -221,7 +230,7 @@ void TilesetEditor::retranslate() {
 }
 
 std::string TilesetEditor::categoryTitle() const {
-  return glacier::tr(categories[m_category]);
+  return glacier::tr(categories[currentCategory()]);
 }
 
 std::string_view TilesetEditor::name() const {
@@ -255,29 +264,31 @@ void TilesetEditor::refreshRecords() {
 }
 
 bool TilesetEditor::categoryAvailable(int category) const {
-  return category >= 0 && category < int(m_categories.size()) && m_categories[category]->isVisible() && m_categories[category]->isEnabled() &&
-         (category < DatabasePages::standardCategories || m_databasePage->pages().extensionsEnabled());
+  return m_sideTabs.isAvailable(category) && (category < DatabasePages::standardCategories || m_databasePage->pages().extensionsEnabled());
 }
 
 void TilesetEditor::showCategory(int category) {
   if (!categoryAvailable(category)) {
-    category = 10;
+    category = TILESETS_CATEGORY;
   }
 
+  if (category == currentCategory()) {
+    activateCategory(category);
+  } else {
+    m_sideTabs.setCurrentIndex(category);
+  }
+}
+
+void TilesetEditor::activateCategory(int category) {
   if (m_systemImages.isOpen()) {
     m_systemImages.reject();
   }
 
   m_actors->hidePopup();
   m_items->hidePopup();
-  m_category = category;
   m_databasePage->setVisible(showingPage());
   if (showingPage()) {
     m_databasePage->open(category);
-  }
-
-  for (int i = 0; i < int(m_categories.size()); ++i) {
-    m_categories[i]->setChecked(m_category == i);
   }
 
   m_actors->setVisible(showingActors());
@@ -294,12 +305,12 @@ void TilesetEditor::showCategory(int category) {
     }
 
     if (properties) {
-      widget->setVisible(m_category == 10);
+      widget->setVisible(currentCategory() == TILESETS_CATEGORY);
     }
   }
 
   for (auto* page : m_pages) {
-    page->setVisible(m_category == 10 && page->isEnabled());
+    page->setVisible(currentCategory() == TILESETS_CATEGORY && page->isEnabled());
   }
 
   m_kind->hidePopup();
@@ -341,7 +352,7 @@ void TilesetEditor::selectSet(int index) {
   }
 
   for (auto* page : m_pages) {
-    page->setVisible(m_category == 10 && page->isEnabled());
+    page->setVisible(currentCategory() == TILESETS_CATEGORY && page->isEnabled());
   }
 
   if (!m_pages[m_page]->isEnabled()) {
@@ -608,7 +619,7 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
     return;
   }
 
-  if (m_category == 10 && (event.type != MouseDown || m_view.contains(pos)) && handleViewScrollBars(event, {m_records})) {
+  if (currentCategory() == TILESETS_CATEGORY && (event.type != MouseDown || m_view.contains(pos)) && handleViewScrollBars(event, {m_records})) {
     return;
   }
 
@@ -648,6 +659,10 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
   }
 
   if (event.type == MouseDown && !geometry().contains({event.x, event.y})) {
+    return;
+  }
+
+  if (m_sideTabs.handleEvent(event)) {
     return;
   }
 
@@ -708,11 +723,11 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
       return;
     }
 
-    if (m_category == 10 && m_records->handleWheel(event.y, m_cursor)) {
+    if (currentCategory() == TILESETS_CATEGORY && m_records->handleWheel(event.y, m_cursor)) {
       return;
     }
 
-    if (m_category == 10 && event.y != 0 && m_grid.contains(m_cursor)) {
+    if (currentCategory() == TILESETS_CATEGORY && event.y != 0 && m_grid.contains(m_cursor)) {
       changeScroll(event.y > 0 ? -2 : 2);
     } else {
       if (event.x != 0 || event.shift || !m_vertical.isVisible()) {
@@ -732,7 +747,7 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
   }
 
   m_cursor = {event.x, event.y};
-  if (m_category == 10) {
+  if (currentCategory() == TILESETS_CATEGORY) {
     m_records->handleMouseMove(m_cursor);
     if (event.type == MouseDown && event.button == 1) {
       if (m_records->handleClick(m_cursor)) {
@@ -760,7 +775,7 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
   }
 
   m_hover = -1;
-  if (!m_grid.contains(m_cursor) || m_cell < 1 || m_category != 10) {
+  if (!m_grid.contains(m_cursor) || m_cell < 1 || currentCategory() != TILESETS_CATEGORY) {
     return;
   }
 
@@ -816,7 +831,7 @@ void TilesetEditor::render(glacier::render::Renderer& renderer, const glacier::T
 void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& theme) {
   const auto& colors = theme.palette;
 
-  if (m_category != 10 || m_cell < 1 || m_grid.height < 1) {
+  if (currentCategory() != TILESETS_CATEGORY || m_cell < 1 || m_grid.height < 1) {
     return;
   }
 
@@ -902,22 +917,22 @@ void TilesetEditor::bindDatabase(const std::filesystem::path& file, const nlohma
     m_categories[i]->setEnabled(extensions);
   }
 
-  if (!extensions && m_category >= DatabasePages::standardCategories) {
-    showCategory(10);
+  if (!extensions && currentCategory() >= DatabasePages::standardCategories) {
+    showCategory(TILESETS_CATEGORY);
   }
 
   const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
   if (showingPage()) {
-    m_databasePage->open(m_category);
+    m_databasePage->open(currentCategory());
   }
 
-  m_categories[3]->setEnabled(haveItems);
+  m_categories[ITEMS_CATEGORY]->setEnabled(haveItems);
   if (!haveItems && showingItems()) {
-    showCategory(10);
+    showCategory(TILESETS_CATEGORY);
   }
 
   const bool available = m_actors->load(file.parent_path() / "Actors.json");
-  m_categories[0]->setEnabled(available);
+  m_categories[ACTORS_CATEGORY]->setEnabled(available);
   if (!available) {
     m_actors->document() = {};
     showActors(false);

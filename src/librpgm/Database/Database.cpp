@@ -1,4 +1,6 @@
 #include "Database/Database.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseGeneration.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
@@ -52,9 +54,9 @@ void syncRecordName(const std::filesystem::path& file, size_t slot, std::string_
     rows[slot].setName(std::string(name));
   };
 
-  if (db.actors && file.filename() == "Actors.json") {
+  if (db.actors && file.filename() == rpgm::files::ACTORS) {
     sync(db.actors->actorList());
-  } else if (db.items && file.filename() == "Items.json") {
+  } else if (db.items && file.filename() == rpgm::files::ITEMS) {
     sync(db.items->items());
   }
 }
@@ -72,7 +74,7 @@ std::shared_ptr<Database> openDatabase(const std::shared_ptr<DatabaseDocuments>&
   db->documents = documents;
   auto& queue = FileQueue::instance();
   queue.setBasepath(root.string());
-  const auto sets = documents->find(directory / "Tilesets.json");
+  const auto sets = documents->find(directory / rpgm::files::TILESETS);
   db->load(sets ? &sets->value() : nullptr, events);
   return db;
 }
@@ -93,6 +95,7 @@ Database::Database(const std::string_view _projectBasePath, const std::string_vi
     files.reset();
   }
 
+  rpgm::DatabaseGeneration::advance();
   m_instance = this;
   IModifiable::anyModified().connect<&Database::onAnyModifiableModified>(this);
 }
@@ -102,6 +105,7 @@ Database::~Database() {
     // Enqueued completions capture this database and its map entries.
     FileQueue::instance().reset();
     m_instance = nullptr;
+    rpgm::DatabaseGeneration::advance();
   }
 
   IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
@@ -195,6 +199,10 @@ std::optional<T> readExtension(const std::filesystem::path& path, const char* ke
 } // namespace
 
 void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
+  if (m_instance == this) {
+    rpgm::DatabaseGeneration::advance();
+  }
+
   const bool extensions = rpgm::projectExtensionsEnabled(basePath);
   config.clear();
   if (extensions && !config.load(basePath / "oreconfig/config.json")) {
@@ -214,7 +222,7 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   };
 
   RPGM_INFO("Queue MapInfo definitions for load...");
-  enqueue(std::make_shared<MapInfosSerializer>("data/MapInfos.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<MapInfosSerializer>(rpgm::files::projectRelative(rpgm::files::MAP_INFOS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     mapInfos = std::dynamic_pointer_cast<MapInfosSerializer>(serializer)->data();
     mapInfos->buildTree(true);
     mapInfos->connectSignals();
@@ -223,63 +231,63 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   });
 
   RPGM_INFO("Queue Actor definitions for load...");
-  enqueue(std::make_shared<ActorsSerializer>("data/Actors.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<ActorsSerializer>(rpgm::files::projectRelative(rpgm::files::ACTORS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     actors = std::dynamic_pointer_cast<ActorsSerializer>(serializer)->data();
     emit_signal(actorsLoaded());
     RPGM_INFO("Actor definitions loaded");
   });
 
   RPGM_INFO("Queue Class definitions for load...");
-  enqueue(std::make_shared<ClassesSerializer>("data/Classes.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<ClassesSerializer>(rpgm::files::projectRelative(rpgm::files::CLASSES)), [this](const std::shared_ptr<ISerializable>& serializer) {
     classes = std::dynamic_pointer_cast<ClassesSerializer>(serializer)->data();
     emit_signal(classesLoaded());
     RPGM_INFO("Class definitions loaded");
   });
 
   RPGM_INFO("Queue Skill definitions for load...");
-  enqueue(std::make_shared<SkillsSerializer>("data/Skills.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<SkillsSerializer>(rpgm::files::projectRelative(rpgm::files::SKILLS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     skills = std::dynamic_pointer_cast<SkillsSerializer>(serializer)->data();
     emit_signal(skillsLoaded());
     RPGM_INFO("Skill definitions loaded");
   });
 
   RPGM_INFO("Queue Item definitions for load...");
-  enqueue(std::make_shared<ItemsSerializer>("data/Items.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<ItemsSerializer>(rpgm::files::projectRelative(rpgm::files::ITEMS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     items = std::dynamic_pointer_cast<ItemsSerializer>(serializer)->data();
     emit_signal(itemsLoaded());
     RPGM_INFO("Item definitions loaded");
   });
 
   RPGM_INFO("Queue Weapon definitions for load...");
-  enqueue(std::make_shared<WeaponsSerializer>("data/Weapons.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<WeaponsSerializer>(rpgm::files::projectRelative(rpgm::files::WEAPONS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     weapons = std::dynamic_pointer_cast<WeaponsSerializer>(serializer)->data();
     emit_signal(weaponsLoaded());
     RPGM_INFO("Weapon definitions loaded");
   });
 
   RPGM_INFO("Queue Armor definitions for load...");
-  enqueue(std::make_shared<ArmorsSerializer>("data/Armors.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<ArmorsSerializer>(rpgm::files::projectRelative(rpgm::files::ARMORS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     armors = std::dynamic_pointer_cast<ArmorsSerializer>(serializer)->data();
     emit_signal(armorsLoaded());
     RPGM_INFO("Armor definitions loaded");
   });
 
   RPGM_INFO("Queue Enemy definitions for load...");
-  enqueue(std::make_shared<EnemiesSerializer>("data/Enemies.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<EnemiesSerializer>(rpgm::files::projectRelative(rpgm::files::ENEMIES)), [this](const std::shared_ptr<ISerializable>& serializer) {
     enemies = std::dynamic_pointer_cast<EnemiesSerializer>(serializer)->data();
     emit_signal(enemiesLoaded());
     RPGM_INFO("Enemy definitions loaded");
   });
 
   RPGM_INFO("Queue Troop definitions for load...");
-  enqueue(std::make_shared<TroopsSerializer>("data/Troops.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<TroopsSerializer>(rpgm::files::projectRelative(rpgm::files::TROOPS)), [this](const std::shared_ptr<ISerializable>& serializer) {
     troops = std::dynamic_pointer_cast<TroopsSerializer>(serializer)->data();
     emit_signal(troopsLoaded());
     RPGM_INFO("Troop definitions loaded");
   });
 
   RPGM_INFO("Queue State definitions for load...");
-  enqueue(std::make_shared<StatesSerializer>("data/States.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<StatesSerializer>(rpgm::files::projectRelative(rpgm::files::STATES)), [this](const std::shared_ptr<ISerializable>& serializer) {
     states = std::dynamic_pointer_cast<StatesSerializer>(serializer)->data();
     emit_signal(statesLoaded());
     RPGM_INFO("State definitions loaded");
@@ -289,38 +297,38 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
     // Event commands need names, never animation frames, terrain flags or
     // nested command lists. Keep these indexes out of the editable collections.
     auto& queue = FileQueue::instance();
-    queue.enqueueRecordNames("data/Animations.json", [this](auto names) {
+    queue.enqueueRecordNames(rpgm::files::projectRelative(rpgm::files::ANIMATIONS), [this](auto names) {
       m_references->animations = std::move(names);
     });
 
     if (!rpgm::indexRecordNames(tilesetsIndex, m_references->tilesets)) {
-      queue.enqueueRecordNames("data/Tilesets.json", [this](auto names) {
+      queue.enqueueRecordNames(rpgm::files::projectRelative(rpgm::files::TILESETS), [this](auto names) {
         m_references->tilesets = std::move(names);
       });
     }
 
     if (!rpgm::indexRecordNames(eventsIndex, m_references->commonEvents)) {
-      queue.enqueueRecordNames("data/CommonEvents.json", [this](auto names) {
+      queue.enqueueRecordNames(rpgm::files::projectRelative(rpgm::files::COMMON_EVENTS), [this](auto names) {
         m_references->commonEvents = std::move(names);
       });
     }
   } else {
     RPGM_INFO("Queue Animation definitions for load...");
-    enqueue(std::make_shared<AnimationsSerializer>("data/Animations.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+    enqueue(std::make_shared<AnimationsSerializer>(rpgm::files::projectRelative(rpgm::files::ANIMATIONS)), [this](const std::shared_ptr<ISerializable>& serializer) {
       animations = std::dynamic_pointer_cast<AnimationsSerializer>(serializer)->data();
       emit_signal(animationsLoaded());
       RPGM_INFO("Animation definitions loaded");
     });
 
     RPGM_INFO("Queue Tileset definitions for load...");
-    enqueue(std::make_shared<TilesetsSerializer>("data/Tilesets.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+    enqueue(std::make_shared<TilesetsSerializer>(rpgm::files::projectRelative(rpgm::files::TILESETS)), [this](const std::shared_ptr<ISerializable>& serializer) {
       tilesets = std::dynamic_pointer_cast<TilesetsSerializer>(serializer)->data();
       emit_signal(tilesetsLoaded());
       RPGM_INFO("Tileset definitions loaded");
     });
 
     RPGM_INFO("Queue CommonEvent definitions for load...");
-    enqueue(std::make_shared<CommonEventsSerializer>("data/CommonEvents.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+    enqueue(std::make_shared<CommonEventsSerializer>(rpgm::files::projectRelative(rpgm::files::COMMON_EVENTS)), [this](const std::shared_ptr<ISerializable>& serializer) {
       commonEvents = std::dynamic_pointer_cast<CommonEventsSerializer>(serializer)->data();
       emit_signal(commonEventsLoaded());
       RPGM_INFO("CommonEvent definitions loaded");
@@ -328,7 +336,7 @@ void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann:
   }
 
   RPGM_INFO("Queue System definitions for load...");
-  enqueue(std::make_shared<SystemSerializer>("data/System.json"), [this](const std::shared_ptr<ISerializable>& serializer) {
+  enqueue(std::make_shared<SystemSerializer>(rpgm::files::projectRelative(rpgm::files::SYSTEM)), [this](const std::shared_ptr<ISerializable>& serializer) {
     system = std::dynamic_pointer_cast<SystemSerializer>(serializer)->data();
     emit_signal(systemLoaded());
     RPGM_INFO("System definitions loaded");
@@ -402,89 +410,93 @@ void Database::serializeProject() {
     RPGM_WARN("Could not save project settings");
   }
 
-  FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>(*commonEvents, "data/CommonEvents.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
-    commonEvents->markSaved(savedAt);
-    emit_signal(databaseModified());
-    RPGM_INFO("CommonEvents saved");
-  });
+  FileQueue::instance().enqueue(std::make_shared<CommonEventsSerializer>(*commonEvents, rpgm::files::projectRelative(rpgm::files::COMMON_EVENTS)),
+                                [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+                                  commonEvents->markSaved(savedAt);
+                                  emit_signal(databaseModified());
+                                  RPGM_INFO("CommonEvents saved");
+                                });
 
-  FileQueue::instance().enqueue(std::make_shared<SystemSerializer>(*system, "data/System.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<SystemSerializer>(*system, rpgm::files::projectRelative(rpgm::files::SYSTEM)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     system->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("System saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<MapInfosSerializer>(*mapInfos, "data/MapInfos.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
-    mapInfos->markSaved(savedAt);
-    emit_signal(databaseModified());
-    RPGM_INFO("MapInfos saved");
-  });
+  FileQueue::instance().enqueue(std::make_shared<MapInfosSerializer>(*mapInfos, rpgm::files::projectRelative(rpgm::files::MAP_INFOS)),
+                                [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+                                  mapInfos->markSaved(savedAt);
+                                  emit_signal(databaseModified());
+                                  RPGM_INFO("MapInfos saved");
+                                });
 
-  FileQueue::instance().enqueue(std::make_shared<ActorsSerializer>(*actors, "data/Actors.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<ActorsSerializer>(*actors, rpgm::files::projectRelative(rpgm::files::ACTORS)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     actors->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Actors saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<ClassesSerializer>(*classes, "data/Classes.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<ClassesSerializer>(*classes, rpgm::files::projectRelative(rpgm::files::CLASSES)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     classes->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Classes saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<SkillsSerializer>(*skills, "data/Skills.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<SkillsSerializer>(*skills, rpgm::files::projectRelative(rpgm::files::SKILLS)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     skills->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Skills saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<ItemsSerializer>(*items, "data/Items.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<ItemsSerializer>(*items, rpgm::files::projectRelative(rpgm::files::ITEMS)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     items->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Items saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<WeaponsSerializer>(*weapons, "data/Weapons.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<WeaponsSerializer>(*weapons, rpgm::files::projectRelative(rpgm::files::WEAPONS)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     weapons->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Weapons saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<ArmorsSerializer>(*armors, "data/Armors.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<ArmorsSerializer>(*armors, rpgm::files::projectRelative(rpgm::files::ARMORS)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     armors->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Armors saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<EnemiesSerializer>(*enemies, "data/Enemies.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<EnemiesSerializer>(*enemies, rpgm::files::projectRelative(rpgm::files::ENEMIES)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     enemies->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Enemies saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<TroopsSerializer>(*troops, "data/Troops.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<TroopsSerializer>(*troops, rpgm::files::projectRelative(rpgm::files::TROOPS)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     troops->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("Troops saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<StatesSerializer>(*states, "data/States.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+  FileQueue::instance().enqueue(std::make_shared<StatesSerializer>(*states, rpgm::files::projectRelative(rpgm::files::STATES)), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
     states->markSaved(savedAt);
     emit_signal(databaseModified());
     RPGM_INFO("States saved");
   });
 
-  FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>(*animations, "data/Animations.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
-    animations->markSaved(savedAt);
-    emit_signal(databaseModified());
-    RPGM_INFO("Animations saved");
-  });
+  FileQueue::instance().enqueue(std::make_shared<AnimationsSerializer>(*animations, rpgm::files::projectRelative(rpgm::files::ANIMATIONS)),
+                                [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+                                  animations->markSaved(savedAt);
+                                  emit_signal(databaseModified());
+                                  RPGM_INFO("Animations saved");
+                                });
 
-  FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>(*tilesets, "data/Tilesets.json"), [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
-    tilesets->markSaved(savedAt);
-    emit_signal(databaseModified());
-    RPGM_INFO("Tilesets saved");
-  });
+  FileQueue::instance().enqueue(std::make_shared<TilesetsSerializer>(*tilesets, rpgm::files::projectRelative(rpgm::files::TILESETS)),
+                                [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
+                                  tilesets->markSaved(savedAt);
+                                  emit_signal(databaseModified());
+                                  RPGM_INFO("Tilesets saved");
+                                });
 
   /* TODO: Implement Serializers */
   plugins->serialize(basePath / "js/plugins.js");
@@ -508,7 +520,7 @@ void Database::serializeProject() {
     }
 
     if (map->isMapModified()) {
-      FileQueue::instance().enqueue(std::make_shared<MapSerializer>(map->map()->clone(), map->id(), std::format("data/Map{:03}.json", map->id())),
+      FileQueue::instance().enqueue(std::make_shared<MapSerializer>(map->map()->clone(), map->id(), rpgm::files::projectRelative(rpgm::files::mapName(map->id()))),
                                     [this, savedAt](const std::shared_ptr<ISerializable>& serializer) {
                                       int mapId = std::dynamic_pointer_cast<MapSerializer>(serializer)->mapId();
                                       // The map counts as saved once its own file is written, not with MapInfos.json

@@ -1,4 +1,6 @@
 #include "Editor/Map/MapOperations.hpp"
+#include "Database/CommandRows.hpp"
+#include "Database/MapData.hpp"
 
 #include <cmath>
 #include <limits>
@@ -7,10 +9,10 @@ namespace editor {
 namespace {
 using Json = MapOperations::Json;
 constexpr int Layers = 6;
-constexpr int MaxDimension = 256;
+constexpr int MAX_DIMENSION = rpgm::mapData::STANDARD_SIDE;
 
 bool dimensions(int width, int height) {
-  return width > 0 && width <= MaxDimension && height > 0 && height <= MaxDimension;
+  return width > 0 && width <= MAX_DIMENSION && height > 0 && height <= MAX_DIMENSION;
 }
 
 bool integer(const Json& value, int minimum, int maximum) {
@@ -68,10 +70,22 @@ bool validEvents(const Json& events, int width, int height) {
         return false;
       }
 
-      for (const auto& command : page["list"]) {
-        if (!field(command, "code", 0, std::numeric_limits<int>::max()) || !field(command, "indent", 0, std::numeric_limits<int>::max()) || !command.contains("parameters") ||
-            !command["parameters"].is_array()) {
+      int parent = -1;
+      for (const auto& command : page.at("list")) {
+        if (!field(command, "code", 0, std::numeric_limits<int>::max()) || !command.contains("parameters") || !command.at("parameters").is_array()) {
           return false;
+        }
+
+        const int code = command.at("code").get<int>();
+        const int owner = CommandRows::parentCode(code);
+        const auto indent = command.find("indent");
+        const bool inherited = owner >= 0 && parent == owner && (indent == command.end() || indent->is_null());
+        if (!inherited && !field(command, "indent", 0, std::numeric_limits<int>::max())) {
+          return false;
+        }
+
+        if (owner < 0 || parent != owner) {
+          parent = code;
         }
       }
     }
@@ -113,7 +127,11 @@ Json transform(const Json& map, int width, int height, int dx, int dy) {
     }
   }
 
-  for (auto& event : result["events"]) {
+  if (!result.contains("events")) {
+    return result;
+  }
+
+  for (auto& event : result.at("events")) {
     if (event.is_null()) {
       continue;
     }
@@ -173,13 +191,14 @@ MapOperations::Json MapOperations::info(int id, int parentId, int order, std::st
 }
 
 bool MapOperations::valid(const Json& map) {
-  if (!field(map, "width", 1, MaxDimension) || !field(map, "height", 1, MaxDimension) || !field(map, "tilesetId", 1, 9999) || !map.contains("data") || !map["data"].is_array() ||
-      !map.contains("events")) {
+  if (!field(map, "width", 1, rpgm::mapData::MAX_CELLS) || !field(map, "height", 1, rpgm::mapData::MAX_CELLS) || !field(map, "tilesetId", 1, 9999) || !map.contains("data") ||
+      !map.at("data").is_array()) {
     return false;
   }
 
-  const int width = map["width"].get<int>(), height = map["height"].get<int>();
-  if (map["data"].size() != static_cast<std::size_t>(width * height * Layers) || !validEvents(map["events"], width, height)) {
+  const int width = map.at("width").get<int>();
+  const int height = map.at("height").get<int>();
+  if (!rpgm::mapData::validDimensions(width, height) || map.at("data").size() != static_cast<std::size_t>(width) * height * Layers || !validEvents(rpgm::mapData::events(map), width, height)) {
     return false;
   }
 
@@ -236,13 +255,17 @@ MapOperations::Json MapOperations::edit(const Json& original, const Json& proper
   }
 
   for (const auto* key : {"width", "height"}) {
-    if (properties.contains(key) && !field(properties, key, 1, MaxDimension)) {
+    if (properties.contains(key) && !field(properties, key, 1, MAX_DIMENSION) && (original.is_null() || original.at(key) != properties.at(key))) {
       return nullptr;
     }
   }
 
   const int width = properties.contains("width") ? properties["width"].get<int>() : original.is_null() ? 17 : original["width"].get<int>();
   const int height = properties.contains("height") ? properties["height"].get<int>() : original.is_null() ? 13 : original["height"].get<int>();
+  if (!rpgm::mapData::validDimensions(width, height)) {
+    return nullptr;
+  }
+
   Json result = original.is_null() ? create(width, height) : transform(original, width, height, 0, 0);
   // A properties dialog can outlive changes to the underlying map.
   for (const auto& [key, value] : properties.items()) {

@@ -10,8 +10,6 @@ class Trait final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& j, Trait& trait);
 
 public:
-  Trait() = default;
-
   TraitCode code() const;
   void setCode(TraitCode code);
   [[nodiscard]] int dataId() const;
@@ -20,6 +18,9 @@ public:
   void setValue(double value);
 
   // Signals
+  bool hasReference(int targetId, SearchType type) override;
+  bool setReference(int targetId, int newId, SearchType type) override;
+
   rpgmutils::signal<void(Trait*, TraitCode)>& codeModified();
   rpgmutils::signal<void(Trait*, int)>& dataIdModified();
   rpgmutils::signal<void(Trait*, double)>& valueModified();

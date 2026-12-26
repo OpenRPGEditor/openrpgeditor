@@ -1,5 +1,8 @@
 #include "Editor/Database/TroopEditor.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/TroopFormation.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/TroopLayout.hpp"
@@ -8,14 +11,25 @@
 #include "Editor/Database/TroopConditions.ui.hpp"
 #include "Editor/Database/TroopRecord.ui.hpp"
 #endif
+#include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Math.hpp"
 #include <algorithm>
-#include <set>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <filesystem>
+#include <format>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace editor {
 namespace {
-constexpr std::array flags{"turnEnding", "turnValid", "enemyValid", "actorValid", "switchValid"};
-constexpr std::array numbers{"turnA", "turnB", "enemyHp", "actorHp"};
-constexpr std::array options{"enemyIndex", "actorId", "switchId"};
+constexpr std::array CONDITION_FLAGS{"turnEnding", "turnValid", "enemyValid", "actorValid", "switchValid"};
+constexpr std::array CONDITION_VALUES{"turnA", "turnB", "enemyHp", "actorHp"};
+constexpr std::array CONDITION_CHOICES{"enemyIndex", "actorId", "switchId"};
 
 record::Json blankPage() {
   return {{"conditions",
@@ -41,26 +55,26 @@ struct Enemy {
   int hue{};
 };
 
-std::string conditionsSummary(const record::Json& c) {
+std::string conditionsSummary(const record::Json& condition) {
   std::vector<std::string> parts;
-  if (record::flag(c, "turnEnding")) {
+  if (record::flag(condition, "turnEnding")) {
     parts.push_back(glacier::tr("Turn End"));
   }
 
-  if (record::flag(c, "turnValid")) {
-    parts.push_back(glacier::trFormat("Turn {} + {} × X", record::integer(c, "turnA"), record::integer(c, "turnB")));
+  if (record::flag(condition, "turnValid")) {
+    parts.push_back(glacier::trFormat("Turn {} + {} × X", record::integer(condition, "turnA"), record::integer(condition, "turnB")));
   }
 
-  if (record::flag(c, "enemyValid")) {
-    parts.push_back(glacier::trFormat("Enemy {} HP ≤ {}%", record::integer(c, "enemyIndex") + 1, record::integer(c, "enemyHp")));
+  if (record::flag(condition, "enemyValid")) {
+    parts.push_back(glacier::trFormat("Enemy {} HP ≤ {}%", record::integer(condition, "enemyIndex") + 1, record::integer(condition, "enemyHp")));
   }
 
-  if (record::flag(c, "actorValid")) {
-    parts.push_back(glacier::trFormat("Actor {} HP ≤ {}%", record::integer(c, "actorId"), record::integer(c, "actorHp")));
+  if (record::flag(condition, "actorValid")) {
+    parts.push_back(glacier::trFormat("Actor {} HP ≤ {}%", record::integer(condition, "actorId"), record::integer(condition, "actorHp")));
   }
 
-  if (record::flag(c, "switchValid")) {
-    parts.push_back(glacier::trFormat("Switch {} ON", record::integer(c, "switchId")));
+  if (record::flag(condition, "switchValid")) {
+    parts.push_back(glacier::trFormat("Switch {} ON", record::integer(condition, "switchId")));
   }
 
   std::string summary;
@@ -78,6 +92,7 @@ std::string conditionsSummary(const record::Json& c) {
 
 struct TroopEditor::Impl {
   TroopEditor& owner;
+  ActorNames actorNames;
   record::Selection selected;
   record::Form main, conditions;
   bool updating{}, ready{}, editing{}, sideView{};
@@ -93,7 +108,7 @@ struct TroopEditor::Impl {
   int member{}, page{};
   glacier::Vec2 pointer{}, offset{};
   bool dragging{};
-  record::Json members;
+  ProjectFiles::TroopFormation formation;
   record::Json copied;
   glacier::TabWidget* tabs{};
   std::unique_ptr<record::RecordCommands> events;
@@ -117,12 +132,13 @@ struct TroopEditor::Impl {
     return conditions.get<glacier::CheckBox>(id);
   }
 
-  glacier::ComboBox* option(int i) const {
-    return conditions.get<glacier::ComboBox>(options[i]);
+  [[nodiscard]] glacier::ComboBox* option(int index) const {
+    return conditions.get<glacier::ComboBox>(CONDITION_CHOICES.at(index));
   }
 
-  Impl(TroopEditor& view, DatabasePages& data)
+  Impl(TroopEditor& view, DatabasePages& data, ActorNames names)
   : owner(view)
+  , actorNames(std::move(names))
   , selected{data, 7, {}}
   , main(view)
   , conditions(view) {
@@ -149,12 +165,7 @@ struct TroopEditor::Impl {
     });
 
     main.button("autoName")->clicked.connect([this] {
-      std::vector<int> enemyIds;
-      for (const auto& entry : members) {
-        enemyIds.push_back(record::integer(entry, "enemyId"));
-      }
-
-      main.edit("name")->setText(TroopLayout::autoName(enemyIds, [this](int id) {
+      main.edit("name")->setText(TroopLayout::autoName(formation.enemyIds(), [this](int id) {
         return nameOf(id);
       }));
     });
@@ -176,7 +187,7 @@ struct TroopEditor::Impl {
     });
 
     main.button("clearMembers")->clicked.connect([this] {
-      members = record::Json::array();
+      formation.clear();
       storeMembers();
     });
 
@@ -193,19 +204,25 @@ struct TroopEditor::Impl {
       }
     });
 
-    for (auto id : {"x", "y"}) {
-      main.spin(id)->valueChanged.connect([this, id](int value) {
-        if (!updating && record::at(members, member).is_object()) {
-          members[member][id] = value;
-          selected.set("members", members);
+    for (const auto* axis : {"x", "y"}) {
+      main.spin(axis)->valueChanged.connect([this, axis](int value) {
+        if (!updating && formation.valid(member)) {
+          const auto& entry = formation.member(member);
+          if (std::string_view(axis) == "x") {
+            formation.place(member, value, entry.y());
+          } else {
+            formation.place(member, entry.x(), value);
+          }
+
+          commitMember();
         }
       });
     }
 
-    main.get<glacier::CheckBox>("hidden")->toggled.connect([this](bool value) {
-      if (!updating && record::at(members, member).is_object()) {
-        members[member]["hidden"] = value;
-        selected.set("members", members);
+    main.get<glacier::CheckBox>("hidden")->toggled.connect([this](bool hidden) {
+      if (!updating && formation.valid(member)) {
+        formation.setHidden(member, hidden);
+        commitMember();
       }
     });
 
@@ -229,7 +246,7 @@ struct TroopEditor::Impl {
         return;
       }
 
-      auto moved = list[source];
+      auto moved = list.at(source);
       list.erase(size_t(source));
       list.insert(list.begin() + target, std::move(moved));
       page = tabs->currentIndex();
@@ -262,7 +279,7 @@ struct TroopEditor::Impl {
     main.button("clearPage")->clicked.connect([this] {
       if (currentPage().is_object()) {
         auto list = pages();
-        list[page].update(blankPage(), true);
+        list.at(page).update(blankPage(), true);
         storePages(std::move(list));
       }
     });
@@ -277,14 +294,14 @@ struct TroopEditor::Impl {
       }
     });
 
-    for (auto* id : flags) {
+    for (const auto* id : CONDITION_FLAGS) {
       check(id)->toggled.connect([this](bool) {
         enableConditions();
       });
     }
 
-    for (size_t i = 0; i < numbers.size(); ++i) {
-      conditions.spin(numbers[i])->setRange(0, i < 2 ? 9999 : 100);
+    for (size_t index = 0; index < CONDITION_VALUES.size(); ++index) {
+      conditions.spin(CONDITION_VALUES.at(index))->setRange(0, index < 2 ? 9999 : 100);
     }
 
     conditions.button("accept")->clicked.connect([this] {
@@ -310,15 +327,18 @@ struct TroopEditor::Impl {
 
   void loadProject() {
     const auto folder = selected.pages.file().parent_path();
-    auto enemyInput = rpgm::databaseInput(folder / "Enemies.json");
-    auto system = rpgm::databaseInput(folder / "System.json");
-    auto actorInput = rpgm::databaseInput(folder / "Actors.json");
+    const auto* enemyRows = selected.pages.modifiedDocument(rpgm::files::ENEMIES);
+    const auto enemyInput = enemyRows ? nullptr : rpgm::databaseInput(folder / rpgm::files::ENEMIES);
+    if (enemyInput) {
+      enemyRows = &enemyInput->value();
+    }
+
     enemies.clear();
     ids.clear();
-    actors.clear();
+    actors = actorNames ? actorNames() : selected.pages.constantNames("actors");
     switches.clear();
-    if (enemyInput && enemyInput->value().is_array()) {
-      for (const auto& entry : enemyInput->value()) {
+    if (enemyRows && enemyRows->is_array()) {
+      for (const auto& entry : *enemyRows) {
         int id = record::integer(entry, "id");
         if (id > 0) {
           enemies[id] = {record::text(entry, "name"), record::text(entry, "battlerName"), record::integer(entry, "battlerHue")};
@@ -326,36 +346,33 @@ struct TroopEditor::Impl {
       }
     }
 
-    if (actorInput && actorInput->value().is_array()) {
-      for (const auto& entry : actorInput->value()) {
-        int id = record::integer(entry, "id");
-        if (id > 0) {
-          actors[id] = record::text(entry, "name");
-        }
-      }
+    const auto* settings = selected.pages.modifiedDocument(rpgm::files::SYSTEM);
+    const auto system = settings ? nullptr : rpgm::databaseInput(folder / rpgm::files::SYSTEM);
+    if (system) {
+      settings = &system->value();
     }
 
-    if (system) {
-      const auto& sys = system->value();
+    if (settings) {
+      const auto& sys = *settings;
       const auto& list = record::field(sys, "switches");
       if (list.is_array()) {
-        for (size_t i = 1; i < list.size(); ++i) {
-          if (list[i].is_string()) {
-            switches[int(i)] = list[i].get<std::string>();
+        for (size_t index = 1; index < list.size(); ++index) {
+          if (list.at(index).is_string()) {
+            switches[static_cast<int>(index)] = list.at(index).get<std::string>();
           }
         }
       }
 
       sideView = record::flag(sys, "optSideView");
-      screenWidth = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenWidth", 816), 1, 16384);
-      screenHeight = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenHeight", 624), 1, 16384);
+      screenWidth = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenWidth", TroopLayout::ScreenWidth), 1, 16384);
+      screenHeight = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenHeight", TroopLayout::ScreenHeight), 1, 16384);
       if (project != folder) {
         background(record::text(sys, "battleback1Name"), record::text(sys, "battleback2Name"));
       }
     } else if (project != folder) {
       sideView = false;
-      screenWidth = 816;
-      screenHeight = 624;
+      screenWidth = TroopLayout::ScreenWidth;
+      screenHeight = TroopLayout::ScreenHeight;
       background("", "");
     }
 
@@ -389,8 +406,8 @@ struct TroopEditor::Impl {
   void loadSprites() {
     auto* resources = ResourceManager::instance();
     sprites.clear();
-    for (const auto& entry : members) {
-      auto it = enemies.find(record::integer(entry, "enemyId"));
+    for (int index = 0; index < formation.size(); ++index) {
+      const auto it = enemies.find(formation.member(index).enemyId());
       if (it == enemies.end() || it->second.image.empty()) {
         sprites.emplace_back();
         continue;
@@ -417,11 +434,7 @@ struct TroopEditor::Impl {
     updating = true;
     loadProject();
     main.edit("name")->setText(record::text(obj, "name"));
-    members = record::field(obj, "members");
-    if (!members.is_array()) {
-      members = record::Json::array();
-    }
-
+    formation.load(obj);
     loadSprites();
     main.spin("x")->setRange(0, screenWidth);
     main.spin("y")->setRange(0, screenHeight);
@@ -433,25 +446,37 @@ struct TroopEditor::Impl {
 
   void syncMember() {
     updating = true;
-    bool has = !members.empty();
-    member = glacier::util::clamp(member, 0, glacier::util::max(0, int(members.size()) - 1));
-    for (auto id : {"index", "x", "y", "hidden", "removeMember", "clearMembers", "alignMembers"}) {
+    const bool has = !formation.empty();
+    member = glacier::util::clamp(member, 0, glacier::util::max(0, formation.size() - 1));
+    for (const auto* id : {"x", "y", "hidden"}) {
+      main.layout->widget(id)->setEnabled(formation.valid(member));
+    }
+
+    for (const auto* id : {"index", "removeMember", "clearMembers", "alignMembers"}) {
       main.layout->widget(id)->setEnabled(has);
     }
 
-    main.button("addMember")->setEnabled(!ids.empty() && members.size() < TroopLayout::MaxMembers);
-    main.spin("index")->setRange(1, glacier::util::max(1, int(members.size())));
+    main.button("addMember")->setEnabled(!ids.empty() && formation.size() < TroopLayout::MaxMembers);
+    main.spin("index")->setRange(1, glacier::util::max(1, formation.size()));
     main.spin("index")->setValue(member + 1);
-    const auto& current = record::at(members, member);
-    main.spin("x")->setValue(record::integer(current, "x"));
-    main.spin("y")->setValue(record::integer(current, "y"));
-    main.get<glacier::CheckBox>("hidden")->setChecked(record::flag(current, "hidden"));
+    const auto& current = formation.member(member);
+    main.spin("x")->setValue(current.x());
+    main.spin("y")->setValue(current.y());
+    main.get<glacier::CheckBox>("hidden")->setChecked(current.hidden());
     updating = false;
   }
 
-  void storeMembers() {
-    if (!selected.set("members", members)) {
+  bool commitMember() {
+    if (!selected.set("members", formation.records())) {
       refresh();
+      return false;
+    }
+
+    return true;
+  }
+
+  void storeMembers() {
+    if (!commitMember()) {
       return;
     }
 
@@ -461,37 +486,35 @@ struct TroopEditor::Impl {
 
   void addMember() {
     int index = main.table("enemies")->selectedRow();
-    if (index < 0 || size_t(index) >= ids.size() || members.size() >= TroopLayout::MaxMembers) {
+    if (index < 0 || !std::cmp_less(index, ids.size()) || formation.size() >= TroopLayout::MaxMembers) {
       return;
     }
 
-    member = int(members.size());
-    members.push_back({{"enemyId", ids[index]}, {"hidden", false}, {"x", 0}, {"y", 0}});
+    member = formation.size();
+    formation.append(ids.at(static_cast<std::size_t>(index)));
     loadSprites();
     align();
   }
 
   void removeMember() {
-    if (member < 0 || size_t(member) >= members.size()) {
+    if (member < 0 || member >= formation.size()) {
       return;
     }
 
-    members.erase(size_t(member));
+    formation.remove(member);
     storeMembers();
   }
 
   void align() {
     std::vector<int> widths;
     for (const auto& image : sprites) {
-      widths.push_back(image.isNull() ? 80 : int(image.width()));
+      widths.push_back(image.isNull() ? 80 : static_cast<int>(image.width()));
     }
 
-    auto positions = TroopLayout::alignedX(widths, screenWidth);
-    for (size_t i = 0; i < members.size(); ++i) {
-      if (members[i].is_object()) {
-        members[i]["x"] = positions[i];
-        members[i]["y"] = glacier::util::max(0, screenHeight - (TroopLayout::ScreenHeight - TroopLayout::Baseline));
-      }
+    const auto positions = TroopLayout::alignedX(widths, screenWidth);
+    const auto baseline = glacier::util::max(0, screenHeight - (TroopLayout::ScreenHeight - TroopLayout::Baseline));
+    for (int index = 0; index < formation.size(); ++index) {
+      formation.place(index, positions.at(static_cast<std::size_t>(index)), baseline);
     }
 
     storeMembers();
@@ -503,13 +526,14 @@ struct TroopEditor::Impl {
     return {outer.x + (outer.width - screenWidth * scale) / 2, outer.y + (outer.height - screenHeight * scale) / 2, screenWidth * scale, screenHeight * scale};
   }
 
-  glacier::Rect spriteRect(int i) const {
+  [[nodiscard]] glacier::Rect spriteRect(int index) const {
     const auto frame = arena();
-    float scale = frame.width / screenWidth;
-    const auto& image = sprites[i];
-    const float width = scale * (image.isNull() ? 80 : image.width());
-    const float height = scale * (image.isNull() ? 80 : image.height());
-    return {frame.x + scale * record::integer(members[i], "x") - width / 2, frame.y + scale * record::integer(members[i], "y") - height, width, height};
+    const float scale = frame.width / static_cast<float>(screenWidth);
+    const auto& image = sprites.at(static_cast<std::size_t>(index));
+    const float width = scale * (image.isNull() ? 80.F : static_cast<float>(image.width()));
+    const float height = scale * (image.isNull() ? 80.F : static_cast<float>(image.height()));
+    const auto& entry = formation.member(index);
+    return {.x = frame.x + (scale * static_cast<float>(entry.x())) - (width / 2), .y = frame.y + (scale * static_cast<float>(entry.y())) - height, .width = width, .height = height};
   }
 
   void paint(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
@@ -518,48 +542,55 @@ struct TroopEditor::Impl {
     renderer.pushClipRect(frame);
     for (const auto* layer : {&back, &front}) {
       if (!layer->isNull()) {
-        float scale = glacier::util::max(frame.width / layer->width(), frame.height / layer->height());
-        float w = layer->width() * scale, h = layer->height() * scale;
-        renderer.drawImage({frame.x + (frame.width - w) / 2, frame.y + (frame.height - h) / 2, w, h}, *layer);
+        const auto imageWidth = static_cast<float>(layer->width());
+        const auto imageHeight = static_cast<float>(layer->height());
+        const float scale = glacier::util::max(frame.width / imageWidth, frame.height / imageHeight);
+        const float width = imageWidth * scale;
+        const float height = imageHeight * scale;
+        renderer.drawImage({.x = frame.x + ((frame.width - width) / 2), .y = frame.y + ((frame.height - height) / 2), .width = width, .height = height}, *layer);
       }
     }
 
-    for (int i = 0; i < int(members.size()); ++i) {
-      auto rect = spriteRect(i);
-      if (!sprites[i].isNull()) {
-        renderer.drawImage(rect, sprites[i], record::flag(members[i], "hidden") ? .45f : 1.f);
-      } else {
-        renderer.drawRect(rect, theme.palette.surface, theme.palette.border, 2, 1);
-        renderer.drawText({rect.x + 2, rect.y}, std::to_string(i + 1), theme.palette.textPrimary);
+    for (int index = 0; index < formation.size(); ++index) {
+      if (!formation.valid(index)) {
+        continue;
       }
 
-      if (i == member || rect.contains(pointer)) {
-        renderer.drawRectBorder(rect, i == member ? theme.palette.accent : theme.palette.textPrimary, dragging && i == member ? 2 : 1, 2);
+      const auto rect = spriteRect(index);
+      if (!sprites.at(static_cast<std::size_t>(index)).isNull()) {
+        renderer.drawImage(rect, sprites.at(static_cast<std::size_t>(index)), formation.member(index).hidden() ? 0.45F : 1.F);
+      } else {
+        renderer.drawRect(rect, theme.palette.surface, theme.palette.border, 2, 1);
+        renderer.drawText({.x = rect.x + 2, .y = rect.y}, std::to_string(index + 1), theme.palette.textPrimary);
+      }
+
+      if (index == member || rect.contains(pointer)) {
+        renderer.drawRectBorder(rect, index == member ? theme.palette.accent : theme.palette.textPrimary, dragging && index == member ? 2 : 1, 2);
       }
     }
 
     renderer.popClipRect();
   }
 
-  bool dragMember(const glacier::render::InputEvent& e) {
+  bool dragMember(const glacier::render::InputEvent& event) {
     using enum glacier::render::InputEventType;
     auto rect = arena();
-    if (e.type == MouseDown && rect.contains(pointer)) {
-      for (int i = int(members.size()) - 1; i >= 0; --i) {
-        if (spriteRect(i).contains(pointer) && members[i].is_object()) {
-          member = i;
+    if (!dragging && event.type == MouseDown && rect.contains(pointer)) {
+      for (int index = formation.size() - 1; index >= 0; --index) {
+        if (formation.valid(index) && spriteRect(index).contains(pointer)) {
+          member = index;
           syncMember();
-          if (e.button == 3) {
+          if (event.button == 3) {
             auto* hidden = main.get<glacier::CheckBox>("hidden");
             hidden->setChecked(!hidden->isChecked());
             return true;
           }
 
-          if (e.button != 1) {
+          if (event.button != 1) {
             return false;
           }
 
-          auto sprite = spriteRect(i);
+          const auto sprite = spriteRect(index);
           offset = {pointer.x - sprite.x - sprite.width / 2, pointer.y - sprite.bottom()};
           dragging = true;
           return true;
@@ -571,23 +602,24 @@ struct TroopEditor::Impl {
       return false;
     }
 
-    if (e.type == MouseMove && rect.width > 0 && rect.height > 0) {
-      float scale = screenWidth / rect.width;
-      members[member]["x"] = glacier::util::clamp(int(std::round((pointer.x - offset.x - rect.x) * scale)), 0, screenWidth);
-      members[member]["y"] = glacier::util::clamp(int(std::round((pointer.y - offset.y - rect.y) * scale)), 0, screenHeight);
+    if (event.type == MouseMove && rect.width > 0 && rect.height > 0) {
+      const float scale = static_cast<float>(screenWidth) / rect.width;
+      const int horizontal = glacier::util::clamp(static_cast<int>(std::round((pointer.x - offset.x - rect.x) * scale)), 0, screenWidth);
+      const int vertical = glacier::util::clamp(static_cast<int>(std::round((pointer.y - offset.y - rect.y) * scale)), 0, screenHeight);
+      formation.place(member, horizontal, vertical);
       syncMember();
       return true;
     }
 
-    if (e.type == MouseUp) {
+    if (event.type == MouseUp && event.button == 1) {
       dragging = false;
       storeMembers();
       return true;
     }
 
-    if (e.type == KeyEscape || e.type == FocusLost) {
+    if (event.type == KeyEscape || event.type == FocusLost) {
       dragging = false;
-      members = record::field(selected.value(), "members");
+      formation.load(selected.value());
       syncMember();
       return true;
     }
@@ -623,8 +655,8 @@ struct TroopEditor::Impl {
       tabs->addTab("");
     }
 
-    for (int i = 0; i < count; ++i) {
-      tabs->setTabText(i, std::to_string(i + 1));
+    for (int index = 0; index < count; ++index) {
+      tabs->setTabText(index, std::to_string(index + 1));
     }
 
     page = glacier::util::clamp(page, 0, glacier::util::max(count - 1, 0));
@@ -641,7 +673,7 @@ struct TroopEditor::Impl {
   void showPage() {
     updating = true;
     bool enabled = currentPage().is_object();
-    for (auto* key : {"copyPage", "clearPage", "pages/0/span", "pages/0/conditions", "pages/0/list"}) {
+    for (const auto* key : {"copyPage", "clearPage", "pages/0/span", "pages/0/conditions", "pages/0/list"}) {
       main.layout->widget(key)->setEnabled(enabled);
     }
 
@@ -653,28 +685,29 @@ struct TroopEditor::Impl {
 
   void editConditions() {
     const auto& source = record::field(currentPage(), "conditions");
-    for (auto id : flags) {
+    for (const auto* id : CONDITION_FLAGS) {
       check(id)->setChecked(record::flag(source, id));
     }
 
-    for (int i = 0; i < 4; ++i) {
-      conditions.spin(numbers[i])->setValue(record::integer(source, numbers[i], i < 2 ? 0 : 50));
+    for (int index = 0; index < 4; ++index) {
+      conditions.spin(CONDITION_VALUES.at(index))->setValue(record::integer(source, CONDITION_VALUES.at(index), index < 2 ? 0 : 50));
     }
 
     std::map<int, std::string> names;
-    for (int i = 0; i < int(members.size()); ++i) {
-      names[i] = nameOf(record::integer(members[i], "enemyId"));
+    for (int index = 0; index < formation.size(); ++index) {
+      names[index] = nameOf(formation.member(index).enemyId());
     }
 
-    for (int i = 0; i < 3; ++i) {
-      const auto& values = i == 0 ? names : i == 1 ? actors : switches;
-      int current = record::integer(source, options[i], i == 0 ? 0 : 1);
-      auto& keys = optionsIds[i];
+    for (int index = 0; index < 3; ++index) {
+      const std::array choices{&names, &actors, &switches};
+      const auto& values = *choices.at(index);
+      int current = record::integer(source, CONDITION_CHOICES.at(index), index == 0 ? 0 : 1);
+      auto& keys = optionsIds.at(index);
       keys.clear();
       std::vector<std::string> labels;
       for (const auto& [id, name] : values) {
         keys.push_back(id);
-        labels.push_back(std::format("{:04}  {}", i == 0 ? id + 1 : id, name));
+        labels.push_back(std::format("{:04}  {}", index == 0 ? id + 1 : id, name));
       }
 
       if (!values.contains(current)) {
@@ -682,8 +715,8 @@ struct TroopEditor::Impl {
         labels.push_back(glacier::trFormat("Missing #{}", current));
       }
 
-      option(i)->setItems(std::move(labels));
-      option(i)->setCurrentIndex(int(std::ranges::find(keys, current) - keys.begin()));
+      option(index)->setItems(std::move(labels));
+      option(index)->setCurrentIndex(static_cast<int>(std::ranges::find(keys, current) - keys.begin()));
     }
 
     enableConditions();
@@ -693,12 +726,12 @@ struct TroopEditor::Impl {
   }
 
   void enableConditions() {
-    for (int i = 0; i < 3; ++i) {
-      option(i)->setEnabled(check(flags[i + 2])->isChecked());
+    for (int index = 0; index < 3; ++index) {
+      option(index)->setEnabled(check(CONDITION_FLAGS.at(index + 2))->isChecked());
     }
 
-    for (int i = 0; i < 4; ++i) {
-      conditions.spin(numbers[i])->setEnabled(check(flags[i < 2 ? 1 : i])->isChecked());
+    for (int index = 0; index < 4; ++index) {
+      conditions.spin(CONDITION_VALUES.at(index))->setEnabled(check(CONDITION_FLAGS.at(index < 2 ? 1 : index))->isChecked());
     }
   }
 
@@ -708,18 +741,18 @@ struct TroopEditor::Impl {
       result = record::Json::object();
     }
 
-    for (auto* key : flags) {
+    for (const auto* key : CONDITION_FLAGS) {
       result[key] = check(key)->isChecked();
     }
 
-    for (auto* key : numbers) {
+    for (const auto* key : CONDITION_VALUES) {
       result[key] = conditions.spin(key)->value();
     }
 
-    for (int i = 0; i < 3; ++i) {
-      int index = option(i)->currentIndex();
-      if (index >= 0 && size_t(index) < optionsIds[i].size()) {
-        result[options[i]] = optionsIds[i][index];
+    for (int index = 0; index < 3; ++index) {
+      const int choice = option(index)->currentIndex();
+      if (choice >= 0 && std::cmp_less(choice, optionsIds.at(index).size())) {
+        result[CONDITION_CHOICES.at(index)] = optionsIds.at(index).at(static_cast<std::size_t>(choice));
       }
     }
 
@@ -747,8 +780,8 @@ struct TroopEditor::Impl {
       return false;
     }
 
-    for (int i = 0; i < (editing ? 3 : 1); ++i) {
-      auto* combo = editing ? option(i) : span();
+    for (int index = 0; index < (editing ? 3 : 1); ++index) {
+      auto* combo = editing ? option(index) : span();
       if (!combo->isEnabled() || !(event.type == MouseDown ? event.button == 1 && combo->geometry().contains(pointer) : combo->isFocused())) {
         continue;
       }
@@ -766,8 +799,8 @@ struct TroopEditor::Impl {
   }
 };
 
-TroopEditor::TroopEditor(DatabasePages& pages)
-: m(std::make_unique<Impl>(*this, pages)) {}
+TroopEditor::TroopEditor(DatabasePages& pages, ActorNames names)
+: m(std::make_unique<Impl>(*this, pages, std::move(names))) {}
 
 TroopEditor::~TroopEditor() = default;
 

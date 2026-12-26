@@ -3,8 +3,10 @@
   "padding": 0,
   "children": [
     {
-      "type": "TableView",
-      "id": "items"
+      "type": "RecordPanel",
+      "baseClass": "Widget",
+      "id": "itemRecords",
+      "width": 180
     },
     {
       "stretch": 1,

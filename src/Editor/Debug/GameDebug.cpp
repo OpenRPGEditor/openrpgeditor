@@ -130,13 +130,14 @@ constexpr const char* kPassabilityScript = R"JS((function () {
 constexpr std::string_view eventSnapshot = R"JS((function(){
  if(typeof $gameMap==="undefined" || !$gameMap || !$gameMap.mapId())return [];
  var interpreter=$gameMap._interpreter;
- return $gameMap.events().map(function(e){
+ var rows=$gameMap.events().map(function(e){
    var data=e.event();
    var running=(e._interpreter && e._interpreter.isRunning()) ||
      (interpreter && interpreter.isRunning() && interpreter.eventId()===e.eventId());
    return {id:e.eventId(),name:data?data.name:"",x:e.x,y:e.y,page:e._pageIndex+1,
            running:!!running,erased:!!e._erased};
  });
+ return {mapId:$gameMap.mapId(),events:rows};
 })())JS";
 #endif
 } // namespace
@@ -675,12 +676,19 @@ struct GameDebugPanel::Impl {
       return;
     }
 
+    const std::weak_ptr<PreviewGameState> observed = game;
     if (wide && !pendingMap) {
-      pendingMap = inspector.evaluate(kMapScript, [this](const Json& data, std::string_view error) {
+      pendingMap = inspector.evaluate(kMapScript, [this, observed](const Json& data, std::string_view error) {
+        if (observed.lock() != game || !live()) {
+          return;
+        }
+
         pendingMap = false;
         if (error.empty() && data.is_object()) {
+          game->captureEvents(data);
           map->setMap(data);
         } else {
+          game->events.clear();
           map->clear();
         }
       });
@@ -689,7 +697,11 @@ struct GameDebugPanel::Impl {
     }
 
     if (!statePending) {
-      statePending = inspector.request("state", Json::object(), [this](const Json& result, std::string_view error) {
+      statePending = inspector.request("state", Json::object(), [this, observed](const Json& result, std::string_view error) {
+        if (observed.lock() != game || !live()) {
+          return;
+        }
+
         statePending = false;
         if (!error.empty() || !result.is_object()) {
           return;
@@ -704,6 +716,10 @@ struct GameDebugPanel::Impl {
           dirty = true;
         }
 
+        if (game->eventMap != field(result, "mapId")) {
+          game->events.clear();
+        }
+
         game->summary = result;
         ScriptPreview::observe(game);
         if (wide) {
@@ -712,11 +728,22 @@ struct GameDebugPanel::Impl {
       });
     }
 
-    if (tab() == Events && !eventsPending) {
-      eventsPending = inspector.evaluate(eventSnapshot, [this](const Json& result, std::string_view error) {
+    if ((!wide || tab() == Events) && !eventsPending) {
+      eventsPending = inspector.evaluate(eventSnapshot, [this, observed](const Json& result, std::string_view error) {
+        if (observed.lock() != game || !live()) {
+          return;
+        }
+
         eventsPending = false;
-        if (error.empty() && events != result) {
-          events = result;
+        if (!error.empty()) {
+          game->events.clear();
+          return;
+        }
+
+        game->captureEvents(result);
+        const auto& rows = field(result, "events");
+        if (events != rows) {
+          events = rows;
           dirty = true;
         }
       });

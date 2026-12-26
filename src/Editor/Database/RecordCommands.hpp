@@ -1,4 +1,7 @@
 #pragma once
+#include "Database/CommandPairs.hpp"
+#include "Database/CommandRows.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
@@ -55,7 +58,20 @@ public:
       return true;
     }
 
+    if (commands->isFocused() && (event.type == KeyDown || event.type == KeyUp)) {
+      const int next = commands->adjacentRow(event.type == KeyDown ? 1 : -1);
+      if (next >= 0 && next < commands->rowCount()) {
+        commands->selectGroup(next);
+      }
+
+      return true;
+    }
+
     if (form.tableInput(*commands, event, pointer)) {
+      if (event.type == MouseDown && event.button == 1) {
+        commands->selectGroup(commands->selectedRow());
+      }
+
       if (event.type == MouseDown && event.clicks == 2 && commands->rowAt(pointer) >= 0) {
         requestCommand();
       }
@@ -125,14 +141,15 @@ private:
 
       visible.push_back(i);
       const auto& line = document.line(i);
-      const int code = integer(list[i], "code");
-      commands->append(line.step ? std::to_string(line.step) : std::string{}, end > i, collapsed, integer(list[i], "indent"));
+      const int code = document.rows()[i].code;
+      commands->append(line.step ? std::to_string(line.step) : std::string{}, end > i, collapsed, document.rows()[i].indent);
       commands->setCommand(code, line.runs, ResourceManager::instance()->loadEditorTexture(commandIconPath(code)));
       if (collapsed) {
         i = end;
       }
     }
 
+    commands->setModel(document.rows(), visible);
     for (size_t i = 0; i < visible.size(); ++i) {
       const auto row = visible[i];
       int end = model.foldEnd(row);
@@ -141,13 +158,13 @@ private:
       }
 
       int next = int(std::ranges::upper_bound(visible, end) - visible.begin());
-      const int code = integer(list[row], "code");
-      const bool separateEnd = code == 111 || code == 411 || code == 112 || code == 102 || code == 402 || code == 403 || code == 301 || code == 601 || code == 602 || code == 603;
-      commands->connectRows(int(i), glacier::util::min(int(visible.size()) - 1, next - (separateEnd ? 0 : 1)), integer(list[row], "indent"));
+      const int code = document.rows()[row].code;
+      const bool separateEnd = rpgm::CommandPairs::separateEnd(static_cast<EventCode>(code));
+      commands->connectRows(int(i), glacier::util::min(int(visible.size()) - 1, next - (separateEnd ? 0 : 1)), document.rows()[row].indent);
     }
 
     if (!visible.empty()) {
-      commands->setSelectedRow(visual);
+      commands->selectGroup(visual);
     }
   }
 

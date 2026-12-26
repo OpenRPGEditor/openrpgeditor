@@ -18,23 +18,6 @@ struct ChangeActorImageCommand final : IEventCommand {
     return std::make_shared<ChangeActorImageCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Actor) {
-      return actor == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      actor = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int actor{1};
   std::string charPicture;
   int charIndex;
@@ -52,5 +35,9 @@ struct ChangeActorImageCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Actor, actor);
   }
 };

@@ -1,4 +1,5 @@
 #include "Database/ProjectFiles.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Utils/AtomicFile.hpp"
 
 #include "Database/Versions.hpp"
@@ -207,7 +208,7 @@ std::optional<std::filesystem::path> create(const NewProject& project) {
 
   // The example's System.json and package.json have its own title, the new project gets the one that was entered
   if (!project.gameTitle.empty()) {
-    if (!editJson(project.directory / "data/System.json", [&project](nlohmann::ordered_json& system) {
+    if (!editJson(project.directory / rpgm::files::projectRelative(rpgm::files::SYSTEM), [&project](nlohmann::ordered_json& system) {
           system["gameTitle"] = project.gameTitle;
         })) {
       return std::nullopt;

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/EventState.hpp"
+#include "Database/MapData.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -15,11 +17,15 @@
 #include "glacier/core/SpdlogSink.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <cmath>
+#include <cstddef>
 #include <deque>
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace editor {
 namespace fs = std::filesystem;
@@ -57,6 +63,7 @@ struct Project {
   }
 
   int tileSize{};
+  int characterShift{6};
   std::vector<MapEntry> maps;
   int editMapId{};
 
@@ -231,7 +238,29 @@ public:
   std::vector<EventMotion> routes;
   std::vector<EventMotion> motion;
 
+  struct AttachmentRows {
+    std::size_t target;
+    std::size_t source;
+    EventAttachment::Axis axis;
+  };
+
+  std::vector<AttachmentRows> attachments;
+
   void resetMotion() {
+    attachments.clear();
+    for (const auto& route : routes) {
+      const auto& link = route.attachment;
+      if (link.target == 0) {
+        continue;
+      }
+
+      const int targetRow = eventRow(link.target);
+      const int sourceRow = eventRow(link.source);
+      if (targetRow >= 0 && sourceRow >= 0) {
+        attachments.push_back({.target = static_cast<std::size_t>(targetRow), .source = static_cast<std::size_t>(sourceRow), .axis = link.axis});
+      }
+    }
+
     motion = routes;
     for (size_t i = 0; i < motion.size(); ++i) {
       motion[i].start(actors[i]);
@@ -310,6 +339,11 @@ public:
       graphic.animationWait = (9 - state.speed) * 3;
       graphic.tick(state.moving() && state.walking);
     }
+
+    // Copy only after every leader has advanced, regardless of event ID order.
+    for (const auto& link : attachments) {
+      motion.at(link.target).follow(motion.at(link.source), link.axis);
+    }
   }
 
   std::array<MapDocument, 5> layers;
@@ -337,26 +371,36 @@ public:
       source = input ? input->value() : Json{};
     }
 
-    if (!source.is_object() || !source["width"].is_number_integer() || !source["height"].is_number_integer() || !source["tilesetId"].is_number_integer() || !source["events"].is_array() ||
-        !source["data"].is_array()) {
+    const auto integerField = [&](const char* key) {
+      const auto field = source.find(key);
+      return field != source.end() && field->is_number_integer();
+    };
+    if (!integerField("width") || !integerField("height") || !integerField("tilesetId") || !rpgm::mapData::events(source).is_array() || !source.contains("data") || !source.at("data").is_array()) {
       diagnostics.error("Invalid map file {}", path.string());
       return diagnostics;
     }
 
-    const int w = source.at("width");
-    const int h = source.at("height");
-    if (w < 1 || h < 1 || w > 256 || h > 256 || source.at("data").size() != 6 * w * h) {
+    const auto& width = source.at("width");
+    const auto& height = source.at("height");
+    if (width < 1 || width > rpgm::mapData::MAX_CELLS || height < 1 || height > rpgm::mapData::MAX_CELLS) {
+      diagnostics.error("Invalid map dimensions");
+      return diagnostics;
+    }
+
+    const int columns = width.get<int>();
+    const int rows = height.get<int>();
+    if (!rpgm::mapData::validDimensions(columns, rows) || source.at("data").size() != 6UZ * columns * rows) {
       diagnostics.error("Invalid map dimensions");
       return diagnostics;
     }
 
     // Native MZ maps can carry extra flags in the upper bits of shadow cells.
     const auto& data = source.at("data");
-    const std::size_t plane = w * h;
+    const auto plane = static_cast<std::size_t>(columns) * rows;
     MapDocument::Layer cells;
     cells.reserve(data.size());
     for (std::size_t i = 0; i < data.size(); ++i) {
-      const auto& cell = data[i];
+      const auto& cell = data.at(i);
       const bool shadow = i >= 4 * plane && i < 5 * plane;
       const int low = shadow ? INT32_MIN : 0;
       const int high = shadow ? INT32_MAX : UINT16_MAX;
@@ -368,12 +412,13 @@ public:
       cells.push_back(static_cast<std::uint16_t>(cell.get<std::int32_t>()));
     }
 
-    for (int i = 0; i < 5; ++i) {
-      const auto begin = cells.begin() + i * w * h;
-      layers[i].reset(w, h, MapDocument::Layer(begin, begin + w * h));
+    const auto stride = static_cast<std::ptrdiff_t>(plane);
+    for (int layer = 0; layer < 5; ++layer) {
+      const auto begin = cells.begin() + layer * stride;
+      layers.at(layer).reset(columns, rows, MapDocument::Layer(begin, begin + stride));
     }
 
-    document.reset(w, h, MapDocument::Layer(cells.begin() + 5 * w * h, cells.end()));
+    document.reset(columns, rows, MapDocument::Layer(cells.begin() + 5 * stride, cells.end()));
     actors.clear();
     graphics.clear();
     routes.clear();
@@ -381,7 +426,7 @@ public:
     m_preview.reset();
     m_eventUndo.clear();
     m_eventRedo.clear();
-    m_events = source.at("events");
+    m_events = rpgm::mapData::events(source);
     m_eventsModified = false;
     const auto& events = m_events;
     // Slot zero is the editor-only player marker. The engine stores its position in System.json.
@@ -441,6 +486,7 @@ public:
 
     tileset = set.at("name");
     tiles.tileSize = project.tileSize;
+    tiles.characterShift = project.characterShift;
     tiles.flags.clear();
     if (set.contains("flags") && set["flags"].is_array()) {
       for (const auto& flag : set["flags"]) {
@@ -492,7 +538,17 @@ private:
         route.repeat = data.contains("repeat") && data["repeat"] == true;
         route.skip = data.contains("skippable") && data["skippable"] == true;
         if (data.contains("list") && data["list"].is_array()) {
-          for (const auto& item : data["list"]) {
+          const auto& commands = data.at("list");
+          if (route.repeat && (commands.size() == 1 || (commands.size() == 2 && commands.back().contains("code") && commands.back().at("code") == 0))) {
+            const auto& first = commands.front();
+            const auto params = first.find("parameters");
+            if (first.contains("code") && first.at("code") == std::to_underlying(EventCode::Script_del_Movement) && params != first.end() && params->is_array() && params->size() == 1 &&
+                params->front().is_string()) {
+              route.attachment = EventAttachment::parse(params->front().get_ref<const std::string&>());
+            }
+          }
+
+          for (const auto& item : commands) {
             if (!item.contains("code") || !item["code"].is_number_integer()) {
               continue;
             }
@@ -545,7 +601,7 @@ private:
       decodeEvent(row, id, next);
     }
 
-    m_eventsModified = m_events != source.at("events");
+    m_eventsModified = m_events != rpgm::mapData::events(source);
     resetMotion();
   }
 
@@ -698,7 +754,10 @@ public:
 
   Json updated() const {
     auto result = source;
-    result["events"] = m_events;
+    if (source.contains("events") || !m_events.empty()) {
+      rpgm::mapData::setEvents(result, m_events);
+    }
+
     for (const auto& actor : actors) {
       if (actor.id == 0) {
         continue;
@@ -727,7 +786,7 @@ public:
   }
 
   void checkpoint(Json next) {
-    m_events = next["events"];
+    m_events = rpgm::mapData::events(next);
     source = std::move(next);
     m_eventsModified = false;
     document.checkpoint();

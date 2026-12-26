@@ -1,13 +1,19 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Database/CommandPairs.hpp"
+#include "Database/CommandRows.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
+#include <memory>
+#include <utility>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
 #include "Database/ColorFormatter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
+#include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
@@ -70,6 +76,8 @@ std::string pageTitle(const Json& page, int index) {
 }
 
 } // namespace
+
+EventDialog::~EventDialog() = default;
 
 EventDialog::EventDialog()
 : glacier::Dialog(glacier::tr("Event")) {
@@ -360,6 +368,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
     m_commandDialog.reject();
   }
 
+  m_resetPrompt.reset();
   m_pageMenu.closeMenus();
   m_commandMenu.closeMenus();
   m_history.clear();
@@ -491,7 +500,7 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
   EventCommandEditor model(*list);
   int visual = 0;
   for (int row = 0; row < int(list->size()); ++row) {
-    const auto& command = (*list)[row];
+    const auto& command = m_document.rows()[row];
     const int end = model.foldEnd(row);
     const bool collapsed = end > row && m_folded.contains(row);
 
@@ -501,14 +510,15 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
 
     m_visibleCommands.push_back(row);
     const auto& line = m_document.line(row);
-    m_commands->append(line.step ? std::to_string(line.step) : std::string{}, end > row, collapsed, number(command, "indent", 0));
-    const int type = number(command, "code", 0);
+    m_commands->append(line.step ? std::to_string(line.step) : std::string{}, end > row, collapsed, command.indent);
+    const int type = command.code;
     m_commands->setCommand(type, line.runs, ResourceManager::instance()->loadEditorTexture(commandIconPath(type)));
     if (collapsed) {
       row = end;
     }
   }
 
+  m_commands->setModel(m_document.rows(), m_visibleCommands);
   for (int index = 0; index < int(m_visibleCommands.size()); ++index) {
     const int row = m_visibleCommands[index];
     const int end = model.foldEnd(row);
@@ -517,10 +527,10 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
     }
 
     const auto next = std::ranges::upper_bound(m_visibleCommands, end);
-    const int code = number((*list)[row], "code", 0);
-    const bool separateEnd = code == 111 || code == 411 || code == 112 || code == 102 || code == 402 || code == 403 || code == 301 || code == 601 || code == 602 || code == 603;
+    const int code = m_document.rows()[row].code;
+    const bool separateEnd = rpgm::CommandPairs::separateEnd(static_cast<EventCode>(code));
     const int target = glacier::util::min(int(m_visibleCommands.size()) - 1, int(next - m_visibleCommands.begin()) - (separateEnd ? 0 : 1));
-    m_commands->connectRows(index, target, number((*list)[row], "indent", 0));
+    m_commands->connectRows(index, target, m_document.rows()[row].indent);
   }
 
   if (!m_visibleCommands.empty()) {
@@ -535,7 +545,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
   }
 
   EventCommandEditor model((*page)["list"]);
-  const int row = m_visibleCommands[visualRow];
+  const int row = m_visibleCommands.at(m_commands->ownerRow(visualRow));
   if (!extend || m_anchor < 0) {
     m_anchor = row;
   }
@@ -558,8 +568,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
 
   m_selectionFirst = range.first;
   m_selectionLast = range.last;
-  m_commands->setSelectedRow(visualRow);
-  m_commands->scrollToRow(visualRow);
+  m_commands->selectGroup(visualRow);
   const auto first = std::ranges::lower_bound(m_visibleCommands, range.first);
   const auto end = std::ranges::upper_bound(m_visibleCommands, range.last);
   if (first < end) {
@@ -586,12 +595,13 @@ void EventDialog::commitCommand(const Json& command) {
 
   EventCommandEditor model(list);
   const int type = number(command, "code", 0);
-  const bool message = (type == 101 && m_commandDialog.isMessage()) || (type == 105 && m_commandDialog.isScrolling());
+  const bool message =
+      (type == std::to_underlying(EventCode::Show_Text) && m_commandDialog.isMessage()) || (type == std::to_underlying(EventCode::Show_Scrolling_Text) && m_commandDialog.isScrolling());
   const int result = message    ? model.setMessage(m_commandRow, command, m_commandDialog.dialogue(), m_insert, m_commandDialog.batchEntry())
                      : m_insert ? model.insert(m_commandRow, command)
                                 : model.replace(m_commandRow, command);
   if (result >= 0) {
-    if (!command.is_array() && number(list[result], "code", 0) == 111) {
+    if (!command.is_array() && number(list[result], "code", 0) == std::to_underlying(EventCode::Conditional_Branch)) {
       model.setElseBranch(result, m_commandDialog.wantsElseBranch());
     }
 
@@ -627,12 +637,12 @@ void EventDialog::commandAction(std::string_view action) {
 
     const auto command = m_insert ? Json::object() : model.merged(row);
     const auto code = number(command, "code", 0);
-    if ((code == 356 || code == 357) && m_pluginDialog.open(command, m_openEditor)) {
+    if ((code == std::to_underlying(EventCode::Plugin_Command_del_MV) || code == std::to_underlying(EventCode::Plugin_Command_del_MZ)) && m_pluginDialog.open(command, m_openEditor)) {
       return;
     }
 
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
-    auto dialogue = (code == 101 || code == 105) ? model.messageText(row) : std::optional<std::string>("");
+    auto dialogue = (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) ? model.messageText(row) : std::optional<std::string>("");
     if (!dialogue) {
       m_status->setText(glacier::tr("Cannot edit a message with malformed text lines."));
       return;
@@ -825,11 +835,22 @@ void EventDialog::changePage(PageAction action) {
     return;
   }
 
-  if (action == PageAction::Clear && page) {
-    m_image->setPage(nullptr);
-    m_extras->setPage(nullptr);
-    *page = defaultEventPage();
-    syncTabs(m_tabs->currentIndex());
+  if (action == PageAction::Clear && page != nullptr) {
+    const int selected = m_tabs->currentIndex();
+    m_resetPrompt = std::make_unique<NoticeDialog>();
+    m_resetPrompt->askToResetPage(selected + 1, [this, selected] {
+      auto* target = currentPage();
+      if (target == nullptr || selected != m_tabs->currentIndex()) {
+        return;
+      }
+
+      record();
+      m_image->setPage(nullptr);
+      m_extras->setPage(nullptr);
+      *target = defaultEventPage();
+      syncTabs(selected);
+      record();
+    });
     return;
   }
 
@@ -961,6 +982,15 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   using enum glacier::render::InputEventType;
+  if (m_resetPrompt) {
+    m_resetPrompt->handle(event, viewport);
+    if (!m_resetPrompt->isOpen()) {
+      m_resetPrompt.reset();
+    }
+
+    return;
+  }
+
   if (m_image->pickerOpen()) {
     m_image->handle(event);
     return;
@@ -1009,7 +1039,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   if (m_commands->isFocused() && (event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd)) {
     const int last = m_commands->rowCount() - 1;
     if (last >= 0) {
-      const int index = event.type == KeyHome ? 0 : event.type == KeyEnd ? last : m_commands->selectedRow() + (event.type == KeyUp ? -1 : 1);
+      const int index = event.type == KeyHome ? 0 : event.type == KeyEnd ? last : m_commands->adjacentRow(event.type == KeyUp ? -1 : 1);
       selectCommand(glacier::util::clamp(index, 0, last), event.shift, event.control);
     }
 
@@ -1073,6 +1103,10 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   if (event.type == KeyEscape) {
+    if (m_form->handleEvent(event)) {
+      return;
+    }
+
     reject();
     return;
   }
@@ -1228,6 +1262,11 @@ void EventDialog::render(glacier::render::Renderer& renderer, const glacier::The
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);
   m_pluginDialog.render(renderer, theme);
+  if (m_resetPrompt) {
+    m_resetPrompt->render(renderer, theme);
+    return;
+  }
+
   if (auto* combo = std::exchange(m_pendingPopup, nullptr)) {
     combo->showPopup(renderer);
   }

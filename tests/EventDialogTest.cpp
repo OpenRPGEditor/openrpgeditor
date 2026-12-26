@@ -8,7 +8,12 @@
 #include "EventCommandFormTest.hpp"
 #include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include <utility>
 
 #include "CommandReferenceTest.hpp"
 #include "Database/Database.hpp"
@@ -261,6 +266,47 @@ int main() {
   }
 
   const auto firstMove = glacier::util::rectCenter(movements->rowRect(0));
+  const auto dragCommand = [&](glacier::Vec2 point, bool cancel) {
+    route.handle({.type = MouseDown, .x = firstMove.x, .y = firstMove.y, .button = 1}, viewport);
+    route.handle({.type = MouseMove, .x = point.x, .y = point.y, .leftButtonHeld = true}, viewport);
+    renderer.beginFrame(theme);
+    route.render(renderer, theme);
+    renderer.endFrame(false);
+    if (cancel) {
+      route.handle({.type = KeyEscape}, viewport);
+    }
+
+    route.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
+  };
+
+  const auto originalRoute = route.route();
+  const auto routeEnd = glacier::util::rectCenter(steps->rowRect(1));
+  dragCommand(routeEnd, true);
+  dragCommand({.x = -1, .y = -1}, false);
+  dragCommand(firstMove, false);
+  if (!route.isOpen() || route.route() != originalRoute) {
+    return 253;
+  }
+
+  dragCommand(routeEnd, false);
+  const auto& appended = route.route();
+  if (steps->count() != 3 || appended.at("list").at(0).at("code") != 41 || appended.at("list").at(1).at("code") != 1 || appended.at("list").at(2).at("code") != 0) {
+    return 254;
+  }
+
+  route.handle({.type = KeyUndo}, viewport);
+  if (route.route() != originalRoute) {
+    return 255;
+  }
+
+  const auto action = steps->rowRect(0);
+  dragCommand({.x = routeEnd.x, .y = action.y + (action.height * .25F)}, false);
+  if (steps->count() != 3 || route.route().at("list").at(0).at("code") != 1 || route.route().at("list").at(1).at("code") != 41) {
+    return 88;
+  }
+
+  route.handle({.type = KeyUndo}, viewport);
+
   route.handle({.type = MouseDown, .x = firstMove.x, .y = firstMove.y, .button = 1, .clicks = 2}, viewport);
   route.handle({.type = MouseUp, .x = firstMove.x, .y = firstMove.y, .button = 1}, viewport);
   if (steps->count() != 3 || steps->cellIcon(0, 0) != movements->cellIcon(0, 0)) {
@@ -454,8 +500,41 @@ int main() {
     return 207;
   }
 
+  auto* comparison = dynamic_cast<glacier::Label*>(condition->findChild("variableComparison"));
+  auto* emptyThreshold = dynamic_cast<glacier::LineEdit*>(condition->findChild("thresholdBlank"));
+  if (!comparison || comparison->text() != "≥" || !comparison->isVisible() || !emptyThreshold || !emptyThreshold->isVisible() || variable->isVisible()) {
+    return 211;
+  }
+
+  const auto operatorBounds = comparison->geometry();
+  if (operatorBounds.width <= 0 || operatorBounds.right() > emptyThreshold->geometry().x) {
+    return 212;
+  }
+
   click(enableVariable->geometry());
   frame();
+  if (!comparison->isVisible() || comparison->geometry().x != operatorBounds.x || emptyThreshold->isVisible() || !variable->isVisible() || operatorBounds.right() > variable->geometry().x) {
+    return 213;
+  }
+
+  const auto editCondition = [&](std::string text, glacier::render::InputEventType finish) {
+    click(variable->geometry());
+    dialog.handle({.type = KeySelectAll, .control = true}, viewport);
+    dialog.handle({.type = TextInput, .text = std::move(text)}, viewport);
+    dialog.handle({.type = finish}, viewport);
+  };
+
+  editCondition("35", KeyEscape);
+  if (!dialog.isOpen() || variable->value() != 0) {
+    return 250;
+  }
+
+  editCondition("35", KeyEnter);
+  if (!dialog.isOpen() || dialog.event()["pages"][0]["conditions"]["variableValue"] != 35) {
+    return 251;
+  }
+
+  editCondition("0", KeyEnter);
   click(variable->plusButtonRect());
   if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1) {
     return 247;
@@ -527,12 +606,28 @@ int main() {
 
   click(tabs->tabRect(0));
   send(KeyDelete);
+  if (dialog.event() != original) {
+    return 301;
+  }
+
+  send(KeyEnter);
   if (dialog.event()["pages"][0] != editor::defaultEventPage()) {
     return 47;
   }
 
   send(KeyUndo);
   click(reset->geometry());
+  if (dialog.event() != original) {
+    return 304;
+  }
+
+  send(KeyEscape);
+  if (!dialog.isOpen() || dialog.event() != original) {
+    return 302;
+  }
+
+  click(reset->geometry());
+  send(KeyEnter);
   if (dialog.event()["pages"][0] != editor::defaultEventPage()) {
     return 48;
   }
@@ -552,6 +647,11 @@ int main() {
 
   send(KeyMenu);
   send(KeyUp);
+  send(KeyEnter);
+  if (dialog.event() != original) {
+    return 303;
+  }
+
   send(KeyEnter);
   if (dialog.event()["pages"][1] != editor::defaultEventPage()) {
     return 51;
@@ -703,26 +803,18 @@ int main() {
     return 96;
   }
 
-  const auto guide = table->rowRect(1);
-  dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
-  dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);
+  const auto guide = glacier::util::rectCenter(table->rowRect(1));
+  const auto axis = glacier::util::rectCenter(table->buttonRect(0)).x;
+  dialog.handle({.type = MouseMove, .x = axis, .y = guide.y}, viewport);
+  dialog.handle({.type = MouseDown, .x = axis, .y = guide.y, .button = 1, .clicks = 2}, viewport);
   if (table->rowCount() != 6) {
     return 41;
   }
 
   auto select = [&](int row, bool fold = false, bool shift = false, bool control = false) {
-    const auto area = table->geometry();
-    const auto x = area.x + (fold ? 71.f : 135.f);
-    for (float y = area.y; y < area.bottom(); y += 1.f) {
-      if (table->rowAt({x, y}) != row) {
-        continue;
-      }
-
-      for (auto kind : {MouseDown, MouseUp}) {
-        dialog.handle({.type = kind, .x = x, .y = y + 11, .button = 1, .shift = shift, .control = control}, viewport);
-      }
-
-      return;
+    const auto point = glacier::util::rectCenter(fold ? table->buttonRect(row) : table->rowRect(row));
+    for (auto kind : {MouseDown, MouseUp}) {
+      dialog.handle({.type = kind, .x = point.x, .y = point.y, .button = 1, .shift = shift, .control = control}, viewport);
     }
   };
 
@@ -864,6 +956,20 @@ int main() {
       dialog.open(original, 20, 20);
       frame();
       select(row);
+      if (table->selectedRow() != 1) {
+        return 141;
+      }
+
+      send(KeyDown);
+      if (table->selectedRow() != 4) {
+        return 142;
+      }
+
+      send(KeyUp);
+      if (table->selectedRow() != 1) {
+        return 143;
+      }
+
       click(up->geometry());
       if (dialog.event() != moved) {
         return shop ? 60 : 61;

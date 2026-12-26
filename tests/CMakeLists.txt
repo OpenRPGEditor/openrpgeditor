@@ -25,9 +25,27 @@ add_executable(ore_actor_test ${CMAKE_CURRENT_LIST_DIR}/ActorTest.cpp)
 target_link_libraries(ore_actor_test PRIVATE librpgm)
 add_test(NAME actor_document COMMAND ore_actor_test "${CMAKE_CURRENT_BINARY_DIR}/test-actors.json")
 
+add_executable(ore_tileset_document_test ${CMAKE_CURRENT_LIST_DIR}/TilesetDocumentTest.cpp)
+target_link_libraries(ore_tileset_document_test PRIVATE librpgm)
+add_test(NAME tileset_document COMMAND ore_tileset_document_test)
+
+add_executable(ore_troop_model_test "${CMAKE_CURRENT_LIST_DIR}/TroopModelTest.cpp")
+target_link_libraries(ore_troop_model_test PRIVATE librpgm)
+add_test(NAME troop_model COMMAND ore_troop_model_test)
+
+add_executable(ore_troop_formation_test "${CMAKE_CURRENT_LIST_DIR}/TroopFormationTest.cpp")
+target_link_libraries(ore_troop_formation_test PRIVATE librpgm)
+add_test(NAME troop_formation COMMAND ore_troop_formation_test)
+list(APPEND test_targets ore_troop_formation_test)
+list(APPEND editor_targets ore_tileset_document_test ore_troop_model_test)
+
 add_executable(ore_package_test ${CMAKE_CURRENT_LIST_DIR}/PackageTest.cpp)
 target_link_libraries(ore_package_test PRIVATE librpgm)
 add_test(NAME package_manifest COMMAND ore_package_test "${CMAKE_CURRENT_BINARY_DIR}/package-test")
+
+add_executable(ore_package_recovery_test "${CMAKE_CURRENT_LIST_DIR}/PackageRecoveryTest.cpp")
+target_link_libraries(ore_package_recovery_test PRIVATE ore_project)
+add_test(NAME package_recovery COMMAND ore_package_recovery_test "${CMAKE_CURRENT_BINARY_DIR}/package-recovery")
 
 add_executable(ore_file_queue_test ${CMAKE_CURRENT_LIST_DIR}/FileQueueTest.cpp)
 target_link_libraries(ore_file_queue_test PRIVATE librpgm)
@@ -37,6 +55,14 @@ add_test(NAME file_queue_recover COMMAND ore_file_queue_test "${CMAKE_CURRENT_BI
 set_tests_properties(file_queue_interrupt PROPERTIES FIXTURES_SETUP interrupted_write)
 set_tests_properties(file_queue_recover PROPERTIES FIXTURES_REQUIRED interrupted_write)
 set_tests_properties(file_queue file_queue_interrupt file_queue_recover PROPERTIES TIMEOUT 30)
+add_executable(ore_plugin_document_test "${CMAKE_CURRENT_LIST_DIR}/PluginDocumentTest.cpp")
+target_link_libraries(ore_plugin_document_test PRIVATE RPGM::Model)
+add_test(NAME plugin_document COMMAND ore_plugin_document_test "${CMAKE_CURRENT_BINARY_DIR}/plugin-document")
+
+add_executable(ore_game_plugin_test "${CMAKE_CURRENT_LIST_DIR}/GamePluginTest.cpp")
+target_link_libraries(ore_game_plugin_test PRIVATE ore_project)
+add_test(NAME game_plugin_preview COMMAND ore_game_plugin_test "${CMAKE_CURRENT_BINARY_DIR}/game-plugins")
+
 add_executable(ore_project_test ${CMAKE_CURRENT_LIST_DIR}/ProjectTest.cpp)
 target_link_libraries(ore_project_test PRIVATE ore_project Glacier::UI)
 add_test(NAME project_round_trip COMMAND ore_project_test "${CMAKE_CURRENT_BINARY_DIR}/fixture")
@@ -126,7 +152,7 @@ target_link_libraries(ore_effect_list_test PRIVATE librpgm Glacier::UI nlohmann_
 glacier_add_resources(ore_effect_list_test assets/editor.grc)
 add_test(NAME effect_list COMMAND ore_effect_list_test)
 
-list(APPEND editor_targets ore_effect_list_test ore_file_queue_test ore_item_editor_test ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug_test ore_plugin_editor_test ore_package_test ore_conversion_test ore_marshal_test ore_plugin_ui_test ore_project_test ore_bindings_test ore_canvas_test)
+list(APPEND editor_targets ore_effect_list_test ore_file_queue_test ore_item_editor_test ore_plugin_manager_test ore_debugstate_test ore_debugmap_test ore_plugin_images_test ore_game_debug_test ore_plugin_editor_test ore_package_test ore_package_recovery_test ore_conversion_test ore_marshal_test ore_plugin_ui_test ore_project_test ore_bindings_test ore_canvas_test)
 
 if(TARGET Effekseer)
     set(ORE_MZ_TEST_PROJECT "" CACHE PATH "Local MZ starter project for the optional effect rendering test")
@@ -185,6 +211,12 @@ add_executable(ore_project_fonts_test ${CMAKE_CURRENT_LIST_DIR}/ProjectFontsTest
 target_link_libraries(ore_project_fonts_test PRIVATE ore_project glacier_example_assets)
 list(APPEND editor_targets ore_project_fonts_test)
 add_test(NAME project_fonts COMMAND ore_project_fonts_test "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/mplus-1m-regular.ttf")
+
+add_executable(ore_filename_normalizer_test "${CMAKE_CURRENT_LIST_DIR}/FilenameNormalizerTest.cpp" Editor/Project/FilenameNormalizer.cpp)
+target_include_directories(ore_filename_normalizer_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME filename_normalizer COMMAND ore_filename_normalizer_test)
+add_test(NAME filename_normalizer_cli COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:ore_normalize>" -P "${CMAKE_CURRENT_LIST_DIR}/FilenameNormalizerCliTest.cmake")
+list(APPEND editor_targets ore_filename_normalizer_test)
 
 add_executable(ore_media_directory_test ${CMAKE_CURRENT_LIST_DIR}/MediaDirectoryTest.cpp)
 target_link_libraries(ore_media_directory_test PRIVATE ore_project PNG::PNG)
@@ -259,6 +291,7 @@ ore_database_test(project_texts ProjectTextsTest)
 ore_database_test(class_editor ClassEditorTest)
 ore_database_test(troop_editor TroopEditorTest)
 ore_database_test(battle_launch BattleLaunchTest)
+target_link_libraries(ore_battle_launch_test PRIVATE ore_plugin_ui)
 target_sources(ore_battle_launch_test PRIVATE Editor/Database/TilesetEditor.cpp Editor/Database/ActorEditor.cpp Editor/Database/ItemEditor.cpp)
 target_compile_definitions(ore_battle_launch_test PRIVATE EDITOR_JSON)
 if(ORE_COMPILE_LAYOUTS)
@@ -342,6 +375,34 @@ target_link_libraries(ore_map_tree_document_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_tree_document_test)
 add_test(NAME map_tree_document COMMAND ore_map_tree_document_test)
 
+add_executable(ore_parallax_test "${CMAKE_CURRENT_LIST_DIR}/ParallaxTest.cpp")
+target_link_libraries(ore_parallax_test PRIVATE ore_project Glacier::UI)
+list(APPEND editor_targets ore_parallax_test)
+add_test(NAME parallax COMMAND ore_parallax_test)
+
+add_executable(ore_map_grid_test "${CMAKE_CURRENT_LIST_DIR}/MapGridTest.cpp")
+target_link_libraries(ore_map_grid_test PRIVATE ore_project Glacier::UI)
+list(APPEND editor_targets ore_map_grid_test)
+add_test(NAME map_grid COMMAND ore_map_grid_test)
+
+add_executable(ore_event_motion_test "${CMAKE_CURRENT_LIST_DIR}/EventMotionTest.cpp")
+target_link_libraries(ore_event_motion_test PRIVATE ore_project)
+list(APPEND editor_targets ore_event_motion_test)
+add_test(NAME event_motion COMMAND ore_event_motion_test)
+
+add_executable(ore_map_document_test "${CMAKE_CURRENT_LIST_DIR}/MapDocumentTest.cpp")
+target_link_libraries(ore_map_document_test PRIVATE librpgm)
+list(APPEND editor_targets ore_map_document_test)
+add_test(NAME map_document COMMAND ore_map_document_test)
+
+add_executable(ore_map_load_test "${CMAKE_CURRENT_LIST_DIR}/MapLoadTest.cpp")
+target_link_libraries(ore_map_load_test PRIVATE ore_project)
+list(APPEND editor_targets ore_map_load_test)
+add_test(NAME map_compatibility COMMAND ore_map_load_test)
+if(ORE_TEST_PROJECT)
+  add_test(NAME project_maps COMMAND ore_map_load_test "${ORE_TEST_PROJECT}")
+endif()
+
 add_executable(ore_map_shift_test ${CMAKE_CURRENT_LIST_DIR}/MapShiftDialogTest.cpp)
 target_link_libraries(ore_map_shift_test PRIVATE ore_project)
 if(NOT ORE_COMPILE_LAYOUTS)
@@ -370,6 +431,23 @@ list(APPEND editor_targets ore_git_repository_test)
 add_test(NAME git_repository COMMAND ore_git_repository_test)
 set_tests_properties(git_repository PROPERTIES SKIP_RETURN_CODE 77)
 
+add_executable(ore_git_model_test ${CMAKE_CURRENT_LIST_DIR}/GitModelTest.cpp)
+target_link_libraries(ore_git_model_test PRIVATE ore_project)
+list(APPEND editor_targets ore_git_model_test)
+add_test(NAME git_model COMMAND ore_git_model_test)
+set_tests_properties(git_model PROPERTIES SKIP_RETURN_CODE 77)
+
+add_executable(ore_git_graph_test ${CMAKE_CURRENT_LIST_DIR}/GitGraphTest.cpp)
+target_link_libraries(ore_git_graph_test PRIVATE ore_project)
+list(APPEND editor_targets ore_git_graph_test)
+add_test(NAME git_graph COMMAND ore_git_graph_test)
+set_tests_properties(git_graph PROPERTIES SKIP_RETURN_CODE 77)
+
+add_executable(ore_git_patch_test ${CMAKE_CURRENT_LIST_DIR}/GitPatchTest.cpp)
+target_link_libraries(ore_git_patch_test PRIVATE ore_project)
+list(APPEND editor_targets ore_git_patch_test)
+add_test(NAME git_patch COMMAND ore_git_patch_test)
+
 add_executable(ore_git_dialog_test ${CMAKE_CURRENT_LIST_DIR}/GitDialogTest.cpp)
 target_link_libraries(ore_git_dialog_test PRIVATE ore_project)
 if(NOT ORE_COMPILE_LAYOUTS)
@@ -381,6 +459,32 @@ if(UNIX AND NOT APPLE)
   set_tests_properties(git_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 set_tests_properties(git_dialog PROPERTIES SKIP_RETURN_CODE 77)
+
+add_executable(ore_error_checking_test ${CMAKE_CURRENT_LIST_DIR}/ErrorCheckingTest.cpp)
+target_link_libraries(ore_error_checking_test PRIVATE ore_project)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_error_checking_test assets/editor.grc)
+endif()
+list(APPEND editor_targets ore_error_checking_test)
+add_test(NAME error_checking COMMAND ore_error_checking_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(error_checking PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+endif()
+set_tests_properties(error_checking PROPERTIES SKIP_RETURN_CODE 77)
+
+add_executable(ore_plugin_header_test "${CMAKE_CURRENT_LIST_DIR}/PluginHeaderTest.cpp")
+target_link_libraries(ore_plugin_header_test PRIVATE RPGM::Model)
+add_test(NAME plugin_header COMMAND ore_plugin_header_test)
+
+add_executable(ore_plugin_extensions_test "${CMAKE_CURRENT_LIST_DIR}/PluginExtensionsTest.cpp")
+target_link_libraries(ore_plugin_extensions_test PRIVATE ore_filenames)
+list(APPEND editor_targets ore_plugin_extensions_test)
+add_test(NAME plugin_extensions COMMAND ore_plugin_extensions_test)
+
+add_executable(ore_project_references_test "${CMAKE_CURRENT_LIST_DIR}/ProjectReferencesTest.cpp")
+target_link_libraries(ore_project_references_test PRIVATE ore_project)
+list(APPEND editor_targets ore_project_references_test)
+add_test(NAME project_references COMMAND ore_project_references_test)
 
 add_executable(ore_map_properties_test ${CMAKE_CURRENT_LIST_DIR}/MapPropertiesTest.cpp)
 target_link_libraries(ore_map_properties_test PRIVATE ore_project)
@@ -441,7 +545,17 @@ add_executable(ore_event_commands_test ${CMAKE_CURRENT_LIST_DIR}/EventCommandsTe
 target_link_libraries(ore_event_commands_test PRIVATE ore_project)
 add_test(NAME event_commands COMMAND ore_event_commands_test)
 
+add_executable(ore_command_view_test ${CMAKE_CURRENT_LIST_DIR}/CommandViewTest.cpp)
+target_link_libraries(ore_command_view_test PRIVATE ore_project)
+list(APPEND editor_targets ore_command_view_test)
+add_test(NAME command_view COMMAND ore_command_view_test "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/mplus-1m-regular.ttf")
+set(ORE_COMMON_EVENTS_TEST_FILE "" CACHE FILEPATH "Optional CommonEvents.json with movement routes for read-only preview and serialization checks")
+if(ORE_COMMON_EVENTS_TEST_FILE)
+    add_test(NAME common_event_routes COMMAND ore_command_view_test --common-events "${ORE_COMMON_EVENTS_TEST_FILE}")
+endif()
+
 add_executable(ore_event_dialog_test ${CMAKE_CURRENT_LIST_DIR}/EventDialogTest.cpp
+    Editor/App/NoticeDialog.cpp
     Editor/Map/EventDialog.cpp
     Editor/Map/EventImageBox.cpp)
 target_link_libraries(ore_event_dialog_test PRIVATE ore_project ore_plugin_ui)
@@ -469,3 +583,23 @@ if(NOT ORE_COMPILE_LAYOUTS)
     glacier_add_resources(${target} assets/editor.grc)
   endforeach()
 endif()
+
+set(model_override "${CMAKE_CURRENT_BINARY_DIR}/model-test/override.mo")
+add_custom_command(OUTPUT "${model_override}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/model-test"
+    COMMAND gmo "${CMAKE_CURRENT_LIST_DIR}/fixtures/ModelOverride.po" -o "${model_override}"
+    DEPENDS gmo "${CMAKE_CURRENT_LIST_DIR}/fixtures/ModelOverride.po"
+    VERBATIM)
+add_executable(ore_model_translation_test "${CMAKE_CURRENT_LIST_DIR}/ModelTranslationTest.cpp" "${model_override}")
+target_link_libraries(ore_model_translation_test PRIVATE RPGM::Model Glacier::UI)
+add_dependencies(ore_model_translation_test OpenRPGEditor_librpgm.en_catalog OpenRPGEditor_en_catalog)
+add_test(NAME model_translation COMMAND ore_model_translation_test
+    "${CMAKE_BINARY_DIR}/locales/librpgm.en.mo" "${CMAKE_BINARY_DIR}/locales/en.mo" "${model_override}")
+
+add_executable(ore_reference_search_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/ReferenceSearchTest.cpp")
+target_link_libraries(ore_reference_search_test PRIVATE RPGM::Model)
+add_test(NAME reference_search COMMAND ore_reference_search_test)
+
+add_executable(rpgm_movement_route_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests/MovementRouteTest.cpp")
+target_link_libraries(rpgm_movement_route_test PRIVATE RPGM::Model)
+add_test(NAME movement_route_insert COMMAND rpgm_movement_route_test)

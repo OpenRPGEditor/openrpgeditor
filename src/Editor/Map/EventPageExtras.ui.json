@@ -74,13 +74,6 @@
           "baseClass": "PushButton"
         },
         {
-          "type": "LineEdit",
-          "id": "thresholdBlank",
-          "stretch": 1,
-          "enabled": false,
-          "visible": false
-        },
-        {
           "type": "HBox",
           "id": "threshold",
           "padding": 0,
@@ -90,7 +83,15 @@
             {
               "type": "Label",
               "text": "≥",
-              "width": 18
+              "width": 18,
+              "id": "variableComparison"
+            },
+            {
+              "type": "LineEdit",
+              "id": "thresholdBlank",
+              "stretch": 1,
+              "enabled": false,
+              "visible": false
             },
             {
               "type": "SpinBox",

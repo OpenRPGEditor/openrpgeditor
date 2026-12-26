@@ -27,7 +27,7 @@ struct Preferences {
     Count
   };
 
-  std::array<bool, Count> checked{false, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false, false};
+  std::array<bool, Count> checked{true, true, false, true, false, false, true, true, true, true, true, true, true, false, false, true, false, false};
   int buttonSize = glacier::ToolBar::kDefaultButtonSize;
   int scale = 100;
   int alignment = 0;

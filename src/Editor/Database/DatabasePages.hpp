@@ -40,6 +40,9 @@ public:
   // Absolute JSON pointer. The empty pointer replaces the complete document.
   // Replace a containing array or object for structural edits.
   bool set(std::string_view pointer, Json value);
+  // Indexed pages reserve slot zero. Other documents report -1.
+  [[nodiscard]] int maximum() const;
+  bool setMaximum(int count, bool mz);
   [[nodiscard]] bool canUndo() const;
   [[nodiscard]] bool canRedo() const;
   bool undo(bool redo = false);

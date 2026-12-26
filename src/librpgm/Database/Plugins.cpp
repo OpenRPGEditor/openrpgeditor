@@ -1,430 +1,170 @@
 #include "Database/Plugins.hpp"
 
-#include "Database/Database.hpp"
-
+#include "Utils/AtomicFile.hpp"
+#include <algorithm>
+#include <filesystem>
 #include <fstream>
-#include <iostream>
-#include <regex>
+#include <ios>
+#include <iterator>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+
+namespace {
+namespace fs = std::filesystem;
+using PluginJson = nlohmann::ordered_json;
+
+constexpr std::string_view PLUGIN_SPACE = " \t\r\n";
+
+void skipSpace(std::string_view& text) {
+  const auto first = text.find_first_not_of(PLUGIN_SPACE);
+  text = first == std::string_view::npos ? std::string_view{} : text.substr(first);
+}
+
+bool matchToken(std::string_view& text, std::string_view token) {
+  skipSpace(text);
+  if (!text.starts_with(token)) {
+    return false;
+  }
+
+  text.remove_prefix(token.size());
+  return true;
+}
+
+std::string_view stripHeader(std::string_view source) {
+  if (source.starts_with("\xef\xbb\xbf")) {
+    source.remove_prefix(3);
+  }
+
+  while (matchToken(source, "//")) {
+    const auto end = source.find_first_of("\r\n");
+    if (end == std::string_view::npos) {
+      return {};
+    }
+
+    source.remove_prefix(end);
+  }
+
+  return source;
+}
+
+bool validPlugin(const PluginJson& record) {
+  if (!record.is_object() || !record.contains("name") || !record.at("name").is_string() || !record.contains("status") || !record.at("status").is_boolean()) {
+    return false;
+  }
+
+  if (record.contains("description") && !record.at("description").is_string()) {
+    return false;
+  }
+
+  const auto args = record.find("parameters");
+  return args == record.end() || (args->is_object() && std::ranges::all_of(*args, [](const PluginJson& value) {
+                                    return value.is_string();
+                                  }));
+}
+} // namespace
 
 void to_json(nlohmann::ordered_json& to, const Plugin& plugin) {
-  to = {{"name", plugin.name}, {"status", plugin.status}, {"description", plugin.description}, {"parameters", nlohmann::json{}}};
+  to = {{"name", plugin.name}, {"status", plugin.status}, {"description", plugin.description}, {"parameters", PluginJson::object()}};
+  for (const auto& [name, value] : plugin.parameters) {
+    to.at("parameters").emplace(name, PluginJson(value));
+  }
 
-  if (!plugin.parameters.empty()) {
-    for (const auto& parameter : plugin.parameters) {
-      to["parameters"][parameter.first] = parameter.second;
+  for (const auto& [name, value] : plugin.extra.items()) {
+    if (!to.contains(name)) {
+      to.emplace(name, PluginJson(value));
     }
-  } else {
-    to["parameters"] = nlohmann::ordered_json({});
   }
 }
 
 void from_json(const nlohmann::ordered_json& from, Plugin& plugin) {
-  plugin.name = from["name"].get<std::string>();
-  plugin.status = from["status"].get<bool>();
-  plugin.description = from["description"].get<std::string>();
+  if (!validPlugin(from)) {
+    return;
+  }
+
+  Plugin result;
+  result.name = from.at("name").get<std::string>();
+  result.status = from.at("status").get<bool>();
+  result.description = from.value("description", std::string{});
   if (from.contains("parameters")) {
-    nlohmann::ordered_json parameters = from["parameters"];
-    for (const auto& [name, value] : parameters.items()) {
-      plugin.parameters.emplace_back(name, value);
+    for (const auto& [name, value] : from.at("parameters").items()) {
+      result.parameters.emplace_back(name, value.get<std::string>());
     }
   }
+
+  for (const auto& [name, value] : from.items()) {
+    if (name != "name" && name != "status" && name != "description" && name != "parameters") {
+      result.extra.emplace(name, PluginJson(value));
+    }
+  }
+
+  plugin = std::move(result);
 }
 
-Plugins Plugins::load(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  Plugins ret;
-
-  if (file.is_open()) {
-    std::string line;
-    std::string content;
-    bool found = false;
-    while (std::getline(file, line)) {
-      trim(line);
-      if (found) {
-        content += content.empty() ? line : "\n" + line;
-      } else if (line.starts_with("var $plugins =")) {
-        found = true;
-      }
-    }
-
-    if (!content.empty() && content.back() == ';') {
-      content.pop_back();
-      for (const auto data = nlohmann::ordered_json::parse(content); auto [_, value] : data.items()) {
-        auto& plugin = ret.plugins.emplace_back();
-        value.get_to(plugin);
-      }
-    }
+Plugins Plugins::load(const fs::path& path) {
+  Plugins result;
+  result.m_path = path.lexically_normal();
+  std::ifstream input(path, std::ios::binary);
+  if (!input) {
+    std::error_code error;
+    result.m_valid = !fs::exists(path, error) && !error;
+    return result;
   }
 
-  return ret;
+  result.m_source.emplace(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  auto source = stripHeader(*result.m_source);
+  result.m_valid = false;
+  if (!matchToken(source, "var") || source.empty() || !PLUGIN_SPACE.contains(source.front()) || !matchToken(source, "$plugins") || !matchToken(source, "=")) {
+    return result;
+  }
+
+  const auto last = source.find_last_not_of(PLUGIN_SPACE);
+  if (last == std::string_view::npos) {
+    return result;
+  }
+
+  source = source.substr(0, last + (source.at(last) == ';' ? 0 : 1));
+  const auto records = PluginJson::parse(source, nullptr, false);
+  if (!records.is_array() || !std::ranges::all_of(records, validPlugin)) {
+    return result;
+  }
+
+  result.plugins.reserve(records.size());
+  for (const auto& record : records) {
+    auto& plugin = result.plugins.emplace_back();
+    record.get_to(plugin);
+  }
+
+  result.m_valid = true;
+  return result;
 }
 
-bool Plugins::serialize(const std::filesystem::path& path) const {
-  std::ofstream file(path);
-
-  if (file.is_open()) {
-    file << "// Generated by Open RPG Editor.\n";
-    file << "// Do not edit this file directly.\n";
-    file << "var $plugins =\n";
-    file << "[\n";
-
-    for (const auto& plugin : plugins) {
-      nlohmann::ordered_json data = plugin;
-      file << data.dump(4) << (&plugin != &plugins.back() ? ",\n" : "\n");
-    }
-
-    file << "];\n";
-    return true;
+bool Plugins::serialize(const fs::path& path) const {
+  if (!m_valid) {
+    return false;
   }
 
-  return false;
-}
-
-static const std::string_view test = R"(/*:
- * NOTE: Images are stored in the img/system folder.
- *
- * @plugindesc Show a Splash Screen "Made with MV" and/or a Custom Splash Screen before going to main screen.
- * @author Dan "Liquidize" Deptula
- *
- * @help This plugin does not provide plugin commands.
- *
- * @param Show Made With MV
- * @desc Enabled/Disables showing the "Made with MV" splash screen.
- * OFF - false     ON - true
- * Default: ON
- * @default true
- *
- * @param Made with MV Image
- * @desc The image to use when showing "Made with MV"
- * Default: MadeWithMv
- * @default MadeWithMv
- * @require 1
- * @dir img/system/
- * @type file
- *
- * @param Show Custom Splash
- * @desc Enabled/Disables showing the "Made with MV" splash screen.
- * OFF - false     ON - true
- * Default: OFF
- * @default false
- *
- * @param Custom Image
- * @desc The image to use when showing "Made with MV"
- * Default: 
- * @default 
- * @require 1
- * @dir img/system/
- * @type file
- *
- * @param Fade Out Time
- * @desc The time it takes to fade out, in frames.
- * Default: 120
- * @default 120
- *
- * @param Fade In Time
- * @desc The time it takes to fade in, in frames.
- * Default: 120
- * @default 120
- *
- * @param Wait Time
- * @desc The time between fading in and out, in frames.
- * Default: 160
- * @default 160
- *
- */
-/*:ja
- * メモ: イメージはimg／systemフォルダ内に保存されます。
- *
- * @plugindesc メイン画面へ進む前に、"Made with MV"のスプラッシュ画面もしくはカスタマイズされたスプラッシュ画面を表示します。
- * @author Dan "Liquidize" Deptula
- *
- * @help  このプラグインにはプラグインコマンドはありません。
- *
- * @param Show Made With MV
- * @desc "Made with MV"のスプラッシュ画面を表示できる/できないようにします。 
- * OFF - false     ON - true
- * デフォルト: ON
- * @default true
- *
- * @param Made with MV Image
- * @desc "Made with MV"を表示する際に使用する画像
- * デフォルト: MadeWithMv
- * @default MadeWithMv
- * @require 1
- * @dir img/system/
- * @type file
- *
- * @param Show Custom Splash
- * @desc "Made with MV"のスプラッシュ画面を表示できる/できないようにします。 
- * OFF - false     ON - true
- * デフォルト: OFF
- * @default false
- *
- * @param Custom Image
- * @desc "Made with MV"を表示する際に使用する画像
- * デフォルト: 
- * @default 
- * @require 1
- * @dir img/system/
- * @type file
- *
- * @param Fade Out Time
- * @desc フェードアウトに要する時間（フレーム数）
- * デフォルト: 120
- * @default 120
- *
- * @param Fade In Time
- * @desc フェードインに要する時間（フレーム数）
- * デフォルト: 120
- * @default 120
- *
- * @param Wait Time
- * @desc フェードインからフェードアウトまでに要する時間（フレーム数）
- * デフォルト: 160
- * @default 160
- *
- */)";
-
-void Plugins::processPluginScripts(const std::filesystem::path& path) {
-  Context ctx;
-
-  std::regex kParameterRegex(R"(\*(?:~([a-zA-Z0-9~]+))?:([a-zA-Z_]*)([\s\S]*?)\*/)", std::regex::ECMAScript);
-  const std::string locale = Database::instance()->system->locale();
-  std::string t = test.data();
-
-  std::string englishComments;
-  std::string localComments;
-  for (;;) {
-    std::smatch match;
-    std::regex_search(t, match, kParameterRegex, std::regex_constants::match_any);
-    if (match.empty()) {
-      break;
-    }
-
-    const std::string component = match[1].str();
-    const std::string lang = match[2].str();
-    const std::string comments = match[3].str();
-
-    if (!component.empty()) {
-      if (lang.empty() || lang == "en") {
-        ctx.components[component].englishComments = comments;
-      } else if (lang.length() >= 2 && locale.find(lang) == 0) {
-        ctx.components[component].localComments = comments;
-      }
-    } else if (lang.empty() || lang == "en") {
-      englishComments = comments;
-    } else if (lang.length() >= 2 && locale.find(lang) == 0) {
-      localComments = comments;
-    }
-
-    t = t.substr(match.position() + match.length());
+  const std::string header = "// Generated by Open RPG Editor.\n// Do not edit this file directly.\nvar $plugins =\n";
+  auto bytes = header + "[\n";
+  for (const auto& plugin : plugins) {
+    bytes += PluginJson(plugin).dump(4, ' ', false, PluginJson::error_handler_t::replace);
+    bytes += &plugin == &plugins.back() ? "\n" : ",\n";
   }
 
-  processCommentBlock(ctx, !localComments.empty() ? localComments : englishComments);
-
-  /*
-  for (const auto& entry : std::filesystem::directory_iterator(path)) {
-    if (!entry.is_regular_file() || !entry.path().extension().compare(".json")) {
-      continue;
-    }
-
-    std::string contents;
-    {
-      std::ifstream file(entry.path());
-      if (!file.is_open()) {
-        continue;
-      }
-
-      contents.resize(entry.file_size());
-      file.read(contents.data(), contents.size());
-    }
-
-    if (contents.empty()) {
-      continue;
-    }
-
-    std::string locale;
-
-    std::vector<std::string> components;
-
-    std::smatch match;
-    std::regex_search(contents, match, kParameterRegex);
-    if (match.empty()) {
-      continue;
-    }
-  }
-  */
-}
-
-double stringToDoubleNoExcept(const std::string& str) {
-  double value = 0.0;
-  // Attempt to convert the string to a double
-  std::from_chars_result result = std::from_chars(str.data(), str.data() + str.size(), value);
-
-  // Check for errors
-  if (result.ec == std::errc::invalid_argument) {
-    // Handle case where the string is not a valid number
-    std::cerr << "Error: Invalid argument for conversion." << std::endl;
-    return 0.0; // Or handle as appropriate for your application
-  } else if (result.ec == std::errc::result_out_of_range) {
-    // Handle case where the number is too large or too small for double
-    std::cerr << "Error: Result out of range for double." << std::endl;
-    return 0.0; // Or handle as appropriate
+  bytes += "];\n";
+  if (path.lexically_normal() != m_path) {
+    return rpgm::writeFileAtomic(path, bytes);
   }
 
-  // If no error, value contains the converted double
-  return value;
-}
-
-void Plugins::processCommentBlock(Context& ctx, const std::string& commentBlock) {
-  // TODO: make this more robust, it'll currently crash if the comments are ill-formed
-  std::regex kParameterRegex(R"(@(\w+)([^@]*))", std::regex::ECMAScript);
-  std::regex kNormalizeRegex("[ ]*\\n[ ]*\\*?[ ]?", std::regex::ECMAScript);
-
-  std::string comment = commentBlock;
-  std::string currentParam;
-  std::string currentNote;
-  for (;;) {
-    std::smatch match;
-    std::regex_search(comment, match, kParameterRegex);
-    if (match.empty()) {
-      break;
-    }
-
-    std::string keyword = match[1].str();
-    std::string text = match[2].str();
-    text = std::regex_replace(text, kNormalizeRegex, "\n");
-    trim(text);
-    std::string text2 = splitString(text, '\n')[0];
-    if (keyword == "help") {
-      ctx.pluginHelp = text;
-    } else if (keyword == "plugindesc") {
-      ctx.pluginDesc = text;
-    } else if (keyword == "author") {
-      ctx.pluginAuthor = text;
-    } else if (keyword == "param") {
-      ctx.paramNames.emplace_back(text2);
-      currentParam = text2;
-    } else if (keyword == "desc") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param desc");
-      } else {
-        ctx.paramDescs[currentParam] = text;
-      }
-    } else if (keyword == "default") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param default");
-      } else {
-        ctx.paramDefaults[currentParam] = text2;
-      }
-    } else if (keyword == "parent") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param parent");
-      } else {
-        ctx.paramParents[currentParam] = text2;
-      }
-    } else if (keyword == "text") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param text");
-      } else {
-        ctx.paramTexts[currentParam] = text2;
-      }
-    } else if (keyword == "type") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param type");
-      } else {
-        std::ranges::transform(text2, text2.begin(), ::tolower);
-        ctx.paramTypes[currentParam].type = text2;
-      }
-    } else if (keyword == "max") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param max");
-      } else {
-        ctx.paramTypes[currentParam].max = stringToDoubleNoExcept(text2);
-      }
-    } else if (keyword == "min") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param min");
-      } else {
-        ctx.paramTypes[currentParam].min = stringToDoubleNoExcept(text2);
-      }
-    } else if (keyword == "decimals") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param decimals");
-      } else {
-        ctx.paramTypes[currentParam].decimals = stringToDoubleNoExcept(text2);
-      }
-    } else if (keyword == "dir") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param dir");
-      } else {
-        ctx.paramTypes[currentParam].dir = text2;
-      }
-    } else if (keyword == "require") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param require");
-      } else {
-        ctx.paramTypes[currentParam].require = stringToDoubleNoExcept(text2) != 0.0;
-      }
-    } else if (keyword == "on") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param on");
-      } else {
-        ctx.paramTypes[currentParam].on = text2;
-      }
-    } else if (keyword == "off") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param off");
-      } else {
-        ctx.paramTypes[currentParam].off = text2;
-      }
-    } else if (keyword == "option") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param option");
-      } else {
-        ctx.paramTypes[currentParam].options.emplace_back(text2, text2);
-      }
-    } else if (keyword == "value") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param value");
-      } else {
-        ctx.paramTypes[currentParam].options.back().second = text2;
-      }
-    } else if (keyword == "requiredAssets") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set param requiredAssets");
-      } else {
-        ctx.requiredAssets.emplace_back(text2);
-      }
-    } else if (keyword == "noteParam") {
-      ctx.noteParamNames.emplace_back(text2);
-      currentNote = text2;
-    } else if (keyword == "noteRequire") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set noteRequire");
-      } else {
-        ctx.noteParamRequires[currentNote] = stringToDoubleNoExcept(text2) != 0.0;
-      }
-    } else if (keyword == "noteType") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set noteType");
-      } else {
-        ctx.noteParamTypes[currentNote] = text2;
-      }
-    } else if (keyword == "noteDir") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set noteDir");
-      } else {
-        ctx.noteParamDirs[currentNote] = text2;
-      }
-    } else if (keyword == "noteData") {
-      if (currentParam.empty()) {
-        RPGM_WARN("Unable to set noteData");
-      } else {
-        ctx.noteParamDatas[currentNote] = text2;
-      }
-    }
-
-    comment = comment.substr(match.position() + match.length());
+  rpgm::AtomicFile output(path);
+  if (!output.stageChecked(bytes, m_source) || !output.commit()) {
+    return false;
   }
+
+  m_source = std::move(bytes);
+  return true;
 }

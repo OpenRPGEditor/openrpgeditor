@@ -18,6 +18,10 @@ struct ShowBalloonIconCommand final : IEventCommand {
     return std::make_shared<ShowBalloonIconCommand>(*this);
   }
 
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Event, id);
+  }
+
   int id = -1;
   BalloonIcon index = BalloonIcon::Exclamation;
   bool waitForCompletion = false;

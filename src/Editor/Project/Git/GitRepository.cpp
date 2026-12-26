@@ -1,7 +1,14 @@
 #include "Editor/Project/Git/GitRepository.hpp"
-#include <algorithm>
-#include <cctype>
+#include "Editor/Project/Git/GitGraph.hpp"
+#include "Editor/Project/Git/GitProcess.hpp"
+#include <cstddef>
+#include <filesystem>
+#include <stop_token>
+#include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace editor::git {
 namespace {
@@ -154,6 +161,47 @@ bool parseStatus(std::string_view text, Snapshot& state) {
   return true;
 }
 
+bool parseHistory(std::string_view rows, Snapshot& state) {
+  constexpr std::string_view local = "refs/heads/";
+  constexpr std::string_view remote = "refs/remotes/";
+  constexpr std::string_view separator = ", ";
+  while (!rows.empty()) {
+    Commit commit;
+    commit.id = take(rows);
+    auto parents = take(rows);
+    commit.date = take(rows);
+    auto refs = take(rows);
+    if (commit.id.empty() || commit.date.empty() || !rows.contains('\0')) {
+      return false;
+    }
+
+    commit.subject = take(rows);
+    commit.head = commit.id == state.head;
+    while (!parents.empty()) {
+      commit.parents.emplace_back(take(parents, ' '));
+    }
+
+    // Full decorations are restricted to local and remote branch refs.
+    // Git allows commas in ref names but never a space.
+    while (!refs.empty()) {
+      const auto end = refs.find(separator);
+      const auto ref = refs.substr(0, end);
+      if (ref.starts_with(local)) {
+        commit.branches.emplace_back(ref.substr(local.size()));
+      } else if (ref.starts_with(remote)) {
+        commit.branches.emplace_back(ref.substr(remote.size()));
+      }
+
+      refs.remove_prefix(end == refs.npos ? refs.size() : end + separator.size());
+    }
+
+    state.history.push_back(std::move(commit));
+  }
+
+  layoutGraph(state.history);
+  return true;
+}
+
 bool validRow(int row, size_t count) {
   return row >= 0 && size_t(row) < count;
 }
@@ -229,20 +277,32 @@ Result Repository::read() const {
     }
   }
 
+  constexpr int historyLimit = 100;
+  std::vector<std::string> log{"log",
+                               "--max-count=" + std::to_string(historyLimit),
+                               "--no-show-signature",
+                               "--no-notes",
+                               "--no-color",
+                               "--topo-order",
+                               "--branches",
+                               "--remotes",
+                               "--decorate=full",
+                               "--decorate-refs=refs/heads",
+                               "--decorate-refs=refs/remotes",
+                               "-z",
+                               "--format=%H%x00%P%x00%cs%x00%D%x00%s"};
   if (!state.head.empty()) {
-    auto history = m_git.run({"log", "-100", "--no-show-signature", "-z", "--format=%H%x00%cs%x00%s", "HEAD", "--"});
-    if (!history) {
-      return failed(history);
-    }
+    log.emplace_back("HEAD");
+  }
 
-    std::string_view rows = history.out;
-    while (!rows.empty()) {
-      Commit commit;
-      commit.id = take(rows);
-      commit.date = take(rows);
-      commit.subject = take(rows);
-      state.history.push_back(std::move(commit));
-    }
+  log.emplace_back("--");
+  const auto history = m_git.run(std::move(log));
+  if (!history) {
+    return failed(history);
+  }
+
+  if (!parseHistory(history.out, state)) {
+    return fail(Failure::Invalid);
   }
 
   return result;
@@ -271,11 +331,18 @@ Result Repository::execute(Operation operation, const Snapshot& expected, int ro
 
   Output output;
   if (operation == Operation::History) {
-    if (!validRow(row, state.history.size())) {
+    if (!validRow(row, expected.history.size())) {
       return error(Failure::Invalid);
     }
 
-    output = m_git.run({"show", "--format=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", state.history[row].id, "--"});
+    // A different branch can move without changing HEAD or the index.
+    const auto index = static_cast<size_t>(row);
+    if (index >= state.history.size() || state.history.at(index).id != expected.history.at(index).id) {
+      return error(Failure::Changed);
+    }
+
+    output =
+        m_git.run({"show", "--full-index", "--diff-merges=first-parent", "--format=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", state.history.at(index).id, "--"});
   } else if (operation == Operation::Pull || operation == Operation::Push) {
     if (!state.tracking() || state.remote != expected.remote || state.upstream != expected.upstream || state.fetchUrl != expected.fetchUrl || state.pushUrl != expected.pushUrl) {
       return error(Failure::Changed);
@@ -335,20 +402,20 @@ Result Repository::execute(Operation operation, const Snapshot& expected, int ro
       output = state.head.empty() ? m_git.run({"rm", "--cached", "--", file.path}) : m_git.run({"restore", "--staged", "--", file.path});
     } else if (operation == Operation::Diff) {
       if (file.index == '?') {
-        output = m_git.run({"diff", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", file.path});
+        output = m_git.run({"diff", "--full-index", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", file.path});
         if (output.code == 1) {
           output.code = 0;
         }
       } else {
         if (file.staged()) {
-          output = m_git.run({"diff", "--cached", "--no-ext-diff", "--no-textconv", "--", file.path});
+          output = m_git.run({"diff", "--full-index", "--cached", "--no-ext-diff", "--no-textconv", "--", file.path});
           if (!output) {
             return failed(output);
           }
         }
 
         if (file.unstaged()) {
-          auto working = m_git.run({"diff", "--no-ext-diff", "--no-textconv", "--", file.path});
+          auto working = m_git.run({"diff", "--full-index", "--no-ext-diff", "--no-textconv", "--", file.path});
           if (!working) {
             return failed(working);
           }

@@ -18,26 +18,6 @@ struct ChangeProfileCommand final : IEventCommand {
     return std::make_shared<ChangeProfileCommand>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::Actor) {
-      return actor == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::Actor) {
-        actor = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int actor = 1;
   std::string profile;
 
@@ -51,5 +31,10 @@ struct ChangeProfileCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Actor, actor);
+    ref.text(profile);
   }
 };

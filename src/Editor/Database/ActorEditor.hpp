@@ -7,12 +7,38 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/Glacier.hpp"
 
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
+#include <string_view>
+#include <utility>
+
 namespace editor {
+class RecordPanel;
+
 class ActorEditor final : public glacier::Widget {
 public:
+  [[nodiscard]] RecordPanel* recordPanel() const {
+    return m_column;
+  }
+
   explicit ActorEditor(std::shared_ptr<EffectChoices> choices = {});
+  using CatalogueProvider = std::function<const nlohmann::ordered_json*(std::string_view)>;
+
+  void setCatalogueProvider(CatalogueProvider provider) {
+    m_catalogue = std::move(provider);
+  }
+
+  void refreshCatalogues();
   bool load(const std::filesystem::path& file, bool reload = false);
   void filter(std::string_view query, bool nameOnly);
+
+  [[nodiscard]] int maximum() const {
+    return m_document.maximum();
+  }
+
+  bool setMaximum(int count);
   void undo(bool redo);
   bool save();
   void discard();
@@ -42,6 +68,8 @@ private:
   using Graphic = ProjectFiles::ActorDocument::Graphic;
   void openImage(Graphic graphic);
   void showImages();
+  [[nodiscard]] const nlohmann::ordered_json& classes() const;
+  [[nodiscard]] const nlohmann::ordered_json& equipment(bool weapon);
   void showEquipment();
   void editEquipment(int slot);
   void markChanged();
@@ -50,6 +78,7 @@ private:
   void refresh(int row);
   std::string rowName(int row, bool showStatus = true) const;
   ProjectFiles::ActorDocument m_document;
+  RecordPanel* m_column{};
   glacier::TableView* m_list{};
   glacier::TableView* m_equipment{};
   EffectList* m_traits{};
@@ -62,6 +91,7 @@ private:
   Graphic m_graphic{};
   int m_equipmentSlot{};
   bool m_refreshGraphics{};
+  CatalogueProvider m_catalogue;
   std::filesystem::path m_data;
   rpgm::DatabaseDocuments::Input m_jobs;
   rpgm::DatabaseDocuments::Input m_weapons;

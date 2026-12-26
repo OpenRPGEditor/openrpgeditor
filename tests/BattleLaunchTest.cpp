@@ -1,10 +1,28 @@
+#include "Database/DatabaseFiles.hpp"
+#include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <source_location>
+#include <string_view>
 
 namespace {
 namespace fs = std::filesystem;
@@ -21,6 +39,60 @@ Json read(const fs::path& path) {
   std::ifstream file(path);
   return Json::parse(file, nullptr, false);
 }
+
+void checkActorCatalogues(editor::TilesetEditor& panel, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer) {
+  constexpr int classes = 1;
+  constexpr int weapons = 4;
+  constexpr int armors = 5;
+  panel.showActors(true);
+  editor::ActorEditor* actors = nullptr;
+  for (const auto& child : panel.children()) {
+    if (auto* form = dynamic_cast<editor::ActorEditor*>(child.get())) {
+      actors = form;
+      break;
+    }
+  }
+
+  require(actors != nullptr);
+  const auto* job = dynamic_cast<glacier::ComboBox*>(actors->findChild("classId"));
+  const auto* equipment = dynamic_cast<glacier::TableView*>(actors->findChild("equips"));
+  require(job != nullptr && equipment != nullptr);
+  const auto check = [&](std::string_view label, std::string_view weapon, std::string_view armor) {
+    panel.showActors(true);
+    const auto theme = glacier::Theme::defaultTheme();
+    renderer.beginFrame(theme);
+    actors->render(renderer, theme);
+    renderer.endFrame(false);
+    require(job->currentText() == label);
+    require(equipment->rowCount() == 2);
+    require(equipment->cellText(0, 1) == weapon && equipment->cellText(1, 1) == armor);
+    require(actors->document().records().front().classId == 1);
+  };
+
+  check("0001: Knight", "Sword", "Shield");
+  auto hero = actors->document().records().front();
+  hero.name = "Draft Hero";
+  require(actors->document().update(0, hero));
+  const auto rename = [&](int category, std::string_view label) {
+    panel.showCategory(category);
+    require(page.pages().category() == category && page.pages().set("/1/name", std::string(label)));
+  };
+
+  rename(classes, "Draft Knight");
+  rename(weapons, "Draft Sword");
+  rename(armors, "Draft Shield");
+  check("0001: Draft Knight", "Draft Sword", "Draft Shield");
+  require(actors->document().records().front().name == "Draft Hero");
+  for (const int category : {classes, weapons, armors}) {
+    panel.showCategory(category);
+    require(page.pages().undo());
+  }
+
+  check("0001: Knight", "Sword", "Shield");
+  require(actors->document().isModified() && actors->document().undo() == 0);
+  require(actors->document().records().front().name == "Hero" && !panel.isModified());
+}
+
 } // namespace
 
 int main() {
@@ -30,6 +102,8 @@ int main() {
   const auto data = root / "data";
   require(!ec && fs::create_directories(data, ec));
   rpgm::DatabaseDocuments documents(data);
+  require(rpgm::files::mapName(1) == "Map001.json" && rpgm::files::mapName(1000) == "Map1000.json");
+  require(root / rpgm::files::projectRelative(rpgm::files::SYSTEM) == data / "System.json");
   editor::BattleTest test;
   require(!test.prepare(documents, 1) && !test.error().empty() && test.directory().empty());
   require(fs::create_directory(root / "js", ec));
@@ -53,7 +127,104 @@ int main() {
   editor.setGroupedObjects(true);
   editor.bindDatabase(db, nullptr);
   editor.setGeometry({0, 0, 1280, 720});
+  const auto* troops = dynamic_cast<glacier::PushButton*>(editor.findChild("categoryTroops"));
+  require(troops != nullptr);
+  const auto point = glacier::util::rectCenter(troops->geometry());
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+  }
+
+  require(troops->isFocused() && troops->isChecked() && editor.currentCategory() == 7);
+  editor.handle(renderer, {.type = KeyDown});
+  require(!troops->isChecked() && editor.currentCategory() == 8);
+  editor.handle(renderer, {.type = KeyEnd});
+  require(editor.currentCategory() == editor::DatabasePages::standardCategories - 1);
+  editor.handle(renderer, {.type = KeyHome});
+  // The incomplete actor fixture disables Actors. Home skips it.
+  require(!editor.categoryAvailable(0) && editor.currentCategory() == 1);
+  ore::script::PluginUi weather;
+  ore::script::PluginUi other;
+  constexpr auto source = R"(
+    void buildUi() {
+      ui::registerDatabaseTab("weather", "Weather", "weather");
+    }
+
+    void weather() {
+      ui::lineEdit("state", "Clear");
+      ui::button("change", "Change");
+    }
+
+    void onUiEvent(const string &in id, const string &in action, const string &in value) {
+      if (id == "change") {
+        ui::setValue("state", "Rain");
+      }
+    }
+  )";
+  require(weather.loadScript(source) && other.loadScript(source));
+  editor.updatePluginTabs(weather);
+  const auto* tabButton = dynamic_cast<glacier::PushButton*>(editor.findChild("pluginCategory.weather"));
+  require(tabButton != nullptr);
+  const auto click = [&](const glacier::Widget& widget) {
+    const auto center = glacier::util::rectCenter(widget.geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      editor.handle(renderer, {.type = type, .x = center.x, .y = center.y, .button = 1});
+    }
+  };
+
+  float recordWidth{};
+  for (const int category : {3, 5, 6, 7, 10}) {
+    editor.showCategory(category);
+    const char* id = "recordsMaximum";
+    if (category == 3) {
+      id = "itemsMaximum";
+    } else if (category == 10) {
+      id = "tilesetMaximum";
+    }
+
+    const auto* maximum = dynamic_cast<glacier::PushButton*>(editor.findChild(id));
+    require(maximum != nullptr && maximum->isVisible() && maximum->isEnabled());
+    const auto area = maximum->geometry();
+    require(area.height > 0 && area.width > 0);
+    if (recordWidth != 0) {
+      require(std::abs(recordWidth - area.width) < .01F);
+    }
+
+    recordWidth = area.width;
+    click(*maximum);
+    require(editor.editingOverlay());
+    editor.handle(renderer, {.type = TextInput, .text = category == 5 ? "10001" : "3"});
+    editor.handle(renderer, {.type = KeyEnter});
+    require(!editor.editingOverlay() && editor.isModified());
+    editor.undo();
+    require(!editor.isModified());
+    click(*maximum);
+    require(editor.editingOverlay());
+    editor.handle(renderer, {.type = KeyEscape});
+    require(!editor.editingOverlay() && !editor.isModified());
+  }
+
+  click(*tabButton);
+  const auto* form = editor.activePluginTab();
+  require(form != nullptr && editor.categoryTitle() == "Weather" && !editor.showingPage());
+  const auto* change = form->view().widget("change");
+  require(change != nullptr);
+  click(*change);
+  require(form->view().value("state") == "Rain" && !editor.isModified());
+  editor.updatePluginTabs(other);
+  require(editor.activePluginTab() == form);
+  require(weather.loadScript(R"(void buildUi() { ui::registerDatabaseTab("weather", "Bad", "empty"); } void empty() {})"));
+  editor.updatePluginTabs(weather);
+  require(editor.activePluginTab() == form && form->view().value("state") == "Rain");
+  require(weather.loadScript(source));
+  editor.updatePluginTabs(weather);
+  require(editor.activePluginTab() != nullptr && editor.activePluginTab()->view().value("state") == "Clear");
+  editor.removePluginTabs(other);
+  require(editor.activePluginTab() != nullptr && editor.categoryTitle() == "Weather");
+  editor.removePluginTabs(weather);
+  require(editor.activePluginTab() == nullptr && editor.currentCategory() == 10 && !editor.isModified());
+
   editor.showCategory(7);
+  require(troops->isChecked() && !editor.isModified());
   editor::DatabasePageEditor* page{};
   for (auto& child : editor.children()) {
     if (auto* p = dynamic_cast<editor::DatabasePageEditor*>(child.get())) {
@@ -82,8 +253,20 @@ int main() {
     editor.overlayBattleData(name, value);
   };
 
-  require(test.prepare(documents, requested, overlay));
+  const auto loaded = documents.find(data / "Troops.json");
+  require(loaded && test.prepare(documents, requested, overlay));
+  require(documents.find(rpgm::files::dataFile(documents.directory(), rpgm::files::TROOPS)) == loaded);
   const auto session = test.directory();
+  size_t count = 0;
+  for (fs::directory_iterator entry(session / "data", ec), end; !ec && entry != end; entry.increment(ec)) {
+    ++count;
+  }
+
+  require(!ec && count == 14);
+  for (const auto* name : {"Actors", "Classes", "Skills", "Items", "Weapons", "Armors", "Enemies", "Troops", "States", "Animations", "Tilesets", "CommonEvents", "System", "MapInfos"}) {
+    require(fs::is_regular_file(session / "data" / std::format("Test_{}.json", name), ec) && !ec);
+  }
+
   const auto settings = read(session / "data/Test_System.json");
   require(settings["testTroopId"] == 1 && settings["advanced"]["windowOpacity"] == 192 && settings["advanced"]["screenScale"] == 2 && settings["custom"] == "preserved");
   require(read(session / "package.json")["main"] == "index.html?btest");
@@ -95,6 +278,20 @@ int main() {
     }
   }));
   require(!fs::exists(session, ec) && test.directory().empty() && fs::exists(root / "js", ec));
+  const auto draft = root / "draft" / "data";
+  require(fs::create_directories(draft, ec) && !ec);
+  fs::copy(data, draft, fs::copy_options::overwrite_existing, ec);
+  require(!ec);
+  std::ofstream(draft / rpgm::files::SYSTEM)
+      << R"({"testTroopId":7,"equipTypes":["","Weapon","Shield"],"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
+  std::ofstream(draft / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"equips":[1,1]}])";
+  std::ofstream(draft / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight","traits":[]}])";
+  std::ofstream(draft / rpgm::files::WEAPONS) << R"([null,{"id":1,"name":"Sword","wtypeId":1}])";
+  std::ofstream(draft / rpgm::files::ARMORS) << R"([null,{"id":1,"name":"Shield","atypeId":1,"etypeId":2}])";
+
+  editor.showActors(false);
+  editor.bindDatabase(draft / rpgm::files::TILESETS, nullptr);
+  checkActorCatalogues(editor, *page, renderer);
   fs::remove_all(root, ec);
   require(!ec);
 }

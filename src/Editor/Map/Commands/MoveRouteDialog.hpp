@@ -2,6 +2,7 @@
 
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include <deque>
 #include <nlohmann/json.hpp>
@@ -69,6 +70,18 @@ private:
   void selectStep(int row, bool extend);
   void insertSteps(const nlohmann::ordered_json& steps, int before = -1);
   void insertCommand(int code, int before, const std::vector<int>& path);
+
+  struct PaletteDrag {
+    int code{};
+    glacier::Vec2 origin{};
+    bool active{};
+  };
+
+  PaletteDrag m_drag;
+  [[nodiscard]] int dropRow(glacier::Vec2 point) const;
+  bool handlePaletteDrag(const glacier::render::InputEvent& event);
+  void paintPaletteDrag(glacier::render::Renderer& renderer, const glacier::Theme& theme) const;
+
   bool handlePlacement(const glacier::render::InputEvent& event);
   glacier::ListWidget* m_placement{};
   int m_playbackRow{-1};

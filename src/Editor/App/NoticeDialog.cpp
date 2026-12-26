@@ -4,7 +4,10 @@
 #endif
 #include "glacier/core/Translation.hpp"
 #include <chrono>
+#include <functional>
+#include <string>
 #include <thread>
+#include <utility>
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/App/Notice.ui.hpp"
@@ -49,6 +52,11 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
   m_form->setValue("summary", summary);
   m_form->setValue("detail", detail);
   setOpen(true);
+}
+
+void NoticeDialog::askToResetPage(int pageNumber, std::function<void()> reset) {
+  show(glacier::tr("Reset Page"), glacier::trFormat("Reset event page {}?", pageNumber), glacier::tr("This clears the page’s conditions, image, movement and commands."), std::move(reset));
+  m_ok->setText(glacier::tr("Reset"));
 }
 
 void NoticeDialog::askToTestBattle(int troopId, std::function<void()> launch) {

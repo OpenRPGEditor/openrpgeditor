@@ -1,10 +1,18 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
-#include "Database/CommandParser.hpp"
-#include "Database/CommandValidation.hpp"
+#include "Database/ColorFormatter.hpp"
+#include "Database/CommandRows.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
-#include "glacier/core/String.hpp"
+#include "glacier/core/Translation.hpp"
+#include <cstddef>
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace editor {
 std::string CommandTheme::operation(int code) {
@@ -16,108 +24,51 @@ using Json = nlohmann::ordered_json;
 
 struct CommandDocument::State {
   std::unique_ptr<Database> empty;
-  std::vector<std::shared_ptr<IEventCommand>> nodes;
   std::vector<Line> lines;
+  CommandRows rows;
 };
 
 CommandDocument::CommandDocument()
-: m_state(std::make_unique<State>()) {
-  ore::i18n::setTranslator([](std::string_view source) {
-    return glacier::tr(source);
-  });
-}
+: m_state(std::make_unique<State>()) {}
 
 CommandDocument::~CommandDocument() = default;
 
-namespace {
-bool continuation(int code, int next) {
-  switch (code) {
-  case 101:
-    return next == 401;
-  case 105:
-    return next == 405;
-  case 108:
-    return next == 408;
-  case 205:
-    return next == 505;
-  case 302:
-    return next == 605;
-  case 355:
-    return next == 655;
-  case 357:
-    return next == 657;
-  default:
-    return false;
-  }
+const CommandRows& CommandDocument::rows() const {
+  return m_state->rows;
 }
-
-int commandCode(const Json& command) {
-  const auto code = command.find("code");
-  return code != command.end() && code->is_number_integer() ? code->get<int>() : -1;
-}
-} // namespace
 
 void CommandDocument::load(const Json& list) {
-  auto& s = *m_state;
+  auto& state = *m_state;
   // Standalone command previews have no open project.
-  if (!Database::instance()) {
-    s.empty = std::make_unique<Database>("", "", "", false, Database::Purpose::CommandFormatting);
+  if (Database::instance() == nullptr) {
+    state.empty = std::make_unique<Database>("", "", "", false, Database::Purpose::CommandFormatting);
   }
-
   const auto& database = *Database::instance();
-  s.nodes.clear();
-  s.lines.clear();
-  if (!list.is_array()) {
-    return;
-  }
-
-  s.lines.resize(list.size());
-  // Parse once per command including its continuation records. A fold only
-  // changes the visible line mapping and never reconstructs command nodes.
-  for (size_t first = 0; first < list.size();) {
-    const int code = commandCode(list[first]);
-    size_t end = first + 1;
-    while (end < list.size() && continuation(code, commandCode(list[end]))) {
-      ++end;
+  state.rows.parse(list);
+  state.lines.clear();
+  state.lines.resize(state.rows.rowCount());
+  for (int first = 0; first < state.rows.rowCount();) {
+    const int end = state.rows[first].last + 1;
+    for (int row = first; row < end; ++row) {
+      state.lines.at(row).step = row + 1;
     }
 
-    bool valid = code >= 0;
-    for (size_t i = first; i < end && valid; ++i) {
-      const auto& row = list[i];
-      auto args = row.find("parameters");
-      auto indent = row.find("indent");
-      valid = args != row.end() && args->is_array() && validCommandParameters(commandCode(row), *args) && (indent == row.end() || (indent->is_number_integer() && *indent >= 0 && *indent < 256));
-    }
-
-    auto& line = s.lines[first];
-    line.step = int(s.nodes.size()) + 1;
-    std::shared_ptr<IEventCommand> node;
-    if (valid) {
-      CommandParser parser;
-      auto parsed = parser.parse(Json(list.begin() + first, list.begin() + end));
-      if (!parsed.empty()) {
-        node = parsed[0];
-      }
-    }
-
-    s.nodes.push_back(node);
-    std::string rep = node ? node->stringRep(database, true) : glacier::tr("Invalid command");
-    size_t offset = 0;
-    for (size_t row = first; row < end; ++row) {
+    const auto* node = state.rows.command(first);
+    const std::string rep = node != nullptr ? node->stringRep(database, true) : glacier::tr("Invalid command");
+    std::size_t offset = 0;
+    for (int row = first; row < end; ++row) {
       const auto stop = rep.find('\n', offset);
-      s.lines[row].runs = ColorFormatter::runs(std::string_view(rep).substr(offset, stop - offset));
+      state.lines.at(row).runs = ColorFormatter::runs(std::string_view(rep).substr(offset, stop - offset));
       if (stop == std::string::npos) {
         break;
       }
-
       offset = stop + 1;
     }
-
     first = end;
   }
 }
 
 const CommandDocument::Line& CommandDocument::line(int index) const {
-  return m_state->lines[index];
+  return m_state->lines.at(index);
 }
 } // namespace editor

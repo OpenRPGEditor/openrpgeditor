@@ -242,7 +242,6 @@ void EventPageExtras::refresh(size_t i) {
   }
 
   if (i == 2) {
-    m_threshold->setVisible(!blank);
     m_thresholdBlank->setVisible(blank);
     m_value->setVisible(!blank);
   }

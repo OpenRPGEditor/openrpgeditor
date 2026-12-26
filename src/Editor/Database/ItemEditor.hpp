@@ -7,10 +7,12 @@
 
 namespace editor {
 class EffectChoices;
+class RecordPanel;
 
 class ItemEditor final : public glacier::Widget {
 public:
   ItemEditor();
+  [[nodiscard]] RecordPanel* recordPanel() const;
   [[nodiscard]] std::shared_ptr<EffectChoices> effectChoices() const;
   ~ItemEditor() override;
   bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr, bool reload = false);
@@ -19,6 +21,8 @@ public:
   void checkpoint();
   void discard();
   void filter(std::string_view query, bool nameOnly);
+  [[nodiscard]] int maximum() const;
+  bool setMaximum(int count);
   bool selectItem(int id);
   [[nodiscard]] int selectedId() const;
   [[nodiscard]] std::string_view name() const;

@@ -11,6 +11,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace glacier {
 class LayoutEditor;
@@ -66,6 +67,16 @@ public:
   bool compileScript(std::string_view source, const std::string& section, std::string& bytecode, const RegisterBindings& registerBindings = {});
   // Failed reloads leave the previous panel and its callbacks usable.
   bool loadScript(std::string_view source, const RegisterBindings& registerBindings = {}, const std::filesystem::path& pluginDirectory = {}, const std::filesystem::path& sourceFile = {});
+
+  struct DatabaseTab {
+    std::string id;
+    std::string title;
+  };
+
+  [[nodiscard]] std::vector<std::string> fileExtensions() const;
+  [[nodiscard]] std::vector<DatabaseTab> databaseTabs() const;
+  bool openDatabaseTab(std::string_view id, PluginUi& target) const;
+
   // A command form runs in a fresh module. Discard the target to cancel the edit.
   bool openCommandEditor(const nlohmann::ordered_json& command, PluginUi& target) const;
   bool applyCommandEditor(nlohmann::ordered_json& draft) const;

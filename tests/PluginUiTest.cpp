@@ -3,6 +3,8 @@
 
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
 
 namespace {
 struct Host {
@@ -29,9 +31,100 @@ bool click(ore::script::PluginUi& panel, const std::string& id) {
   event.type = glacier::render::InputEventType::MouseUp;
   return panel.handleEvent(event);
 }
+
+bool registeredFileExtensions() {
+  ore::script::PluginUi plugin;
+  const std::vector<std::string> expected{".map2", ".z", ".1234567890123456"};
+  if (!plugin.loadScript(R"(
+    void buildUi() {
+      plugin::registerFileExtension(".MaP2");
+      plugin::registerFileExtension(".map2");
+      plugin::registerFileExtension(".Z");
+      plugin::registerFileExtension(".1234567890123456");
+    }
+  )") ||
+      plugin.fileExtensions() != expected) {
+    return false;
+  }
+
+  // A failed reload cannot leak partial registrations or retire the working session.
+  for (const auto* suffix : {"", ".", "map", "..bad", ".a/b", ".a-b", ".é", ".12345678901234567"}) {
+    const auto source = std::string(R"(void buildUi() { plugin::registerFileExtension(".new"); plugin::registerFileExtension(")") + suffix + R"("); })";
+    if (plugin.loadScript(source) || plugin.fileExtensions() != expected) {
+      return false;
+    }
+  }
+
+  return plugin.loadScript(R"(void buildUi() { ui::label("state", "Ready"); })") && plugin.fileExtensions().empty();
+}
+
+bool registeredDatabaseTabs() {
+  ore::script::PluginUi plugin;
+  ore::script::PluginUi panel;
+  panel.setGeometry({.x = 0, .y = 0, .width = 960, .height = 640});
+  constexpr auto source = R"(
+    void buildUi() {
+      ui::registerDatabaseTab("weather", "Weather", "weather");
+      ui::registerDatabaseTab("bad", "Nested", "nested");
+    }
+
+    void weather() {
+      ui::lineEdit("state", "Clear");
+      ui::button("change", "Change");
+    }
+
+    void nested() {
+      ui::registerDatabaseTab("other", "Other", "weather");
+    }
+
+    void onUiEvent(const string &in id, const string &in action, const string &in value) {
+      if (id == "change") {
+        ui::setValue("state", "Rain");
+      }
+    }
+  )";
+
+  if (!plugin.loadScript(source)) {
+    return false;
+  }
+
+  const auto tabs = plugin.databaseTabs();
+  if (tabs.size() != 2 || tabs.front().id != "weather" || tabs.front().title != "Weather" || tabs.back().id != "bad" || plugin.openDatabaseTab("weather", plugin)) {
+    return false;
+  }
+
+  for (const auto* invalid : {
+           R"(void buildUi() { ui::registerDatabaseTab("", "Weather", "weather"); } void weather() {})",
+           R"(void buildUi() { ui::registerDatabaseTab("weather", "Weather", "weather"); } bool weather() { return true; })",
+           R"(void buildUi() { ui::registerDatabaseTab("weather", "Weather", "weather"); ui::registerDatabaseTab("weather", "Other", "weather"); } void weather() {})",
+       }) {
+    if (plugin.loadScript(invalid) || !plugin.diagnostics().hasErrors()) {
+      return false;
+    }
+  }
+
+  if (!plugin.openDatabaseTab("weather", panel) || panel.view().value("state") != "Clear" || !panel.databaseTabs().empty()) {
+    return false;
+  }
+
+  if (plugin.openDatabaseTab("missing", panel) || plugin.openDatabaseTab("bad", panel) || !panel.diagnostics().hasErrors() || !click(panel, "change") || panel.view().value("state") != "Rain") {
+    return false;
+  }
+
+  ore::script::PluginUi other;
+  return plugin.openDatabaseTab("weather", other) && other.view().value("state") == "Clear" && panel.view().value("state") == "Rain";
+}
 } // namespace
 
 int main() {
+  if (!registeredFileExtensions()) {
+    return 26;
+  }
+
+  if (!registeredDatabaseTabs()) {
+    return 25;
+  }
+
   Host host;
   ore::script::PluginUi panel;
   panel.setGeometry({0, 0, 960, 640});

@@ -5,6 +5,14 @@ add_library(ore_script_types STATIC Editor/Scripting/ScriptTypes.cpp)
 target_include_directories(ore_script_types PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_script_types PUBLIC Glacier::UI)
 
+add_library(ore_filenames STATIC
+    Editor/Project/FilenameCheck.cpp
+    Editor/Project/FilenameNormalizer.cpp
+    Editor/Project/PluginExtensions.cpp
+    Editor/Project/ProjectReferences.cpp)
+target_include_directories(ore_filenames PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_filenames PUBLIC librpgm)
+
 add_library(ore_project STATIC
     Editor/Database/RPGEquations.cpp
     Editor/Scripting/Preview/JavaMath.cpp
@@ -13,6 +21,11 @@ add_library(ore_project STATIC
     Editor/Map/SaveMapPresetDialog.cpp
     Editor/Map/MapPresetStore.cpp
     Editor/Map/MapPropertiesDialog.cpp
+    Editor/Project/Git/GitController.cpp
+    Editor/Project/Git/GitGraph.cpp
+    Editor/Project/Git/GitHistoryView.cpp
+    Editor/Project/Git/GitModel.cpp
+    Editor/Project/Git/GitPatch.cpp
     Editor/Project/Git/GitDialog.cpp
     Editor/Project/Git/GitRepository.cpp
     Editor/Project/Git/GitProcess.cpp
@@ -27,6 +40,8 @@ add_library(ore_project STATIC
     Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
     Editor/App/ProjectWorkspace.cpp
+    Editor/Project/ErrorCheckingDialog.cpp
+    Editor/Project/PluginPreview.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Map/MapBrowser.cpp
@@ -34,6 +49,7 @@ add_library(ore_project STATIC
     Editor/Project/ProjectMigration.cpp
     Editor/Map/EventPageExtras.cpp
     Editor/Map/Commands/CommandDocument.cpp
+    Editor/Map/Commands/EventCommands.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp
@@ -52,7 +68,7 @@ add_library(ore_project STATIC
     Editor/Graphics/CellAnimation.cpp
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC librpgm ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE ore_script_types SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
+target_link_libraries(ore_project PUBLIC ore_filenames librpgm Glacier::UI spdlog::spdlog PRIVATE ore_script_types SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp
@@ -68,6 +84,12 @@ add_executable(OpenRPGEditor
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor assets/editor.grc)
+file(GLOB model_catalogs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/librpgm/i18n/po/*.po")
+foreach(catalog IN LISTS model_catalogs)
+  get_filename_component(locale "${catalog}" NAME_WE)
+  glacier_add_translation(OpenRPGEditor "${catalog}" "librpgm.${locale}")
+endforeach()
+
 file(GLOB ore_catalogs CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/i18n/locales/po/*.po")
 foreach(catalog IN LISTS ore_catalogs)
   get_filename_component(locale "${catalog}" NAME_WE)
@@ -119,6 +141,16 @@ add_library(ore_conversion STATIC
     Editor/Scripting/Import/MarshalSource.cpp
     Editor/Scripting/Import/LcfSource.cpp)
 target_link_libraries(ore_conversion PUBLIC ore_script nlohmann_json::nlohmann_json PRIVATE liblcf::liblcf pugixml::pugixml rubymarshal::rubymarshal)
+add_executable(ore_normalize "${PROJECT_SOURCE_DIR}/tools/FilenameNormalizer/Main.cpp")
+target_link_libraries(ore_normalize PRIVATE ore_filenames)
+# The shared command line parser is header-only. Keep window and graphics
+# libraries out of the offline tool.
+target_include_directories(ore_normalize PRIVATE "$<TARGET_PROPERTY:Glacier::UI,INTERFACE_INCLUDE_DIRECTORIES>")
+set_target_properties(ore_normalize PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(MINGW)
+  target_link_options(ore_normalize PRIVATE -municode)
+endif()
+
 add_executable(ore_convert Editor/Scripting/Import/Main.cpp)
 target_link_libraries(ore_convert PRIVATE ore_conversion)
 
@@ -153,7 +185,7 @@ add_executable(ore_asbuild Editor/Scripting/Tools/AsBuild.cpp)
 set_target_properties(ore_asbuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 target_link_libraries(ore_asbuild PRIVATE librpgm ore_plugin_ui)
 
-set(editor_targets ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
+set(editor_targets ore_normalize ore_filenames ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
 if(TARGET Effekseer)
 
     if(TARGET EffekseerRendererCommon)
@@ -257,7 +289,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   include(GNUInstallDirs)
   set(ORE_EXECUTABLE OpenRPGEditor)
   configure_file(Manifests/App.desktop.in OpenRPGEditor.desktop @ONLY)
-  install(TARGETS OpenRPGEditor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(TARGETS OpenRPGEditor ore_normalize RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/OpenRPGEditor.desktop" DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES assets/icons/icon.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME OpenRPGEditor.svg)
   install(FILES assets/icons/ORE-LICENSE.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/OpenRPGEditor RENAME icon-license.txt)

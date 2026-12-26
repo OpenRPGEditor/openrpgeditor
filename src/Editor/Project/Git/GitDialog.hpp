@@ -1,9 +1,14 @@
 #pragma once
-#include "Editor/Project/Git/GitRepository.hpp"
+#include "Editor/Project/Git/GitController.hpp"
+#include "Editor/Project/Git/GitHistoryView.hpp"
 #include "glacier/Glacier.hpp"
-#include <atomic>
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
+#include <filesystem>
 #include <functional>
-#include <thread>
+#include <utility>
+#include <vector>
 
 namespace editor {
 class GitDialog final : public glacier::Dialog {
@@ -12,17 +17,21 @@ public:
   void setProject(std::filesystem::path projectRoot);
 
   void setCanPull(std::function<bool()> canPull) {
-    m_canPull = std::move(canPull);
+    m_controller.setCanPull(std::move(canPull));
   }
 
   void poll();
 
   [[nodiscard]] bool available() const {
-    return m_state.available();
+    return m_controller.model().available();
   }
 
   [[nodiscard]] bool busy() const {
-    return m_worker.joinable() || m_discover;
+    return m_controller.model().busy() || m_controller.model().loadingBase();
+  }
+
+  [[nodiscard]] bool writing() const {
+    return m_controller.model().writing();
   }
 
   bool open();
@@ -38,27 +47,45 @@ private:
   void confirm(Operation operation);
   void update();
   void populate();
+
+  struct FileTree {
+    glacier::TreeView* view{};
+    std::vector<int> leaves;
+    std::vector<int> visible;
+
+    void indexFiles();
+    [[nodiscard]] int selected() const;
+  };
+
+  void populateFiles(FileTree& tree, bool working);
+  [[nodiscard]] int selected() const;
+  void showFile(int row);
+  void showHunk(int index);
+  void refreshContext(int gap, bool fromTop);
+  void updateHunk(int index);
   void details(std::string_view text);
   void preview(int row);
   void setHistory(bool history);
 
-  std::filesystem::path m_root;
-  git::Snapshot m_state;
-  std::function<bool()> m_canPull;
+  git::GitController m_controller;
+  git::GitHistoryView m_graph;
   glacier::JsonLayout* m_form{};
-  glacier::Label *m_branch{}, *m_question{}, *m_status{};
+  glacier::Label *m_branch{}, *m_status{};
+  glacier::Label* m_question{};
   glacier::LineEdit* m_message{};
-  glacier::TableView *m_paths{}, *m_preview{};
+  glacier::TableView *m_paths{}, *m_summary{};
+  FileTree m_workFiles;
+  FileTree m_files;
+  glacier::Widget* m_hunkBar{};
+  glacier::Label *m_hunkTitle{}, *m_hunkCount{};
+  glacier::PushButton *m_previousHunk{}, *m_nextHunk{};
+  int m_file{-1};
+  std::vector<int> m_hunkChanges;
+  int m_hunk{};
+  glacier::DiffView* m_preview{};
   glacier::PushButton *m_changes{}, *m_history{}, *m_refresh{}, *m_stage{}, *m_unstage{}, *m_commit{}, *m_pull{}, *m_push{}, *m_confirm{}, *m_cancel{}, *m_close{};
   glacier::Vec2 m_pointer{};
   glacier::ScopedConnection m_translation;
-  Operation m_operation = Operation::Refresh;
-  std::optional<Operation> m_confirming;
-  bool m_ready{}, m_discover{}, m_showHistory{}, m_loading{};
-  int m_selected{};
-  git::Result m_incoming;
-  std::atomic<bool> m_finished{};
-  // Last member so that all worker-owned state outlives the thread.
-  std::jthread m_worker;
+  bool m_ready{}, m_loading{};
 };
 } // namespace editor

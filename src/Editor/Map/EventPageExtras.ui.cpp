@@ -82,13 +82,6 @@ const ::glacier::LayoutDefinition EventPageExtras{
             .stretch = 1,
           },
           {
-            .type = "LineEdit",
-            .id = "thresholdBlank",
-            .enabled = false,
-            .visible = false,
-            .stretch = 1,
-          },
-          {
             .type = "HBox",
             .id = "threshold",
             .stretch = 1,
@@ -97,8 +90,16 @@ const ::glacier::LayoutDefinition EventPageExtras{
             .children = {
               {
                 .type = "Label",
+                .id = "variableComparison",
                 .text = "\342\211\245",
                 .width = 18.0f,
+              },
+              {
+                .type = "LineEdit",
+                .id = "thresholdBlank",
+                .enabled = false,
+                .visible = false,
+                .stretch = 1,
               },
               {
                 .type = "SpinBox",

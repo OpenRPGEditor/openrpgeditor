@@ -18,23 +18,10 @@ struct NameInputCommand final : IEventCommand {
     return std::make_shared<NameInputCommand>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::Actor) {
-      return targetId == actorId;
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      actorId = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int actorId{1};
   int maxChar{8};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Actor, actorId);
+  }
 };

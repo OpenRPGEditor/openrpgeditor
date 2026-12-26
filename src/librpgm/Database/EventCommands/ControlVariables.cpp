@@ -29,6 +29,35 @@ ControlVariables::ControlVariables(const std::optional<int>& indent, const nlohm
   }
 }
 
+void ControlVariables::visitReferences(CommandReference& ref) {
+  ref.range(SearchType::Variable, start, end);
+  if (operand == VariableControlOperand::Variable) {
+    ref.field(SearchType::Variable, variable);
+  } else if (operand == VariableControlOperand::Script) {
+    ref.script(script);
+  } else if (operand == VariableControlOperand::Game_Data) {
+    switch (gameData.type) {
+    case GameDataType::Character:
+      ref.field(SearchType::Event, gameData.value);
+      break;
+    case GameDataType::Item:
+      ref.field(SearchType::Items, gameData.value);
+      break;
+    case GameDataType::Weapon:
+      ref.field(SearchType::Weapons, gameData.value);
+      break;
+    case GameDataType::Armor:
+      ref.field(SearchType::Armors, gameData.value);
+      break;
+    case GameDataType::Actor:
+      ref.field(SearchType::Actor, gameData.value);
+      break;
+    default:
+      break;
+    }
+  }
+}
+
 void ControlVariables::serializeParameters(nlohmann::ordered_json& out) const {
   out.push_back(start);
   out.push_back(end);
@@ -98,14 +127,13 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       } else {
         enemyName = db.troopMemberName(m_troopId, gameData.value);
       }
-
       return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(gameData.enemySource), enemyName), colored);
     }
     case GameDataType::Character: {
       return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(gameData.characterSource), db.eventNameOrId(gameData.value)), colored);
     }
     case GameDataType::Party: {
-      return variableFormat(varText + " " + trFormat("Actor ID of the party member #{0}", gameData.value + 1), colored);
+      return variableFormat(varText + " " + rpgm::i18n::trFormat("Actor ID of the party member #{0}", gameData.value + 1), colored);
     }
     case GameDataType::Other: {
       return variableFormat(varText + " " + DecodeEnumName(gameData.otherSource), colored);
@@ -118,5 +146,5 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
     return variableFormat(varText + " " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
   }
 
-  return tr("ERROR!");
+  return rpgm::i18n::tr("ERROR!");
 }

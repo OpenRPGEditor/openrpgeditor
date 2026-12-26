@@ -20,61 +20,7 @@ struct ControlVariables : IEventCommand {
     return std::make_shared<ControlVariables>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::Variable) {
-      if (start == targetId && end == targetId) {
-        return true;
-      }
-
-      if (operand == VariableControlOperand::Script) {
-        const std::string constVal = Database::instance()->gameConstants->variables[targetId];
-        if (constVal.empty()) {
-          return false;
-        }
-
-        if (script.contains("gameVariables") && script.contains(constVal)) {
-          return true;
-        }
-      }
-
-      return (variable == targetId && operand == VariableControlOperand::Variable);
-    }
-
-    // ControlVariables can change switches by using scripts
-    if (type == SearchType::Switch) {
-      if (operand == VariableControlOperand::Script) {
-        const std::string constVal = Database::instance()->gameConstants->switches[targetId];
-        if (constVal.empty()) {
-          return false;
-        }
-
-        if (script.contains("gameSwitches") && script.contains(constVal)) {
-          return true;
-        }
-      }
-    }
-
-    if (type == SearchType::Range) {
-      if (start != end) {
-        return true;
-      }
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (start == targetId && end == targetId) {
-        start = newId;
-        end = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
+  void visitReferences(CommandReference& ref) override;
 
   int start{1};
   int end{1};
@@ -119,7 +65,6 @@ struct ControlVariables : IEventCommand {
     if (operand == VariableControlOperand::Script) {
       return {"script"};
     }
-
     return {};
   }
 

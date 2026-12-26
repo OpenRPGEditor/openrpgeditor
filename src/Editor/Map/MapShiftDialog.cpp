@@ -64,6 +64,10 @@ void MapShiftDialog::handle(const glacier::render::InputEvent& event, glacier::R
   }
 
   if (event.type == KeyEscape) {
+    if (m_form->handleEvent(event)) {
+      return;
+    }
+
     reject();
   } else if (!m_form->handleEvent(event) && event.type == KeyEnter) {
     accept();

@@ -18,21 +18,9 @@ struct ShowAnimationCommand final : IEventCommand {
     return std::make_shared<ShowAnimationCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Animation) {
-      return animation == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      animation = newId;
-      return true;
-    }
-
-    return false;
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Event, character);
+    ref.field(SearchType::Animation, animation);
   }
 
   int character = -1;

@@ -1,5 +1,13 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/Globals.hpp"
+#include "Database/Item.hpp"
+#include "Editor/Database/RecordPanel.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <iterator>
+#include <utility>
+#include <vector>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -39,9 +47,23 @@ enum class Form {
   Note
 };
 
+Json blankItem() {
+  Item item;
+  item.setValid(true);
+  item.setConsumable(true);
+  item.setItypeId(std::to_underlying(ItemType::Regular_Item));
+  item.setScope(Scope::_1_Ally);
+  item.setRepeats(1);
+  item.setSuccessRate(100);
+  item.damage().setFormula("0");
+  item.damage().setVariance(20);
+  return item;
+}
+
 bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
   factory.registerType<EffectList>("EffectList");
+  factory.registerNative<RecordPanel>();
 #if ORE_COMPILE_LAYOUTS
   const std::array forms{&glacier::generated::ItemForm,   &glacier::generated::ItemGeneral, &glacier::generated::ItemInvocation,
                          &glacier::generated::ItemDamage, &glacier::generated::ItemEffects, &glacier::generated::ItemNote};
@@ -98,9 +120,12 @@ int integer(const Json& value, int fallback = 0) {
 } // namespace
 
 struct ItemEditor::Impl {
+  static constexpr size_t HISTORY_LIMIT = 256;
+
   struct Change {
     int slot;
     Json item;
+    int maximum = -1;
   };
 
   struct Control {
@@ -151,7 +176,8 @@ struct ItemEditor::Impl {
   bool nameOnly{};
   bool updating{};
   int slot = -1;
-  glacier::TableView* list;
+  RecordPanel* column{};
+  glacier::TableView* list{};
   Section general;
   Section invocation;
   Section damage;
@@ -172,7 +198,7 @@ struct ItemEditor::Impl {
     }
 
     ready = true;
-    list->setHeaders({glacier::tr("Item")});
+    column->setTitle(glacier::tr("Items"));
     list->rowSelected.connect([this](int row) {
       if (!updating && row >= 0 && row < int(visible.size())) {
         populate(visible[row]);
@@ -188,7 +214,7 @@ struct ItemEditor::Impl {
     });
 
     translation = glacier::translations().changed.connectScoped([this] {
-      list->setHeaders({glacier::tr("Item")});
+      column->setTitle(glacier::tr("Items"));
       updating = true;
       for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
@@ -219,7 +245,8 @@ struct ItemEditor::Impl {
     LiveLayouts::track(*form, "ItemForm");
 #endif
     fitCells(*form->rootWidget());
-    list = dynamic_cast<glacier::TableView*>(form->widget("items"));
+    column = dynamic_cast<RecordPanel*>(form->widget("itemRecords"));
+    list = column != nullptr ? column->bind("items") : nullptr;
     if (!list || !general.setup(*form, "general", Form::General, diagnostics) || !invocation.setup(*form, "invocation", Form::Invocation, diagnostics) ||
         !damage.setup(*form, "damage", Form::Damage, diagnostics) || !effectsForm.setup(*form, "effects", Form::Effects, diagnostics) || !notes.setup(*form, "notes", Form::Note, diagnostics)) {
       return false;
@@ -347,12 +374,52 @@ struct ItemEditor::Impl {
   }
 
   void track(int row) {
+    if (std::cmp_greater_equal(row, baseline.size())) {
+      return;
+    }
+
     syncName(row);
     if (items[row] == baseline[row]) {
       changed.erase(row);
     } else {
       changed.insert(row);
     }
+  }
+
+  // A resize stores only the removed suffix. Undoing a growth captures
+  // those same slots for redo, including nulls and plugin properties.
+  Change resize(Change request) {
+    auto& rows = items.get_ref<Json::array_t&>();
+    const auto size = static_cast<size_t>(request.maximum) + 1;
+    Change inverse{.slot = slot, .item = Json::array(), .maximum = static_cast<int>(rows.size() - 1)};
+    if (size < rows.size()) {
+      const auto first = rows.begin() + static_cast<Json::difference_type>(size);
+      auto& removed = inverse.item.get_ref<Json::array_t&>();
+      removed.assign(std::make_move_iterator(first), std::make_move_iterator(rows.end()));
+      rows.erase(first, rows.end());
+      changed.erase(changed.lower_bound(request.maximum + 1), changed.end());
+    } else {
+      const auto first = rows.size();
+      rows.reserve(size);
+      if (request.item.is_array()) {
+        rows.insert(rows.end(), std::make_move_iterator(request.item.begin()), std::make_move_iterator(request.item.end()));
+      } else {
+        const auto blank = blankItem();
+        while (rows.size() < size) {
+          const auto id = rows.size();
+          rows.push_back(blank);
+          rows.back()["id"] = id;
+        }
+      }
+
+      const auto common = glacier::util::min(size, baseline.size());
+      for (auto index = first; index < common; ++index) {
+        track(static_cast<int>(index));
+      }
+    }
+
+    refresh(glacier::util::min(request.slot, request.maximum));
+    return inverse;
   }
 
   std::string label(int row) const {
@@ -364,7 +431,7 @@ struct ItemEditor::Impl {
       return;
     }
 
-    if (past.size() >= 256) {
+    if (past.size() >= HISTORY_LIMIT) {
       past.erase(past.begin());
     }
 
@@ -471,6 +538,21 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
     return false;
   }
 
+  // A failed reload keeps this project's draft. A different project must
+  // never inherit that draft, even if its own item database is unreadable.
+  if (!m->file.empty() && m->file.lexically_normal() != file.lexically_normal()) {
+    m->file.clear();
+    m->source.clear();
+    m->query.clear();
+    m->past.clear();
+    m->future.clear();
+    m->items = nullptr;
+    checkpoint();
+    m->refresh(-1);
+    m->effects->setEntries(false, Json::array());
+    m->effects->setProject({});
+  }
+
   const auto input = rpgm::databaseInput(file, reload);
   if (!input) {
     return m->fail(glacier::tr("Cannot read Items.json."));
@@ -556,8 +638,34 @@ bool ItemEditor::save() {
   return true;
 }
 
+RecordPanel* ItemEditor::recordPanel() const {
+  return m->column;
+}
+
+int ItemEditor::maximum() const {
+  return m->items.empty() ? 0 : static_cast<int>(m->items.size() - 1);
+}
+
+bool ItemEditor::setMaximum(int count) {
+  if (count < 1 || count == INT_MAX || !m->items.is_array() || m->items.empty() || isEditingEffect()) {
+    return false;
+  }
+
+  if (count == maximum()) {
+    return true;
+  }
+
+  if (m->past.size() >= Impl::HISTORY_LIMIT) {
+    m->past.erase(m->past.begin());
+  }
+
+  m->past.push_back(m->resize({.slot = m->slot, .item = nullptr, .maximum = count}));
+  m->future.clear();
+  return true;
+}
+
 bool ItemEditor::isModified() const {
-  return !m->changed.empty();
+  return m->items.size() != m->baseline.size() || !m->changed.empty();
 }
 
 const std::string& ItemEditor::error() const {
@@ -579,6 +687,12 @@ void ItemEditor::undo(bool redo) {
   }
 
   auto& to = redo ? m->past : m->future;
+  if (from.back().maximum >= 0) {
+    to.push_back(m->resize(std::move(from.back())));
+    from.pop_back();
+    return;
+  }
+
   const int slot = from.back().slot;
   to.push_back({slot, std::move(m->items[slot])});
   m->items[slot] = std::move(from.back().item);
@@ -592,8 +706,13 @@ void ItemEditor::discard() {
     return;
   }
 
+  const auto previous = m->items.size();
   m->items = m->baseline;
   for (int row : m->changed) {
+    m->syncName(row);
+  }
+
+  for (auto row = previous; row < m->items.size(); ++row) {
     m->syncName(row);
   }
 
@@ -647,8 +766,8 @@ void ItemEditor::setGeometry(const glacier::Rect& rect) {
     return;
   }
 
-  const auto listWidth = glacier::util::clamp(rect.width * .24f, 145.f, 260.f);
-  m->list->setFixedWidth(listWidth);
+  const auto listWidth = RecordPanel::columnWidth(rect.width);
+  m->column->fit(rect.width);
   const float labelWidth = glacier::util::min(103.f, ((rect.width - listWidth - 12) * .5f - 12) * .36f);
   for (auto* section : {&m->general, &m->invocation, &m->damage}) {
     for (const auto& row : section->form->rootWidget()->children()) {

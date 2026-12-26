@@ -22,15 +22,16 @@ std::string SetEventLocationCommand::stringRep(const Database& db, const bool co
   const auto evName = db.eventNameOrId(event);
   auto dir = static_cast<Direction>(static_cast<int>(direction) * 2);
   const auto prefix = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Event Location") + colon.data() + evName;
-  const auto suffix =
-      direction == Direction::Retain ? "" : ColorFormatter::getColor(FormatColor::Gray, colored) + " (" + tr("Direction") + ": " + DecodeEnumName(dir) + ")" + ColorFormatter::popColor(colored);
+  const auto suffix = direction == Direction::Retain
+                          ? ""
+                          : ColorFormatter::getColor(FormatColor::Gray, colored) + " (" + rpgm::i18n::tr("Direction") + ": " + DecodeEnumName(dir) + ")" + ColorFormatter::popColor(colored);
 
   if (mode == TransferMode::Variable_Designation) {
     return prefix + std::format(", ({{{}}},{{{}}})", db.variableNameOrId(x), db.variableNameOrId(y)) + ColorFormatter::popColor() + suffix;
   }
 
   if (mode == TransferMode::Exchange_With_Another_Event) {
-    return prefix + ", " + trNOOP("Exchange with") + " " + Database::instance()->eventNameOrId(x) + ColorFormatter::popColor() + suffix;
+    return prefix + ", " + trNOOP("Exchange with") + " " + db.eventNameOrId(x) + ColorFormatter::popColor() + suffix;
   }
 
   return prefix + std::format(", ({}, {})", x, y) + ColorFormatter::popColor() + suffix;

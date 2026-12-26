@@ -1,160 +1,96 @@
-[
-  {
-    "type": "Label",
-    "id": "branch",
-    "x": 12,
-    "y": 36,
-    "width": 512,
-    "height": 27
-  },
-  {
-    "type": "PushButton",
-    "id": "refresh",
-    "text": "Refresh",
-    "translatable": true,
-    "x": 542,
-    "y": 36,
-    "width": 100,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "pull",
-    "text": "Pull (FF Only)",
-    "translatable": true,
-    "x": 650,
-    "y": 36,
-    "width": 131,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "push",
-    "text": "Push",
-    "translatable": true,
-    "x": 789,
-    "y": 36,
-    "width": 102,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "changes",
-    "text": "Changes",
-    "translatable": true,
-    "x": 12,
-    "y": 72,
-    "width": 98,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "history",
-    "text": "History",
-    "translatable": true,
-    "x": 116,
-    "y": 72,
-    "width": 88,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "stage",
-    "text": "Stage",
-    "translatable": true,
-    "x": 217,
-    "y": 72,
-    "width": 84,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "unstage",
-    "text": "Unstage",
-    "translatable": true,
-    "x": 307,
-    "y": 72,
-    "width": 94,
-    "height": 28
-  },
-  {
-    "type": "TableView",
-    "id": "paths",
-    "x": 12,
-    "y": 107,
-    "width": 389,
-    "height": 392
-  },
-  {
-    "type": "TableView",
-    "id": "preview",
-    "x": 410,
-    "y": 72,
-    "width": 481,
-    "height": 427
-  },
-  {
-    "type": "LineEdit",
-    "id": "message",
-    "x": 12,
-    "y": 508,
-    "width": 679,
-    "height": 29
-  },
-  {
-    "type": "PushButton",
-    "id": "commit",
-    "text": "Commit Staged",
-    "translatable": true,
-    "x": 698,
-    "y": 508,
-    "width": 193,
-    "height": 28
-  },
-  {
-    "type": "Label",
-    "id": "question",
-    "x": 12,
-    "y": 508,
-    "width": 604,
-    "height": 29
-  },
-  {
-    "type": "PushButton",
-    "id": "confirm",
-    "text": "Confirm",
-    "translatable": true,
-    "x": 623,
-    "y": 508,
-    "width": 126,
-    "height": 28
-  },
-  {
-    "type": "PushButton",
-    "id": "cancel",
-    "text": "Cancel",
-    "translatable": true,
-    "x": 757,
-    "y": 508,
-    "width": 134,
-    "height": 28
-  },
-  {
-    "type": "Label",
-    "id": "status",
-    "x": 12,
-    "y": 547,
-    "width": 751,
-    "height": 33
-  },
-  {
-    "type": "PushButton",
-    "id": "close",
-    "text": "Close",
-    "translatable": true,
-    "x": 785,
-    "y": 548,
-    "width": 106,
-    "height": 28
-  }
-]
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "height": 28,
+      "children": [
+        { "type": "Label", "id": "branch", "stretch": 1 },
+        { "type": "PushButton", "id": "refresh", "text": "Refresh", "translatable": true },
+        { "type": "PushButton", "id": "pull", "text": "Pull (FF Only)", "translatable": true },
+        { "type": "PushButton", "id": "push", "text": "Push", "translatable": true }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 9,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "VBox",
+          "padding": 0,
+          "spacing": 7,
+          "stretch": 9,
+          "children": [
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 6,
+              "height": 28,
+              "children": [
+                { "type": "PushButton", "id": "changes", "text": "Changes", "translatable": true, "stretch": 10 },
+                { "type": "PushButton", "id": "history", "text": "History", "translatable": true, "stretch": 9 },
+                { "type": "PushButton", "id": "stage", "text": "Stage", "translatable": true, "stretch": 8 },
+                { "type": "PushButton", "id": "unstage", "text": "Unstage", "translatable": true, "stretch": 10 }
+              ]
+            },
+            { "type": "TreeView", "id": "workFiles", "stretch": 3 },
+            { "type": "TableView", "id": "paths", "stretch": 3, "visible": false },
+            { "type": "TreeView", "id": "files", "stretch": 2, "visible": false }
+          ]
+        },
+        {
+          "type": "VBox",
+          "stretch": 15,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            { "type": "TableView", "id": "summary", "height": 90, "visible": false },
+            {
+              "type": "HBox",
+              "id": "hunkBar",
+              "height": 28,
+              "spacing": 5,
+              "padding": 0,
+              "visible": false,
+              "children": [
+                { "type": "Label", "id": "hunkTitle", "stretch": 1 },
+                { "type": "PushButton", "id": "previousHunk", "text": "‹", "width": 30 },
+                { "type": "Label", "id": "hunkCount" },
+                { "type": "PushButton", "id": "nextHunk", "text": "›", "width": 30 }
+              ]
+            },
+            { "type": "DiffView", "id": "preview", "stretch": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        { "type": "LineEdit", "id": "message", "stretch": 1, "height": 29 },
+        { "type": "PushButton", "id": "commit", "text": "Commit Staged", "translatable": true, "height": 28 },
+        { "type": "Label", "id": "question", "stretch": 1, "height": 29, "visible": false },
+        { "type": "PushButton", "id": "confirm", "text": "Confirm", "translatable": true, "visible": false },
+        { "type": "PushButton", "id": "cancel", "text": "Cancel", "translatable": true, "visible": false }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 8,
+      "height": 32,
+      "children": [
+        { "type": "Label", "id": "status", "stretch": 1 },
+        { "type": "PushButton", "id": "close", "text": "Close", "translatable": true, "width": 106 }
+      ]
+    }
+  ]
+}

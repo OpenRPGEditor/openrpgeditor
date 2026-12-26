@@ -18,26 +18,19 @@ struct GetLocationInfoCommand final : IEventCommand {
     return std::make_shared<GetLocationInfoCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return targetId == variable;
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Variable, variable);
+    if (source == LocationSource::Designation_with_variables) {
+      ref.field(SearchType::Variable, x);
+      ref.field(SearchType::Variable, y);
+    } else if (source == LocationSource::Character) {
+      ref.field(SearchType::Event, x);
     }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      variable = newId;
-      return true;
-    }
-
-    return false;
   }
 
-  int variable;
-  TileType type;
-  LocationSource source;
-  int x;
-  int y;
+  int variable{1};
+  TileType type{};
+  LocationSource source{};
+  int x{};
+  int y{};
 };

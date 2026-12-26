@@ -9,9 +9,10 @@ const ::glacier::LayoutDefinition DatabasePage{
     .padding = 0.0f,
     .children = {
       {
-        .type = "TableView",
-        .id = "records",
-        .width = 228.0f,
+        .type = "RecordPanel",
+        .baseClass = "Widget",
+        .id = "pageRecords",
+        .width = 180.0f,
       },
       {
         .stretch = 1,

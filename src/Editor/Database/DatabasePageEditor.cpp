@@ -2,6 +2,7 @@
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
+#include "Editor/App/Translation.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/ClassEditor.hpp"
 #include "Editor/Database/DatabaseSections.hpp"
@@ -9,6 +10,7 @@
 #include "Editor/Database/MappingEditor.hpp"
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/Database/RecordEditor.hpp"
+#include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/TemplateEditor.hpp"
@@ -19,11 +21,16 @@
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/DatabasePage.ui.hpp"
 #endif
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <iterator>
 
 namespace editor {
 namespace {
@@ -105,8 +112,10 @@ std::string folded(std::string text) {
 
 DatabasePageEditor::~DatabasePageEditor() = default;
 
-DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
+DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, std::function<DatabasePages::Names()> actors)
+: m_actorNames(std::move(actors)) {
   m_form = emplaceChild<glacier::JsonLayout>();
+  m_form->factory().registerNative<RecordPanel>();
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   if (!m_form->load(glacier::generated::DatabasePage, diagnostics)) {
@@ -121,7 +130,8 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
 #if ORE_LIVE_LAYOUTS
   LiveLayouts::track(*m_form, "DatabasePage");
 #endif
-  m_records = dynamic_cast<glacier::TableView*>(m_form->widget("records"));
+  m_column = dynamic_cast<RecordPanel*>(m_form->widget("pageRecords"));
+  m_records = m_column != nullptr ? m_column->bind("records") : nullptr;
   m_fields = dynamic_cast<glacier::TreeView*>(m_form->widget("fields"));
   m_value = dynamic_cast<glacier::LineEdit*>(m_form->widget("value"));
   m_heading = dynamic_cast<glacier::Label*>(m_form->widget("heading"));
@@ -281,7 +291,7 @@ void DatabasePageEditor::setGeometry(const glacier::Rect& bounds) {
     return;
   }
 
-  m_records->setFixedWidth(glacier::util::clamp(bounds.width * .22f, 155.f, 230.f));
+  m_column->fit(bounds.width);
   auto form = bounds;
   if (m_timeline->isVisible()) {
     const auto height = glacier::util::clamp(bounds.height * .25f, m_timeline->minimumSizeHint().height, m_timeline->sizeHint().height);
@@ -426,7 +436,7 @@ void DatabasePageEditor::choosePanel() {
 
     if (page == 7) {
       if (!m_troops) {
-        m_troops = emplaceChild<TroopEditor>(m_pages);
+        m_troops = emplaceChild<TroopEditor>(m_pages, m_actorNames);
         m_troops->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) {
           imagePairRequested.emit(a, b, first, second);
         });
@@ -455,7 +465,11 @@ void DatabasePageEditor::choosePanel() {
     }
   }
 
-  m_records->setVisible(!m_panel || (m_panel != m_mappings && m_pages.document().is_array()));
+  const bool visible = m_panel == nullptr || (m_panel != m_mappings && m_pages.document().is_array());
+  m_column->setVisible(visible);
+  m_records->setVisible(visible);
+  m_column->maximumButton()->setVisible(m_open && visible && m_pages.maximum() >= 0);
+
   for (auto id : {"fields", "valueControls", "actions"}) {
     m_form->widget(id)->setVisible(!m_panel);
   }
@@ -468,6 +482,23 @@ void DatabasePageEditor::choosePanel() {
   showEffects(nullptr);
   showTimeline(nullptr);
   setGeometry(geometry());
+}
+
+bool DatabasePageEditor::setMaximum(int count) {
+  if (!m_ready || !m_open || !m_pages.setMaximum(count, m_mz)) {
+    return false;
+  }
+
+  const int previous = m_record;
+  refresh();
+  if (previous >= std::ssize(m_rows) && !m_rows.empty()) {
+    const int last = static_cast<int>(m_rows.size()) - 1;
+    m_records->setSelectedRow(last);
+    m_records->scrollToRow(last);
+    showRecord(last);
+  }
+
+  return true;
 }
 
 void DatabasePageEditor::refresh() {
@@ -491,8 +522,14 @@ void DatabasePageEditor::refresh() {
     return;
   }
 
-  m_records->setHeaders({glacier::tr("Records")});
   const int type = m_pages.category();
+  static constexpr std::array titles{
+      trNoop("Actors"), trNoop("Classes"),        trNoop("Skills"),     trNoop("Items"),    trNoop("Weapons"),       trNoop("Armors"),  trNoop("Enemies"),
+      trNoop("Troops"), trNoop("States"),         trNoop("Animations"), trNoop("Tilesets"), trNoop("Common Events"), trNoop("System"),  trNoop("Types"),
+      trNoop("Terms"),  trNoop("Game Constants"), trNoop("Templates"),  trNoop("Mappings"), trNoop("Documentation"), trNoop("Locales"),
+  };
+  m_column->setTitle(type >= 0 && type < std::ssize(titles) ? glacier::tr(*(titles.begin() + type)) : glacier::tr("Records"));
+
   const bool create = type == 16 || type == 18 || type == 19;
   m_records->setDummyRow(create ? glacier::TableView::DummyRowMode::Click : glacier::TableView::DummyRowMode::Disabled, type == 16   ? glacier::tr("+ New template")
                                                                                                                         : type == 18 ? glacier::tr("+ New topic")

@@ -1,15 +1,18 @@
 #pragma once
 
+#include "Database/CommandPairs.hpp"
+#include "Database/EventCode.hpp"
 #include <algorithm>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <utility>
 #include <vector>
 
-namespace editor::continuations {
+namespace rpgm::continuations {
 using Json = nlohmann::ordered_json;
 
 constexpr bool supports(int code) {
-  return code == 205 || code == 302 || code == 357;
+  return code == std::to_underlying(EventCode::Set_Movement_Route) || code == std::to_underlying(EventCode::Shop_Processing) || code == std::to_underlying(EventCode::Plugin_Command_del_MZ);
 }
 
 inline const Json* parameters(const Json& command) {
@@ -23,15 +26,14 @@ inline const Json* payload(const Json& command) {
     return nullptr;
   }
 
-  if (command["code"] == 205 && args->size() > 1) {
+  if (command["code"] == std::to_underlying(EventCode::Set_Movement_Route) && args->size() > 1) {
     const auto& route = (*args)[1];
     const auto list = route.find("list");
     if (list != route.end() && list->is_array()) {
       return &*list;
     }
   }
-
-  if (command["code"] == 357 && args->size() > 3 && (*args)[3].is_object()) {
+  if (command["code"] == std::to_underlying(EventCode::Plugin_Command_del_MZ) && args->size() > 3 && (*args)[3].is_object()) {
     return &(*args)[3];
   }
 
@@ -49,33 +51,36 @@ inline Json expand(const Json& head) {
     return result;
   }
 
-  const auto append = [&](int code, const Json& value) {
-    result.push_back({{"code", code}, {"indent", head.contains("indent") ? head["indent"] : Json(0)}, {"parameters", Json::array({value})}});
-  };
+  const auto child = CommandPairs::continuation(head.at("code").get<EventCode>());
+  if (!child) {
+    return result;
+  }
 
-  if (head["code"] == 205) {
-    // The route's terminating dummy lives only inside the 205 record.
+  const auto append = [&](const Json& value) {
+    result.push_back({{"code", std::to_underlying(*child)}, {"indent", head.contains("indent") ? head["indent"] : Json(0)}, {"parameters", Json::array({value})}});
+  };
+  if (head["code"] == std::to_underlying(EventCode::Set_Movement_Route)) {
+    // The route's terminating dummy lives only inside the movement route.
     for (const auto& step : *data) {
       if (&step == &data->back() && step.contains("code") && step["code"] == 0) {
         break;
       }
 
-      append(505, step);
+      append(step);
     }
   } else {
     for (const auto& [key, value] : data->items()) {
-      append(657, key + " = " + display(value));
+      append(key + " = " + display(value));
     }
   }
-
   return result;
 }
 
-// A shop is the exception. Every 605 is a separate product, with the
-// purchase-only flag stored once on 302. Present the same form for each.
+// A shop is the exception. Every shop continuation is a separate product, with the
+// purchase-only flag stored once on the parent. Present the same form for each.
 inline Json merged(const Json& list, int first, int row) {
   const auto& head = list[first];
-  if (first == row || head["code"] != 302) {
+  if (first == row || head["code"] != std::to_underlying(EventCode::Shop_Processing)) {
     return head;
   }
 
@@ -121,7 +126,6 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
             }
           }
         }
-
         if (match != before->end()) {
           seen.push_back(match.key());
           const auto next = after->find(match.key());
@@ -135,10 +139,8 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
         }
       }
     }
-
     result.push_back(std::move(record));
   }
-
   size_t index = 0;
   for (const auto& [key, value] : after->items()) {
     ++index;
@@ -146,7 +148,6 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
       result.push_back(rows[index]);
     }
   }
-
   rows = std::move(result);
 }
 
@@ -165,14 +166,12 @@ inline void updateRoute(Json& rows, const Json& list, int first, int last) {
       }
     }
   }
-
   for (size_t i = 1; i < rows.size(); ++i) {
     if (source[i] < 0 && i <= used.size() && !used[i - 1]) {
       source[i] = first + int(i);
       used[i - 1] = true;
     }
   }
-
   auto next = used.begin();
   for (size_t i = 1; i < rows.size(); ++i) {
     if (source[i] < 0) {
@@ -184,7 +183,6 @@ inline void updateRoute(Json& rows, const Json& list, int first, int last) {
       source[i] = first + 1 + int(next - used.begin());
       ++next;
     }
-
     auto record = list[source[i]];
     if (parameters(record)) {
       record["parameters"][0] = rows[i]["parameters"][0];
@@ -202,7 +200,7 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
   auto edited = head;
   edited.update(command);
   edited["indent"] = head.contains("indent") ? head["indent"] : Json(0);
-  if (head["code"] == 302) {
+  if (head["code"] == std::to_underlying(EventCode::Shop_Processing)) {
     const auto* args = parameters(edited);
     if (!args || args->size() < 5 || !parameters(head) || parameters(head)->size() < 5 || !parameters(list[row]) || parameters(list[row])->size() < 4) {
       return -1;
@@ -215,7 +213,6 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
     list[first]["parameters"][4] = (*args)[4];
     return row;
   }
-
   const auto* before = payload(head);
   const auto* after = payload(edited);
   if (!after) {
@@ -226,9 +223,8 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
     list[first] = std::move(edited);
     return first;
   }
-
   auto rows = expand(edited);
-  if (head["code"] == 205) {
+  if (head["code"] == std::to_underlying(EventCode::Set_Movement_Route)) {
     updateRoute(rows, list, first, last);
   } else {
     updatePlugin(rows, list, first, last);
@@ -238,4 +234,4 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
   list.insert(list.begin() + first, rows.begin(), rows.end());
   return first;
 }
-} // namespace editor::continuations
+} // namespace rpgm::continuations

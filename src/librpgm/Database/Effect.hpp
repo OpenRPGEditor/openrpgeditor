@@ -9,8 +9,6 @@ class Effect final : public IModifiable {
   friend void from_json(const nlohmann::ordered_json& from, Effect& effect);
 
 public:
-  Effect() = default;
-
   EffectCode code() const;
   void setCode(EffectCode code);
 
@@ -22,6 +20,9 @@ public:
 
   int value2() const; //! Never used for object id; secondary value after combobox
   void setValue2(int value2);
+
+  bool hasReference(int targetId, SearchType type) override;
+  bool setReference(int targetId, int newId, SearchType type) override;
 
   rpgmutils::signal<void(Effect*, EffectCode)>& codeModified();
   rpgmutils::signal<void(Effect*, int)>& dataIdModified();

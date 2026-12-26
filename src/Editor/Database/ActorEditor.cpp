@@ -1,15 +1,27 @@
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Widgets/CheckerboardButton.hpp"
+#include "glacier/util/Math.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/Globals.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Translation.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
+#include <iterator>
 #include <limits>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ActorGeneral.ui.hpp"
@@ -71,10 +83,9 @@ void fitCells(glacier::Widget& parent) {
 } // namespace
 
 ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
-  m_list = emplaceChild<glacier::TableView>();
   m_form = emplaceChild<glacier::JsonLayout>();
   auto& factory = m_form->factory();
-  factory.registerNative<CheckerboardButton, EffectList>();
+  factory.registerNative<CheckerboardButton, EffectList, RecordPanel>();
   factory.overrideCreator("EffectList", [choices](glacier::Widget& parent, const glacier::WidgetFactory::Properties&) {
     return glacier::WidgetFactory::describe(*parent.emplaceChild<EffectList>(choices));
   });
@@ -94,6 +105,13 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   LiveLayouts::track(*m_form, "ActorGeneral");
 #endif
   fitCells(*m_form->rootWidget());
+  m_column = dynamic_cast<RecordPanel*>(m_form->widget("actorRecords"));
+  m_list = m_column != nullptr ? m_column->bind("actorList") : nullptr;
+  if (m_list == nullptr || m_form->widget("actorFields") == nullptr || m_form->widget("actorDetails") == nullptr) {
+    diagnostics.error("{}", glacier::tr("Missing or invalid controls in ActorGeneral.json"));
+    return;
+  }
+
   m_traits = dynamic_cast<EffectList*>(m_form->widget("traits"));
   m_equipment = dynamic_cast<glacier::TableView*>(m_form->widget("equips"));
   m_faceIndex = dynamic_cast<glacier::SpinBox*>(m_form->widget("faceIndex"));
@@ -113,7 +131,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   }
 
   const auto translate = [this] {
-    m_list->setHeaders({glacier::tr("Actor")});
+    m_column->setTitle(glacier::tr("Actors"));
     m_equipment->setHeaders({glacier::tr("Type"), glacier::tr("Equipment Item")});
     if (m_row >= 0) {
       showEquipment();
@@ -206,39 +224,78 @@ bool ActorEditor::load(const std::filesystem::path& file, bool reload) {
     return false;
   }
 
-  m_classes.clear();
-  std::vector<std::string> names;
+  m_row = -1;
   m_data = file.parent_path();
-  m_jobs = rpgm::databaseInput(m_data / "Classes.json");
+  m_jobs = rpgm::databaseInput(m_data / rpgm::files::CLASSES);
   m_weapons.reset();
   m_armors.reset();
   // Standalone actor forms never need the common-event index. The full
   // database window already seeds shared choices through ItemEditor.
   const Json noEvents = Json::array();
   m_traits->setProject(m_data, m_traits->choices()->names().empty() ? &noEvents : nullptr);
-  const auto& classes = records(m_jobs);
-  for (size_t i = 1; i < classes.size(); ++i) {
-    const auto& job = classes[i];
-    if (!job.contains("name") || !job["name"].is_string()) {
+  refreshCatalogues();
+  refresh(0);
+  return true;
+}
+
+const Json& ActorEditor::classes() const {
+  const auto* rows = m_catalogue ? m_catalogue("classes") : nullptr;
+  return rows != nullptr && rows->is_array() ? *rows : records(m_jobs);
+}
+
+const Json& ActorEditor::equipment(bool weapon) {
+  const auto* rows = m_catalogue ? m_catalogue(weapon ? "weapons" : "armors") : nullptr;
+  if (rows != nullptr && rows->is_array()) {
+    return *rows;
+  }
+
+  auto& source = weapon ? m_weapons : m_armors;
+  if (!source) {
+    source = rpgm::databaseInput(m_data / (weapon ? rpgm::files::WEAPONS : rpgm::files::ARMORS));
+  }
+
+  return records(source);
+}
+
+void ActorEditor::refreshCatalogues() {
+  if (!m_ready || m_data.empty()) {
+    return;
+  }
+
+  const auto& jobs = classes();
+  std::vector<std::string> names;
+  std::unordered_set<int> known;
+  m_classes.clear();
+  for (std::size_t index = 1; index < jobs.size(); ++index) {
+    const auto& job = jobs.at(index);
+    if (!field(job, "name").is_string()) {
       continue;
     }
 
-    m_classes.push_back(int(i));
-    names.push_back(std::format("{:04}: {}", i, job.value("name", "")));
+    const auto id = static_cast<int>(index);
+    known.insert(id);
+    m_classes.push_back(id);
+    names.push_back(std::format("{:04}: {}", id, recordName(job)));
   }
 
-  // A project may reference a class that was removed. Never silently
-  // substitute the first available class when editing a different field.
+  // Preserve missing class IDs without scanning the full class list per actor.
   for (const auto& actor : m_document.records()) {
-    if (std::ranges::find(m_classes, actor.classId) == m_classes.end()) {
+    if (known.insert(actor.classId).second) {
       m_classes.push_back(actor.classId);
       names.push_back(std::format("{:04}", actor.classId));
     }
   }
 
+  const bool updating = std::exchange(m_updating, true);
   m_class->setItems(std::move(names));
-  refresh(0);
-  return true;
+  if (m_row >= 0 && m_row < std::ssize(m_document.records())) {
+    const int id = m_document.records().at(static_cast<std::size_t>(m_row)).classId;
+    const auto selected = std::ranges::find(m_classes, id);
+    m_class->setCurrentIndex(static_cast<int>(selected - m_classes.begin()));
+    showEquipment();
+  }
+
+  m_updating = updating;
 }
 
 std::string_view ActorEditor::name() const {
@@ -293,7 +350,8 @@ void ActorEditor::refresh(int row) {
 
 void ActorEditor::populate(int row) {
   m_row = row;
-  m_form->setVisible(row >= 0);
+  m_form->widget("actorFields")->setVisible(row >= 0);
+  m_form->widget("actorDetails")->setVisible(row >= 0);
   hidePopup();
   if (row < 0) {
     return;
@@ -349,6 +407,16 @@ void ActorEditor::updateRecord() {
   }
 }
 
+bool ActorEditor::setMaximum(int count) {
+  if (!m_ready || !m_document.setMaximum(count)) {
+    return false;
+  }
+
+  const int last = static_cast<int>(m_document.records().size()) - 1;
+  refresh(glacier::util::min(m_row, last));
+  return true;
+}
+
 void ActorEditor::undo(bool redo) {
   if (const int row = m_document.undo(redo); row >= 0) {
     refresh(row);
@@ -379,9 +447,11 @@ void ActorEditor::discard() {
 
 void ActorEditor::setGeometry(const glacier::Rect& area) {
   glacier::Widget::setGeometry(area);
-  const float width = glacier::util::clamp(area.width * .18f, 130.f, 240.f);
-  m_list->setGeometry({area.x, area.y, width, area.height});
-  m_form->setGeometry({area.x + width + 6, area.y, glacier::util::max(0.f, area.width - width - 6), area.height});
+  if (m_column != nullptr) {
+    m_column->fit(area.width);
+  }
+
+  m_form->setGeometry(area);
 }
 
 bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
@@ -561,7 +631,7 @@ void ActorEditor::openImage(Graphic graphic) {
 }
 
 void ActorEditor::showEquipment() {
-  const auto& actor = m_document.records()[m_row];
+  const auto& actor = m_document.records().at(static_cast<std::size_t>(m_row));
   const auto previous = m_equipment->selectedRow();
   m_equipment->clearRows();
   const auto& choices = m_traits->choices()->names();
@@ -571,24 +641,20 @@ void ActorEditor::showEquipment() {
   }
 
   const auto& names = types->second;
-  for (int slot = 0; slot + 1 < int(names.size()); ++slot) {
-    const auto type = equipmentType(actor, records(m_jobs), slot);
+  const auto& jobs = classes();
+  for (int slot = 0; slot + 1 < std::ssize(names); ++slot) {
+    const auto type = equipmentType(actor, jobs, slot);
     const auto id = actor.equipment(slot);
     std::string name = glacier::tr("None");
-    if (id) {
-      auto& source = type == 1 ? m_weapons : m_armors;
-      if (!source) {
-        source = rpgm::databaseInput(m_data / (type == 1 ? "Weapons.json" : "Armors.json"));
-      }
-
-      const auto& items = records(source);
-      name = size_t(id) < items.size() ? recordName(items[id]) : std::string{};
+    if (id > 0) {
+      const auto& items = equipment(type == 1);
+      name = std::cmp_less(id, items.size()) ? recordName(items.at(static_cast<std::size_t>(id))) : std::string{};
       if (name.empty()) {
         name = std::format("#{}", id);
       }
     }
 
-    m_equipment->addRow({names[type], name});
+    m_equipment->addRow({names.at(static_cast<std::size_t>(type)), name});
   }
 
   if (previous >= 0 && previous < m_equipment->rowCount()) {
@@ -601,26 +667,21 @@ void ActorEditor::editEquipment(int slot) {
     return;
   }
 
-  const auto& actor = m_document.records()[m_row];
-  const auto& jobs = records(m_jobs);
+  const auto& actor = m_document.records().at(static_cast<std::size_t>(m_row));
+  const auto& jobs = classes();
   const int type = equipmentType(actor, jobs, slot);
   const bool weapon = type == 1;
   ObjectPicker::Objects entries{{0, glacier::tr("None")}};
   if (!hasTrait(actor, jobs, TraitCode::Seal_Equip, type)) {
-    auto& source = weapon ? m_weapons : m_armors;
-    if (!source) {
-      source = rpgm::databaseInput(m_data / (weapon ? "Weapons.json" : "Armors.json"));
-    }
-
-    const auto& items = records(source);
-    for (int id = 1; id < int(items.size()); ++id) {
-      const auto& item = items[id];
+    const auto& items = equipment(weapon);
+    for (int id = 1; id < std::ssize(items); ++id) {
+      const auto& item = items.at(static_cast<std::size_t>(id));
       if (!item.is_object() || (!weapon && number(field(item, "etypeId")) != type)) {
         continue;
       }
 
       const auto kind = number(field(item, weapon ? "wtypeId" : "atypeId"));
-      if (kind && hasTrait(actor, jobs, weapon ? TraitCode::Equip_Weapon : TraitCode::Equip_Armor, kind)) {
+      if (kind != 0 && hasTrait(actor, jobs, weapon ? TraitCode::Equip_Weapon : TraitCode::Equip_Armor, kind)) {
         entries.emplace(id, recordName(item));
       }
     }

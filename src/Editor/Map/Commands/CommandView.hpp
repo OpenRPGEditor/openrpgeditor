@@ -1,8 +1,11 @@
 #pragma once
 #include "Database/ColorFormatter.hpp"
 #include "Editor/Map/Commands/CommandTheme.hpp"
+#include "glacier/core/Font.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
+#include "glacier/widgets/views/RowSelection.hpp"
 
 namespace editor {
 class FoldButton final : public glacier::PushButton {
@@ -39,6 +42,44 @@ public:
   : TableView(parent) {
     setFirstColumnWidth(58);
     setPreserveRunColors(true);
+    setCommandFont(defaultCommandFont());
+    m_fontChange = s_fontChanged.connectScoped([this](const glacier::FontDescriptor& font) {
+      setCommandFont(font);
+    });
+  }
+
+  static void setDefaultCommandFont(const glacier::FontDescriptor& font) {
+    s_preferredFont = font;
+    s_fontChanged.emit(font);
+  }
+
+  [[nodiscard]] static glacier::FontDescriptor defaultCommandFont() {
+    auto& fonts = glacier::FontManager::current();
+    if (!s_preferredFont.family.empty() && fonts.findFont(s_preferredFont.family, s_preferredFont.weight, s_preferredFont.italic) != nullptr) {
+      return s_preferredFont;
+    }
+
+    constexpr auto family = "M+ 1m";
+    if (fonts.findFont(family) == nullptr) {
+      fonts.registerFont({.family = family, .assetPath = ":/assets/fonts/mplus-1m-regular.ttf", .pointSize = 14});
+    }
+
+    // Isolated views and designer plugins may run without the editor resource bundle.
+    for (const auto* name : {family, "Noto Sans Mono", "DejaVu Sans Mono", "Consolas", "Menlo"}) {
+      if (fonts.findFont(name) == nullptr && !fonts.registerSystemFont(name)) {
+        continue;
+      }
+
+      if (const auto* face = fonts.findFont(name)) {
+        auto font = *face;
+        font.pointSize = 14;
+        font.hinting = glacier::FontHinting::Slight;
+        font.supersample = true;
+        return font;
+      }
+    }
+
+    return fonts.defaultFont();
   }
 
   void setCommandFont(const glacier::FontDescriptor& font) {
@@ -57,12 +98,42 @@ public:
 
   void reset() {
     clearRows();
+    m_rows.clear();
     m_guides.clear();
     m_buttons.clear();
     m_levels.clear();
     m_icons.clear();
     m_ink.clear();
     m_pressed = -1;
+  }
+
+  void setModel(const glacier::RowModel auto& model, const std::vector<int>& visible) {
+    m_rows.clear();
+    for (const int row : visible) {
+      m_rows.append(model, row);
+    }
+  }
+
+  [[nodiscard]] int ownerRow(int visual) const {
+    return m_rows.resolve(visual);
+  }
+
+  void selectGroup(int visual) {
+    if (visual < 0 || visual >= rowCount()) {
+      return;
+    }
+
+    // Keep the clicked line under the pointer when its owner is above the viewport.
+    const int owner = ownerRow(visual);
+    const int first = firstVisibleRow();
+    const int last = first + visibleRowCount() - 1;
+    setSelectedRow(owner);
+    setSelectionRange(owner, m_rows.adjacent(owner, 1) - 1);
+    scrollToRow(owner < first && visual >= first && visual <= last ? last : visual);
+  }
+
+  [[nodiscard]] int adjacentRow(int direction) const {
+    return m_rows.adjacent(selectedRow(), direction);
   }
 
   void append(std::string step, bool foldable, bool collapsed, int level) {
@@ -249,6 +320,10 @@ protected:
   }
 
 private:
+  inline static glacier::FontDescriptor s_preferredFont{.family = {}};
+  inline static glacier::Signal<const glacier::FontDescriptor&> s_fontChanged;
+  glacier::ScopedConnection m_fontChange;
+
   int guideAt(glacier::Vec2 point) const {
     if (rowAt(point) < 0) {
       return -1;
@@ -305,6 +380,7 @@ private:
 
   std::vector<Guide> m_guides;
   std::vector<std::unique_ptr<glacier::PushButton>> m_buttons;
+  glacier::RowSelection m_rows;
   int m_pressed = -1;
   glacier::Vec2 m_pointer{};
 };

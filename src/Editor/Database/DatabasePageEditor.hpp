@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include <functional>
 #include <set>
 
 namespace editor {
@@ -11,6 +12,7 @@ class MappingEditor;
 class TemplateEditor;
 class TroopEditor;
 class RecordEditor;
+class RecordPanel;
 class RecordPickers;
 class ClassEditor;
 class GameConstants;
@@ -19,10 +21,16 @@ class SystemRecords;
 
 class DatabasePageEditor final : public glacier::Widget {
 public:
-  explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
+  explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {}, std::function<DatabasePages::Names()> actors = {});
   void setGeometry(const glacier::Rect& bounds) override;
   ~DatabasePageEditor() override;
+
+  [[nodiscard]] RecordPanel* recordPanel() const {
+    return m_column;
+  }
+
   void open(int category);
+  bool setMaximum(int count);
   glacier::Signal<int> battleTestRequested;
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
@@ -105,6 +113,7 @@ private:
   EffectList* m_effects{};
   std::string m_effectKey;
   void showEffects(const Json* record);
+  RecordPanel* m_column{};
   glacier::TableView* m_records{};
   glacier::TreeView* m_fields{};
   glacier::LineEdit* m_value{};
@@ -114,6 +123,7 @@ private:
   glacier::PushButton* m_add{};
   glacier::PushButton* m_remove{};
   glacier::PushButton* m_clear{};
+  std::function<DatabasePages::Names()> m_actorNames;
   DatabasePages m_pages;
   std::vector<Path> m_rows;
   std::vector<Path> m_paths;

@@ -2,12 +2,14 @@
 
 #include "glacier/Glacier.hpp"
 #include <functional>
+#include <string>
 
 namespace editor {
 class NoticeDialog final : public glacier::Dialog {
 public:
   NoticeDialog();
   void show(std::string title, std::string summary, std::string detail, std::function<void()> confirm = {}, glacier::Image icon = {});
+  void askToResetPage(int pageNumber, std::function<void()> reset);
   void askToTestBattle(int troopId, std::function<void()> launch);
   void askToEnableExtensions(std::function<void()> enable);
   bool exec(glacier::render::Renderer& renderer, const glacier::Theme& theme);

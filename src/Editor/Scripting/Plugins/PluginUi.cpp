@@ -1,6 +1,11 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Translation.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "Editor/Scripting/Bindings.hpp"
 #include "Editor/Scripting/Plugins/PluginFiles.hpp"
@@ -14,6 +19,7 @@
 #include <chrono>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <scriptarray/scriptarray.h>
 #include <scriptbuilder/scriptbuilder.h>
@@ -157,12 +163,16 @@ public:
     Bindings api(*m_engine);
     api.scope("log").method("info", *this, &Session::info);
     m_translations.bind(api);
-    api.scope("plugin").method("readFile", *this, &Session::readPlugin).method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
+    api.scope("plugin")
+        .method("registerFileExtension", *this, &Session::registerFileExtension)
+        .method("readFile", *this, &Session::readPlugin)
+        .method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
     api.scope("project").method("readFile", *this, &Session::readProject).method("lastReadSucceeded", *this, &Session::projectReadSucceeded);
     api.scope("ui")
         .method("loadTranslations", *this, &Session::loadTranslations)
         .method("imageButton", *this, &Session::imageButton)
         .method("setImage", *this, &Session::setImage)
+        .method("registerDatabaseTab", *this, &Session::registerDatabaseTab)
         .method("registerMvCommand", *this, &Session::registerMvCommand)
         .method("registerMzCommand", *this, &Session::registerMzCommand)
         .method("argument", *this, &Session::argument)
@@ -215,7 +225,7 @@ public:
       return fail(glacier::trFormat("The plugin must define {}", entry));
     }
 
-    if (callbacks) {
+    if (callbacks != nullptr && !callbacks->apply.empty()) {
       m_apply = module->GetFunctionByDecl(std::format("bool {}()", callbacks->apply).c_str());
       if (!m_apply) {
         return fail(glacier::tr("Expected a bool command apply callback without parameters"));
@@ -326,6 +336,7 @@ public:
       return fail(glacier::tr("Could not initialize the plugin"));
     }
 
+    m_childForm = callbacks != nullptr;
     m_building = true;
     bool built = execute();
     if (built && m_pluginType) {
@@ -347,11 +358,11 @@ public:
       return fail(glacier::tr("Unclosed ui::beginRow()"));
     }
 
-    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty()) {
+    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty() && m_databaseTabs.empty() && m_fileExtensions.empty()) {
       return fail(glacier::tr("The plugin did not supply a layout"));
     }
 
-    if (!m_commands.empty()) {
+    if (!m_commands.empty() || !m_databaseTabs.empty()) {
       m_script = source;
       m_bindings = registerBindings;
     }
@@ -365,15 +376,41 @@ public:
       return {};
     }
 
-    auto session = std::make_unique<Session>(target, m_directory, m_project);
-    session->m_original = command;
-    session->m_translations = m_translations;
-    session->m_section = m_section;
-    if (!session->build(m_script, m_bindings, &it->second)) {
+    return openForm(it->second, target, &command);
+  }
+
+  [[nodiscard]] std::vector<std::string> fileExtensions() const {
+    if (m_broken) {
       return {};
     }
 
-    return session;
+    return m_fileExtensions;
+  }
+
+  [[nodiscard]] std::vector<DatabaseTab> databaseTabs() const {
+    std::vector<DatabaseTab> tabs;
+    if (!m_broken) {
+      tabs.reserve(m_databaseTabs.size());
+      for (const auto& tab : m_databaseTabs) {
+        tabs.push_back(tab.info);
+      }
+    }
+
+    return tabs;
+  }
+
+  std::unique_ptr<Session> openDatabaseTab(std::string_view id, PluginUi& target) const {
+    const auto tab = std::ranges::find_if(m_databaseTabs, [id](const auto& entry) {
+      return entry.info.id == id;
+    });
+    if (m_broken || tab == m_databaseTabs.end()) {
+      target.m_diagnostics.error("{}", glacier::tr("Database tab is unavailable."));
+      return {};
+    }
+
+    Callbacks callbacks{};
+    callbacks.build = tab->build;
+    return openForm(callbacks, target);
   }
 
   void watchTranslations() {
@@ -539,6 +576,85 @@ public:
   }
 
 private:
+  struct TabBuilder {
+    DatabaseTab info;
+    std::string build;
+  };
+
+  std::unique_ptr<Session> openForm(const Callbacks& callbacks, PluginUi& target, const Json* command = nullptr) const {
+    auto session = std::make_unique<Session>(target, m_directory, m_project);
+    if (command != nullptr) {
+      session->m_original = *command;
+    }
+
+    session->m_translations = m_translations;
+    session->m_section = m_section;
+    if (!session->build(m_script, m_bindings, &callbacks)) {
+      return {};
+    }
+
+    return session;
+  }
+
+  void registerFileExtension(const std::string& suffix) {
+    if (!m_building || m_childForm) {
+      fail(glacier::tr("Register file extensions only in buildUi or onLoad."));
+      return;
+    }
+
+    constexpr std::size_t maxLength = 16;
+    if (!suffix.starts_with('.') || suffix.size() < 2 || suffix.size() > maxLength + 1) {
+      fail(glacier::tr("A file extension needs a dot followed by 1 to 16 letters or digits."));
+      return;
+    }
+
+    auto extension = suffix;
+    for (std::size_t index = 1; index < extension.size(); ++index) {
+      auto& letter = extension.at(index);
+      if (letter >= 'A' && letter <= 'Z') {
+        letter = static_cast<char>(letter - 'A' + 'a');
+      } else if ((letter < 'a' || letter > 'z') && (letter < '0' || letter > '9')) {
+        fail(glacier::tr("Use only ASCII letters and digits after the dot."));
+        return;
+      }
+    }
+
+    if (!std::ranges::contains(m_fileExtensions, extension)) {
+      m_fileExtensions.push_back(std::move(extension));
+    }
+  }
+
+  void registerDatabaseTab(const std::string& id, const std::string& title, const std::string& build) {
+    const auto valid = [](const std::string& text) {
+      return text.find_first_not_of(whitespace) != std::string::npos && text.find_first_of("\r\n\0", 0, 3) == std::string::npos;
+    };
+
+    if (!m_building || m_childForm) {
+      fail(glacier::tr("Register database tabs only in buildUi or onLoad."));
+      return;
+    }
+
+    if (!valid(id) || !valid(title) || !valid(build)) {
+      fail(glacier::tr("A database tab needs an ID, title and builder name."));
+      return;
+    }
+
+    if (std::ranges::any_of(m_databaseTabs, [&](const auto& tab) {
+          return tab.info.id == id;
+        })) {
+      fail(glacier::trFormat("Duplicate database tab ID: {}", id));
+      return;
+    }
+
+    const auto* module = m_entry->GetModule();
+    if (module == nullptr || module->GetFunctionByDecl(std::format("void {}()", build).c_str()) == nullptr) {
+      fail(glacier::trFormat("Expected database tab builder void {}()", build));
+      return;
+    }
+
+    m_databaseTabs.push_back({.info = {.id = id, .title = title}, .build = build});
+  }
+
   struct ToolbarAction {
     Action item;
     asIScriptFunction* callback;
@@ -652,7 +768,7 @@ private:
   }
 
   void registerCommand(Command key, const std::string& build, const std::string& apply) {
-    if (!m_building || m_apply || key.second.empty() || build.empty() || apply.empty() || build.find('\0') != std::string::npos || apply.find('\0') != std::string::npos) {
+    if (!m_building || m_childForm || key.second.empty() || build.empty() || apply.empty() || build.contains('\0') || apply.contains('\0')) {
       fail(glacier::tr("Register named command callbacks only in buildUi"));
       return;
     }
@@ -852,6 +968,9 @@ private:
   asIScriptFunction* m_handler{};
   asIScriptFunction* m_apply{};
   std::map<Command, Callbacks> m_commands;
+  std::vector<std::string> m_fileExtensions;
+  std::vector<TabBuilder> m_databaseTabs;
+  bool m_childForm{};
   std::string m_script;
   RegisterBindings m_bindings;
   Json m_original;
@@ -1063,6 +1182,35 @@ bool PluginUi::loadScript(std::string_view source, const RegisterBindings& regis
   }
 
   return install(std::move(next));
+}
+
+std::vector<std::string> PluginUi::fileExtensions() const {
+  if (!m_session || m_running) {
+    return {};
+  }
+
+  return m_session->fileExtensions();
+}
+
+std::vector<PluginUi::DatabaseTab> PluginUi::databaseTabs() const {
+  if (!m_session || m_running) {
+    return {};
+  }
+
+  return m_session->databaseTabs();
+}
+
+bool PluginUi::openDatabaseTab(std::string_view id, PluginUi& target) const {
+  if (!m_session || m_running || target.m_running || this == &target) {
+    return false;
+  }
+
+  m_running = true;
+  target.m_running = true;
+  target.m_diagnostics.clear();
+  const bool loaded = target.install(m_session->openDatabaseTab(id, target));
+  m_running = false;
+  return loaded;
 }
 
 bool PluginUi::openCommandEditor(const Json& command, PluginUi& target) const {

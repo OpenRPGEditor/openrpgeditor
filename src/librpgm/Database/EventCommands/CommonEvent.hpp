@@ -17,22 +17,9 @@ struct CommonEventCommand final : IEventCommand {
     return std::make_shared<CommonEventCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::CommonEvent) {
-      return event == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      event = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int event = 1;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::CommonEvent, event);
+  }
 };

@@ -27,7 +27,7 @@ void log(LogLevel level, std::format_string<Args...> format, Args&&... args) {
 }
 } // namespace rpgm
 
-#if DEBUG && !defined(ORE_DEACTIVATE_LOGGING)
+#if DEBUG && !defined(RPGM_DEACTIVATE_LOGGING)
 #define RPGM_TRACE(...) ::rpgm::log(::rpgm::LogLevel::Trace, __VA_ARGS__)
 #define RPGM_DEBUG(...) ::rpgm::log(::rpgm::LogLevel::Debug, __VA_ARGS__)
 #else
@@ -35,7 +35,7 @@ void log(LogLevel level, std::format_string<Args...> format, Args&&... args) {
 #define RPGM_DEBUG(...)
 #endif
 
-#ifndef ORE_DEACTIVATE_LOGGING
+#ifndef RPGM_DEACTIVATE_LOGGING
 #define RPGM_INFO(...) ::rpgm::log(::rpgm::LogLevel::Info, __VA_ARGS__)
 #define RPGM_WARN(...) ::rpgm::log(::rpgm::LogLevel::Warning, __VA_ARGS__)
 #define RPGM_ERROR(...) ::rpgm::log(::rpgm::LogLevel::Error, __VA_ARGS__)

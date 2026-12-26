@@ -1,0 +1,230 @@
+#pragma once
+#include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Signal.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/SideTabBar.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
+#include <array>
+#include <filesystem>
+#include <iterator>
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace editor {
+class DatabaseEditor final : public glacier::Widget {
+public:
+  DatabaseEditor();
+  void render(glacier::render::Renderer&, const glacier::Theme&) override;
+  void setGeometry(const glacier::Rect&) override;
+  void handle(glacier::render::Renderer&, const glacier::render::InputEvent&);
+  glacier::Signal<bool> finished;
+  glacier::Signal<int> battleTestRequested;
+
+  void setGroupedObjects(bool grouped) {
+    m_databasePage->setGroupedObjects(grouped);
+  }
+
+  void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
+  glacier::DialogButtonBox buttons;
+  glacier::Signal<> applied;
+
+  [[nodiscard]] bool editingOverlay() const {
+    return m_limitPicker.isOpen() || m_systemImages.isOpen();
+  }
+
+  [[nodiscard]] TilesetEditor& tilesets() {
+    return *m_tiles;
+  }
+
+  [[nodiscard]] bool isModified() const {
+    return m_databasePage->pages().isModified() || m_items->isModified() || m_tiles->document().isModified() || m_actors->document().isModified();
+  }
+
+  ObjectPicker::Commit editNames(bool variables, ObjectPicker::Objects& names) {
+    if (!m_databasePage->pages().readNames(variables, names)) {
+      return {};
+    }
+
+    return [this, variables](const auto& before, const auto& after) {
+      if (!m_databasePage->pages().setNames(variables, before, after)) {
+        return false;
+      }
+
+      if (showingPage() && m_databasePage->pages().file().filename() == "System.json") {
+        m_databasePage->refresh();
+      }
+
+      return true;
+    };
+  }
+
+  void updatePluginTabs(const ore::script::PluginUi& owner);
+  void removePluginTabs(const ore::script::PluginUi& owner);
+  [[nodiscard]] ore::script::PluginUi* activePluginTab() const;
+  void showCategory(int category);
+
+  [[nodiscard]] int currentCategory() const noexcept {
+    return m_sideTabs.currentIndex();
+  }
+
+  [[nodiscard]] bool categoryAvailable(int category) const;
+
+  [[nodiscard]] bool showingPage() const {
+    return currentCategory() < std::ssize(m_categories) && !showingItems() && !showingActors() && currentCategory() != TILESETS_CATEGORY;
+  }
+
+  void showActors(bool actors) {
+    showCategory(actors ? ACTORS_CATEGORY : TILESETS_CATEGORY);
+  }
+
+  bool showItems(int id = 0) {
+    if (!m_categories[ITEMS_CATEGORY]->isEnabled()) {
+      return false;
+    }
+
+    showCategory(ITEMS_CATEGORY);
+    return !id || m_items->selectItem(id);
+  }
+
+  [[nodiscard]] bool showingItems() const {
+    return currentCategory() == ITEMS_CATEGORY;
+  }
+
+  [[nodiscard]] std::string categoryTitle() const;
+
+  [[nodiscard]] bool showingActors() const {
+    return currentCategory() == ACTORS_CATEGORY;
+  }
+
+  [[nodiscard]] const std::string& error() const {
+    return m_error;
+  }
+
+  bool reload();
+
+  void pollPopups() {
+    m_tiles->pollPopups();
+    m_actors->pollPopups();
+    m_items->pollPopups();
+    m_databasePage->pollPopups();
+  }
+
+  void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+    m_tiles->renderPopups(renderer, theme);
+    m_actors->renderPopups(renderer, theme);
+    m_items->renderPopups(renderer, theme);
+  }
+
+  void undo(bool redo = false);
+
+  bool canUndo() const {
+    if (activePluginTab() != nullptr) {
+      return false;
+    }
+
+    if (showingPage()) {
+      return m_databasePage->pages().canUndo();
+    }
+
+    if (showingItems()) {
+      return m_items->canUndo();
+    }
+
+    if (showingActors()) {
+      return m_actors->document().canUndo();
+    }
+
+    return m_tiles->document().canUndo();
+  }
+
+  bool canRedo() const {
+    if (activePluginTab() != nullptr) {
+      return false;
+    }
+
+    if (showingPage()) {
+      return m_databasePage->pages().canRedo();
+    }
+
+    if (showingItems()) {
+      return m_items->canRedo();
+    }
+
+    if (showingActors()) {
+      return m_actors->document().canRedo();
+    }
+
+    return m_tiles->document().canRedo();
+  }
+
+  void bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events);
+  bool save(const std::filesystem::path& file);
+  [[nodiscard]] std::string_view name() const;
+
+private:
+  TilesetEditor* m_tiles{};
+  static constexpr int ACTORS_CATEGORY = 0;
+  static constexpr int ITEMS_CATEGORY = 3;
+  static constexpr int TROOPS_CATEGORY = 7;
+  static constexpr int TILESETS_CATEGORY = 10;
+
+  void activateCategory(int category);
+
+  void refreshRecords();
+  [[nodiscard]] glacier::PushButton* activeMaximum() const;
+  void openMaximum();
+  ObjectPicker m_limitPicker;
+  void createPages();
+  void retranslate();
+  glacier::ScopedConnection m_translation;
+  void layoutControls();
+  glacier::HeaderedGroupBox* m_filterGroup;
+  glacier::LineEdit* m_filter;
+  glacier::CheckBox* m_byHeader;
+  ItemEditor* m_items{};
+  DatabasePageEditor* m_databasePage{};
+  ImagePicker m_systemImages;
+  ActorEditor* m_actors{};
+  std::array<glacier::PushButton*, 20> m_categories{};
+  std::array<glacier::PushButton*, 3> m_footer{};
+
+  struct PluginTab {
+    const ore::script::PluginUi* owner;
+    std::string id;
+    glacier::PushButton* button;
+    std::unique_ptr<ore::script::PluginUi> panel;
+  };
+
+  std::vector<PluginTab> m_pluginTabs;
+  glacier::SideTabBar m_sideTabs;
+  glacier::Rect m_view{};
+  glacier::ScrollBar m_horizontal{glacier::Orientation::Horizontal};
+  glacier::ScrollBar m_vertical;
+  glacier::ScrollBar* m_dragBar = nullptr;
+  float m_grabOffset = 0;
+
+  std::filesystem::path m_file;
+  std::string m_error;
+  glacier::FocusChain m_focus{*this};
+  glacier::Vec2 m_cursor{};
+};
+} // namespace editor

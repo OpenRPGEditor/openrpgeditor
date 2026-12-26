@@ -1,6 +1,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
@@ -40,7 +41,7 @@ Json read(const fs::path& path) {
   return Json::parse(file, nullptr, false);
 }
 
-void checkActorCatalogues(editor::TilesetEditor& panel, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer) {
+void checkActorCatalogues(editor::DatabaseEditor& panel, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer) {
   constexpr int classes = 1;
   constexpr int weapons = 4;
   constexpr int armors = 5;
@@ -121,9 +122,19 @@ int main() {
   std::ofstream(data / "Test_System.json") << "{}";
   require(!test.prepare(documents, 8) && test.directory().empty());
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
-  editor::TilesetEditor editor;
+  editor::DatabaseEditor editor;
   const auto db = data / "Tilesets.json";
-  require(editor.loadTilesets(db, {}, documents.find(db).get()));
+  {
+    editor::TilesetEditor page;
+    require(page.loadTilesets(db, {}, documents.find(db).get()));
+    require(page.name() == "Field" && page.findChild("categoryTroops") == nullptr);
+    page.edit(1, false, 0);
+    require(page.document().isModified() && !editor.isModified());
+    page.undo();
+    require(!page.document().isModified());
+  }
+
+  require(editor.tilesets().loadTilesets(db, {}, documents.find(db).get()));
   editor.setGroupedObjects(true);
   editor.bindDatabase(db, nullptr);
   editor.setGeometry({0, 0, 1280, 720});
@@ -135,6 +146,7 @@ int main() {
   }
 
   require(troops->isFocused() && troops->isChecked() && editor.currentCategory() == 7);
+  require(!editor.tilesets().isVisible());
   editor.handle(renderer, {.type = KeyDown});
   require(!troops->isChecked() && editor.currentCategory() == 8);
   editor.handle(renderer, {.type = KeyEnd});

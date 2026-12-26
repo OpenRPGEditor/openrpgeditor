@@ -2,6 +2,8 @@
 #include "Database/Plugins.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/MapGrid.hpp"
@@ -27,8 +29,8 @@
 #include "Editor/App/ToolWindow.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Database/RecordNames.hpp"
-#include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Graphics/EffectPreview.hpp"
@@ -665,7 +667,7 @@ int main(int argc, char** argv) {
   glacier::DiagnosticBag fontDiagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
   editor::ProjectFonts projectFonts(fonts, fontDiagnostics);
   MapCanvas canvas;
-  editor::TilesetEditor tileEditor;
+  editor::DatabaseEditor databaseEditor;
   std::filesystem::path database;
 
   // Project::open changes the resource root. Restore it if the map or database fails validation.
@@ -1184,7 +1186,7 @@ int main(int argc, char** argv) {
     databaseActive = which == 2;
     docks.activateDockWidget(databaseActive ? &databaseDock : &mapDock);
     if (which == 2) {
-      tileEditor.showActors(false);
+      databaseEditor.showActors(false);
     }
 
     if (which != 2) {
@@ -1263,7 +1265,7 @@ int main(int argc, char** argv) {
 
   undo.triggered.connect([&](bool) {
     if (databaseActive) {
-      tileEditor.undo();
+      databaseEditor.undo();
     } else if (canvas.events) {
       if (canvas.canUndoEvent()) {
         updateEvents(canvas.undoEvent());
@@ -1278,7 +1280,7 @@ int main(int argc, char** argv) {
 
   redo.triggered.connect([&](bool) {
     if (databaseActive) {
-      tileEditor.undo(true);
+      databaseEditor.undo(true);
     } else if (canvas.events) {
       if (canvas.canUndoEvent(true)) {
         updateEvents(canvas.undoEvent(true));
@@ -1339,8 +1341,8 @@ int main(int argc, char** argv) {
       return;
     }
 
-    eventDialog.configurePickers(current.checked[Pref::GroupedObjects], mzProject, [&tileEditor](bool variables, auto& names) {
-      return tileEditor.editNames(variables, names);
+    eventDialog.configurePickers(current.checked.at(Pref::GroupedObjects), mzProject, [&databaseEditor](bool variables, auto& names) {
+      return databaseEditor.editNames(variables, names);
     });
 
     eventDialog.setHideDisabledValues(current.checked[Pref::HideDisabledValues]);
@@ -1510,7 +1512,7 @@ int main(int argc, char** argv) {
   const auto syncProjectActions = [&] {
     const bool active = hasProject();
     mapDock.setContentWidget(active ? &canvas : nullptr);
-    databaseDock.setContentWidget(active ? &tileEditor : nullptr);
+    databaseDock.setContentWidget(active ? &databaseEditor : nullptr);
     editorTools.setProjectAvailable(active);
     enableExtensions.setEnabled(active && !project.extensionsEnabled);
     polygon.setEnabled(active && project.extensionsEnabled);
@@ -1527,7 +1529,7 @@ int main(int argc, char** argv) {
 
   syncProjectActions();
   const auto unsaved = [&] {
-    return tileEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified();
+    return databaseEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified();
   };
 
   const auto canChangeProject = [&] {
@@ -1654,12 +1656,11 @@ int main(int argc, char** argv) {
 
   save.triggered.connect([&](bool) {
     if (databaseActive) {
-      if (!tileEditor.save(database)) {
-        notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), tileEditor.error());
+      if (!databaseEditor.save(database)) {
+        notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), databaseEditor.error());
         return;
       }
 
-      tileEditor.checkpoint();
       notify(Toast::Success, glacier::tr("Saved database"));
     } else {
       auto result = canvas.save();
@@ -1673,10 +1674,10 @@ int main(int argc, char** argv) {
 
   load.triggered.connect([&](bool) {
     if (databaseActive) {
-      if (tileEditor.reload()) {
+      if (databaseEditor.reload()) {
         notify(Toast::Success, glacier::tr("Reloaded database"));
       } else {
-        notify(Toast::Error, tileEditor.error());
+        notify(Toast::Error, databaseEditor.error());
       }
     } else {
       changeMap(mapIndex, true);
@@ -1693,16 +1694,16 @@ int main(int argc, char** argv) {
     show(2);
   });
 
-  tileEditor.finished.connect([&](bool) {
+  databaseEditor.finished.connect([&](bool) {
     show(canvas.events ? 0 : 1);
   });
 
-  tileEditor.applied.connect([&] {
+  databaseEditor.applied.connect([&] {
     save.trigger();
   });
 
   editor::BattleTest battleTest;
-  tileEditor.battleTestRequested.connect([&](int troopId) {
+  databaseEditor.battleTestRequested.connect([&](int troopId) {
     if (!hasProject() || !project.documents) {
       return;
     }
@@ -1713,7 +1714,7 @@ int main(int argc, char** argv) {
       }
 
       const auto overlay = [&](std::string_view name, nlohmann::ordered_json& value) {
-        tileEditor.overlayBattleData(name, value);
+        databaseEditor.overlayBattleData(name, value);
       };
 
       if (!battleTest.prepare(*documents, troopId, overlay) || !battleTest.launch()) {
@@ -1775,7 +1776,7 @@ int main(int argc, char** argv) {
 
     vsync.setChecked(activeSync);
     current = prefs;
-    tileEditor.setGroupedObjects(prefs.checked[Pref::GroupedObjects]);
+    databaseEditor.setGroupedObjects(prefs.checked.at(Pref::GroupedObjects));
     if (!profile) {
       current.checked[Pref::VSync] = activeSync;
     }
@@ -1912,7 +1913,7 @@ int main(int argc, char** argv) {
     }
 
     const bool mapChanged = canvas.isModified();
-    const bool databaseChanged = tileEditor.isModified();
+    const bool databaseChanged = databaseEditor.isModified();
     const auto state = std::pair{mapChanged, databaseChanged};
     if (titleState == state) {
       return;
@@ -2064,7 +2065,7 @@ int main(int argc, char** argv) {
 
     progress.show(20, glacier::tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
-    if (result.hasErrors() || !tileEditor.loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
+    if (result.hasErrors() || !databaseEditor.tilesets().loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : glacier::tr("Could not load Tilesets.json");
     }
@@ -2122,7 +2123,7 @@ int main(int argc, char** argv) {
     }
 
     restoreWorkspace(project.data.parent_path());
-    tileEditor.bindDatabase(nextDatabase, &eventsIndex);
+    databaseEditor.bindDatabase(nextDatabase, &eventsIndex);
     debugger.setProject(project.data);
     editorTools.projectOpened();
     projectOpened = true;
@@ -2250,7 +2251,7 @@ int main(int argc, char** argv) {
   });
 
   const auto updatePluginActions = [&] {
-    editorTools.updatePluginActions(tileEditor, drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
+    editorTools.updatePluginActions(databaseEditor, drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
       regionTools.setPolygon(false);
       show(1);
     });
@@ -2311,14 +2312,14 @@ int main(int argc, char** argv) {
   }
 
   show(page);
-  if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::standardCategories || tileEditor.categoryAvailable(commandLine.category))) {
+  if (hasProject() && commandLine.category >= 0 && (commandLine.category < editor::DatabasePages::standardCategories || databaseEditor.categoryAvailable(commandLine.category))) {
     show(2);
     if (editor::EditorCommandLine::databaseModes[commandLine.category] == "--items") {
-      if (!tileEditor.showItems(commandLine.itemId)) {
+      if (!databaseEditor.showItems(commandLine.itemId)) {
         notice.show(glacier::tr("Items"), glacier::tr("Could not load Items.json."), {});
       }
     } else {
-      tileEditor.showCategory(commandLine.category);
+      databaseEditor.showCategory(commandLine.category);
     }
   }
 
@@ -2333,7 +2334,7 @@ int main(int argc, char** argv) {
 
   if (hasProject() && args.has("--directions")) {
     show(2);
-    tileEditor.selectMode(editor::Mode::Direction);
+    databaseEditor.tilesets().selectMode(editor::Mode::Direction);
   }
 
   if (fileDialog) {
@@ -2373,11 +2374,11 @@ int main(int argc, char** argv) {
     }
 
     if (targets(databaseDock)) {
-      if (e.type == InputEventType::MouseDown && tileEditor.geometry().contains(pos)) {
+      if (e.type == InputEventType::MouseDown && databaseEditor.geometry().contains(pos)) {
         databaseActive = true;
       }
 
-      tileEditor.handle(renderer, e);
+      databaseEditor.handle(renderer, e);
     }
 
     if (targets(mapDock)) {
@@ -2475,8 +2476,8 @@ int main(int argc, char** argv) {
       undo.setEnabled(false);
       redo.setEnabled(false);
     } else if (databaseActive) {
-      undo.setEnabled(tileEditor.canUndo());
-      redo.setEnabled(tileEditor.canRedo());
+      undo.setEnabled(databaseEditor.canUndo());
+      redo.setEnabled(databaseEditor.canRedo());
     } else if (canvas.events) {
       undo.setEnabled(canvas.prisonMode && canvas.canUndoEvent());
       redo.setEnabled(canvas.prisonMode && canvas.canUndoEvent(true));
@@ -2526,7 +2527,7 @@ int main(int argc, char** argv) {
       status.setSections({});
     } else {
       status.setSections(editingTiles
-                             ? std::vector<std::string>{std::string(tileEditor.name()), tileEditor.categoryTitle(), fps}
+                             ? std::vector<std::string>{std::string(databaseEditor.name()), databaseEditor.categoryTitle(), fps}
                              : std::vector<std::string>{glacier::trFormat("{} × {} tiles", canvas.document.width, canvas.document.height), std::format("{}%", int(std::round(canvas.zoom() * 100))),
                                                         !canvas.prisonMode       ? glacier::tr("Game Preview")
                                                         : canvas.events          ? glacier::tr("Events")
@@ -2574,7 +2575,7 @@ int main(int argc, char** argv) {
           renderer.window().close();
         };
 
-        if (!tileEditor.isModified() && !canvas.isModified()) {
+        if (!databaseEditor.isModified() && !canvas.isModified()) {
           closeEditor();
           break;
         }
@@ -2582,8 +2583,8 @@ int main(int argc, char** argv) {
         notice.askToSave(
             project.displayTitle(),
             [&] {
-              if (tileEditor.isModified() && !tileEditor.save(database)) {
-                notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), tileEditor.error());
+              if (databaseEditor.isModified() && !databaseEditor.save(database)) {
+                notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), databaseEditor.error());
                 return;
               }
 
@@ -2699,7 +2700,7 @@ int main(int argc, char** argv) {
 #endif
     const bool modal = errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
-      tileEditor.pollPopups();
+      databaseEditor.pollPopups();
     }
 
     if (!modal && !preferences.isOpen()) {
@@ -2771,7 +2772,7 @@ int main(int argc, char** argv) {
 
     renderer.endFrame();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
-      tileEditor.renderPopups(renderer, theme);
+      databaseEditor.renderPopups(renderer, theme);
     }
 
     int cell = -1;

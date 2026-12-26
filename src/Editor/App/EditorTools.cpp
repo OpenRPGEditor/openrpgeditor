@@ -1,7 +1,7 @@
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/App/DebugTable.hpp"
 #include "Editor/App/DesignerWidgets.hpp"
-#include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Action.hpp"
@@ -425,7 +425,7 @@ void EditorTools::projectClosed() {
   m_editor.preview().projectClosed();
 }
 
-void EditorTools::updatePluginActions(TilesetEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
+void EditorTools::updatePluginActions(DatabaseEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
                                       PluginBrush& brush, const std::function<void()>& showMap) {
   const auto detach = [&](ore::script::PluginUi& runtime, PluginActions& actions) {
     if (brush.belongsTo(runtime)) {

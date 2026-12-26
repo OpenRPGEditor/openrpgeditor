@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition GameDebugPanel;
+extern const ::glacier::LayoutDefinition GAME_DEBUG_PANEL;
 } // namespace glacier::generated

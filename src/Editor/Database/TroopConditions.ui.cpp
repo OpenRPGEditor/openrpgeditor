@@ -2,7 +2,7 @@
 #include "TroopConditions.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition TroopConditions{
+const ::glacier::LayoutDefinition TROOP_CONDITIONS{
   .root = {
     .type = "GroupBox",
     .text = "Battle Event Conditions",

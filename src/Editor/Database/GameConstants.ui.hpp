@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition GameConstants;
+extern const ::glacier::LayoutDefinition GAME_CONSTANTS;
 } // namespace glacier::generated

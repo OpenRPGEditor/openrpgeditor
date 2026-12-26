@@ -2,7 +2,7 @@
 #include "MessageInputForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MessageInputForm{
+const ::glacier::LayoutDefinition MESSAGE_INPUT_FORM{
   .root = {
     .spacing = 6.0f,
     .padding = 0.0f,

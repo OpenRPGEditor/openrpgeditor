@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition MapEncounter;
+extern const ::glacier::LayoutDefinition MAP_ENCOUNTER;
 } // namespace glacier::generated

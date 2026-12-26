@@ -2,7 +2,7 @@
 #include "MapBrowser.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MapBrowser{
+const ::glacier::LayoutDefinition MAP_BROWSER{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

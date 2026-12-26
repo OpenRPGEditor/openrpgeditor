@@ -45,7 +45,7 @@ MapSampleDialog::MapSampleDialog(MapPresetStore store)
   setOpen(false);
   m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings bindings(*m_form, "MapSampleDialog");
-  if (!bindings.load<glacier::generated::MapSampleDialog>()) {
+  if (!bindings.load<glacier::generated::MAP_SAMPLE_DIALOG>()) {
     return;
   }
 

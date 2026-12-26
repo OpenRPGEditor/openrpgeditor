@@ -112,8 +112,10 @@ std::vector<fs::path> steamLibraries(const fs::path& home) {
 
 bool loadPage(glacier::JsonLayout& page, size_t index, glacier::DiagnosticBag& diagnostics) {
 #if ORE_COMPILE_LAYOUTS
-  const std::array forms{&glacier::generated::FirstBootWarning, &glacier::generated::FirstBootWelcome,  &glacier::generated::FirstBootInterface,
-                         &glacier::generated::FirstBootMakers,  &glacier::generated::FirstBootProjects, &glacier::generated::FirstBootExtensions};
+  const std::array forms{
+      &glacier::generated::FIRST_BOOT_WARNING, &glacier::generated::FIRST_BOOT_WELCOME,  &glacier::generated::FIRST_BOOT_INTERFACE,
+      &glacier::generated::FIRST_BOOT_MAKERS,  &glacier::generated::FIRST_BOOT_PROJECTS, &glacier::generated::FIRST_BOOT_EXTENSIONS,
+  };
   return page.load(*forms[index], diagnostics);
 #else
   constexpr std::array paths{":/assets/layouts/FirstBootWarning.json", ":/assets/layouts/FirstBootWelcome.json",  ":/assets/layouts/FirstBootInterface.json",

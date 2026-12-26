@@ -2,7 +2,7 @@
 #include "FirstBootExtensions.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition FirstBootExtensions{
+const ::glacier::LayoutDefinition FIRST_BOOT_EXTENSIONS{
   .root = {
     .type = "Grid",
     .spacing = 12.0f,

@@ -2,7 +2,7 @@
 #include "PackageRuntime.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition PackageRuntime{
+const ::glacier::LayoutDefinition PACKAGE_RUNTIME{
   .root = {
     .spacing = 6.0f,
     .padding = 12.0f,

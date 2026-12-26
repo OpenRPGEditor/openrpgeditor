@@ -2,7 +2,7 @@
 #include "PluginDiagnostics.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition PluginDiagnostics{
+const ::glacier::LayoutDefinition PLUGIN_DIAGNOSTICS{
   .root = {
     .type = "TableView",
     .text = "Severity\011Message",

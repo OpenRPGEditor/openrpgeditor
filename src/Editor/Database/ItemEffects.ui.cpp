@@ -2,7 +2,7 @@
 #include "ItemEffects.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ItemEffects{
+const ::glacier::LayoutDefinition ITEM_EFFECTS{
   .root = {
     .type = "EffectList",
     .baseClass = "Widget",

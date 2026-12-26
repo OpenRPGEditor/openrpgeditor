@@ -15,7 +15,7 @@ VariableOperandForm::VariableOperandForm(glacier::Widget* parent)
   layout->addWidget(content);
   content->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
   FormBindings form(*content, "VariableOperandForm");
-  if (!form.load<glacier::generated::VariableOperandForm>()) {
+  if (!form.load<glacier::generated::VARIABLE_OPERAND_FORM>()) {
     return;
   }
 

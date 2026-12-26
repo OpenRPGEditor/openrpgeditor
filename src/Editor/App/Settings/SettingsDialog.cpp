@@ -43,8 +43,9 @@ static_assert(keys.size() == Preferences::Count);
 
 bool loadForm(glacier::JsonLayout& form, std::size_t index, glacier::DiagnosticBag& diagnostics) {
 #if ORE_COMPILE_LAYOUTS
-  const std::array layouts{&glacier::generated::SettingsFrame, &glacier::generated::SettingsGeneral, &glacier::generated::SettingsInterface, &glacier::generated::SettingsToolbars,
-                           &glacier::generated::SettingsFonts};
+  const std::array layouts{
+      &glacier::generated::SETTINGS_FRAME, &glacier::generated::SETTINGS_GENERAL, &glacier::generated::SETTINGS_INTERFACE, &glacier::generated::SETTINGS_TOOLBARS, &glacier::generated::SETTINGS_FONTS,
+  };
   return form.load(*layouts[index], diagnostics);
 #else
   constexpr std::array paths{":/assets/layouts/SettingsFrame.json", ":/assets/layouts/SettingsGeneral.json", ":/assets/layouts/SettingsInterface.json", ":/assets/layouts/SettingsToolbars.json",

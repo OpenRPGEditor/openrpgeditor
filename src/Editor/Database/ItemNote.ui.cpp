@@ -2,7 +2,7 @@
 #include "ItemNote.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ItemNote{
+const ::glacier::LayoutDefinition ITEM_NOTE{
   .root = {
     .type = "ScriptEditor",
     .id = "note",

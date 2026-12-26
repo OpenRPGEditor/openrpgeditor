@@ -18,7 +18,7 @@ constexpr const char* titles[] = {trNoop("Select BGM"), trNoop("Select BGS"), tr
 bool AudioPicker::loadForm() {
   m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings form(*m_form, "AudioPicker");
-  if (!form.load<glacier::generated::AudioPicker>()) {
+  if (!form.load<glacier::generated::AUDIO_PICKER>()) {
     return false;
   }
 

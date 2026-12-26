@@ -2,7 +2,7 @@
 #include "DebugState.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition DebugState{
+const ::glacier::LayoutDefinition DEBUG_STATE{
   .root = {
     .type = "VBox",
     .spacing = 4.0f,

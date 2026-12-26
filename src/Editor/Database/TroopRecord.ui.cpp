@@ -2,7 +2,7 @@
 #include "TroopRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition TroopRecord{
+const ::glacier::LayoutDefinition TROOP_RECORD{
   .root = {
     .spacing = 7.0f,
     .padding = 0.0f,

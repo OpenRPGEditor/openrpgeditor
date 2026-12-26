@@ -2,7 +2,7 @@
 #include "DebugMap.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition DebugMap{
+const ::glacier::LayoutDefinition DEBUG_MAP{
   .root = {
     .type = "Canvas",
     .children = {

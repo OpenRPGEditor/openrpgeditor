@@ -2,7 +2,7 @@
 #include "CommonEventRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition CommonEventRecord{
+const ::glacier::LayoutDefinition COMMON_EVENT_RECORD{
   .root = {
     .spacing = 7.0f,
     .padding = 0.0f,

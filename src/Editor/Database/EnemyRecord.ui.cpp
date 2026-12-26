@@ -2,7 +2,7 @@
 #include "EnemyRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EnemyRecord{
+const ::glacier::LayoutDefinition ENEMY_RECORD{
   .root = {
     .type = "HBox",
     .spacing = 7.0f,

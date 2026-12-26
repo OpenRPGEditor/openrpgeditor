@@ -2,7 +2,7 @@
 #include "MapShiftDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MapShiftDialog{
+const ::glacier::LayoutDefinition MAP_SHIFT_DIALOG{
   .root = {
     .children = {
       {

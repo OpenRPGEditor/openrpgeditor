@@ -2,7 +2,7 @@
 #include "EnemyDrop.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EnemyDrop{
+const ::glacier::LayoutDefinition ENEMY_DROP{
   .root = {
     .type = "GroupBox",
     .text = "Drop Item",

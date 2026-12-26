@@ -2,7 +2,7 @@
 #include "GameDebugPanel.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition GameDebugPanel{
+const ::glacier::LayoutDefinition GAME_DEBUG_PANEL{
   .root = {
     .type = "Canvas",
     .children = {

@@ -2,7 +2,7 @@
 #include "ItemDamage.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ItemDamage{
+const ::glacier::LayoutDefinition ITEM_DAMAGE{
   .root = {
     .spacing = 3.0f,
     .padding = 0.0f,

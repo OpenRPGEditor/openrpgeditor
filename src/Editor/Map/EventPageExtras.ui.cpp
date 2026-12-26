@@ -2,7 +2,7 @@
 #include "EventPageExtras.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EventPageExtras{
+const ::glacier::LayoutDefinition EVENT_PAGE_EXTRAS{
   .root = {
     .type = "VBox",
     .spacing = 4.0f,

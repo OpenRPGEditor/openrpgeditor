@@ -871,7 +871,7 @@ GameDebugPanel::GameDebugPanel()
   form.factory().registerType<DebugMap>("DebugMap");
   form.factory().registerType<DebugState>("DebugState");
 #if ORE_COMPILE_LAYOUTS
-  form.load(glacier::generated::GameDebugPanel);
+  form.load(glacier::generated::GAME_DEBUG_PANEL);
 #else
   form.load(":/assets/layouts/GameDebugPanel.json");
 #endif

@@ -53,7 +53,7 @@ EventPageExtras::EventPageExtras(glacier::Widget* parent)
   m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Input", "PushButton");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::EventPageExtras, diagnostics);
+  const bool loaded = m_form->load(glacier::generated::EVENT_PAGE_EXTRAS, diagnostics);
 #else
   const auto bytes = Resource::read(":/assets/layouts/EventPageExtras.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

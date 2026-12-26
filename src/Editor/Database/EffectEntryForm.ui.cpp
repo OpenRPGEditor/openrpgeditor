@@ -2,7 +2,7 @@
 #include "EffectEntryForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EffectEntryForm{
+const ::glacier::LayoutDefinition EFFECT_ENTRY_FORM{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

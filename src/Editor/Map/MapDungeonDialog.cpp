@@ -15,7 +15,7 @@ MapDungeonDialog::MapDungeonDialog()
   m_form = emplaceChild<glacier::JsonLayout>();
   m_form->factory().registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
   FormBindings bindings(*m_form, "MapDungeonDialog");
-  if (!bindings.load<glacier::generated::MapDungeonDialog>()) {
+  if (!bindings.load<glacier::generated::MAP_DUNGEON_DIALOG>()) {
     return;
   }
 

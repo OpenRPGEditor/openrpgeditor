@@ -2,7 +2,7 @@
 #include "ProjectLocales.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ProjectLocales{
+const ::glacier::LayoutDefinition PROJECT_LOCALES{
   .root = {
     .type = "VBox",
     .spacing = 6.0f,

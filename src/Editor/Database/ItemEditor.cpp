@@ -6,6 +6,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -52,8 +53,10 @@ bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diag
   factory.registerType<EffectList>("EffectList");
   factory.registerNative<RecordPanel>();
 #if ORE_COMPILE_LAYOUTS
-  const std::array forms{&glacier::generated::ItemForm,   &glacier::generated::ItemGeneral, &glacier::generated::ItemInvocation,
-                         &glacier::generated::ItemDamage, &glacier::generated::ItemEffects, &glacier::generated::ItemNote};
+  const std::array forms{
+      &glacier::generated::ITEM_FORM,   &glacier::generated::ITEM_GENERAL, &glacier::generated::ITEM_INVOCATION,
+      &glacier::generated::ITEM_DAMAGE, &glacier::generated::ITEM_EFFECTS, &glacier::generated::ITEM_NOTE,
+  };
   return form.load(*forms[size_t(kind)], diagnostics);
 #else
   constexpr std::array paths{":/assets/layouts/ItemForm.json",   ":/assets/layouts/ItemGeneral.json", ":/assets/layouts/ItemInvocation.json",

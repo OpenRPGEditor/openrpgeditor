@@ -45,7 +45,7 @@ bool MigrationDialog::setup() {
 
   FormBindings warning(*m_warning, "MigrationWarning");
   FormBindings reviewForm(*m_review, "MigrationReview");
-  if (!warning.load<glacier::generated::MigrationWarning>() || !reviewForm.load<glacier::generated::MigrationReview>()) {
+  if (!warning.load<glacier::generated::MIGRATION_WARNING>() || !reviewForm.load<glacier::generated::MIGRATION_REVIEW>()) {
     return false;
   }
 

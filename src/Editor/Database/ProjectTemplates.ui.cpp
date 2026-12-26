@@ -2,7 +2,7 @@
 #include "ProjectTemplates.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ProjectTemplates{
+const ::glacier::LayoutDefinition PROJECT_TEMPLATES{
   .root = {
     .spacing = 7.0f,
     .padding = 0.0f,

@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition EventPageExtras;
+extern const ::glacier::LayoutDefinition EVENT_PAGE_EXTRAS;
 } // namespace glacier::generated

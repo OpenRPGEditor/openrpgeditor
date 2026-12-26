@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ObjectPicker;
+extern const ::glacier::LayoutDefinition OBJECT_PICKER;
 } // namespace glacier::generated

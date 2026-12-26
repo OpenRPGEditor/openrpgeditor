@@ -104,7 +104,7 @@ RegionEditor::RegionEditor()
 bool RegionEditor::setup() {
   m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings form(*m_form, "RegionEditor");
-  if (!form.load<glacier::generated::RegionEditor>()) {
+  if (!form.load<glacier::generated::REGION_EDITOR>()) {
     return false;
   }
 

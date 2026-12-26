@@ -13,7 +13,7 @@ using Json = nlohmann::ordered_json;
 void load(glacier::JsonLayout& layout, std::string_view name) {
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  assert(layout.load(name == "PackageGeneral" ? generated::PackageGeneral : generated::SettingsFrame, diagnostics));
+  assert(layout.load(name == "PackageGeneral" ? generated::PACKAGE_GENERAL : generated::SETTINGS_FRAME, diagnostics));
 #else
   const auto bytes = Resource::read(std::format(":/assets/layouts/{}.json", name));
   assert(bytes);

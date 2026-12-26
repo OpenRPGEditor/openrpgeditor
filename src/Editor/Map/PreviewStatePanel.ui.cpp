@@ -2,7 +2,7 @@
 #include "PreviewStatePanel.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition PreviewStatePanel{
+const ::glacier::LayoutDefinition PREVIEW_STATE_PANEL{
   .root = {
     .type = "VBox",
     .spacing = 5.0f,

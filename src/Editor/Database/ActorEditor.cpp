@@ -92,7 +92,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
 
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  if (!m_form->load(glacier::generated::ActorGeneral, diagnostics)) {
+  if (!m_form->load(glacier::generated::ACTOR_GENERAL, diagnostics)) {
     return;
   }
 #else

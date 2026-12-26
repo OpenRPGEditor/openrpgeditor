@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition MessageInputForm;
+extern const ::glacier::LayoutDefinition MESSAGE_INPUT_FORM;
 } // namespace glacier::generated

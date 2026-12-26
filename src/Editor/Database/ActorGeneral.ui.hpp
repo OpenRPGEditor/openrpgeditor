@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ActorGeneral;
+extern const ::glacier::LayoutDefinition ACTOR_GENERAL;
 } // namespace glacier::generated

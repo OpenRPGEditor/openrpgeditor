@@ -139,7 +139,7 @@ struct DebugState::Impl {
   : owner(panel)
   , form(panel) {
 #if ORE_COMPILE_LAYOUTS
-    form.load(glacier::generated::DebugState);
+    form.load(glacier::generated::DEBUG_STATE);
 #else
     form.load(":/assets/layouts/DebugState.json");
 #endif

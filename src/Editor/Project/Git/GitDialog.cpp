@@ -337,7 +337,7 @@ GitDialog::GitDialog()
 bool GitDialog::setup() {
   m_form = emplaceChild<JsonLayout>();
   FormBindings form(*m_form, "GitDialog");
-  if (!form.load<glacier::generated::GitDialog>()) {
+  if (!form.load<glacier::generated::GIT_DIALOG>()) {
     return false;
   }
 

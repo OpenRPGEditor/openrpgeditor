@@ -74,7 +74,7 @@ bool loadForm(glacier::JsonLayout* form, bool encounter, glacier::DialogButtonBo
   form->factory().registerType<EllipsisButton>("EllipsisButton", "Input", "PushButton");
   form->factory().registerType<MapSeparator>("MapSeparator", "Display", "Widget");
   FormBindings bindings(*form, encounter ? "MapEncounter" : "MapPropertiesDialog");
-  if (!(encounter ? bindings.load<glacier::generated::MapEncounter>() : bindings.load<glacier::generated::MapPropertiesDialog>())) {
+  if (!(encounter ? bindings.load<glacier::generated::MAP_ENCOUNTER>() : bindings.load<glacier::generated::MAP_PROPERTIES_DIALOG>())) {
     return false;
   }
 

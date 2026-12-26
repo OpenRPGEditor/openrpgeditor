@@ -218,7 +218,7 @@ DebugMap::DebugMap(glacier::Widget* parent)
 , m(std::make_unique<Impl>(*this)) {
   auto& form = m->form;
 #if ORE_COMPILE_LAYOUTS
-  form.load(glacier::generated::DebugMap);
+  form.load(glacier::generated::DEBUG_MAP);
 #else
   form.load(":/assets/layouts/DebugMap.json");
 #endif

@@ -11,7 +11,7 @@ SaveMapPresetDialog::SaveMapPresetDialog(MapPresetStore store)
   setOpen(false);
   m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings form(*m_form, "SaveMapPresetDialog");
-  if (!form.load<glacier::generated::SaveMapPresetDialog>()) {
+  if (!form.load<glacier::generated::SAVE_MAP_PRESET_DIALOG>()) {
     return;
   }
 

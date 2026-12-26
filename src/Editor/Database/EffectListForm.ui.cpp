@@ -2,7 +2,7 @@
 #include "EffectListForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EffectListForm{
+const ::glacier::LayoutDefinition EFFECT_LIST_FORM{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

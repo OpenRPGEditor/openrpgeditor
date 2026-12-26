@@ -2,7 +2,7 @@
 #include "Notice.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition Notice{
+const ::glacier::LayoutDefinition NOTICE{
   .root = {
     .children = {
       {

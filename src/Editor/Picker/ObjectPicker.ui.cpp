@@ -2,7 +2,7 @@
 #include "ObjectPicker.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ObjectPicker{
+const ::glacier::LayoutDefinition OBJECT_PICKER{
   .root = {
     .spacing = 8.0f,
     .padding = 0.0f,

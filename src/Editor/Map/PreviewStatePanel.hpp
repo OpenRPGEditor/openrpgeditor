@@ -30,7 +30,7 @@ public:
   : m_controller(map)
   , m_form(*this) {
 #if ORE_COMPILE_LAYOUTS
-    m_form.load(glacier::generated::PreviewStatePanel);
+    m_form.load(glacier::generated::PREVIEW_STATE_PANEL);
 #else
     m_form.load(":/assets/layouts/PreviewStatePanel.json");
 #endif

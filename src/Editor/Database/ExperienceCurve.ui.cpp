@@ -2,7 +2,7 @@
 #include "ExperienceCurve.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ExperienceCurve{
+const ::glacier::LayoutDefinition EXPERIENCE_CURVE{
   .root = {
     .type = "GroupBox",
     .text = "EXP Curve",

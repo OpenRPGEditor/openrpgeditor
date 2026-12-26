@@ -2,7 +2,7 @@
 #include "ParameterCurve.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ParameterCurve{
+const ::glacier::LayoutDefinition PARAMETER_CURVE{
   .root = {
     .type = "GroupBox",
     .text = "Parameter Curve",

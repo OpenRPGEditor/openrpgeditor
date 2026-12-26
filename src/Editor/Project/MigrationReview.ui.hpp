@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition MigrationReview;
+extern const ::glacier::LayoutDefinition MIGRATION_REVIEW;
 } // namespace glacier::generated

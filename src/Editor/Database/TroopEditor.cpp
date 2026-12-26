@@ -144,7 +144,7 @@ struct TroopEditor::Impl {
   , conditions(view) {
     main.layout->factory().registerType<CommandView>("CommandView");
 #if ORE_COMPILE_LAYOUTS
-    if (!main.load("TroopRecord", &glacier::generated::TroopRecord) || !conditions.load("TroopConditions", &glacier::generated::TroopConditions)) {
+    if (!main.load("TroopRecord", &glacier::generated::TROOP_RECORD) || !conditions.load("TroopConditions", &glacier::generated::TROOP_CONDITIONS)) {
       return;
     }
 #else

@@ -2,7 +2,7 @@
 #include "SaveMapPresetDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SaveMapPresetDialog{
+const ::glacier::LayoutDefinition SAVE_MAP_PRESET_DIALOG{
   .root = {
     .children = {
       {

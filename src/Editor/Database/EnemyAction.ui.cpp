@@ -2,7 +2,7 @@
 #include "EnemyAction.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EnemyAction{
+const ::glacier::LayoutDefinition ENEMY_ACTION{
   .root = {
     .type = "VBox",
     .spacing = 6.0f,

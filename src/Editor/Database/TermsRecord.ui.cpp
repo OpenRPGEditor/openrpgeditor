@@ -2,7 +2,7 @@
 #include "TermsRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition TermsRecord{
+const ::glacier::LayoutDefinition TERMS_RECORD{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

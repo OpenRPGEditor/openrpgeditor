@@ -2,7 +2,7 @@
 #include "DatabasePage.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition DatabasePage{
+const ::glacier::LayoutDefinition DATABASE_PAGE{
   .root = {
     .type = "HBox",
     .spacing = 10.0f,

@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition MoveRouteDialog;
+extern const ::glacier::LayoutDefinition MOVE_ROUTE_DIALOG;
 } // namespace glacier::generated

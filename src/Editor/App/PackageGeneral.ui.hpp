@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition PackageGeneral;
+extern const ::glacier::LayoutDefinition PACKAGE_GENERAL;
 } // namespace glacier::generated

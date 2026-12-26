@@ -2,7 +2,7 @@
 #include "TypesRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition TypesRecord{
+const ::glacier::LayoutDefinition TYPES_RECORD{
   .root = {
     .type = "HBox",
     .spacing = 5.0f,

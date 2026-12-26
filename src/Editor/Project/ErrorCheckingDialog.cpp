@@ -87,7 +87,7 @@ ErrorCheckingDialog::ErrorCheckingDialog()
 bool ErrorCheckingDialog::setup() {
   m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings form(*m_form, "ErrorCheckingDialog");
-  if (!form.load<glacier::generated::ErrorCheckingDialog>()) {
+  if (!form.load<glacier::generated::ERROR_CHECKING_DIALOG>()) {
     return false;
   }
 

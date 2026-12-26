@@ -2,7 +2,7 @@
 #include "EventCommandDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EventCommandDialog{
+const ::glacier::LayoutDefinition EVENT_COMMAND_DIALOG{
   .root = {
     .spacing = 8.0f,
     .padding = 0.0f,

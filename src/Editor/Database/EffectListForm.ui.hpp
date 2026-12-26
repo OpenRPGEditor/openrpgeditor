@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition EffectListForm;
+extern const ::glacier::LayoutDefinition EFFECT_LIST_FORM;
 } // namespace glacier::generated

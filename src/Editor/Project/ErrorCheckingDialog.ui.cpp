@@ -2,7 +2,7 @@
 #include "ErrorCheckingDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ErrorCheckingDialog{
+const ::glacier::LayoutDefinition ERROR_CHECKING_DIALOG{
   .root = {
     .type = "VBox",
     .spacing = 8.0f,

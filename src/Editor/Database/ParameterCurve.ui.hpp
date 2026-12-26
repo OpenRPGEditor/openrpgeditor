@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ParameterCurve;
+extern const ::glacier::LayoutDefinition PARAMETER_CURVE;
 } // namespace glacier::generated

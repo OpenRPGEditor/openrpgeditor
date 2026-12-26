@@ -2,7 +2,7 @@
 #include "VariableOperandForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition VariableOperandForm{
+const ::glacier::LayoutDefinition VARIABLE_OPERAND_FORM{
   .root = {
     .spacing = 6.0f,
     .padding = 0.0f,

@@ -2,7 +2,7 @@
 #include "EventImageBox.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EventImageBox{
+const ::glacier::LayoutDefinition EVENT_IMAGE_BOX{
   .root = {
     .type = "HeaderedGroupBox",
     .text = "Image",

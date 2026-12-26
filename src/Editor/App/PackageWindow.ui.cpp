@@ -2,7 +2,7 @@
 #include "PackageWindow.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition PackageWindow{
+const ::glacier::LayoutDefinition PACKAGE_WINDOW{
   .root = {
     .spacing = 6.0f,
     .padding = 12.0f,

@@ -2,7 +2,7 @@
 #include "CommandPicker.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition CommandPicker{
+const ::glacier::LayoutDefinition COMMAND_PICKER{
   .root = {
     .spacing = 12.0f,
     .padding = 0.0f,

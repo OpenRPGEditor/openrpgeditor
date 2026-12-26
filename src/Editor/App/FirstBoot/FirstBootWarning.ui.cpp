@@ -2,7 +2,7 @@
 #include "FirstBootWarning.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition FirstBootWarning{
+const ::glacier::LayoutDefinition FIRST_BOOT_WARNING{
   .root = {
     .type = "Grid",
     .spacing = 10.0f,

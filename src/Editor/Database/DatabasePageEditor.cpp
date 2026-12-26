@@ -118,7 +118,7 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_form->factory().registerNative<RecordPanel>();
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  if (!m_form->load(glacier::generated::DatabasePage, diagnostics)) {
+  if (!m_form->load(glacier::generated::DATABASE_PAGE, diagnostics)) {
     return;
   }
 #else

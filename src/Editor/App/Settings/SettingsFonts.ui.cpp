@@ -2,7 +2,7 @@
 #include "SettingsFonts.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SettingsFonts{
+const ::glacier::LayoutDefinition SETTINGS_FONTS{
   .root = {
     .children = {
       {

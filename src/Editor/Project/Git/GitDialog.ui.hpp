@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition GitDialog;
+extern const ::glacier::LayoutDefinition GIT_DIALOG;
 } // namespace glacier::generated

@@ -193,7 +193,7 @@ bool MoveRouteDialog::loadForm() {
   factory.registerType<EllipsisButton>("EllipsisButton");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::MoveRouteDialog, diagnostics);
+  const bool loaded = m_form->load(glacier::generated::MOVE_ROUTE_DIALOG, diagnostics);
 #else
   const auto bytes = Resource::read(":/assets/layouts/MoveRouteDialog.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

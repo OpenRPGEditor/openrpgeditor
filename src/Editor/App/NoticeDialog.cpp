@@ -24,7 +24,7 @@ NoticeDialog::NoticeDialog()
   m_discard = emplaceChild<glacier::PushButton>();
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::Notice, diagnostics);
+  const bool loaded = m_form->load(glacier::generated::NOTICE, diagnostics);
 #else
   const auto bytes = Resource::read(":/assets/layouts/Notice.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

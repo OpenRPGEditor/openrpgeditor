@@ -111,7 +111,7 @@ glacier::Rect viewport(glacier::render::Renderer& renderer) {
 bool loadForms(glacier::JsonLayout& list, glacier::JsonLayout& edit) {
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  return list.load(glacier::generated::EffectListForm, diagnostics) && edit.load(glacier::generated::EffectEntryForm, diagnostics);
+  return list.load(glacier::generated::EFFECT_LIST_FORM, diagnostics) && edit.load(glacier::generated::EFFECT_ENTRY_FORM, diagnostics);
 #else
   auto read = [&](JsonLayout& form, std::string_view path) {
     auto bytes = Resource::read(path);

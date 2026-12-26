@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition MapShiftDialog;
+extern const ::glacier::LayoutDefinition MAP_SHIFT_DIALOG;
 } // namespace glacier::generated

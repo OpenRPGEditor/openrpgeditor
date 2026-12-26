@@ -1,5 +1,6 @@
 #include "MapTiles.hpp"
 #include "Database/TileHelper.hpp"
+#include "Editor/Map/EventGlow.hpp"
 #include <cmath>
 
 namespace editor {
@@ -92,7 +93,7 @@ void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect 
   }
 }
 
-void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame) const {
+void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame, float glow) const {
   if (!TileHelper::isVisibleTile(tileId)) {
     return;
   }
@@ -105,7 +106,7 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
     const auto& image = images[index];
     const float w = float(tileSize) / image.width();
     const float h = float(tileSize) / image.height();
-    painter.drawImageRegion(dest, image, {x * w, y * h, size * w, (height > 0 ? height : size) * h});
+    paintEventImage(painter, glow, dest, image, {.x = x * w, .y = y * h, .width = size * w, .height = (height > 0 ? height : size) * h});
   };
 
   if (!TileHelper::isAutoTile(tileId)) {
@@ -172,7 +173,9 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
   const int shape = TileHelper::getAutoTileShape(tileId);
   // The native shader selects one of the four source patches per fragment.
   // Raised tables composite two samples, so keep those on the layered path.
-  if (tileSize % 2 == 0 && !isTable(tileId) && painter.drawAtlasPatches(rect, images[setNumber], int(bx * tileSize), int(by * tileSize), tileSize / 2, (*autoTileTable)[shape])) {
+  if (glow == 0.F && tileSize % 2 == 0 && !isTable(tileId) &&
+      painter.drawAtlasPatches(rect, images.at(setNumber), static_cast<int>(bx * static_cast<float>(tileSize)), static_cast<int>(by * static_cast<float>(tileSize)), tileSize / 2,
+                               autoTileTable->at(shape))) {
     return;
   }
 

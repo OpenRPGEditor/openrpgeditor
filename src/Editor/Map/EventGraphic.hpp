@@ -1,10 +1,55 @@
 #pragma once
 
+#include "Editor/Map/EventGlow.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/Transition.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
+
+#include <chrono>
+#include <cmath>
 #include <nlohmann/json.hpp>
+#include <numbers>
 
 namespace editor {
+struct EventSelection {
+  static constexpr int GLOW_RINGS = 4;
+  static constexpr double PERIOD = 2.0;
+  static constexpr float MINIMUM = .5F;
+
+  [[nodiscard]] static float pulse(glacier::FrameClock::time_point time) {
+    const double seconds = std::chrono::duration<double>(time.time_since_epoch()).count();
+    const double angle = 2.0 * std::numbers::pi * std::fmod(seconds, PERIOD) / PERIOD;
+    return glacier::util::lerp(MINIMUM, 1.F, static_cast<float>((std::sin(angle) + 1.0) * .5));
+  }
+
+  static float brightness(glacier::render::Renderer& renderer, bool selected) {
+    return selected ? (pulse(renderer.frameTime()) - MINIMUM) * 1.5F : 0.F;
+  }
+
+  static void paint(glacier::render::Renderer& renderer, glacier::Rect cell) {
+    const float pixel = renderer.pixelSize();
+    const float intensity = pulse(renderer.frameTime());
+    const float radius = glacier::util::min(4.F, cell.width * .25F);
+    const auto ring = [&](float inset, glacier::Color color) {
+      renderer.drawRectBorderGradient(cell.inset(glacier::Margins::uniform(inset)), color, color, pixel, glacier::util::max(0.F, radius - inset));
+    };
+
+    for (int step = GLOW_RINGS; step > 0; --step) {
+      const float fade = static_cast<float>(GLOW_RINGS + 1 - step) / GLOW_RINGS;
+      ring(-static_cast<float>(step) * pixel, glacier::Color::rgba(1.F, .12F, .08F, intensity * fade * fade));
+    }
+
+    // Only the tint and glow pulse. The selection remains legible on any tile.
+    renderer.drawRectFilled(cell, glacier::Color::rgba(1.F, 0.F, 0.F, .14F * intensity), radius);
+    ring(0.F, glacier::Color::fromHex(0x000000));
+    ring(pixel, glacier::Color::fromHex(0xffffff));
+    ring(2.F * pixel, glacier::Color::fromHex(0x000000));
+  }
+};
+
 struct EventGraphic {
   glacier::Image sheet;
   glacier::Rect source{};
@@ -90,9 +135,11 @@ struct EventGraphic {
     return result;
   }
 
-  void paintPreview(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, int frame) const {
+  void paintPreview(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, int frame, bool selected = false) const {
+    const float glow = EventSelection::brightness(renderer, selected);
+
     if (tileId > 0) {
-      tiles.paint(renderer, cell, tileId, frame);
+      tiles.paint(renderer, cell, tileId, frame, glow);
       return;
     }
 
@@ -107,10 +154,12 @@ struct EventGraphic {
     auto uv = source;
     uv.y += (direction - initialDirection) / 2 * uv.height;
     uv.x += ((pattern == 3 ? 1 : pattern) - initialPattern) * uv.width;
-    renderer.drawImageRegion({cell.x + (cell.width - width) / 2, cell.bottom() - height - shift, width, height}, sheet, uv);
+    paintEventImage(renderer, glow, {.x = cell.x + ((cell.width - width) / 2), .y = cell.bottom() - height - shift, .width = width, .height = height}, sheet, uv);
   }
 
   void paintJailed(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, bool selected) const {
+    const float glow = EventSelection::brightness(renderer, selected);
+
     const float pixel = renderer.pixelSize();
     const auto snap = [pixel](float v) {
       return std::round(v / pixel) * pixel;
@@ -121,17 +170,17 @@ struct EventGraphic {
     const glacier::Rect box{snap(cell.x + inset), snap(cell.y + inset), side, side};
     const float radius = glacier::util::min(4.f, side / 4);
     const bool detailed = side >= 10 * pixel;
-    renderer.drawRectFilled(box, glacier::Color::fromHex(selected ? 0x9c2222 : 0x000000, .5f), radius);
+    renderer.drawRectFilled(box, glacier::Color::rgba(selected ? EventSelection::pulse(renderer.frameTime()) : 0.F, 0.F, 0.F, .5F), radius);
     if (cell.width >= 16 && (tileId > 0 || !sheet.isNull())) {
       renderer.pushClipRect(box.inset(glacier::Margins::uniform(detailed ? 3 * pixel : pixel)));
       if (tileId > 0) {
-        tiles.paint(renderer, cell, tileId, 0);
+        tiles.paint(renderer, cell, tileId, 0, glow);
       } else {
         // Keep the page's original frame size, including oversized !$ sheets.
         const float zoom = cell.width / tiles.tileSize;
         const float width = sheet.width() * source.width * zoom;
         const float height = sheet.height() * source.height * zoom;
-        renderer.drawImageRegion({cell.x + (cell.width - width) / 2, cell.y + (cell.height - height) / 2, width, height}, sheet, source);
+        paintEventImage(renderer, glow, {.x = cell.x + ((cell.width - width) / 2), .y = cell.y + ((cell.height - height) / 2), .width = width, .height = height}, sheet, source);
       }
 
       renderer.popClipRect();

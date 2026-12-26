@@ -375,6 +375,21 @@ target_link_libraries(ore_map_tree_document_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_tree_document_test)
 add_test(NAME map_tree_document COMMAND ore_map_tree_document_test)
 
+add_executable(ore_parallax_test "${CMAKE_CURRENT_LIST_DIR}/ParallaxTest.cpp")
+target_link_libraries(ore_parallax_test PRIVATE ore_project Glacier::UI)
+list(APPEND editor_targets ore_parallax_test)
+add_test(NAME parallax COMMAND ore_parallax_test)
+
+add_executable(ore_map_grid_test "${CMAKE_CURRENT_LIST_DIR}/MapGridTest.cpp")
+target_link_libraries(ore_map_grid_test PRIVATE ore_project Glacier::UI)
+list(APPEND editor_targets ore_map_grid_test)
+add_test(NAME map_grid COMMAND ore_map_grid_test)
+
+add_executable(ore_event_motion_test "${CMAKE_CURRENT_LIST_DIR}/EventMotionTest.cpp")
+target_link_libraries(ore_event_motion_test PRIVATE ore_project)
+list(APPEND editor_targets ore_event_motion_test)
+add_test(NAME event_motion COMMAND ore_event_motion_test)
+
 add_executable(ore_map_document_test "${CMAKE_CURRENT_LIST_DIR}/MapDocumentTest.cpp")
 target_link_libraries(ore_map_document_test PRIVATE librpgm)
 list(APPEND editor_targets ore_map_document_test)

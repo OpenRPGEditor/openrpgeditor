@@ -2,6 +2,11 @@
 #include "Database/Plugins.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/Map/EventGraphic.hpp"
+#include "Editor/Map/MapGrid.hpp"
+#include "Editor/Map/Parallax.hpp"
+#include "Editor/Map/SmallEventMarker.hpp"
+#include <cstdint>
 #include <span>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -106,6 +111,9 @@ public:
   std::filesystem::path batchedMap;
   editor::RegionOverlay regionOverlay;
   double mapMicros{};
+  editor::Parallax parallax;
+  editor::MapGrid gridCache;
+  editor::SmallEventMarker marker;
   bool grid = true;
   bool prisonMode = true;
   int selected = 0;
@@ -341,6 +349,7 @@ public:
     }
 
     editor::paintCheckerboard(renderer, map, view);
+    parallax.paint(renderer, source, path, map, view, zoom(), !prisonMode, static_cast<std::uint64_t>(clock.frame()));
     const int firstX = int((view.x - map.x) / tile);
     const int firstY = int((view.y - map.y) / tile);
     const int lastX = glacier::util::min(w, int(std::ceil((view.right() - map.x) / tile)));
@@ -431,6 +440,7 @@ public:
       return std::tuple{actor.priority, y, actor.id == 0, actor.id};
     });
 
+    glacier::Rect selection{};
     bool upperDrawn = prisonMode;
     for (int i : order) {
       const auto& actor = actors[i];
@@ -446,16 +456,25 @@ public:
       const float x = prisonMode ? actor.x : motion[i].realX;
       const float y = prisonMode ? actor.y : motion[i].realY;
       glacier::Rect r{map.x + std::round(x * tile), map.y + std::round(y * tile), tile, tile};
+      if (i == selected && glacier::util::rectOverlaps(r, view)) {
+        selection = r;
+      }
+
       if (prisonMode && !glacier::util::rectOverlaps(r, view)) {
         continue;
       }
 
       if (prisonMode) {
-        graphics[i].paintJailed(renderer, tiles, r, i == selected);
+        if (tile < 16.F && i != selected) {
+          marker.paint(renderer, r, tiles.tileSize);
+        } else {
+          graphics.at(i).paintJailed(renderer, tiles, r, i == selected);
+        }
+
         continue;
       }
 
-      graphics[i].paintPreview(renderer, tiles, r, frame);
+      graphics.at(i).paintPreview(renderer, tiles, r, frame, i == selected);
     }
 
     if (!upperDrawn) {
@@ -496,14 +515,11 @@ public:
     }
 
     if (grid && prisonMode) {
-      auto line = glacier::Color::fromHex(0x243e56, .15f);
-      for (int x = 1; x < w; ++x) {
-        renderer.drawRectFilled({map.x + x * tile, map.y, 1, map.height}, line);
-      }
+      gridCache.paint(renderer, map, view, tile);
+    }
 
-      for (int y = 1; y < h; ++y) {
-        renderer.drawRectFilled({map.x, map.y + y * tile, map.width, 1}, line);
-      }
+    if (selection.width > 0) {
+      editor::EventSelection::paint(renderer, selection);
     }
   }
 };
@@ -2045,6 +2061,7 @@ int main(int argc, char** argv) {
     syncProjectActions();
 
     mapIndex = initialIndex;
+    canvas.parallax.invalidate();
     canvas.setPreview(previewLayers.isChecked());
     mapBrowser.open(mapIndex);
     updateMap();

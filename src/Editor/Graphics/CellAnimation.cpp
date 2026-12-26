@@ -154,7 +154,7 @@ bool CellAnimation::load(const fs::path& project, const Json& record) {
     }
   }
 
-  next.m_pixels.resize(Width * Height * 4);
+  next.m_pixels.resize(WIDTH * HEIGHT * 4);
   *this = std::move(next);
   return true;
 }
@@ -163,16 +163,16 @@ void CellAnimation::draw(const Cell& cell, bool mirror) {
   const auto& sheet = m_sheets[cell.pattern / CELLS_PER_SHEET];
   const int sx = (cell.pattern % COLUMNS) * CELL_SIZE;
   const int sy = (cell.pattern % CELLS_PER_SHEET / COLUMNS) * CELL_SIZE;
-  const int cx = Width / 2 + (mirror ? -cell.x : cell.x);
-  const int cy = Height / 2 + m_anchorY + cell.y;
+  const int cx = WIDTH / 2 + (mirror ? -cell.x : cell.x);
+  const int cy = HEIGHT / 2 + m_anchorY + cell.y;
   const float angle = mirror ? -cell.rotation : cell.rotation;
   const float cosine = std::cos(angle);
   const float sine = std::sin(angle);
   const int radius = static_cast<int>(std::ceil((std::abs(cosine) + std::abs(sine)) * cell.scale * CELL_SIZE / 2));
   const int left = glacier::util::max(0, cx - radius);
-  const int right = glacier::util::min(Width, cx + radius);
+  const int right = glacier::util::min(WIDTH, cx + radius);
   const int top = glacier::util::max(0, cy - radius);
-  const int bottom = glacier::util::min(Height, cy + radius);
+  const int bottom = glacier::util::min(HEIGHT, cy + radius);
   const float scaleX = (cell.flip != mirror ? -1.f : 1.f) / cell.scale;
   const float scaleY = 1.f / cell.scale;
   for (int y = top; y < bottom; ++y) {
@@ -192,7 +192,7 @@ void CellAnimation::draw(const Cell& cell, bool mirror) {
         continue;
       }
 
-      blend(m_pixels.data() + (y * Width + x) * 4, sheet.pixels.data() + (sourceY * sheet.width + sourceX) * 4, cell.opacity, cell.blend);
+      blend(m_pixels.data() + (y * WIDTH + x) * 4, sheet.pixels.data() + (sourceY * sheet.width + sourceX) * 4, cell.opacity, cell.blend);
     }
   }
 }

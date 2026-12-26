@@ -36,6 +36,6 @@ std::string ChangeEnemyHPCommand::stringRep(const Database& db, const bool color
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Allow Knockout")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy HP") + colon.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy HP") + COLON.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " +
          quantityStr + ColorFormatter::popColor(colored) + suffix;
 }

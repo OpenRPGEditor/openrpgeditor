@@ -17,7 +17,7 @@ public:
     }
 
     auto ink = glacier::Color::fromHex(*rgb);
-    for (const auto& entry : palette) {
+    for (const auto& entry : PALETTE) {
       if (entry.original != *rgb) {
         continue;
       }
@@ -42,7 +42,7 @@ private:
     std::uint32_t ink;
   };
 
-  static constexpr Entry palette[]{
+  static constexpr Entry PALETTE[]{
       {"CommandDialogue", 0x8d66c6, 0xc9a3ff}, {"CommandComments", 0x008000, 0x86d59c}, {"CommandFlow", 0x268bd2, 0x72c7ff},     {"CommandVariables", 0xcb6a6a, 0xff8d88},
       {"CommandParty", 0xff8c00, 0xffb865},    {"CommandSystem", 0xd33682, 0xf58dca},   {"CommandMovement", 0xc87a7a, 0xf8aa98}, {"CommandScreen", 0x808000, 0xd3d779},
       {"CommandWait", 0xdc143c, 0xff7996},     {"CommandPictures", 0x817dff, 0xada6ff}, {"CommandAudio", 0x008080, 0x5cdbce},    {"CommandMap", 0xff1493, 0xff89bd},

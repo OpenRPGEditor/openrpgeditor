@@ -14,7 +14,7 @@
 namespace editor {
 class RecordPanel final : public glacier::Widget {
 public:
-  static constexpr glacier::WidgetType designerType{"RecordPanel", "Database", "Widget", false};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "RecordPanel", .category = "Database", .baseClass = "Widget", .customRendering = false};
 
   RecordPanel() {
     auto* column = setLayout<glacier::VBoxLayout>();

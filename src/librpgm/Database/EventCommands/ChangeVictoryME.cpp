@@ -12,6 +12,6 @@ void ChangeVictoryMECommand::serializeParameters(nlohmann::ordered_json& out) co
 }
 
 std::string ChangeVictoryMECommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Victory ME") + colon.data() + Database::audioText(me) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Victory ME") + COLON.data() + Database::audioText(me) +
          ColorFormatter::popColor(colored);
 }

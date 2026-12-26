@@ -8,7 +8,7 @@
 namespace editor {
 class EventImageBox final : public glacier::Widget {
 public:
-  static constexpr glacier::WidgetType designerType{"EventImageBox", "Events", "Widget", false};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "EventImageBox", .category = "Events", .baseClass = "Widget", .customRendering = false};
 
   explicit EventImageBox(glacier::Widget* parent = nullptr);
   void setPage(nlohmann::ordered_json* page);

@@ -10,6 +10,6 @@ void ChangeTransparencyCommand::serializeParameters(nlohmann::ordered_json& out)
 }
 
 std::string ChangeTransparencyCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Transparency") + colon.data() + DecodeEnumName(transparency) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Transparency") + COLON.data() + DecodeEnumName(transparency) +
          ColorFormatter::popColor(colored);
 }

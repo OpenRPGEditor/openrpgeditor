@@ -429,7 +429,7 @@ int main() {
   editor.handle(renderer, {.type = KeyDown});
   require(!troops->isChecked() && editor.currentCategory() == 8);
   editor.handle(renderer, {.type = KeyEnd});
-  require(editor.currentCategory() == editor::DatabasePages::standardCategories - 1);
+  require(editor.currentCategory() == editor::DatabasePages::STANDARD_CATEGORIES - 1);
   editor.handle(renderer, {.type = KeyHome});
   // The incomplete actor fixture disables Actors. Home skips it.
   require(!editor.categoryAvailable(0) && editor.currentCategory() == 1);

@@ -9,7 +9,7 @@
 namespace editor {
 class MapTree : public glacier::TreeView {
 public:
-  static constexpr glacier::WidgetType designerType{"MapTree", "Maps", "TreeView", false};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "MapTree", .category = "Maps", .baseClass = "TreeView", .customRendering = false};
 
   void populate(const Project& project, const std::vector<bool>& visible = {}, bool revealMatches = false, const MapTreeDocument* document = nullptr) {
     clear();

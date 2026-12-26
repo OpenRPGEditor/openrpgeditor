@@ -20,7 +20,7 @@ void ChangeParallaxCommand::serializeParameters(nlohmann::ordered_json& out) con
 }
 
 std::string ChangeParallaxCommand::stringRep(const Database& db, const bool colored) const {
-  auto rep = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Parallax") + colon.data() + db.imageText(image) + ColorFormatter::popColor(colored);
+  auto rep = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Parallax") + COLON.data() + db.imageText(image) + ColorFormatter::popColor(colored);
   if (loopHorizontally || loopVertically) {
     rep += ColorFormatter::getColor(FormatColor::Gray, colored) + " (";
 

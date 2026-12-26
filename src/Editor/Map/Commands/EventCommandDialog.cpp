@@ -2125,7 +2125,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
 
     // Prefer the direct MV-style controls. Long forms retain the scrollable
     // field list when the viewport cannot fit the whole form at readable size.
-    float formHeight = kTitleBarHeight + 2 * padding + footerHeight + gap;
+    float formHeight = TITLE_BAR_HEIGHT + 2 * padding + footerHeight + gap;
     if (!m_status->text().empty()) {
       formHeight += line + gap;
     }
@@ -2195,7 +2195,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   if (m_mode == Mode::Switches || m_mode == Mode::Variables) {
     if (m_mode == Mode::Variables) {
       width = glacier::util::max(width, 460.f);
-      m_variables->setFixedHeight(glacier::util::clamp(viewport.height - 2 * padding - kTitleBarHeight - footerHeight - 2 * control - 98, 285.f, 365.f));
+      m_variables->setFixedHeight(glacier::util::clamp(viewport.height - 2 * padding - TITLE_BAR_HEIGHT - footerHeight - 2 * control - 98, 285.f, 365.f));
     }
 
     m_switchTargets->setFixedHeight(2 * control + 42);
@@ -2255,7 +2255,7 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   flexible(m_options, m_options->rowHeight() * glacier::util::min(6, m_options->count()) + 4, input);
   flexible(m_bodyRow, bodyHeight, input);
   const float height = m_form->minimumSizeHint().height + extraHeight;
-  layoutIn(viewport, {glacier::util::min(width, 760.f) + 2 * padding, kTitleBarHeight + height + 2 * padding});
+  layoutIn(viewport, {glacier::util::min(width, 760.f) + 2 * padding, TITLE_BAR_HEIGHT + height + 2 * padding});
   m_form->setGeometry(contentsRect().inset(glacier::Margins::uniform(padding)));
   m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_noFast, m_change});
 }

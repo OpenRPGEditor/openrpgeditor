@@ -10,6 +10,6 @@ void ChangePlayerFollowersCommand::serializeParameters(nlohmann::ordered_json& o
 }
 
 std::string ChangePlayerFollowersCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Player Followers") + colon.data() + DecodeEnumName(followersEnabled) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Player Followers") + COLON.data() + DecodeEnumName(followersEnabled) +
          ColorFormatter::popColor(colored);
 }

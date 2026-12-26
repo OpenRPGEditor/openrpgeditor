@@ -12,5 +12,5 @@ void FadeoutBGM::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string FadeoutBGM::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Fadeout BGM") + colon.data() + db.secondsText(duration) + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Fadeout BGM") + COLON.data() + db.secondsText(duration) + ColorFormatter::popColor(colored);
 }

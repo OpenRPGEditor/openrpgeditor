@@ -30,7 +30,7 @@ std::string ShopProcessingGoodCommand::stringRep(const Database& db, const bool 
     break;
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + std::string(rpgm::i18n::tr("Shop Processing").length(), ' ') + colon.data() + good +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + std::string(rpgm::i18n::tr("Shop Processing").length(), ' ') + COLON.data() + good +
          ColorFormatter::popColor(colored);
 }
 
@@ -65,7 +65,7 @@ std::string ShopProcessingCommand::stringRep(const Database& db, const bool colo
     break;
   }
 
-  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Shop Processing") + colon.data() + good + ColorFormatter::popColor(colored);
+  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Shop Processing") + COLON.data() + good + ColorFormatter::popColor(colored);
 
   for (const auto& g : goods) {
     ret += "\n" + g->stringRep(db);

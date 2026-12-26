@@ -267,7 +267,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
 }
 
 std::string ConditionalBranchCommand::conditionalFormat(const std::string& text, const bool colored) const {
-  return std::format("{}{}{}{}{}{}{}", indentText(indent()), symbol(code()), ColorFormatter::getColorCode(code(), colored), rpgm::i18n::tr("If"), colon, text, ColorFormatter::popColor(colored));
+  return std::format("{}{}{}{}{}{}{}", indentText(indent()), symbol(code()), ColorFormatter::getColorCode(code(), colored), rpgm::i18n::tr("If"), COLON, text, ColorFormatter::popColor(colored));
 }
 
 std::string ConditionalBranchCommand::stringRep(const Database& db, const bool colored) const {

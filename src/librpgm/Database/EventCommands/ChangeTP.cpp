@@ -38,6 +38,6 @@ std::string ChangeTPCommand::stringRep(const Database& db, const bool colored) c
     quantityStr = std::to_string(quantity);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change TP") + colon.data() + actorName + ", " + DecodeEnumName(quantityOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change TP") + COLON.data() + actorName + ", " + DecodeEnumName(quantityOp) + " " +
          quantityStr + ColorFormatter::popColor(colored);
 }

@@ -29,7 +29,7 @@ public:
     int count = 0;
     for (int i = 0; i < 5; ++i) {
       if (!m_tiles.images[i].isNull()) {
-        count += kRows[i];
+        count += ROWS[i];
       }
     }
 
@@ -54,11 +54,11 @@ public:
         continue;
       }
 
-      if (cell < kRows[i] * 8) {
-        return kStarts[i] + cell * (i == 4 ? 1 : 48);
+      if (cell < ROWS[i] * 8) {
+        return STARTS[i] + cell * (i == 4 ? 1 : 48);
       }
 
-      cell -= kRows[i] * 8;
+      cell -= ROWS[i] * 8;
     }
 
     return -1;
@@ -143,8 +143,8 @@ public:
   glacier::Signal<int, int> picked;
 
 private:
-  static constexpr std::array kRows{2, 4, 4, 6, 16};
-  static constexpr std::array kStarts{2048, 2816, 4352, 5888, 1536};
+  static constexpr std::array ROWS{2, 4, 4, 6, 16};
+  static constexpr std::array STARTS{2048, 2816, 4352, 5888, 1536};
   const MapTiles& m_tiles;
   MapViewport m_view;
   RegionTools* m_controls{};

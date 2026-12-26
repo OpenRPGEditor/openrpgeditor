@@ -25,6 +25,6 @@ std::string ChangeSkillCommand::stringRep(const Database& db, const bool colored
     actorName = value == 0 ? trNOOP("Entire Party") : db.actorNameOrId(value);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Skill") + colon.data() + actorName + ", " + DecodeEnumName(skillOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Skill") + COLON.data() + actorName + ", " + DecodeEnumName(skillOp) + " " +
          db.skillNameOrId(skill) + ColorFormatter::popColor(colored);
 }

@@ -12,5 +12,5 @@ void PlayBGSCommand::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string PlayBGSCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play BGS") + colon.data() + db.audioText(bgs) + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Play BGS") + COLON.data() + db.audioText(bgs) + ColorFormatter::popColor(colored);
 }

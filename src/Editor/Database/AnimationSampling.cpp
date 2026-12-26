@@ -114,7 +114,7 @@ float AnimationActions::flashOpacity(int elapsed, int duration, bool cells) {
 
   // Both players update the flash on its starting tick. Their successive
   // ratios telescope to remaining ticks divided by the original duration.
-  const int ticks = cells ? CellAnimation::TicksPerFrame : 1;
+  const int ticks = cells ? CellAnimation::TICKS_PER_FRAME : 1;
   const auto total = static_cast<std::int64_t>(duration) * ticks;
   const auto passed = (static_cast<std::int64_t>(elapsed) * ticks) + 1;
   return static_cast<float>(total - passed) / static_cast<float>(total);

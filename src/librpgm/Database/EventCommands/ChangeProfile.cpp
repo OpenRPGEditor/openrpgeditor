@@ -16,6 +16,6 @@ std::string ChangeProfileCommand::stringRep(const Database& db, const bool color
   const auto actName = Database::instance()->actorNameOrId(actor);
   auto tmpProfile = profile;
   ReplaceStr(tmpProfile, "\n", " ");
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Profile") + colon.data() + actName + ", " + tmpProfile +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Profile") + COLON.data() + actName + ", " + tmpProfile +
          ColorFormatter::popColor(colored);
 }

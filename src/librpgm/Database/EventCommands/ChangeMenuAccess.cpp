@@ -10,6 +10,6 @@ void ChangeMenuAccessCommand::serializeParameters(nlohmann::ordered_json& out) c
 }
 
 std::string ChangeMenuAccessCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Menu Access") + colon.data() + DecodeEnumName(access) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Menu Access") + COLON.data() + DecodeEnumName(access) +
          ColorFormatter::popColor(colored);
 }

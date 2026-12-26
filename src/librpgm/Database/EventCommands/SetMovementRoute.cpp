@@ -57,7 +57,7 @@ std::string SetMovementRouteCommand::stringRep(const Database& db, const bool co
     stringSuffix += ")";
   }
 
-  std::string moveRoute = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + colon.data() + db.eventNameOrId(character) +
+  std::string moveRoute = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + COLON.data() + db.eventNameOrId(character) +
                           ColorFormatter::popColor(colored) + ColorFormatter::getColor(FormatColor::Gray, colored) + stringSuffix + ColorFormatter::popColor(colored);
 
   const std::string stepColor = ColorFormatter::getColorCode(EventCode::Movement_Route_Step, colored);
@@ -66,7 +66,7 @@ std::string SetMovementRouteCommand::stringRep(const Database& db, const bool co
   const std::string popColor = ColorFormatter::popColor(colored);
   for (const auto& t : editNodes) {
     if (t->code() != EventCode::Event_Dummy) {
-      moveRoute += "\n" + indentText(t->indent()) + stepSymbol + stepColor + stepSpacing + colon.data() + t->stringRep(db) + popColor;
+      moveRoute += "\n" + indentText(t->indent()) + stepSymbol + stepColor + stepSpacing + COLON.data() + t->stringRep(db) + popColor;
     }
   }
 

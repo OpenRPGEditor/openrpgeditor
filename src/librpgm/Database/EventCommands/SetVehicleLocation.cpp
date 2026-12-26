@@ -19,7 +19,7 @@ void SetVehicleLocationCommand::serializeParameters(nlohmann::ordered_json& out)
 }
 
 std::string SetVehicleLocationCommand::stringRep(const Database& db, const bool colored) const {
-  const auto prefix = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Vehicle Location") + colon.data() + DecodeEnumName(vehicle) + ",";
+  const auto prefix = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Set Vehicle Location") + COLON.data() + DecodeEnumName(vehicle) + ",";
   const auto suffix = ColorFormatter::popColor(colored);
 
   if (mode == TransferMode::Variable_Designation) {

@@ -12,5 +12,5 @@ void ChangeTilesetCommand::serializeParameters(nlohmann::ordered_json& out) cons
 
 std::string ChangeTilesetCommand::stringRep(const Database& db, const bool colored) const {
   const auto tilesetName = db.tilesetNameOrId(tileset);
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Tileset") + colon.data() + tilesetName + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Tileset") + COLON.data() + tilesetName + ColorFormatter::popColor(colored);
 }

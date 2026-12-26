@@ -30,6 +30,6 @@ std::string ChangeEnemyTPCommand::stringRep(const Database& db, const bool color
     quantityStr = std::format("{}", quantity);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy TP") + colon.data() + enemyStr + ", " + DecodeEnumName(troopMemberOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy TP") + COLON.data() + enemyStr + ", " + DecodeEnumName(troopMemberOp) + " " +
          quantityStr + ColorFormatter::popColor(colored);
 }

@@ -157,7 +157,7 @@ bool checkCommandReferences(const fs::path& root) {
     db.load();
     files.wait();
     if (files.snapshot().failed || files.snapshot().completed != 14 || db.animationName(7) != "Flame" || db.tilesetName(20) != "Town" || db.commonEventName(33) != "Start" ||
-        db.commonEventName(1) != Database::InvalidDataName) {
+        db.commonEventName(1) != Database::INVALID_DATA_NAME) {
       return false;
     }
 

@@ -159,7 +159,7 @@ public:
     const float width = m_standard->sizeHint().width + 2 * (buttons.spacing + glacier::util::max(buttons.width, m_buttons[1]->sizeHint().width));
     const float message = m_status->isVisible() ? m_status->sizeHint().height + gap : 0;
     layoutIn(viewport,
-             {glacier::util::max(width, glacier::util::max(size.width, 400.f)) + 2 * padding, kTitleBarHeight + 2 * padding + glacier::util::max(size.height, 40.f) + gap + message + footer});
+             {glacier::util::max(width, glacier::util::max(size.width, 400.f)) + 2 * padding, TITLE_BAR_HEIGHT + 2 * padding + glacier::util::max(size.height, 40.f) + gap + message + footer});
     const auto area = contentsRect().inset(glacier::Margins::uniform(padding));
     const float y = area.bottom() - footer;
     m_form->setGeometry({area.x, area.y, area.width, glacier::util::max(0.f, y - gap - message - area.y)});

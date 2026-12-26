@@ -14,6 +14,6 @@ void SelectItemCommand::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string SelectItemCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Select Item") + colon.data() + db.variableNameOrId(item) + ", " + DecodeEnumName(type) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Select Item") + COLON.data() + db.variableNameOrId(item) + ", " + DecodeEnumName(type) +
          ColorFormatter::popColor(colored);
 }

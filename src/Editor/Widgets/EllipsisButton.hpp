@@ -8,7 +8,7 @@ namespace editor {
 // the trailing ellipsis, which remains visible even when no value is selected.
 class EllipsisButton final : public glacier::PushButton {
 public:
-  static constexpr glacier::WidgetType designerType{"EllipsisButton", "Input", "PushButton", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "EllipsisButton", .category = "Input", .baseClass = "PushButton", .customRendering = true};
 
   explicit EllipsisButton(std::string text = {}, glacier::Widget* parent = nullptr)
   : PushButton(std::move(text), parent) {

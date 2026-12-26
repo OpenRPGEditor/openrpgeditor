@@ -22,6 +22,6 @@ std::string ShowBalloonIconCommand::stringRep(const Database& db, const bool col
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Wait")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Balloon Icon") + colon.data() + evName + DecodeEnumName(index) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Show Balloon Icon") + COLON.data() + evName + DecodeEnumName(index) +
          ColorFormatter::popColor(colored) + suffix;
 }

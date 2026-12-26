@@ -65,8 +65,8 @@ DatabaseEditor::DatabaseEditor() {
     auto* button = emplaceChild<glacier::PushButton>();
     const auto index = m_sideTabs.count();
     button->setCheckable(true);
-    button->setVisible(index < DatabasePages::standardCategories);
-    button->setEnabled(index < DatabasePages::standardCategories);
+    button->setVisible(index < DatabasePages::STANDARD_CATEGORIES);
+    button->setEnabled(index < DatabasePages::STANDARD_CATEGORIES);
 
     button->setObjectName(std::string("category") + name);
     m_sideTabs.addTab(*button);
@@ -218,7 +218,7 @@ void DatabaseEditor::refreshRecords() {
 }
 
 bool DatabaseEditor::categoryAvailable(int category) const {
-  return m_sideTabs.isAvailable(category) && (category < DatabasePages::standardCategories || category >= std::ssize(m_categories) || m_databasePage->pages().extensionsEnabled());
+  return m_sideTabs.isAvailable(category) && (category < DatabasePages::STANDARD_CATEGORIES || category >= std::ssize(m_categories) || m_databasePage->pages().extensionsEnabled());
 }
 
 ore::script::PluginUi* DatabaseEditor::activePluginTab() const {
@@ -373,7 +373,7 @@ void DatabaseEditor::layoutControls() {
   m_filter->setGeometry({x + 6, y + 25, sidebar - 12, 25});
   m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
   const float body = height - 10;
-  const int count = m_categories.back()->isVisible() ? int(m_categories.size()) : DatabasePages::standardCategories;
+  const int count = m_categories.back()->isVisible() ? int(m_categories.size()) : DatabasePages::STANDARD_CATEGORIES;
   const float line = glacier::util::min(pluginRow, (body - 88 - pluginHeight) / static_cast<float>(count));
   for (int i = 0; i < count; ++i) {
     m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
@@ -792,12 +792,12 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
   m_file = file;
   m_databasePage->pages().setDirectory(file.parent_path());
   const bool extensions = m_databasePage->pages().extensionsEnabled();
-  for (int i = DatabasePages::standardCategories; i < int(m_categories.size()); ++i) {
+  for (int i = DatabasePages::STANDARD_CATEGORIES; i < int(m_categories.size()); ++i) {
     m_categories[i]->setVisible(extensions);
     m_categories[i]->setEnabled(extensions);
   }
 
-  if (!extensions && showingPage() && currentCategory() >= DatabasePages::standardCategories) {
+  if (!extensions && showingPage() && currentCategory() >= DatabasePages::STANDARD_CATEGORIES) {
     showCategory(TILESETS_CATEGORY);
   }
 

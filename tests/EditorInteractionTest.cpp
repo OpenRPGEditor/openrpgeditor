@@ -257,7 +257,7 @@ int main() {
   });
 
   const auto bounds = settings.geometry();
-  constexpr float side = glacier::Window::kTitleBarHeight;
+  constexpr float side = glacier::Window::TITLE_BAR_HEIGHT;
   const glacier::Rect closeButton{bounds.right() - side, bounds.y, side, side};
   click(configure, closeButton, true);
   CHECK(settings.isOpen() && rejected == 0);

@@ -695,7 +695,7 @@ bool DatabasePages::extensionsEnabled() const {
 }
 
 bool DatabasePages::select(int category) {
-  if (category >= standardCategories && !extensionsEnabled()) {
+  if (category >= STANDARD_CATEGORIES && !extensionsEnabled()) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
@@ -789,7 +789,7 @@ const std::string& DatabasePages::error() const {
 
 bool DatabasePages::set(std::string_view pointer, Json value) {
   m->error.clear();
-  if (m->category >= standardCategories && !extensionsEnabled()) {
+  if (m->category >= STANDARD_CATEGORIES && !extensionsEnabled()) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
@@ -808,7 +808,7 @@ bool DatabasePages::set(std::string_view pointer, Json value) {
 }
 
 int DatabasePages::maximum() const {
-  if (m->current == nullptr || m->current->schema != Schema::Records || m->category >= standardCategories || document().empty() || document().size() - 1 > INT_MAX) {
+  if (m->current == nullptr || m->current->schema != Schema::Records || m->category >= STANDARD_CATEGORIES || document().empty() || document().size() - 1 > INT_MAX) {
     return -1;
   }
 

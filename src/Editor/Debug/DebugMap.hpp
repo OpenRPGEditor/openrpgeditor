@@ -7,7 +7,7 @@
 namespace editor {
 class DebugMap final : public glacier::Widget {
 public:
-  static constexpr glacier::WidgetType designerType{"DebugMap", "Debug", "Widget", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "DebugMap", .category = "Debug", .baseClass = "Widget", .customRendering = true};
 
   explicit DebugMap(glacier::Widget* parent = nullptr);
   ~DebugMap() override;

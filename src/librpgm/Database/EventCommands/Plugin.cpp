@@ -11,7 +11,7 @@ void PluginCommandMV::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string PluginCommandMV::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Plugin Command") + colon.data() + command + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Plugin Command") + COLON.data() + command + ColorFormatter::popColor(colored);
 }
 
 NextPluginCommandMZ::NextPluginCommandMZ(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
@@ -70,10 +70,10 @@ void PluginCommandMZ::serializeParameters(nlohmann::ordered_json& out) const {
 
 std::string PluginCommandMZ::stringRep(const Database& db, const bool colored) const {
   const auto name = trNOOP("Plugin Command");
-  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + colon.data() + pluginName + ", " +
+  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + COLON.data() + pluginName + ", " +
                     (commandText.empty() ? commandName : commandText) + ColorFormatter::popColor(colored);
   for (const auto& line : lines) {
-    ret += "\n" + indentText(indent()) + symbol(line->code()) + ColorFormatter::getColorCode(line->code(), colored) + std::string(name.length(), ' ') + colon.data() + line->text +
+    ret += "\n" + indentText(indent()) + symbol(line->code()) + ColorFormatter::getColorCode(line->code(), colored) + std::string(name.length(), ' ') + COLON.data() + line->text +
            ColorFormatter::popColor(colored);
   }
   return ret;

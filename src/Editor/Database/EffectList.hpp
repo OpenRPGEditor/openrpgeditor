@@ -32,7 +32,7 @@ private:
 
 class EffectList final : public glacier::Widget {
 public:
-  static constexpr glacier::WidgetType designerType{"EffectList", "Database", "Widget", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "EffectList", .category = "Database", .baseClass = "Widget", .customRendering = true};
 
   explicit EffectList(std::shared_ptr<EffectChoices> choices = {});
   [[nodiscard]] std::shared_ptr<EffectChoices> choices() const;

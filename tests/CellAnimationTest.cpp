@@ -36,7 +36,7 @@ void sheet(const fs::path& path, bool alternate) {
 }
 
 std::uint32_t pixel(std::span<const std::uint8_t> pixels, int x, int y) {
-  const auto offset = ((y + editor::CellAnimation::Height / 2) * editor::CellAnimation::Width + x + editor::CellAnimation::Width / 2) * 4;
+  const auto offset = ((y + editor::CellAnimation::HEIGHT / 2) * editor::CellAnimation::WIDTH + x + editor::CellAnimation::WIDTH / 2) * 4;
   return (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
 }
 } // namespace

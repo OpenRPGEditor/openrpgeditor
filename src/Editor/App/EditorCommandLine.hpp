@@ -14,10 +14,10 @@ struct EditorCommandLine {
   int animationFrame = 5;
   int setupPage = 0;
   std::string error;
-  static constexpr std::array<std::string_view, 20> databaseModes{"--actors", "--classes",   "--skills",     "--items",        "--weapons",       "--armors", "--enemies",
-                                                                  "--troops", "--states",    "--animations", "--tileset-view", "--common-events", "--system", "--types",
-                                                                  "--terms",  "--constants", "--templates",  "--mappings",     "--documentation", "--locale"};
-  static constexpr std::array packageModes{"--package", "--package-window", "--package-runtime", "--package-json"};
+  static constexpr std::array<std::string_view, 20> DATABASE_MODES{"--actors", "--classes",   "--skills",     "--items",        "--weapons",       "--armors", "--enemies",
+                                                                   "--troops", "--states",    "--animations", "--tileset-view", "--common-events", "--system", "--types",
+                                                                   "--terms",  "--constants", "--templates",  "--mappings",     "--documentation", "--locale"};
+  static constexpr std::array PACKAGE_MODES{"--package", "--package-window", "--package-runtime", "--package-json"};
 
   EditorCommandLine() {
     args.add({"--snapshot", "Save one frame as PPM and exit", "FILE"});
@@ -50,11 +50,11 @@ struct EditorCommandLine {
     view("--regions", "Edit map regions");
     view("--directions", "Edit tileset passage directions");
     view("--event", "Open the event editor");
-    for (const auto mode : databaseModes) {
+    for (const auto mode : DATABASE_MODES) {
       view(mode, "Open the " + std::string(mode.substr(2)) + " database page");
     }
 
-    for (const auto mode : packageModes) {
+    for (const auto mode : PACKAGE_MODES) {
       view(mode, "Open the " + std::string(mode + 2) + " settings page");
     }
   }
@@ -74,26 +74,26 @@ struct EditorCommandLine {
       return fail(args.error());
     }
 
-    for (size_t i = 0; i < databaseModes.size(); ++i) {
-      if (args.has(databaseModes[i])) {
+    for (size_t i = 0; i < DATABASE_MODES.size(); ++i) {
+      if (args.has(DATABASE_MODES[i])) {
         category = int(i);
       }
     }
 
-    for (size_t i = 0; i < packageModes.size(); ++i) {
-      if (args.has(packageModes[i])) {
+    for (size_t i = 0; i < PACKAGE_MODES.size(); ++i) {
+      if (args.has(PACKAGE_MODES[i])) {
         packagePage = int(i);
       }
     }
 
     if (itemId) {
       if (!args.has("--items")) {
-        const auto withItems = std::ranges::find(databaseModes, "--items");
+        const auto withItems = std::ranges::find(DATABASE_MODES, "--items");
         if (!args.selected("view").empty()) {
           return fail("--item requires the Items page");
         }
 
-        category = int(withItems - databaseModes.begin());
+        category = int(withItems - DATABASE_MODES.begin());
       }
     }
 

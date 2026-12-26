@@ -15,5 +15,5 @@ void ScrollMapCommand::serializeParameters(nlohmann::ordered_json& out) const {
 
 std::string ScrollMapCommand::stringRep(const Database& db, const bool colored) const {
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) +
-         std::format("{}{}{}, {}, {}", trNOOP("Scroll Map"), colon.data(), DecodeEnumName(direction), distance, DecodeEnumName(speed)) + ColorFormatter::popColor(colored);
+         std::format("{}{}{}, {}, {}", trNOOP("Scroll Map"), COLON.data(), DecodeEnumName(direction), distance, DecodeEnumName(speed)) + ColorFormatter::popColor(colored);
 }

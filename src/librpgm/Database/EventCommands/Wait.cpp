@@ -12,6 +12,6 @@ void WaitCommand::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string WaitCommand::stringRep(const Database& db, const bool colored) const {
-  auto ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Wait") + colon.data() + db.framesText(duration) + ColorFormatter::popColor(colored);
+  auto ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Wait") + COLON.data() + db.framesText(duration) + ColorFormatter::popColor(colored);
   return ret;
 }

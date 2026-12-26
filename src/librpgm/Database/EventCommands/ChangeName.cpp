@@ -13,6 +13,6 @@ void ChangeNameCommand::serializeParameters(nlohmann::ordered_json& out) const {
 }
 
 std::string ChangeNameCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Name") + colon.data() + db.actorNameOrId(actor) + ", " + name +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Name") + COLON.data() + db.actorNameOrId(actor) + ", " + name +
          ColorFormatter::popColor(colored);
 }

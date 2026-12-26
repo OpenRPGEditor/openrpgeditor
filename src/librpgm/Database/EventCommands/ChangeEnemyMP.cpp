@@ -29,6 +29,6 @@ std::string ChangeEnemyMPCommand::stringRep(const Database& db, const bool color
     quantityStr = std::format("{}", quantity);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy MP") + colon.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Enemy MP") + COLON.data() + enemyStr + DecodeEnumName(troopMemberOp) + " " +
          quantityStr + ColorFormatter::popColor(colored);
 }

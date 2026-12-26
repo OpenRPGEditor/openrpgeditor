@@ -10,5 +10,5 @@ void MovementSpeedCommand::serializeParameters(nlohmann::ordered_json& out) cons
 }
 
 std::string MovementSpeedCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + DecodeEnumName(code()) + colon.data() + std::to_string(speed);
+  return symbol(code()) + DecodeEnumName(code()) + COLON.data() + std::to_string(speed);
 }

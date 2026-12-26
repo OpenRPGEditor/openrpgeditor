@@ -17,5 +17,5 @@ std::string EnemyAppearCommand::stringRep(const Database& db, const bool colored
     name = std::format("#{} {}", troopMember + 1, name);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Appear") + colon.data() + name + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Enemy Appear") + COLON.data() + name + ColorFormatter::popColor(colored);
 }

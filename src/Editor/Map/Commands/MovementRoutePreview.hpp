@@ -22,7 +22,7 @@ class MovementRoutePreview final : public glacier::Widget {
   using Clock = std::chrono::steady_clock;
 
 public:
-  static constexpr glacier::WidgetType designerType{"MovementRoutePreview", "Events", "Widget", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "MovementRoutePreview", .category = "Events", .baseClass = "Widget", .customRendering = true};
 
   MovementRoutePreview() {
     for (auto& button : m_tools) {

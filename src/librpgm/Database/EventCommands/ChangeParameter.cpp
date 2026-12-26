@@ -40,6 +40,6 @@ std::string ChangeParameterCommand::stringRep(const Database& db, const bool col
     quantityStr = std::format("{{{}}}", db.variableNameOrId(quantity));
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Parameter") + colon.data() + actorName + ", " + DecodeEnumName(param) + " " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Parameter") + COLON.data() + actorName + ", " + DecodeEnumName(param) + " " +
          DecodeEnumName(quantityOp) + " " + quantityStr + ColorFormatter::popColor(colored);
 }

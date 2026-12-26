@@ -28,7 +28,7 @@ void ShowTextCommand::serializeParameters(nlohmann::ordered_json& out) const {
 
 std::string ShowTextCommand::stringRep(const Database& db, const bool colored) const {
   const auto name = UndectorateEnumName(code());
-  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + colon.data() + ColorFormatter::popColor(colored) +
+  std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name + COLON.data() + ColorFormatter::popColor(colored) +
                     ColorFormatter::getColor(FormatColor::Gray, colored) + db.imageText(faceImage, faceIndex) + ", " + DecodeEnumName(background) + ", " + DecodeEnumName(position) +
                     ColorFormatter::popColor(colored);
 
@@ -37,7 +37,7 @@ std::string ShowTextCommand::stringRep(const Database& db, const bool colored) c
       ret += "\n";
     }
 
-    ret += indentText(indent()) + symbol(t->code()) + ColorFormatter::getColorCode(t->code(), colored) + std::string(name.length(), ' ') + colon.data() + t->text + ColorFormatter::popColor(colored);
+    ret += indentText(indent()) + symbol(t->code()) + ColorFormatter::getColorCode(t->code(), colored) + std::string(name.length(), ' ') + COLON.data() + t->text + ColorFormatter::popColor(colored);
   }
 
   return ret;

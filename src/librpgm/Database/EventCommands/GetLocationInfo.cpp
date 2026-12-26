@@ -20,7 +20,7 @@ void GetLocationInfoCommand::serializeParameters(nlohmann::ordered_json& out) co
 
 std::string GetLocationInfoCommand::stringRep(const Database& db, const bool colored) const {
   const auto label =
-      indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Get Location Info") + colon.data() + db.variableNameOrId(variable) + ", " + DecodeEnumName(type);
+      indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Get Location Info") + COLON.data() + db.variableNameOrId(variable) + ", " + DecodeEnumName(type);
   if (source == LocationSource::Character) {
     return label + ", " + db.eventNameOrId(x) + ColorFormatter::popColor(colored);
   }

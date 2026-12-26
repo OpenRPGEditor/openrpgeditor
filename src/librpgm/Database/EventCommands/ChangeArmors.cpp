@@ -33,6 +33,6 @@ std::string ChangeArmorsCommand::stringRep(const Database& db, const bool colore
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Armors") + colon.data() + armorName + " " + DecodeEnumName(operation) + " " + oper +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Armors") + COLON.data() + armorName + " " + DecodeEnumName(operation) + " " + oper +
          ColorFormatter::popColor(colored) + suffix;
 }

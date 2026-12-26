@@ -16,6 +16,6 @@ void ChangeVehicleImageCommand::serializeParameters(nlohmann::ordered_json& out)
 }
 
 std::string ChangeVehicleImageCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Vehicle Image") + colon.data() + DecodeEnumName(vehicle) + ", " +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Vehicle Image") + COLON.data() + DecodeEnumName(vehicle) + ", " +
          db.imageText(picture, pictureIndex) + ColorFormatter::popColor(colored);
 }

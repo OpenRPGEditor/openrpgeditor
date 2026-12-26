@@ -12,5 +12,5 @@ void MovementJumpCommand::serializeParameters(nlohmann::ordered_json& out) const
 }
 
 std::string MovementJumpCommand::stringRep(const Database& db, const bool colored) const {
-  return std::format("{}{}{}{}, {}", symbol(code()), rpgm::i18n::tr("Jump"), colon, x, y);
+  return std::format("{}{}{}{}, {}", symbol(code()), rpgm::i18n::tr("Jump"), COLON, x, y);
 }

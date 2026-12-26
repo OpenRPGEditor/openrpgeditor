@@ -10,5 +10,5 @@ void ChangeEncounterDisableCommand::serializeParameters(nlohmann::ordered_json& 
 }
 
 std::string ChangeEncounterDisableCommand::stringRep(const Database& db, const bool colored) const {
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Encounter") + colon.data() + DecodeEnumName(access) + ColorFormatter::popColor(colored);
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Encounter") + COLON.data() + DecodeEnumName(access) + ColorFormatter::popColor(colored);
 }

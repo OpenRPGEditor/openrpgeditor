@@ -14,9 +14,9 @@ namespace editor {
 // MV and MZ's legacy animations advance one cell frame every four 60 Hz ticks.
 class CellAnimation {
 public:
-  static constexpr int Width = 816;
-  static constexpr int Height = 624;
-  static constexpr int TicksPerFrame = 4;
+  static constexpr int WIDTH = 816;
+  static constexpr int HEIGHT = 624;
+  static constexpr int TICKS_PER_FRAME = 4;
   bool load(const std::filesystem::path& project, const nlohmann::ordered_json& record);
 
   [[nodiscard]] int frameCount() const noexcept {

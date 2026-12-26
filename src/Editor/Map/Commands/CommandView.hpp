@@ -36,7 +36,7 @@ private:
 
 class CommandView final : public glacier::TableView {
 public:
-  static constexpr glacier::WidgetType designerType{"CommandView", "Events", "TableView", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "CommandView", .category = "Events", .baseClass = "TableView", .customRendering = true};
 
   explicit CommandView(glacier::Widget* parent = nullptr)
   : TableView(parent) {

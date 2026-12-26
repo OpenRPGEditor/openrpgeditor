@@ -26,6 +26,6 @@ std::string ChangeWeaponsCommand::stringRep(const Database& db, const bool color
     suffix = ColorFormatter::getColor(FormatColor::Gray, colored) + " " + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Weapons") + colon.data() + db.weaponNameOrId(item) + DecodeEnumName(operation) +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Weapons") + COLON.data() + db.weaponNameOrId(item) + DecodeEnumName(operation) +
          (operandSource == QuantityChangeSource::Constant ? std::to_string(operand) : db.variableNameOrId(operand)) + ColorFormatter::popColor(colored) + suffix;
 }

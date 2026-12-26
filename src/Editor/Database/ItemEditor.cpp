@@ -18,6 +18,7 @@
 #endif
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/ScopeChoices.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 
@@ -142,6 +143,8 @@ struct ItemEditor::Impl {
   glacier::ScriptEditor* note;
   EffectList* effects{};
   std::vector<glacier::ComboBox*> combos;
+  glacier::ComboBox* scope{};
+  std::vector<int> scopeIds;
   glacier::ComboBox* element{};
   std::vector<int> elementIds;
   glacier::ScopedConnection catalogue;
@@ -173,7 +176,7 @@ struct ItemEditor::Impl {
     });
 
     catalogue = effects->choices()->changed.connectScoped([this] {
-      refreshElement();
+      refreshChoices();
     });
 
     translation = glacier::translations().changed.connectScoped([this] {
@@ -182,8 +185,8 @@ struct ItemEditor::Impl {
       for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
           if (auto* box = dynamic_cast<glacier::ComboBox*>(f.widget)) {
-            if (box == element) {
-              refreshElement();
+            if (box == scope || box == element) {
+              refreshChoice(box);
               continue;
             }
 
@@ -251,12 +254,12 @@ struct ItemEditor::Impl {
       return false;
     }
 
-    if (!combo(general, "scope",
-               {trNoop("None"), trNoop("One Enemy"), trNoop("All Enemies"), trNoop("One Random Enemy"), trNoop("Two Random Enemies"), trNoop("Three Random Enemies"), trNoop("Four Random Enemies"),
-                trNoop("One Ally"), trNoop("All Allies"), trNoop("One Ally (Dead)"), trNoop("All Allies (Dead)"), trNoop("The User"), trNoop("One Ally (Any)"), trNoop("All Allies (Any)"),
-                trNoop("Everyone")})) {
+    scope = bind<glacier::ComboBox>(general, "scope");
+    if (scope == nullptr) {
       return false;
     }
+
+    combos.push_back(scope);
 
     if (!combo(general, "occasion", {trNoop("Always"), trNoop("Battle Screen"), trNoop("Menu Screen"), trNoop("Never")})) {
       return false;
@@ -316,10 +319,11 @@ struct ItemEditor::Impl {
           return;
         }
 
-        if (w == element) {
+        if (w == element || w == scope) {
+          const auto& ids = w == scope ? scopeIds : elementIds;
           const auto row = static_cast<std::size_t>(index);
-          if (row < elementIds.size()) {
-            change(elementIds.at(row));
+          if (row < ids.size()) {
+            change(ids.at(row));
           }
         } else {
           change(index + offset);
@@ -360,14 +364,24 @@ struct ItemEditor::Impl {
     }
   }
 
-  void refreshElement() {
+  void refreshChoices() {
+    refreshChoice(scope);
+    refreshChoice(element);
+  }
+
+  void refreshChoice(glacier::ComboBox* box) {
     if (slot < 0) {
       return;
     }
 
     const bool previous = std::exchange(updating, true);
     const rpgm::ItemFields item(controller.document(), slot);
-    populateDamageElements(*element, *effects->choices(), item.damage().number("elementId"), elementIds);
+    if (box == scope) {
+      populateScopes(*scope, effects->choices()->isMZ(), item.number("scope"), scopeIds);
+    } else {
+      populateDamageElements(*element, *effects->choices(), item.damage().number("elementId"), elementIds);
+    }
+
     updating = previous;
   }
 
@@ -414,8 +428,8 @@ struct ItemEditor::Impl {
         } else if (auto* check = dynamic_cast<glacier::CheckBox*>(control.widget)) {
           check->setChecked(fields.flag(key));
         } else if (auto* comboBox = dynamic_cast<glacier::ComboBox*>(control.widget)) {
-          if (comboBox == element) {
-            refreshElement();
+          if (comboBox == scope || comboBox == element) {
+            refreshChoice(comboBox);
             continue;
           }
 

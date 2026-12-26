@@ -1,10 +1,155 @@
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventPreviewPages.hpp"
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/PreviewClock.hpp"
+#include "Editor/Map/PreviewStateController.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Project/Project.hpp"
+
+#include "Database/JsonTransaction.hpp"
+#include <cstddef>
+#include <memory>
+#include <print>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace {
+bool checkPage(bool valid, int line, const char* condition) {
+  if (!valid) {
+    std::println(stderr, "Preview page check failed on line {}. {}", line, condition);
+  }
+
+  return valid;
+}
+
+#define CHECK_PAGE(condition)                                                                                                                                                                          \
+  if (!checkPage((condition), __LINE__, #condition)) {                                                                                                                                                 \
+    return false;                                                                                                                                                                                      \
+  }
+
+bool eventPreviewTest() {
+  using editor::Json;
+  editor::Project project;
+  project.data = "event-preview/data";
+  project.tileSize = 48;
+  project.documents = std::make_shared<rpgm::DatabaseDocuments>(project.data);
+  const auto publish = [&](std::string_view name, const Json& data) {
+    project.documents->publish(project.data / name, std::make_shared<rpgm::JsonTransaction>(data, data.dump()));
+  };
+  publish(rpgm::files::SYSTEM, {{"switches", {"", "", "", "Show"}}, {"variables", {"", "Progress"}}, {"partyMembers", {1, 2, 4, 5, 6, 7}}, {"startMapId", 425}, {"startX", 4}, {"startY", 3}});
+  publish(rpgm::files::ACTORS, Json::array({nullptr, {{"id", 1}}, nullptr, {{"id", 3}}, {{"id", 4}}, {{"id", 5}}, {{"id", 6}}, {{"id", 7}}}));
+  publish(rpgm::files::TILESETS, Json::array({nullptr, {{"name", "Floor"}, {"tilesetNames", std::vector<std::string>(9)}, {"flags", {0, 0, 0, 0, 0, 15}}}}));
+
+  editor::EventPreviewPages rules(project.documents.get());
+  const auto allowed = [&](Json conditions) {
+    return rules.select(109, Json{{"pages", Json::array({{{"conditions", std::move(conditions)}}})}}) == 0;
+  };
+
+  for (const auto* key : {"switch1Valid", "switch2Valid", "selfSwitchValid", "itemValid"}) {
+    CHECK_PAGE(!allowed({{key, true}}));
+    CHECK_PAGE(allowed({{key, false}}));
+  }
+
+  using Kind = editor::EventPreviewPages::Kind;
+  CHECK_PAGE(!rules.setValue(Kind::Switch, 0, 1));
+  CHECK_PAGE(!rules.setValue(Kind::Switch, 3, 2));
+  CHECK_PAGE(!rules.setValue(Kind::Variable, 2, 8));
+  CHECK_PAGE(rules.setValue(Kind::Variable, 1, -2));
+  CHECK_PAGE(allowed({{"variableValid", true}, {"variableId", 1}, {"variableValue", -2}}));
+  CHECK_PAGE(!allowed({{"variableValid", true}, {"variableId", 1}, {"variableValue", -1}}));
+  CHECK_PAGE(allowed({{"variableValid", true}, {"variableValue", 0}}));
+  CHECK_PAGE(allowed({{"variableValid", true}, {"variableValue", -9}}));
+  CHECK_PAGE(!allowed({{"variableValid", true}, {"variableValue", 1}}));
+  CHECK_PAGE(!allowed({{"actorValid", true}, {"actorId", 2}}));
+  CHECK_PAGE(!allowed({{"actorValid", true}, {"actorId", 3}}));
+  CHECK_PAGE(allowed({{"actorValid", true}, {"actorId", 7}}));
+  CHECK_PAGE(!allowed({{"actorValid", true}, {"actorId", 1}, {"switch2Valid", true}}));
+  CHECK_PAGE(rules.select(109, Json{{"pages", Json::array({Json::object(), nullptr, false})}}) == 0);
+  CHECK_PAGE(rules.select(109, Json{{"pages", Json::array()}}) == -1);
+
+  Json events = Json::array({nullptr, nullptr, nullptr, nullptr, nullptr, nullptr});
+  auto first = editor::defaultEventPage();
+  first.at("image").at("tileId") = 1;
+  auto patrol = first;
+  patrol.at("conditions") = {{"actorValid", true}, {"actorId", 1}, {"variableValid", true}, {"variableValue", 0}};
+  patrol.at("image").at("tileId") = 3;
+  patrol.at("priorityType") = 2;
+  patrol.at("stepAnime") = true;
+  patrol.at("moveType") = 3;
+  patrol.at("moveSpeed") = 6;
+  patrol.at("moveFrequency") = 5;
+  patrol.at("moveRoute").at("list") = Json::array({{{"code", 3}}, {{"code", 0}}});
+  auto hidden = patrol;
+  hidden.at("conditions") = {{"switch1Valid", true}, {"switch1Id", 3}};
+  hidden.at("image").at("tileId") = 4;
+  hidden.at("priorityType") = 1;
+  auto blockingTile = hidden;
+  blockingTile.at("image").at("tileId") = 5;
+  blockingTile.at("priorityType") = 0;
+
+  events.at(1) = editor::defaultEvent(1, 0, 1);
+  events.at(1).at("pages") = Json::array({first, patrol, hidden});
+  events.at(2) = editor::defaultEvent(2, 1, 1);
+  events.at(2).at("pages") = Json::array({hidden});
+  events.at(4) = editor::defaultEvent(4, 2, 1);
+  events.at(4).at("pages") = Json::array({blockingTile});
+  events.at(5) = editor::defaultEvent(5, 3, 1);
+  events.at(5).at("pages") = Json::array();
+  const Json map = {{"width", 6}, {"height", 4}, {"tilesetId", 1}, {"data", std::vector<int>(std::size_t{6} * 4 * 6)}, {"events", events}};
+  editor::MapState startup;
+  startup.setPreviewPages(true);
+  CHECK_PAGE(!startup.load(project, {425, "Preview"}, false, &map).hasErrors());
+  CHECK_PAGE(startup.eventActive(0) && startup.graphics.at(1).tileId == 3 && !startup.eventActive(2));
+
+  editor::MapState state;
+  CHECK_PAGE(!state.load(project, {425, "Preview"}, false, &map).hasErrors());
+  CHECK_PAGE(state.actors.size() == 5 && state.actors.front().id == 0 && state.eventActive(0));
+  CHECK_PAGE(state.graphics.at(1).tileId == 1 && state.graphics.at(2).tileId == 4);
+  CHECK_PAGE(!state.canStep(1, 0, 1, 1, 0) && !state.passage(2, 1, 4));
+
+  state.setPreviewPages(true);
+  CHECK_PAGE(state.actors.size() == 5 && state.eventActive(0) && state.eventActive(1));
+  CHECK_PAGE(!state.eventActive(2) && !state.eventActive(3) && !state.eventActive(4));
+  CHECK_PAGE(state.eventRow(4) == 3 && state.actors.at(1).priority == 2 && state.graphics.at(1).tileId == 3);
+  CHECK_PAGE(state.motion.at(1).type == 3 && state.motion.at(1).stepping && state.motion.at(1).speed == 6);
+  CHECK_PAGE(state.graphics.at(2).tileId == 0 && state.motion.at(2).through && state.motion.at(2).route.empty());
+  CHECK_PAGE(state.canStep(1, 0, 1, 1, 0) && state.passage(2, 1, 4) && !state.canStep(2, 1, 1, 1, 0));
+  state.tickPreview();
+  CHECK_PAGE(state.motion.at(1).x == 1 && state.motion.at(1).realX == .25F && state.actors.at(1).x == 0);
+  CHECK_PAGE(state.graphics.at(1).direction == 6 && state.motion.at(2).x == 1 && !state.motion.at(2).moving());
+  CHECK_PAGE(state.updated() == map && !state.isModified());
+
+  CHECK_PAGE(state.previewState()->switches.at(3).name == "Show");
+  editor::PreviewStateController controller(state);
+  CHECK_PAGE(controller.sync() && !controller.sync());
+  controller.filter(Kind::Variable, "Progress");
+  CHECK_PAGE(controller.idAt(0) == 1 && controller.idAt(1) == 0);
+  CHECK_PAGE(!controller.apply(0, "") && !controller.apply(0, "4.1") && !controller.apply(0, "3x") && !controller.apply(0, "9223372036854775808"));
+  CHECK_PAGE(controller.apply(0, "-9") && state.previewState()->variables.at(1).value == -9);
+  CHECK_PAGE(controller.apply(0, "9") && state.previewState()->variables.at(1).value == 9);
+  CHECK_PAGE(state.motion.at(1).realX == .25F);
+  controller.filter(Kind::Switch, "0003");
+  CHECK_PAGE(controller.idAt(0) == 3 && controller.apply(0, {}));
+  CHECK_PAGE(state.eventActive(2) && state.graphics.at(1).tileId == 4 && state.motion.at(1).realX == .25F);
+  CHECK_PAGE(controller.apply(0, {}));
+  CHECK_PAGE(!state.eventActive(2) && state.graphics.at(1).tileId == 3);
+  CHECK_PAGE(state.updated() == map && !state.isModified());
+  state.setPreviewPages(false);
+  CHECK_PAGE(!state.previewState() && !state.setPreviewValue(Kind::Switch, 3, 1));
+  CHECK_PAGE(!controller.apply(0, {}) && controller.sync() && controller.idAt(0) == 0);
+  CHECK_PAGE(state.graphics.at(1).tileId == 1 && state.graphics.at(2).tileId == 4 && state.actors.at(1).priority == 1);
+  CHECK_PAGE(state.eventActive(4) && state.eventAt(1, 1) == 2 && !state.motion.at(2).through && state.motion.at(1).x == 0);
+  return true;
+}
+
+#undef CHECK_PAGE
+
 struct MapBrowserFixture {
   editor::Project project;
   editor::MapTreeDocument document;
@@ -272,6 +417,10 @@ int mapBrowserTest() {
 } // namespace
 
 int main() {
+  if (!eventPreviewTest()) {
+    return 1;
+  }
+
   if (int code = mapBrowserTest()) {
     return code;
   }

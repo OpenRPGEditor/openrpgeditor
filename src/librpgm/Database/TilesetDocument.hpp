@@ -100,6 +100,16 @@ public:
   Selection undo(int selected, bool redo = false);
 
 private:
+  struct NameChange {
+    size_t row;
+    std::string previous;
+  };
+
+  struct KindChange {
+    size_t row;
+    int previous;
+  };
+
   struct FlagChange {
     size_t row;
     int base;
@@ -118,7 +128,7 @@ private:
     std::vector<Record> tail;
   };
 
-  using Change = std::variant<FlagChange, SheetChange, Resize>;
+  using Change = std::variant<FlagChange, SheetChange, NameChange, KindChange, Resize>;
   int swapSize(Resize& change, int selected);
   void remember(Change change);
   void changed();

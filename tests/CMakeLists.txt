@@ -451,6 +451,7 @@ if(ORE_COMMON_EVENTS_TEST_FILE)
 endif()
 
 add_executable(ore_event_dialog_test ${CMAKE_CURRENT_LIST_DIR}/EventDialogTest.cpp
+    Editor/App/NoticeDialog.cpp
     Editor/Map/EventDialog.cpp
     Editor/Map/EventImageBox.cpp)
 target_link_libraries(ore_event_dialog_test PRIVATE ore_project ore_plugin_ui)

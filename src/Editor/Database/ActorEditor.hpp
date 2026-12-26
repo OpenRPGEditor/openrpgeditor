@@ -41,6 +41,7 @@ public:
   bool setMaximum(int count);
   void undo(bool redo);
   bool save();
+  void refreshMarkers();
   void discard();
 
   [[nodiscard]] ProjectFiles::ActorDocument& document() {

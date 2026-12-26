@@ -1,10 +1,12 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/BattleTest.hpp"
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Database/TilesetController.hpp"
@@ -53,6 +55,52 @@ void require(bool ok, std::source_location line = std::source_location::current(
 Json read(const fs::path& path) {
   std::ifstream file(path);
   return Json::parse(file, nullptr, false);
+}
+
+void checkCombinedSave(editor::DatabaseEditor& panel, editor::DatabasePageEditor& page, const fs::path& folder) {
+  const auto tiles = folder / rpgm::files::TILESETS;
+  const auto actorFile = folder / rpgm::files::ACTORS;
+  const auto itemFile = folder / rpgm::files::ITEMS;
+  const auto classFile = folder / rpgm::files::CLASSES;
+  const auto input = rpgm::DatabaseDocuments::read(tiles);
+  require(input != nullptr && panel.tilesets().loadTilesets(tiles, {}, input));
+  editor::ActorEditor* actors = nullptr;
+  editor::ItemEditor* items = nullptr;
+  for (const auto& child : panel.children()) {
+    if (auto* actorEditor = dynamic_cast<editor::ActorEditor*>(child.get())) {
+      actors = actorEditor;
+    }
+
+    if (auto* itemEditor = dynamic_cast<editor::ItemEditor*>(child.get())) {
+      items = itemEditor;
+    }
+  }
+
+  require(actors != nullptr && items != nullptr);
+  const auto oldActors = read(actorFile);
+  const auto oldItems = read(itemFile);
+  const auto oldClasses = read(classFile);
+  auto hero = actors->document().records().front();
+  hero.name = "Alina";
+  require(actors->document().update(0, hero) && items->setMaximum(2));
+  constexpr int classes = 1;
+  panel.showCategory(classes);
+  require(page.pages().set("/1/name", "Guardian"));
+  const auto& document = panel.tilesets().document();
+  panel.tilesets().selectMode(editor::Mode::Passage);
+  panel.tilesets().edit(1, false, 0);
+  require(document.isModified());
+
+  // The last tab conflicts. The other three must retain both their drafts and original files.
+  std::ofstream(tiles) << "[]";
+  require(!panel.save(tiles) && !panel.error().empty());
+  require(document.isModified() && page.pages().currentModified() && actors->document().isModified() && items->isModified());
+  require(read(actorFile) == oldActors && read(itemFile) == oldItems && read(classFile) == oldClasses && read(tiles).empty());
+
+  std::ofstream(tiles) << input->source();
+  require(panel.save(tiles) && !panel.isModified());
+  require(read(actorFile).at(1).at("name") == "Alina" && read(itemFile).size() == 3);
+  require(read(classFile).at(1).at("name") == "Guardian" && read(tiles).at(1).at("flags").at(1) == document.flag(0, 1));
 }
 
 void checkActorCatalogues(editor::DatabaseEditor& panel, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer) {
@@ -240,42 +288,84 @@ void checkTileZoom() {
 
 namespace {
 void checkTilesetController(const fs::path& root) {
-  const auto file = root / rpgm::files::TILESETS;
+  const auto file = rpgm::files::dataFile(root, rpgm::files::TILESETS);
   constexpr std::string_view original = R"([null,{"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[],"plugin":7}])";
   std::ofstream(file) << original;
   rpgm::DatabaseDocuments documents(root);
-  const auto source = documents.open(file);
+  const auto input = documents.open(file);
   std::ofstream(file) << "[]";
   editor::TilesetController controller;
-  require(controller.load(file, source));
+  require(controller.load(file, input));
   controller.document().setName(0, "Forest");
   require(!controller.reload() && controller.document().isModified());
   require(controller.document().records().front().name == "Forest");
+
   std::string error;
-  bool called = false;
-  require(!controller.save(file, error, [&called] {
-    called = true;
-    return true;
-  }));
-  require(!called && !error.empty() && read(file).empty());
+  {
+    rpgm::DatabaseSave conflict;
+    require(!controller.stage(conflict, error) && !error.empty() && read(file).empty());
+  }
+
   std::ofstream(file) << original;
-  require(!controller.save(file, error, [] {
-    return false;
-  }));
-  require(controller.document().isModified() && read(file).at(1).at("name") == "Field");
-  require(!controller.save(file, error, [&file] {
+  {
+    rpgm::DatabaseSave aborted;
+    require(controller.stage(aborted, error));
+    require(controller.document().isModified() && read(file).at(1).at("name") == "Field");
     std::ofstream(file) << "[]";
-    return true;
-  }));
-  require(!error.empty() && controller.document().isModified() && read(file).empty());
+    require(!aborted.commit() && controller.document().isModified() && read(file).empty());
+  }
+
+  std::ofstream(file) << original;
+  {
+    rpgm::DatabaseSave abandoned;
+    require(controller.stage(abandoned, error));
+  }
+
+  require(controller.document().isModified() && read(file).at(1).at("name") == "Field");
   std::ofstream(file) << " " << original;
-  require(controller.save(file, error, [] {
-    return true;
-  }));
+  rpgm::DatabaseSave batch;
+  require(controller.stage(batch, error) && batch.commit());
   const auto saved = read(file);
   require(!controller.document().isModified() && saved.at(1).at("name") == "Forest" && saved.at(1).at("plugin") == 7);
+  controller.document().setName(0, "Hill");
+  rpgm::DatabaseSave again;
+  require(controller.stage(again, error) && again.commit() && read(file).at(1).at("name") == "Hill");
   std::ofstream(file) << original;
   require(controller.reload() && controller.document().records().front().name == "Field");
+
+  auto& model = controller.document();
+  model.setNote(0, "Staged");
+  model.setFlags(0, 7, 1, 32);
+  rpgm::DatabaseSave staged;
+  require(controller.stage(staged, error));
+  model.setFlags(0, 7, 1, 0);
+  require(staged.commit() && model.isModified() && model.flag(0, 7) == 0);
+  const auto written = read(file).at(1);
+  require(written.at("flags").at(7) == 32 && written.at("note") == "Staged" && written.at("plugin") == 7);
+  model.undo(0);
+  require(!model.isModified() && model.flag(0, 7) == 32);
+  model.undo(0, true);
+  require(model.isModified() && model.flag(0, 7) == 0);
+  model.discard();
+  require(!model.isModified() && model.flag(0, 7) == 32);
+
+  model.setMaximum(3, 0);
+  model.setSheet(2, 1, "Trees");
+  rpgm::DatabaseSave grown;
+  require(controller.stage(grown, error));
+  model.setMaximum(1, 0);
+  require(grown.commit() && model.isModified() && model.savedMaximum() == 3);
+  model.undo(0);
+  require(!model.isModified() && model.records().back().sheets.at(1) == "Trees");
+
+  model.setName(0, "Staged");
+  rpgm::DatabaseSave previous;
+  require(controller.stage(previous, error) && controller.reload());
+  controller.document().setName(0, "Replacement");
+  require(previous.commit() && controller.document().isModified());
+  require(controller.document().records().front().name == "Replacement" && read(file).at(1).at("name") == "Staged");
+  rpgm::DatabaseSave stale;
+  require(!controller.stage(stale, error));
 }
 
 } // namespace
@@ -481,7 +571,7 @@ int main() {
   require(!fs::exists(session, ec) && test.directory().empty() && fs::exists(root / "js", ec));
   const auto draft = root / "draft" / "data";
   require(fs::create_directories(draft, ec) && !ec);
-  fs::copy(data, draft, fs::copy_options::overwrite_existing, ec);
+  fs::copy(data, draft, fs::copy_options::recursive, ec);
   require(!ec);
   std::ofstream(draft / rpgm::files::SYSTEM)
       << R"({"testTroopId":7,"equipTypes":["","Weapon","Shield"],"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
@@ -493,6 +583,7 @@ int main() {
   editor.showActors(false);
   editor.bindDatabase(draft / rpgm::files::TILESETS, nullptr);
   checkActorCatalogues(editor, *page, renderer);
+  checkCombinedSave(editor, *page, draft);
   fs::remove_all(root, ec);
   require(!ec);
 }

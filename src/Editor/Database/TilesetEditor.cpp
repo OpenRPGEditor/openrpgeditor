@@ -1,4 +1,5 @@
 #include "TilesetEditor.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/App/ViewInput.hpp"
@@ -21,7 +22,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -560,8 +560,8 @@ void TilesetEditor::refreshDocument() {
   selectSet(0);
 }
 
-bool TilesetEditor::save(const std::filesystem::path& file, std::string& error, const std::function<bool()>& beforeCommit) {
-  return m_controller.save(file, error, beforeCommit);
+bool TilesetEditor::stage(rpgm::DatabaseSave& batch, std::string& error) {
+  return m_controller.stage(batch, error);
 }
 
 } // namespace editor

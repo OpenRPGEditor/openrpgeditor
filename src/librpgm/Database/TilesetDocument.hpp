@@ -31,6 +31,23 @@ public:
     [[nodiscard]] nlohmann::ordered_json record() const;
   };
 
+  class Snapshot {
+    friend class TilesetDocument;
+
+    explicit Snapshot(const TilesetDocument& source)
+    : m_records(source.m_records)
+    , m_limit(source.m_limit) {}
+
+    std::vector<Record> m_records;
+    int m_limit;
+  };
+
+  [[nodiscard]] Snapshot snapshot() const {
+    return Snapshot(*this);
+  }
+
+  void checkpoint(Snapshot saved);
+
   bool load(const nlohmann::ordered_json& data);
   void overlay(nlohmann::ordered_json& data) const;
   void checkpoint();

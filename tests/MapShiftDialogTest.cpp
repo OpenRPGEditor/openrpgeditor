@@ -15,6 +15,13 @@ int main() {
     return 1;
   }
 
+  dialog.handle({.type = KeySelectAll, .control = true}, area);
+  dialog.handle({.type = TextInput, .text = "4"}, area);
+  dialog.handle({.type = KeyEscape}, area);
+  if (!dialog.isOpen() || dialog.dx() != 0 || accepted != 0) {
+    return 20;
+  }
+
   dialog.handle({.type = KeyUp}, area);
   dialog.handle({.type = KeyTab}, area);
   dialog.handle({.type = KeyDown}, area);

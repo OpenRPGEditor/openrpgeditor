@@ -9,6 +9,7 @@
 #include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include <utility>
 
 #include "CommandReferenceTest.hpp"
 #include "Database/Database.hpp"
@@ -471,6 +472,24 @@ int main() {
     return 213;
   }
 
+  const auto editCondition = [&](std::string text, glacier::render::InputEventType finish) {
+    click(variable->geometry());
+    dialog.handle({.type = KeySelectAll, .control = true}, viewport);
+    dialog.handle({.type = TextInput, .text = std::move(text)}, viewport);
+    dialog.handle({.type = finish}, viewport);
+  };
+
+  editCondition("35", KeyEscape);
+  if (!dialog.isOpen() || variable->value() != 0) {
+    return 250;
+  }
+
+  editCondition("35", KeyEnter);
+  if (!dialog.isOpen() || dialog.event()["pages"][0]["conditions"]["variableValue"] != 35) {
+    return 251;
+  }
+
+  editCondition("0", KeyEnter);
   click(variable->plusButtonRect());
   if (dialog.event()["pages"][0]["conditions"]["variableValue"] != 1) {
     return 247;

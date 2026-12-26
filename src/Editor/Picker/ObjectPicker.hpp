@@ -6,7 +6,9 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <functional>
+#include <limits>
 #include <map>
+#include <optional>
 #include <vector>
 
 namespace editor {
@@ -20,6 +22,16 @@ public:
   using Commit = std::function<bool(const Objects& before, const Objects& after)>;
   ObjectPicker();
   void open(std::string title, Objects objects, int current, bool grouped, Commit commit = {});
+
+  // Resize an indexed catalogue without exposing name changes. The host may
+  // return a message to reject the size, or nullopt while checking references.
+  using CheckMaximum = std::function<std::optional<std::string>(int)>;
+  void openMaximum(std::string title, Objects objects, int current, bool grouped, int maximum, CheckMaximum check = {}, int minimum = 1, int ceiling = std::numeric_limits<int>::max() - 1);
+
+  [[nodiscard]] int maximum() const {
+    return m_limit.value_or(0);
+  }
+
   [[nodiscard]] int selectedId() const;
   bool handle(const glacier::render::InputEvent& event);
   void render(glacier::render::Renderer&, const glacier::Theme&) override;
@@ -31,12 +43,21 @@ private:
   void select(int row);
   void editMaximum(bool editing);
   void resizeCatalogue();
+  void checkMaximum();
   void modified();
   void commit(bool close);
   void filter();
   void showGroup(int group);
   void step(int direction);
   Commit m_commit;
+  CheckMaximum m_check;
+  // Zero is valid for an empty type list and still requires shrink confirmation.
+  std::optional<int> m_limit;
+  std::optional<int> m_confirm;
+  std::optional<int> m_pending;
+  int m_minimum{1};
+  static constexpr int NAME_LIMIT = 9999;
+  int m_ceiling{NAME_LIMIT};
   Objects m_original;
   Objects m_objects;
   std::vector<int> m_ranges;

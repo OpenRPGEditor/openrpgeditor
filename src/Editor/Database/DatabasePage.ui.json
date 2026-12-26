@@ -4,9 +4,10 @@
   "spacing": 10,
   "children": [
     {
-      "type": "TableView",
-      "id": "records",
-      "width": 228
+      "type": "RecordPanel",
+      "baseClass": "Widget",
+      "id": "pageRecords",
+      "width": 180
     },
     {
       "padding": 0,

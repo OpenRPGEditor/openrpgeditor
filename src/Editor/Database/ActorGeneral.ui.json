@@ -4,6 +4,12 @@
   "spacing": 6,
   "children": [
     {
+      "type": "RecordPanel",
+      "baseClass": "Widget",
+      "id": "actorRecords",
+      "width": 180
+    },
+    {
       "stretch": 55,
       "padding": 0,
       "spacing": 6,
@@ -238,7 +244,8 @@
             }
           ]
         }
-      ]
+      ],
+      "id": "actorFields"
     },
     {
       "stretch": 45,
@@ -276,7 +283,8 @@
             }
           ]
         }
-      ]
+      ],
+      "id": "actorDetails"
     }
   ]
 }

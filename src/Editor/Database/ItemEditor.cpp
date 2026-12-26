@@ -2,7 +2,9 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/Globals.hpp"
 #include "Database/Item.hpp"
+#include "Editor/Database/RecordPanel.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <iterator>
 #include <utility>
 #include <vector>
@@ -61,6 +63,7 @@ Json blankItem() {
 bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
   factory.registerType<EffectList>("EffectList");
+  factory.registerNative<RecordPanel>();
 #if ORE_COMPILE_LAYOUTS
   const std::array forms{&glacier::generated::ItemForm,   &glacier::generated::ItemGeneral, &glacier::generated::ItemInvocation,
                          &glacier::generated::ItemDamage, &glacier::generated::ItemEffects, &glacier::generated::ItemNote};
@@ -173,7 +176,8 @@ struct ItemEditor::Impl {
   bool nameOnly{};
   bool updating{};
   int slot = -1;
-  glacier::TableView* list;
+  RecordPanel* column{};
+  glacier::TableView* list{};
   Section general;
   Section invocation;
   Section damage;
@@ -194,7 +198,7 @@ struct ItemEditor::Impl {
     }
 
     ready = true;
-    list->setHeaders({glacier::tr("Item")});
+    column->setTitle(glacier::tr("Items"));
     list->rowSelected.connect([this](int row) {
       if (!updating && row >= 0 && row < int(visible.size())) {
         populate(visible[row]);
@@ -210,7 +214,7 @@ struct ItemEditor::Impl {
     });
 
     translation = glacier::translations().changed.connectScoped([this] {
-      list->setHeaders({glacier::tr("Item")});
+      column->setTitle(glacier::tr("Items"));
       updating = true;
       for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
@@ -241,7 +245,8 @@ struct ItemEditor::Impl {
     LiveLayouts::track(*form, "ItemForm");
 #endif
     fitCells(*form->rootWidget());
-    list = dynamic_cast<glacier::TableView*>(form->widget("items"));
+    column = dynamic_cast<RecordPanel*>(form->widget("itemRecords"));
+    list = column != nullptr ? column->bind("items") : nullptr;
     if (!list || !general.setup(*form, "general", Form::General, diagnostics) || !invocation.setup(*form, "invocation", Form::Invocation, diagnostics) ||
         !damage.setup(*form, "damage", Form::Damage, diagnostics) || !effectsForm.setup(*form, "effects", Form::Effects, diagnostics) || !notes.setup(*form, "notes", Form::Note, diagnostics)) {
       return false;
@@ -618,6 +623,10 @@ bool ItemEditor::save() {
   return true;
 }
 
+RecordPanel* ItemEditor::recordPanel() const {
+  return m->column;
+}
+
 int ItemEditor::maximum() const {
   return m->items.empty() ? 0 : static_cast<int>(m->items.size() - 1);
 }
@@ -742,8 +751,8 @@ void ItemEditor::setGeometry(const glacier::Rect& rect) {
     return;
   }
 
-  const auto listWidth = glacier::util::clamp(rect.width * .24f, 145.f, 260.f);
-  m->list->setFixedWidth(listWidth);
+  const auto listWidth = RecordPanel::columnWidth(rect.width);
+  m->column->fit(rect.width);
   const float labelWidth = glacier::util::min(103.f, ((rect.width - listWidth - 12) * .5f - 12) * .36f);
   for (auto* section : {&m->general, &m->invocation, &m->damage}) {
     for (const auto& row : section->form->rootWidget()->children()) {

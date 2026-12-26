@@ -13,11 +13,13 @@
 #endif
 #include <limits>
 #include <windows.h>
-#elif defined(__linux__)
+#elifdef __linux__
 #include <fcntl.h>
-#include <stdio.h>
-#elif defined(__APPLE__)
-#include <stdio.h>
+#endif
+
+#if defined(__linux__) || defined(__APPLE__)
+// renameat2 and renamex_np are OS extensions declared by the platform C header.
+#include <stdio.h> // NOLINT(modernize-deprecated-headers)
 #endif
 
 namespace editor {
@@ -161,16 +163,24 @@ fs::path FilenameNormalizer::resolve(const fs::path& root, std::string_view refe
 }
 
 fs::path FilenameNormalizer::asset(const fs::path& root, std::string_view reference, std::string_view extension) {
-  if (reference.empty() || reference.ends_with('/') || reference.ends_with('\\') || reference.ends_with(' ') || reference.ends_with('.')) {
+  if (reference.empty() || reference.ends_with('/') || reference.ends_with('\\')) {
     return {};
   }
 
-  std::string key(reference);
-  if (!extension.empty() && !sameAscii(text(path(reference).extension()), extension)) {
-    key += extension;
+  const auto leaf = reference.substr(reference.find_last_of("/\\") + 1);
+  if (leaf == "." || leaf == "..") {
+    return {};
   }
 
-  return resolve(root, key);
+  // MV and MZ append the suffix before looking up a database stem. A space
+  // or period at the end of the stem is internal to the resulting filename.
+  auto asset = resolve(root, std::string(reference).append(extension));
+  if (!asset.empty() || extension.empty() || !sameAscii(text(path(reference).extension()), extension)) {
+    return asset;
+  }
+
+  // Resource pickers can also supply a complete filename.
+  return resolve(root, reference);
 }
 
 bool FilenameNormalizer::renameCase(const fs::path& root, std::string_view from, std::string_view to) {
@@ -210,11 +220,11 @@ bool FilenameNormalizer::renameCase(const fs::path& root, std::string_view from,
     MoveFileExW(backup.c_str(), before.c_str(), MOVEFILE_WRITE_THROUGH);
     return false;
   }
-#elif defined(__linux__)
+#elifdef __linux__
   if (renameat2(AT_FDCWD, before.c_str(), AT_FDCWD, after.c_str(), RENAME_NOREPLACE) != 0) {
     return false;
   }
-#elif defined(__APPLE__)
+#elifdef __APPLE__
   if (renamex_np(before.c_str(), after.c_str(), RENAME_EXCL) != 0) {
     return false;
   }

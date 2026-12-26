@@ -1,7 +1,18 @@
 #include "MapTiles.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/Map/EventGlow.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace editor {
 namespace {
@@ -75,38 +86,63 @@ bool MapTiles::isTable(int id) const {
   return TileHelper::isTileA2(id) && size_t(id) < flags.size() && (flags[id] & 0x80);
 }
 
-void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect rect, int above, int base, int overlay) const {
-  const auto& image = images[1];
-  if (!isTable(above) || isTable(overlay) || TileHelper::isShadowingTile(base) || image.isNull()) {
+namespace {
+using glacier::Image;
+using glacier::Rect;
+namespace render = glacier::render;
+
+constexpr float halfTile(int index) {
+  return static_cast<float>(index) * .5F;
+}
+
+Rect quadrant(Rect rect, unsigned quarter) {
+  const auto width = rect.width * .5F;
+  const auto height = rect.height * .5F;
+  return {.x = rect.x + ((quarter & 1U) != 0 ? width : 0.F), .y = rect.y + ((quarter & 2U) != 0 ? height : 0.F), .width = width, .height = height};
+}
+
+template <typename Painter>
+void drawTableEdge(const MapTiles& tiles, Painter& painter, Rect rect, int above, int base, int overlay) {
+  const auto& image = tiles.images.at(1);
+
+  if (!tiles.isTable(above) || tiles.isTable(overlay) || TileHelper::isShadowingTile(base) || image.isNull()) {
     return;
   }
 
   const int kind = TileHelper::getAutoTileKind(above);
-  const auto& shape = FLOOR_AUTO_TILE_TABLE[TileHelper::getAutoTileShape(above)];
-  const float w = float(tileSize) / image.width();
-  const float h = float(tileSize) / image.height();
+  const auto& shape = FLOOR_AUTO_TILE_TABLE.at(TileHelper::getAutoTileShape(above));
+  const float tileWidth = static_cast<float>(tiles.tileSize) / static_cast<float>(image.width());
+  const float tileHeight = static_cast<float>(tiles.tileSize) / static_cast<float>(image.height());
+
   for (int side = 0; side < 2; ++side) {
-    const auto [x, y] = shape[side + 2];
-    const float column = (kind % 8) * 2 + x * .5f;
-    const float row = (kind / 8 - 2) * 3 + y * .5f + .25f;
-    painter.drawImageRegion({rect.x + side * rect.width * .5f, rect.y, rect.width * .5f, rect.height * .25f}, image, {column * w, row * h, .5f * w, .25f * h});
+    const auto [column, row] = shape.at(side + 2);
+    const float left = halfTile(((kind % 8) * 4) + column);
+    const float top = halfTile((((kind / 8) - 2) * 6) + row) + .25F;
+    painter.drawImageRegion({rect.x + (halfTile(side) * rect.width), rect.y, rect.width * .5F, rect.height * .25F}, image, {left * tileWidth, top * tileHeight, .5F * tileWidth, .25F * tileHeight});
   }
 }
 
-void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame, float glow, float opacity) const {
+template <typename Painter>
+void drawTile(const MapTiles& tiles, Painter& painter, Rect rect, int tileId, int frame, float glow = 0.F, float opacity = 1.F) {
   if (!TileHelper::isVisibleTile(tileId)) {
     return;
   }
 
-  auto draw = [&](int index, glacier::Rect dest, float x, float y, float size, float height = 0.f) {
-    if (index >= int(images.size()) || images[index].isNull()) {
+  const auto draw = [&](int index, glacier::Rect dest, float column, float row, float size, float height = 0.F) {
+    if (index < 0 || static_cast<std::size_t>(index) >= tiles.images.size() || tiles.images.at(index).isNull()) {
       return;
     }
 
-    const auto& image = images[index];
-    const float w = float(tileSize) / image.width();
-    const float h = float(tileSize) / image.height();
-    paintEventImage(painter, glow, dest, image, {.x = x * w, .y = y * h, .width = size * w, .height = (height > 0 ? height : size) * h}, opacity);
+    const auto& image = tiles.images.at(index);
+    const float tileWidth = static_cast<float>(tiles.tileSize) / static_cast<float>(image.width());
+    const float tileHeight = static_cast<float>(tiles.tileSize) / static_cast<float>(image.height());
+    const Rect source{.x = column * tileWidth, .y = row * tileHeight, .width = size * tileWidth, .height = (height > 0 ? height : size) * tileHeight};
+
+    if constexpr (std::same_as<Painter, render::Renderer>) {
+      paintEventImage(painter, glow, dest, image, source, opacity);
+    } else {
+      painter.drawImageRegion(dest, image, source);
+    }
   };
 
   if (!TileHelper::isAutoTile(tileId)) {
@@ -116,82 +152,229 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
 
   const auto* autoTileTable = &FLOOR_AUTO_TILE_TABLE;
   const int kind = TileHelper::getAutoTileKind(tileId);
-  const float tx = kind % 8;
-  const float ty = floor(kind / 8);
-  float bx = 0;
-  float by = 0;
+  const int kindX = kind % 8;
+  const int kindY = kind / 8;
+  int baseX = 0;
+  int baseY = 0;
   int setNumber = 0;
-  float animX = 0;
-  float animY = 0;
+  int animX = 0;
+  int animY = 0;
 
   if (TileHelper::isTileA1(tileId)) {
     setNumber = 0;
+
     if (kind == 0) {
       animX = 2;
-      bx = 0;
+      baseX = 0;
     } else if (kind == 1) {
       animX = 2;
-      by = 3;
+      baseY = 3;
     } else if (kind == 2) {
-      bx = 6;
-      by = 0;
+      baseX = 6;
+      baseY = 0;
     } else if (kind == 3) {
-      bx = 6;
-      by = 3;
+      baseX = 6;
+      baseY = 3;
     } else {
-      bx = floor(tx / 4) * 8;
-      by = ty * 6 + fmod(floor(tx / 2), 2) * 3;
+      baseX = (kindX / 4) * 8;
+      baseY = (kindY * 6) + (((kindX / 2) % 2) * 3);
+
       if ((kind % 2) == 0) {
         animX = 2;
       } else {
-        bx += 6;
+        baseX += 6;
         autoTileTable = &WATERFALL_AUTO_TILE_TABLE;
         animY = 1;
       }
     }
   } else if (TileHelper::isTileA2(tileId)) {
     setNumber = 1;
-    bx = tx * 2;
-    by = (ty - 2) * 3;
+    baseX = kindX * 2;
+    baseY = (kindY - 2) * 3;
   } else if (TileHelper::isTileA3(tileId)) {
     setNumber = 2;
-    bx = tx * 2;
-    by = (ty - 6) * 2;
+    baseX = kindX * 2;
+    baseY = (kindY - 6) * 2;
     autoTileTable = &WALL_AUTO_TILE_TABLE;
   } else if (TileHelper::isTileA4(tileId)) {
     setNumber = 3;
-    bx = tx * 2;
-    by = floor((ty - 10) * 2.5 + (fmod(ty, 2) == 1 ? 0.5f : 0));
-    if (fmod(ty, 2) == 1) {
+    baseX = kindX * 2;
+    baseY = (((kindY - 10) * 5) + (kindY % 2)) / 2;
+
+    if (kindY % 2 == 1) {
       autoTileTable = &WALL_AUTO_TILE_TABLE;
     }
   }
 
   static constexpr std::array water{0, 1, 2, 1};
-  bx += animX * water[frame % 4];
-  by += animY * (frame % 3);
+  baseX += animX * water.at(std::max(frame, 0) % 4);
+  baseY += animY * (std::max(frame, 0) % 3);
   const int shape = TileHelper::getAutoTileShape(tileId);
   // The native shader selects one of the four source patches per fragment.
   // Raised tables composite two samples, so keep those on the layered path.
-  if (glow == 0.F && tileSize % 2 == 0 && !isTable(tileId) &&
-      painter.drawAtlasPatches(rect, images.at(setNumber), static_cast<int>(bx * static_cast<float>(tileSize)), static_cast<int>(by * static_cast<float>(tileSize)), tileSize / 2,
-                               autoTileTable->at(shape))) {
-    return;
-  }
 
-  for (int i = 0; i < 4; ++i) {
-    const auto [x, y] = (*autoTileTable)[shape][i];
-    glacier::Rect dest{rect.x + (i % 2) * rect.width / 2, rect.y + (i / 2) * rect.height / 2, rect.width / 2, rect.height / 2};
-    if (isTable(tileId) && (y == 1 || y == 5)) {
-      // A table keeps the floor underneath its raised lip.
-      const int floorX = y == 1 ? (4 - x) % 4 : x;
-      draw(setNumber, dest, bx + floorX * .5f, by + 1.5f, .5f);
-      dest.height *= .5f;
-      dest.y += dest.height;
-      draw(setNumber, dest, bx + x * .5f, by + y * .5f, .5f, .25f);
-    } else {
-      draw(setNumber, dest, bx + x * .5f, by + y * .5f, .5f);
+  if constexpr (std::same_as<Painter, render::Renderer>) {
+    if (opacity == 1.F && glow == 0.F && tiles.tileSize % 2 == 0 && !tiles.isTable(tileId) &&
+        painter.drawAtlasPatches(rect, tiles.images.at(setNumber), baseX * tiles.tileSize, baseY * tiles.tileSize, tiles.tileSize / 2, autoTileTable->at(shape))) {
+      return;
     }
   }
+
+  for (unsigned quarter = 0; quarter < 4; ++quarter) {
+    const auto [column, row] = autoTileTable->at(shape).at(quarter);
+    auto dest = quadrant(rect, quarter);
+
+    if (tiles.isTable(tileId) && (row == 1 || row == 5)) {
+      // A table keeps the floor underneath its raised lip.
+      const int floorX = row == 1 ? (4 - column) % 4 : column;
+      draw(setNumber, dest, halfTile((baseX * 2) + floorX), halfTile((baseY * 2) + 3), .5F);
+      dest.height *= .5F;
+      dest.y += dest.height;
+      draw(setNumber, dest, halfTile((baseX * 2) + column), halfTile((baseY * 2) + row), .5F, .25F);
+    } else {
+      draw(setNumber, dest, halfTile((baseX * 2) + column), halfTile((baseY * 2) + row), .5F);
+    }
+  }
+}
+
+struct ThumbnailPainter {
+  int width, height;
+  float scaleX, scaleY;
+  std::vector<std::uint8_t> pixels;
+
+  static void composite(std::span<std::uint8_t, 4> target, std::span<const std::uint8_t, 4> sample) {
+    if (sample[3] == 0) {
+      return;
+    }
+
+    if (sample[3] == 255 || target[3] == 0) {
+      std::ranges::copy(sample, target.begin());
+      return;
+    }
+
+    // Both the tile sheets and the resulting Image use straight alpha.
+    const unsigned foreground = sample[3] * 255U;
+    const unsigned background = target[3] * (255U - sample[3]);
+    const unsigned opacity = foreground + background;
+
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+      target[channel] = static_cast<std::uint8_t>(((sample[channel] * foreground) + (target[channel] * background) + (opacity / 2)) / opacity);
+    }
+
+    target[3] = static_cast<std::uint8_t>((opacity + 127) / 255);
+  }
+
+  void raster(Rect rect, auto sample) {
+    // Half-open pixel-center bounds keep fractional tile and quarter-tile edges seamless.
+    const auto edge = [](float value, float scale, int limit) {
+      return std::clamp(static_cast<int>(std::ceil((value * scale) - .5F)), 0, limit);
+    };
+
+    const int left = edge(rect.x, scaleX, width);
+    const int right = edge(rect.right(), scaleX, width);
+    const int top = edge(rect.y, scaleY, height);
+    const int bottom = edge(rect.bottom(), scaleY, height);
+
+    for (int row = top; row < bottom; ++row) {
+      const float vertical = (((static_cast<float>(row) + .5F) / scaleY) - rect.y) / rect.height;
+
+      for (int column = left; column < right; ++column) {
+        const float horizontal = (((static_cast<float>(column) + .5F) / scaleX) - rect.x) / rect.width;
+        const auto offset = 4 * ((static_cast<std::size_t>(row) * width) + column);
+        composite(std::span{pixels}.subspan(offset).first<4>(), sample(horizontal, vertical));
+      }
+    }
+  }
+
+  void drawImageRegion(Rect rect, const Image& image, Rect uv) {
+    const auto source = image.rgba8();
+
+    if (source.empty() || uv.x >= 1 || uv.y >= 1) {
+      return;
+    }
+
+    raster(rect, [&](float horizontal, float vertical) {
+      const auto column = static_cast<unsigned>(std::clamp((uv.x + (horizontal * uv.width)) * static_cast<float>(image.width()), 0.F, static_cast<float>(image.width() - 1)));
+      const auto row = static_cast<unsigned>(std::clamp((uv.y + (vertical * uv.height)) * static_cast<float>(image.height()), 0.F, static_cast<float>(image.height() - 1)));
+      const auto offset = 4 * ((static_cast<std::size_t>(row) * image.width()) + column);
+      return source.subspan(offset).first<4>();
+    });
+  }
+
+  void shadow(Rect rect, int mask) {
+    static constexpr std::array<std::uint8_t, 4> shade{0, 0, 0, 128};
+
+    for (unsigned quarter = 0; quarter < 4; ++quarter) {
+      if ((static_cast<unsigned>(mask) & (1U << quarter)) != 0) {
+        raster(quadrant(rect, quarter), [](float, float) {
+          return std::span{shade};
+        });
+      }
+    }
+  }
+};
+} // namespace
+
+void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect rect, int above, int base, int overlay) const {
+  drawTableEdge(*this, painter, rect, above, base, overlay);
+}
+
+void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame, float glow, float opacity) const {
+  drawTile(*this, painter, rect, tileId, frame, glow, opacity);
+}
+
+Image MapTiles::thumbnail(int width, int height, std::span<const int> data, int maxSize) const {
+  constexpr int maxSide = 4096;
+
+  if (width <= 0 || height <= 0 || tileSize <= 0 || maxSize <= 0 || static_cast<std::uint64_t>(width) * height > data.size() / 4) {
+    return {};
+  }
+
+  const auto plane = static_cast<std::size_t>(width) * height;
+  const bool shadows = data.size() / plane >= 5;
+  const std::int64_t longest = std::max(width, height);
+  const auto limit = std::min<std::int64_t>({longest * tileSize, maxSize, maxSide});
+  const auto scale = [&](int length) {
+    return std::max(1, static_cast<int>(((length * limit) + (longest / 2)) / longest));
+  };
+
+  const int columns = scale(width);
+  const int rows = scale(height);
+  ThumbnailPainter painter{
+      .width = columns,
+      .height = rows,
+      .scaleX = static_cast<float>(columns) / static_cast<float>(width),
+      .scaleY = static_cast<float>(rows) / static_cast<float>(height),
+      .pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(columns) * rows * 4),
+  };
+
+  for (int row = 0; row < height; ++row) {
+    for (int column = 0; column < width; ++column) {
+      const Rect rect{.x = static_cast<float>(column), .y = static_cast<float>(row), .width = 1, .height = 1};
+      const auto offset = (static_cast<std::size_t>(row) * width) + column;
+
+      for (const bool upper : {false, true}) {
+        for (int layer = 0; layer < 4; ++layer) {
+          if (!upper && layer == 2) {
+            if (shadows) {
+              painter.shadow(rect, data[(4 * plane) + offset]);
+            }
+
+            if (row > 0) {
+              drawTableEdge(*this, painter, rect, data[plane + offset - width], data[offset], data[plane + offset]);
+            }
+          }
+
+          const int id = data[(layer * plane) + offset];
+
+          if (id != 0 && isUpper(id) == upper) {
+            drawTile(*this, painter, rect, id, 0);
+          }
+        }
+      }
+    }
+  }
+
+  return Image::fromRGBA8(columns, rows, painter.pixels).withFilter(render::TextureFilter::Nearest);
 }
 } // namespace editor

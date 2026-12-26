@@ -1,5 +1,13 @@
-#pragma once
+#ifndef ORE_MAP_TILES_HPP
+#define ORE_MAP_TILES_HPP
+
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/Renderer.hpp"
+#include <array>
+#include <span>
+#include <vector>
 
 namespace editor {
 struct MapTiles {
@@ -12,5 +20,10 @@ struct MapTiles {
   [[nodiscard]] bool isTable(int id) const;
   void paintTableEdge(glacier::render::Renderer&, glacier::Rect, int above, int base, int overlay) const;
   void paint(glacier::render::Renderer&, glacier::Rect, int tileId, int frame, float glow = 0.F, float opacity = 1.F) const;
+
+  // Four layer-major tile planes, optionally followed by shadows and regions.
+  [[nodiscard]] glacier::Image thumbnail(int width, int height, std::span<const int> data, int maxSize = 1024) const;
 };
 } // namespace editor
+
+#endif

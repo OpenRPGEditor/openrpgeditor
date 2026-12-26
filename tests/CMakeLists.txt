@@ -375,6 +375,11 @@ target_link_libraries(ore_map_operations_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_operations_test)
 add_test(NAME map_operations COMMAND ore_map_operations_test)
 
+add_executable(ore_map_thumbnail_test ${CMAKE_CURRENT_LIST_DIR}/MapThumbnailTest.cpp)
+target_link_libraries(ore_map_thumbnail_test PRIVATE ore_project)
+list(APPEND editor_targets ore_map_thumbnail_test)
+add_test(NAME map_thumbnail COMMAND ore_map_thumbnail_test)
+
 add_executable(ore_map_assembly_test ${CMAKE_CURRENT_LIST_DIR}/MapAssemblyTest.cpp)
 target_link_libraries(ore_map_assembly_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_assembly_test)

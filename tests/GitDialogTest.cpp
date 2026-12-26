@@ -1,4 +1,5 @@
 #include "Editor/Project/Git/GitDialog.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -98,8 +99,8 @@ int main() {
   };
 
   auto* table = dynamic_cast<glacier::TableView*>(form->widget("paths"));
-  auto* preview = dynamic_cast<glacier::TableView*>(form->widget("preview"));
-  CHECK(table && preview && table->rowCount() == 1 && preview->rowCount() > 0 && table->cellText(0, 2) == "data/Map001.json");
+  auto* preview = dynamic_cast<glacier::DiffView*>(form->widget("preview"));
+  CHECK(table && preview && table->rowCount() == 1 && preview->changeCount() > 0 && !preview->changeActionsVisible() && table->cellText(0, 2) == "data/Map001.json");
   CHECK(form->widget("stage")->isEnabled() && !form->widget("unstage")->isEnabled());
   hit("stage");
   CHECK(wait() && form->widget("unstage")->isEnabled());
@@ -114,6 +115,7 @@ int main() {
   CHECK(wait() && table->rowCount() == 0);
   hit("history");
   CHECK(wait() && table->rowCount() == 1 && table->cellText(0, 2) == "Name the fortress");
+  CHECK(form->widget("summary")->isVisible() && preview->changeCount() > 0);
   hit("changes");
   CHECK(wait() && !table->rowCount());
   CHECK(git.run({"push", "--set-upstream", "origin", "main"}));

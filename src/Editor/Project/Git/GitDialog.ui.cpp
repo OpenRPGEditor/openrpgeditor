@@ -95,9 +95,23 @@ const ::glacier::LayoutDefinition GitDialog{
             },
           },
           {
-            .type = "TableView",
-            .id = "preview",
-            .stretch = 11,
+            .type = "VBox",
+            .stretch = 15,
+            .spacing = 5.0f,
+            .padding = 0.0f,
+            .children = {
+              {
+                .type = "TableView",
+                .id = "summary",
+                .visible = false,
+                .height = 90.0f,
+              },
+              {
+                .type = "DiffView",
+                .id = "preview",
+                .stretch = 1,
+              },
+            },
           },
         },
       },

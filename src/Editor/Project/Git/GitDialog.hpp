@@ -3,6 +3,7 @@
 #include "Editor/Project/Git/GitHistoryView.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
 #include <filesystem>
 #include <functional>
 #include <utility>
@@ -54,7 +55,8 @@ private:
   glacier::Label *m_branch{}, *m_status{};
   glacier::Label* m_question{};
   glacier::LineEdit* m_message{};
-  glacier::TableView *m_paths{}, *m_preview{};
+  glacier::TableView *m_paths{}, *m_summary{};
+  glacier::DiffView* m_preview{};
   glacier::PushButton *m_changes{}, *m_history{}, *m_refresh{}, *m_stage{}, *m_unstage{}, *m_commit{}, *m_pull{}, *m_push{}, *m_confirm{}, *m_cancel{}, *m_close{};
   glacier::Vec2 m_pointer{};
   glacier::ScopedConnection m_translation;

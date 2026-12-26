@@ -63,8 +63,25 @@ bool GitController::reveal(int index, bool fromTop) {
   }
 
   auto& gaps = m_patches.files.at(static_cast<std::size_t>(m_file)).gaps;
+  const auto position = static_cast<std::size_t>(index);
+  if (position >= gaps.size()) {
+    return false;
+  }
+
+  auto& gap = gaps.at(position);
   constexpr std::size_t contextLines = 20;
-  return std::cmp_less(index, gaps.size()) && gaps.at(static_cast<std::size_t>(index)).reveal(fromTop, contextLines);
+  if (position == 0 || position + 1 == gaps.size()) {
+    return gap.reveal(fromTop, contextLines);
+  }
+
+  // The middle opens towards both adjacent hunks, one bounded page per click.
+  const auto half = contextLines / 2;
+  const bool opened = gap.reveal(true, half);
+  if (opened) {
+    gap.reveal(false, half);
+  }
+
+  return opened;
 }
 
 Actions GitController::actions(int row, std::string_view message) const {

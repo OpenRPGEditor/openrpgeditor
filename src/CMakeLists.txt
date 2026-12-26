@@ -17,6 +17,7 @@ add_library(ore_project STATIC
     Editor/Project/Git/GitGraph.cpp
     Editor/Project/Git/GitHistoryView.cpp
     Editor/Project/Git/GitModel.cpp
+    Editor/Project/Git/GitPatch.cpp
     Editor/Project/Git/GitDialog.cpp
     Editor/Project/Git/GitRepository.cpp
     Editor/Project/Git/GitProcess.cpp

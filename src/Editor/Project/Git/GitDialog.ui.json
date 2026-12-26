@@ -42,7 +42,16 @@
             { "type": "TableView", "id": "paths", "stretch": 1 }
           ]
         },
-        { "type": "TableView", "id": "preview", "stretch": 11 }
+        {
+          "type": "VBox",
+          "stretch": 15,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            { "type": "TableView", "id": "summary", "height": 90, "visible": false },
+            { "type": "DiffView", "id": "preview", "stretch": 1 }
+          ]
+        }
       ]
     },
     {

@@ -2,6 +2,7 @@
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
+#include "glacier/core/Image.hpp"
 #include "glacier/core/Translation.hpp"
 #include <chrono>
 #include <functional>
@@ -37,9 +38,13 @@ NoticeDialog::NoticeDialog()
   }
 }
 
-void NoticeDialog::show(std::string title, std::string summary, std::string detail, std::function<void()> confirm, glacier::Image icon) {
+void NoticeDialog::show(std::string title, const std::string& summary, const std::string& detail, std::function<void()> confirm, glacier::Image icon, std::string confirmText) {
   m_icon = std::move(icon);
-  m_ok->setText(confirm ? glacier::tr("Regenerate") : glacier::tr("OK"));
+  if (confirm && confirmText.empty()) {
+    confirmText = glacier::tr("Regenerate");
+  }
+
+  m_ok->setText(confirm ? std::move(confirmText) : glacier::tr("OK"));
   m_cancel->setText(glacier::tr("Cancel"));
   m_cancel->setVisible(bool(confirm));
   m_onDiscard = {};
@@ -55,19 +60,19 @@ void NoticeDialog::show(std::string title, std::string summary, std::string deta
 }
 
 void NoticeDialog::askToResetPage(int pageNumber, std::function<void()> reset) {
-  show(glacier::tr("Reset Page"), glacier::trFormat("Reset event page {}?", pageNumber), glacier::tr("This clears the page’s conditions, image, movement and commands."), std::move(reset));
-  m_ok->setText(glacier::tr("Reset"));
+  show(glacier::tr("Reset Page"), glacier::trFormat("Reset event page {}?", pageNumber), glacier::tr("This clears the page’s conditions, image, movement and commands."), std::move(reset), {},
+       glacier::tr("Reset"));
 }
 
 void NoticeDialog::askToTestBattle(int troopId, std::function<void()> launch) {
   show(glacier::tr("Battle Test"), glacier::trFormat("Test troop {:04} with NW.js?", troopId),
-       glacier::tr("This runs the project’s scripts and plugins. Only run trusted projects. Unsaved database edits will be included in a temporary copy."), std::move(launch));
-  m_ok->setText(glacier::tr("Run Test"));
+       glacier::tr("This runs the project’s scripts and plugins. Only run trusted projects. Unsaved database edits will be included in a temporary copy."), std::move(launch), {},
+       glacier::tr("Run Test"));
 }
 
 void NoticeDialog::askToEnableExtensions(std::function<void()> enable) {
-  show(glacier::tr("Enable ORE features?"), glacier::tr("Enable optional features and reopen this project?"), glacier::tr("This creates an oreconfig folder in the project."), std::move(enable));
-  m_ok->setText(glacier::tr("Enable"));
+  show(glacier::tr("Enable ORE features?"), glacier::tr("Enable optional features and reopen this project?"), glacier::tr("This creates an oreconfig folder in the project."), std::move(enable), {},
+       glacier::tr("Enable"));
 }
 
 bool NoticeDialog::exec(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
@@ -100,8 +105,7 @@ bool NoticeDialog::exec(glacier::render::Renderer& renderer, const glacier::Them
 
 void NoticeDialog::askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard) {
   show(glacier::tr("Recover Project Data"), glacier::trFormat("Recover the completed save for {}?", file), glacier::tr("Discard keeps the original. Later leaves both copies untouched."),
-       std::move(recover));
-  m_ok->setText(glacier::tr("Recover"));
+       std::move(recover), {}, glacier::tr("Recover"));
   m_cancel->setText(glacier::tr("Later"));
   m_discard->setText(glacier::tr("Discard"));
   m_discard->setVisible(true);
@@ -109,8 +113,7 @@ void NoticeDialog::askToRecover(std::string file, std::function<void()> recover,
 }
 
 void NoticeDialog::askToSave(std::string project, std::function<void()> save, std::function<void()> discard) {
-  show(glacier::tr("Unsaved Changes"), glacier::trFormat("Save changes to {}?", project), glacier::tr("If you discard these changes, they will be lost."), std::move(save));
-  m_ok->setText(glacier::tr("Save"));
+  show(glacier::tr("Unsaved Changes"), glacier::trFormat("Save changes to {}?", project), glacier::tr("If you discard these changes, they will be lost."), std::move(save), {}, glacier::tr("Save"));
   m_discard->setText(glacier::tr("Discard"));
   m_discard->setVisible(true);
   m_onDiscard = std::move(discard);

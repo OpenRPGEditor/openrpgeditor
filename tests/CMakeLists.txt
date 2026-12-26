@@ -401,6 +401,15 @@ target_link_libraries(ore_map_event_links_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_event_links_test)
 add_test(NAME map_event_links COMMAND ore_map_event_links_test)
 
+add_executable(ore_map_workspace_test "${CMAKE_CURRENT_LIST_DIR}/MapWorkspaceTest.cpp")
+target_link_libraries(ore_map_workspace_test PRIVATE ore_map_workspace)
+glacier_add_resources(ore_map_workspace_test assets/editor.grc)
+list(APPEND editor_targets ore_map_workspace_test)
+add_test(NAME map_workspace COMMAND ore_map_workspace_test)
+if(UNIX AND NOT APPLE)
+  set_tests_properties(map_workspace PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+endif()
+
 add_executable(ore_map_tree_document_test ${CMAKE_CURRENT_LIST_DIR}/MapTreeDocumentTest.cpp)
 target_link_libraries(ore_map_tree_document_test PRIVATE ore_project)
 list(APPEND editor_targets ore_map_tree_document_test)
@@ -597,7 +606,6 @@ if(ORE_COMMON_EVENTS_TEST_FILE)
 endif()
 
 add_executable(ore_event_dialog_test ${CMAKE_CURRENT_LIST_DIR}/EventDialogTest.cpp
-    Editor/App/NoticeDialog.cpp
     Editor/Map/EventDialog.cpp
     Editor/Map/EventImageBox.cpp)
 target_link_libraries(ore_event_dialog_test PRIVATE ore_project ore_plugin_ui)

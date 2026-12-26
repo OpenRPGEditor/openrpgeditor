@@ -43,6 +43,7 @@ add_library(ore_project STATIC
     Editor/Map/RegionPolygon.cpp
     Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
+    Editor/App/NoticeDialog.cpp
     Editor/App/ProjectWorkspace.cpp
     Editor/Project/ErrorCheckingDialog.cpp
     Editor/Project/PluginPreview.cpp
@@ -76,7 +77,6 @@ target_link_libraries(ore_project PUBLIC ore_filenames librpgm Glacier::UI spdlo
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp
-    Editor/App/NoticeDialog.cpp
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Scripting/Plugins/PluginEditor.cpp
@@ -240,6 +240,17 @@ if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(OpenRPGEditor PRIVATE ore_forms)
 
 endif()
+
+add_library(ore_map_workspace STATIC Editor/Map/MapWorkspace.cpp)
+target_link_libraries(ore_map_workspace PUBLIC ore_dungeon_generator)
+if(ORE_COMPILE_LAYOUTS)
+  target_link_libraries(ore_map_workspace PRIVATE ore_forms)
+  target_compile_definitions(ore_map_workspace PRIVATE ORE_COMPILE_LAYOUTS=1)
+endif()
+if(ORE_LIVE_LAYOUTS)
+  target_compile_definitions(ore_map_workspace PRIVATE $<$<CONFIG:Debug>:ORE_LIVE_LAYOUTS=1>)
+endif()
+list(APPEND editor_targets ore_map_workspace)
 
 add_library(ore_animation_actions STATIC
     Editor/Database/AnimationActions.cpp

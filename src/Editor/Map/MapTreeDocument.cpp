@@ -551,6 +551,13 @@ int MapTreeDocument::nextId() const {
       continue;
     }
 
+    // Undo can restore an unsaved deletion along with its region definitions.
+    if (m->originals.contains(id) && std::ranges::any_of(m->past, [id](const Snapshot& snapshot) {
+          return existsAt(snapshot.index, id);
+        })) {
+      continue;
+    }
+
     const auto path = m->path(id);
     if (m->documents->find(path)) {
       continue;

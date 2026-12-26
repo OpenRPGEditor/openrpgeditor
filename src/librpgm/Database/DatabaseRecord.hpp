@@ -1,0 +1,38 @@
+#ifndef RPGM_DATABASE_RECORD_HPP
+#define RPGM_DATABASE_RECORD_HPP
+
+#include "Database/DatabaseDocuments.hpp"
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <utility>
+
+namespace rpgm {
+// MV and MZ reference array slots, which may differ from the embedded id.
+// An aliasing pointer keeps the original document alive across replacements.
+[[nodiscard]] inline std::shared_ptr<const DatabaseDocuments::Json> databaseRecord(const std::filesystem::path& file, int slot) {
+  if (slot <= 0) {
+    return {};
+  }
+
+  auto input = databaseInput(file);
+  if (!input) {
+    return {};
+  }
+
+  const auto& rows = input->value();
+  const auto index = static_cast<std::size_t>(slot);
+  if (!rows.is_array() || index >= rows.size()) {
+    return {};
+  }
+
+  const auto& row = rows.at(index);
+  if (!row.is_object()) {
+    return {};
+  }
+
+  return {std::move(input), &row};
+}
+} // namespace rpgm
+
+#endif

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include <filesystem>
 #include <fstream>
@@ -27,12 +28,8 @@ struct EffectAnimation {
       root = root.parent_path();
     }
 
-    const auto data = rpgm::databaseValue(root / "data" / "Animations.json");
-    if (!data.is_array() || id <= 0 || static_cast<size_t>(id) >= data.size()) {
-      return false;
-    }
-
-    return load(root, data[id]);
+    const auto row = rpgm::databaseRecord(root / rpgm::files::projectRelative(rpgm::files::ANIMATIONS), id);
+    return row != nullptr && load(root, *row);
   }
 
   bool load(const std::filesystem::path& root, const nlohmann::ordered_json& entry) {

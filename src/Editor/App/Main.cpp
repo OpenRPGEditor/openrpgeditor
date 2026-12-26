@@ -1,5 +1,6 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseRecord.hpp"
 #include "Database/Plugins.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
@@ -81,6 +82,7 @@
 
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 
 namespace {
@@ -652,13 +654,13 @@ int main(int argc, char** argv) {
       source = source.parent_path();
     }
 
-    auto records = rpgm::databaseValue(source / "data" / "Animations.json");
-    if (!records.is_array() || static_cast<size_t>(animation) >= records.size() || !records[animation].is_object()) {
+    const auto row = rpgm::databaseRecord(source / rpgm::files::projectRelative(rpgm::files::ANIMATIONS), animation);
+    if (!row) {
       std::cerr << glacier::trFormat("Could not find animation {}.", animation) << '\n';
       return 2;
     }
 
-    animationRecord = std::move(records[animation]);
+    animationRecord = *row;
 #if ORE_EFFECT_PREVIEW
     if (!spritePreview && !args.has("--vk") && editor::animationType(animationRecord) == editor::AnimationType::Effekseer) {
       config.backend = glacier::render::BackendType::OpenGL;

@@ -110,6 +110,23 @@ void idComparisons() {
                        command(111, {1, 4, 0, 40, 0}),
                    })));
 
+  for (const int comparison : {0, 5}) {
+    const auto mapId = command(122, {4, 4, 0, 3, 7, 0, 0});
+    auto mapCheck = event(Json::array({mapId, command(111, {1, 4, 0, 40, comparison})}));
+    require(remap(mapCheck).empty());
+    require(mapCheck == event(Json::array({mapId, command(111, {1, 4, 0, 7, comparison})})));
+
+    auto regionCheck = event(Json::array({command(285, {5, 6, 0, 1, 0}), command(111, {1, 5, 0, 9, comparison})}));
+    require(remap(regionCheck).empty());
+    require(regionCheck == event(Json::array({command(285, {5, 6, 0, 11, 4}), command(111, {1, 5, 0, 1, comparison})})));
+
+    for (const int missingId : {6, 7}) {
+      auto eventCheck = event(Json::array({command(285, {5, 1, 0, 1, 0}), command(111, {1, 5, 0, missingId, comparison})}));
+      require(!remap(eventCheck).empty());
+      require(eventCheck == event(Json::array({command(285, {5, 1, 0, 11, 4}), command(111, {1, 5, 0, 8, comparison})})));
+    }
+  }
+
   auto missing = event(Json::array({command(285, {5, 1, 0, 1, 0}), command(111, {1, 5, 0, 88, 0})}));
   require(!remap(missing).empty() && missing.at("pages").at(0).at("list").at(1).at("parameters").at(3) == 88);
 

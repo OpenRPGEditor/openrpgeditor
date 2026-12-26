@@ -210,6 +210,34 @@ void regions() {
   require(full.compose({place(1, 0, 0), place(2, MAX_REGION, 0)}) && !full.warnings.empty() && full.sources.at(1).regionIds.empty() && troops(full.result, 7).empty());
 }
 
+void destinationChecks() {
+  const auto command = [](int code, const Json& parameters) -> Json {
+    return {{"code", code}, {"indent", 0}, {"parameters", parameters}};
+  };
+
+  const auto list = Json::array({
+      command(122, {4, 4, 0, 3, 7, 0, 0}),
+      command(111, {1, 4, 0, 40, 0}),
+      command(285, {5, 6, 0, 0, 0}),
+      command(111, {1, 5, 0, 1, 5}),
+      command(285, {6, 1, 0, 0, 0}),
+      command(111, {1, 6, 0, 1, 0}),
+  });
+  auto gate = event(3, 0, 0);
+  gate.at("pages").push_back({{"list", list}});
+  auto second = strip({7}, Json::array({rule(2)}));
+  second.at("events") = Json::array({nullptr, nullptr, nullptr, gate});
+
+  Fixture fixture{strip({7}, Json::array({rule(1)})), second};
+  require(fixture.compose({place(1, 0, 0), place(2, 1, 0)}, 40));
+  const auto& map = fixture.result;
+  const auto& merged = map.at("events").at(1);
+  const auto& commands = merged.at("pages").at(0).at("list");
+  require(commands.at(1).at("parameters").at(3) != 40);
+  require(map.at("data").at(11) == 1 && commands.at(3).at("parameters").at(3) != 1);
+  require(merged.at("id") == 1 && commands.at(5).at("parameters").at(3) != 1);
+}
+
 void largeDestination() {
   auto first = strip({0});
   const Json transfer{{"code", std::to_underlying(EventCode::Transfer_Player)}, {"indent", 0}, {"parameters", Json::array({0, 2, 0, 0, 2, 0})}};
@@ -265,6 +293,7 @@ void boundaries() {
 int main() {
   planesAndEvents();
   regions();
+  destinationChecks();
   largeDestination();
   boundaries();
   return 0;

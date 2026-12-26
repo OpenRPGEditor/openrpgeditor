@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <span>
@@ -153,6 +154,38 @@ struct PageLinks {
     params.at(3) = command.y;
   }
 
+  // A missing event must remain absent even if another placement claims its ID.
+  [[nodiscard]] int missingEventId(int id) const {
+    int highest{};
+    bool assigned{};
+    for (const auto& source : sources) {
+      for (const auto& entry : source.eventIds) {
+        highest = std::max(highest, entry.second);
+        assigned |= entry.second == id;
+      }
+    }
+
+    return assigned && highest < std::numeric_limits<int>::max() ? highest + 1 : id;
+  }
+
+  // A partial rename such as 1 -> 8 -> 9 frees 1. A comparison with the
+  // previously absent 9 must now compare with 1 to preserve its truth value.
+  static int unusedId(int id, const std::unordered_map<int, int>& ids) {
+    int candidate = id;
+    for (std::size_t step = 0; step < ids.size(); ++step) {
+      const auto prior = std::ranges::find_if(ids, [candidate](const auto& entry) {
+        return entry.second == candidate;
+      });
+      if (prior == ids.end()) {
+        break;
+      }
+
+      candidate = prior->first;
+    }
+
+    return candidate;
+  }
+
   // An ID returned in a variable is safe to follow only into an adjacent
   // constant equality test. A label, write, wait or branch ends that proof.
   bool compare(const Json& query, Json* next, int variable, const std::unordered_map<int, int>& ids, bool eventId = false) {
@@ -173,15 +206,25 @@ struct PageLinks {
       return false;
     }
 
-    if (test.constant > 0) {
-      const auto replacement = ids.find(test.constant);
-      if (eventId && replacement == ids.end()) {
-        unresolved = true;
-      }
+    const int constant = params->at(3).get<int>();
+    if (constant <= 0) {
+      return true;
+    }
 
-      if (replacement != ids.end() && replacement->second > 0) {
+    const auto replacement = ids.find(constant);
+    if (replacement != ids.end()) {
+      if (replacement->second > 0) {
         params->at(3) = replacement->second;
       }
+
+      return true;
+    }
+
+    if (eventId) {
+      unresolved = true;
+      params->at(3) = missingEventId(constant);
+    } else {
+      params->at(3) = unusedId(constant, ids);
     }
 
     return true;

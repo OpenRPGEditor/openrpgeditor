@@ -1,11 +1,12 @@
 #include "Editor/Database/ItemEditor.hpp"
-#include "Database/DatabaseDocuments.hpp"
-#include "Database/Globals.hpp"
-#include "Database/Item.hpp"
+#include "Database/ItemDocument.hpp"
+#include "Editor/Database/ItemController.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/views/TableView.hpp"
-#include <iterator>
+#include <cstddef>
+#include <filesystem>
+#include <format>
 #include <utility>
 #include <vector>
 #if ORE_LIVE_LAYOUTS
@@ -15,7 +16,6 @@
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
-#include "Utils/AtomicFile.hpp"
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ItemDamage.ui.hpp"
@@ -29,9 +29,7 @@
 #include <algorithm>
 #include <cctype>
 #include <climits>
-#include <fstream>
 #include <nlohmann/json.hpp>
-#include <set>
 
 namespace editor {
 namespace {
@@ -46,19 +44,6 @@ enum class Form {
   Effects,
   Note
 };
-
-Json blankItem() {
-  Item item;
-  item.setValid(true);
-  item.setConsumable(true);
-  item.setItypeId(std::to_underlying(ItemType::Regular_Item));
-  item.setScope(Scope::_1_Ally);
-  item.setRepeats(1);
-  item.setSuccessRate(100);
-  item.damage().setFormula("0");
-  item.damage().setVariance(20);
-  return item;
-}
 
 bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
@@ -94,16 +79,6 @@ void fitCells(glacier::Widget& parent) {
   }
 }
 
-bool readFile(const fs::path& file, std::string& data) {
-  std::ifstream input(file, std::ios::binary);
-  if (!input) {
-    return false;
-  }
-
-  data.assign(std::istreambuf_iterator<char>(input), {});
-  return !input.bad();
-}
-
 const Json& field(const Json& value, std::string_view key) {
   static const Json missing;
   const auto it = value.find(key);
@@ -120,14 +95,6 @@ int integer(const Json& value, int fallback = 0) {
 } // namespace
 
 struct ItemEditor::Impl {
-  static constexpr size_t HISTORY_LIMIT = 256;
-
-  struct Change {
-    int slot;
-    Json item;
-    int maximum = -1;
-  };
-
   struct Control {
     glacier::Widget* widget;
     int offset;
@@ -163,14 +130,8 @@ struct ItemEditor::Impl {
 
   glacier::JsonLayout* form;
   bool ready{};
-  fs::path file;
-  std::string source;
+  ItemController controller;
   std::string error;
-  Json items;
-  Json baseline;
-  std::set<int> changed;
-  std::vector<Change> past;
-  std::vector<Change> future;
   std::vector<int> visible;
   std::string query;
   bool nameOnly{};
@@ -313,7 +274,7 @@ struct ItemEditor::Impl {
         return;
       }
 
-      auto data = field(items[slot], "damage");
+      auto data = field(controller.document().rows().at(static_cast<std::size_t>(slot)), "damage");
       if (data.is_null()) {
         data = Json::object();
       }
@@ -364,82 +325,13 @@ struct ItemEditor::Impl {
     return true;
   }
 
-  bool fail(std::string message) {
-    error = std::move(message);
-    return false;
-  }
-
-  void syncName(size_t row) const {
-    rpgm::syncRecordName(file, row, text(field(items[row], "name")));
-  }
-
-  void track(int row) {
-    if (std::cmp_greater_equal(row, baseline.size())) {
-      return;
-    }
-
-    syncName(row);
-    if (items[row] == baseline[row]) {
-      changed.erase(row);
-    } else {
-      changed.insert(row);
-    }
-  }
-
-  // A resize stores only the removed suffix. Undoing a growth captures
-  // those same slots for redo, including nulls and plugin properties.
-  Change resize(Change request) {
-    auto& rows = items.get_ref<Json::array_t&>();
-    const auto size = static_cast<size_t>(request.maximum) + 1;
-    Change inverse{.slot = slot, .item = Json::array(), .maximum = static_cast<int>(rows.size() - 1)};
-    if (size < rows.size()) {
-      const auto first = rows.begin() + static_cast<Json::difference_type>(size);
-      auto& removed = inverse.item.get_ref<Json::array_t&>();
-      removed.assign(std::make_move_iterator(first), std::make_move_iterator(rows.end()));
-      rows.erase(first, rows.end());
-      changed.erase(changed.lower_bound(request.maximum + 1), changed.end());
-    } else {
-      const auto first = rows.size();
-      rows.reserve(size);
-      if (request.item.is_array()) {
-        rows.insert(rows.end(), std::make_move_iterator(request.item.begin()), std::make_move_iterator(request.item.end()));
-      } else {
-        const auto blank = blankItem();
-        while (rows.size() < size) {
-          const auto id = rows.size();
-          rows.push_back(blank);
-          rows.back()["id"] = id;
-        }
-      }
-
-      const auto common = glacier::util::min(size, baseline.size());
-      for (auto index = first; index < common; ++index) {
-        track(static_cast<int>(index));
-      }
-    }
-
-    refresh(glacier::util::min(request.slot, request.maximum));
-    return inverse;
-  }
-
-  std::string label(int row) const {
-    return std::format("{:04}: {}", integer(field(items[row], "id"), row), text(field(items[row], "name")));
+  [[nodiscard]] std::string label(int row) const {
+    const auto& data = controller.document();
+    return std::format("{:04}: {}", data.id(row), data.name(row));
   }
 
   void update(const std::string& key, Json next) {
-    if (updating || slot < 0 || field(items[slot], key) == next) {
-      return;
-    }
-
-    if (past.size() >= HISTORY_LIMIT) {
-      past.erase(past.begin());
-    }
-
-    past.push_back({slot, items[slot]});
-    future.clear();
-    items[slot][key] = std::move(next);
-    track(slot);
-    if (key == "name") {
+    if (!updating && controller.update(slot, key, std::move(next)) && key == "name") {
       list->setCellText(list->selectedRow(), 0, label(slot));
     }
   }
@@ -464,7 +356,7 @@ struct ItemEditor::Impl {
     }
 
     updating = true;
-    const auto& item = items[row];
+    const auto& item = controller.document().rows().at(static_cast<std::size_t>(row));
     for (const auto* section : {&general, &invocation, &damage}) {
       for (const auto& f : section->fields) {
         const auto& v = field(section == &damage ? field(item, "damage") : item, f.widget->objectName());
@@ -494,13 +386,14 @@ struct ItemEditor::Impl {
     list->clearRows();
     visible.clear();
     int selected = 0;
-    for (int i = 1; i < int(items.size()); ++i) {
-      if (!items[i].is_object()) {
+    const auto& data = controller.document();
+    for (int i = 1; i <= data.maximum(); ++i) {
+      if (!data.rows().at(static_cast<std::size_t>(i)).is_object()) {
         continue;
       }
 
       const auto title = label(i);
-      const auto haystack = nameOnly ? text(field(items[i], "name")) : std::string_view(title);
+      const auto haystack = nameOnly ? data.name(i) : std::string_view(title);
       if (!query.empty() && std::ranges::search(haystack, query, [](unsigned char a, unsigned char b) {
                               return std::tolower(a) == std::tolower(b);
                             }).empty()) {
@@ -540,102 +433,35 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
 
   // A failed reload keeps this project's draft. A different project must
   // never inherit that draft, even if its own item database is unreadable.
-  if (!m->file.empty() && m->file.lexically_normal() != file.lexically_normal()) {
-    m->file.clear();
-    m->source.clear();
+  const auto& previous = m->controller.file();
+  if (!previous.empty() && previous.lexically_normal() != file.lexically_normal()) {
+    m->controller = {};
     m->query.clear();
-    m->past.clear();
-    m->future.clear();
-    m->items = nullptr;
-    checkpoint();
     m->refresh(-1);
     m->effects->setEntries(false, Json::array());
     m->effects->setProject({});
   }
 
-  const auto input = rpgm::databaseInput(file, reload);
-  if (!input) {
-    return m->fail(glacier::tr("Cannot read Items.json."));
+  if (!m->controller.load(file, reload, m->error)) {
+    return false;
   }
 
-  const auto& parsed = input->value();
-  if (!parsed.is_array() || parsed.empty() || !parsed[0].is_null() || std::ranges::any_of(parsed, [](const Json& v) {
-        return !v.is_object() && !v.is_null();
-      })) {
-    return m->fail(glacier::tr("Invalid item database."));
-  }
-
-  m->items = parsed;
-  m->file = file;
   m->effects->setProject(file.parent_path(), events);
-  m->source = input->source();
-  if (reload) {
-    if (auto* documents = rpgm::activeDocuments(file.parent_path())) {
-      documents->publish(file, input);
-    }
-
-    for (size_t row = 0; row < m->items.size(); ++row) {
-      if (m->items[row].is_object()) {
-        m->syncName(row);
-      }
-    }
-  }
-
   m->query.clear();
-  m->error.clear();
-  m->past.clear();
-  m->future.clear();
-  checkpoint();
   m->refresh(1);
   return true;
 }
 
 void ItemEditor::checkpoint() {
-  m->baseline = m->items;
-  m->changed.clear();
+  m->controller.checkpoint();
 }
 
 const nlohmann::ordered_json& ItemEditor::items() const {
-  return m->items;
+  return m->controller.document().rows();
 }
 
 bool ItemEditor::save() {
-  m->error.clear();
-  if (m->file.empty()) {
-    return m->fail(glacier::tr("No item database loaded."));
-  }
-
-  if (!isModified()) {
-    return true;
-  }
-
-  auto bytes = m->items.dump(m->source.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::ignore);
-  if (m->source.ends_with('\n')) {
-    bytes += '\n';
-  }
-
-  rpgm::AtomicFile output(m->file);
-  std::string current;
-  if (!readFile(m->file, current) || current != m->source) {
-    return m->fail(glacier::tr("Items.json changed outside the editor. Reload before saving."));
-  }
-
-  if (Json::parse(bytes, nullptr, false) != m->items || !output.stage(bytes)) {
-    return m->fail(glacier::tr("Could not write Items.json."));
-  }
-
-  if (!readFile(m->file, current) || current != m->source) {
-    return m->fail(glacier::tr("Items.json changed outside the editor. Reload before saving."));
-  }
-
-  if (!output.commit()) {
-    return m->fail(glacier::tr("Could not replace Items.json."));
-  }
-
-  rpgm::commitDocument(m->file, m->items, bytes);
-  m->source = std::move(bytes);
-  checkpoint();
-  return true;
+  return m->controller.save(m->error);
 }
 
 RecordPanel* ItemEditor::recordPanel() const {
@@ -643,11 +469,11 @@ RecordPanel* ItemEditor::recordPanel() const {
 }
 
 int ItemEditor::maximum() const {
-  return m->items.empty() ? 0 : static_cast<int>(m->items.size() - 1);
+  return m->controller.document().maximum();
 }
 
 bool ItemEditor::setMaximum(int count) {
-  if (count < 1 || count == INT_MAX || !m->items.is_array() || m->items.empty() || isEditingEffect()) {
+  if (count < 1 || isEditingEffect()) {
     return false;
   }
 
@@ -655,17 +481,16 @@ bool ItemEditor::setMaximum(int count) {
     return true;
   }
 
-  if (m->past.size() >= Impl::HISTORY_LIMIT) {
-    m->past.erase(m->past.begin());
+  if (!m->controller.resize(count, m->slot)) {
+    return false;
   }
 
-  m->past.push_back(m->resize({.slot = m->slot, .item = nullptr, .maximum = count}));
-  m->future.clear();
+  m->refresh(std::min(m->slot, count));
   return true;
 }
 
 bool ItemEditor::isModified() const {
-  return m->items.size() != m->baseline.size() || !m->changed.empty();
+  return m->controller.document().modified();
 }
 
 const std::string& ItemEditor::error() const {
@@ -673,32 +498,17 @@ const std::string& ItemEditor::error() const {
 }
 
 bool ItemEditor::canUndo() const {
-  return !m->past.empty();
+  return m->controller.canUndo();
 }
 
 bool ItemEditor::canRedo() const {
-  return !m->future.empty();
+  return m->controller.canRedo();
 }
 
 void ItemEditor::undo(bool redo) {
-  auto& from = redo ? m->future : m->past;
-  if (from.empty()) {
-    return;
+  if (const auto slot = m->controller.undo(redo, m->slot)) {
+    m->refresh(*slot);
   }
-
-  auto& to = redo ? m->past : m->future;
-  if (from.back().maximum >= 0) {
-    to.push_back(m->resize(std::move(from.back())));
-    from.pop_back();
-    return;
-  }
-
-  const int slot = from.back().slot;
-  to.push_back({slot, std::move(m->items[slot])});
-  m->items[slot] = std::move(from.back().item);
-  from.pop_back();
-  m->track(slot);
-  m->refresh(slot);
 }
 
 void ItemEditor::discard() {
@@ -706,29 +516,17 @@ void ItemEditor::discard() {
     return;
   }
 
-  const auto previous = m->items.size();
-  m->items = m->baseline;
-  for (int row : m->changed) {
-    m->syncName(row);
-  }
-
-  for (auto row = previous; row < m->items.size(); ++row) {
-    m->syncName(row);
-  }
-
-  m->changed.clear();
-  m->past.clear();
-  m->future.clear();
+  m->controller.discard();
   m->error.clear();
   m->refresh(m->slot);
 }
 
 int ItemEditor::selectedId() const {
-  return m->slot < 0 ? -1 : integer(field(m->items[m->slot], "id"), m->slot);
+  return m->controller.document().id(m->slot);
 }
 
 std::string_view ItemEditor::name() const {
-  return m->slot < 0 ? std::string_view{} : text(field(m->items[m->slot], "name"));
+  return m->controller.document().name(m->slot);
 }
 
 void ItemEditor::filter(std::string_view query, bool nameOnly) {
@@ -747,7 +545,7 @@ void ItemEditor::filter(std::string_view query, bool nameOnly) {
 
 bool ItemEditor::selectItem(int id) {
   const auto it = std::ranges::find_if(m->visible, [&](int slot) {
-    return integer(field(m->items[slot], "id"), slot) == id;
+    return m->controller.document().id(slot) == id;
   });
 
   if (it == m->visible.end()) {

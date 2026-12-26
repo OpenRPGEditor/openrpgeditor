@@ -1203,13 +1203,15 @@ void to_json(nlohmann::ordered_json& json, const Map& map) {
       {"tilesetId", map.m_tilesetId},
       {"width", map.m_width},
       {"data", map.m_data},
+      {"events", nlohmann::ordered_json::array()},
   };
 
+  auto& events = json.at("events");
   for (const auto& event : map.m_events) {
     if (!event || event->id() == 0) {
-      json["events"].push_back(nullptr);
+      events.push_back(nullptr);
     } else {
-      json["events"].push_back(event->clone());
+      events.push_back(event->clone());
     }
   }
 }
@@ -1238,7 +1240,8 @@ void from_json(const nlohmann::ordered_json& json, Map& map) {
   map.m_tilesetId = json.value("tilesetId", map.m_tilesetId);
   map.m_width = json.value("width", map.m_width);
   map.m_data = json.value("data", map.m_data);
-  map.m_events = json.value("events", map.m_events);
+  // Some projects omit the key for empty maps. Never inherit the previous map's events.
+  map.m_events = json.value("events", decltype(map.m_events){});
 }
 
 void to_json(nlohmann::ordered_json& json, const Map::Encounter& encounter) {

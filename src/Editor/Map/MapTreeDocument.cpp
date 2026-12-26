@@ -1,5 +1,6 @@
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Database/Database.hpp"
+#include "Database/MapData.hpp"
 #include "Editor/Project/Project.hpp"
 #include <algorithm>
 #include <limits>
@@ -35,7 +36,7 @@ bool existsAt(const Json& index, int id) {
 bool validMap(const Json& value) {
   int w = integer(value, "width"), h = integer(value, "height");
   const auto& data = field(value, "data");
-  if (!w || !h || w > 256 || h > 256 || !integer(value, "tilesetId") || !field(value, "events").is_array() || !data.is_array() || data.size() != size_t(6 * w * h)) {
+  if (!rpgm::mapData::validDimensions(w, h) || integer(value, "tilesetId") <= 0 || !rpgm::mapData::events(value).is_array() || !data.is_array() || data.size() != 6UZ * w * h) {
     return false;
   }
 
@@ -777,7 +778,7 @@ bool MapTreeDocument::capture(const MapState& canvas) {
     }
 
     auto merged = *original;
-    merged["events"] = std::move(next["events"]);
+    rpgm::mapData::copyEvents(merged, next);
     merged["data"] = std::move(next["data"]);
     next = std::move(merged);
     if (next == *original) {

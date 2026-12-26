@@ -285,9 +285,25 @@ void checkTileZoom() {
   require(view.handle({.type = MouseWheel, .y = -1, .shift = true}, point) && view.tile(point).x > original.x);
   require(view.handle({.type = MouseWheel, .y = -1}, point) && view.tile(point).y > original.y);
   require(view.handle({.type = MouseWheel, .y = 32, .control = true}, point) && view.percent() == 400);
+  require(view.handle({.type = MouseWheel, .y = .5F, .control = true}, point));
+  require(view.handle({.type = MouseWheel, .y = -1, .control = true}, point) && view.percent() == 375);
   require(view.handle({.type = MouseWheel, .y = -32, .control = true}, point) && view.percent() == 25);
+  require(view.handle({.type = MouseWheel, .y = -.5F, .control = true}, point));
+  require(view.handle({.type = MouseWheel, .y = 1, .control = true}, point) && view.percent() == 50);
   require(view.handle({.type = KeyInput, .control = true, .key = glacier::Key::Digit0}, point) && view.percent() == 100);
   require(!view.handle({.type = MouseWheel, .y = 1, .control = true}, {}));
+
+  for (const auto interruption : {MouseWheel, FocusLost, MouseLeave}) {
+    require(view.handle({.type = MouseWheel, .y = .5F, .control = true}, point));
+    if (interruption == MouseWheel) {
+      require(view.handle({.type = MouseWheel, .y = -1}, point));
+    } else {
+      require(!view.handleBar({.type = interruption}));
+    }
+
+    require(view.handle({.type = MouseWheel, .y = .5F, .control = true}, point) && view.percent() == 100);
+    require(view.handle({.type = KeyInput, .control = true, .key = glacier::Key::Digit0}, point));
+  }
 }
 
 } // namespace

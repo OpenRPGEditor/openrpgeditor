@@ -685,7 +685,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
       return;
     }
 
-    if (currentCategory() == TILESETS_CATEGORY && m_tiles->handleView(event, m_cursor)) {
+    if (currentCategory() == TILESETS_CATEGORY && m_view.contains(m_cursor) && m_tiles->handleView(event, m_cursor)) {
       return;
     }
     if (event.x != 0 || event.shift || !m_vertical.isVisible()) {

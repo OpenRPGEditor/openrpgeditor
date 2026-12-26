@@ -7,7 +7,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <set>
 #include <string>
 #include <string_view>
@@ -20,7 +22,7 @@ namespace {
 namespace fs = std::filesystem;
 using Suffixes = std::set<std::string>;
 constexpr std::string_view SPACE = " \t\r\n";
-constexpr std::size_t MAX_SCRIPT_BYTES = 16 * 1024 * 1024;
+constexpr std::size_t MAX_SCRIPT_BYTES = 16'777'216;
 
 bool letter(char ch) {
   return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
@@ -35,12 +37,12 @@ bool identifier(char ch) {
 }
 
 void suggest(Suffixes& result, std::string_view path) {
-  if (path.empty() || path.starts_with('/') || path.contains("..") || path.find_first_of(":?#\\\r\n") != path.npos || path.contains('\0')) {
+  if (path.empty() || path.starts_with('/') || path.contains("..") || path.find_first_of(":?#\\\r\n") != std::string_view::npos || path.contains('\0')) {
     return;
   }
 
   const auto dot = path.rfind('.');
-  if (dot == path.npos || dot + 1 == path.size()) {
+  if (dot == std::string_view::npos || dot + 1 == path.size()) {
     return;
   }
 
@@ -104,27 +106,8 @@ void metadata(Suffixes& result, const Plugin& plugin, std::string_view block) {
     }
   }
 
-  // RPG Maker's deployment tags can name a file outside a parameter.
-  while (!block.empty()) {
-    const auto end = block.find('\n');
-    auto line = block.substr(0, end);
-    block.remove_prefix(end == block.npos ? block.size() : end + 1);
-    const auto start = line.find_first_not_of(" *\t");
-    if (start == line.npos) {
-      continue;
-    }
-
-    line.remove_prefix(start);
-    constexpr std::string_view tag = "@requiredAssets";
-    if (!line.starts_with(tag) || line.size() <= tag.size() || !SPACE.contains(line.at(tag.size()))) {
-      continue;
-    }
-
-    line.remove_prefix(tag.size());
-    const auto first = line.find_first_not_of(SPACE);
-    if (first != line.npos) {
-      suggest(result, line.substr(first, line.find_last_not_of(SPACE) - first + 1));
-    }
+  for (const auto& asset : header.requiredAssets) {
+    suggest(result, asset);
   }
 }
 
@@ -194,7 +177,7 @@ void scanScript(Suffixes& result, const Plugin& plugin, std::string_view source)
 
     if (source.starts_with("/*")) {
       const auto end = source.find("*/", 2);
-      if (end == source.npos) {
+      if (end == std::string_view::npos) {
         return;
       }
 
@@ -211,7 +194,7 @@ void scanScript(Suffixes& result, const Plugin& plugin, std::string_view source)
       argument.submit(result, next == ')');
       if (next == ',') {
         const bool remoteFolder = argument.remote && (argument.call == "ImageManager.loadBitmap" || argument.call == "AudioManager.createBuffer");
-        argument = {argument.call, argument.index + 1, {}, remoteFolder};
+        argument = {.call = argument.call, .index = argument.index + 1, .literal = {}, .remote = remoteFolder};
       } else if (scope.size() > 1) {
         scope.pop_back();
       }
@@ -236,7 +219,7 @@ void scanScript(Suffixes& result, const Plugin& plugin, std::string_view source)
 
     source.remove_prefix(1);
     if (next == '(' || next == '[' || next == '{') {
-      scope.push_back({next == '(' ? callee : std::string_view{}});
+      scope.push_back({.call = next == '(' ? callee : std::string_view{}});
       expression = true;
     } else if (next == '\'' || next == '"' || next == '`') {
       const auto text = quoted(source, next);
@@ -292,8 +275,8 @@ std::vector<PluginExtensions::Candidate> PluginExtensions::scan(const fs::path& 
     }
 
     std::ifstream input(root / file, std::ios::binary | std::ios::ate);
-    const auto size = input.tellg();
-    if (size <= 0 || size > static_cast<std::streamoff>(MAX_SCRIPT_BYTES)) {
+    const std::streamoff size = input.tellg();
+    if (size <= 0 || std::cmp_greater(size, MAX_SCRIPT_BYTES)) {
       continue;
     }
 
@@ -305,7 +288,7 @@ std::vector<PluginExtensions::Candidate> PluginExtensions::scan(const fs::path& 
     Suffixes result;
     scanScript(result, plugin, source);
     for (const auto& extension : result) {
-      candidates.push_back({plugin.name, extension});
+      candidates.push_back({.plugin = plugin.name, .extension = extension});
     }
   }
 

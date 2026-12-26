@@ -1,4 +1,5 @@
 #include "Database/ActorDocument.hpp"
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 
@@ -162,6 +163,62 @@ int main(int argc, char** argv) {
 
   if (!data.save() || !reloaded.load(path, true) || reloaded.copy(1) != data.copy(1)) {
     return 28;
+  }
+
+  const auto saved = data.copy(1);
+  if (data.maximum() != 2 || data.setMaximum(0) || data.setMaximum(-1) || !data.setMaximum(2) || data.isModified()) {
+    return 29;
+  }
+
+  constexpr int large = 10'001;
+  if (!data.setMaximum(large) || data.maximum() != large || data.records().size() != large || !data.isRecordModified(large - 1) || data.isRecordModified(large)) {
+    return 30;
+  }
+
+  const auto added = data.copy(large - 1);
+  if (added.front().at("id") != large || added.front().at("classId") != 1 || added.front().at("maxLevel") != 99 || !added.front().at("traits").is_array()) {
+    return 31;
+  }
+
+  if (data.undo() < 0 || data.isModified() || data.maximum() != 2 || data.undo(true) < 0 || data.maximum() != large || data.undo() < 0) {
+    return 32;
+  }
+
+  if (!data.setMaximum(1) || data.canRedo() || !data.save() || !reloaded.load(path, true) || reloaded.maximum() != 1 || data.undo() < 0 || data.copy(1) != saved) {
+    return 33;
+  }
+
+  if (!data.save() || !reloaded.load(path, true) || reloaded.copy(1) != saved || reloaded.maximum() != 2) {
+    return 34;
+  }
+
+  // The last slot can be null. Growing must not fill existing holes or reuse their IDs.
+  std::ofstream(path) << R"([null,{"name":"A","classId":1,"initialLevel":1,"extra":9},null,null])";
+  if (!data.load(path, true) || data.maximum() != 3 || !data.setMaximum(4) || data.records().size() != 2 || data.records().back().index != 4) {
+    return 35;
+  }
+
+  Json overlay = Json::array();
+  data.overlay(overlay);
+  if (overlay.size() != 5 || !overlay.front().is_null() || !overlay.at(2).is_null() || !overlay.at(3).is_null() || overlay.at(1).at("extra") != 9 || overlay.back().at("id") != 4) {
+    return 36;
+  }
+
+  data.discard();
+  if (data.maximum() != 3 || data.isModified() || data.canUndo() || !data.setMaximum(1) || !data.isModified() || !data.save()) {
+    return 37;
+  }
+
+  if (data.undo() < 0 || data.maximum() != 3 || !data.save() || !reloaded.load(path, true) || reloaded.maximum() != 3 || reloaded.records().size() != 1) {
+    return 38;
+  }
+
+  if (!data.setMaximum(1) || !data.setMaximum(3) || !data.save() || data.undo() < 0 || data.undo() < 0 || !data.save()) {
+    return 39;
+  }
+
+  if (!reloaded.load(path, true) || reloaded.maximum() != 3 || reloaded.records().size() != 1) {
+    return 40;
   }
 
   return 0;

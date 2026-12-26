@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,7 +51,8 @@ public:
   }
 
   [[nodiscard]] bool isRecordModified(size_t row) const {
-    return m_modified && row < m_records.size() && m_records[row] != m_saved[row];
+    const auto offset = static_cast<std::ptrdiff_t>(row);
+    return m_modified && row < m_records.size() && (row >= m_saved.size() || *(m_records.begin() + offset) != *(m_saved.begin() + offset));
   }
 
   [[nodiscard]] bool canUndo() const {
@@ -64,6 +67,12 @@ public:
     return m_error;
   }
 
+  [[nodiscard]] int maximum() const {
+    return m_maximum;
+  }
+
+  bool setMaximum(int count);
+  void overlay(nlohmann::ordered_json& data) const;
   bool update(size_t row, Record record);
   bool setImage(size_t row, Graphic graphic, std::string name, int index = 0);
   bool setEquipment(size_t row, size_t slot, int id, size_t slotCount);
@@ -78,18 +87,22 @@ private:
   struct Change {
     size_t row;
     std::vector<Record> previous;
+    std::optional<int> maximum;
   };
 
   static bool decode(const nlohmann::ordered_json& entry, size_t index, Record& actor);
   static nlohmann::ordered_json encode(const Record& actor);
   void reset(bool syncNames);
-  void exchange(size_t row, std::vector<Record>& records);
+  void exchange(Change& change);
+  void apply(Change change);
   void replace(size_t row, std::vector<Record> records);
   std::filesystem::path m_file;
   std::string m_source;
   std::string m_error;
   std::vector<Record> m_records;
   std::vector<Record> m_saved;
+  int m_maximum{};
+  int m_savedMaximum{};
   bool m_modified{};
   std::vector<Change> m_undo;
   std::vector<Change> m_redo;

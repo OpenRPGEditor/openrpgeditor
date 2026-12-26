@@ -8,11 +8,23 @@
 #include "glacier/Glacier.hpp"
 
 namespace editor {
+class RecordPanel;
+
 class ActorEditor final : public glacier::Widget {
 public:
+  [[nodiscard]] RecordPanel* recordPanel() const {
+    return m_column;
+  }
+
   explicit ActorEditor(std::shared_ptr<EffectChoices> choices = {});
   bool load(const std::filesystem::path& file, bool reload = false);
   void filter(std::string_view query, bool nameOnly);
+
+  [[nodiscard]] int maximum() const {
+    return m_document.maximum();
+  }
+
+  bool setMaximum(int count);
   void undo(bool redo);
   bool save();
   void discard();
@@ -50,6 +62,7 @@ private:
   void refresh(int row);
   std::string rowName(int row, bool showStatus = true) const;
   ProjectFiles::ActorDocument m_document;
+  RecordPanel* m_column{};
   glacier::TableView* m_list{};
   glacier::TableView* m_equipment{};
   EffectList* m_traits{};

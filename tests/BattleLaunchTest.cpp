@@ -7,6 +7,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -102,6 +103,38 @@ int main() {
       editor.handle(renderer, {.type = type, .x = center.x, .y = center.y, .button = 1});
     }
   };
+
+  float recordWidth{};
+  for (const int category : {3, 5, 6, 7, 10}) {
+    editor.showCategory(category);
+    const char* id = "recordsMaximum";
+    if (category == 3) {
+      id = "itemsMaximum";
+    } else if (category == 10) {
+      id = "tilesetMaximum";
+    }
+
+    const auto* maximum = dynamic_cast<glacier::PushButton*>(editor.findChild(id));
+    require(maximum != nullptr && maximum->isVisible() && maximum->isEnabled());
+    const auto area = maximum->geometry();
+    require(area.height > 0 && area.width > 0);
+    if (recordWidth != 0) {
+      require(std::abs(recordWidth - area.width) < .01F);
+    }
+
+    recordWidth = area.width;
+    click(*maximum);
+    require(editor.editingOverlay());
+    editor.handle(renderer, {.type = TextInput, .text = category == 5 ? "10001" : "3"});
+    editor.handle(renderer, {.type = KeyEnter});
+    require(!editor.editingOverlay() && editor.isModified());
+    editor.undo();
+    require(!editor.isModified());
+    click(*maximum);
+    require(editor.editingOverlay());
+    editor.handle(renderer, {.type = KeyEscape});
+    require(!editor.editingOverlay() && !editor.isModified());
+  }
 
   click(*tabButton);
   const auto* form = editor.activePluginTab();

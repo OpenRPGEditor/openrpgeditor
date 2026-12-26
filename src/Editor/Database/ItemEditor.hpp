@@ -7,10 +7,12 @@
 
 namespace editor {
 class EffectChoices;
+class RecordPanel;
 
 class ItemEditor final : public glacier::Widget {
 public:
   ItemEditor();
+  [[nodiscard]] RecordPanel* recordPanel() const;
   [[nodiscard]] std::shared_ptr<EffectChoices> effectChoices() const;
   ~ItemEditor() override;
   bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr, bool reload = false);

@@ -8,8 +8,10 @@ const ::glacier::LayoutDefinition ItemForm{
     .padding = 0.0f,
     .children = {
       {
-        .type = "TableView",
-        .id = "items",
+        .type = "RecordPanel",
+        .baseClass = "Widget",
+        .id = "itemRecords",
+        .width = 180.0f,
       },
       {
         .stretch = 1,

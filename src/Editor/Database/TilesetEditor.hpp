@@ -3,17 +3,20 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/SideTabBar.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include "TileFlags.hpp"
 #include <array>
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <variant>
 #include <vector>
 
 namespace editor {
@@ -34,7 +37,16 @@ public:
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
 
+  [[nodiscard]] bool editingOverlay() const {
+    return m_limitPicker.isOpen() || m_systemImages.isOpen();
+  }
+
+  [[nodiscard]] int maximum() const {
+    return m_limit;
+  }
+
   void checkpoint() {
+    m_savedLimit = m_limit;
     m_checkpoint = m_sets;
     m_tilesetsModified = false;
   }
@@ -175,6 +187,7 @@ private:
 
   struct Set {
     bool operator==(const Set&) const = default;
+    nlohmann::ordered_json source;
     std::string name;
     std::string note;
     int kind = 1;
@@ -183,13 +196,29 @@ private:
     std::vector<std::uint16_t> flags = std::vector<std::uint16_t>(8192);
   };
 
-  struct Change {
+  struct FlagChange {
     int set;
     int base;
     std::vector<std::uint16_t> previous;
   };
 
+  struct Resize {
+    int limit;
+    int selected;
+    std::vector<Set> tail;
+  };
+
+  using Change = std::variant<FlagChange, Resize>;
+
   void refreshRecords();
+  [[nodiscard]] glacier::PushButton* activeMaximum() const;
+  void openMaximum();
+  void resizeSets(int limit);
+  void swapSize(Resize& change);
+  void overlayTilesets(nlohmann::ordered_json& data) const;
+  ObjectPicker m_limitPicker;
+  int m_limit{};
+  int m_savedLimit{};
   void retranslate();
   glacier::ScopedConnection m_translation;
   void layoutControls();
@@ -224,7 +253,8 @@ private:
   glacier::LineEdit* m_note;
   glacier::ComboBox* m_kind;
   glacier::CheckBox* m_byHeader;
-  glacier::ListWidget* m_records;
+  RecordPanel* m_column{};
+  glacier::TableView* m_records{};
 
   ItemEditor* m_items;
   DatabasePageEditor* m_databasePage;

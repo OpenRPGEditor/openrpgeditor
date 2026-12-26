@@ -1,4 +1,8 @@
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Widgets/CheckerboardButton.hpp"
+#include "glacier/util/Math.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -71,10 +75,9 @@ void fitCells(glacier::Widget& parent) {
 } // namespace
 
 ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
-  m_list = emplaceChild<glacier::TableView>();
   m_form = emplaceChild<glacier::JsonLayout>();
   auto& factory = m_form->factory();
-  factory.registerNative<CheckerboardButton, EffectList>();
+  factory.registerNative<CheckerboardButton, EffectList, RecordPanel>();
   factory.overrideCreator("EffectList", [choices](glacier::Widget& parent, const glacier::WidgetFactory::Properties&) {
     return glacier::WidgetFactory::describe(*parent.emplaceChild<EffectList>(choices));
   });
@@ -94,6 +97,13 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   LiveLayouts::track(*m_form, "ActorGeneral");
 #endif
   fitCells(*m_form->rootWidget());
+  m_column = dynamic_cast<RecordPanel*>(m_form->widget("actorRecords"));
+  m_list = m_column != nullptr ? m_column->bind("actorList") : nullptr;
+  if (m_list == nullptr || m_form->widget("actorFields") == nullptr || m_form->widget("actorDetails") == nullptr) {
+    diagnostics.error("{}", glacier::tr("Missing or invalid controls in ActorGeneral.json"));
+    return;
+  }
+
   m_traits = dynamic_cast<EffectList*>(m_form->widget("traits"));
   m_equipment = dynamic_cast<glacier::TableView*>(m_form->widget("equips"));
   m_faceIndex = dynamic_cast<glacier::SpinBox*>(m_form->widget("faceIndex"));
@@ -113,7 +123,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   }
 
   const auto translate = [this] {
-    m_list->setHeaders({glacier::tr("Actor")});
+    m_column->setTitle(glacier::tr("Actors"));
     m_equipment->setHeaders({glacier::tr("Type"), glacier::tr("Equipment Item")});
     if (m_row >= 0) {
       showEquipment();
@@ -293,7 +303,8 @@ void ActorEditor::refresh(int row) {
 
 void ActorEditor::populate(int row) {
   m_row = row;
-  m_form->setVisible(row >= 0);
+  m_form->widget("actorFields")->setVisible(row >= 0);
+  m_form->widget("actorDetails")->setVisible(row >= 0);
   hidePopup();
   if (row < 0) {
     return;
@@ -349,6 +360,16 @@ void ActorEditor::updateRecord() {
   }
 }
 
+bool ActorEditor::setMaximum(int count) {
+  if (!m_ready || !m_document.setMaximum(count)) {
+    return false;
+  }
+
+  const int last = static_cast<int>(m_document.records().size()) - 1;
+  refresh(glacier::util::min(m_row, last));
+  return true;
+}
+
 void ActorEditor::undo(bool redo) {
   if (const int row = m_document.undo(redo); row >= 0) {
     refresh(row);
@@ -379,9 +400,11 @@ void ActorEditor::discard() {
 
 void ActorEditor::setGeometry(const glacier::Rect& area) {
   glacier::Widget::setGeometry(area);
-  const float width = glacier::util::clamp(area.width * .18f, 130.f, 240.f);
-  m_list->setGeometry({area.x, area.y, width, area.height});
-  m_form->setGeometry({area.x + width + 6, area.y, glacier::util::max(0.f, area.width - width - 6), area.height});
+  if (m_column != nullptr) {
+    m_column->fit(area.width);
+  }
+
+  m_form->setGeometry(area);
 }
 
 bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor) {

@@ -23,6 +23,9 @@ NoticeDialog::NoticeDialog()
   m_ok = emplaceChild<glacier::PushButton>();
   m_cancel = emplaceChild<glacier::PushButton>();
   m_discard = emplaceChild<glacier::PushButton>();
+  m_ok->setObjectName("ok");
+  m_cancel->setObjectName("cancel");
+  m_discard->setObjectName("discard");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::NOTICE, diagnostics);
@@ -112,8 +115,10 @@ void NoticeDialog::askToRecover(std::string file, std::function<void()> recover,
   m_onDiscard = std::move(discard);
 }
 
-void NoticeDialog::askToSave(std::string project, std::function<void()> save, std::function<void()> discard) {
-  show(glacier::tr("Unsaved Changes"), glacier::trFormat("Save changes to {}?", project), glacier::tr("If you discard these changes, they will be lost."), std::move(save), {}, glacier::tr("Save"));
+void NoticeDialog::askToSave(std::string project, std::function<void()> save, std::function<void()> discard, bool warnDrafts) {
+  const auto detail =
+      warnDrafts ? glacier::tr("Save keeps applied project edits only. Unsaved dialog and tool changes will be lost.") : glacier::tr("If you discard these changes, they will be lost.");
+  show(glacier::tr("Unsaved Changes"), glacier::trFormat("Save changes to {}?", project), detail, std::move(save), {}, glacier::tr("Save"));
   m_discard->setText(glacier::tr("Discard"));
   m_discard->setVisible(true);
   m_onDiscard = std::move(discard);

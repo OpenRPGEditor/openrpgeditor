@@ -28,6 +28,7 @@
 #include "Editor/App/LiveLayouts.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #endif
+#include "Editor/App/EditorExit.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
@@ -78,6 +79,7 @@
 #include <chrono>
 #include <format>
 #include <iostream>
+#include <optional>
 #include <print>
 #include <ranges>
 #include <thread>
@@ -1526,6 +1528,7 @@ int main(int argc, char** argv) {
   glacier::Action editPackage(trNoop("Package Settings..."));
   edit->addAction(&editPackage);
   editor::NoticeDialog notice;
+  editor::EditorExit appExit;
   editor::PackageDialog package;
   const auto showPackage = [&](int page) {
     if (!package.ready()) {
@@ -1832,6 +1835,10 @@ int main(int argc, char** argv) {
   };
 
   mapWorkspace.failed.connect([&](std::string error) {
+    if (appExit.saving()) {
+      return;
+    }
+
     if (mapWorkspace.isOpen()) {
       notice.show(tr("Maps"), tr("Could not complete the map operation."), error);
     } else {
@@ -1863,40 +1870,29 @@ int main(int argc, char** argv) {
     refreshingMarker = false;
   };
 
-  bool quitAfterSave = false;
-  const auto saveDatabase = [&](bool quit) {
-    if (!quit || databaseEditor.isModified()) {
-      const bool polling = databaseEditor.checkingReferences();
-      if (!databaseEditor.save(database)) {
-        if (databaseEditor.checkingReferences()) {
-          quitAfterSave = quit;
-          if (!polling) {
-            status.showMessage(tr("Checking tileset references… Press Esc to cancel."));
-          }
-        } else {
-          status.clearMessage();
-          notice.show(tr("Save Database"), tr("Could not save the database."), databaseEditor.error());
+  const auto saveDatabase = [&] {
+    const bool polling = databaseEditor.checkingReferences();
+    if (!databaseEditor.save(database)) {
+      if (databaseEditor.checkingReferences()) {
+        if (!polling) {
+          status.showMessage(tr("Checking tileset references… Press Esc to cancel."));
         }
-
-        return;
+      } else {
+        status.clearMessage();
+        notice.show(tr("Save Database"), tr("Could not save the database."), databaseEditor.error());
       }
 
-      refreshPlayer();
+      return;
     }
 
-    if (!quit) {
-      status.clearMessage();
-      notify(Toast::Success, tr("Saved database"));
-    } else if (mapWorkspace.isModified() && !mapWorkspace.saveForExit()) {
-      notice.show(tr("Save Map"), tr("Could not save the map."), mapWorkspace.error());
-    } else {
-      renderer.window().close();
-    }
+    refreshPlayer();
+    status.clearMessage();
+    notify(Toast::Success, tr("Saved database"));
   };
 
   save.triggered.connect([&](bool) {
     if (databaseActive) {
-      saveDatabase(false);
+      saveDatabase();
     } else if (mapWorkspace.save()) {
       notify(Toast::Success, tr("Saved maps"));
     }
@@ -2756,20 +2752,66 @@ int main(int argc, char** argv) {
 
   unsigned completed = 0;
   unsigned frames = 0;
-  bool waitingForGit = false;
-  bool resumeExit = false;
+  const auto editorModal = [&] {
+#if ORE_LIVE_LAYOUTS
+    if (formPicker.isOpen()) {
+      return true;
+    }
+#endif
+    return mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() ||
+           preferences.isOpen() || notice.isOpen() || picker.isOpen();
+  };
+
+  appExit.inspect = [&] {
+    const bool dialog = editorModal() || (hasProject() && databaseEditor.editingOverlay()) || windows.windowCount() != 0;
+    return editor::EditorExit::State{.project = hasProject() ? project.displayTitle() : std::string{}, .modified = hasProject() && unsaved(), .dialog = dialog};
+  };
+  appExit.writing = [&] {
+    return gitDialog.writing();
+  };
+  appExit.save = [&] -> std::optional<std::string> {
+    if (databaseEditor.isModified()) {
+      if (!databaseEditor.save(database)) {
+        if (databaseEditor.checkingReferences()) {
+          return std::nullopt;
+        }
+
+        return databaseEditor.error().empty() ? tr("Could not save the database.") : databaseEditor.error();
+      }
+
+      refreshPlayer();
+    }
+
+    canvas.activeLayer().commit();
+    if (mapWorkspace.isModified() && !mapWorkspace.saveForExit()) {
+      return mapWorkspace.error().empty() ? tr("Could not save the maps.") : mapWorkspace.error();
+    }
+
+    return std::string{};
+  };
+
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
-    pollGit();
-    errors.poll();
-    findReferences.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
-    if (waitingForGit && !gitDialog.writing()) {
-      waitingForGit = false;
-      resumeExit = true;
+    if (appExit.waiting()) {
+      gitDialog.poll();
+      appExit.poll();
+      if (appExit.confirmed()) {
+        break;
+      }
+
+      if (appExit.waiting()) {
+        status.showMessage(databaseEditor.checkingReferences() ? tr("Checking tileset references… Press Esc to cancel.") : tr("Waiting for Git to finish…"));
+      } else {
+        status.clearMessage();
+      }
+    } else if (!appExit.active()) {
+      pollGit();
+      errors.poll();
+      findReferences.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
+      updatePluginActions();
     }
 
-    updatePluginActions();
     const auto elapsed = std::chrono::duration<double>(frameStart - periodStart).count();
     if (elapsed >= .5 && completed) {
       fps = glacier::trFormat("{:.0f} FPS", completed / elapsed);
@@ -2806,106 +2848,70 @@ int main(int argc, char** argv) {
 
     const bool choosing = picker.isOpen();
     picker.poll();
-    InputEvent e{.type = InputEventType::Quit};
-    // Resume the original quit request after the designer accepts its own close dialog.
-    while (std::exchange(resumeExit, false) || renderer.window().pollEvent(e)) {
+    InputEvent event{};
+    while (!appExit.confirmed() && renderer.window().pollEvent(event)) {
       if (databaseEditor.checkingReferences()) {
-        if (e.type != InputEventType::KeyEscape && e.type != InputEventType::Quit) {
+        if (event.type != InputEventType::KeyEscape && event.type != InputEventType::Quit) {
           continue;
         }
 
         databaseEditor.cancelReferenceCheck();
+        appExit.cancelWait();
         status.showMessage(tr("Save cancelled."));
-        if (e.type == InputEventType::KeyEscape) {
+        if (event.type == InputEventType::KeyEscape) {
           continue;
         }
       }
 
-      toolTips.handleEvent(e);
+      if (appExit.handle(event, viewport, false)) {
+        continue;
+      }
+
+      toolTips.handleEvent(event);
 #if ORE_LIVE_LAYOUTS
       if (formPicker.isOpen()) {
-        formPicker.handle(e);
+        formPicker.handle(event);
         continue;
       }
 #endif
-      if (e.type == InputEventType::Quit) {
-        if (gitDialog.writing()) {
-          waitingForGit = true;
-          status.showMessage(glacier::tr("Waiting for Git to finish…"));
-          continue;
-        }
-
-        if (regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen()) {
-          continue;
-        }
-
-        if (!editorTools.requestDesignerClose()) {
-          continue;
-        }
-
-        if (!hasProject()) {
-          renderer.window().close();
-          break;
-        }
-
-        canvas.regionOverlay.cancel();
-        canvas.pluginBrush.cancel();
-        canvas.activeLayer().commit();
-        const auto closeEditor = [&] {
-          renderer.window().close();
-        };
-
-        if (!databaseEditor.isModified() && !mapWorkspace.isModified()) {
-          closeEditor();
-          break;
-        }
-
-        notice.askToSave(
-            project.displayTitle(),
-            [&] {
-              saveDatabase(true);
-            },
-            closeEditor);
-        continue;
-      }
 
       if (regionEditor.isOpen()) {
-        regionEditor.handle(renderer, e, viewport);
+        regionEditor.handle(renderer, event, viewport);
         continue;
       }
 
       if (routeDialog.isOpen()) {
-        routeDialog.handle(e, viewport);
+        routeDialog.handle(event, viewport);
         continue;
       }
 
       if (eventDialog.isOpen()) {
-        eventDialog.handle(e, viewport);
+        eventDialog.handle(event, viewport);
         continue;
       }
 
       if (package.isOpen()) {
-        package.handle(e, viewport);
+        package.handle(event, viewport);
         continue;
       }
 
       if (notice.isOpen()) {
-        notice.handle(e, viewport);
+        notice.handle(event, viewport);
         continue;
       }
 
       if (mapWorkspace.isOpen()) {
-        mapWorkspace.handle(renderer, e, viewport);
+        mapWorkspace.handle(renderer, event, viewport);
         continue;
       }
 
       if (referenceSearch.isOpen()) {
-        referenceSearch.handle(renderer, e, viewport);
+        referenceSearch.handle(renderer, event, viewport);
         continue;
       }
 
       if (errors.isOpen()) {
-        errors.handle(renderer, e, viewport);
+        errors.handle(renderer, event, viewport);
         if (!errors.isOpen()) {
           finishChecks();
         }
@@ -2914,43 +2920,43 @@ int main(int argc, char** argv) {
       }
 
       if (gitDialog.isOpen()) {
-        if (!pulling && !waitingForGit && !gitDialog.writing()) {
-          gitDialog.handle(renderer, e, viewport);
+        if (!pulling && !gitDialog.writing()) {
+          gitDialog.handle(renderer, event, viewport);
         }
 
         continue;
       }
 
       if (choosing || picker.isOpen()) {
-        picker.handle(e, viewport);
+        picker.handle(event, viewport);
         continue;
       }
 
       if (preferences.isOpen()) {
-        preferences.handle(renderer, e, viewport);
+        preferences.handle(renderer, event, viewport);
         continue;
       }
 
-      if (mapBrowser.menuOpen() && !maps.isFloating() && mapBrowser.handle(e)) {
+      if (mapBrowser.menuOpen() && !maps.isFloating() && mapBrowser.handle(event)) {
         continue;
       }
 
-      if (menu.openMenuIndex() < 0 && toasts.handle(e)) {
+      if (menu.openMenuIndex() < 0 && toasts.handle(event)) {
         continue;
       }
 
-      if (e.type == InputEventType::KeyFunction && e.matches(glacier::Key::F4) && !databaseEditor.editingOverlay()) {
+      if (event.type == InputEventType::KeyFunction && event.matches(glacier::Key::F4) && !databaseEditor.editingOverlay()) {
         menu.closeMenus();
         findReferences.trigger();
         continue;
       }
 
-      if (e.type == InputEventType::KeyOpen) {
+      if (event.type == InputEventType::KeyOpen) {
         openProject.trigger();
         continue;
       }
 
-      if (e.type == InputEventType::KeySave) {
+      if (event.type == InputEventType::KeySave) {
         if (hasProject() && !databaseEditor.editingOverlay()) {
           save.trigger();
         }
@@ -2960,45 +2966,41 @@ int main(int argc, char** argv) {
 
       // Multiple history shortcuts may arrive in one frame.
       refreshHistoryActions();
-      if (e.type == InputEventType::KeyUndo || e.type == InputEventType::KeyRedo) {
-        (e.type == InputEventType::KeyUndo ? undo : redo).trigger();
+      if (event.type == InputEventType::KeyUndo || event.type == InputEventType::KeyRedo) {
+        (event.type == InputEventType::KeyUndo ? undo : redo).trigger();
         continue;
       }
 
-      if (e.type == InputEventType::MouseMove) {
-        pointer = {e.x, e.y};
+      if (event.type == InputEventType::MouseMove) {
+        pointer = {.x = event.x, .y = event.y};
       }
 
-      if (menu.handleEvent(e)) {
+      if (menu.handleEvent(event)) {
         continue;
       }
 
       const bool wasDatabase = docks.isDockActive(&databaseDock);
-      if (menu.openMenuIndex() < 0 && (tools.handleEvent(renderer, e) || docks.handleEvent(e))) {
+      if (menu.openMenuIndex() < 0 && (tools.handleEvent(renderer, event) || docks.handleEvent(event))) {
         if (!mapDock.isFloating() && !databaseDock.isFloating() && wasDatabase != docks.isDockActive(&databaseDock)) {
-          show(wasDatabase ? (canvas.events ? 0 : 1) : 2);
+          const int mapPage = canvas.events ? 0 : 1;
+          show(wasDatabase ? mapPage : 2);
         }
 
         continue;
       }
 
-      content(nullptr, e);
+      content(nullptr, event);
     }
 
-    if (databaseEditor.checkingReferences()) {
-      saveDatabase(quitAfterSave);
-    }
-
-    if (!renderer.window().isOpen()) {
+    if (appExit.confirmed() || !renderer.window().isOpen()) {
       break;
     }
-#if ORE_LIVE_LAYOUTS
-    const bool choosingForm = formPicker.isOpen();
-#else
-    constexpr bool choosingForm = false;
-#endif
-    const bool modal = databaseEditor.checkingReferences() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() ||
-                       eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+
+    if (databaseEditor.checkingReferences() && !appExit.active()) {
+      saveDatabase();
+    }
+
+    const bool modal = databaseEditor.checkingReferences() || appExit.active() || editorModal() || choosing;
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       databaseEditor.pollPopups();
     }
@@ -3079,6 +3081,7 @@ int main(int argc, char** argv) {
     }
 
     notice.render(renderer, theme);
+    appExit.render(renderer, theme);
     const auto drawn = Clock::now();
     if (!snapshot.empty() && (!profile || frames == 1060)) {
       return capture();
@@ -3103,18 +3106,32 @@ int main(int argc, char** argv) {
       editorTools.update(renderer, theme, cell);
     }
 
-    resumeExit = editorTools.updateDesigner(renderer, theme);
-    debugger.update(renderer, theme);
-    if (previewWindow.isOpen()) {
-      if (!hasProject() || canvas.prisonMode) {
-        previewWindow.close();
-      } else {
-        previewPanel.sync();
-        previewWindow.update(renderer, theme, previewPanel);
+    if (!appExit.active()) {
+      editorTools.updateDesigner(renderer, theme);
+      debugger.update(renderer, theme);
+      if (previewWindow.isOpen()) {
+        if (!hasProject() || canvas.prisonMode) {
+          previewWindow.close();
+        } else {
+          previewPanel.sync();
+          previewWindow.update(renderer, theme, previewPanel);
+        }
       }
+      tools.renderFloating(renderer, theme);
     }
-    tools.renderFloating(renderer, theme);
-    docks.renderFloatingWindows(renderer, theme);
+
+    if (appExit.active()) {
+      // A transient dock can stay above its parent even when the parent has focus.
+      // The regular floating pass restores only visible, non-minimized docks on cancel.
+      for (const auto* dock : {&mapPanel, &maps, &properties, &mapDock, &databaseDock}) {
+        if (auto* window = docks.floatingWindowFor(dock); window != nullptr) {
+          window->setVisible(false);
+        }
+      }
+    } else {
+      docks.renderFloatingWindows(renderer, theme);
+    }
+
     ++completed;
     if (profile && ++frames > 60 && frames <= 1060) {
       using Micros = std::chrono::duration<double, std::micro>;

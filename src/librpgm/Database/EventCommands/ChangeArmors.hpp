@@ -17,38 +17,17 @@ struct ChangeArmorsCommand final : IEventCommand {
     return std::make_shared<ChangeArmorsCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return operandSource == QuantityChangeSource::Variable && operand == targetId;
-    }
-
-    if (type == SearchType::Armors) {
-      return targetId == item;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::Variable) {
-        if (operandSource == QuantityChangeSource::Variable && operand == targetId) {
-          operand = newId;
-        }
-      } else if (type == SearchType::Armors) {
-        item = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int item{1};
 
   QuantityChangeOp operation = QuantityChangeOp::_plu__del_Increase;
   QuantityChangeSource operandSource = QuantityChangeSource::Constant;
   int operand{1};
   bool includeEquipment{false};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Armors, item);
+    if (operandSource == QuantityChangeSource::Variable) {
+      ref.field(SearchType::Variable, operand);
+    }
+  }
 };

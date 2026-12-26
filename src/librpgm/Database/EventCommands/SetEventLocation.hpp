@@ -18,6 +18,16 @@ struct SetEventLocationCommand final : IEventCommand {
     return std::make_shared<SetEventLocationCommand>(*this);
   }
 
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Event, event);
+    if (mode == TransferMode::Exchange_With_Another_Event) {
+      ref.field(SearchType::Event, x);
+    } else if (mode == TransferMode::Variable_Designation) {
+      ref.field(SearchType::Variable, x);
+      ref.field(SearchType::Variable, y);
+    }
+  }
+
   TransferMode mode = TransferMode::Direct;
   int event{0};
   int x{0};

@@ -19,14 +19,6 @@ struct ChangeVictoryMECommand final : IEventCommand {
     return std::make_shared<ChangeVictoryMECommand>(*this);
   }
 
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (type == SearchType::Audio) {
-      return text.contains(me.name());
-    }
-
-    return false;
-  };
-
   Audio me;
 
   [[nodiscard]] std::vector<std::string> stringValues() const override {
@@ -39,5 +31,9 @@ struct ChangeVictoryMECommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.audio(me);
   }
 };

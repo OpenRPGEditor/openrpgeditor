@@ -24,7 +24,6 @@ void Trait::setCode(const TraitCode code) {
   if (!signalsDisabled()) {
     emit_signal(codeModified(), this, code);
   }
-
   setModified();
 }
 
@@ -38,7 +37,6 @@ void Trait::setDataId(const int dataId) {
   if (!signalsDisabled()) {
     emit_signal(dataIdModified(), this, dataId);
   }
-
   setModified();
 }
 
@@ -52,7 +50,6 @@ void Trait::setValue(const double value) {
   if (!signalsDisabled()) {
     emit_signal(valueModified(), this, value);
   }
-
   setModified();
 }
 
@@ -72,7 +69,6 @@ rpgmutils::signal<void(Trait*, TraitCode)>& Trait::codeModified() {
   if (!m_codeModified) {
     m_codeModified.emplace();
   }
-
   return *m_codeModified;
 }
 
@@ -80,7 +76,6 @@ rpgmutils::signal<void(Trait*, int)>& Trait::dataIdModified() {
   if (!m_dataIdModified) {
     m_dataIdModified.emplace();
   }
-
   return *m_dataIdModified;
 }
 
@@ -88,6 +83,31 @@ rpgmutils::signal<void(Trait*, double)>& Trait::valueModified() {
   if (!m_valueModified) {
     m_valueModified.emplace();
   }
-
   return *m_valueModified;
+}
+
+bool Trait::hasReference(int targetId, SearchType type) {
+  if (!targetId || dataId() != targetId) {
+    return false;
+  }
+  switch (code()) {
+  case TraitCode::State_Rate:
+  case TraitCode::State_Resist:
+  case TraitCode::Attack_State:
+    return type == SearchType::State;
+  case TraitCode::Attack_Skill:
+  case TraitCode::Add_Skill:
+  case TraitCode::Seal_Skill:
+    return type == SearchType::Skill;
+  default:
+    return false;
+  }
+}
+
+bool Trait::setReference(int targetId, int newId, SearchType type) {
+  if (targetId == newId || !hasReference(targetId, type)) {
+    return false;
+  }
+  setDataId(newId);
+  return true;
 }

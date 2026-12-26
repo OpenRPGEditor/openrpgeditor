@@ -18,23 +18,6 @@ struct MovePictureCommand final : IEventCommand {
     return std::make_shared<MovePictureCommand>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::PictureId) {
-      return targetId == picture;
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      picture = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int picture{1};
   PictureOrigin origin = PictureOrigin::Upper_Left;
   PictureDesignationSource pictureLocation = PictureDesignationSource::Direct_designation;
@@ -46,4 +29,12 @@ struct MovePictureCommand final : IEventCommand {
   Blend blendMode = Blend::Normal;
   int duration{60};
   bool waitForCompletion{false};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::PictureId, picture);
+    if (pictureLocation == PictureDesignationSource::Designation_with_variables) {
+      ref.field(SearchType::Variable, x);
+      ref.field(SearchType::Variable, y);
+    }
+  }
 };

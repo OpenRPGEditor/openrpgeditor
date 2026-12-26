@@ -1,4 +1,5 @@
 #include "Database/EventCommands/Plugin.hpp"
+#include "Database/EventCommands/CloneContinuations.hpp"
 
 PluginCommandMV::PluginCommandMV(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -29,7 +30,6 @@ PluginCommandMZ::PluginCommandMZ(const std::optional<int>& indent, const nlohman
   const auto string = [&](const std::size_t index) {
     return index < parameters.size() && parameters[index].is_string() ? parameters[index].get<std::string>() : std::string{};
   };
-
   pluginName = string(0);
   commandName = string(1);
   commandText = string(2);
@@ -43,11 +43,9 @@ PluginCommandMZ::PluginCommandMZ(const PluginCommandMZ& other)
 , pluginName(other.pluginName)
 , commandName(other.commandName)
 , commandText(other.commandText)
-, arguments(other.arguments) {
-  // The lines are the copy's own, so editing one doesn't change the other
-  for (const auto& line : other.lines) {
-    lines.push_back(std::make_shared<NextPluginCommandMZ>(*line));
-  }
+, arguments(other.arguments)
+, lines(other.lines) {
+  rpgm::cloneContinuations(lines);
 }
 
 PluginCommandMZ& PluginCommandMZ::operator=(const PluginCommandMZ& other) {
@@ -60,7 +58,6 @@ PluginCommandMZ& PluginCommandMZ::operator=(const PluginCommandMZ& other) {
     arguments = std::move(copy.arguments);
     lines = std::move(copy.lines);
   }
-
   return *this;
 }
 
@@ -79,7 +76,6 @@ std::string PluginCommandMZ::stringRep(const Database& db, const bool colored) c
     ret += "\n" + indentText(indent()) + symbol(line->code()) + ColorFormatter::getColorCode(line->code(), colored) + std::string(name.length(), ' ') + colon.data() + line->text +
            ColorFormatter::popColor(colored);
   }
-
   return ret;
 }
 
@@ -88,7 +84,6 @@ std::vector<std::string> PluginCommandMZ::stringValues() const {
   for (const auto& [name, value] : arguments.items()) {
     values.push_back(value.is_string() ? value.get<std::string>() : value.dump());
   }
-
   return values;
 }
 
@@ -97,7 +92,6 @@ std::vector<std::string> PluginCommandMZ::stringValueNames() const {
   for (const auto& [name, value] : arguments.items()) {
     names.push_back(name);
   }
-
   return names;
 }
 
@@ -106,7 +100,6 @@ std::string PluginCommandMZ::argument(const std::string& name) const {
   if (it == arguments.end()) {
     return {};
   }
-
   return it->is_string() ? it->get<std::string>() : it->dump();
 }
 
@@ -122,7 +115,6 @@ void PluginCommandMZ::setLines(const std::vector<std::string>& texts) {
     if (indent()) {
       line->setIndent(*indent());
     }
-
     lines.push_back(std::move(line));
   }
 }

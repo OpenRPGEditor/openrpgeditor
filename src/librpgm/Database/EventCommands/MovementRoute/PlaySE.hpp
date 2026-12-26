@@ -20,14 +20,6 @@ struct MovementPlaySECommand final : IMovementRouteStep {
     return std::make_shared<MovementPlaySECommand>(*this);
   }
 
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (type == SearchType::Audio) {
-      return text.contains(se.name());
-    }
-
-    return false;
-  };
-
   Audio se;
 
   [[nodiscard]] std::vector<std::string> stringValues() const override {
@@ -40,5 +32,9 @@ struct MovementPlaySECommand final : IMovementRouteStep {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.audio(se);
   }
 };

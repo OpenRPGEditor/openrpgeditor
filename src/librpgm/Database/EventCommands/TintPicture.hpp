@@ -18,23 +18,6 @@ struct TintPictureCommand final : IEventCommand {
     return std::make_shared<TintPictureCommand>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::PictureId) {
-      return picture == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      picture = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int picture{1};
 
   struct {
@@ -46,4 +29,8 @@ struct TintPictureCommand final : IEventCommand {
 
   int duration{60};
   bool waitForCompletion{true};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::PictureId, picture);
+  }
 };

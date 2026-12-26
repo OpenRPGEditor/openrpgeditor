@@ -25,4 +25,10 @@ struct ChangeEnemyHPCommand final : IEventCommand {
   bool allowKnockOut{false};
 
   int m_troopId{0};
+
+  void visitReferences(CommandReference& ref) override {
+    if (quantitySource == QuantityChangeSource::Variable) {
+      ref.field(SearchType::Variable, quantity);
+    }
+  }
 };

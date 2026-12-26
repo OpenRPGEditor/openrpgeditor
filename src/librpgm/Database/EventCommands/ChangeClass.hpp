@@ -18,33 +18,12 @@ struct ChangeClassCommand final : IEventCommand {
     return std::make_shared<ChangeClassCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Actor) {
-      return targetId == actor;
-    }
-
-    if (type == SearchType::Class) {
-      return targetId == classId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::Actor) {
-        actor = newId;
-      } else if (type == SearchType::Class) {
-        classId = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int actor{1};
   int classId{1};
   bool saveLevel{false};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Actor, actor);
+    ref.field(SearchType::Class, classId);
+  }
 };

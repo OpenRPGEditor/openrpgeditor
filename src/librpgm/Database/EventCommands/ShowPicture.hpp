@@ -18,23 +18,6 @@ struct ShowPictureCommand final : IEventCommand {
     return std::make_shared<ShowPictureCommand>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType st) override {
-    if (st == SearchType::PictureId) {
-      return number == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType st) override {
-    if (hasReference(targetId, st)) {
-      number = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int number{1};
   std::string imageName;
   PictureOrigin origin = PictureOrigin::Upper_Left;
@@ -56,5 +39,13 @@ struct ShowPictureCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::PictureId, number);
+    if (type == PictureDesignationSource::Designation_with_variables) {
+      ref.field(SearchType::Variable, value1);
+      ref.field(SearchType::Variable, value2);
+    }
   }
 };

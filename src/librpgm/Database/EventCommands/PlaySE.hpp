@@ -21,18 +21,6 @@ struct PlaySECommand final : IEventCommand {
     return std::make_shared<PlaySECommand>(*this);
   }
 
-  bool hasStringReference(const std::string& text, const SearchType type) override {
-    if (type == SearchType::Audio) {
-      if (!text.empty()) {
-        if (audio.name().contains(text)) {
-          return text.contains(audio.name());
-        }
-      }
-    }
-
-    return false;
-  }
-
   [[nodiscard]] std::vector<std::string> stringValues() const override {
     return {audio.name()};
   }
@@ -46,4 +34,8 @@ struct PlaySECommand final : IEventCommand {
   }
 
   Audio audio;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.audio(audio);
+  }
 };

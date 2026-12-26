@@ -24,4 +24,10 @@ struct ChangeEnemyMPCommand final : IEventCommand {
   int quantity{1};
 
   int m_troopId{0};
+
+  void visitReferences(CommandReference& ref) override {
+    if (quantitySource == QuantityChangeSource::Variable) {
+      ref.field(SearchType::Variable, quantity);
+    }
+  }
 };

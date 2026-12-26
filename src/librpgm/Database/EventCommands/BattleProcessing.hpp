@@ -22,6 +22,12 @@ struct BattleProcessingCommand final : IEventCommand {
   std::shared_ptr<IEventCommand> clone() const override {
     return std::make_shared<BattleProcessingCommand>(*this);
   }
+
+  void visitReferences(CommandReference& ref) override {
+    if (type == BattleProcessType::Designation_with_variables) {
+      ref.field(SearchType::Variable, id);
+    }
+  }
 };
 
 struct IfWinCommand final : IEventCommand {

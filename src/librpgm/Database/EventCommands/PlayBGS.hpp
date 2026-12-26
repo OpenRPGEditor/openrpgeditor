@@ -20,14 +20,6 @@ struct PlayBGSCommand final : IEventCommand {
     return std::make_shared<PlayBGSCommand>(*this);
   }
 
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (type == SearchType::Audio) {
-      return text.contains(bgs.name());
-    }
-
-    return false;
-  };
-
   Audio bgs;
 
   [[nodiscard]] std::vector<std::string> stringValues() const override {
@@ -40,5 +32,9 @@ struct PlayBGSCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.audio(bgs);
   }
 };

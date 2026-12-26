@@ -22,4 +22,11 @@ struct ForceActionCommand final : IEventCommand {
   int source;
   int skill;
   int target;
+
+  void visitReferences(CommandReference& ref) override {
+    if (sourceComparison == SubjectComparisonSource::Actor) {
+      ref.field(SearchType::Actor, source);
+    }
+    ref.field(SearchType::Skill, skill);
+  }
 };

@@ -76,6 +76,7 @@ int main() {
   original["pages"].push_back(second);
   auto named = original;
   named["pages"][0]["name"] = "West";
+  named.at("pages").at(1).update({{"name", "North"}});
   dialog.open(named, 20, 20);
   auto* pageName = dynamic_cast<glacier::LineEdit*>(dialog.findChild("pageName"));
   auto* pageTabs = dynamic_cast<glacier::TabWidget*>(dialog.findChild("pages"));
@@ -88,11 +89,39 @@ int main() {
     return 502;
   }
 
+  auto reordered = named;
+  auto& pagesToMove = reordered.at("pages");
+  pagesToMove.at(0).swap(pagesToMove.at(1));
+  const auto numbered = [&] {
+    return pageTabs->tabText(0) == "1" && pageTabs->tabText(1) == "2" && !pageName->isVisible();
+  };
+  pageTabs->moveTab(0, 1);
+  if (!numbered() || dialog.event() != reordered || pageTabs->currentIndex() != 1) {
+    return 515;
+  }
+
+  constexpr glacier::Rect pageViewport{.width = 1280, .height = 720};
+  dialog.handle({.type = KeyUndo}, pageViewport);
+  if (!numbered() || dialog.event() != named || pageTabs->currentIndex() != 0) {
+    return 516;
+  }
+
+  dialog.handle({.type = KeyRedo}, pageViewport);
+  if (!numbered() || dialog.event() != reordered || pageTabs->currentIndex() != 1) {
+    return 517;
+  }
+
   dialog.open(named, 20, 20, true);
   if (!pageName->isVisible() || !pageName->isEnabled() || pageName->text() != "West" || !pageTabs->tabText(0).contains("West")) {
     return 503;
   }
 
+  pageTabs->moveTab(0, 1);
+  if (pageTabs->tabText(0) != "1  North" || pageTabs->tabText(1) != "2  West" || dialog.event() != reordered || pageName->text() != "West") {
+    return 518;
+  }
+
+  pageTabs->moveTab(1, 0);
   pageName->setText("East");
   if (dialog.event()["pages"][0]["name"] != "East" || !pageTabs->tabText(0).contains("East")) {
     return 504;

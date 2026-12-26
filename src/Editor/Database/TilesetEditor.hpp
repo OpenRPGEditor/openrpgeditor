@@ -62,6 +62,7 @@ public:
   }
 
   void hidePopup() {
+    m_viewport.cancelDrag();
     m_kind->hidePopup();
   }
 
@@ -94,7 +95,7 @@ public:
   }
 
   [[nodiscard]] glacier::Rect grid() const {
-    return m_grid;
+    return m_viewport.grid();
   }
 
   void edit(int id, bool reverse, int direction);

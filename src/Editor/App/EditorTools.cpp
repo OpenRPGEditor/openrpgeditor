@@ -5,6 +5,8 @@
 #include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Action.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
 #include "glacier/widgets/bars/ToolBar.hpp"
 #include <functional>
@@ -269,35 +271,21 @@ bool EditorTools::openDesigner(const std::filesystem::path& layout, bool newDocu
   return true;
 }
 
-bool EditorTools::requestDesignerClose() {
+void EditorTools::updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (!m_designer) {
-    return true;
-  }
-
-  m_exitPending = true;
-  m_designer->requestClose();
-  return false;
-}
-
-bool EditorTools::updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (!m_designer) {
-    return false;
+    return;
   }
 
   m_designerWindow.syncScale(renderer);
   if (m_designer->update(renderer, theme)) {
-    if (!m_designer->closePending()) {
-      m_exitPending = false;
-    }
-
-    return false;
+    return;
   }
+
 #if ORE_LIVE_LAYOUTS
   LiveLayouts::detach();
 #endif
   m_designer.reset();
   m_designerWindow.close();
-  return std::exchange(m_exitPending, false);
 }
 
 bool EditorTools::openPluginManager() {

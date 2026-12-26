@@ -1,6 +1,8 @@
 #pragma once
 #include "Editor/App/Translation.hpp"
 #include "glacier/core/Action.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
 #include "glacier/widgets/bars/ToolBar.hpp"
 #include <functional>
@@ -36,10 +38,7 @@ public:
     return m_designer.get();
   }
 
-  // Defer application exit until the separate designer has accepted closing.
-  // updateDesigner returns true once, to resume that exit request.
-  bool requestDesignerClose();
-  bool updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme);
+  void updateDesigner(glacier::render::Renderer& renderer, const glacier::Theme& theme);
 
   void setProjectAvailable(bool available) {
     m_tileDebug.setEnabled(available && m_tileInfo);
@@ -111,7 +110,6 @@ private:
   glacier::StatusBar& m_status;
   ToolWindow m_designerWindow;
   std::unique_ptr<glacier::DesignerWindow> m_designer;
-  bool m_exitPending{};
   ToolWindow m_panel;
   ToolWindow m_tileWindow;
   ToolWindow m_pluginWindow;

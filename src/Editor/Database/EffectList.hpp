@@ -19,7 +19,7 @@ class EffectChoices {
 public:
   void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events = nullptr);
 
-  void setElements(const nlohmann::ordered_json& system);
+  void setSystemTypes(const nlohmann::ordered_json& system);
 
   [[nodiscard]] bool isMZ() const {
     return m_mz;
@@ -32,6 +32,8 @@ public:
   glacier::Signal<> changed;
 
 private:
+  bool updateSystemTypes(const nlohmann::ordered_json& system);
+
   std::filesystem::path m_project;
   std::map<std::string, std::vector<std::string>, std::less<>> m_names;
   bool m_mz{};

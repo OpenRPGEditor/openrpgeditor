@@ -244,8 +244,15 @@ int main(int argc, char** argv) {
     return 88;
   }
 
-  choices->setElements(Json{{"elements", {"", "Ice", "", "Ice"}}});
-  if (element->currentText() != "#80001" || element->currentIndex() != 5 || panel.isModified()) {
+  int notifications = 0;
+  const auto observer = choices->changed.connectScoped([&notifications] {
+    ++notifications;
+  });
+
+  const Json types{{"elements", {"", "Ice", "", "Ice"}}, {"weaponTypes", {"", "Bow"}}, {"skillTypes", {"", "Fire"}}};
+  choices->setSystemTypes(types);
+  choices->setSystemTypes(types);
+  if (notifications != 1 || element->currentText() != "#80001" || element->currentIndex() != 5 || panel.isModified()) {
     return 89;
   }
 
@@ -254,7 +261,7 @@ int main(int argc, char** argv) {
     return 90;
   }
 
-  choices->setElements(Json{{"elements", {"", "Ice", "", "Fire"}}});
+  choices->setSystemTypes(Json{{"elements", {"", "Ice", "", "Fire"}}});
   if (element->currentText() != "Fire") {
     return 91;
   }

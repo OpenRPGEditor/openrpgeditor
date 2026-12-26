@@ -146,15 +146,24 @@ std::vector<std::string> recordLabels(const Json& rows) {
 }
 } // namespace
 
-void EffectChoices::setElements(const nlohmann::ordered_json& system) {
-  auto elements = recordLabels(field(system, "elements"));
-  const auto current = m_names.find("elements");
-  if (current != m_names.end() && current->second == elements) {
-    return;
+bool EffectChoices::updateSystemTypes(const nlohmann::ordered_json& system) {
+  bool updated = false;
+  for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
+    auto labels = recordLabels(field(system, key));
+    const auto current = m_names.find(key);
+    if (current == m_names.end() || current->second != labels) {
+      m_names.insert_or_assign(key, std::move(labels));
+      updated = true;
+    }
   }
 
-  m_names.insert_or_assign("elements", std::move(elements));
-  changed.emit();
+  return updated;
+}
+
+void EffectChoices::setSystemTypes(const nlohmann::ordered_json& system) {
+  if (updateSystemTypes(system)) {
+    changed.emit();
+  }
 }
 
 void populateDamageElements(glacier::ComboBox& combo, const EffectChoices& choices, int selected, std::vector<int>& ids) {
@@ -201,9 +210,7 @@ void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann
 
   if (const auto system = input(rpgm::files::SYSTEM)) {
     m_mz = system->value().contains("advanced");
-    for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
-      m_names.emplace(key, recordLabels(field(system->value(), key)));
-    }
+    updateSystemTypes(system->value());
   }
 
   if (const auto states = input(rpgm::files::STATES)) {

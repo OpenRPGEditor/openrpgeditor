@@ -29,9 +29,70 @@ bool click(ore::script::PluginUi& panel, const std::string& id) {
   event.type = glacier::render::InputEventType::MouseUp;
   return panel.handleEvent(event);
 }
+
+bool registeredDatabaseTabs() {
+  ore::script::PluginUi plugin;
+  ore::script::PluginUi panel;
+  panel.setGeometry({.x = 0, .y = 0, .width = 960, .height = 640});
+  constexpr auto source = R"(
+    void buildUi() {
+      ui::registerDatabaseTab("weather", "Weather", "weather");
+      ui::registerDatabaseTab("bad", "Nested", "nested");
+    }
+
+    void weather() {
+      ui::lineEdit("state", "Clear");
+      ui::button("change", "Change");
+    }
+
+    void nested() {
+      ui::registerDatabaseTab("other", "Other", "weather");
+    }
+
+    void onUiEvent(const string &in id, const string &in action, const string &in value) {
+      if (id == "change") {
+        ui::setValue("state", "Rain");
+      }
+    }
+  )";
+
+  if (!plugin.loadScript(source)) {
+    return false;
+  }
+
+  const auto tabs = plugin.databaseTabs();
+  if (tabs.size() != 2 || tabs.front().id != "weather" || tabs.front().title != "Weather" || tabs.back().id != "bad" || plugin.openDatabaseTab("weather", plugin)) {
+    return false;
+  }
+
+  for (const auto* invalid : {
+           R"(void buildUi() { ui::registerDatabaseTab("", "Weather", "weather"); } void weather() {})",
+           R"(void buildUi() { ui::registerDatabaseTab("weather", "Weather", "weather"); } bool weather() { return true; })",
+           R"(void buildUi() { ui::registerDatabaseTab("weather", "Weather", "weather"); ui::registerDatabaseTab("weather", "Other", "weather"); } void weather() {})",
+       }) {
+    if (plugin.loadScript(invalid) || !plugin.diagnostics().hasErrors()) {
+      return false;
+    }
+  }
+
+  if (!plugin.openDatabaseTab("weather", panel) || panel.view().value("state") != "Clear" || !panel.databaseTabs().empty()) {
+    return false;
+  }
+
+  if (plugin.openDatabaseTab("missing", panel) || plugin.openDatabaseTab("bad", panel) || !panel.diagnostics().hasErrors() || !click(panel, "change") || panel.view().value("state") != "Rain") {
+    return false;
+  }
+
+  ore::script::PluginUi other;
+  return plugin.openDatabaseTab("weather", other) && other.view().value("state") == "Clear" && panel.view().value("state") == "Rain";
+}
 } // namespace
 
 int main() {
+  if (!registeredDatabaseTabs()) {
+    return 25;
+  }
+
   Host host;
   ore::script::PluginUi panel;
   panel.setGeometry({0, 0, 960, 640});

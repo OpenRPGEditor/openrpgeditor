@@ -41,6 +41,7 @@ add_library(ore_project STATIC
     Editor/Logging/Log.cpp
     Editor/App/ProjectWorkspace.cpp
     Editor/Project/ErrorCheckingDialog.cpp
+    Editor/Project/PluginPreview.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Map/MapBrowser.cpp

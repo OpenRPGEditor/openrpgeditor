@@ -140,6 +140,16 @@ add_library(ore_conversion STATIC
     Editor/Scripting/Import/MarshalSource.cpp
     Editor/Scripting/Import/LcfSource.cpp)
 target_link_libraries(ore_conversion PUBLIC ore_script nlohmann_json::nlohmann_json PRIVATE liblcf::liblcf pugixml::pugixml rubymarshal::rubymarshal)
+add_executable(ore_normalize "${PROJECT_SOURCE_DIR}/tools/FilenameNormalizer/Main.cpp")
+target_link_libraries(ore_normalize PRIVATE ore_filenames)
+# The shared command line parser is header-only. Keep window and graphics
+# libraries out of the offline tool.
+target_include_directories(ore_normalize PRIVATE "$<TARGET_PROPERTY:Glacier::UI,INTERFACE_INCLUDE_DIRECTORIES>")
+set_target_properties(ore_normalize PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(MINGW)
+  target_link_options(ore_normalize PRIVATE -municode)
+endif()
+
 add_executable(ore_convert Editor/Scripting/Import/Main.cpp)
 target_link_libraries(ore_convert PRIVATE ore_conversion)
 
@@ -174,7 +184,7 @@ add_executable(ore_asbuild Editor/Scripting/Tools/AsBuild.cpp)
 set_target_properties(ore_asbuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 target_link_libraries(ore_asbuild PRIVATE librpgm ore_plugin_ui)
 
-set(editor_targets ore_filenames ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
+set(editor_targets ore_normalize ore_filenames ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
 if(TARGET Effekseer)
 
     if(TARGET EffekseerRendererCommon)
@@ -278,7 +288,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   include(GNUInstallDirs)
   set(ORE_EXECUTABLE OpenRPGEditor)
   configure_file(Manifests/App.desktop.in OpenRPGEditor.desktop @ONLY)
-  install(TARGETS OpenRPGEditor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(TARGETS OpenRPGEditor ore_normalize RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/OpenRPGEditor.desktop" DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES assets/icons/icon.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME OpenRPGEditor.svg)
   install(FILES assets/icons/ORE-LICENSE.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/OpenRPGEditor RENAME icon-license.txt)

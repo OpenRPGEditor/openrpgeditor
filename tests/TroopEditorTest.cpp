@@ -26,9 +26,9 @@ int main() {
   const auto root = fs::temp_directory_path(ec) / std::format("ore-troops-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));
   const auto data = root / "data";
-  std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"},{"id":4,"name":"Ogre"}])";
+  std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"},null,null,{"id":4,"name":"Ogre"}])";
   std::ofstream(data / "System.json") << R"({"switches":["","Light","Torch"]})";
-  std::ofstream(data / "Actors.json") << R"([null,{"id":3,"name":"Harold"}])";
+  std::ofstream(data / "Actors.json") << R"([null,null,null,{"id":3,"name":"Harold"}])";
   const auto file = data / "Troops.json";
   const auto doc = Json::parse(
       R"([null,{"id":1,"name":"First","members":[{"enemyId":1,"x":408,"y":312,"hidden":false,"extra":45}],"pages":[{"span":1,"conditions":{"turnA":1,"turnValid":true,"extra":37},"list":[{"code":108,"indent":0,"parameters":["Hello"]},{"code":0,"indent":0,"parameters":[]}],"pageData":"original"}]}])",
@@ -37,7 +37,10 @@ int main() {
   editor::DatabasePages pages;
   pages.setDirectory(data);
   require(pages.select(7));
-  editor::TroopEditor view(pages);
+  bool editedActor = false;
+  editor::TroopEditor view(pages, [&] {
+    return editedActor ? editor::DatabasePages::Names{{3, "Draft Harold"}} : pages.constantNames("actors");
+  });
   const glacier::Rect bounds{0, 0, 710, 625};
   view.setGeometry(bounds);
   view.setRecord("/1");
@@ -66,6 +69,29 @@ int main() {
   const auto spin = [&](std::string_view id) {
     return find.operator()<glacier::SpinBox>(id);
   };
+
+  require(pages.select(6) && pages.set("/1/name", "Draft Bat"));
+  require(pages.select(12) && pages.set("/switches/1", "Draft Light"));
+  require(pages.select(7));
+  editedActor = true;
+  view.refresh();
+  const std::string enemy(find.operator()<glacier::TableView>("enemies")->cellText(0, 1));
+  click("pages/0/conditions");
+  const auto light = find.operator()<glacier::ComboBox>("switchId")->currentText();
+  const auto& options = find.operator()<glacier::ComboBox>("actorId")->items();
+  require(!options.empty() && options.front().contains("Draft Harold"));
+  require(enemy == "Draft Bat" && light.contains("Draft Light"));
+  click("cancel");
+  require(pages.select(6) && pages.undo());
+  require(pages.select(12) && pages.undo());
+  require(pages.select(7));
+  editedActor = false;
+  view.refresh();
+  require(find.operator()<glacier::TableView>("enemies")->cellText(0, 1) == "Bat");
+  click("pages/0/conditions");
+  require(find.operator()<glacier::ComboBox>("switchId")->currentText().contains("Light"));
+  require(!find.operator()<glacier::ComboBox>("switchId")->currentText().contains("Draft"));
+  click("cancel");
 
   const auto& record = pages.document()[1];
   require(!pages.isModified());

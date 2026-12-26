@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include <functional>
 #include <set>
 
 namespace editor {
@@ -20,7 +21,7 @@ class SystemRecords;
 
 class DatabasePageEditor final : public glacier::Widget {
 public:
-  explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
+  explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {}, std::function<DatabasePages::Names()> actors = {});
   void setGeometry(const glacier::Rect& bounds) override;
   ~DatabasePageEditor() override;
 
@@ -122,6 +123,7 @@ private:
   glacier::PushButton* m_add{};
   glacier::PushButton* m_remove{};
   glacier::PushButton* m_clear{};
+  std::function<DatabasePages::Names()> m_actorNames;
   DatabasePages m_pages;
   std::vector<Path> m_rows;
   std::vector<Path> m_paths;

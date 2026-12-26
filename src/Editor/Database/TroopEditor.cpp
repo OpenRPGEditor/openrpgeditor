@@ -1,6 +1,8 @@
 #include "Editor/Database/TroopEditor.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/TroopFormation.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/TroopLayout.hpp"
@@ -90,6 +92,7 @@ std::string conditionsSummary(const record::Json& condition) {
 
 struct TroopEditor::Impl {
   TroopEditor& owner;
+  ActorNames actorNames;
   record::Selection selected;
   record::Form main, conditions;
   bool updating{}, ready{}, editing{}, sideView{};
@@ -133,8 +136,9 @@ struct TroopEditor::Impl {
     return conditions.get<glacier::ComboBox>(CONDITION_CHOICES.at(index));
   }
 
-  Impl(TroopEditor& view, DatabasePages& data)
+  Impl(TroopEditor& view, DatabasePages& data, ActorNames names)
   : owner(view)
+  , actorNames(std::move(names))
   , selected{data, 7, {}}
   , main(view)
   , conditions(view) {
@@ -323,15 +327,18 @@ struct TroopEditor::Impl {
 
   void loadProject() {
     const auto folder = selected.pages.file().parent_path();
-    auto enemyInput = rpgm::databaseInput(folder / "Enemies.json");
-    auto system = rpgm::databaseInput(folder / "System.json");
-    auto actorInput = rpgm::databaseInput(folder / "Actors.json");
+    const auto* enemyRows = selected.pages.modifiedDocument(rpgm::files::ENEMIES);
+    const auto enemyInput = enemyRows ? nullptr : rpgm::databaseInput(folder / rpgm::files::ENEMIES);
+    if (enemyInput) {
+      enemyRows = &enemyInput->value();
+    }
+
     enemies.clear();
     ids.clear();
-    actors.clear();
+    actors = actorNames ? actorNames() : selected.pages.constantNames("actors");
     switches.clear();
-    if (enemyInput && enemyInput->value().is_array()) {
-      for (const auto& entry : enemyInput->value()) {
+    if (enemyRows && enemyRows->is_array()) {
+      for (const auto& entry : *enemyRows) {
         int id = record::integer(entry, "id");
         if (id > 0) {
           enemies[id] = {record::text(entry, "name"), record::text(entry, "battlerName"), record::integer(entry, "battlerHue")};
@@ -339,17 +346,14 @@ struct TroopEditor::Impl {
       }
     }
 
-    if (actorInput && actorInput->value().is_array()) {
-      for (const auto& entry : actorInput->value()) {
-        int id = record::integer(entry, "id");
-        if (id > 0) {
-          actors[id] = record::text(entry, "name");
-        }
-      }
+    const auto* settings = selected.pages.modifiedDocument(rpgm::files::SYSTEM);
+    const auto system = settings ? nullptr : rpgm::databaseInput(folder / rpgm::files::SYSTEM);
+    if (system) {
+      settings = &system->value();
     }
 
-    if (system) {
-      const auto& sys = system->value();
+    if (settings) {
+      const auto& sys = *settings;
       const auto& list = record::field(sys, "switches");
       if (list.is_array()) {
         for (size_t index = 1; index < list.size(); ++index) {
@@ -795,8 +799,8 @@ struct TroopEditor::Impl {
   }
 };
 
-TroopEditor::TroopEditor(DatabasePages& pages)
-: m(std::make_unique<Impl>(*this, pages)) {}
+TroopEditor::TroopEditor(DatabasePages& pages, ActorNames names)
+: m(std::make_unique<Impl>(*this, pages, std::move(names))) {}
 
 TroopEditor::~TroopEditor() = default;
 

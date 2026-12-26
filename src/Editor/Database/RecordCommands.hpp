@@ -1,5 +1,7 @@
 #pragma once
+#include "Database/CommandPairs.hpp"
 #include "Database/CommandRows.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
@@ -158,7 +160,7 @@ private:
 
       int next = int(std::ranges::upper_bound(visible, end) - visible.begin());
       const int code = document.rows()[row].code;
-      const bool separateEnd = code == 111 || code == 411 || code == 112 || code == 102 || code == 402 || code == 403 || code == 301 || code == 601 || code == 602 || code == 603;
+      const bool separateEnd = rpgm::CommandPairs::separateEnd(static_cast<EventCode>(code));
       commands->connectRows(int(i), glacier::util::min(int(visible.size()) - 1, next - (separateEnd ? 0 : 1)), document.rows()[row].indent);
     }
 

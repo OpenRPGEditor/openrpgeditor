@@ -1,4 +1,10 @@
-#pragma once
+#ifndef RPGM_COMMAND_VALIDATION_HPP
+#define RPGM_COMMAND_VALIDATION_HPP
+
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
+#include <cstdint>
+#include <utility>
 
 #include <algorithm>
 #include <initializer_list>
@@ -17,7 +23,7 @@
     return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max();
   };
 
-  enum Field {
+  enum class Field : std::uint8_t {
     Integer,
     Boolean,
     String,
@@ -25,6 +31,8 @@
     Array,
     Unused
   };
+
+  using enum Field;
 
   const auto has = [&](std::initializer_list<Field> fields) {
     if (parameters.size() < fields.size()) {
@@ -100,67 +108,67 @@
     }
 
     const int movementCode = operation->get<int>();
-    if (movementCode < 0 || movementCode > 45) {
+    if (movementCode < 0 || movementCode > std::to_underlying(EventCode::Script_del_Movement)) {
       return false;
     }
 
     const auto args = step.find("parameters");
     return validCommandParameters(movementCode, args == step.end() ? Json::array() : *args);
   };
-  if (code >= 1 && code <= 45) {
-    switch (code) {
-    case 14:
+  if (code >= std::to_underlying(EventCode::Move_Down) && code <= std::to_underlying(EventCode::Script_del_Movement)) {
+    switch (static_cast<EventCode>(code)) {
+    case EventCode::Jump:
       return has({Integer, Integer});
-    case 15:
-    case 27:
-    case 28:
-    case 29:
-    case 30:
-    case 42:
-    case 43:
+    case EventCode::Wait_del_Movement:
+    case EventCode::Switch_ON:
+    case EventCode::Switch_OFF:
+    case EventCode::Speed:
+    case EventCode::Frequency:
+    case EventCode::Change_Opacity:
+    case EventCode::Change_Blend_Mode:
       return has({Integer});
-    case 41:
+    case EventCode::Change_Image:
       return has({String, Integer});
-    case 44:
+    case EventCode::Play_SE_del_Movement:
       return has({Object}) && audio(parameters[0]);
-    case 45:
+    case EventCode::Script_del_Movement:
       return has({String});
     default:
       return true;
     }
   }
 
-  switch (code) {
-  case 0:
-  case 112:
-  case 113:
-  case 115:
-  case 206:
-  case 214:
-  case 217:
-  case 221:
-  case 222:
-  case 243:
-  case 244:
-  case 251:
-  case 340:
-  case 351:
-  case 352:
-  case 353:
-  case 354:
-  case 403:
-  case 404:
-  case 411:
-  case 412:
-  case 413:
-  case 601:
-  case 602:
-  case 603:
-  case 604:
+  switch (static_cast<EventCode>(code)) {
+  case EventCode::Event_Dummy:
+  case EventCode::Loop:
+  case EventCode::Break_Loop:
+  case EventCode::Exit_Event_Processing:
+  case EventCode::Get_on_fwsl_off_Vehicle:
+  case EventCode::Erase_Event:
+  case EventCode::Gather_Followers:
+  case EventCode::Fadeout_Screen:
+  case EventCode::Fadein_Screen:
+  case EventCode::Save_BGM:
+  case EventCode::Resume_BGM:
+  case EventCode::Stop_SE:
+  case EventCode::Abort_Battle:
+  case EventCode::Open_Menu_Screen:
+  case EventCode::Open_Save_Screen:
+  case EventCode::Game_Over:
+  case EventCode::Return_To_Title_Screen:
+  case EventCode::When_Cancel:
+  case EventCode::End_del_ShowChoices:
+  case EventCode::Else:
+  case EventCode::End:
+  case EventCode::Repeat_Above:
+  case EventCode::If_Win:
+  case EventCode::If_Escape:
+  case EventCode::If_Lose:
+  case EventCode::End_del_Battle_Processing:
     return true;
-  case 101:
+  case EventCode::Show_Text:
     return has({String, Integer, Integer, Integer}) && (parameters.size() < 5 || parameters[4].is_string());
-  case 102:
+  case EventCode::Show_Choices:
     if (!has({Array, Integer}) || parameters[0].empty() || !std::ranges::all_of(parameters[0], [](const Json& value) {
           return value.is_string();
         })) {
@@ -174,89 +182,90 @@
     }
 
     return true;
-  case 111: {
+  case EventCode::Conditional_Branch: {
     if (!has({Integer})) {
       return false;
     }
 
-    switch (parameters[0].get<int>()) {
-    case 0:
-    case 3:
-    case 6:
-    case 7:
+    switch (static_cast<ConditionType>(parameters[0].get<int>())) {
+    case ConditionType::Switch:
+    case ConditionType::Timer:
+    case ConditionType::Character:
+    case ConditionType::Gold:
       return has({Integer, Integer, Integer});
-    case 1:
+    case ConditionType::Variable:
       return has({Integer, Integer, Integer, Integer, Integer});
-    case 2:
+    case ConditionType::Self_Switch:
       return has({Integer, String, Integer});
-    case 4:
+    case ConditionType::Actor:
       if (!has({Integer, Integer, Integer})) {
         return false;
       }
 
-      switch (parameters[2].get<int>()) {
-      case 0:
+      switch (static_cast<ActorConditionType>(parameters[2].get<int>())) {
+      case ActorConditionType::In_The_Party:
         return true;
-      case 1:
+      case ActorConditionType::Name:
         return has({Integer, Integer, Integer, String});
-      case 2:
-      case 3:
-      case 4:
-      case 5:
-      case 6:
+      case ActorConditionType::Class:
+      case ActorConditionType::Skill:
+      case ActorConditionType::Weapon:
+      case ActorConditionType::Armor:
+      case ActorConditionType::State:
         return has({Integer, Integer, Integer, Integer});
       default:
         return false;
       }
-    case 5:
-      return has({Integer, Integer, Integer}) && (parameters[2] == 0 || (parameters[2] == 1 && has({Integer, Integer, Integer, Integer})));
-    case 8:
-    case 13:
+    case ConditionType::Enemy:
+      return has({Integer, Integer, Integer}) &&
+             (parameters[2] == std::to_underlying(EnemyConditionType::Appeared) || (parameters[2] == std::to_underlying(EnemyConditionType::State) && has({Integer, Integer, Integer, Integer})));
+    case ConditionType::Item:
+    case ConditionType::Vehicle:
       return has({Integer, Integer});
-    case 9:
-    case 10:
+    case ConditionType::Weapon:
+    case ConditionType::Armor:
       return has({Integer, Integer, Boolean});
-    case 11:
-    case 12:
+    case ConditionType::Button:
+    case ConditionType::Script:
       return has({Integer, String});
     default:
       return false;
     }
   }
-  case 122: {
+  case EventCode::Control_Variables: {
     if (!has({Integer, Integer, Integer, Integer})) {
       return false;
     }
 
-    switch (parameters[3].get<int>()) {
-    case 0:
-    case 1:
+    switch (static_cast<VariableControlOperand>(parameters[3].get<int>())) {
+    case VariableControlOperand::Constant:
+    case VariableControlOperand::Variable:
       return has({Integer, Integer, Integer, Integer, Integer});
-    case 2:
+    case VariableControlOperand::Random:
       return has({Integer, Integer, Integer, Integer, Integer, Integer});
-    case 3:
+    case VariableControlOperand::Game_Data:
       return has({Integer, Integer, Integer, Integer, Integer, Integer, Integer});
-    case 4:
+    case VariableControlOperand::Script:
       return has({Integer, Integer, Integer, Integer, String});
     default:
       return false;
     }
   }
-  case 124:
+  case EventCode::Control_Timer:
     return has({Integer}) && (parameters[0] == 1 || (parameters[0] == 0 && has({Integer, Integer})));
-  case 132:
-  case 133:
-  case 139:
-  case 241:
-  case 245:
-  case 249:
-  case 250:
+  case EventCode::Change_Battle_BGM:
+  case EventCode::Change_Victory_ME:
+  case EventCode::Change_Defeat_ME:
+  case EventCode::Play_BGM:
+  case EventCode::Play_BGS:
+  case EventCode::Play_ME:
+  case EventCode::Play_SE:
     return has({Object}) && audio(parameters[0]);
-  case 140:
+  case EventCode::Change_Vehicle_BGM:
     return has({Integer, Object}) && audio(parameters[1]);
-  case 138:
+  case EventCode::Change_Window_Color:
     return has({Array}) && color(parameters[0], 3);
-  case 205: {
+  case EventCode::Set_Movement_Route: {
     if (!has({Integer, Object})) {
       return false;
     }
@@ -271,116 +280,118 @@
     const auto list = route.find("list");
     return list != route.end() && list->is_array() && !list->empty() && std::ranges::all_of(*list, movement);
   }
-  case 505:
+  case EventCode::Movement_Route_Step:
     return parameters.size() == 1 && movement(parameters[0]);
-  case 223:
-  case 224:
+  case EventCode::Tint_Screen:
+  case EventCode::Flash_Screen:
     return has({Array, Integer, Boolean}) && color(parameters[0], 4);
-  case 234:
+  case EventCode::Tint_Picture:
     return has({Integer, Array, Integer, Boolean}) && color(parameters[1], 4);
-  case 231:
+  case EventCode::Show_Picture:
     return has({Integer, String, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Integer});
-  case 232:
+  case EventCode::Move_Picture:
     return has({Integer, Unused, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Integer, Boolean});
-  case 236:
+  case EventCode::Set_Weather_Effect:
     return has({String, Integer, Integer, Boolean}) && (parameters[0] == "none" || parameters[0] == "rain" || parameters[0] == "storm" || parameters[0] == "snow");
-  case 283:
+  case EventCode::Change_Battle_Back:
     return has({String, String});
-  case 284:
+  case EventCode::Change_Parallax:
     return has({String, Boolean, Boolean, Integer, Integer});
-  case 301:
+  case EventCode::Battle_Processing:
     return has({Integer, Integer, Boolean, Boolean});
-  case 322:
+  case EventCode::Change_Actor_Images:
     return has({Integer, String, Integer, String, Integer, String});
-  case 323:
+  case EventCode::Change_Vehicle_Image:
     return has({Integer, String, Integer});
-  case 357:
+  case EventCode::Plugin_Command_del_MZ:
     return has({String, String, String, Object});
-  case 105:
+  case EventCode::Show_Scrolling_Text:
     return has({Integer, Boolean});
-  case 108:
-  case 118:
-  case 119:
-  case 261:
-  case 355:
-  case 356:
-  case 401:
-  case 405:
-  case 408:
-  case 655:
-  case 657:
+  case EventCode::Comment:
+  case EventCode::Label:
+  case EventCode::Jump_To_Label:
+  case EventCode::Play_Movie:
+  case EventCode::Script:
+  case EventCode::Plugin_Command_del_MV:
+  case EventCode::Next_Text:
+  case EventCode::Next_Scrolling_Text:
+  case EventCode::Next_Comment:
+  case EventCode::Next_Script:
+  case EventCode::Next_PluginMZ_Command:
     return has({String});
-  case 123:
+  case EventCode::Control_Self_Switch:
     return has({String, Integer});
-  case 320:
-  case 324:
-  case 325:
-  case 402:
+  case EventCode::Change_Name:
+  case EventCode::Change_Nickname:
+  case EventCode::Change_Profile:
+  case EventCode::When_Selected:
     return has({Integer, String});
-  case 117:
-  case 134:
-  case 135:
-  case 136:
-  case 137:
-  case 211:
-  case 216:
-  case 230:
-  case 235:
-  case 242:
-  case 246:
-  case 281:
-  case 282:
-  case 334:
-  case 335:
+  case EventCode::Common_Event:
+  case EventCode::Change_Save_Access:
+  case EventCode::Change_Menu_Access:
+  case EventCode::Change_Encounter:
+  case EventCode::Change_Formation_Access:
+  case EventCode::Change_Transparency:
+  case EventCode::Change_Player_Followers:
+  case EventCode::Wait:
+  case EventCode::Erase_Picture:
+  case EventCode::Fadeout_BGM:
+  case EventCode::Fadeout_BGS:
+  case EventCode::Change_Map_Display_Name:
+  case EventCode::Change_Tileset:
+  case EventCode::Enemy_Recover_All:
+  case EventCode::Enemy_Appear:
     return has({Integer});
-  case 103:
-  case 104:
-  case 233:
-  case 303:
-  case 314:
-  case 336:
+  case EventCode::Input_Number:
+  case EventCode::Select_Item:
+  case EventCode::Rotate_Picture:
+  case EventCode::Name_Input_Processing:
+  case EventCode::Recover_All:
+  case EventCode::Enemy_Transform:
     return has({Integer, Integer});
-  case 129:
-  case 212:
-  case 213:
-  case 321:
-  case 337:
+  case EventCode::Change_Party_Member:
+  case EventCode::Show_Animation:
+  case EventCode::Show_Balloon_Icon:
+  case EventCode::Change_Class:
+  case EventCode::Show_Battle_Animation:
     return has({Integer, Integer, Boolean});
-  case 121:
-  case 125:
-  case 204:
-  case 319:
-  case 333:
+  case EventCode::Control_Switches:
+  case EventCode::Change_Gold:
+  case EventCode::Scroll_Map:
+  case EventCode::Change_Equipment:
+  case EventCode::Change_Enemy_State:
     return has({Integer, Integer, Integer});
-  case 225:
+  case EventCode::Shake_Screen:
     return has({Integer, Integer, Integer, Boolean});
-  case 126:
-  case 313:
-  case 318:
-  case 332:
-  case 339:
-  case 342:
-  case 605:
+  case EventCode::Change_Items:
+  case EventCode::Change_State:
+  case EventCode::Change_Skill:
+  case EventCode::Change_Enemy_MP:
+  case EventCode::Force_Action:
+  case EventCode::Change_Enemy_TP:
+  case EventCode::Shop_Processing_Good:
     return has({Integer, Integer, Integer, Integer});
-  case 127:
-  case 128:
-  case 302:
-  case 331:
+  case EventCode::Change_Weapons:
+  case EventCode::Change_Armors:
+  case EventCode::Shop_Processing:
+  case EventCode::Change_Enemy_HP:
     return has({Integer, Integer, Integer, Integer, Boolean});
-  case 202:
-  case 203:
-  case 285:
-  case 312:
-  case 326:
+  case EventCode::Set_Vehicle_Location:
+  case EventCode::Set_Event_Location:
+  case EventCode::Get_Location_Info:
+  case EventCode::Change_MP:
+  case EventCode::Change_TP:
     return has({Integer, Integer, Integer, Integer, Integer});
-  case 311:
-  case 315:
-  case 316:
+  case EventCode::Change_HP:
+  case EventCode::Change_EXP:
+  case EventCode::Change_Level:
     return has({Integer, Integer, Integer, Integer, Integer, Boolean});
-  case 201:
-  case 317:
+  case EventCode::Transfer_Player:
+  case EventCode::Change_Parameter:
     return has({Integer, Integer, Integer, Integer, Integer, Integer});
   default:
     return false;
   }
 }
+
+#endif

@@ -13,6 +13,8 @@ add_library(librpgm STATIC
     Database/Classes.cpp
     Database/ColorFormatter.cpp
     Database/CommandParser.cpp
+    Database/CommandRows.cpp
+    Database/CommandSequence.cpp
     Database/CommonEvent.cpp
     Database/CommonEvents.cpp
     Database/Damage.cpp

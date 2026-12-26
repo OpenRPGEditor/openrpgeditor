@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace editor::continuations {
+namespace rpgm::continuations {
 using Json = nlohmann::ordered_json;
 
 constexpr bool supports(int code) {
@@ -30,7 +30,6 @@ inline const Json* payload(const Json& command) {
       return &*list;
     }
   }
-
   if (command["code"] == 357 && args->size() > 3 && (*args)[3].is_object()) {
     return &(*args)[3];
   }
@@ -52,7 +51,6 @@ inline Json expand(const Json& head) {
   const auto append = [&](int code, const Json& value) {
     result.push_back({{"code", code}, {"indent", head.contains("indent") ? head["indent"] : Json(0)}, {"parameters", Json::array({value})}});
   };
-
   if (head["code"] == 205) {
     // The route's terminating dummy lives only inside the 205 record.
     for (const auto& step : *data) {
@@ -67,7 +65,6 @@ inline Json expand(const Json& head) {
       append(657, key + " = " + display(value));
     }
   }
-
   return result;
 }
 
@@ -121,7 +118,6 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
             }
           }
         }
-
         if (match != before->end()) {
           seen.push_back(match.key());
           const auto next = after->find(match.key());
@@ -135,10 +131,8 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
         }
       }
     }
-
     result.push_back(std::move(record));
   }
-
   size_t index = 0;
   for (const auto& [key, value] : after->items()) {
     ++index;
@@ -146,7 +140,6 @@ inline void updatePlugin(Json& rows, const Json& list, int first, int last) {
       result.push_back(rows[index]);
     }
   }
-
   rows = std::move(result);
 }
 
@@ -165,14 +158,12 @@ inline void updateRoute(Json& rows, const Json& list, int first, int last) {
       }
     }
   }
-
   for (size_t i = 1; i < rows.size(); ++i) {
     if (source[i] < 0 && i <= used.size() && !used[i - 1]) {
       source[i] = first + int(i);
       used[i - 1] = true;
     }
   }
-
   auto next = used.begin();
   for (size_t i = 1; i < rows.size(); ++i) {
     if (source[i] < 0) {
@@ -184,7 +175,6 @@ inline void updateRoute(Json& rows, const Json& list, int first, int last) {
       source[i] = first + 1 + int(next - used.begin());
       ++next;
     }
-
     auto record = list[source[i]];
     if (parameters(record)) {
       record["parameters"][0] = rows[i]["parameters"][0];
@@ -215,7 +205,6 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
     list[first]["parameters"][4] = (*args)[4];
     return row;
   }
-
   const auto* before = payload(head);
   const auto* after = payload(edited);
   if (!after) {
@@ -226,7 +215,6 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
     list[first] = std::move(edited);
     return first;
   }
-
   auto rows = expand(edited);
   if (head["code"] == 205) {
     updateRoute(rows, list, first, last);
@@ -238,4 +226,4 @@ inline int replace(Json& list, int first, int last, int row, const Json& command
   list.insert(list.begin() + first, rows.begin(), rows.end());
   return first;
 }
-} // namespace editor::continuations
+} // namespace rpgm::continuations

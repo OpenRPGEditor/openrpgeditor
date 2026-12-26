@@ -1,6 +1,8 @@
 #pragma once
 #include "Editor/Project/Git/GitController.hpp"
+#include "Editor/Project/Git/GitHistoryView.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include <filesystem>
 #include <functional>
 #include <utility>
@@ -47,6 +49,7 @@ private:
   void setHistory(bool history);
 
   git::GitController m_controller;
+  git::GitHistoryView m_graph;
   glacier::JsonLayout* m_form{};
   glacier::Label *m_branch{}, *m_status{};
   glacier::Label* m_question{};

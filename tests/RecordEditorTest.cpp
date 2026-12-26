@@ -4,6 +4,7 @@
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
@@ -326,11 +327,47 @@ int main(int argc, char* const* argv) {
   require(spin("stepsToRemove")->isEnabled() && record()["releaseByDamage"] == true && record()["motion"] == 28);
   const auto savedState = snapshot();
   open(11);
-  require(!button("switchId")->isEnabled() && record()["switchId"] == 1);
-  combo("trigger")->setCurrentIndex(1);
+  const auto* switchLabel = find.operator()<glacier::Label>("switchLabel");
+  auto* trigger = combo("trigger");
+  const auto* switchButton = button("switchId");
+  const auto* preview = button("previewCommonEvent");
+  const auto settings = snapshot();
+  Json commandsToPreview;
+  view.previewRequested.connect([&](const Json& list) {
+    commandsToPreview = list;
+  });
+  click("previewCommonEvent");
+  require(commandsToPreview == settings.at("list") && record() == settings);
+  for (const float width : {455.F, 710.F, 1080.F}) {
+    view.setGeometry({.x = 0, .y = 0, .width = width, .height = bounds.height});
+    const auto name = find.operator()<glacier::LineEdit>("name")->geometry();
+    const auto mode = trigger->geometry();
+    const auto selection = switchButton->geometry();
+    const auto contents = find.operator()<glacier::TableView>("list")->geometry();
+    require(find.operator()<glacier::Label>("nameLabel")->geometry().bottom() <= name.y);
+    require(find.operator()<glacier::Label>("triggerLabel")->geometry().bottom() <= mode.y);
+    require(switchLabel->geometry().bottom() <= selection.y);
+    require(name.width > mode.width && name.right() < mode.x && mode.right() < selection.x && selection.right() < preview->geometry().x);
+    require(preview->geometry().right() <= width && preview->geometry().y == selection.y && preview->geometry().height >= 24);
+    require(name.y == mode.y && mode.y == selection.y && mode.height >= 24 && selection.width >= 86);
+    require(contents.y > selection.bottom() && contents.height > bounds.height * .7F);
+  }
+
+  view.setGeometry(bounds);
+  require(!switchLabel->isEnabled() && !switchButton->isEnabled() && switchButton->text().empty() && record() == settings);
+  trigger->setCurrentIndex(1);
+  require(switchLabel->isEnabled() && switchButton->isEnabled() && record().at("switchId") == 1);
   click("switchId");
   view.setObject(9);
-  require(record()["switchId"] == 9);
+  require(record().at("switchId") == 9);
+  trigger->setCurrentIndex(2);
+  require(switchLabel->isEnabled() && switchButton->isEnabled());
+  click("switchId");
+  trigger->setCurrentIndex(0);
+  view.setObject(4);
+  require(!switchLabel->isEnabled() && !switchButton->isEnabled() && switchButton->text().empty() && record().at("switchId") == 9);
+  trigger->setCurrentIndex(1);
+  require(switchButton->isEnabled() && record().at("switchId") == 9);
   std::string command;
   view.commandRequested.connect([&](std::string path, int index) {
     command = std::format("{}/{}", path, index);
@@ -428,6 +465,8 @@ int main(int argc, char* const* argv) {
   openPicker(4, "animationId");
   openPicker(6, "battlerName");
   openPicker(8, "iconIndex");
+  openPicker(11, "previewCommonEvent");
+  require(host.pages().category() == 11 && !host.pages().isModified());
   host.setGroupedObjects(true);
   openPicker(11, "switchId");
   editor::DatabasePages::Names names;

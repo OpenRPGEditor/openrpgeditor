@@ -2,6 +2,7 @@
 #include "Editor/Database/IconSheet.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 
 namespace editor {
 class DatabasePages;
@@ -21,6 +22,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
   glacier::Signal<std::string, int> objectRequested;
   glacier::Signal<std::string, std::string> imageRequested;
+  glacier::Signal<const nlohmann::ordered_json&> previewRequested;
   glacier::Signal<int> iconRequested;
   glacier::Signal<std::string, int> commandRequested;
   void setObject(int id);

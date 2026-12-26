@@ -41,10 +41,25 @@ RecordPickers::RecordPickers(DatabasePages& pages, RecordEditor& editor)
   m_icons.accepted.connect([this] {
     m_editor.setIcon(m_icons.selected());
   });
+
+  m_editor.previewRequested.connect([this](const auto& list) {
+    if (isOpen()) {
+      return;
+    }
+
+    if (!m_preview) {
+      m_preview.emplace();
+    }
+
+    updateDirection();
+    m_preview->open(list, m_pages.constantNames("switches"), m_pages.constantNames("variables"), [](std::string_view name) {
+      return ResourceManager::instance()->loadPictureImage(name);
+    });
+  });
 }
 
 bool RecordPickers::isOpen() const {
-  return m_objects.isOpen() || m_images.isOpen() || m_icons.isOpen();
+  return m_objects.isOpen() || m_images.isOpen() || m_icons.isOpen() || (m_preview && m_preview->isOpen());
 }
 
 void RecordPickers::close() {
@@ -58,6 +73,10 @@ void RecordPickers::close() {
 
   if (m_icons.isOpen()) {
     m_icons.reject();
+  }
+
+  if (m_preview && m_preview->isOpen()) {
+    m_preview->reject();
   }
 }
 
@@ -94,6 +113,9 @@ void RecordPickers::updateDirection() {
   m_objects.setLayoutDirection(direction);
   m_images.setLayoutDirection(direction);
   m_icons.setLayoutDirection(direction);
+  if (m_preview) {
+    m_preview->setLayoutDirection(direction);
+  }
 }
 
 bool RecordPickers::handle(const glacier::render::InputEvent& event) {
@@ -110,7 +132,11 @@ bool RecordPickers::handle(const glacier::render::InputEvent& event) {
     return m_images.handle(event);
   }
 
-  m_icons.handle(event);
+  if (m_preview && m_preview->isOpen()) {
+    m_preview->handle(event);
+  } else {
+    m_icons.handle(event);
+  }
 
   return true;
 }
@@ -125,6 +151,8 @@ void RecordPickers::render(glacier::render::Renderer& renderer, const glacier::T
     m_objects.render(renderer, theme);
   } else if (m_images.isOpen()) {
     m_images.render(renderer, theme);
+  } else if (m_preview && m_preview->isOpen()) {
+    m_preview->render(renderer, theme);
   } else {
     m_icons.layout(renderer.currentClipRect());
     m_icons.render(renderer, theme);

@@ -1,7 +1,9 @@
 #pragma once
+#include "Editor/Database/CommonEventPreview.hpp"
 #include "Editor/Database/IconPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include <optional>
 
 namespace editor {
 class DatabasePages;
@@ -30,5 +32,6 @@ private:
   ObjectPicker m_objects;
   ImagePicker m_images;
   IconPicker m_icons;
+  std::optional<CommonEventPreview> m_preview;
 };
 } // namespace editor

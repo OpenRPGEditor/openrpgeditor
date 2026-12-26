@@ -12,27 +12,28 @@ const ::glacier::LayoutDefinition COMMON_EVENT_RECORD{
         .text = "General Settings",
         .translatable = true,
         .stretch = 1,
-        .height = 64.0f,
+        .height = 84.0f,
         .spacing = 4.0f,
         .padding = 6.0f,
         .children = {
           {
             .type = "HBox",
             .stretch = 1,
-            .spacing = 6.0f,
+            .spacing = 7.0f,
             .padding = 0.0f,
             .children = {
               {
-                .type = "HBox",
-                .stretch = 1,
-                .spacing = 4.0f,
+                .type = "VBox",
+                .stretch = 3,
+                .spacing = 3.0f,
                 .padding = 0.0f,
                 .children = {
                   {
+                    .id = "nameLabel",
                     .text = "Name",
                     .translatable = true,
                     .buddy = "name",
-                    .width = 49.0f,
+                    .height = 20.0f,
                   },
                   {
                     .type = "LineEdit",
@@ -42,16 +43,17 @@ const ::glacier::LayoutDefinition COMMON_EVENT_RECORD{
                 },
               },
               {
-                .type = "HBox",
-                .stretch = 1,
-                .spacing = 4.0f,
+                .type = "VBox",
+                .stretch = 2,
+                .spacing = 3.0f,
                 .padding = 0.0f,
                 .children = {
                   {
+                    .id = "triggerLabel",
                     .text = "Trigger",
                     .translatable = true,
                     .buddy = "trigger",
-                    .width = 58.0f,
+                    .height = 20.0f,
                   },
                   {
                     .type = "ComboBox",
@@ -61,21 +63,40 @@ const ::glacier::LayoutDefinition COMMON_EVENT_RECORD{
                 },
               },
               {
-                .type = "HBox",
-                .stretch = 1,
-                .spacing = 4.0f,
+                .type = "VBox",
+                .stretch = 2,
+                .spacing = 3.0f,
                 .padding = 0.0f,
                 .children = {
                   {
+                    .id = "switchLabel",
                     .text = "Switch",
                     .translatable = true,
                     .buddy = "switchId",
-                    .width = 55.0f,
+                    .height = 20.0f,
                   },
                   {
                     .type = "EllipsisButton",
                     .baseClass = "PushButton",
                     .id = "switchId",
+                    .stretch = 1,
+                  },
+                },
+              },
+              {
+                .type = "VBox",
+                .spacing = 3.0f,
+                .padding = 0.0f,
+                .children = {
+                  {
+                    .type = "Spacer",
+                    .height = 20.0f,
+                  },
+                  {
+                    .type = "PushButton",
+                    .id = "previewCommonEvent",
+                    .text = "Preview\342\200\246",
+                    .translatable = true,
                     .stretch = 1,
                   },
                 },

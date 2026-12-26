@@ -7,7 +7,7 @@
       "text": "General Settings",
       "translatable": true,
       "stretch": 1,
-      "height": 64,
+      "height": 84,
       "padding": 6,
       "spacing": 4,
       "children": [
@@ -15,19 +15,20 @@
           "type": "HBox",
           "stretch": 1,
           "padding": 0,
-          "spacing": 6,
+          "spacing": 7,
           "children": [
             {
-              "type": "HBox",
-              "stretch": 1,
+              "type": "VBox",
+              "stretch": 3,
               "padding": 0,
-              "spacing": 4,
+              "spacing": 3,
               "children": [
                 {
                   "text": "Name",
                   "translatable": true,
                   "buddy": "name",
-                  "width": 49
+                  "height": 20,
+                  "id": "nameLabel"
                 },
                 {
                   "type": "LineEdit",
@@ -37,16 +38,17 @@
               ]
             },
             {
-              "type": "HBox",
-              "stretch": 1,
+              "type": "VBox",
+              "stretch": 2,
               "padding": 0,
-              "spacing": 4,
+              "spacing": 3,
               "children": [
                 {
                   "text": "Trigger",
                   "translatable": true,
                   "buddy": "trigger",
-                  "width": 58
+                  "height": 20,
+                  "id": "triggerLabel"
                 },
                 {
                   "type": "ComboBox",
@@ -56,16 +58,17 @@
               ]
             },
             {
-              "type": "HBox",
-              "stretch": 1,
+              "type": "VBox",
+              "stretch": 2,
               "padding": 0,
-              "spacing": 4,
+              "spacing": 3,
               "children": [
                 {
                   "text": "Switch",
                   "translatable": true,
                   "buddy": "switchId",
-                  "width": 55
+                  "height": 20,
+                  "id": "switchLabel"
                 },
                 {
                   "type": "EllipsisButton",
@@ -73,6 +76,15 @@
                   "baseClass": "PushButton",
                   "stretch": 1
                 }
+              ]
+            },
+            {
+              "type": "VBox",
+              "padding": 0,
+              "spacing": 3,
+              "children": [
+                { "type": "Spacer", "height": 20 },
+                { "type": "PushButton", "id": "previewCommonEvent", "text": "Preview…", "translatable": true, "stretch": 1 }
               ]
             }
           ]

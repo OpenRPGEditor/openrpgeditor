@@ -298,6 +298,14 @@ struct RecordEditor::Impl {
       });
     }
 
+    if (auto* preview = main.button("previewCommonEvent")) {
+      preview->clicked.connect([this] {
+        if (selected.category == CommonEvent && active == &main) {
+          owner.previewRequested.emit(record::field(object(), "list"));
+        }
+      });
+    }
+
     if (auto* list = main.get<CommandView>("list")) {
       commands = std::make_unique<record::RecordCommands>(selected, main, *list, owner.commandRequested);
     }
@@ -438,9 +446,19 @@ struct RecordEditor::Impl {
 
       break;
     case CommonEvent: {
+      const auto trigger = value("trigger");
+      const bool automatic = trigger == static_cast<int>(CommonEventTriggerType::Autorun) || trigger == static_cast<int>(CommonEventTriggerType::Parallel);
       auto* button = main.button("switchId");
-      button->setEnabled(value("trigger") != 0);
-      button->setText(button->isEnabled() ? reference("switches", value("switchId")) : "");
+      if (auto* label = main.layout->widget("switchLabel")) {
+        label->setEnabled(automatic);
+      }
+
+      button->setEnabled(automatic);
+      button->setText(automatic ? reference("switches", value("switchId")) : "");
+      if (auto* preview = main.button("previewCommonEvent")) {
+        preview->setEnabled(record::field(object(), "list").is_array());
+      }
+
       break;
     }
     case State: {
@@ -1036,7 +1054,8 @@ void RecordEditor::setObject(int id) {
   }
 
   if (picker == Picker::Trigger) {
-    if (m->selected.set("switchId", id)) {
+    const auto* button = m->main.button("switchId");
+    if (m->selected.category == CommonEvent && button != nullptr && button->isEnabled() && m->selected.set("switchId", id)) {
       m->dependencies();
     }
   } else if (picker == Picker::Drop) {

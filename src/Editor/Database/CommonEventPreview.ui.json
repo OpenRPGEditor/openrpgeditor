@@ -1,0 +1,65 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 30,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        { "type": "PushButton", "id": "play", "text": "Play", "translatable": true },
+        { "type": "PushButton", "id": "restart", "text": "Restart", "translatable": true },
+        { "type": "CheckBox", "id": "fast", "text": "Double speed", "translatable": true },
+        { "type": "Spacer", "stretch": 1 },
+        { "type": "CheckBox", "id": "test", "text": "Test inputs", "translatable": true }
+      ]
+    },
+    {
+      "type": "HBox",
+      "stretch": 1,
+      "padding": 0,
+      "spacing": 10,
+      "children": [
+        { "type": "Widget", "id": "picture", "stretch": 1 },
+        {
+          "type": "VBox",
+          "id": "inputs",
+          "width": 244,
+          "padding": 0,
+          "spacing": 6,
+          "children": [
+            { "type": "TableView", "id": "inputList", "stretch": 1 },
+            { "type": "CheckBox", "id": "enabled", "text": "On", "translatable": true, "height": 28 },
+            { "type": "SpinBox", "id": "number", "height": 28 }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "timeline",
+      "height": 30,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        { "type": "PushButton", "id": "previous", "text": "Previous", "translatable": true },
+        { "type": "Slider", "id": "frame", "stretch": 1 },
+        { "type": "PushButton", "id": "next", "text": "Next", "translatable": true }
+      ]
+    },
+    { "type": "Label", "id": "status", "height": 24 },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 40,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        { "type": "Label", "id": "limitations", "stretch": 1 },
+        { "type": "PushButton", "id": "closePreview", "text": "OK", "translatable": true }
+      ]
+    }
+  ]
+}

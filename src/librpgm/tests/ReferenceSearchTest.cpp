@@ -1,0 +1,362 @@
+#include "Database/ReferenceSearch.hpp"
+#include "Database/EventCommands/ChangeEquipment.hpp"
+#include "Database/EventCommands/ChangeHP.hpp"
+#include "Database/EventCommands/ConditionalBranch.hpp"
+#include "Database/EventCommands/ControlSwitches.hpp"
+#include "Database/EventCommands/ControlVariables.hpp"
+#include "Database/EventCommands/GetLocationInfo.hpp"
+#include "Database/EventCommands/MovementRoute/Script.hpp"
+#include "Database/EventCommands/PlaySE.hpp"
+#include "Database/EventCommands/Script.hpp"
+#include "Database/EventCommands/SetEventLocation.hpp"
+#include "Database/EventCommands/SetMovementRoute.hpp"
+#include "Database/EventCommands/SetVehicleLocation.hpp"
+#include "Database/EventCommands/ShopProcessing.hpp"
+#include "Database/EventCommands/ShowAnimation.hpp"
+#include "Database/EventCommands/ShowBalloonIcon.hpp"
+#include "Database/EventCommands/ShowChoice.hpp"
+#include "Database/EventCommands/ShowPicture.hpp"
+#include "Database/EventCommands/ShowText.hpp"
+#include "Database/EventCommands/TransferPlayer.hpp"
+#include "Database/Serializable/FileQueue.hpp"
+#include <memory>
+#include <print>
+#include <unordered_map>
+
+namespace {
+int failures{};
+
+void check(bool ok, const char* message) {
+  if (!ok) {
+    std::println("{}", message);
+    ++failures;
+  }
+}
+
+void commands() {
+  ChangeHPCommand hp;
+  hp.value = hp.quantity = 7;
+  check(hp.hasReference(7, SearchType::Actor) && !hp.hasReference(7, SearchType::Variable), "Constant is not a variable");
+  hp.comparison = ActorComparisonSource::Variable;
+  hp.quantitySource = QuantityChangeSource::Variable;
+  check(hp.setReference(7, 15, SearchType::Variable) && hp.value == 15 && hp.quantity == 15 && hp.isModified(), "Remap both variable operands");
+  check(!hp.setReference(15, 15, SearchType::Variable), "No-op remaps do not report edits");
+  ControlSwitches switches;
+  switches.start = 3;
+  switches.end = 7;
+  check(switches.hasReference(3, SearchType::Switch) && switches.hasReference(7, SearchType::Switch) && switches.hasReference(5, SearchType::Range) && !switches.hasReference(1, SearchType::Range),
+        "Inclusive switch range");
+  check(!switches.setReference(5, 20, SearchType::Switch) && switches.start == 3 && switches.end == 7, "Preserve non-splittable ranges");
+  switches.start = 7;
+  check(switches.setReference(7, 11, SearchType::Switch) && switches.start == 11 && switches.end == 11, "Remap both ends of a singleton");
+  ShowPictureCommand picture;
+  picture.number = picture.value1 = picture.value2 = 7;
+  picture.type = PictureDesignationSource::Designation_with_variables;
+  check(picture.setReference(7, 11, SearchType::Variable) && picture.value1 == 11 && picture.value2 == 11 && picture.number == 7, "Picture coordinates are independent of its ID");
+  ChangeEquipmentCommand equip;
+  equip.equipment = 7;
+  equip.equipType = 1;
+  check(!equip.setReference(7, 8, SearchType::Armors) && equip.setReference(7, 8, SearchType::Weapons), "Respect equipment kind");
+  ShopProcessingCommand shop;
+  shop.id = 7;
+  shop.type = ShopType::Item;
+  shop.goods.emplace_back(nullptr);
+  auto good = std::make_shared<ShopProcessingGoodCommand>();
+  good->type = ShopType::Armor;
+  good->id = 7;
+  shop.goods.push_back(good);
+  check(shop.hasReference(7, SearchType::Armors) && shop.setReference(7, 44, SearchType::Armors) && shop.id == 7 && good->id == 44, "Typed shop children");
+  ShowTextCommand message;
+  auto line = std::make_shared<NextTextCommand>();
+  line->text = "door door";
+  message.text = {nullptr, line};
+  check(message.hasStringReference("door", SearchType::Text) && message.setStringReference("door", "gate", SearchType::Text) && line->text == "gate gate", "Replace repeated dialogue");
+  check(!message.setStringReference("", "x", SearchType::Text), "Reject empty needle");
+  WhenSelectedCommand branch;
+  branch.choice = "Jump";
+  check(!branch.hasStringReference("Fly", SearchType::Text) && branch.setStringReference("Jump", "Fly", SearchType::Text) && branch.choice == "Fly", "Choice labels");
+  PlaySECommand audio;
+  audio.audio.setName("Bell3");
+  check(audio.hasStringReference("Bell", SearchType::Audio) && audio.setStringReference("Bell", "Door", SearchType::Audio) && audio.audio.name() == "Door3", "Partial audio name");
+  ScriptCommand script;
+  script.script = "$gameVariables.value(70); '$gameVariables.value(7)'; // $gameVariables.value(7)";
+  check(!script.hasReference(7, SearchType::Variable), "Literal number boundaries, quoted strings, comments");
+  auto next = std::make_shared<NextScriptCommand>();
+  next->script = "$gameVariables.setValue( 7, $gameVariables.value(7));";
+  script.moreScript = {nullptr, next};
+  check(script.hasReference(7, SearchType::Variable) && script.setReference(7, 17, SearchType::Variable) && next->script == "$gameVariables.setValue( 17, $gameVariables.value(17));",
+        "Script child without database");
+  check(script.setStringReference("17", "42", SearchType::Script) && next->script.contains("value(42)"), "Script text replacement");
+}
+
+void locations() {
+  const std::unordered_map<int, int> swap{{-1, 3}, {0, 4}, {1, 2}, {2, 1}, {3, -1}, {4, 0}, {5, 5}};
+  SetEventLocationCommand move;
+  move.mode = TransferMode::Exchange_With_Another_Event;
+  move.event = move.y = 1;
+  move.x = 2;
+  check(move.hasReference(2, SearchType::Event) && !move.hasReference(1, SearchType::Map) && !move.isModified(), "Read-only event lookup");
+  check(move.remapReferences(SearchType::Event, swap) && move.event == 2 && move.x == 1 && move.y == 1 && move.isModified(), "Simultaneous swap of both event IDs");
+  move.mode = TransferMode::Direct;
+  check(!move.hasReference(1, SearchType::Event) && !move.hasReference(1, SearchType::Variable), "Direct coordinates are literals");
+  move.mode = TransferMode::Variable_Designation;
+  check(move.setReference(1, 9, SearchType::Variable) && move.x == 9 && move.y == 9 && move.event == 2, "Indirect event coordinates");
+  ShowAnimationCommand animation;
+  animation.animation = 1;
+  for (int id : {-1, 0, 3, 4, 5}) {
+    animation.character = id;
+    check(!animation.remapReferences(SearchType::Event, swap) && animation.character == id && !animation.isModified(), "Skip reserved IDs, invalid targets and no-op mappings");
+    if (id < 1) {
+      check(!animation.hasReference(id, SearchType::Event) && !animation.setReference(id, 1, SearchType::Event), "The player and this event are placeholders");
+    }
+  }
+  animation.character = 1;
+  check(!animation.setReference(1, -1, SearchType::Event) && !animation.remapReferences(SearchType::Animation, swap) && animation.setReference(1, 3, SearchType::Animation) &&
+            animation.animation == 3 && animation.character == 1,
+        "Animation and character ID are independent");
+  auto destination = [&](auto& command) {
+    command.mapId = command.x = command.y = 1;
+    check(command.remapReferences(SearchType::Map, swap) && command.mapId == 2 && command.x == 1 && command.y == 1, "Direct map ID only");
+    command.mode = TransferMode::Variable_Designation;
+    command.mapId = 1;
+    check(!command.hasReference(1, SearchType::Map) && !command.remapReferences(SearchType::Map, swap) && command.setReference(1, 8, SearchType::Variable) && command.mapId == 8 && command.x == 8 &&
+              command.y == 8,
+          "Indirect map and both coordinates are variables");
+    command.mode = static_cast<TransferMode>(88);
+    check(!command.setReference(8, 1, SearchType::Variable) && !command.hasReference(8, SearchType::Map), "Unknown transfer mode");
+  };
+  TransferPlayerCommand player;
+  SetVehicleLocationCommand vehicle;
+  destination(player);
+  destination(vehicle);
+  GetLocationInfoCommand location;
+  location.variable = location.x = location.y = 1;
+  location.source = LocationSource::Character;
+  check(location.setReference(1, 8, SearchType::Event) && location.x == 8 && location.y == 1 && location.variable == 1, "Character location reads one event ID");
+  location.source = LocationSource::Designation_with_variables;
+  location.x = 1;
+  check(!location.hasReference(1, SearchType::Event) && location.setReference(1, 9, SearchType::Variable) && location.variable == 9 && location.x == 9 && location.y == 9, "Location variable mode");
+  ConditionalBranchCommand branch;
+  branch.type = ConditionType::Variable;
+  branch.variable.id = 1;
+  branch.variable.source = VariableComparisonSource::Variable;
+  branch.variable.otherId = 2;
+  check(branch.setReference(2, 9, SearchType::Variable) && branch.variable.otherId == 9 && branch.variable.id == 1, "Replace the right comparison operand");
+  branch.type = ConditionType::Enemy;
+  branch.enemy.type = EnemyConditionType::State;
+  branch.enemy.id = branch.enemy.stateId = 1;
+  check(!branch.hasReference(1, SearchType::Enemy) && branch.setReference(1, 2, SearchType::State) && branch.enemy.id == 1 && branch.enemy.stateId == 2, "Enemy troop slot is independent of state");
+  ControlVariables control;
+  control.start = 1;
+  control.end = 5;
+  control.operand = VariableControlOperand::Script;
+  control.script = "$gameVariables.value(6) + $gameMap.event(1).x";
+  check(control.hasReference(4, SearchType::Range) && control.setReference(6, 7, SearchType::Variable) && !control.remapReferences(SearchType::Event, swap) &&
+            control.script == "$gameVariables.value(7) + $gameMap.event(1).x",
+        "Ranges, literal script variables and computed targets");
+}
+
+void locationRoundtrip() {
+  using Json = nlohmann::ordered_json;
+  Json source = Json::array();
+  auto append = [&](int code, Json params) {
+    source.push_back({{"code", code}, {"indent", 1}, {"parameters", params}});
+  };
+  append(201, {0, 1, 1, 2, 0, 0, "extension"});
+  source.back()["custom"] = 1;
+  append(202, {0, 0, 1, 1, 2});
+  append(203, {1, 2, 2, 1, 0});
+  append(212, {1, 1, true});
+  append(213, {1, 1, false});
+  append(285, {1, 0, 2, 1, 1});
+  append(111, {6, 1, 2});
+  append(122, {1, 1, 0, 3, 5, 1, 1});
+  Json step = {{"code", 27}, {"indent", 1}, {"parameters", {1}}};
+  append(205, {1, {{"list", Json::array({step})}, {"repeat", false}, {"skippable", true}, {"wait", false}}});
+  append(505, Json::array({step}));
+  append(111, {90, 1, "condition extension"});
+  append(122, {1, 1, 0, 3, 7, 0, 0});
+  append(9876, {1, 2, 3});
+  source.back()["custom"] = {{"id", 1}};
+  auto list = CommandParser{}.parse(source);
+  const std::unordered_map<int, int> swap{{1, 2}, {2, 1}};
+  int maps{}, events{}, switches{};
+  for (auto& command : list) {
+    maps += command->remapReferences(SearchType::Map, swap);
+    events += command->remapReferences(SearchType::Event, swap);
+    switches += command->setReference(1, 3, SearchType::Switch);
+  }
+  check(maps == 2 && events == 7 && switches == 1, "Count only commands with literal references");
+  constexpr std::pair<int, int> operands[]{{0, 1}, {1, 2}, {2, 0}, {3, 0}, {4, 0}, {5, 3}, {6, 1}, {7, 5}, {8, 0}};
+  for (const auto& [row, slot] : operands) {
+    source[row]["parameters"][slot] = 2;
+  }
+  source[2]["parameters"][2] = 1;
+  source[8]["parameters"][1]["list"][0]["parameters"][0] = 3;
+  source[9]["parameters"][0]["parameters"][0] = 3;
+  Json result = Json::array();
+  CommandParser::serialize(result, list);
+  check(source == result, "Preserve unknown commands, extension data, movement rows, coordinates and discriminators");
+}
+
+void roundtrip() {
+  using Json = nlohmann::ordered_json;
+  Json source = Json::array();
+  auto append = [&](int code, Json params) {
+    source.push_back({{"code", code}, {"indent", 1}, {"parameters", params}});
+  };
+  append(101, {"", 0, 0, 2});
+  append(401, {R"(Door \V[7], \\V[7], \n[7])"});
+  append(302, {0, 7, 0, 0, false});
+  append(605, {2, 7, 1, 300});
+  append(605, {1, 7, 0, 0});
+  append(355, {"const value = 7;"});
+  append(655, {"$gameVariables.value(7);"});
+  auto list = CommandParser{}.parse(source);
+  if (list.size() != 3) {
+    check(false, "Three grouped commands expected");
+    return;
+  }
+  for (auto& command : list) {
+    command->setReference(7, 81, SearchType::Variable);
+    command->setReference(7, 33, SearchType::Armors);
+  }
+  source[1]["parameters"][0] = R"(Door \V[81], \\V[7], \n[7])";
+  source[3]["parameters"][1] = 33;
+  source[6]["parameters"][0] = "$gameVariables.value(81);";
+  Json result = Json::array();
+  CommandParser::serialize(result, list);
+  check(result == source, "Serialized child order, IDs, message escapes and indentation");
+}
+
+void search(ReferenceSearch& refs) {
+  Database db("", "", "");
+  refs.findAllReferences(7, SearchType::State);
+  check(refs.totalSize() == 0, "Empty database");
+  db.gameConstants.emplace().switches.emplace(7, "Door");
+  MovementScriptCommand script;
+  script.script = "$gameSwitches.value(SW_Door)";
+  check(script.hasReference(7, SearchType::Switch) && !script.hasReference(8, SearchType::Switch) && db.gameConstants->switches.size() == 1, "Game constants are read-only");
+  check(script.setReference(7, 17, SearchType::Switch) && script.script == "$gameSwitches.value(17)", "Script alias remap");
+  auto& maps = db.mapInfos.emplace().mapInfos();
+  maps.resize(837);
+  for (int i = 1; i <= 836; ++i) {
+    maps[i].emplace().setId(i);
+  }
+  auto& info = *maps[3];
+  info.createMap(20, 10);
+  auto& event = *info.map()->createNewEvent();
+  event.setName("Fortress");
+  event.setX(4);
+  event.setY(2);
+  auto& page = event.pages().front();
+  auto& c = page.conditions();
+  c.setSwitch1Id(7);
+  c.setSwitch2Id(7);
+  c.setSwitch1Valid(true);
+  c.setSwitch2Valid(false);
+  auto sw = std::make_shared<ControlSwitches>();
+  sw->start = sw->end = 7;
+  page.list().clear();
+  page.list().push_back(nullptr);
+  page.list().push_back(sw);
+  auto& commons = db.commonEvents.emplace().events();
+  commons.resize(3);
+  for (int i = 1; i <= 2; ++i) {
+    auto& e = commons[i].emplace();
+    e.setId(i);
+    e.setSwitchId(7);
+    e.setTrigger(i == 1 ? CommonEventTriggerType::None : CommonEventTriggerType::Parallel);
+    e.commands().clear();
+    if (i == 1) {
+      e.commands().push_back(nullptr);
+    }
+    e.commands().push_back(sw->clone());
+  }
+  auto queued = FileQueue::instance().totalTasks();
+  refs.findAllReferences(7, SearchType::Switch);
+  check(FileQueue::instance().totalTasks() == queued && !maps[836]->mapLoaded(), "No lazy loading");
+  check(refs.getEventSize() == 1 && refs.getEvents()[0].getPage() == 0 && refs.getEvents()[0].getEvent() == &event && refs.getEvents()[0].getTile() == 44, "Page zero and map tile");
+  check(refs.getListSize() == 1 && refs.getCommands()[0].getStep() == 1, "Preserve sparse step");
+  check(refs.getCommonSize() == 3 && refs.getCommons()[0].getStep() == 1 && refs.getCommons()[1].getStep() == -2 && refs.getCommons()[2].getStep() == 0, "Reset step for each common event");
+  check(!commons[1]->setReference(7, 8, SearchType::Switch) && !commons[2]->setReference(7, 8, SearchType::Variable), "Ignore inactive or wrong trigger");
+  event.setEventReference(-1, 7, 8, SearchType::Switch);
+  event.setEventReference(0, 7, 8, SearchType::Switch);
+  check(c.switch1Id() == 8 && c.switch2Id() == 7 && event.isConditionalReference(7, SearchType::Switch).empty(), "Ignore disabled condition");
+  c.setSwitch2Valid(true);
+  c.setSwitch2Id(8);
+  check(event.isConditionalReference(8, SearchType::Switch).size() == 1, "One match per page");
+  event.setEventReference(0, 8, 7, SearchType::Switch);
+  check(c.switch1Id() == 7 && c.switch2Id() == 7, "Both active references update");
+  auto& items = db.items.emplace().items();
+  items.resize(3);
+  for (int i = 1; i <= 2; ++i) {
+    items[i].setId(i);
+    auto& effect = items[i].effects().emplace_back();
+    effect.setCode(EffectCode::Add_State);
+    effect.setDataId(7);
+    effect.setValue1(0.25f);
+  }
+  auto& actor = db.actors.emplace().actorList().emplace_back();
+  actor.setId(9);
+  auto& trait = actor.traits().emplace_back();
+  trait.setCode(TraitCode::State_Resist);
+  trait.setDataId(7);
+  refs.findAllReferences(7, SearchType::State);
+  check(refs.totalSize() == 3 && refs.getEffects().size() == 2 && refs.getEffects()[1].getDataId() == 0 && refs.getEffects()[1].getParentId() == 2 && refs.getTraits().size() == 1 &&
+            refs.getTraits()[0].getParentType() == SpecialDataParent::Actors,
+        "Effect ID, per-parent slot, traits, total");
+  check(trait.setReference(7, 8, SearchType::State) && items[1].effects()[0].setReference(7, 8, SearchType::State) && items[1].effects()[0].value1() == 0.25f, "Update IDs without changing chance");
+  refs.findAllReferences("Fort", SearchType::EventName);
+  check(refs.totalSize() == 1 && refs.getEventSize() == 1 && refs.getEvents()[0].getPage() == -1, "Clear stale results on name query");
+  auto transfer = std::make_shared<TransferPlayerCommand>();
+  transfer->mapId = 7;
+  page.list().push_back(transfer);
+  commons[2]->commands().push_back(transfer->clone());
+  refs.findAllReferences(7, SearchType::Map);
+  check(refs.totalSize() == 2 && refs.getListSize() == 1 && refs.getCommonSize() == 1 && refs.getCommands()[0].getMapId() == 3 && refs.getCommons()[0].getCommonEventId() == 2 &&
+            FileQueue::instance().totalTasks() == queued,
+        "Global map references include map events and common events without lazy loading");
+  auto message = std::make_shared<ShowTextCommand>();
+  for (const auto* text : {"door", "open door", "closed door"}) {
+    message->text.emplace_back(std::make_shared<NextTextCommand>())->text = text;
+  }
+
+  page.list().push_back(message);
+  page.list().push_back(sw);
+  refs.findAllReferences("door", SearchType::Text);
+  const auto& hits = refs.getCommands();
+  check(hits.size() == 3 && hits[0].getStep() == 4 && hits[1].getStep() == 5 && hits[2].getStep() == 6 && hits[1].getCommand() == message->text[1], "Each attached command has its own source step");
+  check(message->hasStringReference("door", SearchType::Text), "Parent lookups still include attached rows");
+  for (int id = 1; id <= 2; ++id) {
+    auto& list = commons.at(id)->commands();
+    list.clear();
+    list.push_back(message->clone());
+  }
+
+  refs.searchAllCommonByText("door", SearchType::Text);
+  const auto& commonHits = refs.getCommons();
+  check(commonHits.size() == 6, "Search all attached lines in each common event");
+  for (std::size_t index = 0; index < commonHits.size(); ++index) {
+    const auto& hit = commonHits.at(index);
+    check(hit.getCommonEventId() == static_cast<int>(index / 3) + 1 && hit.getStep() == static_cast<int>(index % 3) + 1, "Restart source steps in each common event");
+  }
+
+  refs.findAllReferences(7, SearchType::Switch);
+  check(refs.getListSize() == 2 && refs.getCommands()[1].getStep() == 7, "Continue counting after attached rows");
+}
+} // namespace
+
+int main() {
+  commands();
+  locations();
+  locationRoundtrip();
+  roundtrip();
+  ReferenceSearch refs;
+  refs.findAllReferences(7, SearchType::Switch);
+  check(refs.totalSize() == 0, "Missing database");
+  search(refs);
+  check(!refs.getEvents().empty() && !refs.getEvents()[0].getEvent() && refs.getEvents()[0].getTile() == -1 && !refs.getCommons().empty() && !refs.getCommons()[0].getCommonEvent(),
+        "Stale result after project close");
+  return failures ? 1 : 0;
+}

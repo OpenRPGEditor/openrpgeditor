@@ -31,7 +31,7 @@ std::string SetEventLocationCommand::stringRep(const Database& db, const bool co
   }
 
   if (mode == TransferMode::Exchange_With_Another_Event) {
-    return prefix + ", " + trNOOP("Exchange with") + " " + Database::instance()->eventNameOrId(x) + ColorFormatter::popColor() + suffix;
+    return prefix + ", " + trNOOP("Exchange with") + " " + db.eventNameOrId(x) + ColorFormatter::popColor() + suffix;
   }
 
   return prefix + std::format(", ({}, {})", x, y) + ColorFormatter::popColor() + suffix;

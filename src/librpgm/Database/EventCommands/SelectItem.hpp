@@ -17,27 +17,10 @@ struct SelectItemCommand final : IEventCommand {
     return std::make_shared<SelectItemCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return item == targetId;
-    }
-
-    if (type == SearchType::Items) {
-      return targetId == item;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      item = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int item = 1;
   ItemType type = ItemType::Key_Item;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Variable, item);
+  }
 };

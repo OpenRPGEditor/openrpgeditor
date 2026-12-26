@@ -28,14 +28,10 @@ public:
   CommonEventTriggerType trigger() const;
   void setTrigger(CommonEventTriggerType trigger);
 
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (targetId == switchId()) {
-      setSwitchId(newId);
-      return true;
-    }
-
-    return false;
-  }
+  bool hasReference(int targetId, SearchType type) override;
+  bool setReference(int targetId, int newId, SearchType type) override;
+  bool hasStringReference(const std::string& text, SearchType type) override;
+  bool setStringReference(const std::string& text, const std::string& replacement, SearchType type) override;
 
   rpgmutils::signal<void(CommonEvent*, int)>& idModified();
   rpgmutils::signal<void(CommonEvent*, const TrackedVector<std::shared_ptr<IEventCommand>>&)>& commandsModified();

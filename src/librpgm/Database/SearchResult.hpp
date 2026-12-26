@@ -1,12 +1,43 @@
 #pragma once
 #include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
+#include "Database/Effect.hpp"
 #include "Database/Event.hpp"
 #include "Database/Globals.hpp"
+#include "Database/Trait.hpp"
 
 #include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
+
+// A search may also use private projections of unsaved editor documents.
+// They contain only event data and never replace the project's editable maps.
+struct ReferenceSearchData {
+  struct MapData {
+    std::string name;
+    int width{}, height{};
+    // A second query can share a parsed map while the input is unchanged.
+    std::shared_ptr<std::map<int, Event>> events;
+  };
+
+  // A record snapshot contains only the fields required for reference search.
+  // Preserve original slots, including unrecognized or incomplete properties.
+  struct Record {
+    std::string name;
+    std::vector<Effect> effects;
+    std::vector<Trait> traits;
+  };
+
+  using Records = std::map<int, Record>;
+  std::map<SpecialDataParent, std::shared_ptr<Records>> records;
+  std::weak_ptr<Database> owner;
+  std::map<int, MapData> maps;
+  // Include loaded typed maps only if they belong to the selected scope.
+  std::set<int> typedMaps;
+  std::shared_ptr<CommonEvents> commonEvents;
+};
 
 class SearchResult {
 public:
@@ -22,12 +53,20 @@ public:
   explicit SearchResult(int mapId, int eventId, const std::shared_ptr<IEventCommand>& cmd, int pageIndex, int step);
   explicit SearchResult(SpecialDataParent type, int parentId, int dataId); // For effects and traits
 
-  [[nodiscard]] Event& getEvent() const {
-    return *Database::instance()->mapInfos->map(m_mapId)->event(m_eventId);
+  [[nodiscard]] Event* getEvent() const;
+  [[nodiscard]] CommonEvent* getCommonEvent() const;
+
+  [[nodiscard]] int getParentId() const {
+    return m_parentId;
   }
 
-  [[nodiscard]] CommonEvent& getCommonEvent() const {
-    return *Database::instance()->commonEvents->event(m_commonEventId);
+  [[nodiscard]] SpecialDataParent getParentType() const {
+    return m_type;
+  }
+
+  // Zero-based effect or trait index within this parent.
+  [[nodiscard]] int getDataId() const {
+    return m_dataId;
   }
 
   [[nodiscard]] int getEventId() const {
@@ -46,9 +85,7 @@ public:
     return m_mapId;
   }
 
-  [[nodiscard]] int getTile() const {
-    return 0;
-  } // TODO
+  [[nodiscard]] int getTile() const;
 
   [[nodiscard]] int getPage() const {
     return m_page;
@@ -63,6 +100,8 @@ public:
   }
 
 private:
+  friend class ReferenceSearch;
+  std::shared_ptr<ReferenceSearchData> m_data;
   ResultSource m_resultSource = ResultSource::Special;
   int m_eventId{-1};
   std::shared_ptr<IEventCommand> m_command;

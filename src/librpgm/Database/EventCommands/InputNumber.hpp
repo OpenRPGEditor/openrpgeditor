@@ -17,23 +17,10 @@ struct InputNumberCommand final : IEventCommand {
     return std::make_shared<InputNumberCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return variable == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      variable = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int variable = 1;
   int digits = 1;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Variable, variable);
+  }
 };

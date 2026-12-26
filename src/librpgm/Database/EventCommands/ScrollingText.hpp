@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/EventCommands/CloneContinuations.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 
 struct NextScrollingTextCommand final : IEventCommand {
@@ -16,6 +17,10 @@ struct NextScrollingTextCommand final : IEventCommand {
   }
 
   std::string text;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.message(text);
+  }
 };
 
 struct ShowScrollTextCommand final : IEventCommand {
@@ -31,7 +36,9 @@ struct ShowScrollTextCommand final : IEventCommand {
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
 
   std::shared_ptr<IEventCommand> clone() const override {
-    return std::make_shared<ShowScrollTextCommand>(*this);
+    auto result = std::make_shared<ShowScrollTextCommand>(*this);
+    rpgm::cloneContinuations(result->text);
+    return result;
   }
 
   void addText(NextScrollingTextCommand* n) {
@@ -57,5 +64,9 @@ struct ShowScrollTextCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.children(text);
   }
 };

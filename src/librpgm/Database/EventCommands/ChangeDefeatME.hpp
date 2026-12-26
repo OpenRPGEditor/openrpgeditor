@@ -20,13 +20,9 @@ struct ChangeDefeatMECommand final : IEventCommand {
     return std::make_shared<ChangeDefeatMECommand>(*this);
   }
 
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (type == SearchType::Audio) {
-      return text.contains(me.name());
-    }
-
-    return false;
-  };
-
   Audio me;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.audio(me);
+  }
 };

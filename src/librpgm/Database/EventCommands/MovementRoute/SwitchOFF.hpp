@@ -18,22 +18,9 @@ struct MovementSwitchOFFCommand final : IMovementRouteStep {
     return std::make_shared<MovementSwitchOFFCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Switch) {
-      return targetId == id;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      id = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int id{1};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Switch, id);
+  }
 };

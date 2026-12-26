@@ -20,4 +20,8 @@ struct RecoverAllCommand final : IEventCommand {
 
   ActorComparisonSource comparison = ActorComparisonSource::Fixed;
   int value = 1;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(comparison == ActorComparisonSource::Fixed ? SearchType::Actor : SearchType::Variable, value);
+  }
 };

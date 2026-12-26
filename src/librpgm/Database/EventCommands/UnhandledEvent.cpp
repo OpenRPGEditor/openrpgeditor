@@ -1,7 +1,7 @@
 #include "Database/EventCommands/UnhandledEvent.hpp"
 
 void UnhandledEventCommand::serialize(nlohmann::ordered_json& out, [[maybe_unused]] const bool doIndent, [[maybe_unused]] const bool doParameters, [[maybe_unused]] const bool oldValues) const {
-  out.push_back(data);
+  out = data;
 }
 
 std::string UnhandledEventCommand::stringRep(const Database& db, const bool colored) const {

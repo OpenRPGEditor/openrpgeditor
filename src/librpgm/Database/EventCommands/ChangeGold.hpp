@@ -17,27 +17,13 @@ struct ChangeGoldCommand final : IEventCommand {
     return std::make_shared<ChangeGoldCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return operandSource == QuantityChangeSource::Variable && operand == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (operandSource == QuantityChangeSource::Variable && operand == targetId) {
-        operand = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   QuantityChangeOp operation = QuantityChangeOp::_plu__del_Increase;
   QuantityChangeSource operandSource = QuantityChangeSource::Constant;
   int operand = 1;
+
+  void visitReferences(CommandReference& ref) override {
+    if (operandSource == QuantityChangeSource::Variable) {
+      ref.field(SearchType::Variable, operand);
+    }
+  }
 };

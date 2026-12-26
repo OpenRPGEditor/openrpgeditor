@@ -44,7 +44,6 @@ struct ConditionalBranchCommand final : IEventCommand {
     if (!codeIndent) {
       return false;
     }
-
     return (code == EventCode::End) && *codeIndent == indent();
   }
 
@@ -60,189 +59,7 @@ struct ConditionalBranchCommand final : IEventCommand {
     return true;
   }
 
-  bool hasReference(int targetId, SearchType searchType) override {
-    if (searchType == SearchType::Variable) {
-      if (type == ConditionType::Variable) {
-        if (variable.id == targetId) {
-          return true;
-        }
-
-        return variable.source == VariableComparisonSource::Variable && variable.otherId == targetId;
-      }
-
-      if (type == ConditionType::Script) {
-        std::string cnst = Database::instance()->gameConstants->variables[targetId];
-        if (cnst.empty()) {
-          return false;
-        }
-
-        if (script.contains("gameVariables") && script.contains(cnst)) {
-          return true;
-        }
-      }
-    }
-
-    if (searchType == SearchType::Switch) {
-      if (type == ConditionType::Script) {
-        std::string cnst = Database::instance()->gameConstants->switches[targetId];
-        if (cnst.empty()) {
-          // Return a warning, we want everything to have a constant
-          return false;
-        }
-
-        if (script.contains("gameSwitches") && script.contains(cnst)) {
-          return true;
-        }
-      }
-
-      return type == ConditionType::Switch && globalSwitch.switchIdx == targetId;
-    }
-
-    if (searchType == SearchType::ConditionSwitchOFF) {
-      if (type == ConditionType::Switch) {
-        if (globalSwitch.checkIfOn == ValueControl::OFF) {
-          return true;
-        }
-      }
-    }
-
-    if (searchType == SearchType::Armors || searchType == SearchType::Weapons) {
-      if (type == ConditionType::Armor || type == ConditionType::Weapon) {
-        return equip.equipId == targetId;
-      }
-    }
-
-    if (searchType == SearchType::Items) {
-      if (type == ConditionType::Item) {
-        return item.id == targetId;
-      }
-    }
-
-    if (searchType == SearchType::Enemy) {
-      if (type == ConditionType::Enemy) {
-        return enemy.id == targetId;
-      }
-    }
-
-    if (searchType == SearchType::State) {
-      if (type == ConditionType::Actor) {
-        if (actor.type == ActorConditionType::State) {
-          return actor.checkId == targetId;
-        }
-      }
-
-      if (type == ConditionType::Enemy) {
-        return enemy.stateId == targetId;
-      }
-    }
-
-    if (searchType == SearchType::Actor) {
-      if (type == ConditionType::Actor) {
-        return actor.id == targetId;
-      }
-    }
-
-    if (searchType == SearchType::Skill) {
-      if (type == ConditionType::Actor) {
-        if (actor.type == ActorConditionType::Skill) {
-          return actor.checkId == targetId;
-        }
-      }
-    }
-
-    if (searchType == SearchType::Class) {
-      if (type == ConditionType::Actor) {
-        if (actor.type == ActorConditionType::Class) {
-          return actor.checkId == targetId;
-        }
-      }
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType searchType) override {
-    if (hasReference(targetId, searchType)) {
-
-      if (searchType == SearchType::Variable) {
-        if (type == ConditionType::Variable) {
-          if (variable.id == targetId) {
-            variable.id = newId;
-          }
-
-          if (variable.source == VariableComparisonSource::Variable && variable.otherId == targetId) {
-            variable.id = newId;
-          }
-
-          return true;
-        }
-      }
-
-      if (searchType == SearchType::Switch) {
-        if (type == ConditionType::Switch && globalSwitch.switchIdx == targetId) {
-          globalSwitch.switchIdx = newId;
-        }
-
-        return true;
-      }
-
-      if (searchType == SearchType::Armors || searchType == SearchType::Weapons) {
-        if (equip.equipId == targetId) {
-          equip.equipId = newId;
-        }
-      }
-
-      if (searchType == SearchType::Items) {
-        if (type == ConditionType::Item && item.id == targetId) {
-          item.id = newId;
-        }
-      }
-
-      if (searchType == SearchType::Enemy) {
-        if (type == ConditionType::Enemy && enemy.id == targetId) {
-          enemy.id = newId;
-        }
-      }
-
-      if (searchType == SearchType::State) {
-        if (type == ConditionType::Actor) {
-          if (actor.type == ActorConditionType::State && actor.checkId == targetId) {
-            actor.checkId = newId;
-          }
-        }
-
-        if (type == ConditionType::Enemy && enemy.stateId == targetId) {
-          enemy.id = newId;
-        }
-      }
-
-      if (searchType == SearchType::Actor) {
-        if (actor.id == targetId) {
-          actor.id = newId;
-        }
-      }
-
-      if (searchType == SearchType::Skill) {
-        if (type == ConditionType::Actor) {
-          if (actor.type == ActorConditionType::Skill && actor.checkId == targetId) {
-            actor.checkId = newId;
-          }
-        }
-      }
-
-      if (searchType == SearchType::Class) {
-        if (type == ConditionType::Actor) {
-          if (actor.type == ActorConditionType::Class && actor.checkId == targetId) {
-            actor.checkId = newId;
-          }
-        }
-      }
-
-      return true;
-    }
-
-    return false;
-  }
+  void visitReferences(CommandReference& ref) override;
 
   ConditionType type{};
 
@@ -388,7 +205,6 @@ struct ElseCommand final : IEventCommand {
     if (!codeIndent) {
       return false;
     }
-
     return (code == EventCode::End) && *codeIndent == indent();
   }
 

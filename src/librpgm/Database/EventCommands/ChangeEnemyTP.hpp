@@ -23,4 +23,10 @@ struct ChangeEnemyTPCommand final : IEventCommand {
   QuantityChangeSource quantitySource = QuantityChangeSource::Constant;
   int quantity{1};
   int m_troopId{0};
+
+  void visitReferences(CommandReference& ref) override {
+    if (quantitySource == QuantityChangeSource::Variable) {
+      ref.field(SearchType::Variable, quantity);
+    }
+  }
 };

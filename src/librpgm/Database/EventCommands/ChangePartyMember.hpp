@@ -17,27 +17,11 @@ struct ChangePartyMemberCommand final : IEventCommand {
     return std::make_shared<ChangePartyMemberCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Actor) {
-      return member == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::Actor) {
-        member = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int member = 1;
   PartyMemberOperation operation = PartyMemberOperation::_plu__del_Add;
   bool initialize = false;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Actor, member);
+  }
 };

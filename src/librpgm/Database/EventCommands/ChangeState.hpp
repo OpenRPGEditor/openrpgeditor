@@ -18,36 +18,13 @@ struct ChangeStateCommand final : IEventCommand {
     return std::make_shared<ChangeStateCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return comparison == ActorComparisonSource::Variable && value == targetId;
-    }
-
-    if (type == SearchType::State) {
-      return targetId == state;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (comparison == ActorComparisonSource::Variable && value == targetId) {
-        value = newId;
-      }
-
-      if (type == SearchType::State) {
-        state = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   ActorComparisonSource comparison = ActorComparisonSource::Fixed;
   int value{1};
   PartyMemberOperation stateOp = PartyMemberOperation::_plu__del_Add;
   int state{1};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(comparison == ActorComparisonSource::Fixed ? SearchType::Actor : SearchType::Variable, value);
+    ref.field(SearchType::State, state);
+  }
 };

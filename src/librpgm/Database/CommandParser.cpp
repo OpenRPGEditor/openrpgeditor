@@ -19,7 +19,25 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
     const auto parameters = currentCommand().value("parameters", nlohmann::ordered_json());
     const auto indent = currentCommand().value("indent", std::optional<int>{});
 
-    // std::cout << "Processing: " << magic_enum::enum_name(code) << " (" << static_cast<int>(code) << ")" << std::endl;
+    // Extended commands can carry plugin fields and extra operands. Keep just the
+    // unmodeled data so editing IDs never turns those operands into references.
+    const auto preserveExtensions = [&](std::size_t count = 0) {
+      if (!count) {
+        // Branches and control variables have variable-length parameter lists.
+        auto known = json::array();
+        ret.back()->serializeParameters(known);
+        count = known.size();
+      }
+      const auto& row = currentCommand();
+      if (row.size() <= (row.contains("indent") ? 3u : 2u) && parameters.size() <= count) {
+        return;
+      }
+      auto extra = std::make_shared<json>(row);
+      auto& tail = (*extra)["parameters"];
+      tail.erase(tail.begin(), tail.begin() + std::min(count, tail.size()));
+      ret.back()->m_extensions = std::move(extra);
+    };
+
     switch (code) {
     case EventCode::Event_Dummy:
       ret.emplace_back(new EventDummy(indent));
@@ -32,7 +50,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextTextCommand(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::Show_Choices:
@@ -62,7 +79,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextScrollingTextCommand(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::Comment: {
@@ -73,11 +89,11 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         text->addText(new NextCommentCommand(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::Conditional_Branch:
       ret.emplace_back(new ConditionalBranchCommand(indent, parameters));
+      preserveExtensions();
       break;
     case EventCode::Else:
       ret.emplace_back(new ElseCommand(indent));
@@ -108,6 +124,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Control_Variables:
       ret.emplace_back(new ControlVariables(indent, parameters));
+      preserveExtensions();
       break;
     case EventCode::Control_Self_Switch:
       ret.emplace_back(new ControlSelfSwitchCommand(indent, parameters));
@@ -159,25 +176,28 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Transfer_Player:
       ret.emplace_back(new TransferPlayerCommand(indent, parameters));
+      preserveExtensions(6);
       break;
     case EventCode::Set_Vehicle_Location:
       ret.emplace_back(new SetVehicleLocationCommand(indent, parameters));
+      preserveExtensions(5);
       break;
     case EventCode::Set_Event_Location:
       ret.emplace_back(new SetEventLocationCommand(indent, parameters));
+      preserveExtensions(5);
       break;
     case EventCode::Scroll_Map:
       ret.emplace_back(new ScrollMapCommand(indent, parameters));
       break;
     case EventCode::Set_Movement_Route: {
       auto route = dynamic_cast<SetMovementRouteCommand*>(ret.emplace_back(new SetMovementRouteCommand(indent, parameters)).get());
+      preserveExtensions(2);
       while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         route->addStep(new MovementRouteStepCommand(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::Get_on_fwsl_off_Vehicle:
@@ -188,9 +208,11 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Show_Animation:
       ret.emplace_back(new ShowAnimationCommand(indent, parameters));
+      preserveExtensions(3);
       break;
     case EventCode::Show_Balloon_Icon:
       ret.emplace_back(new ShowBalloonIconCommand(indent, parameters));
+      preserveExtensions(3);
       break;
     case EventCode::Erase_Event:
       ret.emplace_back(new EraseEventCommand(indent));
@@ -281,6 +303,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Get_Location_Info:
       ret.emplace_back(new GetLocationInfoCommand(indent, parameters));
+      preserveExtensions(5);
       break;
     case EventCode::Battle_Processing:
       ret.emplace_back(new BattleProcessingCommand(indent, parameters));
@@ -305,7 +328,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         shop->addGood(std::make_shared<ShopProcessingGoodCommand>(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::Name_Input_Processing:
@@ -409,7 +431,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         end->addText(new NextScriptCommand(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::Plugin_Command_del_MV:
@@ -423,7 +444,6 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
         command->addLine(new NextPluginCommandMZ(nextIndent, nextParameters));
       }
-
       break;
     }
     case EventCode::End:
@@ -574,10 +594,8 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       std::cout << "Unhandled command: " << magic_enum::enum_name(code) << " (" << static_cast<int>(code) << ")" << std::endl;
       break;
     }
-
     ++index;
   }
-
   ret.clear_dirty();
   return ret;
 }

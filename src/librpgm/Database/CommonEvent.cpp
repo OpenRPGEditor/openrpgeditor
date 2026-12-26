@@ -1,4 +1,5 @@
 ﻿#include "Database/CommonEvent.hpp"
+#include "Database/EventCommands/CommandReference.hpp"
 
 [[nodiscard]] int CommonEvent::id() const {
   return m_id;
@@ -20,13 +21,11 @@ void CommonEvent::setCommands(const TrackedVector<std::shared_ptr<IEventCommand>
   if (m_commands == commands) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(commands);
   m_commands = commands;
   if (!signalsDisabled()) {
     emit_signal(commandsModified(), this, commands);
   }
-
   setModified();
 }
 
@@ -38,13 +37,11 @@ void CommonEvent::setName(const std::string& name) {
   if (m_name == name) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, name);
   }
-
   setModified();
 }
 
@@ -56,13 +53,11 @@ void CommonEvent::setSwitchId(const int id) {
   if (m_switchId == id) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(switchId);
   m_switchId = id;
   if (!signalsDisabled()) {
     emit_signal(switchIdModified(), this, id);
   }
-
   setModified();
 }
 
@@ -74,13 +69,11 @@ void CommonEvent::setTrigger(const CommonEventTriggerType trigger) {
   if (m_trigger == trigger) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(trigger);
   m_trigger = trigger;
   if (!signalsDisabled()) {
     emit_signal(triggerModified(), this, trigger);
   }
-
   setModified();
 }
 
@@ -116,7 +109,6 @@ rpgmutils::signal<void(CommonEvent*, int)>& CommonEvent::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
-
   return *m_idModified;
 }
 
@@ -124,7 +116,6 @@ rpgmutils::signal<void(CommonEvent*, const TrackedVector<std::shared_ptr<IEventC
   if (!m_commandsModified) {
     m_commandsModified.emplace();
   }
-
   return *m_commandsModified;
 }
 
@@ -132,7 +123,6 @@ rpgmutils::signal<void(CommonEvent*, const std::string&)>& CommonEvent::nameModi
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
-
   return *m_nameModified;
 }
 
@@ -140,7 +130,6 @@ rpgmutils::signal<void(CommonEvent*, int)>& CommonEvent::switchIdModified() {
   if (!m_switchIdModified) {
     m_switchIdModified.emplace();
   }
-
   return *m_switchIdModified;
 }
 
@@ -148,7 +137,6 @@ rpgmutils::signal<void(CommonEvent*, CommonEventTriggerType)>& CommonEvent::trig
   if (!m_triggerModified) {
     m_triggerModified.emplace();
   }
-
   return *m_triggerModified;
 }
 
@@ -169,4 +157,30 @@ void from_json(const nlohmann::ordered_json& from, CommonEvent& event) {
   event.m_commands = parser.parse(from.at("list"));
   event.m_switchId = from.value("switchId", event.m_switchId);
   event.m_trigger = from.value("trigger", event.m_trigger);
+}
+
+bool CommonEvent::hasStringReference(const std::string& text, SearchType type) {
+  return type == SearchType::EventName && name().contains(text);
+}
+
+bool CommonEvent::setStringReference(const std::string& text, const std::string& replacement, SearchType type) {
+  auto value = name();
+  CommandReference ref(type, text, &replacement);
+  ref.text(value, SearchType::EventName);
+  if (ref.matched()) {
+    setName(value);
+  }
+  return ref.matched();
+}
+
+bool CommonEvent::hasReference(int targetId, SearchType type) {
+  return targetId != 0 && type == SearchType::Switch && trigger() != CommonEventTriggerType::None && switchId() == targetId;
+}
+
+bool CommonEvent::setReference(int targetId, int newId, SearchType type) {
+  if (targetId == newId || !hasReference(targetId, type)) {
+    return false;
+  }
+  setSwitchId(newId);
+  return true;
 }

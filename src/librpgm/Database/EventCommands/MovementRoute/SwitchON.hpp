@@ -16,26 +16,13 @@ struct MovementSwitchONCommand final : IMovementRouteStep {
 
   void serializeParameters(nlohmann::ordered_json& out) const override;
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Switch) {
-      return targetId == id;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      id = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
 
   std::shared_ptr<IEventCommand> clone() const override {
     return std::make_shared<MovementSwitchONCommand>(*this);
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Switch, id);
   }
 };

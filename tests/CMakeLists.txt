@@ -481,3 +481,7 @@ target_link_libraries(ore_model_translation_test PRIVATE RPGM::Model Glacier::UI
 add_dependencies(ore_model_translation_test OpenRPGEditor_librpgm.en_catalog OpenRPGEditor_en_catalog)
 add_test(NAME model_translation COMMAND ore_model_translation_test
     "${CMAKE_BINARY_DIR}/locales/librpgm.en.mo" "${CMAKE_BINARY_DIR}/locales/en.mo" "${model_override}")
+
+add_executable(ore_reference_search_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/ReferenceSearchTest.cpp")
+target_link_libraries(ore_reference_search_test PRIVATE RPGM::Model)
+add_test(NAME reference_search COMMAND ore_reference_search_test)

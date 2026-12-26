@@ -18,25 +18,9 @@ struct ErasePictureCommand final : IEventCommand {
     return std::make_shared<ErasePictureCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::PictureId) {
-      return targetId == picture;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::PictureId) {
-        picture = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int picture = 1;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::PictureId, picture);
+  }
 };

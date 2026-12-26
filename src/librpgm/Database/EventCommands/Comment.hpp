@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/EventCommands/CloneContinuations.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 
 struct NextCommentCommand final : IEventCommand {
@@ -17,6 +18,10 @@ struct NextCommentCommand final : IEventCommand {
   }
 
   std::string text;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.text(text);
+  }
 };
 
 struct CommentCommand final : IEventCommand {
@@ -25,7 +30,9 @@ struct CommentCommand final : IEventCommand {
   ~CommentCommand() override = default;
 
   [[nodiscard]] std::shared_ptr<IEventCommand> clone() const override {
-    return std::make_shared<CommentCommand>(*this);
+    auto result = std::make_shared<CommentCommand>(*this);
+    rpgm::cloneContinuations(result->nextComments);
+    return result;
   }
 
   [[nodiscard]] EventCode code() const override {
@@ -57,5 +64,10 @@ struct CommentCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.text(text);
+    ref.children(nextComments);
   }
 };

@@ -18,34 +18,11 @@ struct ControlSwitches : IEventCommand {
     return std::make_shared<ControlSwitches>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::Switch) {
-      return start == targetId && end == targetId;
-    }
-
-    if (type == SearchType::Range) {
-      if (start != end) {
-        return true; // within range
-      }
-    }
-
-    return false;
-  };
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (start == targetId && end == targetId) {
-        start = newId;
-        end = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int start{1};
   int end{1};
   ValueControl turnOff = ValueControl::ON;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.range(SearchType::Switch, start, end);
+  }
 };

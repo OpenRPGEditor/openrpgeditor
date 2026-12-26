@@ -1,5 +1,9 @@
 #pragma once
 #include "Editor/App/Translation.hpp"
+#include "glacier/core/Action.hpp"
+#include "glacier/widgets/bars/MenuBar.hpp"
+#include "glacier/widgets/bars/ToolBar.hpp"
+#include <functional>
 #include <map>
 
 #include "Editor/App/ToolWindow.hpp"
@@ -11,12 +15,14 @@
 #include "glacier/widgets/windows/DesignerWindow.hpp"
 
 namespace editor {
+class TilesetEditor;
+
 class EditorTools {
 public:
   EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status);
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
-  void updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw, PluginBrush& brush,
-                           const std::function<void()>& showMap);
+  void updatePluginActions(TilesetEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
+                           PluginBrush& brush, const std::function<void()>& showMap);
   void projectOpened();
   void projectClosed();
   bool openDebuggers();

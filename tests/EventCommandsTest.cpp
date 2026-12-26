@@ -1,4 +1,7 @@
+#include "Database/CommandRows.hpp"
+#include "Database/CommandValidation.hpp"
 #include "Database/EventCommands/ShowChoice.hpp"
+#include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
 using editor::EventCommandEditor;
 using Json = EventCommandEditor::Json;
@@ -7,9 +10,40 @@ namespace {
 Json command(int code, Json args = Json::array()) {
   return {{"code", code}, {"indent", 0}, {"parameters", std::move(args)}};
 }
+
+bool checkMovementRoute() {
+  const Json step = {{"code", 36}, {"indent", nullptr}};
+  const Json route = {{"list", Json::array({step, command(0)})}, {"repeat", false}, {"skippable", false}, {"wait", true}};
+  const Json header = Json::array({0, route});
+  const Json child = Json::array({step});
+  const auto list = Json::array({command(205, header), command(505, child), command(0)});
+  if (!validCommandParameters(205, header) || !validCommandParameters(505, child)) {
+    return false;
+  }
+
+  const Json invalid = {{"code", 36}, {"indent", "bad"}};
+  if (validCommandParameters(505, Json::array({invalid}))) {
+    return false;
+  }
+
+  CommandRows rows;
+  rows.parse(list);
+  if (!rows.command(0) || rows.command(0) != rows.command(1) || rows.command(0)->code() != EventCode::Set_Movement_Route) {
+    return false;
+  }
+
+  editor::CommandDocument document;
+  document.load(list);
+  return document.rows().selectionRow(1) == 0 && !document.line(0).runs.empty() && !document.line(1).runs.empty();
+}
+
 } // namespace
 
 int main() {
+  if (!checkMovementRoute()) {
+    return 182;
+  }
+
   {
     auto scrolling = command(105, {3, false});
     Json page = Json::array({command(112), command(0), command(413), command(0)});
@@ -281,6 +315,20 @@ int main() {
   // Every continuation belongs to the header, even when the last child is targeted.
   for (auto [head, child] : {std::pair{101, 401}, {105, 405}, {108, 408}, {205, 505}, {302, 605}, {355, 655}, {357, 657}}) {
     list = Json::array({command(112), nestedRow(0), command(413), command(head), command(child, {"first"}), command(child, {"second"}), end});
+    CommandRows rows;
+    rows.load(list);
+    if (rows.selectionRow(4) != 3 || rows.selectionRow(5) != 3 || rows[3].last != 5 || rows.selectionRow(2) != 2) {
+      return 180;
+    }
+
+    auto uneven = Json::array({command(child), command(head), nestedRow(child), command(child), end});
+    rows.load(uneven);
+    EventCommandEditor unevenEditor(uneven);
+    if (rows.selectionRow(0) != 0 || rows.selectionRow(2) != 1 || rows.selectionRow(3) != 1 || rows.selectionRow(5) != -1 || unevenEditor.block(2).first != 1 || unevenEditor.foldEnd(1) != 3 ||
+        unevenEditor.foldEnd(2) != 2) {
+      return 181;
+    }
+
     const auto before = list;
     if (editor.move(5, 1) != 1 || editor.block(3).first != 1 || editor.move(1, 2) != -1) {
       return 29;

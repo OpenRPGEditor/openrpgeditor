@@ -34,6 +34,7 @@ add_library(ore_project STATIC
     Editor/Project/ProjectMigration.cpp
     Editor/Map/EventPageExtras.cpp
     Editor/Map/Commands/CommandDocument.cpp
+    Editor/Map/Commands/EventCommands.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp

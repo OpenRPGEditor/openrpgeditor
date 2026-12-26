@@ -150,6 +150,47 @@ int main(int argc, char** argv) {
     return 16;
   }
 
+  if (argc == 1) {
+    constexpr int largeCount = 10001;
+    if (panel.maximum() != 3 || panel.setMaximum(0) || !panel.setMaximum(largeCount) || !panel.isModified() || !panel.selectItem(largeCount)) {
+      return 21;
+    }
+
+    const auto& blank = panel.items().back();
+    if (blank.at("id") != largeCount || blank.at("itypeId") != 1 || blank.at("damage").at("formula") != "0" || !blank.at("effects").empty()) {
+      return 22;
+    }
+
+    name->setText("Last");
+    if (!panel.setMaximum(1) || panel.maximum() != 1 || panel.selectedId() != 1) {
+      return 23;
+    }
+
+    panel.undo();
+    if (panel.selectedId() != largeCount || panel.name() != "Last" || !panel.items().at(2).is_null()) {
+      return 24;
+    }
+
+    panel.undo();
+    panel.undo();
+    if (panel.items() != data || panel.isModified()) {
+      return 25;
+    }
+
+    panel.undo(true);
+    panel.undo(true);
+    panel.undo(true);
+    if (panel.maximum() != 1 || !panel.save() || read(file).size() != 2 || panel.isModified()) {
+      return 26;
+    }
+
+    panel.undo();
+    panel.discard();
+    if (panel.maximum() != 1 || panel.isModified() || panel.canUndo()) {
+      return 27;
+    }
+  }
+
   name->setText("Conflicting");
   std::ofstream(file) << "[null]";
   if (panel.save() || panel.error().empty() || read(file).size() != 1) {

@@ -19,6 +19,8 @@ public:
   void checkpoint();
   void discard();
   void filter(std::string_view query, bool nameOnly);
+  [[nodiscard]] int maximum() const;
+  bool setMaximum(int count);
   bool selectItem(int id);
   [[nodiscard]] int selectedId() const;
   [[nodiscard]] std::string_view name() const;

@@ -1,15 +1,25 @@
 #include "Editor/Database/EffectList.hpp"
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "glacier/Glacier.hpp"
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <memory>
+#include <print>
+#include <source_location>
 
-#define CHECK(expr)                                                                                                                                                                                    \
-  do {                                                                                                                                                                                                 \
-    if (!(expr)) {                                                                                                                                                                                     \
-      std::fprintf(stderr, "Line %d failed %s\n", __LINE__, #expr);                                                                                                                                    \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+namespace {
+void require(bool ok, const std::source_location where = std::source_location::current()) {
+  if (!ok) {
+    std::println(stderr, "Effect list failed at line {}", where.line());
+    std::exit(EXIT_FAILURE); // NOLINT(concurrency-mt-unsafe) Terminate this test process on failure.
+  }
+}
+} // namespace
 
 int main(int argc, char** argv) {
   using Json = nlohmann::ordered_json;
@@ -31,12 +41,32 @@ int main(int argc, char** argv) {
     other.setProject("absent-data-directory");
   }
 
-  CHECK(loads == 1 && other.choices()->names().at("commonEvents")[1] == "Intro");
+  require(loads == 1 && other.choices()->names().at("commonEvents").at(1) == "Intro");
   events[1]["name"] = "Ending";
   list.setProject("absent-data-directory", &events);
-  CHECK(loads == 2 && other.choices()->names().at("commonEvents")[1] == "Ending");
+  require(loads == 2 && other.choices()->names().at("commonEvents").at(1) == "Ending");
   other.setProject({});
-  CHECK(loads == 3 && list.choices()->names().empty());
+  require(loads == 3 && list.choices()->names().empty());
+
+  {
+    const std::filesystem::path directory("resident-event-data");
+    Database database(directory.string(), "", "", false, Database::Purpose::CommandFormatting);
+    database.documents = std::make_shared<rpgm::DatabaseDocuments>(directory);
+    const auto file = rpgm::files::dataFile(directory, rpgm::files::COMMON_EVENTS);
+    const auto rows = Json::array({nullptr, {{"id", 1}, {"name", "Resident"}}, nullptr});
+    database.documents->publish(file, std::make_shared<rpgm::JsonTransaction>(rows, rows.dump()));
+
+    editor::EffectChoices choices;
+    choices.setProject(directory);
+    const auto& labels = choices.names().at("commonEvents");
+    require(labels.size() == 3 && labels.at(1) == "Resident" && labels.at(2).empty());
+    choices.setProject(directory, &events);
+    require(choices.names().at("commonEvents").at(1) == "Ending");
+
+    choices.setProject("absent-data-directory");
+    require(choices.names().at("commonEvents").empty());
+  }
+
   Json entries = Json::array();
   int commits = 0;
   bool traits = false;
@@ -66,44 +96,44 @@ int main(int argc, char** argv) {
   };
 
   paint();
-  CHECK(click(48, 46));
-  CHECK(!list.isEditing());
-  CHECK(click(48, 46, 2));
-  CHECK(list.isEditing());
+  require(click(48, 46));
+  require(!list.isEditing());
+  require(click(48, 46, 2));
+  require(list.isEditing());
   paint();
-  CHECK(key(KeyEscape));
-  CHECK(!list.isEditing() && commits == 0);
-  CHECK(click(48, 139));
-  CHECK(list.isEditing());
+  require(key(KeyEscape));
+  require(!list.isEditing() && commits == 0);
+  require(click(48, 139));
+  require(list.isEditing());
   paint();
-  CHECK(key(KeyEnter));
-  CHECK(!list.isEditing() && commits == 1);
-  CHECK(entries.size() == 1 && entries[0]["code"] == 11 && entries[0]["value1"] == 0);
+  require(key(KeyEnter));
+  require(!list.isEditing() && commits == 1);
+  require(entries.size() == 1 && entries.at(0).at("code") == 11 && entries.at(0).at("value1") == 0);
   entries[0]["extension"] = "kept";
   list.setEntries(false, entries);
-  CHECK(click(45, 46, 2));
-  CHECK(list.isEditing());
+  require(click(45, 46, 2));
+  require(list.isEditing());
   paint();
-  CHECK(click(155, 261));
-  CHECK(key(KeyEnter));
-  CHECK(commits == 2 && entries[0]["code"] == 12 && entries[0]["extension"] == "kept");
-  CHECK(click(48, 46));
-  CHECK(key(KeyDelete));
-  CHECK(commits == 3 && entries.empty());
+  require(click(155, 261));
+  require(key(KeyEnter));
+  require(commits == 2 && entries.at(0).at("code") == 12 && entries.at(0).at("extension") == "kept");
+  require(click(48, 46));
+  require(key(KeyDelete));
+  require(commits == 3 && entries.empty());
   traits = true;
   list.setEntries(true, entries);
-  CHECK(click(48, 46, 2));
+  require(click(48, 46, 2));
   paint();
-  CHECK(key(KeyEnter));
-  CHECK(commits == 4 && entries[0]["code"] == 11 && entries[0]["value"] == 1);
-  CHECK(!entries[0].contains("value1"));
+  require(key(KeyEnter));
+  require(commits == 4 && entries.at(0).at("code") == 11 && entries.at(0).at("value") == 1);
+  require(!entries.at(0).contains("value1"));
   for (int i = 1; i < argc; ++i) {
     const std::filesystem::path dir(argv[i]);
     list.setProject(dir);
-    for (const auto* file : {"Items.json", "Skills.json", "Classes.json", "Weapons.json", "Armors.json", "Enemies.json", "States.json"}) {
+    for (const auto file : {rpgm::files::ITEMS, rpgm::files::SKILLS, rpgm::files::CLASSES, rpgm::files::WEAPONS, rpgm::files::ARMORS, rpgm::files::ENEMIES, rpgm::files::STATES}) {
       std::ifstream input(dir / file);
       auto records = Json::parse(input, nullptr, false);
-      CHECK(records.is_array());
+      require(records.is_array());
       for (auto& record : records) {
         if (!record.is_object()) {
           continue;
@@ -116,10 +146,10 @@ int main(int argc, char** argv) {
         }
 
         list.setEntries(traits, source);
-        CHECK(click(46, 46, 2));
-        CHECK(list.isEditing());
-        CHECK(key(KeyEnter));
-        CHECK(commits == 4);
+        require(click(46, 46, 2));
+        require(list.isEditing());
+        require(key(KeyEnter));
+        require(commits == 4);
       }
     }
   }

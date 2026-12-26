@@ -2,6 +2,8 @@
 #include "Database/JsonTransaction.hpp"
 #include "Database/TilesetDocument.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Database/TileMarkerGlow.hpp"
+#include "Editor/Database/TilesetViewport.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -14,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +28,12 @@ public:
   void setGeometry(const glacier::Rect&) override;
   void handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   bool handleScrollBar(const glacier::render::InputEvent& event);
-  bool handleWheel(float delta, glacier::Vec2 cursor);
+  bool handleView(const glacier::render::InputEvent& event, glacier::Vec2 cursor);
+
+  [[nodiscard]] int zoomPercent() const {
+    return m_viewport.percent();
+  }
+
   void clearHover();
   void filter(std::string_view text, bool header);
   void discard();
@@ -105,10 +113,11 @@ private:
   float m_cell = 0;
   int m_selected = 0;
   int m_page = 0;
-  int m_row = 0;
-  int m_hover = -1;
+  TilesetViewport m_viewport;
+  std::optional<glacier::Vec2> m_hover;
   Mode m_mode = Mode::Passage;
   glacier::Image m_atlas;
+  TileMarkerGlow m_glow;
   std::array<glacier::Image, 9> m_sheets;
 
   struct PaletteRow {

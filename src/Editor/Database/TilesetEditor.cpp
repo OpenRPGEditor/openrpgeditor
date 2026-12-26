@@ -5,16 +5,20 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TileFlags.hpp"
+#include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -237,8 +241,8 @@ void TilesetEditor::selectSet(int index) {
 
 void TilesetEditor::selectPage(int page) {
   m_page = page;
-  m_hover = -1;
-  m_row = 0;
+  m_hover.reset();
+  m_viewport.resetPage();
   for (int i = 0; i < 5; ++i) {
     m_pages[i]->setChecked(i == page);
   }
@@ -253,6 +257,7 @@ void TilesetEditor::selectPage(int page) {
       m_rows.push_back({i, y});
     }
   }
+  changeScroll(0);
 }
 
 void TilesetEditor::setGeometry(const glacier::Rect& rect) {
@@ -310,11 +315,9 @@ void TilesetEditor::setGeometry(const glacier::Rect& rect) {
 }
 
 void TilesetEditor::changeScroll(int amount) {
-  if (m_cell < 1) {
-    return;
-  }
-
-  m_row = glacier::util::clamp(m_row + amount, 0, glacier::util::max(0, int(m_rows.size()) - glacier::util::max(1, int(m_grid.height / m_cell))));
+  m_viewport.layout(m_grid, static_cast<int>(m_rows.size()));
+  m_viewport.scroll(0, static_cast<float>(amount));
+  m_cell = m_viewport.cell();
 }
 
 int TilesetEditor::tileAt(int x, int y) const {
@@ -363,19 +366,22 @@ bool TilesetEditor::handleScrollBar(const glacier::render::InputEvent& event) {
   return handleViewScrollBars(event, {m_records});
 }
 
-bool TilesetEditor::handleWheel(float delta, glacier::Vec2 cursor) {
-  if (m_records->handleWheel(delta, cursor)) {
+bool TilesetEditor::handleView(const glacier::render::InputEvent& event, glacier::Vec2 cursor) {
+  if (event.type == glacier::render::InputEventType::MouseWheel && m_records->handleWheel(event.y, cursor)) {
     return true;
   }
-  if (delta == 0 || !m_grid.contains(cursor)) {
+
+  if (!m_viewport.handle(event, cursor)) {
     return false;
   }
-  changeScroll(delta > 0 ? -2 : 2);
+
+  m_hover = cursor;
+  m_cell = m_viewport.cell();
   return true;
 }
 
 void TilesetEditor::clearHover() {
-  m_hover = -1;
+  m_hover.reset();
   for (auto& child : children()) {
     if (auto* widget = dynamic_cast<glacier::Widget*>(child.get())) {
       widget->setHovered(false);
@@ -410,16 +416,17 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
     }
   }
 
-  m_hover = -1;
+  m_hover.reset();
   if (!m_grid.contains(cursor) || m_cell < 1) {
     return;
   }
 
-  const float x = (event.x - m_grid.x) / m_cell;
-  const float y = (event.y - m_grid.y) / m_cell;
-  m_hover = tileAt(int(x), int(y) + m_row);
+  m_hover = cursor;
   if (event.type == MouseDown && (event.button == 1 || event.button == 3)) {
-    edit(m_hover, event.button == 3, directionAt(x - int(x), y - int(y)));
+    const auto point = m_viewport.tile(cursor);
+    const auto column = static_cast<int>(point.x);
+    const auto row = static_cast<int>(point.y);
+    edit(tileAt(column, row), event.button == 3, directionAt(point.x - static_cast<float>(column), point.y - static_cast<float>(row)));
   }
 }
 
@@ -434,29 +441,38 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
   r.pushClipRect(m_grid);
   const float markerSize = m_cell * (m_mode == Mode::Direction ? 1.f / 3 : .5f);
   const auto atlas = r.rasterizeAtlas(m_atlas, 4, 5, markerSize);
-  const int end = glacier::util::min(int(m_rows.size()), m_row + int(m_grid.height / m_cell) + 1);
-  paintCheckerboard(r, {m_grid.x, m_grid.y, m_cell * 8, (end - m_row) * m_cell}, m_grid);
-  for (int visual = m_row; visual < end; ++visual) {
+  const int first = m_viewport.firstRow();
+  const int end = glacier::util::min(static_cast<int>(m_rows.size()), first + static_cast<int>(std::ceil(m_grid.height / m_cell)) + 1);
+  const float left = m_viewport.left();
+  const float top = m_viewport.top();
+  paintCheckerboard(r, {.x = left, .y = top, .width = m_cell * 8, .height = static_cast<float>(end) * m_cell}, m_grid);
+  glacier::Rect highlight{};
+  int symbol = -1;
+  for (int visual = first; visual < end; ++visual) {
     const auto [slot, y] = m_rows[visual];
     const auto& sheet = m_sheets[slot];
     if (sheet.isNull()) {
-      if (visual == m_row || y == 0) {
-        r.drawText({m_grid.x, m_grid.y + (visual - m_row) * m_cell}, glacier::tr("Image unavailable"), colors.textSecondary);
+      if (visual == first || y == 0) {
+        r.drawText({.x = m_grid.x, .y = top + (static_cast<float>(visual) * m_cell)}, glacier::tr("Image unavailable"), colors.textSecondary);
       }
 
       continue;
     }
 
     for (int x = 0; x < 8; ++x) {
-      glacier::Rect cell{m_grid.x + x * m_cell, m_grid.y + (visual - m_row) * m_cell, m_cell, m_cell};
+      const glacier::Rect cell{.x = left + (static_cast<float>(x) * m_cell), .y = top + (static_cast<float>(visual) * m_cell), .width = m_cell, .height = m_cell};
+      if (!glacier::util::rectOverlaps(cell, m_grid)) {
+        continue;
+      }
+
       {
         // Representative swatches for animated and multi-shape groups.
         if (slot < 4) {
-          const int column = slot == 0 ? std::array{0, 0, 6, 6, 8, 14, 8, 14, 0, 6, 0, 6, 8, 14, 8, 14}[8 * y + x] : x * 2;
+          const int column = slot == 0 ? std::array{0, 0, 6, 6, 8, 14, 8, 14, 0, 6, 0, 6, 8, 14, 8, 14}.at((8 * y) + x) : x * 2;
           const int row = slot == 0 ? (x % 2 + 2 * y) * 3 : slot == 1 ? 3 * y : slot == 2 ? 2 * y : 5 * (y / 2) + 3 * (y % 2);
-          const int height = std::array{12, 12, 8, 15}[slot];
-          const int top = slot == 0 ? std::array{0, 3, 0, 3, 0, 0, 3, 3, 6, 6, 9, 9, 6, 6, 9, 9}[8 * y + x] : row;
-          r.drawImageRegion(cell, sheet, {column / 16.f, float(top) / height, 1.f / 16, 1.f / height});
+          const float height = std::array{12.F, 12.F, 8.F, 15.F}.at(slot);
+          const int sourceRow = slot == 0 ? std::array{0, 3, 0, 3, 0, 0, 3, 3, 6, 6, 9, 9, 6, 6, 9, 9}.at((8 * y) + x) : row;
+          r.drawImageRegion(cell, sheet, {.x = static_cast<float>(column) / 16.F, .y = static_cast<float>(sourceRow) / height, .width = 1.F / 16, .height = 1.F / height});
         } else {
           const int columns = slot > 4 ? 16 : 8;
           const int lines = slot > 4 ? 16 : rows[slot];
@@ -464,17 +480,32 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
         }
       }
 
-      int id = tileAt(x, visual);
-      r.drawRectBorder(cell, id == m_hover ? colors.accent : glacier::Color::fromHex(0x111111, .4f), id == m_hover ? 2 : 1, 0);
+      const int id = tileAt(x, visual);
+      r.drawRectBorder(cell, glacier::Color::fromHex(0x111111, .4F));
+
       if (id <= 0 || (m_mode == Mode::Direction && slot < 2)) {
         continue;
       }
 
-      auto marker = [&](int index, int dx, int dy, float size) {
+      const bool hovered = m_hover && cell.contains(*m_hover);
+      int target = 0;
+      if (hovered && m_mode == Mode::Direction) {
+        target = directionAt((m_hover->x - cell.x) / m_cell, (m_hover->y - cell.y) / m_cell);
+      }
+
+      const auto marker = [&](int index, int dx, int dy, float size, int direction) {
         const float sideLength = m_cell * size;
         glacier::Rect dst{cell.x + (m_cell - sideLength) / 2 + dx * m_cell / 3, cell.y + (m_cell - sideLength) / 2 + dy * m_cell / 3, sideLength, sideLength};
+        const bool active = hovered && target == direction;
+        if (active) {
+          highlight = dst;
+          symbol = index;
+        }
+
         if (!atlas.isNull()) {
-          r.drawImageRegion(dst, atlas, {(index % 4) * .25f, (index / 4) * .2f, .25f, .2f}, id == m_hover ? 1.f : .79f);
+          if (!active) {
+            r.drawImageRegion(dst, atlas, TileMarkerGlow::source(index), .70F);
+          }
         } else {
           constexpr std::array labels{"O", "X", "H", ".", "v", "<", ">", "^", "*", "~", "D", "!", "0", "1", "2", "3", "4", "5", "6", "7"};
           r.drawRectFilled(dst, glacier::Color::fromHex(0x111111, .75f), 2);
@@ -484,16 +515,19 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
 
       const auto flags = flag(id);
       if (m_mode == Mode::Direction) {
-        marker(3, 0, 0, 1.f / 3);
-        for (int i = 0; i < 4; ++i) {
-          constexpr int dx[] = {0, -1, 1, 0};
-          constexpr int dy[] = {1, 0, 0, -1};
-          marker(flags & (1 << i) ? 3 : i + 4, dx[i], dy[i], 1.f / 3);
-        }
+        marker(3, 0, 0, 1.F / 3, 0);
+        marker((flags & 1U) != 0 ? 3 : 4, 0, 1, 1.F / 3, 1);
+        marker((flags & 2U) != 0 ? 3 : 5, -1, 0, 1.F / 3, 2);
+        marker((flags & 4U) != 0 ? 3 : 6, 1, 0, 1.F / 3, 4);
+        marker((flags & 8U) != 0 ? 3 : 7, 0, -1, 1.F / 3, 8);
       } else {
-        marker(markerIndex(flags, m_mode), 0, 0, .5f);
+        marker(markerIndex(flags, m_mode), 0, 0, .5F, 0);
       }
     }
+  }
+
+  if (highlight.width > 0) {
+    m_glow.paint(r, atlas, symbol, highlight, colors.hoverBorder.value_or(colors.accentHover));
   }
 
   r.popClipRect();

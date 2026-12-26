@@ -5,14 +5,14 @@
 #include <nlohmann/json.hpp>
 
 class Troop final : public IModifiable {
-  friend void to_json(nlohmann::ordered_json& j, const Troop& t);
-  friend void from_json(const nlohmann::ordered_json& j, Troop& t);
+  friend void to_json(nlohmann::ordered_json& data, const Troop& troop);
+  friend void from_json(const nlohmann::ordered_json& data, Troop& troop);
   friend class TroopsSerializer;
 
 public:
   class Member final : public IModifiable {
-    friend void to_json(nlohmann::ordered_json& j, const Member& m);
-    friend void from_json(const nlohmann::ordered_json& j, Member& m);
+    friend void to_json(nlohmann::ordered_json& data, const Member& member);
+    friend void from_json(const nlohmann::ordered_json& data, Member& member);
 
   public:
     int enemyId() const;
@@ -58,8 +58,8 @@ public:
   };
 
   class Conditions final : public IModifiable {
-    friend void to_json(nlohmann::ordered_json& j, const Conditions& c);
-    friend void from_json(const nlohmann::ordered_json& j, Conditions& c);
+    friend void to_json(nlohmann::ordered_json& data, const Conditions& condition);
+    friend void from_json(const nlohmann::ordered_json& data, Conditions& condition);
 
   public:
     // std::optional checks construction before the enclosing class is complete on Clang.
@@ -115,8 +115,9 @@ public:
     rpgmutils::signal<void(Conditions*, bool)>& turnValidModified();
 
     bool operator==(const Conditions& other) const {
-      return m_actorHp == other.m_actorHp && m_actorId == other.m_actorId && m_enemyIndex == other.m_enemyIndex && m_enemyHp == other.m_enemyHp && m_enemyValid == other.m_enemyValid &&
-             m_switchId == other.m_switchId && m_switchValid == other.m_switchValid && m_turnA == other.m_turnA && m_turnB == other.m_turnB && m_turnEnding == other.m_turnEnding;
+      return m_actorHp == other.m_actorHp && m_actorId == other.m_actorId && m_actorValid == other.m_actorValid && m_enemyIndex == other.m_enemyIndex && m_enemyHp == other.m_enemyHp &&
+             m_enemyValid == other.m_enemyValid && m_switchId == other.m_switchId && m_switchValid == other.m_switchValid && m_turnA == other.m_turnA && m_turnB == other.m_turnB &&
+             m_turnEnding == other.m_turnEnding && m_turnValid == other.m_turnValid;
     }
 
   protected:
@@ -165,8 +166,8 @@ public:
   };
 
   class Page final : public IModifiable {
-    friend void to_json(nlohmann::ordered_json& j, const Page& p);
-    friend void from_json(const nlohmann::ordered_json& j, Page& p);
+    friend void to_json(nlohmann::ordered_json& data, const Page& page);
+    friend void from_json(const nlohmann::ordered_json& data, Page& page);
 
   public:
     Conditions& conditions();
@@ -235,9 +236,7 @@ public:
     return m_isValid;
   }
 
-  void setValid(bool valid) {
-    m_isValid = valid;
-  }
+  void setValid(bool valid);
 
 protected:
   void forEachChild(const std::function<void(IModifiable&)>& visit) override;
@@ -250,6 +249,7 @@ private:
   std::string m_name;
   std::vector<Page> m_pages;
 
+  std::optional<bool> m_oldisValid;
   std::optional<int> m_oldid;
   std::optional<std::vector<Member>> m_oldmembers;
   std::optional<std::string> m_oldname;
@@ -264,19 +264,19 @@ private:
    * @name m_isValid
    * @details
    * Indicates that this is an actual valid entry and not a dummy
-   * When making a new entry make sure to set this to true or it won't be
+   * When making a new entry make sure to set this to true or it won'troop be
    * serialized.
    */
   bool m_isValid{false};
 };
 
-void to_json(nlohmann::ordered_json& j, const Troop::Conditions& c);
-void from_json(const nlohmann::ordered_json& j, Troop::Conditions& c);
-void to_json(nlohmann::ordered_json& j, const Troop::Page& p);
-void from_json(nlohmann::ordered_json& j, Troop::Page& p);
-void to_json(nlohmann::ordered_json& j, const Troop::Member& m);
-void from_json(const nlohmann::ordered_json& j, Troop::Member& m);
-void to_json(nlohmann::ordered_json& j, const Troop& t);
-void from_json(const nlohmann::ordered_json& j, Troop& t);
+void to_json(nlohmann::ordered_json& data, const Troop::Conditions& condition);
+void from_json(const nlohmann::ordered_json& data, Troop::Conditions& condition);
+void to_json(nlohmann::ordered_json& data, const Troop::Page& page);
+void from_json(const nlohmann::ordered_json& data, Troop::Page& page);
+void to_json(nlohmann::ordered_json& data, const Troop::Member& member);
+void from_json(const nlohmann::ordered_json& data, Troop::Member& member);
+void to_json(nlohmann::ordered_json& data, const Troop& troop);
+void from_json(const nlohmann::ordered_json& data, Troop& troop);
 
 inline Troop::Conditions::Conditions() = default;

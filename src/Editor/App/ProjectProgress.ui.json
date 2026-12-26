@@ -1,0 +1,9 @@
+{
+  "type": "VBox",
+  "padding": 14,
+  "spacing": 6,
+  "children": [
+    { "type": "MultiLineLabel", "id": "message", "text": "Loading project…", "translatable": true, "wordWrap": true },
+    { "type": "ProgressBar", "id": "progress", "min": 0, "max": 100, "value": 0, "height": 24 }
+  ]
+}

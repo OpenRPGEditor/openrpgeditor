@@ -7,6 +7,10 @@
 #include <string>
 #include <string_view>
 
+namespace rpgm {
+class DatabaseSave;
+}
+
 namespace editor {
 // Several tabs project different fields of the same file. Their history and
 // saved state belong to the file, independent of the current selection.
@@ -50,6 +54,7 @@ public:
   [[nodiscard]] bool currentModified() const;
   [[nodiscard]] const Json* modifiedDocument(std::string_view file) const;
   bool save();
+  [[nodiscard]] bool stage(rpgm::DatabaseSave& batch);
   bool saveConstants();
   bool generateConstants();
   [[nodiscard]] std::map<int, std::string> constantNames(std::string_view key) const;
@@ -57,6 +62,8 @@ public:
   void discard();
 
 private:
+  bool stageConstants(rpgm::DatabaseSave& batch);
+  bool stagePages(rpgm::DatabaseSave& batch, bool onlyConstants);
   bool saveImpl(bool onlyConstants);
   struct State;
   std::unique_ptr<State> m;

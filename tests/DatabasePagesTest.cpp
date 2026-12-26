@@ -1,10 +1,15 @@
 #include "Editor/Database/DatabasePages.hpp"
-#include <string>
-
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseSave.hpp"
+#include "Database/JsonTransaction.hpp"
 #include <array>
 #include <chrono>
 #include <fstream>
 #include <limits>
+#include <memory>
+#include <string>
 #include <utility>
 
 namespace {
@@ -86,6 +91,74 @@ bool checkMaximum(const fs::path& data) {
   return pages.setMaximum(1, false) && pages.save() && pages.undo() && pages.document() == saved && pages.isModified() && pages.undo(true) && !pages.isModified();
 }
 
+bool checkStagedPages(const fs::path& folder) {
+  constexpr int armors = 5;
+  const auto file = rpgm::files::dataFile(folder, rpgm::files::ARMORS);
+  std::ofstream(file) << R"([null,{"id":1,"name":"Old","plugin":{"weights":[1,2]}}])";
+  Database database(folder.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(folder);
+  editor::DatabasePages pages;
+  pages.setDirectory(folder);
+  rpgm::DatabaseSave batch;
+  if (!pages.select(armors) || !pages.set("/1/name", "Staged") || !pages.stage(batch)) {
+    return false;
+  }
+
+  const auto staged = pages.document();
+  if (!pages.set("/1/name", "Later") || !batch.commit() || !pages.currentModified() || pages.document().at(1).at("name") != "Later" || read(file) != staged) {
+    return false;
+  }
+
+  const auto saved = database.documents->find(file);
+  if (!saved || saved->value() != staged || Json::parse(saved->source(), nullptr, false) != staged || !pages.undo() || pages.document() != staged || pages.isModified()) {
+    return false;
+  }
+
+  if (!pages.undo(true) || !pages.isModified() || pages.document().at(1).at("name") != "Later") {
+    return false;
+  }
+
+  pages.discard();
+  if (pages.document() != staged || pages.isModified() || pages.canUndo()) {
+    return false;
+  }
+
+  // An old batch cannot checkpoint a new draft loaded from the same path.
+  rpgm::DatabaseSave previous;
+  if (!pages.set("/1/name", "Previous") || !pages.stage(previous) || !pages.reload() || !pages.set("/1/name", "Replacement") || !previous.commit()) {
+    return false;
+  }
+
+  if (!pages.currentModified() || pages.document().at(1).at("name") != "Replacement" || read(file).at(1).at("name") != "Previous" || pages.save()) {
+    return false;
+  }
+
+  // Releasing the whole document set must also leave the callback safe.
+  rpgm::DatabaseSave detached;
+  if (!pages.reload() || !pages.set("/1/name", "Detached") || !pages.stage(detached)) {
+    return false;
+  }
+
+  pages.setDirectory(folder);
+  if (!detached.commit() || !pages.select(armors) || pages.currentModified() || pages.document().at(1).at("name") != "Detached" || pages.document() != read(file)) {
+    return false;
+  }
+
+  // An external edit to a later file must leave the earlier one untouched.
+  constexpr int weapons = 4;
+  const auto weaponFile = rpgm::files::dataFile(folder, rpgm::files::WEAPONS);
+  std::ofstream(weaponFile) << R"([null,{"id":1,"name":"Sword"}])";
+  const auto armorBefore = read(file);
+  rpgm::DatabaseSave conflict;
+  if (!pages.set("/1/name", "Shield") || !pages.select(weapons) || !pages.set("/1/name", "Bow") || !pages.stage(conflict)) {
+    return false;
+  }
+
+  std::ofstream(weaponFile) << R"([null,{"id":1,"name":"External"}])";
+  return !conflict.commit() && read(file) == armorBefore && read(weaponFile).at(1).at("name") == "External" && pages.currentModified() && pages.select(armors) && pages.currentModified() &&
+         pages.document().at(1).at("name") == "Shield";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -126,6 +199,10 @@ int main(int argc, char** argv) {
   const auto records = root / "records";
   if (!fs::create_directory(records, ec) || !checkMaximum(records)) {
     return 205;
+  }
+
+  if (!checkStagedPages(records)) {
+    return 206;
   }
 
   const auto data = root / "data";

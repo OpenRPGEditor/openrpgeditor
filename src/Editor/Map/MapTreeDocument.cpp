@@ -125,6 +125,33 @@ struct Snapshot {
   int current{};
 };
 
+// Persist the viewport on save without treating navigation as a project edit.
+bool indexChanged(const Json& current, const Json& saved) {
+  if (current.size() != saved.size()) {
+    return true;
+  }
+
+  const auto differs = [](const Json& left, const Json& right) {
+    return std::ranges::any_of(left.items(), [&](const auto& field) {
+      const auto& key = field.key();
+      if (key == "scrollX" || key == "scrollY" || key == "expanded") {
+        return false;
+      }
+
+      const auto other = right.find(key);
+      return other == right.end() || field.value() != *other;
+    });
+  };
+
+  return !std::ranges::equal(current, saved, [&](const Json& item, const Json& original) {
+    if (item == original) {
+      return true;
+    }
+
+    return item.is_object() && original.is_object() && !differs(item, original) && !differs(original, item);
+  });
+}
+
 // Bound extra padding when a compact index supplies untrusted slot numbers.
 // Indexes already stored by slot need no padding, regardless of project size.
 constexpr std::size_t MAX_INDEX_PADDING = (1024UZ * 1024UZ) / sizeof(Json);
@@ -222,7 +249,7 @@ struct MapTreeDocument::Impl {
   }
 
   void updateDirty() {
-    dirty = now.index != savedIndex() || now.states != savedStates || std::ranges::any_of(originals, [&](const auto& entry) {
+    dirty = indexChanged(now.index, savedIndex()) || now.states != savedStates || std::ranges::any_of(originals, [&](const auto& entry) {
               return changed(entry.first);
             });
   }

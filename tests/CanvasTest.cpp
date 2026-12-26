@@ -6,6 +6,7 @@
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapViewport.hpp"
+#include "Editor/Map/MapZoom.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/PreviewStateController.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
@@ -14,7 +15,9 @@
 #include "Editor/Project/Project.hpp"
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Image.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
@@ -503,6 +506,32 @@ int mapBrowserTest() {
 } // namespace
 
 namespace {
+bool zoomTest() {
+  using enum glacier::render::InputEventType;
+  using glacier::Key;
+  constexpr glacier::Rect frame{.x = 10, .y = 20, .width = 1014, .height = 814};
+  constexpr glacier::Vec2 pointer{.x = 235, .y = 142};
+  editor::MapZoom zoom;
+  editor::MapViewport viewport;
+  viewport.layout(frame, 51 * 48, 50 * 48);
+  viewport.scrollTo(144, 144);
+  const auto start = viewport.origin();
+  if (zoom.wheelTarget(.25F) != 4 || zoom.wheelTarget(.5F) != 4 || zoom.wheelTarget(.25F) != 5) {
+    return false;
+  }
+
+  zoom.setStep(5);
+  viewport.rescale(frame, 51 * 60, 50 * 60, zoom.scale(), pointer);
+  if (zoom.percent() != 125 || viewport.origin() != editor::MapZoom::anchored(start, pointer, 1.25F)) {
+    return false;
+  }
+
+  viewport.rescale(frame, 51 * 48, 50 * 48, 1.F / zoom.scale(), pointer);
+  return viewport.origin() == start && zoom.shortcut({.type = KeyInput, .control = true, .key = Key::Minus}) == 4 &&
+         zoom.shortcut({.type = KeyInput, .shift = true, .control = true, .key = Key::Equal}) == 6 && zoom.shortcut({.type = KeyInput, .control = true, .key = Key::Digit0}) == 4 &&
+         !zoom.shortcut({.type = KeyInput, .key = Key::Equal});
+}
+
 bool panTest() {
   using Input = glacier::render::InputEventType;
   editor::MapViewport viewport;
@@ -541,7 +570,7 @@ bool panTest() {
 } // namespace
 
 int main() {
-  if (!tileMarkerTest() || !panTest()) {
+  if (!tileMarkerTest() || !panTest() || !zoomTest()) {
     return 92;
   }
 

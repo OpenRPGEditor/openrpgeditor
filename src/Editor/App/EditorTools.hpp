@@ -5,6 +5,9 @@
 #include "glacier/widgets/bars/ToolBar.hpp"
 #include <functional>
 #include <map>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "Editor/App/ToolWindow.hpp"
 #include "Editor/Map/PluginBrush.hpp"
@@ -23,6 +26,7 @@ public:
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
   void updatePluginActions(TilesetEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
                            PluginBrush& brush, const std::function<void()>& showMap);
+  [[nodiscard]] std::vector<std::pair<std::string, std::string>> fileExtensions() const;
   void projectOpened();
   void projectClosed();
   bool openDebuggers();

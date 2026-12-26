@@ -41,9 +41,13 @@ int main() {
 
   if (!fs::exists(root / "item.json", error)) {
     std::ofstream(root / "item.json") << "two";
-    if (!FilenameNormalizer::resolve(root, "ITEM.json").empty() || FilenameNormalizer::resolve(root, "item.json") != "item.json") {
+    if (FilenameNormalizer::renameCase(root, "item.json", "Item.json") || !FilenameNormalizer::resolve(root, "ITEM.json").empty() || FilenameNormalizer::resolve(root, "item.json") != "item.json") {
       result = 5;
     }
+  }
+
+  if (!FilenameNormalizer::renameCase(root, key, "People/Party/!$勇者.v2.png") || FilenameNormalizer::renameCase(root, "People/Party/!$勇者.v2.png", "People/Party/different.png")) {
+    result = 8;
   }
 
   fs::create_directory_symlink(root / "People", root / "redirect", error);

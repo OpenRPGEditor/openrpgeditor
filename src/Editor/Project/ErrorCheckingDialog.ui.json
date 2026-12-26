@@ -1,0 +1,99 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    { "type": "TabWidget", "id": "tabs", "height": 34 },
+    {
+      "type": "VBox",
+      "id": "overview",
+      "padding": 0,
+      "spacing": 8,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Filename references",
+          "translatable": true,
+          "padding": 12,
+          "spacing": 8,
+          "children": [
+            { "type": "Label", "text": "Check that the spelling and capitalization of each reference match the file on disk.", "translatable": true },
+            { "type": "Label", "id": "total" },
+            { "type": "Label", "id": "editable" },
+            { "type": "Label", "id": "manual" },
+            {
+              "type": "HBox",
+              "height": 30,
+              "padding": 0,
+              "children": [
+                { "type": "PushButton", "id": "showFilenames", "text": "Review filenames", "translatable": true },
+                { "type": "Spacer", "stretch": 1 }
+              ]
+            }
+          ]
+        },
+        { "type": "Spacer", "stretch": 1 }
+      ]
+    },
+    {
+      "type": "VBox",
+      "id": "filenames",
+      "visible": false,
+      "padding": 0,
+      "spacing": 8,
+      "stretch": 1,
+      "children": [
+        { "type": "TableView", "id": "issues", "stretch": 1 },
+        { "type": "Label", "id": "detail", "height": 24 },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 30,
+          "spacing": 8,
+          "children": [
+            { "type": "Label", "text": "Replacement", "buddy": "replacement", "translatable": true },
+            { "type": "LineEdit", "id": "replacement", "stretch": 1 },
+            { "type": "PushButton", "id": "apply", "text": "Apply selected", "translatable": true }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "VBox",
+      "id": "extensions",
+      "visible": false,
+      "padding": 0,
+      "spacing": 8,
+      "stretch": 1,
+      "children": [
+        { "type": "Label", "text": "Scan plugins for file extensions to include in filename checks.", "translatable": true, "height": 24 },
+        { "type": "TableView", "id": "candidates", "stretch": 1 },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "height": 30,
+          "spacing": 8,
+          "children": [
+            { "type": "Label", "text": "Changing a registration runs the filename check again.", "translatable": true, "stretch": 1 },
+            { "type": "PushButton", "id": "toggleRegistration", "text": "Register extension", "translatable": true }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "height": 30,
+      "spacing": 8,
+      "children": [
+        { "type": "PushButton", "id": "scanPlugins", "text": "Scan plugins", "translatable": true, "visible": false },
+        { "type": "PushButton", "id": "rescan", "text": "Rescan", "translatable": true },
+        { "type": "Label", "id": "status", "stretch": 1 },
+        { "type": "PushButton", "id": "previous", "text": "Previous", "translatable": true },
+        { "type": "PushButton", "id": "next", "text": "Next", "translatable": true },
+        { "type": "PushButton", "id": "close", "text": "Close", "translatable": true }
+      ]
+    }
+  ]
+}

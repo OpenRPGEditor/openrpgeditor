@@ -26,7 +26,7 @@ struct Tab {
 };
 
 // Keep related commands in the same columns as the original command window.
-const Tab tabs[]{{trNoop("Actor"), {{311, 312, 326, 315, 316, 318}, {125, 313, 319, 320, 321, 314}, {126, 127, 128, 129, 324, 325, 317}, {334, 335, 336, 331, 332, 342, 333}}},
+const Tab TABS[]{{trNoop("Actor"), {{311, 312, 326, 315, 316, 318}, {125, 313, 319, 320, 321, 314}, {126, 127, 128, 129, 324, 325, 317}, {334, 335, 336, 331, 332, 342, 333}}},
                  {trNoop("Audio"), {{241, 243, 242, 244}, {245, 246, 261}, {249, 250, 251}}},
                  {trNoop("Flow Control"), {{108, 111, 112, 118, 119, 113, 230}, {121, 123, 122, 117, 124, 214, 115}, {201, 203, 202, 355, 356, 357, 353, 354}}},
                  {trNoop("Scene"), {{101, 102, 105, 103, 104, 205}, {212, 337, 213, 302, 301, 303}, {211, 206, 340, 217}}},
@@ -58,14 +58,14 @@ CommandPicker::CommandPicker(Caption caption)
   LiveLayouts::track(*m_form, "CommandPicker");
 #endif
   m_tabs->setScrollButtonsVisible(true);
-  for (size_t tab = 0; tab < std::size(tabs); ++tab) {
+  for (size_t tab = 0; tab < std::size(TABS); ++tab) {
     auto* page = m_tabs->emplaceChild<glacier::Widget>();
     auto* columns = page->setLayout<glacier::HBoxLayout>();
     columns->setMargins(glacier::Margins::uniform(6));
     columns->setSpacing(8);
-    m_tabs->addTab(page, glacier::tr(tabs[tab].label));
+    m_tabs->addTab(page, glacier::tr(TABS[tab].label));
     int x = 0;
-    for (const auto& column : tabs[tab].columns) {
+    for (const auto& column : TABS[tab].columns) {
       auto* group = page->emplaceChild<glacier::Widget>();
       group->setSizePolicy(glacier::SizePolicy::Ignored, glacier::SizePolicy::Expanding);
       columns->addWidget(group, 1);
@@ -180,8 +180,8 @@ void CommandPicker::updatePresets(int invalid) {
 void CommandPicker::translate() {
   updatePresets();
   setTitle(glacier::tr("Command Window"));
-  for (size_t i = 0; i < std::size(tabs); ++i) {
-    m_tabs->setTabText(int(i), glacier::tr(tabs[i].label));
+  for (size_t i = 0; i < std::size(TABS); ++i) {
+    m_tabs->setTabText(int(i), glacier::tr(TABS[i].label));
   }
 
   for (const auto& entry : m_entries) {
@@ -369,7 +369,7 @@ void CommandPicker::render(glacier::render::Renderer& renderer, const glacier::T
   // Keep the window stationary as translated captions and column counts vary between tabs.
   float desiredWidth = 790.f;
   for (const auto& item : m_entries) {
-    desiredWidth = glacier::util::max(desiredWidth, item.button->sizeHint().width * tabs[item.tab].columns.size() + 76.f);
+    desiredWidth = glacier::util::max(desiredWidth, item.button->sizeHint().width * TABS[item.tab].columns.size() + 76.f);
   }
 
   const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};

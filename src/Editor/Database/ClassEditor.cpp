@@ -13,9 +13,9 @@
 
 namespace editor {
 namespace {
-constexpr std::array colors{0xcf805e, 0x5080de, 0xc04060, 0x90b15f, 0xbf50af, 0x409f40, 0x50afde, 0xe5aa35};
-constexpr std::array settings{"basis", "extra", "accelA", "accelB"};
-constexpr std::array defaults{30, 20, 30, 30};
+constexpr std::array COLORS{0xcf805e, 0x5080de, 0xc04060, 0x90b15f, 0xbf50af, 0x409f40, 0x50afde, 0xe5aa35};
+constexpr std::array SETTINGS{"basis", "extra", "accelA", "accelB"};
+constexpr std::array DEFAULTS{30, 20, 30, 30};
 
 int maximum(int index) {
   return index < 2 ? 9999 : 999;
@@ -195,7 +195,7 @@ struct ClassEditor::Impl {
     });
 
     for (int i = 0; i < 4; ++i) {
-      auto* spin = experience.spin(settings[i]);
+      auto* spin = experience.spin(SETTINGS[i]);
       spin->setRange(i == 1 ? 0 : 10, i == 1 ? 40 : 50);
       spin->valueChanged.connect([this, i](int value) {
         if (!updating) {
@@ -299,7 +299,7 @@ struct ClassEditor::Impl {
     }
 
     for (size_t i = 0; i < 4; ++i) {
-      exp[i] = record::number(record::at(record::field(obj, "expParams"), i), defaults[i]);
+      exp[i] = record::number(record::at(record::field(obj, "expParams"), i), DEFAULTS[i]);
     }
 
     main.button("expParams")->setText(std::format("[{}, {}, {}, {}]", exp[0], exp[1], exp[2], exp[3]));
@@ -350,7 +350,7 @@ struct ClassEditor::Impl {
   void editExperience() {
     updating = true;
     for (size_t i = 0; i < 4; ++i) {
-      auto* spin = experience.spin(settings[i]);
+      auto* spin = experience.spin(SETTINGS[i]);
       spin->setValue(exp[i]);
       exp[i] = spin->value();
     }
@@ -581,12 +581,12 @@ void ClassEditor::render(glacier::render::Renderer& renderer, const glacier::The
     for (int i = 0; i < 8; ++i) {
       auto* button = m->main.button(std::format("params/{}", i));
       auto bounds = button->geometry().inset({5, 25, 5, 5});
-      graph(renderer, bounds, theme, m->curves[i], maximum(i), glacier::Color::fromHex(colors[i]));
+      graph(renderer, bounds, theme, m->curves[i], maximum(i), glacier::Color::fromHex(COLORS[i]));
     }
   } else if (m->active == &m->experience || m->active == &m->parameter) {
     bool param = m->active == &m->parameter;
     graph(renderer, m->active->layout->widget("graph")->geometry(), theme, m->values, param ? maximum(m->parameterIndex) : glacier::util::max(1, std::ranges::max(m->values)),
-          param ? glacier::Color::fromHex(colors[m->parameterIndex]) : theme.palette.accent, param ? m->parameter.spin("level")->value() - 1 : m->experience.table("levels")->selectedRow());
+          param ? glacier::Color::fromHex(COLORS[m->parameterIndex]) : theme.palette.accent, param ? m->parameter.spin("level")->value() - 1 : m->experience.table("levels")->selectedRow());
   }
 }
 } // namespace editor

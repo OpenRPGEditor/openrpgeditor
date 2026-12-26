@@ -20,7 +20,7 @@ namespace editor {
 namespace {
 namespace fs = std::filesystem;
 using Json = nlohmann::ordered_json;
-constexpr auto starter = R"(// The designer supplies layout.json after buildUi runs.
+constexpr auto STARTER = R"(// The designer supplies layout.json after buildUi runs.
 void buildUi() {
   ui::label("result", "Ready");
   ui::button("run", "Run");
@@ -31,7 +31,7 @@ void onUiEvent(const string &in id, const string &in action, const string &in va
     ui::setValue("result", "Hello from AngelScript!");
 }
 )";
-constexpr auto initialLayout = R"([
+constexpr auto INITIAL_LAYOUT = R"([
   { "type": "Label", "id": "result", "text": "Ready" },
   { "type": "PushButton", "id": "run", "text": "Run" }
 ]
@@ -144,9 +144,9 @@ PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
   m_script.setLanguage({.name = "AngelScript", .lineComment = "//", .keywords = {"bool", "break",     "class",     "const", "continue", "else",   "false",  "float", "for",  "if",   "in",
                                                                                  "int",  "interface", "namespace", "null",  "out",      "return", "string", "true",  "uint", "void", "while"}});
   m_script.setTypeResolver(ore::script::PluginUi::typeResolver(m_bindings));
-  m_script.setText(starter);
+  m_script.setText(STARTER);
   m_savedScript = m_script.text();
-  m_design.setSource(initialLayout);
+  m_design.setSource(INITIAL_LAYOUT);
   m_savedLayout = m_design.source();
   m_design.setDesignMode(true);
   m_dialog.accepted.connect([this] {
@@ -283,8 +283,8 @@ bool PluginEditor::create(const Path& directory) {
 
   const auto metadata = Json{{"name", name}, {"identifier", identifier}, {"version", "1.0.0"}, {"main-script", "main"}, {"type", "plugin"}, {"compiled", false}}.dump(2) + "\n";
   if (!fs::create_directories(root / "src", ec) || !writeFiles({{root / "meta.json", metadata},
-                                                                {root / "src" / "main.as", m_current.file.empty() ? m_script.text() : starter},
-                                                                {root / "layout.json", m_current.file.empty() ? m_design.source() : initialLayout}})) {
+                                                                {root / "src" / "main.as", m_current.file.empty() ? m_script.text() : STARTER},
+                                                                {root / "layout.json", m_current.file.empty() ? m_design.source() : INITIAL_LAYOUT}})) {
     return fail(glacier::tr("Could not create the plugin files."));
   }
 

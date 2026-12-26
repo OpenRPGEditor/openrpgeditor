@@ -60,11 +60,11 @@ ResolvedPlugins resolvePlugins(const std::vector<PluginCandidate>& candidates) {
 
     std::vector<PluginDependency> dependencies = candidate.info->dependencies;
     const bool listsCore = std::ranges::any_of(dependencies, [](const PluginDependency& d) {
-      return d.identifier == CoreLibraryIdentifier;
+      return d.identifier == CORE_LIBRARY_IDENTIFIER;
     });
 
-    if (candidate.info->type == PluginInfo::Type::Plugin && !listsCore && candidate.info->identifier != CoreLibraryIdentifier) {
-      dependencies.insert(dependencies.begin(), PluginDependency{CoreLibraryIdentifier, *VersionRange::parse("*"), false});
+    if (candidate.info->type == PluginInfo::Type::Plugin && !listsCore && candidate.info->identifier != CORE_LIBRARY_IDENTIFIER) {
+      dependencies.insert(dependencies.begin(), PluginDependency{CORE_LIBRARY_IDENTIFIER, *VersionRange::parse("*"), false});
     }
 
     for (const PluginDependency& dependency : dependencies) {

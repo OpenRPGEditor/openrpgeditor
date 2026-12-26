@@ -42,7 +42,7 @@ enum Tab {
   Log
 };
 
-constexpr const char* titles[] = {trNoop("Overview"), trNoop("Switches"), trNoop("Variables"), trNoop("Map Events"), trNoop("Console"), trNoop("Event Log")};
+constexpr const char* TITLES[] = {trNoop("Overview"), trNoop("Switches"), trNoop("Variables"), trNoop("Map Events"), trNoop("Console"), trNoop("Event Log")};
 
 Json read(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary);
@@ -94,7 +94,7 @@ bool matches(std::string_view text, std::string_view term) {
                          }) != text.end();
 }
 #if ORE_GAME_DEBUGGER
-constexpr const char* kMapScript = R"JS((function () {
+constexpr const char* MAP_SCRIPT = R"JS((function () {
   if (typeof $gameMap === "undefined" || !$gameMap || !$dataMap || !$gameMap.mapId()) return null;
   var interp = $gameMap._interpreter;
   var events = $gameMap.events().map(function (e) {
@@ -116,7 +116,7 @@ constexpr const char* kMapScript = R"JS((function () {
 })())JS";
 
 // Passability of every tile ('.' passable in some direction, '#' blocked); once per map.
-constexpr const char* kPassabilityScript = R"JS((function () {
+constexpr const char* PASSABILITY_SCRIPT = R"JS((function () {
   if (typeof $gameMap === "undefined" || !$gameMap || !$dataMap) return null;
   var w = $gameMap.width(), h = $gameMap.height(), tiles = "";
   for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
@@ -127,7 +127,7 @@ constexpr const char* kPassabilityScript = R"JS((function () {
 })())JS";
 
 // Request only the fields displayed in the event list. The full map includes tiles and command lists.
-constexpr std::string_view eventSnapshot = R"JS((function(){
+constexpr std::string_view EVENT_SNAPSHOT = R"JS((function(){
  if(typeof $gameMap==="undefined" || !$gameMap || !$gameMap.mapId())return [];
  var interpreter=$gameMap._interpreter;
  var rows=$gameMap.events().map(function(e){
@@ -293,8 +293,8 @@ struct GameDebugPanel::Impl {
     refresh->setEnabled(live());
     filter->setPlaceholderText(glacier::tr("Filter rows"));
     value->setPlaceholderText(glacier::tr("Number"));
-    for (size_t i = 0; i < std::size(titles); ++i) {
-      tabs->setTabText(int(i), glacier::tr(i == Events && !live() ? trNoop("Maps") : titles[i]));
+    for (size_t i = 0; i < std::size(TITLES); ++i) {
+      tabs->setTabText(int(i), glacier::tr(i == Events && !live() ? trNoop("Maps") : TITLES[i]));
     }
 #if !ORE_GAME_DEBUGGER
     connect->setEnabled(false);
@@ -678,7 +678,7 @@ struct GameDebugPanel::Impl {
 
     const std::weak_ptr<PreviewGameState> observed = game;
     if (wide && !pendingMap) {
-      pendingMap = inspector.evaluate(kMapScript, [this, observed](const Json& data, std::string_view error) {
+      pendingMap = inspector.evaluate(MAP_SCRIPT, [this, observed](const Json& data, std::string_view error) {
         if (observed.lock() != game || !live()) {
           return;
         }
@@ -729,7 +729,7 @@ struct GameDebugPanel::Impl {
     }
 
     if ((!wide || tab() == Events) && !eventsPending) {
-      eventsPending = inspector.evaluate(eventSnapshot, [this, observed](const Json& result, std::string_view error) {
+      eventsPending = inspector.evaluate(EVENT_SNAPSHOT, [this, observed](const Json& result, std::string_view error) {
         if (observed.lock() != game || !live()) {
           return;
         }
@@ -763,7 +763,7 @@ struct GameDebugPanel::Impl {
 
     map->passabilityRequested.connect([this](int id) {
       if (live()) {
-        inspector.evaluate(kPassabilityScript, [this, id](const Json& data, std::string_view error) {
+        inspector.evaluate(PASSABILITY_SCRIPT, [this, id](const Json& data, std::string_view error) {
           if (error.empty() && map->mapId() == id) {
             map->setPassability(data);
           }
@@ -885,7 +885,7 @@ GameDebugPanel::GameDebugPanel()
   m->filter = form.get<glacier::LineEdit>("filter");
   m->tabs = form.get<glacier::TabWidget>("debugTabs");
   m->tabs->setScrollButtonsVisible(true);
-  for (auto* title : titles) {
+  for (auto* title : TITLES) {
     m->tabs->addTab(glacier::tr(title));
   }
 

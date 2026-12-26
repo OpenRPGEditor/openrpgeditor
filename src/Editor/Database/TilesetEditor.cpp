@@ -29,12 +29,12 @@
 
 namespace editor {
 namespace {
-constexpr std::array captions{
+constexpr std::array CAPTIONS{
     trNoop("Name"), trNoop("Mode"), trNoop("A1 (Animation)"), trNoop("A2 (Ground)"), trNoop("A3 (Buildings)"), trNoop("A4 (Walls)"), trNoop("A5 (Normal)"), "B", "C", "D", "E"};
-constexpr std::array names{trNoop("Passage"), trNoop("Passage (4 dir)"), trNoop("Ladder"), trNoop("Bush"), trNoop("Counter"), trNoop("Damage Floor"), trNoop("Terrain Tag")};
-constexpr std::array pages{"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"};
-constexpr std::array starts{2048, 2816, 4352, 5888, 1536, 0, 256, 512, 768};
-constexpr std::array rows{2, 4, 4, 6, 16, 32, 32, 32, 32};
+constexpr std::array NAMES{trNoop("Passage"), trNoop("Passage (4 dir)"), trNoop("Ladder"), trNoop("Bush"), trNoop("Counter"), trNoop("Damage Floor"), trNoop("Terrain Tag")};
+constexpr std::array PAGES{"A1", "A2", "A3", "A4", "A5", "B", "C", "D", "E"};
+constexpr std::array STARTS{2048, 2816, 4352, 5888, 1536, 0, 256, 512, 768};
+constexpr std::array ROWS{2, 4, 4, 6, 16, 32, 32, 32, 32};
 } // namespace
 
 TilesetEditor::TilesetEditor()
@@ -129,11 +129,11 @@ void TilesetEditor::retranslate() {
   m_flags->setTitle(glacier::tr("Flags"));
   m_noteGroup->setTitle(glacier::tr("Note"));
   for (size_t i = 0; i < m_modes.size(); ++i) {
-    m_modes[i]->setText(glacier::tr(names[i]));
+    m_modes[i]->setText(glacier::tr(NAMES[i]));
   }
 
   for (size_t i = 0; i < m_captions.size(); ++i) {
-    m_captions[i]->setText(i >= 7 ? std::string(captions[i]) : glacier::tr(captions[i]));
+    m_captions[i]->setText(i >= 7 ? std::string(CAPTIONS[i]) : glacier::tr(CAPTIONS[i]));
   }
 
   const int selected = m_kind->currentIndex();
@@ -249,7 +249,7 @@ void TilesetEditor::selectPage(int page) {
       continue;
     }
 
-    for (int y = 0; y < rows[i]; ++y) {
+    for (int y = 0; y < ROWS[i]; ++y) {
       m_rows.push_back({i, y});
     }
   }
@@ -270,9 +270,9 @@ void TilesetEditor::setGeometry(const glacier::Rect& rect) {
   m_images->setGeometry({.x = left, .y = pageTop + 102, .width = form, .height = body - 102});
   for (size_t i = 0; i < m_captions.size(); ++i) {
     if (i >= 2 && i < 7 && form < 202) {
-      m_captions.at(i)->setText(pages.at(i - 2));
+      m_captions.at(i)->setText(PAGES.at(i - 2));
     } else if (i >= 2 && i < 7) {
-      m_captions.at(i)->setText(glacier::tr(captions.at(i)));
+      m_captions.at(i)->setText(glacier::tr(CAPTIONS.at(i)));
     }
 
     const float label = glacier::util::min(form * .38F, 56.F);
@@ -326,7 +326,7 @@ int TilesetEditor::tileAt(int x, int y) const {
     return -1;
   }
 
-  return starts[slot] + (8 * row + x) * (slot < 4 ? 48 : 1);
+  return STARTS[slot] + (8 * row + x) * (slot < 4 ? 48 : 1);
 }
 
 void TilesetEditor::edit(int id, bool reverse, int direction) {
@@ -477,7 +477,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
           r.drawImageRegion(cell, sheet, {.x = static_cast<float>(column) / 16.F, .y = static_cast<float>(sourceRow) / height, .width = 1.F / 16, .height = 1.F / height});
         } else {
           const int columns = slot > 4 ? 16 : 8;
-          const int lines = slot > 4 ? 16 : rows[slot];
+          const int lines = slot > 4 ? 16 : ROWS[slot];
           r.drawImageRegion(cell, sheet, {float(x + 8 * (y / 16)) / columns, float(y % 16) / lines, 1.f / columns, 1.f / lines});
         }
       }

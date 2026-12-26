@@ -22,34 +22,34 @@ namespace editor {
 namespace {
 using Json = DatabasePages::Json;
 using Path = Json::json_pointer;
-constexpr std::array audioKeys{"volume", "pitch", "pan"};
-constexpr std::array typeKeys{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
-constexpr std::array termSections{"basic", "params", "commands", "messages"};
-constexpr std::array systemSections{"general", "settings"};
-constexpr std::array soundNames{"Cursor",
-                                "OK",
-                                "Cancel",
-                                "Buzzer",
-                                "Equip",
-                                "Save",
-                                "Load",
-                                "Battle Start",
-                                "Escape",
-                                "Enemy Attack",
-                                "Enemy Damage",
-                                "Enemy Collapse",
-                                "Boss Collapse 1",
-                                "Boss Collapse 2",
-                                "Actor Damage",
-                                "Actor Collapse",
-                                "Recovery",
-                                "Miss",
-                                "Evasion",
-                                "Magic Evasion",
-                                "Magic Reflection",
-                                "Shop",
-                                "Use Item",
-                                "Use Skill"};
+constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
+constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
+constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
+constexpr std::array SYSTEM_SECTIONS{"general", "settings"};
+constexpr std::array SOUND_NAMES{"Cursor",
+                                 "OK",
+                                 "Cancel",
+                                 "Buzzer",
+                                 "Equip",
+                                 "Save",
+                                 "Load",
+                                 "Battle Start",
+                                 "Escape",
+                                 "Enemy Attack",
+                                 "Enemy Damage",
+                                 "Enemy Collapse",
+                                 "Boss Collapse 1",
+                                 "Boss Collapse 2",
+                                 "Actor Damage",
+                                 "Actor Collapse",
+                                 "Recovery",
+                                 "Miss",
+                                 "Evasion",
+                                 "Magic Evasion",
+                                 "Magic Reflection",
+                                 "Shop",
+                                 "Use Item",
+                                 "Use Skill"};
 
 std::string caption(std::string_view key) {
   std::string name;
@@ -168,7 +168,7 @@ struct SystemRecords::Impl {
     }
 
     if (category == 13) {
-      for (auto key : typeKeys) {
+      for (auto key : TYPE_KEYS) {
         bindType(key);
       }
     } else {
@@ -303,7 +303,7 @@ struct SystemRecords::Impl {
   }
 
   void types() {
-    for (std::string key : typeKeys) {
+    for (std::string key : TYPE_KEYS) {
       auto* table = get<glacier::TableView>(key);
       auto& paths = rows[table];
       const auto row = table->selectedRow();
@@ -353,8 +353,8 @@ struct SystemRecords::Impl {
         std::string part = caption(key);
         if (value.is_array()) {
           part = std::format("{}", index + 1);
-          if (table.objectName() == "sounds" && index < soundNames.size()) {
-            part = glacier::tr(soundNames[index]);
+          if (table.objectName() == "sounds" && index < SOUND_NAMES.size()) {
+            part = glacier::tr(SOUND_NAMES[index]);
           } else if (table.objectName() == "attackMotions") {
             const auto* types = find(Path("/weaponTypes"));
             if (index == 0) {
@@ -408,7 +408,7 @@ struct SystemRecords::Impl {
     get<glacier::PushButton>("battleImages")->setEnabled(pages.document().contains("battleback1Name") && pages.document().contains("battleback2Name"));
     get<glacier::GroupBox>("categories")->setVisible(pages.document().contains("itemCategories"));
     for (const auto& [key, value] : pages.document().items()) {
-      if (key == "terms" || key == "variables" || key == "switches" || std::ranges::find(typeKeys, key) != typeKeys.end() || key == "gameTitle" || key == "currencyUnit" || key == "menuCommands" ||
+      if (key == "terms" || key == "variables" || key == "switches" || std::ranges::find(TYPE_KEYS, key) != TYPE_KEYS.end() || key == "gameTitle" || key == "currencyUnit" || key == "menuCommands" ||
           key == "itemCategories" || (form->widget(key) && value.is_boolean())) {
         continue;
       }
@@ -476,7 +476,7 @@ struct SystemRecords::Impl {
       const bool audio = (table.objectName() == "music" || table.objectName() == "sounds") && selected.back() == "name";
       form->widget("audio")->setVisible(audio);
       if (audio) {
-        for (auto* key : audioKeys) {
+        for (auto* key : AUDIO_KEYS) {
           auto* control = get<glacier::SpinBox>(key);
           const auto* item = find(selected.parent_pointer() / key);
           control->setEnabled(item && item->is_number_integer() && *item >= control->minimum() && *item <= control->maximum());
@@ -505,12 +505,12 @@ struct SystemRecords::Impl {
 
     const int page = tabs->currentIndex();
     if (category == 14) {
-      for (int i = 0; i < int(termSections.size()); ++i) {
-        form->widget(termSections[i])->setVisible(i == page);
+      for (int i = 0; i < int(TERM_SECTIONS.size()); ++i) {
+        form->widget(TERM_SECTIONS[i])->setVisible(i == page);
       }
     } else {
-      for (int i = 0; i < int(systemSections.size()); ++i) {
-        form->widget(systemSections[i])->setVisible(i == page);
+      for (int i = 0; i < int(SYSTEM_SECTIONS.size()); ++i) {
+        form->widget(SYSTEM_SECTIONS[i])->setVisible(i == page);
       }
 
       const auto* list = find(Path(page == 0 ? "/partyMembers" : "/magicSkills"));
@@ -627,7 +627,7 @@ struct SystemRecords::Impl {
       target = selected.parent_pointer();
       auto cue = pages.document()[target];
       cue["name"] = std::move(value);
-      for (auto* key : audioKeys) {
+      for (auto* key : AUDIO_KEYS) {
         const auto* spin = get<glacier::SpinBox>(key);
         if (spin->isEnabled()) {
           cue[key] = spin->value();
@@ -789,7 +789,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == MouseWheel && m->category == 12 && m->form->widget("audio")->isVisible()) {
-    for (auto* key : audioKeys) {
+    for (auto* key : AUDIO_KEYS) {
       if (m->get<glacier::SpinBox>(key)->handleWheel(event.y, m->pointer)) {
         return true;
       }
@@ -797,7 +797,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == MouseWheel && m->category == 13) {
-    for (auto key : typeKeys) {
+    for (auto key : TYPE_KEYS) {
       if (m->get<glacier::SpinBox>(std::string(key) + "Max")->handleWheel(event.y, m->pointer)) {
         return true;
       }

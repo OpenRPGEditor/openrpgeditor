@@ -16,7 +16,7 @@ namespace {
 namespace ef = Effekseer;
 namespace fs = std::filesystem;
 namespace common = EffekseerRenderer;
-using effect::vertexLimit;
+using effect::VERTEX_LIMIT;
 
 std::optional<glacier::render::BlendMode> particleBlend(ef::AlphaBlendType type) {
   using enum ef::AlphaBlendType;
@@ -93,7 +93,7 @@ public:
       return;
     }
 
-    if (count < 0 || count % 4 || vertices.size() + count > vertexLimit) {
+    if (count < 0 || count % 4 || vertices.size() + count > VERTEX_LIMIT) {
       error = glacier::tr("Particle geometry exceeds the preview limit.");
       return;
     }
@@ -194,7 +194,7 @@ public:
 
       const int frame = particle.Time % model->GetFrameCount();
       const int count = model->GetFaceCount(frame);
-      if (count < 0 || size_t(count) > vertexLimit / 4) {
+      if (count < 0 || size_t(count) > VERTEX_LIMIT / 4) {
         m_backend.error = glacier::tr("Particle geometry exceeds the preview limit.");
         return;
       }
@@ -225,7 +225,7 @@ public:
       // native unlit model vertex shader. UV1 is relative to the particle UV.
       const auto* vertices = model->GetVertexes(frame);
       const int vertexCount = model->GetVertexCount(frame);
-      if (vertexCount <= 0 || size_t(vertexCount) > vertexLimit) {
+      if (vertexCount <= 0 || size_t(vertexCount) > VERTEX_LIMIT) {
         m_backend.error = glacier::tr("Invalid particle model.");
         return;
       }
@@ -242,7 +242,7 @@ public:
       }
 
       auto& output = m_backend.vertices;
-      if (output.size() + size_t(count) * 4 > vertexLimit) {
+      if (output.size() + size_t(count) * 4 > VERTEX_LIMIT) {
         m_backend.error = glacier::tr("Particle geometry exceeds the preview limit.");
         return;
       }
@@ -559,7 +559,7 @@ bool EffectSpriteRenderer::draw(glacier::render::Renderer& renderer, ef::Manager
     }
   }
 
-  size_t remaining = vertexLimit / 4;
+  size_t remaining = VERTEX_LIMIT / 4;
   const auto& groups = m_backend->groups;
   for (size_t i = 0; i < groups.size(); ++i) {
     const auto& group = groups[i];

@@ -13,7 +13,7 @@ struct Group {
   const char* fallback;
 };
 
-inline constexpr std::array groups{
+inline constexpr std::array GROUPS{
     Group{"variables", trNoop("Variables"), "System.json", "VAR_", "Variable", "VARIABLE"},
     Group{"switches", trNoop("Switches"), "System.json", "SW_", "Switch", "SWITCH"},
     Group{"actors", trNoop("Actors"), "Actors.json", "ACT_", "Actor", "ACTOR"},

@@ -14,10 +14,10 @@ namespace {
 using Json = nlohmann::ordered_json;
 namespace fs = std::filesystem;
 
-constexpr int CellSize = 192;
-constexpr int CellsPerSheet = 100;
-constexpr int Columns = 5;
-constexpr int LayerCount = 16;
+constexpr int CELL_SIZE = 192;
+constexpr int CELLS_PER_SHEET = 100;
+constexpr int COLUMNS = 5;
+constexpr int LAYER_COUNT = 16;
 
 int number(const Json& field, int fallback = 0) {
   if (!field.is_number()) {
@@ -118,7 +118,7 @@ bool CellAnimation::load(const fs::path& project, const Json& record) {
     }
 
     auto& cells = next.m_frames.emplace_back();
-    for (size_t layer = 0; layer < frame.size() && layer < LayerCount; ++layer) {
+    for (size_t layer = 0; layer < frame.size() && layer < LAYER_COUNT; ++layer) {
       const auto& data = frame[layer];
       if (!data.is_array() || data.empty()) {
         continue;
@@ -129,11 +129,11 @@ bool CellAnimation::load(const fs::path& project, const Json& record) {
         continue;
       }
 
-      if (data.size() < 8 || pattern >= 2 * CellsPerSheet) {
+      if (data.size() < 8 || pattern >= 2 * CELLS_PER_SHEET) {
         return false;
       }
 
-      const int sheet = pattern / CellsPerSheet;
+      const int sheet = pattern / CELLS_PER_SHEET;
       auto& bitmap = next.m_sheets[sheet];
       if (bitmap.pixels.empty()) {
         const auto name = record.find(sheet ? "animation2Name" : "animation1Name");
@@ -160,15 +160,15 @@ bool CellAnimation::load(const fs::path& project, const Json& record) {
 }
 
 void CellAnimation::draw(const Cell& cell, bool mirror) {
-  const auto& sheet = m_sheets[cell.pattern / CellsPerSheet];
-  const int sx = (cell.pattern % Columns) * CellSize;
-  const int sy = (cell.pattern % CellsPerSheet / Columns) * CellSize;
+  const auto& sheet = m_sheets[cell.pattern / CELLS_PER_SHEET];
+  const int sx = (cell.pattern % COLUMNS) * CELL_SIZE;
+  const int sy = (cell.pattern % CELLS_PER_SHEET / COLUMNS) * CELL_SIZE;
   const int cx = Width / 2 + (mirror ? -cell.x : cell.x);
   const int cy = Height / 2 + m_anchorY + cell.y;
   const float angle = mirror ? -cell.rotation : cell.rotation;
   const float cosine = std::cos(angle);
   const float sine = std::sin(angle);
-  const int radius = static_cast<int>(std::ceil((std::abs(cosine) + std::abs(sine)) * cell.scale * CellSize / 2));
+  const int radius = static_cast<int>(std::ceil((std::abs(cosine) + std::abs(sine)) * cell.scale * CELL_SIZE / 2));
   const int left = glacier::util::max(0, cx - radius);
   const int right = glacier::util::min(Width, cx + radius);
   const int top = glacier::util::max(0, cy - radius);
@@ -180,9 +180,9 @@ void CellAnimation::draw(const Cell& cell, bool mirror) {
     for (int x = left; x < right; ++x) {
       const float dx = x + .5f - cx;
       // Map destination pixel centres back into this one atlas cell.
-      const float u = (cosine * dx + sine * dy) * scaleX + CellSize / 2;
-      const float v = (cosine * dy - sine * dx) * scaleY + CellSize / 2;
-      if (u < 0 || v < 0 || u >= CellSize || v >= CellSize) {
+      const float u = (cosine * dx + sine * dy) * scaleX + CELL_SIZE / 2;
+      const float v = (cosine * dy - sine * dx) * scaleY + CELL_SIZE / 2;
+      if (u < 0 || v < 0 || u >= CELL_SIZE || v >= CELL_SIZE) {
         continue;
       }
 

@@ -31,7 +31,7 @@ struct Field {
   const char* fallback = "";
 };
 
-constexpr Field fields[]{{0, "name"},
+constexpr Field FIELDS[]{{0, "name"},
                          {0, "version"},
                          {0, "description"},
                          {0, "main"},
@@ -164,14 +164,14 @@ bool PackageDialog::open(const std::filesystem::path& project, int page) {
 }
 
 void PackageDialog::populate() {
-  for (const auto& field : fields) {
+  for (const auto& field : FIELDS) {
     m_forms[field.page].setValue(field.key, display(m_draft, field));
   }
 
   m_json.setText(m_draft.dump(2));
   // JSON-only keys remain editable when the structured tabs are visible.
   const auto extras = [](Json document) {
-    for (const auto& field : fields) {
+    for (const auto& field : FIELDS) {
       if (windowKey(field)) {
         if (document.contains("window")) {
           document["window"].erase(field.key);
@@ -206,7 +206,7 @@ bool PackageDialog::collect() {
   }
 
   auto next = m_draft;
-  for (const auto& field : fields) {
+  for (const auto& field : FIELDS) {
     const auto value = m_forms[field.page].value(field.key);
     if (value == display(m_draft, field)) {
       continue;
@@ -306,7 +306,7 @@ bool PackageDialog::modified() const {
     return true;
   }
 
-  for (const auto& field : fields) {
+  for (const auto& field : FIELDS) {
     if (m_forms[field.page].value(field.key) != display(m_model.document(), field)) {
       return true;
     }

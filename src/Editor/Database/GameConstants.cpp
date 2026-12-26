@@ -44,7 +44,7 @@ struct GameConstants::Impl {
   }
 
   const constants::Group& group() const {
-    return constants::groups[tabs->currentIndex()];
+    return constants::GROUPS[tabs->currentIndex()];
   }
 
   void status(std::string text) {
@@ -71,7 +71,7 @@ struct GameConstants::Impl {
     tabs = get<glacier::TabWidget>("sections");
     table = get<glacier::TableView>("entries");
     alias = get<glacier::LineEdit>("alias");
-    for (const auto& item : constants::groups) {
+    for (const auto& item : constants::GROUPS) {
       tabs->addTab(glacier::tr(item.title));
     }
 
@@ -192,8 +192,8 @@ struct GameConstants::Impl {
     }
 
     adding = false;
-    for (size_t i = 0; i < constants::groups.size(); ++i) {
-      tabs->setTabText(i, glacier::tr(constants::groups[i].title));
+    for (size_t i = 0; i < constants::GROUPS.size(); ++i) {
+      tabs->setTabText(i, glacier::tr(constants::GROUPS[i].title));
     }
 
     names = pages.constantNames(group().key);

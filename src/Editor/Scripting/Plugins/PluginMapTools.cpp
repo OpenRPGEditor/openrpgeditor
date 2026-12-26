@@ -19,8 +19,8 @@ using Stroke = PluginMapTools::Stroke;
 // Limit the work requested in a single native call. The script deadline can
 // only stop the VM between calls. Coordinates outside a map are useful for
 // drawing shapes that straddle its edges.
-constexpr size_t MaxCells = 1024 * 1024;
-constexpr int MaxCoordinate = 1024 * 1024;
+constexpr size_t MAX_CELLS = 1024 * 1024;
+constexpr int MAX_COORDINATE = 1024 * 1024;
 
 void constructCell(int x, int y, Cell* cell) {
   new (cell) Cell{x, y};
@@ -84,7 +84,7 @@ public:
 
     const int width = m_stroke->regionMode ? 1 : std::max(1, m_stroke->selectionWidth);
     const int height = m_stroke->regionMode ? 1 : std::max(1, m_stroke->selectionHeight);
-    if (!validPoint(x, y) || width > MaxCoordinate || height > MaxCoordinate) {
+    if (!validPoint(x, y) || width > MAX_COORDINATE || height > MAX_COORDINATE) {
       asGetActiveContext()->Abort();
       return nullptr;
     }
@@ -146,7 +146,7 @@ private:
   }
 
   static bool validPoint(int x, int y) {
-    return x >= -MaxCoordinate && x <= MaxCoordinate && y >= -MaxCoordinate && y <= MaxCoordinate;
+    return x >= -MAX_COORDINATE && x <= MAX_COORDINATE && y >= -MAX_COORDINATE && y <= MAX_COORDINATE;
   }
 
   static bool validateOrigin(int x, int y) {
@@ -165,7 +165,7 @@ private:
 
     const uint64_t width = std::abs(x1 - x0) + 1;
     const uint64_t height = std::abs(y1 - y0) + 1;
-    if ((lineOnly ? std::max(width, height) : width * height) <= MaxCells) {
+    if ((lineOnly ? std::max(width, height) : width * height) <= MAX_CELLS) {
       return true;
     }
 
@@ -178,7 +178,7 @@ private:
       return;
     }
 
-    if (cells->GetSize() > MaxCells - output.size()) {
+    if (cells->GetSize() > MAX_CELLS - output.size()) {
       asGetActiveContext()->Abort();
       return;
     }

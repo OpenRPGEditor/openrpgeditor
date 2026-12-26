@@ -66,7 +66,7 @@ struct Callbacks {
   std::string apply;
 };
 
-constexpr std::string_view whitespace = " \t\r\n\v\f";
+constexpr std::string_view WHITESPACE = " \t\r\n\v\f";
 
 Command commandKey(const Json& command) {
   if (!command.contains("code") || !command.contains("parameters")) {
@@ -80,7 +80,7 @@ Command commandKey(const Json& command) {
 
   const auto& name = args[0].get_ref<const std::string&>();
   if (command["code"] == 356) {
-    return {"", name.substr(0, name.find_first_of(whitespace))};
+    return {"", name.substr(0, name.find_first_of(WHITESPACE))};
   }
 
   if (command["code"] == 357 && !name.empty() && args.size() >= 4 && args[1].is_string() && args[3].is_object()) {
@@ -626,7 +626,7 @@ private:
 
   void registerDatabaseTab(const std::string& id, const std::string& title, const std::string& build) {
     const auto valid = [](const std::string& text) {
-      return text.find_first_not_of(whitespace) != std::string::npos && text.find_first_of("\r\n\0", 0, 3) == std::string::npos;
+      return text.find_first_not_of(WHITESPACE) != std::string::npos && text.find_first_of("\r\n\0", 0, 3) == std::string::npos;
     };
 
     if (!m_building || m_childForm) {
@@ -784,7 +784,7 @@ private:
   }
 
   void registerMvCommand(const std::string& token, const std::string& build, const std::string& apply) {
-    if (token.find_first_of(whitespace) != std::string::npos) {
+    if (token.find_first_of(WHITESPACE) != std::string::npos) {
       fail(glacier::tr("Expected a single MV command token"));
     } else {
       registerCommand({"", token}, build, apply);
@@ -807,7 +807,7 @@ private:
     const auto& args = (m_applying ? m_draft : m_original)["parameters"];
     if (m_original["code"] == 356) {
       const auto& line = args[0].get_ref<const std::string&>();
-      const auto start = line.find_first_of(whitespace);
+      const auto start = line.find_first_of(WHITESPACE);
       return key.empty() && start != std::string::npos ? line.substr(start + 1) : std::string{};
     }
 
@@ -827,7 +827,7 @@ private:
       }
 
       auto& line = args[0].get_ref<std::string&>();
-      const auto start = line.find_first_of(whitespace);
+      const auto start = line.find_first_of(WHITESPACE);
       if (start != std::string::npos) {
         line.replace(start + 1, std::string::npos, value);
       } else if (!value.empty()) {

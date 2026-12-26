@@ -22,7 +22,7 @@
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
-const Json defaultAudio = {{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}};
+const Json DEFAULT_AUDIO = {{"name", ""}, {"volume", 90}, {"pitch", 100}, {"pan", 0}};
 
 std::optional<AudioCategory> category(int code) {
   switch (code) {
@@ -55,7 +55,7 @@ struct Command {
 
 // Only the parameters change when switching types. The owning event list
 // manages indentation and the continuation records of multiline commands.
-const Command commands[] = {
+const Command COMMANDS[] = {
     {127, trNoop("Change Weapons"), {1, 0, 0, 1, false}},
     {128, trNoop("Change Armors"), {1, 0, 0, 1, false}},
     {129, trNoop("Change Party Member"), {1, 0, false}},
@@ -135,24 +135,24 @@ const Command commands[] = {
     {124, trNoop("Control Timer"), {0, 0}},
     {125, trNoop("Change Gold"), {0, 0, 0}},
     {126, trNoop("Change Items"), {1, 0, 0, 1}},
-    {132, trNoop("Change Battle BGM"), Json::array({defaultAudio})},
-    {133, trNoop("Change Victory ME"), Json::array({defaultAudio})},
-    {139, trNoop("Change Defeat ME"), Json::array({defaultAudio})},
-    {140, trNoop("Change Vehicle BGM"), Json::array({0, defaultAudio})},
+    {132, trNoop("Change Battle BGM"), Json::array({DEFAULT_AUDIO})},
+    {133, trNoop("Change Victory ME"), Json::array({DEFAULT_AUDIO})},
+    {139, trNoop("Change Defeat ME"), Json::array({DEFAULT_AUDIO})},
+    {140, trNoop("Change Vehicle BGM"), Json::array({0, DEFAULT_AUDIO})},
     {201, trNoop("Transfer Player"), {0, 1, 0, 0, 0, 0}},
     {205, trNoop("Set Movement Route"), Json::array({-1, {{"list", Json::array({{{"code", 0}, {"parameters", Json::array()}}})}, {"repeat", false}, {"skippable", false}, {"wait", true}}})},
     {214, trNoop("Erase Event"), Json::array()},
     {221, trNoop("Fadeout Screen"), Json::array()},
     {222, trNoop("Fadein Screen"), Json::array()},
     {230, trNoop("Wait"), {60}},
-    {241, trNoop("Play BGM"), Json::array({defaultAudio})},
+    {241, trNoop("Play BGM"), Json::array({DEFAULT_AUDIO})},
     {242, trNoop("Fadeout BGM"), {10}},
     {243, trNoop("Save BGM"), Json::array()},
     {244, trNoop("Resume BGM"), Json::array()},
-    {245, trNoop("Play BGS"), Json::array({defaultAudio})},
+    {245, trNoop("Play BGS"), Json::array({DEFAULT_AUDIO})},
     {246, trNoop("Fadeout BGS"), {10}},
-    {249, trNoop("Play ME"), Json::array({defaultAudio})},
-    {250, trNoop("Play SE"), Json::array({defaultAudio})},
+    {249, trNoop("Play ME"), Json::array({DEFAULT_AUDIO})},
+    {250, trNoop("Play SE"), Json::array({DEFAULT_AUDIO})},
     {251, trNoop("Stop SE"), Json::array()},
     {301, trNoop("Battle Processing"), {0, 1, false, false}},
     {351, trNoop("Open Menu Screen"), Json::array()},
@@ -164,8 +164,8 @@ const Command commands[] = {
     {357, trNoop("Plugin Command (MZ)"), {"", "", "", Json::object()}}};
 
 const Command* definition(int code) {
-  const auto it = std::ranges::find(commands, code, &Command::code);
-  return it == std::end(commands) ? nullptr : it;
+  const auto it = std::ranges::find(COMMANDS, code, &Command::code);
+  return it == std::end(COMMANDS) ? nullptr : it;
 }
 
 std::string caption(int code) {
@@ -251,12 +251,12 @@ bool supported(int code, const Json& args) {
 
 using Item = std::pair<int, const char*>;
 using Options = std::vector<Item>;
-const Json conditionDefaults[] = {{0, 1, 0}, {1, 1, 0, 0, 0}, {2, "A", 0},   {3, 60, 0},     {4, 1, 0},  {5, 0, 0}, {6, -1, 2},
-                                  {7, 0, 0}, {8, 1},          {9, 1, false}, {10, 1, false}, {11, "ok"}, {12, ""},  {13, 0}};
-const Options onOff{{0, trNoop("ON")}, {1, trNoop("OFF")}};
-const Options change{{0, trNoop("Increase")}, {1, trNoop("Decrease")}};
-const Options source{{0, trNoop("Constant")}, {1, trNoop("Variable")}};
-const Options directions{{0, trNoop("Retain")}, {2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}};
+const Json CONDITION_DEFAULTS[] = {{0, 1, 0}, {1, 1, 0, 0, 0}, {2, "A", 0},   {3, 60, 0},     {4, 1, 0},  {5, 0, 0}, {6, -1, 2},
+                                   {7, 0, 0}, {8, 1},          {9, 1, false}, {10, 1, false}, {11, "ok"}, {12, ""},  {13, 0}};
+const Options ON_OFF{{0, trNoop("ON")}, {1, trNoop("OFF")}};
+const Options CHANGE{{0, trNoop("Increase")}, {1, trNoop("Decrease")}};
+const Options SOURCE{{0, trNoop("Constant")}, {1, trNoop("Variable")}};
+const Options DIRECTIONS{{0, trNoop("Retain")}, {2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}};
 
 std::string lines(const Json& choices) {
   std::string result;
@@ -301,8 +301,8 @@ void EventCommandDialog::buildFields() {
   };
 
   auto quantity = [&](size_t i) {
-    select(i, trNoop("Operation"), change);
-    select(i + 1, trNoop("Amount source"), source);
+    select(i, trNoop("Operation"), CHANGE);
+    select(i + 1, trNoop("Amount source"), SOURCE);
     field(i + 2, is(i + 1, 1) ? trNoop("Variable ID") : trNoop("Amount"), is(i + 1, 1) ? 1 : 0, is(i + 1, 1) ? 9999 : 99999999);
   };
 
@@ -366,7 +366,7 @@ void EventCommandDialog::buildFields() {
       field(3, is(1, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(1, 1) ? 1 : 0);
     }
 
-    select(4, trNoop("Direction"), directions);
+    select(4, trNoop("Direction"), DIRECTIONS);
     break;
   case 204:
     select(0, trNoop("Direction"), {{2, trNoop("Down")}, {4, trNoop("Left")}, {6, trNoop("Right")}, {8, trNoop("Up")}});
@@ -376,7 +376,7 @@ void EventCommandDialog::buildFields() {
     break;
   case 211:
   case 216:
-    select(0, trNoop("State"), onOff);
+    select(0, trNoop("State"), ON_OFF);
     break;
   case 212:
   case 213:
@@ -595,15 +595,15 @@ void EventCommandDialog::buildFields() {
     const int type = args[0].get<int>();
     if (type == 0) {
       field(1, trNoop("Switch ID"), 1);
-      select(2, trNoop("State"), onOff);
+      select(2, trNoop("State"), ON_OFF);
     } else if (type == 1) {
       field(1, trNoop("Variable ID"), 1);
-      select(2, trNoop("Compare with"), source);
+      select(2, trNoop("Compare with"), SOURCE);
       field(3, is(2, 1) ? trNoop("Variable ID") : trNoop("Value"), is(2, 1) ? 1 : -99999999, is(2, 1) ? 9999 : 99999999);
       select(4, trNoop("Comparison"), {{0, "="}, {1, "≥"}, {2, "≤"}, {3, ">"}, {4, "<"}, {5, "≠"}});
     } else if (type == 2) {
       field(1, trNoop("Self switch (A–D)"));
-      select(2, trNoop("State"), onOff);
+      select(2, trNoop("State"), ON_OFF);
     } else if (type == 3) {
       field(1, trNoop("Seconds"), 0, 5999);
       select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}});
@@ -622,7 +622,7 @@ void EventCommandDialog::buildFields() {
       select(1, trNoop("Vehicle"), {{0, trNoop("Boat")}, {1, trNoop("Ship")}, {2, trNoop("Airship")}});
     } else if (type == 6) {
       field(1, trNoop("Character ID"), -1);
-      select(2, trNoop("Facing"), directions);
+      select(2, trNoop("Facing"), DIRECTIONS);
     } else if (type == 7) {
       field(1, trNoop("Gold"), 0, 99999999);
       select(2, trNoop("Comparison"), {{0, trNoop("At least")}, {1, trNoop("At most")}, {2, trNoop("Less than")}});
@@ -647,7 +647,7 @@ void EventCommandDialog::buildFields() {
     field(1, trNoop("Last variable"), 1);
     select(2, trNoop("Operation"), {{0, trNoop("Set")}, {1, trNoop("Add")}, {2, trNoop("Subtract")}, {3, trNoop("Multiply")}, {4, trNoop("Divide")}, {5, trNoop("Modulo")}});
     if (is(3, 0) || is(3, 1)) {
-      select(3, trNoop("Operand"), source);
+      select(3, trNoop("Operand"), SOURCE);
     }
 
     if (is(3, 2)) {
@@ -663,7 +663,7 @@ void EventCommandDialog::buildFields() {
     break;
   case 123:
     field(0, trNoop("Self switch (A–D)"));
-    select(1, trNoop("State"), onOff);
+    select(1, trNoop("State"), ON_OFF);
     break;
   case 124:
     select(0, trNoop("Timer"), {{0, trNoop("Start")}, {1, trNoop("Stop")}});
@@ -687,7 +687,7 @@ void EventCommandDialog::buildFields() {
     field(1, is(0, 1) ? trNoop("Map variable ID") : trNoop("Map ID"), 1);
     field(2, is(0, 1) ? trNoop("X variable ID") : trNoop("X"), is(0, 1) ? 1 : 0);
     field(3, is(0, 1) ? trNoop("Y variable ID") : trNoop("Y"), is(0, 1) ? 1 : 0);
-    select(4, trNoop("Direction"), directions);
+    select(4, trNoop("Direction"), DIRECTIONS);
     select(5, trNoop("Fade"), {{0, trNoop("Black")}, {1, trNoop("White")}, {2, trNoop("None")}});
     break;
   case 205:
@@ -1451,7 +1451,7 @@ void EventCommandDialog::changeOption(int row, int option) {
     m_conditions[value.get<int>()] = args;
     const int next = field.options[option].first;
     const auto it = m_conditions.find(next);
-    args = it != m_conditions.end() ? it->second : conditionDefaults[next];
+    args = it != m_conditions.end() ? it->second : CONDITION_DEFAULTS[next];
   } else if (value.is_boolean()) {
     value = option == 1;
   } else if (size_t(option) < field.options.size()) {

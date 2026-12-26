@@ -13,10 +13,10 @@
 namespace Log {
 namespace {
 
-constexpr auto ConsolePattern = "%^[%T] [%n] [%l] %v%$";
-constexpr auto FilePattern = "[%Y-%m-%d %T.%e] [%n] [%l] %v";
+constexpr auto CONSOLE_PATTERN = "%^[%T] [%n] [%l] %v%$";
+constexpr auto FILE_PATTERN = "[%Y-%m-%d %T.%e] [%n] [%l] %v";
 // What's kept from before the file is opened
-constexpr std::size_t EarlyMessages = 1024;
+constexpr std::size_t EARLY_MESSAGES = 1024;
 
 /**
  * The sinks every source writes to: one distributing sink, holding the console and, until the file is opened, a ring
@@ -25,10 +25,10 @@ constexpr std::size_t EarlyMessages = 1024;
 struct Logging {
   Logging()
   : sinks(std::make_shared<spdlog::sinks::dist_sink_mt>())
-  , early(std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(EarlyMessages)) {
+  , early(std::make_shared<spdlog::sinks::ringbuffer_sink_mt>(EARLY_MESSAGES)) {
     auto console = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
-    console->set_pattern(ConsolePattern);
-    early->set_pattern(FilePattern);
+    console->set_pattern(CONSOLE_PATTERN);
+    early->set_pattern(FILE_PATTERN);
     sinks->add_sink(console);
     sinks->add_sink(early);
 
@@ -109,7 +109,7 @@ bool openFile(const std::filesystem::path& file) {
 
   state.path = file;
   state.file = std::make_shared<spdlog::sinks::ostream_sink_mt>(state.stream);
-  state.file->set_pattern(FilePattern);
+  state.file->set_pattern(FILE_PATTERN);
   state.sinks->add_sink(state.file);
   if (state.early) {
     state.sinks->remove_sink(state.early);

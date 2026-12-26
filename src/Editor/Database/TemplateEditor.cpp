@@ -10,8 +10,8 @@ using glacier::tr;
 using glacier::trFormat;
 
 namespace {
-constexpr std::array channels{"red", "green", "blue", "fourth"};
-const record::Json empty;
+constexpr std::array CHANNELS{"red", "green", "blue", "fourth"};
+const record::Json EMPTY;
 
 std::string fold(std::string value) {
   for (auto& c : value) {
@@ -99,7 +99,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
   });
 
   for (int i = 0; i < 4; ++i) {
-    m_form.spin(channels[i])->valueChanged.connect([this, i](int value) {
+    m_form.spin(CHANNELS[i])->valueChanged.connect([this, i](int value) {
       if (!m_sync) {
         setColor(i, value);
       }
@@ -254,7 +254,7 @@ void TemplateEditor::show() {
     if (color) {
       m_form.get<glacier::Label>("channel")->setText(type == 3 ? glacier::tr("Alpha") : glacier::tr("Gray"));
       for (int i = 0; i < 4; ++i) {
-        auto* spin = m_form.spin(channels[i]);
+        auto* spin = m_form.spin(CHANNELS[i]);
         spin->setRange(type == 1 && i != 3 ? -255 : 0, 255);
         spin->setValue(record::number(record::at(record::field(item, "parameters"), i)));
       }
@@ -318,7 +318,7 @@ void TemplateEditor::showPage() {
 }
 
 const record::Json& TemplateEditor::commands(std::string_view path) const {
-  return m_list && m_record.value().is_object() && path == m_record.path + "/commands" ? *m_list : empty;
+  return m_list && m_record.value().is_object() && path == m_record.path + "/commands" ? *m_list : EMPTY;
 }
 
 bool TemplateEditor::update(std::string_view path, const record::Json& list) {

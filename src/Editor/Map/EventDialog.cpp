@@ -43,7 +43,7 @@ struct Choice {
   std::vector<const char*> labels;
 };
 
-const Choice choices[]{
+const Choice CHOICES[]{
     {"trigger", 0, 0, {trNoop("Action Button"), trNoop("Player Touch"), trNoop("Event Touch"), trNoop("Autorun"), trNoop("Parallel")}},
     {"priorityType", 0, 1, {trNoop("Below Characters"), trNoop("Same as Characters"), trNoop("Above Characters")}},
     {"moveType", 0, 0, {trNoop("Fixed"), trNoop("Random"), trNoop("Approach"), trNoop("Custom")}},
@@ -51,7 +51,7 @@ const Choice choices[]{
     {"moveFrequency", 1, 3, {trNoop("Lowest"), trNoop("Lower"), trNoop("Normal"), trNoop("Higher"), trNoop("Highest")}},
 };
 
-constexpr std::array toggles{"walkAnime", "stepAnime", "directionFix", "through"};
+constexpr std::array TOGGLES{"walkAnime", "stepAnime", "directionFix", "through"};
 
 std::string text(const Json& object, const char* key) {
   const auto it = object.find(key);
@@ -242,7 +242,7 @@ EventDialog::EventDialog()
   addCommand(CommandAction::Copy, "Copy", modifier + "C");
   addCommand(CommandAction::Paste, "Paste", modifier + "V");
   addCommand(CommandAction::Delete, "Delete", "Delete");
-  for (const auto& choice : choices) {
+  for (const auto& choice : CHOICES) {
     auto* combo = dynamic_cast<glacier::ComboBox*>(m_form->widget(choice.key));
     if (!combo) {
       return;
@@ -259,7 +259,7 @@ EventDialog::EventDialog()
     });
   }
 
-  for (const auto* id : toggles) {
+  for (const auto* id : TOGGLES) {
     auto* button = dynamic_cast<glacier::CheckBox*>(m_form->widget(id));
     if (!button) {
       return;
@@ -302,7 +302,7 @@ EventDialog::EventDialog()
     m_buttons[0]->setText(glacier::tr("OK"));
     m_buttons[1]->setText(glacier::tr("Cancel"));
     m_buttons[2]->setText(glacier::tr("Apply"));
-    for (const auto& choice : choices) {
+    for (const auto& choice : CHOICES) {
       std::vector<std::string> labels;
       for (const auto* label : choice.labels) {
         labels.push_back(glacier::tr(label));
@@ -431,14 +431,14 @@ void EventDialog::showPage() {
   m_form->widget("route")->setEnabled(page && number(*page, "moveType", 0) == 3);
   m_tabs->setAddButtonVisible(pages.canInsert());
   m_form->widget("properties")->setEnabled(page != nullptr);
-  for (const auto& choice : choices) {
+  for (const auto& choice : CHOICES) {
     auto* combo = static_cast<glacier::ComboBox*>(m_form->widget(choice.key));
     combo->hidePopup();
     combo->setEnabled(page != nullptr);
     combo->setCurrentIndex(page ? number(*page, choice.key, choice.fallback) - choice.first : 0);
   }
 
-  for (const auto* id : toggles) {
+  for (const auto* id : TOGGLES) {
     bool checked = false;
     if (page) {
       const auto it = page->find(id);
@@ -1055,7 +1055,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  for (const auto& choice : choices) {
+  for (const auto& choice : CHOICES) {
     auto* combo = static_cast<glacier::ComboBox*>(m_form->widget(choice.key));
     if (combo->handlePopupEvent(event)) {
       return;
@@ -1248,7 +1248,7 @@ void EventDialog::render(glacier::render::Renderer& renderer, const glacier::The
     combo->showPopup(renderer);
   }
 
-  for (const auto& choice : choices) {
+  for (const auto& choice : CHOICES) {
     auto* combo = static_cast<glacier::ComboBox*>(m_form->widget(choice.key));
     combo->pollPopupEvents();
     combo->renderPopup(renderer, theme);

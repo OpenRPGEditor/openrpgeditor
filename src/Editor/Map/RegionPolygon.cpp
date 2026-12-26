@@ -5,8 +5,8 @@
 
 namespace editor {
 namespace {
-constexpr std::array<RegionPoint, 4> steps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
-constexpr std::array<RegionPoint, 4> corner{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}};
+constexpr std::array<RegionPoint, 4> STEPS{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
+constexpr std::array<RegionPoint, 4> CORNER{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}};
 
 bool valid(const MapDocument& map) {
   return map.width > 0 && map.height > 0 && int64_t(map.width) * map.height == map.count && map.cells().size() == size_t(map.count);
@@ -91,13 +91,13 @@ bool RegionPolygon::update(const MapDocument& map) {
       }
 
       int id = cells[i], direction = start, index = i;
-      RegionPoint p{i % w + corner[start].x, i / w + corner[start].y};
+      RegionPoint p{i % w + CORNER[start].x, i / w + CORNER[start].y};
       for (;;) {
         position[offset(p)] = int(path.size());
         path.push_back(p);
         pending[index] &= ~(1 << direction);
-        p.x += steps[direction].x;
-        p.y += steps[direction].y;
+        p.x += STEPS[direction].x;
+        p.y += STEPS[direction].y;
         int seen = position[offset(p)];
         if (seen >= 0) {
           // A second visit splits a pinched contour into two simple rings.
@@ -115,7 +115,7 @@ bool RegionPolygon::update(const MapDocument& map) {
         // Keep the filled cell on the right at diagonal-only contacts.
         for (int turn : {1, 0, 3}) {
           int next = (direction + turn) % 4;
-          int x = p.x - corner[next].x, y = p.y - corner[next].y;
+          int x = p.x - CORNER[next].x, y = p.y - CORNER[next].y;
           if (x < 0 || x >= w || y < 0 || y >= h) {
             continue;
           }
@@ -207,7 +207,7 @@ bool RegionTranslation::begin(const MapDocument& map, int index) {
     m_high.x = glacier::util::max(m_high.x, x);
     m_low.y = glacier::util::min(m_low.y, y);
     m_high.y = glacier::util::max(m_high.y, y);
-    for (auto step : steps) {
+    for (auto step : STEPS) {
       int a = x + step.x, b = y + step.y;
       if (a < 0 || b < 0 || a >= m_width || b >= m_height) {
         continue;

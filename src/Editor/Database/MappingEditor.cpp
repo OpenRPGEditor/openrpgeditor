@@ -11,8 +11,8 @@ using glacier::tr;
 using glacier::trFormat;
 
 namespace {
-constexpr std::array tabs{trNoop("Variables"), trNoop("Switches"), trNoop("Common Events"), trNoop("LCF Import")};
-constexpr std::array catalogues{"variables", "switches", "commonEvents"};
+constexpr std::array TABS{trNoop("Variables"), trNoop("Switches"), trNoop("Common Events"), trNoop("LCF Import")};
+constexpr std::array CATALOGUES{"variables", "switches", "commonEvents"};
 
 bool matches(std::string text, std::string_view query) {
   if (query.empty()) {
@@ -43,11 +43,11 @@ MappingEditor::MappingEditor(DatabasePages& pages)
   m_tabs = m_form.get<glacier::TabWidget>("mappingTabs");
   m_importTabs = m_form.get<glacier::TabWidget>("importTabs");
   m_table = m_form.table("mappingList");
-  for (auto title : tabs) {
+  for (auto title : TABS) {
     m_tabs->addTab(glacier::tr(title));
   }
 
-  for (const auto& group : imports::groups) {
+  for (const auto& group : imports::GROUPS) {
     m_importTabs->addTab(glacier::tr(group.title));
   }
 
@@ -121,7 +121,7 @@ void MappingEditor::message(std::string value) {
 }
 
 void MappingEditor::changeTab(int tab) {
-  if (tab < 0 || tab >= int(tabs.size()) || m_pages.category() != 17) {
+  if (tab < 0 || tab >= int(TABS.size()) || m_pages.category() != 17) {
     return;
   }
 
@@ -147,12 +147,12 @@ void MappingEditor::refresh() {
   m_tab = file == "LCFMapping.json" ? 3 : file == "CommonEvents.json" ? 2 : m_tab == 1 ? 1 : 0;
   m_sync = true;
   m_tabs->setCurrentIndex(m_tab);
-  for (int i = 0; i < int(tabs.size()); ++i) {
-    m_tabs->setTabText(i, glacier::tr(tabs[i]));
+  for (int i = 0; i < int(TABS.size()); ++i) {
+    m_tabs->setTabText(i, glacier::tr(TABS[i]));
   }
 
-  for (int i = 0; i < int(imports::groups.size()); ++i) {
-    m_importTabs->setTabText(i, glacier::tr(imports::groups[i].title));
+  for (int i = 0; i < int(imports::GROUPS.size()); ++i) {
+    m_importTabs->setTabText(i, glacier::tr(imports::GROUPS[i].title));
   }
 
   m_sync = false;
@@ -162,7 +162,7 @@ void MappingEditor::refresh() {
 void MappingEditor::rebuild() {
   m_pendingSize = 0;
   const bool importing = m_tab == 3;
-  const auto& group = imports::groups[m_importTabs->currentIndex()];
+  const auto& group = imports::GROUPS[m_importTabs->currentIndex()];
   m_sync = true;
   int row = m_table->selectedRow();
   m_table->clearRows();
@@ -179,7 +179,7 @@ void MappingEditor::rebuild() {
   if (!importing) {
     m_table->setHeaders({glacier::tr("ID"), glacier::tr("Name")});
     m_table->setFirstColumnWidth(92);
-    auto names = m_pages.constantNames(catalogues[m_tab]);
+    auto names = m_pages.constantNames(CATALOGUES[m_tab]);
     for (auto& [id, name] : names) {
       const auto label = std::format("#{:04}", id);
       if (!matches(m_byName ? name : label + " " + name, m_filter)) {
@@ -191,7 +191,7 @@ void MappingEditor::rebuild() {
     }
 
     if (m_tab < 2) {
-      auto count = record::field(m_pages.document(), catalogues[m_tab]).size();
+      auto count = record::field(m_pages.document(), CATALOGUES[m_tab]).size();
       m_form.spin("maximum")->setValue(count > 1 ? int(count - 1) : 1);
       m_form.button("resize")->setEnabled(count <= 5001);
     }
@@ -248,7 +248,7 @@ void MappingEditor::select(int row) {
       m_form.button(std::format("marker{}", i))->setEnabled(valid);
     }
   } else {
-    const auto& group = imports::groups[m_importTabs->currentIndex()];
+    const auto& group = imports::GROUPS[m_importTabs->currentIndex()];
     m_form.button("deleteMapping")->setEnabled(valid);
     if (group.catalogue) {
       auto& entries = record::field(m_pages.document(), group.key);
@@ -270,7 +270,7 @@ void MappingEditor::rename(std::string_view name) {
   }
 
   int id = m_rows[row];
-  auto path = m_tab == 2 ? std::format("/{}/name", id) : std::format("/{}/{}", catalogues[m_tab], id);
+  auto path = m_tab == 2 ? std::format("/{}/name", id) : std::format("/{}/{}", CATALOGUES[m_tab], id);
   if (m_pages.set(path, std::string(name))) {
     m_table->setCellText(row, 1, std::string(name));
   } else {
@@ -283,7 +283,7 @@ void MappingEditor::resizeList() {
     return;
   }
 
-  const auto key = catalogues[m_tab];
+  const auto key = CATALOGUES[m_tab];
   auto list = record::field(m_pages.document(), key);
   if (list.is_null()) {
     list = record::Json::array();
@@ -320,7 +320,7 @@ void MappingEditor::editMapping(bool remove) {
     return;
   }
 
-  const auto& group = imports::groups[m_importTabs->currentIndex()];
+  const auto& group = imports::GROUPS[m_importTabs->currentIndex()];
   auto entries = record::field(m_pages.document(), group.key);
   int row = m_table->selectedRow();
   bool valid = row >= 0 && row < m_table->rowCount();

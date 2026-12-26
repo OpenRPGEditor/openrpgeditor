@@ -44,9 +44,9 @@ enum class Picker {
   Switch
 };
 
-constexpr std::array conditionIds{"always", "turn", "hp", "mp", "state", "party", "switch"};
-constexpr std::array dropKinds{"", "items", "weapons", "armors"};
-constexpr std::array formNames{"SkillRecord", "EquipmentRecord", "EnemyRecord", "StateRecord", "CommonEventRecord", "EnemyAction", "EnemyDrop"};
+constexpr std::array CONDITION_IDS{"always", "turn", "hp", "mp", "state", "party", "switch"};
+constexpr std::array DROP_KINDS{"", "items", "weapons", "armors"};
+constexpr std::array FORM_NAMES{"SkillRecord", "EquipmentRecord", "EnemyRecord", "StateRecord", "CommonEventRecord", "EnemyAction", "EnemyDrop"};
 
 bool load(record::Form& form, size_t index) {
 #if ORE_COMPILE_LAYOUTS
@@ -54,9 +54,9 @@ bool load(record::Form& form, size_t index) {
       &glacier::generated::SKILL_RECORD,        &glacier::generated::EQUIPMENT_RECORD, &glacier::generated::ENEMY_RECORD, &glacier::generated::STATE_RECORD,
       &glacier::generated::COMMON_EVENT_RECORD, &glacier::generated::ENEMY_ACTION,     &glacier::generated::ENEMY_DROP,
   };
-  return form.load(formNames[index], defs[index]);
+  return form.load(FORM_NAMES[index], defs[index]);
 #else
-  return form.load(formNames[index], nullptr);
+  return form.load(FORM_NAMES[index], nullptr);
 #endif
 }
 
@@ -742,7 +742,7 @@ struct RecordEditor::Impl {
       const auto& entry = record::at(record::field(object(), "dropItems"), i);
       int kind = record::integer(entry, "kind");
       main.button(std::format("dropItems/{}", i))
-          ->setText(kind > 0 && kind < 4 ? std::format("{}  (1/{})", reference(dropKinds[kind], record::integer(entry, "dataId")), record::integer(entry, "denominator", 1)) : glacier::tr("None"));
+          ->setText(kind > 0 && kind < 4 ? std::format("{}  (1/{})", reference(DROP_KINDS[kind], record::integer(entry, "dataId")), record::integer(entry, "denominator", 1)) : glacier::tr("None"));
     }
   }
 
@@ -776,7 +776,7 @@ struct RecordEditor::Impl {
     bool enabled = kind > 0 && kind < 4;
     drop.spin("denominator")->setEnabled(enabled);
     drop.button("dataId")->setEnabled(enabled);
-    drop.button("dataId")->setText(enabled ? reference(dropKinds[kind], record::integer(draft, "dataId", 1)) : "");
+    drop.button("dataId")->setText(enabled ? reference(DROP_KINDS[kind], record::integer(draft, "dataId", 1)) : "");
   }
 
   void openDrop(int index) {
@@ -798,7 +798,7 @@ struct RecordEditor::Impl {
       drop.button("dataId")->clicked.connect([this, combo] {
         int kind = combo->currentIndex();
         if (kind > 0 && kind < 4) {
-          choose(Picker::Drop, dropKinds[kind], record::integer(draft, "dataId", 1));
+          choose(Picker::Drop, DROP_KINDS[kind], record::integer(draft, "dataId", 1));
         }
       });
 
@@ -843,8 +843,8 @@ struct RecordEditor::Impl {
 
   void updateAction(int type) {
     condition = type;
-    for (int i = 0; i < int(conditionIds.size()); ++i) {
-      action.get<glacier::RadioButton>(conditionIds[i])->setChecked(type == i);
+    for (int i = 0; i < int(CONDITION_IDS.size()); ++i) {
+      action.get<glacier::RadioButton>(CONDITION_IDS[i])->setChecked(type == i);
     }
 
     for (auto id : {"turnStart", "turnEnd", "hpStart", "hpEnd", "mpStart", "mpEnd", "stateId", "level", "switchId"}) {
@@ -864,8 +864,8 @@ struct RecordEditor::Impl {
         return;
       }
 
-      for (int i = 0; i < int(conditionIds.size()); ++i) {
-        action.get<glacier::RadioButton>(conditionIds[i])->clicked.connect([this, i] {
+      for (int i = 0; i < int(CONDITION_IDS.size()); ++i) {
+        action.get<glacier::RadioButton>(CONDITION_IDS[i])->clicked.connect([this, i] {
           updateAction(i);
         });
       }
@@ -914,8 +914,8 @@ struct RecordEditor::Impl {
     action.spin("rating")->setValue(record::integer(draft, "rating", 5));
     action.spin("level")->setValue(type == 5 ? a : 1);
     for (int i = 1; i <= 3; ++i) {
-      action.spin(std::format("{}Start", conditionIds[i]))->setValue(i == type ? a : 0);
-      action.spin(std::format("{}End", conditionIds[i]))->setValue(i == type ? b : i == 1 ? 0 : 100);
+      action.spin(std::format("{}Start", CONDITION_IDS[i]))->setValue(i == type ? a : 0);
+      action.spin(std::format("{}End", CONDITION_IDS[i]))->setValue(i == type ? b : i == 1 ? 0 : 100);
     }
 
     updateAction(type);
@@ -925,11 +925,11 @@ struct RecordEditor::Impl {
   void applyAction() {
     draft["skillId"] = references[0];
     draft["rating"] = action.spin("rating")->value();
-    if (condition >= 0 && condition < int(conditionIds.size())) {
+    if (condition >= 0 && condition < int(CONDITION_IDS.size())) {
       int a = 0, b = 0;
       if (condition >= 1 && condition <= 3) {
-        a = action.spin(std::format("{}Start", conditionIds[condition]))->value();
-        b = action.spin(std::format("{}End", conditionIds[condition]))->value();
+        a = action.spin(std::format("{}Start", CONDITION_IDS[condition]))->value();
+        b = action.spin(std::format("{}End", CONDITION_IDS[condition]))->value();
       } else if (condition == 4) {
         a = references[1];
       } else if (condition == 5) {

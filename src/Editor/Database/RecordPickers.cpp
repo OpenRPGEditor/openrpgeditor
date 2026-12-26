@@ -78,8 +78,8 @@ void RecordPickers::close() {
 }
 
 void RecordPickers::openObject(const std::string& kind, int current) {
-  const auto group = std::ranges::find(constants::groups, kind, &constants::Group::key);
-  if (group == constants::groups.end()) {
+  const auto group = std::ranges::find(constants::GROUPS, kind, &constants::Group::key);
+  if (group == constants::GROUPS.end()) {
     return;
   }
 

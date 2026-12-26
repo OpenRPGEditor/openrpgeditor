@@ -5,14 +5,14 @@
 
 using std::string_view_literals::operator""sv;
 // clang-format off
-static constexpr std::array KnownRPGMVVersions = {
+static constexpr std::array KNOWN_RPG_MV_VERSIONS = {
   "RPGMV 1.0.0"sv,
   "RPGMV 1.6.1"sv,
   "RPGMV 1.6.2"sv,
   "RPGMV 1.6.3"sv,
 };
 
-static constexpr std::array KnownRPGMZVersions = {
+static constexpr std::array KNOWN_RPG_MZ_VERSIONS = {
   "RPGMZ 1.0.0"sv,
   "RPGMZ 1.0.2"sv,
   "RPGMZ 1.1.0"sv,

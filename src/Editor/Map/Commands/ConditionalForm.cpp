@@ -8,10 +8,10 @@
 namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
-constexpr std::array pages{0, 0, 0, 0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2};
-constexpr std::array keys{"ok", "cancel", "shift", "down", "left", "right", "up", "pageup", "pagedown"};
+constexpr std::array PAGES{0, 0, 0, 0, 1, 2, 2, 3, 3, 3, 3, 3, 3, 2};
+constexpr std::array KEYS{"ok", "cancel", "shift", "down", "left", "right", "up", "pageup", "pagedown"};
 
-const std::array<Json, 14> defaults{Json{0, 1, 0}, Json{1, 1, 0, 0, 0}, Json{2, "A", 0},   Json{3, 60, 0},     Json{4, 1, 0},  Json{5, 0, 0}, Json{6, -1, 2},
+const std::array<Json, 14> DEFAULTS{Json{0, 1, 0}, Json{1, 1, 0, 0, 0}, Json{2, "A", 0},   Json{3, 60, 0},     Json{4, 1, 0},  Json{5, 0, 0}, Json{6, -1, 2},
                                     Json{7, 0, 0}, Json{8, 1},          Json{9, 1, false}, Json{10, 1, false}, Json{11, "ok"}, Json{12, ""},  Json{13, 0}};
 
 // Preserve extended and unsupported conditions in the general command editor.
@@ -51,7 +51,7 @@ bool supports(const Json& args) {
   case 10:
     return id(1) && args.size() > 2 && args[2].is_boolean();
   case 11:
-    return args.size() > 1 && args[1].is_string() && std::ranges::find(keys, args[1].get_ref<const std::string&>()) != keys.end() && (args.size() == 2 || number(2, 0, 2));
+    return args.size() > 1 && args[1].is_string() && std::ranges::find(KEYS, args[1].get_ref<const std::string&>()) != KEYS.end() && (args.size() == 2 || number(2, 0, 2));
   case 12:
     return args.size() > 1 && args[1].is_string();
   case 13:
@@ -286,7 +286,7 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_source = source;
   m_mz = mz;
   m_loading = true;
-  m_drafts = defaults;
+  m_drafts = DEFAULTS;
   m_type = args[0].get<int>();
   m_drafts[m_type] = args;
   auto n = [&](int type, int slot) {
@@ -327,14 +327,14 @@ bool ConditionalForm::load(const Json& args, EventPageExtras* source, bool mz) {
   m_weaponEquipped->setChecked(m_drafts[9][2] == true);
   m_armorEquipped->setChecked(m_drafts[10][2] == true);
   const auto& key = m_drafts[11][1].get_ref<const std::string&>();
-  m_key->setCurrentIndex(int(std::ranges::find(keys, key) - keys.begin()));
+  m_key->setCurrentIndex(int(std::ranges::find(KEYS, key) - KEYS.begin()));
   m_keyState->setCurrentIndex(m_drafts[11].size() > 2 ? n(11, 2) : 0);
   m_keyState->setVisible(m_mz || m_drafts[11].size() > 2);
   ore::script::configureGameScript(*m_script, mz);
   m_script->setText(m_drafts[12][1].get<std::string>());
   m_vehicle->setCurrentIndex(n(13, 1));
-  m_tabs->setCurrentIndex(pages[m_type]);
-  showPage(pages[m_type]);
+  m_tabs->setCurrentIndex(PAGES[m_type]);
+  showPage(PAGES[m_type]);
   update();
   m_loading = false;
   return true;
@@ -474,7 +474,7 @@ void ConditionalForm::store() {
     break;
   case 11:
     if (m_key->currentIndex() >= 0) {
-      args[1] = keys[m_key->currentIndex()];
+      args[1] = KEYS[m_key->currentIndex()];
     }
 
     if (m_keyState->isVisible()) {

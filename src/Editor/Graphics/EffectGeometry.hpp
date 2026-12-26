@@ -11,7 +11,7 @@
 namespace editor::effect {
 using Vertex = EffekseerRenderer::SimpleVertex;
 using Wrap = Effekseer::TextureWrapType;
-inline constexpr size_t vertexLimit = 1u << 20;
+inline constexpr size_t VERTEX_LIMIT = 1u << 20;
 
 inline Vertex interpolate(const Vertex& a, const Vertex& b, float t) {
   Vertex out{};
@@ -79,7 +79,7 @@ inline bool appendTile(std::vector<Vertex>& output, Polygon piece, int x, int y,
   }
 
   for (int i = 2; i < piece.count; ++i) {
-    if (output.size() + 4 > vertexLimit) {
+    if (output.size() + 4 > VERTEX_LIMIT) {
       return false;
     }
 
@@ -149,7 +149,7 @@ inline bool splitTriangle(std::vector<Vertex>& output, const Vertex& a, const Ve
 // Split before projection. Wrapping only the corners would stretch a single
 // sample across each seam instead of interpolating in the original UV space.
 inline bool appendQuad(std::vector<Vertex>& output, std::span<const Vertex, 4> quad, Wrap wrap, bool triangle) {
-  if (output.size() + 4 > vertexLimit) {
+  if (output.size() + 4 > VERTEX_LIMIT) {
     return false;
   }
 

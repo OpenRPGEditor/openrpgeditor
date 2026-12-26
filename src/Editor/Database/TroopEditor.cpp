@@ -104,7 +104,7 @@ struct TroopEditor::Impl {
   std::vector<glacier::Image> sprites;
   std::string backName, frontName;
   glacier::Image back, front;
-  int screenWidth{TroopLayout::ScreenWidth}, screenHeight{TroopLayout::ScreenHeight};
+  int screenWidth{TroopLayout::SCREEN_WIDTH}, screenHeight{TroopLayout::SCREEN_HEIGHT};
   int member{}, page{};
   glacier::Vec2 pointer{}, offset{};
   bool dragging{};
@@ -364,15 +364,15 @@ struct TroopEditor::Impl {
       }
 
       sideView = record::flag(sys, "optSideView");
-      screenWidth = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenWidth", TroopLayout::ScreenWidth), 1, 16384);
-      screenHeight = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenHeight", TroopLayout::ScreenHeight), 1, 16384);
+      screenWidth = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenWidth", TroopLayout::SCREEN_WIDTH), 1, 16384);
+      screenHeight = glacier::util::clamp(record::integer(record::field(sys, "advanced"), "screenHeight", TroopLayout::SCREEN_HEIGHT), 1, 16384);
       if (project != folder) {
         background(record::text(sys, "battleback1Name"), record::text(sys, "battleback2Name"));
       }
     } else if (project != folder) {
       sideView = false;
-      screenWidth = TroopLayout::ScreenWidth;
-      screenHeight = TroopLayout::ScreenHeight;
+      screenWidth = TroopLayout::SCREEN_WIDTH;
+      screenHeight = TroopLayout::SCREEN_HEIGHT;
       background("", "");
     }
 
@@ -456,7 +456,7 @@ struct TroopEditor::Impl {
       main.layout->widget(id)->setEnabled(has);
     }
 
-    main.button("addMember")->setEnabled(!ids.empty() && formation.size() < TroopLayout::MaxMembers);
+    main.button("addMember")->setEnabled(!ids.empty() && formation.size() < TroopLayout::MAX_MEMBERS);
     main.spin("index")->setRange(1, glacier::util::max(1, formation.size()));
     main.spin("index")->setValue(member + 1);
     const auto& current = formation.member(member);
@@ -486,7 +486,7 @@ struct TroopEditor::Impl {
 
   void addMember() {
     int index = main.table("enemies")->selectedRow();
-    if (index < 0 || !std::cmp_less(index, ids.size()) || formation.size() >= TroopLayout::MaxMembers) {
+    if (index < 0 || !std::cmp_less(index, ids.size()) || formation.size() >= TroopLayout::MAX_MEMBERS) {
       return;
     }
 
@@ -512,7 +512,7 @@ struct TroopEditor::Impl {
     }
 
     const auto positions = TroopLayout::alignedX(widths, screenWidth);
-    const auto baseline = glacier::util::max(0, screenHeight - (TroopLayout::ScreenHeight - TroopLayout::Baseline));
+    const auto baseline = glacier::util::max(0, screenHeight - (TroopLayout::SCREEN_HEIGHT - TroopLayout::BASELINE));
     for (int index = 0; index < formation.size(); ++index) {
       formation.place(index, positions.at(static_cast<std::size_t>(index)), baseline);
     }

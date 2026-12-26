@@ -5,8 +5,8 @@
 
 namespace editor {
 namespace {
-constexpr int columns = 8;
-constexpr int rows = 3;
+constexpr int COLUMNS = 8;
+constexpr int ROWS = 3;
 } // namespace
 
 MapDungeonDialog::MapDungeonDialog()
@@ -64,9 +64,9 @@ void MapDungeonDialog::Sheet::reset(const glacier::Image& source, int size) {
 
 glacier::Rect MapDungeonDialog::Sheet::grid() const {
   const auto bounds = button->geometry().inset(glacier::Margins::uniform(4));
-  const int units = wall ? rows * 2 : rows;
-  const float cell = glacier::util::max(0.f, glacier::util::floor(glacier::util::min(bounds.width / columns, bounds.height / units)));
-  return {bounds.x + glacier::util::floor((bounds.width - cell * columns) / 2), bounds.y + glacier::util::floor((bounds.height - cell * units) / 2), cell * columns, cell * units};
+  const int units = wall ? ROWS * 2 : ROWS;
+  const float cell = glacier::util::max(0.f, glacier::util::floor(glacier::util::min(bounds.width / COLUMNS, bounds.height / units)));
+  return {bounds.x + glacier::util::floor((bounds.width - cell * COLUMNS) / 2), bounds.y + glacier::util::floor((bounds.height - cell * units) / 2), cell * COLUMNS, cell * units};
 }
 
 int MapDungeonDialog::Sheet::cellAt(glacier::Vec2 point) const {
@@ -75,9 +75,9 @@ int MapDungeonDialog::Sheet::cellAt(glacier::Vec2 point) const {
     return -1;
   }
 
-  const int column = int((point.x - bounds.x) * columns / bounds.width);
-  const int row = int((point.y - bounds.y) * rows / bounds.height);
-  return column < columns && row < rows ? row * columns + column : -1;
+  const int column = int((point.x - bounds.x) * COLUMNS / bounds.width);
+  const int row = int((point.y - bounds.y) * ROWS / bounds.height);
+  return column < COLUMNS && row < ROWS ? row * COLUMNS + column : -1;
 }
 
 void MapDungeonDialog::Sheet::paint(glacier::render::Renderer& renderer, glacier::Color accent) const {
@@ -86,18 +86,18 @@ void MapDungeonDialog::Sheet::paint(glacier::render::Renderer& renderer, glacier
     return;
   }
 
-  const float cellWidth = bounds.width / columns;
-  const float cellHeight = bounds.height / rows;
+  const float cellWidth = bounds.width / COLUMNS;
+  const float cellHeight = bounds.height / ROWS;
   // A4 has three rows of roof and wall pairs. A5 uses every other row starting at tile 16.
   const float u = float(tileSize) / image.width();
   const float v = float(tileSize) / image.height();
-  for (int row = 0; row < rows; ++row) {
+  for (int row = 0; row < ROWS; ++row) {
     const glacier::Rect source{0, (wall ? 1 + 5 * row : 2 + 2 * row) * v, (wall ? 16 : 8) * u, (wall ? 4 : 1) * v};
     renderer.drawImageRegion({bounds.x, bounds.y + row * cellHeight, bounds.width, cellHeight}, image, source);
   }
 
   const auto cell = [&](int id) {
-    return glacier::Rect{bounds.x + (id % columns) * cellWidth, bounds.y + (id / columns) * cellHeight, cellWidth, cellHeight};
+    return glacier::Rect{bounds.x + (id % COLUMNS) * cellWidth, bounds.y + (id / COLUMNS) * cellHeight, cellWidth, cellHeight};
   };
 
   if (hovered >= 0 && hovered != selected) {
@@ -135,26 +135,26 @@ bool MapDungeonDialog::Sheet::handle(const glacier::render::InputEvent& event) {
 
   switch (event.type) {
   case KeyLeft:
-    if (selected % columns > 0) {
+    if (selected % COLUMNS > 0) {
       --selected;
     }
 
     break;
   case KeyRight:
-    if (selected % columns < columns - 1) {
+    if (selected % COLUMNS < COLUMNS - 1) {
       ++selected;
     }
 
     break;
   case KeyUp:
-    if (selected >= columns) {
-      selected -= columns;
+    if (selected >= COLUMNS) {
+      selected -= COLUMNS;
     }
 
     break;
   case KeyDown:
-    if (selected < columns * (rows - 1)) {
-      selected += columns;
+    if (selected < COLUMNS * (ROWS - 1)) {
+      selected += COLUMNS;
     }
 
     break;
@@ -162,7 +162,7 @@ bool MapDungeonDialog::Sheet::handle(const glacier::render::InputEvent& event) {
     selected = 0;
     break;
   case KeyEnd:
-    selected = columns * rows - 1;
+    selected = COLUMNS * ROWS - 1;
     break;
   default:
     return false;
@@ -189,15 +189,15 @@ void MapDungeonDialog::open(const MapTiles& tiles) {
 }
 
 int MapDungeonDialog::roofTile() const {
-  return 5888 + 48 * ((m_walls.selected / columns) * 16 + m_walls.selected % columns);
+  return 5888 + 48 * ((m_walls.selected / COLUMNS) * 16 + m_walls.selected % COLUMNS);
 }
 
 int MapDungeonDialog::wallTile() const {
-  return roofTile() + 48 * columns;
+  return roofTile() + 48 * COLUMNS;
 }
 
 int MapDungeonDialog::floorTile() const {
-  return 1552 + (m_floors.selected / columns) * 16 + m_floors.selected % columns;
+  return 1552 + (m_floors.selected / COLUMNS) * 16 + m_floors.selected % COLUMNS;
 }
 
 void MapDungeonDialog::layout(glacier::Rect area) {
@@ -218,7 +218,7 @@ void MapDungeonDialog::layout(glacier::Rect area) {
 
     auto grid = sheet->grid();
     if (paired) {
-      const float height = width / columns * rows * (sheet->wall ? 2 : 1);
+      const float height = width / COLUMNS * ROWS * (sheet->wall ? 2 : 1);
       grid.x += (grid.width - width) / 2;
       grid.y += glacier::util::floor((grid.height - height) / 2);
       grid.width = width;

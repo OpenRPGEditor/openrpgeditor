@@ -5,10 +5,10 @@
 
 namespace rubymarshal {
 namespace {
-constexpr size_t MaxItems = 1'000'000;
-constexpr size_t MaxDepth = 128;
-constexpr size_t MaxBytes = 128u << 20;
-constexpr size_t MaxClassName = 1024;
+constexpr size_t MAX_ITEMS = 1'000'000;
+constexpr size_t MAX_DEPTH = 128;
+constexpr size_t MAX_BYTES = 128u << 20;
+constexpr size_t MAX_CLASS_NAME = 1024;
 
 class Reader {
 public:
@@ -16,7 +16,7 @@ public:
   : m_input(input) {}
 
   Document read() {
-    if (m_input.size() > MaxBytes) {
+    if (m_input.size() > MAX_BYTES) {
       fail("Marshal input exceeds size limit");
     } else if (readByte() != 4 || readByte() != 8) {
       fail("Expected Marshal 4.8");
@@ -128,7 +128,7 @@ private:
   std::vector<Index> readEntries(size_t depth, size_t width) {
     const auto count = readLength(width);
     std::vector<Index> entries;
-    if (count > MaxItems - m_itemsRead) {
+    if (count > MAX_ITEMS - m_itemsRead) {
       fail("Marshal nesting or item limit exceeded");
       return entries;
     }
@@ -174,7 +174,7 @@ private:
     }
 
     const auto& name = m_document.values[symbol].bytes;
-    if (name.size() > MaxClassName || name.size() > MaxBytes - m_classNameBytes) {
+    if (name.size() > MAX_CLASS_NAME || name.size() > MAX_BYTES - m_classNameBytes) {
       return fail("Marshal class name limit exceeded");
     }
 
@@ -205,7 +205,7 @@ private:
   }
 
   Index readValue(size_t depth) {
-    if (depth > MaxDepth || m_itemsRead == MaxItems) {
+    if (depth > MAX_DEPTH || m_itemsRead == MAX_ITEMS) {
       return fail("Marshal nesting or item limit exceeded");
     }
 

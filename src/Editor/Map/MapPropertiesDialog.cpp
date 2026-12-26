@@ -10,9 +10,9 @@
 
 namespace editor {
 namespace {
-constexpr std::array toggles{"autoplayBgm", "autoplayBgs", "specifyBattleback", "disableDashing", "parallaxLoopX", "parallaxLoopY", "parallaxShow"};
-constexpr std::array numbers{"width", "height", "encounterStep", "parallaxSx", "parallaxSy"};
-constexpr std::array regions{"region0", "region1", "region2"};
+constexpr std::array TOGGLES{"autoplayBgm", "autoplayBgs", "specifyBattleback", "disableDashing", "parallaxLoopX", "parallaxLoopY", "parallaxShow"};
+constexpr std::array NUMBERS{"width", "height", "encounterStep", "parallaxSx", "parallaxSy"};
+constexpr std::array REGIONS{"region0", "region1", "region2"};
 
 const Json& field(const Json& data, std::string_view id) {
   static const Json empty;
@@ -114,13 +114,13 @@ bool MapPropertiesDialog::loadForms() {
   m_table = control<glacier::TableView>(m_form, "encounterList");
   m_scroll = control<glacier::ComboBox>(m_form, "scrollType");
   m_note = control<glacier::ScriptEditor>(m_form, "note");
-  for (auto id : toggles) {
+  for (auto id : TOGGLES) {
     if (!control<glacier::CheckBox>(m_form, id)) {
       return false;
     }
   }
 
-  for (auto id : numbers) {
+  for (auto id : NUMBERS) {
     if (!control<glacier::SpinBox>(m_form, id)) {
       return false;
     }
@@ -138,7 +138,7 @@ bool MapPropertiesDialog::loadForms() {
     }
   }
 
-  for (auto id : regions) {
+  for (auto id : REGIONS) {
     if (!control<glacier::SpinBox>(m_encounterForm, id)) {
       return false;
     }
@@ -186,7 +186,7 @@ void MapPropertiesDialog::bind() {
     }
   });
 
-  for (auto id : toggles) {
+  for (auto id : TOGGLES) {
     control<glacier::CheckBox>(m_form, id)->toggled.connect([this, id](bool value) {
       if (m_loading) {
         return;
@@ -197,7 +197,7 @@ void MapPropertiesDialog::bind() {
     });
   }
 
-  for (auto id : numbers) {
+  for (auto id : NUMBERS) {
     control<glacier::SpinBox>(m_form, id)->valueChanged.connect([this, id](int value) {
       if (!m_loading) {
         m_map[id] = value;
@@ -285,7 +285,7 @@ void MapPropertiesDialog::bind() {
   });
 
   control<glacier::RadioButton>(m_encounterForm, "regions")->toggled.connect([this](bool active) {
-    for (auto id : regions) {
+    for (auto id : REGIONS) {
       m_encounterForm->widget(id)->setEnabled(active);
     }
   });
@@ -312,14 +312,14 @@ void MapPropertiesDialog::open(const Project& project, std::string name, const J
   control<glacier::LineEdit>(m_form, "name")->setText(m_name);
   control<glacier::LineEdit>(m_form, "displayName")->setText(text(m_map, "displayName"));
   m_note->setText(text(m_map, "note"));
-  for (auto id : toggles) {
+  for (auto id : TOGGLES) {
     control<glacier::CheckBox>(m_form, id)->setChecked(field(m_map, id) == true);
   }
 
   constexpr std::array defaults{17, 13, 30, 0, 0};
-  for (size_t i = 0; i < numbers.size(); ++i) {
-    auto* spin = control<glacier::SpinBox>(m_form, numbers[i]);
-    const int value = integer(m_map, numbers[i], defaults[i]);
+  for (size_t i = 0; i < NUMBERS.size(); ++i) {
+    auto* spin = control<glacier::SpinBox>(m_form, NUMBERS[i]);
+    const int value = integer(m_map, NUMBERS[i], defaults[i]);
     // Keep imported out-of-range values visible until the user changes them.
     spin->setRange(glacier::util::min(value, i < 3 ? 1 : -32), glacier::util::max(value, i < 2 ? 256 : i == 2 ? 999 : 32));
     spin->setValue(value);
@@ -389,11 +389,11 @@ void MapPropertiesDialog::remember() {
     m_original[id] = field(m_map, id);
   };
 
-  for (auto id : toggles) {
+  for (auto id : TOGGLES) {
     save(id);
   }
 
-  for (auto id : numbers) {
+  for (auto id : NUMBERS) {
     save(id);
   }
 
@@ -488,8 +488,8 @@ void MapPropertiesDialog::editEncounter(int row) {
   const auto& ids = field(m_entry, "regionSet");
   const bool limited = ids.is_array() && !ids.empty();
   control<glacier::RadioButton>(m_encounterForm, limited ? "regions" : "all")->setChecked(true);
-  for (size_t i = 0; i < regions.size(); ++i) {
-    auto* region = control<glacier::SpinBox>(m_encounterForm, regions[i]);
+  for (size_t i = 0; i < REGIONS.size(); ++i) {
+    auto* region = control<glacier::SpinBox>(m_encounterForm, REGIONS[i]);
     region->setRange(0, 255);
     region->setValue(limited && i < ids.size() && ids[i].is_number_integer() ? ids[i].get<int>() : 0);
     region->setEnabled(limited);
@@ -507,7 +507,7 @@ void MapPropertiesDialog::updateEncounter() {
   Json ids = Json::array();
   const bool limited = control<glacier::RadioButton>(m_encounterForm, "regions")->isChecked();
   if (limited) {
-    for (auto id : regions) {
+    for (auto id : REGIONS) {
       int value = control<glacier::SpinBox>(m_encounterForm, id)->value();
       if (value > 0) {
         ids.push_back(value);
@@ -517,7 +517,7 @@ void MapPropertiesDialog::updateEncounter() {
     // Preserve additional region IDs supplied by plugins.
     const auto& prior = field(m_entry, "regionSet");
     if (prior.is_array()) {
-      for (size_t i = regions.size(); i < prior.size(); ++i) {
+      for (size_t i = REGIONS.size(); i < prior.size(); ++i) {
         ids.push_back(prior[i]);
       }
     }

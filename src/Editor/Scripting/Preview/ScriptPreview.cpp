@@ -604,6 +604,39 @@ JSValue readMetric(JSContext* context, [[maybe_unused]] JSValueConst receiver, [
   return JS_NewFloat64(context, gameMetric(*session(context).game, GAME_METHODS.at(static_cast<std::size_t>(index))));
 }
 
+JSValue eventById(JSContext* context, JSValueConst receiver, int count, JSValueConst* values) {
+  double id{};
+  if (count != 1 || !JS_IsNumber(*values) || JS_ToFloat64(context, &id, *values) != 0 || !std::isfinite(id) || std::trunc(id) != id || id < 1 || id > PreviewGameState::MAX_EVENT_ID) {
+    return JS_UNDEFINED;
+  }
+
+  const Value events(context, JS_GetPropertyStr(context, receiver, "_events"));
+  if (JS_IsException(events.get())) {
+    return JS_EXCEPTION;
+  }
+
+  return JS_GetPropertyUint32(context, events.get(), static_cast<std::uint32_t>(id));
+}
+
+bool installEvents(JSContext* context, const Value& map, const PreviewGameState& game) {
+  const Value events(context, JS_NewArray(context));
+  if (JS_IsException(events.get())) {
+    return false;
+  }
+
+  // Both lookup forms refer to the same disposable objects for this run.
+  if (game.eventMap == member(game.summary, "mapId")) {
+    for (const auto& item : game.events) {
+      const Value event(context);
+      if (!event.put("_x", JS_NewFloat64(context, item.x)) || !event.put("_y", JS_NewFloat64(context, item.y)) || JS_SetPropertyUint32(context, events.get(), item.id, event.copy()) <= 0) {
+        return false;
+      }
+    }
+  }
+
+  return map.put("_events", events.copy()) && map.put("event", JS_NewCFunction(context, eventById, "event", 1));
+}
+
 bool installDebugger(JSContext* context, const Value& global, ScriptPreview::Version version, int width, int height) {
   const Value debug(context);
   auto& state = session(context);
@@ -629,6 +662,10 @@ bool installDebugger(JSContext* context, const Value& global, ScriptPreview::Ver
   for (std::size_t index = 0; index < GAME_METHODS.size(); ++index) {
     const auto& method = GAME_METHODS.at(index);
     const Value object(context);
+    if (std::string_view(method.owner) == "$gameMap" && !installEvents(context, object, *state.game)) {
+      return false;
+    }
+
     if (std::string_view(method.owner) == "$gamePlayer") {
       for (const auto* key : {"x", "y"}) {
         const double position = metric(member(state.game->summary, "player"), key);

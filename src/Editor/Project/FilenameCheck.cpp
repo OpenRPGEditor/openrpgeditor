@@ -406,15 +406,25 @@ bool FilenameCheck::apply(std::size_t row, std::string_view replacement) {
     return true;
   }
 
-  auto ref = finding.ref;
-  ref.name = replacement;
-  const auto root = m_state->documents->directory().parent_path();
-  const auto match = resolve(root, ref, m_state->mz);
-  if (!match.portable || match.name.empty() || match.name == finding.ref.name) {
-    m_state->status = trNoop("Choose an existing asset with a different, unambiguous name.");
+  return applyReferences(row, replacement, false);
+}
+
+bool FilenameCheck::applySuggestedReferences(std::size_t row) {
+  if (busy() || row >= m_state->issues.size()) {
     return false;
   }
 
+  const auto& issue = m_state->issues.at(row);
+  if (!issue.editable || issue.rename || issue.suggested.empty()) {
+    return false;
+  }
+
+  return applyReferences(row, {}, true);
+}
+
+bool FilenameCheck::applyReferences(std::size_t row, std::string_view replacement, bool batch) {
+  const auto& finding = m_state->found.at(row);
+  const auto root = m_state->documents->directory().parent_path();
   const auto expected = rpgm::files::projectRelative(finding.issue.file);
   if (FilenameNormalizer::resolve(root, expected) != fs::path(expected)) {
     m_state->status = trNoop("The database path changed. Reopen the project.");
@@ -422,13 +432,40 @@ bool FilenameCheck::apply(std::size_t row, std::string_view replacement) {
   }
 
   auto data = finding.input->value();
-  const Json::json_pointer pointer(ref.pointer);
-  if (!data.contains(pointer) || data.at(pointer) != finding.ref.name) {
-    m_state->status = trNoop("The reference has changed. Check the project again.");
-    return false;
+  // Validate every destination against the scan before staging any bytes.
+  // Leave unresolved rows available for manual editing after publication.
+  const auto name = finding.issue.file;
+  std::set<std::string> edited;
+  Cache cache;
+  for (const auto& candidate : m_state->found) {
+    const auto& issue = candidate.issue;
+    if (issue.file != name || issue.rename || !issue.editable || (batch ? issue.suggested.empty() : &candidate != &finding)) {
+      continue;
+    }
+
+    auto ref = candidate.ref;
+    ref.name = batch ? std::string_view(issue.suggested) : replacement;
+    const auto [entry, fresh] = cache.try_emplace(std::tuple{ref.directory, ref.name, ref.extension});
+    if (fresh) {
+      entry->second = resolve(root, ref, m_state->mz);
+    }
+
+    const auto& match = entry->second;
+    if (!match.portable || match.name.empty() || match.name == candidate.ref.name || (batch && match.name != issue.suggested)) {
+      m_state->status = trNoop("Choose an existing asset with a different, unambiguous name.");
+      return false;
+    }
+
+    const Json::json_pointer pointer(ref.pointer);
+    if (!data.contains(pointer) || data.at(pointer) != candidate.ref.name) {
+      m_state->status = trNoop("The reference has changed. Check the project again.");
+      return false;
+    }
+
+    data.at(pointer) = match.name;
+    edited.insert(ref.pointer);
   }
 
-  data.at(pointer) = match.name;
   const auto& original = finding.input->source();
   auto bytes = data.dump(original.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::replace);
   const auto file = root / expected;
@@ -440,14 +477,20 @@ bool FilenameCheck::apply(std::size_t row, std::string_view replacement) {
 
   const auto updated = std::make_shared<rpgm::JsonTransaction>(std::move(data), std::move(bytes));
   m_state->documents->publish(file, updated);
+  const auto applied = [&](const Issue& issue) {
+    return issue.file == name && !issue.rename && edited.contains(issue.pointer);
+  };
+
   for (auto& other : m_state->found) {
-    if (other.issue.file == finding.issue.file && other.input) {
+    if (other.issue.file == name && other.input) {
       other.input = updated;
     }
   }
 
-  m_state->found.erase(m_state->found.begin() + static_cast<std::ptrdiff_t>(row));
-  m_state->issues.erase(m_state->issues.begin() + static_cast<std::ptrdiff_t>(row));
+  std::erase_if(m_state->found, [&](const Finding& other) {
+    return applied(other.issue);
+  });
+  std::erase_if(m_state->issues, applied);
   m_state->changed = true;
   m_state->status = trNoop("Reference updated.");
   return true;

@@ -29,7 +29,7 @@ std::string TransferPlayerCommand::stringRep(const Database& db, const bool colo
   }
 
   if (direction != Direction::Retain) {
-    suffix += tr("Direction") + ": " + DecodeEnumName(direction);
+    suffix += rpgm::i18n::tr("Direction") + ": " + DecodeEnumName(direction);
   }
 
   if (fade != Fade::Black) {
@@ -37,7 +37,7 @@ std::string TransferPlayerCommand::stringRep(const Database& db, const bool colo
       suffix += ", ";
     }
 
-    suffix += tr("Fade") + ": " + DecodeEnumName(fade);
+    suffix += rpgm::i18n::tr("Fade") + ": " + DecodeEnumName(fade);
   }
 
   if (direction != Direction::Retain || fade != Fade::Black) {

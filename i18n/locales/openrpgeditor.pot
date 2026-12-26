@@ -17,46 +17,15 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/librpgm/Database/EventCommands/MovementRoute/PlaySE.cpp:11
-msgid "SE"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/MovementRoute/Wait.cpp:10
-#: src/librpgm/Database/EventCommands/MovePicture.cpp:38
-#: src/librpgm/Database/EventCommands/SetMovementRoute.cpp:50
-#: src/librpgm/Database/EventCommands/SetWeatherEffect.cpp:28
-#: src/librpgm/Database/EventCommands/ShakeScreen.cpp:23
-#: src/librpgm/Database/EventCommands/ShowAnimation.cpp:24
-#: src/librpgm/Database/EventCommands/ShowBalloonIcon.cpp:22
-#: src/librpgm/Database/EventCommands/TintPicture.cpp:31
-#: src/librpgm/Database/EventCommands/TintScreen.cpp:30
-#: src/librpgm/Database/EventCommands/Wait.cpp:13
-#: src/librpgm/Database/EventCommands/FlashScreen.cpp:34
-#: src/librpgm/Database/Globals.hpp:496 src/librpgm/Database/Globals.hpp:575
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:123
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:287
 msgid "Wait"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/BattleProcessing.cpp:27
 #: src/openrpgeditor/Editor/EventCommands/Dialog_BattleProcessing.cpp:46
 msgid "Same as Random Encounter"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/BattleProcessing.cpp:29
-#: src/librpgm/Database/Globals.hpp:597
-msgid "Battle Processing"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeActorImage.cpp:29
-#: src/librpgm/Database/Globals.hpp:611
-msgid "Change Actor Images"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeArmors.cpp:32
-#: src/librpgm/Database/EventCommands/ChangeWeapons.cpp:26
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:293
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:300
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeWeapons.cpp:92
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeArmors.cpp:92
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:571
@@ -64,102 +33,15 @@ msgstr ""
 msgid "Include Equipment"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangeArmors.cpp:35
-#: src/librpgm/Database/Globals.hpp:547
-msgid "Change Armors"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeBattleBGM.cpp:13
-#: src/librpgm/Database/Globals.hpp:549
-msgid "Change Battle BGM"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeBattleback.cpp:17
-#: src/librpgm/Database/Globals.hpp:594
-msgid "Change Battle Back"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeClass.cpp:21
-#: src/librpgm/Database/Globals.hpp:610
-msgid "Change Class"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeDefeatME.cpp:13
-#: src/librpgm/Database/Globals.hpp:556
-msgid "Change Defeat ME"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEXP.cpp:29
-#: src/librpgm/Database/EventCommands/ChangeHP.cpp:28
-#: src/librpgm/Database/EventCommands/ChangeLevel.cpp:28
-#: src/librpgm/Database/EventCommands/ChangeMP.cpp:25
-#: src/librpgm/Database/EventCommands/ChangeParameter.cpp:28
-#: src/librpgm/Database/EventCommands/ChangeSkill.cpp:25
-#: src/librpgm/Database/EventCommands/ChangeState.cpp:24
-#: src/librpgm/Database/EventCommands/ChangeTP.cpp:26
-#: src/librpgm/Database/EventCommands/RecoverAll.cpp:16
 #: src/openrpgeditor/Editor/EventCommands/Dialog_RecoverAll.cpp:47
 msgid "Entire Party"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangeEXP.cpp:46
-#: src/librpgm/Database/EventCommands/ChangeLevel.cpp:45
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeLevel.cpp:118
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEXP.cpp:122
 msgid "Show Level Up"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangeEXP.cpp:49
-#: src/librpgm/Database/Globals.hpp:604
-msgid "Change EXP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEncounterDisable.cpp:11
-#: src/librpgm/Database/Globals.hpp:553
-msgid "Change Encounter"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEnemyHP.cpp:36
-#: src/librpgm/Database/EventCommands/ChangeHP.cpp:45
-msgid "Allow Knockout"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEnemyHP.cpp:38
-#: src/librpgm/Database/Globals.hpp:616
-msgid "Change Enemy HP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEnemyMP.cpp:32
-#: src/librpgm/Database/Globals.hpp:617
-msgid "Change Enemy MP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEnemyState.cpp:21
-#: src/librpgm/Database/EventCommands/ShowBattleAnimation.cpp:20
-#: src/librpgm/Database/Database.hpp:238
-msgid "Entire Troop"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEnemyState.cpp:27
-#: src/librpgm/Database/Globals.hpp:618
-msgid "Change Enemy State"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEnemyTP.cpp:33
-#: src/librpgm/Database/Globals.hpp:625
-msgid "Change Enemy TP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeEquipment.cpp:25
-#: src/librpgm/Database/Globals.hpp:188 src/librpgm/Database/Globals.hpp:203
-#: src/librpgm/Database/Globals.hpp:228 src/librpgm/Database/Globals.hpp:249
-#: src/librpgm/Database/Globals.hpp:442 src/librpgm/Database/Globals.hpp:469
-#: src/librpgm/Database/Globals.hpp:684 src/librpgm/Database/Globals.hpp:705
-#: src/librpgm/Database/Globals.hpp:803 src/librpgm/Database/Globals.hpp:826
-#: src/librpgm/Database/Globals.hpp:915 src/librpgm/Database/Database.hpp:87
-#: src/librpgm/Database/Database.hpp:92 src/librpgm/Database/Database.hpp:95
-#: src/librpgm/Database/Database.hpp:108 src/librpgm/Database/Database.hpp:116
-#: src/librpgm/Database/Database.hpp:489
 #: src/openrpgeditor/Editor/CommonUI/ColorFlashPicker.cpp:22
 #: src/openrpgeditor/Editor/CommonUI/ColorTonePicker.cpp:17
 #: src/openrpgeditor/Editor/CommonUI/AudioEditor.cpp:58
@@ -174,105 +56,23 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangeEquipment.cpp:26
-#: src/librpgm/Database/Globals.hpp:608
-msgid "Change Equipment"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeFormationAccess.cpp:11
-#: src/librpgm/Database/Globals.hpp:554
-msgid "Change Formation Access"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeGold.cpp:20
-#: src/librpgm/Database/EventCommands/ChangeGold.cpp:23
-#: src/librpgm/Database/Globals.hpp:544
-msgid "Change Gold"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeHP.cpp:47
-#: src/librpgm/Database/Globals.hpp:600
-msgid "Change HP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeItems.cpp:28
-#: src/librpgm/Database/Globals.hpp:545
-msgid "Change Items"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeLevel.cpp:48
-#: src/librpgm/Database/Globals.hpp:605
-msgid "Change Level"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeMP.cpp:40
-#: src/librpgm/Database/Globals.hpp:601
-msgid "Change MP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeMapDisplayName.cpp:11
-msgid "Change Map Name Display"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeMenuAccess.cpp:11
-#: src/librpgm/Database/Globals.hpp:552
-msgid "Change Menu Access"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeName.cpp:16
-#: src/librpgm/Database/Globals.hpp:609
-msgid "Change Name"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeNickname.cpp:16
-#: src/librpgm/Database/Globals.hpp:613
-msgid "Change Nickname"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeParallax.cpp:23
-#: src/librpgm/Database/Globals.hpp:595
-msgid "Change Parallax"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeParallax.cpp:28
-#: src/librpgm/Database/Globals.hpp:715
 #: src/openrpgeditor/Editor/CommonUI/NewMapDialog.cpp:194
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeParallax.cpp:53
 #: src/openrpgeditor/Editor/MapEditor/MapProperties.cpp:258
 msgid "Loop Horizontally"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangeParallax.cpp:34
-#: src/librpgm/Database/Globals.hpp:714
 #: src/openrpgeditor/Editor/CommonUI/NewMapDialog.cpp:206
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeParallax.cpp:76
 #: src/openrpgeditor/Editor/MapEditor/MapProperties.cpp:270
 msgid "Loop Vertically"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangeParameter.cpp:43
-#: src/librpgm/Database/Globals.hpp:606
-msgid "Change Parameter"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangePartyMember.cpp:22
-msgid "Initialize"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangePartyMember.cpp:24
-#: src/librpgm/Database/Globals.hpp:548
-msgid "Change Party Member"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangePartyMember.cpp:25
-#: src/librpgm/Database/Globals.hpp:413
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyState.cpp:59
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeState.cpp:68
 msgid "Remove"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangePartyMember.cpp:25
-#: src/librpgm/Database/Globals.hpp:332 src/librpgm/Database/Globals.hpp:412
 #: src/openrpgeditor/Editor/DatabaseEditor/DBGameConstantsTab.cpp:160
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyState.cpp:57
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeState.cpp:66
@@ -280,358 +80,29 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ChangePlayerFollowers.cpp:11
-#: src/librpgm/Database/Globals.hpp:568
-msgid "Change Player Followers"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeProfile.cpp:19
-#: src/librpgm/Database/Globals.hpp:614
-msgid "Change Profile"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeSaveAccess.cpp:11
-#: src/librpgm/Database/Globals.hpp:551
-msgid "Change Save Access"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeSkill.cpp:28
-#: src/librpgm/Database/Globals.hpp:607
-msgid "Change Skill"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeState.cpp:34
-#: src/librpgm/Database/Globals.hpp:602
-msgid "Change State"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeTP.cpp:41
-#: src/librpgm/Database/Globals.hpp:615
-msgid "Change TP"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeTileset.cpp:13
-#: src/librpgm/Database/Globals.hpp:593
-msgid "Change Tileset"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeTransparency.cpp:11
-#: src/librpgm/Database/Globals.hpp:564
-msgid "Change Transparency"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeVehicleBGM.cpp:17
-#: src/librpgm/Database/Globals.hpp:557
-msgid "Change Vehicle BGM"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeVehicleImage.cpp:19
-#: src/librpgm/Database/Globals.hpp:612
-msgid "Change Vehicle Image"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeVictoryME.cpp:13
-#: src/librpgm/Database/Globals.hpp:550
-msgid "Change Victory ME"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeWeapons.cpp:29
-#: src/librpgm/Database/Globals.hpp:546
-msgid "Change Weapons"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ChangeWindowColor.cpp:20
-#: src/librpgm/Database/Globals.hpp:555
-msgid "Change Window Color"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/Comment.cpp:18
-#: src/librpgm/Database/Globals.hpp:532
 #: src/openrpgeditor/Editor/CommonUI/TextEditor.cpp:122
 msgid "Comment"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/CommonEvent.cpp:14
-#: src/librpgm/Database/Globals.hpp:124 src/librpgm/Database/Globals.hpp:537
-msgid "Common Event"
-msgstr ""
-
-#. TL-NOTE: Equivalence, a == b
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:221
-#, c++-format
-msgid "{0} is {1}"
-msgstr ""
-
-#. TL-NOTE: Equivalence, a == b
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:225
-#, c++-format
-msgid "Self Switch {0} is {1}"
-msgstr ""
-
-#. TL-NOTE: Comparison operator, minutes, seconds
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:239
-#, c++-format
-msgid "Timer {0} {1} min {1} sec"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:245
-#, c++-format
-msgid "Name of {0} is {1}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:248
-#, c++-format
-msgid "Class of {0} is {1}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:251
-#, c++-format
-msgid "{0} has learned {1}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:254
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:257
-#, c++-format
-msgid "{0} has equipped {1}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:260
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:273
-#, c++-format
-msgid "{0} is affected by {1}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:263
-#, c++-format
-msgid "{0} is in the party"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:275
-#, c++-format
-msgid "{0} is appeared"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:279
-#, c++-format
-msgid "{0} is facing {1}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:282
-#, c++-format
-msgid "{0} is driven"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:288
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:291
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:298
-#, c++-format
-msgid "Party has {0}"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:305
-#, c++-format
-msgid "Button [{0}] is pressed down"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ConditionalBranch.cpp:310
-#: src/librpgm/Database/Globals.hpp:276 src/librpgm/Database/Globals.hpp:344
-#: src/librpgm/Database/Globals.hpp:526 src/librpgm/Database/Globals.hpp:630
-#: src/librpgm/Database/Globals.hpp:908
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:177
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:396
 msgid "Script"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ControlSelfSwitch.cpp:15
-#: src/librpgm/Database/Globals.hpp:542
-msgid "Control Self Switch"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ControlSwitches.cpp:20
-#: src/librpgm/Database/EventCommands/ControlSwitches.cpp:24
-#: src/librpgm/Database/Globals.hpp:540
-msgid "Control Switches"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ControlTimer.cpp:29
-#: src/librpgm/Database/Globals.hpp:543
-msgid "Control Timer"
-msgstr ""
-
-#. TL-NOTE: Minutes and Seconds
-#: src/librpgm/Database/EventCommands/ControlTimer.cpp:31
-#, c++-format
-msgid "{} min {} sec"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ControlVariables.cpp:75
-#: src/librpgm/Database/EventCommands/ForceAction.cpp:21
-#: src/librpgm/Database/Globals.hpp:342 src/librpgm/Database/Globals.hpp:754
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlVariables.cpp:102
 msgid "Random"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ControlVariables.cpp:107
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlVariables.cpp:264
 #, c++-format
 msgid "Actor ID of the party member #{0}"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/EnemyAppear.cpp:18
-#: src/librpgm/Database/Globals.hpp:620
-msgid "Enemy Appear"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/EnemyRecoverAll.cpp:17
-#: src/librpgm/Database/Globals.hpp:619
-msgid "Enemy Recover All"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/EnemyTransform.cpp:20
-#: src/librpgm/Database/Globals.hpp:621
-msgid "Enemy Transform"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ErasePicture.cpp:11
-#: src/librpgm/Database/Globals.hpp:580
-msgid "Erase Picture"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/FadeoutBGM.cpp:13
-#: src/librpgm/Database/Globals.hpp:583
-msgid "Fadeout BGM"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/FadeoutBGS.cpp:13
-#: src/librpgm/Database/Globals.hpp:587
-msgid "Fadeout BGS"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ForceAction.cpp:21
-msgid "Last Target"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ForceAction.cpp:21
-msgid "Index"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ForceAction.cpp:24
-#: src/librpgm/Database/EventCommands/ForceAction.cpp:28
-#: src/librpgm/Database/Globals.hpp:623
-msgid "Force Action"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/GetLocationInfo.cpp:29
-#: src/librpgm/Database/EventCommands/GetLocationInfo.cpp:33
-#: src/librpgm/Database/Globals.hpp:596
-msgid "Get Location Info"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/GetOnOffVehicle.cpp:4
-#: src/librpgm/Database/Globals.hpp:563
-msgid "Get on/off Vehicle"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/InputNumber.cpp:17
-#: src/librpgm/Database/Globals.hpp:529
-msgid "Input Number"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/InputNumber.cpp:18
-msgid "digits"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/InputNumber.cpp:18
-msgid "digit"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/JumpToLabel.cpp:11
-msgid "Jump to Label"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/Label.cpp:11
-#: src/librpgm/Database/Globals.hpp:538
-msgid "Label"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/MovePicture.cpp:45
-#: src/librpgm/Database/EventCommands/MovePicture.cpp:49
-#: src/librpgm/Database/Globals.hpp:577
-msgid "Move Picture"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/NameInput.cpp:17
-#: src/librpgm/Database/Globals.hpp:599
-msgid "Name Input Processing"
-msgstr ""
-
-#. TL-NOTE(disambiguation): Characters here refers to letters/symbols, e.g: the letter 'A' is a character
-#: src/librpgm/Database/EventCommands/NameInput.cpp:19
-msgid "characters"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/NameInput.cpp:19
-msgid "character"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/PlayBGM.cpp:13
-#: src/librpgm/Database/Globals.hpp:582
-msgid "Play BGM"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/PlayBGS.cpp:13
-#: src/librpgm/Database/Globals.hpp:586
-msgid "Play BGS"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/PlayME.cpp:13
-#: src/librpgm/Database/Globals.hpp:588
-msgid "Play ME"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/PlayMovie.cpp:13
-#: src/librpgm/Database/Globals.hpp:591
-msgid "Play Movie"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/PlaySE.cpp:13
-#: src/librpgm/Database/Globals.hpp:525 src/librpgm/Database/Globals.hpp:589
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:171
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:392
 msgid "Play SE"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/Plugin.cpp:11
-#: src/librpgm/Database/Globals.hpp:631 src/librpgm/Database/Globals.hpp:632
-msgid "Plugin Command"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/RecoverAll.cpp:17
-#: src/librpgm/Database/Globals.hpp:603
-msgid "Recover All"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ReturnToTitle.cpp:4
-#: src/librpgm/Database/Globals.hpp:629
-msgid "Return To Title Screen"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/RotatePicture.cpp:15
-#: src/librpgm/Database/Globals.hpp:578
-msgid "Rotate Picture"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ScrollMap.cpp:18
-#: src/librpgm/Database/Globals.hpp:561
-msgid "Scroll Map"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ScrollingText.cpp:22
-msgid "Text(S)"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ScrollingText.cpp:24
-#: src/librpgm/Database/Globals.hpp:510
 #: src/openrpgeditor/Editor/EventCommands/MovementRoute/Dialog_MovementChangeSpeed.cpp:23
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShakeScreen.cpp:33
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowScrollingText.cpp:27
@@ -640,71 +111,10 @@ msgstr ""
 msgid "Speed"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ScrollingText.cpp:24
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowScrollingText.cpp:39
 msgid "No Fast Forward"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/SelectItem.cpp:17
-#: src/librpgm/Database/Globals.hpp:530
-msgid "Select Item"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/SetMovementRoute.cpp:38
-msgid "Repeat"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/SetMovementRoute.cpp:44
-msgid "Skip"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/SetVehicleLocation.cpp:22
-#: src/librpgm/Database/Globals.hpp:559
-msgid "Set Vehicle Location"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/SetWeatherEffect.cpp:30
-#: src/librpgm/Database/Globals.hpp:581
-msgid "Set Weather Effect"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShakeScreen.cpp:25
-#: src/librpgm/Database/Globals.hpp:574
-msgid "Shake Screen"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShopProcessing.cpp:32
-#: src/librpgm/Database/EventCommands/ShopProcessing.cpp:66
-#: src/librpgm/Database/Globals.hpp:598
-msgid "Shop Processing"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShowAnimation.cpp:27
-#: src/librpgm/Database/Globals.hpp:565
-msgid "Show Animation"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShowBalloonIcon.cpp:24
-#: src/librpgm/Database/Globals.hpp:566
-msgid "Show Balloon Icon"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShowBattleAnimation.cpp:19
-#: src/librpgm/Database/Globals.hpp:622
-msgid "Show Battle Animation"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShowChoice.cpp:51
-#: src/librpgm/Database/Globals.hpp:528
-msgid "Show Choices"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShowChoice.cpp:66
-msgid "When"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/ShowChoice.hpp:33
-#: src/librpgm/Database/Globals.hpp:217
 #: src/openrpgeditor/Editor/DatabaseEditor/DBAnimationsTab.cpp:479
 #: src/openrpgeditor/Editor/MainWindow.cpp:187
 #: src/openrpgeditor/Editor/Translator/TranslatorDialog.cpp:35
@@ -712,79 +122,32 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ShowChoice.hpp:33
-#: src/librpgm/Database/Globals.hpp:216
 #: src/openrpgeditor/Editor/MainWindow.cpp:187
 #: src/openrpgeditor/Editor/Translator/TranslatorDialog.cpp:35
 #: src/openrpgeditor/Editor/Translator/TranslatorDialog.cpp:44
 msgid "No"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/ShowPicture.cpp:33
-#: src/librpgm/Database/Globals.hpp:576
-msgid "Show Picture"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/TintPicture.cpp:33
-#: src/librpgm/Database/Globals.hpp:579
-msgid "Tint Picture"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/TintScreen.cpp:32
-#: src/librpgm/Database/Globals.hpp:572
-msgid "Tint Screen"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/TransferPlayer.cpp:31
-#: src/librpgm/Database/EventCommands/SetEventLocation.cpp:26
-#: src/librpgm/Database/Globals.hpp:389
 #: src/openrpgeditor/Editor/EventCommands/Dialog_TransferPlayer.cpp:87
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetEventLocation.cpp:125
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ScrollMap.cpp:24
 msgid "Direction"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/TransferPlayer.cpp:38
 #: src/openrpgeditor/Editor/EventCommands/Dialog_TransferPlayer.cpp:105
 msgid "Fade"
 msgstr ""
 
-#: src/librpgm/Database/EventCommands/TransferPlayer.cpp:48
-#: src/librpgm/Database/EventCommands/TransferPlayer.cpp:52
-#: src/librpgm/Database/Globals.hpp:558
-msgid "Transfer Player"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/SetEventLocation.cpp:24
-#: src/librpgm/Database/Globals.hpp:560
-msgid "Set Event Location"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/SetEventLocation.cpp:33
-msgid "Exchange with"
-msgstr ""
-
-#: src/librpgm/Database/EventCommands/FlashScreen.cpp:36
-#: src/librpgm/Database/Globals.hpp:573
-msgid "Flash Screen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:37 src/librpgm/Database/Globals.hpp:48
-#: src/librpgm/Database/Globals.hpp:363 src/librpgm/Database/Globals.hpp:376
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:61
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:226
 msgid "Max HP"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:38 src/librpgm/Database/Globals.hpp:49
-#: src/librpgm/Database/Globals.hpp:364 src/librpgm/Database/Globals.hpp:377
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:64
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:228
 msgid "Max MP"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:39 src/librpgm/Database/Globals.hpp:50
-#: src/librpgm/Database/Globals.hpp:365 src/librpgm/Database/Globals.hpp:378
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:67
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:139
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:230
@@ -792,392 +155,60 @@ msgstr ""
 msgid "Attack"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:40 src/librpgm/Database/Globals.hpp:51
-#: src/librpgm/Database/Globals.hpp:366 src/librpgm/Database/Globals.hpp:379
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:70
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:232
 msgid "Defense"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:41 src/librpgm/Database/Globals.hpp:367
-#: src/librpgm/Database/Globals.hpp:380
-msgid "MAttack"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:41 src/librpgm/Database/Globals.hpp:52
-#: src/librpgm/Database/Globals.hpp:367 src/librpgm/Database/Globals.hpp:380
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:73
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:234
 msgid "M.Attack"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:42 src/librpgm/Database/Globals.hpp:368
-#: src/librpgm/Database/Globals.hpp:381
-msgid "MDefense"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:42 src/librpgm/Database/Globals.hpp:53
-#: src/librpgm/Database/Globals.hpp:368 src/librpgm/Database/Globals.hpp:381
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:76
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:236
 msgid "M.Defense"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:43 src/librpgm/Database/Globals.hpp:54
-#: src/librpgm/Database/Globals.hpp:369 src/librpgm/Database/Globals.hpp:382
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:79
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:238
 msgid "Agility"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:44 src/librpgm/Database/Globals.hpp:55
-#: src/librpgm/Database/Globals.hpp:370 src/librpgm/Database/Globals.hpp:383
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:82
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:240
 msgid "Luck"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:52
-msgid "M Attack"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:53
-msgid "M Defense"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:59
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:242
 msgid "Hit Rate"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:60
-msgid "Evasion Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:61
-msgid "Critical Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:62
-msgid "Critical Evasion"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:63 src/librpgm/Database/Globals.hpp:879
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:513
 msgid "Magic Evasion"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:64 src/librpgm/Database/Globals.hpp:880
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:518
 msgid "Magic Reflection"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:65
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:522
 msgid "Counter Attack"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:66
-msgid "HP Regeneration"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:67
-msgid "MP Regeneration"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:68
-msgid "TP Regeneration"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:72
-msgid "Target Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:73
-msgid "Guard Effect"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:74
-msgid "Recovery Effect"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:75
-msgid "Pharmacology"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:76
-msgid "MP Cost Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:77
-msgid "TP Charge Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:78
-msgid "Physical Damage"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:79
-msgid "Magical Damage"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:80
-msgid "Floor Damage"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:81
-msgid "Experience"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:85 src/librpgm/Database/Globals.hpp:97
-#: src/librpgm/Database/Globals.hpp:221 src/librpgm/Database/Globals.hpp:698
-#: src/librpgm/Database/Globals.hpp:741 src/librpgm/Database/Globals.hpp:762
-msgid "Normal"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:86
-msgid "Dual Wield"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:90
-msgid "Auto Battle"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:91
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:142
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:255
 msgid "Guard"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:92
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:527
 msgid "Substitute"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:93
-msgid "Preserve TP"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:98
-msgid "Boss"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:99
-msgid "Instant"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:100
-msgid "No Disappear"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:104
-msgid "Encounter Half"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:105
-msgid "Encounter None"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:106
-msgid "Cancel Surprise"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:107
-msgid "Raise Preemptive"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:108
-msgid "Gold Double"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:109
-msgid "Drop Item Double"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:112
-msgid "Recover HP"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:113
-msgid "Recover MP"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:114
-msgid "Gain TP"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:115
-msgid "Add State"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:116
-msgid "Remove State"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:117
-msgid "Add Buff"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:118
-msgid "Add Debuff"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:119
-msgid "Remove Buff"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:120
-msgid "Remove Debuff"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:121
-msgid "Special Effect"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:122
-msgid "Grow"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:123
-msgid "Learn Skill"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:128
-msgid "Element Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:129
-msgid "Debuff Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:130
-msgid "State Rate"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:131
-msgid "State Resist"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:132
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeParameter.cpp:61
 msgid "Parameter"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:133
-msgid "ExParameter"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:133
-msgid "Ex-Parameter"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:134
-msgid "SpParameter"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:134
-msgid "Sp-Parameter"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:135
-msgid "Attack Element"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:136
-msgid "Attack State"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:137
-msgid "Attack Speed"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:138
-msgid "Attack Times "
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:138
-msgid "Attack Times +"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:139
-msgid "Add Skill Type"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:140
-msgid "Seal Skill Type"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:141
-msgid "Add Skill"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:142
-msgid "Seal Skill"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:143
-msgid "Equip Weapon"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:144
-msgid "Equip Armor"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:145
-msgid "Lock Equip"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:146
-msgid "Seal Equip"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:147
-msgid "Slot Type"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:148
-msgid "Action Times "
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:148
-msgid "Action Times +"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:149
-msgid "Special Flag"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:150
-msgid "Collapse Effect"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:151
-msgid "Party Ability"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:155
-msgid "Retain"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:156 src/librpgm/Database/Globals.hpp:166
-msgid "Down"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:157 src/librpgm/Database/Globals.hpp:167
-#: src/librpgm/Database/Globals.hpp:732
-msgid "Left"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:158 src/librpgm/Database/Globals.hpp:168
-#: src/librpgm/Database/Globals.hpp:734
-msgid "Right"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:159 src/librpgm/Database/Globals.hpp:169
-msgid "Up"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:163 src/librpgm/Database/Globals.hpp:861
 #: src/openrpgeditor/Editor/CommonUI/VariableSwitchPicker.cpp:128
 #: src/openrpgeditor/Editor/CommonUI/CharacterPicker.cpp:346
 #: src/openrpgeditor/Editor/CommonUI/EventTilePicker.cpp:107
@@ -1282,7 +313,6 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:164 src/librpgm/Database/Globals.hpp:862
 #: src/openrpgeditor/Editor/CommonUI/VariableSwitchPicker.cpp:128
 #: src/openrpgeditor/Editor/CommonUI/CharacterPicker.cpp:347
 #: src/openrpgeditor/Editor/CommonUI/EventTilePicker.cpp:107
@@ -1395,204 +425,15 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:165
-msgid "Shift"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:170
-msgid "Pageup"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:171
-msgid "Pagedown"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:175
-msgid "Certain Hit"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:176
-msgid "Physical Attack"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:177
-msgid "Magical Attack"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:181 src/librpgm/Database/Globals.hpp:674
-msgid "Always"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:182
-msgid "BattleScreen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:183
-msgid "MenuScreen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:184
-msgid "Never"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:189
-msgid "1 Enemy"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:190
-msgid "All Enemies"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:191
-msgid "1 Random Enemy"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:192
-msgid "2 Random Enemies"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:193
-msgid "3 Random Enemies"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:194
-msgid "4 Random Enemies"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:195
-msgid "1 Ally"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:196
-msgid "All Allies"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:197
-msgid "1 Ally Dead"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:197
-msgid "1 Ally (Dead)"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:198
-msgid "All Allies Dead"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:198
-msgid "All Allies (Dead)"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:199
-msgid "The User"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:204
-msgid "Action End"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:205
-msgid "Turn End"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:209
-msgid "Regular Item"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:210
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:175
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:279
 msgid "Key Item"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:211
-msgid "Hidden Item A"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:212
-msgid "Hidden Item B"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:222
-msgid "Additive"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:223
-msgid "Multiply"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:224 src/librpgm/Database/Globals.hpp:230
-#: src/librpgm/Database/Globals.hpp:245
 #: src/openrpgeditor/Editor/CommonUI/EventCommandEditor.cpp:1138
 msgid "Screen"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:229
-msgid "Target"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:231
-msgid "Hide Target"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:242
-msgid "Head"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:243 src/librpgm/Database/Globals.hpp:465
-msgid "Center"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:244
-msgid "Feet"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:250
-msgid "HP Damage"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:251
-msgid "MP Damage"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:252
-msgid "HP Recover"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:253
-msgid "MP Recover"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:254
-msgid "HP Drain"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:255
-msgid "MP Drain"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:259 src/librpgm/Database/Globals.hpp:312
-#: src/librpgm/Database/Globals.hpp:320
-msgid "Greater than or Equal to"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:259 src/librpgm/Database/Globals.hpp:312
-#: src/librpgm/Database/Globals.hpp:320
-msgid "≥"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:260 src/librpgm/Database/Globals.hpp:313
-#: src/librpgm/Database/Globals.hpp:321
-msgid "Less than or Equal to"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:260 src/librpgm/Database/Globals.hpp:313
-#: src/librpgm/Database/Globals.hpp:321
-msgid "≤"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:264 src/librpgm/Database/Globals.hpp:680
-#: src/librpgm/Database/Globals.hpp:893
 #: src/openrpgeditor/Editor/CommonUI/TextEditor.cpp:137
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSwitches.cpp:23
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:77
@@ -1601,9 +442,6 @@ msgstr ""
 msgid "Switch"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:265 src/librpgm/Database/Globals.hpp:297
-#: src/librpgm/Database/Globals.hpp:302 src/librpgm/Database/Globals.hpp:341
-#: src/librpgm/Database/Globals.hpp:659 src/librpgm/Database/Globals.hpp:892
 #: src/openrpgeditor/Editor/CommonUI/TextEditor.cpp:134
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeGold.cpp:51
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeHP.cpp:33
@@ -1631,20 +469,16 @@ msgstr ""
 msgid "Variable"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:266
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSelfSwitch.cpp:23
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:83
 #: src/openrpgeditor/Editor/EventEditor/EVPage.cpp:119
 msgid "Self Switch"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:267 src/librpgm/Database/Globals.hpp:400
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:84
 msgid "Timer"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:268 src/librpgm/Database/Globals.hpp:307
-#: src/librpgm/Database/Globals.hpp:351 src/librpgm/Database/Globals.hpp:904
 #: src/openrpgeditor/Editor/CommonUI/EventCommandEditor.cpp:1018
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEquipment.cpp:27
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeHP.cpp:26
@@ -1670,8 +504,6 @@ msgstr ""
 msgid "Actor"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:269 src/librpgm/Database/Globals.hpp:306
-#: src/librpgm/Database/Globals.hpp:352 src/librpgm/Database/Globals.hpp:899
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyHP.cpp:26
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyMP.cpp:26
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyState.cpp:26
@@ -1685,7 +517,6 @@ msgstr ""
 msgid "Enemy"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:270 src/librpgm/Database/Globals.hpp:353
 #: src/openrpgeditor/Editor/EventCommands/Dialog_GameData.cpp:34
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowBalloonIcon.cpp:21
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowAnimation.cpp:24
@@ -1694,13 +525,10 @@ msgstr ""
 msgid "Character"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:271 src/librpgm/Database/Globals.hpp:397
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:503
 msgid "Gold"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:272 src/librpgm/Database/Globals.hpp:348
-#: src/librpgm/Database/Globals.hpp:663
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:145
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:257
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeItems.cpp:27
@@ -1710,9 +538,6 @@ msgstr ""
 msgid "Item"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:273 src/librpgm/Database/Globals.hpp:285
-#: src/librpgm/Database/Globals.hpp:349 src/librpgm/Database/Globals.hpp:664
-#: src/librpgm/Database/Globals.hpp:923
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:169
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:275
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeWeapons.cpp:28
@@ -1722,9 +547,6 @@ msgstr ""
 msgid "Weapon"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:274 src/librpgm/Database/Globals.hpp:286
-#: src/librpgm/Database/Globals.hpp:350 src/librpgm/Database/Globals.hpp:665
-#: src/librpgm/Database/Globals.hpp:924
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:172
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:277
 #: src/openrpgeditor/Editor/EventCommands/Dialog_GameData.cpp:31
@@ -1734,23 +556,16 @@ msgstr ""
 msgid "Armor"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:275
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:509
 msgid "Button"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:277
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeVehicleImage.cpp:38
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetVehicleLocation.cpp:24
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:371
 msgid "Vehicle"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:281
-msgid "In The Party"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:282
 #: src/openrpgeditor/Editor/CommonUI/VariableSwitchPicker.cpp:61
 #: src/openrpgeditor/Editor/CommonUI/ObjectPicker.inl:44
 #: src/openrpgeditor/Editor/CommonUI/NewMapDialog.cpp:66
@@ -1763,13 +578,11 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:283 src/librpgm/Database/Globals.hpp:902
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeClass.cpp:39
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:276
 msgid "Class"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:284 src/librpgm/Database/Globals.hpp:905
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:148
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:259
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeSkill.cpp:74
@@ -1778,19 +591,11 @@ msgstr ""
 msgid "Skill"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:287 src/librpgm/Database/Globals.hpp:292
-#: src/librpgm/Database/Globals.hpp:678 src/librpgm/Database/Globals.hpp:906
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyState.cpp:66
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ConditionalBranch.cpp:280
 msgid "State"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:291
-msgid "Appeared"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:296 src/librpgm/Database/Globals.hpp:340
-#: src/librpgm/Database/Globals.hpp:658
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeGold.cpp:50
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeHP.cpp:81
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeItems.cpp:58
@@ -1805,7 +610,6 @@ msgstr ""
 msgid "Constant"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:301 src/librpgm/Database/Globals.hpp:753
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeHP.cpp:32
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeLevel.cpp:32
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeMP.cpp:31
@@ -1818,39 +622,6 @@ msgstr ""
 msgid "Fixed"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:311
-msgid "Equal To"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:311 src/librpgm/Database/Globals.hpp:331
-msgid "="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:314
-msgid "Greater than"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:314
-msgid ">"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:315 src/librpgm/Database/Globals.hpp:322
-msgid "Less than"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:315 src/librpgm/Database/Globals.hpp:322
-msgid "<"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:316
-msgid "Not Equal to"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:316
-msgid "!="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:326
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSelfSwitch.cpp:46
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSwitches.cpp:74
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEncounter.cpp:29
@@ -1863,7 +634,6 @@ msgstr ""
 msgid "ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:327
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSelfSwitch.cpp:48
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSwitches.cpp:76
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEncounter.cpp:28
@@ -1876,327 +646,88 @@ msgstr ""
 msgid "OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:331
-msgid "Set"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:332
-msgid "+="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:333
-msgid "Sub"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:333
-msgid "-="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:334
-msgid "Mul"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:334
-msgid "*="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:335
-msgid "Div"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:335
-msgid "/="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:336
-msgid "Mod"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:336
-msgid "%="
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:343
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlVariables.cpp:103
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlVariables.cpp:157
 msgid "Game Data"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:354
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:363
 #: src/openrpgeditor/Editor/EventCommands/Dialog_GameData.cpp:35
 msgid "Party"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:355
 #: src/openrpgeditor/Editor/EventCommands/Dialog_GameData.cpp:36
 msgid "Other"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:359
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:96
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:218
 msgid "Level"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:360
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:120
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:123
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:222
 msgid "EXP"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:361 src/librpgm/Database/Globals.hpp:374
-#: src/librpgm/Database/Globals.hpp:676
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:102
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:105
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:219
 msgid "HP"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:362 src/librpgm/Database/Globals.hpp:375
-#: src/librpgm/Database/Globals.hpp:677
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:108
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:111
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:220
 msgid "MP"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:387
-msgid "Map X"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:388
-msgid "Map Y"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:390
-msgid "Screen X"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:391
-msgid "Screen Y"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:395
 #: src/openrpgeditor/Editor/EventCommands/Dialog_TransferPlayer.cpp:47
 msgid "Map ID"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:396
-msgid "Party Members"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:398
-msgid "Steps"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:399
-msgid "Play Time"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:401
-msgid "Save Count"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:402
-msgid "Battle Count"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:403
-msgid "Win Count"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:404
-msgid "Escape Count"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:408 src/librpgm/Database/Globals.hpp:868
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:136
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:251
 msgid "Escape"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:412 src/librpgm/Database/Globals.hpp:424
-#: src/librpgm/Database/Globals.hpp:653
-msgid "+"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:413 src/librpgm/Database/Globals.hpp:425
-#: src/librpgm/Database/Globals.hpp:654
-msgid "-"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:417
 #: src/openrpgeditor/Editor/CommonUI/ColorFlashPicker.cpp:54
 #: src/openrpgeditor/Editor/CommonUI/ColorTonePicker.cpp:49
 #: src/openrpgeditor/Editor/CommonUI/GameWindowColorPicker.cpp:18
 msgid "Red"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:418
 #: src/openrpgeditor/Editor/CommonUI/ColorFlashPicker.cpp:72
 #: src/openrpgeditor/Editor/CommonUI/ColorTonePicker.cpp:67
 #: src/openrpgeditor/Editor/CommonUI/GameWindowColorPicker.cpp:34
 msgid "Green"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:419
 #: src/openrpgeditor/Editor/CommonUI/ColorFlashPicker.cpp:89
 #: src/openrpgeditor/Editor/CommonUI/ColorTonePicker.cpp:83
 #: src/openrpgeditor/Editor/CommonUI/GameWindowColorPicker.cpp:52
 msgid "Blue"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:420
 #: src/openrpgeditor/Editor/CommonUI/ColorTonePicker.cpp:100
 msgid "Gray"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:424
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeSkill.cpp:68
 msgid "Learn"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:425
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeSkill.cpp:66
 msgid "Forget"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:429
-msgid "Disable"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:430
-msgid "Enable"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:434
-msgid "Direct"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:435
-msgid "Variable Designation"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:436
-msgid "Exchange With Another Event"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:440
-msgid "Black"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:441
-msgid "White"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:446
-msgid "Exclamation"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:447
-msgid "Question"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:448
-msgid "Music Note"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:449
-msgid "Heart"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:450
-msgid "Anger"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:451
-msgid "Sweat"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:452
-msgid "Cobweb"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:453 src/librpgm/Database/Globals.hpp:687
-msgid "Silence"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:454
-msgid "Light Bulb"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:455
-msgid "Zzz"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:456 src/librpgm/Database/Globals.hpp:851
-msgid "Userdefined 1"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:456 src/librpgm/Database/Globals.hpp:851
-msgid "User-defined 1"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:457 src/librpgm/Database/Globals.hpp:852
-msgid "Userdefined 2"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:457 src/librpgm/Database/Globals.hpp:852
-msgid "User-defined 2"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:458 src/librpgm/Database/Globals.hpp:853
-msgid "Userdefined 3"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:458 src/librpgm/Database/Globals.hpp:853
-msgid "User-defined 3"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:459 src/librpgm/Database/Globals.hpp:854
-msgid "Userdefined 4"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:459 src/librpgm/Database/Globals.hpp:854
-msgid "User-defined 4"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:460 src/librpgm/Database/Globals.hpp:855
-msgid "Userdefined 5"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:460 src/librpgm/Database/Globals.hpp:855
-msgid "User-defined 5"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:464
-msgid "Upper Left"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:470
-msgid "Rain"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:471
-msgid "Storm"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:472
-msgid "Snow"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:476 src/librpgm/Database/Globals.hpp:778
-#: src/librpgm/Database/Globals.hpp:783
 #: src/openrpgeditor/Editor/EventCommands/Dialog_BattleProcessing.cpp:24
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowPicture.cpp:69
 #: src/openrpgeditor/Editor/EventCommands/Dialog_MovePicture.cpp:55
 msgid "Direct designation"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:477 src/librpgm/Database/Globals.hpp:779
-#: src/librpgm/Database/Globals.hpp:784
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetVehicleLocation.cpp:57
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowPicture.cpp:96
 #: src/openrpgeditor/Editor/EventCommands/Dialog_TransferPlayer.cpp:39
@@ -2205,373 +736,161 @@ msgstr ""
 msgid "Designation with variables"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:482
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:243
 msgid "Move Down"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:483
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:246
 msgid "Move Left"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:484
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:249
 msgid "Move Right"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:485
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:252
 msgid "Move Up"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:486
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:255
 msgid "Move Lower Left"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:487
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:258
 msgid "Move Lower Right"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:488
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:261
 msgid "Move Upper Left"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:489
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:264
 msgid "Move Upper Right"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:490
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:267
 msgid "Move at Random"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:491
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:270
 msgid "Move toward Player"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:492
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:273
 msgid "Move away from Player"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:493
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:276
 msgid "1 Step Forward"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:494
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:279
 msgid "1 Step Backward"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:495
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:117
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:283
 msgid "Jump"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:497
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:295
 msgid "Turn Down"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:498
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:298
 msgid "Turn Left"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:499
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:301
 msgid "Turn Right"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:500
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:304
 msgid "Turn Up"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:501
-msgid "Turn 90 Right"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:501
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:307
 msgid "Turn 90° Right"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:502
-msgid "Turn 90 Left"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:502
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:310
 msgid "Turn 90° Left"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:503
-msgid "Turn 180"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:503
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:313
 msgid "Turn 180°"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:504
-msgid "Turn 90 Left or Right"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:504
-msgid "Turn 90° Left or Right"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:505
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:319
 msgid "Turn at Random"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:506
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:322
 msgid "Turn toward Player"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:507
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:325
 msgid "Turn away from Player"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:508
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:129
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:329
 msgid "Switch ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:509
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:135
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:333
 msgid "Switch OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:511
 #: src/openrpgeditor/Editor/EventCommands/MovementRoute/Dialog_MovementChangeFrequency.cpp:23
 msgid "Frequency"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:512
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:349
 msgid "Walking Animation ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:513
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:352
 msgid "Walking Animation OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:514
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:355
 msgid "Stepping Animation ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:515
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:358
 msgid "Stepping Animation OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:516
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:361
 msgid "Direction Fix ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:517
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:364
 msgid "Direction Fix OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:518
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:367
 msgid "Through ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:519
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:370
 msgid "Through OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:520
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:373
 msgid "Transparent ON"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:521
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:376
 msgid "Transparent OFF"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:522
-msgid "Change Image"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:523
-msgid "Change Opacity"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:524
-msgid "Change Blend Mode"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:527
-msgid "Show Text"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:531
-msgid "Show Scrolling Text"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:533
-msgid "Conditional Branch"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:534
-msgid "Loop"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:535
-msgid "Break Loop"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:536
-msgid "Exit Event Processing"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:539
-msgid "Jump To Label"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:541
-msgid "Control Variables"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:562
-msgid "Set Movement Route"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:567
-msgid "Erase Event"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:569
-msgid "Gather Followers"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:570
-msgid "Fadeout Screen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:571
-msgid "Fadein Screen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:584
-msgid "Save BGM"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:585
 #: src/openrpgeditor/Editor/CommonUI/EventCommandEditor.cpp:1063
 msgid "Resume BGM"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:590
-msgid "Stop SE"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:592
-msgid "Change Map Display Name"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:624
-msgid "Abort Battle"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:626
-msgid "Open Menu Screen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:627
-msgid "Open Save Screen"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:628
-msgid "Game Over"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:633
-msgid "Next Text"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:634
-msgid "When Selected"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:635
-msgid "When Cancel"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:636 src/librpgm/Database/Globals.hpp:640
-#: src/librpgm/Database/Globals.hpp:646
-msgid "End"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:637
-msgid "Next Scrolling Text"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:638
-msgid "Next Comment"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:639
-msgid "Else"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:641
-msgid "Repeat Above"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:642
-msgid "Movement Route Step"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:643
-msgid "If Win"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:644
-msgid "If Escape"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:645
-msgid "If Lose"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:647
-msgid "Shop Processing Good"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:648
-msgid "Next Script"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:649
-msgid "Next PluginMZ Command"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:653
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyHP.cpp:57
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyMP.cpp:57
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyTP.cpp:57
@@ -2585,7 +904,6 @@ msgstr ""
 msgid "Increase"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:654
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyHP.cpp:59
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyMP.cpp:59
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ChangeEnemyTP.cpp:59
@@ -2599,578 +917,103 @@ msgstr ""
 msgid "Decrease"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:669
-msgid "Standard"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:670
-msgid "Specific"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:675 src/librpgm/Database/Globals.hpp:887
-msgid "Turn"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:679
-msgid "Party Level"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:685
-msgid "Poison"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:686
-msgid "Blind"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:688
-msgid "Rage"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:689
-msgid "Confusion"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:690
-msgid "Fascination"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:691 src/librpgm/Database/Globals.hpp:700
-msgid "Sleep"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:692
-msgid "Paralyze"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:693
-msgid "Curse"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:694
-msgid "Fear"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:699
-msgid "Abnormal"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:701
-msgid "Dead"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:706
-msgid "Attack an Enemy"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:707
-msgid "Attack anyone"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:708
-msgid "Attack an ally"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:709
-msgid "Cannot move"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:713
-msgid "No Loop"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:716
-msgid "Loop Both"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:720
-msgid "Window"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:721
-msgid "Dim"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:722
-msgid "Transparent"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:726
-msgid "Top"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:727 src/librpgm/Database/Globals.hpp:733
-msgid "Middle"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:728
-msgid "Bottom"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:738
-msgid "x8 Slower"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:739
-msgid "x4 Slower"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:740
-msgid "x2 Slower"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:742
-msgid "x2 Faster"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:743
-msgid "x4 Faster"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:747
-msgid "Boat"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:748
-msgid "Ship"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:749
-msgid "Airship"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:755
-msgid "Approach"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:756
-msgid "Custom"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:760
-msgid "Lowest"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:761
-msgid "Lower"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:763
-msgid "Higher"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:764
-msgid "Highest"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:768
-msgid "Terrain Tag"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:769
-msgid "Event ID"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:770
-msgid "Tile ID Layer 1"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:771
-msgid "Tile ID Layer 2"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:772
-msgid "Tile ID Layer 3"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:773
-msgid "Tile ID Layer 4"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:774
-msgid "Region ID"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:785
-msgid "Same as random encounter"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:789
-msgid "Below character"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:790
-msgid "Same as characters"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:791
-msgid "Above characters"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:795
-msgid "Action Button"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:796
-msgid "Player Touch"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:797
-msgid "Event Touch"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:798 src/librpgm/Database/Globals.hpp:804
-msgid "Autorun"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:799 src/librpgm/Database/Globals.hpp:805
-msgid "Parallel"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:809
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlTimer.cpp:27
 msgid "Start"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:810
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlTimer.cpp:29
 msgid "Stop"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:820
-msgid "Thrust"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:821
-msgid "Swing"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:822
-msgid "Missile"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:827
-msgid "Dagger"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:828
-msgid "Sword"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:829
-msgid "Flail"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:830
-msgid "Axe"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:831
-msgid "Whip"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:832
-msgid "Cane"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:833
-msgid "Bow"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:834
-msgid "Crossbow"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:835
-msgid "Gun"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:836
-msgid "Claw"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:837
-msgid "Glove"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:838
-msgid "Spear"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:839
-msgid "Mace"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:840
-msgid "Rod"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:841
-msgid "Club"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:842
-msgid "Combat Chain"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:843
-msgid "Futuristic Sword"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:844
-msgid "Iron Pipe"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:845
-msgid "Slingshot"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:846
-msgid "Shotgun"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:847
-msgid "Rifle"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:848
-msgid "Chainsaw"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:849
-msgid "Railgun"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:850
-msgid "Stun Rod"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:856
-msgid "Userdefined 6"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:856
-msgid "User-defined 6"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:860
-msgid "Cursor"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:863
-msgid "Buzzer"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:864 src/librpgm/Database/Globals.hpp:925
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:151
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:178
 msgid "Equip"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:865
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:163
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:269
 #: src/openrpgeditor/Editor/DatabaseEditor/DBGameConstantsTab.cpp:176
 msgid "Save"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:866
-msgid "Load"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:867
-msgid "Battle Start"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:869
-msgid "Enemy Attack"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:870
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:475
 msgid "Enemy Damage"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:871
-msgid "Enemy Collapse"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:872
-msgid "Boss Collapse 1"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:873
-msgid "Boss Collapse 2"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:874
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:442
 msgid "Actor Damage"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:875
-msgid "Actor Collapse"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:876
-msgid "Recovery"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:877
-msgid "Miss"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:878
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:88
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:244
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:508
 msgid "Evasion"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:881
-msgid "Shop"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:882
 #: src/openrpgeditor/Editor/DatabaseEditor/DBTermsTab.cpp:426
 msgid "Use Item"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:883
-msgid "Use Skill"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:886
-msgid "Battle"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:888
-msgid "Moment"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:894
-msgid "EventName"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:895
-msgid "CommonEvent"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:896
 #: src/openrpgeditor/Editor/DatabaseEditor/DBArmorsTab.hpp:15
 #: src/openrpgeditor/Editor/DatabaseEditor/DBGameConstantsTab.cpp:508
 msgid "Armors"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:897 src/librpgm/Database/Globals.hpp:921
 #: src/openrpgeditor/Editor/DatabaseEditor/DBItemsTab.hpp:18
 #: src/openrpgeditor/Editor/DatabaseEditor/DBGameConstantsTab.cpp:416
 msgid "Items"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:898
 #: src/openrpgeditor/Editor/DatabaseEditor/DBWeaponsTab.hpp:18
 #: src/openrpgeditor/Editor/DatabaseEditor/DBGameConstantsTab.cpp:462
 msgid "Weapons"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:900
 #: src/openrpgeditor/Editor/CommonUI/EventCommandEditor.cpp:1057
 msgid "Audio"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:901
-msgid "PictureId"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:903
-msgid "Equipment"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:907 src/librpgm/Database/Globals.hpp:927
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowBattleAnimation.cpp:44
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowAnimation.cpp:46
 msgid "Animation"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:909
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlSwitches.cpp:30
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ControlVariables.cpp:32
 #: src/openrpgeditor/Editor/MapEditor/MapProperties.cpp:310
 msgid "Range"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:910
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowScrollingText.cpp:21
 #: src/openrpgeditor/Editor/EventCommands/Dialog_ShowText.cpp:56
 msgid "Text"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:911
-msgid "ConditionSwitchOFF"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:916
-msgid "Work in Progress"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:917
-msgid "Low Priority"
-msgstr ""
-
-#: src/librpgm/Database/Globals.hpp:920
 #: src/openrpgeditor/Editor/DatabaseEditor/DBSkillsTab.hpp:19
 msgid "Skills"
 msgstr ""
 
-#: src/librpgm/Database/Globals.hpp:922
 #: src/openrpgeditor/Editor/DatabaseEditor/DBStatesTab.hpp:13
 #: src/openrpgeditor/Editor/DatabaseEditor/DBGameConstantsTab.cpp:646
 msgid "States"
 msgstr ""
 
-#: src/librpgm/Database/Database.hpp:73
-msgid "frames"
-msgstr ""
-
-#: src/librpgm/Database/Database.hpp:73
-msgid "frame"
-msgstr ""
-
-#: src/librpgm/Database/Database.hpp:75
 #: src/openrpgeditor/Editor/EventCommands/Dialog_FadeoutBGM.cpp:26
 #: src/openrpgeditor/Editor/EventCommands/Dialog_FadeoutBGS.cpp:26
 msgid "seconds"
 msgstr ""
 
-#: src/librpgm/Database/Database.hpp:75
-msgid "second"
-msgstr ""
-
-#: src/librpgm/Database/Database.hpp:165
 #: src/openrpgeditor/Editor/DatabaseEditor/DBSkillsTab.cpp:450
 #: src/openrpgeditor/Editor/DatabaseEditor/DBSkillsTab.cpp:458
 msgid "Normal Attack"
 msgstr ""
 
-#: src/librpgm/Database/Database.hpp:273 src/librpgm/Database/Database.hpp:290
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:76
 msgid "Player"
 msgstr ""
 
-#: src/librpgm/Database/Database.hpp:276 src/librpgm/Database/Database.hpp:293
 #: src/openrpgeditor/Editor/EventCommands/Dialog_SetMovementRoute.cpp:80
 msgid "This Event"
-msgstr ""
-
-#: src/librpgm/Database/Database.hpp:498
-#, c++-format
-msgid "The number of {}"
-msgstr ""
-
-#: src/librpgm/Database/Database.hpp:499
-#, c++-format
-msgid "{0} of {1}"
 msgstr ""
 
 #: src/openrpgeditor/Editor/CommonUI/ColorFlashPicker.cpp:17

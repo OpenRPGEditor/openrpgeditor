@@ -1,3 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(librpgm LANGUAGES CXX)
+
+include(vendor/Dependencies.cmake)
+
 add_library(librpgm STATIC
     Database/Actor.cpp
     Database/ActorDocument.cpp
@@ -240,8 +245,8 @@ add_library(librpgm STATIC
 )
 set_source_files_properties(Utils/AtomicFile.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 target_compile_features(librpgm PUBLIC cxx_std_23)
-target_include_directories(librpgm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/i18n)
-find_package(Threads REQUIRED)
+add_library(RPGM::Model ALIAS librpgm)
+target_include_directories(librpgm PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(librpgm PUBLIC nlohmann_json::nlohmann_json magic_enum::magic_enum Threads::Threads)
 target_compile_definitions(librpgm PUBLIC JSON_NOEXCEPTION)
 target_precompile_headers(librpgm PRIVATE <nlohmann/json.hpp> <magic_enum/magic_enum.hpp> <format> <regex> <filesystem>)
@@ -250,4 +255,11 @@ if(MSVC)
     target_compile_options(librpgm PRIVATE /utf-8 /EHs-c-)
 else()
     target_compile_options(librpgm PRIVATE -fno-exceptions)
+endif()
+
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+    if(BUILD_TESTING)
+        add_subdirectory(tests)
+    endif()
 endif()

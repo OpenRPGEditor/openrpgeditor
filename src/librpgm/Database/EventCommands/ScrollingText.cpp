@@ -23,7 +23,7 @@ void ShowScrollTextCommand::serializeParameters(nlohmann::ordered_json& out) con
 std::string ShowScrollTextCommand::stringRep(const Database& db, const bool colored) const {
   const std::string name = trNOOP("Text(S)");
   std::string ret = indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + name.data() + colon.data() + ColorFormatter::popColor(colored) +
-                    ColorFormatter::getColor(FormatColor::Gray, colored) + trNOOP("Speed") + " " + std::to_string(speed) + (noFast == true ? ", " + tr("No Fast Forward") : "") +
+                    ColorFormatter::getColor(FormatColor::Gray, colored) + trNOOP("Speed") + " " + std::to_string(speed) + (noFast == true ? ", " + rpgm::i18n::tr("No Fast Forward") : "") +
                     ColorFormatter::popColor(colored);
 
   for (const auto& t : text) {

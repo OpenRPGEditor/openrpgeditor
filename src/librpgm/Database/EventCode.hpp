@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../../i18n/orei18n.hpp"
+#include "Utils/Translation.hpp"
 
 enum class EventCode : int {
   Event_Dummy = 0,

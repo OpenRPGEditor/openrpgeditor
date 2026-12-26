@@ -1,0 +1,2699 @@
+# Translation of librpgm.pot to LANGUAGE
+# Copyright (C) YEAR OpenRPGEditor Team
+# This file is distributed under the same license as the OpenRPG Editor package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: librpgm\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-14 14:00-0700\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: Database/EventCommands/MovementRoute/PlaySE.cpp:11
+msgid "SE"
+msgstr ""
+
+#: Database/EventCommands/MovementRoute/Wait.cpp:10
+#: Database/EventCommands/MovePicture.cpp:38
+#: Database/EventCommands/SetMovementRoute.cpp:50
+#: Database/EventCommands/SetWeatherEffect.cpp:28
+#: Database/EventCommands/ShakeScreen.cpp:23
+#: Database/EventCommands/ShowAnimation.cpp:24
+#: Database/EventCommands/ShowBalloonIcon.cpp:22
+#: Database/EventCommands/TintPicture.cpp:31
+#: Database/EventCommands/TintScreen.cpp:30
+#: Database/EventCommands/Wait.cpp:13
+#: Database/EventCommands/FlashScreen.cpp:34
+#: Database/Globals.hpp:496
+#: Database/Globals.hpp:575
+msgid "Wait"
+msgstr ""
+
+#: Database/EventCommands/BattleProcessing.cpp:27
+msgid "Same as Random Encounter"
+msgstr ""
+
+#: Database/EventCommands/BattleProcessing.cpp:29
+#: Database/Globals.hpp:597
+msgid "Battle Processing"
+msgstr ""
+
+#: Database/EventCommands/ChangeActorImage.cpp:29
+#: Database/Globals.hpp:611
+msgid "Change Actor Images"
+msgstr ""
+
+#: Database/EventCommands/ChangeArmors.cpp:32
+#: Database/EventCommands/ChangeWeapons.cpp:26
+#: Database/EventCommands/ConditionalBranch.cpp:293
+#: Database/EventCommands/ConditionalBranch.cpp:300
+msgid "Include Equipment"
+msgstr ""
+
+#: Database/EventCommands/ChangeArmors.cpp:35
+#: Database/Globals.hpp:547
+msgid "Change Armors"
+msgstr ""
+
+#: Database/EventCommands/ChangeBattleBGM.cpp:13
+#: Database/Globals.hpp:549
+msgid "Change Battle BGM"
+msgstr ""
+
+#: Database/EventCommands/ChangeBattleback.cpp:17
+#: Database/Globals.hpp:594
+msgid "Change Battle Back"
+msgstr ""
+
+#: Database/EventCommands/ChangeClass.cpp:21
+#: Database/Globals.hpp:610
+msgid "Change Class"
+msgstr ""
+
+#: Database/EventCommands/ChangeDefeatME.cpp:13
+#: Database/Globals.hpp:556
+msgid "Change Defeat ME"
+msgstr ""
+
+#: Database/EventCommands/ChangeEXP.cpp:29
+#: Database/EventCommands/ChangeHP.cpp:28
+#: Database/EventCommands/ChangeLevel.cpp:28
+#: Database/EventCommands/ChangeMP.cpp:25
+#: Database/EventCommands/ChangeParameter.cpp:28
+#: Database/EventCommands/ChangeSkill.cpp:25
+#: Database/EventCommands/ChangeState.cpp:24
+#: Database/EventCommands/ChangeTP.cpp:26
+#: Database/EventCommands/RecoverAll.cpp:16
+msgid "Entire Party"
+msgstr ""
+
+#: Database/EventCommands/ChangeEXP.cpp:46
+#: Database/EventCommands/ChangeLevel.cpp:45
+msgid "Show Level Up"
+msgstr ""
+
+#: Database/EventCommands/ChangeEXP.cpp:49
+#: Database/Globals.hpp:604
+msgid "Change EXP"
+msgstr ""
+
+#: Database/EventCommands/ChangeEncounterDisable.cpp:11
+#: Database/Globals.hpp:553
+msgid "Change Encounter"
+msgstr ""
+
+#: Database/EventCommands/ChangeEnemyHP.cpp:36
+#: Database/EventCommands/ChangeHP.cpp:45
+msgid "Allow Knockout"
+msgstr ""
+
+#: Database/EventCommands/ChangeEnemyHP.cpp:38
+#: Database/Globals.hpp:616
+msgid "Change Enemy HP"
+msgstr ""
+
+#: Database/EventCommands/ChangeEnemyMP.cpp:32
+#: Database/Globals.hpp:617
+msgid "Change Enemy MP"
+msgstr ""
+
+#: Database/EventCommands/ChangeEnemyState.cpp:21
+#: Database/EventCommands/ShowBattleAnimation.cpp:20
+#: Database/Database.hpp:238
+msgid "Entire Troop"
+msgstr ""
+
+#: Database/EventCommands/ChangeEnemyState.cpp:27
+#: Database/Globals.hpp:618
+msgid "Change Enemy State"
+msgstr ""
+
+#: Database/EventCommands/ChangeEnemyTP.cpp:33
+#: Database/Globals.hpp:625
+msgid "Change Enemy TP"
+msgstr ""
+
+#: Database/EventCommands/ChangeEquipment.cpp:25
+#: Database/Globals.hpp:188
+#: Database/Globals.hpp:203
+#: Database/Globals.hpp:228
+#: Database/Globals.hpp:249
+#: Database/Globals.hpp:442
+#: Database/Globals.hpp:469
+#: Database/Globals.hpp:684
+#: Database/Globals.hpp:705
+#: Database/Globals.hpp:803
+#: Database/Globals.hpp:826
+#: Database/Globals.hpp:915
+#: Database/Database.hpp:87
+#: Database/Database.hpp:92
+#: Database/Database.hpp:95
+#: Database/Database.hpp:108
+#: Database/Database.hpp:116
+#: Database/Database.hpp:489
+msgid "None"
+msgstr ""
+
+#: Database/EventCommands/ChangeEquipment.cpp:26
+#: Database/Globals.hpp:608
+msgid "Change Equipment"
+msgstr ""
+
+#: Database/EventCommands/ChangeFormationAccess.cpp:11
+#: Database/Globals.hpp:554
+msgid "Change Formation Access"
+msgstr ""
+
+#: Database/EventCommands/ChangeGold.cpp:20
+#: Database/EventCommands/ChangeGold.cpp:23
+#: Database/Globals.hpp:544
+msgid "Change Gold"
+msgstr ""
+
+#: Database/EventCommands/ChangeHP.cpp:47
+#: Database/Globals.hpp:600
+msgid "Change HP"
+msgstr ""
+
+#: Database/EventCommands/ChangeItems.cpp:28
+#: Database/Globals.hpp:545
+msgid "Change Items"
+msgstr ""
+
+#: Database/EventCommands/ChangeLevel.cpp:48
+#: Database/Globals.hpp:605
+msgid "Change Level"
+msgstr ""
+
+#: Database/EventCommands/ChangeMP.cpp:40
+#: Database/Globals.hpp:601
+msgid "Change MP"
+msgstr ""
+
+#: Database/EventCommands/ChangeMapDisplayName.cpp:11
+msgid "Change Map Name Display"
+msgstr ""
+
+#: Database/EventCommands/ChangeMenuAccess.cpp:11
+#: Database/Globals.hpp:552
+msgid "Change Menu Access"
+msgstr ""
+
+#: Database/EventCommands/ChangeName.cpp:16
+#: Database/Globals.hpp:609
+msgid "Change Name"
+msgstr ""
+
+#: Database/EventCommands/ChangeNickname.cpp:16
+#: Database/Globals.hpp:613
+msgid "Change Nickname"
+msgstr ""
+
+#: Database/EventCommands/ChangeParallax.cpp:23
+#: Database/Globals.hpp:595
+msgid "Change Parallax"
+msgstr ""
+
+#: Database/EventCommands/ChangeParallax.cpp:28
+#: Database/Globals.hpp:715
+msgid "Loop Horizontally"
+msgstr ""
+
+#: Database/EventCommands/ChangeParallax.cpp:34
+#: Database/Globals.hpp:714
+msgid "Loop Vertically"
+msgstr ""
+
+#: Database/EventCommands/ChangeParameter.cpp:43
+#: Database/Globals.hpp:606
+msgid "Change Parameter"
+msgstr ""
+
+#: Database/EventCommands/ChangePartyMember.cpp:22
+msgid "Initialize"
+msgstr ""
+
+#: Database/EventCommands/ChangePartyMember.cpp:24
+#: Database/Globals.hpp:548
+msgid "Change Party Member"
+msgstr ""
+
+#: Database/EventCommands/ChangePartyMember.cpp:25
+#: Database/Globals.hpp:413
+msgid "Remove"
+msgstr ""
+
+#: Database/EventCommands/ChangePartyMember.cpp:25
+#: Database/Globals.hpp:332
+#: Database/Globals.hpp:412
+msgid "Add"
+msgstr ""
+
+#: Database/EventCommands/ChangePlayerFollowers.cpp:11
+#: Database/Globals.hpp:568
+msgid "Change Player Followers"
+msgstr ""
+
+#: Database/EventCommands/ChangeProfile.cpp:19
+#: Database/Globals.hpp:614
+msgid "Change Profile"
+msgstr ""
+
+#: Database/EventCommands/ChangeSaveAccess.cpp:11
+#: Database/Globals.hpp:551
+msgid "Change Save Access"
+msgstr ""
+
+#: Database/EventCommands/ChangeSkill.cpp:28
+#: Database/Globals.hpp:607
+msgid "Change Skill"
+msgstr ""
+
+#: Database/EventCommands/ChangeState.cpp:34
+#: Database/Globals.hpp:602
+msgid "Change State"
+msgstr ""
+
+#: Database/EventCommands/ChangeTP.cpp:41
+#: Database/Globals.hpp:615
+msgid "Change TP"
+msgstr ""
+
+#: Database/EventCommands/ChangeTileset.cpp:13
+#: Database/Globals.hpp:593
+msgid "Change Tileset"
+msgstr ""
+
+#: Database/EventCommands/ChangeTransparency.cpp:11
+#: Database/Globals.hpp:564
+msgid "Change Transparency"
+msgstr ""
+
+#: Database/EventCommands/ChangeVehicleBGM.cpp:17
+#: Database/Globals.hpp:557
+msgid "Change Vehicle BGM"
+msgstr ""
+
+#: Database/EventCommands/ChangeVehicleImage.cpp:19
+#: Database/Globals.hpp:612
+msgid "Change Vehicle Image"
+msgstr ""
+
+#: Database/EventCommands/ChangeVictoryME.cpp:13
+#: Database/Globals.hpp:550
+msgid "Change Victory ME"
+msgstr ""
+
+#: Database/EventCommands/ChangeWeapons.cpp:29
+#: Database/Globals.hpp:546
+msgid "Change Weapons"
+msgstr ""
+
+#: Database/EventCommands/ChangeWindowColor.cpp:20
+#: Database/Globals.hpp:555
+msgid "Change Window Color"
+msgstr ""
+
+#: Database/EventCommands/Comment.cpp:18
+#: Database/Globals.hpp:532
+msgid "Comment"
+msgstr ""
+
+#: Database/EventCommands/CommonEvent.cpp:14
+#: Database/Globals.hpp:124
+#: Database/Globals.hpp:537
+msgid "Common Event"
+msgstr ""
+
+#. TL-NOTE: Equivalence, a == b
+#: Database/EventCommands/ConditionalBranch.cpp:221
+#, c++-format
+msgid "{0} is {1}"
+msgstr ""
+
+#. TL-NOTE: Equivalence, a == b
+#: Database/EventCommands/ConditionalBranch.cpp:225
+#, c++-format
+msgid "Self Switch {0} is {1}"
+msgstr ""
+
+#. TL-NOTE: Comparison operator, minutes, seconds
+#: Database/EventCommands/ConditionalBranch.cpp:239
+#, c++-format
+msgid "Timer {0} {1} min {1} sec"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:245
+#, c++-format
+msgid "Name of {0} is {1}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:248
+#, c++-format
+msgid "Class of {0} is {1}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:251
+#, c++-format
+msgid "{0} has learned {1}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:254
+#: Database/EventCommands/ConditionalBranch.cpp:257
+#, c++-format
+msgid "{0} has equipped {1}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:260
+#: Database/EventCommands/ConditionalBranch.cpp:273
+#, c++-format
+msgid "{0} is affected by {1}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:263
+#, c++-format
+msgid "{0} is in the party"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:275
+#, c++-format
+msgid "{0} is appeared"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:279
+#, c++-format
+msgid "{0} is facing {1}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:282
+#, c++-format
+msgid "{0} is driven"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:288
+#: Database/EventCommands/ConditionalBranch.cpp:291
+#: Database/EventCommands/ConditionalBranch.cpp:298
+#, c++-format
+msgid "Party has {0}"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:305
+#, c++-format
+msgid "Button [{0}] is pressed down"
+msgstr ""
+
+#: Database/EventCommands/ConditionalBranch.cpp:310
+#: Database/Globals.hpp:276
+#: Database/Globals.hpp:344
+#: Database/Globals.hpp:526
+#: Database/Globals.hpp:630
+#: Database/Globals.hpp:908
+msgid "Script"
+msgstr ""
+
+#: Database/EventCommands/ControlSelfSwitch.cpp:15
+#: Database/Globals.hpp:542
+msgid "Control Self Switch"
+msgstr ""
+
+#: Database/EventCommands/ControlSwitches.cpp:20
+#: Database/EventCommands/ControlSwitches.cpp:24
+#: Database/Globals.hpp:540
+msgid "Control Switches"
+msgstr ""
+
+#: Database/EventCommands/ControlTimer.cpp:29
+#: Database/Globals.hpp:543
+msgid "Control Timer"
+msgstr ""
+
+#. TL-NOTE: Minutes and Seconds
+#: Database/EventCommands/ControlTimer.cpp:31
+#, c++-format
+msgid "{} min {} sec"
+msgstr ""
+
+#: Database/EventCommands/ControlVariables.cpp:75
+#: Database/EventCommands/ForceAction.cpp:21
+#: Database/Globals.hpp:342
+#: Database/Globals.hpp:754
+msgid "Random"
+msgstr ""
+
+#: Database/EventCommands/ControlVariables.cpp:107
+#, c++-format
+msgid "Actor ID of the party member #{0}"
+msgstr ""
+
+#: Database/EventCommands/EnemyAppear.cpp:18
+#: Database/Globals.hpp:620
+msgid "Enemy Appear"
+msgstr ""
+
+#: Database/EventCommands/EnemyRecoverAll.cpp:17
+#: Database/Globals.hpp:619
+msgid "Enemy Recover All"
+msgstr ""
+
+#: Database/EventCommands/EnemyTransform.cpp:20
+#: Database/Globals.hpp:621
+msgid "Enemy Transform"
+msgstr ""
+
+#: Database/EventCommands/ErasePicture.cpp:11
+#: Database/Globals.hpp:580
+msgid "Erase Picture"
+msgstr ""
+
+#: Database/EventCommands/FadeoutBGM.cpp:13
+#: Database/Globals.hpp:583
+msgid "Fadeout BGM"
+msgstr ""
+
+#: Database/EventCommands/FadeoutBGS.cpp:13
+#: Database/Globals.hpp:587
+msgid "Fadeout BGS"
+msgstr ""
+
+#: Database/EventCommands/ForceAction.cpp:21
+msgid "Last Target"
+msgstr ""
+
+#: Database/EventCommands/ForceAction.cpp:21
+msgid "Index"
+msgstr ""
+
+#: Database/EventCommands/ForceAction.cpp:24
+#: Database/EventCommands/ForceAction.cpp:28
+#: Database/Globals.hpp:623
+msgid "Force Action"
+msgstr ""
+
+#: Database/EventCommands/GetLocationInfo.cpp:29
+#: Database/EventCommands/GetLocationInfo.cpp:33
+#: Database/Globals.hpp:596
+msgid "Get Location Info"
+msgstr ""
+
+#: Database/EventCommands/GetOnOffVehicle.cpp:4
+#: Database/Globals.hpp:563
+msgid "Get on/off Vehicle"
+msgstr ""
+
+#: Database/EventCommands/InputNumber.cpp:17
+#: Database/Globals.hpp:529
+msgid "Input Number"
+msgstr ""
+
+#: Database/EventCommands/InputNumber.cpp:18
+msgid "digits"
+msgstr ""
+
+#: Database/EventCommands/InputNumber.cpp:18
+msgid "digit"
+msgstr ""
+
+#: Database/EventCommands/JumpToLabel.cpp:11
+msgid "Jump to Label"
+msgstr ""
+
+#: Database/EventCommands/Label.cpp:11
+#: Database/Globals.hpp:538
+msgid "Label"
+msgstr ""
+
+#: Database/EventCommands/MovePicture.cpp:45
+#: Database/EventCommands/MovePicture.cpp:49
+#: Database/Globals.hpp:577
+msgid "Move Picture"
+msgstr ""
+
+#: Database/EventCommands/NameInput.cpp:17
+#: Database/Globals.hpp:599
+msgid "Name Input Processing"
+msgstr ""
+
+#. TL-NOTE(disambiguation): Characters here refers to letters/symbols, e.g: the letter 'A' is a character
+#: Database/EventCommands/NameInput.cpp:19
+msgid "characters"
+msgstr ""
+
+#: Database/EventCommands/NameInput.cpp:19
+msgid "character"
+msgstr ""
+
+#: Database/EventCommands/PlayBGM.cpp:13
+#: Database/Globals.hpp:582
+msgid "Play BGM"
+msgstr ""
+
+#: Database/EventCommands/PlayBGS.cpp:13
+#: Database/Globals.hpp:586
+msgid "Play BGS"
+msgstr ""
+
+#: Database/EventCommands/PlayME.cpp:13
+#: Database/Globals.hpp:588
+msgid "Play ME"
+msgstr ""
+
+#: Database/EventCommands/PlayMovie.cpp:13
+#: Database/Globals.hpp:591
+msgid "Play Movie"
+msgstr ""
+
+#: Database/EventCommands/PlaySE.cpp:13
+#: Database/Globals.hpp:525
+#: Database/Globals.hpp:589
+msgid "Play SE"
+msgstr ""
+
+#: Database/EventCommands/Plugin.cpp:11
+#: Database/Globals.hpp:631
+#: Database/Globals.hpp:632
+msgid "Plugin Command"
+msgstr ""
+
+#: Database/EventCommands/RecoverAll.cpp:17
+#: Database/Globals.hpp:603
+msgid "Recover All"
+msgstr ""
+
+#: Database/EventCommands/ReturnToTitle.cpp:4
+#: Database/Globals.hpp:629
+msgid "Return To Title Screen"
+msgstr ""
+
+#: Database/EventCommands/RotatePicture.cpp:15
+#: Database/Globals.hpp:578
+msgid "Rotate Picture"
+msgstr ""
+
+#: Database/EventCommands/ScrollMap.cpp:18
+#: Database/Globals.hpp:561
+msgid "Scroll Map"
+msgstr ""
+
+#: Database/EventCommands/ScrollingText.cpp:22
+msgid "Text(S)"
+msgstr ""
+
+#: Database/EventCommands/ScrollingText.cpp:24
+#: Database/Globals.hpp:510
+msgid "Speed"
+msgstr ""
+
+#: Database/EventCommands/ScrollingText.cpp:24
+msgid "No Fast Forward"
+msgstr ""
+
+#: Database/EventCommands/SelectItem.cpp:17
+#: Database/Globals.hpp:530
+msgid "Select Item"
+msgstr ""
+
+#: Database/EventCommands/SetMovementRoute.cpp:38
+msgid "Repeat"
+msgstr ""
+
+#: Database/EventCommands/SetMovementRoute.cpp:44
+msgid "Skip"
+msgstr ""
+
+#: Database/EventCommands/SetVehicleLocation.cpp:22
+#: Database/Globals.hpp:559
+msgid "Set Vehicle Location"
+msgstr ""
+
+#: Database/EventCommands/SetWeatherEffect.cpp:30
+#: Database/Globals.hpp:581
+msgid "Set Weather Effect"
+msgstr ""
+
+#: Database/EventCommands/ShakeScreen.cpp:25
+#: Database/Globals.hpp:574
+msgid "Shake Screen"
+msgstr ""
+
+#: Database/EventCommands/ShopProcessing.cpp:32
+#: Database/EventCommands/ShopProcessing.cpp:66
+#: Database/Globals.hpp:598
+msgid "Shop Processing"
+msgstr ""
+
+#: Database/EventCommands/ShowAnimation.cpp:27
+#: Database/Globals.hpp:565
+msgid "Show Animation"
+msgstr ""
+
+#: Database/EventCommands/ShowBalloonIcon.cpp:24
+#: Database/Globals.hpp:566
+msgid "Show Balloon Icon"
+msgstr ""
+
+#: Database/EventCommands/ShowBattleAnimation.cpp:19
+#: Database/Globals.hpp:622
+msgid "Show Battle Animation"
+msgstr ""
+
+#: Database/EventCommands/ShowChoice.cpp:51
+#: Database/Globals.hpp:528
+msgid "Show Choices"
+msgstr ""
+
+#: Database/EventCommands/ShowChoice.cpp:66
+msgid "When"
+msgstr ""
+
+#: Database/EventCommands/ShowChoice.hpp:33
+#: Database/Globals.hpp:217
+msgid "Yes"
+msgstr ""
+
+#: Database/EventCommands/ShowChoice.hpp:33
+#: Database/Globals.hpp:216
+msgid "No"
+msgstr ""
+
+#: Database/EventCommands/ShowPicture.cpp:33
+#: Database/Globals.hpp:576
+msgid "Show Picture"
+msgstr ""
+
+#: Database/EventCommands/TintPicture.cpp:33
+#: Database/Globals.hpp:579
+msgid "Tint Picture"
+msgstr ""
+
+#: Database/EventCommands/TintScreen.cpp:32
+#: Database/Globals.hpp:572
+msgid "Tint Screen"
+msgstr ""
+
+#: Database/EventCommands/TransferPlayer.cpp:31
+#: Database/EventCommands/SetEventLocation.cpp:26
+#: Database/Globals.hpp:389
+msgid "Direction"
+msgstr ""
+
+#: Database/EventCommands/TransferPlayer.cpp:38
+msgid "Fade"
+msgstr ""
+
+#: Database/EventCommands/TransferPlayer.cpp:48
+#: Database/EventCommands/TransferPlayer.cpp:52
+#: Database/Globals.hpp:558
+msgid "Transfer Player"
+msgstr ""
+
+#: Database/EventCommands/SetEventLocation.cpp:24
+#: Database/Globals.hpp:560
+msgid "Set Event Location"
+msgstr ""
+
+#: Database/EventCommands/SetEventLocation.cpp:33
+msgid "Exchange with"
+msgstr ""
+
+#: Database/EventCommands/FlashScreen.cpp:36
+#: Database/Globals.hpp:573
+msgid "Flash Screen"
+msgstr ""
+
+#: Database/Globals.hpp:37
+#: Database/Globals.hpp:48
+#: Database/Globals.hpp:363
+#: Database/Globals.hpp:376
+msgid "Max HP"
+msgstr ""
+
+#: Database/Globals.hpp:38
+#: Database/Globals.hpp:49
+#: Database/Globals.hpp:364
+#: Database/Globals.hpp:377
+msgid "Max MP"
+msgstr ""
+
+#: Database/Globals.hpp:39
+#: Database/Globals.hpp:50
+#: Database/Globals.hpp:365
+#: Database/Globals.hpp:378
+msgid "Attack"
+msgstr ""
+
+#: Database/Globals.hpp:40
+#: Database/Globals.hpp:51
+#: Database/Globals.hpp:366
+#: Database/Globals.hpp:379
+msgid "Defense"
+msgstr ""
+
+#: Database/Globals.hpp:41
+#: Database/Globals.hpp:367
+#: Database/Globals.hpp:380
+msgid "MAttack"
+msgstr ""
+
+#: Database/Globals.hpp:41
+#: Database/Globals.hpp:52
+#: Database/Globals.hpp:367
+#: Database/Globals.hpp:380
+msgid "M.Attack"
+msgstr ""
+
+#: Database/Globals.hpp:42
+#: Database/Globals.hpp:368
+#: Database/Globals.hpp:381
+msgid "MDefense"
+msgstr ""
+
+#: Database/Globals.hpp:42
+#: Database/Globals.hpp:53
+#: Database/Globals.hpp:368
+#: Database/Globals.hpp:381
+msgid "M.Defense"
+msgstr ""
+
+#: Database/Globals.hpp:43
+#: Database/Globals.hpp:54
+#: Database/Globals.hpp:369
+#: Database/Globals.hpp:382
+msgid "Agility"
+msgstr ""
+
+#: Database/Globals.hpp:44
+#: Database/Globals.hpp:55
+#: Database/Globals.hpp:370
+#: Database/Globals.hpp:383
+msgid "Luck"
+msgstr ""
+
+#: Database/Globals.hpp:52
+msgid "M Attack"
+msgstr ""
+
+#: Database/Globals.hpp:53
+msgid "M Defense"
+msgstr ""
+
+#: Database/Globals.hpp:59
+msgid "Hit Rate"
+msgstr ""
+
+#: Database/Globals.hpp:60
+msgid "Evasion Rate"
+msgstr ""
+
+#: Database/Globals.hpp:61
+msgid "Critical Rate"
+msgstr ""
+
+#: Database/Globals.hpp:62
+msgid "Critical Evasion"
+msgstr ""
+
+#: Database/Globals.hpp:63
+#: Database/Globals.hpp:879
+msgid "Magic Evasion"
+msgstr ""
+
+#: Database/Globals.hpp:64
+#: Database/Globals.hpp:880
+msgid "Magic Reflection"
+msgstr ""
+
+#: Database/Globals.hpp:65
+msgid "Counter Attack"
+msgstr ""
+
+#: Database/Globals.hpp:66
+msgid "HP Regeneration"
+msgstr ""
+
+#: Database/Globals.hpp:67
+msgid "MP Regeneration"
+msgstr ""
+
+#: Database/Globals.hpp:68
+msgid "TP Regeneration"
+msgstr ""
+
+#: Database/Globals.hpp:72
+msgid "Target Rate"
+msgstr ""
+
+#: Database/Globals.hpp:73
+msgid "Guard Effect"
+msgstr ""
+
+#: Database/Globals.hpp:74
+msgid "Recovery Effect"
+msgstr ""
+
+#: Database/Globals.hpp:75
+msgid "Pharmacology"
+msgstr ""
+
+#: Database/Globals.hpp:76
+msgid "MP Cost Rate"
+msgstr ""
+
+#: Database/Globals.hpp:77
+msgid "TP Charge Rate"
+msgstr ""
+
+#: Database/Globals.hpp:78
+msgid "Physical Damage"
+msgstr ""
+
+#: Database/Globals.hpp:79
+msgid "Magical Damage"
+msgstr ""
+
+#: Database/Globals.hpp:80
+msgid "Floor Damage"
+msgstr ""
+
+#: Database/Globals.hpp:81
+msgid "Experience"
+msgstr ""
+
+#: Database/Globals.hpp:85
+#: Database/Globals.hpp:97
+#: Database/Globals.hpp:221
+#: Database/Globals.hpp:698
+#: Database/Globals.hpp:741
+#: Database/Globals.hpp:762
+msgid "Normal"
+msgstr ""
+
+#: Database/Globals.hpp:86
+msgid "Dual Wield"
+msgstr ""
+
+#: Database/Globals.hpp:90
+msgid "Auto Battle"
+msgstr ""
+
+#: Database/Globals.hpp:91
+msgid "Guard"
+msgstr ""
+
+#: Database/Globals.hpp:92
+msgid "Substitute"
+msgstr ""
+
+#: Database/Globals.hpp:93
+msgid "Preserve TP"
+msgstr ""
+
+#: Database/Globals.hpp:98
+msgid "Boss"
+msgstr ""
+
+#: Database/Globals.hpp:99
+msgid "Instant"
+msgstr ""
+
+#: Database/Globals.hpp:100
+msgid "No Disappear"
+msgstr ""
+
+#: Database/Globals.hpp:104
+msgid "Encounter Half"
+msgstr ""
+
+#: Database/Globals.hpp:105
+msgid "Encounter None"
+msgstr ""
+
+#: Database/Globals.hpp:106
+msgid "Cancel Surprise"
+msgstr ""
+
+#: Database/Globals.hpp:107
+msgid "Raise Preemptive"
+msgstr ""
+
+#: Database/Globals.hpp:108
+msgid "Gold Double"
+msgstr ""
+
+#: Database/Globals.hpp:109
+msgid "Drop Item Double"
+msgstr ""
+
+#: Database/Globals.hpp:112
+msgid "Recover HP"
+msgstr ""
+
+#: Database/Globals.hpp:113
+msgid "Recover MP"
+msgstr ""
+
+#: Database/Globals.hpp:114
+msgid "Gain TP"
+msgstr ""
+
+#: Database/Globals.hpp:115
+msgid "Add State"
+msgstr ""
+
+#: Database/Globals.hpp:116
+msgid "Remove State"
+msgstr ""
+
+#: Database/Globals.hpp:117
+msgid "Add Buff"
+msgstr ""
+
+#: Database/Globals.hpp:118
+msgid "Add Debuff"
+msgstr ""
+
+#: Database/Globals.hpp:119
+msgid "Remove Buff"
+msgstr ""
+
+#: Database/Globals.hpp:120
+msgid "Remove Debuff"
+msgstr ""
+
+#: Database/Globals.hpp:121
+msgid "Special Effect"
+msgstr ""
+
+#: Database/Globals.hpp:122
+msgid "Grow"
+msgstr ""
+
+#: Database/Globals.hpp:123
+msgid "Learn Skill"
+msgstr ""
+
+#: Database/Globals.hpp:128
+msgid "Element Rate"
+msgstr ""
+
+#: Database/Globals.hpp:129
+msgid "Debuff Rate"
+msgstr ""
+
+#: Database/Globals.hpp:130
+msgid "State Rate"
+msgstr ""
+
+#: Database/Globals.hpp:131
+msgid "State Resist"
+msgstr ""
+
+#: Database/Globals.hpp:132
+msgid "Parameter"
+msgstr ""
+
+#: Database/Globals.hpp:133
+msgid "ExParameter"
+msgstr ""
+
+#: Database/Globals.hpp:133
+msgid "Ex-Parameter"
+msgstr ""
+
+#: Database/Globals.hpp:134
+msgid "SpParameter"
+msgstr ""
+
+#: Database/Globals.hpp:134
+msgid "Sp-Parameter"
+msgstr ""
+
+#: Database/Globals.hpp:135
+msgid "Attack Element"
+msgstr ""
+
+#: Database/Globals.hpp:136
+msgid "Attack State"
+msgstr ""
+
+#: Database/Globals.hpp:137
+msgid "Attack Speed"
+msgstr ""
+
+#: Database/Globals.hpp:138
+msgid "Attack Times "
+msgstr ""
+
+#: Database/Globals.hpp:138
+msgid "Attack Times +"
+msgstr ""
+
+#: Database/Globals.hpp:139
+msgid "Add Skill Type"
+msgstr ""
+
+#: Database/Globals.hpp:140
+msgid "Seal Skill Type"
+msgstr ""
+
+#: Database/Globals.hpp:141
+msgid "Add Skill"
+msgstr ""
+
+#: Database/Globals.hpp:142
+msgid "Seal Skill"
+msgstr ""
+
+#: Database/Globals.hpp:143
+msgid "Equip Weapon"
+msgstr ""
+
+#: Database/Globals.hpp:144
+msgid "Equip Armor"
+msgstr ""
+
+#: Database/Globals.hpp:145
+msgid "Lock Equip"
+msgstr ""
+
+#: Database/Globals.hpp:146
+msgid "Seal Equip"
+msgstr ""
+
+#: Database/Globals.hpp:147
+msgid "Slot Type"
+msgstr ""
+
+#: Database/Globals.hpp:148
+msgid "Action Times "
+msgstr ""
+
+#: Database/Globals.hpp:148
+msgid "Action Times +"
+msgstr ""
+
+#: Database/Globals.hpp:149
+msgid "Special Flag"
+msgstr ""
+
+#: Database/Globals.hpp:150
+msgid "Collapse Effect"
+msgstr ""
+
+#: Database/Globals.hpp:151
+msgid "Party Ability"
+msgstr ""
+
+#: Database/Globals.hpp:155
+msgid "Retain"
+msgstr ""
+
+#: Database/Globals.hpp:156
+#: Database/Globals.hpp:166
+msgid "Down"
+msgstr ""
+
+#: Database/Globals.hpp:157
+#: Database/Globals.hpp:167
+#: Database/Globals.hpp:732
+msgid "Left"
+msgstr ""
+
+#: Database/Globals.hpp:158
+#: Database/Globals.hpp:168
+#: Database/Globals.hpp:734
+msgid "Right"
+msgstr ""
+
+#: Database/Globals.hpp:159
+#: Database/Globals.hpp:169
+msgid "Up"
+msgstr ""
+
+#: Database/Globals.hpp:163
+#: Database/Globals.hpp:861
+msgid "OK"
+msgstr ""
+
+#: Database/Globals.hpp:164
+#: Database/Globals.hpp:862
+msgid "Cancel"
+msgstr ""
+
+#: Database/Globals.hpp:165
+msgid "Shift"
+msgstr ""
+
+#: Database/Globals.hpp:170
+msgid "Pageup"
+msgstr ""
+
+#: Database/Globals.hpp:171
+msgid "Pagedown"
+msgstr ""
+
+#: Database/Globals.hpp:175
+msgid "Certain Hit"
+msgstr ""
+
+#: Database/Globals.hpp:176
+msgid "Physical Attack"
+msgstr ""
+
+#: Database/Globals.hpp:177
+msgid "Magical Attack"
+msgstr ""
+
+#: Database/Globals.hpp:181
+#: Database/Globals.hpp:674
+msgid "Always"
+msgstr ""
+
+#: Database/Globals.hpp:182
+msgid "BattleScreen"
+msgstr ""
+
+#: Database/Globals.hpp:183
+msgid "MenuScreen"
+msgstr ""
+
+#: Database/Globals.hpp:184
+msgid "Never"
+msgstr ""
+
+#: Database/Globals.hpp:189
+msgid "1 Enemy"
+msgstr ""
+
+#: Database/Globals.hpp:190
+msgid "All Enemies"
+msgstr ""
+
+#: Database/Globals.hpp:191
+msgid "1 Random Enemy"
+msgstr ""
+
+#: Database/Globals.hpp:192
+msgid "2 Random Enemies"
+msgstr ""
+
+#: Database/Globals.hpp:193
+msgid "3 Random Enemies"
+msgstr ""
+
+#: Database/Globals.hpp:194
+msgid "4 Random Enemies"
+msgstr ""
+
+#: Database/Globals.hpp:195
+msgid "1 Ally"
+msgstr ""
+
+#: Database/Globals.hpp:196
+msgid "All Allies"
+msgstr ""
+
+#: Database/Globals.hpp:197
+msgid "1 Ally Dead"
+msgstr ""
+
+#: Database/Globals.hpp:197
+msgid "1 Ally (Dead)"
+msgstr ""
+
+#: Database/Globals.hpp:198
+msgid "All Allies Dead"
+msgstr ""
+
+#: Database/Globals.hpp:198
+msgid "All Allies (Dead)"
+msgstr ""
+
+#: Database/Globals.hpp:199
+msgid "The User"
+msgstr ""
+
+#: Database/Globals.hpp:204
+msgid "Action End"
+msgstr ""
+
+#: Database/Globals.hpp:205
+msgid "Turn End"
+msgstr ""
+
+#: Database/Globals.hpp:209
+msgid "Regular Item"
+msgstr ""
+
+#: Database/Globals.hpp:210
+msgid "Key Item"
+msgstr ""
+
+#: Database/Globals.hpp:211
+msgid "Hidden Item A"
+msgstr ""
+
+#: Database/Globals.hpp:212
+msgid "Hidden Item B"
+msgstr ""
+
+#: Database/Globals.hpp:222
+msgid "Additive"
+msgstr ""
+
+#: Database/Globals.hpp:223
+msgid "Multiply"
+msgstr ""
+
+#: Database/Globals.hpp:224
+#: Database/Globals.hpp:230
+#: Database/Globals.hpp:245
+msgid "Screen"
+msgstr ""
+
+#: Database/Globals.hpp:229
+msgid "Target"
+msgstr ""
+
+#: Database/Globals.hpp:231
+msgid "Hide Target"
+msgstr ""
+
+#: Database/Globals.hpp:242
+msgid "Head"
+msgstr ""
+
+#: Database/Globals.hpp:243
+#: Database/Globals.hpp:465
+msgid "Center"
+msgstr ""
+
+#: Database/Globals.hpp:244
+msgid "Feet"
+msgstr ""
+
+#: Database/Globals.hpp:250
+msgid "HP Damage"
+msgstr ""
+
+#: Database/Globals.hpp:251
+msgid "MP Damage"
+msgstr ""
+
+#: Database/Globals.hpp:252
+msgid "HP Recover"
+msgstr ""
+
+#: Database/Globals.hpp:253
+msgid "MP Recover"
+msgstr ""
+
+#: Database/Globals.hpp:254
+msgid "HP Drain"
+msgstr ""
+
+#: Database/Globals.hpp:255
+msgid "MP Drain"
+msgstr ""
+
+#: Database/Globals.hpp:259
+#: Database/Globals.hpp:312
+#: Database/Globals.hpp:320
+msgid "Greater than or Equal to"
+msgstr ""
+
+#: Database/Globals.hpp:259
+#: Database/Globals.hpp:312
+#: Database/Globals.hpp:320
+msgid "≥"
+msgstr ""
+
+#: Database/Globals.hpp:260
+#: Database/Globals.hpp:313
+#: Database/Globals.hpp:321
+msgid "Less than or Equal to"
+msgstr ""
+
+#: Database/Globals.hpp:260
+#: Database/Globals.hpp:313
+#: Database/Globals.hpp:321
+msgid "≤"
+msgstr ""
+
+#: Database/Globals.hpp:264
+#: Database/Globals.hpp:680
+#: Database/Globals.hpp:893
+msgid "Switch"
+msgstr ""
+
+#: Database/Globals.hpp:265
+#: Database/Globals.hpp:297
+#: Database/Globals.hpp:302
+#: Database/Globals.hpp:341
+#: Database/Globals.hpp:659
+#: Database/Globals.hpp:892
+msgid "Variable"
+msgstr ""
+
+#: Database/Globals.hpp:266
+msgid "Self Switch"
+msgstr ""
+
+#: Database/Globals.hpp:267
+#: Database/Globals.hpp:400
+msgid "Timer"
+msgstr ""
+
+#: Database/Globals.hpp:268
+#: Database/Globals.hpp:307
+#: Database/Globals.hpp:351
+#: Database/Globals.hpp:904
+msgid "Actor"
+msgstr ""
+
+#: Database/Globals.hpp:269
+#: Database/Globals.hpp:306
+#: Database/Globals.hpp:352
+#: Database/Globals.hpp:899
+msgid "Enemy"
+msgstr ""
+
+#: Database/Globals.hpp:270
+#: Database/Globals.hpp:353
+msgid "Character"
+msgstr ""
+
+#: Database/Globals.hpp:271
+#: Database/Globals.hpp:397
+msgid "Gold"
+msgstr ""
+
+#: Database/Globals.hpp:272
+#: Database/Globals.hpp:348
+#: Database/Globals.hpp:663
+msgid "Item"
+msgstr ""
+
+#: Database/Globals.hpp:273
+#: Database/Globals.hpp:285
+#: Database/Globals.hpp:349
+#: Database/Globals.hpp:664
+#: Database/Globals.hpp:923
+msgid "Weapon"
+msgstr ""
+
+#: Database/Globals.hpp:274
+#: Database/Globals.hpp:286
+#: Database/Globals.hpp:350
+#: Database/Globals.hpp:665
+#: Database/Globals.hpp:924
+msgid "Armor"
+msgstr ""
+
+#: Database/Globals.hpp:275
+msgid "Button"
+msgstr ""
+
+#: Database/Globals.hpp:277
+msgid "Vehicle"
+msgstr ""
+
+#: Database/Globals.hpp:281
+msgid "In The Party"
+msgstr ""
+
+#: Database/Globals.hpp:282
+msgid "Name"
+msgstr ""
+
+#: Database/Globals.hpp:283
+#: Database/Globals.hpp:902
+msgid "Class"
+msgstr ""
+
+#: Database/Globals.hpp:284
+#: Database/Globals.hpp:905
+msgid "Skill"
+msgstr ""
+
+#: Database/Globals.hpp:287
+#: Database/Globals.hpp:292
+#: Database/Globals.hpp:678
+#: Database/Globals.hpp:906
+msgid "State"
+msgstr ""
+
+#: Database/Globals.hpp:291
+msgid "Appeared"
+msgstr ""
+
+#: Database/Globals.hpp:296
+#: Database/Globals.hpp:340
+#: Database/Globals.hpp:658
+msgid "Constant"
+msgstr ""
+
+#: Database/Globals.hpp:301
+#: Database/Globals.hpp:753
+msgid "Fixed"
+msgstr ""
+
+#: Database/Globals.hpp:311
+msgid "Equal To"
+msgstr ""
+
+#: Database/Globals.hpp:311
+#: Database/Globals.hpp:331
+msgid "="
+msgstr ""
+
+#: Database/Globals.hpp:314
+msgid "Greater than"
+msgstr ""
+
+#: Database/Globals.hpp:314
+msgid ">"
+msgstr ""
+
+#: Database/Globals.hpp:315
+#: Database/Globals.hpp:322
+msgid "Less than"
+msgstr ""
+
+#: Database/Globals.hpp:315
+#: Database/Globals.hpp:322
+msgid "<"
+msgstr ""
+
+#: Database/Globals.hpp:316
+msgid "Not Equal to"
+msgstr ""
+
+#: Database/Globals.hpp:316
+msgid "!="
+msgstr ""
+
+#: Database/Globals.hpp:326
+msgid "ON"
+msgstr ""
+
+#: Database/Globals.hpp:327
+msgid "OFF"
+msgstr ""
+
+#: Database/Globals.hpp:331
+msgid "Set"
+msgstr ""
+
+#: Database/Globals.hpp:332
+msgid "+="
+msgstr ""
+
+#: Database/Globals.hpp:333
+msgid "Sub"
+msgstr ""
+
+#: Database/Globals.hpp:333
+msgid "-="
+msgstr ""
+
+#: Database/Globals.hpp:334
+msgid "Mul"
+msgstr ""
+
+#: Database/Globals.hpp:334
+msgid "*="
+msgstr ""
+
+#: Database/Globals.hpp:335
+msgid "Div"
+msgstr ""
+
+#: Database/Globals.hpp:335
+msgid "/="
+msgstr ""
+
+#: Database/Globals.hpp:336
+msgid "Mod"
+msgstr ""
+
+#: Database/Globals.hpp:336
+msgid "%="
+msgstr ""
+
+#: Database/Globals.hpp:343
+msgid "Game Data"
+msgstr ""
+
+#: Database/Globals.hpp:354
+msgid "Party"
+msgstr ""
+
+#: Database/Globals.hpp:355
+msgid "Other"
+msgstr ""
+
+#: Database/Globals.hpp:359
+msgid "Level"
+msgstr ""
+
+#: Database/Globals.hpp:360
+msgid "EXP"
+msgstr ""
+
+#: Database/Globals.hpp:361
+#: Database/Globals.hpp:374
+#: Database/Globals.hpp:676
+msgid "HP"
+msgstr ""
+
+#: Database/Globals.hpp:362
+#: Database/Globals.hpp:375
+#: Database/Globals.hpp:677
+msgid "MP"
+msgstr ""
+
+#: Database/Globals.hpp:387
+msgid "Map X"
+msgstr ""
+
+#: Database/Globals.hpp:388
+msgid "Map Y"
+msgstr ""
+
+#: Database/Globals.hpp:390
+msgid "Screen X"
+msgstr ""
+
+#: Database/Globals.hpp:391
+msgid "Screen Y"
+msgstr ""
+
+#: Database/Globals.hpp:395
+msgid "Map ID"
+msgstr ""
+
+#: Database/Globals.hpp:396
+msgid "Party Members"
+msgstr ""
+
+#: Database/Globals.hpp:398
+msgid "Steps"
+msgstr ""
+
+#: Database/Globals.hpp:399
+msgid "Play Time"
+msgstr ""
+
+#: Database/Globals.hpp:401
+msgid "Save Count"
+msgstr ""
+
+#: Database/Globals.hpp:402
+msgid "Battle Count"
+msgstr ""
+
+#: Database/Globals.hpp:403
+msgid "Win Count"
+msgstr ""
+
+#: Database/Globals.hpp:404
+msgid "Escape Count"
+msgstr ""
+
+#: Database/Globals.hpp:408
+#: Database/Globals.hpp:868
+msgid "Escape"
+msgstr ""
+
+#: Database/Globals.hpp:412
+#: Database/Globals.hpp:424
+#: Database/Globals.hpp:653
+msgid "+"
+msgstr ""
+
+#: Database/Globals.hpp:413
+#: Database/Globals.hpp:425
+#: Database/Globals.hpp:654
+msgid "-"
+msgstr ""
+
+#: Database/Globals.hpp:417
+msgid "Red"
+msgstr ""
+
+#: Database/Globals.hpp:418
+msgid "Green"
+msgstr ""
+
+#: Database/Globals.hpp:419
+msgid "Blue"
+msgstr ""
+
+#: Database/Globals.hpp:420
+msgid "Gray"
+msgstr ""
+
+#: Database/Globals.hpp:424
+msgid "Learn"
+msgstr ""
+
+#: Database/Globals.hpp:425
+msgid "Forget"
+msgstr ""
+
+#: Database/Globals.hpp:429
+msgid "Disable"
+msgstr ""
+
+#: Database/Globals.hpp:430
+msgid "Enable"
+msgstr ""
+
+#: Database/Globals.hpp:434
+msgid "Direct"
+msgstr ""
+
+#: Database/Globals.hpp:435
+msgid "Variable Designation"
+msgstr ""
+
+#: Database/Globals.hpp:436
+msgid "Exchange With Another Event"
+msgstr ""
+
+#: Database/Globals.hpp:440
+msgid "Black"
+msgstr ""
+
+#: Database/Globals.hpp:441
+msgid "White"
+msgstr ""
+
+#: Database/Globals.hpp:446
+msgid "Exclamation"
+msgstr ""
+
+#: Database/Globals.hpp:447
+msgid "Question"
+msgstr ""
+
+#: Database/Globals.hpp:448
+msgid "Music Note"
+msgstr ""
+
+#: Database/Globals.hpp:449
+msgid "Heart"
+msgstr ""
+
+#: Database/Globals.hpp:450
+msgid "Anger"
+msgstr ""
+
+#: Database/Globals.hpp:451
+msgid "Sweat"
+msgstr ""
+
+#: Database/Globals.hpp:452
+msgid "Cobweb"
+msgstr ""
+
+#: Database/Globals.hpp:453
+#: Database/Globals.hpp:687
+msgid "Silence"
+msgstr ""
+
+#: Database/Globals.hpp:454
+msgid "Light Bulb"
+msgstr ""
+
+#: Database/Globals.hpp:455
+msgid "Zzz"
+msgstr ""
+
+#: Database/Globals.hpp:456
+#: Database/Globals.hpp:851
+msgid "Userdefined 1"
+msgstr ""
+
+#: Database/Globals.hpp:456
+#: Database/Globals.hpp:851
+msgid "User-defined 1"
+msgstr ""
+
+#: Database/Globals.hpp:457
+#: Database/Globals.hpp:852
+msgid "Userdefined 2"
+msgstr ""
+
+#: Database/Globals.hpp:457
+#: Database/Globals.hpp:852
+msgid "User-defined 2"
+msgstr ""
+
+#: Database/Globals.hpp:458
+#: Database/Globals.hpp:853
+msgid "Userdefined 3"
+msgstr ""
+
+#: Database/Globals.hpp:458
+#: Database/Globals.hpp:853
+msgid "User-defined 3"
+msgstr ""
+
+#: Database/Globals.hpp:459
+#: Database/Globals.hpp:854
+msgid "Userdefined 4"
+msgstr ""
+
+#: Database/Globals.hpp:459
+#: Database/Globals.hpp:854
+msgid "User-defined 4"
+msgstr ""
+
+#: Database/Globals.hpp:460
+#: Database/Globals.hpp:855
+msgid "Userdefined 5"
+msgstr ""
+
+#: Database/Globals.hpp:460
+#: Database/Globals.hpp:855
+msgid "User-defined 5"
+msgstr ""
+
+#: Database/Globals.hpp:464
+msgid "Upper Left"
+msgstr ""
+
+#: Database/Globals.hpp:470
+msgid "Rain"
+msgstr ""
+
+#: Database/Globals.hpp:471
+msgid "Storm"
+msgstr ""
+
+#: Database/Globals.hpp:472
+msgid "Snow"
+msgstr ""
+
+#: Database/Globals.hpp:476
+#: Database/Globals.hpp:778
+#: Database/Globals.hpp:783
+msgid "Direct designation"
+msgstr ""
+
+#: Database/Globals.hpp:477
+#: Database/Globals.hpp:779
+#: Database/Globals.hpp:784
+msgid "Designation with variables"
+msgstr ""
+
+#: Database/Globals.hpp:482
+msgid "Move Down"
+msgstr ""
+
+#: Database/Globals.hpp:483
+msgid "Move Left"
+msgstr ""
+
+#: Database/Globals.hpp:484
+msgid "Move Right"
+msgstr ""
+
+#: Database/Globals.hpp:485
+msgid "Move Up"
+msgstr ""
+
+#: Database/Globals.hpp:486
+msgid "Move Lower Left"
+msgstr ""
+
+#: Database/Globals.hpp:487
+msgid "Move Lower Right"
+msgstr ""
+
+#: Database/Globals.hpp:488
+msgid "Move Upper Left"
+msgstr ""
+
+#: Database/Globals.hpp:489
+msgid "Move Upper Right"
+msgstr ""
+
+#: Database/Globals.hpp:490
+msgid "Move at Random"
+msgstr ""
+
+#: Database/Globals.hpp:491
+msgid "Move toward Player"
+msgstr ""
+
+#: Database/Globals.hpp:492
+msgid "Move away from Player"
+msgstr ""
+
+#: Database/Globals.hpp:493
+msgid "1 Step Forward"
+msgstr ""
+
+#: Database/Globals.hpp:494
+msgid "1 Step Backward"
+msgstr ""
+
+#: Database/Globals.hpp:495
+msgid "Jump"
+msgstr ""
+
+#: Database/Globals.hpp:497
+msgid "Turn Down"
+msgstr ""
+
+#: Database/Globals.hpp:498
+msgid "Turn Left"
+msgstr ""
+
+#: Database/Globals.hpp:499
+msgid "Turn Right"
+msgstr ""
+
+#: Database/Globals.hpp:500
+msgid "Turn Up"
+msgstr ""
+
+#: Database/Globals.hpp:501
+msgid "Turn 90 Right"
+msgstr ""
+
+#: Database/Globals.hpp:501
+msgid "Turn 90° Right"
+msgstr ""
+
+#: Database/Globals.hpp:502
+msgid "Turn 90 Left"
+msgstr ""
+
+#: Database/Globals.hpp:502
+msgid "Turn 90° Left"
+msgstr ""
+
+#: Database/Globals.hpp:503
+msgid "Turn 180"
+msgstr ""
+
+#: Database/Globals.hpp:503
+msgid "Turn 180°"
+msgstr ""
+
+#: Database/Globals.hpp:504
+msgid "Turn 90 Left or Right"
+msgstr ""
+
+#: Database/Globals.hpp:504
+msgid "Turn 90° Left or Right"
+msgstr ""
+
+#: Database/Globals.hpp:505
+msgid "Turn at Random"
+msgstr ""
+
+#: Database/Globals.hpp:506
+msgid "Turn toward Player"
+msgstr ""
+
+#: Database/Globals.hpp:507
+msgid "Turn away from Player"
+msgstr ""
+
+#: Database/Globals.hpp:508
+msgid "Switch ON"
+msgstr ""
+
+#: Database/Globals.hpp:509
+msgid "Switch OFF"
+msgstr ""
+
+#: Database/Globals.hpp:511
+msgid "Frequency"
+msgstr ""
+
+#: Database/Globals.hpp:512
+msgid "Walking Animation ON"
+msgstr ""
+
+#: Database/Globals.hpp:513
+msgid "Walking Animation OFF"
+msgstr ""
+
+#: Database/Globals.hpp:514
+msgid "Stepping Animation ON"
+msgstr ""
+
+#: Database/Globals.hpp:515
+msgid "Stepping Animation OFF"
+msgstr ""
+
+#: Database/Globals.hpp:516
+msgid "Direction Fix ON"
+msgstr ""
+
+#: Database/Globals.hpp:517
+msgid "Direction Fix OFF"
+msgstr ""
+
+#: Database/Globals.hpp:518
+msgid "Through ON"
+msgstr ""
+
+#: Database/Globals.hpp:519
+msgid "Through OFF"
+msgstr ""
+
+#: Database/Globals.hpp:520
+msgid "Transparent ON"
+msgstr ""
+
+#: Database/Globals.hpp:521
+msgid "Transparent OFF"
+msgstr ""
+
+#: Database/Globals.hpp:522
+msgid "Change Image"
+msgstr ""
+
+#: Database/Globals.hpp:523
+msgid "Change Opacity"
+msgstr ""
+
+#: Database/Globals.hpp:524
+msgid "Change Blend Mode"
+msgstr ""
+
+#: Database/Globals.hpp:527
+msgid "Show Text"
+msgstr ""
+
+#: Database/Globals.hpp:531
+msgid "Show Scrolling Text"
+msgstr ""
+
+#: Database/Globals.hpp:533
+msgid "Conditional Branch"
+msgstr ""
+
+#: Database/Globals.hpp:534
+msgid "Loop"
+msgstr ""
+
+#: Database/Globals.hpp:535
+msgid "Break Loop"
+msgstr ""
+
+#: Database/Globals.hpp:536
+msgid "Exit Event Processing"
+msgstr ""
+
+#: Database/Globals.hpp:539
+msgid "Jump To Label"
+msgstr ""
+
+#: Database/Globals.hpp:541
+msgid "Control Variables"
+msgstr ""
+
+#: Database/Globals.hpp:562
+msgid "Set Movement Route"
+msgstr ""
+
+#: Database/Globals.hpp:567
+msgid "Erase Event"
+msgstr ""
+
+#: Database/Globals.hpp:569
+msgid "Gather Followers"
+msgstr ""
+
+#: Database/Globals.hpp:570
+msgid "Fadeout Screen"
+msgstr ""
+
+#: Database/Globals.hpp:571
+msgid "Fadein Screen"
+msgstr ""
+
+#: Database/Globals.hpp:584
+msgid "Save BGM"
+msgstr ""
+
+#: Database/Globals.hpp:585
+msgid "Resume BGM"
+msgstr ""
+
+#: Database/Globals.hpp:590
+msgid "Stop SE"
+msgstr ""
+
+#: Database/Globals.hpp:592
+msgid "Change Map Display Name"
+msgstr ""
+
+#: Database/Globals.hpp:624
+msgid "Abort Battle"
+msgstr ""
+
+#: Database/Globals.hpp:626
+msgid "Open Menu Screen"
+msgstr ""
+
+#: Database/Globals.hpp:627
+msgid "Open Save Screen"
+msgstr ""
+
+#: Database/Globals.hpp:628
+msgid "Game Over"
+msgstr ""
+
+#: Database/Globals.hpp:633
+msgid "Next Text"
+msgstr ""
+
+#: Database/Globals.hpp:634
+msgid "When Selected"
+msgstr ""
+
+#: Database/Globals.hpp:635
+msgid "When Cancel"
+msgstr ""
+
+#: Database/Globals.hpp:636
+#: Database/Globals.hpp:640
+#: Database/Globals.hpp:646
+msgid "End"
+msgstr ""
+
+#: Database/Globals.hpp:637
+msgid "Next Scrolling Text"
+msgstr ""
+
+#: Database/Globals.hpp:638
+msgid "Next Comment"
+msgstr ""
+
+#: Database/Globals.hpp:639
+msgid "Else"
+msgstr ""
+
+#: Database/Globals.hpp:641
+msgid "Repeat Above"
+msgstr ""
+
+#: Database/Globals.hpp:642
+msgid "Movement Route Step"
+msgstr ""
+
+#: Database/Globals.hpp:643
+msgid "If Win"
+msgstr ""
+
+#: Database/Globals.hpp:644
+msgid "If Escape"
+msgstr ""
+
+#: Database/Globals.hpp:645
+msgid "If Lose"
+msgstr ""
+
+#: Database/Globals.hpp:647
+msgid "Shop Processing Good"
+msgstr ""
+
+#: Database/Globals.hpp:648
+msgid "Next Script"
+msgstr ""
+
+#: Database/Globals.hpp:649
+msgid "Next PluginMZ Command"
+msgstr ""
+
+#: Database/Globals.hpp:653
+msgid "Increase"
+msgstr ""
+
+#: Database/Globals.hpp:654
+msgid "Decrease"
+msgstr ""
+
+#: Database/Globals.hpp:669
+msgid "Standard"
+msgstr ""
+
+#: Database/Globals.hpp:670
+msgid "Specific"
+msgstr ""
+
+#: Database/Globals.hpp:675
+#: Database/Globals.hpp:887
+msgid "Turn"
+msgstr ""
+
+#: Database/Globals.hpp:679
+msgid "Party Level"
+msgstr ""
+
+#: Database/Globals.hpp:685
+msgid "Poison"
+msgstr ""
+
+#: Database/Globals.hpp:686
+msgid "Blind"
+msgstr ""
+
+#: Database/Globals.hpp:688
+msgid "Rage"
+msgstr ""
+
+#: Database/Globals.hpp:689
+msgid "Confusion"
+msgstr ""
+
+#: Database/Globals.hpp:690
+msgid "Fascination"
+msgstr ""
+
+#: Database/Globals.hpp:691
+#: Database/Globals.hpp:700
+msgid "Sleep"
+msgstr ""
+
+#: Database/Globals.hpp:692
+msgid "Paralyze"
+msgstr ""
+
+#: Database/Globals.hpp:693
+msgid "Curse"
+msgstr ""
+
+#: Database/Globals.hpp:694
+msgid "Fear"
+msgstr ""
+
+#: Database/Globals.hpp:699
+msgid "Abnormal"
+msgstr ""
+
+#: Database/Globals.hpp:701
+msgid "Dead"
+msgstr ""
+
+#: Database/Globals.hpp:706
+msgid "Attack an Enemy"
+msgstr ""
+
+#: Database/Globals.hpp:707
+msgid "Attack anyone"
+msgstr ""
+
+#: Database/Globals.hpp:708
+msgid "Attack an ally"
+msgstr ""
+
+#: Database/Globals.hpp:709
+msgid "Cannot move"
+msgstr ""
+
+#: Database/Globals.hpp:713
+msgid "No Loop"
+msgstr ""
+
+#: Database/Globals.hpp:716
+msgid "Loop Both"
+msgstr ""
+
+#: Database/Globals.hpp:720
+msgid "Window"
+msgstr ""
+
+#: Database/Globals.hpp:721
+msgid "Dim"
+msgstr ""
+
+#: Database/Globals.hpp:722
+msgid "Transparent"
+msgstr ""
+
+#: Database/Globals.hpp:726
+msgid "Top"
+msgstr ""
+
+#: Database/Globals.hpp:727
+#: Database/Globals.hpp:733
+msgid "Middle"
+msgstr ""
+
+#: Database/Globals.hpp:728
+msgid "Bottom"
+msgstr ""
+
+#: Database/Globals.hpp:738
+msgid "x8 Slower"
+msgstr ""
+
+#: Database/Globals.hpp:739
+msgid "x4 Slower"
+msgstr ""
+
+#: Database/Globals.hpp:740
+msgid "x2 Slower"
+msgstr ""
+
+#: Database/Globals.hpp:742
+msgid "x2 Faster"
+msgstr ""
+
+#: Database/Globals.hpp:743
+msgid "x4 Faster"
+msgstr ""
+
+#: Database/Globals.hpp:747
+msgid "Boat"
+msgstr ""
+
+#: Database/Globals.hpp:748
+msgid "Ship"
+msgstr ""
+
+#: Database/Globals.hpp:749
+msgid "Airship"
+msgstr ""
+
+#: Database/Globals.hpp:755
+msgid "Approach"
+msgstr ""
+
+#: Database/Globals.hpp:756
+msgid "Custom"
+msgstr ""
+
+#: Database/Globals.hpp:760
+msgid "Lowest"
+msgstr ""
+
+#: Database/Globals.hpp:761
+msgid "Lower"
+msgstr ""
+
+#: Database/Globals.hpp:763
+msgid "Higher"
+msgstr ""
+
+#: Database/Globals.hpp:764
+msgid "Highest"
+msgstr ""
+
+#: Database/Globals.hpp:768
+msgid "Terrain Tag"
+msgstr ""
+
+#: Database/Globals.hpp:769
+msgid "Event ID"
+msgstr ""
+
+#: Database/Globals.hpp:770
+msgid "Tile ID Layer 1"
+msgstr ""
+
+#: Database/Globals.hpp:771
+msgid "Tile ID Layer 2"
+msgstr ""
+
+#: Database/Globals.hpp:772
+msgid "Tile ID Layer 3"
+msgstr ""
+
+#: Database/Globals.hpp:773
+msgid "Tile ID Layer 4"
+msgstr ""
+
+#: Database/Globals.hpp:774
+msgid "Region ID"
+msgstr ""
+
+#: Database/Globals.hpp:785
+msgid "Same as random encounter"
+msgstr ""
+
+#: Database/Globals.hpp:789
+msgid "Below character"
+msgstr ""
+
+#: Database/Globals.hpp:790
+msgid "Same as characters"
+msgstr ""
+
+#: Database/Globals.hpp:791
+msgid "Above characters"
+msgstr ""
+
+#: Database/Globals.hpp:795
+msgid "Action Button"
+msgstr ""
+
+#: Database/Globals.hpp:796
+msgid "Player Touch"
+msgstr ""
+
+#: Database/Globals.hpp:797
+msgid "Event Touch"
+msgstr ""
+
+#: Database/Globals.hpp:798
+#: Database/Globals.hpp:804
+msgid "Autorun"
+msgstr ""
+
+#: Database/Globals.hpp:799
+#: Database/Globals.hpp:805
+msgid "Parallel"
+msgstr ""
+
+#: Database/Globals.hpp:809
+msgid "Start"
+msgstr ""
+
+#: Database/Globals.hpp:810
+msgid "Stop"
+msgstr ""
+
+#: Database/Globals.hpp:820
+msgid "Thrust"
+msgstr ""
+
+#: Database/Globals.hpp:821
+msgid "Swing"
+msgstr ""
+
+#: Database/Globals.hpp:822
+msgid "Missile"
+msgstr ""
+
+#: Database/Globals.hpp:827
+msgid "Dagger"
+msgstr ""
+
+#: Database/Globals.hpp:828
+msgid "Sword"
+msgstr ""
+
+#: Database/Globals.hpp:829
+msgid "Flail"
+msgstr ""
+
+#: Database/Globals.hpp:830
+msgid "Axe"
+msgstr ""
+
+#: Database/Globals.hpp:831
+msgid "Whip"
+msgstr ""
+
+#: Database/Globals.hpp:832
+msgid "Cane"
+msgstr ""
+
+#: Database/Globals.hpp:833
+msgid "Bow"
+msgstr ""
+
+#: Database/Globals.hpp:834
+msgid "Crossbow"
+msgstr ""
+
+#: Database/Globals.hpp:835
+msgid "Gun"
+msgstr ""
+
+#: Database/Globals.hpp:836
+msgid "Claw"
+msgstr ""
+
+#: Database/Globals.hpp:837
+msgid "Glove"
+msgstr ""
+
+#: Database/Globals.hpp:838
+msgid "Spear"
+msgstr ""
+
+#: Database/Globals.hpp:839
+msgid "Mace"
+msgstr ""
+
+#: Database/Globals.hpp:840
+msgid "Rod"
+msgstr ""
+
+#: Database/Globals.hpp:841
+msgid "Club"
+msgstr ""
+
+#: Database/Globals.hpp:842
+msgid "Combat Chain"
+msgstr ""
+
+#: Database/Globals.hpp:843
+msgid "Futuristic Sword"
+msgstr ""
+
+#: Database/Globals.hpp:844
+msgid "Iron Pipe"
+msgstr ""
+
+#: Database/Globals.hpp:845
+msgid "Slingshot"
+msgstr ""
+
+#: Database/Globals.hpp:846
+msgid "Shotgun"
+msgstr ""
+
+#: Database/Globals.hpp:847
+msgid "Rifle"
+msgstr ""
+
+#: Database/Globals.hpp:848
+msgid "Chainsaw"
+msgstr ""
+
+#: Database/Globals.hpp:849
+msgid "Railgun"
+msgstr ""
+
+#: Database/Globals.hpp:850
+msgid "Stun Rod"
+msgstr ""
+
+#: Database/Globals.hpp:856
+msgid "Userdefined 6"
+msgstr ""
+
+#: Database/Globals.hpp:856
+msgid "User-defined 6"
+msgstr ""
+
+#: Database/Globals.hpp:860
+msgid "Cursor"
+msgstr ""
+
+#: Database/Globals.hpp:863
+msgid "Buzzer"
+msgstr ""
+
+#: Database/Globals.hpp:864
+#: Database/Globals.hpp:925
+msgid "Equip"
+msgstr ""
+
+#: Database/Globals.hpp:865
+msgid "Save"
+msgstr ""
+
+#: Database/Globals.hpp:866
+msgid "Load"
+msgstr ""
+
+#: Database/Globals.hpp:867
+msgid "Battle Start"
+msgstr ""
+
+#: Database/Globals.hpp:869
+msgid "Enemy Attack"
+msgstr ""
+
+#: Database/Globals.hpp:870
+msgid "Enemy Damage"
+msgstr ""
+
+#: Database/Globals.hpp:871
+msgid "Enemy Collapse"
+msgstr ""
+
+#: Database/Globals.hpp:872
+msgid "Boss Collapse 1"
+msgstr ""
+
+#: Database/Globals.hpp:873
+msgid "Boss Collapse 2"
+msgstr ""
+
+#: Database/Globals.hpp:874
+msgid "Actor Damage"
+msgstr ""
+
+#: Database/Globals.hpp:875
+msgid "Actor Collapse"
+msgstr ""
+
+#: Database/Globals.hpp:876
+msgid "Recovery"
+msgstr ""
+
+#: Database/Globals.hpp:877
+msgid "Miss"
+msgstr ""
+
+#: Database/Globals.hpp:878
+msgid "Evasion"
+msgstr ""
+
+#: Database/Globals.hpp:881
+msgid "Shop"
+msgstr ""
+
+#: Database/Globals.hpp:882
+msgid "Use Item"
+msgstr ""
+
+#: Database/Globals.hpp:883
+msgid "Use Skill"
+msgstr ""
+
+#: Database/Globals.hpp:886
+msgid "Battle"
+msgstr ""
+
+#: Database/Globals.hpp:888
+msgid "Moment"
+msgstr ""
+
+#: Database/Globals.hpp:894
+msgid "EventName"
+msgstr ""
+
+#: Database/Globals.hpp:895
+msgid "CommonEvent"
+msgstr ""
+
+#: Database/Globals.hpp:896
+msgid "Armors"
+msgstr ""
+
+#: Database/Globals.hpp:897
+#: Database/Globals.hpp:921
+msgid "Items"
+msgstr ""
+
+#: Database/Globals.hpp:898
+msgid "Weapons"
+msgstr ""
+
+#: Database/Globals.hpp:900
+msgid "Audio"
+msgstr ""
+
+#: Database/Globals.hpp:901
+msgid "PictureId"
+msgstr ""
+
+#: Database/Globals.hpp:903
+msgid "Equipment"
+msgstr ""
+
+#: Database/Globals.hpp:907
+#: Database/Globals.hpp:927
+msgid "Animation"
+msgstr ""
+
+#: Database/Globals.hpp:909
+msgid "Range"
+msgstr ""
+
+#: Database/Globals.hpp:910
+msgid "Text"
+msgstr ""
+
+#: Database/Globals.hpp:911
+msgid "ConditionSwitchOFF"
+msgstr ""
+
+#: Database/Globals.hpp:916
+msgid "Work in Progress"
+msgstr ""
+
+#: Database/Globals.hpp:917
+msgid "Low Priority"
+msgstr ""
+
+#: Database/Globals.hpp:920
+msgid "Skills"
+msgstr ""
+
+#: Database/Globals.hpp:922
+msgid "States"
+msgstr ""
+
+#: Database/Database.hpp:73
+msgid "frames"
+msgstr ""
+
+#: Database/Database.hpp:73
+msgid "frame"
+msgstr ""
+
+#: Database/Database.hpp:75
+msgid "seconds"
+msgstr ""
+
+#: Database/Database.hpp:75
+msgid "second"
+msgstr ""
+
+#: Database/Database.hpp:165
+msgid "Normal Attack"
+msgstr ""
+
+#: Database/Database.hpp:273
+#: Database/Database.hpp:290
+msgid "Player"
+msgstr ""
+
+#: Database/Database.hpp:276
+#: Database/Database.hpp:293
+msgid "This Event"
+msgstr ""
+
+#: Database/Database.hpp:498
+#, c++-format
+msgid "The number of {}"
+msgstr ""
+
+#: Database/Database.hpp:499
+#, c++-format
+msgid "{0} of {1}"
+msgstr ""

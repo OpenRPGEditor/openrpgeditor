@@ -1,15 +1,20 @@
 #include "Database/Database.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/Plugins.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
+#include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/MapGrid.hpp"
+#include "Editor/Map/MapTreeDocument.hpp"
+#include "Editor/Map/MapWorkspace.hpp"
 #include "Editor/Map/Parallax.hpp"
 #include "Editor/Map/PreviewStatePanel.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
+#include "glacier/core/Resource.hpp"
 #include "glacier/core/Types.hpp"
 #include <cstdint>
 #include <span>
@@ -53,14 +58,17 @@
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/dock/DockWidget.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
 #include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
 #include "Utils/Translation.hpp"
 #include <charconv>
 #include <chrono>
+#include <format>
 #include <iostream>
 #include <print>
 #include <ranges>
@@ -101,6 +109,28 @@ glacier::Theme editorTheme() {
   theme.setStyleSheet(EDITOR_STYLES);
   return theme;
 }
+
+// Docked menus can extend beyond the panel. Floating menus belong to the dock's native frame.
+class MapBrowserPanel final : public glacier::Widget {
+public:
+  MapBrowserPanel(editor::MapBrowser& browser, const glacier::dock::DockWidget& dock)
+  : m_browser(browser)
+  , m_dock(dock) {}
+
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override {
+    auto& panel = m_browser.widget();
+    panel.setGeometry(geometry());
+    panel.render(renderer, theme);
+
+    if (m_dock.isFloating() && m_browser.menuOpen()) {
+      m_browser.renderOverlay(renderer, theme, geometry());
+    }
+  }
+
+private:
+  editor::MapBrowser& m_browser;
+  const glacier::dock::DockWidget& m_dock;
+};
 
 class MapCanvas final : public glacier::Widget, public editor::MapState {
 public:
@@ -774,6 +804,14 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  editor::MapWorkspace mapWorkspace(project, canvas, mapBrowser);
+  mapWorkspace.stagedSystem = [&] {
+    return databaseEditor.stagedSystem();
+  };
+  mapBrowser.canGenerateDungeon = [] {
+    return glacier::Resource::exists(std::format(":/assets/plugins/{}/src/main.as", editor::DungeonGenerator::IDENTIFIER));
+  };
+
   auto& tree = mapBrowser.tree();
   tree.setBranchLines(glacier::TreeView::BranchLines::Solid);
   tree.setBranchRadius(6.f);
@@ -801,8 +839,7 @@ int main(int argc, char** argv) {
   };
 
   glacier::TableView fields;
-  auto updateMap = [&] {
-    updateEvents();
+  const auto updateMapFields = [&] {
     fields.clearRows();
     const auto names = propertyNames();
     fields.addRow({names[0], std::to_string(canvas.entry.id)});
@@ -810,6 +847,11 @@ int main(int argc, char** argv) {
     fields.addRow({names[2], canvas.tileset});
     fields.addRow({names[3], std::to_string(canvas.document.width)});
     fields.addRow({names[4], std::to_string(canvas.document.height)});
+  };
+
+  const auto updateMap = [&] {
+    updateEvents();
+    updateMapFields();
   };
 
   editor::RegionEditor regionEditor;
@@ -869,7 +911,8 @@ int main(int argc, char** argv) {
   mapPanel.setObjectName("mapPanel");
 
   mapPanel.setContentWidget(&eventList);
-  maps.setContentWidget(&mapBrowser.widget());
+  MapBrowserPanel browserPanel(mapBrowser, maps);
+  maps.setContentWidget(&browserPanel);
   properties.setContentWidget(&fields);
 
   bool databaseActive = false;
@@ -1263,34 +1306,59 @@ int main(int argc, char** argv) {
     }
   });
 
-  undo.triggered.connect([&](bool) {
-    if (databaseActive) {
-      databaseEditor.undo();
-    } else if (canvas.events) {
-      if (canvas.canUndoEvent()) {
-        updateEvents(canvas.undoEvent());
-      }
-    } else {
-      canvas.regionOverlay.cancel();
-      canvas.pluginBrush.cancel();
-      canvas.activeLayer().undo();
-      canvas.invalidateTiles();
+  const auto localHistory = [&](bool forward) {
+    if (!canvas.prisonMode || canvas.activeLayer().editing()) {
+      return false;
     }
+
+    if (canvas.events) {
+      return canvas.canUndoEvent(forward);
+    }
+
+    return forward ? canvas.activeLayer().canRedo() : canvas.activeLayer().canUndo();
+  };
+
+  const auto treeHistory = [&](bool forward) {
+    if (databaseActive || (!tree.isFocused() && localHistory(forward))) {
+      return false;
+    }
+
+    return forward ? mapWorkspace.canRedo() && !canvas.isModified() : mapWorkspace.canUndo();
+  };
+
+  const auto restoreHistory = [&](bool forward) {
+    if (databaseActive) {
+      databaseEditor.undo(forward);
+    } else if (treeHistory(forward)) {
+      if (forward) {
+        mapWorkspace.redo();
+      } else {
+        mapWorkspace.undo();
+      }
+    } else if (localHistory(forward)) {
+      if (canvas.events) {
+        updateEvents(canvas.undoEvent(forward));
+      } else {
+        canvas.regionOverlay.cancel();
+        canvas.pluginBrush.cancel();
+
+        if (forward) {
+          canvas.activeLayer().redo();
+        } else {
+          canvas.activeLayer().undo();
+        }
+
+        canvas.invalidateTiles();
+      }
+    }
+  };
+
+  undo.triggered.connect([&](bool) {
+    restoreHistory(false);
   });
 
   redo.triggered.connect([&](bool) {
-    if (databaseActive) {
-      databaseEditor.undo(true);
-    } else if (canvas.events) {
-      if (canvas.canUndoEvent(true)) {
-        updateEvents(canvas.undoEvent(true));
-      }
-    } else {
-      canvas.regionOverlay.cancel();
-      canvas.pluginBrush.cancel();
-      canvas.activeLayer().redo();
-      canvas.invalidateTiles();
-    }
+    restoreHistory(true);
   });
 
   using Pref = editor::Preferences;
@@ -1529,7 +1597,7 @@ int main(int argc, char** argv) {
 
   syncProjectActions();
   const auto unsaved = [&] {
-    return databaseEditor.isModified() || canvas.activeLayer().editing() || canvas.isModified();
+    return databaseEditor.isModified() || canvas.activeLayer().editing() || mapWorkspace.isModified();
   };
 
   const auto canChangeProject = [&] {
@@ -1610,49 +1678,67 @@ int main(int argc, char** argv) {
     pulled = true;
   });
 
-  int mapIndex = 0;
-  auto changeMap = [&](int row, bool reload = false) {
-    editor::MapState next;
-    if (auto result = next.load(project, project.maps[row], reload); !result.hasErrors()) {
-      const auto point = canvas.center();
-      project.maps[mapIndex].scrollX = point.x;
-      project.maps[mapIndex].scrollY = point.y;
-      next.entry = project.maps[row];
-      canvas.regionOverlay.cancel();
-      canvas.pluginBrush.cancel();
-      static_cast<editor::MapState&>(canvas) = std::move(next);
-      canvas.restoreScroll = true;
-      canvas.setPreview(!canvas.prisonMode);
-      canvas.batchedMap.clear();
-      mapIndex = row;
-      mapBrowser.select(mapIndex);
-      syncRegions();
-      updateMap();
-      if (reload) {
-        notify(Toast::Success, glacier::trFormat("Reloaded {}", canvas.path.filename().string()));
-      } else {
-        status.showMessage(canvas.entry.name);
-      }
-    } else {
-      notify(Toast::Error, result.lastError());
-      mapBrowser.select(mapIndex);
-    }
+  mapWorkspace.center = [&] {
+    return canvas.restoreScroll ? glacier::Vec2{.x = canvas.entry.scrollX, .y = canvas.entry.scrollY} : canvas.center();
   };
 
-  mapBrowser.mapRequested.connect([&](int row) {
-    databaseActive = false;
-    if (row < 0 || row == mapIndex) {
+  mapWorkspace.beforeMapChange = [&] {
+    canvas.regionOverlay.cancel();
+    canvas.pluginBrush.cancel();
+    canvas.dragRow = -1;
+  };
+
+  mapWorkspace.mapChanged = [&](int, bool replaced) {
+    if (!replaced) {
+      updateMapFields();
       return;
     }
 
-    if (canvas.isModified()) {
-      mapBrowser.select(mapIndex);
-      notify(Toast::Warning, glacier::tr("Save or reload the current map before switching"));
-      return;
+    canvas.batchedMap.clear();
+    canvas.restoreScroll = true;
+    canvas.parallax.invalidate();
+    canvas.setPreview(previewLayers.isChecked());
+    syncRegions();
+    updateMap();
+
+    if (databaseActive) {
+      show(canvas.events ? 0 : 1);
     }
 
-    changeMap(row);
+    status.showMessage(canvas.entry.name);
+  };
+
+  mapWorkspace.failed.connect([&](std::string error) {
+    if (mapWorkspace.isOpen()) {
+      notice.show(tr("Maps"), tr("Could not complete the map operation."), error);
+    } else {
+      notify(Toast::Error, std::move(error));
+    }
   });
+
+  mapWorkspace.message.connect([&](std::string message) {
+    notify(Toast::Success, std::move(message));
+  });
+
+  bool refreshingMarker = false;
+  const auto refreshPlayer = [&] {
+    const int selected = selectedId();
+    if (!canvas.refreshPlayer(project)) {
+      return;
+    }
+
+    // The player is row zero. Keep the selected event by ID and leave the database visible.
+    const int cell = canvas.cursorCell;
+    refreshingMarker = true;
+    updateEvents(selected);
+    if (selected == 0) {
+      canvas.selected = -1;
+      eventList.setSelectedRow(-1);
+    }
+
+    canvas.cursorCell = cell;
+    refreshingMarker = false;
+  };
 
   save.triggered.connect([&](bool) {
     if (databaseActive) {
@@ -1661,14 +1747,10 @@ int main(int argc, char** argv) {
         return;
       }
 
+      refreshPlayer();
       notify(Toast::Success, glacier::tr("Saved database"));
-    } else {
-      auto result = canvas.save();
-      if (result.hasErrors()) {
-        notify(Toast::Error, result.lastError());
-      } else {
-        notify(Toast::Success, glacier::trFormat("Saved {}", canvas.path.filename().string()));
-      }
+    } else if (mapWorkspace.save()) {
+      notify(Toast::Success, tr("Saved maps"));
     }
   });
 
@@ -1680,7 +1762,7 @@ int main(int argc, char** argv) {
         notify(Toast::Error, databaseEditor.error());
       }
     } else {
-      changeMap(mapIndex, true);
+      mapWorkspace.reload();
     }
   });
 
@@ -1776,6 +1858,7 @@ int main(int argc, char** argv) {
 
     vsync.setChecked(activeSync);
     current = prefs;
+    mapWorkspace.setGroupedObjects(prefs.checked.at(Pref::GroupedObjects));
     databaseEditor.setGroupedObjects(prefs.checked.at(Pref::GroupedObjects));
     if (!profile) {
       current.checked[Pref::VSync] = activeSync;
@@ -1912,7 +1995,7 @@ int main(int argc, char** argv) {
       return;
     }
 
-    const bool mapChanged = canvas.isModified();
+    const bool mapChanged = mapWorkspace.isModified();
     const bool databaseChanged = databaseEditor.isModified();
     const auto state = std::pair{mapChanged, databaseChanged};
     if (titleState == state) {
@@ -2043,6 +2126,14 @@ int main(int argc, char** argv) {
       return diagnostics.lastError();
     }
 
+    // Reject invalid hierarchies before detaching the active project or changing its resources.
+    {
+      editor::MapTreeDocument candidate;
+      if (!candidate.open(next)) {
+        return candidate.error();
+      }
+    }
+
     ResourceManager::instance()->setBasepath(next.data.parent_path().string());
     progress.show(10, glacier::tr("Loading the first map…"));
     editor::MapState initialMap;
@@ -2064,7 +2155,7 @@ int main(int argc, char** argv) {
     }
 
     progress.show(20, glacier::tr("Loading tilesets and items…"));
-    const auto nextDatabase = next.data / "Tilesets.json";
+    const auto nextDatabase = rpgm::files::dataFile(next.data, rpgm::files::TILESETS);
     if (result.hasErrors() || !databaseEditor.tilesets().loadTilesets(nextDatabase, {}, next.documents->open(nextDatabase))) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : glacier::tr("Could not load Tilesets.json");
@@ -2086,10 +2177,11 @@ int main(int argc, char** argv) {
     canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
     editorTools.projectClosed();
+    mapWorkspace.reset();
     project = std::move(next);
-    const auto& systemData = project.documents->value(project.data / "System.json");
+    const auto& systemData = project.documents->value(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
     projectFonts.setProject(project.data.parent_path(), systemData);
-    mzProject = systemData.contains("advanced") || systemData.contains("tileSize");
+    mzProject = project.isMZ();
 
     if (interactive && editor::startup::remember(uiSettings.settings(), project.projectFile) && !uiSettings.save()) {
       std::cerr << glacier::tr("Could not save the last project.") << '\n';
@@ -2103,10 +2195,9 @@ int main(int argc, char** argv) {
     renderer.window().setTitle(glacier::trFormat("OpenRPGEditor - [{}]", project.displayTitle()));
     syncProjectActions();
 
-    mapIndex = initialIndex;
     canvas.parallax.invalidate();
     canvas.setPreview(previewLayers.isChecked());
-    mapBrowser.open(mapIndex);
+    mapBrowser.open(initialIndex);
     updateMap();
     // Present the populated workspace before starting the reference workers.
     progress.show(30, glacier::tr("Loading command references…"));
@@ -2114,6 +2205,10 @@ int main(int argc, char** argv) {
     if (project.database && project.database->plugins) {
       project.characterShift = editor::previewCharacterShift(*project.database->plugins, project.data.parent_path()).value_or(6);
       canvas.tiles.characterShift = project.characterShift;
+    }
+
+    if (!mapWorkspace.open()) {
+      return mapWorkspace.error();
     }
 
     if (interactive) {
@@ -2145,7 +2240,7 @@ int main(int argc, char** argv) {
       positions.emplace(map.id, glacier::Vec2{.x = map.scrollX, .y = map.scrollY});
     }
 
-    positions.insert_or_assign(currentMap, canvas.center());
+    positions.insert_or_assign(currentMap, mapWorkspace.center());
     const auto path = project.projectFile.empty() ? project.data.parent_path() : project.projectFile;
     const auto error = loadProject(path);
     if (!projectOpened) {
@@ -2153,9 +2248,8 @@ int main(int argc, char** argv) {
       return;
     }
 
-    const int row = project.indexOfMap(currentMap);
-    if (row >= 0 && row != mapIndex) {
-      changeMap(row);
+    if (project.indexOfMap(currentMap) >= 0 && canvas.entry.id != currentMap) {
+      mapWorkspace.select(currentMap);
     }
 
     for (auto& map : project.maps) {
@@ -2300,7 +2394,7 @@ int main(int argc, char** argv) {
 
   auto eventConnection = eventList.rowSelected.connectScoped([&](int row) {
     canvas.selected = row;
-    if (row >= 0 && !canvas.events) {
+    if (!refreshingMarker && row >= 0 && !canvas.events) {
       show(0);
     }
   });
@@ -2362,15 +2456,22 @@ int main(int argc, char** argv) {
       return;
     }
 
-    if (targets(maps)) {
-      const bool inside = mapBrowser.widget().geometry().contains(pos);
-      if ((inside || mapBrowser.focused() || e.type == InputEventType::KeyFind || e.type == InputEventType::KeyFindNext || e.type == InputEventType::MouseMove ||
+    const bool browser = targets(maps);
+    const bool inside = browser && mapBrowser.widget().geometry().contains(pos);
+    if (e.type == InputEventType::MouseDown && !inside && mapBrowser.focused() && !mapBrowser.menuOpen()) {
+      mapBrowser.handle({.type = InputEventType::FocusLost});
+    }
+
+    if (browser && !canvas.activeLayer().editing()) {
+      if (inside && e.type == InputEventType::MouseDown && databaseActive) {
+        show(canvas.events ? 0 : 1);
+      }
+
+      if ((mapBrowser.menuOpen() || inside || mapBrowser.focused() || e.type == InputEventType::KeyFind || e.type == InputEventType::KeyFindNext || e.type == InputEventType::MouseMove ||
            e.type == InputEventType::MouseWheel || e.type == InputEventType::MouseUp) &&
           mapBrowser.handle(e)) {
         return;
       }
-    } else if (e.type == InputEventType::MouseDown && mapBrowser.focused()) {
-      mapBrowser.handle({.type = InputEventType::FocusLost});
     }
 
     if (targets(databaseDock)) {
@@ -2431,7 +2532,7 @@ int main(int argc, char** argv) {
         }
       }
 
-      if ((targets(mapDock) || targets(mapPanel)) && !databaseActive && canvas.prisonMode) {
+      if ((targets(mapDock) || targets(mapPanel)) && !databaseActive && !mapBrowser.focused() && canvas.prisonMode) {
         if (e.type == InputEventType::KeyEnter) {
           openEvent(!selectedId());
         }
@@ -2460,8 +2561,8 @@ int main(int argc, char** argv) {
   std::string redoLabel;
   const auto refreshHistoryActions = [&] {
     const bool painting = hasProject() && !databaseActive && !canvas.events;
-    const auto previous = painting ? canvas.activeLayer().undoText() : std::string_view{};
-    const auto next = painting ? canvas.activeLayer().redoText() : std::string_view{};
+    const auto previous = painting && !treeHistory(false) ? canvas.activeLayer().undoText() : std::string_view{};
+    const auto next = painting && !treeHistory(true) ? canvas.activeLayer().redoText() : std::string_view{};
     if (undoLabel != previous) {
       undoLabel = previous;
       undo.setToolTip(undoLabel.empty() ? glacier::tr("Undo the last edit") : glacier::trFormat("Undo {}", undoLabel));
@@ -2478,12 +2579,9 @@ int main(int argc, char** argv) {
     } else if (databaseActive) {
       undo.setEnabled(databaseEditor.canUndo());
       redo.setEnabled(databaseEditor.canRedo());
-    } else if (canvas.events) {
-      undo.setEnabled(canvas.prisonMode && canvas.canUndoEvent());
-      redo.setEnabled(canvas.prisonMode && canvas.canUndoEvent(true));
     } else {
-      undo.setEnabled(canvas.activeLayer().canUndo());
-      redo.setEnabled(canvas.activeLayer().canRedo());
+      undo.setEnabled(treeHistory(false) || localHistory(false));
+      redo.setEnabled(treeHistory(true) || localHistory(true));
     }
   };
 
@@ -2575,7 +2673,7 @@ int main(int argc, char** argv) {
           renderer.window().close();
         };
 
-        if (!databaseEditor.isModified() && !canvas.isModified()) {
+        if (!databaseEditor.isModified() && !mapWorkspace.isModified()) {
           closeEditor();
           break;
         }
@@ -2583,17 +2681,18 @@ int main(int argc, char** argv) {
         notice.askToSave(
             project.displayTitle(),
             [&] {
-              if (databaseEditor.isModified() && !databaseEditor.save(database)) {
-                notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), databaseEditor.error());
-                return;
-              }
-
-              if (canvas.isModified()) {
-                const auto result = canvas.save();
-                if (result.hasErrors()) {
-                  notice.show(glacier::tr("Save Map"), glacier::tr("Could not save the map."), result.lastError());
+              if (databaseEditor.isModified()) {
+                if (!databaseEditor.save(database)) {
+                  notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), databaseEditor.error());
                   return;
                 }
+
+                refreshPlayer();
+              }
+
+              if (mapWorkspace.isModified() && !mapWorkspace.saveForExit()) {
+                notice.show(tr("Save Map"), tr("Could not save the map."), mapWorkspace.error());
+                return;
               }
 
               renderer.window().close();
@@ -2627,6 +2726,11 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (mapWorkspace.isOpen()) {
+        mapWorkspace.handle(renderer, e, viewport);
+        continue;
+      }
+
       if (errors.isOpen()) {
         errors.handle(renderer, e, viewport);
         if (!errors.isOpen()) {
@@ -2651,6 +2755,10 @@ int main(int argc, char** argv) {
 
       if (preferences.isOpen()) {
         preferences.handle(renderer, e, viewport);
+        continue;
+      }
+
+      if (mapBrowser.menuOpen() && !maps.isFloating() && mapBrowser.handle(e)) {
         continue;
       }
 
@@ -2698,7 +2806,8 @@ int main(int argc, char** argv) {
 #else
     constexpr bool choosingForm = false;
 #endif
-    const bool modal = errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+    const bool modal = mapWorkspace.isOpen() || errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() ||
+                       notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       databaseEditor.pollPopups();
     }
@@ -2740,11 +2849,20 @@ int main(int argc, char** argv) {
       toasts.render(renderer, theme, {0, 26, w, glacier::util::max(0.f, h - 50)});
     }
 
+    if (!modal && !preferences.isOpen() && !maps.isFloating() && docks.isDockActive(&maps)) {
+      mapBrowser.renderOverlay(renderer, theme, viewport);
+    }
+
     menu.renderOpenPopup(renderer, theme);
     preferences.layout(viewport);
     preferences.render(renderer, theme);
     picker.render(renderer, theme);
     package.render(renderer, theme);
+    if (mapWorkspace.isOpen()) {
+      mapWorkspace.layout(viewport);
+      mapWorkspace.render(renderer, theme);
+    }
+
     eventDialog.render(renderer, theme);
     routeDialog.render(renderer, theme);
     if (regionEditor.isOpen()) {

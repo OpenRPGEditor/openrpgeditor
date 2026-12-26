@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
@@ -44,6 +45,11 @@ public:
   }
 
   void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
+
+  [[nodiscard]] const nlohmann::ordered_json* stagedSystem() const {
+    return m_databasePage->pages().modifiedDocument(rpgm::files::SYSTEM);
+  }
+
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
 

@@ -21,6 +21,7 @@
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/TroopEditor.hpp"
+#include "Editor/Graphics/AnimationAudio.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
@@ -41,9 +42,11 @@
 #include <cmath>
 #include <format>
 #include <iterator>
+#include <memory>
 
 namespace editor {
 namespace {
+constexpr int ANIMATIONS_CATEGORY = 9;
 constexpr int COMMON_EVENTS_CATEGORY = 11;
 
 using Json = nlohmann::ordered_json;
@@ -178,12 +181,19 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_timeline = emplaceChild<AnimationTimeline>();
   m_timeline->setObjectName("animationTimeline");
   m_timeline->setVisible(false);
+  m_audio = std::make_unique<AnimationAudio>();
+  m_timeline->framesPlayed.connect([this](int first, int last) {
+    m_audio->play(first, last);
+  });
+  m_timeline->playbackCancelled.connect([this] {
+    m_audio->stop();
+  });
   m_timeline->keySelected.connect([this](const std::string& key, int index) {
     selectTiming(key, index);
   });
 
   m_timeline->trackChanged.connect([this](const std::string& key, Json entries) {
-    if (!m_timeline->isVisible() || m_pages.category() != 9 || m_record < 0 || m_record >= int(m_rows.size())) {
+    if (!m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_record < 0 || m_record >= std::ssize(m_rows)) {
       return;
     }
 
@@ -355,6 +365,7 @@ void DatabasePageEditor::open(int category) {
   m_selected.clear();
   m_expanded.clear();
   m_name.clear();
+  showTimeline(nullptr);
   m_open = m_pages.select(category);
   m_updating = true;
   m_advanced->setChecked(false);
@@ -511,7 +522,10 @@ void DatabasePageEditor::choosePanel() {
   }
 
   showEffects(nullptr);
-  showTimeline(nullptr);
+  if (page != ANIMATIONS_CATEGORY) {
+    showTimeline(nullptr);
+  }
+
   setGeometry(geometry());
 }
 
@@ -657,9 +671,9 @@ void DatabasePageEditor::showRecord(int row) {
   const auto& obj = m_pages.document()[m_rows[row]];
   m_name = m_records->cellText(row, 0);
   showEffects(&obj);
-  showTimeline(m_pages.category() == 9 ? &obj : nullptr);
+  showTimeline(m_pages.category() == ANIMATIONS_CATEGORY ? &obj : nullptr);
   auto title = m_name;
-  if (m_pages.category() == 9) {
+  if (m_pages.category() == ANIMATIONS_CATEGORY) {
     title += animationType(obj) == AnimationType::Cells ? glacier::tr("   ·   MV cell animation") : glacier::tr("   ·   MZ particle effect");
   }
 
@@ -813,10 +827,21 @@ void DatabasePageEditor::showEffects(const Json* record) {
   }
 }
 
+bool DatabasePageEditor::playingSounds() const {
+  return m_audio->playing();
+}
+
 void DatabasePageEditor::showTimeline(const Json* record) {
   const bool visible = record && (!record->contains("frames") || (*record)["frames"].is_array());
   if (visible) {
     m_timeline->setRecord(*record, m_rows[m_record].to_string());
+    if (!m_timeline->isPlaying()) {
+      m_audio->load(m_pages.file().parent_path().parent_path(), *record);
+    }
+  } else {
+    m_timeline->setPlaying(false);
+    m_timeline->setFrame(0);
+    m_audio->stop();
   }
 
   if (visible != m_timeline->isVisible()) {
@@ -897,8 +922,8 @@ void DatabasePageEditor::showFields(std::string selected) {
       used.insert(m_effectKey);
     }
 
-    auto sections = databaseSections(category, m_mz, category == 9 && animationType(obj) == AnimationType::Cells);
-    for (auto& section : sections) {
+    const auto sections = databaseSections(category, m_mz, category == ANIMATIONS_CATEGORY && animationType(obj) == AnimationType::Cells);
+    for (const auto& section : sections) {
       auto group = Path{} / ("#" + section.title);
       glacier::TreeNode* parent = nullptr;
       for (const auto& key : section.keys) {

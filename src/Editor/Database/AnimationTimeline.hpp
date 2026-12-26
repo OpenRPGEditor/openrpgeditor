@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <nlohmann/json.hpp>
+#include <optional>
 
 namespace editor {
 class AnimationTimeline final : public glacier::Widget {
@@ -42,6 +43,8 @@ public:
   bool addKey(int lane);
   bool deleteKey();
   glacier::Signal<int> frameChanged;
+  glacier::Signal<int, int> framesPlayed;
+  glacier::Signal<> playbackCancelled;
   glacier::Signal<std::string, int> keySelected;
   glacier::Signal<std::string, nlohmann::ordered_json> trackChanged;
 
@@ -56,6 +59,7 @@ private:
     glacier::PushButton* add{};
   };
 
+  void movePlayhead(int frame);
   int visibleFrames() const;
   int frameAt(float x) const;
   float frameX(int frame) const;
@@ -88,7 +92,9 @@ private:
 
   Drag m_drag = Drag::None;
   glacier::Vec2 m_cursor{};
-  std::chrono::steady_clock::time_point m_start{};
+  std::optional<std::chrono::steady_clock::time_point> m_start;
+  bool m_finished{};
+  bool m_resume{};
   int m_from = 0;
 };
 } // namespace editor

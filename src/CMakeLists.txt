@@ -279,7 +279,8 @@ add_library(ore_database STATIC
     Editor/Database/GameConstants.cpp
     Editor/Database/ProjectTexts.cpp
     Editor/Database/SystemRecords.cpp
-    Editor/Database/AnimationTimeline.cpp)
+    Editor/Database/AnimationTimeline.cpp
+    Editor/Graphics/AnimationAudio.cpp)
 target_link_libraries(ore_database PUBLIC ore_project PRIVATE SDL3::SDL3)
 target_link_libraries(OpenRPGEditor PRIVATE ore_database)
 if(ORE_COMPILE_LAYOUTS)

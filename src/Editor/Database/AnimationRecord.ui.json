@@ -1,0 +1,355 @@
+{
+  "padding": 3,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "General Settings",
+      "id": "general",
+      "translatable": true,
+      "spacing": 4,
+      "padding": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "text": "Name",
+              "buddy": "name",
+              "translatable": true,
+              "width": 80
+            },
+            {
+              "type": "LineEdit",
+              "id": "name",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "type": "Label",
+              "id": "placementLabel",
+              "width": 80,
+              "buddy": "placement"
+            },
+            {
+              "type": "ComboBox",
+              "id": "placement",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "CheckBox",
+          "id": "alignBottom",
+          "text": "Align Bottom",
+          "translatable": true,
+          "height": 24
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Images",
+      "id": "sheets",
+      "translatable": true,
+      "spacing": 4,
+      "padding": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "text": "Sheet 1",
+              "buddy": "animation1Name",
+              "translatable": true,
+              "width": 51
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "animation1Name",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "text": "Hue",
+              "buddy": "animation1Hue",
+              "translatable": true,
+              "width": 31
+            },
+            {
+              "type": "SpinBox",
+              "id": "animation1Hue",
+              "min": 0,
+              "max": 360,
+              "width": 69
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "text": "Sheet 2",
+              "buddy": "animation2Name",
+              "translatable": true,
+              "width": 51
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "animation2Name",
+              "baseClass": "PushButton",
+              "stretch": 1
+            },
+            {
+              "text": "Hue",
+              "buddy": "animation2Hue",
+              "translatable": true,
+              "width": 31
+            },
+            {
+              "type": "SpinBox",
+              "id": "animation2Hue",
+              "min": 0,
+              "max": 360,
+              "width": 69
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "text": "Max Frames",
+              "buddy": "frameLimit",
+              "translatable": true,
+              "width": 91
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "frameLimit",
+              "baseClass": "PushButton",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "Particle Effect",
+      "id": "particles",
+      "translatable": true,
+      "spacing": 4,
+      "padding": 6,
+      "children": [
+        {
+          "type": "HBox",
+          "height": 28,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "text": "Filename",
+              "buddy": "effectName",
+              "translatable": true,
+              "width": 70
+            },
+            {
+              "type": "EllipsisButton",
+              "id": "effectName",
+              "baseClass": "PushButton",
+              "stretch": 1
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 49,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Scale (%)",
+                  "translatable": true,
+                  "buddy": "scale",
+                  "height": 18
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "scale",
+                  "min": 1,
+                  "max": 10000,
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Speed (%)",
+                  "translatable": true,
+                  "buddy": "speed",
+                  "height": 18
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "speed",
+                  "min": 1,
+                  "max": 10000,
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 49,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Rotation X",
+                  "translatable": true,
+                  "buddy": "rotationX",
+                  "height": 18
+                },
+                {
+                  "type": "DoubleSpinBox",
+                  "id": "rotationX",
+                  "min": -360,
+                  "max": 360,
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Rotation Y",
+                  "translatable": true,
+                  "buddy": "rotationY",
+                  "height": 18
+                },
+                {
+                  "type": "DoubleSpinBox",
+                  "id": "rotationY",
+                  "min": -360,
+                  "max": 360,
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Rotation Z",
+                  "translatable": true,
+                  "buddy": "rotationZ",
+                  "height": 18
+                },
+                {
+                  "type": "DoubleSpinBox",
+                  "id": "rotationZ",
+                  "min": -360,
+                  "max": 360,
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HBox",
+          "height": 49,
+          "padding": 0,
+          "spacing": 5,
+          "children": [
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Offset X",
+                  "translatable": true,
+                  "buddy": "offsetX",
+                  "height": 18
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "offsetX",
+                  "min": -10000,
+                  "max": 10000,
+                  "height": 28
+                }
+              ]
+            },
+            {
+              "padding": 0,
+              "spacing": 3,
+              "stretch": 1,
+              "children": [
+                {
+                  "text": "Offset Y",
+                  "translatable": true,
+                  "buddy": "offsetY",
+                  "height": 18
+                },
+                {
+                  "type": "SpinBox",
+                  "id": "offsetY",
+                  "min": -10000,
+                  "max": 10000,
+                  "height": 28
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Spring",
+      "stretch": 1
+    }
+  ]
+}

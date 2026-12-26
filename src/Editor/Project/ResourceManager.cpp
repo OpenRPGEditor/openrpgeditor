@@ -2,9 +2,11 @@
 #include "Editor/Graphics/HueRotation.hpp"
 #include "Editor/Project/FilenameNormalizer.hpp"
 #include <algorithm>
+#include <filesystem>
 #include <format>
 #include <list>
 #include <mutex>
+#include <system_error>
 #include <unordered_map>
 #include <variant>
 
@@ -302,6 +304,15 @@ Image ResourceManager::loadTexture(fs::path path, int hue) {
     rotateHue(pixels, hue);
     return Image::fromRGBA8(source.width(), source.height(), pixels);
   });
+}
+
+Image ResourceManager::loadProjectImage(const fs::path& directory, std::string_view filename, int hue) {
+  std::error_code error;
+  if (!fs::is_directory(fs::symlink_status(directory, error))) {
+    return {};
+  }
+
+  return loadTexture(assetPath(directory, filename, {}), hue);
 }
 
 Image ResourceManager::loadImage(const std::string_view path) {

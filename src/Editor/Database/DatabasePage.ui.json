@@ -41,9 +41,24 @@
           "stretch": 1
         },
         {
-          "type": "TreeView",
-          "id": "fields",
-          "stretch": 1
+          "type": "HBox",
+          "id": "fieldArea",
+          "stretch": 1,
+          "padding": 0,
+          "spacing": 8,
+          "children": [
+            {
+              "type": "TreeView",
+              "id": "fields",
+              "stretch": 1
+            },
+            {
+              "type": "Widget",
+              "id": "animationPreviewArea",
+              "visible": false,
+              "stretch": 1
+            }
+          ]
         },
         {
           "type": "HBox",

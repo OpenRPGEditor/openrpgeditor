@@ -135,6 +135,10 @@ DatabaseEditor::DatabaseEditor()
 
   const auto& [acceptButton, cancelButton, applyButton] = m_footer;
   acceptButton->clicked.connect([this] {
+    if (showingPage() && !m_databasePage->commitProperty()) {
+      return;
+    }
+
     applied.emit();
     if (!isModified()) {
       finished.emit(true);
@@ -142,6 +146,10 @@ DatabaseEditor::DatabaseEditor()
   });
 
   applyButton->clicked.connect([this] {
+    if (showingPage() && !m_databasePage->commitProperty()) {
+      return;
+    }
+
     applied.emit();
   });
 
@@ -702,6 +710,22 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
   if (m_systemImages.isOpen()) {
     m_systemImages.handle(event);
     return;
+  }
+
+  if (showingPage() && m_databasePage->editingProperty()) {
+    const glacier::Vec2 cursor{.x = event.x, .y = event.y};
+    if (event.type == KeySave) {
+      m_footer.back()->click();
+      return;
+    }
+
+    // Navigation and the footer run before the database page. Commit a
+    // valid draft to its original record before moving focus elsewhere.
+    const bool outside = !m_view.contains(cursor) || !m_databasePage->geometry().contains(cursor);
+    const bool discard = event.button == 1 && std::get<1>(m_footer)->geometry().contains(cursor);
+    if (event.type == MouseDown && outside && !discard && !m_databasePage->commitProperty()) {
+      return;
+    }
   }
 
   if (showingPage() && m_databasePage->editingEffects()) {

@@ -92,6 +92,7 @@ public:
     return m_extent;
   }
 
+  [[nodiscard]] static int placeCell(Json& record, int frame, int slot, int pattern, int offsetX, int offsetY);
   [[nodiscard]] static float flashOpacity(int elapsed, int duration, bool cells);
 
   [[nodiscard]] static std::optional<CellSource> source(const Json& record, const Action& action);

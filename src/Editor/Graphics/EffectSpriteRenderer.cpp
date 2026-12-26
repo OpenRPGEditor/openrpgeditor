@@ -2,6 +2,8 @@
 #include "Editor/Graphics/EffectAnimation.hpp"
 #include "Editor/Graphics/EffectGeometry.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/Renderer.hpp"
 #include <algorithm>
 #include <cmath>
 #include <EffekseerRendererCommon/EffekseerRenderer.RibbonRendererBase.h>
@@ -463,20 +465,23 @@ bool EffectSpriteRenderer::load(const ef::EffectRef& effect, const fs::path& fil
 namespace {
 // The MZ camera translates by -10 on Z. The unlit vertex shader multiplies
 // the result by the projection matrix for a 4096-pixel square viewport.
+constexpr float PROJECTION_SIZE = 4096.F;
+
 struct Camera {
   glacier::Vec2 center;
   glacier::Vec2 scale;
   float perspective;
+  float verticalAxis;
 
   float w(const Vertex& v) const {
     return 1 + (10 - v.Pos.Z) * perspective;
   }
 
   glacier::render::Vertex2D project(const Vertex& v) const {
-    const float factor = 2048 / w(v);
+    const float factor = (PROJECTION_SIZE / 2) / w(v);
     const auto& c = v.Col;
     glacier::render::Vertex2D out;
-    out.position = {(center.x + factor * v.Pos.X) / scale.x, (center.y + factor * v.Pos.Y) / scale.y};
+    out.position = {.x = (center.x + (factor * v.Pos.X)) / scale.x, .y = (center.y + (verticalAxis * factor * v.Pos.Y)) / scale.y};
     out.uv = {std::clamp(v.UV[0], 0.f, 1.f), std::clamp(v.UV[1], 0.f, 1.f)};
     out.colorABGR = uint32_t(c.R) | (uint32_t(c.G) << 8) | (uint32_t(c.B) << 16) | (uint32_t(c.A) << 24);
     return out;
@@ -543,14 +548,38 @@ bool EffectSpriteRenderer::draw(glacier::render::Renderer& renderer, ef::Manager
     return true;
   }
 
+  const glacier::Vec2 center{
+      .x = (static_cast<float>(metrics.pixelWidth) * .5F) + static_cast<float>(animation.offsetX),
+      .y = (static_cast<float>(metrics.pixelHeight) * .5F) - static_cast<float>(animation.offsetY),
+  };
+  return drawProjected(renderer, manager, center, metrics.effectiveRenderScale(), PROJECTION_SIZE / static_cast<float>(metrics.pixelHeight), 1.F);
+}
+
+bool EffectSpriteRenderer::drawIn(glacier::render::Renderer& renderer, ef::Manager& manager, const EffectAnimation& animation, glacier::Rect viewport, float gameHeight, float anchorY) {
+  if (viewport.width <= 0 || viewport.height <= 0 || gameHeight <= 0) {
+    return false;
+  }
+
+  // In the editor target offsets run down from the anchor, while particle Y points up.
+  const float scale = gameHeight / viewport.height;
+  const glacier::Vec2 center{
+      .x = ((viewport.x + (viewport.width * .5F)) * scale) + static_cast<float>(animation.offsetX),
+      .y = ((viewport.y + (viewport.height * .5F)) * scale) + anchorY + static_cast<float>(animation.offsetY),
+  };
+  renderer.pushClipRect(viewport);
+  const bool success = drawProjected(renderer, manager, center, {.x = scale, .y = scale}, PROJECTION_SIZE / gameHeight, -1.F);
+  renderer.popClipRect();
+  return success;
+}
+
+bool EffectSpriteRenderer::drawProjected(glacier::render::Renderer& renderer, ef::Manager& manager, glacier::Vec2 center, glacier::Vec2 scale, float perspective, float verticalAxis) {
   m_backend->BeginRendering();
   manager.Draw();
   if (!m_backend->EndRendering()) {
     return false;
   }
 
-  const glacier::Vec2 center{float(metrics.pixelWidth / 2) + animation.offsetX, float(metrics.pixelHeight / 2) - animation.offsetY};
-  const Camera camera{center, metrics.effectiveRenderScale(), 4096.f / float(metrics.pixelHeight)};
+  const Camera camera{.center = center, .scale = scale, .perspective = perspective, .verticalAxis = verticalAxis};
   const auto& vertices = m_backend->vertices;
   for (const auto& v : vertices) {
     if (!std::isfinite(v.Pos.X) || !std::isfinite(v.Pos.Y) || !std::isfinite(camera.w(v))) {
@@ -565,13 +594,13 @@ bool EffectSpriteRenderer::draw(glacier::render::Renderer& renderer, ef::Manager
     const auto& group = groups[i];
     const auto end = i + 1 < groups.size() ? groups[i + 1].first : vertices.size();
     const auto submit = [&](const Quad& quad) {
-      // Screen Y increases downwards, so a negative area is front-facing.
+      // Reverse winding with the viewport so model faces stay visible.
       if (group.culling != ef::CullingType::Double) {
         const auto& a = quad[0].position;
         const auto& b = quad[1].position;
         const auto& c = quad[2].position;
         const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-        if (area == 0 || (area < 0) == (group.culling == ef::CullingType::Front)) {
+        if (area == 0 || (area * verticalAxis < 0) == (group.culling == ef::CullingType::Front)) {
           return true;
         }
       }

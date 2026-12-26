@@ -326,6 +326,14 @@
       "alias": "layouts/FirstBootWarning.json"
     },
     {
+      "path": "../Editor/Database/AnimationControls.ui.json",
+      "alias": "layouts/AnimationControls.json"
+    },
+    {
+      "path": "../Editor/Database/AnimationRecord.ui.json",
+      "alias": "layouts/AnimationRecord.json"
+    },
+    {
       "path": "../Editor/Database/DatabasePage.ui.json",
       "alias": "layouts/DatabasePage.json"
     },

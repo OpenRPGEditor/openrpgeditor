@@ -35,6 +35,7 @@
 #include <format>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <source_location>
 #include <string>
 #include <string_view>
@@ -83,6 +84,11 @@ void checkCombinedSave(editor::DatabaseEditor& panel, editor::DatabasePageEditor
   auto hero = actors->document().records().front();
   hero.name = "Alina";
   require(actors->document().update(0, hero) && items->setMaximum(2));
+  Json scratch;
+  const auto* projected = panel.stagedRecords(rpgm::files::ACTORS, scratch);
+  require(projected == &scratch && scratch.at(1).at("name") == "Alina" && scratch.at(1).at("traits") == hero.traits());
+  require(panel.stagedRecords(rpgm::files::ITEMS, scratch) == &items->items());
+
   constexpr int classes = 1;
   panel.showCategory(classes);
   require(page.pages().set("/1/name", "Guardian"));
@@ -394,7 +400,7 @@ int main() {
   std::ofstream(data / "System.json") << R"({"testTroopId":7,"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
   std::ofstream(data / "Troops.json")
       << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false}],"pages":[{"span":1,"conditions":{},"list":[{"code":0,"indent":0,"parameters":[]}]}]}])";
-  std::ofstream(data / "Tilesets.json") << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]}])";
+  std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
   std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"}])";
   std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Hero"}])";
   std::ofstream(data / "Test_System.json") << "{}";
@@ -494,6 +500,69 @@ int main() {
     require(!editor.editingOverlay() && !editor.isModified());
   }
 
+  const auto* resize = dynamic_cast<glacier::PushButton*>(editor.findChild("tilesetMaximum"));
+  require(resize != nullptr && resize->isEnabled());
+  auto& tiles = editor.tilesets();
+  const auto original = read(db);
+  std::optional<std::string> result;
+  int checks{};
+  int cancellations{};
+  tiles.checkTilesetLimit = [&](int limit) {
+    require(limit == 1);
+    ++checks;
+    return result;
+  };
+
+  tiles.cancelTilesetCheck = [&] {
+    ++cancellations;
+  };
+
+  const auto pollLimit = [&] {
+    const auto theme = glacier::Theme::defaultTheme();
+    renderer.beginFrame(theme);
+    editor.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  const auto shrink = [&] {
+    click(*resize);
+    editor.handle(renderer, {.type = TextInput, .text = "1"});
+    editor.handle(renderer, {.type = KeyEnter});
+    require(editor.editingOverlay() && checks == 0);
+    editor.handle(renderer, {.type = KeyEnter});
+    require(editor.editingOverlay() && checks == 1 && !editor.isModified());
+  };
+
+  shrink();
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!editor.editingOverlay() && cancellations == 1 && tiles.document().maximum() == 2);
+
+  checks = 0;
+  shrink();
+  result = "In use";
+  pollLimit();
+  require(checks == 2 && editor.editingOverlay() && !editor.isModified());
+  editor.handle(renderer, {.type = KeyEscape});
+  require(!editor.editingOverlay() && cancellations == 2);
+
+  checks = 0;
+  result.reset();
+  shrink();
+  result = "";
+  pollLimit();
+  require(checks == 2 && !editor.editingOverlay() && tiles.document().maximum() == 1);
+  result.reset();
+  require(!editor.save(db) && editor.checkingReferences() && editor.isModified() && read(db) == original);
+  editor.cancelReferenceCheck();
+  require(!editor.checkingReferences() && cancellations == 3 && editor.isModified() && read(db) == original);
+  require(!editor.save(db) && editor.checkingReferences());
+  result = "In use";
+  require(!editor.save(db) && !editor.checkingReferences() && editor.error() == *result && read(db) == original);
+  editor.undo();
+  require(!editor.isModified() && tiles.document().maximum() == 2);
+  tiles.checkTilesetLimit = {};
+  tiles.cancelTilesetCheck = {};
+
   click(*tabButton);
   const auto* form = editor.activePluginTab();
   require(form != nullptr && editor.categoryTitle() == "Weather" && !editor.showingPage());
@@ -540,6 +609,10 @@ int main() {
 
   require(requested == 1);
   require(page->pages().set("/1/name", "Unsaved"));
+  Json scratch;
+  const auto* staged = editor.stagedRecords(rpgm::files::TROOPS, scratch);
+  require(staged != nullptr && staged->at(1).at("name") == "Unsaved" && editor.stagedRecords(rpgm::files::COMMON_EVENTS, scratch) == nullptr);
+
   auto overlay = [&](std::string_view name, Json& value) {
     editor.overlayBattleData(name, value);
   };

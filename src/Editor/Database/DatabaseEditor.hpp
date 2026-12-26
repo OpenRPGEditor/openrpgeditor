@@ -44,6 +44,8 @@ public:
     m_databasePage->setGroupedObjects(grouped);
   }
 
+  [[nodiscard]] const nlohmann::ordered_json* stagedRecords(std::string_view file, nlohmann::ordered_json& scratch) const;
+
   void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
 
   [[nodiscard]] const nlohmann::ordered_json* stagedSystem() const {
@@ -184,6 +186,12 @@ public:
 
   void bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events);
   bool save(const std::filesystem::path& file);
+
+  [[nodiscard]] bool checkingReferences() const {
+    return m_checkingReferences;
+  }
+
+  void cancelReferenceCheck();
   [[nodiscard]] std::string_view name() const;
 
 private:
@@ -230,6 +238,7 @@ private:
 
   std::filesystem::path m_file;
   std::string m_error;
+  bool m_checkingReferences{};
   glacier::FocusChain m_focus{*this};
   glacier::Vec2 m_cursor{};
 };

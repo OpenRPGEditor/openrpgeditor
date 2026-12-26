@@ -5,6 +5,7 @@
 #include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -38,6 +40,10 @@ public:
   void filter(std::string_view text, bool header);
   void discard();
   void resizeSets(int limit);
+  [[nodiscard]] std::optional<std::string> checkMaximum(int limit) const;
+
+  ObjectPicker::CheckMaximum checkTilesetLimit;
+  std::function<void()> cancelTilesetCheck;
 
   [[nodiscard]] RecordPanel* recordPanel() const {
     return m_column;

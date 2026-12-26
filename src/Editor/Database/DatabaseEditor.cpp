@@ -1,4 +1,6 @@
 #include "DatabaseEditor.hpp"
+#include "Database/ActorDocument.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/ActorEditor.hpp"
@@ -96,6 +98,12 @@ DatabaseEditor::DatabaseEditor() {
       m_databasePage->setMaximum(count);
     } else if (currentCategory() == TILESETS_CATEGORY) {
       m_tiles->resizeSets(count);
+    }
+  });
+
+  m_limitPicker.rejected.connect([this] {
+    if (currentCategory() == TILESETS_CATEGORY && m_tiles->cancelTilesetCheck) {
+      m_tiles->cancelTilesetCheck();
     }
   });
 
@@ -454,7 +462,7 @@ void DatabaseEditor::openMaximum() {
   }
 
   m_limitPicker.openMaximum(glacier::tr("Change Maximum"), std::move(records), selected, m_databasePage->groupedObjects(), count, [this](int limit) {
-    return std::optional<std::string>{currentCategory() == TILESETS_CATEGORY && limit < m_tiles->document().records().front().index ? glacier::tr("Keep at least one tileset.") : std::string{}};
+    return currentCategory() == TILESETS_CATEGORY ? m_tiles->checkMaximum(limit) : std::optional<std::string>{std::string{}};
   });
 }
 
@@ -867,24 +875,75 @@ bool DatabaseEditor::reload() {
   return false;
 }
 
+const nlohmann::ordered_json* DatabaseEditor::stagedRecords(std::string_view file, nlohmann::ordered_json& scratch) const {
+  if (const auto* edits = m_databasePage->pages().modifiedDocument(file)) {
+    return edits;
+  }
+
+  if (file == rpgm::files::ITEMS && m_items->isModified()) {
+    return &m_items->items();
+  }
+
+  const auto& actors = m_actors->document();
+  if (file != rpgm::files::ACTORS || !actors.isModified()) {
+    return nullptr;
+  }
+
+  // The actor editor owns typed records rather than a mutable JSON document.
+  // Project only the fields used by the picker and trait search.
+  scratch = nlohmann::ordered_json::array();
+  scratch.get_ref<nlohmann::ordered_json::array_t&>().resize(static_cast<std::size_t>(actors.maximum()) + 1);
+  for (const auto& actor : actors.records()) {
+    scratch.at(actor.index) = {{"id", actor.index}, {"name", actor.name}, {"traits", actor.traits()}};
+  }
+
+  return &scratch;
+}
+
 void DatabaseEditor::overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const {
   if (const auto* edits = m_databasePage->pages().modifiedDocument(file)) {
     data = *edits;
-  } else if (file == "Items.json" && m_items->isModified()) {
+  } else if (file == rpgm::files::ITEMS && m_items->isModified()) {
     data = m_items->items();
-  } else if (file == "Actors.json" && data.is_array()) {
+  } else if (file == rpgm::files::ACTORS && data.is_array()) {
     m_actors->document().overlay(data);
-  } else if (file == "Tilesets.json" && m_tiles->document().isModified() && data.is_array()) {
+  } else if (file == rpgm::files::TILESETS && m_tiles->document().isModified() && data.is_array()) {
     m_tiles->document().overlay(data);
   }
 }
 
+void DatabaseEditor::cancelReferenceCheck() {
+  if (m_checkingReferences && tilesets().cancelTilesetCheck) {
+    tilesets().cancelTilesetCheck();
+  }
+
+  m_checkingReferences = false;
+}
+
 bool DatabaseEditor::save(const std::filesystem::path& file) {
+  m_checkingReferences = false;
 #ifdef EDITOR_JSON
   m_error.clear();
   if (!m_tiles->loadedFrom(file) || file != m_file) {
     m_error = glacier::tr("Open the database before saving.");
     return false;
+  }
+
+  // Map edits and undo can change references after the user confirms a resize.
+  // Wait before staging any files so polling never rewrites a temporary file.
+  const auto& sets = tilesets().document();
+  if (sets.maximum() < sets.savedMaximum()) {
+    const auto issue = tilesets().checkMaximum(sets.maximum());
+    if (!issue) {
+      m_checkingReferences = true;
+      m_error = glacier::tr("Checking tileset references…");
+      return false;
+    }
+
+    if (!issue->empty()) {
+      m_error = *issue;
+      return false;
+    }
   }
 
   // Validate and stage every dirty document before any editor publishes a

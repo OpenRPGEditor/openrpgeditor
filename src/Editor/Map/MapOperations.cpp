@@ -30,7 +30,7 @@ bool field(const Json& object, const char* key, int minimum, int maximum) {
 }
 
 bool validInfo(const Json& info) {
-  if (!field(info, "id", 0, 999) || !info.contains("name") || !info["name"].is_string()) {
+  if (!field(info, "id", 0, std::numeric_limits<int>::max()) || !info.contains("name") || !info.at("name").is_string()) {
     return false;
   }
 
@@ -183,7 +183,7 @@ MapOperations::Json MapOperations::create(int width, int height, int tilesetId) 
 }
 
 MapOperations::Json MapOperations::info(int id, int parentId, int order, std::string name) {
-  if (id < 0 || id > 999 || parentId < 0 || parentId > 999 || order < 0) {
+  if (id < 0 || parentId < 0 || order < 0) {
     return nullptr;
   }
 

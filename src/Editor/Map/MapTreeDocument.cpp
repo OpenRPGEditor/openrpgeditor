@@ -3,9 +3,14 @@
 #include "Database/MapData.hpp"
 #include "Editor/Project/Project.hpp"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <format>
 #include <limits>
 #include <map>
 #include <set>
+#include <system_error>
 
 namespace editor {
 using glacier::tr;
@@ -120,9 +125,17 @@ struct Snapshot {
   int current{};
 };
 
-bool missing(const fs::path& path) {
-  std::error_code ec;
-  return fs::symlink_status(path, ec).type() == fs::file_type::not_found;
+// Bound extra padding when a compact index supplies untrusted slot numbers.
+// Indexes already stored by slot need no padding, regardless of project size.
+constexpr std::size_t MAX_INDEX_PADDING = (1024UZ * 1024UZ) / sizeof(Json);
+
+bool reserved(const fs::path& path, std::error_code& error) {
+  const auto status = fs::symlink_status(path, error);
+  if (error == std::errc::no_such_file_or_directory) {
+    error.clear();
+  }
+
+  return static_cast<bool>(error) || status.type() != fs::file_type::not_found;
 }
 } // namespace
 
@@ -390,7 +403,7 @@ bool MapTreeDocument::open(Project& project) {
     }
 
     int id = integer(items[i], "id");
-    if (!id || (id > 999 && size_t(id) >= items.size()) || existsAt(indexed, id) || !field(items[i], "name").is_string()) {
+    if (id == 0 || static_cast<std::size_t>(id) >= items.size() + MAX_INDEX_PADDING || existsAt(indexed, id) || !field(items.at(i), "name").is_string()) {
       return m->fail(tr("Invalid map index."));
     }
 
@@ -452,16 +465,27 @@ int MapTreeDocument::nextId() const {
     return 0;
   }
 
-  for (int id = 1; id <= 999; ++id) {
-    if (m->member(id) || !missing(m->path(id)) || m->documents->find(m->path(id))) {
+  const bool extensions = m->extensions();
+  for (std::int64_t candidate = 1; candidate <= std::numeric_limits<int>::max(); ++candidate) {
+    const auto id = static_cast<int>(candidate);
+    if (m->member(id)) {
       continue;
     }
 
-    if (m->extensions() && !missing(m->configPath().parent_path() / std::format("Regions{:03}.json", id))) {
+    const auto path = m->path(id);
+    if (m->documents->find(path)) {
       continue;
     }
 
-    return id;
+    std::error_code error;
+    const bool occupied = reserved(path, error) || (extensions && reserved(m->configPath().parent_path() / std::format("Regions{:03}.json", id), error));
+    if (error) {
+      return 0;
+    }
+
+    if (!occupied) {
+      return id;
+    }
   }
 
   return 0;

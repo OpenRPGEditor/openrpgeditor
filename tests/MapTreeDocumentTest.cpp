@@ -1,10 +1,19 @@
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Database/Database.hpp"
+#include "Database/JsonTransaction.hpp"
+#include "Editor/Map/MapDocument.hpp"
+#include "Editor/Map/MapOperations.hpp"
 #include "Editor/Project/Project.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <limits>
+#include <memory>
 #include <source_location>
+#include <string>
 
 namespace {
 using Drop = editor::MapTreeDocument::Drop;
@@ -173,6 +182,34 @@ void typedDatabase() {
   require(!tree.undo() && !tree.save());
 }
 
+void largeMapIds() {
+  Fixture fixture;
+  auto index = editor::Json::array({nullptr});
+  for (int id = 1; id < 1000; ++id) {
+    index.push_back(editor::MapOperations::info(id, 0, id, std::to_string(id)));
+  }
+
+  std::ofstream(fixture.index) << index;
+  fixture.reopen();
+  auto& tree = fixture.tree;
+  require(tree.nextId() == 1000);
+  const auto parent = tree.insert(1, {{"name", "Upper floor"}}, contents());
+  require(parent == 1000);
+
+  std::ofstream(fixture.data / "Map1001.json") << "reserved";
+  std::ofstream(fixture.config.parent_path() / "Regions1002.json") << "{}";
+  require(tree.nextId() == 1003);
+  const auto info = editor::MapOperations::info(1003, parent, 1001, "Stairs");
+  const auto pasted = editor::MapOperations::pasted(editor::MapOperations::clipboard(contents(), info));
+  require(pasted && pasted->info == info && tree.insert(parent, pasted->info, pasted->map) == 1003);
+  require(tree.undo() && tree.info(1003) == nullptr && tree.redo() && tree.save());
+  fixture.reopen();
+  require(tree.info(1003) != nullptr && tree.info(1003)->at("parentId") == parent);
+  require(editor::readFile(fixture.data / "Map1000.json") == contents());
+  require(editor::readFile(fixture.data / "Map1003.json") == contents());
+  require(tree.nextId() == 1004);
+}
+
 void sparse() {
   Fixture f;
   std::ofstream(f.index) << R"([null,{"id":3,"name":"Three","extra":55},{"id":1,"name":"One"}])";
@@ -185,6 +222,10 @@ void sparse() {
 
 void malformed() {
   Fixture f;
+  const auto huge = editor::Json::array({nullptr, {{"id", std::numeric_limits<int>::max()}, {"name", "Too sparse"}}});
+  f.project.documents->publish(f.index, std::make_shared<rpgm::JsonTransaction>(huge, huge.dump()));
+  require(!f.tree.open(f.project));
+
   for (int parent : {1, 4, 19}) {
     auto index = editor::readFile(f.index);
     index[1]["parentId"] = parent;
@@ -234,6 +275,7 @@ void canvasEdits() {
 } // namespace
 
 int main() {
+  largeMapIds();
   sparse();
   malformed();
   typedDatabase();

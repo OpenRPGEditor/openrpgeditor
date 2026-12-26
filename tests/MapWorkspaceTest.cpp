@@ -279,6 +279,10 @@ void tilesetReferences(render::Renderer& renderer) {
   require(check(8).contains(files::MAP_INFOS));
   writeData(index, original);
   require(check(8).empty());
+  // Keep ID 9 at slot 2. There is no Map002 in this project.
+  writeData(index, Json::array({nullptr, original.at(1), original.at(9), original.at(4), original.at(7)}));
+  project.documents->publish(index, rpgm::DatabaseDocuments::read(index));
+  require(check(7).contains(files::mapName(9)) && check(8).empty());
   require(!tree.isModified() && !canvas.isModified());
   project.documents = std::make_shared<rpgm::DatabaseDocuments>(data);
   require(!check(8).empty());

@@ -51,6 +51,10 @@ add_test(NAME file_queue_recover COMMAND ore_file_queue_test "${CMAKE_CURRENT_BI
 set_tests_properties(file_queue_interrupt PROPERTIES FIXTURES_SETUP interrupted_write)
 set_tests_properties(file_queue_recover PROPERTIES FIXTURES_REQUIRED interrupted_write)
 set_tests_properties(file_queue file_queue_interrupt file_queue_recover PROPERTIES TIMEOUT 30)
+add_executable(ore_plugin_document_test "${CMAKE_CURRENT_LIST_DIR}/PluginDocumentTest.cpp")
+target_link_libraries(ore_plugin_document_test PRIVATE RPGM::Model)
+add_test(NAME plugin_document COMMAND ore_plugin_document_test "${CMAKE_CURRENT_BINARY_DIR}/plugin-document")
+
 add_executable(ore_project_test ${CMAKE_CURRENT_LIST_DIR}/ProjectTest.cpp)
 target_link_libraries(ore_project_test PRIVATE ore_project Glacier::UI)
 add_test(NAME project_round_trip COMMAND ore_project_test "${CMAKE_CURRENT_BINARY_DIR}/fixture")

@@ -376,9 +376,10 @@
   case EventCode::Shop_Processing:
   case EventCode::Change_Enemy_HP:
     return has({Integer, Integer, Integer, Integer, Boolean});
+  case EventCode::Get_Location_Info:
+    return has({Integer, Integer, Integer, Integer}) && (parameters.at(2) == std::to_underlying(LocationSource::Character) || (parameters.size() >= 5 && integer(parameters.at(4))));
   case EventCode::Set_Vehicle_Location:
   case EventCode::Set_Event_Location:
-  case EventCode::Get_Location_Info:
   case EventCode::Change_MP:
   case EventCode::Change_TP:
     return has({Integer, Integer, Integer, Integer, Integer});

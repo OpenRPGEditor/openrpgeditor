@@ -1,4 +1,6 @@
 #include "Database/ReferenceSearch.hpp"
+#include "Database/CommandParser.hpp"
+#include "Database/CommandRows.hpp"
 #include "Database/Database.hpp"
 #include "Database/EventCommands/ChangeEquipment.hpp"
 #include "Database/EventCommands/ChangeHP.hpp"
@@ -6,6 +8,7 @@
 #include "Database/EventCommands/ControlSwitches.hpp"
 #include "Database/EventCommands/ControlVariables.hpp"
 #include "Database/EventCommands/GetLocationInfo.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/EventCommands/MovementRoute/Script.hpp"
 #include "Database/EventCommands/PlaySE.hpp"
 #include "Database/EventCommands/Script.hpp"
@@ -21,7 +24,10 @@
 #include "Database/EventCommands/TransferPlayer.hpp"
 #include "Database/SearchResult.hpp"
 #include "Database/Serializable/FileQueue.hpp"
+#include "Database/TrackedVector.hpp"
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <print>
 #include <unordered_map>
@@ -157,6 +163,33 @@ void locations() {
   check(control.hasReference(4, SearchType::Range) && control.setReference(6, 7, SearchType::Variable) && !control.remapReferences(SearchType::Event, swap) &&
             control.script == "$gameVariables.value(7) + $gameMap.event(1).x",
         "Ranges, literal script variables and computed targets");
+}
+
+void characterLocations() {
+  using Json = nlohmann::ordered_json;
+  const auto query = [](const Json& operands) {
+    return Json{{"code", 285}, {"indent", 0}, {"parameters", operands}};
+  };
+  const auto rows = Json::array({query({1, 0, 2, 3}), query({1, 0, 2, 3, nullptr}), query({1, 0, 2, 3, 99, "extra"})});
+  TrackedVector<std::shared_ptr<IEventCommand>> commands;
+  CommandRows::parseList(rows, commands);
+  check(commands.size() == rows.size(), "Keep all character location rows");
+
+  for (const auto& command : commands) {
+    check(command && command->setReference(3, 7, SearchType::Event), "Remap character location without a Y coordinate");
+  }
+
+  auto expected = rows;
+  for (auto& row : expected) {
+    row.at("parameters").at(3) = 7;
+  }
+
+  auto result = Json::array();
+  CommandParser::serialize(result, commands);
+  check(result == expected, "Preserve optional and opaque character location operands");
+
+  CommandRows::parseList(Json::array({query({1, 0, 0, 3}), query({1, 0, 1, 3, nullptr})}), commands);
+  check(commands.size() == 2 && !commands.at(0) && !commands.at(1), "Coordinate and variable locations still require Y");
 }
 
 void locationRoundtrip() {
@@ -369,6 +402,7 @@ int main() {
   reopenProject();
   commands();
   locations();
+  characterLocations();
   locationRoundtrip();
   roundtrip();
   ReferenceSearch refs;

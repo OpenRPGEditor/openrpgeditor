@@ -1,5 +1,6 @@
 #include "Database/EventCommands/GetLocationInfo.hpp"
 #include "Database/Database.hpp"
+#include "Database/Globals.hpp"
 
 GetLocationInfoCommand::GetLocationInfoCommand(const std::optional<int>& indent, const nlohmann::ordered_json& parameters)
 : IEventCommand(indent) {
@@ -7,7 +8,10 @@ GetLocationInfoCommand::GetLocationInfoCommand(const std::optional<int>& indent,
   parameters.at(1).get_to(type);
   parameters.at(2).get_to(source);
   parameters.at(3).get_to(x);
-  parameters.at(4).get_to(y);
+
+  if (source != LocationSource::Character) {
+    parameters.at(4).get_to(y);
+  }
 }
 
 void GetLocationInfoCommand::serializeParameters(nlohmann::ordered_json& out) const {
@@ -15,7 +19,10 @@ void GetLocationInfoCommand::serializeParameters(nlohmann::ordered_json& out) co
   out.push_back(type);
   out.push_back(source);
   out.push_back(x);
-  out.push_back(y);
+
+  if (source != LocationSource::Character) {
+    out.push_back(y);
+  }
 }
 
 std::string GetLocationInfoCommand::stringRep(const Database& db, const bool colored) const {

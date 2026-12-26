@@ -594,9 +594,13 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
       return;
     }
 
+    if (m_encounterForm->handleEvent(event)) {
+      return;
+    }
+
     if (event.type == KeyEscape) {
       m_encounter.reject();
-    } else if (!m_encounterForm->handleEvent(event) && event.type == KeyEnter) {
+    } else if (event.type == KeyEnter) {
       commitEncounter();
     }
 
@@ -609,11 +613,6 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
   }
 
   if (handleMove(event, area)) {
-    return;
-  }
-
-  if (event.type == KeyEscape) {
-    reject();
     return;
   }
 
@@ -672,7 +671,13 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
     return;
   }
 
-  if (!m_form->handleEvent(event) && event.type == KeyEnter) {
+  if (m_form->handleEvent(event)) {
+    return;
+  }
+
+  if (event.type == KeyEscape) {
+    reject();
+  } else if (event.type == KeyEnter) {
     commit(true);
   }
 }

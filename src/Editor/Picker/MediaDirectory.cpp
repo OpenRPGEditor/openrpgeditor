@@ -1,4 +1,5 @@
 #include "Editor/Picker/MediaDirectory.hpp"
+#include "Editor/Project/FilenameNormalizer.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include <algorithm>
 #include <array>
@@ -19,7 +20,7 @@ std::string joined(std::string_view prefix, std::string_view name) {
 }
 
 int priority(MediaDirectory::Type type, const fs::path& file) {
-  auto extension = file.extension().string();
+  auto extension = FilenameNormalizer::text(file.extension());
   std::ranges::transform(extension, extension.begin(), [](unsigned char c) {
     return char(std::tolower(c));
   });
@@ -40,7 +41,7 @@ bool MediaDirectory::directory(std::string_view prefix) const {
   }
 
   auto path = m_root;
-  for (const auto& part : fs::path(m_category) / prefix) {
+  for (const auto& part : FilenameNormalizer::path(m_category) / FilenameNormalizer::path(prefix)) {
     path /= part;
     if (!folder(path)) {
       return false;
@@ -55,8 +56,8 @@ bool MediaDirectory::available(const fs::path& file) const {
     return false;
   }
 
-  const auto relative = file.lexically_relative(m_root / m_category);
-  if (relative.empty() || !ResourceManager::validSheetName(relative.generic_string()) || !directory(relative.parent_path().generic_string())) {
+  const auto relative = file.lexically_relative(m_root / FilenameNormalizer::path(m_category));
+  if (relative.empty() || !ResourceManager::validSheetName(FilenameNormalizer::text(relative)) || !directory(FilenameNormalizer::text(relative.parent_path()))) {
     return false;
   }
 
@@ -73,25 +74,22 @@ void MediaDirectory::open(const fs::path& root, std::string_view category, std::
     m_root.clear();
   }
 
-  m_category = category;
-  std::ranges::replace(m_category, '\\', '/');
+  m_category = FilenameNormalizer::text(FilenameNormalizer::resolve(m_root, category, FilenameNormalizer::Kind::Directory));
   m_type = type;
   m_prefix.clear();
-  if (ResourceManager::validSheetName(selected)) {
+  if (!m_category.empty() && ResourceManager::validSheetName(selected)) {
     std::string key(selected);
     std::ranges::replace(key, '\\', '/');
-    // Walk only the leading directories. A stale leaf (or even a missing
-    // subdirectory) should still open at its nearest existing ancestor.
-    if (directory({})) {
-      auto path = m_root / m_category;
-      for (const auto& part : fs::path(key).parent_path()) {
-        path /= part;
-        if (!folder(path)) {
-          break;
-        }
-
-        m_prefix = joined(m_prefix, part.generic_string());
+    // Keep the nearest existing ancestor if the selected asset was removed.
+    auto parent = m_root / FilenameNormalizer::path(m_category);
+    for (const auto& part : FilenameNormalizer::path(key).parent_path()) {
+      const auto actual = FilenameNormalizer::resolve(parent, FilenameNormalizer::text(part), FilenameNormalizer::Kind::Directory);
+      if (actual.empty()) {
+        break;
       }
+
+      parent /= actual;
+      m_prefix = joined(m_prefix, FilenameNormalizer::text(actual));
     }
   }
 
@@ -135,7 +133,7 @@ bool MediaDirectory::enter(std::string_view label) {
       return false;
     }
 
-    target = fs::path(m_prefix).parent_path().generic_string();
+    target = FilenameNormalizer::text(FilenameNormalizer::path(m_prefix).parent_path());
   } else {
     if (!std::ranges::any_of(m_entries, [label](const Entry& e) {
           return e.folder && e.label == label;
@@ -165,14 +163,14 @@ void MediaDirectory::scan() {
     return;
   }
 
-  const auto path = m_root / m_category / m_prefix;
+  const auto path = m_root / FilenameNormalizer::path(m_category) / FilenameNormalizer::path(m_prefix);
   std::vector<std::string> folders;
   std::map<std::string, fs::path> files;
   std::error_code ec;
   for (fs::directory_iterator it(path, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
     std::error_code error;
     const auto status = it->symlink_status(error);
-    const auto name = it->path().filename().generic_string();
+    const auto name = FilenameNormalizer::text(it->path().filename());
     if (error || !ResourceManager::validSheetName(name) || name.contains('\\')) {
       continue;
     }
@@ -191,7 +189,7 @@ void MediaDirectory::scan() {
       continue;
     }
 
-    const auto stem = it->path().stem().generic_string();
+    const auto stem = FilenameNormalizer::text(it->path().stem());
     if (!ResourceManager::validSheetName(stem)) {
       continue;
     }

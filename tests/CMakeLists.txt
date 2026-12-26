@@ -200,6 +200,11 @@ target_link_libraries(ore_project_fonts_test PRIVATE ore_project glacier_example
 list(APPEND editor_targets ore_project_fonts_test)
 add_test(NAME project_fonts COMMAND ore_project_fonts_test "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/mplus-1m-regular.ttf")
 
+add_executable(ore_filename_normalizer_test "${CMAKE_CURRENT_LIST_DIR}/FilenameNormalizerTest.cpp" Editor/Project/FilenameNormalizer.cpp)
+target_include_directories(ore_filename_normalizer_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME filename_normalizer COMMAND ore_filename_normalizer_test)
+list(APPEND editor_targets ore_filename_normalizer_test)
+
 add_executable(ore_media_directory_test ${CMAKE_CURRENT_LIST_DIR}/MediaDirectoryTest.cpp)
 target_link_libraries(ore_media_directory_test PRIVATE ore_project PNG::PNG)
 glacier_add_resources(ore_media_directory_test assets/editor.grc)

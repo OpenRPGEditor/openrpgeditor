@@ -5,6 +5,7 @@
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
+#include <memory>
 #include <utility>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -12,6 +13,7 @@
 #include "Database/ColorFormatter.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
+#include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
@@ -74,6 +76,8 @@ std::string pageTitle(const Json& page, int index) {
 }
 
 } // namespace
+
+EventDialog::~EventDialog() = default;
 
 EventDialog::EventDialog()
 : glacier::Dialog(glacier::tr("Event")) {
@@ -364,6 +368,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
     m_commandDialog.reject();
   }
 
+  m_resetPrompt.reset();
   m_pageMenu.closeMenus();
   m_commandMenu.closeMenus();
   m_history.clear();
@@ -830,11 +835,22 @@ void EventDialog::changePage(PageAction action) {
     return;
   }
 
-  if (action == PageAction::Clear && page) {
-    m_image->setPage(nullptr);
-    m_extras->setPage(nullptr);
-    *page = defaultEventPage();
-    syncTabs(m_tabs->currentIndex());
+  if (action == PageAction::Clear && page != nullptr) {
+    const int selected = m_tabs->currentIndex();
+    m_resetPrompt = std::make_unique<NoticeDialog>();
+    m_resetPrompt->askToResetPage(selected + 1, [this, selected] {
+      auto* target = currentPage();
+      if (target == nullptr || selected != m_tabs->currentIndex()) {
+        return;
+      }
+
+      record();
+      m_image->setPage(nullptr);
+      m_extras->setPage(nullptr);
+      *target = defaultEventPage();
+      syncTabs(selected);
+      record();
+    });
     return;
   }
 
@@ -966,6 +982,15 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   using enum glacier::render::InputEventType;
+  if (m_resetPrompt) {
+    m_resetPrompt->handle(event, viewport);
+    if (!m_resetPrompt->isOpen()) {
+      m_resetPrompt.reset();
+    }
+
+    return;
+  }
+
   if (m_image->pickerOpen()) {
     m_image->handle(event);
     return;
@@ -1237,6 +1262,11 @@ void EventDialog::render(glacier::render::Renderer& renderer, const glacier::The
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);
   m_pluginDialog.render(renderer, theme);
+  if (m_resetPrompt) {
+    m_resetPrompt->render(renderer, theme);
+    return;
+  }
+
   if (auto* combo = std::exchange(m_pendingPopup, nullptr)) {
     combo->showPopup(renderer);
   }

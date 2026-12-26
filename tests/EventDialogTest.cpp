@@ -561,12 +561,28 @@ int main() {
 
   click(tabs->tabRect(0));
   send(KeyDelete);
+  if (dialog.event() != original) {
+    return 301;
+  }
+
+  send(KeyEnter);
   if (dialog.event()["pages"][0] != editor::defaultEventPage()) {
     return 47;
   }
 
   send(KeyUndo);
   click(reset->geometry());
+  if (dialog.event() != original) {
+    return 304;
+  }
+
+  send(KeyEscape);
+  if (!dialog.isOpen() || dialog.event() != original) {
+    return 302;
+  }
+
+  click(reset->geometry());
+  send(KeyEnter);
   if (dialog.event()["pages"][0] != editor::defaultEventPage()) {
     return 48;
   }
@@ -586,6 +602,11 @@ int main() {
 
   send(KeyMenu);
   send(KeyUp);
+  send(KeyEnter);
+  if (dialog.event() != original) {
+    return 303;
+  }
+
   send(KeyEnter);
   if (dialog.event()["pages"][1] != editor::defaultEventPage()) {
     return 51;

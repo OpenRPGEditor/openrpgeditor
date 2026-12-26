@@ -7,6 +7,7 @@
 #include "glacier/Glacier.hpp"
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
 #include <vector>
@@ -15,10 +16,12 @@ namespace editor {
 struct MapTiles;
 class CommandView;
 class EventImageBox;
+class NoticeDialog;
 
 class EventDialog final : public glacier::Dialog {
 public:
   EventDialog();
+  ~EventDialog() override;
 
   void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) {
     m_openEditor = std::move(openEditor);
@@ -121,6 +124,7 @@ private:
   glacier::FontDescriptor m_commandFont;
   glacier::ComboBox* m_pendingPopup{};
   glacier::PushButton* m_resetPage{};
+  std::unique_ptr<NoticeDialog> m_resetPrompt;
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
   glacier::Vec2 m_pointer{};

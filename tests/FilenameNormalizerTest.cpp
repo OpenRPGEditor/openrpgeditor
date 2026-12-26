@@ -34,6 +34,19 @@ int main() {
     }
   }
 
+  std::ofstream(root / "WorldMap (Paper) .png") << "parallax";
+  std::ofstream(root / "Hero.png") << "picker";
+  if (FilenameNormalizer::asset(root, "WorldMap (Paper) ", ".png") != "WorldMap (Paper) .png" || FilenameNormalizer::asset(root, "Hero.png", ".png") != "Hero.png") {
+    result = 9;
+  }
+
+  std::ofstream(root / "Hero.png.png") << "actor";
+  std::ofstream(root / "Hero..png") << "trailing period";
+  if (FilenameNormalizer::asset(root, "Hero.png", ".png") != "Hero.png.png" || FilenameNormalizer::asset(root, "Hero.", ".png") != "Hero..png" ||
+      !FilenameNormalizer::asset(root, "../Hero", ".png").empty()) {
+    result = 10;
+  }
+
   std::ofstream(root / "Item.json") << "one";
   if (FilenameNormalizer::resolve(root, "ITEM.JSON") != "Item.json") {
     result = 4;

@@ -1,4 +1,7 @@
 #include "Editor/Database/ClassEditor.hpp"
+#include "Database/Class.hpp"
+#include "Database/ClassLearnings.hpp"
+#include "Database/EditStamp.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
@@ -10,6 +13,10 @@
 #endif
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <format>
+#include <string>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -71,6 +78,7 @@ struct ClassEditor::Impl {
   Curve values{};
   std::array<Curve, 8> curves;
   int parameterIndex{}, learningIndex{-1}, drag{-1};
+  int preferredSkill{};
   std::vector<int> skills;
   std::array<int, 4> exp{};
   glacier::Vec2 pointer{};
@@ -248,7 +256,12 @@ struct ClassEditor::Impl {
     learning.spin("skillLevel")->setRange(1, 99);
     learning.edit("search")->textChanged.connect([this](std::string_view) {
       if (!updating) {
-        showSkills(0);
+        const int row = learning.table("skills")->selectedRow();
+        if (row >= 0 && static_cast<std::size_t>(row) < skills.size()) {
+          preferredSkill = skills.at(row);
+        }
+
+        showSkills(preferredSkill);
       }
     });
 
@@ -308,9 +321,11 @@ struct ClassEditor::Impl {
     table->setDummyRow(glacier::TableView::DummyRowMode::DoubleClick, glacier::tr("Add skill…"));
     table->clearRows();
     const auto& names = skillNames();
-    for (const auto& entry : record::field(obj, "learnings")) {
-      int id = record::integer(entry, "skillId");
-      table->addRow({std::to_string(record::integer(entry, "level")), id >= 0 && size_t(id) < names.size() ? names[id] : std::format("#{}", id), record::text(entry, "note")});
+    const rpgm::ClassLearnings list(obj);
+    for (std::size_t index = 0; index < list.size(); ++index) {
+      const auto entry = list.at(index);
+      const int id = entry.skillId();
+      table->addRow({std::to_string(entry.level()), id >= 0 && static_cast<std::size_t>(id) < names.size() ? names.at(id) : std::format("#{}", id), entry.note()});
     }
 
     for (auto* id : {"editSkill", "removeSkill"}) {
@@ -375,14 +390,15 @@ struct ClassEditor::Impl {
 
   void editLearning(int index) {
     learningIndex = index;
-    const auto& entry = record::at(record::field(selected.value(), "learnings"), index);
+    const auto entry = index < 0 ? Class::Learning{} : rpgm::ClassLearnings(selected.value()).at(static_cast<std::size_t>(index));
     updating = true;
     learning.edit("search")->setText("");
-    learning.spin("skillLevel")->setValue(record::integer(entry, "level", 1));
-    learning.edit("skillNote")->setText(record::text(entry, "note"));
+    learning.spin("skillLevel")->setValue(std::max(1, entry.level()));
+    learning.edit("skillNote")->setText(entry.note());
     updating = false;
     show(learning);
-    showSkills(record::integer(entry, "skillId"));
+    preferredSkill = entry.skillId();
+    showSkills(preferredSkill);
   }
 
   void showSkills(int id) {
@@ -421,39 +437,25 @@ struct ClassEditor::Impl {
       return;
     }
 
-    auto list = record::field(selected.value(), "learnings");
-    if (!list.is_array()) {
-      list = record::Json::array();
+    Class::Learning entry;
+    {
+      // Only the committed selection change should signal a database edit.
+      const EditStamp::Loading draft;
+      entry.setLevel(learning.spin("skillLevel")->value());
+      entry.setSkillId(skills.at(row));
+      entry.setNote(std::string(learning.edit("skillNote")->text()));
     }
 
-    if (learningIndex < 0) {
-      list.push_back(record::Json::object());
-    } else if (size_t(learningIndex) >= list.size() || !list[learningIndex].is_object()) {
-      return;
-    }
-
-    auto& entry = learningIndex < 0 ? list.back() : list[learningIndex];
-    entry["level"] = learning.spin("skillLevel")->value();
-    entry["skillId"] = skills[row];
-    entry["note"] = learning.edit("skillNote")->text();
-    std::stable_sort(list.begin(), list.end(), [](const auto& a, const auto& b) {
-      return record::integer(a, "level") < record::integer(b, "level");
-    });
-
-    if (selected.set("learnings", std::move(list))) {
+    auto list = rpgm::ClassLearnings(selected.value()).withLearning(learningIndex, entry);
+    if (list && selected.set("learnings", std::move(*list))) {
       refresh();
     }
   }
 
   void removeLearning() {
-    auto list = record::field(selected.value(), "learnings");
     const auto index = main.table("learnings")->selectedRow();
-    if (!list.is_array() || index < 0 || size_t(index) >= list.size()) {
-      return;
-    }
-
-    list.erase(size_t(index));
-    if (selected.set("learnings", std::move(list))) {
+    auto list = rpgm::ClassLearnings(selected.value()).withoutLearning(index);
+    if (list && selected.set("learnings", std::move(*list))) {
       refresh();
     }
   }

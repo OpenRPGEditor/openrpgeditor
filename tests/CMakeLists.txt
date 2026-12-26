@@ -539,6 +539,11 @@ if(UNIX AND NOT APPLE)
   set_tests_properties(map_preset PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 endif()
 
+add_executable(ore_map_preset_preview_test ${CMAKE_CURRENT_LIST_DIR}/MapPresetPreviewTest.cpp)
+target_link_libraries(ore_map_preset_preview_test PRIVATE ore_project PNG::PNG)
+list(APPEND editor_targets ore_map_preset_preview_test)
+add_test(NAME map_preset_preview COMMAND ore_map_preset_preview_test)
+
 add_executable(ore_map_dungeon_test ${CMAKE_CURRENT_LIST_DIR}/MapDungeonDialogTest.cpp)
 target_link_libraries(ore_map_dungeon_test PRIVATE ore_project)
 if(NOT ORE_COMPILE_LAYOUTS)

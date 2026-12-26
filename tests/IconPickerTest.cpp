@@ -1,6 +1,9 @@
 #include "Editor/Database/IconPicker.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/IconSheet.hpp"
+#include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/RecordEditor.hpp"
 #include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -18,10 +21,12 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <nlohmann/json.hpp>
 #include <print>
 #include <source_location>
 #include <system_error>
@@ -217,7 +222,56 @@ bool exercisePicker(render::Renderer& renderer, const glacier::Theme& theme) {
   return true;
 }
 
-bool exerciseRecord(bool mz) {
+void exerciseItems(render::Renderer& renderer, const fs::path& data, bool mz) {
+  using enum render::InputEventType;
+  const auto file = data / rpgm::files::ITEMS;
+  std::ofstream(file) << R"([null,{"id":1,"name":"Potion","iconIndex":76,"effects":[]},{"id":2,"name":"Ether","iconIndex":0,"effects":[]}])";
+  editor::ItemEditor items;
+  items.setLayoutDirection(LayoutDirection::RightToLeft);
+  items.setGeometry({.width = 1040, .height = 680});
+  check(items.load(file));
+  auto* preview = dynamic_cast<editor::CheckerboardButton*>(items.findChild("iconPreview"));
+  auto* index = dynamic_cast<glacier::SpinBox*>(items.findChild("iconIndex"));
+  check(preview != nullptr && index != nullptr && index->value() == 76);
+  check(!preview->image().isNull() && preview->source().width == 1.F / 16);
+  const auto start = preview->source();
+  const auto click = [&] {
+    const auto point = util::rectCenter(preview->geometry());
+    check(items.handle(renderer, {.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, point));
+    check(items.editingOverlay() && !items.isEditingEffect());
+  };
+
+  click();
+  check(items.handle(renderer, {.type = KeyRight}, {}));
+  check(items.handle(renderer, {.type = KeyEscape}, {}));
+  check(!items.editingOverlay() && !items.isModified() && index->value() == 76);
+  click();
+  check(items.handle(renderer, {.type = KeyRight}, {}));
+  check(items.handle(renderer, {.type = KeyEnter}, {}));
+  check(!items.editingOverlay() && items.items().at(1).at("iconIndex") == 77);
+  check(index->value() == 77 && preview->source().x > start.x);
+  items.undo();
+  check(!items.isModified() && !items.canUndo() && preview->source() == start);
+  items.undo(true);
+  check(index->value() == 77 && preview->source().x > start.x);
+  index->setFocused(true);
+  index->handleEvent({.type = TextInput, .text = "76"});
+  check(index->handleEvent({.type = KeyEnter}));
+  check(index->value() == 76 && items.items().at(1).at("iconIndex") == 76 && preview->source() == start);
+
+  editor::EffectChoices& choices = *items.effectChoices();
+  choices.setSystemTypes({{"iconSize", 8}});
+  check(preview->source().width == (mz ? 1.F / 32 : 1.F / 16));
+  click();
+  check(items.selectItem(2) && !items.editingOverlay());
+  check(index->value() == 0 && preview->image().isNull());
+  index->setValue(9999);
+  check(preview->image().isNull() && items.items().at(2).at("iconIndex") == 9999);
+  items.undo();
+  check(index->value() == 0 && preview->image().isNull());
+}
+
+bool exerciseRecord(render::Renderer& renderer, bool mz) {
   using enum render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-icon-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -238,6 +292,7 @@ bool exerciseRecord(bool mz) {
   std::ofstream(data / "System.json") << (mz ? R"({"advanced":{},"iconSize":16})" : R"({"iconSize":16})");
   std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Spark","iconIndex":76,"effects":[]}])";
   ResourceManager::instance()->setBasepath(root.string());
+  exerciseItems(renderer, data, mz);
   editor::DatabasePages pages;
   pages.setDirectory(data);
   check(pages.select(2));
@@ -279,5 +334,5 @@ int main() {
   const glacier::Application app("Icon picker test");
   render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 800, .initialHeight = 600});
   const auto theme = glacier::Theme::glacier();
-  return sourceCells() && exercisePicker(renderer, theme) && exerciseRecord(false) && exerciseRecord(true) ? 0 : 1;
+  return sourceCells() && exercisePicker(renderer, theme) && exerciseRecord(renderer, false) && exerciseRecord(renderer, true) ? 0 : 1;
 }

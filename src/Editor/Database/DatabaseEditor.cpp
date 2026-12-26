@@ -722,7 +722,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
-  if (showingItems() && m_items->isEditingEffect()) {
+  if (showingItems() && m_items->editingOverlay()) {
     if (event.type == MouseMove) {
       m_cursor = {event.x, event.y};
     }

@@ -32,6 +32,10 @@ public:
   void renameRecord(std::string_view kind, std::string_view path, std::string_view name);
   void setSystemTypes(const nlohmann::ordered_json& system);
 
+  [[nodiscard]] int iconSize() const {
+    return m_iconSize;
+  }
+
   [[nodiscard]] bool isMZ() const {
     return m_mz;
   }
@@ -48,6 +52,7 @@ private:
   std::filesystem::path m_project;
   std::map<std::string, std::vector<std::string>, std::less<>> m_names;
   bool m_mz{};
+  int m_iconSize{};
 };
 
 void populateDamageElements(glacier::ComboBox& combo, const EffectChoices& choices, int selected, std::vector<int>& ids);

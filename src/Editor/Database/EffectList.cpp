@@ -155,7 +155,10 @@ std::vector<std::string> recordLabels(const Json& rows) {
 } // namespace
 
 bool EffectChoices::updateSystemTypes(const nlohmann::ordered_json& system) {
-  bool updated = false;
+  // Zero uses the standard size in IconSheet. Only MZ supports a project override.
+  const int size = m_mz ? id(field(system, "iconSize")) : 0;
+  bool updated = m_iconSize != size;
+  m_iconSize = size;
   for (const auto* key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
     auto labels = recordLabels(field(system, key));
     const auto current = m_names.find(key);
@@ -251,6 +254,7 @@ void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann
   m_project = path;
   m_names.clear();
   m_mz = false;
+  m_iconSize = 0;
   if (path.empty()) {
     changed.emit();
     return;

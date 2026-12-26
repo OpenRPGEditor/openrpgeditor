@@ -39,6 +39,14 @@ const ::glacier::LayoutDefinition ITEM_GENERAL{
             .width = 103.0f,
           },
           {
+            .type = "CheckerboardButton",
+            .baseClass = "PushButton",
+            .id = "iconPreview",
+            .translatable = true,
+            .toolTip = "Select an icon",
+            .width = 48.0f,
+          },
+          {
             .type = "SpinBox",
             .id = "iconIndex",
             .stretch = 1,

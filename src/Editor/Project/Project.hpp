@@ -1,12 +1,12 @@
 #pragma once
 
 #include "Database/DatabaseDocuments.hpp"
-#include "Database/EventMotion.hpp"
 #include "Database/EventState.hpp"
 #include "Database/ProjectFiles.hpp"
 #include "Editor/Logging/Log.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventGraphic.hpp"
+#include "Editor/Map/EventMotion.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/RegionDefinitions.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
@@ -228,8 +228,8 @@ private:
 public:
   std::vector<rpgm::EventState> actors;
   std::vector<EventGraphic> graphics;
-  std::vector<rpgm::EventMotion> routes;
-  std::vector<rpgm::EventMotion> motion;
+  std::vector<EventMotion> routes;
+  std::vector<EventMotion> motion;
 
   void resetMotion() {
     motion = routes;

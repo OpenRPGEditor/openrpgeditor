@@ -1,12 +1,14 @@
-#pragma once
+#ifndef ORE_EVENT_MOTION_HPP
+#define ORE_EVENT_MOTION_HPP
 
 #include "Database/EventState.hpp"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdlib>
 #include <vector>
 
-namespace rpgm {
+namespace editor {
 struct RouteCommand {
   int code{};
   int value{};
@@ -29,19 +31,19 @@ struct EventMotion {
   float realX{};
   float realY{};
 
-  void start(const EventState& event) {
+  void start(const rpgm::EventState& event) {
     x = event.x;
     y = event.y;
-    realX = float(x);
-    realY = float(y);
+    realX = static_cast<float>(x);
+    realY = static_cast<float>(y);
     through = event.through;
     m_index = 0;
     m_wait = m_idle = 0;
-    m_seed = unsigned(event.id) + 1;
+    m_seed = static_cast<unsigned>(event.id) + 1U;
   }
 
   [[nodiscard]] bool moving() const {
-    return realX != x || realY != y;
+    return realX != static_cast<float>(x) || realY != static_cast<float>(y);
   }
 
   template <typename CanMove>
@@ -50,16 +52,13 @@ struct EventMotion {
       advance();
       return;
     }
-
-    if (!type) {
+    if (type == 0) {
       return;
     }
-
     if (m_wait > 0) {
       --m_wait;
       return;
     }
-
     if (++m_idle <= 30 * (5 - frequency)) {
       return;
     }
@@ -70,17 +69,14 @@ struct EventMotion {
       if (route.empty()) {
         return;
       }
-
-      if (m_index >= route.size() || route[m_index].code == 0) {
+      if (m_index >= route.size() || route.at(m_index).code == 0) {
         if (!repeat) {
           return;
         }
-
         m_index = 0;
       }
-
-      code = route[m_index].code;
-      value = route[m_index].value;
+      code = route.at(m_index).code;
+      value = route.at(m_index).value;
     }
 
     bool success = true;
@@ -90,8 +86,8 @@ struct EventMotion {
       if (code <= 8) {
         constexpr std::array xs{0, 0, -1, 1, 0, -1, 1, -1, 1};
         constexpr std::array ys{0, 1, 0, 0, -1, 1, 1, -1, -1};
-        dx = xs[code];
-        dy = ys[code];
+        dx = xs.at(code);
+        dy = ys.at(code);
       } else if ((code == 10 || code == 11) && playerX >= 0) {
         const int sign = code == 10 ? 1 : -1;
         if (std::abs(playerX - x) > std::abs(playerY - y)) {
@@ -100,17 +96,25 @@ struct EventMotion {
           dy = (playerY > y ? 1 : -1) * sign;
         }
       } else {
-        m_seed = m_seed * 1664525u + 1013904223u;
-        const int facing = code == 12 ? direction : code == 13 ? 10 - direction : 2 + int(m_seed >> 30) * 2;
+        m_seed = (m_seed * 1664525U) + 1013904223U;
+        int facing = direction;
+        if (code == 13) {
+          facing = 10 - direction;
+        } else if (code != 12) {
+          facing = 2 + (static_cast<int>(m_seed >> 30U) * 2);
+        }
+
         dx = (facing == 6) - (facing == 4);
         dy = (facing == 2) - (facing == 8);
       }
-
       if (!fixed && code != 13) {
-        direction = dx ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
+        if (dx != 0) {
+          direction = dx > 0 ? 6 : 4;
+        } else {
+          direction = dy > 0 ? 2 : 8;
+        }
       }
-
-      success = (dx || dy) && canMove(dx, dy);
+      success = (dx != 0 || dy != 0) && canMove(dx, dy);
       m_idle = 0;
       if (success) {
         x += dx;
@@ -143,15 +147,17 @@ struct EventMotion {
   }
 
 private:
-  size_t m_index{};
+  std::size_t m_index{};
   int m_wait{};
   int m_idle{};
   unsigned m_seed{};
 
   void advance() {
-    const float step = float(1 << std::clamp(speed, 1, 6)) / 256;
-    realX += std::clamp(x - realX, -step, step);
-    realY += std::clamp(y - realY, -step, step);
+    const float step = static_cast<float>(1U << static_cast<unsigned>(std::clamp(speed, 1, 6))) / 256.0F;
+    realX += std::clamp(static_cast<float>(x) - realX, -step, step);
+    realY += std::clamp(static_cast<float>(y) - realY, -step, step);
   }
 };
-} // namespace rpgm
+} // namespace editor
+
+#endif

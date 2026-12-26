@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/display/Label.hpp"
@@ -462,10 +463,23 @@ int main(int argc, char* const* argv) {
     require(host.editingEffects());
   };
 
-  openPicker(2, "iconIndex");
+  const auto filterPicker = [&](int page, std::string_view id) {
+    openPicker(page, id);
+    host.filter("no-such-record", true);
+    require(!host.editingEffects());
+    host.filter("", false);
+    require(!host.pages().isModified());
+  };
+
+  filterPicker(2, "iconIndex");
+  filterPicker(4, "animationId");
+  filterPicker(6, "battlerName");
+  filterPicker(8, "iconIndex");
+  filterPicker(11, "switchId");
+  filterPicker(11, "previewCommonEvent");
   openPicker(4, "animationId");
-  openPicker(6, "battlerName");
-  openPicker(8, "iconIndex");
+  glacier::translations().changed.emit();
+  require(!host.editingEffects());
   openPicker(11, "previewCommonEvent");
   require(host.pages().category() == 11 && !host.pages().isModified());
   host.setGroupedObjects(true);

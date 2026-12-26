@@ -614,6 +614,7 @@ struct RecordEditor::Impl {
   }
 
   void refresh() {
+    owner.pickersInvalidated.emit();
     show(nullptr);
     const auto page = selected.pages.category();
     const int index = formIndex(page);

@@ -436,6 +436,10 @@ if(UNIX AND NOT APPLE)
 endif()
 set_tests_properties(error_checking PROPERTIES SKIP_RETURN_CODE 77)
 
+add_executable(ore_plugin_header_test "${CMAKE_CURRENT_LIST_DIR}/PluginHeaderTest.cpp")
+target_link_libraries(ore_plugin_header_test PRIVATE RPGM::Model)
+add_test(NAME plugin_header COMMAND ore_plugin_header_test)
+
 add_executable(ore_plugin_extensions_test "${CMAKE_CURRENT_LIST_DIR}/PluginExtensionsTest.cpp")
 target_link_libraries(ore_plugin_extensions_test PRIVATE ore_filenames)
 list(APPEND editor_targets ore_plugin_extensions_test)

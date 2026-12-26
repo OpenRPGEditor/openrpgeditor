@@ -207,6 +207,10 @@
       "alias": "layouts/DebugTiles.json"
     },
     {
+      "path": "../Editor/Map/EventDialog.ui.json",
+      "alias": "layouts/EventDialog.json"
+    },
+    {
       "path": "../Editor/Map/EventForm.ui.json",
       "alias": "layouts/EventForm.json"
     },

@@ -2,6 +2,9 @@
 
 #include "Database/CommandParser.hpp"
 #include "Database/CommandValidation.hpp"
+#include "Database/TrackedVector.hpp"
+#include <memory>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -26,6 +29,24 @@ void CommandRows::parse(const nlohmann::ordered_json& list) {
       if (!commands.empty()) {
         head.node = commands.front();
       }
+    }
+
+    first = end;
+  }
+}
+
+void CommandRows::parseList(const nlohmann::ordered_json& list, TrackedVector<std::shared_ptr<IEventCommand>>& commands) {
+  CommandRows rows;
+  rows.parse(list);
+  commands.clear();
+  commands.reserve(rows.rowCount());
+  for (int first = 0; first < rows.rowCount();) {
+    auto& head = rows.m_rows.at(first);
+    const int end = head.last + 1;
+    if (head.node) {
+      commands.push_back(std::move(head.node));
+    } else {
+      commands.resize(commands.size() + (end - first));
     }
 
     first = end;

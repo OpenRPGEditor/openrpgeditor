@@ -1,0 +1,108 @@
+#include "Database/CommandPairs.hpp"
+#include "Database/CommandParser.hpp"
+#include "Database/CommandRows.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
+#include "Database/TrackedVector.hpp"
+#include <memory>
+
+#include <cstdlib>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <print>
+#include <utility>
+
+int main() {
+  using Json = nlohmann::ordered_json;
+  using Pairs = rpgm::CommandPairs;
+  const auto source = Json::parse(R"json([
+    {"code":101,"indent":0,"parameters":["",0,0,2]},
+    {"code":401,"indent":0,"parameters":["First"]},
+    {"code":401,"indent":0,"parameters":["Second"]},
+    {"code":105,"indent":0,"parameters":[2,false]},
+    {"code":405,"indent":0,"parameters":["Scroll"]},
+    {"code":108,"indent":1,"parameters":["Comment"]},
+    {"code":408,"indent":null,"parameters":["More"]},
+    {"code":205,"indent":1,"parameters":[0,{"list":[{"code":1,"indent":null},{"code":0,"parameters":[]}],"repeat":false,"skippable":false,"wait":true}]},
+    {"code":505,"indent":1,"parameters":[{"code":1,"indent":null}]},
+    {"code":302,"indent":1,"parameters":[0,1,0,0,true]},
+    {"code":605,"indent":1,"parameters":[1,2,1,50]},
+    {"code":605,"indent":1,"parameters":[2,3,0,0]},
+    {"code":355,"indent":0,"parameters":["start()"]},
+    {"code":655,"indent":0,"parameters":["end()"]},
+    {"code":357,"indent":0,"parameters":["Weather","wind","Wind",{"dir":"west"}]},
+    {"code":657,"indent":0,"parameters":["Direction = west"]},
+    {"code":0,"indent":0,"parameters":[]}
+  ])json",
+                                  nullptr, false);
+  if (source.is_discarded()) {
+    return EXIT_FAILURE;
+  }
+
+  const auto commands = CommandParser{}.parse(source);
+  auto output = Json::array();
+  CommandParser::serialize(output, commands);
+  bool passed = source.size() == output.size();
+  for (const auto& pair : Pairs::REGISTRATIONS) {
+    if (pair.role != Pairs::Role::Continuation) {
+      continue;
+    }
+
+    const auto children = [&](const Json& list) {
+      auto rows = Json::array();
+      for (const auto& row : list) {
+        if (row.at("code") == std::to_underlying(pair.child)) {
+          rows.push_back(row);
+        }
+      }
+
+      return rows;
+    };
+
+    const auto expected = children(source);
+    const auto actual = children(output);
+    if (expected.empty() || expected != actual) {
+      std::println("Child {} expected {} got {}", std::to_underlying(pair.child), expected.dump(), actual.dump());
+      passed = false;
+    }
+  }
+
+  int count = 0;
+  CommandParser::visitRows(commands, [&](const auto& command, int step) {
+    if (step != count || std::cmp_greater_equal(step, source.size()) || source.at(step).at("code") != std::to_underlying(command->code())) {
+      passed = false;
+    }
+
+    ++count;
+  });
+
+  if (!std::cmp_equal(count, source.size())) {
+    return EXIT_FAILURE;
+  }
+
+  CommandRows rows;
+  rows.parse(source);
+  if (rows[6].indent != 1 || rows.command(6) == nullptr || rows.command(6) != rows.command(5)) {
+    return EXIT_FAILURE;
+  }
+
+  auto malformed = source;
+  malformed.at(1).at("parameters") = nullptr;
+  TrackedVector<std::shared_ptr<IEventCommand>> sparse;
+  CommandRows::parseList(malformed, sparse);
+  int firstStep = -1;
+  CommandParser::visitRows(sparse, [&](const auto& command, int step) {
+    if (firstStep < 0) {
+      firstStep = step;
+    }
+
+    if (std::cmp_greater_equal(step, source.size()) || source.at(step).at("code") != std::to_underlying(command->code())) {
+      passed = false;
+    }
+  });
+
+  if (firstStep != 3) {
+    return EXIT_FAILURE;
+  }
+
+  return passed ? EXIT_SUCCESS : EXIT_FAILURE;
+}

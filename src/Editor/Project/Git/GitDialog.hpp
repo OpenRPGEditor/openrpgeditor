@@ -27,7 +27,7 @@ public:
   }
 
   [[nodiscard]] bool busy() const {
-    return m_controller.model().busy();
+    return m_controller.model().busy() || m_controller.model().loadingBase();
   }
 
   [[nodiscard]] bool writing() const {
@@ -61,6 +61,7 @@ private:
   [[nodiscard]] int selected() const;
   void showFile(int row);
   void showHunk(int index);
+  void refreshContext(int gap, bool fromTop);
   void updateHunk(int index);
   void details(std::string_view text);
   void preview(int row);

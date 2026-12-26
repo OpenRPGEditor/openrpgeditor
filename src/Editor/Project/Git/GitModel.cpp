@@ -1,4 +1,5 @@
 #include "Editor/Project/Git/GitModel.hpp"
+#include "Editor/Project/Git/GitProcess.hpp"
 #include "Editor/Project/Git/GitRepository.hpp"
 #include <atomic>
 #include <filesystem>
@@ -10,6 +11,7 @@
 
 namespace editor::git {
 void GitModel::setProject(std::filesystem::path root) {
+  requestBase({});
   m_state = {};
   m_root = std::move(root);
   if (busy()) {
@@ -17,6 +19,46 @@ void GitModel::setProject(std::filesystem::path root) {
   } else {
     start(Operation::Refresh);
   }
+}
+
+void GitModel::requestBase(std::string blob) {
+  if (m_reader.joinable()) {
+    // Rapid file clicks coalesce into one pending read. Never join a live
+    // process on the UI thread or publish a previous project's response.
+    m_reader.request_stop();
+    m_requested = std::move(blob);
+    return;
+  }
+
+  if (blob.empty()) {
+    return;
+  }
+
+  m_read.store(false, std::memory_order_relaxed);
+  m_reader = std::jthread([this, root = m_root, blob = std::move(blob)](std::stop_token stop) {
+    auto result = Process(root, std::move(stop)).run({"cat-file", "blob", blob});
+    if (result) {
+      m_base = std::move(result.out);
+    }
+
+    m_read.store(true, std::memory_order_release);
+  });
+}
+
+std::optional<std::string> GitModel::pollBase() {
+  if (!loadingBase() || !m_read.load(std::memory_order_acquire)) {
+    return std::nullopt;
+  }
+
+  const bool canceled = m_reader.get_stop_token().stop_requested();
+  m_reader.join();
+  auto base = std::exchange(m_base, std::nullopt);
+  if (canceled) {
+    requestBase(std::exchange(m_requested, {}));
+    return std::nullopt;
+  }
+
+  return base;
 }
 
 bool GitModel::writing() const {

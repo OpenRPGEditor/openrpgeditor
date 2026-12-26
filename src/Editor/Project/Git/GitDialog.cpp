@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <format>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -50,25 +51,74 @@ void applySourceLines(View& view, Lines left, Lines right) {
   }
 }
 
+template <class View, class Handler>
+void connectGaps(View& view, Handler handler) {
+  if constexpr (requires { view.gapRequested; }) {
+    view.gapRequested.connect(std::move(handler));
+  }
+}
+
 template <class View>
-std::vector<int> displayHunks(View& view, const git::GitPatch& file) {
+std::vector<int> displayHunks(View& view, const git::GitPatch& file, int anchor = -1, bool fromTop = true) {
   using Difference = std::remove_cvref_t<decltype(view.difference())>;
   if constexpr (requires { typename Difference::Section; }) {
     std::vector<typename Difference::Section> sections;
-    sections.reserve(file.hunks.size());
-    for (const auto& hunk : file.hunks) {
+    std::vector<std::size_t> left;
+    std::vector<std::size_t> right;
+    std::vector<std::string> labels;
+    labels.reserve(file.gaps.size());
+    const auto addGap = [&](std::size_t index) {
+      if constexpr (requires { view.gapRequested; }) {
+        if (index >= file.gaps.size()) {
+          return;
+        }
+
+        const auto& gap = file.gaps.at(index);
+        const std::string_view text = gap.text;
+        const auto append = [&](std::string_view lines, std::size_t start, std::size_t count) {
+          if (!lines.empty()) {
+            sections.push_back({.title = {}, .left = lines, .right = lines, .continuation = true});
+            for (std::size_t line = start; line < start + count; ++line) {
+              left.push_back(gap.leftLine + line);
+              right.push_back(gap.rightLine + line);
+            }
+          }
+        };
+
+        append(text.substr(0, gap.topBytes), 0, gap.topLines);
+        if (gap.remaining() > 0) {
+          labels.push_back(gap.remaining() == 1 ? tr("1 unchanged line") : trFormat("{} unchanged lines", gap.remaining()));
+          sections.push_back({.title = labels.back(), .left = {}, .right = {}, .gap = static_cast<int>(index)});
+        }
+
+        append(text.substr(text.size() - gap.bottomBytes), gap.lineCount - gap.bottomLines, gap.bottomLines);
+      }
+    };
+
+    for (std::size_t index = 0; index < file.hunks.size(); ++index) {
+      addGap(index);
+      const auto& hunk = file.hunks.at(index);
       sections.push_back(
           {.title = hunk.header, .left = std::string_view(file.left).substr(hunk.left.start, hunk.left.length), .right = std::string_view(file.right).substr(hunk.right.start, hunk.right.length)});
+      left.append_range(std::span(file.leftLines).subspan(hunk.left.firstLine, hunk.left.lineCount));
+      right.append_range(std::span(file.rightLines).subspan(hunk.right.firstLine, hunk.right.lineCount));
     }
 
-    view.setSections(sections);
+    addGap(file.hunks.size());
+    if constexpr (requires { view.gapRequested; }) {
+      view.setSections(sections, anchor, fromTop);
+    } else {
+      view.setSections(sections);
+    }
+
+    view.setLineNumbers(std::move(left), std::move(right));
     const auto& diff = view.difference();
     std::vector<int> starts;
-    starts.reserve(sections.size());
+    starts.reserve(file.hunks.size());
     int rowIndex = 0;
     int nextChange = 0;
     for (const auto& row : diff.rows()) {
-      if (!diff.heading(rowIndex).empty()) {
+      if (diff.heading(rowIndex).starts_with("@@ -")) {
         starts.push_back(nextChange);
       } else if (row.change >= 0) {
         nextChange = row.change + 1;
@@ -79,7 +129,6 @@ std::vector<int> displayHunks(View& view, const git::GitPatch& file) {
 
     return starts;
   } else {
-    // Older Glacier releases can still display the complete file.
     view.setTexts(file.left, file.right);
     return {};
   }
@@ -243,12 +292,18 @@ GitDialog::GitDialog()
     }
   });
 
+  connectGaps(*m_preview, [this](int gap, bool fromTop) {
+    if (m_controller.reveal(gap, fromTop)) {
+      refreshContext(gap, fromTop);
+    }
+  });
+
   m_preview->currentChanged.connect([this](int change) {
     if (change < 0 || m_hunkChanges.empty()) {
       return;
     }
 
-    const auto next = std::upper_bound(m_hunkChanges.begin(), m_hunkChanges.end(), change);
+    const auto next = std::ranges::upper_bound(m_hunkChanges, change);
     if (next != m_hunkChanges.begin()) {
       updateHunk(static_cast<int>(next - m_hunkChanges.begin()) - 1);
     }
@@ -345,6 +400,10 @@ void GitDialog::start(Operation operation, int row) {
 }
 
 void GitDialog::poll() {
+  if (m_controller.pollContext()) {
+    refreshContext(0, true);
+  }
+
   const auto result = m_controller.poll();
   if (!result) {
     return;
@@ -452,7 +511,7 @@ void GitDialog::populate() {
 }
 
 void GitDialog::preview(int row) {
-  if (row < 0 || busy() || m_controller.confirming()) {
+  if (row < 0 || m_controller.model().busy() || m_controller.confirming()) {
     return;
   }
 
@@ -585,6 +644,7 @@ void GitDialog::FileTree::indexFiles() {
 
 void GitDialog::showFile(int row) {
   m_file = row;
+  m_controller.selectFile(row);
   m_hunkChanges.clear();
   m_hunk = 0;
   m_hunkBar->setVisible(false);
@@ -604,7 +664,6 @@ void GitDialog::showFile(int row) {
   }
 
   m_hunkChanges = displayHunks(*m_preview, file);
-  applySourceLines(*m_preview, file.leftLines, file.rightLines);
   if (!m_hunkChanges.empty()) {
     m_hunkBar->setVisible(true);
     m_hunkTitle->setText(displayPath(file.path));
@@ -612,6 +671,13 @@ void GitDialog::showFile(int row) {
     m_previousHunk->setToolTip(tr("Previous hunk"));
     m_nextHunk->setToolTip(tr("Next hunk"));
     updateHunk(0);
+  }
+}
+
+void GitDialog::refreshContext(int gap, bool fromTop) {
+  const auto& files = m_controller.patches().files;
+  if (m_file >= 0 && std::cmp_less(m_file, files.size())) {
+    m_hunkChanges = displayHunks(*m_preview, files.at(static_cast<std::size_t>(m_file)), gap, fromTop);
   }
 }
 

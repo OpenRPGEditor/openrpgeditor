@@ -224,7 +224,11 @@ void EffectChoices::setProject(const std::filesystem::path& path, const nlohmann
   if (events != nullptr) {
     m_names.emplace("commonEvents", recordLabels(*events));
   } else {
-    m_names.emplace("commonEvents", recordLabels(readRecordNames(rpgm::files::dataFile(path, rpgm::files::COMMON_EVENTS))));
+    const auto file = rpgm::files::dataFile(path, rpgm::files::COMMON_EVENTS);
+    const auto* documents = rpgm::activeDocuments(path);
+    const auto resident = documents != nullptr ? documents->find(file) : nullptr;
+    // Preserve null slots and avoid loading the full command lists just for labels.
+    m_names.emplace("commonEvents", resident != nullptr ? recordLabels(resident->value()) : recordLabels(readRecordNames(file)));
   }
 
   changed.emit();

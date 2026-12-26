@@ -628,8 +628,7 @@ void ImagePicker::render(glacier::render::Renderer& renderer, const glacier::The
     return;
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
-  m_viewport = {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  m_viewport = renderer.currentClipRect();
   layoutIn(m_viewport, {m_paired ? 1030.f : 820.f, 652});
   const auto area = contentsRect().inset(glacier::Margins::uniform(12));
   m_back.directory.tintFolders(*m_back.names, theme.palette.textPrimary);

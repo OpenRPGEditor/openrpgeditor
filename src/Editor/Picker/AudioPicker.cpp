@@ -326,8 +326,7 @@ void AudioPicker::render(glacier::render::Renderer& renderer, const glacier::The
     return;
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  const auto viewport = renderer.currentClipRect();
   layoutIn(viewport, {640, 800});
   const auto area = contentsRect().inset(glacier::Margins::uniform(14));
   const auto buttons = m_footer.metrics();

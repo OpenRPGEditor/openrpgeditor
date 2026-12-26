@@ -209,8 +209,7 @@ void RecordPickers::render(glacier::render::Renderer& renderer, const glacier::T
     return;
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
-  m_viewport = {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  m_viewport = renderer.currentClipRect();
   m_icons.layoutIn(m_viewport, {550, 500});
   auto area = m_icons.contentsRect().inset(glacier::Margins::uniform(12));
   m_sheet->setGeometry({area.x, area.y, area.width, area.height - 42});

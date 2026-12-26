@@ -575,8 +575,7 @@ void ObjectPicker::render(glacier::render::Renderer& renderer, const glacier::Th
     }
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
-  m_viewport = {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  m_viewport = renderer.currentClipRect();
   layoutIn(m_viewport, {540, (m_commit || m_limit) ? 652.F : 610.F});
   const auto area = contentsRect().inset(glacier::Margins::uniform(12));
   m_form->setGeometry(area);

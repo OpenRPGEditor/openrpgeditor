@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Editor/App/ViewInput.hpp"
+
 #include "Database/DatabaseDocuments.hpp"
 #include "Editor/Map/MapPresetStore.hpp"
 #include "glacier/Glacier.hpp"
@@ -35,7 +37,7 @@ private:
   glacier::DialogButtonBox::Buttons m_footer{};
   glacier::DialogButtonBox m_box;
   glacier::FileDialog m_picker;
-  glacier::Vec2 m_pointer{};
+  ViewPointer m_pointer;
   glacier::Image m_image;
   std::filesystem::path m_folder;
   std::vector<std::filesystem::path> m_files;

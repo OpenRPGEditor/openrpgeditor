@@ -1,5 +1,6 @@
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/JsonTransaction.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapOperations.hpp"
@@ -275,6 +276,41 @@ void parkedRegions() {
   require(editor::readFile(file).at("regions").at("7").at("name") == "Cliff" && editor::readFile(file).at("plugin") == 43);
 }
 
+void regionMapConflicts() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  editor::MapState canvas;
+  editor::RegionDefinitions inactive;
+  const auto folder = fixture.config.parent_path();
+  const auto other = fixture.data / rpgm::files::mapName(4);
+  const auto activeRegions = folder / "Regions001.json";
+  const auto parkedRegions = folder / "Regions004.json";
+  require(tree.load(canvas, 1) && tree.loadRegions(inactive, 4));
+  require(canvas.regions.setName(2, "River") && inactive.setName(3, "Forest"));
+  const auto before = editor::readFile(fixture.index);
+  require(tree.setExpanded(1, false));
+
+  auto replacement = contents();
+  replacement.at("data").at(30) = 12;
+  std::ofstream(other) << replacement;
+  require(!tree.save(&canvas, {{4, &inactive}}));
+  require(editor::readFile(fixture.index) == before && editor::readFile(other) == replacement);
+  require(!editor::fs::exists(activeRegions) && !editor::fs::exists(parkedRegions));
+  require(canvas.regions.isModified() && inactive.isModified());
+
+  std::ofstream(other) << contents();
+  require(editor::fs::remove(fixture.file));
+  require(!tree.save(&canvas, {{4, &inactive}}));
+  require(!editor::fs::exists(activeRegions) && !editor::fs::exists(parkedRegions));
+  require(canvas.regions.isModified() && inactive.isModified());
+
+  std::ofstream(fixture.file) << contents();
+  require(tree.save(&canvas, {{4, &inactive}}));
+  require(!canvas.regions.isModified() && !inactive.isModified());
+  require(editor::readFile(activeRegions).at("regions").at("2").at("name") == "River");
+  require(editor::readFile(parkedRegions).at("regions").at("3").at("name") == "Forest");
+}
+
 void largeMapIds() {
   Fixture fixture;
   auto index = editor::Json::array({nullptr});
@@ -373,6 +409,7 @@ int main() {
   unavailableHistoryTarget();
   reloadEdits();
   parkedRegions();
+  regionMapConflicts();
   largeMapIds();
   sparse();
   malformed();

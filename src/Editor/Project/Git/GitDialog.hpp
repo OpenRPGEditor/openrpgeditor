@@ -61,6 +61,7 @@ private:
   [[nodiscard]] int selected() const;
   void showFile(int row);
   void showHunk(int index);
+  void updateHunk(int index);
   void details(std::string_view text);
   void preview(int row);
   void setHistory(bool history);
@@ -78,6 +79,7 @@ private:
   glacier::Label *m_hunkTitle{}, *m_hunkCount{};
   glacier::PushButton *m_previousHunk{}, *m_nextHunk{};
   int m_file{-1};
+  std::vector<int> m_hunkChanges;
   int m_hunk{};
   glacier::DiffView* m_preview{};
   glacier::PushButton *m_changes{}, *m_history{}, *m_refresh{}, *m_stage{}, *m_unstage{}, *m_commit{}, *m_pull{}, *m_push{}, *m_confirm{}, *m_cancel{}, *m_close{};

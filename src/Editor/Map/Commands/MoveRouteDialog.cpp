@@ -9,6 +9,12 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Utilities.hpp"
+#include <utility>
 
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -528,6 +534,7 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
     m_imagePicker.reject();
   }
 
+  m_drag = {};
   m_autonomous = !target;
   m_initialTarget = m_targetId = target.value_or(0);
   m_target->setEnabled(!m_autonomous);
@@ -788,6 +795,82 @@ void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>
   insertSteps(steps, before);
 }
 
+int MoveRouteDialog::dropRow(glacier::Vec2 point) const {
+  const int last = m_commands->count() - 1;
+  if (last < 0 || !m_commands->isVisible() || !m_commands->isEnabled() || !m_commands->geometry().contains(point)) {
+    return -1;
+  }
+
+  const int row = m_commands->rowAt(point);
+  if (row < 0) {
+    return point.y >= m_commands->rowRect(last).bottom() ? last : -1;
+  }
+
+  // A drop below the last action still belongs before the route terminator.
+  return point.y > glacier::util::rectCenter(m_commands->rowRect(row)).y ? glacier::util::min(row + 1, last) : row;
+}
+
+bool MoveRouteDialog::handlePaletteDrag(const glacier::render::InputEvent& event) {
+  using enum glacier::render::InputEventType;
+  if (m_drag.code == 0) {
+    return false;
+  }
+
+  if (!m_choices->isVisible() || event.type == FocusLost || event.type == KeyEscape || event.type == MouseDown || (event.type == MouseMove && event.leftButtonHeld == false)) {
+    m_drag = {};
+    return event.type == KeyEscape;
+  }
+
+  if (event.type == MouseWheel) {
+    m_commands->handleWheel(event.y, m_pointer);
+    return true;
+  }
+
+  if (event.type != MouseMove && (event.type != MouseUp || event.button != 1)) {
+    return false;
+  }
+
+  constexpr float dragDistance = 4.F;
+  m_pointer = {.x = event.x, .y = event.y};
+  const auto distance = m_pointer - m_drag.origin;
+  m_drag.active = m_drag.active || (distance.x * distance.x) + (distance.y * distance.y) >= dragDistance * dragDistance;
+  if (event.type == MouseMove) {
+    m_choices->handleMouseMove(m_pointer);
+    return m_drag.active;
+  }
+
+  const auto drag = std::exchange(m_drag, PaletteDrag{});
+  if (const int row = dropRow(m_pointer); drag.active && row >= 0) {
+    insertCommand(drag.code, row, {});
+    for (auto* widget : glacier::FocusChain(*this).tabStops()) {
+      widget->setFocused(widget == m_commands);
+    }
+  }
+
+  return drag.active;
+}
+
+void MoveRouteDialog::paintPaletteDrag(glacier::render::Renderer& renderer, const glacier::Theme& theme) const {
+  if (!m_drag.active) {
+    return;
+  }
+
+  const int row = dropRow(m_pointer);
+  const auto& palette = theme.palette;
+  if (row >= 0) {
+    const glacier::Rect bounds = m_commands->rowRect(row);
+    renderer.pushClipRect(m_commands->geometry());
+    renderer.drawLine({.x = bounds.x, .y = bounds.y}, {.x = bounds.right(), .y = bounds.y}, palette.accent, 2.F);
+    renderer.popClipRect();
+  }
+
+  constexpr float offset = 10.F;
+  constexpr float size = 28.F;
+  const glacier::Rect badge{.x = m_pointer.x + offset, .y = m_pointer.y + offset, .width = size, .height = size};
+  renderer.drawRect(badge, palette.surface, row >= 0 ? palette.accent : palette.border, 4.F);
+  renderer.drawImage(badge.inset(glacier::Margins::uniform(4.F)), m_choices->cellIcon(m_drag.code - 1, 0));
+}
+
 bool MoveRouteDialog::handlePlacement(const glacier::render::InputEvent& event) {
   if (!m_placement->isVisible()) {
     return false;
@@ -903,6 +986,10 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
 
   if (event.type == MouseMove) {
     m_pointer = {event.x, event.y};
+  }
+
+  if (handlePaletteDrag(event)) {
+    return;
   }
 
   if (handlePlacement(event)) {
@@ -1024,8 +1111,12 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
       spin->handleClick(point);
     } else if (const int row = m_commands->rowAt(point); row >= 0) {
       selectStep(row, event.shift);
-    } else if (m_choices->handleClick(point) && event.clicks == 2) {
-      m_insert->click();
+    } else if (m_choices->handleClick(point)) {
+      if (event.clicks == 2) {
+        m_insert->click();
+      } else {
+        m_drag = {.code = m_choices->currentRow() + 1, .origin = point};
+      }
     }
   } else if (event.type == KeyEnter && focus.current() == m_target && m_target->isEnabled()) {
     m_showTargets = true;
@@ -1078,7 +1169,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
         return;
       }
 
-      if (active != m_playbackRow) {
+      if (active != m_playbackRow && !m_drag.active) {
         list->scrollToRow(row);
       }
 
@@ -1093,6 +1184,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
   }
 
   m_playbackRow = active;
+  paintPaletteDrag(renderer, theme);
   if (std::exchange(m_showTargets, false)) {
     m_target->showPopup(renderer);
   }

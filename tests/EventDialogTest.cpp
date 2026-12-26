@@ -8,6 +8,10 @@
 #include "EventCommandFormTest.hpp"
 #include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include <utility>
 
@@ -262,6 +266,47 @@ int main() {
   }
 
   const auto firstMove = glacier::util::rectCenter(movements->rowRect(0));
+  const auto dragCommand = [&](glacier::Vec2 point, bool cancel) {
+    route.handle({.type = MouseDown, .x = firstMove.x, .y = firstMove.y, .button = 1}, viewport);
+    route.handle({.type = MouseMove, .x = point.x, .y = point.y, .leftButtonHeld = true}, viewport);
+    renderer.beginFrame(theme);
+    route.render(renderer, theme);
+    renderer.endFrame(false);
+    if (cancel) {
+      route.handle({.type = KeyEscape}, viewport);
+    }
+
+    route.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
+  };
+
+  const auto originalRoute = route.route();
+  const auto routeEnd = glacier::util::rectCenter(steps->rowRect(1));
+  dragCommand(routeEnd, true);
+  dragCommand({.x = -1, .y = -1}, false);
+  dragCommand(firstMove, false);
+  if (!route.isOpen() || route.route() != originalRoute) {
+    return 253;
+  }
+
+  dragCommand(routeEnd, false);
+  const auto& appended = route.route();
+  if (steps->count() != 3 || appended.at("list").at(0).at("code") != 41 || appended.at("list").at(1).at("code") != 1 || appended.at("list").at(2).at("code") != 0) {
+    return 254;
+  }
+
+  route.handle({.type = KeyUndo}, viewport);
+  if (route.route() != originalRoute) {
+    return 255;
+  }
+
+  const auto action = steps->rowRect(0);
+  dragCommand({.x = routeEnd.x, .y = action.y + (action.height * .25F)}, false);
+  if (steps->count() != 3 || route.route().at("list").at(0).at("code") != 1 || route.route().at("list").at(1).at("code") != 41) {
+    return 88;
+  }
+
+  route.handle({.type = KeyUndo}, viewport);
+
   route.handle({.type = MouseDown, .x = firstMove.x, .y = firstMove.y, .button = 1, .clicks = 2}, viewport);
   route.handle({.type = MouseUp, .x = firstMove.x, .y = firstMove.y, .button = 1}, viewport);
   if (steps->count() != 3 || steps->cellIcon(0, 0) != movements->cellIcon(0, 0)) {

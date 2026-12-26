@@ -2,6 +2,7 @@
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "glacier/util/Utilities.hpp"
 
 inline bool testEventCommandForm() {
   using Json = nlohmann::ordered_json;
@@ -470,6 +471,24 @@ inline bool testEventCommandForm() {
     return false;
   }
 
-  frames->setValue(30);
-  return form.command()["parameters"] == Json::array({30});
+  using enum glacier::render::InputEventType;
+  const auto center = glacier::util::rectCenter(frames->geometry());
+  form.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1}, wide);
+  form.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1}, wide);
+  form.handle({.type = KeySelectAll, .control = true}, wide);
+  form.handle({.type = TextInput, .text = "12"}, wide);
+  form.handle({.type = KeyEscape}, wide);
+  if (!form.isOpen() || frames->value() != 60 || form.command().at("parameters") != Json::array({60})) {
+    return false;
+  }
+
+  form.handle({.type = KeySelectAll, .control = true}, wide);
+  form.handle({.type = TextInput, .text = "30"}, wide);
+  form.handle({.type = KeyEnter}, wide);
+  if (!form.isOpen() || frames->value() != 30 || form.command().at("parameters") != Json::array({30})) {
+    return false;
+  }
+
+  form.handle({.type = KeyEscape}, wide);
+  return !form.isOpen();
 }

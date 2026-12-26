@@ -1995,16 +1995,6 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     }
   }
 
-  if (event.type == KeyEscape) {
-    if (auto* script = dynamic_cast<glacier::ScriptEditor*>(glacier::FocusChain(*this).current()); script && script->completionVisible()) {
-      script->hideCompletion();
-      return;
-    }
-
-    reject();
-    return;
-  }
-
   if (handleMove(event, viewport) || handleViewScrollBars(event, {m_table, m_options})) {
     return;
   }
@@ -2084,7 +2074,9 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     return;
   }
 
-  if (event.type == KeyEnter && m_valid) {
+  if (event.type == KeyEscape) {
+    reject();
+  } else if (event.type == KeyEnter && m_valid) {
     accept();
   }
 }

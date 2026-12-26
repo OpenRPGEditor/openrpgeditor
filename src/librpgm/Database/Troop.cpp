@@ -1,5 +1,10 @@
 ﻿#include "Database/Troop.hpp"
 #include "Database/CommandParser.hpp"
+#include "Database/EditStamp.hpp"
+#include "Database/IModifiable.hpp"
+#include "Utils/SignalSlot.hpp"
+#include <nlohmann/json.hpp>
+#include <utility>
 
 int Troop::Member::enemyId() const {
   return m_enemyId;
@@ -572,19 +577,29 @@ rpgmutils::signal<void(Troop::Page*, int)>& Troop::Page::spanModified() {
 }
 
 Troop::Member* Troop::member(const int index) {
-  if (index < 0 || index >= m_members.size()) {
+  if (index < 0 || !std::cmp_less(index, m_members.size())) {
     return nullptr;
   }
 
-  return &m_members[index];
+  return &m_members.at(static_cast<std::size_t>(index));
 }
 
 const Troop::Member* Troop::member(const int index) const {
-  if (index < 0 || index >= m_members.size()) {
+  if (index < 0 || !std::cmp_less(index, m_members.size())) {
     return nullptr;
   }
 
-  return &m_members[index];
+  return &m_members.at(static_cast<std::size_t>(index));
+}
+
+void Troop::setValid(bool valid) {
+  if (m_isValid == valid) {
+    return;
+  }
+
+  MODIFIABLE_SET_OLD_VALUE(isValid);
+  m_isValid = valid;
+  setModified();
 }
 
 int Troop::id() const {
@@ -672,6 +687,7 @@ void Troop::forEachChild(const std::function<void(IModifiable&)>& visit) {
 }
 
 void Troop::acceptValues() {
+  MODIFIABLE_ACCEPT_VALUE(isValid);
   MODIFIABLE_ACCEPT_VALUE(id);
   MODIFIABLE_ACCEPT_VALUE(members);
   MODIFIABLE_ACCEPT_VALUE(name);
@@ -679,6 +695,7 @@ void Troop::acceptValues() {
 }
 
 void Troop::restoreValues() {
+  MODIFIABLE_RESTORE_ORIGINAL_VALUE(isValid);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(id);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(members);
   MODIFIABLE_RESTORE_ORIGINAL_VALUE(name);
@@ -717,71 +734,93 @@ rpgmutils::signal<void(Troop*, const std::vector<Troop::Page>&)>& Troop::pagesMo
   return *m_pagesModified;
 }
 
-void to_json(nlohmann::ordered_json& j, const Troop::Conditions& c) {
-  j = {
-      {"actorHp", c.m_actorHp},   {"actorId", c.m_actorId},         {"actorValid", c.m_actorValid}, {"enemyHp", c.m_enemyHp}, {"enemyIndex", c.m_enemyIndex}, {"enemyValid", c.m_enemyValid},
-      {"switchId", c.m_switchId}, {"switchValid", c.m_switchValid}, {"turnA", c.m_turnA},           {"turnB", c.m_turnB},     {"turnEnding", c.m_turnEnding}, {"turnValid", c.m_turnValid},
+void to_json(nlohmann::ordered_json& data, const Troop::Conditions& condition) {
+  data = {
+      {"actorHp", condition.m_actorHp},       {"actorId", condition.m_actorId},       {"actorValid", condition.m_actorValid}, {"enemyHp", condition.m_enemyHp},
+      {"enemyIndex", condition.m_enemyIndex}, {"enemyValid", condition.m_enemyValid}, {"switchId", condition.m_switchId},     {"switchValid", condition.m_switchValid},
+      {"turnA", condition.m_turnA},           {"turnB", condition.m_turnB},           {"turnEnding", condition.m_turnEnding}, {"turnValid", condition.m_turnValid},
   };
 }
 
-void from_json(const nlohmann::ordered_json& j, Troop::Conditions& c) {
-  c.m_actorHp = j.value("actorHp", c.m_actorHp);
-  c.m_actorId = j.value("actorId", c.m_actorId);
-  c.m_actorValid = j.value("actorValid", c.m_actorValid);
-  c.m_enemyHp = j.value("enemyHp", c.m_enemyHp);
-  c.m_enemyIndex = j.value("enemyIndex", c.m_enemyIndex);
-  c.m_enemyValid = j.value("enemyValid", c.m_enemyValid);
-  c.m_switchId = j.value("switchId", c.m_switchId);
-  c.m_switchValid = j.value("switchValid", c.m_switchValid);
-  c.m_turnA = j.value("turnA", c.m_turnA);
-  c.m_turnB = j.value("turnB", c.m_turnB);
-  c.m_turnEnding = j.value("turnEnding", c.m_turnEnding);
-  c.m_turnValid = j.value("turnValid", c.m_turnValid);
+void from_json(const nlohmann::ordered_json& data, Troop::Conditions& condition) {
+  const Troop::Conditions defaults;
+  condition.m_actorHp = data.value("actorHp", defaults.m_actorHp);
+  condition.m_actorId = data.value("actorId", defaults.m_actorId);
+  condition.m_actorValid = data.value("actorValid", defaults.m_actorValid);
+  condition.m_enemyHp = data.value("enemyHp", defaults.m_enemyHp);
+  condition.m_enemyIndex = data.value("enemyIndex", defaults.m_enemyIndex);
+  condition.m_enemyValid = data.value("enemyValid", defaults.m_enemyValid);
+  condition.m_switchId = data.value("switchId", defaults.m_switchId);
+  condition.m_switchValid = data.value("switchValid", defaults.m_switchValid);
+  condition.m_turnA = data.value("turnA", defaults.m_turnA);
+  condition.m_turnB = data.value("turnB", defaults.m_turnB);
+  condition.m_turnEnding = data.value("turnEnding", defaults.m_turnEnding);
+  condition.m_turnValid = data.value("turnValid", defaults.m_turnValid);
+  condition.markSaved();
 }
 
-void to_json(nlohmann::ordered_json& j, const Troop::Page& p) {
-  j["conditions"] = p.m_conditions;
-  nlohmann::ordered_json list;
-  CommandParser::serialize(list, p.m_list);
-  j["list"] = list;
-  j["span"] = p.m_span;
+void to_json(nlohmann::ordered_json& data, const Troop::Page& page) {
+  auto list = nlohmann::ordered_json::array();
+  CommandParser::serialize(list, page.m_list);
+  data = {{"conditions", page.m_conditions}, {"list", std::move(list)}, {"span", page.m_span}};
 }
 
-void from_json(const nlohmann::ordered_json& j, Troop::Page& p) {
-  p.m_conditions = j.value("conditions", p.m_conditions);
-  CommandParser cmdParser;
-  p.m_list = cmdParser.parse(j["list"]);
-  p.m_span = j.value("span", p.m_span);
+void from_json(const nlohmann::ordered_json& data, Troop::Page& page) {
+  const EditStamp::Loading loading;
+  page.m_conditions = data.value("conditions", Troop::Conditions{});
+  const auto list = data.find("list");
+  if (list != data.end() && list->is_array()) {
+    CommandParser parser;
+    page.m_list = parser.parse(*list);
+  } else {
+    page.m_list = {};
+  }
+
+  page.m_span = data.value("span", 0);
+  page.markSaved();
 }
 
-void to_json(nlohmann::ordered_json& j, const Troop::Member& m) {
-  j = {
-      {"enemyId", m.m_enemyId},
-      {"x", m.m_x},
-      {"y", m.m_y},
-      {"hidden", m.m_hidden},
+void to_json(nlohmann::ordered_json& data, const Troop::Member& member) {
+  data = {
+      {"enemyId", member.m_enemyId},
+      {"x", member.m_x},
+      {"y", member.m_y},
+      {"hidden", member.m_hidden},
   };
 }
 
-void from_json(const nlohmann::ordered_json& j, Troop::Member& m) {
-  m.m_enemyId = j.value("enemyId", m.m_enemyId);
-  m.m_x = j.value("x", m.m_x);
-  m.m_y = j.value("y", m.m_y);
-  m.m_hidden = j.value("hidden", m.m_hidden);
+void from_json(const nlohmann::ordered_json& data, Troop::Member& member) {
+  const Troop::Member defaults;
+  member.m_enemyId = data.value("enemyId", defaults.m_enemyId);
+  member.m_x = data.value("x", defaults.m_x);
+  member.m_y = data.value("y", defaults.m_y);
+  member.m_hidden = data.value("hidden", defaults.m_hidden);
+  member.markSaved();
 }
 
-void to_json(nlohmann::ordered_json& j, const Troop& t) {
-  j = {
-      {"id", t.m_id},
-      {"members", t.m_members},
-      {"name", t.m_name},
-      {"pages", t.m_pages},
+void to_json(nlohmann::ordered_json& data, const Troop& troop) {
+  data = {
+      {"id", troop.m_id},
+      {"members", troop.m_members},
+      {"name", troop.m_name},
+      {"pages", troop.m_pages},
   };
 }
 
-void from_json(const nlohmann::ordered_json& j, Troop& t) {
-  t.m_id = j.value("id", t.m_id);
-  t.m_members = j.value("members", t.m_members);
-  t.m_name = j.value("name", t.m_name);
-  t.m_pages = j.value("pages", t.m_pages);
+void from_json(const nlohmann::ordered_json& data, Troop& troop) {
+  const EditStamp::Loading loading;
+  troop.m_isValid = data.is_object();
+  if (troop.m_isValid) {
+    troop.m_id = data.value("id", 0);
+    troop.m_members = data.value("members", std::vector<Troop::Member>{});
+    troop.m_name = data.value("name", std::string{});
+    troop.m_pages = data.value("pages", std::vector<Troop::Page>{});
+  } else {
+    troop.m_id = 0;
+    troop.m_members.clear();
+    troop.m_name.clear();
+    troop.m_pages.clear();
+  }
+
+  troop.markSaved();
 }

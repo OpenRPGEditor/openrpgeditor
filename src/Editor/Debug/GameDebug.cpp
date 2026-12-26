@@ -1134,7 +1134,7 @@ void GameDebugPanel::attach(std::uint16_t port) {
     return;
   }
 
-  if (m->inspector.start({.debugPort = static_cast<std::uint16_t>(number), .librarySource = std::string(ws::kOreInspectorScript)})) {
+  if (m->inspector.start({.debugPort = static_cast<std::uint16_t>(number), .librarySource = std::string(ws::ORE_INSPECTOR_SCRIPT)})) {
     m->message(glacier::tr("Waiting for the local NW.js play-test…"));
   } else {
     m->message(m->inspector.lastError());

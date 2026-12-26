@@ -1,5 +1,5 @@
 #pragma once
 
 namespace ore::script {
-inline constexpr char CoreScript[] = R"ORE(@ore_core_source@)ORE";
+inline constexpr char CORE_SCRIPT[] = R"ORE(@ore_core_source@)ORE";
 }

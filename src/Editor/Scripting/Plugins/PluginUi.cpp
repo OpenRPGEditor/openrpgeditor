@@ -203,7 +203,7 @@ public:
   }
 
   [[nodiscard]] ScriptTypes types() const {
-    return pluginTypes(*m_engine, CoreScript);
+    return pluginTypes(*m_engine, CORE_SCRIPT);
   }
 
   bool validate(asIScriptModule* module, const Callbacks* callbacks) {
@@ -286,7 +286,7 @@ public:
     builder.DefineWord("ORE_EDITOR");
     builder.DefineWord("HAS_ORE_CORE");
     builder.DefineWord("ORE_CORE_VERSION", "10000");
-    if (builder.AddSectionFromMemory("ore.core", CoreScript) < 0) {
+    if (builder.AddSectionFromMemory("ore.core", CORE_SCRIPT) < 0) {
       return fail(glacier::tr("Could not load the plugin API"));
     }
 

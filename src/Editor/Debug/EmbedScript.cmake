@@ -11,13 +11,13 @@ file(WRITE ${OUTPUT}
 #include <string_view>
 
 namespace ws::detail {
-inline constexpr unsigned char kOreInspectorScriptBytes[] = {
+inline constexpr unsigned char ORE_INSPECTOR_SCRIPT_BYTES[] = {
   ${bytes}
 };
 } // namespace ws::detail
 
 namespace ws {
 // The ore_inspector.js source, for GameInspector::Options::librarySource.
-inline const std::string_view kOreInspectorScript{reinterpret_cast<const char*>(detail::kOreInspectorScriptBytes), ${size}};
+inline const std::string_view ORE_INSPECTOR_SCRIPT{reinterpret_cast<const char*>(detail::ORE_INSPECTOR_SCRIPT_BYTES), ${size}};
 } // namespace ws
 ")

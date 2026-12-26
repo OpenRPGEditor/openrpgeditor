@@ -77,7 +77,7 @@ namespace {
 using glacier::render::InputEvent;
 using glacier::render::InputEventType;
 
-constexpr std::string_view editorStyles = R"css(
+constexpr std::string_view EDITOR_STYLES = R"css(
     PushButton:checked {
       background: #2d4963;
       border: 1px solid #4b7191;
@@ -98,7 +98,7 @@ glacier::Theme editorTheme() {
   p.accent = glacier::Color::fromHex(0x68a9df);
   theme.metrics.cornerRadius = 6;
   theme.metrics.headerGradientStrength = .5f;
-  theme.setStyleSheet(editorStyles);
+  theme.setStyleSheet(EDITOR_STYLES);
   return theme;
 }
 
@@ -1802,7 +1802,7 @@ int main(int argc, char** argv) {
     if (std::ifstream file(uiSettings.configDirectory() / "theme.css", std::ios::binary); file) {
       std::string css;
       if (!colors.isChecked() && !checked[Pref::Light]) {
-        css = editorStyles;
+        css = EDITOR_STYLES;
       }
 
       css.append(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());

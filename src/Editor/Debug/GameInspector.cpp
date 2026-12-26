@@ -7,7 +7,7 @@
 namespace ws {
 namespace {
 
-constexpr std::string_view kBinding = "__oreInspectorEmit";
+constexpr std::string_view BINDING = "__oreInspectorEmit";
 
 std::size_t appendBody(char* data, const std::size_t size, const std::size_t count, void* user) {
   static_cast<std::string*>(user)->append(data, size * count);
@@ -110,7 +110,7 @@ GameInspector::GameInspector() {
   m_socket.setOpenHandler([this] {
     m_state = State::Injecting;
     sendCdp("Runtime.enable", nlohmann::json::object());
-    sendCdp("Runtime.addBinding", {{"name", kBinding}});
+    sendCdp("Runtime.addBinding", {{"name", BINDING}});
     // Runs before the game's scripts on every future document (F5 reloads);
     // the library waits for the load event itself. Chromium only applies these
     // scripts while the Page domain is enabled.
@@ -352,7 +352,7 @@ void GameInspector::handleCdpMessage(const std::string_view text) {
 
   const auto method = stringField(message, "method", "");
   const auto& params = message.contains("params") ? message["params"] : nlohmann::json::object();
-  if (method == "Runtime.bindingCalled" && stringField(params, "name", "") == kBinding) {
+  if (method == "Runtime.bindingCalled" && stringField(params, "name", "") == BINDING) {
     const auto payload = nlohmann::json::parse(stringField(params, "payload", ""), nullptr, false);
     if (!payload.is_object()) {
       return;

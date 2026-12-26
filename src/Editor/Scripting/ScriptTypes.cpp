@@ -10,7 +10,7 @@ namespace {
 using Language = ScriptTypes::Language;
 using Members = ScriptTypes::Members;
 using Completion = glacier::ScriptCompletion;
-constexpr auto none = std::string_view::npos;
+constexpr auto NONE = std::string_view::npos;
 
 bool initial(unsigned char ch) {
   return ch == '_' || ch == '$' || ch >= 128 || std::isalpha(ch);
@@ -39,12 +39,12 @@ std::string element(std::string_view type) {
 struct Token {
   std::string_view word;
   size_t offset{};
-  size_t match{none};
+  size_t match{NONE};
 };
 
 class Tokens {
 public:
-  explicit Tokens(std::string_view source, size_t position = none)
+  explicit Tokens(std::string_view source, size_t position = NONE)
   : cursor(position)
   , begin(position)
   , end(position) {
@@ -60,8 +60,8 @@ public:
       if (tail.starts_with("//") || tail.starts_with("/*")) {
         const bool line = tail.starts_with("//");
         const auto close = line ? source.find('\n', pos + 1) : source.find("*/", pos + 1);
-        pos = close == none ? source.size() : close + (line ? 0 : 2);
-        if (start < cursor && (cursor < pos || ((line || close == none) && cursor == pos))) {
+        pos = close == NONE ? source.size() : close + (line ? 0 : 2);
+        if (start < cursor && (cursor < pos || ((line || close == NONE) && cursor == pos))) {
           ignored = true;
           return;
         }
@@ -122,7 +122,7 @@ public:
   }
 
   size_t match(size_t index) const {
-    return index < words.size() ? words[index].match : none;
+    return index < words.size() ? words[index].match : NONE;
   }
 
   bool name(size_t index) const {
@@ -242,7 +242,7 @@ void declarations(const Tokens& tokens, ScriptTypes& table) {
     }
 
     if (word == "{") {
-      if (tokens.match(index) == none) {
+      if (tokens.match(index) == NONE) {
         break;
       }
 
@@ -295,7 +295,7 @@ void declarations(const Tokens& tokens, ScriptTypes& table) {
 
       table.add(owners.back(), std::move(label), std::move(type), std::move(declaration));
       index = name;
-      if (after == "(" && tokens.match(name + 1) != none) {
+      if (after == "(" && tokens.match(name + 1) != NONE) {
         index = tokens.match(name + 1);
       }
     }
@@ -415,7 +415,7 @@ private:
     const auto word = m_tokens[index];
     if (word == ")" || word == "]") {
       const auto open = m_tokens.match(index);
-      if (open == none) {
+      if (open == NONE) {
         return {};
       }
 
@@ -508,7 +508,7 @@ private:
     }
 
     const auto args = m_tokens.match(close - 1);
-    if (args == none || args <= start || !m_tokens.name(args - 1) || m_language == Language::JavaScript) {
+    if (args == NONE || args <= start || !m_tokens.name(args - 1) || m_language == Language::JavaScript) {
       return;
     }
 
@@ -541,7 +541,7 @@ private:
 
       if (word == "(" || word == "[" || word == "{") {
         const auto close = m_tokens.match(end);
-        if (close == none || close >= m_tokens.prefix) {
+        if (close == NONE || close >= m_tokens.prefix) {
           break;
         }
 

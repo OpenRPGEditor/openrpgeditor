@@ -11,12 +11,12 @@
 namespace TroopLayout {
 
 // The game's screen, which troops are laid out on
-constexpr int ScreenWidth = 816;
-constexpr int ScreenHeight = 624;
+constexpr int SCREEN_WIDTH = 816;
+constexpr int SCREEN_HEIGHT = 624;
 // Where the enemies stand when they're lined up
-constexpr int Baseline = 436;
+constexpr int BASELINE = 436;
 // The most enemies a troop can have
-constexpr int MaxMembers = 8;
+constexpr int MAX_MEMBERS = 8;
 
 /**
  * The troop's name from its enemies' names, in the order they first appear, with how many there are of those there's
@@ -28,6 +28,6 @@ std::string autoName(const std::vector<int>& enemyIds, const std::function<std::
  * The x of each enemy, by the width of its image, lined up across the screen with as much room between them as at
  * either end. Enemies wider together than the screen overlap evenly instead.
  */
-std::vector<int> alignedX(const std::vector<int>& widths, int screenWidth = ScreenWidth);
+std::vector<int> alignedX(const std::vector<int>& widths, int screenWidth = SCREEN_WIDTH);
 
 } // namespace TroopLayout

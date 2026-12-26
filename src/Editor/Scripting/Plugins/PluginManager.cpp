@@ -20,7 +20,7 @@ namespace editor {
 namespace {
 namespace fs = std::filesystem;
 using Json = nlohmann::ordered_json;
-constexpr std::array keys{"name", "author", "email", "license", "version"};
+constexpr std::array KEYS{"name", "author", "email", "license", "version"};
 
 Json readManifest(const fs::path& path) {
   std::error_code ec;
@@ -98,7 +98,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
     return;
   }
 
-  for (auto* key : keys) {
+  for (auto* key : KEYS) {
     auto* input = dynamic_cast<glacier::LineEdit*>(m_form->widget(key));
     if (!input) {
       return;
@@ -326,7 +326,7 @@ void PluginManager::reload(bool apply) {
   std::vector<PluginCandidate> installed;
   for (auto& item : m_entries) {
     const auto duplicates = item.installed ? installedCounts[item.info.identifier] : counts[item.info.identifier];
-    if (item.error.empty() && !item.builtin && (duplicates > 1 || item.info.identifier == CoreLibraryIdentifier)) {
+    if (item.error.empty() && !item.builtin && (duplicates > 1 || item.info.identifier == CORE_LIBRARY_IDENTIFIER)) {
       item.error = glacier::tr("Duplicate plugin identifier.");
     }
 
@@ -446,7 +446,7 @@ void PluginManager::select() {
   m_form->setValue("identifier", item ? item->info.identifier : "");
   m_enabled->setEnabled(editable);
   m_enabled->setChecked(item && item->enabled);
-  for (auto* key : keys) {
+  for (auto* key : KEYS) {
     auto* input = static_cast<glacier::LineEdit*>(m_form->widget(key));
     input->setEnabled(editable);
     input->setText(item ? field(item->draft, key) : "");
@@ -525,9 +525,9 @@ void PluginManager::details() {
     m_details->setHeaders({glacier::tr("Dependency"), glacier::tr("Wants"), glacier::tr("Installed"), glacier::tr("Linked")});
     auto dependencies = info.dependencies;
     if (info.type == PluginInfo::Type::Plugin && std::ranges::none_of(dependencies, [](const auto& d) {
-          return d.identifier == CoreLibraryIdentifier;
+          return d.identifier == CORE_LIBRARY_IDENTIFIER;
         })) {
-      dependencies.insert(dependencies.begin(), PluginDependency{CoreLibraryIdentifier, {}, false});
+      dependencies.insert(dependencies.begin(), PluginDependency{CORE_LIBRARY_IDENTIFIER, {}, false});
     }
 
     for (const auto& dependency : dependencies) {

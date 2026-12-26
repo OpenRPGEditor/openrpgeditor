@@ -37,7 +37,7 @@
 
 namespace editor {
 namespace {
-constexpr std::array categories{trNoop("Actors"), trNoop("Classes"),        trNoop("Skills"),     trNoop("Items"),    trNoop("Weapons"),       trNoop("Armors"), trNoop("Enemies"),
+constexpr std::array CATEGORIES{trNoop("Actors"), trNoop("Classes"),        trNoop("Skills"),     trNoop("Items"),    trNoop("Weapons"),       trNoop("Armors"), trNoop("Enemies"),
                                 trNoop("Troops"), trNoop("States"),         trNoop("Animations"), trNoop("Tilesets"), trNoop("Common Events"), trNoop("System"), trNoop("Types"),
                                 trNoop("Terms"),  trNoop("Game Constants"), trNoop("Templates"),  trNoop("Mappings"), trNoop("Documentation"), trNoop("Locale")};
 } // namespace
@@ -61,7 +61,7 @@ DatabaseEditor::DatabaseEditor() {
   });
 
   auto slot = m_categories.begin();
-  for (const auto* name : categories) {
+  for (const auto* name : CATEGORIES) {
     auto* button = emplaceChild<glacier::PushButton>();
     const auto index = m_sideTabs.count();
     button->setCheckable(true);
@@ -178,7 +178,7 @@ void DatabaseEditor::retranslate() {
   m_filter->setPlaceholderText(glacier::tr("Search"));
   m_byHeader->setText(glacier::tr("By header"));
   for (size_t i = 0; i < m_categories.size(); ++i) {
-    m_categories[i]->setText(glacier::tr(categories[i]));
+    m_categories[i]->setText(glacier::tr(CATEGORIES[i]));
   }
 
   m_footer[0]->setText(glacier::tr("OK"));

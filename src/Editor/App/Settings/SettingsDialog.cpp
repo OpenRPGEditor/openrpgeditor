@@ -21,7 +21,7 @@
 
 namespace editor {
 namespace {
-constexpr std::array keys{"grid",
+constexpr std::array KEYS{"grid",
                           "tree_lines",
                           "dotted",
                           "rounded",
@@ -39,7 +39,7 @@ constexpr std::array keys{"grid",
                           "hide_disabled_values",
                           "grouped_objects",
                           "project_font_fallback"};
-static_assert(keys.size() == Preferences::Count);
+static_assert(KEYS.size() == Preferences::Count);
 
 bool loadForm(glacier::JsonLayout& form, std::size_t index, glacier::DiagnosticBag& diagnostics) {
 #if ORE_COMPILE_LAYOUTS
@@ -75,7 +75,7 @@ int integer(const glacier::Settings& settings, const char* key, int fallback, in
 Preferences Preferences::read(const glacier::Settings& settings) {
   Preferences result;
   for (int i = 0; i < Count; ++i) {
-    result.checked[i] = integer(settings, keys[i], result.checked[i], 0, 1);
+    result.checked[i] = integer(settings, KEYS[i], result.checked[i], 0, 1);
   }
 
   result.buttonSize = integer(settings, "toolbar_button_size", result.buttonSize, 20, 64);
@@ -96,7 +96,7 @@ Preferences Preferences::read(const glacier::Settings& settings) {
 
 void Preferences::write(glacier::Settings& settings) const {
   for (int i = 0; i < Count; ++i) {
-    settings.setValue(keys[i], checked[i]);
+    settings.setValue(KEYS[i], checked[i]);
   }
 
   settings.setValue("toolbar_button_size", buttonSize);
@@ -185,14 +185,14 @@ bool SettingsUi::setup(glacier::Dialog& dialog) {
 
   for (int i = 0; i < Preferences::Count; ++i) {
     for (auto* form : forms) {
-      if (auto* option = dynamic_cast<glacier::CheckBox*>(form->widget(keys[i]))) {
+      if (auto* option = dynamic_cast<glacier::CheckBox*>(form->widget(KEYS[i]))) {
         options[i] = option;
         break;
       }
     }
 
     if (!options[i]) {
-      diagnostics.error("{}", glacier::trFormat("Settings requires a checkbox named '{}'", keys[i]));
+      diagnostics.error("{}", glacier::trFormat("Settings requires a checkbox named '{}'", KEYS[i]));
       return false;
     }
 

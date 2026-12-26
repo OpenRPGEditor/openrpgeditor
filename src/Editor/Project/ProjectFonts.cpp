@@ -10,7 +10,7 @@
 namespace editor {
 namespace {
 namespace fs = std::filesystem;
-constexpr std::string_view aliasPrefix = "@ore-project-font/";
+constexpr std::string_view ALIAS_PREFIX = "@ore-project-font/";
 
 std::string utf8(const fs::path& path) {
   const auto bytes = path.generic_u8string();
@@ -99,7 +99,7 @@ bool supported(const fs::path& path) {
 } // namespace
 
 bool ProjectFonts::isAlias(std::string_view family) {
-  return family.starts_with(aliasPrefix);
+  return family.starts_with(ALIAS_PREFIX);
 }
 
 ProjectFonts::~ProjectFonts() {
@@ -191,7 +191,7 @@ bool ProjectFonts::loadFiles() {
 
     std::string alias;
     do {
-      alias = std::string(aliasPrefix) + std::to_string(++id);
+      alias = std::string(ALIAS_PREFIX) + std::to_string(++id);
     } while (m_fonts.findFont(alias));
     if (m_fonts.registerFont({.family = alias, .assetPath = utf8(file)})) {
       m_aliases.push_back(std::move(alias));

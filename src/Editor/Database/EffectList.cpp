@@ -37,7 +37,7 @@ struct Type {
   int fixed = 0;
 };
 
-constexpr Type effects[]{{0, 11, trNoop("Recover HP"), {}, Unit::Percent, -100, 100, 0, 999999},
+constexpr Type EFFECTS[]{{0, 11, trNoop("Recover HP"), {}, Unit::Percent, -100, 100, 0, 999999},
                          {0, 12, trNoop("Recover MP"), {}, Unit::Percent, -100, 100, 0, 9999},
                          {0, 13, trNoop("Gain TP"), {}, Unit::Points},
                          {1, 21, trNoop("Add State"), "states", Unit::Percent, 0, 100, 100},
@@ -50,7 +50,7 @@ constexpr Type effects[]{{0, 11, trNoop("Recover HP"), {}, Unit::Percent, -100, 
                          {3, 42, trNoop("Grow"), "params", Unit::Points, 1, 9999, 1},
                          {3, 43, trNoop("Learn Skill"), "skills"},
                          {3, 44, trNoop("Common Event"), "commonEvents"}};
-constexpr Type traits[]{{0, 11, trNoop("Element Rate"), "elements", Unit::Percent, 0, 1000, 100},
+constexpr Type TRAITS[]{{0, 11, trNoop("Element Rate"), "elements", Unit::Percent, 0, 1000, 100},
                         {0, 12, trNoop("Debuff Rate"), "params", Unit::Percent, 0, 1000, 100},
                         {0, 13, trNoop("State Rate"), "states", Unit::Percent, 0, 1000, 100},
                         {0, 14, trNoop("State Resist"), "states"},
@@ -278,7 +278,7 @@ struct EffectList::Impl {
   }
 
   std::span<const Type> schema() const {
-    return isTrait ? std::span<const Type>(traits) : std::span<const Type>(effects);
+    return isTrait ? std::span<const Type>(TRAITS) : std::span<const Type>(EFFECTS);
   }
 
   const Type* typeOf(const Json& entry) const {

@@ -8,8 +8,8 @@
 
 namespace ore::script {
 namespace {
-constexpr unsigned MaxDimension = 4096;
-constexpr unsigned MaxPixels = 4 * 1024 * 1024;
+constexpr unsigned MAX_DIMENSION = 4096;
+constexpr unsigned MAX_PIXELS = 4 * 1024 * 1024;
 
 bool pngName(std::string_view name) {
   if (name.size() < 5 || name[name.size() - 4] != '.') {
@@ -30,7 +30,8 @@ glacier::Image decode(const std::string& bytes) {
   png_image png{};
   png.version = PNG_IMAGE_VERSION;
   const std::unique_ptr<png_image, decltype(&png_image_free)> guard(&png, png_image_free);
-  if (!png_image_begin_read_from_memory(&png, bytes.data(), bytes.size()) || !png.width || !png.height || png.width > MaxDimension || png.height > MaxDimension || png.width > MaxPixels / png.height) {
+  if (!png_image_begin_read_from_memory(&png, bytes.data(), bytes.size()) || !png.width || !png.height || png.width > MAX_DIMENSION || png.height > MAX_DIMENSION ||
+      png.width > MAX_PIXELS / png.height) {
     return {};
   }
 

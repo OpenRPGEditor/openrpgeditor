@@ -28,7 +28,7 @@ namespace {
 using Json = nlohmann::ordered_json;
 
 // MV and MZ store the command's array index as its code.
-constexpr std::array names{trNoop("End"),
+constexpr std::array NAMES{trNoop("End"),
                            trNoop("Move Down"),
                            trNoop("Move Left"),
                            trNoop("Move Right"),
@@ -74,11 +74,11 @@ constexpr std::array names{trNoop("End"),
                            trNoop("Change Blend Mode"),
                            trNoop("Play SE"),
                            trNoop("Script")};
-constexpr std::array keys{"repeat", "skippable", "wait"};
+constexpr std::array KEYS{"repeat", "skippable", "wait"};
 
 int codeOf(const Json& command) {
   auto it = command.find("code");
-  return it != command.end() && it->is_number_integer() && *it >= 0 && *it < names.size() ? it->get<int>() : -1;
+  return it != command.end() && it->is_number_integer() && *it >= 0 && *it < NAMES.size() ? it->get<int>() : -1;
 }
 
 Json defaults(int code) {
@@ -163,7 +163,7 @@ std::string display(const Json& command) {
     return id != command.end() && id->is_number_integer() ? glacier::trFormat("Command {}", id->get<int64_t>()) : glacier::tr("Unknown command");
   }
 
-  auto text = glacier::tr(names[code]);
+  auto text = glacier::tr(NAMES[code]);
   const auto args = command.find("parameters");
   if (args == command.end() || !validParameters(code, *args)) {
     return text;
@@ -236,8 +236,8 @@ bool MoveRouteDialog::loadForm() {
   bind(m_choiceArea, "choiceArea");
   bind(m_parameterArea, "parameterArea");
   bind(m_buttonRow, "footer");
-  for (size_t i = 0; i < keys.size(); ++i) {
-    bind(m_flags[i], keys[i]);
+  for (size_t i = 0; i < KEYS.size(); ++i) {
+    bind(m_flags[i], KEYS[i]);
   }
 
   for (size_t i = 0; i < m_fields.size(); ++i) {
@@ -390,10 +390,10 @@ MoveRouteDialog::MoveRouteDialog()
     }
   });
 
-  for (size_t i = 0; i < keys.size(); ++i) {
+  for (size_t i = 0; i < KEYS.size(); ++i) {
     m_flags[i]->toggled.connect([this, i](bool checked) {
       if (!m_loading) {
-        m_route[keys[i]] = checked;
+        m_route[KEYS[i]] = checked;
       }
     });
   }
@@ -438,8 +438,8 @@ void MoveRouteDialog::translate() {
   const int choice = m_choices->currentRow();
   for (auto* list : {m_choices, m_placement}) {
     list->clear();
-    for (size_t i = 1; i < names.size(); ++i) {
-      list->addItem(glacier::tr(names[i]), ResourceManager::instance()->loadEditorTexture(commandIconPath(int(i))));
+    for (size_t i = 1; i < NAMES.size(); ++i) {
+      list->addItem(glacier::tr(NAMES[i]), ResourceManager::instance()->loadEditorTexture(commandIconPath(int(i))));
     }
   }
 
@@ -550,11 +550,11 @@ void MoveRouteDialog::open(const Json& route, std::optional<int> target) {
   }
 
   m_loading = true;
-  for (size_t i = 0; i < keys.size(); ++i) {
-    const auto it = route.find(keys[i]);
+  for (size_t i = 0; i < KEYS.size(); ++i) {
+    const auto it = route.find(KEYS[i]);
     m_flags[i]->setChecked(it != route.end() && it->is_boolean() ? it->get<bool>() : i == 0);
     if (it == route.end() && !(m_autonomous && i == 2)) {
-      m_route[keys[i]] = m_flags[i]->isChecked();
+      m_route[KEYS[i]] = m_flags[i]->isChecked();
     }
   }
 
@@ -650,7 +650,7 @@ void MoveRouteDialog::updateButtons() {
   m_up->setEnabled(hasSteps && firstStep() > 0);
   m_down->setEnabled(hasSteps && pastStep() < last);
   m_delete->setEnabled(hasSteps);
-  m_parameterLabel->setText(m_code < 0 ? glacier::tr("Unknown command. Its settings will be preserved.") : glacier::tr(names[m_code]));
+  m_parameterLabel->setText(m_code < 0 ? glacier::tr("Unknown command. Its settings will be preserved.") : glacier::tr(NAMES[m_code]));
   if (m_audio->isVisible() && row >= 0) {
     const auto& name = m_route["list"][row]["parameters"][0]["name"].get_ref<const std::string&>();
     m_audio->setText(name.empty() ? glacier::tr("(None)") : name);
@@ -770,8 +770,8 @@ void MoveRouteDialog::restore(bool redo) {
   }
 
   m_loading = true;
-  for (size_t i = 0; i < keys.size(); ++i) {
-    m_flags[i]->setChecked(m_route.contains(keys[i]) && m_route[keys[i]] == true);
+  for (size_t i = 0; i < KEYS.size(); ++i) {
+    m_flags[i]->setChecked(m_route.contains(KEYS[i]) && m_route[KEYS[i]] == true);
   }
 
   m_loading = false;
@@ -782,7 +782,7 @@ void MoveRouteDialog::restore(bool redo) {
 }
 
 void MoveRouteDialog::insertCommand(int code, int before, const std::vector<int>& path) {
-  if (code < 1 || code >= int(names.size()) || before < 0 || before >= m_commands->count()) {
+  if (code < 1 || code >= int(NAMES.size()) || before < 0 || before >= m_commands->count()) {
     return;
   }
 

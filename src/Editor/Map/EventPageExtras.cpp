@@ -18,10 +18,10 @@ namespace editor {
 namespace {
 using Json = nlohmann::ordered_json;
 // Switches share a catalogue. Self switch letters use their own combo.
-constexpr std::array catalogue{0, 0, 1, -1, 2, 3};
-constexpr std::array blanks{"switch1Blank", "switch2Blank", "variableBlank", "selfSwitchBlank", "itemBlank", "actorBlank"};
-constexpr std::array valid{"switch1Valid", "switch2Valid", "variableValid", "selfSwitchValid", "itemValid", "actorValid"};
-constexpr std::array keys{"switch1Id", "switch2Id", "variableId", "selfSwitchCh", "itemId", "actorId"};
+constexpr std::array CATALOGUE{0, 0, 1, -1, 2, 3};
+constexpr std::array BLANKS{"switch1Blank", "switch2Blank", "variableBlank", "selfSwitchBlank", "itemBlank", "actorBlank"};
+constexpr std::array VALID{"switch1Valid", "switch2Valid", "variableValid", "selfSwitchValid", "itemValid", "actorValid"};
+constexpr std::array KEYS{"switch1Id", "switch2Id", "variableId", "selfSwitchCh", "itemId", "actorId"};
 
 template <class T>
 T read(const Json& data, const char* key, T fallback) {
@@ -72,7 +72,7 @@ EventPageExtras::EventPageExtras(glacier::Widget* parent)
     }
 
     m_selected[m_active] = m_picker.selectedId();
-    (*m_page)["conditions"][keys[m_active]] = m_selected[m_active];
+    (*m_page)["conditions"][KEYS[m_active]] = m_selected[m_active];
     updateName(m_active);
   });
 
@@ -101,9 +101,9 @@ EventPageExtras::EventPageExtras(glacier::Widget* parent)
     }
   });
 
-  for (size_t i = 0; i < keys.size(); ++i) {
-    auto* group = m_groups[i] = dynamic_cast<glacier::HeaderedGroupBox*>(m_form->widget(valid[i]));
-    m_blank[i] = dynamic_cast<glacier::LineEdit*>(m_form->widget(blanks[i]));
+  for (size_t i = 0; i < KEYS.size(); ++i) {
+    auto* group = m_groups[i] = dynamic_cast<glacier::HeaderedGroupBox*>(m_form->widget(VALID[i]));
+    m_blank[i] = dynamic_cast<glacier::LineEdit*>(m_form->widget(BLANKS[i]));
     if (!group || !m_blank[i]) {
       return;
     }
@@ -112,7 +112,7 @@ EventPageExtras::EventPageExtras(glacier::Widget* parent)
     m_blank[i]->setSizePolicy(glacier::SizePolicy::ignored());
     group->setInlineHeaderWidth(126);
     if (i != 3) {
-      auto* button = m_ids[i] = dynamic_cast<EllipsisButton*>(m_form->widget(keys[i]));
+      auto* button = m_ids[i] = dynamic_cast<EllipsisButton*>(m_form->widget(KEYS[i]));
       if (!button) {
         return;
       }
@@ -124,13 +124,13 @@ EventPageExtras::EventPageExtras(glacier::Widget* parent)
         }
 
         m_active = i;
-        openPicker(m_picker, catalogue[i], m_selected[i], std::string(m_groups[i]->title()));
+        openPicker(m_picker, CATALOGUE[i], m_selected[i], std::string(m_groups[i]->title()));
       });
     }
 
     group->toggled.connect([this, i](bool enabled) {
       if (m_page) {
-        (*m_page)["conditions"][valid[i]] = enabled;
+        (*m_page)["conditions"][VALID[i]] = enabled;
       }
 
       refresh(i);
@@ -153,8 +153,8 @@ void EventPageExtras::openPicker(ObjectPicker& picker, size_t index, int selecte
       }
 
       m_objects[index] = after;
-      for (size_t field = 0; field < catalogue.size(); ++field) {
-        if (catalogue[field] == int(index)) {
+      for (size_t field = 0; field < CATALOGUE.size(); ++field) {
+        if (CATALOGUE[field] == int(index)) {
           updateName(field);
         }
       }
@@ -226,7 +226,7 @@ void EventPageExtras::refreshObjects(const NameProvider& provider) {
 }
 
 void EventPageExtras::updateName(size_t i) {
-  const auto& objects = m_objects[catalogue[i]];
+  const auto& objects = m_objects[CATALOGUE[i]];
   const auto it = objects.find(m_selected[i]);
   const auto id = std::format("{:04}", m_selected[i]);
   m_ids[i]->setText(it == objects.end() || it->second.empty() ? id : id + "  " + it->second);
@@ -255,7 +255,7 @@ void EventPageExtras::setHideDisabledValues(bool hide) {
     return;
   }
 
-  for (size_t i = 0; i < keys.size(); ++i) {
+  for (size_t i = 0; i < KEYS.size(); ++i) {
     refresh(i);
   }
 }
@@ -281,10 +281,10 @@ void EventPageExtras::setPage(Json* page) {
     return;
   }
 
-  for (size_t i = 0; i < keys.size(); ++i) {
-    m_groups[i]->setChecked(read(conditions, valid[i], false));
+  for (size_t i = 0; i < KEYS.size(); ++i) {
+    m_groups[i]->setChecked(read(conditions, VALID[i], false));
     if (m_ids[i]) {
-      m_selected[i] = read(conditions, keys[i], 1);
+      m_selected[i] = read(conditions, KEYS[i], 1);
       updateName(i);
     }
 

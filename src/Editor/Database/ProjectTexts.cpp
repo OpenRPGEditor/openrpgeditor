@@ -481,7 +481,7 @@ void ProjectTexts::changeTopic(TopicAction action) {
 }
 
 namespace {
-constexpr std::array tags{"\\S[1]", "\\V[1]", "\\N[1]", "\\P[1]", "\\C[1]", "\\G", "\\I[1]", "\\{", "\\}", "\\$", "\\.", "\\|", "\\!", "\\>", "\\<", "\\^"};
+constexpr std::array TAGS{"\\S[1]", "\\V[1]", "\\N[1]", "\\P[1]", "\\C[1]", "\\G", "\\I[1]", "\\{", "\\}", "\\$", "\\.", "\\|", "\\!", "\\>", "\\<", "\\^"};
 
 std::string label(const Json& object, std::string_view key) {
   auto it = object.find(key);
@@ -571,8 +571,8 @@ bool ProjectTexts::setupLocales() {
                          glacier::tr("Currency"),   glacier::tr("Icon"),      glacier::tr("Larger text"),    glacier::tr("Smaller text"), glacier::tr("Gold window"),
                          glacier::tr("Short wait"), glacier::tr("Long wait"), glacier::tr("Wait for input"), glacier::tr("Instant text"), glacier::tr("End instant text"),
                          glacier::tr("Skip pause")};
-  for (size_t i = 0; i < tags.size(); ++i) {
-    m_tags->addItem(std::format("{}  {}", tags[i], names[i]));
+  for (size_t i = 0; i < TAGS.size(); ++i) {
+    m_tags->addItem(std::format("{}  {}", TAGS[i], names[i]));
   }
 
   add->setToolTip(glacier::tr("Add a translation key to the active language"));
@@ -894,7 +894,7 @@ void ProjectTexts::insertTag() {
     item->setFocused(item == field);
   }
 
-  field->handleEvent({.type = glacier::render::InputEventType::TextInput, .text = tags[m_tags->currentIndex()]});
+  field->handleEvent({.type = glacier::render::InputEventType::TextInput, .text = TAGS[m_tags->currentIndex()]});
 }
 
 bool ProjectTexts::matches(std::string_view value) const {

@@ -8,7 +8,7 @@
 namespace editor {
 namespace {
 using Json = MapOperations::Json;
-constexpr int Layers = 6;
+constexpr int LAYERS = 6;
 constexpr int MAX_DIMENSION = rpgm::mapData::STANDARD_SIDE;
 
 bool dimensions(int width, int height) {
@@ -95,7 +95,7 @@ bool validEvents(const Json& events, int width, int height) {
 }
 
 Json tiles(int width, int height) {
-  return Json::array_t(width * height * Layers, 0);
+  return Json::array_t(width * height * LAYERS, 0);
 }
 
 // Keep layer offsets independent of row stride. Both MV and MZ store six flat planes.
@@ -117,7 +117,7 @@ Json transform(const Json& map, int width, int height, int dx, int dy) {
   result["width"] = width;
   result["height"] = height;
   auto& destination = result["data"].get_ref<Json::array_t&>();
-  for (int z = 0; z < Layers; ++z) {
+  for (int z = 0; z < LAYERS; ++z) {
     for (int y = 0; y < oldHeight && y < height; ++y) {
       const int row = (z * height + (y + dy) % height) * width;
       const int oldRow = (z * oldHeight + y) * oldWidth;
@@ -198,7 +198,7 @@ bool MapOperations::valid(const Json& map) {
 
   const int width = map.at("width").get<int>();
   const int height = map.at("height").get<int>();
-  if (!rpgm::mapData::validDimensions(width, height) || map.at("data").size() != static_cast<std::size_t>(width) * height * Layers || !validEvents(rpgm::mapData::events(map), width, height)) {
+  if (!rpgm::mapData::validDimensions(width, height) || map.at("data").size() != static_cast<std::size_t>(width) * height * LAYERS || !validEvents(rpgm::mapData::events(map), width, height)) {
     return false;
   }
 

@@ -36,9 +36,9 @@ enum Page {
   Extensions
 };
 
-constexpr std::array titles{trNoop("Before you start"),        trNoop("Welcome to OpenRPGEditor"), trNoop("Interface scale"),
+constexpr std::array TITLES{trNoop("Before you start"),        trNoop("Welcome to OpenRPGEditor"), trNoop("Interface scale"),
                             trNoop("RPG Maker installations"), trNoop("Project folder"),           trNoop("Optional project features")};
-constexpr std::array engines{"MV", "MZ"};
+constexpr std::array ENGINES{"MV", "MZ"};
 
 int integer(const glacier::Settings& settings, std::string_view key, int minimum, int maximum, int fallback) {
   const auto value = settings.value(key);
@@ -71,9 +71,9 @@ fs::path environment(const char* name) {
   return value ? fromText(value) : fs::path{};
 }
 #ifdef _WIN32
-const auto homeVariable = "USERPROFILE";
+const auto HOME_VARIABLE = "USERPROFILE";
 #else
-const auto homeVariable = "HOME";
+const auto HOME_VARIABLE = "HOME";
 #endif
 
 std::vector<fs::path> steamLibraries(const fs::path& home) {
@@ -166,7 +166,7 @@ bool FirstBootWizard::setup() {
 #if ORE_LIVE_LAYOUTS
     LiveLayouts::track(m_forms[i], std::array{"FirstBootWarning", "FirstBootWelcome", "FirstBootInterface", "FirstBootMakers", "FirstBootProjects", "FirstBootExtensions"}[i]);
 #endif
-    addPage(glacier::tr(titles[i]), &m_forms[i], [this, i] {
+    addPage(glacier::tr(TITLES[i]), &m_forms[i], [this, i] {
       if (i == Makers) {
         return validateMakers();
       }
@@ -193,15 +193,15 @@ bool FirstBootWizard::setup() {
     scale->setValue(100);
   });
 
-  for (size_t i = 0; i < engines.size(); ++i) {
-    auto* combo = dynamic_cast<glacier::ComboBox*>(m_forms[Makers].widget(std::string("version") + engines[i]));
+  for (size_t i = 0; i < ENGINES.size(); ++i) {
+    auto* combo = dynamic_cast<glacier::ComboBox*>(m_forms[Makers].widget(std::string("version") + ENGINES[i]));
     if (!combo) {
       return false;
     }
 
     m_versions[i] = combo;
     combo->addItem(glacier::tr("Latest"));
-    const std::span<const std::string_view> versions = i == 0 ? std::span<const std::string_view>(KnownRPGMVVersions) : std::span<const std::string_view>(KnownRPGMZVersions);
+    const std::span<const std::string_view> versions = i == 0 ? std::span<const std::string_view>(KNOWN_RPG_MV_VERSIONS) : std::span<const std::string_view>(KNOWN_RPG_MZ_VERSIONS);
     for (auto version : versions) {
       combo->addItem(std::string(version));
     }
@@ -245,14 +245,14 @@ bool FirstBootWizard::open(int page) {
   const int scale = integer(settings, "ui_scale", 50, 200, 100);
   m_forms[Interface].setValue("scale", std::to_string(scale));
   m_forms[Interface].setValue("percent", std::to_string(scale) + "%");
-  const auto home = environment(homeVariable);
+  const auto home = environment(HOME_VARIABLE);
   const auto libraries = steamLibraries(home);
-  for (size_t i = 0; i < engines.size(); ++i) {
-    const auto key = std::string("rpgMaker") + engines[i];
+  for (size_t i = 0; i < ENGINES.size(); ++i) {
+    const auto key = std::string("rpgMaker") + ENGINES[i];
     auto path = settings.value(key + "Location");
     if (path.empty()) {
       for (const auto& library : libraries) {
-        const auto candidate = library / "steamapps/common" / (std::string("RPG Maker ") + engines[i]);
+        const auto candidate = library / "steamapps/common" / (std::string("RPG Maker ") + ENGINES[i]);
         if (!directory(candidate)) {
           continue;
         }
@@ -262,7 +262,7 @@ bool FirstBootWizard::open(int page) {
       }
     }
 
-    m_forms[Makers].setValue(engines[i], path);
+    m_forms[Makers].setValue(ENGINES[i], path);
     auto* combo = m_versions[i];
     combo->setCurrentIndex(integer(settings, key + "Version", -1, int(combo->items().size()) - 2, -1) + 1);
   }
@@ -282,7 +282,7 @@ bool FirstBootWizard::open(int page) {
 bool FirstBootWizard::validateMakers() {
   auto& form = m_forms[Makers];
   bool supplied = false;
-  for (auto engine : engines) {
+  for (auto engine : ENGINES) {
     const auto path = form.value(engine);
     if (path.empty()) {
       continue;
@@ -326,9 +326,9 @@ bool FirstBootWizard::finish() {
   settings.setValue("projectExtensions", form.value("projectExtensions") == "true" ? "1" : "0");
   const auto* scale = static_cast<glacier::Slider*>(m_forms[Interface].widget("scale"));
   settings.setValue("ui_scale", std::to_string(int(scale->value() + 0.5f)));
-  for (size_t i = 0; i < engines.size(); ++i) {
-    const auto key = std::string("rpgMaker") + engines[i];
-    settings.setValue(key + "Location", m_forms[Makers].value(engines[i]));
+  for (size_t i = 0; i < ENGINES.size(); ++i) {
+    const auto key = std::string("rpgMaker") + ENGINES[i];
+    settings.setValue(key + "Location", m_forms[Makers].value(ENGINES[i]));
     settings.setValue(key + "Version", std::to_string(m_versions[i]->currentIndex() - 1));
   }
 
@@ -390,7 +390,7 @@ void FirstBootWizard::handle(glacier::render::Renderer& renderer, const glacier:
   glacier::Wizard::handle(event, viewport);
   if (!m_folder.empty() && isOpen()) {
     const auto path = fromText(m_forms[currentIndex()].value(m_folder));
-    m_picker.open({.mode = glacier::FileDialog::Mode::Directory, .title = glacier::tr("Choose a folder"), .directory = directory(path) ? path : environment(homeVariable)}, &renderer.window());
+    m_picker.open({.mode = glacier::FileDialog::Mode::Directory, .title = glacier::tr("Choose a folder"), .directory = directory(path) ? path : environment(HOME_VARIABLE)}, &renderer.window());
   }
 }
 

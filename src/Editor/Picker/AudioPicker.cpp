@@ -10,9 +10,9 @@
 
 namespace editor {
 namespace {
-constexpr std::array parameters{"volume", "pitch", "pan"};
-constexpr const char* folders[] = {"bgm", "bgs", "me", "se"};
-constexpr const char* titles[] = {trNoop("Select BGM"), trNoop("Select BGS"), trNoop("Select ME"), trNoop("Select SE")};
+constexpr std::array PARAMETERS{"volume", "pitch", "pan"};
+constexpr const char* FOLDERS[] = {"bgm", "bgs", "me", "se"};
+constexpr const char* TITLES[] = {trNoop("Select BGM"), trNoop("Select BGS"), trNoop("Select ME"), trNoop("Select SE")};
 } // namespace
 
 bool AudioPicker::loadForm() {
@@ -27,8 +27,8 @@ bool AudioPicker::loadForm() {
   form.bind(m_play, "play");
   form.bind(m_stop, "stop");
   form.bind(m_status, "status");
-  for (size_t i = 0; i < parameters.size(); ++i) {
-    const std::string name(parameters[i]);
+  for (size_t i = 0; i < PARAMETERS.size(); ++i) {
+    const std::string name(PARAMETERS[i]);
     form.bind(m_groups[i], name + "Group");
     form.bind(m_dials[i], name + "Dial");
     form.bind(m_numbers[i], name);
@@ -63,11 +63,11 @@ AudioPicker::AudioPicker()
     m_sound.stop();
   });
 
-  for (size_t i = 0; i < parameters.size(); ++i) {
+  for (size_t i = 0; i < PARAMETERS.size(); ++i) {
     m_defaults[i] = m_numbers[i]->value();
     m_numbers[i]->valueChanged.connect([this, i](int value) {
       if (!m_loading) {
-        m_audio[parameters[i]] = value;
+        m_audio[PARAMETERS[i]] = value;
         adjust();
       }
     });
@@ -109,15 +109,15 @@ void AudioPicker::open(AudioCategory category, const nlohmann::ordered_json& aud
   const auto name = m_audio.find("name");
   const auto current = name != m_audio.end() && name->is_string() ? name->get<std::string>() : std::string{};
   m_audio["name"] = current;
-  m_directory.open(ResourceManager::instance()->audioPath(), folders[size_t(category)], current, MediaDirectory::Type::Audio);
+  m_directory.open(ResourceManager::instance()->audioPath(), FOLDERS[size_t(category)], current, MediaDirectory::Type::Audio);
   populate(true);
   for (size_t i = 0; i < m_numbers.size(); ++i) {
     const auto* spin = m_numbers[i];
-    const auto value = m_audio.find(parameters[i]);
+    const auto value = m_audio.find(PARAMETERS[i]);
     const int initial = value != m_audio.end() && value->is_number() ? int(std::clamp(value->get<double>(), double(spin->minimum()), double(spin->maximum()))) : m_defaults[i];
     m_numbers[i]->setValue(initial);
     if (value == m_audio.end()) {
-      m_audio[parameters[i]] = initial;
+      m_audio[PARAMETERS[i]] = initial;
     }
   }
 
@@ -190,7 +190,7 @@ void AudioPicker::select(int row) {
 }
 
 void AudioPicker::translate() {
-  setTitle(glacier::tr(titles[size_t(m_category)]));
+  setTitle(glacier::tr(TITLES[size_t(m_category)]));
   if (m_list->count()) {
     m_list->setCellText(0, 0, glacier::tr("(None)"));
   }

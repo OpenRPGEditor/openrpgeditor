@@ -41,7 +41,7 @@ const char* toString(PluginStatus status);
  * The identifier of the core library, which holds EditorPlugin. Every plugin of type "plugin" depends on it, whether
  * or not it says so; saying so lets it ask for a version.
  */
-inline constexpr const char* CoreLibraryIdentifier = "ore.core";
+inline constexpr const char* CORE_LIBRARY_IDENTIFIER = "ore.core";
 
 /**
  * A plugin linked against another: the dependency's shared types and functions and [export] functions are declared

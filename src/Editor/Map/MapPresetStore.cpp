@@ -10,8 +10,8 @@ namespace editor {
 namespace {
 namespace fs = std::filesystem;
 using Json = MapPresetStore::Json;
-constexpr size_t MaximumMapSize = 64 * 1024 * 1024;
-constexpr size_t MaximumPreviewSize = 16 * 1024 * 1024;
+constexpr size_t MAXIMUM_MAP_SIZE = 64 * 1024 * 1024;
+constexpr size_t MAXIMUM_PREVIEW_SIZE = 16 * 1024 * 1024;
 
 // Directory names are opaque. User captions and paths in imported metadata
 // never participate in file lookup.
@@ -142,7 +142,7 @@ bool MapPresetStore::validDescription(std::string_view text) {
 }
 
 glacier::Image MapPresetStore::preview(std::span<const uint8_t> bytes) {
-  if (bytes.empty() || bytes.size() > MaximumPreviewSize) {
+  if (bytes.empty() || bytes.size() > MAXIMUM_PREVIEW_SIZE) {
     return {};
   }
 
@@ -200,12 +200,12 @@ std::optional<MapPresetStore::Contents> MapPresetStore::load(const Entry& entry)
     return {};
   }
 
-  auto map = Json::parse(read(folder / "map.json", MaximumMapSize), nullptr, false);
+  auto map = Json::parse(read(folder / "map.json", MAXIMUM_MAP_SIZE), nullptr, false);
   if (!MapOperations::valid(map) || map["width"] != entry.width || map["height"] != entry.height || map["tilesetId"] != entry.tilesetId) {
     return {};
   }
 
-  const auto bytes = read(folder / "preview.png", MaximumPreviewSize);
+  const auto bytes = read(folder / "preview.png", MAXIMUM_PREVIEW_SIZE);
   auto image = preview({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()});
   if (image.isNull()) {
     return {};
@@ -226,7 +226,7 @@ bool MapPresetStore::save(const Json& map, std::string_view name, std::string_vi
 
   const auto data = map.dump(-1, ' ', false, Json::error_handler_t::replace);
   const auto attributes = info.dump(2, ' ', false, Json::error_handler_t::replace);
-  if (data.size() > MaximumMapSize || Json::parse(data, nullptr, false) != map || Json::parse(attributes, nullptr, false) != info) {
+  if (data.size() > MAXIMUM_MAP_SIZE || Json::parse(data, nullptr, false) != map || Json::parse(attributes, nullptr, false) != info) {
     return false;
   }
 

@@ -13,8 +13,8 @@
 
 namespace ProjectFiles {
 namespace {
-constexpr auto DefaultPackageName = "untitled-game"sv;
-constexpr size_t MaxPackageNameLength = 214;
+constexpr auto DEFAULT_PACKAGE_NAME = "untitled-game"sv;
+constexpr size_t MAX_PACKAGE_NAME_LENGTH = 214;
 
 constexpr bool isPackageNameCharacter(const char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~';
@@ -70,11 +70,11 @@ std::optional<ProjectVersion> readVersion(const std::filesystem::path& projectFi
   std::string line;
   std::getline(file, line);
   ProjectVersion result{.version = trimmed(line)};
-  if (std::ranges::find(KnownRPGMVVersions, result.version) != KnownRPGMVVersions.end()) {
+  if (std::ranges::find(KNOWN_RPG_MV_VERSIONS, result.version) != KNOWN_RPG_MV_VERSIONS.end()) {
     return result;
   }
 
-  if (std::ranges::find(KnownRPGMZVersions, result.version) != KnownRPGMZVersions.end()) {
+  if (std::ranges::find(KNOWN_RPG_MZ_VERSIONS, result.version) != KNOWN_RPG_MZ_VERSIONS.end()) {
     result.isMZ = true;
     return result;
   }
@@ -83,7 +83,7 @@ std::optional<ProjectVersion> readVersion(const std::filesystem::path& projectFi
 }
 
 bool isValidPackageName(const std::string_view name) {
-  return !name.empty() && name.size() <= MaxPackageNameLength && name.front() != '.' && name.front() != '_' && std::ranges::all_of(name, isPackageNameCharacter);
+  return !name.empty() && name.size() <= MAX_PACKAGE_NAME_LENGTH && name.front() != '.' && name.front() != '_' && std::ranges::all_of(name, isPackageNameCharacter);
 }
 
 std::string packageNameFromTitle(const std::string_view title) {
@@ -100,15 +100,15 @@ std::string packageNameFromTitle(const std::string_view title) {
     name.erase(name.begin());
   }
 
-  if (name.size() > MaxPackageNameLength) {
-    name.resize(MaxPackageNameLength);
+  if (name.size() > MAX_PACKAGE_NAME_LENGTH) {
+    name.resize(MAX_PACKAGE_NAME_LENGTH);
   }
 
   while (!name.empty() && name.back() == '-') {
     name.pop_back();
   }
 
-  return name.empty() ? std::string(DefaultPackageName) : name;
+  return name.empty() ? std::string(DEFAULT_PACKAGE_NAME) : name;
 }
 
 void updatePackage(const std::filesystem::path& projectDirectory, const std::string_view gameTitle) {

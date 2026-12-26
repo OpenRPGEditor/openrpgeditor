@@ -95,8 +95,8 @@ int main() {
     }
   }
 
-  output.resize(editor::effect::vertexLimit - 4);
-  if (editor::effect::appendQuad(output, makeQuad(0, 0, 2, 2), editor::effect::Wrap::Repeat, false) || output.size() > editor::effect::vertexLimit) {
+  output.resize(editor::effect::VERTEX_LIMIT - 4);
+  if (editor::effect::appendQuad(output, makeQuad(0, 0, 2, 2), editor::effect::Wrap::Repeat, false) || output.size() > editor::effect::VERTEX_LIMIT) {
     return 4;
   }
 

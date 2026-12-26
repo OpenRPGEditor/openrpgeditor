@@ -24,10 +24,10 @@
 
 namespace editor {
 namespace {
-constexpr int groupSize = 20;
+constexpr int GROUP_SIZE = 20;
 
 int rangeStart(int id) {
-  return id <= 0 ? id : ((id - 1) / groupSize) * groupSize + 1;
+  return id <= 0 ? id : ((id - 1) / GROUP_SIZE) * GROUP_SIZE + 1;
 }
 
 bool matches(std::string_view name, std::string_view query) {
@@ -380,7 +380,7 @@ void ObjectPicker::filter() {
         }
 
         m_ranges.push_back(start);
-        const auto last = glacier::util::min<int64_t>(m_objects.rbegin()->first, int64_t(start) + groupSize - 1);
+        const auto last = glacier::util::min<int64_t>(m_objects.rbegin()->first, int64_t(start) + GROUP_SIZE - 1);
         m_groups->addRow({start <= 0 ? name : std::format("{:04} – {:04}", start, last)});
       }
     }

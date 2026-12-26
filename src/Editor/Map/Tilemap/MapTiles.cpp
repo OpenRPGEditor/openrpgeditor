@@ -5,7 +5,7 @@
 
 namespace editor {
 namespace {
-constexpr std::array<std::array<std::array<int, 2>, 4>, 48> FloorAutoTileTable{{
+constexpr std::array<std::array<std::array<int, 2>, 4>, 48> FLOOR_AUTO_TILE_TABLE{{
     {{{2, 4}, {1, 4}, {2, 3}, {1, 3}}}, {{{2, 0}, {1, 4}, {2, 3}, {1, 3}}}, {{{2, 4}, {3, 0}, {2, 3}, {1, 3}}}, {{{2, 0}, {3, 0}, {2, 3}, {1, 3}}}, {{{2, 4}, {1, 4}, {2, 3}, {3, 1}}},
     {{{2, 0}, {1, 4}, {2, 3}, {3, 1}}}, {{{2, 4}, {3, 0}, {2, 3}, {3, 1}}}, {{{2, 0}, {3, 0}, {2, 3}, {3, 1}}}, {{{2, 4}, {1, 4}, {2, 1}, {1, 3}}}, {{{2, 0}, {1, 4}, {2, 1}, {1, 3}}},
     {{{2, 4}, {3, 0}, {2, 1}, {1, 3}}}, {{{2, 0}, {3, 0}, {2, 1}, {1, 3}}}, {{{2, 4}, {1, 4}, {2, 1}, {3, 1}}}, {{{2, 0}, {1, 4}, {2, 1}, {3, 1}}}, {{{2, 4}, {3, 0}, {2, 1}, {3, 1}}},
@@ -18,24 +18,24 @@ constexpr std::array<std::array<std::array<int, 2>, 4>, 48> FloorAutoTileTable{{
     {{{2, 2}, {3, 2}, {2, 5}, {3, 5}}}, {{{0, 2}, {3, 2}, {0, 5}, {3, 5}}}, {{{0, 0}, {1, 0}, {0, 1}, {1, 1}}},
 }};
 
-constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WallAutoTileTable{{{{{2, 2}, {1, 2}, {2, 1}, {1, 1}}},
-                                                                               {{{0, 2}, {1, 2}, {0, 1}, {1, 1}}},
-                                                                               {{{2, 0}, {1, 0}, {2, 1}, {1, 1}}},
-                                                                               {{{0, 0}, {1, 0}, {0, 1}, {1, 1}}},
-                                                                               {{{2, 2}, {3, 2}, {2, 1}, {3, 1}}},
-                                                                               {{{0, 2}, {3, 2}, {0, 1}, {3, 1}}},
-                                                                               {{{2, 0}, {3, 0}, {2, 1}, {3, 1}}},
-                                                                               {{{0, 0}, {3, 0}, {0, 1}, {3, 1}}},
-                                                                               {{{2, 2}, {1, 2}, {2, 3}, {1, 3}}},
-                                                                               {{{0, 2}, {1, 2}, {0, 3}, {1, 3}}},
-                                                                               {{{2, 0}, {1, 0}, {2, 3}, {1, 3}}},
-                                                                               {{{0, 0}, {1, 0}, {0, 3}, {1, 3}}},
-                                                                               {{{2, 2}, {3, 2}, {2, 3}, {3, 3}}},
-                                                                               {{{0, 2}, {3, 2}, {0, 3}, {3, 3}}},
-                                                                               {{{2, 0}, {3, 0}, {2, 3}, {3, 3}}},
-                                                                               {{{0, 0}, {3, 0}, {0, 3}, {3, 3}}}}};
+constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WALL_AUTO_TILE_TABLE{{{{{2, 2}, {1, 2}, {2, 1}, {1, 1}}},
+                                                                                  {{{0, 2}, {1, 2}, {0, 1}, {1, 1}}},
+                                                                                  {{{2, 0}, {1, 0}, {2, 1}, {1, 1}}},
+                                                                                  {{{0, 0}, {1, 0}, {0, 1}, {1, 1}}},
+                                                                                  {{{2, 2}, {3, 2}, {2, 1}, {3, 1}}},
+                                                                                  {{{0, 2}, {3, 2}, {0, 1}, {3, 1}}},
+                                                                                  {{{2, 0}, {3, 0}, {2, 1}, {3, 1}}},
+                                                                                  {{{0, 0}, {3, 0}, {0, 1}, {3, 1}}},
+                                                                                  {{{2, 2}, {1, 2}, {2, 3}, {1, 3}}},
+                                                                                  {{{0, 2}, {1, 2}, {0, 3}, {1, 3}}},
+                                                                                  {{{2, 0}, {1, 0}, {2, 3}, {1, 3}}},
+                                                                                  {{{0, 0}, {1, 0}, {0, 3}, {1, 3}}},
+                                                                                  {{{2, 2}, {3, 2}, {2, 3}, {3, 3}}},
+                                                                                  {{{0, 2}, {3, 2}, {0, 3}, {3, 3}}},
+                                                                                  {{{2, 0}, {3, 0}, {2, 3}, {3, 3}}},
+                                                                                  {{{0, 0}, {3, 0}, {0, 3}, {3, 3}}}}};
 
-constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WaterfallAutoTileTable{{
+constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WATERFALL_AUTO_TILE_TABLE{{
     {{{2, 0}, {1, 0}, {2, 1}, {1, 1}}},
     {{{0, 0}, {1, 0}, {0, 1}, {1, 1}}},
     {{{2, 0}, {3, 0}, {2, 1}, {3, 1}}},
@@ -82,7 +82,7 @@ void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect 
   }
 
   const int kind = TileHelper::getAutoTileKind(above);
-  const auto& shape = FloorAutoTileTable[TileHelper::getAutoTileShape(above)];
+  const auto& shape = FLOOR_AUTO_TILE_TABLE[TileHelper::getAutoTileShape(above)];
   const float w = float(tileSize) / image.width();
   const float h = float(tileSize) / image.height();
   for (int side = 0; side < 2; ++side) {
@@ -114,7 +114,7 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
     return;
   }
 
-  const auto* autoTileTable = &FloorAutoTileTable;
+  const auto* autoTileTable = &FLOOR_AUTO_TILE_TABLE;
   const int kind = TileHelper::getAutoTileKind(tileId);
   const float tx = kind % 8;
   const float ty = floor(kind / 8);
@@ -145,7 +145,7 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
         animX = 2;
       } else {
         bx += 6;
-        autoTileTable = &WaterfallAutoTileTable;
+        autoTileTable = &WATERFALL_AUTO_TILE_TABLE;
         animY = 1;
       }
     }
@@ -157,13 +157,13 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
     setNumber = 2;
     bx = tx * 2;
     by = (ty - 6) * 2;
-    autoTileTable = &WallAutoTileTable;
+    autoTileTable = &WALL_AUTO_TILE_TABLE;
   } else if (TileHelper::isTileA4(tileId)) {
     setNumber = 3;
     bx = tx * 2;
     by = floor((ty - 10) * 2.5 + (fmod(ty, 2) == 1 ? 0.5f : 0));
     if (fmod(ty, 2) == 1) {
-      autoTileTable = &WallAutoTileTable;
+      autoTileTable = &WALL_AUTO_TILE_TABLE;
     }
   }
 

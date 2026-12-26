@@ -9,9 +9,9 @@ namespace editor {
 using Json = nlohmann::ordered_json;
 
 namespace {
-constexpr float step = 13;
-constexpr float gutter = 118;
-constexpr float header = 63;
+constexpr float STEP = 13;
+constexpr float GUTTER = 118;
+constexpr float HEADER = 63;
 
 int frameNumber(const Json& key) {
   const auto it = key.find("frame");
@@ -116,21 +116,21 @@ void AnimationTimeline::setRecord(const Json& record, std::string_view slot) {
 }
 
 int AnimationTimeline::visibleFrames() const {
-  return glacier::util::max(1, int((geometry().width - gutter - 8) / step));
+  return glacier::util::max(1, int((geometry().width - GUTTER - 8) / STEP));
 }
 
 int AnimationTimeline::frameAt(float x) const {
-  return glacier::util::clamp(m_first + int(std::floor((x - geometry().x - gutter) / step)), 0, m_length - 1);
+  return glacier::util::clamp(m_first + int(std::floor((x - geometry().x - GUTTER) / STEP)), 0, m_length - 1);
 }
 
 float AnimationTimeline::frameX(int frame) const {
-  return geometry().x + gutter + (frame - m_first + 0.5f) * step;
+  return geometry().x + GUTTER + (frame - m_first + 0.5f) * STEP;
 }
 
 glacier::Rect AnimationTimeline::laneRect(int lane) const {
   const auto g = geometry();
-  const float height = (g.height - header - 5) / glacier::util::max(1, m_count);
-  return {g.x + gutter, g.y + header + height * lane, g.width - gutter - 8, height};
+  const float height = (g.height - HEADER - 5) / glacier::util::max(1, m_count);
+  return {g.x + GUTTER, g.y + HEADER + height * lane, g.width - GUTTER - 8, height};
 }
 
 void AnimationTimeline::setGeometry(const glacier::Rect& rect) {
@@ -143,7 +143,7 @@ void AnimationTimeline::setGeometry(const glacier::Rect& rect) {
     auto* button = m_lanes[lane].add;
     button->setVisible(lane < m_count);
     if (lane < m_count) {
-      button->setGeometry({rect.x + gutter - 34, glacier::util::rectCenter(laneRect(lane)).y - 12, 26, 24});
+      button->setGeometry({rect.x + GUTTER - 34, glacier::util::rectCenter(laneRect(lane)).y - 12, 26, 24});
     }
   }
 
@@ -379,7 +379,7 @@ bool AnimationTimeline::handleEvent(const glacier::render::InputEvent& event) {
   }
 
   if (event.type == MouseDown && event.button == 1 && hit) {
-    if (event.x < g.x + gutter || event.y < g.y + 34) {
+    if (event.x < g.x + GUTTER || event.y < g.y + 34) {
       return true;
     }
 
@@ -454,15 +454,15 @@ void AnimationTimeline::paint(glacier::render::Renderer& renderer, const glacier
   renderer.pushClipRect(g);
   const auto caption = glacier::trFormat("Frame {}", m_frame + 1);
   renderer.drawCenteredText({g.x + 150, g.y + 6, g.width - 258, 26}, caption, p.textPrimary);
-  const float end = glacier::util::min(g.right() - 8, frameX(m_length) - step * 0.5f);
+  const float end = glacier::util::min(g.right() - 8, frameX(m_length) - STEP * 0.5f);
   for (int lane = 0; lane < m_count; ++lane) {
     const auto row = laneRect(lane);
     auto& track = m_lanes[lane];
-    renderer.drawCenteredText({g.x + 4, row.y, gutter - 40, row.height}, track.label, p.textPrimary);
+    renderer.drawCenteredText({g.x + 4, row.y, GUTTER - 40, row.height}, track.label, p.textPrimary);
     renderer.drawRect(row, p.base, p.border, 4);
   }
 
-  renderer.pushClipRect({g.x + gutter, g.y + 35, g.width - gutter - 8, g.height - 38});
+  renderer.pushClipRect({g.x + GUTTER, g.y + 35, g.width - GUTTER - 8, g.height - 38});
   for (int frame = m_first; frame < glacier::util::min(m_first + visibleFrames() + 1, m_length); ++frame) {
     const float x = frameX(frame);
     if (frame % 5 == 0) {
@@ -494,7 +494,7 @@ void AnimationTimeline::paint(glacier::render::Renderer& renderer, const glacier
       const auto duration = key.find(m_cells ? "flashDuration" : "duration");
       if (duration != key.end() && duration->is_number_integer() && *duration > 0 && *duration <= 200) {
         const float start = glacier::util::max(x, row.x);
-        const float stop = glacier::util::min(end, x + duration->get<int>() * step);
+        const float stop = glacier::util::min(end, x + duration->get<int>() * STEP);
         if (stop > start) {
           renderer.drawRectFilled({start, y - 2, stop - start, 4}, color, 2);
         }

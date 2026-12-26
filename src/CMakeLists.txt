@@ -33,6 +33,8 @@ add_library(ore_project STATIC
     Editor/Map/MapShiftDialog.cpp
     Editor/Map/MapTreeDocument.cpp
     Editor/Map/MapOperations.cpp
+    Editor/Map/MapAssembly.cpp
+    Editor/Map/MapEventLinks.cpp
     Editor/Map/RegionEditor.cpp
     Editor/Map/RegionTools.cpp
     Editor/Map/RegionOverlay.cpp

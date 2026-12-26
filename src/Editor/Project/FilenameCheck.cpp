@@ -5,16 +5,20 @@
 #include "Database/JsonTransaction.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Project/FilenameNormalizer.hpp"
+#include "Editor/Project/PluginExtensions.hpp"
 #include "Editor/Project/ProjectReferences.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <ios>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <set>
 #include <stop_token>
 #include <string>
@@ -38,11 +42,14 @@ struct Match {
 };
 
 Match resolve(const fs::path& root, const Reference& ref, bool mz) {
+  // Engine fields are stems, even when the stem itself ends with the suffix.
+  // Explicit names (MZ fonts) use an empty extension.
+  const auto path = ref.directory + "/" + ref.name;
   auto extension = ref.extension;
-  auto asset = FilenameNormalizer::asset(root, ref.directory + "/" + ref.name, extension);
+  auto asset = FilenameNormalizer::resolve(root, path + extension);
   if (asset.empty() && ((!mz && extension == ".ogg") || extension == ".webm")) {
     extension = extension == ".ogg" ? ".m4a" : ".mp4";
-    asset = FilenameNormalizer::asset(root, ref.directory + "/" + ref.name, extension);
+    asset = FilenameNormalizer::resolve(root, path + extension);
   }
 
   if (asset.empty() && (ref.extension == ".png" || ref.extension == ".ogg")) {
@@ -52,10 +59,10 @@ Match resolve(const fs::path& root, const Reference& ref, bool mz) {
       extension = ref.extension == ".png" ? ".rpgmvp" : ".rpgmvo";
     }
 
-    asset = FilenameNormalizer::asset(root, ref.directory + "/" + ref.name, extension);
+    asset = FilenameNormalizer::resolve(root, path + extension);
     if (asset.empty() && !mz && ref.extension == ".ogg") {
       extension = ".rpgmvm";
-      asset = FilenameNormalizer::asset(root, ref.directory + "/" + ref.name, extension);
+      asset = FilenameNormalizer::resolve(root, path + extension);
     }
   }
 
@@ -65,12 +72,12 @@ Match resolve(const fs::path& root, const Reference& ref, bool mz) {
 
   const auto actual = FilenameNormalizer::text(asset);
   if (!actual.starts_with(ref.directory + "/")) {
-    return {actual, false};
+    return {.name = actual, .portable = false};
   }
 
   // The engine appends the extension itself. Preserve dotted stems.
   const auto offset = ref.directory.size() + 1;
-  return {actual.substr(offset, actual.size() - offset - extension.size()), true};
+  return {.name = actual.substr(offset, actual.size() - offset - extension.size()), .portable = true};
 }
 
 struct Finding {
@@ -93,16 +100,32 @@ Extensions engineExtensions(bool mz) {
 }
 
 std::string lower(std::string suffix) {
-  for (auto& c : suffix) {
-    if (c >= 'A' && c <= 'Z') {
-      c = static_cast<char>(c + ('a' - 'A'));
+  for (auto& letter : suffix) {
+    if (letter >= 'A' && letter <= 'Z') {
+      letter = static_cast<char>(letter + ('a' - 'A'));
     }
   }
 
   return suffix;
 }
 
-void scanExtensions(const fs::path& root, const Extensions& formats, std::vector<Finding>& results, std::stop_token stop) {
+void scanExtensions(const fs::path& root, const Extensions& formats, std::vector<Finding>& results, const std::stop_token& stop) {
+  // MV loads font URLs verbatim from CSS. A case-only rename would break
+  // the stylesheet, so keep these for manual review.
+  const auto css = FilenameNormalizer::resolve(root, "fonts/gamefont.css");
+  std::string stylesheet;
+  bool readable = true;
+  if (!css.empty()) {
+    std::ifstream input(root / css, std::ios::binary | std::ios::ate);
+    constexpr std::streamoff limit = 1'048'576;
+    const auto size = input.tellg();
+    readable = size >= 0 && size <= limit;
+    if (readable) {
+      stylesheet.resize(static_cast<std::size_t>(size));
+      readable = input.seekg(0).read(stylesheet.data(), size) && input.peek() == std::char_traits<char>::eof() && !input.bad();
+    }
+  }
+
   std::set<std::string> reported;
   for (const auto& result : results) {
     if (result.issue.rename) {
@@ -154,31 +177,85 @@ void scanExtensions(const fs::path& root, const Extensions& formats, std::vector
     const auto target = FilenameNormalizer::text(relative);
     const auto existing = FilenameNormalizer::resolve(root, target);
     const bool collision = !existing.empty() && FilenameNormalizer::text(existing) != current;
-    results.push_back({{FilenameNormalizer::text(file.filename()), FilenameNormalizer::text(relative.parent_path()), current, target,
-                        collision ? trNoop("Name already in use") : trNoop("Extension case"), !collision, true},
-                       {},
-                       {}});
+    const auto filename = FilenameNormalizer::text(file.filename());
+    const bool linked = current.starts_with("fonts/") && (!readable || stylesheet.contains(filename));
+    const char* message = trNoop("Extension case");
+    if (collision) {
+      message = trNoop("Name already in use");
+    } else if (linked) {
+      message = trNoop("Update gamefont.css and the font together.");
+    }
+
+    results.push_back({
+        .issue =
+            {
+                .file = filename,
+                .pointer = FilenameNormalizer::text(relative.parent_path()),
+                .current = current,
+                .suggested = target,
+                .message = message,
+                .editable = !collision && !linked,
+                .rename = true,
+            },
+        .ref = {},
+        .input = {},
+    });
   }
 
   if (error) {
-    results.push_back({{"", {}, {}, {}, trNoop("Incomplete folder scan")}, {}, {}});
+    results.push_back({
+        .issue =
+            {
+                .file = "",
+                .pointer = {},
+                .current = {},
+                .suggested = {},
+                .message = trNoop("Incomplete folder scan"),
+            },
+        .ref = {},
+        .input = {},
+    });
   }
 }
 
 using Cache = std::map<std::tuple<std::string, std::string, std::string>, Match>;
 
-void scanFile(const Documents& documents, std::string_view name, bool mz, bool sideView, Cache& cache, std::vector<Finding>& found, std::stop_token stop) {
+void scanFile(const Documents& documents, std::string_view name, bool mz, bool sideView, Cache& cache, std::vector<Finding>& found, const std::stop_token& stop) {
   const auto root = documents.directory().parent_path();
   const auto expected = rpgm::files::projectRelative(name);
   const auto actual = FilenameNormalizer::resolve(root, expected);
   if (actual.empty()) {
-    found.push_back({{std::string(name), {}, {}, expected, trNoop("Missing database file")}, {}, {}});
+    found.push_back({
+        .issue =
+            {
+                .file = std::string(name),
+                .pointer = {},
+                .current = {},
+                .suggested = expected,
+                .message = trNoop("Missing database file"),
+            },
+        .ref = {},
+        .input = {},
+    });
     return;
   }
 
   if (actual != fs::path(expected)) {
     const bool local = actual.parent_path() == fs::path(expected).parent_path();
-    found.push_back({{std::string(name), {}, FilenameNormalizer::text(actual), expected, trNoop("Database filename"), local, true}, {}, {}});
+    found.push_back({
+        .issue =
+            {
+                .file = std::string(name),
+                .pointer = {},
+                .current = FilenameNormalizer::text(actual),
+                .suggested = expected,
+                .message = trNoop("Database filename"),
+                .editable = local,
+                .rename = true,
+            },
+        .ref = {},
+        .input = {},
+    });
   }
 
   const auto file = root / expected;
@@ -188,7 +265,18 @@ void scanFile(const Documents& documents, std::string_view name, bool mz, bool s
   }
 
   if (!input) {
-    found.push_back({{std::string(name), {}, {}, {}, trNoop("Cannot read database file")}, {}, {}});
+    found.push_back({
+        .issue =
+            {
+                .file = std::string(name),
+                .pointer = {},
+                .current = {},
+                .suggested = {},
+                .message = trNoop("Cannot read database file"),
+            },
+        .ref = {},
+        .input = {},
+    });
     return;
   }
 
@@ -214,8 +302,30 @@ void scanFile(const Documents& documents, std::string_view name, bool mz, bool s
     } else if (match.portable) {
       message = trNoop("Reference differs from disk");
     }
-    found.push_back({{std::string(name), ref.pointer, ref.name, match.name, message, missing || match.portable}, ref, input});
+    found.push_back({
+        .issue =
+            {
+                .file = std::string(name),
+                .pointer = ref.pointer,
+                .current = ref.name,
+                .suggested = match.name,
+                .message = message,
+                .editable = missing || match.portable,
+            },
+        .ref = ref,
+        .input = input,
+    });
   });
+}
+
+Documents::Input stageDocument(rpgm::AtomicFile& output, const Documents::Input& input, Json data) {
+  const auto& original = input->source();
+  auto bytes = data.dump(original.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::replace);
+  if (Json::parse(bytes, nullptr, false) != data || !output.stageChecked(bytes, original)) {
+    return {};
+  }
+
+  return std::make_shared<rpgm::JsonTransaction>(std::move(data), std::move(bytes));
 }
 } // namespace
 
@@ -234,8 +344,70 @@ struct FilenameCheck::Impl {
   std::vector<Issue> issues;
   std::string status;
   std::vector<Finding> found;
-  std::atomic_bool finished{};
+  std::atomic_bool finished;
   std::jthread worker;
+
+  bool renameFont(const Issue& issue) {
+    const auto root = documents->directory().parent_path();
+    const auto expected = rpgm::files::projectRelative(rpgm::files::SYSTEM);
+    if (FilenameNormalizer::resolve(root, expected) != fs::path(expected)) {
+      return false;
+    }
+
+    const auto file = root / expected;
+    const auto input = documents->open(file);
+    if (!input) {
+      return false;
+    }
+
+    auto data = input->value();
+    std::set<std::string> fields;
+    ProjectReferences::visit(rpgm::files::SYSTEM, data, true, false, [&](const Reference& ref) {
+      if (ref.directory == "fonts" && FilenameNormalizer::text(FilenameNormalizer::resolve(root, "fonts/" + ref.name)) == issue.current) {
+        fields.insert(ref.pointer);
+      }
+    });
+
+    if (fields.empty()) {
+      return FilenameNormalizer::renameCase(root, issue.current, issue.suggested);
+    }
+
+    for (const auto& pointer : fields) {
+      data.at(Json::json_pointer(pointer)) = issue.suggested.substr(std::string_view("fonts/").size());
+    }
+
+    rpgm::AtomicFile output(file);
+    const auto updated = stageDocument(output, input, std::move(data));
+    if (!updated || !FilenameNormalizer::renameCase(root, issue.current, issue.suggested)) {
+      return false;
+    }
+
+    if (!output.commit()) {
+      if (!FilenameNormalizer::renameCase(root, issue.suggested, issue.current)) {
+        changed = true;
+        status = trNoop("Font rollback failed. Check System.json and the font filename.");
+      }
+
+      return false;
+    }
+
+    documents->publish(file, updated);
+    for (auto& other : found) {
+      if (other.issue.file == rpgm::files::SYSTEM && other.input) {
+        other.input = updated;
+      }
+    }
+
+    const auto replaced = [&](const Issue& other) {
+      return other.file == rpgm::files::SYSTEM && fields.contains(other.pointer);
+    };
+
+    std::erase_if(found, [&](const Finding& other) {
+      return replaced(other.issue);
+    });
+    std::erase_if(issues, replaced);
+    return true;
+  }
 };
 
 FilenameCheck::FilenameCheck()
@@ -282,7 +454,7 @@ void FilenameCheck::rescan() {
   m_state->finished = false;
   // Copy the index of immutable inputs on the UI thread. The worker never
   // touches the live database or publishes partially scanned documents.
-  m_state->worker = std::jthread([state = m_state.get(), documents = *m_state->documents](std::stop_token stop) {
+  m_state->worker = std::jthread([state = m_state.get(), documents = *m_state->documents](const std::stop_token& stop) {
     Cache cache;
     auto formats = state->builtins;
     formats.insert(state->custom.begin(), state->custom.end());
@@ -297,7 +469,7 @@ void FilenameCheck::rescan() {
       scanFile(documents, file, state->mz, sideView, cache, state->found, stop);
     }
 
-    for (int id : state->ids) {
+    for (const int id : state->ids) {
       if (stop.stop_requested()) {
         return;
       }
@@ -367,7 +539,7 @@ void FilenameCheck::addEditorExtension(std::string_view plugin, std::string_view
 
   const auto suffix = lower(std::string(extension));
   if (m_state->automatic.insert(suffix).second) {
-    m_state->editor.push_back({std::string(plugin), suffix});
+    m_state->editor.push_back({.plugin = std::string(plugin), .extension = suffix});
     m_state->candidates = m_state->editor;
   }
 }
@@ -394,14 +566,25 @@ bool FilenameCheck::apply(std::size_t row, std::string_view replacement) {
   const auto& finding = m_state->found.at(row);
   if (finding.issue.rename) {
     const auto root = m_state->documents->directory().parent_path();
-    if (replacement != finding.issue.suggested || !FilenameNormalizer::renameCase(root, finding.issue.current, replacement)) {
-      m_state->status = trNoop("Cannot rename this file. Check the folder and destination.");
+    const auto issue = finding.issue;
+    m_state->status = trNoop("Cannot rename this file. Check the folder and destination.");
+    if (replacement != issue.suggested) {
+      return false;
+    }
+
+    const bool font = m_state->mz && issue.current.starts_with("fonts/");
+    if (!(font ? m_state->renameFont(issue) : FilenameNormalizer::renameCase(root, issue.current, issue.suggested))) {
       return false;
     }
 
     m_state->changed = true;
-    m_state->found.erase(m_state->found.begin() + static_cast<std::ptrdiff_t>(row));
-    m_state->issues.erase(m_state->issues.begin() + static_cast<std::ptrdiff_t>(row));
+    const auto renamed = [&](const Issue& other) {
+      return other.rename && other.current == issue.current;
+    };
+    std::erase_if(m_state->found, [&](const Finding& other) {
+      return renamed(other.issue);
+    });
+    std::erase_if(m_state->issues, renamed);
     m_state->status = trNoop("File renamed.");
     return true;
   }
@@ -466,16 +649,14 @@ bool FilenameCheck::applyReferences(std::size_t row, std::string_view replacemen
     edited.insert(ref.pointer);
   }
 
-  const auto& original = finding.input->source();
-  auto bytes = data.dump(original.contains("\n    ") ? 4 : -1, ' ', false, Json::error_handler_t::replace);
   const auto file = root / expected;
   rpgm::AtomicFile output(file);
-  if (Json::parse(bytes, nullptr, false) != data || !output.stageChecked(bytes, original) || !output.commit()) {
+  const auto updated = stageDocument(output, finding.input, std::move(data));
+  if (!updated || !output.commit()) {
     m_state->status = trNoop("Cannot save this reference. Check for external changes or write errors.");
     return false;
   }
 
-  const auto updated = std::make_shared<rpgm::JsonTransaction>(std::move(data), std::move(bytes));
   m_state->documents->publish(file, updated);
   const auto applied = [&](const Issue& issue) {
     return issue.file == name && !issue.rename && edited.contains(issue.pointer);

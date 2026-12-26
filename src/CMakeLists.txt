@@ -241,7 +241,7 @@ if(ORE_COMPILE_LAYOUTS)
 
 endif()
 
-add_library(ore_map_workspace STATIC Editor/Map/MapWorkspace.cpp)
+add_library(ore_map_workspace STATIC Editor/Map/MapWorkspace.cpp Editor/Map/TilesetUsage.cpp)
 target_link_libraries(ore_map_workspace PUBLIC ore_dungeon_generator)
 if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(ore_map_workspace PRIVATE ore_forms)

@@ -192,6 +192,7 @@ add_library(librpgm STATIC
     Database/IModifiable.cpp
     Database/ISettingsManager.cpp
     Database/Item.cpp
+    Database/ItemDocument.cpp
     Database/Items.cpp
     Database/Locales.cpp
     Database/Map.cpp

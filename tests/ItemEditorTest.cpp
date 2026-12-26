@@ -1,6 +1,15 @@
 #include "Editor/Database/ItemEditor.hpp"
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include <filesystem>
+#include <format>
+#include <memory>
+#include <system_error>
+#include <utility>
 
 #include <chrono>
 #include <fstream>
@@ -23,6 +32,85 @@ Json read(const fs::path& file) {
   std::ifstream input(file, std::ios::binary);
   return Json::parse(input, nullptr, false);
 }
+
+struct ItemFixture {
+  explicit ItemFixture(fs::path path)
+  : directory(std::move(path)) {}
+
+  ItemFixture(const ItemFixture&) = delete;
+  ItemFixture(ItemFixture&&) = delete;
+  ItemFixture& operator=(const ItemFixture&) = delete;
+  ItemFixture& operator=(ItemFixture&&) = delete;
+
+  fs::path directory;
+
+  ~ItemFixture() {
+    std::error_code error;
+    fs::remove_all(directory, error);
+  }
+};
+
+int checkSharedItems(const fs::path& temp) {
+  const auto folder = temp / std::format("item-snapshot-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  std::error_code error;
+  if (!fs::create_directory(folder, error)) {
+    return 32;
+  }
+
+  const ItemFixture fixture(folder);
+  const auto file = rpgm::files::dataFile(folder, rpgm::files::ITEMS);
+  std::ofstream(file) << R"([null,{"id":1,"name":"Herb","price":2,"effects":[],"plugin":{"tag":"rare","weights":[2,4]}}])";
+  Database database(folder.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(folder);
+  const auto input = database.documents->open(file);
+  editor::ItemEditor panel;
+  panel.setGeometry({.x = 0, .y = 0, .width = 1040, .height = 680});
+  if (!input || !panel.load(file) || &panel.items() != &input->value() || panel.isModified()) {
+    return 33;
+  }
+
+  auto* name = dynamic_cast<glacier::LineEdit*>(panel.findChild("name"));
+  if (name == nullptr) {
+    return 34;
+  }
+
+  const auto original = input->value();
+  name->setText("Draft");
+  if (panel.name() != "Draft" || !panel.isModified() || input->value() != original) {
+    return 35;
+  }
+
+  std::ofstream(file) << "{}";
+  if (panel.load(file, nullptr, true) || panel.error().empty() || panel.name() != "Draft" || !panel.canUndo() || !panel.isModified() || database.documents->find(file) != input) {
+    return 36;
+  }
+
+  panel.discard();
+  if (&panel.items() != &input->value() || panel.items() != original || panel.isModified() || panel.canUndo() || panel.name() != "Herb") {
+    return 37;
+  }
+
+  std::ofstream(file, std::ios::binary) << input->source();
+  name->setText("Staged");
+  auto expected = original;
+  expected.at(1).at("name") = "Staged";
+  if (!panel.save() || panel.isModified()) {
+    return 38;
+  }
+
+  const auto committed = database.documents->find(file);
+  if (!committed || read(file) != expected || committed->value() != expected || Json::parse(committed->source(), nullptr, false) != expected || input->value() != original) {
+    return 40;
+  }
+
+  panel.discard();
+  if (&panel.items() != &committed->value() || panel.items() != expected || panel.isModified() || panel.canUndo()) {
+    return 43;
+  }
+
+  return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -30,6 +118,10 @@ int main(int argc, char** argv) {
   const auto temp = fs::temp_directory_path(ec);
   if (ec) {
     return 1;
+  }
+
+  if (const int result = checkSharedItems(temp); result != 0) {
+    return result;
   }
 
   const auto file = temp / std::format("item-editor-{}.json", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -214,6 +306,21 @@ int main(int argc, char** argv) {
   std::ofstream(file) << data;
   if (!panel.load(file) || panel.selectedId() != 1 || panel.isModified()) {
     return 31;
+  }
+
+  std::ofstream(file) << "[null]";
+  if (!panel.load(file, nullptr, true) || panel.maximum() != 0 || panel.setMaximum(0) || !panel.setMaximum(3)) {
+    return 44;
+  }
+
+  panel.undo();
+  if (panel.isModified() || panel.selectedId() != -1 || panel.maximum() != 0 || !panel.canRedo()) {
+    return 45;
+  }
+
+  panel.undo(true);
+  if (panel.maximum() != 3 || !panel.isModified() || !panel.selectItem(3)) {
+    return 46;
   }
 
   return 0;

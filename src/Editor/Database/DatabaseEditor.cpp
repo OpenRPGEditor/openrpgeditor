@@ -113,6 +113,7 @@ DatabaseEditor::DatabaseEditor() {
     m_footer[i]->clicked.connect([this, i] {
       if (i == 1) {
         m_databasePage->pages().discard();
+        m_databasePage->refreshChoices();
         m_actors->discard();
         m_actors->refreshCatalogues();
         m_items->discard();
@@ -329,10 +330,8 @@ void DatabaseEditor::activateCategory(int category) {
 
   m_actors->hidePopup();
   m_items->hidePopup();
-  if (const auto* system = m_databasePage->pages().editedCatalogue("elements"); system != nullptr && !showingPage()) {
-    if (const std::shared_ptr<EffectChoices> choices = m_items->effectChoices()) {
-      choices->setSystemTypes(*system);
-    }
+  if (!showingPage()) {
+    m_databasePage->refreshChoices();
   }
 
   if (auto* panel = activePluginTab()) {
@@ -484,6 +483,7 @@ void DatabaseEditor::undo(bool redo) {
 
   if (showingPage()) {
     if (m_databasePage->pages().undo(redo)) {
+      m_databasePage->refreshChoices();
       m_databasePage->refresh();
     }
 
@@ -835,12 +835,14 @@ bool DatabaseEditor::reload() {
       return false;
     }
 
+    m_databasePage->refreshChoices();
     m_databasePage->refresh();
     return true;
   }
 
   if (showingItems()) {
     if (m_items->load(rpgm::files::dataFile(m_file.parent_path(), rpgm::files::ITEMS), nullptr, true)) {
+      m_databasePage->refreshChoices();
       return true;
     }
 

@@ -314,6 +314,19 @@ void DatabasePageEditor::setGeometry(const glacier::Rect& bounds) {
   m_fields->setFirstColumnWidth(m_fields->geometry().width * .5f);
 }
 
+void DatabasePageEditor::refreshChoices() {
+  if (m_effects == nullptr) {
+    return;
+  }
+
+  m_effects->choices()->setDrafts({
+      .system = m_pages.editedCatalogue("elements"),
+      .skills = m_pages.editedCatalogue("skills"),
+      .states = m_pages.editedCatalogue("states"),
+      .commonEvents = m_pages.editedCatalogue("commonEvents"),
+  });
+}
+
 void DatabasePageEditor::open(int category) {
   if (!m_ready) {
     return;
@@ -349,10 +362,11 @@ void DatabasePageEditor::open(int category) {
     return;
   }
 
-  if (const auto* system = m_pages.editedCatalogue("elements")) {
+  if (category < DatabasePages::STANDARD_CATEGORIES) {
     m_effects->setProject(m_pages.file().parent_path());
-    m_effects->choices()->setSystemTypes(*system);
   }
+
+  refreshChoices();
 
   std::error_code ec;
   m_mz = std::filesystem::exists(m_pages.file().parent_path().parent_path() / "Game.rmmzproject", ec);
@@ -496,6 +510,7 @@ bool DatabasePageEditor::setMaximum(int count) {
   }
 
   const int previous = m_record;
+  refreshChoices();
   refresh();
   if (previous >= std::ssize(m_rows) && !m_rows.empty()) {
     const int last = static_cast<int>(m_rows.size()) - 1;
@@ -957,6 +972,7 @@ void DatabasePageEditor::commit(const Path& path, Json value) {
     return;
   }
 
+  refreshChoices();
   refresh();
 }
 

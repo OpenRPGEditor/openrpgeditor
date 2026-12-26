@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <string_view>
 
 namespace glacier {
 class ComboBox;
@@ -19,6 +20,16 @@ class EffectChoices {
 public:
   void setProject(const std::filesystem::path& path, const nlohmann::ordered_json* events = nullptr);
 
+  // Only open pages supply drafts. Missing pages retain their project labels.
+  struct Drafts {
+    const nlohmann::ordered_json* system{};
+    const nlohmann::ordered_json* skills{};
+    const nlohmann::ordered_json* states{};
+    const nlohmann::ordered_json* commonEvents{};
+  };
+
+  void setDrafts(const Drafts& drafts);
+  void renameRecord(std::string_view kind, std::string_view path, std::string_view name);
   void setSystemTypes(const nlohmann::ordered_json& system);
 
   [[nodiscard]] bool isMZ() const {

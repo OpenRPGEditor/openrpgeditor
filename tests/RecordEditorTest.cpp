@@ -3,12 +3,14 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <source_location>
 #include <string>
 
@@ -42,6 +44,61 @@ int main(int argc, char* const* argv) {
       << R"([null,{"id":1,"name":"Sleep","autoRemovalTiming":0,"minTurns":1,"maxTurns":4,"removeByWalking":false,"stepsToRemove":9,"removeByDamage":false,"releaseByDamage":true,"motion":28,"traits":[]}])";
   std::ofstream(data / "CommonEvents.json")
       << R"([null,{"id":1,"name":"Door","trigger":0,"switchId":1,"list":[{"code":108,"indent":0,"parameters":["Hello"]},{"code":0,"indent":0,"parameters":[]}]}])";
+  {
+    const auto choices = std::make_shared<editor::EffectChoices>();
+    editor::DatabasePageEditor panel(choices);
+    auto& drafts = panel.pages();
+    drafts.setDirectory(data);
+    panel.open(4);
+    const auto& labels = choices->names();
+    require(labels.at("skills").at(1) == "Spark");
+    require(labels.at("states").at(1) == "Sleep");
+    require(labels.at("commonEvents").at(1) == "Door");
+
+    require(drafts.select(2) && drafts.set("/1/name", "Flame"));
+    require(drafts.select(8) && drafts.set("/1/name", "Drowsy"));
+    require(drafts.select(11) && drafts.set("/1/name", "Gate"));
+    int changes = 0;
+    const auto connection = choices->changed.connectScoped([&changes] {
+      ++changes;
+    });
+    panel.open(4);
+    require(labels.at("skills").at(1) == "Flame");
+    require(labels.at("states").at(1) == "Drowsy");
+    require(labels.at("commonEvents").at(1) == "Gate");
+    panel.open(5);
+    require(changes == 1 && !drafts.currentModified());
+
+    require(drafts.select(8) && drafts.undo());
+    panel.open(4);
+    require(labels.at("states").at(1) == "Sleep");
+    require(labels.at("skills").at(1) == "Flame");
+    require(drafts.select(8) && drafts.undo(true));
+    panel.open(5);
+    require(labels.at("states").at(1) == "Drowsy");
+
+    drafts.discard();
+    panel.open(4);
+    require(labels.at("skills").at(1) == "Spark");
+    require(labels.at("states").at(1) == "Sleep");
+    require(labels.at("commonEvents").at(1) == "Door");
+    require(!drafts.isModified());
+
+    panel.open(2);
+    auto* const name = dynamic_cast<glacier::LineEdit*>(panel.findChild("name"));
+    require(name != nullptr && name->text() == "Spark");
+    name->setText("Blaze");
+    require(drafts.document().at(1).at("name") == "Blaze");
+    require(labels.at("skills").at(1) == "Blaze");
+    require(panel.setMaximum(3));
+    require(labels.at("skills").size() == 4);
+    require(panel.setMaximum(1));
+    require(labels.at("skills").size() == 2 && labels.at("skills").at(1) == "Blaze");
+    drafts.discard();
+    panel.open(5);
+    require(labels.at("skills").at(1) == "Spark");
+  }
+
   editor::DatabasePages pages;
   pages.setDirectory(data);
   require(pages.select(2));

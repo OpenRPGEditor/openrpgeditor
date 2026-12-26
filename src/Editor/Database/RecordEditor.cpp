@@ -401,6 +401,22 @@ struct RecordEditor::Impl {
       return;
     }
 
+    if (key == "name") {
+      switch (selected.category) {
+      case Skill:
+        choices->renameRecord("skills", selected.path, record::text(object(), key));
+        break;
+      case State:
+        choices->renameRecord("states", selected.path, record::text(object(), key));
+        break;
+      case CommonEvent:
+        choices->renameRecord("commonEvents", selected.path, record::text(object(), key));
+        break;
+      default:
+        break;
+      }
+    }
+
     if (key == "battlerHue") {
       showImage();
     }

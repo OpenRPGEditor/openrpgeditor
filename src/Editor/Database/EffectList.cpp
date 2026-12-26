@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <memory>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 #if ORE_LIVE_LAYOUTS
@@ -132,13 +135,17 @@ bool loadForms(glacier::JsonLayout& list, glacier::JsonLayout& edit) {
 } // namespace
 
 namespace {
+std::string_view recordLabel(const Json& row) {
+  const auto& label = row.is_object() ? field(row, "name") : row;
+  return label.is_string() ? std::string_view(label.get_ref<const std::string&>()) : std::string_view{};
+}
+
 std::vector<std::string> recordLabels(const Json& rows) {
   std::vector<std::string> names;
   if (rows.is_array()) {
     names.reserve(rows.size());
     for (const auto& row : rows) {
-      const auto& label = row.is_object() ? field(row, "name") : row;
-      names.push_back(label.is_string() ? label.get<std::string>() : std::string{});
+      names.emplace_back(recordLabel(row));
     }
   }
 
@@ -158,6 +165,50 @@ bool EffectChoices::updateSystemTypes(const nlohmann::ordered_json& system) {
   }
 
   return updated;
+}
+
+void EffectChoices::setDrafts(const Drafts& drafts) {
+  bool updated = drafts.system != nullptr && updateSystemTypes(*drafts.system);
+  const auto sync = [this, &updated](const char* key, const Json* rows) {
+    if (rows == nullptr || !rows->is_array()) {
+      return;
+    }
+
+    const auto current = m_names.find(key);
+    if (current != m_names.end() && std::ranges::equal(*rows, current->second, {}, recordLabel)) {
+      return;
+    }
+
+    m_names.insert_or_assign(key, recordLabels(*rows));
+    updated = true;
+  };
+
+  sync("skills", drafts.skills);
+  sync("states", drafts.states);
+  sync("commonEvents", drafts.commonEvents);
+  if (updated) {
+    changed.emit();
+  }
+}
+
+void EffectChoices::renameRecord(std::string_view kind, std::string_view path, std::string_view name) {
+  const auto current = m_names.find(kind);
+  if (current == m_names.end() || !path.starts_with('/')) {
+    return;
+  }
+
+  // Effect references use the array slot, even when an imported ID differs.
+  path.remove_prefix(1);
+  std::size_t slot{};
+  const auto* end = std::to_address(path.end());
+  const auto parsed = std::from_chars(std::to_address(path.begin()), end, slot);
+  auto& labels = current->second;
+  if (parsed.ec != std::errc{} || parsed.ptr != end || slot == 0 || slot >= labels.size() || labels.at(slot) == name) {
+    return;
+  }
+
+  labels.at(slot) = name;
+  changed.emit();
 }
 
 void EffectChoices::setSystemTypes(const nlohmann::ordered_json& system) {

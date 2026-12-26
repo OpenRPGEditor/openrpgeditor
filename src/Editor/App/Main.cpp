@@ -763,6 +763,7 @@ int main(int argc, char** argv) {
     return saveFrame();
   };
 
+  editor::EditorExit appExit;
   if (setupPage || (snapshot.empty() && !profile && !smoke && !fileDialog && editor::FirstBootWizard::required(uiSettings.settings()))) {
     editor::FirstBootWizard wizard(uiSettings);
     if (!wizard.open(setupPage ? setupPage - 1 : 0)) {
@@ -774,11 +775,18 @@ int main(int argc, char** argv) {
       const auto metrics = renderer.window().displayMetrics();
       const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
       wizard.layout(viewport);
-      wizard.poll();
+      if (!appExit.active()) {
+        wizard.poll();
+      }
+
       InputEvent event;
       while (wizard.isOpen() && renderer.window().pollEvent(event)) {
-        if (event.type == InputEventType::Quit) {
-          return 0;
+        if (appExit.handle(event, viewport)) {
+          if (appExit.confirmed()) {
+            return 0;
+          }
+
+          continue;
         }
 
         wizard.handle(renderer, event, viewport);
@@ -790,6 +798,7 @@ int main(int argc, char** argv) {
 
       renderer.beginFrame(theme);
       wizard.render(renderer, theme);
+      appExit.render(renderer, theme);
       if (!snapshot.empty()) {
         return capture();
       }
@@ -1528,7 +1537,6 @@ int main(int argc, char** argv) {
   glacier::Action editPackage(trNoop("Package Settings..."));
   edit->addAction(&editPackage);
   editor::NoticeDialog notice;
-  editor::EditorExit appExit;
   editor::PackageDialog package;
   const auto showPackage = [&](int page) {
     if (!package.ready()) {
@@ -2240,15 +2248,18 @@ int main(int argc, char** argv) {
   bool projectOpened = false;
   const auto loadProject = [&](const std::filesystem::path& path) -> std::string {
     projectOpened = false;
-    if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path)) {
-      return glacier::tr("Recovery did not finish. Reopen the project to try again.");
+    if (snapshot.empty() && !smoke && !profile && !editor::offerProjectRecovery(renderer, theme, path, &appExit)) {
+      return appExit.confirmed() ? std::string{} : glacier::tr("Recovery did not finish. Reopen the project to try again.");
     }
 
-    editor::ProjectProgress progress(renderer, theme, interactive, [&] {
-      const auto metrics = renderer.window().displayMetrics();
-      layoutMain(metrics.logicalViewportWidth(), metrics.logicalViewportHeight());
-      paintMain();
-    });
+    editor::ProjectProgress progress(
+        renderer, theme, interactive,
+        [&] {
+          const auto metrics = renderer.window().displayMetrics();
+          layoutMain(metrics.logicalViewportWidth(), metrics.logicalViewportHeight());
+          paintMain();
+        },
+        &appExit);
 
     progress.show(0, glacier::tr("Loading project…"));
     nlohmann::ordered_json eventsIndex;
@@ -2288,7 +2299,7 @@ int main(int argc, char** argv) {
     const auto root = next.data.parent_path();
     const bool migrate = interactive && editor::hasLegacyProjectSettings(root);
     if (migrate && !result.hasErrors()) {
-      const auto resolution = editor::offerSettingsMigration(renderer, theme, root);
+      const auto resolution = editor::offerSettingsMigration(renderer, theme, root, &appExit);
       if (resolution != editor::MigrationResult::Completed) {
         ResourceManager::instance()->setBasepath(project.data.parent_path().string());
         if (resolution == editor::MigrationResult::Cancelled) {
@@ -2525,6 +2536,10 @@ int main(int argc, char** argv) {
   } else if (const auto error = loadProject(source); !error.empty()) {
     std::cerr << error << '\n';
     return 1;
+  }
+
+  if (appExit.confirmed()) {
+    return 0;
   }
 
   if (hasProject()) {

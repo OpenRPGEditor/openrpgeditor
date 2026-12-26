@@ -1,7 +1,12 @@
 #include "Editor/Project/MigrationDialog.hpp"
+#include "Editor/App/EditorExit.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Project/MigrationReview.ui.hpp"
 #include "Editor/Project/MigrationWarning.ui.hpp"
+#include "Editor/Project/ProjectMigration.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/Renderer.hpp"
+#include <filesystem>
 
 #include <algorithm>
 #include <chrono>
@@ -432,7 +437,7 @@ void MigrationDialog::handle(const glacier::render::InputEvent& event, glacier::
   m_active->handleEvent(event);
 }
 
-MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& root) {
+MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& root, ExitOverlay* exit) {
   bool failed = false;
   const auto result = mergeProjectSettings(root, [&](auto conflicts, auto decisions) {
     MigrationDialog dialog(conflicts);
@@ -451,9 +456,21 @@ MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, cons
       dialog.layout(viewport);
       renderer.beginFrame(theme);
       dialog.render(renderer, theme);
+      if (exit != nullptr) {
+        exit->render(renderer, theme);
+      }
+
       renderer.endFrame();
       glacier::render::InputEvent event;
       while (dialog.isOpen() && renderer.window().pollEvent(event)) {
+        if (exit != nullptr && exit->handle(event, viewport)) {
+          if (exit->confirmed()) {
+            return false;
+          }
+
+          continue;
+        }
+
         if (event.type == glacier::render::InputEventType::Quit) {
           return false;
         }

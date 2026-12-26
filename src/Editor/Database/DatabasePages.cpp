@@ -4,6 +4,7 @@
 #include "Database/Class.hpp"
 #include "Database/CommonEvent.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/Enemy.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
@@ -47,18 +48,20 @@ enum class Schema {
   Locale
 };
 
-constexpr std::array files{"", "Classes.json", "Skills.json", "", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json", "States.json", "Animations.json", "", "CommonEvents.json"};
+constexpr std::array<std::string_view, 12> files{
+    "", rpgm::files::CLASSES,      rpgm::files::SKILLS, "", rpgm::files::WEAPONS, rpgm::files::ARMORS, rpgm::files::ENEMIES, rpgm::files::TROOPS, rpgm::files::STATES, rpgm::files::ANIMATIONS,
+    "", rpgm::files::COMMON_EVENTS};
 
 // Use the same field encodings as the file serializers. Build one template per
 // expansion, without inheriting plugin fields from a neighbouring record.
 Json blankRecord(std::string_view file, bool mz) {
-  if (file == "Classes.json") {
+  if (file == rpgm::files::CLASSES) {
     Json row = Class{};
     row["expParams"] = {30, 20, 30, 30};
     return row;
   }
 
-  if (file == "Skills.json") {
+  if (file == rpgm::files::SKILLS) {
     Json row = Skill{};
     row["damage"]["formula"] = "0";
     row["damage"]["variance"] = 20;
@@ -73,19 +76,19 @@ Json blankRecord(std::string_view file, bool mz) {
     return row;
   }
 
-  if (file == "Weapons.json") {
+  if (file == rpgm::files::WEAPONS) {
     Json row = Weapon{};
     row["etypeId"] = 1;
     return row;
   }
 
-  if (file == "Armors.json") {
+  if (file == rpgm::files::ARMORS) {
     Json row = Armor{};
     row["etypeId"] = 2;
     return row;
   }
 
-  if (file == "Enemies.json") {
+  if (file == rpgm::files::ENEMIES) {
     Json row = Enemy{};
     row["params"] = {100, 0, 10, 10, 10, 10, 10, 10};
     const Json drop{{"kind", 0}, {"dataId", 1}, {"denominator", 1}};
@@ -93,7 +96,7 @@ Json blankRecord(std::string_view file, bool mz) {
     return row;
   }
 
-  if (file == "States.json") {
+  if (file == rpgm::files::STATES) {
     Json row = State{};
     row["chanceByDamage"] = 100;
     row["maxTurns"] = 1;
@@ -107,7 +110,7 @@ Json blankRecord(std::string_view file, bool mz) {
     return row;
   }
 
-  if (file == "Animations.json") {
+  if (file == rpgm::files::ANIMATIONS) {
     Animation animation;
     if (mz) {
       animation.setEffect(Animation::Effect{});
@@ -120,7 +123,7 @@ Json blankRecord(std::string_view file, bool mz) {
   }
 
   const Json end{{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
-  if (file == "Troops.json") {
+  if (file == rpgm::files::TROOPS) {
     Json row = Troop{};
     Json page = Troop::Page{};
     page["list"] = Json::array({end});
@@ -128,7 +131,7 @@ Json blankRecord(std::string_view file, bool mz) {
     return row;
   }
 
-  if (file == "CommonEvents.json") {
+  if (file == rpgm::files::COMMON_EVENTS) {
     Json row = CommonEvent{};
     row["list"] = Json::array({end});
     row["switchId"] = 1;
@@ -684,15 +687,15 @@ bool DatabasePages::select(int category) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  if (category >= 0 && size_t(category) < files.size() && *files[category]) {
-    return m->open(category, m->directory / files[category], Schema::Records);
+  if (category >= 0 && size_t(category) < files.size() && !files[category].empty()) {
+    return m->open(category, rpgm::files::dataFile(m->directory, files[category]), Schema::Records);
   }
 
   switch (category) {
   case 12:
   case 13:
   case 14:
-    return m->open(category, m->directory / "System.json", Schema::System);
+    return m->open(category, m->directory / rpgm::files::SYSTEM, Schema::System);
   case 15:
     return m->open(category, m->directory / "Constants.json", Schema::Constants);
   case 16:
@@ -718,11 +721,11 @@ bool DatabasePages::selectMapping(int category) {
   }
 
   if (category == 11) {
-    return m->open(17, m->directory / "CommonEvents.json", Schema::Records);
+    return m->open(17, m->directory / rpgm::files::COMMON_EVENTS, Schema::Records);
   }
 
   if (category == 12) {
-    return m->open(17, m->directory / "System.json", Schema::System);
+    return m->open(17, m->directory / rpgm::files::SYSTEM, Schema::System);
   }
 
   return m->fail(tr("Unknown mapping category."));
@@ -874,7 +877,7 @@ bool DatabasePages::isModified() const {
 }
 
 bool DatabasePages::readNames(bool variables, Names& labels) {
-  const auto path = m->directory / "System.json";
+  const auto path = m->directory / rpgm::files::SYSTEM;
   if (!m->documents.contains(path)) {
     const auto file = m->file;
     const auto category = m->category;
@@ -903,7 +906,7 @@ bool DatabasePages::readNames(bool variables, Names& labels) {
 }
 
 bool DatabasePages::setNames(bool variables, const Names& before, const Names& after) {
-  const auto found = m->documents.find(m->directory / "System.json");
+  const auto found = m->documents.find(m->directory / rpgm::files::SYSTEM);
   if (found == m->documents.end() || after.empty() || after.begin()->first != 1 || after.rbegin()->first != int(after.size())) {
     return false;
   }

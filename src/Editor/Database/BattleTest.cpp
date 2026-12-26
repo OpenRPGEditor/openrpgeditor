@@ -1,6 +1,6 @@
 #include "Editor/Database/BattleTest.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "glacier/core/Translation.hpp"
-#include <array>
 #include <chrono>
 #include <fstream>
 #include <SDL3/SDL_process.h>
@@ -93,10 +93,8 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
   }
 
   // MV and MZ both load their regular database list with a Test_ prefix.
-  constexpr std::array files{"Actors.json", "Classes.json", "Skills.json",     "Items.json",    "Weapons.json",      "Armors.json", "Enemies.json",
-                             "Troops.json", "States.json",  "Animations.json", "Tilesets.json", "CommonEvents.json", "System.json", "MapInfos.json"};
-  for (std::string_view file : files) {
-    const auto input = documents.open(documents.directory() / file);
+  for (const auto file : rpgm::files::CORE) {
+    const auto input = documents.open(rpgm::files::dataFile(documents.directory(), file));
     if (!input) {
       return fail(trFormat("Cannot load {} for the battle test.", file));
     }
@@ -106,7 +104,7 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
       overlay(file, value);
     }
 
-    if (file == "System.json") {
+    if (file == rpgm::files::SYSTEM) {
       if (!value.is_object() || !value.contains("testBattlers") || !value["testBattlers"].is_array() || value["testBattlers"].empty()) {
         return fail(tr("Configure at least one battle test party member in System."));
       }
@@ -129,8 +127,8 @@ bool BattleTest::prepare(rpgm::DatabaseDocuments& documents, int troopId, const 
       }
     } else if (!value.is_array()) {
       return fail(trFormat("Invalid database file {}.", file));
-    } else if (file == "Troops.json" && (troopId < 1 || size_t(troopId) >= value.size() || !value[troopId].is_object() || !value[troopId].contains("members") ||
-                                         !value[troopId]["members"].is_array() || value[troopId]["members"].empty())) {
+    } else if (file == rpgm::files::TROOPS && (troopId < 1 || size_t(troopId) >= value.size() || !value[troopId].is_object() || !value[troopId].contains("members") ||
+                                               !value[troopId]["members"].is_array() || value[troopId]["members"].empty())) {
       return fail(tr("Choose a troop with at least one enemy."));
     }
 

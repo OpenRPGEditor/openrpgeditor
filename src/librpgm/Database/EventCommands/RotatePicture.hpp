@@ -18,23 +18,10 @@ struct RotatePictureCommand final : IEventCommand {
     return std::make_shared<RotatePictureCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::PictureId) {
-      return picture == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      picture = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   int picture = 1;
   int rotation = 0;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::PictureId, picture);
+  }
 };

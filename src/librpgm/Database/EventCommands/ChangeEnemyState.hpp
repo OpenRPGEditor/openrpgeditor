@@ -18,28 +18,12 @@ struct ChangeEnemyStateCommand final : IEventCommand {
     return std::make_shared<ChangeEnemyStateCommand>(*this);
   }
 
-  bool hasReference(const int targetId, const SearchType type) override {
-    if (type == SearchType::State) {
-      return targetId == state;
-    }
-
-    return false;
-  }
-
-  bool setReference(const int targetId, const int newId, const SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::State) {
-        state = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int troopMember{-1};
   PartyMemberOperation troopMemberOp{};
   int state{1};
   int m_troopId{0};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::State, state);
+  }
 };

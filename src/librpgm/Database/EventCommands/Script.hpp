@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/Database.hpp"
+#include "Database/EventCommands/CloneContinuations.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -19,6 +20,10 @@ struct NextScriptCommand final : IEventCommand {
   }
 
   std::string script;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.script(script);
+  }
 };
 
 struct ScriptCommand final : IEventCommand {
@@ -34,79 +39,13 @@ struct ScriptCommand final : IEventCommand {
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
 
   std::shared_ptr<IEventCommand> clone() const override {
-    return std::make_shared<ScriptCommand>(*this);
+    auto result = std::make_shared<ScriptCommand>(*this);
+    rpgm::cloneContinuations(result->moreScript);
+    return result;
   }
 
   void addText(NextScriptCommand* text) {
     moreScript.emplace_back(text);
-  }
-
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      std::string cnst = Database::instance()->gameConstants->variables[targetId];
-      if (cnst.empty()) {
-        return false;
-      }
-
-      if (script.contains("gameVariables") && script.contains(cnst)) {
-        return true;
-      }
-    }
-
-    if (type == SearchType::Switch) {
-      std::string cnst = Database::instance()->gameConstants->switches[targetId];
-      if (cnst.empty()) {
-        return false;
-      }
-
-      if (script.contains("gameSwitches") && script.contains(cnst)) {
-        return true;
-      }
-    }
-
-    for (auto& nextCmd : moreScript) {
-      if (type == SearchType::Variable) {
-        std::string cnst = Database::instance()->gameConstants->variables[targetId];
-        if (cnst.empty()) {
-          return false;
-        }
-
-        if (nextCmd->script.contains("gameVariables") && script.contains(Database::instance()->gameConstants->variables[targetId])) {
-          return true;
-        }
-      }
-
-      if (type == SearchType::Switch) {
-        std::string cnst = Database::instance()->gameConstants->switches[targetId];
-        if (cnst.empty()) {
-          return false;
-        }
-
-        if (nextCmd->script.contains("gameSwitches") && script.contains(Database::instance()->gameConstants->switches[targetId])) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  };
-
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (text.empty()) {
-      return true;
-    }
-
-    if (script.contains(text)) {
-      return true;
-    }
-
-    for (auto& nextCmd : moreScript) {
-      if (nextCmd->script.contains(text)) {
-        return true;
-      }
-    }
-
-    return false;
   }
 
   [[nodiscard]] std::vector<std::string> stringValues() const override {
@@ -128,4 +67,9 @@ struct ScriptCommand final : IEventCommand {
 
   std::string script;
   std::vector<std::shared_ptr<NextScriptCommand>> moreScript;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.script(script);
+    ref.children(moreScript);
+  }
 };

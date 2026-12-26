@@ -7,12 +7,15 @@
 
 /**
  * Finds where in the project something is used: a switch, variable, actor or other database entry by its ID, or text
- * such as a script or an audio file's name. It looks through every map's events, their page conditions and commands,
- * the common events, and the effects and traits of skills and items.
+ * such as a script or an audio file's name. It looks through loaded maps' events, their page conditions and commands,
+ * the common events, and the effects and traits of database records.
  */
 class ReferenceSearch {
 public:
-  explicit ReferenceSearch();
+  ReferenceSearch() = default;
+
+  explicit ReferenceSearch(std::shared_ptr<ReferenceSearchData> data)
+  : m_data(std::move(data)) {}
 
   [[nodiscard]] const std::vector<SearchResult>& getEvents() const {
     return m_results;
@@ -43,20 +46,20 @@ public:
   void searchAllEffectsByTarget(int targetId, SearchType type);
   void searchAllTraitsByTarget(int targetId, SearchType type);
 
-  int getCommonSize() {
+  int getCommonSize() const {
     return m_common.size();
   }
 
-  int getListSize() {
+  int getListSize() const {
     return m_list.size();
   }
 
-  int getEventSize() {
+  int getEventSize() const {
     return m_results.size();
   }
 
-  int totalSize() {
-    return getCommonSize() + getListSize() + getEventSize();
+  int totalSize() const {
+    return getCommonSize() + getListSize() + getEventSize() + static_cast<int>(m_effects.size() + m_traits.size());
   }
 
   void clear() {
@@ -68,6 +71,16 @@ public:
   }
 
 private:
+  std::shared_ptr<ReferenceSearchData> m_data;
+
+  void attach(std::vector<SearchResult>& results) const {
+    if (m_data) {
+      for (auto& result : results) {
+        result.m_data = m_data;
+      }
+    }
+  }
+
   std::vector<SearchResult> m_results;
   std::vector<SearchResult> m_list;
   std::vector<SearchResult> m_common;

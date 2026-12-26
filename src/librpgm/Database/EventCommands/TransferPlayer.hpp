@@ -19,8 +19,16 @@ struct TransferPlayerCommand final : IEventCommand {
     return std::make_shared<TransferPlayerCommand>(*this);
   }
 
+  void visitReferences(CommandReference& ref) override {
+    ref.destination(mode, mapId, x, y);
+  }
+
   TransferMode mode = TransferMode::Direct;
-  int mapId = Database::instance() != nullptr && Database::instance()->mapInfos->currentMap() != nullptr ? Database::instance()->mapInfos->currentMap()->id() : 1;
+  int mapId = [] {
+    const auto* db = Database::instance();
+    const auto* map = db && db->mapInfos ? db->mapInfos->currentMap() : nullptr;
+    return map ? map->id() : 1;
+  }();
   int x{0};
   int y{0};
   Direction direction = Direction::Retain;

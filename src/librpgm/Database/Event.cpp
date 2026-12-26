@@ -1,4 +1,5 @@
 #include "Database/Event.hpp"
+#include "Database/EventCommands/CommandReference.hpp"
 
 Event::Event(const Event& other)
 : IModifiable(other)
@@ -72,13 +73,11 @@ void Event::setId(const int id) {
   if (m_id == id) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(id);
   m_id = id;
   if (!signalsDisabled()) {
     emit_signal(idModified(), this, id);
   }
-
   setModified();
 }
 
@@ -90,13 +89,11 @@ void Event::setName(const std::string& name) {
   if (m_name == name) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(name);
   m_name = name;
   if (!signalsDisabled()) {
     emit_signal(nameModified(), this, name);
   }
-
   setModified();
 }
 
@@ -108,13 +105,11 @@ void Event::setNote(const std::string& note) {
   if (m_note == note) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(note);
   m_note = note;
   if (!signalsDisabled()) {
     emit_signal(noteModified(), this, note);
   }
-
   setModified();
 }
 
@@ -132,7 +127,6 @@ void Event::setPages(const std::vector<EventPage>& pages) {
   if (!signalsDisabled()) {
     emit_signal(pagesModified(), this, pages);
   }
-
   setModified();
 }
 
@@ -142,7 +136,6 @@ void Event::addPage(const EventPage& page) {
   if (!signalsDisabled()) {
     emit_signal(pageAdded(), this, &m_pages.back(), m_pages.size() - 1);
   }
-
   setModified();
 }
 
@@ -152,7 +145,6 @@ void Event::insertPage(const EventPage& page, int index) {
   if (!signalsDisabled()) {
     emit_signal(pageInserted(), this, &m_pages[index], index);
   }
-
   setModified();
 }
 
@@ -160,13 +152,11 @@ void Event::removePage(const int index) {
   if (index < 0 || index >= m_pages.size()) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(pages);
   m_pages.erase(m_pages.begin() + index);
   if (!signalsDisabled()) {
     emit_signal(pageRemoved(), this);
   }
-
   setModified();
 }
 
@@ -178,13 +168,11 @@ void Event::setX(const int x) {
   if (m_x == x) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(x);
   m_x = x;
   if (!signalsDisabled()) {
     emit_signal(xModified(), this, m_x);
   }
-
   setModified();
 }
 
@@ -196,13 +184,11 @@ void Event::setY(const int y) {
   if (m_y == y) {
     return;
   }
-
   MODIFIABLE_SET_OLD_VALUE(y);
   m_y = y;
   if (!signalsDisabled()) {
     emit_signal(yModified(), this, m_y);
   }
-
   setModified();
 }
 
@@ -210,7 +196,6 @@ void Event::swapPages(const int a, const int b) {
   if (a < 0 || a >= m_pages.size()) {
     return;
   }
-
   if (b < 0 || b >= m_pages.size()) {
     return;
   }
@@ -220,59 +205,69 @@ void Event::swapPages(const int a, const int b) {
   if (!signalsDisabled()) {
     emit_signal(pagesModified(), this, m_pages);
   }
-
   setModified();
 }
 
-std::map<int, bool> Event::isConditionalReference(int targetId, SearchType type) const {
-  std::map<int, bool> events;
-  int pageIndex{0};
-  if (type == SearchType::Variable) {
-    for (auto& pages : m_pages) {
-      if (pages.conditions().variableValid()) {
-        if (pages.conditions().variableId() == targetId) {
-          events.emplace(pageIndex, true);
-        }
-      }
-
-      pageIndex++;
-    }
-  } else if (type == SearchType::Switch) {
-    for (auto& pages : m_pages) {
-      if (pages.conditions().switch1Valid() || pages.conditions().switch2Valid()) {
-        if (pages.conditions().switch1Id() == targetId || pages.conditions().switch2Id() == targetId) {
-          events.emplace(pageIndex, true);
-        }
-      }
-
-      pageIndex++;
-    }
+namespace {
+bool referencesCondition(const EventCondition& condition, int id, SearchType type) {
+  if (id == 0) {
+    return false;
   }
+  switch (type) {
+  case SearchType::Variable:
+    return condition.variableValid() && condition.variableId() == id;
+  case SearchType::Switch:
+    return (condition.switch1Valid() && condition.switch1Id() == id) || (condition.switch2Valid() && condition.switch2Id() == id);
+  case SearchType::Actor:
+    return condition.actorValid() && condition.actorId() == id;
+  case SearchType::Items:
+    return condition.itemValid() && condition.itemId() == id;
+  default:
+    return false;
+  }
+}
+} // namespace
 
-  return events;
+std::map<int, bool> Event::isConditionalReference(int targetId, SearchType type) const {
+  std::map<int, bool> matches;
+  int index = 0;
+  for (const auto& current : m_pages) {
+    if (referencesCondition(current.conditions(), targetId, type)) {
+      matches.emplace(index, true);
+    }
+    ++index;
+  }
+  return matches;
 }
 
 void Event::setEventReference(int pageId, int targetId, int newId, SearchType type) {
-
-  if (type == SearchType::Variable) {
-    if (page(pageId)->conditions().variableValid()) {
-      if (targetId == page(pageId)->conditions().variableId()) {
-        page(pageId)->conditions().setVariableId(newId);
-      }
-    }
+  auto* current = page(pageId);
+  if (!current || targetId == newId || !referencesCondition(current->conditions(), targetId, type)) {
+    return;
   }
-
-  if (type == SearchType::Switch) {
-    if (page(pageId)->conditions().switch1Valid() || page(pageId)->conditions().switch2Valid()) {
-      if (targetId == page(pageId)->conditions().switch1Id()) {
-        page(pageId)->conditions().setSwitch1Id(newId);
-      }
-
-      if (targetId == page(pageId)->conditions().switch2Id()) {
-        page(pageId)->conditions().setSwitch2Id(newId);
-      }
+  auto& condition = current->conditions();
+  switch (type) {
+  case SearchType::Variable:
+    condition.setVariableId(newId);
+    break;
+  case SearchType::Actor:
+    condition.setActorId(newId);
+    break;
+  case SearchType::Items:
+    condition.setItemId(newId);
+    break;
+  case SearchType::Switch:
+    if (condition.switch1Valid() && condition.switch1Id() == targetId) {
+      condition.setSwitch1Id(newId);
     }
+    if (condition.switch2Valid() && condition.switch2Id() == targetId) {
+      condition.setSwitch2Id(newId);
+    }
+    break;
+  default:
+    return;
   }
+  setModified();
 }
 
 void Event::forEachChild(const std::function<void(IModifiable&)>& visit) {
@@ -301,7 +296,6 @@ rpgmutils::signal<void(Event*, int)>& Event::idModified() {
   if (!m_idModified) {
     m_idModified.emplace();
   }
-
   return *m_idModified;
 }
 
@@ -309,7 +303,6 @@ rpgmutils::signal<void(Event*, const std::string&)>& Event::nameModified() {
   if (!m_nameModified) {
     m_nameModified.emplace();
   }
-
   return *m_nameModified;
 }
 
@@ -317,7 +310,6 @@ rpgmutils::signal<void(Event*, const std::string&)>& Event::noteModified() {
   if (!m_noteModified) {
     m_noteModified.emplace();
   }
-
   return *m_noteModified;
 }
 
@@ -325,7 +317,6 @@ rpgmutils::signal<void(Event*, const std::vector<EventPage>&)>& Event::pagesModi
   if (!m_pagesModified) {
     m_pagesModified.emplace();
   }
-
   return *m_pagesModified;
 }
 
@@ -333,7 +324,6 @@ rpgmutils::signal<void(Event*, const EventPage*, int)>& Event::pageAdded() {
   if (!m_pageAdded) {
     m_pageAdded.emplace();
   }
-
   return *m_pageAdded;
 }
 
@@ -341,7 +331,6 @@ rpgmutils::signal<void(Event*, const EventPage*, int)>& Event::pageInserted() {
   if (!m_pageInserted) {
     m_pageInserted.emplace();
   }
-
   return *m_pageInserted;
 }
 
@@ -349,7 +338,6 @@ rpgmutils::signal<void(Event*)>& Event::pageRemoved() {
   if (!m_pageRemoved) {
     m_pageRemoved.emplace();
   }
-
   return *m_pageRemoved;
 }
 
@@ -357,7 +345,6 @@ rpgmutils::signal<void(Event*, int)>& Event::xModified() {
   if (!m_xModified) {
     m_xModified.emplace();
   }
-
   return *m_xModified;
 }
 
@@ -365,7 +352,6 @@ rpgmutils::signal<void(Event*, int)>& Event::yModified() {
   if (!m_yModified) {
     m_yModified.emplace();
   }
-
   return *m_yModified;
 }
 
@@ -376,7 +362,6 @@ void to_json(nlohmann::ordered_json& to, const Event& event) {
   for (const auto& page : event.m_pages) {
     to["pages"].push_back(page.clone());
   }
-
   to["x"] = event.m_x;
   to["y"] = event.m_y;
 }
@@ -388,4 +373,18 @@ void from_json(const nlohmann::ordered_json& from, Event& event) {
   event.m_pages = from.value("pages", event.m_pages);
   event.m_x = from.value("x", event.m_x);
   event.m_y = from.value("y", event.m_y);
+}
+
+bool Event::hasStringReference(const std::string& text, SearchType type) {
+  return type == SearchType::EventName && name().contains(text);
+}
+
+bool Event::setStringReference(const std::string& text, const std::string& replacement, SearchType type) {
+  auto value = name();
+  CommandReference ref(type, text, &replacement);
+  ref.text(value, SearchType::EventName);
+  if (ref.matched()) {
+    setName(value);
+  }
+  return ref.matched();
 }

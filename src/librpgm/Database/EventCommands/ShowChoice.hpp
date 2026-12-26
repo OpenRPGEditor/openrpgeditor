@@ -57,33 +57,6 @@ struct ShowChoiceCommand final : IEventCommand {
   int cancelType{1};  // < 0 == disallow/branch
   int defaultType{0}; // -1 is none
 
-  bool hasStringReference(const std::string& str, const SearchType type) override {
-    if (type == SearchType::Text) {
-      for (auto& cmd : choices) {
-        if (cmd.contains(str)) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  bool setStringReference(const std::string& replaceStr, const std::string& str, const SearchType type) override {
-    if (type == SearchType::Text) {
-      for (auto& cmd : choices) {
-        if (cmd.contains(str)) {
-          size_t pos = str.find(replaceStr);
-          if (pos != std::string::npos) {
-            cmd.replace(pos, replaceStr.size(), str);
-          }
-        }
-      }
-    }
-
-    return true;
-  }
-
   [[nodiscard]] std::vector<std::string> stringValues() const override {
     return choices;
   }
@@ -99,6 +72,12 @@ struct ShowChoiceCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return !choices.empty();
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    for (auto& option : choices) {
+      ref.message(option);
+    }
   }
 };
 
@@ -164,22 +143,6 @@ struct WhenSelectedCommand final : IEventCommand {
   int param1{};
   std::string choice;
 
-  bool hasStringReference(const std::string& str, SearchType type) override {
-    if (type == SearchType::Text) {
-      return true;
-    }
-
-    return false;
-  }
-
-  bool setStringReference(const std::string& replaceStr, const std::string& str, SearchType type) override {
-    if (type == SearchType::Text) {
-      choice = str;
-    }
-
-    return true;
-  }
-
   [[nodiscard]] std::vector<std::string> stringValues() const override {
     return {choice};
   }
@@ -190,6 +153,10 @@ struct WhenSelectedCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.message(choice);
   }
 };
 

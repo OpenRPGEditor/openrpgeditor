@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Database/ColorFormatter.hpp"
+#include "Database/EventCommands/CommandReference.hpp"
 #include "Database/Globals.hpp"
 #include "Database/IModifiable.hpp"
 #include "nlohmann/json.hpp"
@@ -21,11 +22,13 @@ public:
 
   IEventCommand(IEventCommand&& other) noexcept
   : IModifiable(std::move(other))
-  , m_indent(other.m_indent) {}
+  , m_indent(other.m_indent)
+  , m_extensions(std::move(other.m_extensions)) {}
 
   IEventCommand& operator=(IEventCommand&& other) noexcept {
     IModifiable::operator=(std::move(other));
     m_indent = other.m_indent;
+    m_extensions = std::move(other.m_extensions);
     return *this;
   }
 
@@ -67,7 +70,6 @@ public:
       m_indent.emplace(0);
       m_indent.value() += offset;
     }
-
     setModified();
   }
 
@@ -122,6 +124,33 @@ public:
 
   [[nodiscard]] virtual std::shared_ptr<IEventCommand> clone() const = 0;
 
+  // Row searches inspect attached commands separately. Normal lookups and
+  // replacements still traverse the entire command.
+  [[nodiscard]] bool hasRowReference(int id, SearchType type) {
+    return matchesRow(CommandReference(type, id));
+  }
+
+  [[nodiscard]] bool hasRowReference(const std::string& text, SearchType type) {
+    return matchesRow(CommandReference(type, text));
+  }
+
+  bool hasReference(int targetId, SearchType type) override;
+  bool setReference(int targetId, int newId, SearchType type) override;
+  // Map and event IDs are remapped simultaneously. Zero and negative values are reserved.
+  bool remapReferences(SearchType type, const std::unordered_map<int, int>& replacements);
+  bool hasStringReference(const std::string& text, SearchType type) override;
+  bool setStringReference(const std::string& oldText, const std::string& newText, SearchType type) override;
+
+protected:
+  virtual void visitReferences(CommandReference&) {}
+
 private:
+  bool matchesRow(CommandReference query) {
+    query.m_rowOnly = true;
+    visitReferences(query);
+    return query.matched();
+  }
+
   std::optional<int> m_indent{};
+  std::shared_ptr<const nlohmann::ordered_json> m_extensions;
 };

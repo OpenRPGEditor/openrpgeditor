@@ -29,6 +29,35 @@ ControlVariables::ControlVariables(const std::optional<int>& indent, const nlohm
   }
 }
 
+void ControlVariables::visitReferences(CommandReference& ref) {
+  ref.range(SearchType::Variable, start, end);
+  if (operand == VariableControlOperand::Variable) {
+    ref.field(SearchType::Variable, variable);
+  } else if (operand == VariableControlOperand::Script) {
+    ref.script(script);
+  } else if (operand == VariableControlOperand::Game_Data) {
+    switch (gameData.type) {
+    case GameDataType::Character:
+      ref.field(SearchType::Event, gameData.value);
+      break;
+    case GameDataType::Item:
+      ref.field(SearchType::Items, gameData.value);
+      break;
+    case GameDataType::Weapon:
+      ref.field(SearchType::Weapons, gameData.value);
+      break;
+    case GameDataType::Armor:
+      ref.field(SearchType::Armors, gameData.value);
+      break;
+    case GameDataType::Actor:
+      ref.field(SearchType::Actor, gameData.value);
+      break;
+    default:
+      break;
+    }
+  }
+}
+
 void ControlVariables::serializeParameters(nlohmann::ordered_json& out) const {
   out.push_back(start);
   out.push_back(end);
@@ -98,7 +127,6 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       } else {
         enemyName = db.troopMemberName(m_troopId, gameData.value);
       }
-
       return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(gameData.enemySource), enemyName), colored);
     }
     case GameDataType::Character: {

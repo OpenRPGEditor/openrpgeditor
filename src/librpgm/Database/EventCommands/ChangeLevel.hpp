@@ -18,34 +18,17 @@ struct ChangeLevelCommand final : IEventCommand {
     return std::make_shared<ChangeLevelCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      return (quantitySource == QuantityChangeSource::Variable && quantity == targetId) || (comparison == ActorComparisonSource::Variable && value == targetId);
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (quantitySource == QuantityChangeSource::Variable && quantity == targetId) {
-        quantity = newId;
-      }
-
-      if (comparison == ActorComparisonSource::Variable && value == targetId) {
-        value = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   ActorComparisonSource comparison = ActorComparisonSource::Fixed;
   int value{1};
   QuantityChangeOp quantityOp = QuantityChangeOp::_plu__del_Increase;
   QuantityChangeSource quantitySource = QuantityChangeSource::Constant;
   int quantity{1};
   bool showLevelUp{false};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(comparison == ActorComparisonSource::Fixed ? SearchType::Actor : SearchType::Variable, value);
+    if (quantitySource == QuantityChangeSource::Variable) {
+      ref.field(SearchType::Variable, quantity);
+    }
+  }
 };

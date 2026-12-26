@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/EventCommands/CloneContinuations.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
 #include <format>
 
@@ -21,35 +22,14 @@ struct ShopProcessingGoodCommand final : IEventCommand {
     return std::make_shared<ShopProcessingGoodCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType searchType) override {
-    if (searchType == SearchType::Items && type == ShopType::Item) {
-      return id == targetId;
-    }
-
-    if (searchType == SearchType::Armors && type == ShopType::Armor) {
-      return id == targetId;
-    }
-
-    if (searchType == SearchType::Weapons && type == ShopType::Weapon) {
-      return id == targetId;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      id = newId;
-      return true;
-    }
-
-    return false;
-  }
-
   ShopType type = ShopType::Item;
   int id{1};
   PriceType priceType = PriceType::Standard;
   int price{0};
+
+  void visitReferences(CommandReference& ref) override {
+    ref.goods(type, id);
+  }
 };
 
 struct ShopProcessingCommand final : IEventCommand {
@@ -66,7 +46,9 @@ struct ShopProcessingCommand final : IEventCommand {
   [[nodiscard]] std::string stringRep(const Database& db, bool colored = true) const override;
 
   std::shared_ptr<IEventCommand> clone() const override {
-    return std::make_shared<ShopProcessingCommand>(*this);
+    auto result = std::make_shared<ShopProcessingCommand>(*this);
+    rpgm::cloneContinuations(result->goods);
+    return result;
   }
 
   void setIndent(const int indent) override {
@@ -86,4 +68,9 @@ struct ShopProcessingCommand final : IEventCommand {
   int price{};
   bool purchaseOnly{false};
   std::vector<std::shared_ptr<ShopProcessingGoodCommand>> goods;
+
+  void visitReferences(CommandReference& ref) override {
+    ref.goods(type, id);
+    ref.children(goods);
+  }
 };

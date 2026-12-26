@@ -21,44 +21,6 @@ struct MovementScriptCommand final : IMovementRouteStep {
 
   std::string script;
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Variable) {
-      std::string cnst = Database::instance()->gameConstants->variables[targetId];
-      if (cnst.empty()) {
-        return false;
-      }
-
-      if (script.contains("gameVariables") && script.contains(cnst)) {
-        return true;
-      }
-    }
-
-    if (type == SearchType::Switch) {
-      std::string cnst = Database::instance()->gameConstants->switches[targetId];
-      if (cnst.empty()) {
-        return false;
-      }
-
-      if (script.contains("gameSwitches") && script.contains(cnst)) {
-        return true;
-      }
-    }
-
-    return false;
-  };
-
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (text.empty()) {
-      return true;
-    }
-
-    if (script.contains(text)) {
-      return true;
-    }
-
-    return false;
-  }
-
   [[nodiscard]] std::vector<std::string> stringValues() const override {
     return {script};
   }
@@ -69,5 +31,9 @@ struct MovementScriptCommand final : IMovementRouteStep {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.script(script);
   }
 };

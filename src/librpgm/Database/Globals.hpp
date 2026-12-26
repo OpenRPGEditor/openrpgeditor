@@ -109,7 +109,6 @@ enum class PartyAbility {
   trENUM("Gold Double", Gold_Double),
   trENUM("Drop Item Double", Drop_Item_Double),
 };
-
 enum class EffectCode {
   trENUM("Recover HP", Recover_HP) = 11,
   trENUM("Recover MP", Recover_MP) = 12,
@@ -138,6 +137,7 @@ enum class TraitCode {
   trENUM("Attack State", Attack_State) = 32,
   trENUM("Attack Speed", Attack_Speed) = 33,
   trENUM("Attack Times +", trENUM("Attack Times ", Attack_Times__plu_)) = 34,
+  trENUM("Attack Skill", Attack_Skill) = 35,
   trENUM("Add Skill Type", Add_Skill_Type) = 41,
   trENUM("Seal Skill Type", Seal_Skill_Type) = 42,
   trENUM("Add Skill", Add_Skill) = 43,
@@ -614,6 +614,7 @@ enum class TileType {
 enum class LocationSource {
   trENUM("Direct designation", Direct_designation),
   trENUM("Designation with variables", Designation_with_variables),
+  trENUM("Character", Character),
 };
 
 enum class BattleProcessType {
@@ -713,7 +714,6 @@ enum class SoundType {
   trENUM("Use Item", Use_Item),
   trENUM("Use Skill", Use_Skill),
 };
-
 enum class Span {
   trENUM("Battle", Battle),
   trENUM("Turn", Turn),
@@ -741,6 +741,8 @@ enum class SearchType {
   trENUM("Range", Range),
   trENUM("Text", Text),
   trENUM("ConditionSwitchOFF", ConditionSwitchOFF),
+  trENUM("Map", Map),
+  trENUM("Event", Event),
 };
 
 enum class MapStateType {
@@ -748,7 +750,6 @@ enum class MapStateType {
   trENUM("Work in Progress", WorkInProgress),
   trENUM("Low Priority", LowPriority),
 };
-
 enum class SpecialDataParent {
   trENUM("Skills", Skills),
   trENUM("Items", Items),
@@ -756,8 +757,10 @@ enum class SpecialDataParent {
   trENUM("Weapon", Weapon),
   trENUM("Armor", Armor),
   trENUM("Equip", Equip),
+  trENUM("Actors", Actors),
+  trENUM("Classes", Classes),
+  trENUM("Enemies", Enemies),
 };
-
 enum class PreviewType {
   trENUM("Animation", Animation)
 };

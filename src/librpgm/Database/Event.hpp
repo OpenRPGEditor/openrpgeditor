@@ -37,7 +37,6 @@ public:
     if (page < 0 || page >= pages().size()) {
       return nullptr;
     }
-
     return &m_pages[page];
   }
 
@@ -45,7 +44,6 @@ public:
     if (page < 0 || page >= pages().size()) {
       return nullptr;
     }
-
     return &m_pages[page];
   }
 
@@ -63,6 +61,9 @@ public:
     const auto* active = page(pageIndex);
     return {id(), x(), y(), active ? static_cast<int>(active->priorityType()) : 0, !active || active->through()};
   }
+
+  bool hasStringReference(const std::string& text, SearchType type) override;
+  bool setStringReference(const std::string& text, const std::string& replacement, SearchType type) override;
 
   rpgmutils::signal<void(Event*, int)>& idModified();
   rpgmutils::signal<void(Event*, const std::string&)>& nameModified();

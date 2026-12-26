@@ -18,26 +18,6 @@ struct ChangeNameCommand final : IEventCommand {
     return std::make_shared<ChangeNameCommand>(*this);
   }
 
-  bool hasReference(int targetId, SearchType type) override {
-    if (type == SearchType::Actor) {
-      return targetId == actor;
-    }
-
-    return false;
-  };
-
-  bool setReference(int targetId, int newId, SearchType type) override {
-    if (hasReference(targetId, type)) {
-      if (type == SearchType::Actor) {
-        actor = newId;
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
   int actor = 1;
   std::string name;
 
@@ -51,5 +31,10 @@ struct ChangeNameCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.field(SearchType::Actor, actor);
+    ref.text(name);
   }
 };

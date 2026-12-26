@@ -19,14 +19,6 @@ struct ChangeVehicleBGMCommand final : IEventCommand {
     return std::make_shared<ChangeVehicleBGMCommand>(*this);
   }
 
-  bool hasStringReference(const std::string& text, SearchType type) override {
-    if (type == SearchType::Audio) {
-      return text.contains(bgm.name());
-    }
-
-    return false;
-  };
-
   VehicleType vehicle = VehicleType::Boat;
   Audio bgm;
 
@@ -40,5 +32,9 @@ struct ChangeVehicleBGMCommand final : IEventCommand {
 
   [[nodiscard]] bool hasStringValues() const override {
     return true;
+  }
+
+  void visitReferences(CommandReference& ref) override {
+    ref.audio(bgm);
   }
 };

@@ -1,23 +1,32 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
-
 #include "Editor/App/PackageDialog.hpp"
-#include <array>
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
 #include "Editor/App/ButtonInput.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
-#include "glacier/core/Translation.hpp"
-
-#include <charconv>
-
-#if ORE_COMPILE_LAYOUTS
+#include "Editor/App/PackageFrame.ui.hpp"
 #include "Editor/App/PackageGeneral.ui.hpp"
 #include "Editor/App/PackageRuntime.ui.hpp"
 #include "Editor/App/PackageWindow.ui.hpp"
-#endif
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <filesystem>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace editor {
 namespace {
@@ -25,35 +34,37 @@ using Json = nlohmann::ordered_json;
 enum class Kind {
   Text,
   Number,
-  Toggle
+  Toggle,
 };
 
 struct Field {
-  int page;
+  std::size_t page;
   const char* key;
   Kind kind = Kind::Text;
   const char* fallback = "";
 };
 
-constexpr Field FIELDS[]{{0, "name"},
-                         {0, "version"},
-                         {0, "description"},
-                         {0, "main"},
-                         {0, "title"},
-                         {0, "icon"},
-                         {1, "width", Kind::Number},
-                         {1, "height", Kind::Number},
-                         {1, "min_width", Kind::Number},
-                         {1, "min_height", Kind::Number},
-                         {1, "position"},
-                         {1, "resizable", Kind::Toggle, "true"},
-                         {1, "frame", Kind::Toggle, "true"},
-                         {1, "fullscreen", Kind::Toggle, "false"},
-                         {1, "always_on_top", Kind::Toggle, "false"},
-                         {1, "toolbar", Kind::Toggle, "false"},
-                         {2, "chromium-args"},
-                         {2, "js-flags"},
-                         {2, "nodejs", Kind::Toggle, "true"}};
+constexpr std::array FIELDS{
+    Field{.page = 0, .key = "name"},
+    Field{.page = 0, .key = "version"},
+    Field{.page = 0, .key = "description"},
+    Field{.page = 0, .key = "main"},
+    Field{.page = 0, .key = "title"},
+    Field{.page = 0, .key = "icon"},
+    Field{.page = 1, .key = "width", .kind = Kind::Number},
+    Field{.page = 1, .key = "height", .kind = Kind::Number},
+    Field{.page = 1, .key = "min_width", .kind = Kind::Number},
+    Field{.page = 1, .key = "min_height", .kind = Kind::Number},
+    Field{.page = 1, .key = "position"},
+    Field{.page = 1, .key = "resizable", .kind = Kind::Toggle, .fallback = "true"},
+    Field{.page = 1, .key = "frame", .kind = Kind::Toggle, .fallback = "true"},
+    Field{.page = 1, .key = "fullscreen", .kind = Kind::Toggle, .fallback = "false"},
+    Field{.page = 1, .key = "always_on_top", .kind = Kind::Toggle, .fallback = "false"},
+    Field{.page = 1, .key = "toolbar", .kind = Kind::Toggle, .fallback = "false"},
+    Field{.page = 2, .key = "chromium-args"},
+    Field{.page = 2, .key = "js-flags"},
+    Field{.page = 2, .key = "nodejs", .kind = Kind::Toggle, .fallback = "true"},
+};
 
 bool windowKey(const Field& field) {
   return field.page == 1 || std::string_view(field.key) == "title" || std::string_view(field.key) == "icon";
@@ -75,50 +86,60 @@ std::string display(const Json& draft, const Field& field) {
 } // namespace
 
 PackageDialog::PackageDialog()
-: glacier::Dialog(glacier::tr("Package Settings")) {
+: glacier::Dialog(glacier::tr("Package Settings"))
+, m_frame(emplaceChild<glacier::JsonLayout>()) {
   setOpen(false);
-  m_tabs = emplaceChild<glacier::TabWidget>();
-  m_status = emplaceChild<glacier::Label>();
+  FormBindings frame(*m_frame, "PackageFrame");
+  if (!frame.load<glacier::generated::PACKAGE_FRAME>()) {
+    return;
+  }
+
+  frame.bind(m_tabs, "tabs");
+  frame.bind(m_status, "status");
+  frame.bind(m_buttonRow, "footer");
+  auto& [saveButton, cancelButton, applyButton] = m_buttons;
+  frame.bind(saveButton, "save");
+  frame.bind(cancelButton, "cancel");
+  frame.bind(applyButton, "apply");
+  if (!frame.valid()) {
+    return;
+  }
+
   m_json.setLanguage({.name = "JSON", .quotes = "\"", .keywords = {"true", "false", "null"}});
-  glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-  m_ready = std::get<0>(m_forms).load(glacier::generated::PACKAGE_GENERAL, diagnostics) && std::get<1>(m_forms).load(glacier::generated::PACKAGE_WINDOW, diagnostics) &&
-            std::get<2>(m_forms).load(glacier::generated::PACKAGE_RUNTIME, diagnostics);
-#else
-  m_ready = true;
-  for (int i = 0; i < 3; ++i) {
-    const auto bytes = glacier::Resource::read(std::array{":/assets/layouts/PackageGeneral.json", ":/assets/layouts/PackageWindow.json", ":/assets/layouts/PackageRuntime.json"}.at(i));
-    if (!bytes || !m_forms[i].load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
-      m_ready = false;
-    }
+  FormBindings general(m_forms.at(0), "PackageGeneral");
+  FormBindings window(m_forms.at(1), "PackageWindow");
+  FormBindings runtime(m_forms.at(2), "PackageRuntime");
+  if (!general.load<glacier::generated::PACKAGE_GENERAL>() || !window.load<glacier::generated::PACKAGE_WINDOW>() || !runtime.load<glacier::generated::PACKAGE_RUNTIME>()) {
+    return;
   }
-#endif
-#if ORE_LIVE_LAYOUTS
-  for (size_t i = 0; i < m_forms.size(); ++i) {
-    LiveLayouts::track(m_forms[i], std::array{"PackageGeneral", "PackageWindow", "PackageRuntime"}[i]);
-  }
-#endif
-  // Labels and toggles are translated by JsonLayout. Placeholders are separate.
+
+  // A missing input in an external form must never look like a request to
+  // erase an optional manifest key during the next tab change or save.
+  const std::array pages{&general, &window, &runtime};
   std::vector<std::pair<glacier::LineEdit*, std::string>> placeholders;
-  const auto collectPlaceholders = [&](auto&& visit, glacier::Object& parent) -> void {
-    for (const auto& child : parent.children()) {
-      if (auto* input = dynamic_cast<glacier::LineEdit*>(child.get()); input && !input->placeholderText().empty()) {
+  for (const auto& field : FIELDS) {
+    auto& page = *pages.at(field.page);
+    if (field.kind == Kind::Toggle) {
+      glacier::CheckBox* toggle{};
+      page.bind(toggle, field.key);
+    } else {
+      glacier::LineEdit* input{};
+      page.bind(input, field.key);
+      if (input != nullptr && !input->placeholderText().empty()) {
         placeholders.emplace_back(input, input->placeholderText());
       }
-
-      visit(visit, *child);
     }
-  };
+  }
+
+  if (!general.valid() || !window.valid() || !runtime.valid()) {
+    return;
+  }
 
   for (auto& form : m_forms) {
-    collectPlaceholders(collectPlaceholders, form);
     m_tabs->addTab(&form, {});
   }
 
   m_tabs->addTab(&m_json, {});
-  for (auto& button : m_buttons) {
-    button = emplaceChild<glacier::PushButton>();
-  }
 
   auto retranslate = [this, placeholders = std::move(placeholders)] {
     setTitle(glacier::tr("Package Settings"));
@@ -126,9 +147,6 @@ PackageDialog::PackageDialog()
     m_tabs->setTabText(1, glacier::tr("Window"));
     m_tabs->setTabText(2, glacier::tr("Runtime"));
     m_tabs->setTabText(3, glacier::tr("JSON"));
-    m_buttons[0]->setText(glacier::tr("Save"));
-    m_buttons[1]->setText(glacier::tr("Cancel"));
-    m_buttons[2]->setText(glacier::tr("Apply"));
     for (const auto& [input, source] : placeholders) {
       input->setPlaceholderText(glacier::tr(source));
     }
@@ -136,17 +154,19 @@ PackageDialog::PackageDialog()
 
   retranslate();
   m_translationChange = glacier::translations().changed.connectScoped(std::move(retranslate));
-  m_buttons[0]->clicked.connect([this] {
+  saveButton->clicked.connect([this] {
     save(true);
   });
 
-  m_buttons[1]->clicked.connect([this] {
+  cancelButton->clicked.connect([this] {
     reject();
   });
 
-  m_buttons[2]->clicked.connect([this] {
+  applyButton->clicked.connect([this] {
     save(false);
   });
+
+  m_ready = true;
 }
 
 bool PackageDialog::open(const std::filesystem::path& project, int page) {
@@ -154,7 +174,9 @@ bool PackageDialog::open(const std::filesystem::path& project, int page) {
     return false;
   }
 
+  m_footer.refresh();
   for (auto* button : m_buttons) {
+    button->setHovered(false);
     button->setPressed(false);
   }
 
@@ -169,7 +191,7 @@ bool PackageDialog::open(const std::filesystem::path& project, int page) {
 
 void PackageDialog::populate() {
   for (const auto& field : FIELDS) {
-    m_forms[field.page].setValue(field.key, display(m_draft, field));
+    m_forms.at(field.page).setValue(field.key, display(m_draft, field));
   }
 
   m_json.setText(m_draft.dump(2));
@@ -211,7 +233,7 @@ bool PackageDialog::collect() {
 
   auto next = m_draft;
   for (const auto& field : FIELDS) {
-    const auto value = m_forms[field.page].value(field.key);
+    const auto value = m_forms.at(field.page).value(field.key);
     if (value == display(m_draft, field)) {
       continue;
     }
@@ -269,6 +291,10 @@ void PackageDialog::save(bool close) {
 }
 
 void PackageDialog::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
+  if (!isOpen()) {
+    return;
+  }
+
   using enum glacier::render::InputEventType;
   if (event.type == KeyEscape) {
     reject();
@@ -279,7 +305,7 @@ void PackageDialog::handle(const glacier::render::InputEvent& event, glacier::Re
     return;
   }
 
-  const glacier::Vec2 pos{event.x, event.y};
+  const glacier::Vec2 pos{.x = event.x, .y = event.y};
   for (auto* button : m_buttons) {
     if (handleButton(*button, event)) {
       return;
@@ -297,7 +323,7 @@ void PackageDialog::handle(const glacier::render::InputEvent& event, glacier::Re
   if (page == 3) {
     m_json.handleEvent(event);
   } else {
-    m_forms[page].handleEvent(event);
+    m_forms.at(static_cast<std::size_t>(page)).handleEvent(event);
   }
 }
 
@@ -311,7 +337,7 @@ bool PackageDialog::modified() const {
   }
 
   for (const auto& field : FIELDS) {
-    if (m_forms[field.page].value(field.key) != display(m_model.document(), field)) {
+    if (m_forms.at(field.page).value(field.key) != display(m_model.document(), field)) {
       return true;
     }
   }
@@ -325,12 +351,15 @@ void PackageDialog::render(glacier::render::Renderer& renderer, const glacier::T
   }
 
   const auto& metrics = renderer.window().displayMetrics();
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(viewport, {680, 442});
-  const auto area = contentsRect().inset(glacier::Margins::uniform(12));
-  m_tabs->setGeometry({area.x, area.y, area.width, area.height - 72});
-  m_status->setGeometry({area.x, area.bottom() - 68, area.width, 28});
-  m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, m_buttons);
+  const glacier::Rect viewport{.width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
+  layoutIn(viewport, {.width = 680, .height = 442});
+  m_frame->setGeometry(contentsRect().inset(glacier::Margins::uniform(12)));
+  m_footer.layout(m_buttonRow->geometry(), m_buttons);
+  // The tab pages are owned by this dialog outside the frame's widget tree.
+  if (auto* page = m_tabs->page(m_tabs->currentIndex())) {
+    page->setLayoutDirection(m_tabs->layoutDirection());
+  }
+
   renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
   setModifiedTitle(*this, modified());
   glacier::Dialog::render(renderer, theme);

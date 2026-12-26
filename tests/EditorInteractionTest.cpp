@@ -11,19 +11,28 @@
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
+#include <nlohmann/json.hpp>
+#include <string>
 
 #include <chrono>
-#include <cstdio>
 #include <fstream>
+#include <iostream>
 #include <png.h>
 
 #define CHECK(expr)                                                                                                                                                                                    \
-  do {                                                                                                                                                                                                 \
-    if (!(expr)) {                                                                                                                                                                                     \
-      std::fprintf(stderr, "line %d failed %s\n", __LINE__, #expr);                                                                                                                                    \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+  if (const auto passed = static_cast<bool>(expr); !passed) {                                                                                                                                          \
+    std::cerr << "Check failed at line " << __LINE__ << " (" << #expr << ")\n";                                                                                                                        \
+    return 1;                                                                                                                                                                                          \
+  }
 
 namespace {
 using enum glacier::render::InputEventType;
@@ -141,14 +150,31 @@ int main() {
 
   std::ofstream(dir / "package.json") << R"({"name":"demo","main":"index.html","window":{"width":816,"height":624},"extra":42})";
   editor::PackageDialog package;
-  CHECK(package.open(dir, 1));
+  CHECK(package.ready() && package.open(dir, 1));
   frame(package);
   auto send = [&](const glacier::render::InputEvent& event) {
     package.handle(event, area);
   };
 
-  auto* tabs = child<glacier::TabWidget>(package);
-  CHECK(tabs);
+  const auto* tabs = child<glacier::TabWidget>(package, "tabs");
+  const auto* packageStatus = child<glacier::Label>(package, "status");
+  const auto* packageFooter = child<glacier::Widget>(package, "footer");
+  const auto* packageApply = child<glacier::PushButton>(package, "apply");
+  const auto* packageCancel = child<glacier::PushButton>(package, "cancel");
+  const auto* save = child<glacier::PushButton>(package, "save");
+  CHECK(tabs && tabs->count() == 4 && packageStatus && packageFooter && packageApply && packageCancel && save);
+  CHECK(packageStatus->text() == "package.json" && save->text() == "Save");
+  for (const auto direction : {glacier::LayoutDirection::RightToLeft, glacier::LayoutDirection::LeftToRight}) {
+    package.setLayoutDirection(direction);
+    frame(package);
+    CHECK(tabs->page(1)->layoutDirection() == direction);
+    CHECK(tabs->geometry().bottom() <= packageStatus->geometry().y && packageStatus->geometry().bottom() <= packageFooter->geometry().y);
+    CHECK((tabs->tabRect(0).x > tabs->tabRect(1).x) == (direction == glacier::LayoutDirection::RightToLeft));
+    for (const auto* button : {save, packageApply, packageCancel}) {
+      CHECK(packageFooter->geometry().contains(glacier::util::rectCenter(button->geometry())));
+    }
+  }
+
   auto* width = child<glacier::LineEdit>(*tabs->page(1), "width");
   CHECK(width);
   click(send, width->geometry());
@@ -162,14 +188,40 @@ int main() {
   click(send, tabs->tabRect(3));
   frame(package);
   CHECK(tabs->currentIndex() == 3);
-  auto* save = child<glacier::PushButton>(package);
-  CHECK(save && save->text() == "Save");
+  auto* raw = dynamic_cast<glacier::ScriptEditor*>(tabs->page(3));
+  CHECK(raw);
+  const std::string draft(raw->text());
+  raw->setText("{");
+  click(send, tabs->tabRect(0));
+  CHECK(tabs->currentIndex() == 3 && raw->text() == "{" && packageStatus->text() != "package.json");
+  raw->setText(draft);
+  click(send, tabs->tabRect(2));
+  frame(package);
+  const auto* nodejs = child<glacier::CheckBox>(*tabs->page(2), "nodejs");
+  CHECK(tabs->currentIndex() == 2 && nodejs && nodejs->isChecked());
+  click(send, nodejs->geometry());
+  CHECK(!nodejs->isChecked());
+  click(send, packageApply->geometry());
+  CHECK(package.isOpen() && packageStatus->text() == "Saved package.json");
+  click(send, tabs->tabRect(0));
+  frame(package);
+  const auto* packageName = child<glacier::LineEdit>(*tabs->page(0), "name");
+  CHECK(tabs->currentIndex() == 0 && packageName && packageName->text() == "demo");
+  click(send, packageName->geometry());
+  send({.type = TextInput, .text = "x"});
+  CHECK(packageName->text() == "demox");
+  click(send, packageCancel->geometry());
+  CHECK(!package.isOpen() && package.open(dir, 3));
+  frame(package);
+  CHECK(packageName->text() == "demo" && !nodejs->isChecked());
+
   click(send, save->geometry(), true);
   CHECK(package.isOpen());
   click(send, save->geometry());
   CHECK(!package.isOpen());
   const auto result = nlohmann::ordered_json::parse(std::ifstream(dir / "package.json"), nullptr, false);
-  CHECK(result.is_object() && result["window"]["width"] == 818 && result["extra"] == 42);
+  CHECK(result.is_object() && result.at("window").at("width") == 818 && result.at("extra") == 42 && result.at("name") == "demo" && result.at("nodejs") == false);
+
   editor::SettingsDialog settings;
   editor::Preferences prefs;
   settings.applied.connect([&](editor::Preferences p) {

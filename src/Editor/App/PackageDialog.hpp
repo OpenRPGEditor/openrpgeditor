@@ -1,7 +1,22 @@
 #pragma once
 
 #include "Database/PackageManifest.hpp"
-#include "glacier/Glacier.hpp"
+#include "glacier/core/Signal.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
+#include <array>
+#include <filesystem>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 
 namespace editor {
 class PackageDialog final : public glacier::Dialog {
@@ -30,12 +45,14 @@ private:
   nlohmann::ordered_json m_draft;
   std::string m_savedJson;
   bool m_extraChanges{};
-  glacier::TabWidget* m_tabs;
+  glacier::JsonLayout* m_frame{};
+  glacier::TabWidget* m_tabs{};
   std::array<glacier::JsonLayout, 3> m_forms;
   glacier::ScriptEditor m_json;
-  glacier::Label* m_status;
+  glacier::Label* m_status{};
+  glacier::Widget* m_buttonRow{};
   glacier::DialogButtonBox m_footer;
-  glacier::DialogButtonBox::Buttons m_buttons;
+  glacier::DialogButtonBox::Buttons m_buttons{};
   bool m_ready{};
   glacier::ScopedConnection m_translationChange;
 };

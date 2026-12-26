@@ -20,6 +20,7 @@
 #include "Editor/Debug/GameDebug.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Graphics/EffectPreview.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapBrowser.hpp"
@@ -1645,6 +1646,7 @@ int main(int argc, char** argv) {
     auto commandFont = resolveFont(current.commandFont, current.commandFontSize, "M+ 1m");
     commandFont.hinting = glacier::FontHinting::Slight;
     commandFont.supersample = true;
+    editor::CommandView::setDefaultCommandFont(commandFont);
     eventDialog.setCommandFont(commandFont);
     const auto& checked = current.checked;
     grid.setChecked(checked[Pref::Grid]);

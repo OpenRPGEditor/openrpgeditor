@@ -4,6 +4,7 @@
 #include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
+#include "glacier/core/Font.hpp"
 #include "glacier/core/Types.hpp"
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -102,7 +103,29 @@ bool checkGroup(rpgm::CommandPairs::Pair pair) {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  auto& fonts = glacier::FontManager::current();
+  if (argc != 2 || !fonts.registerFont({.family = "M+ 1m", .assetPath = argv[1]})) {
+    return 2;
+  }
+
+  const editor::CommandView events;
+  auto font = editor::CommandView::defaultCommandFont();
+  if (font.family != "M+ 1m" || fonts.shape("iiii", font).totalAdvance != fonts.shape("WWWW", font).totalAdvance) {
+    return 3;
+  }
+
+  const float height = events.rowHeight();
+  font.pointSize = 24;
+  editor::CommandView::setDefaultCommandFont(font);
+  const editor::CommandView common;
+  if (events.rowHeight() <= height || common.rowHeight() != events.rowHeight()) {
+    return 4;
+  }
+
+  font.pointSize = 14;
+  editor::CommandView::setDefaultCommandFont(font);
+
   for (const auto& pair : rpgm::CommandPairs::REGISTRATIONS) {
     if (pair.role == rpgm::CommandPairs::Role::Continuation && !checkGroup(pair)) {
       return 1;

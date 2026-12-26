@@ -703,26 +703,18 @@ int main() {
     return 96;
   }
 
-  const auto guide = table->rowRect(1);
-  dialog.handle({.type = MouseMove, .x = guide.x + 71, .y = guide.y + 11}, viewport);
-  dialog.handle({.type = MouseDown, .x = guide.x + 71, .y = guide.y + 11, .button = 1, .clicks = 2}, viewport);
+  const auto guide = glacier::util::rectCenter(table->rowRect(1));
+  const auto axis = glacier::util::rectCenter(table->buttonRect(0)).x;
+  dialog.handle({.type = MouseMove, .x = axis, .y = guide.y}, viewport);
+  dialog.handle({.type = MouseDown, .x = axis, .y = guide.y, .button = 1, .clicks = 2}, viewport);
   if (table->rowCount() != 6) {
     return 41;
   }
 
   auto select = [&](int row, bool fold = false, bool shift = false, bool control = false) {
-    const auto area = table->geometry();
-    const auto x = area.x + (fold ? 71.f : 135.f);
-    for (float y = area.y; y < area.bottom(); y += 1.f) {
-      if (table->rowAt({x, y}) != row) {
-        continue;
-      }
-
-      for (auto kind : {MouseDown, MouseUp}) {
-        dialog.handle({.type = kind, .x = x, .y = y + 11, .button = 1, .shift = shift, .control = control}, viewport);
-      }
-
-      return;
+    const auto point = glacier::util::rectCenter(fold ? table->buttonRect(row) : table->rowRect(row));
+    for (auto kind : {MouseDown, MouseUp}) {
+      dialog.handle({.type = kind, .x = point.x, .y = point.y, .button = 1, .shift = shift, .control = control}, viewport);
     }
   };
 

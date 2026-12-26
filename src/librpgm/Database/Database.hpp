@@ -753,11 +753,11 @@ struct Database {
   }
 
   static std::string theNumberOf(const std::string& name) {
-    return trFormat("The number of {}", name);
+    return rpgm::i18n::trFormat("The number of {}", name);
   }
 
   static std::string AOfB(const std::string& a, const std::string& b) {
-    return trFormat("{0} of {1}", a, b);
+    return rpgm::i18n::trFormat("{0} of {1}", a, b);
   }
 
 private:

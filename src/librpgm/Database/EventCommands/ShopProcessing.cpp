@@ -30,7 +30,7 @@ std::string ShopProcessingGoodCommand::stringRep(const Database& db, const bool 
     break;
   }
 
-  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + std::string(tr("Shop Processing").length(), ' ') + colon.data() + good +
+  return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + std::string(rpgm::i18n::tr("Shop Processing").length(), ' ') + colon.data() + good +
          ColorFormatter::popColor(colored);
 }
 

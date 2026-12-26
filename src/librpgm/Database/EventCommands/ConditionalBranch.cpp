@@ -211,7 +211,7 @@ void ConditionalBranchCommand::serializeParameters(nlohmann::ordered_json& out) 
 }
 
 std::string ConditionalBranchCommand::conditionalFormat(const std::string& text, const bool colored) const {
-  return std::format("{}{}{}{}{}{}{}", indentText(indent()), symbol(code()), ColorFormatter::getColorCode(code(), colored), tr("If"), colon, text, ColorFormatter::popColor(colored));
+  return std::format("{}{}{}{}{}{}{}", indentText(indent()), symbol(code()), ColorFormatter::getColorCode(code(), colored), rpgm::i18n::tr("If"), colon, text, ColorFormatter::popColor(colored));
 }
 
 std::string ConditionalBranchCommand::stringRep(const Database& db, const bool colored) const {
@@ -231,12 +231,12 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
 
   if (type == ConditionType::Switch) {
     // TL-NOTE: Equivalence, a == b
-    return conditionalFormat(trFormat("{0} is {1}", db.switchNameOrId(globalSwitch.switchIdx), DecodeEnumName(globalSwitch.checkIfOn)), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("{0} is {1}", db.switchNameOrId(globalSwitch.switchIdx), DecodeEnumName(globalSwitch.checkIfOn)), colored);
   }
 
   if (type == ConditionType::Self_Switch) {
     // TL-NOTE: Equivalence, a == b
-    return conditionalFormat(trFormat("Self Switch {0} is {1}", selfSw, DecodeEnumName(selfSwitch.checkIfOn)), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("Self Switch {0} is {1}", selfSw, DecodeEnumName(selfSwitch.checkIfOn)), colored);
   }
 
   if (type == ConditionType::Timer) {
@@ -252,32 +252,32 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     }
 
     // TL-NOTE: Comparison operator, minutes, seconds
-    return conditionalFormat(trFormat("Timer {0} {1} min {2} sec", DecodeEnumName(timer.comparison), min, sec), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("Timer {0} {1} min {2} sec", DecodeEnumName(timer.comparison), min, sec), colored);
   }
 
   if (type == ConditionType::Actor) {
     const auto act = db.actorNameOrId(actor.id);
     switch (actor.type) {
     case ActorConditionType::Name: {
-      return conditionalFormat(trFormat("Name of {0} is {1}", act, name), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("Name of {0} is {1}", act, name), colored);
     }
     case ActorConditionType::Class: {
-      return conditionalFormat(trFormat("Class of {0} is {1}", act, db.classNameOrId(actor.checkId)), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("Class of {0} is {1}", act, db.classNameOrId(actor.checkId)), colored);
     }
     case ActorConditionType::Skill: {
-      return conditionalFormat(trFormat("{0} has learned {1}", act, db.skillNameOrId(actor.checkId)), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("{0} has learned {1}", act, db.skillNameOrId(actor.checkId)), colored);
     }
     case ActorConditionType::Weapon: {
-      return conditionalFormat(trFormat("{0} has equipped {1}", act, db.weaponNameOrId(actor.checkId)), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("{0} has equipped {1}", act, db.weaponNameOrId(actor.checkId)), colored);
     }
     case ActorConditionType::Armor: {
-      return conditionalFormat(trFormat("{0} has equipped {1}", act, db.armorNameOrId(actor.checkId)), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("{0} has equipped {1}", act, db.armorNameOrId(actor.checkId)), colored);
     }
     case ActorConditionType::State: {
-      return conditionalFormat(trFormat("{0} is affected by {1}", act, db.stateNameOrId(actor.checkId)), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("{0} is affected by {1}", act, db.stateNameOrId(actor.checkId)), colored);
     }
     case ActorConditionType::In_The_Party: {
-      return conditionalFormat(trFormat("{0} is in the party", act), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("{0} is in the party", act), colored);
     }
     }
   }
@@ -289,31 +289,31 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
     }
 
     if (enemy.type == EnemyConditionType::State) {
-      return conditionalFormat(trFormat("{0} is affected by {1}", name, db.stateNameOrId(enemy.stateId)), colored);
+      return conditionalFormat(rpgm::i18n::trFormat("{0} is affected by {1}", name, db.stateNameOrId(enemy.stateId)), colored);
     }
 
-    return conditionalFormat(trFormat("{0} is appeared", name), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("{0} is appeared", name), colored);
   }
 
   if (type == ConditionType::Character) {
     std::string name = db.eventNameOrId(character.id);
-    return conditionalFormat(trFormat("{0} is facing {1}", name, DecodeEnumName(character.facing)), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("{0} is facing {1}", name, DecodeEnumName(character.facing)), colored);
   }
 
   if (type == ConditionType::Vehicle) {
-    return conditionalFormat(trFormat("{0} is driven", DecodeEnumName(vehicle.id)), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("{0} is driven", DecodeEnumName(vehicle.id)), colored);
   }
 
   if (type == ConditionType::Gold) {
-    return conditionalFormat(trFormat("Gold {0} {1}", DecodeEnumName(gold.type), gold.value), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("Gold {0} {1}", DecodeEnumName(gold.type), gold.value), colored);
   }
 
   if (type == ConditionType::Item) {
-    return conditionalFormat(trFormat("Party has {0}", db.itemNameOrId(item.id)), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("Party has {0}", db.itemNameOrId(item.id)), colored);
   }
 
   if (type == ConditionType::Weapon) {
-    std::string ret = conditionalFormat(trFormat("Party has {0}", db.weaponNameOrId(equip.equipId)), colored);
+    std::string ret = conditionalFormat(rpgm::i18n::trFormat("Party has {0}", db.weaponNameOrId(equip.equipId)), colored);
     if (equip.includeEquipment) {
       ret += ColorFormatter::getColor(FormatColor::Gray, colored) + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);
     }
@@ -322,7 +322,7 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
   }
 
   if (type == ConditionType::Armor) {
-    std::string ret = conditionalFormat(trFormat("Party has {0}", db.armorNameOrId(equip.equipId)), colored);
+    std::string ret = conditionalFormat(rpgm::i18n::trFormat("Party has {0}", db.armorNameOrId(equip.equipId)), colored);
     if (equip.includeEquipment) {
       ret += ColorFormatter::getColor(FormatColor::Gray, colored) + db.parentheses(trNOOP("Include Equipment")) + ColorFormatter::popColor(colored);
     }
@@ -331,14 +331,14 @@ std::string ConditionalBranchCommand::stringRep(const Database& db, const bool c
   }
 
   if (type == ConditionType::Button) {
-    return conditionalFormat(trFormat("Button [{0}] is pressed down", DecodeEnumName(button)), colored);
+    return conditionalFormat(rpgm::i18n::trFormat("Button [{0}] is pressed down", DecodeEnumName(button)), colored);
   }
 
   if (type == ConditionType::Script) {
     std::string tmpScript = script;
     std::ranges::replace(tmpScript, '\n', ' ');
-    return conditionalFormat(tr("Script") + ": " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
+    return conditionalFormat(rpgm::i18n::tr("Script") + ": " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
   }
 
-  return conditionalFormat(tr("Unknown condition"), colored);
+  return conditionalFormat(rpgm::i18n::tr("Unknown condition"), colored);
 }

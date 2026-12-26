@@ -1,8 +1,8 @@
 #pragma once
 #include "Database/EventCode.hpp"
 #include "Database/TileFlags.hpp"
-#include "orei18n.hpp"
 #include "Utils/Log.hpp"
+#include "Utils/Translation.hpp"
 
 #include <optional>
 #include <string>

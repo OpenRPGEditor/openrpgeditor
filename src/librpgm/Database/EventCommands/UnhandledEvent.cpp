@@ -5,5 +5,5 @@ void UnhandledEventCommand::serialize(nlohmann::ordered_json& out, [[maybe_unuse
 }
 
 std::string UnhandledEventCommand::stringRep(const Database& db, const bool colored) const {
-  return IEventCommand::stringRep(db, colored) + ColorFormatter::getColor(FormatColor::Red, colored) + " " + tr("UNHANDLED") + ColorFormatter::popColor(colored);
+  return IEventCommand::stringRep(db, colored) + ColorFormatter::getColor(FormatColor::Red, colored) + " " + rpgm::i18n::tr("UNHANDLED") + ColorFormatter::popColor(colored);
 }

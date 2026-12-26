@@ -10,5 +10,5 @@ void MovementFrequencyCommand::serializeParameters(nlohmann::ordered_json& out) 
 }
 
 std::string MovementFrequencyCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + tr("Frequency") + colon.data() + std::to_string(frequency);
+  return symbol(code()) + rpgm::i18n::tr("Frequency") + colon.data() + std::to_string(frequency);
 }

@@ -469,3 +469,15 @@ if(NOT ORE_COMPILE_LAYOUTS)
     glacier_add_resources(${target} assets/editor.grc)
   endforeach()
 endif()
+
+set(model_override "${CMAKE_CURRENT_BINARY_DIR}/model-test/override.mo")
+add_custom_command(OUTPUT "${model_override}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/model-test"
+    COMMAND gmo "${CMAKE_CURRENT_LIST_DIR}/fixtures/ModelOverride.po" -o "${model_override}"
+    DEPENDS gmo "${CMAKE_CURRENT_LIST_DIR}/fixtures/ModelOverride.po"
+    VERBATIM)
+add_executable(ore_model_translation_test "${CMAKE_CURRENT_LIST_DIR}/ModelTranslationTest.cpp" "${model_override}")
+target_link_libraries(ore_model_translation_test PRIVATE RPGM::Model Glacier::UI)
+add_dependencies(ore_model_translation_test OpenRPGEditor_librpgm.en_catalog OpenRPGEditor_en_catalog)
+add_test(NAME model_translation COMMAND ore_model_translation_test
+    "${CMAKE_BINARY_DIR}/locales/librpgm.en.mo" "${CMAKE_BINARY_DIR}/locales/en.mo" "${model_override}")

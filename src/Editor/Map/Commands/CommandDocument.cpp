@@ -29,9 +29,7 @@ struct CommandDocument::State {
 };
 
 CommandDocument::CommandDocument()
-: m_state(std::make_unique<State>()) {
-  ore::i18n::setTranslator(&glacier::tr);
-}
+: m_state(std::make_unique<State>()) {}
 
 CommandDocument::~CommandDocument() = default;
 

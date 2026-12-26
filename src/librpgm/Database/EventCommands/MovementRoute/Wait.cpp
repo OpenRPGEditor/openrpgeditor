@@ -10,5 +10,5 @@ void MovementWaitCommand::serializeParameters(nlohmann::ordered_json& out) const
 }
 
 std::string MovementWaitCommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + tr("Wait") + colon.data() + std::to_string(duration) + " " + (duration == 1 ? tr("frame") : tr("frames"));
+  return symbol(code()) + rpgm::i18n::tr("Wait") + colon.data() + std::to_string(duration) + " " + (duration == 1 ? rpgm::i18n::tr("frame") : rpgm::i18n::tr("frames"));
 }

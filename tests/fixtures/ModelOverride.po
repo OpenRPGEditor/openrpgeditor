@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Wait"
+msgstr "Warten"
+
+msgid "{0} of {1}"
+msgstr "{1} enthält {0}"

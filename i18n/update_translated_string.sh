@@ -8,3 +8,5 @@
 cd "$(dirname "$0")/.."
 POTFILE=./i18n/locales/openrpgeditor.pot
 find ./i18n/locales/po -name '*.po' -exec msgmerge --update -N --backup=none -s {} $POTFILE \;
+
+find src/librpgm/i18n/po -name '*.po' -exec msgmerge --update -N --backup=none -s {} src/librpgm/i18n/librpgm.pot \;

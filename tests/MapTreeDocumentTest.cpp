@@ -203,6 +203,78 @@ void viewState() {
   require(tree.edit(1, {{"plugin", 7}}, contents()) && tree.isModified());
 }
 
+void preparedHistory() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  editor::MapState canvas;
+  require(tree.load(canvas, 1));
+  const int expected = tree.nextId();
+  require(expected == 2);
+  std::ofstream(fixture.data / "Map002.json") << "reserved";
+  require(tree.insert(1, {{"name", "Merged"}}, contents(), expected) == 0);
+  require(!tree.isModified() && !tree.canUndo() && tree.info(6) == nullptr);
+
+  const int inserted = tree.insert(1, {{"name", "Merged"}}, contents(), 6);
+  require(inserted == 6 && tree.wouldRemove(inserted, false));
+  require(tree.undo(&canvas) && canvas.entry.id == 1 && tree.info(inserted) == nullptr);
+  require(tree.redo(&canvas) && canvas.entry.id == inserted);
+  require(tree.erase(inserted, &canvas) && canvas.entry.id == 1);
+  require(tree.undo(&canvas) && tree.wouldRemove(inserted, true));
+}
+
+void unavailableHistoryTarget() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  editor::MapState canvas;
+  require(tree.load(canvas, 1));
+  require(tree.setCurrent(4) && tree.move(5, 1, Drop::Into) && tree.setCurrent(1));
+  std::ofstream(fixture.data / "Map004.json") << "{}";
+  require(!tree.undo(&canvas) && tree.canUndo() && !tree.canRedo());
+  require(canvas.entry.id == 1 && fixture.project.editMapId == 1);
+  require(tree.info(5)->at("parentId") == 1);
+}
+
+void reloadEdits() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  editor::MapState canvas;
+  require(tree.load(canvas, 1));
+  auto edited = contents();
+  edited.at("data").at(0) = 41;
+  require(tree.edit(1, editor::Json::object(), edited));
+  require(tree.move(4, 5, Drop::Into));
+  std::ofstream(fixture.file) << "{}";
+  require(!tree.reload(canvas, canvas) && tree.map(1)->at("data").at(0) == 41);
+  edited.at("data").at(0) = 57;
+  std::ofstream(fixture.file) << edited;
+  require(tree.reload(canvas, canvas) && canvas.source == edited && !tree.mapModified(1));
+  require(tree.undo(&canvas) && canvas.source == edited && !tree.mapModified(1));
+  require(tree.redo(&canvas) && canvas.source == edited && !tree.mapModified(1));
+}
+
+void parkedRegions() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  editor::MapState canvas;
+  editor::RegionDefinitions inactive;
+  const auto folder = fixture.config.parent_path();
+  const auto file = folder / "Regions004.json";
+  const char* const original = R"({"mapId":4,"regions":{},"plugin":43})";
+  std::ofstream(file) << original;
+  require(tree.load(canvas, 1) && tree.loadRegions(inactive, 4));
+  require(canvas.regions.setName(7, "Pines") && inactive.setName(7, "Cliff"));
+  require(!tree.save(&canvas, {{1, &inactive}}));
+  std::ofstream(file) << R"({"external":43})";
+  require(!tree.save(&canvas, {{4, &inactive}}));
+  require(!editor::fs::exists(folder / "Regions001.json") && editor::readFile(file).at("external") == 43);
+  require(canvas.regions.isModified() && inactive.isModified());
+  std::ofstream(file) << original;
+  require(tree.save(&canvas, {{4, &inactive}}));
+  require(!canvas.regions.isModified() && !inactive.isModified());
+  require(editor::readFile(folder / "Regions001.json").at("regions").at("7").at("name") == "Pines");
+  require(editor::readFile(file).at("regions").at("7").at("name") == "Cliff" && editor::readFile(file).at("plugin") == 43);
+}
+
 void largeMapIds() {
   Fixture fixture;
   auto index = editor::Json::array({nullptr});
@@ -297,6 +369,10 @@ void canvasEdits() {
 
 int main() {
   viewState();
+  preparedHistory();
+  unavailableHistoryTarget();
+  reloadEdits();
+  parkedRegions();
   largeMapIds();
   sparse();
   malformed();

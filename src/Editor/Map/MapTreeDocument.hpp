@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/Globals.hpp"
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -7,6 +8,7 @@
 namespace editor {
 struct Project;
 struct MapState;
+class RegionDefinitions;
 
 // Map IDs are persistent keys, never tree rows or Project::maps indices.
 class MapTreeDocument {
@@ -15,7 +17,7 @@ public:
   enum class Drop {
     Into,
     Before,
-    After
+    After,
   };
 
   MapTreeDocument();
@@ -25,8 +27,10 @@ public:
   [[nodiscard]] bool canMove(int id, int target, Drop where) const;
   bool move(int id, int target, Drop where);
   [[nodiscard]] int nextId() const;
-  int insert(int parentId, Json info, Json map);
-  bool erase(int id);
+  // A derived map can already contain links to its proposed ID. Fail instead
+  // of assigning a different ID if it was claimed while preparing the map.
+  int insert(int parentId, Json info, Json map, int expectedId = 0);
+  bool erase(int id, MapState* replacement = nullptr);
   bool edit(int id, Json info, Json map);
   bool setState(int id, MapStateType state);
   [[nodiscard]] MapStateType state(int id) const;
@@ -36,13 +40,17 @@ public:
   [[nodiscard]] const Json* map(int id);
   bool capture(const MapState& canvas);
   bool load(MapState& target, int id);
+  bool reload(const MapState& canvas, MapState& replacement);
+  bool loadRegions(RegionDefinitions& target, int id);
   [[nodiscard]] bool mapModified(int id) const;
   [[nodiscard]] bool canUndo() const;
   [[nodiscard]] bool canRedo() const;
-  bool undo();
-  bool redo();
+  [[nodiscard]] bool wouldRemove(int id, bool redo) const;
+  // Prepare the resulting canvas before committing a history transition.
+  bool undo(MapState* replacement = nullptr);
+  bool redo(MapState* replacement = nullptr);
   [[nodiscard]] bool isModified() const;
-  bool save(MapState* canvas = nullptr);
+  bool save(MapState* canvas = nullptr, const std::map<int, RegionDefinitions*>& parked = {});
   [[nodiscard]] const std::string& error() const;
 
 private:

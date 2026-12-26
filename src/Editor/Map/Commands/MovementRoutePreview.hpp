@@ -1,5 +1,9 @@
 #pragma once
 #include "Editor/Map/Parallax.hpp"
+#include "glacier/core/Keyboard.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/containers/ScrollViewport.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "Editor/App/ButtonInput.hpp"
@@ -45,12 +49,20 @@ public:
     });
 
     m_tools[3]->clicked.connect([this] {
-      zoom(-6, center());
+      zoom(-ZOOM_STEP, center());
     });
 
     m_tools[4]->clicked.connect([this] {
-      zoom(6, center());
+      zoom(ZOOM_STEP, center());
     });
+  }
+
+  void setGeometry(const Rect& bounds) override {
+    const bool changed = geometry() != bounds;
+    Widget::setGeometry(bounds);
+    if (changed) {
+      layoutScroll();
+    }
   }
 
   void setMap(const MapState* map, int eventId) {
@@ -76,6 +88,15 @@ public:
       m_route = route;
       rebuild();
     }
+  }
+
+  [[nodiscard]] Rect visibleArea() const {
+    return m_scroll.view();
+  }
+
+  [[nodiscard]] Vec centerTile() const {
+    const auto start = m_path.start.at;
+    return {.x = static_cast<float>(start.x) - (m_pan.x / m_tile), .y = static_cast<float>(start.y) - (m_pan.y / m_tile)};
   }
 
   [[nodiscard]] int activeStep() const {
@@ -112,7 +133,11 @@ public:
       m_pointer = {e.x, e.y};
     }
 
-    if (!m_down) {
+    if (m_down == 0 && handleScroll(e)) {
+      return true;
+    }
+
+    if (m_down == 0) {
       for (auto* button : m_tools) {
         if (handleButton(*button, e)) {
           return true;
@@ -120,14 +145,31 @@ public:
       }
     }
 
-    const bool inside = view().contains(m_pointer);
+    const bool inside = visibleArea().contains(m_pointer);
     if (m_down && (e.type == MouseDown || e.type == MouseWheel)) {
       return true;
     }
 
-    if (e.type == MouseWheel && inside) {
-      zoom(e.y * 6, m_pointer);
+    if (e.type == MouseWheel && inside && e.control) {
+      zoom(e.y * ZOOM_STEP, m_pointer);
       return true;
+    }
+
+    if (m_down == 0 && inside && e.type == KeyInput && e.control && !e.alt && !e.meta && !e.altGr) {
+      using glacier::Key;
+      switch (e.key == Key::Unknown ? e.physicalKey : e.key) {
+      case Key::Equal:
+        zoom(ZOOM_STEP, m_pointer);
+        return true;
+      case Key::Minus:
+        zoom(-ZOOM_STEP, m_pointer);
+        return true;
+      case Key::Digit0:
+        zoom(DEFAULT_TILE - m_tile, m_pointer);
+        return true;
+      default:
+        break;
+      }
     }
 
     if (e.type == MouseDown && inside && e.button >= 1 && e.button <= 3) {
@@ -223,7 +265,7 @@ public:
       button->render(renderer, theme);
     }
 
-    const auto area = view();
+    const auto area = visibleArea();
     renderer.pushClipRect(area);
     paintMap(renderer);
     const auto hovered = area.contains(m_pointer) ? tileAt(m_pointer) : Point{-1, -1};
@@ -261,6 +303,7 @@ public:
     }
 
     renderer.popClipRect();
+    m_scroll.render(renderer, theme);
     const auto message = m_unreachable                ? glacier::tr("No path to this tile.")
                          : m_setting                  ? glacier::tr("Click the starting tile.")
                          : m_playing                  ? glacier::trFormat("Step {} of {}", m_frameIndex + 1, m_path.steps.size())
@@ -271,13 +314,16 @@ public:
   }
 
 private:
-  Rect view() const {
+  static constexpr float ZOOM_STEP = 6;
+  static constexpr float DEFAULT_TILE = 48;
+
+  [[nodiscard]] Rect frame() const {
     auto g = geometry();
     return {g.x + 2, g.y + 36, std::max(0.f, g.width - 4), std::max(0.f, g.height - 63)};
   }
 
-  Vec center() const {
-    return glacier::util::rectCenter(view());
+  [[nodiscard]] Vec center() const {
+    return glacier::util::rectCenter(frame());
   }
 
   Vec position(Point p) const {
@@ -297,10 +343,57 @@ private:
     return bounds(position(p));
   }
 
+  void layoutScroll() {
+    const auto area = frame();
+    const float width = static_cast<float>(m_path.width()) * m_tile;
+    const float height = static_cast<float>(m_path.height()) * m_tile;
+    m_scroll.layout(area, width, height);
+    const auto visible = visibleArea();
+    // Leave room to center either end tile on each overflowing axis.
+    if (width > visible.width || height > visible.height) {
+      const float spanX = width > visible.width ? width - m_tile + visible.width : width;
+      const float spanY = height > visible.height ? height - m_tile + visible.height : height;
+      m_scroll.layout(area, spanX, spanY);
+    }
+
+    if (m_path.ready()) {
+      limitPan();
+    }
+  }
+
+  bool handleScroll(const glacier::render::InputEvent& event) {
+    using enum glacier::render::InputEventType;
+    if (event.control && (event.type == MouseWheel || event.type == KeyInput)) {
+      return m_scroll.dragging();
+    }
+
+    const auto previous = m_scroll.offset();
+    if (event.type == MouseWheel) {
+      if (!frame().contains(m_pointer)) {
+        return false;
+      }
+
+      if (m_scroll.dragging()) {
+        return true;
+      }
+
+      const float deltaX = event.shift && event.x == 0 ? event.y : event.x;
+      const float deltaY = event.shift ? 0 : event.y;
+      m_scroll.scrollTo(previous.x - (deltaX * m_tile), previous.y - (deltaY * m_tile));
+
+    } else if (!m_scroll.handle(event, m_pointer)) {
+      return m_scroll.dragging() && event.type == MouseDown;
+    }
+
+    m_pan = m_pan + (previous - m_scroll.offset());
+    return true;
+  }
+
   void limitPan() {
     const auto p = m_path.start.at;
     m_pan.x = std::clamp(m_pan.x, (p.x - m_path.width() + 1) * m_tile, p.x * m_tile);
     m_pan.y = std::clamp(m_pan.y, (p.y - m_path.height() + 1) * m_tile, p.y * m_tile);
+    m_scroll.scrollTo((static_cast<float>(p.x) * m_tile) - m_pan.x, (static_cast<float>(p.y) * m_tile) - m_pan.y);
   }
 
   void zoom(float amount, Vec anchor) {
@@ -308,7 +401,7 @@ private:
     const auto delta = anchor - center() - m_pan;
     m_pan = m_pan + Vec{delta.x * (1 - size / m_tile), delta.y * (1 - size / m_tile)};
     m_tile = size;
-    limitPan();
+    layoutScroll();
   }
 
   void layoutTools() {
@@ -337,16 +430,18 @@ private:
   }
 
   void resetView() {
+    m_scroll.handle({.type = glacier::render::InputEventType::FocusLost}, m_pointer);
     cancelStroke();
     m_setting = false;
     m_origin.reset();
-    m_tile = 48;
+    m_tile = DEFAULT_TILE;
     m_pan = {};
     rebuild();
   }
 
   void rebuild() {
     m_path.build(m_route, m_origin);
+    layoutScroll();
     for (auto* button : m_tools) {
       button->setVisible(m_path.ready());
     }
@@ -539,7 +634,7 @@ private:
 
   void paintMap(Renderer& renderer) {
     const auto& map = *m_path.map();
-    const auto area = view();
+    const auto area = visibleArea();
     const auto origin = cell({});
     const glacier::Rect bounds{.x = origin.x, .y = origin.y, .width = static_cast<float>(m_path.width()) * m_tile, .height = static_cast<float>(m_path.height()) * m_tile};
     renderer.drawRectFilled(bounds, Color::fromHex(0));
@@ -723,11 +818,12 @@ private:
   Json m_route;
   std::optional<Point> m_origin;
   std::array<glacier::PushButton*, 5> m_tools{};
+  glacier::ScrollViewport m_scroll;
   Vec m_pan{};
   Vec m_previous{};
   Vec m_pointer{-1, -1};
   Vec m_press{};
-  float m_tile = 48;
+  float m_tile = DEFAULT_TILE;
   int m_strokeIndex{};
   Path::State m_pen;
   Point m_lastSample{};

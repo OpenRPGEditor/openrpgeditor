@@ -1,0 +1,121 @@
+#ifndef ORE_MERGE_MAPS_DIALOG_HPP
+#define ORE_MERGE_MAPS_DIALOG_HPP
+
+#include "Editor/Map/MapPlacement.hpp"
+#include "Editor/Map/Tilemap/MapTiles.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
+
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace editor {
+struct Project;
+class MapTreeDocument;
+
+class MergeMapsDialog final : public glacier::Dialog {
+public:
+  using Validator = std::function<bool(const std::vector<MapPlacement>&, const std::string& name, std::string& message)>;
+
+  MergeMapsDialog();
+  [[nodiscard]] bool open(const Project& project, MapTreeDocument& document, int initialMapId);
+  void layout(glacier::Rect area);
+  void handle(const glacier::render::InputEvent& event, glacier::Rect area);
+  void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+  [[nodiscard]] std::vector<MapPlacement> placements() const;
+  [[nodiscard]] std::string name() const;
+  void setValidator(Validator validator);
+
+private:
+  struct Part {
+    MapPlacement position;
+    int width{}, height{};
+    std::string badge;
+    glacier::Image thumbnail;
+    bool overlaps{};
+  };
+
+  struct Bounds {
+    int left{}, top{}, width{}, height{};
+  };
+
+  struct View {
+    glacier::Vec2 origin;
+    float tile{};
+    [[nodiscard]] glacier::Rect rect(const Part& part) const;
+  };
+
+  struct Drag {
+    View view;
+    glacier::Vec2 start;
+    MapPlacement original;
+  };
+
+  void choose();
+  bool add(int id);
+  void remove();
+  void select(int row);
+  void moveTo(int column, int rowOffset);
+  void update();
+  void message(std::string text);
+  void confirm();
+  void placeControls();
+  [[nodiscard]] View view() const;
+  [[nodiscard]] int hit(glacier::Vec2 point) const;
+  void paintPreview(glacier::render::Renderer& renderer, const glacier::Theme& theme) const;
+  bool handleDrag(const glacier::render::InputEvent& event);
+  bool editOffset(const glacier::render::InputEvent& event);
+
+  glacier::JsonLayout* m_form{};
+  glacier::LineEdit* m_name{};
+  glacier::ListWidget* m_list{};
+  glacier::PushButton* m_add{};
+  glacier::PushButton* m_remove{};
+  glacier::SpinBox* m_x{};
+  glacier::SpinBox* m_y{};
+  glacier::Label* m_preview{};
+  glacier::Label* m_settings{};
+  glacier::Label* m_status{};
+  glacier::Label* m_dimensions{};
+  glacier::Widget* m_buttonRow{};
+  glacier::DialogButtonBox::Buttons m_footer{};
+  glacier::DialogButtonBox m_box;
+  glacier::ToolTip m_tips;
+  ObjectPicker m_picker;
+  ObjectPicker::Objects m_catalog;
+  MapTreeDocument* m_document{};
+  MapTiles m_tiles;
+  int m_tileset{};
+  std::vector<Part> m_parts;
+  Bounds m_bounds;
+  std::optional<Drag> m_drag;
+  glacier::Vec2 m_pointer{.x = -1, .y = -1};
+  Validator m_validator;
+  std::string m_warning;
+  std::string m_digits;
+  bool m_syncing{};
+#if __has_include("glacier/core/LayoutDirection.hpp")
+  bool m_rtl{};
+#endif
+  bool m_ready{};
+};
+} // namespace editor
+
+#endif

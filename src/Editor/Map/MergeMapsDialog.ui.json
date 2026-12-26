@@ -1,0 +1,171 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 28,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "text": "Name",
+          "translatable": true,
+          "buddy": "name",
+          "height": 28
+        },
+        {
+          "type": "LineEdit",
+          "id": "name",
+          "stretch": 1
+        },
+        {
+          "type": "Label",
+          "id": "dimensions",
+          "height": 28
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "padding": 0,
+      "spacing": 10,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "VBox",
+          "width": 236,
+          "padding": 0,
+          "spacing": 8,
+          "children": [
+            {
+              "type": "ListWidget",
+              "id": "maps",
+              "stretch": 1
+            },
+            {
+              "type": "HBox",
+              "padding": 0,
+              "spacing": 8,
+              "height": 28,
+              "children": [
+                {
+                  "type": "PushButton",
+                  "id": "add",
+                  "text": "Add Map…",
+                  "translatable": true,
+                  "stretch": 1
+                },
+                {
+                  "type": "PushButton",
+                  "id": "remove",
+                  "text": "Remove",
+                  "translatable": true,
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "GroupBox",
+              "text": "Offset",
+              "translatable": true,
+              "height": 88,
+              "padding": 8,
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 8,
+                  "height": 22,
+                  "children": [
+                    {
+                      "type": "Label",
+                      "text": "X:",
+                      "buddy": "x",
+                      "translatable": true,
+                      "stretch": 1
+                    },
+                    {
+                      "type": "Label",
+                      "text": "Y:",
+                      "buddy": "y",
+                      "translatable": true,
+                      "stretch": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "HBox",
+                  "padding": 0,
+                  "spacing": 8,
+                  "height": 28,
+                  "children": [
+                    {
+                      "type": "SpinBox",
+                      "id": "x",
+                      "min": -999,
+                      "max": 999,
+                      "value": 0,
+                      "stretch": 1
+                    },
+                    {
+                      "type": "SpinBox",
+                      "id": "y",
+                      "min": -999,
+                      "max": 999,
+                      "value": 0,
+                      "stretch": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Label",
+          "id": "preview",
+          "stretch": 1,
+          "tabStop": true,
+          "toolTip": "Drag a map or use the arrow keys to move it one tile at a time.",
+          "translatable": true
+        }
+      ]
+    },
+    {
+      "type": "Label",
+      "id": "settings",
+      "height": 22
+    },
+    {
+      "type": "Label",
+      "id": "status",
+      "height": 22
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 34,
+      "padding": 0,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "ok",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

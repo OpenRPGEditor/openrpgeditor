@@ -1,5 +1,7 @@
 #include "Editor/Debug/GameDebug.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Editor/Debug/DebugForm.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Debug/GameDebugPanel.ui.hpp"
@@ -21,12 +23,14 @@
 #include <cctype>
 #include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <deque>
 #include <format>
 #include <fstream>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
+#include <string>
 
 namespace editor {
 namespace {
@@ -54,15 +58,25 @@ Json read(const std::filesystem::path& path) {
   return json.is_discarded() ? Json{} : json;
 }
 
-const Json& field(const Json& object, const char* key) {
-  static const Json empty;
+template <class Value>
+const Value& field(const Value& object, const char* key) {
+  static const Value empty;
   const auto it = object.find(key);
   return it == object.end() ? empty : *it;
 }
 
-std::string display(const Json& value) {
+std::string eventStatus(const Json& event) {
+  if (field(event, "erased") == true) {
+    return glacier::tr("Erased");
+  }
+
+  return field(event, "running") == true ? glacier::tr("Running") : glacier::tr("Idle");
+}
+
+template <class Value>
+std::string display(const Value& value) {
   if (value.is_string()) {
-    return value.get<std::string>();
+    return value.template get<std::string>();
   }
 
   return value.is_null() ? "" : value.dump(-1, ' ', false, Json::error_handler_t::replace);
@@ -202,8 +216,8 @@ struct GameDebugPanel::Impl {
     };
 
     if (!live()) {
-      row(trNoop("Game"), display(field(system, "gameTitle")));
-      row(trNoop("Start map"), display(field(system, "startMapId")));
+      row(trNoop("Game"), display(systemField("gameTitle")));
+      row(trNoop("Start map"), display(systemField("startMapId")));
       return;
     }
 
@@ -223,11 +237,11 @@ struct GameDebugPanel::Impl {
   }
 
   glacier::Vec2 pointer{};
-  Json system;
-  Json maps;
+  rpgm::DatabaseDocuments::Input system;
+  rpgm::DatabaseDocuments::Input maps;
   std::shared_ptr<PreviewGameState> game = std::make_shared<PreviewGameState>();
   Json events;
-  std::array<Json, 2> names;
+  std::array<rpgm::DatabaseDocuments::Json, 2> liveNames;
   using Lines = std::deque<std::pair<std::string, std::string>>;
   Lines console;
   Lines log;
@@ -246,6 +260,11 @@ struct GameDebugPanel::Impl {
 
   int tab() const {
     return tabs->currentIndex();
+  }
+
+  [[nodiscard]] const rpgm::DatabaseDocuments::Json& systemField(const char* key) const {
+    static const rpgm::DatabaseDocuments::Json empty;
+    return system != nullptr ? field(system->value(), key) : empty;
   }
 
   bool live() const {
@@ -309,7 +328,7 @@ struct GameDebugPanel::Impl {
     pendingMap = pendingSelection = pendingDump = false;
     tree->setLive(false);
     map->clear();
-    names = {field(system, "switches"), field(system, "variables")};
+    liveNames = {};
 #if ORE_GAME_DEBUGGER
     statePending = eventsPending = false;
     valuePending = {};
@@ -401,7 +420,8 @@ struct GameDebugPanel::Impl {
     properties->setHeaders({glacier::tr("ID"), glacier::tr("Name"), glacier::tr("Value")});
     entries.clear();
     const int index = tab() - Switches;
-    const auto& labels = names[index];
+    const auto& remote = liveNames.at(static_cast<std::size_t>(index));
+    const auto& labels = remote.is_array() ? remote : systemField(index == 0 ? "switches" : "variables");
     const auto& data = game->values[index];
     const size_t count = glacier::util::max(labels.is_array() ? labels.size() : size_t{}, data.is_array() ? data.size() : size_t{});
     for (size_t i = 1; i < count; ++i) {
@@ -488,7 +508,7 @@ struct GameDebugPanel::Impl {
   void rebuild(bool reset = false) {
     const int previous = reset ? -1 : selected();
     const auto& player = field(game->summary, "player");
-    auto title = display(live() ? field(game->summary, "title") : field(system, "gameTitle"));
+    auto title = live() ? display(field(game->summary, "title")) : display(systemField("gameTitle"));
     if (live()) {
       title += std::format("    {}    {} {}    ({}, {})", display(field(game->summary, "scene")), glacier::tr("Map"), display(field(game->summary, "mapId")), display(field(player, "x")),
                            display(field(player, "y")));
@@ -552,30 +572,31 @@ struct GameDebugPanel::Impl {
                                   {"startY", trNoop("Start Y")},
                                   {"currencyUnit", trNoop("Currency")},
                                   {"partyMembers", trNoop("Starting party")}}) {
-          add(id++, {glacier::tr(label), display(field(system, key))});
+          add(id++, {glacier::tr(label), display(systemField(key))});
         }
       }
     } else if (page == Events) {
       grid->setHeaders(live() ? std::vector<std::string>{glacier::tr("ID"), glacier::tr("Event"), glacier::tr("Position"), glacier::tr("Page"), glacier::tr("Status")}
                               : std::vector<std::string>{glacier::tr("Map ID"), glacier::tr("Map"), glacier::tr("Parent ID")});
-      const auto& list = live() ? events : maps;
       int id = 0;
-      if (list.is_array()) {
-        for (const auto& event : list) {
+      if (!live()) {
+        if (maps != nullptr && maps->value().is_array()) {
+          for (const auto& entry : maps->value()) {
+            if (entry.is_object()) {
+              add(id++, {display(field(entry, "id")), display(field(entry, "name")), display(field(entry, "parentId"))});
+            }
+          }
+        }
+      } else if (events.is_array()) {
+        for (const auto& event : events) {
           if (!event.is_object()) {
             continue;
           }
 
           const auto name = display(field(event, "name"));
           const auto number = display(field(event, "id"));
-          if (live()) {
-            add(id++, {number, name, display(field(event, "x")) + ", " + display(field(event, "y")), display(field(event, "page")),
-                       field(event, "erased") == true    ? glacier::tr("Erased")
-                       : field(event, "running") == true ? glacier::tr("Running")
-                                                         : glacier::tr("Idle")});
-          } else {
-            add(id++, {number, name, display(field(event, "parentId"))});
-          }
+          const auto position = display(field(event, "x")) + ", " + display(field(event, "y"));
+          add(id++, {number, name, position, display(field(event, "page")), eventStatus(event)});
         }
       }
     } else {
@@ -796,7 +817,7 @@ struct GameDebugPanel::Impl {
       for (int i = 0; i < 2; ++i) {
         inspector.request("get", {{"path", i ? "$dataSystem.variables" : "$dataSystem.switches"}, {"depth", 1}, {"maxItems", 100000}}, [this, i](const Json& result, std::string_view error) {
           if (error.empty() && result.is_array()) {
-            names[i] = result;
+            liveNames.at(static_cast<std::size_t>(i)) = result;
             dirty = true;
           }
         });
@@ -1093,8 +1114,8 @@ void GameDebugPanel::setProject(const std::filesystem::path& data) {
   detach();
   m->console.clear();
   m->log.clear();
-  m->system = rpgm::databaseValue(data / "System.json");
-  m->maps = rpgm::databaseValue(data / "MapInfos.json");
+  m->system = rpgm::databaseInput(rpgm::files::dataFile(data, rpgm::files::SYSTEM));
+  m->maps = rpgm::databaseInput(rpgm::files::dataFile(data, rpgm::files::MAP_INFOS));
   m->port->setText(std::to_string(projectPort(data)));
   m->filter->setText("");
   m->offline();

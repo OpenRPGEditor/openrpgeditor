@@ -134,7 +134,7 @@ target_link_libraries(ore_conversion_test PRIVATE ore_conversion liblcf::liblcf)
 add_test(NAME import_hooks COMMAND ore_conversion_test "${PROJECT_SOURCE_DIR}/scripts/import/lcf.as")
 
 add_executable(ore_game_debug_test ${CMAKE_CURRENT_LIST_DIR}/GameDebugTest.cpp)
-target_link_libraries(ore_game_debug_test PRIVATE ore_game_debug)
+target_link_libraries(ore_game_debug_test PRIVATE ore_game_debug librpgm)
 add_test(NAME game_debug COMMAND ore_game_debug_test)
 set_tests_properties(game_debug PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
 

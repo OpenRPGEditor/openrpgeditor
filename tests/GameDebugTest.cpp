@@ -1,8 +1,14 @@
 #include "Editor/Debug/GameDebug.hpp"
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Editor/Debug/DebugValue.hpp"
+#include <memory>
 
 #include <charconv>
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <thread>
@@ -44,8 +50,8 @@ int main(int argc, char** argv) {
   }
 
   std::ofstream(path / "package.json") << R"({"chromium-args":"--remote-debugging-port=9438 --other"})";
-  std::ofstream(data / "System.json") << R"({"gameTitle":"Debug Test","switches":["","Gate","Lamp",""],"variables":["","Score"]})";
-  std::ofstream(data / "MapInfos.json") << R"([null,{"id":1,"name":"Forest","parentId":0}])";
+  std::ofstream(rpgm::files::dataFile(data, rpgm::files::SYSTEM)) << R"({"gameTitle":"Debug Test","switches":["","Gate","Lamp",""],"variables":["","Score"]})";
+  std::ofstream(rpgm::files::dataFile(data, rpgm::files::MAP_INFOS)) << R"([null,{"id":1,"name":"Forest","parentId":0}])";
   editor::GameDebugPanel panel;
   panel.setGeometry({0, 0, 900, 600});
   panel.setProject(data);
@@ -89,7 +95,76 @@ int main(int argc, char** argv) {
     return 7;
   }
 
-  std::ofstream(data / "System.json") << "invalid";
+  const auto other = path / "second" / "data";
+  if (!std::filesystem::create_directories(other, ec)) {
+    return 101;
+  }
+
+  const auto systemFile = rpgm::files::dataFile(other, rpgm::files::SYSTEM);
+  const auto mapsFile = rpgm::files::dataFile(other, rpgm::files::MAP_INFOS);
+  std::ofstream(systemFile) << R"({"gameTitle":"Second Game","switches":["","Bridge"],"variables":["","Coins"]})";
+  std::ofstream(mapsFile) << R"([null,{"id":1,"name":"Harbor","parentId":0}])";
+  panel.setProject(other);
+  tabs->setCurrentIndex(0);
+  if (grid->cellText(0, 1) != "Second Game") {
+    return 102;
+  }
+
+  tabs->setCurrentIndex(1);
+  if (properties->rowCount() != 1 || properties->cellText(0, 1) != "Bridge") {
+    return 103;
+  }
+
+  tabs->setCurrentIndex(2);
+  if (properties->rowCount() != 1 || properties->cellText(0, 1) != "Coins") {
+    return 104;
+  }
+
+  {
+    Database database(other.string(), "", "", false, Database::Purpose::CommandFormatting);
+    database.documents = std::make_shared<rpgm::DatabaseDocuments>(other);
+    const std::weak_ptr<const rpgm::JsonTransaction> snapshot = database.documents->open(systemFile);
+    if (snapshot.expired()) {
+      return 109;
+    }
+
+    std::ofstream(systemFile) << R"({"gameTitle":"Revised","switches":["","Lift"]})";
+    panel.setProject(other);
+    database.documents->publish(systemFile, rpgm::DatabaseDocuments::read(systemFile));
+    tabs->setCurrentIndex(1);
+    if (snapshot.expired() || properties->cellText(0, 1) != "Bridge") {
+      return 110;
+    }
+
+    panel.setProject(other);
+    tabs->setCurrentIndex(1);
+    if (!snapshot.expired() || properties->cellText(0, 1) != "Lift") {
+      return 111;
+    }
+  }
+
+  if (!std::filesystem::remove(mapsFile, ec)) {
+    return 105;
+  }
+
+  tabs->setCurrentIndex(3);
+  if (grid->rowCount() != 1 || grid->cellText(0, 1) != "Harbor") {
+    return 106;
+  }
+
+  panel.setProject(other);
+  tabs->setCurrentIndex(3);
+  if (grid->rowCount() != 0) {
+    return 107;
+  }
+
+  panel.setProject(data);
+  tabs->setCurrentIndex(3);
+  if (grid->cellText(0, 1) != "Forest") {
+    return 108;
+  }
+
+  std::ofstream(rpgm::files::dataFile(data, rpgm::files::SYSTEM)) << "invalid";
   panel.setProject(data);
   tabs->setCurrentIndex(1);
   if (properties->rowCount() != 0 || apply->isEnabled()) {

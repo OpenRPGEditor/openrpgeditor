@@ -2024,7 +2024,7 @@ int main(int argc, char** argv) {
   });
 
   const auto updatePluginActions = [&] {
-    editorTools.updatePluginActions(drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
+    editorTools.updatePluginActions(tileEditor, drawTools, pluginTools, brushes, pencil, *draw, canvas.pluginBrush, [&] {
       regionTools.setPolygon(false);
       show(1);
     });

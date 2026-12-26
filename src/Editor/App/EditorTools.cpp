@@ -1,7 +1,13 @@
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/App/DebugTable.hpp"
 #include "Editor/App/DesignerWidgets.hpp"
+#include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "glacier/core/Action.hpp"
+#include "glacier/widgets/bars/MenuBar.hpp"
+#include "glacier/widgets/bars/ToolBar.hpp"
+#include <functional>
 
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -398,8 +404,8 @@ void EditorTools::projectClosed() {
   m_editor.preview().projectClosed();
 }
 
-void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw, PluginBrush& brush,
-                                      const std::function<void()>& showMap) {
+void EditorTools::updatePluginActions(TilesetEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
+                                      PluginBrush& brush, const std::function<void()>& showMap) {
   const auto detach = [&](ore::script::PluginUi& runtime, PluginActions& actions) {
     if (brush.belongsTo(runtime)) {
       brush.select();
@@ -425,6 +431,7 @@ void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBa
       continue;
     }
 
+    database.removePluginTabs(it->second.runtime);
     detach(it->second.runtime, it->second.actions);
     m_managed.erase(it);
   }
@@ -439,6 +446,7 @@ void EditorTools::updatePluginActions(glacier::ToolBar& drawing, glacier::ToolBa
         runtime.projectOpened();
       }
 
+      database.updatePluginTabs(runtime);
       for (const auto& id : runtime.mapTools()) {
         PluginBrush::Tools::Tool tool;
         if (!runtime.describeTool(id, tool)) {

@@ -5,12 +5,16 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/SideTabBar.hpp"
 #include "TileFlags.hpp"
 #include <array>
 #include <filesystem>
+#include <iterator>
+#include <memory>
+#include <vector>
 
 namespace editor {
 class TilesetEditor final : public glacier::Widget {
@@ -57,6 +61,9 @@ public:
     };
   }
 
+  void updatePluginTabs(const ore::script::PluginUi& owner);
+  void removePluginTabs(const ore::script::PluginUi& owner);
+  [[nodiscard]] ore::script::PluginUi* activePluginTab() const;
   void showCategory(int category);
 
   [[nodiscard]] int currentCategory() const noexcept {
@@ -65,8 +72,8 @@ public:
 
   [[nodiscard]] bool categoryAvailable(int category) const;
 
-  bool showingPage() const {
-    return !showingItems() && !showingActors() && currentCategory() != TILESETS_CATEGORY;
+  [[nodiscard]] bool showingPage() const {
+    return currentCategory() < std::ssize(m_categories) && !showingItems() && !showingActors() && currentCategory() != TILESETS_CATEGORY;
   }
 
   void showActors(bool actors) {
@@ -116,10 +123,18 @@ public:
   void undo(bool redo = false);
 
   bool canUndo() const {
+    if (activePluginTab() != nullptr) {
+      return false;
+    }
+
     return showingPage() ? m_databasePage->pages().canUndo() : showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty();
   }
 
   bool canRedo() const {
+    if (activePluginTab() != nullptr) {
+      return false;
+    }
+
     return showingPage() ? m_databasePage->pages().canRedo() : showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty();
   }
 
@@ -221,6 +236,15 @@ private:
   std::array<glacier::PushButton*, 9> m_slots{};
   std::array<glacier::Label*, 11> m_captions{};
   std::vector<int> m_visibleSets;
+
+  struct PluginTab {
+    const ore::script::PluginUi* owner;
+    std::string id;
+    glacier::PushButton* button;
+    std::unique_ptr<ore::script::PluginUi> panel;
+  };
+
+  std::vector<PluginTab> m_pluginTabs;
   glacier::SideTabBar m_sideTabs;
   bool m_updating = false;
   glacier::Rect m_view{};

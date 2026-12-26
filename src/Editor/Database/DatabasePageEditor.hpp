@@ -32,6 +32,7 @@ public:
   void open(int category);
   bool setMaximum(int count);
   glacier::Signal<int> battleTestRequested;
+  void refreshChoices();
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
   void setImagePair(const std::string& first, const std::string& second);

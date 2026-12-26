@@ -1,8 +1,11 @@
 #include "Editor/Database/DatabasePages.hpp"
+#include <string>
 
+#include <array>
 #include <chrono>
 #include <fstream>
 #include <limits>
+#include <utility>
 
 namespace {
 namespace fs = std::filesystem;
@@ -20,6 +23,69 @@ struct Fixture {
 Json read(const fs::path& file) {
   return Json::parse(std::ifstream(file), nullptr, false);
 }
+
+bool checkMaximum(const fs::path& data) {
+  editor::DatabasePages pages;
+  pages.setDirectory(data);
+  if (pages.maximum() != -1 || pages.setMaximum(1, false)) {
+    return false;
+  }
+
+  constexpr std::array files{
+      std::pair{1, "Classes.json"}, std::pair{2, "Skills.json"}, std::pair{4, "Weapons.json"},    std::pair{5, "Armors.json"},        std::pair{6, "Enemies.json"},
+      std::pair{7, "Troops.json"},  std::pair{8, "States.json"}, std::pair{9, "Animations.json"}, std::pair{11, "CommonEvents.json"},
+  };
+  for (const auto& [category, file] : files) {
+    std::ofstream(data / file) << "[null]";
+    if (!pages.select(category) || pages.maximum() != 0 || pages.setMaximum(0, false) || !pages.setMaximum(2, false)) {
+      return false;
+    }
+
+    const auto& rows = pages.document();
+    if (!rows.front().is_null() || rows.at(1).at("id") != 1 || rows.at(2).at("id") != 2 || !rows.at(2).at("name").get_ref<const std::string&>().empty()) {
+      return false;
+    }
+
+    if ((category == 7 && rows.back().at("pages").front().at("list").front().at("code") != 0) || (category == 9 && rows.back().at("frames").size() != 1) ||
+        (category == 11 && rows.back().at("list").front().at("code") != 0)) {
+      return false;
+    }
+
+    if (!pages.undo() || pages.isModified() || !pages.setMaximum(1, true) || pages.canRedo()) {
+      return false;
+    }
+
+    if (category == 9 && (!rows.back().contains("effectName") || rows.back().contains("frames"))) {
+      return false;
+    }
+
+    pages.discard();
+  }
+
+  if (!pages.select(5) || !pages.setMaximum(3, false) || !pages.set("/3/custom", "preserve") || !pages.save()) {
+    return false;
+  }
+
+  const auto saved = pages.document();
+  if (!pages.setMaximum(3, false) || pages.isModified() || !pages.set("/3/name", "Shield") || !pages.setMaximum(1, false) || !pages.undo() || pages.document().back().at("name") != "Shield" ||
+      !pages.undo() || pages.isModified() || pages.document() != saved || !pages.undo(true) || !pages.undo(true)) {
+    return false;
+  }
+
+  constexpr int largeCount = 10001;
+  if (!pages.setMaximum(largeCount, false) || pages.maximum() != largeCount || pages.document().back().at("id") != largeCount || pages.document().at(3).contains("custom") ||
+      !pages.set("/10001/name", "Last")) {
+    return false;
+  }
+
+  pages.discard();
+  if (pages.document() != saved || pages.isModified() || pages.canUndo()) {
+    return false;
+  }
+
+  return pages.setMaximum(1, false) && pages.save() && pages.undo() && pages.document() == saved && pages.isModified() && pages.undo(true) && !pages.isModified();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -57,6 +123,11 @@ int main(int argc, char** argv) {
   }
 
   Fixture fixture{root};
+  const auto records = root / "records";
+  if (!fs::create_directory(records, ec) || !checkMaximum(records)) {
+    return 205;
+  }
+
   const auto data = root / "data";
   if (!fs::create_directory(data, ec)) {
     return 4;

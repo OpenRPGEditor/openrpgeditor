@@ -1,6 +1,17 @@
 #include "Editor/Database/DatabasePages.hpp"
+#include "Database/Animation.hpp"
+#include "Database/Armor.hpp"
+#include "Database/Class.hpp"
+#include "Database/CommonEvent.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/Enemy.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Database/ProjectExtensions.hpp"
+#include "Database/Skill.hpp"
+#include "Database/State.hpp"
+#include "Database/Troop.hpp"
+#include "Database/Weapon.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/ImportMappings.hpp"
 #include "glacier/core/Translation.hpp"
@@ -17,6 +28,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
 
 namespace editor {
@@ -36,6 +48,95 @@ enum class Schema {
 };
 
 constexpr std::array files{"", "Classes.json", "Skills.json", "", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json", "States.json", "Animations.json", "", "CommonEvents.json"};
+
+// Use the same field encodings as the file serializers. Build one template per
+// expansion, without inheriting plugin fields from a neighbouring record.
+Json blankRecord(std::string_view file, bool mz) {
+  if (file == "Classes.json") {
+    Json row = Class{};
+    row["expParams"] = {30, 20, 30, 30};
+    return row;
+  }
+
+  if (file == "Skills.json") {
+    Json row = Skill{};
+    row["damage"]["formula"] = "0";
+    row["damage"]["variance"] = 20;
+    row["repeats"] = 1;
+    row["scope"] = std::to_underlying(Scope::_1_Enemy);
+    row["stypeId"] = 1;
+    row["successRate"] = 100;
+    if (mz) {
+      row["messageType"] = 1;
+    }
+
+    return row;
+  }
+
+  if (file == "Weapons.json") {
+    Json row = Weapon{};
+    row["etypeId"] = 1;
+    return row;
+  }
+
+  if (file == "Armors.json") {
+    Json row = Armor{};
+    row["etypeId"] = 2;
+    return row;
+  }
+
+  if (file == "Enemies.json") {
+    Json row = Enemy{};
+    row["params"] = {100, 0, 10, 10, 10, 10, 10, 10};
+    const Json drop{{"kind", 0}, {"dataId", 1}, {"denominator", 1}};
+    row["dropItems"] = {drop, drop, drop};
+    return row;
+  }
+
+  if (file == "States.json") {
+    Json row = State{};
+    row["chanceByDamage"] = 100;
+    row["maxTurns"] = 1;
+    row["minTurns"] = 1;
+    row["priority"] = 50;
+    row["stepsToRemove"] = 100;
+    if (mz) {
+      row["messageType"] = 1;
+    }
+
+    return row;
+  }
+
+  if (file == "Animations.json") {
+    Animation animation;
+    if (mz) {
+      animation.setEffect(Animation::Effect{});
+    } else {
+      animation.setPosition(Position::Center);
+      animation.setFrames({{}});
+    }
+
+    return animation;
+  }
+
+  const Json end{{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", Json::array()}};
+  if (file == "Troops.json") {
+    Json row = Troop{};
+    Json page = Troop::Page{};
+    page["list"] = Json::array({end});
+    row["pages"] = Json::array({page});
+    return row;
+  }
+
+  if (file == "CommonEvents.json") {
+    Json row = CommonEvent{};
+    row["list"] = Json::array({end});
+    row["switchId"] = 1;
+    return row;
+  }
+
+  return nullptr;
+}
 
 Json emptyPage(Schema schema) {
   auto value = Json::object();
@@ -273,6 +374,7 @@ bool storable(const Json& value) {
 struct Change {
   Path path;
   Json value;
+  std::optional<size_t> targetSize;
 };
 
 struct Document {
@@ -285,13 +387,38 @@ struct Document {
   // keeps only its record for comparison and the replaced field for undo.
   std::map<size_t, Json> originals;
   std::optional<Json> baseline;
+  std::optional<size_t> originalSize;
 
-  bool modified() const {
-    return baseline.has_value() || !originals.empty();
+  [[nodiscard]] bool modified() const {
+    return baseline.has_value() || originalSize.has_value() || !originals.empty();
+  }
+
+  void remember(Change change) {
+    constexpr size_t historyLimit = 128;
+    if (past.size() == historyLimit) {
+      past.pop_front();
+    }
+
+    past.push_back(std::move(change));
+    future.clear();
   }
 
   void checkpoint() {
     baseline.reset();
+    originalSize.reset();
+    originals.clear();
+  }
+
+  void restoreRows(Json& rows) {
+    if (originalSize) {
+      rows.get_ref<Json::array_t&>().resize(*originalSize);
+      originalSize.reset();
+    }
+
+    for (auto& [index, record] : originals) {
+      rows.at(index) = std::move(record);
+    }
+
     originals.clear();
   }
 
@@ -300,16 +427,64 @@ struct Document {
       data = std::move(*baseline);
     }
 
-    for (auto& [index, record] : originals) {
-      data[index] = std::move(record);
-    }
-
+    restoreRows(data);
     checkpoint();
     past.clear();
     future.clear();
   }
 
+  // Only retain the removed tail. Undoing a growth removes those same
+  // slots, leaving the existing (potentially large) event lists in place.
+  void exchangeSize(Change& change) {
+    auto& rows = data.get_ref<Json::array_t&>();
+    const auto previous = rows.size();
+    const auto size = change.targetSize.value_or(previous);
+    change.targetSize = previous;
+    const auto saved = originalSize.value_or(previous);
+    auto& tail = change.value.get_ref<Json::array_t&>();
+    if (size < previous) {
+      tail.reserve(previous - size);
+      for (auto index = size; index < previous; ++index) {
+        if (!baseline && index < saved) {
+          originals.try_emplace(index, rows.at(index));
+        }
+
+        tail.push_back(std::move(rows.at(index)));
+      }
+
+      rows.resize(size);
+    } else {
+      rows.reserve(size);
+      for (auto& item : tail) {
+        const auto original = originals.find(rows.size());
+        if (original != originals.end() && item == original->second) {
+          originals.erase(original);
+        }
+
+        rows.push_back(std::move(item));
+      }
+
+      tail.clear();
+    }
+
+    if (baseline) {
+      if (data == *baseline) {
+        baseline.reset();
+      }
+    } else if (size == saved) {
+      originalSize.reset();
+    } else {
+      originalSize = saved;
+    }
+  }
+
   bool exchange(Change& change, bool& changed) {
+    if (change.targetSize) {
+      exchangeSize(change);
+      changed = true;
+      return true;
+    }
+
     auto* target = &data;
     size_t slot = 0;
     for (size_t i = 0; i < change.path.size(); ++i) {
@@ -362,14 +537,12 @@ struct Document {
 
     const bool record = schema == Schema::Records && !change.path.empty();
     if (record && !baseline) {
-      originals.try_emplace(slot, data[slot]);
+      if (slot < originalSize.value_or(data.size())) {
+        originals.try_emplace(slot, data.at(slot));
+      }
     } else if (!baseline) {
       baseline = data;
-      for (auto& [index, item] : originals) {
-        (*baseline)[index] = std::move(item);
-      }
-
-      originals.clear();
+      restoreRows(*baseline);
     }
 
     target->swap(change.value);
@@ -382,8 +555,8 @@ struct Document {
       if (data == *baseline) {
         baseline.reset();
       }
-    } else if (data[slot] == originals.at(slot)) {
-      originals.erase(slot);
+    } else if (const auto original = originals.find(slot); original != originals.end() && data.at(slot) == original->second) {
+      originals.erase(original);
     }
 
     return accepted;
@@ -605,7 +778,7 @@ bool DatabasePages::set(std::string_view pointer, Json value) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
-  Change change{{}, std::move(value)};
+  Change change{.path = {}, .value = std::move(value), .targetSize = std::nullopt};
   bool changed = false;
   if (!m->current || !parsePointer(pointer, change.path) || !storable(change.value) || !m->current->exchange(change, changed)) {
     return m->fail(tr("Invalid database field or value."));
@@ -615,13 +788,46 @@ bool DatabasePages::set(std::string_view pointer, Json value) {
     return true;
   }
 
-  auto& page = *m->current;
-  if (page.past.size() == 128) {
-    page.past.pop_front();
+  m->current->remember(std::move(change));
+  return true;
+}
+
+int DatabasePages::maximum() const {
+  if (m->current == nullptr || m->current->schema != Schema::Records || m->category >= standardCategories || document().empty() || document().size() - 1 > INT_MAX) {
+    return -1;
   }
 
-  page.past.push_back(std::move(change));
-  page.future.clear();
+  return static_cast<int>(document().size() - 1);
+}
+
+bool DatabasePages::setMaximum(int count, bool mz) {
+  m->error.clear();
+  const int previous = maximum();
+  if (previous < 0 || count < 1) {
+    return m->fail(tr("Invalid database record count."));
+  }
+
+  if (count == previous) {
+    return true;
+  }
+
+  Change change{.path = {}, .value = Json::array(), .targetSize = static_cast<size_t>(count) + 1};
+  if (count > previous) {
+    auto row = blankRecord(m->file.filename().string(), mz);
+    if (row.is_null()) {
+      return m->fail(tr("Unknown database category."));
+    }
+
+    auto& tail = change.value.get_ref<Json::array_t&>();
+    tail.reserve(static_cast<size_t>(count - previous));
+    for (int index = previous; index < count; ++index) {
+      row["id"] = index + 1;
+      tail.push_back(row);
+    }
+  }
+
+  m->current->exchangeSize(change);
+  m->current->remember(std::move(change));
   return true;
 }
 

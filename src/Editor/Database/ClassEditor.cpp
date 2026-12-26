@@ -1,10 +1,14 @@
 #include "Editor/Database/ClassEditor.hpp"
 #include "Database/Class.hpp"
+#include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
 #include "Database/EditStamp.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
+#include "glacier/util/Math.hpp"
+#include <cstdint>
+#include <limits>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ClassRecord.ui.hpp"
 #include "Editor/Database/ExperienceCurve.ui.hpp"
@@ -22,22 +26,12 @@ namespace editor {
 namespace {
 constexpr std::array COLORS{0xcf805e, 0x5080de, 0xc04060, 0x90b15f, 0xbf50af, 0x409f40, 0x50afde, 0xe5aa35};
 constexpr std::array SETTINGS{"basis", "extra", "accelA", "accelB"};
-constexpr std::array DEFAULTS{30, 20, 30, 30};
 
 int maximum(int index) {
   return index < 2 ? 9999 : 999;
 }
 
-using Curve = std::array<int, 99>;
-
-Curve levels(const record::Json& row) {
-  Curve values{};
-  for (size_t i = 0; i < values.size(); ++i) {
-    values[i] = record::number(record::at(row, i + 1));
-  }
-
-  return values;
-}
+using Curve = rpgm::curves::Levels;
 
 void graph(glacier::render::Renderer& renderer, glacier::Rect bounds, const glacier::Theme& theme, const Curve& curve, int limit, glacier::Color color, int position = -1) {
   if (bounds.width <= 0 || bounds.height <= 0) {
@@ -76,11 +70,11 @@ struct ClassEditor::Impl {
   EffectList* traits{};
   std::shared_ptr<EffectChoices> choices;
   Curve values{};
-  std::array<Curve, 8> curves;
+  rpgm::curves::Parameters curves{};
   int parameterIndex{}, learningIndex{-1}, drag{-1};
   int preferredSkill{};
   std::vector<int> skills;
-  std::array<int, 4> exp{};
+  rpgm::curves::Experience exp{};
   glacier::Vec2 pointer{};
   bool updating{};
   glacier::ScopedConnection translation;
@@ -177,34 +171,21 @@ struct ClassEditor::Impl {
     });
 
     parameter.button("accept")->clicked.connect([this] {
-      auto params = record::field(selected.value(), "params");
-      if (!params.is_array()) {
-        params = record::Json::array();
+      if (values == curves.at(parameterIndex)) {
+        refresh();
+        return;
       }
 
-      auto& row = params[parameterIndex];
-      if (!row.is_array()) {
-        row = record::Json::array({1});
-      }
-
-      for (size_t i = 0; i < values.size(); ++i) {
-        if (values[i] != curves[parameterIndex][i]) {
-          while (row.size() <= i + 1) {
-            row.push_back(0);
-          }
-
-          row[i + 1] = values[i];
-        }
-      }
-
-      if (selected.set("params", std::move(params))) {
+      const auto& source = record::field(selected.value(), "params");
+      auto edited = rpgm::curves::parameters(source);
+      edited.at(parameterIndex) = values;
+      if (selected.set("params", rpgm::curves::writeParameters(source, edited))) {
         refresh();
       }
     });
 
     for (int i = 0; i < 4; ++i) {
       auto* spin = experience.spin(SETTINGS[i]);
-      spin->setRange(i == 1 ? 0 : 10, i == 1 ? 40 : 50);
       spin->valueChanged.connect([this, i](int value) {
         if (!updating) {
           exp[i] = value;
@@ -218,16 +199,8 @@ struct ClassEditor::Impl {
     });
 
     experience.button("accept")->clicked.connect([this] {
-      auto params = record::field(selected.value(), "expParams");
-      if (!params.is_array()) {
-        params = record::Json::array();
-      }
-
-      for (size_t i = 0; i < exp.size(); ++i) {
-        params[i] = exp[i];
-      }
-
-      if (selected.set("expParams", std::move(params))) {
+      const auto& source = record::field(selected.value(), "expParams");
+      if (exp == rpgm::curves::experience(source) || selected.set("expParams", rpgm::curves::writeExperience(source, exp))) {
         refresh();
       }
     });
@@ -307,13 +280,8 @@ struct ClassEditor::Impl {
     main.edit("name")->setText(record::text(obj, "name"));
     main.get<glacier::ScriptEditor>("note")->setText(record::text(obj, "note"));
     traits->setEntries(true, record::field(obj, "traits"));
-    for (size_t i = 0; i < 8; ++i) {
-      curves[i] = levels(record::at(record::field(obj, "params"), i));
-    }
-
-    for (size_t i = 0; i < 4; ++i) {
-      exp[i] = record::number(record::at(record::field(obj, "expParams"), i), DEFAULTS[i]);
-    }
+    curves = rpgm::curves::parameters(record::field(obj, "params"));
+    exp = rpgm::curves::experience(record::field(obj, "expParams"));
 
     main.button("expParams")->setText(std::format("[{}, {}, {}, {}]", exp[0], exp[1], exp[2], exp[3]));
     auto* table = main.table("learnings");
@@ -364,10 +332,12 @@ struct ClassEditor::Impl {
 
   void editExperience() {
     updating = true;
-    for (size_t i = 0; i < 4; ++i) {
-      auto* spin = experience.spin(SETTINGS[i]);
-      spin->setValue(exp[i]);
-      exp[i] = spin->value();
+    for (std::size_t index = 0; index < exp.size(); ++index) {
+      auto* spin = experience.spin(SETTINGS.at(index));
+      const int value = exp.at(index);
+      // Imported classes can exceed the stock editor ranges.
+      spin->setRange(glacier::util::min(index == 1 ? 0 : 10, value), glacier::util::max(index == 1 ? 40 : 50, value));
+      spin->setValue(value);
     }
 
     updating = false;
@@ -380,11 +350,20 @@ struct ClassEditor::Impl {
     table->clearRows();
     table->setHeaders({glacier::tr("Level"), glacier::tr("Total"), glacier::tr("Next")});
     const bool next = experience.get<glacier::CheckBox>("next")->isChecked();
-    for (int i = 0; i < 99; ++i) {
-      const auto total = int(rpg::equations::experienceForLevel(i + 1, exp[0], exp[1], exp[2], exp[3]));
-      const auto following = i == 98 ? total : int(rpg::equations::experienceForLevel(i + 2, exp[0], exp[1], exp[2], exp[3]));
-      values[i] = next ? following - total : total;
-      table->addRow({std::to_string(i + 1), std::to_string(total), i == 98 ? "—" : std::to_string(following - total)});
+    const auto totalAt = [this](int level) {
+      return rpg::equations::experienceForLevel(level, exp.at(0), exp.at(1), exp.at(2), exp.at(3));
+    };
+
+    auto total = totalAt(1);
+    for (std::size_t index = 0; index < values.size(); ++index) {
+      const int level = static_cast<int>(index) + 1;
+      const bool last = index + 1 == values.size();
+      const auto following = last ? total : totalAt(level + 1);
+      const auto delta = static_cast<std::int64_t>(following) - total;
+      const std::int64_t plotted = next ? delta : total;
+      values.at(index) = static_cast<int>(glacier::util::clamp<std::int64_t>(plotted, 0, std::numeric_limits<int>::max()));
+      table->addRow({std::to_string(level), std::to_string(total), last ? "—" : std::to_string(delta)});
+      total = following;
     }
   }
 

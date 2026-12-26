@@ -96,7 +96,8 @@ private:
   std::string m_note;
   std::array<std::array<int, 99>, 8> m_params{};
   // Keep the engine sentinel, any plugin levels, and original short rows.
-  std::array<std::vector<int>, 8> m_sourceParams;
+  nlohmann::ordered_json m_sourceParams;
+  nlohmann::ordered_json m_sourceExperience;
 
   std::optional<int> m_oldid;
   std::optional<std::array<int, 4>> m_oldexpParams; // Base, Extra, Acceleration A, Acceleration B

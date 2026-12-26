@@ -33,8 +33,9 @@ int main() {
     row.push_back(i + 50);
   }
 
-  auto doc = Json::parse(R"([null,{"id":1,"name":"Mage","expParams":[30,20,30,30],"params":[],"learnings":[{"level":3,"skillId":1,"note":"earlier","future":42}],"traits":[],"note":"","extra":123}])",
-                         nullptr, false);
+  auto doc =
+      Json::parse(R"([null,{"id":1,"name":"Mage","expParams":[71,20,30,30,900],"params":[],"learnings":[{"level":3,"skillId":1,"note":"earlier","future":42}],"traits":[],"note":"","extra":123}])",
+                  nullptr, false);
   for (int n = 0; n < 8; ++n) {
     doc[1]["params"].push_back(row);
   }
@@ -99,10 +100,20 @@ int main() {
   click("accept");
   require(pages.document()[1]["params"][2][1] == 20 && pages.document()[1]["params"][2][99] == 412 && pages.document()[1]["params"][2][100] == 222);
   click("expParams");
+  require(spin("basis")->value() == 71);
+  click("accept");
+  require(pages.document().at(1).at("expParams") == doc.at(1).at("expParams"));
+  click("expParams");
+  spin("extra")->setValue(22);
+  click("accept");
+  require(pages.document().at(1).at("expParams") == Json::array({71, 22, 30, 30, 900}));
+  require(pages.undo() && pages.document().at(1).at("expParams") == doc.at(1).at("expParams"));
+  view.refresh();
+  click("expParams");
   spin("basis")->setValue(44);
   click("cancel");
   click("expParams");
-  require(spin("basis")->value() == 30);
+  require(spin("basis")->value() == 71);
   spin("basis")->setValue(43);
   click("accept");
   require(pages.document()[1]["expParams"][0] == 43);

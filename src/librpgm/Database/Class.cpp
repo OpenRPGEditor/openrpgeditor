@@ -1,5 +1,8 @@
 ﻿#include "Database/Class.hpp"
+#include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
+#include <nlohmann/json.hpp>
+#include <utility>
 
 int Class::Learning::level() const {
   return m_level;
@@ -309,56 +312,33 @@ void from_json(const nlohmann::ordered_json& from, Class::Learning& learning) {
 
 void to_json(nlohmann::ordered_json& to, const Class& cls) {
   auto curves = cls.m_sourceParams;
-  for (size_t i = 0; i < curves.size(); ++i) {
-    auto& row = curves[i];
-    const auto& levels = cls.m_params[i];
-    if (row.empty()) {
-      row.resize(levels.size() + 1, 0);
-    }
-
-    for (size_t level = 1; level <= levels.size(); ++level) {
-      if (level >= row.size()) {
-        if (levels[level - 1] == 0) {
-          continue;
-        }
-
-        row.resize(level + 1);
-      }
-
-      row[level] = levels[level - 1];
-    }
+  if (!curves.is_array()) {
+    curves = nlohmann::ordered_json::array();
+    auto& rows = curves.get_ref<nlohmann::ordered_json::array_t&>();
+    const nlohmann::ordered_json::array_t row(cls.m_params.front().size() + 1, 0);
+    rows.resize(cls.m_params.size(), row);
   }
 
+  curves = rpgm::curves::writeParameters(std::move(curves), cls.m_params);
+  auto experience = rpgm::curves::writeExperience(cls.m_sourceExperience, cls.m_expParams);
   to = {
-      {"id", cls.m_id}, {"expParams", cls.m_expParams}, {"traits", cls.m_traits}, {"learnings", cls.m_learnings}, {"name", cls.m_name}, {"note", cls.m_note}, {"params", std::move(curves)},
+      {"id", cls.m_id}, {"expParams", std::move(experience)}, {"traits", cls.m_traits}, {"learnings", cls.m_learnings}, {"name", cls.m_name}, {"note", cls.m_note}, {"params", std::move(curves)},
   };
 }
 
 void from_json(const nlohmann::ordered_json& from, Class& cls) {
   cls.m_id = from.value("id", cls.m_id);
-  cls.m_expParams = from.value("expParams", cls.m_expParams);
+  if (const auto exp = from.find("expParams"); exp != from.end() && exp->is_array()) {
+    cls.m_sourceExperience = *exp;
+    cls.m_expParams = rpgm::curves::experience(*exp);
+  }
+
   cls.m_traits = from.value("traits", cls.m_traits);
   cls.m_learnings = from.value("learnings", cls.m_learnings);
   cls.m_name = from.value("name", cls.m_name);
   cls.m_note = from.value("note", cls.m_note);
   if (const auto params = from.find("params"); params != from.end() && params->is_array()) {
-    cls.m_params = {};
-    cls.m_sourceParams = {};
-    for (size_t i = 0; i < cls.m_params.size() && i < params->size(); ++i) {
-      const auto& input = (*params)[i];
-      if (!input.is_array()) {
-        continue;
-      }
-
-      auto& source = cls.m_sourceParams[i];
-      for (const auto& entry : input) {
-        source.push_back(entry.is_number_integer() ? entry.get<int>() : 0);
-      }
-
-      auto& levels = cls.m_params[i];
-      for (size_t level = 1; level < source.size() && level <= levels.size(); ++level) {
-        levels[level - 1] = source[level];
-      }
-    }
+    cls.m_sourceParams = *params;
+    cls.m_params = rpgm::curves::parameters(*params);
   }
 }

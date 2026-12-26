@@ -6,6 +6,7 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
 #include <memory>
+#include <string>
 #include <utility>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -70,7 +71,11 @@ int number(const Json& object, const char* key, int fallback) {
   return it != object.end() && it->is_number_integer() && *it >= 0 && *it <= 1000000 ? it->get<int>() : fallback;
 }
 
-std::string pageTitle(const Json& page, int index) {
+std::string pageTitle(const Json& page, int index, bool extensionsEnabled) {
+  if (!extensionsEnabled) {
+    return std::to_string(index + 1);
+  }
+
   const auto name = text(page, "name");
   return name.empty() ? std::to_string(index + 1) : std::format("{}  {}", index + 1, name);
 }
@@ -146,7 +151,7 @@ EventDialog::EventDialog()
     if (auto* page = currentPage(); m_extensionsEnabled && page && !m_loading) {
       (*page)["name"] = name;
       const int index = m_tabs->currentIndex();
-      m_tabs->setTabText(index, pageTitle(*page, index));
+      m_tabs->setTabText(index, pageTitle(*page, index, m_extensionsEnabled));
     }
   });
 
@@ -419,7 +424,7 @@ void EventDialog::syncTabs(int current) {
   }
 
   for (int i = 0; i < count; ++i) {
-    m_tabs->setTabText(i, m_extensionsEnabled ? pageTitle((*pages)[i], i) : std::to_string(i + 1));
+    m_tabs->setTabText(i, pageTitle(pages->at(static_cast<size_t>(i)), i, m_extensionsEnabled));
   }
 
   m_tabs->setTabsClosable(count > 1);
@@ -917,7 +922,7 @@ void EventDialog::movePage(int from, int to) {
   }
 
   for (int i = glacier::util::min(from, to); i <= glacier::util::max(from, to); ++i) {
-    m_tabs->setTabText(i, pageTitle(pages[i], i));
+    m_tabs->setTabText(i, pageTitle(pages.at(static_cast<size_t>(i)), i, m_extensionsEnabled));
   }
 
   showPage();

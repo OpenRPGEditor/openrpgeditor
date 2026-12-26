@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -251,8 +252,7 @@ std::vector<PluginExtensions::Candidate> PluginExtensions::scan(const fs::path& 
   }
 
   const auto manifest = FilenameNormalizer::resolve(projectRoot, "js/plugins.js");
-  const auto directory = FilenameNormalizer::resolve(projectRoot, "js/plugins", FilenameNormalizer::Kind::Directory);
-  if (manifest.empty() || directory.empty() || !readable(projectRoot / manifest)) {
+  if (manifest.empty() || !readable(projectRoot / manifest)) {
     return candidates;
   }
 
@@ -261,8 +261,23 @@ std::vector<PluginExtensions::Candidate> PluginExtensions::scan(const fs::path& 
     return candidates;
   }
 
+  return scan(projectRoot, plugins.plugins);
+}
+
+std::vector<PluginExtensions::Candidate> PluginExtensions::scan(const fs::path& projectRoot, std::span<const Plugin> plugins) {
+  std::vector<Candidate> candidates;
+  std::error_code error;
+  if (plugins.empty() || !fs::is_directory(fs::symlink_status(projectRoot, error)) || error) {
+    return candidates;
+  }
+
+  const auto directory = FilenameNormalizer::resolve(projectRoot, "js/plugins", FilenameNormalizer::Kind::Directory);
+  if (directory.empty()) {
+    return candidates;
+  }
+
   std::set<std::string> visited;
-  for (const auto& plugin : plugins.plugins) {
+  for (const auto& plugin : plugins) {
     if (!plugin.status || plugin.name.empty() || !visited.insert(plugin.name).second) {
       continue;
     }

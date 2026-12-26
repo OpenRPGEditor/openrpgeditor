@@ -4,14 +4,18 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
+#include "Database/ItemFields.hpp"
+#include "Editor/Database/RecordFilter.hpp"
 #include "glacier/core/Translation.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -37,6 +41,76 @@ public:
     return !m_future.empty();
   }
 
+  [[nodiscard]] std::string label(int slot) const {
+    return std::format("{:04}: {}", document().id(slot), document().name(slot));
+  }
+
+  [[nodiscard]] int slot() const {
+    return m_filter.slot();
+  }
+
+  [[nodiscard]] int preferred() const {
+    return m_filter.preferred();
+  }
+
+  bool select(int row) {
+    return m_filter.select(row);
+  }
+
+  bool filter(std::string_view query, bool nameOnly) {
+    return m_filter.setQuery(query, nameOnly);
+  }
+
+  template <class AddRow>
+  int rebuild(int preferred, AddRow addRow) {
+    m_filter.begin(preferred);
+    const auto& data = document();
+    const int maximum = data.maximum();
+    for (int index = 0; index < maximum; ++index) {
+      const int item = index + 1;
+      if (!rpgm::ItemFields(data, item).valid()) {
+        continue;
+      }
+
+      auto title = label(item);
+      if (m_filter.append(item, data.name(item), title)) {
+        addRow(std::move(title));
+      }
+    }
+
+    return m_filter.row();
+  }
+
+  [[nodiscard]] bool hasEffectReference(int id, int effect) const {
+    if (id <= 0 || effect < 0) {
+      return false;
+    }
+
+    if (matches(id, id, effect)) {
+      return true;
+    }
+
+    // Imported item IDs may differ from their slots.
+    const int count = document().maximum();
+    for (int index = 0; index < count; ++index) {
+      if (matches(index + 1, id, effect)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  [[nodiscard]] int visibleRow(int id, int effect) const {
+    if (id <= 0 || effect < -1) {
+      return -1;
+    }
+
+    return m_filter.find([&](int item) {
+      return matches(item, id, effect);
+    });
+  }
+
   bool load(const Path& file, bool reload, std::string& error) {
     const auto input = rpgm::databaseInput(file, reload);
     if (!input) {
@@ -50,6 +124,7 @@ public:
       return false;
     }
 
+    m_filter = {};
     m_file = file;
     m_document = std::move(candidate);
     m_past.clear();
@@ -160,6 +235,22 @@ public:
   }
 
 private:
+  [[nodiscard]] bool matches(int item, int id, int effect) const {
+    const rpgm::ItemFields fields(document(), item);
+    if (!fields.valid() || document().id(item) != id) {
+      return false;
+    }
+
+    if (effect == -1) {
+      return true;
+    }
+
+    const auto& entries = fields.effects();
+    return entries.is_array() && std::cmp_less(effect, entries.size());
+  }
+
+  RecordFilter m_filter;
+
   struct Change {
     int slot;
     Json data;

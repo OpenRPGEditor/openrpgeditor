@@ -4,10 +4,13 @@
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <source_location>
+#include <string>
 
 namespace {
 namespace fs = std::filesystem;
@@ -21,7 +24,7 @@ void require(bool passed, std::source_location line = std::source_location::curr
 }
 } // namespace
 
-int main() {
+int main(int argc, char* const* argv) {
   using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-records-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -341,5 +344,35 @@ int main() {
   require(host.editingEffects());
   host.open(5);
   require(!host.editingEffects() && !host.pages().isModified());
+  if (argc > 1) {
+    pages.setDirectory(argv[1]);
+    require(pages.select(13));
+    const auto& namesById = pages.document().at("elements");
+    require(pages.select(2));
+    const auto& skills = pages.document();
+    require(skills.size() > 1);
+    for (std::size_t index = 1; index < skills.size(); ++index) {
+      const auto& skill = skills.at(index);
+      if (skill.is_null()) {
+        continue;
+      }
+
+      view.setRecord(std::format("/{}", index));
+      const auto* element = combo("damage/elementId");
+      const int id = skill.at("damage").at("elementId").get<int>();
+      if (id == -1) {
+        require(element->currentText() == "Normal Attack");
+      } else if (id == 0) {
+        require(element->currentText() == "None");
+      } else if (id > 0 && static_cast<std::size_t>(id) < namesById.size() && !namesById.at(static_cast<std::size_t>(id)).empty()) {
+        require(element->currentText() == namesById.at(static_cast<std::size_t>(id)).get_ref<const std::string&>());
+      } else {
+        require(element->currentText() == std::format("#{}", id));
+      }
+    }
+
+    require(!pages.isModified());
+  }
+
   fs::remove_all(root, ec);
 }

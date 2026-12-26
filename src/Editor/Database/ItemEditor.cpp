@@ -3,6 +3,7 @@
 #include "Database/ItemDocument.hpp"
 #include "Editor/Database/ItemController.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -141,6 +142,9 @@ struct ItemEditor::Impl {
   glacier::ScriptEditor* note;
   EffectList* effects{};
   std::vector<glacier::ComboBox*> combos;
+  glacier::ComboBox* element{};
+  std::vector<int> elementIds;
+  glacier::ScopedConnection catalogue;
   glacier::ScopedConnection translation;
 
   explicit Impl(ItemEditor& editor)
@@ -168,12 +172,21 @@ struct ItemEditor::Impl {
       update("note", std::string(note->text()));
     });
 
+    catalogue = effects->choices()->changed.connectScoped([this] {
+      refreshElement();
+    });
+
     translation = glacier::translations().changed.connectScoped([this] {
       column->setTitle(glacier::tr("Items"));
       updating = true;
       for (const auto* section : {&general, &invocation, &damage}) {
         for (const auto& f : section->fields) {
           if (auto* box = dynamic_cast<glacier::ComboBox*>(f.widget)) {
+            if (box == element) {
+              refreshElement();
+              continue;
+            }
+
             const int selected = box->currentIndex();
             std::vector<std::string> translated;
             for (const auto* option : f.options) {
@@ -224,10 +237,16 @@ struct ItemEditor::Impl {
       }
     }
 
-    if (!bind<glacier::LineEdit>(damage, "formula") || !bind<glacier::CheckBox>(damage, "critical") || !bind<glacier::SpinBox>(damage, "variance") || !bind<glacier::SpinBox>(damage, "elementId")) {
+    if (bind<glacier::LineEdit>(damage, "formula") == nullptr || bind<glacier::CheckBox>(damage, "critical") == nullptr || bind<glacier::SpinBox>(damage, "variance") == nullptr) {
       return false;
     }
 
+    element = bind<glacier::ComboBox>(damage, "elementId");
+    if (element == nullptr) {
+      return false;
+    }
+
+    combos.push_back(element);
     if (!combo(general, "itypeId", {trNoop("Regular Item"), trNoop("Key Item"), trNoop("Hidden Item A"), trNoop("Hidden Item B")}, 1)) {
       return false;
     }
@@ -292,9 +311,18 @@ struct ItemEditor::Impl {
         change(v);
       });
     } else if constexpr (std::is_same_v<T, glacier::ComboBox>) {
-      w->currentIndexChanged.connect([change, offset](int i) {
-        if (i >= 0) {
-          change(i + offset);
+      w->currentIndexChanged.connect([this, change, offset, w](int index) {
+        if (updating || index < 0) {
+          return;
+        }
+
+        if (w == element) {
+          const auto row = static_cast<std::size_t>(index);
+          if (row < elementIds.size()) {
+            change(elementIds.at(row));
+          }
+        } else {
+          change(index + offset);
         }
       });
     } else {
@@ -330,6 +358,17 @@ struct ItemEditor::Impl {
     if (!updating && controller.update(slot, key, std::move(next)) && key == "name") {
       list->setCellText(list->selectedRow(), 0, label(slot));
     }
+  }
+
+  void refreshElement() {
+    if (slot < 0) {
+      return;
+    }
+
+    const bool previous = std::exchange(updating, true);
+    const rpgm::ItemFields item(controller.document(), slot);
+    populateDamageElements(*element, *effects->choices(), item.damage().number("elementId"), elementIds);
+    updating = previous;
   }
 
   void syncDamage() {
@@ -375,6 +414,11 @@ struct ItemEditor::Impl {
         } else if (auto* check = dynamic_cast<glacier::CheckBox*>(control.widget)) {
           check->setChecked(fields.flag(key));
         } else if (auto* comboBox = dynamic_cast<glacier::ComboBox*>(control.widget)) {
+          if (comboBox == element) {
+            refreshElement();
+            continue;
+          }
+
           const int choice = fields.number(key);
           comboBox->setCurrentIndex(choice < control.offset ? 0 : choice - control.offset);
         }

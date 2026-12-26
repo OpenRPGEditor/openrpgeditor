@@ -2,7 +2,7 @@
 #include "SystemRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SystemRecord{
+const ::glacier::LayoutDefinition SYSTEM_RECORD{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

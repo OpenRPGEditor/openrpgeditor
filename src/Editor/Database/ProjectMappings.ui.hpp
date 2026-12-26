@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ProjectMappings;
+extern const ::glacier::LayoutDefinition PROJECT_MAPPINGS;
 } // namespace glacier::generated

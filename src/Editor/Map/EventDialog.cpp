@@ -97,7 +97,7 @@ EventDialog::EventDialog()
   m_form->factory().registerType<CommandView>("CommandView");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::EventForm, diagnostics);
+  const bool loaded = m_form->load(glacier::generated::EVENT_FORM, diagnostics);
 #else
   const auto bytes = Resource::read(":/assets/layouts/EventForm.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

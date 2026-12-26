@@ -2,7 +2,7 @@
 #include "LearningRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition LearningRecord{
+const ::glacier::LayoutDefinition LEARNING_RECORD{
   .root = {
     .type = "GroupBox",
     .text = "Skill to Learn",

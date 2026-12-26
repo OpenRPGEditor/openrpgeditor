@@ -2,7 +2,7 @@
 #include "RegionEditor.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition RegionEditor{
+const ::glacier::LayoutDefinition REGION_EDITOR{
   .root = {
     .children = {
       {

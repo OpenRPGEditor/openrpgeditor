@@ -2,7 +2,7 @@
 #include "DebugTiles.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition DebugTiles{
+const ::glacier::LayoutDefinition DEBUG_TILES{
   .root = {
     .type = "TableView",
     .text = "Layer\011Value\011Flags\011Pass",

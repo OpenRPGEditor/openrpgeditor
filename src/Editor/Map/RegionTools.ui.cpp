@@ -2,7 +2,7 @@
 #include "RegionTools.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition RegionTools{
+const ::glacier::LayoutDefinition REGION_TOOLS{
   .root = {
     .padding = 0.0f,
     .children = {

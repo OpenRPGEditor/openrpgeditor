@@ -41,7 +41,7 @@ bool ObjectPicker::loadForm() {
   m_form = emplaceChild<glacier::JsonLayout>();
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::ObjectPicker, diagnostics);
+  const bool loaded = m_form->load(glacier::generated::OBJECT_PICKER, diagnostics);
 #else
   const auto bytes = Resource::read(":/assets/layouts/ObjectPicker.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition EnemyAction;
+extern const ::glacier::LayoutDefinition ENEMY_ACTION;
 } // namespace glacier::generated

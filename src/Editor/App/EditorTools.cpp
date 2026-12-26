@@ -102,8 +102,8 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
   configure(m_plugin);
   configure(m_editor.preview());
 #if ORE_COMPILE_LAYOUTS
-  m_tileInfo = loadTable(m_tileForm, glacier::generated::DebugTiles);
-  m_messages = loadTable(m_diagnosticsForm, glacier::generated::PluginDiagnostics);
+  m_tileInfo = loadTable(m_tileForm, glacier::generated::DEBUG_TILES);
+  m_messages = loadTable(m_diagnosticsForm, glacier::generated::PLUGIN_DIAGNOSTICS);
 #else
   m_tileInfo = loadTable(m_tileForm, ":/assets/layouts/DebugTiles.json");
   m_messages = loadTable(m_diagnosticsForm, ":/assets/layouts/PluginDiagnostics.json");

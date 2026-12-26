@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition EventImageBox;
+extern const ::glacier::LayoutDefinition EVENT_IMAGE_BOX;
 } // namespace glacier::generated

@@ -2,7 +2,7 @@
 #include "SkillRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SkillRecord{
+const ::glacier::LayoutDefinition SKILL_RECORD{
   .root = {
     .type = "HBox",
     .spacing = 7.0f,

@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition CommandPicker;
+extern const ::glacier::LayoutDefinition COMMAND_PICKER;
 } // namespace glacier::generated

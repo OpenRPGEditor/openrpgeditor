@@ -89,8 +89,8 @@ struct ClassEditor::Impl {
       return glacier::WidgetFactory::Control{.widget = traits};
     });
 #if ORE_COMPILE_LAYOUTS
-    if (!main.load("ClassRecord", &glacier::generated::ClassRecord) || !parameter.load("ParameterCurve", &glacier::generated::ParameterCurve) ||
-        !experience.load("ExperienceCurve", &glacier::generated::ExperienceCurve) || !learning.load("LearningRecord", &glacier::generated::LearningRecord)) {
+    if (!main.load("ClassRecord", &glacier::generated::CLASS_RECORD) || !parameter.load("ParameterCurve", &glacier::generated::PARAMETER_CURVE) ||
+        !experience.load("ExperienceCurve", &glacier::generated::EXPERIENCE_CURVE) || !learning.load("LearningRecord", &glacier::generated::LEARNING_RECORD)) {
       return;
     }
 #else

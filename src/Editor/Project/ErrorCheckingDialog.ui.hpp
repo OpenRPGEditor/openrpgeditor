@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ErrorCheckingDialog;
+extern const ::glacier::LayoutDefinition ERROR_CHECKING_DIALOG;
 } // namespace glacier::generated

@@ -2,7 +2,7 @@
 #include "EventCommandField.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EventCommandField{
+const ::glacier::LayoutDefinition EVENT_COMMAND_FIELD{
   .root = {
     .type = "HBox",
     .spacing = 8.0f,

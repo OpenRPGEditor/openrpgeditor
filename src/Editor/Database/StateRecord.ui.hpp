@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition StateRecord;
+extern const ::glacier::LayoutDefinition STATE_RECORD;
 } // namespace glacier::generated

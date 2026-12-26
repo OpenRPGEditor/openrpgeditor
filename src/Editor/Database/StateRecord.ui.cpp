@@ -2,7 +2,7 @@
 #include "StateRecord.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition StateRecord{
+const ::glacier::LayoutDefinition STATE_RECORD{
   .root = {
     .type = "HBox",
     .spacing = 7.0f,

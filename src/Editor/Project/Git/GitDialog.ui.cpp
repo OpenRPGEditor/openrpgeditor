@@ -2,7 +2,7 @@
 #include "GitDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition GitDialog{
+const ::glacier::LayoutDefinition GIT_DIALOG{
   .root = {
     .type = "VBox",
     .spacing = 8.0f,

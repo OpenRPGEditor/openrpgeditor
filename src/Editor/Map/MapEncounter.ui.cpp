@@ -2,7 +2,7 @@
 #include "MapEncounter.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MapEncounter{
+const ::glacier::LayoutDefinition MAP_ENCOUNTER{
   .root = {
     .children = {
       {

@@ -2,7 +2,7 @@
 #include "MigrationReview.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MigrationReview{
+const ::glacier::LayoutDefinition MIGRATION_REVIEW{
   .root = {
     .type = "VBox",
     .spacing = 8.0f,

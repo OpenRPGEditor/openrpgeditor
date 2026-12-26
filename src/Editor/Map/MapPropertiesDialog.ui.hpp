@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition MapPropertiesDialog;
+extern const ::glacier::LayoutDefinition MAP_PROPERTIES_DIALOG;
 } // namespace glacier::generated

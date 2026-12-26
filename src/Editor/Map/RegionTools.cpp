@@ -18,7 +18,7 @@ namespace editor {
 RegionTools::RegionTools(RegionOverlay& overlay)
 : m_overlay(overlay) {
   FormBindings form(m_form, "RegionTools");
-  if (!form.load<glacier::generated::RegionTools>()) {
+  if (!form.load<glacier::generated::REGION_TOOLS>()) {
     return;
   }
 

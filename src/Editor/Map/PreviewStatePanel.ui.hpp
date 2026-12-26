@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition PreviewStatePanel;
+extern const ::glacier::LayoutDefinition PREVIEW_STATE_PANEL;
 } // namespace glacier::generated

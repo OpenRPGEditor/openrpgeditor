@@ -2,7 +2,7 @@
 #include "AudioPicker.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition AudioPicker{
+const ::glacier::LayoutDefinition AUDIO_PICKER{
   .root = {
     .type = "HBox",
     .spacing = 14.0f,

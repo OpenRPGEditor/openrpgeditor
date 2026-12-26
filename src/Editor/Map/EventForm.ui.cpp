@@ -2,7 +2,7 @@
 #include "EventForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition EventForm{
+const ::glacier::LayoutDefinition EVENT_FORM{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

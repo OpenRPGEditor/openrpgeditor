@@ -1,4 +1,5 @@
 #include "Editor/App/PackageDialog.hpp"
+#include <array>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -77,8 +78,8 @@ PackageDialog::PackageDialog()
   m_json.setLanguage({.name = "JSON", .quotes = "\"", .keywords = {"true", "false", "null"}});
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  m_ready = m_forms[0].load(glacier::generated::PackageGeneral, diagnostics) && m_forms[1].load(glacier::generated::PackageWindow, diagnostics) &&
-            m_forms[2].load(glacier::generated::PackageRuntime, diagnostics);
+  m_ready = std::get<0>(m_forms).load(glacier::generated::PACKAGE_GENERAL, diagnostics) && std::get<1>(m_forms).load(glacier::generated::PACKAGE_WINDOW, diagnostics) &&
+            std::get<2>(m_forms).load(glacier::generated::PACKAGE_RUNTIME, diagnostics);
 #else
   m_ready = true;
   for (int i = 0; i < 3; ++i) {

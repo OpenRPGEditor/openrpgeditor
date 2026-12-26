@@ -2,7 +2,7 @@
 #include "ProjectDocumentation.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ProjectDocumentation{
+const ::glacier::LayoutDefinition PROJECT_DOCUMENTATION{
   .root = {
     .type = "HBox",
     .spacing = 4.0f,

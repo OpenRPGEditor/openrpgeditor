@@ -2,7 +2,7 @@
 #include "ItemInvocation.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ItemInvocation{
+const ::glacier::LayoutDefinition ITEM_INVOCATION{
   .root = {
     .spacing = 3.0f,
     .padding = 0.0f,

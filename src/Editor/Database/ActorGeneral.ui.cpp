@@ -2,7 +2,7 @@
 #include "ActorGeneral.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ActorGeneral{
+const ::glacier::LayoutDefinition ACTOR_GENERAL{
   .root = {
     .type = "HBox",
     .spacing = 6.0f,

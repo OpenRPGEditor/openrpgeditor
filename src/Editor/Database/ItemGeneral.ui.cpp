@@ -2,7 +2,7 @@
 #include "ItemGeneral.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ItemGeneral{
+const ::glacier::LayoutDefinition ITEM_GENERAL{
   .root = {
     .spacing = 3.0f,
     .padding = 0.0f,

@@ -2,7 +2,7 @@
 #include "MoveRouteDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MoveRouteDialog{
+const ::glacier::LayoutDefinition MOVE_ROUTE_DIALOG{
   .root = {
     .spacing = 9.0f,
     .padding = 0.0f,

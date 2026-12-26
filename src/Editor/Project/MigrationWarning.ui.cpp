@@ -2,7 +2,7 @@
 #include "MigrationWarning.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MigrationWarning{
+const ::glacier::LayoutDefinition MIGRATION_WARNING{
   .root = {
     .type = "VBox",
     .spacing = 8.0f,

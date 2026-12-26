@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition RegionTools;
+extern const ::glacier::LayoutDefinition REGION_TOOLS;
 } // namespace glacier::generated

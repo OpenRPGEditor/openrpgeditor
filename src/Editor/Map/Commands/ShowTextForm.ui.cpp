@@ -2,7 +2,7 @@
 #include "ShowTextForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ShowTextForm{
+const ::glacier::LayoutDefinition SHOW_TEXT_FORM{
   .root = {
     .spacing = 5.0f,
     .padding = 0.0f,

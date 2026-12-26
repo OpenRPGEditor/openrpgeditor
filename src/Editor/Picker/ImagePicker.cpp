@@ -29,7 +29,7 @@ bool ImagePicker::loadForm() {
   factory.registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::ImagePicker, diagnostics);
+  const bool loaded = m_form->load(glacier::generated::IMAGE_PICKER, diagnostics);
 #else
   const auto bytes = Resource::read(":/assets/layouts/ImagePicker.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

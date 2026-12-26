@@ -126,7 +126,7 @@ PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
 : m_bindings(std::move(bindings)) {
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  m_ready = m_tools.load(glacier::generated::PluginEditor, diagnostics);
+  m_ready = m_tools.load(glacier::generated::PLUGIN_EDITOR, diagnostics);
 #else
   auto bytes = Resource::read(":/assets/layouts/PluginEditor.json");
   m_ready = bytes && m_tools.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);

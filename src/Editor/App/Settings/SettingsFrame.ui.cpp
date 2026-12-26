@@ -2,7 +2,7 @@
 #include "SettingsFrame.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SettingsFrame{
+const ::glacier::LayoutDefinition SETTINGS_FRAME{
   .root = {
     .children = {
       {

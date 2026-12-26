@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition SettingsFrame;
+extern const ::glacier::LayoutDefinition SETTINGS_FRAME;
 } // namespace glacier::generated

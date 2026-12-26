@@ -31,7 +31,7 @@ MappingEditor::MappingEditor(DatabasePages& pages)
 : m_pages(pages)
 , m_form(*this) {
 #if ORE_COMPILE_LAYOUTS
-  if (!m_form.load("ProjectMappings", &glacier::generated::ProjectMappings)) {
+  if (!m_form.load("ProjectMappings", &glacier::generated::PROJECT_MAPPINGS)) {
     return;
   }
 #else

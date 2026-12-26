@@ -2,7 +2,7 @@
 #include "ProjectMappings.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ProjectMappings{
+const ::glacier::LayoutDefinition PROJECT_MAPPINGS{
   .root = {
     .spacing = 7.0f,
     .padding = 0.0f,

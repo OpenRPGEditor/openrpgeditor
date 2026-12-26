@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition AudioPicker;
+extern const ::glacier::LayoutDefinition AUDIO_PICKER;
 } // namespace glacier::generated

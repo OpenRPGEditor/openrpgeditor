@@ -27,7 +27,7 @@ MapBrowser::MapBrowser(Project& project)
 : m_project(project) {
   m_form.factory().registerType<MapTree>("MapTree", "Maps", "TreeView");
   FormBindings form(m_form, "MapBrowser");
-  if (!form.load<glacier::generated::MapBrowser>()) {
+  if (!form.load<glacier::generated::MAP_BROWSER>()) {
     return;
   }
 

@@ -14,7 +14,7 @@ ShowTextForm::ShowTextForm(glacier::Widget* parent)
   layout->addWidget(content);
   content->factory().registerType<CheckerboardButton>("CheckerboardButton", "Images", "PushButton");
   FormBindings form(*content, "ShowTextForm");
-  if (!form.load<glacier::generated::ShowTextForm>()) {
+  if (!form.load<glacier::generated::SHOW_TEXT_FORM>()) {
     return;
   }
 

@@ -2,7 +2,7 @@
 #include "SettingsGeneral.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SettingsGeneral{
+const ::glacier::LayoutDefinition SETTINGS_GENERAL{
   .root = {
     .children = {
       {

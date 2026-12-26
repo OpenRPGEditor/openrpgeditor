@@ -878,7 +878,7 @@ bool EventCommandDialog::loadForm() {
   m_form->factory().registerType<VariableOperandForm>("VariableOperandForm", "Events", "Widget");
   m_form->factory().registerType<ShowTextForm>("ShowTextForm", "Events", "Widget");
   FormBindings form(*m_form, "EventCommandDialog");
-  if (!form.load<glacier::generated::EventCommandDialog>()) {
+  if (!form.load<glacier::generated::EVENT_COMMAND_DIALOG>()) {
     return false;
   }
 
@@ -1283,7 +1283,7 @@ bool EventCommandDialog::addFieldRow() {
   row.form = m_fieldRows->emplaceChild<glacier::JsonLayout>();
   row.form->setVisible(false);
   FormBindings form(*row.form, "EventCommandField");
-  if (!form.load<glacier::generated::EventCommandField>()) {
+  if (!form.load<glacier::generated::EVENT_COMMAND_FIELD>()) {
     return false;
   }
 

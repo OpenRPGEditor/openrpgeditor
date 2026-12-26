@@ -2,7 +2,7 @@
 #include "PluginManager.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition PluginManager{
+const ::glacier::LayoutDefinition PLUGIN_MANAGER{
   .root = {
     .spacing = 8.0f,
     .padding = 0.0f,

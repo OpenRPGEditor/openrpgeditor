@@ -2,7 +2,7 @@
 #include "MapSampleDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MapSampleDialog{
+const ::glacier::LayoutDefinition MAP_SAMPLE_DIALOG{
   .root = {
     .children = {
       {

@@ -2,7 +2,7 @@
 #include "MapDungeonDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MapDungeonDialog{
+const ::glacier::LayoutDefinition MAP_DUNGEON_DIALOG{
   .root = {
     .spacing = 6.0f,
     .padding = 0.0f,

@@ -2,7 +2,7 @@
 #include "ItemForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ItemForm{
+const ::glacier::LayoutDefinition ITEM_FORM{
   .root = {
     .type = "HBox",
     .padding = 0.0f,

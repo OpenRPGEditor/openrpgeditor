@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ConditionalForm;
+extern const ::glacier::LayoutDefinition CONDITIONAL_FORM;
 } // namespace glacier::generated

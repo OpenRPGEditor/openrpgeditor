@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition TroopRecord;
+extern const ::glacier::LayoutDefinition TROOP_RECORD;
 } // namespace glacier::generated

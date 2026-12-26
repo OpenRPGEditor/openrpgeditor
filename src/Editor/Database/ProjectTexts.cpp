@@ -287,7 +287,7 @@ ProjectTexts::ProjectTexts(DatabasePages& pages)
 
 bool ProjectTexts::setupDocumentation() {
   FormBindings form(*m_docs, "ProjectDocumentation");
-  if (!form.load<glacier::generated::ProjectDocumentation>()) {
+  if (!form.load<glacier::generated::PROJECT_DOCUMENTATION>()) {
     return false;
   }
 
@@ -506,7 +506,7 @@ std::string oneLine(std::string_view text) {
 
 bool ProjectTexts::setupLocales() {
   FormBindings form(*m_locales, "ProjectLocales");
-  if (!form.load<glacier::generated::ProjectLocales>()) {
+  if (!form.load<glacier::generated::PROJECT_LOCALES>()) {
     return false;
   }
 

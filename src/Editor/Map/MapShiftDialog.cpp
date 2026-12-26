@@ -9,7 +9,7 @@ MapShiftDialog::MapShiftDialog()
   setOpen(false);
   m_form = emplaceChild<glacier::JsonLayout>();
   FormBindings bindings(*m_form, "MapShiftDialog");
-  if (!bindings.load<glacier::generated::MapShiftDialog>()) {
+  if (!bindings.load<glacier::generated::MAP_SHIFT_DIALOG>()) {
     return;
   }
 

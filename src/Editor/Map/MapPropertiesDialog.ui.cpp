@@ -2,7 +2,7 @@
 #include "MapPropertiesDialog.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition MapPropertiesDialog{
+const ::glacier::LayoutDefinition MAP_PROPERTIES_DIALOG{
   .root = {
     .children = {
       {

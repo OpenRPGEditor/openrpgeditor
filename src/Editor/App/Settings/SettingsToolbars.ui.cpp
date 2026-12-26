@@ -2,7 +2,7 @@
 #include "SettingsToolbars.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition SettingsToolbars{
+const ::glacier::LayoutDefinition SETTINGS_TOOLBARS{
   .root = {
     .children = {
       {

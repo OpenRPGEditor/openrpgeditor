@@ -56,7 +56,7 @@ struct GameConstants::Impl {
   , form(owner.emplaceChild<glacier::JsonLayout>()) {
     glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-    if (!form->load(glacier::generated::GameConstants, diagnostics)) {
+    if (!form->load(glacier::generated::GAME_CONSTANTS, diagnostics)) {
       return;
     }
 #else

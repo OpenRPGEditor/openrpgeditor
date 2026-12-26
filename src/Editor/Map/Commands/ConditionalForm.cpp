@@ -70,7 +70,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
   layout->addWidget(content);
   content->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
   FormBindings form(*content, "ConditionalForm");
-  if (!form.load<glacier::generated::ConditionalForm>()) {
+  if (!form.load<glacier::generated::CONDITIONAL_FORM>()) {
     return;
   }
 

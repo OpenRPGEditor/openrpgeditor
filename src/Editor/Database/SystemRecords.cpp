@@ -139,7 +139,7 @@ struct SystemRecords::Impl {
     glacier::DiagnosticBag diagnostics;
     [[maybe_unused]] constexpr std::array names{"SystemRecord", "TypesRecord", "TermsRecord"};
 #if ORE_COMPILE_LAYOUTS
-    const std::array definitions{&glacier::generated::SystemRecord, &glacier::generated::TypesRecord, &glacier::generated::TermsRecord};
+    const std::array definitions{&glacier::generated::SYSTEM_RECORD, &glacier::generated::TYPES_RECORD, &glacier::generated::TERMS_RECORD};
     if (!form->load(*definitions[index], diagnostics)) {
       return false;
     }

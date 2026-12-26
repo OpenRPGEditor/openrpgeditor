@@ -2,7 +2,7 @@
 #include "ConditionalForm.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ConditionalForm{
+const ::glacier::LayoutDefinition CONDITIONAL_FORM{
   .root = {
     .spacing = 8.0f,
     .padding = 0.0f,

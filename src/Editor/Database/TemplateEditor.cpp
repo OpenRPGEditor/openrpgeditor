@@ -27,7 +27,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
 , m_form(*this) {
   m_form.layout->factory().registerType<CommandView>("CommandView", "Database", "TableView");
 #if ORE_COMPILE_LAYOUTS
-  if (!m_form.load("ProjectTemplates", &glacier::generated::ProjectTemplates)) {
+  if (!m_form.load("ProjectTemplates", &glacier::generated::PROJECT_TEMPLATES)) {
     return;
   }
 #else

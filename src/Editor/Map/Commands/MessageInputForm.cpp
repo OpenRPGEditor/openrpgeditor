@@ -39,7 +39,7 @@ MessageInputForm::MessageInputForm(glacier::Widget* parent)
   layout->addWidget(m_form);
   m_form->factory().registerType<EllipsisButton>("EllipsisButton", "Buttons", "PushButton");
   FormBindings form(*m_form, "MessageInputForm");
-  if (!form.load<glacier::generated::MessageInputForm>()) {
+  if (!form.load<glacier::generated::MESSAGE_INPUT_FORM>()) {
     return;
   }
 

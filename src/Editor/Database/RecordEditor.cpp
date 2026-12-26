@@ -50,8 +50,10 @@ constexpr std::array formNames{"SkillRecord", "EquipmentRecord", "EnemyRecord", 
 
 bool load(record::Form& form, size_t index) {
 #if ORE_COMPILE_LAYOUTS
-  const std::array defs{&glacier::generated::SkillRecord,       &glacier::generated::EquipmentRecord, &glacier::generated::EnemyRecord, &glacier::generated::StateRecord,
-                        &glacier::generated::CommonEventRecord, &glacier::generated::EnemyAction,     &glacier::generated::EnemyDrop};
+  const std::array defs{
+      &glacier::generated::SKILL_RECORD,        &glacier::generated::EQUIPMENT_RECORD, &glacier::generated::ENEMY_RECORD, &glacier::generated::STATE_RECORD,
+      &glacier::generated::COMMON_EVENT_RECORD, &glacier::generated::ENEMY_ACTION,     &glacier::generated::ENEMY_DROP,
+  };
   return form.load(formNames[index], defs[index]);
 #else
   return form.load(formNames[index], nullptr);

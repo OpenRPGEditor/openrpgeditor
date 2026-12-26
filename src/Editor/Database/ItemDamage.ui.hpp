@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition ItemDamage;
+extern const ::glacier::LayoutDefinition ITEM_DAMAGE;
 } // namespace glacier::generated

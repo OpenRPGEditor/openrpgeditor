@@ -2,7 +2,7 @@
 #include "GameConstants.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition GameConstants{
+const ::glacier::LayoutDefinition GAME_CONSTANTS{
   .root = {
     .type = "GroupBox",
     .text = "Exported Constants",

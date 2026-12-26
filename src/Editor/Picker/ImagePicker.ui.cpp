@@ -2,7 +2,7 @@
 #include "ImagePicker.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition ImagePicker{
+const ::glacier::LayoutDefinition IMAGE_PICKER{
   .root = {
     .spacing = 8.0f,
     .padding = 0.0f,

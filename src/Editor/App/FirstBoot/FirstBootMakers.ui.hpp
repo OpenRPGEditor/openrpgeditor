@@ -4,5 +4,5 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 
 namespace glacier::generated {
-extern const ::glacier::LayoutDefinition FirstBootMakers;
+extern const ::glacier::LayoutDefinition FIRST_BOOT_MAKERS;
 } // namespace glacier::generated

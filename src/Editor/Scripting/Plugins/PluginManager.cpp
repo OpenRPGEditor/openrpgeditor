@@ -77,7 +77,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   factory.registerType<glacier::ScriptEditor>("DescriptionEditor");
   glacier::DiagnosticBag diagnostics;
 #if ORE_COMPILE_LAYOUTS
-  if (!m_form->load(glacier::generated::PluginManager, diagnostics)) {
+  if (!m_form->load(glacier::generated::PLUGIN_MANAGER, diagnostics)) {
     return;
   }
 #else

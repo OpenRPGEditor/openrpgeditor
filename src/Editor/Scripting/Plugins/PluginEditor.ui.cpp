@@ -2,7 +2,7 @@
 #include "PluginEditor.ui.hpp"
 
 namespace glacier::generated {
-const ::glacier::LayoutDefinition PluginEditor{
+const ::glacier::LayoutDefinition PLUGIN_EDITOR{
   .root = {
     .type = "HBox",
     .padding = 0.0f,

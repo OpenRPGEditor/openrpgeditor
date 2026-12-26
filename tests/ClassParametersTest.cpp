@@ -59,4 +59,26 @@ int main() {
   record.setExpParam(-1, 10);
   record.setExpParam(4, 11);
   require(record.expParams() == std::array<int, 4>{});
+
+  const Json importedRows = Json::array({Json::array({-7, 500, nullptr, "plugin"}), Json::array(), nullptr, Json::array({0, 1}), nullptr, nullptr, nullptr, nullptr, Json::array({99})});
+  const Json importedExp = Json::array({71, 20, 30, 30, "extension"});
+  Class extended;
+  from_json(Json{{"params", importedRows}, {"expParams", importedExp}}, extended);
+  require(Json(extended).at("params") == importedRows && Json(extended).at("expParams") == importedExp);
+  auto editedRows = extended.params();
+  editedRows.front().at(1) = 42;
+  extended.setParams(editedRows);
+  extended.setExpParam(1, 21);
+  auto expected = importedRows;
+  expected.front().at(2) = 42;
+  require(Json(extended).at("params") == expected);
+  require(Json(extended).at("expParams") == Json::array({71, 21, 30, 30, "extension"}));
+
+  Class compact;
+  from_json(Json{{"expParams", Json::array({36})}}, compact);
+  require(compact.expParams() == std::array<int, 4>{36, 20, 30, 30});
+  require(Json(compact).at("expParams") == Json::array({36}));
+  compact.setExpParam(3, 45);
+  require(Json(compact).at("expParams") == Json::array({36, 20, 30, 45}));
+  require(Json(Class{}).at("params").size() == 8 && Json(Class{}).at("params").front().size() == 100);
 }

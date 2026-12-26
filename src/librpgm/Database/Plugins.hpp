@@ -1,63 +1,44 @@
-#pragma once
+#ifndef RPGM_DATABASE_PLUGINS_HPP
+#define RPGM_DATABASE_PLUGINS_HPP
 
+#include <filesystem>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <string>
-
-#include "nlohmann/json.hpp"
+#include <utility>
+#include <vector>
 
 struct Plugin {
+  // These names are required by nlohmann ADL.
+  // NOLINTNEXTLINE(readability-identifier-naming)
   friend void to_json(nlohmann::ordered_json& to, const Plugin& plugin);
+  // NOLINTNEXTLINE(readability-identifier-naming)
   friend void from_json(const nlohmann::ordered_json& from, Plugin& plugin);
 
   std::string name;
   bool status{true};
   std::string description;
   std::vector<std::pair<std::string, std::string>> parameters;
+  nlohmann::ordered_json extra = nlohmann::ordered_json::object();
 };
 
+// The enabled engine plugins, in RPG Maker's execution order. PluginHeader
+// reads the per-script parameters and commands used by the editor.
 struct Plugins {
-  struct Context {
-    struct Component {
-      std::string englishComments;
-      std::string localComments;
-    };
+  [[nodiscard]] static Plugins load(const std::filesystem::path& path);
+  [[nodiscard]] bool serialize(const std::filesystem::path& path) const;
 
-    struct ParamType {
-      std::string type;
-      double min;
-      double max;
-      double decimals;
-      std::string dir;
-      bool require;
-      std::string on;
-      std::string off;
-      std::vector<std::pair<std::string, std::string>> options;
-    };
-
-    std::string pluginHelp;
-    std::string pluginDesc;
-    std::string pluginAuthor;
-    std::map<std::string, Component> components;
-    std::vector<std::string> paramNames;
-    std::map<std::string, std::string> paramDescs;
-    std::map<std::string, std::string> paramDefaults;
-    std::map<std::string, std::string> paramParents;
-    std::map<std::string, std::string> paramTexts;
-    std::map<std::string, ParamType> paramTypes;
-    std::vector<std::string> requiredAssets;
-    std::vector<std::string> noteParamNames;
-    std::map<std::string, bool> noteParamRequires;
-    std::map<std::string, std::string> noteParamTypes;
-    std::map<std::string, std::string> noteParamDirs;
-    std::map<std::string, std::string> noteParamDatas;
-  };
-
-  static Plugins load(const std::filesystem::path& path);
-  bool serialize(const std::filesystem::path& path) const;
+  [[nodiscard]] bool valid() const noexcept {
+    return m_valid;
+  }
 
   std::vector<Plugin> plugins;
 
-  void processPluginScripts(const std::filesystem::path& path);
-
 private:
-  void processCommentBlock(Context& ctx, const std::string& commentBlock);
+  bool m_valid{true};
+  std::filesystem::path m_path;
+  mutable std::optional<std::string> m_source;
 };
+
+#endif

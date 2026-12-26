@@ -1,5 +1,9 @@
 #include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -53,7 +57,23 @@ int main() {
   editor.setGroupedObjects(true);
   editor.bindDatabase(db, nullptr);
   editor.setGeometry({0, 0, 1280, 720});
+  const auto* troops = dynamic_cast<glacier::PushButton*>(editor.findChild("categoryTroops"));
+  require(troops != nullptr);
+  const auto point = glacier::util::rectCenter(troops->geometry());
+  for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+    editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
+  }
+
+  require(troops->isFocused() && troops->isChecked() && editor.currentCategory() == 7);
+  editor.handle(renderer, {.type = KeyDown});
+  require(!troops->isChecked() && editor.currentCategory() == 8);
+  editor.handle(renderer, {.type = KeyEnd});
+  require(editor.currentCategory() == editor::DatabasePages::standardCategories - 1);
+  editor.handle(renderer, {.type = KeyHome});
+  // The incomplete actor fixture disables Actors. Home skips it.
+  require(!editor.categoryAvailable(0) && editor.currentCategory() == 1);
   editor.showCategory(7);
+  require(troops->isChecked() && !editor.isModified());
   editor::DatabasePageEditor* page{};
   for (auto& child : editor.children()) {
     if (auto* p = dynamic_cast<editor::DatabasePageEditor*>(child.get())) {

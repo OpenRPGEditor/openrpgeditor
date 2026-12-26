@@ -1,12 +1,18 @@
 #include "Database/DatabaseFiles.hpp"
+#include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/BattleTest.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -14,7 +20,9 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <source_location>
+#include <string_view>
 
 namespace {
 namespace fs = std::filesystem;
@@ -31,6 +39,60 @@ Json read(const fs::path& path) {
   std::ifstream file(path);
   return Json::parse(file, nullptr, false);
 }
+
+void checkActorCatalogues(editor::TilesetEditor& panel, editor::DatabasePageEditor& page, glacier::render::Renderer& renderer) {
+  constexpr int classes = 1;
+  constexpr int weapons = 4;
+  constexpr int armors = 5;
+  panel.showActors(true);
+  editor::ActorEditor* actors = nullptr;
+  for (const auto& child : panel.children()) {
+    if (auto* form = dynamic_cast<editor::ActorEditor*>(child.get())) {
+      actors = form;
+      break;
+    }
+  }
+
+  require(actors != nullptr);
+  const auto* job = dynamic_cast<glacier::ComboBox*>(actors->findChild("classId"));
+  const auto* equipment = dynamic_cast<glacier::TableView*>(actors->findChild("equips"));
+  require(job != nullptr && equipment != nullptr);
+  const auto check = [&](std::string_view label, std::string_view weapon, std::string_view armor) {
+    panel.showActors(true);
+    const auto theme = glacier::Theme::defaultTheme();
+    renderer.beginFrame(theme);
+    actors->render(renderer, theme);
+    renderer.endFrame(false);
+    require(job->currentText() == label);
+    require(equipment->rowCount() == 2);
+    require(equipment->cellText(0, 1) == weapon && equipment->cellText(1, 1) == armor);
+    require(actors->document().records().front().classId == 1);
+  };
+
+  check("0001: Knight", "Sword", "Shield");
+  auto hero = actors->document().records().front();
+  hero.name = "Draft Hero";
+  require(actors->document().update(0, hero));
+  const auto rename = [&](int category, std::string_view label) {
+    panel.showCategory(category);
+    require(page.pages().category() == category && page.pages().set("/1/name", std::string(label)));
+  };
+
+  rename(classes, "Draft Knight");
+  rename(weapons, "Draft Sword");
+  rename(armors, "Draft Shield");
+  check("0001: Draft Knight", "Draft Sword", "Draft Shield");
+  require(actors->document().records().front().name == "Draft Hero");
+  for (const int category : {classes, weapons, armors}) {
+    panel.showCategory(category);
+    require(page.pages().undo());
+  }
+
+  check("0001: Knight", "Sword", "Shield");
+  require(actors->document().isModified() && actors->document().undo() == 0);
+  require(actors->document().records().front().name == "Hero" && !panel.isModified());
+}
+
 } // namespace
 
 int main() {
@@ -216,6 +278,20 @@ int main() {
     }
   }));
   require(!fs::exists(session, ec) && test.directory().empty() && fs::exists(root / "js", ec));
+  const auto draft = root / "draft" / "data";
+  require(fs::create_directories(draft, ec) && !ec);
+  fs::copy(data, draft, fs::copy_options::overwrite_existing, ec);
+  require(!ec);
+  std::ofstream(draft / rpgm::files::SYSTEM)
+      << R"({"testTroopId":7,"equipTypes":["","Weapon","Shield"],"testBattlers":[{"actorId":1,"level":8,"equips":[]}],"advanced":{"screenScale":2},"custom":"preserved"})";
+  std::ofstream(draft / rpgm::files::ACTORS) << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"equips":[1,1]}])";
+  std::ofstream(draft / rpgm::files::CLASSES) << R"([null,{"id":1,"name":"Knight","traits":[]}])";
+  std::ofstream(draft / rpgm::files::WEAPONS) << R"([null,{"id":1,"name":"Sword","wtypeId":1}])";
+  std::ofstream(draft / rpgm::files::ARMORS) << R"([null,{"id":1,"name":"Shield","atypeId":1,"etypeId":2}])";
+
+  editor.showActors(false);
+  editor.bindDatabase(draft / rpgm::files::TILESETS, nullptr);
+  checkActorCatalogues(editor, *page, renderer);
   fs::remove_all(root, ec);
   require(!ec);
 }

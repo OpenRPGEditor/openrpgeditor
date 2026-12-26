@@ -77,7 +77,7 @@ public:
         return false;
       }
 
-      if (showingPage() && m_databasePage->pages().file().filename() == "System.json") {
+      if (showingPage() && m_databasePage->pages().file().filename() == rpgm::files::SYSTEM) {
         m_databasePage->refresh();
       }
 

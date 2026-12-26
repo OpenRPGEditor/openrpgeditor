@@ -1,6 +1,8 @@
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ProjectDocumentation.ui.hpp"
 #include "Editor/Database/ProjectLocales.ui.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -608,7 +610,7 @@ void ProjectTexts::readCatalog() {
   m_mapIds.clear();
   m_codes.clear();
   m_key.clear();
-  const auto input = rpgm::DatabaseDocuments::read(m_project / "locales" / "locales.json");
+  const auto input = rpgm::DatabaseDocuments::read(m_project / "locales" / extensionFiles::LOCALES);
   static const Json noCatalog;
   const auto& catalog = input ? input->value() : noCatalog;
   const auto languages = catalog.find("locales");
@@ -661,7 +663,7 @@ void ProjectTexts::readCatalog() {
   m_languages[1]->setCurrentIndex(1);
   m_languages[1]->setEnabled(m_codes.size() > 1);
   std::map<int, std::string> maps;
-  const auto mapNames = rpgm::databaseInput(m_project / "data" / "MapInfos.json");
+  const auto mapNames = rpgm::databaseInput(m_project / rpgm::files::projectRelative(rpgm::files::MAP_INFOS));
   static const Json empty;
   const auto& info = mapNames ? mapNames->value() : empty;
   if (info.is_array()) {

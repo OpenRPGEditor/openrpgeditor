@@ -1,4 +1,5 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Database/DatabaseFiles.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -869,7 +870,7 @@ void DatabasePageEditor::showFields(std::string selected) {
       }
     }
 
-    if (category != 13 && (category != 17 || m_pages.file().filename() != "System.json")) {
+    if (category != 13 && (category != 17 || m_pages.file().filename() != rpgm::files::SYSTEM)) {
       if (category == 12) {
         used.insert({"terms", "elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes", "switches", "variables"});
       }

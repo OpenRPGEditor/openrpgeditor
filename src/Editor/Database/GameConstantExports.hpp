@@ -1,5 +1,6 @@
 #pragma once
-#include "Editor/App/Translation.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Editor/App/TranslationKey.hpp"
 #include <array>
 #include <string_view>
 
@@ -7,28 +8,28 @@ namespace editor::constants {
 struct Group {
   const char* key;
   const char* title;
-  const char* file;
+  std::string_view file;
   const char* prefix;
   const char* singular;
   const char* fallback;
 };
 
 inline constexpr std::array GROUPS{
-    Group{"variables", trNoop("Variables"), "System.json", "VAR_", "Variable", "VARIABLE"},
-    Group{"switches", trNoop("Switches"), "System.json", "SW_", "Switch", "SWITCH"},
-    Group{"actors", trNoop("Actors"), "Actors.json", "ACT_", "Actor", "ACTOR"},
-    Group{"classes", trNoop("Classes"), "Classes.json", "CLS_", "Class", "CLASS"},
-    Group{"skills", trNoop("Skills"), "Skills.json", "SKL_", "Skill", "SKILL"},
-    Group{"items", trNoop("Items"), "Items.json", "ITM_", "Item", "ITEM"},
-    Group{"weapons", trNoop("Weapons"), "Weapons.json", "WPN_", "Weapon", "WEAPON"},
-    Group{"armors", trNoop("Armors"), "Armors.json", "ARM_", "Armor", "ARMOR"},
-    Group{"enemies", trNoop("Enemies"), "Enemies.json", "ENM_", "Enemy", "ENEMY"},
-    Group{"troops", trNoop("Troops"), "Troops.json", "TRP_", "Troop", "TROOP"},
-    Group{"states", trNoop("States"), "States.json", "STA_", "State", "STATE"},
-    Group{"animations", trNoop("Animations"), "Animations.json", "ANM_", "Animation", "ANIMATION"},
-    Group{"tilesets", trNoop("Tilesets"), "Tilesets.json", "TLS_", "Tileset", "TILESET"},
-    Group{"commonEvents", trNoop("Common Events"), "CommonEvents.json", "CMN_", "Common Event", "COMMON_EVENT"},
-    Group{"maps", trNoop("Maps"), "MapInfos.json", "MAP_", "Map", "MAP"},
+    Group{.key = "variables", .title = trNoop("Variables"), .file = rpgm::files::SYSTEM, .prefix = "VAR_", .singular = "Variable", .fallback = "VARIABLE"},
+    Group{.key = "switches", .title = trNoop("Switches"), .file = rpgm::files::SYSTEM, .prefix = "SW_", .singular = "Switch", .fallback = "SWITCH"},
+    Group{.key = "actors", .title = trNoop("Actors"), .file = rpgm::files::ACTORS, .prefix = "ACT_", .singular = "Actor", .fallback = "ACTOR"},
+    Group{.key = "classes", .title = trNoop("Classes"), .file = rpgm::files::CLASSES, .prefix = "CLS_", .singular = "Class", .fallback = "CLASS"},
+    Group{.key = "skills", .title = trNoop("Skills"), .file = rpgm::files::SKILLS, .prefix = "SKL_", .singular = "Skill", .fallback = "SKILL"},
+    Group{.key = "items", .title = trNoop("Items"), .file = rpgm::files::ITEMS, .prefix = "ITM_", .singular = "Item", .fallback = "ITEM"},
+    Group{.key = "weapons", .title = trNoop("Weapons"), .file = rpgm::files::WEAPONS, .prefix = "WPN_", .singular = "Weapon", .fallback = "WEAPON"},
+    Group{.key = "armors", .title = trNoop("Armors"), .file = rpgm::files::ARMORS, .prefix = "ARM_", .singular = "Armor", .fallback = "ARMOR"},
+    Group{.key = "enemies", .title = trNoop("Enemies"), .file = rpgm::files::ENEMIES, .prefix = "ENM_", .singular = "Enemy", .fallback = "ENEMY"},
+    Group{.key = "troops", .title = trNoop("Troops"), .file = rpgm::files::TROOPS, .prefix = "TRP_", .singular = "Troop", .fallback = "TROOP"},
+    Group{.key = "states", .title = trNoop("States"), .file = rpgm::files::STATES, .prefix = "STA_", .singular = "State", .fallback = "STATE"},
+    Group{.key = "animations", .title = trNoop("Animations"), .file = rpgm::files::ANIMATIONS, .prefix = "ANM_", .singular = "Animation", .fallback = "ANIMATION"},
+    Group{.key = "tilesets", .title = trNoop("Tilesets"), .file = rpgm::files::TILESETS, .prefix = "TLS_", .singular = "Tileset", .fallback = "TILESET"},
+    Group{.key = "commonEvents", .title = trNoop("Common Events"), .file = rpgm::files::COMMON_EVENTS, .prefix = "CMN_", .singular = "Common Event", .fallback = "COMMON_EVENT"},
+    Group{.key = "maps", .title = trNoop("Maps"), .file = rpgm::files::MAP_INFOS, .prefix = "MAP_", .singular = "Map", .fallback = "MAP"},
 };
 
 inline bool validAlias(std::string_view alias) {

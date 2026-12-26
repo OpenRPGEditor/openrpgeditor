@@ -43,6 +43,12 @@ const ::glacier::LayoutDefinition EVENT_FORM{
               },
             },
           },
+          {
+            .type = "PushButton",
+            .id = "insertLocaleKeys",
+            .text = "Insert Locale Keys\342\200\246",
+            .translatable = true,
+          },
         },
       },
       {

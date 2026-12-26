@@ -12,6 +12,7 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
@@ -290,6 +291,19 @@ void DatabaseEditor::refreshRecords() {
   m_items->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_actors->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
   m_tiles->filter(m_filterGroup->isChecked() ? m_filter->text() : std::string_view{}, m_byHeader->isChecked());
+}
+
+EventExtensions DatabaseEditor::eventExtensions(int mapId) {
+  if (!m_ready || mapId <= 0) {
+    return {};
+  }
+
+  return {
+      .locale =
+          [this, mapId] {
+            return m_databasePage->pages().localeDocument("en", mapId);
+          },
+  };
 }
 
 bool DatabaseEditor::categoryAvailable(int category) const {

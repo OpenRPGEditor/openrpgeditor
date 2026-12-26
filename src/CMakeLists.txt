@@ -60,6 +60,8 @@ add_library(ore_project STATIC
     Editor/Map/EventPageExtras.cpp
     Editor/Map/Commands/CommandDocument.cpp
     Editor/Map/Commands/EventCommands.cpp
+    Editor/Map/Commands/EventLocale.cpp
+    Editor/Map/EventLocaleDialog.cpp
     Editor/Map/Tilemap/MapTiles.cpp
     Editor/App/Managers/ClipboardManager.cpp
     Editor/Map/Commands/CommandPicker.cpp

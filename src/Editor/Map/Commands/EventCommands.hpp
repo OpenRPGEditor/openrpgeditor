@@ -2,6 +2,10 @@
 #define ORE_EVENT_COMMANDS_HPP
 
 #include "Database/CommandSequence.hpp"
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace editor {
 class EventCommandEditor final : public rpgm::CommandSequence {
@@ -21,7 +25,15 @@ public:
 
   [[nodiscard]] Range selection(int anchor, int row, bool whole = false) const;
 
+  [[nodiscard]] std::optional<std::size_t> localeKeyCount() const;
+
+  [[nodiscard]] std::string insertLocaleKeys(std::string_view input, const Json& locale);
+
 private:
+  struct LocaleTargets;
+  bool collectLocaleTargets(LocaleTargets& targets) const;
+  bool collectChoices(int row, LocaleTargets& targets) const;
+
   [[nodiscard]] Range ownerBlock(int row) const;
 
   [[nodiscard]] int labelEnd(int row) const;

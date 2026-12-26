@@ -216,6 +216,10 @@
       "alias": "layouts/EventForm.json"
     },
     {
+      "path": "../Editor/Map/EventLocaleDialog.ui.json",
+      "alias": "layouts/EventLocaleDialog.json"
+    },
+    {
       "path": "../Editor/App/Notice.ui.json",
       "alias": "layouts/Notice.json"
     },

@@ -1470,6 +1470,7 @@ int main(int argc, char** argv) {
       return;
     }
 
+    eventDialog.configureExtensions(databaseEditor.eventExtensions(canvas.entry.id));
     eventDialog.configurePickers(current.checked.at(Pref::GroupedObjects), mzProject, [&databaseEditor](bool variables, auto& names) {
       return databaseEditor.editNames(variables, names);
     });

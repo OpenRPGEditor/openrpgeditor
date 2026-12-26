@@ -3,22 +3,26 @@
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/PluginCommandDialog.hpp"
+#include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include <deque>
 #include <filesystem>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
+#include <utility>
 #include <vector>
 
 namespace editor {
 struct MapTiles;
 class CommandView;
 class EventImageBox;
+class EventLocaleDialog;
 class NoticeDialog;
 
 class EventDialog final : public glacier::Dialog {
@@ -28,6 +32,10 @@ public:
 
   void setPluginEditors(PluginCommandDialog::OpenEditor openEditor) {
     m_openEditor = std::move(openEditor);
+  }
+
+  void configureExtensions(EventExtensions extensions) {
+    m_extensions = std::move(extensions);
   }
 
   void setTiles(const MapTiles* tiles);
@@ -54,6 +62,11 @@ public:
   glacier::Signal<nlohmann::ordered_json*> routeRequested;
 
 private:
+  void chooseLocaleKeys();
+  EventExtensions m_extensions;
+  glacier::PushButton* m_insertKeys{};
+  std::unique_ptr<EventLocaleDialog> m_locale;
+
   void syncTabs(int current);
   void closePage(int index);
   void movePage(int from, int to);

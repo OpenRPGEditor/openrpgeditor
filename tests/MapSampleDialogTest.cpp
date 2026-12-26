@@ -137,5 +137,30 @@ int main(int argc, char** argv) {
   }
 
   dialog.reject();
+
+  const auto extended = base / "extended";
+  fs::create_directories(extended, ec);
+  if (ec) {
+    return 19;
+  }
+
+  std::ofstream(extended / "Map999.json") << last;
+  std::ofstream(extended / "Map1000.json") << first;
+  std::ofstream(extended / "Map000.json") << last;
+  std::ofstream(extended / "Map0999.json") << first;
+  std::ofstream(extended / "Map1001x.json") << last;
+  std::ofstream(extended / "Map99999999999999999999.json") << first;
+  dialog.open(extended);
+  dialog.layout(area);
+  if (list->count() != 2 || dialog.name() != "Map999" || dialog.map() != last) {
+    return 20;
+  }
+
+  dialog.handle({.type = KeyEnd}, area);
+  if (dialog.map() != first || list->currentText() != "Map1000" || dialog.loadSampleNames(explicitIndex)) {
+    return 21;
+  }
+
+  dialog.reject();
   return 0;
 }

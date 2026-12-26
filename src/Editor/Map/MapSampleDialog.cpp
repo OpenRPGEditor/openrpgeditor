@@ -1,9 +1,17 @@
 #include "Editor/Map/MapSampleDialog.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapSampleDialog.ui.hpp"
 #include "Editor/Map/MapSampleNames.hpp"
+#include <algorithm>
 #include <charconv>
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace editor {
 namespace fs = std::filesystem;
@@ -14,27 +22,50 @@ std::string displayName(const fs::path& path) {
   return {text.begin(), text.end()};
 }
 
-std::vector<fs::path> samples(const fs::path& directory) {
-  std::vector<fs::path> files;
-  std::error_code ec;
-  // A project data folder belongs to its loaded database, never to the sample importer.
-  if (!fs::is_directory(directory, ec) || fs::exists(directory / "MapInfos.json", ec) || ec || fs::exists(directory / "System.json", ec) || ec) {
-    return files;
+int sampleId(const fs::path& file) {
+  const auto stem = displayName(file);
+  std::string_view digits(stem);
+  if (!digits.starts_with("Map")) {
+    return 0;
   }
 
-  for (fs::directory_iterator it(directory, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
-    const auto& file = it->path();
-    if (file.extension() != ".json" || !fs::is_regular_file(it->symlink_status(ec))) {
-      continue;
-    }
+  digits.remove_prefix(3);
+  int number{};
+  const auto* end = std::to_address(digits.end());
+  const auto parsed = std::from_chars(std::to_address(digits.begin()), end, number);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || number <= 0 || file.filename() != rpgm::files::mapName(number)) {
+    return 0;
+  }
 
-    const auto stem = displayName(file);
-    if (stem.size() == 6 && stem.starts_with("Map") && stem.find_first_not_of("0123456789", 3) == std::string::npos) {
+  return number;
+}
+
+std::vector<fs::path> samples(const fs::path& directory) {
+  std::error_code error;
+  if (!fs::is_directory(directory, error)) {
+    return {};
+  }
+
+  // A project data folder belongs to its loaded database, never to the sample importer.
+  for (const auto marker : {rpgm::files::MAP_INFOS, rpgm::files::SYSTEM}) {
+    if (fs::exists(rpgm::files::dataFile(directory, marker), error) || error) {
+      return {};
+    }
+  }
+
+  std::vector<fs::path> files;
+  for (fs::directory_iterator entry(directory, error); !error && entry != fs::directory_iterator{}; entry.increment(error)) {
+    const auto& file = entry->path();
+    if (file.extension() == ".json" && fs::is_regular_file(entry->symlink_status(error)) && sampleId(file) > 0) {
       files.push_back(file);
     }
   }
 
-  std::ranges::sort(files);
+  // Canonical names have a common prefix and suffix. Order longer IDs after shorter ones.
+  std::ranges::sort(files, [](const fs::path& left, const fs::path& right) {
+    const auto width = left.native().size();
+    return width == right.native().size() ? left < right : width < right.native().size();
+  });
   return files;
 }
 } // namespace
@@ -167,13 +198,12 @@ bool MapSampleDialog::loadSampleNames(const fs::path& index) {
   // all later labels, and a short index must not partially relabel the list.
   std::vector<std::string> labels;
   for (const auto& path : m_files) {
-    const auto stem = displayName(path);
-    size_t id{};
-    if (std::from_chars(stem.data() + 3, stem.data() + stem.size(), id).ec != std::errc{} || id == 0 || id > rows.size()) {
+    const int number = sampleId(path);
+    if (number == 0 || std::cmp_greater(number, rows.size())) {
       return false;
     }
 
-    const auto& row = rows[id - 1];
+    const auto& row = rows.at(static_cast<std::size_t>(number - 1));
     labels.push_back((row.child ? "    " : "") + row.label);
   }
 

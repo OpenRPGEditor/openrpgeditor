@@ -92,11 +92,14 @@
   };
 
   const auto movement = [&](const Json& step) {
-    if (!step.is_object() || !step.contains("code") || !integer(step["code"]) || (step.contains("indent") && !integer(step["indent"]))) {
+    // A movement step has no event block depth. Serializing its optional indent can produce null.
+    const auto operation = step.find("code");
+    const auto depth = step.find("indent");
+    if (operation == step.end() || !integer(*operation) || (depth != step.end() && !depth->is_null() && !integer(*depth))) {
       return false;
     }
 
-    const int movementCode = step["code"].get<int>();
+    const int movementCode = operation->get<int>();
     if (movementCode < 0 || movementCode > 45) {
       return false;
     }
@@ -104,7 +107,6 @@
     const auto args = step.find("parameters");
     return validCommandParameters(movementCode, args == step.end() ? Json::array() : *args);
   };
-
   if (code >= 1 && code <= 45) {
     switch (code) {
     case 14:

@@ -1,6 +1,6 @@
 #pragma once
 #include "Database/ColorFormatter.hpp"
-#include <filesystem>
+class CommandRows;
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 
@@ -9,6 +9,8 @@ class CommandDocument {
 public:
   CommandDocument();
   ~CommandDocument();
+  [[nodiscard]] const CommandRows& rows() const;
+
   void load(const nlohmann::ordered_json& list);
 
   struct Line {

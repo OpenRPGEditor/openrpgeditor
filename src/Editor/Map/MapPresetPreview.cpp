@@ -3,6 +3,8 @@
 #include "Database/DatabaseFiles.hpp"
 #include "Database/MapData.hpp"
 #include "Database/TileHelper.hpp"
+#include "Database/TilesetDocument.hpp"
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPresetStore.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
@@ -12,6 +14,7 @@
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -53,7 +56,26 @@ const Json* source(const Project& project, MapTreeDocument& tree, int id, std::s
   return map;
 }
 
-bool readTileset(const Project& project, int id, SheetNames& sheets, std::vector<unsigned>& flags) {
+bool readTileset(const Project& project, int id, SheetNames& sheets, std::vector<unsigned>& flags, MapDrafts drafts) {
+  if (drafts.tilesets != nullptr) {
+    const auto& records = drafts.tilesets->records();
+    const auto match = std::ranges::find(records, id, &ProjectFiles::TilesetDocument::Record::index);
+    if (match == records.end()) {
+      return false;
+    }
+
+    sheets = match->sheets;
+    for (const auto flag : match->flags) {
+      if (flags.size() == TileHelper::TILE_ID_MAX) {
+        break;
+      }
+
+      flags.push_back(flag);
+    }
+
+    return true;
+  }
+
   if (project.database && project.database->tilesets) {
     const auto* tileset = project.database->tilesets->tileset(id);
 
@@ -114,13 +136,13 @@ bool readTileset(const Project& project, int id, SheetNames& sheets, std::vector
   return true;
 }
 
-std::optional<MapTiles> tilesFor(const Project& project, int id, std::string& error) {
+std::optional<MapTiles> tilesFor(const Project& project, int id, std::string& error, MapDrafts drafts) {
   MapTiles tiles;
   tiles.tileSize = project.tileSize;
   tiles.characterShift = project.characterShift;
   SheetNames names;
 
-  if (!readTileset(project, id, names, tiles.flags)) {
+  if (!readTileset(project, id, names, tiles.flags, drafts)) {
     error = trFormat("Cannot read tileset {} for this map.", id);
     return {};
   }
@@ -173,12 +195,12 @@ std::vector<std::uint8_t> encode(const glacier::Image& image) {
 }
 } // namespace
 
-std::optional<MapTiles> MapPresetPreview::loadTiles(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error) {
+std::optional<MapTiles> MapPresetPreview::loadTiles(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error, MapDrafts drafts) {
   const auto* map = source(project, tree, sourceId, error);
-  return map != nullptr ? tilesFor(project, map->at("tilesetId").get<int>(), error) : std::nullopt;
+  return map != nullptr ? tilesFor(project, map->at("tilesetId").get<int>(), error, drafts) : std::nullopt;
 }
 
-std::optional<MapPresetPreview> MapPresetPreview::create(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error, const MapState* canvas) {
+std::optional<MapPresetPreview> MapPresetPreview::create(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error, const MapState* canvas, MapDrafts drafts) {
   const auto* original = source(project, tree, sourceId, error);
 
   if (original == nullptr) {
@@ -220,7 +242,7 @@ std::optional<MapPresetPreview> MapPresetPreview::create(const Project& project,
     }
   }
 
-  const auto tiles = tilesFor(project, result.map.at("tilesetId").get<int>(), error);
+  const auto tiles = tilesFor(project, result.map.at("tilesetId").get<int>(), error, drafts);
 
   if (!tiles) {
     return {};

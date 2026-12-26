@@ -1,5 +1,8 @@
 #pragma once
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
@@ -10,7 +13,7 @@ struct Project;
 class MapPropertiesDialog final : public glacier::Dialog {
 public:
   MapPropertiesDialog();
-  void open(const Project& project, std::string name, const nlohmann::ordered_json& data = nullptr);
+  void open(const Project& project, std::string name, const nlohmann::ordered_json& data = nullptr, MapDrafts drafts = {});
 
   void setGroupedObjects(bool grouped) {
     m_grouped = grouped;

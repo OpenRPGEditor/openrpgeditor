@@ -1,4 +1,5 @@
 #include "Editor/Map/MapWorkspace.hpp"
+#include "Editor/Database/MapDraftsPriv.hpp"
 
 #include "Database/DatabaseFiles.hpp"
 #include "Database/MapData.hpp"
@@ -126,6 +127,11 @@ struct MapWorkspace::Impl {
 
   NoticeDialog notice;
   MapPropertiesDialog properties;
+
+  [[nodiscard]] MapDrafts mapDrafts() const {
+    return host.stagedCatalogues ? host.stagedCatalogues() : MapDrafts{};
+  }
+
   MapSampleDialog samples;
   SaveMapPresetDialog preset;
   MapShiftDialog shift;
@@ -773,7 +779,7 @@ struct MapWorkspace::Impl {
 
     switch (action) {
     case Action::New:
-      properties.open(project, trFormat("MAP{:03}", newId));
+      properties.open(project, trFormat("MAP{:03}", newId), nullptr, mapDrafts());
       break;
     case Action::Properties: {
       const auto* data = currentTarget();
@@ -781,7 +787,7 @@ struct MapWorkspace::Impl {
         return false;
       }
 
-      properties.open(project, name(id), *data);
+      properties.open(project, name(id), *data, mapDrafts());
       break;
     }
 
@@ -822,7 +828,7 @@ struct MapWorkspace::Impl {
       break;
     case Action::SavePreset: {
       std::string detail;
-      auto preview = MapPresetPreview::create(project, tree, id, detail, &canvas);
+      auto preview = MapPresetPreview::create(project, tree, id, detail, &canvas, mapDrafts());
       if (!preview) {
         return fail(std::move(detail));
       }
@@ -843,7 +849,7 @@ struct MapWorkspace::Impl {
         dungeon.open(canvas.tiles);
       } else {
         std::string detail;
-        const auto tiles = MapPresetPreview::loadTiles(project, tree, id, detail);
+        const auto tiles = MapPresetPreview::loadTiles(project, tree, id, detail, mapDrafts());
         if (!tiles) {
           return fail(std::move(detail));
         }

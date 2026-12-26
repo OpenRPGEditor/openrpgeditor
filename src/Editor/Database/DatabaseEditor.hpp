@@ -3,6 +3,7 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
@@ -47,6 +48,11 @@ public:
   [[nodiscard]] const nlohmann::ordered_json* stagedRecords(std::string_view file, nlohmann::ordered_json& scratch) const;
 
   void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
+
+  [[nodiscard]] MapDrafts mapDrafts() {
+    const auto& tiles = tilesets().document();
+    return {.tilesets = tiles.isModified() ? &tiles : nullptr, .troops = m_databasePage->pages().modifiedDocument(rpgm::files::TROOPS)};
+  }
 
   [[nodiscard]] const nlohmann::ordered_json* stagedSystem() const {
     return m_databasePage->pages().modifiedDocument(rpgm::files::SYSTEM);

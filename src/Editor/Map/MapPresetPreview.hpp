@@ -1,6 +1,7 @@
 #ifndef ORE_MAP_PRESET_PREVIEW_HPP
 #define ORE_MAP_PRESET_PREVIEW_HPP
 
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Map/MapPresetStore.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include <cstdint>
@@ -24,8 +25,8 @@ struct MapPresetPreview {
   std::vector<std::uint8_t> png;
 
   // Dungeon generation also needs the target's sheets when it is off canvas.
-  [[nodiscard]] static std::optional<MapTiles> loadTiles(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error);
-  [[nodiscard]] static std::optional<MapPresetPreview> create(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error, const MapState* canvas = nullptr);
+  [[nodiscard]] static std::optional<MapTiles> loadTiles(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error, MapDrafts drafts = {});
+  [[nodiscard]] static std::optional<MapPresetPreview> create(const Project& project, MapTreeDocument& tree, int sourceId, std::string& error, const MapState* canvas = nullptr, MapDrafts drafts = {});
   [[nodiscard]] bool save(const MapPresetStore& store, std::string_view presetName, std::string_view description) const;
 };
 } // namespace editor

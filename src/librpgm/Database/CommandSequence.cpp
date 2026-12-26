@@ -1,11 +1,16 @@
 #include "Database/CommandSequence.hpp"
+#include "Database/CommandPairs.hpp"
+#include "Database/EventCode.hpp"
 
 #include "Database/CommandContinuations.hpp"
 #include "Database/CommandRows.hpp"
 
-#include <algorithm>
+#include <cstddef>
 #include <limits>
 #include <map>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace rpgm {
@@ -47,7 +52,7 @@ CommandSequence::Range CommandSequence::block(int row) const {
   const int head = code(first);
   const int end = endCode(head);
   int last = first;
-  if (end != 0 && (head != 301 || code(first + 1) == 601)) {
+  if (end != 0 && (head != std::to_underlying(EventCode::Battle_Processing) || code(first + 1) == std::to_underlying(EventCode::If_Win))) {
     while (++last < size()) {
       if (indent(last) > level) {
         continue;
@@ -88,13 +93,13 @@ CommandSequence::Range CommandSequence::allCommands() const {
 }
 
 int CommandSequence::elseRow(int row) const {
-  if (code(row) != 111) {
+  if (code(row) != std::to_underlying(EventCode::Conditional_Branch)) {
     return -1;
   }
 
   const auto span = block(row);
   for (int i = row + 1; i < span.last; ++i) {
-    if (code(i) == 411 && indent(i) == indent(row)) {
+    if (code(i) == std::to_underlying(EventCode::Else) && indent(i) == indent(row)) {
       return i;
     }
   }
@@ -104,14 +109,14 @@ int CommandSequence::elseRow(int row) const {
 
 bool CommandSequence::setElseBranch(int row, bool enabled) {
   const auto span = block(row);
-  if (span.first != row || code(row) != 111 || span.last <= row || indent(row) == std::numeric_limits<int>::max()) {
+  if (span.first != row || code(row) != std::to_underlying(EventCode::Conditional_Branch) || span.last <= row || indent(row) == std::numeric_limits<int>::max()) {
     return false;
   }
 
   const int marker = elseRow(row);
   if (enabled && marker < 0) {
     const int level = indent(row);
-    m_list.insert(m_list.begin() + span.last, {make(411, level), make(0, level + 1)});
+    m_list.insert(m_list.begin() + span.last, {make(std::to_underlying(EventCode::Else), level), make(0, level + 1)});
   } else if (!enabled && marker >= 0) {
     m_list.erase(m_list.begin() + marker, m_list.begin() + span.last);
   }
@@ -134,7 +139,7 @@ CommandSequence::Range CommandSequence::arm(int row) const {
       --start;
     } while (start > whole.first && indent(start) > indent(row));
   }
-  if (start == whole.first && (code(start) == 102 || code(start) == 301)) {
+  if (start == whole.first && (code(start) == std::to_underlying(EventCode::Show_Choices) || code(start) == std::to_underlying(EventCode::Battle_Processing))) {
     return whole;
   }
 
@@ -237,7 +242,7 @@ int CommandSequence::insert(int before, const Json& commands) {
     return -1;
   }
 
-  if (!commands.is_array() && (codeOf(commands) == 401 || codeOf(commands) == 405)) {
+  if (!commands.is_array() && (codeOf(commands) == std::to_underlying(EventCode::Next_Text) || codeOf(commands) == std::to_underlying(EventCode::Next_Scrolling_Text))) {
     const int head = parent(codeOf(commands));
     if (before > 0 && (code(before - 1) == head || code(before - 1) == codeOf(commands)) && indent(before - 1) == indent(before)) {
       if (!reindent(rows, before)) {
@@ -246,7 +251,7 @@ int CommandSequence::insert(int before, const Json& commands) {
 
       return splice(before, rows);
     }
-    auto header = make(head, levelOf(commands), head == 101 ? Json::array({"", 0, 0, 2}) : Json::array({2, false}));
+    auto header = make(head, levelOf(commands), head == std::to_underlying(EventCode::Show_Text) ? Json::array({"", 0, 0, 2}) : Json::array({2, false}));
     rows.insert(rows.begin(), header);
   }
   if (!reindent(rows, target)) {
@@ -289,17 +294,19 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
   auto add = [&](int code, Json parameters = Json::array()) {
     rows.push_back(make(code, depth + (code == 0), std::move(parameters)));
   };
-  switch (type) {
-  case 101:
-  case 105:
-    add(type + 300, {""});
+  const auto operation = static_cast<EventCode>(type);
+  const auto continuation = CommandPairs::continuation(operation).value_or(operation);
+  switch (operation) {
+  case EventCode::Show_Text:
+  case EventCode::Show_Scrolling_Text:
+    add(std::to_underlying(continuation), {""});
     break;
-  case 111:
-  case 112:
+  case EventCode::Conditional_Branch:
+  case EventCode::Loop:
     add(0);
     add(endCode(type));
     break;
-  case 102: {
+  case EventCode::Show_Choices: {
     if (args.empty() || !args[0].is_array() || args[0].empty()) {
       return Json::array();
     }
@@ -310,44 +317,44 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
         return Json::array();
       }
 
-      add(402, {i++, label});
+      add(std::to_underlying(EventCode::When_Selected), {i++, label});
       add(0);
     }
     if (args.size() > 1 && args[1] == -2) {
-      add(403);
+      add(std::to_underlying(EventCode::When_Cancel));
       add(0);
     }
-    add(404);
+    add(endCode(type));
     break;
   }
-  case 301: {
+  case EventCode::Battle_Processing: {
     const bool escape = args.size() > 2 && args[2] == true;
     const bool lose = args.size() > 3 && args[3] == true;
     if (escape || lose) {
-      add(601);
+      add(std::to_underlying(EventCode::If_Win));
       add(0);
       if (escape) {
-        add(602);
+        add(std::to_underlying(EventCode::If_Escape));
         add(0);
       }
       if (lose) {
-        add(603);
+        add(std::to_underlying(EventCode::If_Lose));
         add(0);
       }
-      add(604);
+      add(endCode(type));
     }
     break;
   }
-  case 401:
-  case 405:
-  case 108:
-  case 355: {
+  case EventCode::Next_Text:
+  case EventCode::Next_Scrolling_Text:
+  case EventCode::Comment:
+  case EventCode::Script: {
     if (args.empty() || !args[0].is_string()) {
       return Json::array();
     }
 
     const auto& text = args[0].get_ref<const std::string&>();
-    size_t start = 0;
+    std::size_t start = 0;
     for (;;) {
       const auto next = text.find('\n', start);
       auto line = text.substr(start, next - start);
@@ -358,7 +365,7 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
       if (!start) {
         rows[0]["parameters"][0] = line;
       } else {
-        add(type < 400 ? type + 300 : type, {line});
+        add(std::to_underlying(continuation), {line});
       }
 
       if (next == std::string::npos) {
@@ -369,7 +376,10 @@ CommandSequence::Json CommandSequence::expand(const Json& command) {
     }
     break;
   }
+  default:
+    break;
   }
+
   return rows;
 }
 
@@ -407,7 +417,7 @@ CommandSequence::Json CommandSequence::merged(int row) const {
 }
 
 std::optional<std::string> CommandSequence::messageText(int row) const {
-  if (code(row) != 101 && code(row) != 105) {
+  if (code(row) != std::to_underlying(EventCode::Show_Text) && code(row) != std::to_underlying(EventCode::Show_Scrolling_Text)) {
     return std::nullopt;
   }
 
@@ -434,7 +444,7 @@ std::optional<std::string> CommandSequence::messageText(int row) const {
 
 int CommandSequence::setMessage(int row, const Json& header, std::string_view text, bool inserting, bool batch) {
   const int type = codeOf(header);
-  if ((type != 101 && type != 105) || !continuations::parameters(header) || (!inserting && code(row) != type)) {
+  if ((type != std::to_underlying(EventCode::Show_Text) && type != std::to_underlying(EventCode::Show_Scrolling_Text)) || !continuations::parameters(header) || (!inserting && code(row) != type)) {
     return -1;
   }
 
@@ -445,15 +455,20 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
       return -1;
     }
 
-    if ((!batch || type == 105) && *original == text) {
+    if ((!batch || type == std::to_underlying(EventCode::Show_Scrolling_Text)) && *original == text) {
       return replace(row, header);
     }
 
     previous = block(row);
   }
   const int depth = inserting ? 0 : indent(row);
-  auto lines = expand(make(type + 300, depth, {std::string(text)}));
-  if (lines.empty() || (type == 101 && !batch && lines.size() > 4)) {
+  const auto continuation = CommandPairs::continuation(static_cast<EventCode>(type));
+  if (!continuation) {
+    return -1;
+  }
+
+  auto lines = expand(make(std::to_underlying(*continuation), depth, {std::string(text)}));
+  if (lines.empty() || (type == std::to_underlying(EventCode::Show_Text) && !batch && lines.size() > 4)) {
     return -1;
   }
 
@@ -461,9 +476,9 @@ int CommandSequence::setMessage(int row, const Json& header, std::string_view te
   first.update(header);
   first["indent"] = depth;
   Json rows = Json::array({first});
-  for (size_t i = 0; i < lines.size(); ++i) {
-    if (type == 101 && i && i % 4 == 0) {
-      rows.push_back(make(101, depth, first["parameters"]));
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    if (type == std::to_underlying(EventCode::Show_Text) && i && i % 4 == 0) {
+      rows.push_back(make(std::to_underlying(EventCode::Show_Text), depth, first["parameters"]));
     }
 
     if (!inserting && i < size_t(previous.last - row)) {
@@ -497,11 +512,12 @@ int CommandSequence::replace(int row, const Json& command) {
   edited.update(command);
   edited["indent"] = indent(range.first);
   const int type = codeOf(edited);
-  if (type == 102 || type == 301) {
+  if (type == std::to_underlying(EventCode::Show_Choices) || type == std::to_underlying(EventCode::Battle_Processing)) {
     return replaceBranches(range.first, edited);
   }
 
-  if (type == 108 || type == 355 || type == 401 || type == 405) {
+  if (type == std::to_underlying(EventCode::Comment) || type == std::to_underlying(EventCode::Script) || type == std::to_underlying(EventCode::Next_Text) ||
+      type == std::to_underlying(EventCode::Next_Scrolling_Text)) {
     auto rows = expand(edited);
     if (rows.empty()) {
       return -1;
@@ -538,16 +554,16 @@ int CommandSequence::replaceBranches(int row, const Json& command) {
       ++i;
     }
 
-    auto key = std::pair{code(start), code(start) == 402 ? slot++ : 0};
+    auto key = std::pair{code(start), code(start) == std::to_underlying(EventCode::When_Selected) ? slot++ : 0};
     if (!bodies.emplace(key, Range{start, i - 1}).second) {
       return -1;
     }
   }
   auto result = Json::array({skeleton.front()});
   slot = 0;
-  for (size_t i = 1; i + 1 < skeleton.size(); i += 2) {
+  for (std::size_t i = 1; i + 1 < skeleton.size(); i += 2) {
     const int type = codeOf(skeleton[i]);
-    auto branch = bodies.find({type, type == 402 ? slot++ : 0});
+    auto branch = bodies.find({type, type == std::to_underlying(EventCode::When_Selected) ? slot++ : 0});
     if (branch == bodies.end()) {
       result.push_back(skeleton[i]);
       result.push_back(skeleton[i + 1]);
@@ -555,7 +571,7 @@ int CommandSequence::replaceBranches(int row, const Json& command) {
     }
     const auto [start, last] = branch->second;
     auto header = m_list[start];
-    if (type == 402) {
+    if (type == std::to_underlying(EventCode::When_Selected)) {
       header["parameters"] = skeleton[i]["parameters"];
     }
 
@@ -611,43 +627,21 @@ CommandSequence::Json CommandSequence::make(int code, int indent, Json parameter
 }
 
 int CommandSequence::endCode(int code) {
-  switch (code) {
-  case 102:
-    return 404;
-  case 111:
-    return 412;
-  case 112:
-    return 413;
-  case 301:
-    return 604;
-  default:
-    return 0;
+  if (code < 0) {
+    return std::to_underlying(EventCode::Event_Dummy);
   }
+
+  const auto end = CommandPairs::end(static_cast<EventCode>(code));
+  return end ? std::to_underlying(*end) : std::to_underlying(EventCode::Event_Dummy);
 }
 
 int CommandSequence::parent(int code) {
-  if (const int owner = CommandRows::parentCode(code); owner >= 0) {
-    return owner;
-  }
-
-  switch (code) {
-  case 402:
-  case 403:
-  case 404:
-    return 102;
-  case 411:
-  case 412:
-    return 111;
-  case 413:
-    return 112;
-  case 601:
-  case 602:
-  case 603:
-  case 604:
-    return 301;
-  default:
+  if (code < 0) {
     return -1;
   }
+
+  const auto pair = CommandPairs::lookup(static_cast<EventCode>(code));
+  return pair ? std::to_underlying(pair->parent) : -1;
 }
 
 CommandSequence::Range CommandSequence::lines(int row) const {
@@ -657,11 +651,11 @@ CommandSequence::Range CommandSequence::lines(int row) const {
   }
 
   const int head = code(range.first);
-  if (head == 108 || head == 355) {
+  if (head == std::to_underlying(EventCode::Comment) || head == std::to_underlying(EventCode::Script)) {
     return range;
   }
 
-  if ((head == 101 || head == 105) && row > range.first) {
+  if ((head == std::to_underlying(EventCode::Show_Text) || head == std::to_underlying(EventCode::Show_Scrolling_Text)) && row > range.first) {
     return {range.first + 1, range.last};
   }
 

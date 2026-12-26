@@ -1,4 +1,6 @@
 #include "Database/CommandParser.hpp"
+#include "Database/CommandPairs.hpp"
+#include "Database/EventCode.hpp"
 
 #include "Database/EventCommands.hpp"
 
@@ -9,6 +11,7 @@ using json = nlohmann::ordered_json;
 TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _json) {
   TrackedVector<std::shared_ptr<IEventCommand>> ret;
   parser = _json;
+  index = 0;
 
   while (index < parser.size()) {
     EventCode code = EventCode::Event_Dummy;
@@ -23,7 +26,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       break;
     case EventCode::Show_Text: {
       auto text = dynamic_cast<ShowTextCommand*>(ret.emplace_back(new ShowTextCommand(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Next_Text) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
@@ -53,7 +56,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       break;
     case EventCode::Show_Scrolling_Text: {
       auto text = dynamic_cast<ShowScrollTextCommand*>(ret.emplace_back(new ShowScrollTextCommand(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Next_Scrolling_Text) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
@@ -64,7 +67,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
     }
     case EventCode::Comment: {
       auto text = dynamic_cast<CommentCommand*>(ret.emplace_back(new CommentCommand(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Next_Comment) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
@@ -168,7 +171,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       break;
     case EventCode::Set_Movement_Route: {
       auto route = dynamic_cast<SetMovementRouteCommand*>(ret.emplace_back(new SetMovementRouteCommand(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Movement_Route_Step) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
@@ -296,7 +299,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       break;
     case EventCode::Shop_Processing: {
       auto* shop = dynamic_cast<ShopProcessingCommand*>(ret.emplace_back(new ShopProcessingCommand(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Shop_Processing_Good) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
@@ -400,7 +403,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       break;
     case EventCode::Script: {
       auto end = dynamic_cast<ScriptCommand*>(ret.emplace_back(new ScriptCommand(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Next_Script) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});
@@ -414,7 +417,7 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
       break;
     case EventCode::Plugin_Command_del_MZ: {
       auto command = dynamic_cast<PluginCommandMZ*>(ret.emplace_back(new PluginCommandMZ(indent, parameters)).get());
-      while (nextEventCommand() == EventCode::Next_PluginMZ_Command) {
+      while (rpgm::CommandPairs::continuation(code) == nextEventCommand()) {
         ++index;
         auto nextIndent = currentCommand().value("indent", std::optional<int>{});
         auto nextParameters = currentCommand().value("parameters", nlohmann::ordered_json{});

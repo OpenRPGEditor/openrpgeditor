@@ -1,8 +1,11 @@
 #include "Editor/Map/EventDialog.hpp"
+#include "Database/CommandPairs.hpp"
 #include "Database/CommandRows.hpp"
+#include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
+#include <utility>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -520,7 +523,7 @@ void EventDialog::refreshCommands(int selected, bool keepFolds) {
 
     const auto next = std::ranges::upper_bound(m_visibleCommands, end);
     const int code = m_document.rows()[row].code;
-    const bool separateEnd = code == 111 || code == 411 || code == 112 || code == 102 || code == 402 || code == 403 || code == 301 || code == 601 || code == 602 || code == 603;
+    const bool separateEnd = rpgm::CommandPairs::separateEnd(static_cast<EventCode>(code));
     const int target = glacier::util::min(int(m_visibleCommands.size()) - 1, int(next - m_visibleCommands.begin()) - (separateEnd ? 0 : 1));
     m_commands->connectRows(index, target, m_document.rows()[row].indent);
   }
@@ -589,12 +592,13 @@ void EventDialog::commitCommand(const Json& command) {
 
   EventCommandEditor model(list);
   const int type = number(command, "code", 0);
-  const bool message = (type == 101 && m_commandDialog.isMessage()) || (type == 105 && m_commandDialog.isScrolling());
+  const bool message =
+      (type == std::to_underlying(EventCode::Show_Text) && m_commandDialog.isMessage()) || (type == std::to_underlying(EventCode::Show_Scrolling_Text) && m_commandDialog.isScrolling());
   const int result = message    ? model.setMessage(m_commandRow, command, m_commandDialog.dialogue(), m_insert, m_commandDialog.batchEntry())
                      : m_insert ? model.insert(m_commandRow, command)
                                 : model.replace(m_commandRow, command);
   if (result >= 0) {
-    if (!command.is_array() && number(list[result], "code", 0) == 111) {
+    if (!command.is_array() && number(list[result], "code", 0) == std::to_underlying(EventCode::Conditional_Branch)) {
       model.setElseBranch(result, m_commandDialog.wantsElseBranch());
     }
 
@@ -630,12 +634,12 @@ void EventDialog::commandAction(std::string_view action) {
 
     const auto command = m_insert ? Json::object() : model.merged(row);
     const auto code = number(command, "code", 0);
-    if ((code == 356 || code == 357) && m_pluginDialog.open(command, m_openEditor)) {
+    if ((code == std::to_underlying(EventCode::Plugin_Command_del_MV) || code == std::to_underlying(EventCode::Plugin_Command_del_MZ)) && m_pluginDialog.open(command, m_openEditor)) {
       return;
     }
 
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
-    auto dialogue = (code == 101 || code == 105) ? model.messageText(row) : std::optional<std::string>("");
+    auto dialogue = (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) ? model.messageText(row) : std::optional<std::string>("");
     if (!dialogue) {
       m_status->setText(glacier::tr("Cannot edit a message with malformed text lines."));
       return;

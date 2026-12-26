@@ -1,6 +1,7 @@
 #ifndef RPGM_COMMAND_ROWS_HPP
 #define RPGM_COMMAND_ROWS_HPP
 
+#include "Database/CommandPairs.hpp"
 #include "Database/EventCode.hpp"
 #include <limits>
 #include <memory>
@@ -14,24 +15,8 @@ class IEventCommand;
 class CommandRows {
 public:
   static constexpr std::optional<EventCode> continuationOwner(EventCode code) {
-    switch (code) {
-    case EventCode::Next_Text:
-      return EventCode::Show_Text;
-    case EventCode::Next_Scrolling_Text:
-      return EventCode::Show_Scrolling_Text;
-    case EventCode::Next_Comment:
-      return EventCode::Comment;
-    case EventCode::Movement_Route_Step:
-      return EventCode::Set_Movement_Route;
-    case EventCode::Shop_Processing_Good:
-      return EventCode::Shop_Processing;
-    case EventCode::Next_Script:
-      return EventCode::Script;
-    case EventCode::Next_PluginMZ_Command:
-      return EventCode::Plugin_Command_del_MZ;
-    default:
-      return std::nullopt;
-    }
+    const auto pair = rpgm::CommandPairs::lookup(code);
+    return pair && pair->role == rpgm::CommandPairs::Role::Continuation ? std::optional{pair->parent} : std::nullopt;
   }
 
   static constexpr int parentCode(int code) {

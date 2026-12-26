@@ -1,0 +1,145 @@
+{
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 28,
+      "padding": 0,
+      "spacing": 10,
+      "children": [
+        {
+          "type": "Label",
+          "id": "searchLabel",
+          "text": "Search for",
+          "translatable": true,
+          "buddy": "type",
+          "width": 84
+        },
+        {
+          "type": "ComboBox",
+          "id": "type",
+          "width": 186
+        },
+        {
+          "type": "SpinBox",
+          "id": "targetId",
+          "width": 94
+        },
+        {
+          "type": "EllipsisButton",
+          "baseClass": "PushButton",
+          "id": "object",
+          "stretch": 1
+        },
+        {
+          "type": "LineEdit",
+          "id": "query",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "search",
+          "text": "Search",
+          "translatable": true,
+          "width": 114
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "height": 28,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "resultsLabel",
+          "text": "Search results",
+          "translatable": true,
+          "buddy": "results",
+          "width": 126
+        },
+        {
+          "type": "Label",
+          "id": "scope",
+          "stretch": 1
+        },
+        {
+          "type": "ComboBox",
+          "id": "kind",
+          "width": 124
+        },
+        {
+          "type": "LineEdit",
+          "id": "filter",
+          "placeholder": "Filter results",
+          "translatable": true,
+          "width": 210
+        },
+        {
+          "type": "PushButton",
+          "id": "clear",
+          "text": "Clear",
+          "translatable": true,
+          "width": 76
+        }
+      ]
+    },
+    {
+      "type": "TableView",
+      "id": "results",
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "height": 28,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        {
+          "type": "Label",
+          "id": "status",
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "previous",
+          "text": "Previous",
+          "translatable": true,
+          "width": 98
+        },
+        {
+          "type": "PushButton",
+          "id": "next",
+          "text": "Next",
+          "translatable": true,
+          "width": 98
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "footer",
+      "height": 36,
+      "padding": 0,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "open",
+          "text": "Open",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "close",
+          "text": "Close",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

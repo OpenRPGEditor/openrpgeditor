@@ -2065,7 +2065,7 @@ int main(int argc, char** argv) {
 
     progress.show(20, glacier::tr("Loading tilesets and items…"));
     const auto nextDatabase = next.data / "Tilesets.json";
-    if (result.hasErrors() || !databaseEditor.tilesets().loadTilesets(nextDatabase, {}, next.documents->find(nextDatabase).get())) {
+    if (result.hasErrors() || !databaseEditor.tilesets().loadTilesets(nextDatabase, {}, next.documents->open(nextDatabase))) {
       ResourceManager::instance()->setBasepath(project.data.parent_path().string());
       return result.hasErrors() ? result.lastError() : glacier::tr("Could not load Tilesets.json");
     }

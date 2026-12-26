@@ -1,11 +1,11 @@
 #include "TilesetEditor.hpp"
-#include "Database/DatabaseDocuments.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
+#include "Editor/Database/TilesetController.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Theme.hpp"
@@ -16,20 +16,16 @@
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
-#include "Utils/AtomicFile.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
-#ifdef EDITOR_JSON
-#include <nlohmann/json.hpp>
-#endif
 
 namespace editor {
 namespace {
@@ -64,20 +60,20 @@ TilesetEditor::TilesetEditor()
 
   m_kind->currentIndexChanged.connect([this](int kind) {
     if (!m_updating) {
-      m_tilesets.setKind(static_cast<size_t>(m_selected), kind);
+      m_controller.document().setKind(static_cast<size_t>(m_selected), kind);
     }
   });
 
   m_name->textChanged.connect([this](auto text) {
     if (!m_updating) {
-      m_tilesets.setName(static_cast<size_t>(m_selected), text);
+      m_controller.document().setName(static_cast<size_t>(m_selected), text);
       refreshRecords();
     }
   });
 
   m_note->textChanged.connect([this](auto text) {
     if (!m_updating) {
-      m_tilesets.setNote(static_cast<size_t>(m_selected), text);
+      m_controller.document().setNote(static_cast<size_t>(m_selected), text);
     }
   });
 
@@ -151,7 +147,7 @@ void TilesetEditor::retranslate() {
 }
 
 std::string_view TilesetEditor::name() const {
-  return m_tilesets.records().empty() ? std::string_view{} : std::string_view(m_tilesets.records().at(static_cast<size_t>(m_selected)).name);
+  return m_controller.document().records().empty() ? std::string_view{} : std::string_view(m_controller.document().records().at(static_cast<size_t>(m_selected)).name);
 }
 
 void TilesetEditor::filter(std::string_view text, bool header) {
@@ -161,7 +157,7 @@ void TilesetEditor::filter(std::string_view text, bool header) {
 }
 
 void TilesetEditor::discard() {
-  m_tilesets.discard();
+  m_controller.document().discard();
   selectSet(glacier::util::min(m_selected, setCount() - 1));
 }
 
@@ -170,7 +166,7 @@ void TilesetEditor::refreshRecords() {
   m_records->clearRows();
   m_visibleSets.clear();
   for (int i = 0; i < setCount(); ++i) {
-    const auto& item = m_tilesets.records().at(static_cast<size_t>(i));
+    const auto& item = m_controller.document().records().at(static_cast<size_t>(i));
     const auto id = std::to_string(item.index);
     const auto label = std::string(id.size() < 4 ? 4 - id.size() : 0, '0') + id + ": " + item.name;
     const std::string_view match = m_byHeader ? std::string_view(item.name) : std::string_view(label);
@@ -201,7 +197,7 @@ void TilesetEditor::selectSet(int index) {
   }
 
   m_selected = index;
-  const auto& set = m_tilesets.records().at(static_cast<size_t>(index));
+  const auto& set = m_controller.document().records().at(static_cast<size_t>(index));
   m_updating = true;
   m_name->setText(set.name);
   m_note->setText(set.note);
@@ -334,7 +330,7 @@ int TilesetEditor::tileAt(int x, int y) const {
 }
 
 void TilesetEditor::edit(int id, bool reverse, int direction) {
-  if (m_tilesets.records().empty() || id <= 0 || id >= TileHelper::TILE_ID_MAX || (m_mode == Mode::Direction && id >= TileHelper::TILE_ID_A1 && id < TileHelper::TILE_ID_A3)) {
+  if (m_controller.document().records().empty() || id <= 0 || id >= TileHelper::TILE_ID_MAX || (m_mode == Mode::Direction && id >= TileHelper::TILE_ID_A1 && id < TileHelper::TILE_ID_A3)) {
     return;
   }
 
@@ -345,18 +341,18 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
   // Ground and autotile pages have no above-character passage state.
   const auto value =
       m_mode == Mode::Passage && id >= TileHelper::TILE_ID_A5 ? static_cast<std::uint16_t>((current & ~31U) | ((current & 15U) == 15U ? 0U : 15U)) : changeFlag(current, m_mode, reverse, direction);
-  m_tilesets.setFlags(static_cast<size_t>(m_selected), base, autotile ? shapes : 1, value);
+  m_controller.document().setFlags(static_cast<size_t>(m_selected), base, autotile ? shapes : 1, value);
 }
 
 void TilesetEditor::resizeSets(int limit) {
-  const int row = m_tilesets.setMaximum(limit, m_selected);
+  const int row = m_controller.document().setMaximum(limit, m_selected);
   if (row >= 0) {
     selectSet(row);
   }
 }
 
 void TilesetEditor::undo(bool redo) {
-  const auto selection = m_tilesets.undo(m_selected, redo);
+  const auto selection = m_controller.document().undo(m_selected, redo);
   if (selection.row >= 0) {
     selectSet(selection.row);
   }
@@ -533,103 +529,32 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
   r.popClipRect();
 }
 
-bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, const rpgm::JsonTransaction* snapshot) {
-#ifdef EDITOR_JSON
-  rpgm::JsonTransaction local;
-  if (!snapshot) {
-    if (!local.read(file, [](const auto& rows) {
-          return rows.is_array();
-        })) {
-      return false;
-    }
-
-    snapshot = &local;
-  }
-
-  const auto& data = snapshot->value();
-  ProjectFiles::TilesetDocument document;
-  if (!document.load(data)) {
+bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, TilesetController::Input input) {
+  if (!m_controller.load(file, std::move(input))) {
     return false;
   }
 
-  for (const auto& set : document.records()) {
-    for (const auto& sheet : set.sheets) {
-      if (!ResourceManager::validSheetName(sheet)) {
-        return false;
-      }
-    }
-  }
-
-  m_source = snapshot->source();
-  if (snapshot == &local) {
-    rpgm::commitDocument(file, data, m_source);
-  }
-
-  m_tilesets = std::move(document);
-  m_maximum->setEnabled(m_tilesets.canResize());
   m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
-  selectSet(0);
+  refreshDocument();
   return true;
+}
 
-#else
-  (void)file;
-  (void)directory;
-  return false;
-#endif
+bool TilesetEditor::reload() {
+  if (!m_controller.reload()) {
+    return false;
+  }
+
+  refreshDocument();
+  return true;
+}
+
+void TilesetEditor::refreshDocument() {
+  m_maximum->setEnabled(document().canResize());
+  selectSet(0);
 }
 
 bool TilesetEditor::save(const std::filesystem::path& file, std::string& error, const std::function<bool()>& beforeCommit) {
-#ifdef EDITOR_JSON
-  error.clear();
-  if (m_source.empty()) {
-    error = glacier::tr("Open the database before saving.");
-    return false;
-  }
-  if (!m_tilesets.isModified()) {
-    return beforeCommit();
-  }
-  const auto unchanged = [&] {
-    std::ifstream current(file);
-    if (!current) {
-      return false;
-    }
-
-    const auto disk = nlohmann::json::parse(current, nullptr, false);
-    return !disk.is_discarded() && disk == nlohmann::json::parse(m_source, nullptr, false);
-  };
-
-  if (!unchanged()) {
-    error = glacier::tr("Tilesets.json changed outside the editor. Reload before saving.");
-    return false;
-  }
-
-  auto data = nlohmann::ordered_json::parse(m_source, nullptr, false);
-  m_tilesets.overlay(data);
-
-  auto bytes = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-  rpgm::AtomicFile output(file);
-  if (nlohmann::ordered_json::parse(bytes, nullptr, false) != data || !output.stage(bytes)) {
-    error = glacier::tr("Could not write Tilesets.json.");
-  } else if (!unchanged()) {
-    error = glacier::tr("Tilesets.json changed outside the editor. Reload before saving.");
-  } else if (!beforeCommit()) {
-    return false;
-  } else if (!output.commit()) {
-    error = glacier::tr("Could not replace Tilesets.json.");
-  }
-
-  if (!error.empty()) {
-    return false;
-  }
-
-  rpgm::commitDocument(file, data, bytes);
-  m_source = std::move(bytes);
-  m_tilesets.checkpoint();
-  return true;
-#else
-  (void)file;
-  return false;
-#endif
+  return m_controller.save(file, error, beforeCommit);
 }
 
 } // namespace editor

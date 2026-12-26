@@ -1,3 +1,4 @@
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/BattleTest.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
@@ -10,6 +11,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <format>
 #include <fstream>
 #include <source_location>
 
@@ -37,6 +40,8 @@ int main() {
   const auto data = root / "data";
   require(!ec && fs::create_directories(data, ec));
   rpgm::DatabaseDocuments documents(data);
+  require(rpgm::files::mapName(1) == "Map001.json" && rpgm::files::mapName(1000) == "Map1000.json");
+  require(root / rpgm::files::projectRelative(rpgm::files::SYSTEM) == data / "System.json");
   editor::BattleTest test;
   require(!test.prepare(documents, 1) && !test.error().empty() && test.directory().empty());
   require(fs::create_directory(root / "js", ec));
@@ -186,8 +191,20 @@ int main() {
     editor.overlayBattleData(name, value);
   };
 
-  require(test.prepare(documents, requested, overlay));
+  const auto loaded = documents.find(data / "Troops.json");
+  require(loaded && test.prepare(documents, requested, overlay));
+  require(documents.find(rpgm::files::dataFile(documents.directory(), rpgm::files::TROOPS)) == loaded);
   const auto session = test.directory();
+  size_t count = 0;
+  for (fs::directory_iterator entry(session / "data", ec), end; !ec && entry != end; entry.increment(ec)) {
+    ++count;
+  }
+
+  require(!ec && count == 14);
+  for (const auto* name : {"Actors", "Classes", "Skills", "Items", "Weapons", "Armors", "Enemies", "Troops", "States", "Animations", "Tilesets", "CommonEvents", "System", "MapInfos"}) {
+    require(fs::is_regular_file(session / "data" / std::format("Test_{}.json", name), ec) && !ec);
+  }
+
   const auto settings = read(session / "data/Test_System.json");
   require(settings["testTroopId"] == 1 && settings["advanced"]["windowOpacity"] == 192 && settings["advanced"]["screenScale"] == 2 && settings["custom"] == "preserved");
   require(read(session / "package.json")["main"] == "index.html?btest");

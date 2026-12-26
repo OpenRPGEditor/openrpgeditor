@@ -1,4 +1,5 @@
 ﻿#include "Database/MapInfo.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Database/Serializable/FileQueue.hpp"
 #include "Database/Serializable/MapSerializer.hpp"
 
@@ -8,7 +9,7 @@ Map* MapInfo::map(const bool loadSync) {
   }
 
   auto& queue = FileQueue::instance();
-  const auto path = std::format("data/Map{:03}.json", id());
+  const auto path = rpgm::files::projectRelative(rpgm::files::mapName(id()));
   if (queue.hasTask(path)) {
     if (!loadSync) {
       return nullptr;

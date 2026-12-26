@@ -11,8 +11,10 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
@@ -21,8 +23,9 @@
 #include <filesystem>
 #include <format>
 #include <map>
-#include <span>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -44,6 +47,41 @@ template <class View, class Lines>
 void applySourceLines(View& view, Lines left, Lines right) {
   if constexpr (requires { view.setLineNumbers(std::move(left), std::move(right)); }) {
     view.setLineNumbers(std::move(left), std::move(right));
+  }
+}
+
+template <class View>
+std::vector<int> displayHunks(View& view, const git::GitPatch& file) {
+  using Difference = std::remove_cvref_t<decltype(view.difference())>;
+  if constexpr (requires { typename Difference::Section; }) {
+    std::vector<typename Difference::Section> sections;
+    sections.reserve(file.hunks.size());
+    for (const auto& hunk : file.hunks) {
+      sections.push_back(
+          {.title = hunk.header, .left = std::string_view(file.left).substr(hunk.left.start, hunk.left.length), .right = std::string_view(file.right).substr(hunk.right.start, hunk.right.length)});
+    }
+
+    view.setSections(sections);
+    const auto& diff = view.difference();
+    std::vector<int> starts;
+    starts.reserve(sections.size());
+    int rowIndex = 0;
+    int nextChange = 0;
+    for (const auto& row : diff.rows()) {
+      if (!diff.heading(rowIndex).empty()) {
+        starts.push_back(nextChange);
+      } else if (row.change >= 0) {
+        nextChange = row.change + 1;
+      }
+
+      ++rowIndex;
+    }
+
+    return starts;
+  } else {
+    // Older Glacier releases can still display the complete file.
+    view.setTexts(file.left, file.right);
+    return {};
   }
 }
 
@@ -202,6 +240,17 @@ GitDialog::GitDialog()
     const int file = m_files.selected();
     if (!m_loading && file >= 0) {
       showFile(file);
+    }
+  });
+
+  m_preview->currentChanged.connect([this](int change) {
+    if (change < 0 || m_hunkChanges.empty()) {
+      return;
+    }
+
+    const auto next = std::upper_bound(m_hunkChanges.begin(), m_hunkChanges.end(), change);
+    if (next != m_hunkChanges.begin()) {
+      updateHunk(static_cast<int>(next - m_hunkChanges.begin()) - 1);
     }
   });
 
@@ -536,6 +585,7 @@ void GitDialog::FileTree::indexFiles() {
 
 void GitDialog::showFile(int row) {
   m_file = row;
+  m_hunkChanges.clear();
   m_hunk = 0;
   m_hunkBar->setVisible(false);
   m_preview->setHeaders(tr("Before"), tr("After"));
@@ -553,37 +603,32 @@ void GitDialog::showFile(int row) {
     return;
   }
 
-  showHunk(0);
+  m_hunkChanges = displayHunks(*m_preview, file);
+  applySourceLines(*m_preview, file.leftLines, file.rightLines);
+  if (!m_hunkChanges.empty()) {
+    m_hunkBar->setVisible(true);
+    m_hunkTitle->setText(displayPath(file.path));
+    m_hunkTitle->setToolTip(displayPath(file.path));
+    m_previousHunk->setToolTip(tr("Previous hunk"));
+    m_nextHunk->setToolTip(tr("Next hunk"));
+    updateHunk(0);
+  }
 }
 
 void GitDialog::showHunk(int index) {
-  const auto& files = m_controller.patches().files;
-  if (m_file < 0 || !std::cmp_less(m_file, files.size())) {
+  if (index < 0 || !std::cmp_less(index, m_hunkChanges.size())) {
     return;
   }
 
-  const auto& file = files.at(static_cast<std::size_t>(m_file));
-  if (index < 0 || !std::cmp_less(index, file.hunks.size())) {
-    return;
-  }
+  m_preview->setCurrentChange(m_hunkChanges.at(static_cast<std::size_t>(index)));
+  updateHunk(index);
+}
 
+void GitDialog::updateHunk(int index) {
   m_hunk = index;
-  const auto& hunk = file.hunks.at(static_cast<std::size_t>(index));
-  m_hunkBar->setVisible(true);
-  m_hunkTitle->setText(hunk.header);
-  m_hunkTitle->setToolTip(hunk.header);
-  m_hunkCount->setText(std::format("{} / {}", index + 1, file.hunks.size()));
-  m_previousHunk->setToolTip(tr("Previous hunk"));
-  m_nextHunk->setToolTip(tr("Next hunk"));
+  m_hunkCount->setText(std::format("{} / {}", index + 1, m_hunkChanges.size()));
   m_previousHunk->setEnabled(index > 0);
-  m_nextHunk->setEnabled(std::cmp_less(index + 1, file.hunks.size()));
-  const auto numbers = [](const std::vector<std::size_t>& values, const git::GitHunkSide& side) {
-    const auto lines = std::span(values).subspan(side.firstLine, side.lineCount);
-    return std::vector<std::size_t>(lines.begin(), lines.end());
-  };
-
-  m_preview->setTexts(std::string_view(file.left).substr(hunk.left.start, hunk.left.length), std::string_view(file.right).substr(hunk.right.start, hunk.right.length));
-  applySourceLines(*m_preview, numbers(file.leftLines, hunk.left), numbers(file.rightLines, hunk.right));
+  m_nextHunk->setEnabled(std::cmp_less(index + 1, m_hunkChanges.size()));
 }
 
 void GitDialog::layout(Rect area) {

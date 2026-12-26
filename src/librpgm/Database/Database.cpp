@@ -1,4 +1,5 @@
 #include "Database/Database.hpp"
+#include "Database/DatabaseGeneration.hpp"
 #include "Database/EditStamp.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/ProjectFiles.hpp"
@@ -93,6 +94,7 @@ Database::Database(const std::string_view _projectBasePath, const std::string_vi
     files.reset();
   }
 
+  rpgm::DatabaseGeneration::advance();
   m_instance = this;
   IModifiable::anyModified().connect<&Database::onAnyModifiableModified>(this);
 }
@@ -102,6 +104,7 @@ Database::~Database() {
     // Enqueued completions capture this database and its map entries.
     FileQueue::instance().reset();
     m_instance = nullptr;
+    rpgm::DatabaseGeneration::advance();
   }
 
   IModifiable::anyModified().disconnect<&Database::onAnyModifiableModified>(this);
@@ -195,6 +198,10 @@ std::optional<T> readExtension(const std::filesystem::path& path, const char* ke
 } // namespace
 
 void Database::load(const nlohmann::ordered_json* tilesetsIndex, const nlohmann::ordered_json* eventsIndex) {
+  if (m_instance == this) {
+    rpgm::DatabaseGeneration::advance();
+  }
+
   const bool extensions = rpgm::projectExtensionsEnabled(basePath);
   config.clear();
   if (extensions && !config.load(basePath / "oreconfig/config.json")) {

@@ -182,6 +182,27 @@ void typedDatabase() {
   require(!tree.undo() && !tree.save());
 }
 
+void viewState() {
+  Fixture fixture;
+  auto& tree = fixture.tree;
+  require(tree.setExpanded(1, false));
+  const int row = fixture.project.indexOfMap(1);
+  require(row >= 0);
+  auto& entry = fixture.project.maps.at(row);
+  entry.scrollX = 28;
+  entry.scrollY = 72;
+  require(tree.edit(1, {{"name", "Renamed"}}, contents()) && tree.isModified());
+  require(tree.undo() && !tree.isModified());
+  require(tree.redo() && tree.isModified());
+  require(tree.undo() && !tree.isModified() && tree.save());
+
+  const auto index = editor::readFile(fixture.index);
+  const auto& saved = index.at(1);
+  require(saved.at("name") == "A" && saved.at("expanded") == false);
+  require(saved.at("scrollX") == 28 && saved.at("scrollY") == 72);
+  require(tree.edit(1, {{"plugin", 7}}, contents()) && tree.isModified());
+}
+
 void largeMapIds() {
   Fixture fixture;
   auto index = editor::Json::array({nullptr});
@@ -275,6 +296,7 @@ void canvasEdits() {
 } // namespace
 
 int main() {
+  viewState();
   largeMapIds();
   sparse();
   malformed();

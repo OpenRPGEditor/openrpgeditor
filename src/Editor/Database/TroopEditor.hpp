@@ -1,14 +1,19 @@
 #pragma once
 
 #include "glacier/widgets/core/Widget.hpp"
+#include <functional>
+#include <map>
 #include <memory>
+#include <string>
 
 namespace editor {
 class DatabasePages;
 
 class TroopEditor final : public glacier::Widget {
 public:
-  explicit TroopEditor(DatabasePages& pages);
+  using ActorNames = std::function<std::map<int, std::string>()>;
+
+  explicit TroopEditor(DatabasePages& pages, ActorNames names = {});
   ~TroopEditor() override;
   void refresh();
   void setRecord(std::string path);

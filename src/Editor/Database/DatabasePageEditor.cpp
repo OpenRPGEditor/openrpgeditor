@@ -112,7 +112,8 @@ std::string folded(std::string text) {
 
 DatabasePageEditor::~DatabasePageEditor() = default;
 
-DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices) {
+DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, std::function<DatabasePages::Names()> actors)
+: m_actorNames(std::move(actors)) {
   m_form = emplaceChild<glacier::JsonLayout>();
   m_form->factory().registerNative<RecordPanel>();
   glacier::DiagnosticBag diagnostics;
@@ -435,7 +436,7 @@ void DatabasePageEditor::choosePanel() {
 
     if (page == 7) {
       if (!m_troops) {
-        m_troops = emplaceChild<TroopEditor>(m_pages);
+        m_troops = emplaceChild<TroopEditor>(m_pages, m_actorNames);
         m_troops->imagePairRequested.connect([this](std::string a, std::string b, std::string first, std::string second) {
           imagePairRequested.emit(a, b, first, second);
         });

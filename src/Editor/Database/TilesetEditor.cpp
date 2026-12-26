@@ -75,7 +75,18 @@ TilesetEditor::TilesetEditor()
 
   m_items = emplaceChild<ItemEditor>();
   m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
-  m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices());
+  const auto actorNames = [this] {
+    DatabasePages::Names names;
+    for (const auto& actor : m_actors->document().records()) {
+      if (actor.index > 0 && std::in_range<int>(actor.index)) {
+        names.emplace(static_cast<int>(actor.index), actor.name);
+      }
+    }
+
+    return names;
+  };
+
+  m_databasePage = emplaceChild<DatabasePageEditor>(m_items->effectChoices(), actorNames);
   m_databasePage->battleTestRequested.connect([this](int id) {
     if (currentCategory() == TROOPS_CATEGORY && id > 0) {
       battleTestRequested.emit(id);

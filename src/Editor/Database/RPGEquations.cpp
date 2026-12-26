@@ -1,4 +1,4 @@
-#include "Database/RPGEquations.hpp"
+#include "Editor/Database/RPGEquations.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -9,7 +9,6 @@ uint32_t experienceForLevel(const int level, const int basis, const int extra, c
   if (level <= 1 || accelB <= 0) {
     return 0;
   }
-
   const double n = level;
   double result = basis == 0 ? 0. : basis * std::pow(n - 1, 0.9 + accelA / 250.);
   result *= n * (n + 1) / (6 + n * n / 50 / accelB);
@@ -35,13 +34,11 @@ void quickGenerateParameters(const int rank, const int paramId, const int maxVal
     parameters.fill(0);
     return;
   }
-
   const auto scale = [&](int base, int spread) {
     const double jitter = std::rand() / (RAND_MAX + 1.);
     const double value = (base + (std::clamp(rank, 0, 4) + jitter) * spread) * maxValue / 10000.;
     return static_cast<int>(std::clamp(std::round(value) + (paramId >= 2 ? 5. : 0.), 1., double(maxValue)));
   };
-
   const int first = scale(200, 100);
   const int last = scale(4000, 1000);
   generateParameters(first, last, 10, parameters);

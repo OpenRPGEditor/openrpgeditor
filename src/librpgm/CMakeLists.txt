@@ -197,7 +197,6 @@ add_library(librpgm STATIC
     Database/Plugins.cpp
     Database/ProjectConfig.cpp
     Database/ProjectFiles.cpp
-    Database/RPGEquations.cpp
     Database/ReferenceSearch.cpp
     Database/SearchResult.cpp
     Database/Serializable/ActorsSerializer.cpp
@@ -234,7 +233,6 @@ add_library(librpgm STATIC
     Database/Vehicle.cpp
     Database/Weapon.cpp
     Database/Weapons.cpp
-    Utils/JavaMath.cpp
     Utils/Log.cpp
     Utils/AtomicFile.cpp
 )

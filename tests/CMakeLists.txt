@@ -383,6 +383,11 @@ list(APPEND editor_targets ore_git_graph_test)
 add_test(NAME git_graph COMMAND ore_git_graph_test)
 set_tests_properties(git_graph PROPERTIES SKIP_RETURN_CODE 77)
 
+add_executable(ore_git_patch_test ${CMAKE_CURRENT_LIST_DIR}/GitPatchTest.cpp)
+target_link_libraries(ore_git_patch_test PRIVATE ore_project)
+list(APPEND editor_targets ore_git_patch_test)
+add_test(NAME git_patch COMMAND ore_git_patch_test)
+
 add_executable(ore_git_dialog_test ${CMAKE_CURRENT_LIST_DIR}/GitDialogTest.cpp)
 target_link_libraries(ore_git_dialog_test PRIVATE ore_project)
 if(NOT ORE_COMPILE_LAYOUTS)

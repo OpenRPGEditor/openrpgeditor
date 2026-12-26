@@ -2,6 +2,7 @@
 
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Project/Git/GitDialog.ui.hpp"
+#include "Editor/Project/Git/GitPatch.hpp"
 #include "Editor/Project/Git/GitRepository.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
@@ -13,6 +14,7 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <string>
@@ -32,6 +34,13 @@ using glacier::trFormat;
 using glacier::Vec2;
 
 namespace {
+template <class View>
+void applySourceLines(View& view, git::GitPatch& patch) {
+  if constexpr (requires { view.setLineNumbers(std::move(patch.leftLines), std::move(patch.rightLines)); }) {
+    view.setLineNumbers(std::move(patch.leftLines), std::move(patch.rightLines));
+  }
+}
+
 std::string failure(git::Failure error) {
   using enum git::Failure;
   switch (error) {
@@ -148,6 +157,8 @@ GitDialog::GitDialog()
   m_message->textChanged.connect([this](auto) {
     update();
   });
+  m_preview->setSizePolicy(glacier::SizePolicy::ignored());
+  m_summary->setHeaderVisible(false);
   m_paths->setColumnsResizable(true);
   for (auto* button : {m_changes, m_history, m_stage, m_unstage}) {
     button->setSizePolicy(glacier::SizePolicy::Preferred, glacier::SizePolicy::Fixed);
@@ -179,6 +190,7 @@ bool GitDialog::setup() {
   form.bind(m_status, "status");
   form.bind(m_question, "question");
   form.bind(m_paths, "paths");
+  form.bind(m_summary, "summary");
   form.bind(m_preview, "preview");
   form.bind(m_changes, "changes");
   form.bind(m_history, "history");
@@ -325,8 +337,7 @@ void GitDialog::populate() {
     }
   }
 
-  m_preview->setHeaders({m_controller.history() ? tr("Commit details") : tr("Diff")});
-  m_preview->clearRows();
+  details({});
   const int selected = util::clamp(m_controller.row(), 0, util::max(0, m_paths->rowCount() - 1));
   m_paths->setSelectedRow(m_paths->rowCount() > 0 ? selected : -1);
   m_loading = false;
@@ -342,33 +353,29 @@ void GitDialog::preview(int row) {
 }
 
 void GitDialog::details(std::string_view text) {
-  m_preview->clearRows();
-  while (!text.empty() && m_preview->rowCount() < 4096) {
-    const auto newline = text.find('\n');
-    // Large minified JSON files frequently appear as a single diff line.
-    // Bound each row while keeping continuation boundaries valid UTF-8.
-    auto length = util::min(newline, util::min(text.size(), std::size_t{96}));
-    while (length > 0 && length < text.size() && (static_cast<unsigned char>(text.at(length)) & 0xc0U) == 0x80) {
-      --length;
+  const auto& state = m_controller.model().state();
+  const int row = m_paths->selectedRow();
+  const auto* change = !m_controller.history() && row >= 0 && std::cmp_less(row, state.changes.size()) ? &state.changes.at(static_cast<std::size_t>(row)) : nullptr;
+  const bool both = change != nullptr && change->staged() && change->unstaged();
+  auto patch = both ? git::GitPatch::parse(text, tr("Staged"), tr("Unstaged")) : git::GitPatch::parse(text);
+  m_summary->clearRows();
+  m_summary->setHeaders({tr("Commit details")});
+  std::string_view summary = patch.summary;
+  while (!summary.empty()) {
+    const auto newline = summary.find('\n');
+    const auto line = summary.substr(0, newline);
+    if (!line.empty()) {
+      m_summary->addRow({std::string(line)});
     }
 
-    if (length == 0 && newline != 0) {
-      length = 1;
-    }
-
-    const auto line = text.substr(0, length);
-    m_preview->addRow({std::string(line)});
-    if (!line.empty() && (line.front() == '-' || line.front() == '+')) {
-      auto color = Color::fromHex(line.front() == '+' ? 0x53bc83 : 0xee7878);
-      m_preview->setCellRuns(m_preview->rowCount() - 1, 0, {{std::string(line), color}});
-    }
-
-    text.remove_prefix(length + (length == newline ? 1U : 0U));
+    summary.remove_prefix(newline == std::string_view::npos ? summary.size() : newline + 1);
   }
 
-  if (!text.empty()) {
-    m_preview->addRow({tr("More lines omitted")});
-  }
+  m_summary->setVisible(m_summary->rowCount() > 0);
+  m_preview->setHeaders(tr("Before"), tr("After"));
+  m_preview->setJsonHighlighting(change != nullptr ? change->path.ends_with(".json") : text.contains(".json\n"));
+  m_preview->setTexts(patch.left, patch.right);
+  applySourceLines(*m_preview, patch);
 }
 
 void GitDialog::layout(Rect area) {
@@ -376,7 +383,7 @@ void GitDialog::layout(Rect area) {
     return;
   }
 
-  layoutIn(area, {904, 590});
+  layoutIn(area, {1140, 652});
   m_form->setGeometry(contentsRect().inset({12, 8, 12, 10}));
 }
 
@@ -409,8 +416,12 @@ void GitDialog::handle(render::Renderer&, const render::InputEvent& event, Rect 
     m_pointer = point;
   }
 
-  for (auto* table : {m_paths, m_preview}) {
-    if (!table->isEnabled()) {
+  if (m_preview->handleEvent(event)) {
+    return;
+  }
+
+  for (auto* table : {m_paths, m_summary}) {
+    if (!table->isVisible() || !table->isEnabled()) {
       continue;
     }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/Project/Git/GitModel.hpp"
+#include "Editor/Project/Git/GitPatch.hpp"
 #include "Editor/Project/Git/GitRepository.hpp"
 #include <filesystem>
 #include <functional>
@@ -35,6 +36,12 @@ public:
     return m_model.poll();
   }
 
+  [[nodiscard]] const GitPatchSet& patches() const {
+    return m_patches;
+  }
+
+  void loadPatch(std::string_view text, std::string_view staged, std::string_view unstaged);
+
   [[nodiscard]] bool history() const {
     return m_history;
   }
@@ -63,6 +70,7 @@ public:
 
 private:
   GitModel m_model;
+  GitPatchSet m_patches;
   std::function<bool()> m_canPull;
   std::optional<Operation> m_pending;
   int m_row{};

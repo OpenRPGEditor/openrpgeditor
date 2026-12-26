@@ -4,9 +4,11 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <filesystem>
 #include <functional>
 #include <utility>
+#include <vector>
 
 namespace editor {
 class GitDialog final : public glacier::Dialog {
@@ -45,6 +47,20 @@ private:
   void confirm(Operation operation);
   void update();
   void populate();
+
+  struct FileTree {
+    glacier::TreeView* view{};
+    std::vector<int> leaves;
+    std::vector<int> visible;
+
+    void indexFiles();
+    [[nodiscard]] int selected() const;
+  };
+
+  void populateFiles(FileTree& tree, bool working);
+  [[nodiscard]] int selected() const;
+  void showFile(int row);
+  void showHunk(int index);
   void details(std::string_view text);
   void preview(int row);
   void setHistory(bool history);
@@ -56,6 +72,13 @@ private:
   glacier::Label* m_question{};
   glacier::LineEdit* m_message{};
   glacier::TableView *m_paths{}, *m_summary{};
+  FileTree m_workFiles;
+  FileTree m_files;
+  glacier::Widget* m_hunkBar{};
+  glacier::Label *m_hunkTitle{}, *m_hunkCount{};
+  glacier::PushButton *m_previousHunk{}, *m_nextHunk{};
+  int m_file{-1};
+  int m_hunk{};
   glacier::DiffView* m_preview{};
   glacier::PushButton *m_changes{}, *m_history{}, *m_refresh{}, *m_stage{}, *m_unstage{}, *m_commit{}, *m_pull{}, *m_push{}, *m_confirm{}, *m_cancel{}, *m_close{};
   glacier::Vec2 m_pointer{};

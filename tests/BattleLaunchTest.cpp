@@ -4,9 +4,15 @@
 #include "Editor/Database/DatabaseEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/TileFlags.hpp"
+#include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Database/TilesetViewport.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -14,8 +20,10 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -24,6 +32,8 @@
 #include <nlohmann/json.hpp>
 #include <source_location>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace {
 namespace fs = std::filesystem;
@@ -94,9 +104,92 @@ void checkActorCatalogues(editor::DatabaseEditor& panel, editor::DatabasePageEdi
   require(actors->document().records().front().name == "Hero" && !panel.isModified());
 }
 
+void checkTileFlags(editor::TilesetEditor& page) {
+  using editor::Mode;
+  // First and last tiles on all nine sheets. Zero is the blank B tile.
+  constexpr std::array bases{1, 255, 256, 511, 512, 767, 768, 1023, 1536, 1663, 2048, 2768, 2816, 4304, 4352, 5840, 5888, 8144};
+
+  struct Case {
+    Mode mode;
+    int mask;
+  };
+
+  constexpr std::array cases{
+      Case{.mode = Mode::Passage, .mask = 15},  Case{.mode = Mode::Direction, .mask = 1},  Case{.mode = Mode::Direction, .mask = 2}, Case{.mode = Mode::Direction, .mask = 4},
+      Case{.mode = Mode::Direction, .mask = 8}, Case{.mode = Mode::Ladder, .mask = 32},    Case{.mode = Mode::Bush, .mask = 64},     Case{.mode = Mode::Counter, .mask = 128},
+      Case{.mode = Mode::Damage, .mask = 256},  Case{.mode = Mode::Terrain, .mask = 4096},
+  };
+  for (const auto base : bases) {
+    const int last = base >= 2048 ? base + 47 : base;
+    for (const auto& test : cases) {
+      page.selectMode(test.mode);
+      page.edit(last, false, test.mode == Mode::Direction ? test.mask : 0);
+      if (test.mode == Mode::Direction && base >= 2048 && base < 4352) {
+        require(!page.document().isModified());
+        continue;
+      }
+
+      for (int tile = base; tile <= last; ++tile) {
+        require(std::cmp_equal(page.flag(tile), test.mask));
+      }
+
+      require(page.flag(base - 1) == 0 && page.flag(last + 1) == 0);
+      page.undo();
+      require(!page.document().isModified() && page.flag(base) == 0 && page.flag(last) == 0);
+    }
+
+    page.selectMode(Mode::Passage);
+    page.edit(base, true, 0);
+    require(page.flag(base) == (base < 1536 ? 16 : 15));
+    page.undo();
+  }
+
+  page.edit(0, false, 0);
+  require(!page.document().isModified());
+  page.discard();
+}
+
+void checkMarkerGlow() {
+  // One opaque point beside a solid neighbour. Only the point should glow.
+  std::vector<std::uint8_t> pixels(40UZ * 50 * 4);
+  pixels.at((((5 * 40) + 5) * 4) + 3) = 255;
+  for (size_t row = 0; row < 10; ++row) {
+    pixels.at(((((row * 40) + 10) * 4) + 3)) = 255;
+  }
+
+  const auto atlas = glacier::Image::fromRGBA8(40, 50, pixels);
+  const auto glow = editor::TileMarkerGlow::trace(atlas, 0, 3, {});
+  require(glow.width() == 16 && glow.height() == 16);
+  const auto alpha = [&](size_t column, size_t row) {
+    return glow.rgba8().subspan((((row * 16) + column) * 4) + 3).front();
+  };
+  require(alpha(8, 8) > alpha(8, 9) && alpha(8, 9) > alpha(8, 10));
+  require(alpha(8, 9) == alpha(9, 8) && alpha(8, 9) == alpha(7, 8));
+  require(alpha(0, 0) == 0 && alpha(13, 8) == 0);
+}
+
+void checkTileZoom() {
+  using enum glacier::render::InputEventType;
+  editor::TilesetViewport view;
+  view.layout({.x = 20, .y = 10, .width = 320, .height = 200}, 32);
+  constexpr glacier::Vec2 point{.x = 132, .y = 78};
+  const auto original = view.tile(point);
+  require(view.handle({.type = MouseWheel, .y = .5F, .control = true}, point) && view.percent() == 100);
+  require(view.handle({.type = MouseWheel, .y = .5F, .control = true}, point) && view.percent() == 125);
+  require(std::abs(view.tile(point).x - original.x) < .001F && std::abs(view.tile(point).y - original.y) < .001F);
+  require(view.handle({.type = MouseWheel, .y = -1, .shift = true}, point) && view.tile(point).x > original.x);
+  require(view.handle({.type = MouseWheel, .y = -1}, point) && view.tile(point).y > original.y);
+  require(view.handle({.type = MouseWheel, .y = 32, .control = true}, point) && view.percent() == 400);
+  require(view.handle({.type = MouseWheel, .y = -32, .control = true}, point) && view.percent() == 25);
+  require(view.handle({.type = KeyInput, .control = true, .key = glacier::Key::Digit0}, point) && view.percent() == 100);
+  require(!view.handle({.type = MouseWheel, .y = 1, .control = true}, {}));
+}
+
 } // namespace
 
 int main() {
+  checkMarkerGlow();
+  checkTileZoom();
   using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-battle-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -127,6 +220,7 @@ int main() {
   {
     editor::TilesetEditor page;
     require(page.loadTilesets(db, {}, documents.find(db).get()));
+    checkTileFlags(page);
     require(page.name() == "Field" && page.findChild("categoryTroops") == nullptr);
     page.edit(1, false, 0);
     require(page.document().isModified() && !editor.isModified());

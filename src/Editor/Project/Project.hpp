@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/EventCode.hpp"
 #include "Database/EventState.hpp"
 #include "Database/MapData.hpp"
 #include "Database/ProjectFiles.hpp"
@@ -22,6 +23,9 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace editor {
 namespace fs = std::filesystem;
@@ -234,7 +238,29 @@ public:
   std::vector<EventMotion> routes;
   std::vector<EventMotion> motion;
 
+  struct AttachmentRows {
+    std::size_t target;
+    std::size_t source;
+    EventAttachment::Axis axis;
+  };
+
+  std::vector<AttachmentRows> attachments;
+
   void resetMotion() {
+    attachments.clear();
+    for (const auto& route : routes) {
+      const auto& link = route.attachment;
+      if (link.target == 0) {
+        continue;
+      }
+
+      const int targetRow = eventRow(link.target);
+      const int sourceRow = eventRow(link.source);
+      if (targetRow >= 0 && sourceRow >= 0) {
+        attachments.push_back({.target = static_cast<std::size_t>(targetRow), .source = static_cast<std::size_t>(sourceRow), .axis = link.axis});
+      }
+    }
+
     motion = routes;
     for (size_t i = 0; i < motion.size(); ++i) {
       motion[i].start(actors[i]);
@@ -312,6 +338,11 @@ public:
       graphic.stepping = state.stepping;
       graphic.animationWait = (9 - state.speed) * 3;
       graphic.tick(state.moving() && state.walking);
+    }
+
+    // Copy only after every leader has advanced, regardless of event ID order.
+    for (const auto& link : attachments) {
+      motion.at(link.target).follow(motion.at(link.source), link.axis);
     }
   }
 
@@ -507,7 +538,17 @@ private:
         route.repeat = data.contains("repeat") && data["repeat"] == true;
         route.skip = data.contains("skippable") && data["skippable"] == true;
         if (data.contains("list") && data["list"].is_array()) {
-          for (const auto& item : data["list"]) {
+          const auto& commands = data.at("list");
+          if (route.repeat && (commands.size() == 1 || (commands.size() == 2 && commands.back().contains("code") && commands.back().at("code") == 0))) {
+            const auto& first = commands.front();
+            const auto params = first.find("parameters");
+            if (first.contains("code") && first.at("code") == std::to_underlying(EventCode::Script_del_Movement) && params != first.end() && params->is_array() && params->size() == 1 &&
+                params->front().is_string()) {
+              route.attachment = EventAttachment::parse(params->front().get_ref<const std::string&>());
+            }
+          }
+
+          for (const auto& item : commands) {
             if (!item.contains("code") || !item["code"].is_number_integer()) {
               continue;
             }

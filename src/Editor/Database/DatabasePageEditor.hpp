@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/RecordListController.hpp"
 #include "glacier/Glacier.hpp"
 #include <functional>
 #include <set>
@@ -81,7 +82,7 @@ private:
       if constexpr (requires { panel->setRecord(path); }) {
         panel->setRecord(std::move(path));
       } else {
-        panel->filter(m_query, m_byName);
+        panel->filter(m_rows.query(), m_rows.byName());
         panel->refresh();
       }
     };
@@ -136,15 +137,13 @@ private:
   glacier::PushButton* m_clear{};
   std::function<DatabasePages::Names()> m_actorNames;
   DatabasePages m_pages;
-  std::vector<Path> m_rows;
+  RecordListController m_rows;
   std::vector<Path> m_paths;
   std::set<std::string> m_expanded;
   std::set<std::string> m_collapsed;
   std::string m_name;
-  std::string m_query;
   std::string m_selected;
   int m_record = -1;
-  bool m_byName{};
   bool m_updating{};
   bool m_ready{};
   bool m_mz{};

@@ -16,6 +16,7 @@
 #include <memory>
 #include <source_location>
 #include <string>
+#include <utility>
 
 namespace {
 namespace fs = std::filesystem;
@@ -520,6 +521,12 @@ int main(int argc, char* const* argv) {
     require(host.selectReference(2, 0) && !advanced->isChecked());
     host.filter("Other", true);
     require(host.selectReference(2, 1) && !host.selectReference(1, 0));
+    auto imported = records;
+    imported.at(2).erase("id");
+    require(host.pages().set("", std::move(imported)));
+    host.refresh();
+    require(host.selectReference(2, 1) && host.name().starts_with("0002"));
+    require(host.pages().undo());
     host.filter("", true);
     require(host.pages().document() == records && host.pages().undo() && !host.pages().isModified());
   };

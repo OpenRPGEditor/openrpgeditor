@@ -137,6 +137,16 @@ int main() {
     for (const float scale : {1.F, 1.75F, 2.F}) {
       for (const float pan : {0.F, .25F, .5F}) {
         const glacier::Rect map{.x = -3.5F - pan, .y = -5.25F - pan, .width = 270 * tile, .height = 110 * tile};
+        const auto pattern = editor::MapGrid::checkerBounds(map, tile, 1.F / scale);
+        const bool whole = tile * scale == std::floor(tile * scale);
+        const auto aligned = [whole, scale](float actual, float origin) {
+          return whole ? std::abs((actual * scale) - std::floor((origin * scale) + .5F)) < .00001F : actual == origin;
+        };
+
+        if (!check(aligned(pattern.x, map.x) && aligned(pattern.y, map.y) && pattern.width == map.width && pattern.height == map.height)) {
+          return 1;
+        }
+
         Capture zoomed;
         zoomed.scale = scale;
         grid.paint(zoomed, map, viewport, tile);

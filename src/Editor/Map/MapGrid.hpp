@@ -16,6 +16,27 @@
 namespace editor {
 class MapGrid {
 public:
+  [[nodiscard]] static glacier::Rect checkerBounds(glacier::Rect map, float tile, float pixel) {
+    if (!std::isfinite(pixel) || pixel <= 0) {
+      return map;
+    }
+
+    // At a half-pixel origin, nearest sampling can choose opposite sides
+    // of a boundary in adjacent texture repeats. Match the grid's rounding
+    // when every tile spans a whole number of physical pixels.
+    const double scale = displayScale(pixel);
+    const double pitch = static_cast<double>(tile) * scale;
+    if (pitch == std::floor(pitch)) {
+      const auto snap = [scale](float origin) {
+        return static_cast<float>(std::floor((static_cast<double>(origin) * scale) + .5) / scale);
+      };
+      map.x = snap(map.x);
+      map.y = snap(map.y);
+    }
+
+    return map;
+  }
+
   template <typename Painter>
   void paint(Painter& renderer, glacier::Rect map, glacier::Rect view, float tile) {
     const auto visible = glacier::util::rectClipWith(map, view);
@@ -49,15 +70,19 @@ private:
   static constexpr unsigned CHANNELS = 4;
   static constexpr float OPACITY = .64F;
 
-  void prepare(float tile, float pixel) {
-    m_tile = tile;
-    m_pixel = pixel;
+  static double displayScale(float pixel) {
     // Recover common fractional scales such as 1.75 from the rounded reciprocal.
     constexpr double scaleSteps = 256.0;
     constexpr double tolerance = 0.000001;
     const double scale = 1.0 / static_cast<double>(pixel);
     const double nearest = std::round(scale * scaleSteps) / scaleSteps;
-    m_scale = nearest > 0 && std::abs(nearest - scale) < tolerance ? nearest : scale;
+    return nearest > 0 && std::abs(nearest - scale) < tolerance ? nearest : scale;
+  }
+
+  void prepare(float tile, float pixel) {
+    m_tile = tile;
+    m_pixel = pixel;
+    m_scale = displayScale(pixel);
     m_pitch = static_cast<double>(tile) * m_scale;
     m_columns = {};
     m_rows = {};

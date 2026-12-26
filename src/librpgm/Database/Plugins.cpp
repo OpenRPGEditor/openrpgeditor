@@ -6,6 +6,64 @@
 #include <iostream>
 #include <regex>
 
+#include <algorithm>
+#include <iterator>
+#include <string_view>
+
+namespace {
+namespace fs = std::filesystem;
+using PluginJson = nlohmann::ordered_json;
+
+constexpr std::string_view PluginSpace = " \t\r\n";
+
+void skipSpace(std::string_view& text) {
+  const auto first = text.find_first_not_of(PluginSpace);
+  text = first == std::string_view::npos ? std::string_view{} : text.substr(first);
+}
+
+bool matchToken(std::string_view& text, std::string_view token) {
+  skipSpace(text);
+  if (!text.starts_with(token)) {
+    return false;
+  }
+
+  text.remove_prefix(token.size());
+  return true;
+}
+
+std::string_view stripHeader(std::string_view source) {
+  if (source.starts_with("\xef\xbb\xbf")) {
+    source.remove_prefix(3);
+  }
+
+  while (matchToken(source, "//")) {
+    const auto end = source.find_first_of("\r\n");
+    if (end == std::string_view::npos) {
+      return {};
+    }
+
+    source.remove_prefix(end);
+  }
+
+  return source;
+}
+
+bool validPlugin(const PluginJson& record) {
+  if (!record.is_object() || !record.contains("name") || !record["name"].is_string() || !record.contains("status") || !record["status"].is_boolean()) {
+    return false;
+  }
+
+  if (record.contains("description") && !record["description"].is_string()) {
+    return false;
+  }
+
+  const auto args = record.find("parameters");
+  return args == record.end() || (args->is_object() && std::ranges::all_of(*args, [](const PluginJson& value) {
+                                    return value.is_string();
+                                  }));
+}
+} // namespace
+
 void to_json(nlohmann::ordered_json& to, const Plugin& plugin) {
   to = {{"name", plugin.name}, {"status", plugin.status}, {"description", plugin.description}, {"parameters", nlohmann::json{}}};
 
@@ -19,44 +77,54 @@ void to_json(nlohmann::ordered_json& to, const Plugin& plugin) {
 }
 
 void from_json(const nlohmann::ordered_json& from, Plugin& plugin) {
-  plugin.name = from["name"].get<std::string>();
-  plugin.status = from["status"].get<bool>();
-  plugin.description = from["description"].get<std::string>();
+  if (!validPlugin(from)) {
+    return;
+  }
+
+  Plugin result;
+  result.name = from["name"].get<std::string>();
+  result.status = from["status"].get<bool>();
+  result.description = from.value("description", std::string{});
   if (from.contains("parameters")) {
-    nlohmann::ordered_json parameters = from["parameters"];
-    for (const auto& [name, value] : parameters.items()) {
-      plugin.parameters.emplace_back(name, value);
+    for (const auto& [name, value] : from["parameters"].items()) {
+      result.parameters.emplace_back(name, value.get<std::string>());
     }
   }
+
+  plugin = std::move(result);
 }
 
-Plugins Plugins::load(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  Plugins ret;
-
-  if (file.is_open()) {
-    std::string line;
-    std::string content;
-    bool found = false;
-    while (std::getline(file, line)) {
-      trim(line);
-      if (found) {
-        content += content.empty() ? line : "\n" + line;
-      } else if (line.starts_with("var $plugins =")) {
-        found = true;
-      }
-    }
-
-    if (!content.empty() && content.back() == ';') {
-      content.pop_back();
-      for (const auto data = nlohmann::ordered_json::parse(content); auto [_, value] : data.items()) {
-        auto& plugin = ret.plugins.emplace_back();
-        value.get_to(plugin);
-      }
-    }
+Plugins Plugins::load(const fs::path& path) {
+  Plugins result;
+  std::ifstream input(path, std::ios::binary);
+  if (!input) {
+    return result;
   }
 
-  return ret;
+  const std::string bytes{std::istreambuf_iterator<char>(input), {}};
+  auto source = stripHeader(bytes);
+  if (!matchToken(source, "var") || source.empty() || !PluginSpace.contains(source.front()) || !matchToken(source, "$plugins") || !matchToken(source, "=")) {
+    return result;
+  }
+
+  const auto last = source.find_last_not_of(PluginSpace);
+  if (last == std::string_view::npos) {
+    return result;
+  }
+
+  source = source.substr(0, last + (source[last] == ';' ? 0 : 1));
+  const auto records = PluginJson::parse(source, nullptr, false);
+  if (!records.is_array() || !std::ranges::all_of(records, validPlugin)) {
+    return result;
+  }
+
+  result.plugins.reserve(records.size());
+  for (const auto& record : records) {
+    auto& plugin = result.plugins.emplace_back();
+    record.get_to(plugin);
+  }
+
+  return result;
 }
 
 bool Plugins::serialize(const std::filesystem::path& path) const {

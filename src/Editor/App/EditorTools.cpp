@@ -17,8 +17,12 @@
 #include "Editor/App/PluginDiagnostics.ui.hpp"
 #endif
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace editor {
 namespace {
@@ -371,6 +375,23 @@ bool EditorTools::load(const std::filesystem::path& script, const std::filesyste
 
   showPlugin(edit);
   return m_panel.isOpen();
+}
+
+std::vector<std::pair<std::string, std::string>> EditorTools::fileExtensions() const {
+  std::vector<std::pair<std::string, std::string>> extensions;
+  // Stopped runtimes can still be alive until the end of the dispatch frame.
+  for (const auto& [manifest, plugin] : m_managed) {
+    if (std::ranges::contains(m_pendingStops, manifest)) {
+      continue;
+    }
+
+    const auto name = manifest.parent_path().filename().string();
+    for (auto& suffix : plugin.runtime.fileExtensions()) {
+      extensions.emplace_back(name, std::move(suffix));
+    }
+  }
+
+  return extensions;
 }
 
 void EditorTools::projectOpened() {

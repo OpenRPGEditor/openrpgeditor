@@ -31,6 +31,7 @@
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/RegionTools.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "Editor/Project/Git/GitDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
@@ -48,6 +49,8 @@
 #include <print>
 #include <thread>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include <array>
 #include <cmath>
@@ -877,6 +880,7 @@ int main(int argc, char** argv) {
   glacier::Action save(trNoop("Save"));
   glacier::Action load(trNoop("Reload"));
   editor::GitDialog gitDialog;
+  editor::ErrorCheckingDialog errors;
   glacier::Action openGit(trNoop("Git Changes and History…"));
   glacier::MenuBar menu;
   auto* file = menu.addMenu(trNoop("&File"));
@@ -968,6 +972,8 @@ int main(int argc, char** argv) {
   view->addAction(&restore);
   auto* toolsMenu = menu.addMenu(trNoop("&Tools"));
   toolsMenu->addAction(&openDb);
+  glacier::Action checkErrors(trNoop("Error Checking…"));
+  toolsMenu->addAction(&checkErrors);
   glacier::Action enableExtensions(trNoop("Enable ORE features for this project…"));
   toolsMenu->addAction(&enableExtensions);
   glacier::Action layoutDesigner(trNoop("Layout Designer…"));
@@ -1448,6 +1454,7 @@ int main(int argc, char** argv) {
       gitMenu = nullptr;
     }
 
+    checkErrors.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
     openGit.setEnabled(available && !canvas.activeLayer().editing() && !gitDialog.writing());
   };
 
@@ -1495,6 +1502,34 @@ int main(int argc, char** argv) {
   openProject.triggered.connect([&](bool) {
     if (canChangeProject()) {
       chooseProject(hasProject() ? project.data.parent_path() : editor::startup::path(uiSettings.settings().value("projectBaseDirectory")));
+    }
+  });
+
+  checkErrors.triggered.connect([&](bool) {
+    if (!hasProject() || !project.documents || gitDialog.writing()) {
+      return;
+    }
+
+    if (unsaved()) {
+      notify(Toast::Warning, tr("Save or reload your changes before checking the project."));
+      return;
+    }
+
+    std::vector<int> ids;
+    ids.reserve(project.maps.size());
+    for (const auto& map : project.maps) {
+      ids.push_back(map.id);
+    }
+
+    errors.check().setProject(project.documents, mzProject, std::move(ids));
+    for (const auto& [pluginName, extension] : editorTools.fileExtensions()) {
+      errors.check().addEditorExtension(pluginName, extension);
+    }
+
+    errors.check().rescan();
+    if (!errors.open()) {
+      errors.check().clear();
+      notify(Toast::Error, tr("Could not open Error Checking."));
     }
   });
 
@@ -2021,6 +2056,7 @@ int main(int argc, char** argv) {
     progress.show(30, glacier::tr("Loading command references…"));
     project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
     if (interactive) {
+      errors.check().clear();
       gitDialog.setProject(root);
       syncGit();
     }
@@ -2034,21 +2070,7 @@ int main(int argc, char** argv) {
     return {};
   };
 
-  const auto pollGit = [&] {
-    gitDialog.poll();
-    syncGit();
-    if (!pulled) {
-      if (!gitDialog.busy()) {
-        pulling = false;
-      }
-
-      return;
-    }
-
-    // Reload after the completion signal returns, never inside a worker callback.
-    pulled = false;
-    pulling = false;
-    gitDialog.setOpen(false);
+  const auto reloadProject = [&](const std::string& title, const std::string& failure, const std::string& success) {
     if (!canChangeProject()) {
       return;
     }
@@ -2066,7 +2088,7 @@ int main(int argc, char** argv) {
     const auto path = project.projectFile.empty() ? project.data.parent_path() : project.projectFile;
     const auto error = loadProject(path);
     if (!projectOpened) {
-      notice.show(glacier::tr("Git"), glacier::tr("The pull finished, but the project could not be reloaded."), error.empty() ? glacier::tr("Reopen the project to see the updated files.") : error);
+      notice.show(title, failure, error.empty() ? tr("Reopen the project to see the updated files.") : error);
       return;
     }
 
@@ -2093,7 +2115,33 @@ int main(int argc, char** argv) {
     }
 
     show(activePage);
-    notify(Toast::Success, glacier::tr("Pulled changes and reloaded the project."));
+    notify(Toast::Success, success);
+  };
+
+  const auto pollGit = [&] {
+    gitDialog.poll();
+    syncGit();
+    if (!pulled) {
+      if (!gitDialog.busy()) {
+        pulling = false;
+      }
+
+      return;
+    }
+
+    // Reload after the completion signal returns, never inside a worker callback.
+    pulled = false;
+    pulling = false;
+    gitDialog.setOpen(false);
+    reloadProject(tr("Git"), tr("The pull finished, but the project could not be reloaded."), tr("Pulled changes and reloaded the project."));
+  };
+
+  const auto finishChecks = [&] {
+    const bool changed = errors.check().changed();
+    errors.check().clear();
+    if (changed) {
+      reloadProject(tr("Error Checking"), tr("The fixes were saved, but the project could not be reloaded."), tr("Applied fixes and reloaded the project."));
+    }
   };
 
   enableExtensions.triggered.connect([&](bool) {
@@ -2381,6 +2429,7 @@ int main(int argc, char** argv) {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
     pollGit();
+    errors.poll();
     if (waitingForGit && !gitDialog.writing()) {
       waitingForGit = false;
       resumeExit = true;
@@ -2511,6 +2560,15 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (errors.isOpen()) {
+        errors.handle(renderer, e, viewport);
+        if (!errors.isOpen()) {
+          finishChecks();
+        }
+
+        continue;
+      }
+
       if (gitDialog.isOpen()) {
         if (!pulling && !waitingForGit && !gitDialog.writing()) {
           gitDialog.handle(renderer, e, viewport);
@@ -2573,7 +2631,7 @@ int main(int argc, char** argv) {
 #else
     constexpr bool choosingForm = false;
 #endif
-    const bool modal = gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+    const bool modal = errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       tileEditor.pollPopups();
     }
@@ -2629,6 +2687,11 @@ int main(int argc, char** argv) {
 #if ORE_LIVE_LAYOUTS
     formPicker.render(renderer, theme);
 #endif
+    if (errors.isOpen()) {
+      errors.layout(viewport);
+      errors.render(renderer, theme);
+    }
+
     if (gitDialog.isOpen()) {
       gitDialog.layout(viewport);
       gitDialog.render(renderer, theme);

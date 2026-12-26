@@ -492,6 +492,10 @@
       "alias": "layouts/MapSampleDialog.json"
     },
     {
+      "path": "../Editor/Project/ErrorCheckingDialog.ui.json",
+      "alias": "layouts/ErrorCheckingDialog.json"
+    },
+    {
       "path": "../Editor/Project/Git/GitDialog.ui.json",
       "alias": "layouts/GitDialog.json"
     },

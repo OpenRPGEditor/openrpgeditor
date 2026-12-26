@@ -5,6 +5,14 @@ add_library(ore_script_types STATIC Editor/Scripting/ScriptTypes.cpp)
 target_include_directories(ore_script_types PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_script_types PUBLIC Glacier::UI)
 
+add_library(ore_filenames STATIC
+    Editor/Project/FilenameCheck.cpp
+    Editor/Project/FilenameNormalizer.cpp
+    Editor/Project/PluginExtensions.cpp
+    Editor/Project/ProjectReferences.cpp)
+target_include_directories(ore_filenames PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_filenames PUBLIC librpgm)
+
 add_library(ore_project STATIC
     Editor/Database/RPGEquations.cpp
     Editor/Scripting/Preview/JavaMath.cpp
@@ -32,7 +40,7 @@ add_library(ore_project STATIC
     Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
     Editor/App/ProjectWorkspace.cpp
-    Editor/Project/FilenameNormalizer.cpp
+    Editor/Project/ErrorCheckingDialog.cpp
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Map/MapBrowser.cpp
@@ -59,7 +67,7 @@ add_library(ore_project STATIC
     Editor/Graphics/CellAnimation.cpp
     Editor/Graphics/HueRotation.cpp)
 target_include_directories(ore_project PUBLIC librpgm ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ore_project PUBLIC librpgm Glacier::UI spdlog::spdlog PRIVATE ore_script_types SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
+target_link_libraries(ore_project PUBLIC ore_filenames librpgm Glacier::UI spdlog::spdlog PRIVATE ore_script_types SDL3::SDL3 PNG::PNG SDL3_mixer::SDL3_mixer)
 add_executable(OpenRPGEditor
     Editor/App/Main.cpp
     Editor/Graphics/EffectPreview.cpp
@@ -166,7 +174,7 @@ add_executable(ore_asbuild Editor/Scripting/Tools/AsBuild.cpp)
 set_target_properties(ore_asbuild PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 target_link_libraries(ore_asbuild PRIVATE librpgm ore_plugin_ui)
 
-set(editor_targets ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
+set(editor_targets ore_filenames ore_animation_actions ore_script_preview ore_script_types ore_asbuild ore_game_debug ore_conversion ore_convert rubymarshal ore_plugin_ui librpgm ore_project OpenRPGEditor)
 if(TARGET Effekseer)
 
     if(TARGET EffekseerRendererCommon)

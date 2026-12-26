@@ -73,6 +73,7 @@ public:
     std::string title;
   };
 
+  [[nodiscard]] std::vector<std::string> fileExtensions() const;
   [[nodiscard]] std::vector<DatabaseTab> databaseTabs() const;
   bool openDatabaseTab(std::string_view id, PluginUi& target) const;
 

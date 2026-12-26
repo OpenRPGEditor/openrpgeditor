@@ -6,11 +6,13 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Map/MapDocument.hpp"
 #include "Editor/Project/Project.hpp"
 #include "EventCommandFormTest.hpp"
 #include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -18,14 +20,19 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <cmath>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <SDL3/SDL_stdinc.h>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "CommandReferenceTest.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCode.hpp"
 
 namespace {
 bool checkRouteScroll(const editor::MapState& map) {
@@ -69,7 +76,7 @@ bool checkRouteScroll(const editor::MapState& map) {
 
   send(MouseMove, anchor);
   // The tile beneath the pointer stays fixed for both wheel and keyboard zoom.
-  constexpr float zoomed = 54;
+  constexpr float zoomed = 60;
   const auto anchored = [&] {
     return at(12 - (96 / zoomed), 12 - (48 / zoomed));
   };
@@ -133,6 +140,122 @@ bool checkRouteScroll(const editor::MapState& map) {
 
   send(MouseMove, glacier::util::rectCenter(fitted));
   return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
+}
+
+bool checkRouteControls(const editor::MapState& map) {
+  using enum glacier::render::InputEventType;
+  using Json = nlohmann::ordered_json;
+  constexpr int moveRight = std::to_underlying(EventCode::Move_Right);
+  constexpr int moveLeft = std::to_underlying(EventCode::Move_Left);
+  editor::MovementRoutePreview preview;
+  preview.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  preview.setMap(&map, 1);
+  preview.setCharacter(10, 10, editor::defaultEventPage());
+  preview.setRoute(Json{{"list", Json::array({Json{{"code", moveRight}, {"parameters", Json::array()}}, Json{{"code", std::to_underlying(EventCode::Event_Dummy)}}})}}, 0, 0, 0);
+  constexpr glacier::Rect area{.x = 37, .y = 21, .width = 300, .height = 230};
+  preview.setGeometry(area);
+  const auto tool = [&](std::string_view name) {
+    return dynamic_cast<const glacier::PushButton*>(preview.findChild(name));
+  };
+
+  const auto* play = tool("playRoute");
+  const auto* start = tool("setRouteStart");
+  const auto* reset = tool("resetRoute");
+  const auto* out = tool("zoomRouteOut");
+  const auto* in = tool("zoomRouteIn");
+
+  if (play == nullptr || start == nullptr || reset == nullptr || out == nullptr || in == nullptr || play->geometry().x >= in->geometry().x) {
+    return false;
+  }
+
+  const auto send = [&](glacier::render::InputEventType type, glacier::Vec2 at) {
+    return preview.handle({.type = type, .x = at.x, .y = at.y, .button = 1});
+  };
+
+  const auto click = [&](const glacier::Widget& button) {
+    const auto point = glacier::util::rectCenter(button.geometry());
+    return send(MouseDown, point) && send(MouseUp, point);
+  };
+
+  const auto oldPlay = glacier::util::rectCenter(play->geometry());
+  if (!send(MouseDown, oldPlay) || !play->isPressed()) {
+    return false;
+  }
+
+  preview.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  send(MouseUp, oldPlay);
+  if (play->isPressed() || preview.activeStep() >= 0 || in->geometry().right() > out->geometry().x || out->geometry().right() > reset->geometry().x ||
+      reset->geometry().right() > start->geometry().x || start->geometry().right() > play->geometry().x) {
+    return false;
+  }
+
+  if (!click(*play) || preview.activeStep() != 0 || !click(*reset) || preview.activeStep() >= 0 || !click(*start) || !preview.handle({.type = KeyEscape})) {
+    return false;
+  }
+
+  preview.setRoute(Json{{"list", Json::array()}}, 0, 0, 0);
+  if (play->isEnabled() || !click(*in) || preview.zoomPercent() != 125) {
+    return false;
+  }
+
+  const auto center = glacier::util::rectCenter(area);
+  const auto scroll = [&](float delta, bool horizontal) {
+    return preview.handle({.type = MouseWheel, .y = delta, .shift = horizontal});
+  };
+
+  // Ordinary wheel motion and Shift+wheel must still scroll one tile at 125%.
+  send(MouseMove, center);
+  if (!scroll(-1, false) || !scroll(-1, true) || preview.centerTile() != glacier::Vec2{.x = 11, .y = 11} || preview.zoomPercent() != 125 || !scroll(1, false) || !scroll(1, true) ||
+      preview.centerTile() != glacier::Vec2{.x = 10, .y = 10}) {
+    return false;
+  }
+
+  // At 60 px per tile, a 132 px displacement rounds to two cells. At 48 it rounds to three.
+  std::vector<int> moves;
+  preview.movesRequested.connect([&moves](std::vector<int> codes) {
+    moves = std::move(codes);
+  });
+
+  const glacier::Vec2 right{.x = center.x + 132, .y = center.y + 4.5F};
+  if (!send(MouseDown, right) || !send(MouseUp, right) || moves != std::vector<int>{moveRight, moveRight} || !click(*out)) {
+    return false;
+  }
+
+  const glacier::Vec2 left{.x = center.x - 132, .y = center.y + 4.5F};
+  if (!send(MouseDown, left) || !send(MouseUp, left) || moves != std::vector<int>{moveLeft, moveLeft, moveLeft} || preview.zoomPercent() != 100) {
+    return false;
+  }
+
+  const auto wheel = [&](float delta) {
+    return preview.handle({.type = MouseWheel, .y = delta, .control = true});
+  };
+
+  if (!wheel(.25f) || !wheel(.5f) || preview.zoomPercent() != 100 || !wheel(.25f) || preview.zoomPercent() != 125) {
+    return false;
+  }
+
+  if (!wheel(100) || preview.zoomPercent() != 400 || in->isEnabled() || !wheel(-100) || preview.zoomPercent() != 25 || out->isEnabled()) {
+    return false;
+  }
+
+  if (!preview.handle({.type = KeyInput, .control = true, .key = glacier::Key::Digit0}) || preview.zoomPercent() != 100 || !in->isEnabled() || !out->isEnabled()) {
+    return false;
+  }
+
+  // At 100% the project tile size determines distance, including MZ's smaller tiles.
+  editor::MapState small{};
+  small.tiles.tileSize = 24;
+  small.document.reset(24, 24, editor::MapDocument::Layer(24UZ * 24UZ));
+
+  for (auto& layer : small.layers) {
+    layer.reset(24, 24, editor::MapDocument::Layer(24UZ * 24UZ));
+  }
+
+  small.tiles.flags = {0};
+  preview.setMap(&small, 0);
+  preview.setCharacter(10, 10, editor::defaultEventPage());
+  const glacier::Vec2 smallRight{.x = center.x + 72, .y = center.y + 4.5F};
+  return send(MouseDown, smallRight) && send(MouseUp, smallRight) && moves == std::vector<int>{moveRight, moveRight, moveRight};
 }
 
 template <class T>
@@ -563,7 +686,7 @@ int main() {
   }
 
   map.tiles.flags = {0};
-  if (!checkRouteScroll(map)) {
+  if (!checkRouteControls(map) || !checkRouteScroll(map)) {
     return 252;
   }
 

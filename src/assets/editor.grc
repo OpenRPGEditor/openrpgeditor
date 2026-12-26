@@ -358,6 +358,10 @@
       "alias": "layouts/MoveRouteDialog.json"
     },
     {
+      "path": "../Editor/Map/Commands/MovementRouteControls.ui.json",
+      "alias": "layouts/MovementRouteControls.json"
+    },
+    {
       "path": "../Editor/Map/Commands/CommandPicker.ui.json",
       "alias": "layouts/CommandPicker.json"
     },

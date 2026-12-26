@@ -1,0 +1,42 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 5,
+  "children": [
+    {
+      "type": "PushButton",
+      "id": "playRoute",
+      "text": "Play",
+      "translatable": true,
+      "stretch": 1
+    },
+    {
+      "type": "PushButton",
+      "id": "setRouteStart",
+      "text": "Set start",
+      "translatable": true,
+      "stretch": 1
+    },
+    {
+      "type": "PushButton",
+      "id": "resetRoute",
+      "text": "Reset",
+      "translatable": true,
+      "stretch": 1
+    },
+    {
+      "type": "PushButton",
+      "id": "zoomRouteOut",
+      "text": "-",
+      "width": 28,
+      "height": 28
+    },
+    {
+      "type": "PushButton",
+      "id": "zoomRouteIn",
+      "text": "+",
+      "width": 28,
+      "height": 28
+    }
+  ]
+}

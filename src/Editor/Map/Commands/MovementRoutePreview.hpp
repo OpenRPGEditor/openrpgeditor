@@ -1,6 +1,4 @@
 #pragma once
-#include "Editor/Map/Parallax.hpp"
-#include "glacier/core/Keyboard.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -8,8 +6,17 @@
 #include "glacier/widgets/containers/WidgetType.hpp"
 
 #include "Editor/App/ButtonInput.hpp"
+#include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/Commands/MovementRouteControls.ui.hpp"
 #include "Editor/Map/Commands/MovementRoutePath.hpp"
+#include "Editor/Map/MapZoom.hpp"
+#include "Editor/Map/Parallax.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include <array>
 #include <chrono>
+#include <cstddef>
 
 namespace editor {
 class MovementRoutePreview final : public glacier::Widget {
@@ -26,35 +33,58 @@ public:
   static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "MovementRoutePreview", .category = "Events", .baseClass = "Widget", .customRendering = true};
 
   MovementRoutePreview() {
-    for (auto& button : m_tools) {
-      button = emplaceChild<glacier::PushButton>();
+    auto* controls = emplaceChild<glacier::JsonLayout>();
+    controls->setVisible(false);
+    FormBindings form(*controls, "MovementRouteControls");
+    if (!form.load<glacier::generated::MOVEMENT_ROUTE_CONTROLS>()) {
+      return;
     }
 
-    m_tools[0]->clicked.connect([this] {
+    constexpr std::array names{"playRoute", "setRouteStart", "resetRoute", "zoomRouteOut", "zoomRouteIn"};
+    for (std::size_t i = 0; i < names.size(); ++i) {
+      form.bind(m_tools.at(i), names.at(i));
+    }
+
+    if (!form.valid()) {
+      return;
+    }
+
+    m_controls = controls;
+    for (auto* button : m_tools) {
+      button->setSizePolicy(glacier::SizePolicy::preferred());
+    }
+
+    const auto translate = [this] {
+      m_tools.at(3)->setToolTip(glacier::tr("Zoom out (Ctrl+−)"));
+      m_tools.at(4)->setToolTip(glacier::tr("Zoom in (Ctrl++)"));
+      refreshButtons();
+    };
+
+    translate();
+    m_translation = glacier::translations().changed.connectScoped(translate);
+    m_tools.at(0)->clicked.connect([this] {
       if (m_frameIndex >= int(m_path.steps.size())) {
         resetPlayback();
       }
 
       m_playing = !m_playing;
       m_time = Clock::now();
+      refreshButtons();
     });
-
-    m_tools[1]->clicked.connect([this] {
+    m_tools.at(1)->clicked.connect([this] {
       resetPlayback();
       m_setting = !m_setting;
       m_unreachable = false;
+      refreshButtons();
     });
-
-    m_tools[2]->clicked.connect([this] {
+    m_tools.at(2)->clicked.connect([this] {
       resetView();
     });
-
-    m_tools[3]->clicked.connect([this] {
-      zoom(-ZOOM_STEP, center());
+    m_tools.at(3)->clicked.connect([this] {
+      zoomTo(m_zoom.step() - 1, center());
     });
-
-    m_tools[4]->clicked.connect([this] {
-      zoom(ZOOM_STEP, center());
+    m_tools.at(4)->clicked.connect([this] {
+      zoomTo(m_zoom.step() + 1, center());
     });
   }
 
@@ -64,6 +94,8 @@ public:
     if (changed) {
       layoutScroll();
     }
+
+    layoutTools();
   }
 
   void setMap(const MapState* map, int eventId) {
@@ -91,6 +123,10 @@ public:
     }
   }
 
+  [[nodiscard]] int zoomPercent() const {
+    return m_zoom.percent();
+  }
+
   [[nodiscard]] Rect visibleArea() const {
     return m_scroll.view();
   }
@@ -111,12 +147,13 @@ public:
 
   bool handle(const glacier::render::InputEvent& e) {
     using enum glacier::render::InputEventType;
-    if (!isVisible() || !isEnabled() || !m_path.ready()) {
+    if (m_controls == nullptr || !isVisible() || !isEnabled() || !m_path.ready()) {
       return false;
     }
 
     layoutTools();
     if (e.type == MouseLeave || e.type == FocusLost || e.type == KeyEscape) {
+      m_zoom.clearWheel();
       const bool drawing = m_down == 1 && m_drag;
       cancelStroke();
       if (drawing && e.type == KeyEscape) {
@@ -126,6 +163,7 @@ public:
       m_pointer = {-1, -1};
       if (e.type == KeyEscape && m_setting) {
         m_setting = false;
+        refreshButtons();
         return true;
       }
     }
@@ -152,24 +190,14 @@ public:
     }
 
     if (e.type == MouseWheel && inside && e.control) {
-      zoom(e.y * ZOOM_STEP, m_pointer);
+      zoomTo(m_zoom.wheelTarget(e.y), m_pointer, true);
       return true;
     }
 
-    if (m_down == 0 && inside && e.type == KeyInput && e.control && !e.alt && !e.meta && !e.altGr) {
-      using glacier::Key;
-      switch (e.key == Key::Unknown ? e.physicalKey : e.key) {
-      case Key::Equal:
-        zoom(ZOOM_STEP, m_pointer);
+    if (m_down == 0 && inside) {
+      if (const auto step = m_zoom.shortcut(e)) {
+        zoomTo(*step, m_pointer);
         return true;
-      case Key::Minus:
-        zoom(-ZOOM_STEP, m_pointer);
-        return true;
-      case Key::Digit0:
-        zoom(DEFAULT_TILE - m_tile, m_pointer);
-        return true;
-      default:
-        break;
       }
     }
 
@@ -180,6 +208,7 @@ public:
       m_drag = false;
       if (e.button == 1 && !m_setting) {
         m_playing = false;
+        refreshButtons();
         m_strokeIndex = insertionAt(m_press);
         m_pen = m_path.stateAt(m_strokeIndex);
         m_points = {m_pen.at};
@@ -244,7 +273,7 @@ public:
   }
 
   void render(Renderer& renderer, const glacier::Theme& theme) override {
-    if (!isVisible()) {
+    if (m_controls == nullptr || !isVisible()) {
       return;
     }
 
@@ -260,10 +289,15 @@ public:
     }
 
     layoutTools();
+    const bool playing = m_playing;
     tick();
     limitPan();
-    for (auto* button : m_tools) {
-      button->render(renderer, theme);
+    if (m_controls != nullptr) {
+      if (playing != m_playing) {
+        refreshButtons();
+      }
+
+      m_controls->render(renderer, theme);
     }
 
     const auto area = visibleArea();
@@ -310,12 +344,12 @@ public:
                          : m_playing                  ? glacier::trFormat("Step {} of {}", m_frameIndex + 1, m_path.steps.size())
                          : !m_path.known && !m_origin ? glacier::tr("Choose a start or click to add moves.")
                                                       : glacier::tr("Drag to draw. Right-click to insert.");
-    renderer.drawText({g.x + 7, g.bottom() - 22}, message, m_unreachable ? palette.warning : palette.textSecondary);
+    const float textLeft = isRightToLeft() ? g.right() - 7 - renderer.measureText(message).width : g.x + 7;
+    renderer.drawText({.x = textLeft, .y = g.bottom() - 22}, message, m_unreachable ? palette.warning : palette.textSecondary);
     renderer.popClipRect();
   }
 
 private:
-  static constexpr float ZOOM_STEP = 6;
   static constexpr float DEFAULT_TILE = 48;
 
   [[nodiscard]] Rect frame() const {
@@ -381,7 +415,7 @@ private:
       const float deltaX = event.shift && event.x == 0 ? event.y : event.x;
       const float deltaY = event.shift ? 0 : event.y;
       m_scroll.scrollTo(previous.x - (deltaX * m_tile), previous.y - (deltaY * m_tile));
-
+      m_zoom.clearWheel();
     } else if (!m_scroll.handle(event, m_pointer)) {
       return m_scroll.dragging() && event.type == MouseDown;
     }
@@ -412,30 +446,63 @@ private:
     m_scroll.scrollTo((static_cast<float>(start.x) * m_tile) - m_pan.x, (static_cast<float>(start.y) * m_tile) - m_pan.y);
   }
 
-  void zoom(float amount, Vec anchor) {
-    const float size = std::clamp(m_tile + amount, 12.f, 96.f);
-    const auto delta = anchor - center() - m_pan;
-    m_pan = m_pan + Vec{delta.x * (1 - size / m_tile), delta.y * (1 - size / m_tile)};
+  [[nodiscard]] float sourceTileSize() const {
+    const auto* map = m_path.map();
+    return map != nullptr && map->tiles.tileSize > 0 ? static_cast<float>(map->tiles.tileSize) : DEFAULT_TILE;
+  }
+
+  void zoomTo(int step, Vec anchor, bool wheel = false) {
+    if (!wheel) {
+      m_zoom.clearWheel();
+    }
+
+    m_zoom.setStep(step);
+    const float size = sourceTileSize() * m_zoom.scale();
+    if (size == m_tile) {
+      return;
+    }
+
+    m_pan = MapZoom::anchored(center() + m_pan, anchor, size / m_tile) - center();
     m_tile = size;
     layoutScroll();
+    refreshZoom();
+  }
+
+  void refreshZoom() {
+    m_tools.at(2)->setToolTip(glacier::trFormat("Reset preview · {}% (Ctrl+0 for actual size)", m_zoom.percent()));
+    m_tools.at(3)->setEnabled(m_zoom.step() > MapZoom::MINIMUM);
+    m_tools.at(4)->setEnabled(m_zoom.step() < MapZoom::MAXIMUM);
   }
 
   void layoutTools() {
-    const auto g = geometry();
-    const float w = (g.width - 84) / 3;
-    float x = g.x + 4;
-    for (int i = 0; i < 5; ++i) {
-      const float width = i < 3 ? w : 28;
-      m_tools[i]->setGeometry({x, g.y + 4, width, 28});
-      x += width + 5;
+    if (m_controls == nullptr) {
+      return;
     }
 
-    m_tools[0]->setEnabled(!m_path.steps.empty());
-    m_tools[0]->setText(m_playing ? glacier::tr("Pause") : glacier::tr("Play"));
-    m_tools[1]->setText(m_setting ? glacier::tr("Cancel") : glacier::tr("Set start"));
-    m_tools[2]->setText(glacier::tr("Reset"));
-    m_tools[3]->setText("-");
-    m_tools[4]->setText("+");
+    const auto g = geometry();
+    const Rect bar{.x = g.x + 4, .y = g.y + 4, .width = glacier::util::max(0.F, g.width - 8), .height = 28};
+    const bool rtl = isRightToLeft();
+    if (m_rtl != rtl) {
+      cancelStroke();
+      m_pointer = {.x = -1, .y = -1};
+
+      for (auto* button : m_tools) {
+        button->setHovered(false);
+        button->setPressed(false);
+      }
+    }
+
+    if (m_rtl != rtl || m_controls->geometry() != bar) {
+      m_rtl = rtl;
+      m_controls->setGeometry(bar);
+    }
+  }
+
+  void refreshButtons() {
+    refreshZoom();
+    m_tools.at(0)->setEnabled(!m_path.steps.empty());
+    m_tools.at(0)->setText(m_playing ? glacier::tr("Pause") : glacier::tr("Play"));
+    m_tools.at(1)->setText(m_setting ? glacier::tr("Cancel") : glacier::tr("Set start"));
   }
 
   void resetPlayback() {
@@ -450,7 +517,8 @@ private:
     cancelStroke();
     m_setting = false;
     m_origin.reset();
-    m_tile = DEFAULT_TILE;
+    m_zoom = MapZoom{};
+    m_tile = sourceTileSize();
     m_pan = {};
     rebuild();
   }
@@ -458,12 +526,12 @@ private:
   void rebuild() {
     m_path.build(m_route, m_origin);
     layoutScroll();
-    for (auto* button : m_tools) {
-      button->setVisible(m_path.ready());
-    }
-
     m_unreachable = false;
     resetPlayback();
+    if (m_controls != nullptr) {
+      m_controls->setVisible(m_path.ready());
+      refreshButtons();
+    }
   }
 
   void tick() {
@@ -832,6 +900,9 @@ private:
 
   Path m_path;
   Json m_route;
+  glacier::JsonLayout* m_controls{};
+  glacier::ScopedConnection m_translation;
+  bool m_rtl{};
   std::optional<Point> m_origin;
   std::array<glacier::PushButton*, 5> m_tools{};
   glacier::ScrollViewport m_scroll;
@@ -839,6 +910,7 @@ private:
   Vec m_previous{};
   Vec m_pointer{-1, -1};
   Vec m_press{};
+  MapZoom m_zoom;
   float m_tile = DEFAULT_TILE;
   int m_strokeIndex{};
   Path::State m_pen;

@@ -1,6 +1,7 @@
 #pragma once
 #include "Database/CommonEvent.hpp"
 #include "Database/Database.hpp"
+#include "Database/DatabaseGeneration.hpp"
 #include "Database/Effect.hpp"
 #include "Database/Event.hpp"
 #include "Database/Globals.hpp"
@@ -53,6 +54,10 @@ public:
   explicit SearchResult(int mapId, int eventId, const std::shared_ptr<IEventCommand>& cmd, int pageIndex, int step);
   explicit SearchResult(SpecialDataParent type, int parentId, int dataId); // For effects and traits
 
+  [[nodiscard]] bool isCurrent() const noexcept {
+    return m_generation.current() && Database::instance() && (!m_data || m_data->owner.lock().get() == Database::instance());
+  }
+
   [[nodiscard]] Event* getEvent() const;
   [[nodiscard]] CommonEvent* getCommonEvent() const;
 
@@ -77,8 +82,8 @@ public:
     return m_commonEventId;
   }
 
-  [[nodiscard]] const std::shared_ptr<IEventCommand>& getCommand() const {
-    return m_command;
+  [[nodiscard]] std::shared_ptr<IEventCommand> getCommand() const {
+    return isCurrent() ? m_command : nullptr;
   }
 
   [[nodiscard]] int getMapId() const {
@@ -101,6 +106,7 @@ public:
 
 private:
   friend class ReferenceSearch;
+  rpgm::DatabaseGeneration m_generation;
   std::shared_ptr<ReferenceSearchData> m_data;
   ResultSource m_resultSource = ResultSource::Special;
   int m_eventId{-1};

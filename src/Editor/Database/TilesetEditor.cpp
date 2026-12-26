@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -342,6 +343,19 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
   const auto value =
       m_mode == Mode::Passage && id >= TileHelper::TILE_ID_A5 ? static_cast<std::uint16_t>((current & ~31U) | ((current & 15U) == 15U ? 0U : 15U)) : changeFlag(current, m_mode, reverse, direction);
   m_controller.document().setFlags(static_cast<size_t>(m_selected), base, autotile ? shapes : 1, value);
+}
+
+std::optional<std::string> TilesetEditor::checkMaximum(int limit) const {
+  const auto& sets = document().records();
+  if (sets.empty() || limit < sets.front().index) {
+    return glacier::tr("Keep at least one tileset.");
+  }
+
+  if (limit < document().savedMaximum() && checkTilesetLimit) {
+    return checkTilesetLimit(limit);
+  }
+
+  return std::string{};
 }
 
 void TilesetEditor::resizeSets(int limit) {

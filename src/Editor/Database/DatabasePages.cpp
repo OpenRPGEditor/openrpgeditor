@@ -5,9 +5,11 @@
 #include "Database/CommonEvent.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Database/Enemy.hpp"
 #include "Database/EventCode.hpp"
 #include "Database/Globals.hpp"
+#include "Database/JsonTransaction.hpp"
 #include "Database/ProjectExtensions.hpp"
 #include "Database/Skill.hpp"
 #include "Database/State.hpp"
@@ -16,7 +18,7 @@
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/ImportMappings.hpp"
 #include "glacier/core/Translation.hpp"
-#include "Utils/AtomicFile.hpp"
+#include <filesystem>
 
 #include <algorithm>
 #include <array>
@@ -27,6 +29,7 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -412,6 +415,15 @@ struct Document {
     originals.clear();
   }
 
+  // A later edit remains undoable relative to what actually reached disk.
+  void accept(const rpgm::JsonTransaction& snapshot) {
+    bytes = snapshot.source();
+    checkpoint();
+    if (data != snapshot.value()) {
+      baseline = snapshot.value();
+    }
+  }
+
   void restoreRows(Json& rows) {
     if (originalSize) {
       rows.get_ref<Json::array_t&>().resize(*originalSize);
@@ -593,7 +605,7 @@ struct DatabasePages::State {
   fs::path directory;
   fs::path file;
   int category{-1};
-  std::map<fs::path, Document> documents;
+  std::map<fs::path, std::shared_ptr<Document>> documents;
   Document* current{};
   std::string error;
 
@@ -655,10 +667,10 @@ struct DatabasePages::State {
         documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next.data, *next.bytes));
       }
 
-      found = this->documents.insert_or_assign(path, std::move(next)).first;
+      found = this->documents.insert_or_assign(path, std::make_shared<Document>(std::move(next))).first;
     }
 
-    current = &found->second;
+    current = found->second.get();
     category = page;
     file = path;
     return true;
@@ -863,7 +875,7 @@ bool DatabasePages::undo(bool redo) {
 
 const DatabasePages::Json* DatabasePages::modifiedDocument(std::string_view file) const {
   const auto it = m->documents.find(m->directory / file);
-  return it != m->documents.end() && it->second.modified() ? &it->second.data : nullptr;
+  return it != m->documents.end() && it->second->modified() ? &it->second->data : nullptr;
 }
 
 bool DatabasePages::currentModified() const {
@@ -872,7 +884,7 @@ bool DatabasePages::currentModified() const {
 
 bool DatabasePages::isModified() const {
   return std::ranges::any_of(m->documents, [](const auto& pair) {
-    return pair.second.modified();
+    return pair.second->modified();
   });
 }
 
@@ -891,7 +903,7 @@ bool DatabasePages::readNames(bool variables, Names& labels) {
     m->current = current;
   }
 
-  const auto& document = m->documents.at(path).data;
+  const auto& document = m->documents.at(path)->data;
   const auto names = document.find(variables ? "variables" : "switches");
   if (names == document.end() || names->empty()) {
     return false;
@@ -912,8 +924,8 @@ bool DatabasePages::setNames(bool variables, const Names& before, const Names& a
   }
 
   const auto key = variables ? "variables" : "switches";
-  const auto names = found->second.data.find(key);
-  if (names == found->second.data.end() || names->size() != before.size() + 1) {
+  const auto names = found->second->data.find(key);
+  if (names == found->second->data.end() || names->size() != before.size() + 1) {
     return false;
   }
 
@@ -928,7 +940,7 @@ bool DatabasePages::setNames(bool variables, const Names& before, const Names& a
     updated.push_back(name);
   }
 
-  auto* current = std::exchange(m->current, &found->second);
+  auto* current = std::exchange(m->current, found->second.get());
   const bool ok = set(variables ? "/variables" : "/switches", std::move(updated));
   m->current = current;
   return ok;
@@ -940,7 +952,7 @@ bool DatabasePages::reload() {
 
 void DatabasePages::discard() {
   for (auto& [path, page] : m->documents) {
-    page.discard();
+    page->discard();
   }
 
   m->error.clear();
@@ -953,7 +965,7 @@ const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind)
   }
 
   auto it = m->documents.find(m->directory / group->file);
-  return it == m->documents.end() ? nullptr : &it->second.data;
+  return it == m->documents.end() ? nullptr : &it->second->data;
 }
 
 std::map<int, std::string> DatabasePages::constantNames(std::string_view key) const {
@@ -974,7 +986,7 @@ std::map<int, std::string> DatabasePages::constantNames(std::string_view key) co
     return names;
   }
 
-  const auto& value = input ? input->value() : doc->second.data;
+  const auto& value = input ? input->value() : doc->second->data;
   if (key == "variables" || key == "switches") {
     if (!value.contains(key) || !value[key].is_array()) {
       return names;
@@ -1020,18 +1032,18 @@ bool validateExports(const Json& data) {
 }
 } // namespace
 
-bool DatabasePages::generateConstants() {
+bool DatabasePages::stageConstants(rpgm::DatabaseSave& batch) {
   if (!extensionsEnabled()) {
     return m->fail(tr("Project extensions are disabled."));
   }
 
   m->error.clear();
   const auto doc = m->documents.find(m->directory / "Constants.json");
-  if (doc == m->documents.end() || !validateExports(doc->second.data)) {
+  if (doc == m->documents.end() || !validateExports(doc->second->data)) {
     return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
   }
 
-  const auto& data = doc->second.data;
+  const auto& data = doc->second->data;
   const auto path = m->directory.parent_path() / "js" / "Constants.js";
   if (!m->safeDirectory(path)) {
     return m->fail(tr("Invalid directory for Constants.js."));
@@ -1070,9 +1082,23 @@ bool DatabasePages::generateConstants() {
     }
   }
 
-  std::error_code ec;
-  fs::create_directories(path.parent_path(), ec);
-  if (ec || !rpgm::writeFileAtomic(path, script)) {
+  std::error_code error;
+  fs::create_directories(path.parent_path(), error);
+  std::optional<std::string> original;
+  if (error || !readBytes(path, original) || !batch.stage(path, std::move(original), std::move(script))) {
+    return m->fail(tr("Cannot prepare Constants.js. Check for external changes or write errors."));
+  }
+
+  return true;
+}
+
+bool DatabasePages::generateConstants() {
+  rpgm::DatabaseSave batch;
+  if (!stageConstants(batch)) {
+    return false;
+  }
+
+  if (!batch.commit()) {
     return m->fail(tr("Cannot save Constants.js."));
   }
 
@@ -1088,22 +1114,26 @@ bool DatabasePages::saveConstants() {
 }
 
 bool DatabasePages::saveImpl(bool onlyConstants) {
-  struct Pending {
-    Document& page;
-    fs::path path;
-    std::string bytes;
-    rpgm::AtomicFile output;
+  rpgm::DatabaseSave batch;
+  if (!stagePages(batch, onlyConstants)) {
+    return false;
+  }
 
-    Pending(Document& doc, const fs::path& file)
-    : page(doc)
-    , path(file)
-    , bytes(doc.data.dump(2, ' ', false, Json::error_handler_t::replace))
-    , output(file) {}
-  };
+  if (!batch.commit()) {
+    return m->fail(trFormat("Cannot replace {}. Check for external changes or write errors.", batch.failedFile().filename().string()));
+  }
 
+  return true;
+}
+
+bool DatabasePages::stage(rpgm::DatabaseSave& batch) {
+  return stagePages(batch, false);
+}
+
+bool DatabasePages::stagePages(rpgm::DatabaseSave& batch, bool onlyConstants) {
   m->error.clear();
-  std::deque<Pending> prepared;
-  for (auto& [path, page] : m->documents) {
+  for (const auto& [path, draft] : m->documents) {
+    const auto& page = *draft;
     if (!page.modified() || (onlyConstants && page.schema != Schema::Constants)) {
       continue;
     }
@@ -1112,44 +1142,43 @@ bool DatabasePages::saveImpl(bool onlyConstants) {
       return m->fail(tr("Project extensions are disabled."));
     }
 
-    std::error_code ec;
     if (!m->safeDirectory(path)) {
       return m->fail(trFormat("Invalid directory for {}.", path.filename().string()));
     }
 
-    fs::create_directories(path.parent_path(), ec);
-    auto& pending = prepared.emplace_back(page, path);
-    if (ec || !pending.output.stage(pending.bytes)) {
-      return m->fail(trFormat("Cannot prepare {} for saving.", path.filename().string()));
+    if (page.schema == Schema::Constants) {
+      if (!validateExports(page.data)) {
+        return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
+      }
+
+      if (page.data.value("generateJS", false) && !stageConstants(batch)) {
+        return false;
+      }
     }
 
-    std::optional<std::string> disk;
-    if (!readBytes(path, disk) || disk != page.bytes) {
-      return m->fail(trFormat("{} changed outside the editor. Reload before saving.", path.filename().string()));
-    }
-  }
-
-  for (auto& pending : prepared) {
-    if (pending.page.schema == Schema::Constants && !validateExports(pending.page.data)) {
-      return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
-    }
-  }
-
-  for (auto& pending : prepared) {
-    if (pending.page.schema == Schema::Constants && pending.page.data.value("generateJS", false) && !generateConstants()) {
-      return false;
+    std::error_code error;
+    fs::create_directories(path.parent_path(), error);
+    auto bytes = page.data.dump(2, ' ', false, Json::error_handler_t::replace);
+    auto data = Json::parse(bytes, nullptr, false);
+    if (error || data != page.data) {
+      return m->fail(trFormat("Cannot prepare {}. Check for external changes or write errors.", path.filename().string()));
     }
 
-    if (!pending.output.commit(pending.page.bytes ? rpgm::AtomicFile::Mode::Replace : rpgm::AtomicFile::Mode::Create)) {
-      return m->fail(trFormat("Cannot save {}.", pending.path.filename().string()));
-    }
+    const auto saved = std::make_shared<const rpgm::JsonTransaction>(std::move(data), std::move(bytes));
+    // Reloading or changing projects replaces the draft, even at the same path.
+    const auto accept = [directory = m->directory, path, saved, pending = std::weak_ptr{draft}](const std::string&) {
+      if (auto* inputs = rpgm::activeDocuments(directory)) {
+        inputs->publish(path, saved);
+      }
 
-    if (auto* inputs = rpgm::activeDocuments(m->directory)) {
-      inputs->publish(pending.path, std::make_shared<rpgm::JsonTransaction>(pending.page.data, pending.bytes));
-    }
+      if (const auto current = pending.lock()) {
+        current->accept(*saved);
+      }
+    };
 
-    pending.page.bytes = std::move(pending.bytes);
-    pending.page.checkpoint();
+    if (!batch.stage(path, page.bytes, saved->source(), accept)) {
+      return m->fail(trFormat("Cannot prepare {}. Check for external changes or write errors.", path.filename().string()));
+    }
   }
 
   return true;

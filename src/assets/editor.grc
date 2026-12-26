@@ -326,6 +326,10 @@
       "alias": "layouts/DatabasePage.json"
     },
     {
+      "path": "../Editor/Database/CommonEventPreview.ui.json",
+      "alias": "layouts/CommonEventPreview.json"
+    },
+    {
       "path": "../Editor/Database/IconPicker.ui.json",
       "alias": "layouts/IconPicker.json"
     },

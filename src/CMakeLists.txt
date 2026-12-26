@@ -268,6 +268,8 @@ add_library(ore_database STATIC
     Editor/Database/EffectList.cpp
     Editor/Database/ClassEditor.cpp
     Editor/Database/RecordEditor.cpp
+    Editor/Database/CommonEventPlayback.cpp
+    Editor/Database/CommonEventPreview.cpp
     Editor/Database/IconPicker.cpp
     Editor/Database/RecordPickers.cpp
     Editor/Database/MappingEditor.cpp

@@ -732,7 +732,7 @@ bool DatabasePages::hasReference(int category, int id, int entry) {
 
   const auto& row = rows.at(static_cast<std::size_t>(id));
   const auto key = row.find("id");
-  if (key == row.end() || !key->is_number_integer() || *key != id) {
+  if (!row.is_object() || (key != row.end() && (!key->is_number_integer() || *key != id))) {
     return false;
   }
 

@@ -119,13 +119,6 @@ std::string display(const Json& value) {
   return value.dump();
 }
 
-std::string folded(std::string text) {
-  for (auto& ch : text) {
-    ch = char(std::tolower(static_cast<unsigned char>(ch)));
-  }
-
-  return text;
-}
 } // namespace
 
 DatabasePageEditor::~DatabasePageEditor() = default;
@@ -177,8 +170,8 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_effects = emplaceChild<EffectList>(std::move(choices));
   m_effects->setVisible(false);
   m_effects->changed.connect([this](Json entries) {
-    if (!m_effectKey.empty() && m_record >= 0 && m_record < int(m_rows.size())) {
-      commit(m_rows[m_record] / m_effectKey, std::move(entries));
+    if (!m_effectKey.empty() && m_rows.valid(m_record)) {
+      commit(m_rows.path(m_record) / m_effectKey, std::move(entries));
     }
   });
 
@@ -189,9 +182,6 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_preview->setObjectName("animationPreview");
   m_preview->setVisible(false);
 
-  m_timeline->detailsToggled.connect([this] {
-    setGeometry(geometry());
-  });
   m_timeline->framesPlayed.connect([this](int first, int last) {
     m_preview->playSounds(first, last);
   });
@@ -206,11 +196,11 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   });
 
   m_timeline->trackChanged.connect([this](const std::string& key, Json entries) {
-    if (!m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_record < 0 || m_record >= std::ssize(m_rows)) {
+    if (!m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || !m_rows.valid(m_record)) {
       return;
     }
 
-    const auto path = m_rows[m_record] / key;
+    const auto path = m_rows.path(m_record) / key;
     commit(path, std::move(entries));
   });
 
@@ -415,8 +405,7 @@ void DatabasePageEditor::open(int category) {
 }
 
 void DatabasePageEditor::filter(std::string_view text, bool byName) {
-  m_query = folded(std::string(text));
-  m_byName = byName;
+  m_rows.filter(text, byName);
   if (isVisible()) {
     refresh();
   }
@@ -444,8 +433,8 @@ void DatabasePageEditor::choosePanel() {
       if (m_animations == nullptr) {
         m_animations = emplaceChild<AnimationEditor>(m_pages);
         m_animations->previewChanged.connect([this] {
-          if (m_panel == m_animations && m_pages.category() == ANIMATIONS_CATEGORY && m_record >= 0 && m_record < std::ssize(m_rows)) {
-            showTimeline(&m_pages.document().at(m_rows.at(m_record)));
+          if (m_panel == m_animations && m_pages.category() == ANIMATIONS_CATEGORY && m_rows.valid(m_record)) {
+            showTimeline(&m_pages.document().at(m_rows.path(m_record)));
           }
         });
       }
@@ -575,8 +564,8 @@ bool DatabasePageEditor::setMaximum(int count) {
   const int previous = m_record;
   refreshChoices();
   refresh();
-  if (previous >= std::ssize(m_rows) && !m_rows.empty()) {
-    const int last = static_cast<int>(m_rows.size()) - 1;
+  if (previous >= m_rows.count() && m_rows.count() > 0) {
+    const int last = m_rows.count() - 1;
     m_records->setSelectedRow(last);
     m_records->scrollToRow(last);
     showRecord(last);
@@ -591,7 +580,7 @@ void DatabasePageEditor::refresh() {
   }
 
   const auto& data = m_pages.document();
-  const auto old = m_record >= 0 && m_record < int(m_rows.size()) ? m_rows[m_record] : Path{};
+  const auto old = m_rows.valid(m_record) ? m_rows.path(m_record) : Path{};
   m_updating = true;
   m_records->clearRows();
   m_fields->clear();
@@ -619,26 +608,17 @@ void DatabasePageEditor::refresh() {
                                                                                                                         : type == 18 ? glacier::tr("+ New topic")
                                                                                                                                      : glacier::tr("+ Add translation key"));
   m_fields->setHeaders({glacier::tr("Property"), glacier::tr("Value")});
-  const auto add = [&](Path path, std::string label) {
-    if (!m_query.empty() && folded(label).find(m_query) == std::string::npos && (m_byName || folded(data[path].dump()).find(m_query) == std::string::npos)) {
-      return;
-    }
-
-    m_rows.push_back(path);
-    m_records->addRow({std::move(label)});
-  };
-
   if (data.is_array()) {
-    for (size_t i = 0; i < data.size(); ++i) {
-      const auto& obj = data[i];
-      if (!obj.is_object()) {
-        continue;
-      }
-
-      auto name = obj.contains("name") && obj["name"].is_string() ? obj["name"].get<std::string>() : std::string{};
-      add(Path{} / i, std::format("{:04}  {}", i, name));
-    }
+    m_rows.loadArray(data, [this](std::string label) {
+      m_records->addRow({std::move(label)});
+    });
   } else if (data.is_object()) {
+    const auto add = [&](const Path& key, std::string label) {
+      if (m_rows.append(key, data.at(key), label)) {
+        m_records->addRow({std::move(label)});
+      }
+    };
+
     const auto category = m_pages.category();
     const auto path = category == 14 && data.contains("terms") ? Path("/terms") : Path{};
     add(path, glacier::tr("All settings"));
@@ -651,8 +631,7 @@ void DatabasePageEditor::refresh() {
     }
   }
 
-  const auto found = std::ranges::find(m_rows, old);
-  const int row = m_rows.empty() ? -1 : found == m_rows.end() ? 0 : int(found - m_rows.begin());
+  const int row = m_rows.restore(old);
   m_records->setSelectedRow(row);
   m_updating = false;
   showRecord(row);
@@ -666,12 +645,11 @@ bool DatabasePageEditor::selectReference(int id, int entry) {
   const bool common = m_pages.category() == COMMON_EVENTS_CATEGORY;
   const auto slot = static_cast<std::size_t>(id);
   // Filtering and null slots make a file ID different from its visible row.
-  const auto found = std::ranges::find(m_rows, Path{} / slot);
-  if (found == m_rows.end()) {
+  const int row = m_rows.indexOf(Path{} / slot);
+  if (row < 0) {
     return false;
   }
 
-  const int row = static_cast<int>(found - m_rows.begin());
   if (entry >= 0) {
     m_advanced->setChecked(false);
   }
@@ -689,18 +667,18 @@ bool DatabasePageEditor::selectReference(int id, int entry) {
 void DatabasePageEditor::showRecord(int row) {
   m_record = row;
   if (m_panel) {
-    const bool valid = row >= 0 && row < int(m_rows.size());
+    const bool valid = m_rows.valid(row);
     m_name = valid ? m_records->cellText(row, 0) : std::string{};
     m_heading->setText(valid ? m_name : glacier::tr("No matching records"));
-    m_showPanel(valid ? m_rows[row].to_string() : std::string{});
+    m_showPanel(valid ? m_rows.path(row).to_string() : std::string{});
     if (m_panel == m_animations) {
-      showTimeline(valid ? &m_pages.document().at(m_rows.at(row)) : nullptr);
+      showTimeline(valid ? &m_pages.document().at(m_rows.path(row)) : nullptr);
     }
 
     return;
   }
 
-  if (row < 0 || row >= int(m_rows.size())) {
+  if (!m_rows.valid(row)) {
     m_name.clear();
     showTimeline(nullptr);
     showEffects(nullptr);
@@ -710,7 +688,7 @@ void DatabasePageEditor::showRecord(int row) {
     return;
   }
 
-  const auto& obj = m_pages.document()[m_rows[row]];
+  const auto& obj = m_pages.document().at(m_rows.path(row));
   m_name = m_records->cellText(row, 0);
   showEffects(&obj);
   showTimeline(m_pages.category() == ANIMATIONS_CATEGORY ? &obj : nullptr);
@@ -737,7 +715,7 @@ EffectList* DatabasePageEditor::activeEffects() const {
 
 void DatabasePageEditor::editCommand(std::string path, int row) {
   const bool encoded = m_panel && m_panel == m_templates;
-  if (!m_panel || row < 0 || (!encoded && (m_record < 0 || m_record >= int(m_rows.size()) || !path.starts_with(m_rows[m_record].to_string() + "/")))) {
+  if (m_panel == nullptr || row < 0 || (!encoded && (!m_rows.valid(m_record) || !path.starts_with(m_rows.path(m_record).to_string() + "/")))) {
     return;
   }
 
@@ -902,10 +880,10 @@ bool DatabasePageEditor::playingSounds() const {
 void DatabasePageEditor::showTimeline(const Json* record) {
   const bool visible = record != nullptr && (!record->contains("frames") || record->at("frames").is_array());
   if (visible) {
-    const auto slot = m_rows.at(static_cast<std::size_t>(m_record));
+    const auto slot = m_rows.path(m_record);
     m_timeline->setRecordWriter([this, file = m_pages.file(), slot](const Json& snapshot, Json value) {
-      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || m_record < 0 || m_record >= std::ssize(m_rows) ||
-          m_rows.at(static_cast<std::size_t>(m_record)) != slot || !m_pages.document().contains(slot) || m_pages.document().at(slot) != snapshot) {
+      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || !m_rows.valid(m_record) || m_rows.path(m_record) != slot ||
+          !m_pages.document().contains(slot) || m_pages.document().at(slot) != snapshot) {
         return false;
       }
 
@@ -920,8 +898,8 @@ void DatabasePageEditor::showTimeline(const Json* record) {
     });
 
     m_timeline->setPropertyWriter([this, file = m_pages.file(), slot](const Json& snapshot, const std::string& relative, Json value) {
-      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || m_record < 0 || m_record >= std::ssize(m_rows) ||
-          m_rows.at(static_cast<std::size_t>(m_record)) != slot || !m_pages.document().contains(slot)) {
+      if (!m_open || !m_timeline->isVisible() || m_pages.category() != ANIMATIONS_CATEGORY || m_pages.file() != file || !m_rows.valid(m_record) || m_rows.path(m_record) != slot ||
+          !m_pages.document().contains(slot)) {
         return false;
       }
 
@@ -971,11 +949,11 @@ void DatabasePageEditor::showTimeline(const Json* record) {
 }
 
 void DatabasePageEditor::selectTiming(const std::string& track, int index) {
-  if (!m_timeline->isVisible() || m_record < 0 || m_record >= int(m_rows.size())) {
+  if (!m_timeline->isVisible() || !m_rows.valid(m_record)) {
     return;
   }
 
-  const auto path = m_rows[m_record] / track;
+  const auto path = m_rows.path(m_record) / track;
   const auto key = path / index;
   if (!m_pages.document().contains(key)) {
     return;
@@ -1017,7 +995,7 @@ void DatabasePageEditor::append(glacier::TreeNode& node, const Path& path, const
 }
 
 void DatabasePageEditor::showFields(std::string selected) {
-  if (m_record < 0 || m_record >= int(m_rows.size())) {
+  if (!m_rows.valid(m_record)) {
     return;
   }
 
@@ -1025,7 +1003,7 @@ void DatabasePageEditor::showFields(std::string selected) {
   m_fields->clear();
   m_paths.clear();
   const auto& root = m_pages.document();
-  const auto& path = m_rows[m_record];
+  const auto& path = m_rows.path(m_record);
   const auto& obj = root[path];
   const auto category = m_pages.category();
   if (!root.is_array() && !path.empty() && path.to_string() != "/terms") {
@@ -1284,7 +1262,7 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
 
   if (m_records->isVisible() && m_records->isFocused() && (event.type == KeyUp || event.type == KeyDown)) {
     int row = m_records->selectedRow() + (event.type == KeyDown ? 1 : -1);
-    if (row >= 0 && row < int(m_rows.size())) {
+    if (m_rows.valid(row)) {
       m_records->setSelectedRow(row);
       m_records->scrollToRow(row);
     }
@@ -1294,11 +1272,11 @@ bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacie
 
   if (m_panel) {
     auto handled = m_input(event, m_panel->geometry());
-    if (handled && m_record >= 0 && m_record < int(m_rows.size())) {
-      const auto& path = m_rows[m_record];
-      const auto& row = m_pages.document()[path];
-      if (row.contains("name") && row["name"].is_string()) {
-        const auto label = std::format("{:04}  {}", row.contains("id") && row["id"].is_number_integer() ? row["id"].get<int>() : m_record + 1, row["name"].get_ref<const std::string&>());
+    if (handled && m_rows.valid(m_record)) {
+      const auto& path = m_rows.path(m_record);
+      const auto& row = m_pages.document().at(path);
+      if (m_pages.document().is_array() && row.is_object()) {
+        const auto label = RecordListController::label(path, row);
         if (m_name != label) {
           m_name = label;
           m_heading->setText(label);

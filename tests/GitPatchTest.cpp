@@ -133,6 +133,11 @@ rename to new
     check(suffix.text == "tail\nend" && suffix.leftLine == 5 && suffix.rightLine == 5 && suffix.lineCount == 2);
   }
 
+  auto& edge = context.gaps.back();
+  check(edge.reveal(false, 1) && edge.remaining() == 1 && edge.bottomBytes == 3);
+  check(edge.reveal(true, 20) && edge.remaining() == 0 && edge.topBytes == 5);
+  check(!edge.reveal(false, 20));
+
   check(!context.setBase("intro\nb\nc\nother\ntail\nend") && context.gaps.empty());
   check(!context.setBase("short\n") && context.gaps.empty());
   check(!context.setBase(std::string("intro\nb\nc\nremoved\n") + '\0'));

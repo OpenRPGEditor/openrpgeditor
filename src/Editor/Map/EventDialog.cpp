@@ -1078,6 +1078,10 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
   }
 
   if (event.type == KeyEscape) {
+    if (m_form->handleEvent(event)) {
+      return;
+    }
+
     reject();
     return;
   }

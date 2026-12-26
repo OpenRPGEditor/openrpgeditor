@@ -1,7 +1,9 @@
 #include "Editor/Database/ItemEditor.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
 #include "Editor/Database/ItemController.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <cstddef>
@@ -460,8 +462,22 @@ const nlohmann::ordered_json& ItemEditor::items() const {
   return m->controller.document().rows();
 }
 
+bool ItemEditor::stage(rpgm::DatabaseSave& batch) {
+  return m->controller.stage(batch, m->error);
+}
+
 bool ItemEditor::save() {
-  return m->controller.save(m->error);
+  rpgm::DatabaseSave batch;
+  if (!stage(batch)) {
+    return false;
+  }
+
+  if (!batch.commit()) {
+    m->error = glacier::tr("Cannot replace Items.json. Check for external changes or write errors.");
+    return false;
+  }
+
+  return true;
 }
 
 RecordPanel* ItemEditor::recordPanel() const {

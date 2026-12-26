@@ -2,13 +2,13 @@
 #define ORE_EDITOR_DATABASE_ITEM_CONTROLLER_HPP
 
 #include "Database/DatabaseDocuments.hpp"
-#include "Database/DocumentSource.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
 #include "glacier/core/Translation.hpp"
-#include "Utils/AtomicFile.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -22,7 +22,7 @@ public:
   using Path = std::filesystem::path;
 
   [[nodiscard]] const rpgm::ItemDocument& document() const {
-    return m_document;
+    return *m_document;
   }
 
   [[nodiscard]] const Path& file() const {
@@ -44,17 +44,19 @@ public:
       return false;
     }
 
-    if (!m_document.load(input)) {
+    auto candidate = std::make_shared<rpgm::ItemDocument>();
+    if (!candidate->load(input)) {
       error = glacier::tr("Invalid item database.");
       return false;
     }
 
     m_file = file;
+    m_document = std::move(candidate);
     m_past.clear();
     m_future.clear();
     error.clear();
     if (reload) {
-      publish(input);
+      publish(m_file, input);
       syncNames(1);
     }
 
@@ -62,18 +64,18 @@ public:
   }
 
   void checkpoint() {
-    m_document.checkpoint();
+    m_document->checkpoint();
   }
 
   void discard() {
-    m_document.discard();
+    m_document->discard();
     m_past.clear();
     m_future.clear();
     syncNames(1);
   }
 
   bool update(int slot, const std::string& key, Json value) {
-    auto previous = m_document.update(slot, key, std::move(value));
+    auto previous = m_document->update(slot, key, std::move(value));
     if (previous.is_null()) {
       return false;
     }
@@ -87,8 +89,8 @@ public:
   }
 
   bool resize(int maximum, int selected) {
-    const auto previous = m_document.maximum();
-    auto suffix = m_document.resize(maximum, nullptr);
+    const auto previous = m_document->maximum();
+    auto suffix = m_document->resize(maximum, nullptr);
     if (suffix.is_null()) {
       return false;
     }
@@ -109,55 +111,51 @@ public:
     from.pop_back();
     const auto slot = change.slot;
     if (change.maximum >= 0) {
-      const auto previous = m_document.maximum();
-      auto suffix = m_document.resize(change.maximum, std::move(change.data));
+      const auto previous = m_document->maximum();
+      auto suffix = m_document->resize(change.maximum, std::move(change.data));
       to.push_back({.slot = selected, .data = std::move(suffix), .maximum = previous});
       syncNames(previous + 1);
       return std::min(slot, change.maximum);
     }
 
-    m_document.exchange(slot, change.data);
+    m_document->exchange(slot, change.data);
     to.push_back(std::move(change));
     syncName(slot);
     return slot;
   }
 
-  bool save(std::string& error) {
+  bool stage(rpgm::DatabaseSave& batch, std::string& error) {
     error.clear();
-    const auto& input = m_document.input();
+    const auto input = m_document->input();
     if (!input) {
       error = glacier::tr("No item database loaded.");
       return false;
     }
 
-    if (!m_document.modified()) {
+    if (!m_document->modified()) {
       return true;
     }
 
-    if (!rpgm::matchesSource(m_file, input->source())) {
-      error = glacier::tr("Items.json changed outside the editor. Reload before saving.");
-      return false;
-    }
-
-    const auto saved = m_document.snapshot();
-    rpgm::AtomicFile output(m_file);
-    if (!saved || !output.stage(saved->source())) {
+    const auto saved = m_document->snapshot();
+    if (!saved) {
       error = glacier::tr("Could not write Items.json.");
       return false;
     }
 
-    if (!rpgm::matchesSource(m_file, input->source())) {
-      error = glacier::tr("Items.json changed outside the editor. Reload before saving.");
+    // A reload may replace the draft before the batch commits. The shared
+    // database still needs the exact snapshot written to the original file.
+    const auto accept = [file = m_file, draft = std::weak_ptr{m_document}, saved](const std::string&) {
+      publish(file, saved);
+      if (const auto current = draft.lock()) {
+        current->accept(saved);
+      }
+    };
+
+    if (!batch.stage(m_file, input->source(), saved->source(), accept)) {
+      error = glacier::tr("Cannot prepare Items.json. Check for external changes or write errors.");
       return false;
     }
 
-    if (!output.commit()) {
-      error = glacier::tr("Could not replace Items.json.");
-      return false;
-    }
-
-    m_document.accept(saved);
-    publish(saved);
     return true;
   }
 
@@ -179,7 +177,7 @@ private:
   }
 
   void syncName(int slot) const {
-    rpgm::syncRecordName(m_file, static_cast<std::size_t>(slot), m_document.name(slot));
+    rpgm::syncRecordName(m_file, static_cast<std::size_t>(slot), m_document->name(slot));
   }
 
   void syncNames(int first) const {
@@ -187,19 +185,19 @@ private:
       return;
     }
 
-    for (int slot = first; slot <= m_document.maximum(); ++slot) {
+    for (int slot = first; slot <= m_document->maximum(); ++slot) {
       syncName(slot);
     }
   }
 
-  void publish(const rpgm::ItemDocument::Input& input) const {
-    if (auto* documents = rpgm::activeDocuments(m_file.parent_path())) {
-      documents->publish(m_file, input);
+  static void publish(const Path& file, const rpgm::ItemDocument::Input& input) {
+    if (auto* documents = rpgm::activeDocuments(file.parent_path())) {
+      documents->publish(file, input);
     }
   }
 
   Path m_file;
-  rpgm::ItemDocument m_document;
+  std::shared_ptr<rpgm::ItemDocument> m_document = std::make_shared<rpgm::ItemDocument>();
   std::vector<Change> m_past;
   std::vector<Change> m_future;
 };

@@ -2,6 +2,7 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -94,8 +95,14 @@ int checkSharedItems(const fs::path& temp) {
   name->setText("Staged");
   auto expected = original;
   expected.at(1).at("name") = "Staged";
-  if (!panel.save() || panel.isModified()) {
+  rpgm::DatabaseSave batch;
+  if (!panel.stage(batch) || read(file) != original || database.documents->find(file) != input) {
     return 38;
+  }
+
+  name->setText("Later");
+  if (!batch.commit() || panel.name() != "Later" || !panel.isModified() || !panel.canUndo()) {
+    return 39;
   }
 
   const auto committed = database.documents->find(file);
@@ -103,9 +110,52 @@ int checkSharedItems(const fs::path& temp) {
     return 40;
   }
 
+  panel.undo();
+  if (panel.name() != "Staged" || panel.items() != expected || panel.isModified() || !panel.canRedo()) {
+    return 41;
+  }
+
+  panel.undo(true);
+  if (panel.name() != "Later" || !panel.isModified() || committed->value() != expected) {
+    return 42;
+  }
+
   panel.discard();
   if (&panel.items() != &committed->value() || panel.items() != expected || panel.isModified() || panel.canUndo()) {
     return 43;
+  }
+
+  name->setText("Pending");
+  rpgm::DatabaseSave pending;
+  if (!panel.stage(pending) || !panel.load(file, nullptr, true)) {
+    return 54;
+  }
+
+  name->setText("Replacement");
+  if (!pending.commit() || !panel.isModified() || panel.name() != "Replacement" || panel.save()) {
+    return 55;
+  }
+
+  rpgm::DatabaseSave detached;
+  {
+    editor::ItemEditor temporary;
+    if (!temporary.load(file) || temporary.name() != "Pending") {
+      return 56;
+    }
+
+    auto* field = dynamic_cast<glacier::LineEdit*>(temporary.findChild("name"));
+    if (field == nullptr) {
+      return 57;
+    }
+
+    field->setText("Final");
+    if (!temporary.stage(detached)) {
+      return 58;
+    }
+  }
+
+  if (!detached.commit() || !panel.load(file) || panel.name() != "Final" || panel.isModified()) {
+    return 59;
   }
 
   return 0;

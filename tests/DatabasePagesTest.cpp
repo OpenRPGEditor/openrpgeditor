@@ -56,6 +56,24 @@ bool checkMaximum(const fs::path& data) {
       return false;
     }
 
+    if (category == 11) {
+      if (!pages.hasReference(11, 1, -1) || !pages.hasReference(11, 1, 0) || pages.hasReference(11, 1, 1) || !pages.hasReference(11, 1, -2)) {
+        return false;
+      }
+
+      if (!pages.select(2) || !pages.setMaximum(1, false) || !pages.set("/1/effects", Json::array({Json::object()}))) {
+        return false;
+      }
+
+      if (!pages.hasReference(11, 2, 0) || pages.hasReference(11, 3, 0) || pages.category() != 2 || !pages.hasReference(2, 1, 0)) {
+        return false;
+      }
+
+      if (!pages.undo() || pages.hasReference(2, 1, 0) || !pages.undo() || !pages.select(11)) {
+        return false;
+      }
+    }
+
     if (!pages.undo() || pages.isModified() || !pages.setMaximum(1, true) || pages.canRedo()) {
       return false;
     }

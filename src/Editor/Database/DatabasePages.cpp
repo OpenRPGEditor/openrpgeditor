@@ -26,6 +26,7 @@
 #include <charconv>
 #include <climits>
 #include <cmath>
+#include <cstddef>
 #include <deque>
 #include <format>
 #include <fstream>
@@ -632,21 +633,20 @@ struct DatabasePages::State {
     return true;
   }
 
-  bool open(int page, const fs::path& path, Schema schema, bool reload = false) {
+  bool prepare(const fs::path& path, Schema schema, bool reload) {
     error.clear();
     if (directory.empty()) {
       return fail(tr("Open a project first."));
     }
 
-    auto found = documents.find(path);
-    if (reload || found == documents.end()) {
+    if (reload || !documents.contains(path)) {
       Document next{schema};
       if (!safeDirectory(path)) {
         return fail(trFormat("Cannot read {}.", path.filename().string()));
       }
 
-      auto* documents = rpgm::activeDocuments(directory);
-      const auto input = documents && !reload ? documents->find(path) : nullptr;
+      auto* cache = rpgm::activeDocuments(directory);
+      const auto input = cache != nullptr && !reload ? cache->find(path) : nullptr;
       if (input) {
         next.bytes = input->source();
         next.data = input->value();
@@ -664,14 +664,22 @@ struct DatabasePages::State {
         return fail(trFormat("Invalid data in {}.", path.filename().string()));
       }
 
-      if (documents && !input && next.bytes) {
-        documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next.data, *next.bytes));
+      if (cache != nullptr && !input && next.bytes) {
+        cache->publish(path, std::make_shared<rpgm::JsonTransaction>(next.data, *next.bytes));
       }
 
-      found = this->documents.insert_or_assign(path, std::make_shared<Document>(std::move(next))).first;
+      documents.insert_or_assign(path, std::make_shared<Document>(std::move(next)));
     }
 
-    current = found->second.get();
+    return true;
+  }
+
+  bool open(int page, const fs::path& path, Schema schema, bool reload = false) {
+    if (!prepare(path, schema, reload)) {
+      return false;
+    }
+
+    current = documents.at(path).get();
     category = page;
     file = path;
     return true;
@@ -693,6 +701,47 @@ void DatabasePages::setDirectory(const fs::path& data) {
 
 bool DatabasePages::extensionsEnabled() const {
   return rpgm::projectExtensionsEnabled(m->directory.parent_path());
+}
+
+bool DatabasePages::hasReference(int category, int id, int entry) {
+  if (category < 0 || std::cmp_greater_equal(category, FILES.size()) || id <= 0) {
+    return false;
+  }
+
+  const auto file = FILES.at(static_cast<std::size_t>(category));
+  std::string_view field;
+  if (file == rpgm::files::COMMON_EVENTS) {
+    field = "list";
+  } else if (file == rpgm::files::SKILLS) {
+    field = "effects";
+  } else if (file == rpgm::files::CLASSES || file == rpgm::files::WEAPONS || file == rpgm::files::ARMORS || file == rpgm::files::ENEMIES || file == rpgm::files::STATES) {
+    field = "traits";
+  } else {
+    return false;
+  }
+
+  const auto path = rpgm::files::dataFile(m->directory, file);
+  if (!m->prepare(path, Schema::Records, false)) {
+    return false;
+  }
+
+  const auto& rows = m->documents.at(path)->data;
+  if (!rows.is_array() || std::cmp_greater_equal(id, rows.size())) {
+    return false;
+  }
+
+  const auto& row = rows.at(static_cast<std::size_t>(id));
+  const auto key = row.find("id");
+  if (key == row.end() || !key->is_number_integer() || *key != id) {
+    return false;
+  }
+
+  if (entry < 0) {
+    return file == rpgm::files::COMMON_EVENTS;
+  }
+
+  const auto entries = row.find(field);
+  return entries != row.end() && entries->is_array() && std::cmp_less(entry, entries->size());
 }
 
 bool DatabasePages::select(int category) {

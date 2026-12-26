@@ -18,24 +18,6 @@ inline const Json& field(const Json& obj, std::string_view key) {
   return it == obj.end() ? empty : *it;
 }
 
-inline const Json& referenceEntries(const Json& target, const std::filesystem::path& file) {
-  const auto name = file.filename();
-  if (name == rpgm::files::COMMON_EVENTS) {
-    return field(target, "list");
-  }
-
-  if (name == rpgm::files::SKILLS) {
-    return field(target, "effects");
-  }
-
-  if (name == rpgm::files::CLASSES || name == rpgm::files::WEAPONS || name == rpgm::files::ARMORS || name == rpgm::files::ENEMIES || name == rpgm::files::STATES) {
-    return field(target, "traits");
-  }
-
-  static const Json empty;
-  return empty;
-}
-
 inline const Json& at(const Json& array, size_t index) {
   static const Json empty;
   return array.is_array() && index < array.size() ? array[index] : empty;

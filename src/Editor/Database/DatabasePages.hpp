@@ -30,6 +30,8 @@ public:
   static constexpr int STANDARD_CATEGORIES = 15;
   [[nodiscard]] bool extensionsEnabled() const;
   bool select(int category);
+  // Check staged records without changing the active page or its undo history.
+  [[nodiscard]] bool hasReference(int category, int id, int entry);
   bool selectMapping(int category);
   bool selectLocale(std::string_view language, int mapId);
   // Read through the editing cache without moving the active undo stack.

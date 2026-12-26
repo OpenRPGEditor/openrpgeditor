@@ -2,6 +2,7 @@
 #include "Database/Plugins.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
+#include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/MapGrid.hpp"
 #include "Editor/Map/Parallax.hpp"
@@ -348,7 +349,7 @@ public:
       });
     }
 
-    editor::paintCheckerboard(renderer, map, view);
+    editor::paintCheckerboard(renderer, editor::MapGrid::checkerBounds(map, tile, renderer.pixelSize()), view, tile);
     parallax.paint(renderer, source, path, map, view, zoom(), !prisonMode, static_cast<std::uint64_t>(clock.frame()));
     const int firstX = int((view.x - map.x) / tile);
     const int firstY = int((view.y - map.y) / tile);

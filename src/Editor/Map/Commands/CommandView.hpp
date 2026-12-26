@@ -3,6 +3,7 @@
 #include "Editor/Map/Commands/CommandTheme.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
+#include "glacier/widgets/views/RowSelection.hpp"
 
 namespace editor {
 class FoldButton final : public glacier::PushButton {
@@ -57,12 +58,28 @@ public:
 
   void reset() {
     clearRows();
+    m_rows.clear();
     m_guides.clear();
     m_buttons.clear();
     m_levels.clear();
     m_icons.clear();
     m_ink.clear();
     m_pressed = -1;
+  }
+
+  void setModel(const glacier::RowModel auto& model, const std::vector<int>& visible) {
+    m_rows.clear();
+    for (const int row : visible) {
+      m_rows.append(model, row);
+    }
+  }
+
+  [[nodiscard]] int ownerRow(int visual) const {
+    return m_rows.resolve(visual);
+  }
+
+  [[nodiscard]] int adjacentRow(int direction) const {
+    return m_rows.adjacent(selectedRow(), direction);
   }
 
   void append(std::string step, bool foldable, bool collapsed, int level) {
@@ -305,6 +322,7 @@ private:
 
   std::vector<Guide> m_guides;
   std::vector<std::unique_ptr<glacier::PushButton>> m_buttons;
+  glacier::RowSelection m_rows;
   int m_pressed = -1;
   glacier::Vec2 m_pointer{};
 };

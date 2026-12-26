@@ -864,6 +864,20 @@ int main() {
       dialog.open(original, 20, 20);
       frame();
       select(row);
+      if (table->selectedRow() != 1) {
+        return 141;
+      }
+
+      send(KeyDown);
+      if (table->selectedRow() != 4) {
+        return 142;
+      }
+
+      send(KeyUp);
+      if (table->selectedRow() != 1) {
+        return 143;
+      }
+
       click(up->geometry());
       if (dialog.event() != moved) {
         return shop ? 60 : 61;

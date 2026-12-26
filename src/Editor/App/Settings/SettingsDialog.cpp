@@ -1,3 +1,9 @@
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#include "glacier/core/Translation.hpp"
+#include <array>
+#endif
+
 #include "SettingsDialog.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -50,9 +56,9 @@ bool loadForm(glacier::JsonLayout& form, std::size_t index, glacier::DiagnosticB
 #else
   constexpr std::array paths{":/assets/layouts/SettingsFrame.json", ":/assets/layouts/SettingsGeneral.json", ":/assets/layouts/SettingsInterface.json", ":/assets/layouts/SettingsToolbars.json",
                              ":/assets/layouts/SettingsFonts.json"};
-  const auto bytes = Resource::read(paths[index]);
+  const auto bytes = glacier::Resource::read(paths.at(index));
   if (!bytes) {
-    diagnostics.error("{}", trFormat("Cannot read {}", paths[index]));
+    diagnostics.error("{}", glacier::trFormat("Cannot read {}", paths.at(index)));
     return false;
   }
 

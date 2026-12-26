@@ -1,5 +1,9 @@
-#include "Editor/App/NoticeDialog.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/App/EditorExit.hpp"
+#include "Editor/App/NoticeDialog.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/render/Renderer.hpp"
 #if ORE_LIVE_LAYOUTS
@@ -33,7 +37,7 @@ NoticeDialog::NoticeDialog()
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::NOTICE, diagnostics);
 #else
-  const auto bytes = Resource::read(":/assets/layouts/Notice.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/Notice.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
 #if ORE_LIVE_LAYOUTS

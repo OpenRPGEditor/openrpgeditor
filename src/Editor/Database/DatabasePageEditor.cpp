@@ -1,5 +1,9 @@
-#include "Editor/Database/DatabasePageEditor.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Database/DatabaseFiles.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -130,7 +134,7 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
     return;
   }
 #else
-  const auto bytes = Resource::read(":/assets/layouts/DatabasePage.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/DatabasePage.json");
   if (!bytes || !m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
     return;
   }

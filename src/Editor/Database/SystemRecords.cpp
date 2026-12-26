@@ -1,6 +1,10 @@
-#include "Editor/Database/SystemRecords.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/SystemRecords.hpp"
 #include "glacier/Glacier.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/SystemRecord.ui.hpp"
@@ -144,7 +148,7 @@ struct SystemRecords::Impl {
       return false;
     }
 #else
-    const auto bytes = Resource::read(std::format(":/assets/layouts/{}.json", names[index]));
+    const auto bytes = glacier::Resource::read(std::format(":/assets/layouts/{}.json", names.at(index)));
     if (!bytes || !form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
       return false;
     }

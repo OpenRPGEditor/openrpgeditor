@@ -1,7 +1,11 @@
-#include "Editor/Database/GameConstants.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
+#include "Editor/Database/GameConstants.hpp"
 #include "glacier/Glacier.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/GameConstants.ui.hpp"
@@ -60,7 +64,7 @@ struct GameConstants::Impl {
       return;
     }
 #else
-    const auto bytes = Resource::read(":/assets/layouts/GameConstants.json");
+    const auto bytes = glacier::Resource::read(":/assets/layouts/GameConstants.json");
     if (!bytes || !form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
       return;
     }

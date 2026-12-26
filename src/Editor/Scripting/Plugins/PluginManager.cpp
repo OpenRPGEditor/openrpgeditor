@@ -1,3 +1,7 @@
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #if ORE_LIVE_LAYOUTS
@@ -81,7 +85,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
     return;
   }
 #else
-  auto data = Resource::read(":/assets/layouts/PluginManager.json");
+  auto data = glacier::Resource::read(":/assets/layouts/PluginManager.json");
   if (!data || !m_form->load(std::string_view(reinterpret_cast<const char*>(data->data()), data->size()), diagnostics)) {
     return;
   }

@@ -1,3 +1,7 @@
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#endif
+
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordPanel.hpp"
@@ -96,7 +100,7 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
     return;
   }
 #else
-  const auto bytes = Resource::read(":/assets/layouts/ActorGeneral.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/ActorGeneral.json");
   if (!bytes || !m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics)) {
     return;
   }

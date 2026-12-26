@@ -1,3 +1,9 @@
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#include "glacier/core/Translation.hpp"
+#include <array>
+#endif
+
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -120,9 +126,9 @@ bool loadPage(glacier::JsonLayout& page, size_t index, glacier::DiagnosticBag& d
 #else
   constexpr std::array paths{":/assets/layouts/FirstBootWarning.json", ":/assets/layouts/FirstBootWelcome.json",  ":/assets/layouts/FirstBootInterface.json",
                              ":/assets/layouts/FirstBootMakers.json",  ":/assets/layouts/FirstBootProjects.json", ":/assets/layouts/FirstBootExtensions.json"};
-  const auto bytes = Resource::read(paths[index]);
+  const auto bytes = glacier::Resource::read(paths.at(index));
   if (!bytes) {
-    diagnostics.error("{}", trFormat("Cannot read {}", paths[index]));
+    diagnostics.error("{}", glacier::trFormat("Cannot read {}", paths.at(index)));
     return false;
   }
 

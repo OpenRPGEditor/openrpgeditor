@@ -21,7 +21,7 @@ EventImageBox::EventImageBox(glacier::Widget* parent)
 #if ORE_COMPILE_LAYOUTS
   const bool loaded = m_form->load(glacier::generated::EVENT_IMAGE_BOX, diagnostics);
 #else
-  const auto bytes = Resource::read(":/assets/layouts/EventImageBox.json");
+  const auto bytes = glacier::Resource::read(":/assets/layouts/EventImageBox.json");
   const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
 #endif
   if (!loaded) {

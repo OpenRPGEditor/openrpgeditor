@@ -150,25 +150,24 @@ void report(const FilenameCheck& check) {
 
 bool applySuggestions(FilenameCheck& check) {
   bool ok = true;
-  // The model reports database renames before references inside those files.
-  // A single path may also occur in the extension scan. Prefer the full name.
-  std::set<std::string> renamed;
+  // A failed document must not be retried for each of its remaining rows.
+  std::set<std::string> attempted;
   std::size_t row{};
-  const auto limit = check.issues().size();
-  for (std::size_t attempt = 0; attempt < limit && row < check.issues().size(); ++attempt) {
+  while (row < check.issues().size()) {
     const auto& issue = check.issues().at(row);
-    if (!automatic(issue) || (issue.rename && !renamed.insert(issue.current).second)) {
+    if (!automatic(issue) || (!issue.rename && !attempted.insert(issue.file).second)) {
       ++row;
       continue;
     }
 
-    // Successful edits remove the row. Keep the replacement alive across apply.
-    const auto replacement = issue.suggested;
-    if (!check.apply(row, replacement)) {
-      std::println(stderr, "Could not apply {}: {}", replacement, check.status());
-      ++row;
-      ok = false;
+    // Successful writes remove rows. Only access the issue again on failure.
+    if (issue.rename ? check.apply(row, issue.suggested) : check.applySuggestedReferences(row)) {
+      continue;
     }
+
+    std::println(stderr, "Could not apply fixes to {}: {}", issue.file, check.status());
+    ++row;
+    ok = false;
   }
 
   return ok;

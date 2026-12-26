@@ -41,6 +41,8 @@ public:
   void setRegistered(std::string_view extension, bool enabled);
   void rescan();
   bool update();
+  // Apply all unambiguous reference fixes in the selected database document.
+  [[nodiscard]] bool applySuggestedReferences(std::size_t row);
   bool apply(std::size_t row, std::string_view replacement);
   [[nodiscard]] const std::vector<Issue>& issues() const;
   [[nodiscard]] std::string_view status() const;
@@ -48,6 +50,7 @@ public:
   [[nodiscard]] bool changed() const;
 
 private:
+  bool applyReferences(std::size_t row, std::string_view replacement, bool batch);
   struct Impl;
   std::unique_ptr<Impl> m_state;
 };

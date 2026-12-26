@@ -78,6 +78,20 @@ int main() {
   };
 
   require(view.effects() && !pages.isModified());
+
+  require(pages.select(2));
+  require(pages.set("/1/name", "Cure"));
+  require(pages.select(1));
+  view.setRecord("/1");
+  require(find.operator()<glacier::TableView>("learnings")->cellText(0, 1) == "Cure");
+  click("editSkill");
+  require(find.operator()<glacier::TableView>("skills")->cellText(0, 1) == "Cure");
+  click("cancel");
+  require(pages.select(2) && pages.undo());
+  require(pages.select(1));
+  view.setRecord("/1");
+  require(find.operator()<glacier::TableView>("learnings")->cellText(0, 1) == "Heal");
+
   click("params/0");
   require(spin("start")->value() == 51 && spin("end")->value() == 149);
   auto rect = find.operator()<glacier::Widget>("graph")->geometry();

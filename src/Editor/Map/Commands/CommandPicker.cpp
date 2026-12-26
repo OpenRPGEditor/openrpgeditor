@@ -1,119 +1,148 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
+#include "Editor/Map/Commands/CommandPicker.hpp"
 
 #include "Database/Database.hpp"
 #include "Database/DatabaseDocuments.hpp"
-#include "Editor/App/Translation.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/Template.hpp"
+#include "Editor/App/FormBindings.hpp"
+#include "Editor/App/TranslationKey.hpp"
+#include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
-#include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/CommandPicker.ui.hpp"
+#include "Editor/Map/Commands/CommandPickerActor.ui.hpp"
+#include "Editor/Map/Commands/CommandPickerAudio.ui.hpp"
+#include "Editor/Map/Commands/CommandPickerFlow.ui.hpp"
+#include "Editor/Map/Commands/CommandPickerScene.ui.hpp"
+#include "Editor/Map/Commands/CommandPickerScreen.ui.hpp"
+#include "Editor/Map/Commands/CommandPickerSystem.ui.hpp"
 #include "Editor/Map/Commands/CommandPresets.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/layout/Spring.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
-#if ORE_COMPILE_LAYOUTS
-#include "Editor/Map/Commands/CommandPicker.ui.hpp"
-#endif
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace editor {
+namespace render = glacier::render;
+namespace util = glacier::util;
+using glacier::Alignment;
+using glacier::Color;
+using glacier::Dialog;
+using glacier::FocusChain;
+using glacier::JsonLayout;
+using glacier::Margins;
+using glacier::PushButton;
+using glacier::Rect;
+using glacier::SizePolicy;
+using glacier::Theme;
 using glacier::tr;
+using glacier::translations;
 using glacier::trFormat;
+using glacier::Vec2;
+using glacier::Widget;
 
 namespace {
+namespace generated = glacier::generated;
+
 struct Tab {
-  const char* label;
-  std::vector<std::vector<int>> columns;
+  const char* title;
+  const char* form;
+  bool (FormBindings::*load)();
 };
 
-// Keep related commands in the same columns as the original command window.
-const Tab TABS[]{{trNoop("Actor"), {{311, 312, 326, 315, 316, 318}, {125, 313, 319, 320, 321, 314}, {126, 127, 128, 129, 324, 325, 317}, {334, 335, 336, 331, 332, 342, 333}}},
-                 {trNoop("Audio"), {{241, 243, 242, 244}, {245, 246, 261}, {249, 250, 251}}},
-                 {trNoop("Flow Control"), {{108, 111, 112, 118, 119, 113, 230}, {121, 123, 122, 117, 124, 214, 115}, {201, 203, 202, 355, 356, 357, 353, 354}}},
-                 {trNoop("Scene"), {{101, 102, 105, 103, 104, 205}, {212, 337, 213, 302, 301, 303}, {211, 206, 340, 217}}},
-                 {trNoop("Screen"), {{231, 232, 233, 234, 235}, {223, 224, 225, 221, 222}, {236, 204}}},
-                 {trNoop("System"), {{351, 352, 135, 134, 137, 136}, {132, 140, 133, 139, 281, 284}, {322, 282, 283, 323, 216, 138}}}};
+constexpr int MV_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MV);
+constexpr int MZ_PLUGIN = std::to_underlying(EventCode::Plugin_Command_del_MZ);
+
+constexpr std::array TABS{
+    Tab{.title = trNoop("Actor"), .form = "CommandPickerActor", .load = &FormBindings::load<generated::COMMAND_PICKER_ACTOR>},
+    Tab{.title = trNoop("Audio"), .form = "CommandPickerAudio", .load = &FormBindings::load<generated::COMMAND_PICKER_AUDIO>},
+    Tab{.title = trNoop("Flow Control"), .form = "CommandPickerFlow", .load = &FormBindings::load<generated::COMMAND_PICKER_FLOW>},
+    Tab{.title = trNoop("Scene"), .form = "CommandPickerScene", .load = &FormBindings::load<generated::COMMAND_PICKER_SCENE>},
+    Tab{.title = trNoop("Screen"), .form = "CommandPickerScreen", .load = &FormBindings::load<generated::COMMAND_PICKER_SCREEN>},
+    Tab{.title = trNoop("System"), .form = "CommandPickerSystem", .load = &FormBindings::load<generated::COMMAND_PICKER_SYSTEM>},
+};
+
+int commandCode(std::string_view id) {
+  constexpr std::string_view prefix = "command";
+  if (!id.starts_with(prefix) || id.size() != prefix.size() + 3) {
+    return 0;
+  }
+
+  id.remove_prefix(prefix.size());
+  int code{};
+  for (const char digit : id) {
+    if (digit < '0' || digit > '9') {
+      return 0;
+    }
+
+    code = (code * 10) + (digit - '0');
+  }
+
+  return code >= std::to_underlying(EventCode::Show_Text) && code <= MZ_PLUGIN ? code : 0;
+}
 } // namespace
 
 CommandPicker::CommandPicker(Caption caption)
-: glacier::Dialog(glacier::tr("Command Window"))
-, m_caption(caption) {
+: Dialog(tr("Command Window"))
+, m_caption(caption)
+, m_form(emplaceChild<JsonLayout>()) {
   setOpen(false);
-  m_form = emplaceChild<glacier::JsonLayout>();
-  glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-  const bool loaded = m_form->load(glacier::generated::COMMAND_PICKER, diagnostics);
-#else
-  const auto bytes = glacier::Resource::read(":/assets/layouts/CommandPicker.json");
-  const bool loaded = bytes && m_form->load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
-#endif
-  m_preset = dynamic_cast<glacier::ComboBox*>(m_form->widget("commandPreset"));
-  m_tabs = dynamic_cast<glacier::TabWidget*>(m_form->widget("commandTabs"));
-  m_buttonRow = m_form->widget("footer");
-  m_cancel = dynamic_cast<glacier::PushButton*>(m_form->widget("cancel"));
-  if (!loaded || !m_preset || !m_tabs || !m_buttonRow || !m_cancel) {
-    diagnostics.error("{}", glacier::tr("Could not load the command picker form"));
+  FormBindings shell(*m_form, "CommandPicker");
+  if (!shell.load<generated::COMMAND_PICKER>()) {
     return;
   }
-#if ORE_LIVE_LAYOUTS
-  LiveLayouts::track(*m_form, "CommandPicker");
-#endif
-  m_tabs->setScrollButtonsVisible(true);
-  for (size_t tab = 0; tab < std::size(TABS); ++tab) {
-    auto* page = m_tabs->emplaceChild<glacier::Widget>();
-    auto* columns = page->setLayout<glacier::HBoxLayout>();
-    columns->setMargins(glacier::Margins::uniform(6));
-    columns->setSpacing(8);
-    m_tabs->addTab(page, glacier::tr(TABS[tab].label));
-    int x = 0;
-    for (const auto& column : TABS[tab].columns) {
-      auto* group = page->emplaceChild<glacier::Widget>();
-      group->setSizePolicy(glacier::SizePolicy::Ignored, glacier::SizePolicy::Expanding);
-      columns->addWidget(group, 1);
-      auto* rows = group->setLayout<glacier::VBoxLayout>();
-      rows->setMargins({});
-      rows->setSpacing(7);
-      int y = 0;
-      for (int code : column) {
-        auto* button = group->emplaceChild<glacier::PushButton>();
-        button->setSizePolicy(glacier::SizePolicy::Ignored, glacier::SizePolicy::Ignored);
-        rows->addWidget(button, 1);
-        button->setObjectName("command" + std::to_string(code));
-        button->setIcon(ResourceManager::instance()->loadEditorTexture(commandIconPath(code)));
-        button->setIconSize({18, 18});
-        button->setTextAlignment(glacier::Alignment::Leading);
-        button->clicked.connect([this, code, button] {
-          if (button->isVisible() && isOpen()) {
-            m_selection = code;
-            accept();
-          }
-        });
 
-        m_entries.push_back({code, int(tab), x, y, button});
-        if (code != 356) {
-          ++y;
-        }
-      }
-
-      // The MV and MZ plugin commands share one slot. Reserve seven
-      // rows on every page so shorter columns keep their alignment.
-      for (; y < 7; ++y) {
-        rows->addStretch();
-      }
-
-      ++x;
-    }
+  shell.bind(m_preset, "commandPreset");
+  shell.bind(m_tabs, "commandTabs");
+  shell.bind(m_buttonRow, "footer");
+  shell.bind(m_cancel, "cancel");
+  if (!shell.valid()) {
+    return;
   }
 
-  m_preset->currentIndexChanged.connect([this](int index) {
-    if (!isOpen() || !m_preset->isVisible() || index <= 0 || size_t(index) > m_presets.size()) {
+  m_tabs->setScrollButtonsVisible(true);
+  for (const auto& tab : TABS) {
+    auto* page = m_tabs->emplaceChild<JsonLayout>();
+    FormBindings form(*page, tab.form);
+    if (!(form.*tab.load)() || !bindPage(*page)) {
+      m_entries.clear();
+      glacier::DiagnosticBag diagnostics;
+      diagnostics.error("{}", trFormat("Could not load the {} command page.", tab.form));
       return;
     }
 
-    auto rows = commandPreset(m_presets[index - 1].commands);
+    m_tabs->addTab(page, tr(tab.title));
+  }
+
+  m_preset->currentIndexChanged.connect([this](int index) {
+    if (!isOpen() || !m_preset->isVisible() || index <= 0 || static_cast<std::size_t>(index) > m_presets.size()) {
+      return;
+    }
+
+    const auto& preset = m_presets.at(static_cast<std::size_t>(index - 1));
+    auto rows = commandPreset(preset.commands);
     if (!rows) {
       updatePresets(index);
       return;
@@ -122,38 +151,97 @@ CommandPicker::CommandPicker(Caption caption)
     setOpen(false);
     presetSelected.emit(*rows);
   });
-
   m_tabs->currentChanged.connect([this](int index) {
     showTab(index);
   });
-
   m_cancel->clicked.connect([this] {
     reject();
   });
-
   translate();
-  m_translation = glacier::translations().changed.connectScoped([this] {
+  m_translation = translations().changed.connectScoped([this] {
     translate();
   });
+}
+
+bool CommandPicker::bindPage(const JsonLayout& page) {
+  if (page.rootWidget() == nullptr) {
+    return false;
+  }
+
+  const auto* columns = dynamic_cast<const glacier::HBoxLayout*>(page.rootWidget()->layout());
+  if (columns == nullptr || columns->items().empty()) {
+    return false;
+  }
+
+  const auto tab = m_tabs->count();
+  int column = 0;
+  for (const auto& group : columns->items()) {
+    const auto* rows = group.widget == nullptr ? nullptr : dynamic_cast<const glacier::VBoxLayout*>(group.widget->layout());
+    if (rows == nullptr || rows->items().empty()) {
+      return false;
+    }
+
+    group.widget->setSizePolicy(SizePolicy::Ignored, SizePolicy::Expanding);
+    int row = 0;
+    for (const auto& cell : rows->items()) {
+      if (dynamic_cast<const glacier::Spring*>(cell.widget) != nullptr) {
+        ++row;
+        continue;
+      }
+
+      auto* button = dynamic_cast<PushButton*>(cell.widget);
+      if (button == nullptr) {
+        return false;
+      }
+
+      const int code = commandCode(button->objectName());
+      if (code == 0 || std::ranges::contains(m_entries, code, &Entry::code)) {
+        return false;
+      }
+
+      button->setSizePolicy(SizePolicy::Ignored, SizePolicy::Ignored);
+      button->setIcon(ResourceManager::instance()->loadEditorTexture(commandIconPath(code)));
+      button->setIconSize({.width = 18, .height = 18});
+      button->setTextAlignment(Alignment::Leading);
+      button->clicked.connect([this, code, button] {
+        if (button->isVisible() && isOpen()) {
+          m_selection = code;
+          accept();
+        }
+      });
+
+      m_entries.push_back({.code = code, .tab = tab, .column = column, .row = row, .columns = static_cast<int>(columns->items().size()), .button = button});
+      // The two plugin commands occupy the same row. Only one is visible.
+      if (code != MV_PLUGIN) {
+        ++row;
+      }
+    }
+
+    ++column;
+  }
+
+  return true;
 }
 
 void CommandPicker::loadPresets() {
   // Snapshot values on open. Database reloads can replace either representation.
   m_presets.clear();
   const auto* database = Database::instance();
-  if (!database) {
+  if (database == nullptr) {
     return;
   }
 
   if (const auto& documents = database->documents) {
-    if (auto input = documents->find(documents->directory() / "Templates.json")) {
+    if (const auto input = documents->find(documents->directory() / extensionFiles::TEMPLATES)) {
       const auto& root = input->value();
-      auto entries = root.find("templates");
+      const auto entries = root.find("templates");
       if (entries != root.end() && entries->is_array()) {
         for (const auto& entry : *entries) {
-          auto type = entry.find("type"), name = entry.find("name"), commands = entry.find("commands");
-          if (type != entry.end() && *type == int(Template::TemplateType::Command) && name != entry.end() && name->is_string() && commands != entry.end() && commands->is_string()) {
-            m_presets.push_back({name->get<std::string>(), commands->get<std::string>()});
+          const auto type = entry.find("type");
+          const auto name = entry.find("name");
+          const auto commands = entry.find("commands");
+          if (type != entry.end() && *type == static_cast<int>(Template::TemplateType::Command) && name != entry.end() && name->is_string() && commands != entry.end() && commands->is_string()) {
+            m_presets.push_back({.name = name->get<std::string>(), .commands = commands->get<std::string>()});
           }
         }
       }
@@ -165,14 +253,14 @@ void CommandPicker::loadPresets() {
   if (database->templates) {
     for (const auto& entry : database->templates->templates) {
       if (entry.type() == Template::TemplateType::Command) {
-        m_presets.push_back({entry.name(), entry.commands()});
+        m_presets.push_back({.name = entry.name(), .commands = entry.commands()});
       }
     }
   }
 }
 
 void CommandPicker::updatePresets(int invalid) {
-  std::vector<std::string> labels{invalid ? glacier::trFormat("Invalid command preset: {}", m_presets[invalid - 1].name) : glacier::tr("Select a preset to insert into selection…")};
+  std::vector<std::string> labels{invalid > 0 ? trFormat("Invalid command preset: {}", m_presets.at(static_cast<std::size_t>(invalid - 1)).name) : tr("Select a preset to insert into selection…")};
   for (const auto& entry : m_presets) {
     labels.push_back(entry.name);
   }
@@ -183,9 +271,10 @@ void CommandPicker::updatePresets(int invalid) {
 
 void CommandPicker::translate() {
   updatePresets();
-  setTitle(glacier::tr("Command Window"));
-  for (size_t i = 0; i < std::size(TABS); ++i) {
-    m_tabs->setTabText(int(i), glacier::tr(TABS[i].label));
+  setTitle(tr("Command Window"));
+  int index = 0;
+  for (const auto& tab : TABS) {
+    m_tabs->setTabText(index++, tr(tab.title));
   }
 
   for (const auto& entry : m_entries) {
@@ -193,7 +282,7 @@ void CommandPicker::translate() {
   }
 }
 
-void CommandPicker::focus(glacier::Widget* widget) {
+void CommandPicker::focus(Widget* widget) {
   m_preset->setFocused(widget == m_preset);
   m_tabs->setFocused(widget == m_tabs);
   m_cancel->setFocused(widget == m_cancel);
@@ -204,11 +293,13 @@ void CommandPicker::focus(glacier::Widget* widget) {
 
 void CommandPicker::showTab(int index) {
   for (const auto& entry : m_entries) {
-    entry.button->setVisible(entry.tab == index && entry.code != (m_mz ? 356 : 357));
+    entry.button->setVisible(entry.tab == index && entry.code != (m_mz ? MV_PLUGIN : MZ_PLUGIN));
     entry.button->setHovered(false);
     entry.button->setPressed(false);
   }
 
+  m_cancel->setPressed(false);
+  m_cancel->setHovered(false);
   m_pressed = nullptr;
   focus(m_tabs);
 }
@@ -244,7 +335,6 @@ void CommandPicker::navigate(int dx, int dy) {
   const auto it = std::ranges::find_if(m_entries, [](const Entry& entry) {
     return entry.button->isFocused();
   });
-
   if (it == m_entries.end()) {
     return;
   }
@@ -260,18 +350,18 @@ void CommandPicker::navigate(int dx, int dy) {
       continue;
     }
 
-    if (!best || std::abs(entry.row - it->row - dy) < std::abs(best->row - it->row - dy)) {
+    if (best == nullptr || util::abs(entry.row - it->row - dy) < util::abs(best->row - it->row - dy)) {
       best = &entry;
     }
   }
 
-  if (best) {
+  if (best != nullptr) {
     focus(best->button);
   }
 }
 
-void CommandPicker::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
-  using enum glacier::render::InputEventType;
+void CommandPicker::handle(const render::InputEvent& event, Rect viewport) {
+  using enum render::InputEventType;
   if (!isOpen()) {
     return;
   }
@@ -292,11 +382,11 @@ void CommandPicker::handle(const glacier::render::InputEvent& event, glacier::Re
     return;
   }
 
-  if (handleMove(event, viewport)) {
+  if (handleMove(event, m_bounds.width > 0 ? m_bounds : viewport)) {
     return;
   }
 
-  if (event.type == FocusLost || (event.type == MouseMove && event.leftButtonHeld == false)) {
+  if (event.type == FocusLost || (event.type == MouseMove && !event.leftButtonHeld)) {
     if (auto* button = std::exchange(m_pressed, nullptr)) {
       button->setPressed(false);
     }
@@ -318,16 +408,21 @@ void CommandPicker::handle(const glacier::render::InputEvent& event, glacier::Re
     return;
   }
 
-  glacier::FocusChain chain(*this);
-  if (dynamic_cast<glacier::PushButton*>(chain.current()) && (event.type == KeyLeft || event.type == KeyRight || event.type == KeyUp || event.type == KeyDown)) {
-    navigate((event.type == KeyRight) - (event.type == KeyLeft), (event.type == KeyDown) - (event.type == KeyUp));
+  FocusChain chain(*this);
+  if (dynamic_cast<PushButton*>(chain.current()) != nullptr && (event.type == KeyLeft || event.type == KeyRight || event.type == KeyUp || event.type == KeyDown)) {
+    if (event.type == KeyLeft || event.type == KeyRight) {
+      navigate((event.type == KeyRight) != isRightToLeft() ? 1 : -1, 0);
+    } else {
+      navigate(0, event.type == KeyDown ? 1 : -1);
+    }
+
     return;
   }
 
-  const glacier::Vec2 point{event.x, event.y};
-  if (event.type == MouseMove) {
+  const Vec2 point{.x = event.x, .y = event.y};
+  if (event.type == MouseMove || event.type == MouseLeave || event.type == FocusLost) {
     for (auto* item : chain.tabStops()) {
-      item->setHovered(item->geometry().contains(point));
+      item->setHovered(event.type == MouseMove && item->geometry().contains(point));
     }
   }
 
@@ -338,14 +433,14 @@ void CommandPicker::handle(const glacier::render::InputEvent& event, glacier::Re
       return;
     }
 
-    if (auto* button = dynamic_cast<glacier::PushButton*>(chain.current())) {
+    if (auto* button = dynamic_cast<PushButton*>(chain.current()); button != nullptr && button->geometry().contains(point)) {
       m_pressed = button;
       button->setPressed(true);
       return;
     }
   }
 
-  if (event.type == MouseUp && event.button == 1 && m_pressed) {
+  if (event.type == MouseUp && event.button == 1 && m_pressed != nullptr) {
     auto* button = std::exchange(m_pressed, nullptr);
     button->setPressed(false);
     if (button->geometry().contains(point)) {
@@ -364,25 +459,24 @@ void CommandPicker::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 }
 
-void CommandPicker::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+void CommandPicker::render(render::Renderer& renderer, const Theme& theme) {
   if (!isOpen()) {
     return;
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
+  m_bounds = renderer.currentClipRect();
   // Keep the window stationary as translated captions and column counts vary between tabs.
-  float desiredWidth = 790.f;
+  float desiredWidth = 790.F;
   for (const auto& item : m_entries) {
-    desiredWidth = glacier::util::max(desiredWidth, item.button->sizeHint().width * TABS[item.tab].columns.size() + 76.f);
+    desiredWidth = util::max(desiredWidth, (item.button->sizeHint().width * static_cast<float>(item.columns)) + 76.F);
   }
 
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(viewport, {desiredWidth, m_preset->isVisible() ? 496.f : 456.f});
-  const auto area = contentsRect().inset(glacier::Margins::uniform(12));
+  layoutIn(m_bounds, {.width = desiredWidth, .height = m_preset->isVisible() ? 496.F : 456.F});
+  const auto area = contentsRect().inset(Margins::uniform(12));
   m_form->setGeometry(area);
   m_footer.layout(m_buttonRow->geometry(), {nullptr, m_cancel, nullptr});
-  renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
-  glacier::Dialog::render(renderer, theme);
+  renderer.drawRectFilled(m_bounds, Color::fromHex(0, .3F));
+  Dialog::render(renderer, theme);
   if (std::exchange(m_showPresets, false)) {
     m_preset->showPopup(renderer);
   }

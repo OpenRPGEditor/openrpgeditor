@@ -1,6 +1,20 @@
-#pragma once
-#include "glacier/Glacier.hpp"
+#ifndef ORE_EDITOR_MAP_COMMANDS_COMMAND_PICKER_HPP
+#define ORE_EDITOR_MAP_COMMANDS_COMMAND_PICKER_HPP
+
+#include "glacier/core/Signal.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <vector>
 
 namespace editor {
 class CommandPicker final : public glacier::Dialog {
@@ -20,7 +34,8 @@ public:
 
 private:
   struct Preset {
-    std::string name, commands;
+    std::string name;
+    std::string commands;
   };
 
   void loadPresets();
@@ -34,9 +49,11 @@ private:
     int tab;
     int column;
     int row;
+    int columns;
     glacier::PushButton* button;
   };
 
+  bool bindPage(const glacier::JsonLayout& page);
   void translate();
   void showTab(int index);
   void focus(glacier::Widget* widget);
@@ -49,8 +66,11 @@ private:
   glacier::PushButton* m_cancel{};
   glacier::PushButton* m_pressed{};
   glacier::DialogButtonBox m_footer;
+  glacier::Rect m_bounds{};
   int m_selection{};
   bool m_mz{};
   glacier::ScopedConnection m_translation;
 };
 } // namespace editor
+
+#endif

@@ -1,0 +1,134 @@
+{
+  "type": "HBox",
+  "padding": 6,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 7,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "command241",
+          "text": "Play BGM",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command243",
+          "text": "Save BGM",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command242",
+          "text": "Fadeout BGM",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command244",
+          "text": "Resume BGM",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        }
+      ]
+    },
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 7,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "command245",
+          "text": "Play BGS",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command246",
+          "text": "Fadeout BGS",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command261",
+          "text": "Play Movie",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        }
+      ]
+    },
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 7,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "command249",
+          "text": "Play ME",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command250",
+          "text": "Play SE",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command251",
+          "text": "Stop SE",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "Spring"
+        }
+      ]
+    }
+  ]
+}

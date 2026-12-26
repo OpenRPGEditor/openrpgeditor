@@ -1134,8 +1134,7 @@ void MoveRouteDialog::render(glacier::render::Renderer& renderer, const glacier:
     return;
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  const auto viewport = renderer.currentClipRect();
   const bool hasMap = m_map && m_map->document.width > 0 && m_map->document.height > 0;
   const bool wide = hasMap && viewport.width >= 890;
   layoutIn(viewport, {wide ? 1120.f : 740.f, 680});

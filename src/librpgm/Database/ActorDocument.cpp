@@ -2,9 +2,14 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Utils/AtomicFile.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <nlohmann/json.hpp>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace ProjectFiles {
 namespace {
@@ -261,7 +266,7 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
 
   m_error = "Invalid actor data in Actors.json.";
   const auto& data = input->value();
-  if (!data.is_array()) {
+  if (!data.is_array() || (!data.empty() && !std::in_range<int>(data.size() - 1))) {
     return false;
   }
 
@@ -288,6 +293,7 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
     }
   }
 
+  m_savedMaximum = data.empty() ? 0 : static_cast<int>(data.size() - 1);
   m_saved = std::move(records);
   reset(reload);
   m_error.clear();
@@ -299,6 +305,7 @@ void ActorDocument::discard() {
 }
 
 void ActorDocument::reset(bool syncNames) {
+  m_maximum = m_savedMaximum;
   m_records = m_saved;
   if (syncNames) {
     for (const auto& actor : m_records) {
@@ -367,48 +374,89 @@ bool ActorDocument::paste(size_t row, const Json& actors) {
   return true;
 }
 
+namespace {
+const Json& blankActor() {
+  static const Json fields = {
+      {"name", ""},          {"nickname", ""},      {"classId", 1},   {"initialLevel", 1}, {"maxLevel", 99},    {"profile", ""},           {"note", ""},
+      {"characterName", ""}, {"characterIndex", 0}, {"faceName", ""}, {"faceIndex", 0},    {"battlerName", ""}, {"equips", Json::array()}, {"traits", Json::array()},
+  };
+  return fields;
+}
+} // namespace
+
 bool ActorDocument::clear(size_t row) {
-  return paste(row, Json::array({{{"name", ""},
-                                  {"nickname", ""},
-                                  {"classId", 1},
-                                  {"initialLevel", 1},
-                                  {"maxLevel", 99},
-                                  {"profile", ""},
-                                  {"note", ""},
-                                  {"characterName", ""},
-                                  {"characterIndex", 0},
-                                  {"faceName", ""},
-                                  {"faceIndex", 0},
-                                  {"battlerName", ""},
-                                  {"equips", Json::array()},
-                                  {"traits", Json::array()}}}));
+  return paste(row, Json::array({blankActor()}));
 }
 
-void ActorDocument::exchange(size_t row, std::vector<Record>& records) {
-  for (auto& previous : records) {
-    auto& actor = m_records[row++];
-    std::swap(previous, actor);
-    if (previous.name != actor.name) {
-      rpgm::syncRecordName(m_file, actor.index, actor.name);
+bool ActorDocument::setMaximum(int count) {
+  if (count < 1 || m_file.empty()) {
+    return false;
+  }
+
+  if (count == m_maximum) {
+    return true;
+  }
+
+  // A sparse file's last ID can exceed its number of visible actors.
+  const auto first = std::ranges::upper_bound(m_records, static_cast<size_t>(count), {}, &Record::index);
+  Change change{.row = static_cast<size_t>(first - m_records.begin()), .previous = {}, .maximum = count};
+  if (count > m_maximum) {
+    change.previous.reserve(static_cast<size_t>(count - m_maximum));
+    for (int slot = m_maximum; slot < count; ++slot) {
+      auto& actor = change.previous.emplace_back();
+      actor.index = static_cast<size_t>(slot) + 1;
+      actor.original = blankActor();
+      actor.original.emplace("id", actor.index);
     }
   }
 
-  m_modified = m_records != m_saved;
+  apply(std::move(change));
+  return true;
 }
 
-void ActorDocument::replace(size_t row, std::vector<Record> records) {
-  auto first = m_records.begin() + row;
-  if (std::equal(records.begin(), records.end(), first)) {
-    return;
+void ActorDocument::exchange(Change& change) {
+  if (change.maximum.has_value()) {
+    // Only the tail moves between the document and the history entry.
+    if (*change.maximum < m_maximum) {
+      const auto first = m_records.begin() + static_cast<std::ptrdiff_t>(change.row);
+      change.previous.assign(std::make_move_iterator(first), std::make_move_iterator(m_records.end()));
+      m_records.erase(first, m_records.end());
+    } else {
+      m_records.insert(m_records.end(), std::make_move_iterator(change.previous.begin()), std::make_move_iterator(change.previous.end()));
+      change.previous.clear();
+    }
+
+    std::swap(m_maximum, *change.maximum);
+  } else {
+    auto current = m_records.begin() + static_cast<std::ptrdiff_t>(change.row);
+    for (auto& previous : change.previous) {
+      auto& actor = *current++;
+      std::swap(previous, actor);
+      if (previous.name != actor.name) {
+        rpgm::syncRecordName(m_file, actor.index, actor.name);
+      }
+    }
   }
 
-  if (m_undo.size() == 256) {
+  m_modified = m_maximum != m_savedMaximum || m_records != m_saved;
+}
+
+void ActorDocument::apply(Change change) {
+  constexpr size_t historyLimit = 256;
+  if (m_undo.size() == historyLimit) {
     m_undo.erase(m_undo.begin());
   }
 
-  exchange(row, records);
-  m_undo.push_back({row, std::move(records)});
+  exchange(change);
+  m_undo.push_back(std::move(change));
   m_redo.clear();
+}
+
+void ActorDocument::replace(size_t row, std::vector<Record> records) {
+  const auto first = m_records.begin() + static_cast<std::ptrdiff_t>(row);
+  if (!std::equal(records.begin(), records.end(), first)) {
+    apply({.row = row, .previous = std::move(records), .maximum = std::nullopt});
+  }
 }
 
 int ActorDocument::undo(bool redo) {
@@ -419,11 +467,25 @@ int ActorDocument::undo(bool redo) {
   }
 
   auto& change = source.back();
-  const auto row = change.row;
-  exchange(row, change.previous);
+  exchange(change);
+  const auto row = m_records.empty() ? 0 : std::min(change.row, m_records.size() - 1);
   target.push_back(std::move(change));
   source.pop_back();
-  return int(row);
+  return static_cast<int>(row);
+}
+
+void ActorDocument::overlay(Json& data) const {
+  if (!m_modified || !data.is_array()) {
+    return;
+  }
+
+  // Undo can restore holes in a range that was filled and saved since.
+  auto& slots = data.get_ref<Json::array_t&>();
+  slots.clear();
+  slots.resize(static_cast<size_t>(m_maximum) + 1);
+  for (const auto& actor : m_records) {
+    slots.at(actor.index) = encode(actor);
+  }
 }
 
 bool ActorDocument::save() {
@@ -434,9 +496,7 @@ bool ActorDocument::save() {
 
   // Keep null slots, plugin fields, equipment and the original key order.
   auto data = Json::parse(m_source, nullptr, false);
-  for (const auto& actor : m_records) {
-    data[actor.index] = encode(actor);
-  }
+  overlay(data);
 
   const auto bytes = data.dump(-1, ' ', false, Json::error_handler_t::replace);
   if (Json::parse(bytes, nullptr, false) != data) {
@@ -462,6 +522,7 @@ bool ActorDocument::save() {
 
   rpgm::commitDocument(m_file, data, bytes);
   m_source = bytes;
+  m_savedMaximum = m_maximum;
   m_saved = m_records;
   m_modified = false;
   return true;

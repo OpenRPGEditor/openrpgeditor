@@ -95,6 +95,7 @@ public:
   void removePluginTabs(const ore::script::PluginUi& owner);
   [[nodiscard]] ore::script::PluginUi* activePluginTab() const;
   void showCategory(int category);
+  [[nodiscard]] bool showReference(int category, int id, int entry);
 
   [[nodiscard]] int currentCategory() const noexcept {
     return m_sideTabs.currentIndex();

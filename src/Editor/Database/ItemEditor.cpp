@@ -623,6 +623,37 @@ void ItemEditor::filter(std::string_view query, bool nameOnly) {
   m->refresh(m->slot);
 }
 
+bool ItemEditor::hasEffectReference(int id, int effect) const {
+  if (!m->ready || id <= 0 || effect < 0) {
+    return false;
+  }
+
+  const auto& document = m->controller.document();
+  const auto matches = [&](int slot) {
+    const rpgm::ItemFields item(document, slot);
+    if (!item.valid() || document.id(slot) != id) {
+      return false;
+    }
+
+    const auto& effects = item.effects();
+    return effects.is_array() && std::cmp_less(effect, effects.size());
+  };
+
+  if (matches(id)) {
+    return true;
+  }
+
+  // Imported records can have a different ID from their array slot.
+  const int count = document.maximum();
+  for (int index = 0; index < count; ++index) {
+    if (matches(index + 1)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 bool ItemEditor::selectItem(int id, int effect) {
   const auto& document = m->controller.document();
   const auto found = std::ranges::find_if(m->visible, [&](int slot) {

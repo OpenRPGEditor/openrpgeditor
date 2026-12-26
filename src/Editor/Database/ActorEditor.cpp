@@ -321,8 +321,26 @@ void ActorEditor::filter(std::string_view query, bool nameOnly) {
   refresh(m_row);
 }
 
-bool ActorEditor::selectTrait(int id, int trait) {
+bool ActorEditor::hasTraitReference(int id, int trait) const {
   if (!m_ready || id <= 0 || trait < 0) {
+    return false;
+  }
+
+  const auto& records = m_document.records();
+  const auto found = std::ranges::find_if(records, [id](const auto& actor) {
+    return std::cmp_equal(actor.index, id);
+  });
+
+  if (found == records.end()) {
+    return false;
+  }
+
+  const auto& traits = found->traits();
+  return traits.is_array() && std::cmp_less(trait, traits.size());
+}
+
+bool ActorEditor::selectTrait(int id, int trait) {
+  if (!hasTraitReference(id, trait)) {
     return false;
   }
 
@@ -332,11 +350,6 @@ bool ActorEditor::selectTrait(int id, int trait) {
   });
 
   if (found == m_visible.end()) {
-    return false;
-  }
-
-  const auto& traits = records.at(static_cast<std::size_t>(*found)).traits();
-  if (!traits.is_array() || std::cmp_greater_equal(trait, traits.size())) {
     return false;
   }
 

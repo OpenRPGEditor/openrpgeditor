@@ -28,6 +28,7 @@ public:
   void filter(std::string_view query, bool nameOnly);
   [[nodiscard]] int maximum() const;
   bool setMaximum(int count);
+  [[nodiscard]] bool hasEffectReference(int id, int effect) const;
   bool selectItem(int id, int effect = -1);
   [[nodiscard]] int selectedId() const;
   [[nodiscard]] std::string_view name() const;

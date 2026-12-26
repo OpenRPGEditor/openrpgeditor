@@ -47,12 +47,14 @@ constexpr std::array CATEGORIES{trNoop("Actors"), trNoop("Classes"),        trNo
 
 DatabaseEditor::DatabaseEditor() {
   m_filterGroup = emplaceChild<glacier::HeaderedGroupBox>();
+  m_filterGroup->setObjectName("filterGroup");
   m_filterGroup->setCheckable(true);
   m_filterGroup->toggled.connect([this](bool) {
     refreshRecords();
   });
 
   m_filter = m_filterGroup->emplaceChild<glacier::LineEdit>();
+  m_filter->setObjectName("databaseFilter");
 
   m_byHeader = m_filterGroup->emplaceChild<glacier::CheckBox>();
   m_filter->textChanged.connect([this](auto) {
@@ -351,6 +353,55 @@ void DatabaseEditor::activateCategory(int category) {
   m_items->setVisible(showingItems());
   m_tiles->setVisible(category == TILESETS_CATEGORY);
   m_tiles->hidePopup();
+}
+
+bool DatabaseEditor::showReference(int category, int id, int entry) {
+  if (!categoryAvailable(category) || id <= 0) {
+    return false;
+  }
+
+  // Validate against all staged rows before activation can change the active undo stack.
+  const auto valid = [&] {
+    switch (category) {
+    case ACTORS_CATEGORY:
+      return m_actors->hasTraitReference(id, entry);
+    case ITEMS_CATEGORY:
+      return m_items->hasEffectReference(id, entry);
+    default:
+      return m_databasePage->pages().hasReference(category, id, entry);
+    }
+  };
+
+  if (!valid()) {
+    return false;
+  }
+
+  if (currentCategory() != category) {
+    showCategory(category);
+  }
+
+  const auto select = [&] {
+    if (showingActors()) {
+      return m_actors->selectTrait(id, entry);
+    }
+
+    if (showingItems()) {
+      return m_items->selectItem(id, entry);
+    }
+
+    return showingPage() && m_databasePage->selectReference(id, entry);
+  };
+
+  if (select()) {
+    return true;
+  }
+
+  if (!m_filterGroup->isChecked() || m_filter->text().empty()) {
+    return false;
+  }
+
+  m_filterGroup->setChecked(false);
+  return select();
 }
 
 void DatabaseEditor::setGeometry(const glacier::Rect& rect) {

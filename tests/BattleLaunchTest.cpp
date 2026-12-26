@@ -21,8 +21,10 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <array>
@@ -417,6 +419,8 @@ int main() {
   std::ofstream(data / "Troops.json")
       << R"([null,{"id":1,"name":"Bats","members":[{"enemyId":1,"x":408,"y":312,"hidden":false}],"pages":[{"span":1,"conditions":{},"list":[{"code":0,"indent":0,"parameters":[]}]}]}])";
   std::ofstream(data / rpgm::files::TILESETS) << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[]},null])";
+  std::ofstream(data / "Skills.json") << R"([null,{"id":1,"name":"Heal","effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]},null,{"id":3,"name":"Spark","effects":[]}])";
+  std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"Opening","list":[{"code":0,"indent":0,"parameters":[]}]}])";
   std::ofstream(data / "Enemies.json") << R"([null,{"id":1,"name":"Bat"}])";
   std::ofstream(data / "Actors.json") << R"([null,{"id":1,"name":"Hero"}])";
   std::ofstream(data / "Test_System.json") << "{}";
@@ -455,6 +459,24 @@ int main() {
   editor.handle(renderer, {.type = KeyHome});
   // The incomplete actor fixture disables Actors. Home skips it.
   require(!editor.categoryAvailable(0) && editor.currentCategory() == 1);
+  const int originalCategory = editor.currentCategory();
+  auto* filter = dynamic_cast<glacier::LineEdit*>(editor.findChild("databaseFilter"));
+  auto* group = dynamic_cast<glacier::HeaderedGroupBox*>(editor.findChild("filterGroup"));
+  require(filter != nullptr && group != nullptr);
+  const bool wasChecked = group->isChecked();
+  group->setChecked(true);
+  filter->setText("Heal");
+  require(!editor.showReference(2, 3, 0) && editor.currentCategory() == originalCategory && group->isChecked());
+  require(editor.showReference(2, 1, 0) && editor.name().contains("Heal") && group->isChecked());
+  require(!editor.showReference(2, 3, 0) && editor.name().contains("Heal") && group->isChecked());
+  require(!editor.showReference(3, 1, 5) && editor.currentCategory() == 2 && group->isChecked());
+  require(!editor.showReference(11, 1, 3) && editor.currentCategory() == 2 && group->isChecked());
+  require(editor.showReference(11, 1, 0) && editor.name().contains("Opening"));
+  require(!group->isChecked() && filter->text() == "Heal" && !editor.isModified());
+  filter->setText("");
+  group->setChecked(wasChecked);
+  editor.showCategory(originalCategory);
+
   ore::script::PluginUi weather;
   ore::script::PluginUi other;
   constexpr auto source = R"(

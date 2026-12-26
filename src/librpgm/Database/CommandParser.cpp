@@ -8,9 +8,9 @@
 
 using json = nlohmann::ordered_json;
 
-TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _json) {
+TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& data) {
   TrackedVector<std::shared_ptr<IEventCommand>> ret;
-  parser = _json;
+  parser = data;
   index = 0;
 
   while (index < parser.size()) {
@@ -582,6 +582,71 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& _
   return ret;
 }
 
+namespace {
+void visitAttached(const IEventCommand& parent, const auto& visit) {
+  const auto child = rpgm::CommandPairs::continuation(parent.code());
+  if (!child) {
+    return;
+  }
+
+  const auto each = [&]<typename Parent, typename Rows>(Rows Parent::* member) {
+    const auto* command = dynamic_cast<const Parent*>(&parent);
+    if (!command) {
+      return;
+    }
+
+    for (const auto& row : command->*member) {
+      if (row) {
+        visit(row);
+      }
+    }
+  };
+
+  switch (*child) {
+  case EventCode::Next_Text:
+    each(&ShowTextCommand::text);
+    break;
+  case EventCode::Next_Scrolling_Text:
+    each(&ShowScrollTextCommand::text);
+    break;
+  case EventCode::Next_Comment:
+    each(&CommentCommand::nextComments);
+    break;
+  case EventCode::Movement_Route_Step:
+    each(&SetMovementRouteCommand::editNodes);
+    break;
+  case EventCode::Shop_Processing_Good:
+    each(&ShopProcessingCommand::goods);
+    break;
+  case EventCode::Next_Script:
+    each(&ScriptCommand::moreScript);
+    break;
+  case EventCode::Next_PluginMZ_Command:
+    each(&PluginCommandMZ::lines);
+    break;
+  default:
+    break;
+  }
+}
+} // namespace
+
+void CommandParser::visitRows(const TrackedVector<std::shared_ptr<IEventCommand>>& list, const RowVisitor& visit) {
+  if (!visit) {
+    return;
+  }
+
+  int step = 0;
+  for (const auto& parent : list) {
+    const int parentStep = step++;
+    if (parent) {
+      visit(parent, parentStep);
+      visitAttached(*parent, [&](const auto& child) {
+        visit(child, step++);
+      });
+    }
+  }
+}
+
 void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<std::shared_ptr<IEventCommand>>& list, const bool movementRoute, const bool oldValues) {
   for (const auto& cmd : list) {
     if (!cmd) {
@@ -596,83 +661,9 @@ void CommandParser::serialize(nlohmann::ordered_json& data, const TrackedVector<
                      code == EventCode::Switch_ON || code == EventCode::Switch_OFF || code == EventCode::Event_Dummy;
     }
 
-    cmd->serialize(data.emplace_back(), movementRoute ? code != EventCode::Event_Dummy : true, doParameters);
-
-    switch (code) {
-    case EventCode::Show_Scrolling_Text: {
-      auto text = dynamic_cast<ShowScrollTextCommand*>(cmd.get());
-      for (const auto& next : text->text) {
-        if (!next) {
-          continue;
-        }
-
-        next->serialize(data.emplace_back(), true, true, oldValues);
-      }
-
-      break;
-    }
-    case EventCode::Show_Text: {
-      auto text = dynamic_cast<ShowTextCommand*>(cmd.get());
-      for (const auto& next : text->text) {
-        if (!next) {
-          continue;
-        }
-
-        next->serialize(data.emplace_back(), true, true, oldValues);
-      }
-
-      break;
-    }
-    case EventCode::Comment: {
-      auto text = dynamic_cast<CommentCommand*>(cmd.get());
-      for (const auto& next : text->nextComments) {
-        if (!next) {
-          continue;
-        }
-
-        next->serialize(data.emplace_back(), true, true, oldValues);
-      }
-
-      break;
-    }
-    case EventCode::Script: {
-      auto text = dynamic_cast<ScriptCommand*>(cmd.get());
-      for (const auto& next : text->moreScript) {
-        if (!next) {
-          continue;
-        }
-
-        next->serialize(data.emplace_back(), true, true, oldValues);
-      }
-
-      break;
-    }
-    case EventCode::Plugin_Command_del_MZ: {
-      auto command = dynamic_cast<PluginCommandMZ*>(cmd.get());
-      for (const auto& next : command->lines) {
-        if (!next) {
-          continue;
-        }
-
-        next->serialize(data.emplace_back(), true, true, oldValues);
-      }
-
-      break;
-    }
-    case EventCode::Set_Movement_Route: {
-      auto route = dynamic_cast<SetMovementRouteCommand*>(cmd.get());
-      for (const auto& next : route->editNodes) {
-        if (!next) {
-          continue;
-        }
-
-        next->serialize(data.emplace_back(), true, true, oldValues);
-      }
-
-      break;
-    }
-    default:
-      break;
-    }
+    cmd->serialize(data.emplace_back(), !movementRoute || code != EventCode::Event_Dummy, doParameters, oldValues);
+    visitAttached(*cmd, [&](const auto& child) {
+      child->serialize(data.emplace_back(), true, true, oldValues);
+    });
   }
 }

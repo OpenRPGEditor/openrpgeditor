@@ -11,6 +11,8 @@
 #include <vector>
 
 class IEventCommand;
+template <typename T>
+class TrackedVector;
 
 class CommandRows {
 public:
@@ -31,6 +33,10 @@ public:
 
   void parse(const nlohmann::ordered_json& list);
 
+  // Compact valid groups into typed parents. Invalid groups keep one empty
+  // slot per source row so search results still address the original list.
+  static void parseList(const nlohmann::ordered_json& list, TrackedVector<std::shared_ptr<IEventCommand>>& commands);
+
   [[nodiscard]] const IEventCommand* command(int row) const {
     const int first = selectionRow(row);
     return first < 0 ? nullptr : m_rows.at(first).node.get();
@@ -45,7 +51,6 @@ public:
     m_rows.reserve(list.size());
     for (const auto& record : list) {
       const int code = field(record, "code", -1);
-      const int indent = field(record, "indent", 0);
       const int owner = parentCode(code);
       int first = rowCount();
       // CommandParser consumes adjacent continuation codes even when their saved depth differs.
@@ -56,6 +61,11 @@ public:
         }
       }
 
+      // Some projects store null on attached rows. Inherit the display
+      // depth only. The typed node keeps the original optional indent.
+      const auto depth = record.find("indent");
+      const bool inherited = first < rowCount() && (depth == record.end() || depth->is_null());
+      const int indent = inherited ? m_rows.at(first).indent : field(record, "indent", 0);
       m_rows.push_back({.code = code, .indent = indent, .first = first, .last = rowCount(), .node = nullptr});
       m_rows.at(first).last = rowCount() - 1;
     }

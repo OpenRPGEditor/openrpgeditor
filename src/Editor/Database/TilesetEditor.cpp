@@ -1,9 +1,11 @@
 #include "TilesetEditor.hpp"
 #include "Database/DatabaseDocuments.hpp"
+#include "Database/TileHelper.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
@@ -14,13 +16,12 @@
 #include "Utils/AtomicFile.hpp"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 #ifdef EDITOR_JSON
 #include <nlohmann/json.hpp>
@@ -134,23 +135,20 @@ TilesetEditor::TilesetEditor()
 
   m_kind->currentIndexChanged.connect([this](int kind) {
     if (!m_updating) {
-      m_sets[m_selected].kind = kind;
-      m_tilesetsModified = m_limit != m_savedLimit || m_sets != m_checkpoint;
+      m_tilesets.setKind(static_cast<size_t>(m_selected), kind);
     }
   });
 
   m_name->textChanged.connect([this](auto text) {
     if (!m_updating) {
-      m_sets[m_selected].name = text;
-      m_tilesetsModified = m_limit != m_savedLimit || m_sets != m_checkpoint;
+      m_tilesets.setName(static_cast<size_t>(m_selected), text);
       refreshRecords();
     }
   });
 
   m_note->textChanged.connect([this](auto text) {
     if (!m_updating) {
-      m_sets[m_selected].note = text;
-      m_tilesetsModified = m_limit != m_savedLimit || m_sets != m_checkpoint;
+      m_tilesets.setNote(static_cast<size_t>(m_selected), text);
     }
   });
 
@@ -202,11 +200,7 @@ TilesetEditor::TilesetEditor()
           m_databasePage->refresh();
         }
 
-        m_sets = m_checkpoint;
-        m_limit = m_savedLimit;
-        m_tilesetsModified = false;
-        m_undo.clear();
-        m_redo.clear();
+        m_tilesets.discard();
         selectSet(glacier::util::min(m_selected, setCount() - 1));
       } else {
         applied.emit();
@@ -277,7 +271,19 @@ std::string_view TilesetEditor::name() const {
     return {};
   }
 
-  return showingPage() ? m_databasePage->name() : showingItems() ? m_items->name() : showingActors() ? m_actors->name() : std::string_view(m_sets[m_selected].name);
+  if (showingPage()) {
+    return m_databasePage->name();
+  }
+
+  if (showingItems()) {
+    return m_items->name();
+  }
+
+  if (showingActors()) {
+    return m_actors->name();
+  }
+
+  return m_tilesets.records().empty() ? std::string_view{} : std::string_view(m_tilesets.records().at(static_cast<size_t>(m_selected)).name);
 }
 
 void TilesetEditor::refreshRecords() {
@@ -288,7 +294,7 @@ void TilesetEditor::refreshRecords() {
   m_records->clearRows();
   m_visibleSets.clear();
   for (int i = 0; i < setCount(); ++i) {
-    auto& item = m_sets[i];
+    const auto& item = m_tilesets.records().at(static_cast<size_t>(i));
     const auto id = std::to_string(item.index);
     const auto label = std::string(id.size() < 4 ? 4 - id.size() : 0, '0') + id + ": " + item.name;
     const std::string_view match = m_byHeader->isChecked() ? std::string_view(item.name) : std::string_view(label);
@@ -456,7 +462,7 @@ void TilesetEditor::selectSet(int index) {
   }
 
   m_selected = index;
-  const auto& set = m_sets[index];
+  const auto& set = m_tilesets.records().at(static_cast<size_t>(index));
   m_updating = true;
   m_name->setText(set.name);
   m_note->setText(set.note);
@@ -639,24 +645,18 @@ int TilesetEditor::tileAt(int x, int y) const {
 }
 
 void TilesetEditor::edit(int id, bool reverse, int direction) {
-  if (id <= 0 || id >= 8192 || (m_mode == Mode::Direction && id >= 2048 && id < 4352)) {
+  if (m_tilesets.records().empty() || id <= 0 || id >= TileHelper::TILE_ID_MAX || (m_mode == Mode::Direction && id >= TileHelper::TILE_ID_A1 && id < TileHelper::TILE_ID_A3)) {
     return;
   }
 
-  const int base = id >= 2048 ? id - (id - 2048) % 48 : id;
-  auto& flags = m_sets[m_selected].flags;
-  auto first = flags.begin() + base;
-  if (m_undo.size() == 256) {
-    m_undo.erase(m_undo.begin());
-  }
-
-  const int count = id >= 2048 ? 48 : 1;
-  m_undo.emplace_back(FlagChange{m_selected, base, {first, first + count}});
-  m_redo.clear();
+  constexpr int shapes = 48;
+  const bool autotile = id >= TileHelper::TILE_ID_A1;
+  const int base = autotile ? id - ((id - TileHelper::TILE_ID_A1) % shapes) : id;
+  const auto current = flag(base);
   // Ground and autotile pages have no above-character passage state.
-  const auto value = m_mode == Mode::Passage && id >= 1536 ? static_cast<std::uint16_t>((*first & ~31) | ((*first & 15) == 15 ? 0 : 15)) : changeFlag(*first, m_mode, reverse, direction);
-  std::fill_n(first, count, value);
-  m_tilesetsModified = m_limit != m_savedLimit || m_sets != m_checkpoint;
+  const auto value =
+      m_mode == Mode::Passage && id >= TileHelper::TILE_ID_A5 ? static_cast<std::uint16_t>((current & ~31U) | ((current & 15U) == 15U ? 0U : 15U)) : changeFlag(current, m_mode, reverse, direction);
+  m_tilesets.setFlags(static_cast<size_t>(m_selected), base, autotile ? shapes : 1, value);
 }
 
 glacier::PushButton* TilesetEditor::activeMaximum() const {
@@ -686,9 +686,13 @@ void TilesetEditor::openMaximum() {
   int count{};
   int selected = 1;
   if (currentCategory() == TILESETS_CATEGORY) {
-    count = m_limit;
-    selected = m_sets.at(m_selected).index;
-    for (const auto& set : m_sets) {
+    if (!m_tilesets.canResize()) {
+      return;
+    }
+
+    count = m_tilesets.maximum();
+    selected = m_tilesets.records().at(static_cast<size_t>(m_selected)).index;
+    for (const auto& set : m_tilesets.records()) {
       records.emplace(set.index, set.name);
     }
   } else if (showingActors()) {
@@ -713,43 +717,15 @@ void TilesetEditor::openMaximum() {
   }
 
   m_limitPicker.openMaximum(glacier::tr("Change Maximum"), std::move(records), selected, m_databasePage->groupedObjects(), count, [this](int limit) {
-    return std::optional<std::string>{currentCategory() == TILESETS_CATEGORY && limit < m_sets.front().index ? glacier::tr("Keep at least one tileset.") : std::string{}};
+    return std::optional<std::string>{currentCategory() == TILESETS_CATEGORY && limit < m_tilesets.records().front().index ? glacier::tr("Keep at least one tileset.") : std::string{}};
   });
 }
 
 void TilesetEditor::resizeSets(int limit) {
-  if (limit == m_limit || limit < 1) {
-    return;
+  const int row = m_tilesets.setMaximum(limit, m_selected);
+  if (row >= 0) {
+    selectSet(row);
   }
-
-  Resize change{limit, m_selected, {}};
-  for (int id = m_limit + 1; id <= limit; ++id) {
-    auto& set = change.tail.emplace_back();
-    set.index = id;
-    set.kind = 0;
-  }
-
-  swapSize(change);
-  m_undo.emplace_back(std::move(change));
-  m_redo.clear();
-  m_tilesetsModified = m_limit != m_savedLimit || m_sets != m_checkpoint;
-}
-
-void TilesetEditor::swapSize(Resize& change) {
-  // Store only the removed suffix. Empty slots between IDs stay empty, and
-  // undo after a save can restore the exact fields belonging to each record.
-  if (change.limit < m_limit) {
-    const auto first = std::ranges::upper_bound(m_sets, change.limit, {}, &Set::index);
-    change.tail.assign(std::make_move_iterator(first), std::make_move_iterator(m_sets.end()));
-    m_sets.erase(first, m_sets.end());
-  } else {
-    m_sets.insert(m_sets.end(), std::make_move_iterator(change.tail.begin()), std::make_move_iterator(change.tail.end()));
-    change.tail = std::vector<Set>{};
-  }
-
-  std::swap(m_limit, change.limit);
-  const auto selected = std::exchange(change.selected, m_selected);
-  selectSet(glacier::util::min(selected, setCount() - 1));
 }
 
 void TilesetEditor::undo(bool redo) {
@@ -779,23 +755,10 @@ void TilesetEditor::undo(bool redo) {
     return;
   }
 
-  auto& from = redo ? m_redo : m_undo;
-  auto& to = redo ? m_undo : m_redo;
-  if (from.empty()) {
-    return;
+  const auto selection = m_tilesets.undo(m_selected, redo);
+  if (selection.row >= 0) {
+    selectSet(selection.row);
   }
-
-  auto& item = from.back();
-  if (auto* resize = std::get_if<Resize>(&item)) {
-    swapSize(*resize);
-  } else if (auto* change = std::get_if<FlagChange>(&item)) {
-    auto& flags = m_sets.at(change->set).flags;
-    std::swap_ranges(change->previous.begin(), change->previous.end(), flags.begin() + change->base);
-  }
-
-  m_tilesetsModified = m_limit != m_savedLimit || m_sets != m_checkpoint;
-  to.push_back(std::move(item));
-  from.pop_back();
 }
 
 void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event) {
@@ -1291,65 +1254,17 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
   }
 
   const auto& data = snapshot->value();
-  if (!data.is_array()) {
+  ProjectFiles::TilesetDocument document;
+  if (!document.load(data)) {
     return false;
   }
 
-  std::vector<Set> sets;
-  for (size_t i = 0; i < data.size(); ++i) {
-    const auto& item = data.at(i);
-    if (item.is_null()) {
-      continue;
-    }
-
-    if (!item.contains("name") || !item["name"].is_string() || !item.contains("tilesetNames") || !item.contains("flags") || (item.contains("mode") && !item["mode"].is_number_integer()) ||
-        (item.contains("note") && !item["note"].is_string())) {
-      return false;
-    }
-
-    for (const auto& sheet : item["tilesetNames"]) {
-      if (!sheet.is_string()) {
-        return false;
-      }
-    }
-
-    Set set;
-    set.index = int(i);
-    set.source = item;
-    set.source.erase("flags");
-    set.name = item.at("name").get<std::string>();
-    set.kind = item.value("mode", 1);
-    set.note = item.value("note", std::string{});
-    if (!item.at("tilesetNames").is_array() || item.at("tilesetNames").size() != set.sheets.size()) {
-      return false;
-    }
-
-    set.sheets = item.at("tilesetNames").get<decltype(set.sheets)>();
-    for (auto& sheet : set.sheets) {
+  for (const auto& set : document.records()) {
+    for (const auto& sheet : set.sheets) {
       if (!ResourceManager::validSheetName(sheet)) {
         return false;
       }
     }
-
-    const auto& flags = item.at("flags");
-    if (!flags.is_array()) {
-      return false;
-    }
-
-    set.flags.resize(glacier::util::max(flags.size(), size_t(8192)));
-    for (size_t j = 0; j < flags.size(); ++j) {
-      if (!flags[j].is_number_integer() || flags[j] < 0 || flags[j] > 65535) {
-        return false;
-      }
-
-      set.flags[j] = flags[j].get<std::uint16_t>();
-    }
-
-    sets.push_back(std::move(set));
-  }
-
-  if (sets.empty()) {
-    return false;
   }
 
   m_source = snapshot->source();
@@ -1357,14 +1272,10 @@ bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::f
     rpgm::commitDocument(file, data, m_source);
   }
 
-  m_limit = static_cast<int>(data.size() - 1);
-  m_maximum->setEnabled(data.front().is_null());
-  m_sets = std::move(sets);
+  m_tilesets = std::move(document);
+  m_maximum->setEnabled(m_tilesets.canResize());
   m_directory = directory.empty() ? file.parent_path().parent_path() / "img" / "tilesets" : directory;
-  m_undo.clear();
-  m_redo.clear();
   selectSet(0);
-  checkpoint();
   return true;
 
 #else
@@ -1381,26 +1292,8 @@ void TilesetEditor::overlayBattleData(std::string_view file, nlohmann::ordered_j
     data = m_items->items();
   } else if (file == "Actors.json" && data.is_array()) {
     m_actors->document().overlay(data);
-  } else if (file == "Tilesets.json" && m_tilesetsModified && data.is_array()) {
-    overlayTilesets(data);
-  }
-}
-
-void TilesetEditor::overlayTilesets(nlohmann::ordered_json& data) const {
-  auto& slots = data.get_ref<nlohmann::ordered_json::array_t&>();
-  slots.clear();
-  slots.resize(static_cast<size_t>(m_limit) + 1);
-  for (const auto& set : m_sets) {
-    auto& item = slots.at(set.index);
-    item = set.source;
-    if (item.is_null()) {
-      item = {{"id", set.index}, {"tilesetNames", set.sheets}};
-    }
-
-    item["name"] = set.name;
-    item["mode"] = set.kind;
-    item["note"] = set.note;
-    item["flags"] = set.flags;
+  } else if (file == "Tilesets.json" && m_tilesets.isModified() && data.is_array()) {
+    m_tilesets.overlay(data);
   }
 }
 
@@ -1422,7 +1315,7 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
     return false;
   }
 
-  if (!m_tilesetsModified) {
+  if (!m_tilesets.isModified()) {
     if (m_actors->save()) {
       return true;
     }
@@ -1447,7 +1340,7 @@ bool TilesetEditor::save(const std::filesystem::path& file) {
   }
 
   auto data = nlohmann::ordered_json::parse(m_source, nullptr, false);
-  overlayTilesets(data);
+  m_tilesets.overlay(data);
 
   auto bytes = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
   rpgm::AtomicFile output(file);

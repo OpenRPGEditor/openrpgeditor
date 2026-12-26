@@ -233,6 +233,7 @@ add_library(librpgm STATIC
     Database/TileHelper.cpp
     Database/TilePainter.cpp
     Database/Tileset.cpp
+    Database/TilesetDocument.cpp
     Database/Tilesets.cpp
     Database/Trait.cpp
     Database/Troop.cpp

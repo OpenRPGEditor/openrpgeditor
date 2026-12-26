@@ -1,5 +1,6 @@
 #include "Editor/App/ProjectWorkspace.hpp"
 #include "Database/ISettingsManager.hpp"
+#include "glacier/core/Settings.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -33,6 +34,26 @@ Json read(const fs::path& path) {
   } while (false)
 
 int main() {
+  glacier::Settings zoom;
+  if (editor::workspaceZoomStep(zoom) != 4) {
+    return 2;
+  }
+
+  zoom.setValue("zoomStep", "20");
+  if (editor::workspaceZoomStep(zoom) != 5) {
+    return 3;
+  }
+
+  zoom.setValue("zoomPercent", "175");
+  if (editor::workspaceZoomStep(zoom) != 7) {
+    return 4;
+  }
+
+  zoom.setValue("zoomPercent", "176");
+  if (editor::workspaceZoomStep(zoom) != 5) {
+    return 5;
+  }
+
   glacier::Settings global, state;
   auto& store = TransientSettingsManager::instance();
   std::error_code ec;

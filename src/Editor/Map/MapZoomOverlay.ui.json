@@ -1,0 +1,21 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    { "type": "Slider", "id": "zoom", "min": 1, "max": 16, "value": 4, "step": 1, "stretch": 1, "height": 28 },
+    {
+      "type": "HBox",
+      "id": "readout",
+      "height": 28,
+      "width": 44,
+      "padding": 0,
+      "spacing": 0,
+      "children": [
+        { "type": "Spring", "stretch": 1 },
+        { "type": "Label", "id": "percent", "height": 28, "text": "100%" },
+        { "type": "Spring", "stretch": 1 }
+      ]
+    }
+  ]
+}

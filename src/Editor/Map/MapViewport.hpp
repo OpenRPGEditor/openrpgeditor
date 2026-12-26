@@ -1,11 +1,13 @@
 #ifndef ORE_EDITOR_MAP_VIEWPORT_HPP
 #define ORE_EDITOR_MAP_VIEWPORT_HPP
 
+#include "Editor/Map/MapZoom.hpp"
 #include "glacier/core/Cursor.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
 
 #include <optional>
@@ -27,6 +29,16 @@ public:
 
   using ScrollViewport::scrollTo;
   using ScrollViewport::view;
+
+  // Recalculate the viewport first. Zooming can add or remove either scrollbar.
+  void rescale(glacier::Rect frame, float width, float height, float ratio, std::optional<glacier::Vec2> cursor = {}) {
+    const auto anchor = cursor.value_or(glacier::util::rectCenter(view()));
+    const auto target = MapZoom::anchored(origin(), anchor, ratio);
+    layout(frame, width, height);
+    const auto next = cursor.value_or(glacier::util::rectCenter(view()));
+    const auto position = view().pos() - target + (anchor - next);
+    scrollTo(position.x, position.y);
+  }
 
   [[nodiscard]] bool dragging() const {
     return m_grab.has_value() || ScrollViewport::dragging();

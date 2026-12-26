@@ -1,6 +1,13 @@
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/JsonTransaction.hpp"
+#include "Database/TilesetDocument.hpp"
 #include "Editor/Map/MapPropertiesDialog.hpp"
 #include "Editor/Project/Project.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <cstdio>
+#include <memory>
 
 #define CHECK(condition)                                                                                                                                                                               \
   do {                                                                                                                                                                                                 \
@@ -161,6 +168,44 @@ int main() {
   original["events"].push_back({{"id", 1}});
   original["encounterList"][0]["custom"] = true;
   original["encounterList"][0]["regionSet"] = {2, 4, 6, 8};
+  {
+    project.data = "resident-data";
+    project.documents = std::make_shared<rpgm::DatabaseDocuments>(project.data);
+    const auto publish = [&](std::string_view file, const Json& rows) {
+      project.documents->publish(rpgm::files::dataFile(project.data, file), std::make_shared<rpgm::JsonTransaction>(rows, rows.dump()));
+    };
+    const auto sets = Json::array({nullptr, nullptr, {{"id", 2}, {"name", "Field"}, {"tilesetNames", {"", "", "", "", "", "", "", "", ""}}, {"flags", Json::array()}}});
+    auto troops = Json::array({nullptr, {{"id", 1}, {"name", "Bats"}}});
+    publish(rpgm::files::TILESETS, sets);
+    publish(rpgm::files::TROOPS, troops);
+    ProjectFiles::TilesetDocument tiles;
+    if (!tiles.load(sets)) {
+      return 2;
+    }
+
+    tiles.setName(0, "Meadow");
+    troops.at(1).at("name") = "Owls";
+    auto village = original;
+    village.at("tilesetId") = 2;
+    village.at("encounterList").at(0).at("troopId") = 1;
+    dialog.open(project, "Village", village, {.tilesets = &tiles, .troops = &troops});
+    draw();
+    const auto* const button = dynamic_cast<glacier::PushButton*>(form->widget("tilesetId"));
+    const auto* const table = dynamic_cast<glacier::TableView*>(form->widget("encounterList"));
+    if (button == nullptr || table == nullptr || button->text() != "0002 Meadow" || table->cellText(0, 0) != "0001 Owls") {
+      return 3;
+    }
+
+    dialog.open(project, "Village", village);
+    draw();
+    if (button->text() != "0002 Field" || table->cellText(0, 0) != "0001 Bats") {
+      return 4;
+    }
+
+    project.documents.reset();
+    project.data.clear();
+  }
+
   dialog.open(project, "Village", original);
   draw();
   CHECK(!form->widget("apply")->isEnabled() && form->widget("apply")->isVisible());

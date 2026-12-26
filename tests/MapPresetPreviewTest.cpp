@@ -1,5 +1,7 @@
 #include "Editor/Map/MapPresetPreview.hpp"
 #include "Database/Database.hpp"
+#include "Database/TilesetDocument.hpp"
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Project/Project.hpp"
@@ -180,6 +182,29 @@ int main() {
 
   if (!check(matches(tiles->images.at(3), 0, 0, GREEN) && matches(tiles->images.at(4), 0, 0, GREEN))) {
     return 1;
+  }
+
+  {
+    ProjectFiles::TilesetDocument edits;
+    auto rows = sets;
+    rows.at(1).emplace("flags", editor::Json::array());
+    if (!edits.load(rows)) {
+      return 2;
+    }
+
+    edits.setSheet(1, 5, "Town");
+    edits.setFlags(1, 2, 1, 0);
+    const editor::MapDrafts drafts{.tilesets = &edits};
+    const auto staged = editor::MapPresetPreview::loadTiles(project, tree, 7, error, drafts);
+    const auto picture = editor::MapPresetPreview::create(project, tree, 7, error, &canvas, drafts);
+    if (!staged || staged->isUpper(2) || !picture || !matches(editor::MapPresetStore::preview(picture->png), 2, 3, RED)) {
+      return 3;
+    }
+
+    edits.setMaximum(1, 0);
+    if (editor::MapPresetPreview::loadTiles(project, tree, 7, error, drafts) || error.empty()) {
+      return 4;
+    }
   }
 
   const auto preview = editor::MapPresetPreview::create(project, tree, 7, error, &canvas);

@@ -1,8 +1,13 @@
 #include "Editor/Map/MapPropertiesDialog.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Database/TilesetDocument.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Map/MapOperations.hpp"
+#include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/Project.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include <string_view>
 
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/MapEncounter.ui.hpp"
@@ -30,16 +35,13 @@ int integer(const Json& data, std::string_view id, int fallback = 0) {
   return value.is_number_integer() && value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() ? value.get<int>() : fallback;
 }
 
-ObjectPicker::Objects catalogue(const Project& project, const char* file) {
+ObjectPicker::Objects catalogue(const Project& project, std::string_view file, const Json* draft = nullptr) {
   ObjectPicker::Objects names;
-  if (!project.documents) {
-    return names;
-  }
-
-  const auto source = project.documents->open(project.data / file);
-  if (source && source->value().is_array()) {
+  const auto source = draft == nullptr && project.documents != nullptr ? project.documents->open(rpgm::files::dataFile(project.data, file)) : nullptr;
+  const auto* rows = source != nullptr ? &source->value() : draft;
+  if (rows != nullptr && rows->is_array()) {
     int index = 0;
-    for (const auto& item : source->value()) {
+    for (const auto& item : *rows) {
       const int id = integer(item, "id", index++);
       if (item.is_object() && id > 0) {
         names.emplace(id, text(item, "name"));
@@ -291,7 +293,7 @@ void MapPropertiesDialog::bind() {
   });
 }
 
-void MapPropertiesDialog::open(const Project& project, std::string name, const Json& data) {
+void MapPropertiesDialog::open(const Project& project, std::string name, const Json& data, MapDrafts drafts) {
   if (!m_ready || (!data.is_null() && !data.is_object())) {
     return;
   }
@@ -300,8 +302,18 @@ void MapPropertiesDialog::open(const Project& project, std::string name, const J
   m_new = data.is_null();
   m_map = m_new ? MapOperations::create() : data;
   m_name = std::move(name);
-  m_tilesets = catalogue(project, "Tilesets.json");
-  m_troops = catalogue(project, "Troops.json");
+  if (drafts.tilesets != nullptr) {
+    m_tilesets.clear();
+    for (const auto& tileset : drafts.tilesets->records()) {
+      if (tileset.index > 0) {
+        m_tilesets.emplace(tileset.index, tileset.name);
+      }
+    }
+  } else {
+    m_tilesets = catalogue(project, rpgm::files::TILESETS);
+  }
+
+  m_troops = catalogue(project, rpgm::files::TROOPS, drafts.troops);
   m_pendingPopup = false;
   m_objects.setOpen(false);
   m_audio.setOpen(false);

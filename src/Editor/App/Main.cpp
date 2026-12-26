@@ -809,6 +809,9 @@ int main(int argc, char** argv) {
   }
 
   editor::MapWorkspace mapWorkspace(project, canvas, mapBrowser);
+  mapWorkspace.stagedCatalogues = [&databaseEditor] {
+    return databaseEditor.mapDrafts();
+  };
   mapWorkspace.stagedSystem = [&] {
     return databaseEditor.stagedSystem();
   };
@@ -2150,7 +2153,7 @@ int main(int argc, char** argv) {
     std::jthread references([&] {
       std::error_code ec;
       const auto root = std::filesystem::is_regular_file(path, ec) ? path.parent_path() : path;
-      eventsIndex = editor::readRecordNames(root / "data" / "CommonEvents.json");
+      eventsIndex = editor::readRecordNames(root / rpgm::files::projectRelative(rpgm::files::COMMON_EVENTS));
     });
 
     editor::Project next;

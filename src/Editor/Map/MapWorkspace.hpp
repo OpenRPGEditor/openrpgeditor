@@ -1,6 +1,7 @@
 #ifndef ORE_MAP_WORKSPACE_HPP
 #define ORE_MAP_WORKSPACE_HPP
 
+#include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "glacier/core/Signal.hpp"
@@ -59,6 +60,7 @@ public:
 
   // Borrowed only for the duration of a map removal check.
   std::function<const MapTreeDocument::Json*()> stagedSystem;
+  std::function<MapDrafts()> stagedCatalogues;
   std::function<glacier::Vec2()> center;
   std::function<void()> beforeMapChange;
   // The index can change after a tree operation even if the active map did not.

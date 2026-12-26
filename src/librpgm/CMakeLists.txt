@@ -237,6 +237,7 @@ add_library(librpgm STATIC
     Database/Tilesets.cpp
     Database/Trait.cpp
     Database/Troop.cpp
+    Database/TroopFormation.cpp
     Database/Troops.cpp
     Database/Vehicle.cpp
     Database/Weapon.cpp

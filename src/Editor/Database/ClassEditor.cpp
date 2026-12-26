@@ -257,10 +257,32 @@ struct ClassEditor::Impl {
     drag = -1;
   }
 
-  const std::vector<std::string>& skillNames() const {
-    static const std::vector<std::string> empty;
-    const auto it = choices->names().find("skills");
-    return it == choices->names().end() ? empty : it->second;
+  // Read only the requested slots. Switching classes must not rebuild a large skills index.
+  struct SkillNames {
+    const record::Json* draft;
+    const std::vector<std::string>* loaded;
+
+    [[nodiscard]] std::size_t size() const {
+      if (draft != nullptr) {
+        return draft->size();
+      }
+
+      return loaded != nullptr ? loaded->size() : 0;
+    }
+
+    [[nodiscard]] std::string at(std::size_t slot) const {
+      if (draft != nullptr) {
+        return record::text(record::at(*draft, slot), "name");
+      }
+
+      return loaded != nullptr ? loaded->at(slot) : std::string{};
+    }
+  };
+
+  [[nodiscard]] SkillNames skillNames() const {
+    const auto& names = choices->names();
+    const auto skillsIt = names.find("skills");
+    return {.draft = selected.pages.editedCatalogue("skills"), .loaded = skillsIt == names.end() ? nullptr : &skillsIt->second};
   }
 
   void refresh() {
@@ -288,7 +310,7 @@ struct ClassEditor::Impl {
     table->setHeaders({glacier::tr("Level"), glacier::tr("Skill"), glacier::tr("Note")});
     table->setDummyRow(glacier::TableView::DummyRowMode::DoubleClick, glacier::tr("Add skill…"));
     table->clearRows();
-    const auto& names = skillNames();
+    const auto names = skillNames();
     const rpgm::ClassLearnings list(obj);
     for (std::size_t index = 0; index < list.size(); ++index) {
       const auto entry = list.at(index);
@@ -386,22 +408,23 @@ struct ClassEditor::Impl {
     table->setFirstColumnWidth(90);
     table->clearRows();
     skills.clear();
-    const auto& names = skillNames();
+    const auto names = skillNames();
     int selectedRow = 0;
     const auto search = learning.edit("search")->text();
-    for (size_t i = 1; i < names.size(); ++i) {
-      if (!std::ranges::contains_subrange(names[i], search, [](unsigned char a, unsigned char b) {
-            return std::tolower(a) == std::tolower(b);
+    for (std::size_t slot = 1; slot < names.size(); ++slot) {
+      const auto name = names.at(slot);
+      if (!std::ranges::contains_subrange(name, search, [](unsigned char left, unsigned char right) {
+            return std::tolower(left) == std::tolower(right);
           })) {
         continue;
       }
 
-      if (i == size_t(id)) {
+      if (std::cmp_equal(slot, id)) {
         selectedRow = int(skills.size());
       }
 
-      skills.push_back(int(i));
-      table->addRow({std::format("{:04}", i), names[i]});
+      skills.push_back(static_cast<int>(slot));
+      table->addRow({std::format("{:04}", slot), name});
     }
 
     learning.button("accept")->setEnabled(!skills.empty());

@@ -21,6 +21,23 @@ struct GitHunk {
   GitHunkSide right;
 };
 
+struct GitGap {
+  std::string text;
+  std::size_t leftLine{};
+  std::size_t rightLine{};
+  std::size_t lineCount{};
+  std::size_t topLines{};
+  std::size_t bottomLines{};
+  std::size_t topBytes{};
+  std::size_t bottomBytes{};
+
+  [[nodiscard]] std::size_t remaining() const {
+    return lineCount - topLines - bottomLines;
+  }
+
+  bool reveal(bool fromTop, std::size_t limit);
+};
+
 // DiffView aligns shared metadata and context. These are excerpts, not complete files.
 struct GitPatch {
   std::string left;
@@ -31,6 +48,10 @@ struct GitPatch {
   std::vector<std::size_t> leftLines;
   std::vector<std::size_t> rightLines;
   std::vector<GitHunk> hunks;
+  std::string baseBlob;
+  // The gap preceding each hunk, plus the trailing gap. Empty until loaded.
+  std::vector<GitGap> gaps;
+  bool setBase(std::string_view text);
 };
 
 struct GitPatchSet {

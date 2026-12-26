@@ -341,7 +341,8 @@ Result Repository::execute(Operation operation, const Snapshot& expected, int ro
       return error(Failure::Changed);
     }
 
-    output = m_git.run({"show", "--diff-merges=first-parent", "--format=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", state.history.at(index).id, "--"});
+    output =
+        m_git.run({"show", "--full-index", "--diff-merges=first-parent", "--format=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", state.history.at(index).id, "--"});
   } else if (operation == Operation::Pull || operation == Operation::Push) {
     if (!state.tracking() || state.remote != expected.remote || state.upstream != expected.upstream || state.fetchUrl != expected.fetchUrl || state.pushUrl != expected.pushUrl) {
       return error(Failure::Changed);
@@ -401,20 +402,20 @@ Result Repository::execute(Operation operation, const Snapshot& expected, int ro
       output = state.head.empty() ? m_git.run({"rm", "--cached", "--", file.path}) : m_git.run({"restore", "--staged", "--", file.path});
     } else if (operation == Operation::Diff) {
       if (file.index == '?') {
-        output = m_git.run({"diff", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", file.path});
+        output = m_git.run({"diff", "--full-index", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", file.path});
         if (output.code == 1) {
           output.code = 0;
         }
       } else {
         if (file.staged()) {
-          output = m_git.run({"diff", "--cached", "--no-ext-diff", "--no-textconv", "--", file.path});
+          output = m_git.run({"diff", "--full-index", "--cached", "--no-ext-diff", "--no-textconv", "--", file.path});
           if (!output) {
             return failed(output);
           }
         }
 
         if (file.unstaged()) {
-          auto working = m_git.run({"diff", "--no-ext-diff", "--no-textconv", "--", file.path});
+          auto working = m_git.run({"diff", "--full-index", "--no-ext-diff", "--no-textconv", "--", file.path});
           if (!working) {
             return failed(working);
           }

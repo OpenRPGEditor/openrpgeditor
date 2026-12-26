@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <print>
 #include <source_location>
+#include <string>
 #include <vector>
 
 namespace {
@@ -115,6 +116,44 @@ rename to new
 
   check(end.files.at(0).hunks.at(0).left.lineCount == 2);
   check(end.files.at(0).hunks.at(0).left.length == end.files.at(0).left.size());
+
+  const std::string base(40, 'a');
+  const std::string next(40, 'b');
+  const std::string index = "diff --git a/file b/file\nindex " + base + ".." + next + " 100644\n";
+  auto context = GitPatchSet::parse(index + "@@ -1,0 +2 @@\n+added\n@@ -4 +4,0 @@\n-removed\n").files.front();
+  check(context.baseBlob == base && context.gaps.empty());
+  check(context.setBase("intro\nb\nc\nremoved\ntail\nend"));
+  check(context.gaps.size() == 3);
+  if (context.gaps.size() == 3) {
+    const auto& prefix = context.gaps.front();
+    const auto& middle = context.gaps.at(1);
+    const auto& suffix = context.gaps.back();
+    check(prefix.text == "intro\n" && prefix.leftLine == 1 && prefix.rightLine == 1 && prefix.lineCount == 1);
+    check(middle.text == "b\nc\n" && middle.leftLine == 2 && middle.rightLine == 3 && middle.lineCount == 2);
+    check(suffix.text == "tail\nend" && suffix.leftLine == 5 && suffix.rightLine == 5 && suffix.lineCount == 2);
+  }
+
+  check(!context.setBase("intro\nb\nc\nother\ntail\nend") && context.gaps.empty());
+  check(!context.setBase("short\n") && context.gaps.empty());
+  check(!context.setBase(std::string("intro\nb\nc\nremoved\n") + '\0'));
+  auto finalLine = GitPatchSet::parse(index + "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n").files.front();
+  check(finalLine.setBase("old") && finalLine.gaps.size() == 2 && finalLine.gaps.front().lineCount == 0 && finalLine.gaps.back().lineCount == 0);
+  check(!finalLine.setBase("old\n") && finalLine.gaps.empty());
+  auto broken = GitPatchSet::parse(index + "@@ -2 +1 @@\n-a\n+b\n").files.front();
+  check(!broken.setBase("x\na\n"));
+  check(diff.baseBlob.empty());
+  for (const auto& invalid : {std::string(40, '0'), std::string(40, 'g'), std::string(40, '-'), std::string(39, 'a')}) {
+    std::string header = "index ";
+    header += invalid;
+    header += "..";
+    header += next;
+    check(GitPatchSet::parse(header + "\n@@ -1 +1 @@\n-a\n+b\n").files.front().baseBlob.empty());
+  }
+
+  const std::string longId(64, 'c');
+  auto full = GitPatchSet::parse("index " + longId + ".." + std::string(64, 'd') + "\n@@ -1,2 +1,2 @@\n a\r\n-old\r\n+new\r\n").files.front();
+  check(full.baseBlob == longId && full.setBase("a\r\nold\r\nrest\r\n") && full.gaps.back().text == "rest\r\n");
+  check(!full.setBase("x\r\nold\r\nrest\r\n"));
 
   check(GitPatchSet::parse("").files.empty());
   check(GitPatchSet::parse("commit abc\n").files.empty());

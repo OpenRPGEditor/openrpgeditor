@@ -151,11 +151,13 @@ int main() {
   CHECK(preview->difference().line(glacier::LineDiff::Side::Right, 0).starts_with("{}"));
   click(glacier::util::rectCenter(files->rowRect(1)));
   CHECK(files->selectedRow() == 1 && preview->difference().line(glacier::LineDiff::Side::Right, 1).contains("Fortress Gates"));
+  CHECK(wait());
+  draw();
   const auto checkRibbons = [&]<class View>(View& view) {
     if constexpr (requires { view.difference().heading(0); }) {
       const auto& diff = view.difference();
       const auto both = [&] {
-        return diff.heading(0).starts_with("@@ -1,5 +1,5 @@") && diff.heading(6).starts_with("@@ -9,6 +9,6 @@") && view.changeCount() == 2;
+        return diff.heading(0).starts_with("@@ -1,5 +1,5 @@") && (diff.heading(6).starts_with("@@ -9,6 +9,6 @@") || diff.heading(7).starts_with("@@ -9,6 +9,6 @@")) && view.changeCount() == 2;
       };
 
       if (!both() || view.currentChange() != 0) {
@@ -167,8 +169,20 @@ int main() {
         return false;
       }
 
+      if constexpr (requires { view.gapRequested; }) {
+        if (diff.gap(6) != 1) {
+          return false;
+        }
+
+        click(glacier::util::rectCenter(view.gapButtonRect(1, true)));
+        draw();
+        if (diff.gap(6) != -1 || !diff.heading(9).starts_with("@@ -9,6 +9,6 @@") || view.currentChange() != 1 || view.lineNumber(glacier::LineDiff::Side::Right, 7) != 8) {
+          return false;
+        }
+      }
+
       hit("previousHunk");
-      return both() && view.currentChange() == 0 && !form->widget("previousHunk")->isEnabled();
+      return view.changeCount() == 2 && view.currentChange() == 0 && !form->widget("previousHunk")->isEnabled();
     }
 
     return true;

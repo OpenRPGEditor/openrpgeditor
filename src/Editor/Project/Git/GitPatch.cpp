@@ -7,6 +7,8 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 namespace editor::git {
 namespace {
@@ -123,6 +125,7 @@ std::string headerPath(std::string_view paths) {
 
 void metadata(GitPatch& patch, std::string_view text) {
   patch.hunks.clear();
+  patch.baseBlob.clear();
   patch.left = text;
   patch.right = text;
   const auto count = static_cast<size_t>(std::ranges::count(text, '\n'));
@@ -142,6 +145,22 @@ void finishHunk(GitPatch& patch) {
   hunk.left.lineCount = patch.leftLines.size() - hunk.left.firstLine;
   hunk.right.length = patch.right.size() - hunk.right.start;
   hunk.right.lineCount = patch.rightLines.size() - hunk.right.firstLine;
+}
+
+std::string_view oldBlob(std::string_view index) {
+  constexpr std::size_t sha1Length = 40;
+  constexpr std::size_t sha256Length = 64;
+  const auto separator = index.find("..");
+  if (separator != sha1Length && separator != sha256Length) {
+    return {};
+  }
+
+  const auto id = index.substr(0, separator);
+  if (id.find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos || id.find_first_not_of('0') == std::string_view::npos) {
+    return {};
+  }
+
+  return id;
 }
 
 bool readFile(std::string_view rest, GitPatch& patch) {
@@ -190,7 +209,11 @@ bool readFile(std::string_view rest, GitPatch& patch) {
         hunk.left.firstLine = patch.leftLines.size();
         hunk.right.start = patch.right.size();
         hunk.right.firstLine = patch.rightLines.size();
-      } else if (!line.starts_with("index ")) {
+      } else if (line.starts_with("index ")) {
+        if (patch.hunks.empty()) {
+          patch.baseBlob = oldBlob(line.substr(6));
+        }
+      } else {
         if (line.starts_with("rename to ") || line.starts_with("copy to ")) {
           patch.path = pathName(line.substr(line.find(" to ") + 4), false);
         }
@@ -235,7 +258,107 @@ bool readFile(std::string_view rest, GitPatch& patch) {
 
   return !lines.active();
 }
+
+// With zero lines on one side (e.g. -7,0), Git names the preceding
+// line. Convert both forms to counts of lines before the changed range.
+std::size_t preceding(std::size_t start, std::size_t count) {
+  return count == 0 ? start : start - 1;
+}
+
+bool consumeHunk(std::string_view& remaining, const GitPatch& patch, const GitHunkSide& side, std::size_t count) {
+  auto excerpt = std::string_view(patch.left).substr(side.start, side.length);
+  // The gutter marks a synthetic "No newline" row with zero. Strip the
+  // marker and the LF that Git appended to the previous source line.
+  if (side.lineCount > count) {
+    if (side.lineCount - count != 1 || patch.leftLines.at(side.firstLine + count) != 0) {
+      return false;
+    }
+
+    const auto marker = excerpt.rfind("\n\\ ");
+    if (marker == std::string_view::npos || remaining.size() != marker) {
+      return false;
+    }
+
+    excerpt = excerpt.substr(0, marker);
+  }
+
+  if (!remaining.starts_with(excerpt)) {
+    return false;
+  }
+
+  remaining.remove_prefix(excerpt.size());
+  return true;
+}
 } // namespace
+
+bool GitGap::reveal(bool fromTop, std::size_t limit) {
+  const auto count = std::min(limit, remaining());
+  for (std::size_t line = 0; line < count; ++line) {
+    if (fromTop) {
+      const auto end = text.find('\n', topBytes);
+      topBytes = end == std::string_view::npos ? text.size() : end + 1;
+      ++topLines;
+    } else {
+      const auto end = text.size() - bottomBytes;
+      const auto start = end < 2 ? std::string_view::npos : text.rfind('\n', end - 2);
+      bottomBytes = start == std::string_view::npos ? text.size() : text.size() - start - 1;
+      ++bottomLines;
+    }
+  }
+
+  return count > 0;
+}
+
+bool GitPatch::setBase(std::string_view text) {
+  gaps.clear();
+  if (baseBlob.empty() || hunks.empty() || text.contains('\0')) {
+    return false;
+  }
+
+  std::vector<GitGap> context;
+  context.reserve(hunks.size() + 1);
+  std::string_view remaining = text;
+  std::size_t leftUsed{};
+  std::size_t rightUsed{};
+  for (const auto& hunk : hunks) {
+    Hunk lines;
+    if (!hunk.header.starts_with("@@ -") || !readHeader(hunk.header, lines)) {
+      return false;
+    }
+
+    const auto leftStart = preceding(lines.left, lines.before);
+    const auto rightStart = preceding(lines.right, lines.after);
+    if (leftStart < leftUsed || rightStart < rightUsed || leftStart - leftUsed != rightStart - rightUsed) {
+      return false;
+    }
+
+    const auto count = leftStart - leftUsed;
+    std::size_t bytes{};
+    for (std::size_t row = 0; row < count; ++row) {
+      const auto end = remaining.find('\n', bytes);
+      if (end == std::string_view::npos) {
+        return false;
+      }
+
+      bytes = end + 1;
+    }
+
+    context.push_back({.text = std::string(remaining.substr(0, bytes)), .leftLine = leftUsed + 1, .rightLine = rightUsed + 1, .lineCount = count});
+    remaining.remove_prefix(bytes);
+    if (!consumeHunk(remaining, *this, hunk.left, lines.before)) {
+      return false;
+    }
+
+    leftUsed = leftStart + lines.before;
+    rightUsed = rightStart + lines.after;
+  }
+
+  const auto tail = static_cast<std::size_t>(std::ranges::count(remaining, '\n'));
+  const auto finalLine = static_cast<std::size_t>(!remaining.empty() && !remaining.ends_with('\n'));
+  context.push_back({.text = std::string(remaining), .leftLine = leftUsed + 1, .rightLine = rightUsed + 1, .lineCount = tail + finalLine});
+  gaps = std::move(context);
+  return true;
+}
 
 GitPatchSet GitPatchSet::parse(std::string_view text, std::string_view staged, std::string_view unstaged, std::size_t stagedFiles) {
   GitPatchSet result;

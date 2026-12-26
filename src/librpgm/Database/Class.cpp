@@ -1,4 +1,5 @@
 ﻿#include "Database/Class.hpp"
+#include "Database/ClassLearnings.hpp"
 
 int Class::Learning::level() const {
   return m_level;
@@ -299,9 +300,11 @@ void to_json(nlohmann::ordered_json& to, const Class::Learning& learning) {
 }
 
 void from_json(const nlohmann::ordered_json& from, Class::Learning& learning) {
-  learning.m_level = from.value("level", learning.m_level);
-  learning.m_note = from.value("note", learning.m_note);
-  learning.m_skillId = from.value("skillId", learning.m_skillId);
+  learning.m_level = rpgm::ClassLearnings::number(from, "level", learning.m_level);
+  learning.m_skillId = rpgm::ClassLearnings::number(from, "skillId", learning.m_skillId);
+  if (const auto note = from.find("note"); note != from.end() && note->is_string()) {
+    note->get_to(learning.m_note);
+  }
 }
 
 void to_json(nlohmann::ordered_json& to, const Class& cls) {

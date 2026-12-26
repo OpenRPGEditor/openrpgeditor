@@ -1,4 +1,5 @@
 #include "Database/Class.hpp"
+#include "Database/ClassLearnings.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <source_location>
@@ -14,6 +15,26 @@ void require(bool ok, std::source_location loc = std::source_location::current()
 
 int main() {
   using Json = nlohmann::ordered_json;
+  const Json source = {{"learnings", Json::array({{{"level", 2}, {"skillId", 7}}, {{"skillId", 3}, {"plugin", {{"tag", true}}}, {"level", 9}}})}};
+  const rpgm::ClassLearnings list(source);
+  require(list.size() == 2 && list.at(1).skillId() == 3);
+  auto skill = list.at(1);
+  skill.setLevel(2);
+  skill.setNote("shared level");
+  const auto edited = list.withLearning(1, skill);
+  require(edited && edited->at(0).at("skillId") == 7 && edited->at(1).at("plugin").at("tag") == true);
+  require(edited && edited->at(1).at("note") == "shared level" && list.at(1).level() == 9);
+  require(!list.withLearning(2, skill) && !list.withoutLearning(-1));
+  const auto removed = list.withoutLearning(0);
+  require(removed && removed->size() == 1 && removed->front() == source.at("learnings").at(1));
+  skill.setLevel(1);
+  const auto added = list.withLearning(-1, skill);
+  require(added && added->size() == 3 && added->front().at("skillId") == 3);
+  const Json malformed = {{"learnings", Json::array({nullptr, {{"level", "unknown"}, {"skillId", 5000000000ULL}, {"note", false}}})}};
+  const rpgm::ClassLearnings imported(malformed);
+  require(!imported.withLearning(0, skill) && imported.at(0).skillId() == 0);
+  require(imported.at(1).level() == 0 && imported.at(1).skillId() == 0 && imported.at(1).note().empty());
+
   auto params = Json::array();
   for (int i = 0; i < 8; ++i) {
     auto row = Json::array({-i});

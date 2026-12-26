@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -111,6 +112,18 @@ int main() {
   click("accept");
   const auto& entry = pages.document()[1]["learnings"][0];
   require(entry["future"] == 42 && entry["skillId"] == 2 && entry["level"] == 8);
+  click("editSkill");
+  auto* search = find.operator()<glacier::LineEdit>("search");
+  const auto* skills = find.operator()<glacier::TableView>("skills");
+  require(skills->selectedRow() == 1);
+  search->setText("a");
+  require(skills->selectedRow() == 1);
+  search->setText("absent");
+  require(!find.operator()<glacier::PushButton>("accept")->isEnabled());
+  search->setText("");
+  require(skills->selectedRow() == 1);
+  click("accept");
+  require(pages.document().at(1).at("learnings").at(0).at("skillId") == 2);
   click("addSkill");
   click("accept");
   require(pages.document()[1]["learnings"][0]["level"] == 1);

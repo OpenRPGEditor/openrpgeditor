@@ -101,11 +101,13 @@ public:
     using enum glacier::render::InputEventType;
     const bool captured = dragging();
     if (event.type == FocusLost || event.type == KeyEscape) {
+      m_wheel = 0;
       cancelDrag();
       return captured && event.type == KeyEscape;
     }
 
     if (event.type == MouseLeave) {
+      m_wheel = 0;
       m_horizontal.setHovered(false);
       m_vertical.setHovered(false);
       return false;
@@ -165,6 +167,7 @@ public:
       }
 
       if (!event.control) {
+        m_wheel = 0;
         const float horizontal = event.shift && event.x == 0 ? event.y : event.x;
         scroll(-horizontal * 2, event.shift ? 0 : -event.y * 2);
         return true;
@@ -173,7 +176,15 @@ public:
       m_wheel += glacier::util::clamp(event.y, -16.F, 16.F);
       const int steps = static_cast<int>(m_wheel);
       m_wheel -= static_cast<float>(steps);
-      zoom(cursor, m_step + steps);
+      const int target = m_step + steps;
+      if ((target >= MAX_STEP && m_wheel > 0) || (target <= 1 && m_wheel < 0)) {
+        m_wheel = 0;
+      }
+
+      if (steps != 0) {
+        zoom(cursor, target);
+      }
+
       return true;
     }
 

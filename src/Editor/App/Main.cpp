@@ -709,6 +709,11 @@ int main(int argc, char** argv) {
   editor::ProjectFonts projectFonts(fonts, fontDiagnostics);
   MapCanvas canvas;
   editor::DatabaseEditor databaseEditor;
+  if (!databaseEditor.isEnabled()) {
+    std::cerr << databaseEditor.error() << '\n';
+    return 1;
+  }
+
   std::filesystem::path database;
 
   // Project::open changes the resource root. Restore it if the map or database fails validation.

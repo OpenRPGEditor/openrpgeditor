@@ -15,13 +15,17 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -443,8 +447,46 @@ int main() {
   editor.setGroupedObjects(true);
   editor.bindDatabase(db, nullptr);
   editor.setGeometry({0, 0, 1280, 720});
-  const auto* troops = dynamic_cast<glacier::PushButton*>(editor.findChild("categoryTroops"));
+  const auto* navigation = dynamic_cast<const glacier::JsonLayout*>(editor.findChild("databaseNavigation"));
+  require(navigation != nullptr && editor.isEnabled());
+  const auto* common = navigation->widget("categoryCommonEvents");
+  const auto* constants = navigation->widget("categoryGameConstants");
+  const auto* byHeader = dynamic_cast<glacier::CheckBox*>(navigation->widget("byHeader"));
+  require(common != nullptr && common->isVisible() && constants != nullptr && !constants->isVisible());
+  require(byHeader != nullptr && !byHeader->isChecked());
+  const auto* troops = dynamic_cast<glacier::PushButton*>(navigation->widget("categoryTroops"));
   require(troops != nullptr);
+  auto& translations = glacier::translations();
+  const bool pseudo = translations.pseudoTranslationEnabled();
+  const std::string caption(troops->text());
+  translations.setPseudoTranslationEnabled(!pseudo);
+  require(troops->text() != caption && navigation->widget("categoryCommonEvents") == common);
+  translations.setPseudoTranslationEnabled(pseudo);
+  require(troops->text() == caption);
+
+  const auto frame = editor.geometry();
+  editor.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  editor.setGeometry({.x = 41, .y = 19, .width = 600, .height = 350});
+  require(navigation->geometry().right() <= editor.geometry().right());
+  require(navigation->geometry().x > editor.tilesets().geometry().right());
+  const auto clipped = glacier::util::rectCenter(common->geometry());
+  const int selected = editor.currentCategory();
+  require(!editor.geometry().contains(clipped));
+  editor.handle(renderer, {.type = MouseDown, .x = clipped.x, .y = clipped.y, .button = 1});
+  require(editor.currentCategory() == selected && !common->isHovered());
+  const auto inside = glacier::util::rectCenter(troops->geometry());
+  editor.handle(renderer, {.type = MouseMove, .x = inside.x, .y = inside.y});
+  editor.handle(renderer, {.type = MouseWheel, .y = -6});
+  require(!troops->isHovered());
+  const auto scrolled = glacier::util::rectCenter(common->geometry());
+  require(editor.geometry().contains(scrolled) && scrolled.y < clipped.y);
+  editor.handle(renderer, {.type = MouseMove, .x = scrolled.x, .y = scrolled.y});
+  require(common->isHovered());
+  editor.handle(renderer, {.type = MouseLeave});
+  require(!common->isHovered());
+  editor.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  editor.setGeometry(frame);
+  require(navigation->geometry().right() < editor.tilesets().geometry().x);
   const auto point = glacier::util::rectCenter(troops->geometry());
   for (const auto type : {MouseMove, MouseDown, MouseUp}) {
     editor.handle(renderer, {.type = type, .x = point.x, .y = point.y, .button = 1});
@@ -506,6 +548,11 @@ int main() {
     }
   };
 
+  click(*byHeader);
+  require(byHeader->isChecked());
+  click(*byHeader);
+  require(!byHeader->isChecked());
+  require(tabButton->geometry().y >= navigation->widget("categoryTerms")->geometry().bottom());
   float recordWidth{};
   for (const int category : {3, 5, 6, 7, 10}) {
     editor.showCategory(category);

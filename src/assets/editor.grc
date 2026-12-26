@@ -326,6 +326,10 @@
       "alias": "layouts/DatabasePage.json"
     },
     {
+      "path": "../Editor/Database/DatabaseNavigation.ui.json",
+      "alias": "layouts/DatabaseNavigation.json"
+    },
+    {
       "path": "../Editor/Database/EffectEntryForm.ui.json",
       "alias": "layouts/EffectEntryForm.json"
     },

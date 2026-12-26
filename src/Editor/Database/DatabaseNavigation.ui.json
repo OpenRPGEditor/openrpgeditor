@@ -1,0 +1,200 @@
+{
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "HeaderedGroupBox",
+      "id": "filterGroup",
+      "text": "Filter",
+      "translatable": true,
+      "checked": true,
+      "height": 81,
+      "padding": 0,
+      "spacing": 1,
+      "children": [
+        {
+          "type": "LineEdit",
+          "id": "databaseFilter",
+          "placeholder": "Search",
+          "translatable": true,
+          "height": 25
+        },
+        {
+          "type": "CheckBox",
+          "id": "byHeader",
+          "text": "By header",
+          "translatable": true,
+          "height": 24
+        }
+      ]
+    },
+    {
+      "id": "databaseCategories",
+      "padding": 0,
+      "spacing": 1,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "categoryActors",
+          "text": "Actors",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryClasses",
+          "text": "Classes",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categorySkills",
+          "text": "Skills",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryItems",
+          "text": "Items",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryWeapons",
+          "text": "Weapons",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryArmors",
+          "text": "Armors",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryEnemies",
+          "text": "Enemies",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryTroops",
+          "text": "Troops",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryStates",
+          "text": "States",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryAnimations",
+          "text": "Animations",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryTilesets",
+          "text": "Tilesets",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryCommonEvents",
+          "text": "Common Events",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categorySystem",
+          "text": "System",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryTypes",
+          "text": "Types",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryTerms",
+          "text": "Terms",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryGameConstants",
+          "text": "Game Constants",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryTemplates",
+          "text": "Templates",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryMappings",
+          "text": "Mappings",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryDocumentation",
+          "text": "Documentation",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "categoryLocale",
+          "text": "Locale",
+          "translatable": true,
+          "checked": false,
+          "stretch": 1
+        }
+      ]
+    }
+  ]
+}

@@ -68,7 +68,7 @@ public:
   glacier::Signal<> applied;
 
   [[nodiscard]] bool editingOverlay() const {
-    return m_limitPicker.isOpen() || m_systemImages.isOpen() || (m_tiles != nullptr && m_tiles->editingOverlay());
+    return m_limitPicker.isOpen() || m_systemImages.isOpen() || (m_tiles != nullptr && m_tiles->editingOverlay()) || (m_items != nullptr && m_items->editingOverlay());
   }
 
   [[nodiscard]] TilesetEditor& tilesets() {

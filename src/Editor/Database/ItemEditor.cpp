@@ -1,11 +1,24 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Database/DatabaseSave.hpp"
 #include "Database/ItemDocument.hpp"
+#include "Editor/Database/IconPicker.hpp"
+#include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/ItemController.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/core/Signal.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#if !ORE_COMPILE_LAYOUTS
+#include "glacier/core/Resource.hpp"
+#include "glacier/core/Translation.hpp"
+#endif
 #include "glacier/widgets/views/TableView.hpp"
 #include <array>
 #include <cstddef>
@@ -53,7 +66,7 @@ enum class Form {
 bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diagnostics) {
   auto& factory = form.factory();
   factory.registerType<EffectList>("EffectList");
-  factory.registerNative<RecordPanel>();
+  factory.registerNative<RecordPanel, CheckerboardButton>();
 #if ORE_COMPILE_LAYOUTS
   const std::array forms{
       &glacier::generated::ITEM_FORM,   &glacier::generated::ITEM_GENERAL, &glacier::generated::ITEM_INVOCATION,
@@ -63,9 +76,10 @@ bool loadForm(glacier::JsonLayout& form, Form kind, glacier::DiagnosticBag& diag
 #else
   constexpr std::array paths{":/assets/layouts/ItemForm.json",   ":/assets/layouts/ItemGeneral.json", ":/assets/layouts/ItemInvocation.json",
                              ":/assets/layouts/ItemDamage.json", ":/assets/layouts/ItemEffects.json", ":/assets/layouts/ItemNote.json"};
-  const auto bytes = Resource::read(paths[size_t(kind)]);
+  const auto* path = paths.at(static_cast<size_t>(kind));
+  const auto bytes = glacier::Resource::read(path);
   if (!bytes) {
-    diagnostics.error("{}", trFormat("Cannot read {}", paths[size_t(kind)]));
+    diagnostics.error("{}", glacier::trFormat("Cannot read {}", path));
     return false;
   }
 
@@ -142,6 +156,9 @@ struct ItemEditor::Impl {
   Section notes;
   glacier::ScriptEditor* note;
   EffectList* effects{};
+  IconPicker icons;
+  CheckerboardButton* preview{};
+  glacier::SpinBox* iconIndex{};
   std::vector<glacier::ComboBox*> combos;
   glacier::ComboBox* scope{};
   std::vector<int> scopeIds;
@@ -175,8 +192,39 @@ struct ItemEditor::Impl {
       update("note", std::string(note->text()));
     });
 
+    iconIndex->valueChanged.connect([this](int) {
+      if (!updating) {
+        refreshIcon();
+      }
+    });
+
+    preview->clicked.connect([this] {
+      if (slot < 0 || effects->isEditing() || icons.isOpen()) {
+        return;
+      }
+
+      // Commit a pending number before using it as the initial selection.
+      iconIndex->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+      icons.setLayoutDirection(form->layoutDirection());
+      icons.open(iconSheet(), iconIndex->value());
+    });
+
+    icons.accepted.connect([this] {
+      const int index = icons.selected();
+      if (slot < 0 || index < 0) {
+        return;
+      }
+
+      if (index > iconIndex->maximum()) {
+        iconIndex->setRange(iconIndex->minimum(), index);
+      }
+
+      iconIndex->setValue(index);
+    });
+
     catalogue = effects->choices()->changed.connectScoped([this] {
       refreshChoices();
+      refreshIcon();
     });
 
     translation = glacier::translations().changed.connectScoped([this] {
@@ -229,8 +277,14 @@ struct ItemEditor::Impl {
       return false;
     }
 
-    if (!bind<glacier::LineEdit>(general, "name") || !bind<glacier::ScriptEditor>(general, "description") || !bind<glacier::CheckBox>(general, "consumable") ||
-        !bind<glacier::SpinBox>(general, "iconIndex") || !bind<glacier::SpinBox>(general, "price")) {
+    preview = dynamic_cast<CheckerboardButton*>(general.form->widget("iconPreview"));
+    if (preview == nullptr || bind<glacier::LineEdit>(general, "name") == nullptr || bind<glacier::ScriptEditor>(general, "description") == nullptr ||
+        bind<glacier::CheckBox>(general, "consumable") == nullptr || bind<glacier::SpinBox>(general, "price") == nullptr) {
+      return false;
+    }
+
+    iconIndex = bind<glacier::SpinBox>(general, "iconIndex");
+    if (iconIndex == nullptr) {
       return false;
     }
 
@@ -364,6 +418,31 @@ struct ItemEditor::Impl {
     }
   }
 
+  [[nodiscard]] IconSheet iconSheet() const {
+    return {ResourceManager::instance()->loadSystemImage("IconSet"), effects->choices()->iconSize()};
+  }
+
+  void refreshIcon() const {
+    const int index = iconIndex->value();
+    if (slot < 0 || index <= 0) {
+      preview->setImage({});
+      return;
+    }
+
+    const auto sheet = iconSheet();
+    if (sheet.contains(index)) {
+      preview->setImage(sheet.image(), sheet.source(index), sheet.previewScale());
+    } else {
+      preview->setImage({});
+    }
+  }
+
+  void closePicker() {
+    if (icons.isOpen()) {
+      icons.reject();
+    }
+  }
+
   void refreshChoices() {
     refreshChoice(scope);
     refreshChoice(element);
@@ -393,6 +472,7 @@ struct ItemEditor::Impl {
   }
 
   void populate(int row) {
+    closePicker();
     for (auto* combo : combos) {
       combo->hidePopup();
     }
@@ -408,6 +488,7 @@ struct ItemEditor::Impl {
 
     form->setGeometry(form->geometry());
     if (row < 0) {
+      preview->setImage({});
       return;
     }
 
@@ -439,6 +520,7 @@ struct ItemEditor::Impl {
       }
     }
 
+    refreshIcon();
     syncDamage();
     note->setText(std::string(item.text("note")));
     updating = false;
@@ -497,6 +579,7 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
     return false;
   }
 
+  m->closePicker();
   // A failed reload keeps this project's draft. A different project must
   // never inherit that draft, even if its own item database is unreadable.
   const auto& previous = m->controller.file();
@@ -553,7 +636,7 @@ int ItemEditor::maximum() const {
 }
 
 bool ItemEditor::setMaximum(int count) {
-  if (count < 1 || isEditingEffect()) {
+  if (count < 1 || editingOverlay()) {
     return false;
   }
 
@@ -706,6 +789,11 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
     return false;
   }
 
+  if (m->icons.isOpen()) {
+    m->icons.handle(event);
+    return true;
+  }
+
   if (m->slot >= 0 && m->effects->handle(renderer, event, cursor)) {
     return true;
   }
@@ -779,9 +867,14 @@ bool ItemEditor::handlePopup(const glacier::render::InputEvent& event) {
 }
 
 void ItemEditor::hidePopup() {
+  m->closePicker();
   for (auto* combo : m->combos) {
     combo->hidePopup();
   }
+}
+
+bool ItemEditor::editingOverlay() const {
+  return m->icons.isOpen() || isEditingEffect();
 }
 
 bool ItemEditor::isEditingEffect() const {
@@ -789,7 +882,11 @@ bool ItemEditor::isEditingEffect() const {
 }
 
 void ItemEditor::renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-  if (isEditingEffect()) {
+  if (m->icons.isOpen()) {
+    m->icons.setLayoutDirection(layoutDirection());
+    m->icons.layout(renderer.currentClipRect());
+    m->icons.render(renderer, theme);
+  } else if (isEditingEffect()) {
     m->effects->renderOverlay(renderer, theme);
   }
 }

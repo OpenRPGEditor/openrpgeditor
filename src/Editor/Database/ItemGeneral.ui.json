@@ -34,6 +34,14 @@
           "width": 103
         },
         {
+          "type": "CheckerboardButton",
+          "baseClass": "PushButton",
+          "id": "iconPreview",
+          "width": 48,
+          "toolTip": "Select an icon",
+          "translatable": true
+        },
+        {
           "type": "SpinBox",
           "id": "iconIndex",
           "stretch": 1,

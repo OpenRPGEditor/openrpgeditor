@@ -12,11 +12,13 @@
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/Project.hpp"
+#include "glacier/core/Action.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "glacier/widgets/bars/MenuBar.hpp"
 #include <algorithm>
 #include <cstdint>
 
@@ -305,6 +307,10 @@ int mapBrowserTest() {
     return 65;
   }
 
+  if (!browser.handle({.type = KeyCut}) || action != Action::Cut || requested != 3) {
+    return 83;
+  }
+
   browser.handle({.type = KeyCopy});
   if (action != Action::Copy || requested != 3) {
     return 66;
@@ -406,7 +412,7 @@ int mapBrowserTest() {
     return !browser.menuOpen() && action == expected && requested == 4;
   };
 
-  if (!menuAction(3, Action::Sample) || !menuAction(4, Action::SavePreset)) {
+  if (!menuAction(3, Action::Sample) || !menuAction(4, Action::SavePreset) || !menuAction(5, Action::Cut) || !menuAction(6, Action::Copy) || !menuAction(10, Action::Merge)) {
     return 78;
   }
 
@@ -418,8 +424,14 @@ int mapBrowserTest() {
 
   glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
   auto theme = glacier::Theme::dark();
+  glacier::MenuBar metrics;
+  auto* menu = metrics.addMenu({});
+  menu->addAction(menu->emplaceChild<glacier::Action>("Edit", menu));
+  const auto first = metrics.actionRect(0, 0);
+  const float padding = 2 * (first.y - metrics.dropdownRect(0).y);
+  const float shortHeight = padding + (5 * first.height);
   auto shortMenu = [&] {
-    browser.renderOverlay(renderer, theme, {0, 0, 355, 140});
+    browser.renderOverlay(renderer, theme, {.x = 0, .y = 0, .width = 355, .height = shortHeight});
   };
 
   pointer(MouseDown, row, 10, 3);
@@ -440,7 +452,20 @@ int mapBrowserTest() {
 
   pointer(MouseDown, row, 10, 3);
   shortMenu();
+  browser.handle({.type = MouseWheel, .y = -1});
+  browser.renderOverlay(renderer, theme, {.x = 0, .y = 0, .width = 355, .height = shortHeight + 1});
   for (int step = 0; step < 3; ++step) {
+    browser.handle({.type = KeyDown});
+  }
+
+  browser.handle({.type = KeyEnter});
+  if (browser.menuOpen() || action != Action::Cut || requested != 4) {
+    return 84;
+  }
+
+  pointer(MouseDown, row, 10, 3);
+  shortMenu();
+  for (int step = 0; step < 4; ++step) {
     browser.handle({.type = MouseWheel, .y = -1});
   }
 
@@ -449,6 +474,28 @@ int mapBrowserTest() {
   browser.handle({.type = KeyEnter});
   if (browser.menuOpen() || action != Action::Dungeon) {
     return 82;
+  }
+
+  pointer(MouseDown, row, 10, 3);
+  shortMenu();
+  browser.handle({.type = MouseWheel, .y = -1});
+  browser.renderOverlay(renderer, theme, {.x = 0, .y = 0, .width = 355, .height = 20 * first.height});
+  browser.handle({.type = KeyDown});
+  browser.handle({.type = KeyEnter});
+  if (browser.menuOpen() || action != Action::Properties || requested != 4) {
+    return 85;
+  }
+
+  pointer(MouseDown, row, 10, 3);
+  browser.clearDocument();
+  browser.handle({.type = KeyCut});
+  if (browser.menuOpen() || action != Action::Properties) {
+    return 86;
+  }
+
+  browser.setDocument(document);
+  if (!browser.handle({.type = KeyCut}) || action != Action::Cut || requested != 4) {
+    return 87;
   }
 
   return 0;

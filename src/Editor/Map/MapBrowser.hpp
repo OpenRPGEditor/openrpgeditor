@@ -16,7 +16,9 @@ public:
     Paste,
     Delete,
     Shift,
-    Dungeon
+    Dungeon,
+    Cut,
+    Merge,
   };
 
   explicit MapBrowser(Project& project);
@@ -40,6 +42,7 @@ public:
   }
 
   void setDocument(MapTreeDocument& document);
+  void clearDocument();
   void open(int index);
 
   [[nodiscard]] bool menuOpen() const {
@@ -65,13 +68,17 @@ private:
   bool enabled(Action action, int id) const;
   void request(Action action, int id);
   void showMenu(int row, glacier::Vec2 point);
+  void fitMenu(float height);
   void buildMenuPage();
   void toggleState(int id, MapStateType state);
   Project& m_project;
   MapTreeDocument* m_document{};
   std::vector<std::unique_ptr<glacier::Action>> m_commands;
-  int m_capacity{};
-  int m_first{};
+  std::vector<int> m_groups;
+  std::vector<int> m_pages;
+  int m_page{};
+  float m_viewportHeight{};
+  bool m_singleLink{};
   bool m_pageChanged{};
   std::unique_ptr<glacier::MenuBar> m_menu;
   glacier::Vec2 m_anchor{};

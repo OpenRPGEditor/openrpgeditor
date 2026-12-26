@@ -2,13 +2,24 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/MapBrowser.ui.hpp"
 
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/bars/MenuBar.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include <algorithm>
+#include <iterator>
 #include <SDL3/SDL_stdinc.h>
 
 namespace editor {
 using glacier::tr;
 
 namespace {
+template <typename Menu>
+void separateGroup(Menu& menu) {
+  if constexpr (requires { menu.addSeparator(); }) {
+    menu.addSeparator();
+  }
+}
+
 MapTreeDocument::Drop placement(glacier::TreeView::DropPosition value) {
   using enum glacier::TreeView::DropPosition;
   if (value == Before) {
@@ -118,6 +129,18 @@ void MapBrowser::find() {
 void MapBrowser::setDocument(MapTreeDocument& document) {
   m_document = &document;
   refresh();
+}
+
+void MapBrowser::clearDocument() {
+  m_document = nullptr;
+
+  if (m_menu) {
+    m_menu->closeMenus();
+  }
+
+  if (m_ready) {
+    m_tree->setDragDropEnabled(false);
+  }
 }
 
 void MapBrowser::open(int index) {
@@ -234,6 +257,7 @@ bool MapBrowser::enabled(Action action, int id) const {
   case Action::New:
   case Action::Sample:
     return true;
+  case Action::Merge:
   case Action::Delete:
     return id && m_project.maps.size() > 1;
   case Action::Paste:
@@ -282,7 +306,13 @@ void MapBrowser::showMenu(int row, glacier::Vec2 point) {
     return;
   }
 
+  m_menu.reset();
   m_commands.clear();
+  m_groups.clear();
+  const auto startGroup = [&] {
+    m_groups.push_back(static_cast<int>(m_commands.size()));
+  };
+
   auto add = [&](std::string title, std::string shortcut, auto invoke) {
     auto* item = m_commands.emplace_back(std::make_unique<glacier::Action>(std::move(title))).get();
     item->setShortcut(std::move(shortcut));
@@ -309,6 +339,12 @@ void MapBrowser::showMenu(int row, glacier::Vec2 point) {
   command(Action::Sample, glacier::tr("Load Preset…"));
   if (id) {
     command(Action::SavePreset, glacier::tr("Save Preset…"));
+  }
+
+  startGroup();
+
+  if (id != 0) {
+    command(Action::Cut, tr("Cut"), "Ctrl+X");
     command(Action::Copy, glacier::tr("Copy"), "Ctrl+C");
   }
 
@@ -317,6 +353,7 @@ void MapBrowser::showMenu(int row, glacier::Vec2 point) {
     command(Action::Delete, glacier::tr("Delete"), "Del");
   }
 
+  startGroup();
   add(glacier::tr("Find…"), "Ctrl+F", [this] {
     find();
   });
@@ -328,6 +365,8 @@ void MapBrowser::showMenu(int row, glacier::Vec2 point) {
     moveToMatch(-1);
   })->setEnabled(!m_matches.empty());
   if (id) {
+    startGroup();
+    command(Action::Merge, tr("Merge Maps…"));
     command(Action::Shift, glacier::tr("Shift…"));
     if (enabled(Action::Dungeon, id)) {
       command(Action::Dungeon, glacier::tr("Generate Dungeon…"));
@@ -343,14 +382,61 @@ void MapBrowser::showMenu(int row, glacier::Vec2 point) {
         item->setChecked(m_document->state(id) == state);
       };
 
+      startGroup();
       status(MapStateType::WorkInProgress, glacier::tr("Work in Progress"));
       status(MapStateType::LowPriority, glacier::tr("Low Priority"));
     }
   }
 
   m_anchor = point;
-  m_first = 0;
-  m_capacity = int(m_commands.size());
+  m_pages = {0};
+  m_page = 0;
+  m_viewportHeight = -1;
+  buildMenuPage();
+}
+
+void MapBrowser::fitMenu(float height) {
+  if (height == m_viewportHeight) {
+    return;
+  }
+
+  m_viewportHeight = height;
+  const int first = m_pages.at(m_page);
+
+  if (m_pages.size() > 1) {
+    m_pages = {0};
+    m_page = 0;
+    buildMenuPage();
+  }
+
+  const auto bounds = m_menu->dropdownRect(0);
+  if (bounds.height <= height) {
+    return;
+  }
+
+  // Measure the full menu before splitting it. A separator consumes height
+  // only between commands on the same page and never takes a command slot.
+  const auto row = m_menu->actionRect(0, 0);
+  const bool hasSeparators = m_menu->menus().front()->actions().size() > m_commands.size();
+  const auto gap = hasSeparators ? m_menu->actionRect(0, m_groups.front()).height : 0.F;
+  const auto available = height - (2 * (row.y - bounds.y));
+  m_singleLink = available < 3 * row.height;
+  const float space = available - ((m_singleLink ? 1.F : 2.F) * row.height);
+  float used = 0;
+
+  for (int index = 0; index < std::ssize(m_commands); ++index) {
+    const float line = std::ranges::contains(m_groups, index) ? gap : 0.F;
+
+    if (index > m_pages.back() && used + line + row.height > space) {
+      m_pages.push_back(index);
+      used = 0;
+    }
+
+    used += row.height + (index == m_pages.back() ? 0.F : line);
+  }
+
+  // Keep the previous leading command visible as the user resizes the dock.
+  m_page = static_cast<int>(std::ranges::upper_bound(m_pages, first) - m_pages.begin()) - 1;
   buildMenuPage();
 }
 
@@ -358,31 +444,35 @@ void MapBrowser::buildMenuPage() {
   m_pageChanged = false;
   m_menu = std::make_unique<glacier::MenuBar>();
   auto* menu = m_menu->addMenu({});
-  const int count = int(m_commands.size());
-  const int slots = m_capacity >= count ? count : std::max(1, m_capacity - 2);
-  const int last = std::min(count, m_first + slots);
-  auto page = [&](std::string label, int first) {
+  const int first = m_pages.at(m_page);
+  const bool hasNext = m_page + 1 < std::ssize(m_pages);
+  const int last = hasNext ? m_pages.at(m_page + 1) : static_cast<int>(m_commands.size());
+  const auto page = [&](std::string label, int target) {
     auto* item = menu->emplaceChild<glacier::Action>(std::move(label), menu);
-    item->triggered.connect([this, first](bool) {
-      m_first = first;
+    item->triggered.connect([this, target](bool) {
+      m_page = target;
       m_pageChanged = true;
     });
 
     menu->addAction(item);
   };
 
-  if (m_first && m_capacity > 2) {
-    page(glacier::tr("↑ Previous actions"), std::max(0, m_first - slots));
+  if (m_page != 0 && !m_singleLink) {
+    page(tr("↑ Previous actions"), m_page - 1);
   }
 
-  for (int i = m_first; i < last; ++i) {
-    menu->addAction(m_commands[i].get());
+  for (int index = first; index < last; ++index) {
+    if (index != first && std::ranges::contains(m_groups, index)) {
+      separateGroup(*menu);
+    }
+
+    menu->addAction(m_commands.at(index).get());
   }
 
-  if (last < count) {
-    page(glacier::tr("↓ More actions"), last);
-  } else if (m_first && m_capacity == 2) {
-    page(glacier::tr("↑ First actions"), 0);
+  if (hasNext) {
+    page(tr("↓ More actions"), m_page + 1);
+  } else if (m_page != 0 && m_singleLink) {
+    page(tr("↑ First actions"), 0);
   }
 
   const auto point = m_anchor;
@@ -395,21 +485,11 @@ void MapBrowser::renderOverlay(glacier::render::Renderer& renderer, const glacie
     return;
   }
 
-  // Fit whole menu rows even when the map dock is a short floating window.
-  const auto row = m_menu->actionRect(0, 0);
-  const auto bounds = m_menu->dropdownRect(0);
-  const auto padding = 2 * (row.y - bounds.y);
-  const int capacity = std::clamp(int((viewport.height - padding) / row.height), 2, int(m_commands.size()));
-  if (capacity != m_capacity) {
-    m_capacity = capacity;
-    m_first = 0;
-    buildMenuPage();
-  }
-
+  fitMenu(viewport.height);
   auto rect = m_menu->dropdownRect(0);
-  const float x = std::clamp(m_anchor.x, viewport.x, std::max(viewport.x, viewport.right() - rect.width));
-  const float y = std::clamp(m_anchor.y, viewport.y, std::max(viewport.y, viewport.bottom() - rect.height));
-  m_menu->setGeometry({x + m_menu->geometry().x - rect.x, y, 0, 0});
+  const float left = glacier::util::clamp(m_anchor.x, viewport.x, glacier::util::max(viewport.x, viewport.right() - rect.width));
+  const float top = glacier::util::clamp(m_anchor.y, viewport.y, glacier::util::max(viewport.y, viewport.bottom() - rect.height));
+  m_menu->setGeometry({.x = left + m_menu->geometry().x - rect.x, .y = top, .width = 0, .height = 0});
   m_menu->renderOpenPopup(renderer, theme);
 }
 
@@ -419,11 +499,10 @@ bool MapBrowser::handle(const glacier::render::InputEvent& event) {
     if (event.type == MouseDown && event.button == 3) {
       m_menu->closeMenus();
     } else {
-      if (event.type == MouseWheel && m_capacity < int(m_commands.size())) {
-        const int step = std::max(1, m_capacity - 2);
-        int first = m_first + (event.y < 0 ? step : -step);
-        if (first >= 0 && first < int(m_commands.size())) {
-          m_first = first;
+      if (event.type == MouseWheel && m_pages.size() > 1) {
+        const int target = m_page + (event.y < 0 ? 1 : -1);
+        if (event.y != 0 && target >= 0 && target < std::ssize(m_pages)) {
+          m_page = target;
           buildMenuPage();
         }
 
@@ -463,6 +542,9 @@ bool MapBrowser::handle(const glacier::render::InputEvent& event) {
         }
 
         request(Action::Properties, id);
+        return true;
+      case KeyCut:
+        request(Action::Cut, id);
         return true;
       case KeyCopy:
         request(Action::Copy, id);

@@ -17,7 +17,6 @@
 #include "Editor/Project/ProjectExtensions.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/SpdlogSink.hpp"
-#include "Utils/AtomicFile.hpp"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -155,7 +154,7 @@ struct Project {
 
     data = path / "data";
     documents = std::make_shared<rpgm::DatabaseDocuments>(data);
-    const auto& system = documents->value(data / "System.json");
+    const auto& system = documents->value(rpgm::files::dataFile(data, rpgm::files::SYSTEM));
     if (!system.contains("gameTitle") || !system["gameTitle"].is_string() || (system.contains("tileSize") && !system["tileSize"].is_number_integer())) {
       diagnostics.error("Invalid System.json");
       return diagnostics;
@@ -185,10 +184,10 @@ struct Project {
       return diagnostics;
     }
 
-    const bool haveSets = documents->value(data / "Tilesets.json").is_array();
+    const bool haveSets = documents->value(rpgm::files::dataFile(data, rpgm::files::TILESETS)).is_array();
     maps.clear();
     editMapId = system.contains("editMapId") && system["editMapId"].is_number_integer() ? system["editMapId"].get<int>() : 0;
-    const auto& info = documents->value(data / "MapInfos.json");
+    const auto& info = documents->value(rpgm::files::dataFile(data, rpgm::files::MAP_INFOS));
     if (!haveSets || !info.is_array()) {
       diagnostics.error("Invalid map index or tileset database");
       return diagnostics;
@@ -224,8 +223,18 @@ struct Project {
     // Share the worker's inputs with the typed readers and the database tabs.
     // Animation and common event lists use their lightweight name indexes.
     if (!diagnostics.hasErrors()) {
-      for (const auto* name : {"Actors.json", "Items.json", "Classes.json", "States.json", "Skills.json", "Weapons.json", "Armors.json", "Enemies.json", "Troops.json"}) {
-        (void)documents->open(data / name);
+      for (const auto name : {
+               rpgm::files::ACTORS,
+               rpgm::files::ITEMS,
+               rpgm::files::CLASSES,
+               rpgm::files::STATES,
+               rpgm::files::SKILLS,
+               rpgm::files::WEAPONS,
+               rpgm::files::ARMORS,
+               rpgm::files::ENEMIES,
+               rpgm::files::TROOPS,
+           }) {
+        (void)documents->open(rpgm::files::dataFile(data, name));
       }
     }
 
@@ -548,7 +557,7 @@ public:
     glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
     regions = RegionDefinitions{};
     entry = map;
-    path = project.data / std::format("Map{:03}.json", map.id);
+    path = rpgm::files::dataFile(project.data, rpgm::files::mapName(map.id));
     documents = project.documents;
     if (!documents) {
       diagnostics.error("No project loaded");
@@ -646,7 +655,7 @@ public:
 
     resetMotion();
     const auto id = source["tilesetId"].get<size_t>();
-    const auto& sets = documents->value(project.data / "Tilesets.json");
+    const auto& sets = documents->value(rpgm::files::dataFile(project.data, rpgm::files::TILESETS));
     if (id >= sets.size()) {
       diagnostics.error("Invalid tileset index");
       return diagnostics;
@@ -988,49 +997,6 @@ public:
     }
   }
 
-  glacier::DiagnosticBag save() {
-    glacier::DiagnosticBag diagnostics(glacier::spdlogSink(Log::logger(Log::Source::APP)));
-    if (readFile(path) != source) {
-      diagnostics.error("Map changed on disk. Reload before saving.");
-      return diagnostics;
-    }
-
-    std::unique_ptr<RegionDefinitions::Pending> metadata;
-    if (regions.isModified()) {
-      if (!projectExtensionsEnabled(projectRoot()) || !(metadata = regions.stage(regionFile(), entry.id))) {
-        diagnostics.error("Cannot stage {}. Check for external changes or disabled project extensions.", regionFile().string());
-        return diagnostics;
-      }
-    }
-
-    auto next = updated();
-    if (!metadata || next != source) {
-      const auto bytes = next.dump(-1, ' ', false, Json::error_handler_t::replace);
-      rpgm::AtomicFile output(path);
-      if (Json::parse(bytes, nullptr, false) != next || !output.stage(bytes)) {
-        diagnostics.error("Cannot write {}", path.string());
-        return diagnostics;
-      }
-
-      if (readFile(path) != source || !output.commit()) {
-        diagnostics.error("Cannot replace {}. Check for external changes.", path.string());
-        return diagnostics;
-      }
-
-      if (documents) {
-        documents->publish(path, std::make_shared<rpgm::JsonTransaction>(next, bytes));
-      }
-
-      checkpoint(std::move(next));
-    }
-
-    // Both files are staged before changing the map. A later metadata
-    // conflict leaves the region edits dirty and the map checkpoint intact.
-    if (metadata && (!projectExtensionsEnabled(projectRoot()) || !regions.commit(*metadata))) {
-      diagnostics.error("Cannot replace {}. Check for external changes.", regionFile().string());
-    }
-
-    return diagnostics;
-  }
+  glacier::DiagnosticBag save();
 };
 } // namespace editor

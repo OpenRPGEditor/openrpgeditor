@@ -311,6 +311,41 @@ void regionMapConflicts() {
   require(editor::readFile(parkedRegions).at("regions").at("3").at("name") == "Forest");
 }
 
+void canvasConflicts() {
+  Fixture fixture;
+  editor::MapState canvas;
+  require(fixture.tree.load(canvas, 1));
+  const auto original = contents();
+  const auto& documents = fixture.project.documents;
+  canvas.document.begin(0, editor::MapDocument::Tool::Pencil, 5);
+  canvas.document.commit();
+
+  // A newer resident map cannot be overwritten even when the disk still
+  // contains the old canvas input.
+  const auto input = documents->find(fixture.file);
+  auto newer = original;
+  newer.at("plugin").at("custom") = 99;
+  const auto published = std::make_shared<rpgm::JsonTransaction>(newer, newer.dump());
+  documents->publish(fixture.file, published);
+  require(canvas.save().hasErrors() && canvas.isModified());
+  require(editor::readFile(fixture.file) == original && documents->find(fixture.file) == published);
+
+  // Reformatting alone has always been safe for standalone canvas saves.
+  documents->publish(fixture.file, input);
+  std::ofstream(fixture.file) << original.dump(2);
+  const auto changed = canvas.updated();
+  require(!canvas.save().hasErrors() && !canvas.isModified());
+  require(editor::readFile(fixture.file) == changed && documents->find(fixture.file)->value() == changed);
+
+  editor::MapState draft;
+  require(!draft.load(fixture.project, canvas.entry, false, &original).hasErrors());
+  require(draft.save().hasErrors() && editor::readFile(fixture.file) == changed);
+  require(canvas.regions.setName(5, "Pass"));
+  std::ofstream(fixture.file) << "{broken";
+  require(canvas.save().hasErrors() && canvas.regions.isModified());
+  require(!editor::fs::exists(fixture.config.parent_path() / "Regions001.json"));
+}
+
 void largeMapIds() {
   Fixture fixture;
   auto index = editor::Json::array({nullptr});
@@ -410,6 +445,7 @@ int main() {
   reloadEdits();
   parkedRegions();
   regionMapConflicts();
+  canvasConflicts();
   largeMapIds();
   sparse();
   malformed();

@@ -6,6 +6,7 @@
 #include <set>
 
 namespace editor {
+class AnimationAudio;
 class AnimationTimeline;
 class EventCommandDialog;
 class MappingEditor;
@@ -24,6 +25,8 @@ public:
   explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {}, std::function<DatabasePages::Names()> actors = {});
   void setGeometry(const glacier::Rect& bounds) override;
   ~DatabasePageEditor() override;
+
+  [[nodiscard]] bool playingSounds() const;
 
   [[nodiscard]] RecordPanel* recordPanel() const {
     return m_column;
@@ -112,6 +115,7 @@ private:
   void commit(const Path& path, Json value);
   glacier::JsonLayout* m_form{};
   AnimationTimeline* m_timeline{};
+  std::unique_ptr<AnimationAudio> m_audio;
   EffectList* m_effects{};
   std::string m_effectKey;
   void showEffects(const Json* record);

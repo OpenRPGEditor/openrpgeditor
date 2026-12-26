@@ -82,6 +82,7 @@ add_executable(OpenRPGEditor
     Editor/Map/EventImageBox.cpp
     Editor/Database/ItemEditor.cpp
     Editor/Database/ActorEditor.cpp
+    Editor/Database/DatabaseEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor assets/editor.grc)
 file(GLOB model_catalogs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/librpgm/i18n/po/*.po")

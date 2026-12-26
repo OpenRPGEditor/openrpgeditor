@@ -18,13 +18,13 @@
 #include "glacier/widgets/windows/DesignerWindow.hpp"
 
 namespace editor {
-class TilesetEditor;
+class DatabaseEditor;
 
 class EditorTools {
 public:
   EditorTools(glacier::dock::WindowManager& windows, MapState& map, glacier::MenuBar& menu, glacier::StatusBar& status);
   bool load(const std::filesystem::path& script, const std::filesystem::path& layout, bool edit);
-  void updatePluginActions(TilesetEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
+  void updatePluginActions(DatabaseEditor& database, glacier::ToolBar& drawing, glacier::ToolBar& plugins, glacier::ActionGroup& brushes, glacier::Action& pencil, glacier::Menu& draw,
                            PluginBrush& brush, const std::function<void()>& showMap);
   [[nodiscard]] std::vector<std::pair<std::string, std::string>> fileExtensions() const;
   void projectOpened();

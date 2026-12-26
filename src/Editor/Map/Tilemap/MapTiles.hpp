@@ -5,6 +5,7 @@ namespace editor {
 struct MapTiles {
   [[nodiscard]] static int sheet(int id);
   int tileSize = 48;
+  int characterShift{6};
   std::array<glacier::Image, 9> images;
   std::vector<unsigned> flags;
   [[nodiscard]] bool isUpper(int id) const;

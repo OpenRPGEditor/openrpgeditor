@@ -55,6 +55,10 @@ add_executable(ore_plugin_document_test "${CMAKE_CURRENT_LIST_DIR}/PluginDocumen
 target_link_libraries(ore_plugin_document_test PRIVATE RPGM::Model)
 add_test(NAME plugin_document COMMAND ore_plugin_document_test "${CMAKE_CURRENT_BINARY_DIR}/plugin-document")
 
+add_executable(ore_game_plugin_test "${CMAKE_CURRENT_LIST_DIR}/GamePluginTest.cpp")
+target_link_libraries(ore_game_plugin_test PRIVATE ore_project)
+add_test(NAME game_plugin_preview COMMAND ore_game_plugin_test "${CMAKE_CURRENT_BINARY_DIR}/game-plugins")
+
 add_executable(ore_project_test ${CMAKE_CURRENT_LIST_DIR}/ProjectTest.cpp)
 target_link_libraries(ore_project_test PRIVATE ore_project Glacier::UI)
 add_test(NAME project_round_trip COMMAND ore_project_test "${CMAKE_CURRENT_BINARY_DIR}/fixture")

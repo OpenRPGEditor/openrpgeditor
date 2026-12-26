@@ -1,3 +1,4 @@
+#include "Database/Database.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
 #if ORE_LIVE_LAYOUTS
@@ -34,6 +35,7 @@
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "Editor/Project/Git/GitDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
+#include "Editor/Project/PluginPreview.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/core/Translation.hpp"
@@ -422,7 +424,7 @@ public:
 
     std::ranges::sort(order, {}, [&](int i) {
       const auto& actor = actors[i];
-      const float y = (prisonMode ? actor.y : motion[i].realY) * tile - (prisonMode ? 0.f : graphics[i].shiftY() * zoom());
+      const float y = (prisonMode ? actor.y : motion[i].realY) * tile - (prisonMode ? 0.f : graphics[i].shiftY(tiles) * zoom());
       return std::tuple{actor.priority, y, actor.id == 0, actor.id};
     });
 
@@ -2055,6 +2057,11 @@ int main(int argc, char** argv) {
     // Present the populated workspace before starting the reference workers.
     progress.show(30, glacier::tr("Loading command references…"));
     project.database = rpgm::openDatabase(project.documents, project.projectFile, mzProject, &eventsIndex);
+    if (project.database && project.database->plugins) {
+      project.characterShift = editor::previewCharacterShift(*project.database->plugins, project.data.parent_path()).value_or(6);
+      canvas.tiles.characterShift = project.characterShift;
+    }
+
     if (interactive) {
       errors.check().clear();
       gitDialog.setProject(root);

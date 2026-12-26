@@ -1386,7 +1386,7 @@ msgid "Enemy"
 msgstr ""
 
 #: Database/Globals.hpp:270
-#: Database/Globals.hpp:353
+#: Database/Globals.hpp:272 Database/Globals.hpp:355 Database/Globals.hpp:617
 msgid "Character"
 msgstr ""
 
@@ -2696,4 +2696,28 @@ msgstr ""
 #: Database/Database.hpp:499
 #, c++-format
 msgid "{0} of {1}"
+msgstr ""
+
+#: Database/Globals.hpp:140
+msgid "Attack Skill"
+msgstr ""
+
+#: Database/Globals.hpp:744
+msgid "Map"
+msgstr ""
+
+#: Database/Globals.hpp:745
+msgid "Event"
+msgstr ""
+
+#: Database/Globals.hpp:760
+msgid "Actors"
+msgstr ""
+
+#: Database/Globals.hpp:761
+msgid "Classes"
+msgstr ""
+
+#: Database/Globals.hpp:762
+msgid "Enemies"
 msgstr ""

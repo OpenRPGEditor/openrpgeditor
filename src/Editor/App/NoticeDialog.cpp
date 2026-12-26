@@ -1,4 +1,7 @@
 #include "Editor/App/NoticeDialog.hpp"
+#include "Editor/App/EditorExit.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/Renderer.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -78,7 +81,7 @@ void NoticeDialog::askToEnableExtensions(std::function<void()> enable) {
        glacier::tr("Enable"));
 }
 
-bool NoticeDialog::exec(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+bool NoticeDialog::exec(glacier::render::Renderer& renderer, const glacier::Theme& theme, ExitOverlay* exit) {
   while (isOpen()) {
     if (!renderer.window().isOpen()) {
       return false;
@@ -88,9 +91,21 @@ bool NoticeDialog::exec(glacier::render::Renderer& renderer, const glacier::Them
     const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
     renderer.beginFrame(theme);
     render(renderer, theme);
+    if (exit != nullptr) {
+      exit->render(renderer, theme);
+    }
+
     renderer.endFrame();
     glacier::render::InputEvent event;
     while (isOpen() && renderer.window().pollEvent(event)) {
+      if (exit != nullptr && exit->handle(event, viewport)) {
+        if (exit->confirmed()) {
+          return false;
+        }
+
+        continue;
+      }
+
       if (event.type == glacier::render::InputEventType::Quit) {
         return false;
       }

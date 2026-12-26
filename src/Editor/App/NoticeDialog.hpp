@@ -1,11 +1,15 @@
 #pragma once
 
 #include "glacier/core/Image.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/Renderer.hpp"
 #include <functional>
 #include <string>
 
 namespace editor {
+class ExitOverlay;
+
 class NoticeDialog final : public glacier::Dialog {
 public:
   NoticeDialog();
@@ -13,7 +17,7 @@ public:
   void askToResetPage(int pageNumber, std::function<void()> reset);
   void askToTestBattle(int troopId, std::function<void()> launch);
   void askToEnableExtensions(std::function<void()> enable);
-  bool exec(glacier::render::Renderer& renderer, const glacier::Theme& theme);
+  bool exec(glacier::render::Renderer& renderer, const glacier::Theme& theme, ExitOverlay* exit = nullptr);
   void askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard);
   void askToSave(std::string project, std::function<void()> save, std::function<void()> discard, bool warnDrafts = false);
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

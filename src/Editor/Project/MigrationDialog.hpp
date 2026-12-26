@@ -1,11 +1,16 @@
 #pragma once
 
 #include "Editor/Project/ProjectMigration.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
+#include <filesystem>
 #include <optional>
 
 namespace editor {
+class ExitOverlay;
+
 class MigrationDialog final : public glacier::Dialog {
 public:
   explicit MigrationDialog(std::span<const SettingsConflict> conflicts);
@@ -53,5 +58,5 @@ private:
   bool m_ready{};
 };
 
-[[nodiscard]] MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& root);
+[[nodiscard]] MigrationResult offerSettingsMigration(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& root, ExitOverlay* exit = nullptr);
 } // namespace editor

@@ -2,10 +2,13 @@
 
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/Project/ProjectExtensions.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "Utils/AtomicFile.hpp"
+#include <filesystem>
 
 namespace editor {
-inline bool offerProjectRecovery(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& project) {
+inline bool offerProjectRecovery(glacier::render::Renderer& renderer, const glacier::Theme& theme, const std::filesystem::path& project, ExitOverlay* exit = nullptr) {
   namespace fs = std::filesystem;
   std::error_code error;
   const auto root = fs::is_directory(project, error) ? project : project.parent_path();
@@ -46,7 +49,7 @@ inline bool offerProjectRecovery(glacier::render::Renderer& renderer, const glac
           [&] {
             success = rpgm::discardSave(pending);
           });
-      if (!prompt.exec(renderer, theme)) {
+      if (!prompt.exec(renderer, theme, exit)) {
         return false;
       }
 

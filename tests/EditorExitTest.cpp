@@ -1,5 +1,6 @@
 #include "Editor/App/EditorExit.hpp"
 #include "Editor/App/NoticeDialog.hpp"
+#include "Editor/App/ProjectProgress.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
@@ -52,6 +53,31 @@ void press(editor::EditorExit& exit, std::string_view label, render::Renderer& r
   }
 
   require(false);
+}
+
+void interruptLoading(render::Renderer& renderer) {
+  const auto theme = glacier::Theme::glacier();
+  editor::EditorExit exit;
+  int paints = 0;
+  editor::ProjectProgress progress(
+      renderer, theme, true,
+      [&] {
+        ++paints;
+      },
+      &exit);
+  require(exit.handle({.type = Quit}, VIEWPORT));
+  const auto* prompt = exit.activeDialog();
+  require(prompt != nullptr);
+  progress.show(15, "Loading map");
+  require(paints == 1 && prompt->isOpen() && prompt->geometry().width > 0);
+  require(exit.handle({.type = KeyEscape}, VIEWPORT));
+  require(!exit.active() && !exit.confirmed());
+  progress.show(45, "Loading database");
+  require(paints == 2);
+  require(exit.handle({.type = Quit}, VIEWPORT));
+  press(exit, glacier::tr("Quit"), renderer);
+  require(exit.confirmed());
+  require(!progress.readProject([] {}));
 }
 
 void cancelAndRetry(render::Renderer& renderer) {
@@ -179,6 +205,7 @@ void busyExit() {
 int main() {
   const glacier::Application application("Editor exit tests");
   render::Renderer renderer({.vsync = false, .initialWidth = 1200, .initialHeight = 800});
+  interruptLoading(renderer);
   cancelAndRetry(renderer);
   dirtyExit(renderer);
   pendingExit();

@@ -1,7 +1,14 @@
 #pragma once
 #include "Database/Serializable/FileQueue.hpp"
+#include "Editor/App/EditorExit.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
+#include <string>
+#include <utility>
 
 #include <atomic>
 #include <chrono>
@@ -11,11 +18,12 @@
 namespace editor {
 class ProjectProgress {
 public:
-  ProjectProgress(glacier::render::Renderer& renderer, const glacier::Theme& theme, bool visible, std::function<void()> paintMain)
+  ProjectProgress(glacier::render::Renderer& renderer, glacier::Theme theme, bool visible, std::function<void()> paintMain, ExitOverlay* exit = nullptr)
   : m_renderer(renderer)
-  , m_theme(theme)
+  , m_theme(std::move(theme))
   , m_visible(visible)
-  , m_paintMain(std::move(paintMain)) {
+  , m_paintMain(std::move(paintMain))
+  , m_exit(exit) {
     m_theme.metrics.transitionMs = 0;
   }
 
@@ -39,6 +47,10 @@ public:
     m_renderer.drawText({bounds.x, bounds.y - 32}, label, m_theme.palette.textPrimary);
     m_renderer.popClipRect();
     m_bar.render(m_renderer, m_theme);
+    if (m_exit != nullptr) {
+      m_exit->render(m_renderer, m_theme);
+    }
+
     m_renderer.endFrame();
   }
 
@@ -55,21 +67,16 @@ public:
       done.store(true);
     });
 
-    auto& window = m_renderer.window();
-    while (!done.load()) {
-      glacier::render::InputEvent event;
-      while (window.pollEvent(event)) {
-        if (event.type == glacier::render::InputEventType::Quit) {
-          window.close();
-          return false;
-        }
+    while (!done.load() || (m_exit != nullptr && m_exit->active())) {
+      if (!poll()) {
+        return false;
       }
 
       show(0, glacier::tr("Loading project…"));
       std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
 
-    return true;
+    return m_exit == nullptr || !m_exit->confirmed();
   }
 
   void finish() {
@@ -81,16 +88,12 @@ public:
 
     using Clock = std::chrono::steady_clock;
     auto nextFrame = Clock::now();
-    while (files.hasTasks()) {
+    while (files.hasTasks() || (m_exit != nullptr && m_exit->active())) {
       const auto status = files.snapshot();
       if (Clock::now() >= nextFrame) {
-        glacier::render::InputEvent event;
-        while (m_renderer.window().pollEvent(event)) {
-          if (event.type == glacier::render::InputEventType::Quit) {
-            files.reset();
-            m_renderer.window().close();
-            return;
-          }
+        if (!poll()) {
+          files.reset();
+          return;
         }
 
         const float fraction = status.total ? float(status.completed) / status.total : 0;
@@ -109,10 +112,34 @@ public:
   }
 
 private:
+  bool poll() {
+    auto& window = m_renderer.window();
+    const auto metrics = window.displayMetrics();
+    const glacier::Rect area{.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()};
+    glacier::render::InputEvent event;
+    while (window.pollEvent(event)) {
+      if (m_exit != nullptr && m_exit->handle(event, area)) {
+        if (m_exit->confirmed()) {
+          return false;
+        }
+
+        continue;
+      }
+
+      if (event.type == glacier::render::InputEventType::Quit) {
+        window.close();
+        return false;
+      }
+    }
+
+    return window.isOpen() && (m_exit == nullptr || !m_exit->confirmed());
+  }
+
   glacier::render::Renderer& m_renderer;
   glacier::Theme m_theme;
   bool m_visible;
   std::function<void()> m_paintMain;
+  ExitOverlay* m_exit{};
   glacier::ProgressBar m_bar;
 };
 } // namespace editor

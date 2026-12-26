@@ -239,6 +239,8 @@
       "alias": "layouts/PluginManager.json"
     },
     "plugins/ore.core/meta.json",
+    "plugins/ore.dungeon/meta.json",
+    "plugins/ore.dungeon/src/main.as",
     {
       "path": "../Editor/App/Settings/SettingsFonts.ui.json",
       "alias": "layouts/SettingsFonts.json"

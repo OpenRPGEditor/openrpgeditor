@@ -1,8 +1,13 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "Database/MapData.hpp"
+#include "Database/TileHelper.hpp"
+#include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Translation.hpp"
 #include <algorithm>
+#include <angelscript.h>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -561,6 +566,49 @@ public:
     return false;
   }
 
+  bool generateDungeon(int width, int height, const editor::DungeonGenerator::Options& options, std::vector<int>& tiles) {
+    if (width < editor::DungeonGenerator::MIN_WIDTH || height < editor::DungeonGenerator::MIN_HEIGHT || width > rpgm::mapData::STANDARD_SIDE || height > rpgm::mapData::STANDARD_SIDE) {
+      return fail(glacier::tr("Invalid dungeon dimensions."));
+    }
+
+    const auto* module = m_engine->GetModule("plugin", asGM_ONLY_IF_EXISTS);
+    auto* function = module != nullptr ? module->GetFunctionByDecl("array<int>@ generateDungeon(int, int, bool, bool, bool, int, int, int, uint)") : nullptr;
+    if (function == nullptr || m_context->Prepare(function) < 0 || m_context->SetArgDWord(0, width) < 0 || m_context->SetArgDWord(1, height) < 0 ||
+        m_context->SetArgByte(2, static_cast<asBYTE>(options.maze)) < 0 || m_context->SetArgByte(3, static_cast<asBYTE>(options.margins)) < 0 ||
+        m_context->SetArgByte(4, static_cast<asBYTE>(options.wide)) < 0 || m_context->SetArgDWord(5, options.roofTile) < 0 || m_context->SetArgDWord(6, options.wallTile) < 0 ||
+        m_context->SetArgDWord(7, options.floorTile) < 0 || m_context->SetArgDWord(8, options.seed) < 0) {
+      return fail(glacier::tr("Could not call generateDungeon in the plugin."));
+    }
+
+    // The full map can contain 65,536 cells. Bound this explicit operation separately from UI callbacks.
+    if (!execute(std::chrono::seconds(2)) || m_diagnostics.hasErrors()) {
+      return false;
+    }
+
+    // The context owns the array until its next call. Validate before copying anything to the host.
+    auto* result = static_cast<CScriptArray*>(m_context->GetReturnObject());
+    if (result == nullptr || result->GetSize() != static_cast<asUINT>(width * height)) {
+      return fail(glacier::tr("The dungeon generator returned an invalid map size."));
+    }
+
+    const std::span<const int> cells(static_cast<const int*>(result->GetBuffer()), result->GetSize());
+    bool hasFloor = false;
+    for (const int tile : cells) {
+      if (tile == options.floorTile) {
+        hasFloor = true;
+      } else if (tile != TileHelper::TILE_ID_A5 && tile != options.wallTile && tile != options.roofTile) {
+        return fail(glacier::tr("The dungeon generator returned an unexpected tile."));
+      }
+    }
+
+    if (!hasFloor) {
+      return fail(glacier::tr("The dungeon generator did not create a floor."));
+    }
+
+    tiles.assign(cells.begin(), cells.end());
+    return true;
+  }
+
   std::vector<std::string> mapTools() const {
     return m_tools.ids();
   }
@@ -853,8 +901,8 @@ private:
     return false;
   }
 
-  bool execute() {
-    m_deadline = Clock::now() + std::chrono::milliseconds(250);
+  bool execute(std::chrono::milliseconds limit = std::chrono::milliseconds(250)) {
+    m_deadline = Clock::now() + limit;
     const int status = m_context->Execute();
     if (status == asEXECUTION_FINISHED) {
       return true;
@@ -1022,6 +1070,18 @@ bool PluginUi::stroke(std::string_view id, PluginMapTools::Phase phase, PluginMa
 
   m_running = true;
   auto result = m_session->stroke(id, phase, stroke);
+  m_running = false;
+  return result;
+}
+
+bool PluginUi::generateDungeon(int width, int height, const editor::DungeonGenerator::Options& options, std::vector<int>& tiles) {
+  if (!m_session || m_running) {
+    return false;
+  }
+
+  m_diagnostics.clear();
+  m_running = true;
+  const bool result = m_session->generateDungeon(width, height, options, tiles);
   m_running = false;
   return result;
 }

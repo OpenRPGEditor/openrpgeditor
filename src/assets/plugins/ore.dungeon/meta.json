@@ -1,0 +1,14 @@
+{
+    "name": "Dungeon Generator",
+    "author": "OpenRPGEditor",
+    "identifier": "ore.dungeon",
+    "version": "1.0.0",
+    "type": "plugin",
+    "license": "MIT",
+    "description": "Generates rooms or a maze using the wall and floor tiles selected in Generate Dungeon.",
+    "compiled": false,
+    "created": "2026-12-20T19:40:00",
+    "last-modified": "2026-12-20T19:40:00",
+    "main-script": "main",
+    "dependencies": ["ore.core ^1.0"]
+}

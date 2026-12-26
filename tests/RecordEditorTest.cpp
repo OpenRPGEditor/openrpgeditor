@@ -462,6 +462,32 @@ int main(int argc, char* const* argv) {
   require(host.editingEffects());
   host.open(5);
   require(!host.editingEffects() && !host.pages().isModified());
+
+  const auto checkReferences = [&](int category, const char* field, const Json& entries) {
+    host.open(category);
+    auto records = host.pages().document();
+    auto other = records.at(1);
+    other.at("id") = 2;
+    other.at("name") = "Other";
+    other.at(field) = entries;
+    records.push_back(other);
+    require(host.pages().set("", records));
+    host.refresh();
+    require(host.selectReference(2, 1) && host.name().contains("Other"));
+    require(!host.selectReference(1, 99) && host.name().contains("Other"));
+    require(!host.selectReference(2, 2) && !host.selectReference(1, -1));
+    advanced->setChecked(true);
+    require(!host.selectReference(1, 99) && advanced->isChecked());
+    require(host.selectReference(2, 0) && !advanced->isChecked());
+    host.filter("Other", true);
+    require(host.selectReference(2, 1) && !host.selectReference(1, 0));
+    host.filter("", true);
+    require(host.pages().document() == records && host.pages().undo() && !host.pages().isModified());
+  };
+
+  checkReferences(2, "effects", Json::parse(R"([{"code":11,"dataId":0,"value1":0,"value2":5},{"code":12,"dataId":0,"value1":0,"value2":7}])", nullptr, false));
+  checkReferences(4, "traits", Json::parse(R"([{"code":11,"dataId":1,"value":1},{"code":12,"dataId":2,"value":0.5}])", nullptr, false));
+
   if (argc > 1) {
     pages.setDirectory(argv[1]);
     require(pages.select(13));

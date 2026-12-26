@@ -1,8 +1,10 @@
 #pragma once
 
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/Glacier.hpp"
+#include <filesystem>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -14,6 +16,24 @@ inline const Json& field(const Json& obj, std::string_view key) {
   static const Json empty;
   auto it = obj.find(key);
   return it == obj.end() ? empty : *it;
+}
+
+inline const Json& referenceEntries(const Json& target, const std::filesystem::path& file) {
+  const auto name = file.filename();
+  if (name == rpgm::files::COMMON_EVENTS) {
+    return field(target, "list");
+  }
+
+  if (name == rpgm::files::SKILLS) {
+    return field(target, "effects");
+  }
+
+  if (name == rpgm::files::CLASSES || name == rpgm::files::WEAPONS || name == rpgm::files::ARMORS || name == rpgm::files::ENEMIES || name == rpgm::files::STATES) {
+    return field(target, "traits");
+  }
+
+  static const Json empty;
+  return empty;
 }
 
 inline const Json& at(const Json& array, size_t index) {

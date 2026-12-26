@@ -127,6 +127,29 @@ int main(int argc, char** argv) {
   require(key(KeyEnter));
   require(commits == 4 && entries.at(0).at("code") == 11 && entries.at(0).at("value") == 1);
   require(!entries.at(0).contains("value1"));
+
+  {
+    editor::EffectList picker;
+    picker.setGeometry({.x = 10, .y = 10, .width = 280, .height = 145});
+    picker.setFocused(true);
+    auto pair = Json::array({entries.at(0), entries.at(0)});
+    pair.at(1).at("dataId") = 42;
+    Json remaining;
+    picker.changed.connect([&](const Json& data) {
+      remaining = data;
+    });
+    picker.setEntries(true, pair);
+    require(picker.selectEntry(1) && !picker.selectEntry(2) && !picker.selectEntry(-1));
+    require(remaining.is_null());
+    require(picker.handle(renderer, {.type = KeyDelete}, {}));
+    require(remaining == Json::array({pair.at(0)}));
+    picker.setEntries(true, pair);
+    require(picker.selectEntry(1));
+    picker.setEntries(true, pair);
+    require(picker.selectEntry(0) && picker.handle(renderer, {.type = KeyDelete}, {}));
+    require(remaining == Json::array({pair.at(1)}));
+  }
+
   for (int i = 1; i < argc; ++i) {
     const std::filesystem::path dir(argv[i]);
     list.setProject(dir);

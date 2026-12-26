@@ -627,7 +627,7 @@ msgid "Change Window Color"
 msgstr "Change Window Color"
 
 #: Database/Globals.hpp:270
-#: Database/Globals.hpp:353
+#: Database/Globals.hpp:272 Database/Globals.hpp:355 Database/Globals.hpp:617
 msgid "Character"
 msgstr "Character"
 
@@ -2697,3 +2697,27 @@ msgstr "≤"
 #: Database/Globals.hpp:320
 msgid "≥"
 msgstr "≥"
+
+#: Database/Globals.hpp:140
+msgid "Attack Skill"
+msgstr "Attack Skill"
+
+#: Database/Globals.hpp:744
+msgid "Map"
+msgstr "Map"
+
+#: Database/Globals.hpp:745
+msgid "Event"
+msgstr "Event"
+
+#: Database/Globals.hpp:760
+msgid "Actors"
+msgstr "Actors"
+
+#: Database/Globals.hpp:761
+msgid "Classes"
+msgstr "Classes"
+
+#: Database/Globals.hpp:762
+msgid "Enemies"
+msgstr "Enemies"

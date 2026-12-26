@@ -5,6 +5,9 @@
 #include "Database/DatabaseSave.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <filesystem>
 #include <format>
@@ -175,7 +178,9 @@ int main(int argc, char** argv) {
   }
 
   const auto file = temp / std::format("item-editor-{}.json", std::chrono::steady_clock::now().time_since_epoch().count());
-  auto data = Json::parse(R"([null,{"id":1,"name":"Herb","price":2,"damage":{"formula":"a.atk","critical":false},"effects":[],"extra":99},null,{"id":3,"name":"Book"}])", nullptr, false);
+  auto data = Json::parse(
+      R"([null,{"id":1,"name":"Herb","price":1500000,"speed":-2500,"repeats":15,"damage":{"formula":"a.atk","critical":false,"variance":150,"plugin":{"tag":79}},"effects":[],"extra":99},null,{"id":3,"name":"Book"}])",
+      nullptr, false);
   if (argc > 1) {
     data = read(argv[1]);
   }
@@ -207,8 +212,37 @@ int main(int argc, char** argv) {
     return 5;
   }
 
+  const auto* speed = dynamic_cast<glacier::SpinBox*>(panel.findChild("speed"));
+  const auto* repeats = dynamic_cast<glacier::SpinBox*>(panel.findChild("repeats"));
+  const auto* variance = dynamic_cast<glacier::SpinBox*>(panel.findChild("variance"));
+  auto* damageType = dynamic_cast<glacier::ComboBox*>(panel.findChild("type"));
+  if (speed == nullptr || repeats == nullptr || variance == nullptr || damageType == nullptr || price->value() != 1500000 || speed->value() != -2500 || repeats->value() != 15 ||
+      variance->value() != 150) {
+    return 79;
+  }
+
+  damageType->setCurrentIndex(1);
+  damageType->setCurrentIndex(0);
+  if (variance->isEnabled() || !damageType->isEnabled() || panel.items().at(1).at("damage").at("plugin").at("tag") != 79) {
+    return 80;
+  }
+
+  panel.undo();
+  if (!variance->isEnabled() || damageType->currentIndex() != 1) {
+    return 81;
+  }
+
+  panel.undo();
+  if (!variance->isEnabled() || panel.isModified() || panel.items() != data) {
+    return 82;
+  }
+
   if (!panel.selectItem(3) || panel.selectedId() != 3 || panel.selectItem(0)) {
     return 6;
+  }
+
+  if (price->maximum() != 999999 || speed->minimum() != -2000 || repeats->maximum() != 9 || repeats->value() != 1 || variance->maximum() != 100 || panel.isModified()) {
+    return 83;
   }
 
   panel.filter("0001:", false);
@@ -217,7 +251,14 @@ int main(int argc, char** argv) {
   }
 
   panel.filter("", false);
-  name->setText("Smoke test");
+  name->setFocused(true);
+  name->selectAll();
+  glacier::FocusChain focus(panel);
+  if (!focus.handleEvent({.type = glacier::render::InputEventType::TextInput, .text = "Smoke test"}) || panel.name() != "Smoke test") {
+    return 84;
+  }
+
+  name->setFocused(false);
   price->setValue(414);
   if (!panel.canUndo() || !panel.isModified() || panel.name() != "Smoke test") {
     return 8;

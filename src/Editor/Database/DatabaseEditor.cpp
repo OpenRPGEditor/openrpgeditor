@@ -646,23 +646,6 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
-  if (auto* field = dynamic_cast<glacier::LineEdit*>(m_focus.current()); field && (event.type == TextInput || event.type == KeyBackspace)) {
-    std::string value(field->text());
-    if (event.type == TextInput) {
-      value += event.text;
-    } else if (!value.empty()) {
-      auto pos = value.size() - 1;
-      while (pos > 0 && (static_cast<unsigned char>(value[pos]) & 192) == 128) {
-        --pos;
-      }
-
-      value.resize(pos);
-    }
-
-    field->setText(std::move(value));
-    return;
-  }
-
   if (m_focus.handleEvent(renderer, event) || m_filterGroup->handleEvent(event)) {
     return;
   }
@@ -809,7 +792,7 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
     showCategory(TILESETS_CATEGORY);
   }
 
-  const bool haveItems = m_items->load(file.parent_path() / "Items.json", events);
+  const bool haveItems = m_items->load(rpgm::files::dataFile(file.parent_path(), rpgm::files::ITEMS), events);
   if (showingPage()) {
     m_databasePage->open(currentCategory());
   }
@@ -850,7 +833,7 @@ bool DatabaseEditor::reload() {
   }
 
   if (showingItems()) {
-    if (m_items->load(m_file.parent_path() / "Items.json", nullptr, true)) {
+    if (m_items->load(rpgm::files::dataFile(m_file.parent_path(), rpgm::files::ITEMS), nullptr, true)) {
       return true;
     }
 

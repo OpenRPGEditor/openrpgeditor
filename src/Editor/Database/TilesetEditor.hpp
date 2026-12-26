@@ -1,5 +1,6 @@
 #pragma once
 #include "Database/JsonTransaction.hpp"
+#include "Database/TilesetDocument.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/ItemEditor.hpp"
@@ -13,10 +14,9 @@
 #include "glacier/widgets/views/TableView.hpp"
 #include "TileFlags.hpp"
 #include <array>
+#include <cstddef>
 #include <filesystem>
-#include <iterator>
 #include <memory>
-#include <variant>
 #include <vector>
 
 namespace editor {
@@ -42,17 +42,15 @@ public:
   }
 
   [[nodiscard]] int maximum() const {
-    return m_limit;
+    return m_tilesets.maximum();
   }
 
   void checkpoint() {
-    m_savedLimit = m_limit;
-    m_checkpoint = m_sets;
-    m_tilesetsModified = false;
+    m_tilesets.checkpoint();
   }
 
   [[nodiscard]] bool isModified() const {
-    return m_databasePage->pages().isModified() || m_items->isModified() || m_tilesetsModified || m_actors->document().isModified();
+    return m_databasePage->pages().isModified() || m_items->isModified() || m_tilesets.isModified() || m_actors->document().isModified();
   }
 
   ObjectPicker::Commit editNames(bool variables, ObjectPicker::Objects& names) {
@@ -139,7 +137,19 @@ public:
       return false;
     }
 
-    return showingPage() ? m_databasePage->pages().canUndo() : showingItems() ? m_items->canUndo() : showingActors() ? m_actors->document().canUndo() : !m_undo.empty();
+    if (showingPage()) {
+      return m_databasePage->pages().canUndo();
+    }
+
+    if (showingItems()) {
+      return m_items->canUndo();
+    }
+
+    if (showingActors()) {
+      return m_actors->document().canUndo();
+    }
+
+    return m_tilesets.canUndo();
   }
 
   bool canRedo() const {
@@ -147,7 +157,19 @@ public:
       return false;
     }
 
-    return showingPage() ? m_databasePage->pages().canRedo() : showingItems() ? m_items->canRedo() : showingActors() ? m_actors->document().canRedo() : !m_redo.empty();
+    if (showingPage()) {
+      return m_databasePage->pages().canRedo();
+    }
+
+    if (showingItems()) {
+      return m_items->canRedo();
+    }
+
+    if (showingActors()) {
+      return m_actors->document().canRedo();
+    }
+
+    return m_tilesets.canRedo();
   }
 
   bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, const rpgm::JsonTransaction* snapshot = nullptr);
@@ -161,11 +183,11 @@ public:
   [[nodiscard]] std::string_view name() const;
 
   [[nodiscard]] int setCount() const {
-    return int(m_sets.size());
+    return static_cast<int>(m_tilesets.records().size());
   }
 
   [[nodiscard]] std::uint16_t flag(int id) const {
-    return m_sets[m_selected].flags.at(id);
+    return m_tilesets.flag(static_cast<size_t>(m_selected), id);
   }
 
   [[nodiscard]] glacier::Rect grid() const {
@@ -185,40 +207,13 @@ private:
 
   void activateCategory(int category);
 
-  struct Set {
-    bool operator==(const Set&) const = default;
-    nlohmann::ordered_json source;
-    std::string name;
-    std::string note;
-    int kind = 1;
-    int index = 0;
-    std::array<std::string, 9> sheets{};
-    std::vector<std::uint16_t> flags = std::vector<std::uint16_t>(8192);
-  };
-
-  struct FlagChange {
-    int set;
-    int base;
-    std::vector<std::uint16_t> previous;
-  };
-
-  struct Resize {
-    int limit;
-    int selected;
-    std::vector<Set> tail;
-  };
-
-  using Change = std::variant<FlagChange, Resize>;
-
   void refreshRecords();
   [[nodiscard]] glacier::PushButton* activeMaximum() const;
   void openMaximum();
   void resizeSets(int limit);
-  void swapSize(Resize& change);
-  void overlayTilesets(nlohmann::ordered_json& data) const;
   ObjectPicker m_limitPicker;
-  int m_limit{};
-  int m_savedLimit{};
+  ProjectFiles::TilesetDocument m_tilesets;
+
   void retranslate();
   glacier::ScopedConnection m_translation;
   void layoutControls();
@@ -241,8 +236,6 @@ private:
   };
 
   std::vector<PaletteRow> m_rows;
-  std::vector<Set> m_checkpoint;
-  bool m_tilesetsModified{};
   glacier::HeaderedGroupBox* m_filterGroup;
   glacier::HeaderedGroupBox* m_general;
   glacier::HeaderedGroupBox* m_images;
@@ -283,9 +276,6 @@ private:
   glacier::ScrollBar* m_dragBar = nullptr;
   float m_grabOffset = 0;
 
-  std::vector<Set> m_sets;
-  std::vector<Change> m_undo;
-  std::vector<Change> m_redo;
   std::filesystem::path m_directory;
   std::filesystem::path m_file;
   std::string m_source;

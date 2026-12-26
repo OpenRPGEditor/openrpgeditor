@@ -35,6 +35,8 @@ add_library(ore_project STATIC
     Editor/Map/MapShiftDialog.cpp
     Editor/Map/MapTreeDocument.cpp
     Editor/Map/MapOperations.cpp
+    Editor/Map/ReferenceSearchSource.cpp
+    Editor/Map/ReferenceSearchDialog.cpp
     Editor/Map/MapAssembly.cpp
     Editor/Map/MapEventLinks.cpp
     Editor/Map/RegionEditor.cpp

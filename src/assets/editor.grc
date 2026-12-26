@@ -522,6 +522,10 @@
       "alias": "layouts/MapPropertiesDialog.json"
     },
     {
+      "path": "../Editor/Map/ReferenceSearchDialog.ui.json",
+      "alias": "layouts/ReferenceSearchDialog.json"
+    },
+    {
       "path": "../Editor/Map/SaveMapPresetDialog.ui.json",
       "alias": "layouts/SaveMapPresetDialog.json"
     },

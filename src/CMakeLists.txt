@@ -14,6 +14,8 @@ add_library(ore_project STATIC
     Editor/Map/MapPresetStore.cpp
     Editor/Map/MapPropertiesDialog.cpp
     Editor/Project/Git/GitController.cpp
+    Editor/Project/Git/GitGraph.cpp
+    Editor/Project/Git/GitHistoryView.cpp
     Editor/Project/Git/GitModel.cpp
     Editor/Project/Git/GitDialog.cpp
     Editor/Project/Git/GitRepository.cpp

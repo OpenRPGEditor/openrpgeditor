@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Project/Git/GitGraph.hpp"
 #include "Editor/Project/Git/GitProcess.hpp"
 
 namespace editor::git {
@@ -20,12 +21,6 @@ struct Change {
   }
 
   bool operator==(const Change&) const = default;
-};
-
-struct Commit {
-  std::string id;
-  std::string date;
-  std::string subject;
 };
 
 struct Snapshot {

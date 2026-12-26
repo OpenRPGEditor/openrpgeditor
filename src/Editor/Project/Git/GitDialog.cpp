@@ -315,12 +315,7 @@ void GitDialog::populate() {
   m_branch->setText(std::move(branch));
   m_paths->clearRows();
   if (m_controller.history()) {
-    m_paths->setHeaders({tr("Commit"), tr("Date"), tr("Subject")});
-    m_paths->setColumnWidth(0, 86);
-    m_paths->setColumnWidth(1, 100);
-    for (const auto& entry : state.history) {
-      m_paths->addRow({entry.id.substr(0, 8), entry.date, entry.subject});
-    }
+    m_graph.populate(*m_paths, state.history);
   } else {
     m_paths->setHeaders({tr("Staged"), tr("Local"), tr("Path")});
     m_paths->setColumnWidth(0, 86);
@@ -454,5 +449,8 @@ void GitDialog::render(render::Renderer& renderer, const Theme& theme) {
 
   renderer.drawRectFilled(renderer.currentClipRect(), Color::fromHex(0, .38f));
   Dialog::render(renderer, theme);
+  if (m_controller.history()) {
+    m_graph.paint(renderer, theme, *m_paths, m_controller.model().state().history);
+  }
 }
 } // namespace editor

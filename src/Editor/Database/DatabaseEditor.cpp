@@ -4,6 +4,7 @@
 #include "Database/DatabaseSave.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/DatabaseFrame.ui.hpp"
 #include "Editor/Database/DatabaseNavigation.ui.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -12,9 +13,11 @@
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/layout/Layout.hpp"
 #include "glacier/layout/SizePolicy.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -112,38 +115,41 @@ DatabaseEditor::DatabaseEditor()
     }
   });
 
-  for (int i = 0; i < 3; ++i) {
-    m_footer[i] = emplaceChild<glacier::PushButton>();
-    m_footer[i]->clicked.connect([this, i] {
-      if (i == 1) {
-        m_databasePage->pages().discard();
-        m_databasePage->refreshChoices();
-        m_actors->discard();
-        m_actors->refreshCatalogues();
-        m_items->discard();
-        if (showingPage()) {
-          m_databasePage->refresh();
-        }
-
-        m_tiles->discard();
-      } else {
-        applied.emit();
-        if (isModified()) {
-          return;
-        }
-      }
-
-      if (i != 2) {
-        finished.emit(i == 0);
-      }
-    });
+  if (!loadFrame()) {
+    m_error = glacier::tr("Could not load the database frame.");
+    setEnabled(false);
+    return;
   }
 
-  retranslate();
-  m_translation = glacier::translations().changed.connectScoped([this] {
-    retranslate();
+  const auto& [acceptButton, cancelButton, applyButton] = m_footer;
+  acceptButton->clicked.connect([this] {
+    applied.emit();
+    if (!isModified()) {
+      finished.emit(true);
+    }
   });
 
+  applyButton->clicked.connect([this] {
+    applied.emit();
+  });
+
+  cancelButton->clicked.connect([this] {
+    m_databasePage->pages().discard();
+    m_databasePage->refreshChoices();
+    m_actors->discard();
+    m_actors->refreshCatalogues();
+    m_items->discard();
+    if (showingPage()) {
+      m_databasePage->refresh();
+    }
+
+    m_tiles->discard();
+    finished.emit(false);
+  });
+
+  m_translation = glacier::translations().changed.connectScoped([this] {
+    layoutControls();
+  });
   m_sideTabs.currentChanged.connect([this](int category) {
     activateCategory(category);
   });
@@ -210,10 +216,24 @@ void DatabaseEditor::createPages() {
   m_tiles = emplaceChild<TilesetEditor>();
 }
 
-void DatabaseEditor::retranslate() {
-  m_footer[0]->setText(glacier::tr("OK"));
-  m_footer[1]->setText(glacier::tr("Cancel"));
-  m_footer[2]->setText(glacier::tr("Apply"));
+bool DatabaseEditor::loadFrame() {
+  m_frame = emplaceChild<glacier::JsonLayout>();
+  m_frame->setObjectName("databaseFrame");
+  FormBindings frame(*m_frame, "DatabaseFrame");
+  if (!frame.load<glacier::generated::DATABASE_FRAME>()) {
+    return false;
+  }
+
+  auto& [acceptButton, cancelButton, applyButton] = m_footer;
+  frame.bind(m_columns, "databaseColumns");
+  frame.bind(m_navigationArea, "navigationArea");
+  frame.bind(m_editorArea, "editorArea");
+  frame.bind(m_divider, "databaseDivider");
+  frame.bind(m_footerRow, "databaseFooter");
+  frame.bind(acceptButton, "databaseAccept");
+  frame.bind(cancelButton, "tilesetCancel");
+  frame.bind(applyButton, "databaseApply");
+  return frame.valid() && m_columns->layout() != nullptr && m_footerRow->layout() != nullptr;
 }
 
 std::string DatabaseEditor::categoryTitle() const {
@@ -427,50 +447,82 @@ void DatabaseEditor::setGeometry(const glacier::Rect& rect) {
   layoutControls();
 }
 
+void DatabaseEditor::ensureLayout() {
+  if (m_rtl != isRightToLeft() || m_columns->layout()->isDirty() || m_footerRow->layout()->isDirty()) {
+    layoutControls();
+  }
+}
+
 void DatabaseEditor::layoutControls() {
-  const auto g = geometry();
-  const float bar = 15;
-  const float minWidth = 814;
+  if (m_rtl != isRightToLeft()) {
+    m_rtl = isRightToLeft();
+    m_dragBar = nullptr;
+    updateCategoryHover({}, true);
+    m_tiles->clearHover();
+    for (auto* bar : {&m_horizontal, &m_vertical}) {
+      bar->setHovered(false);
+      bar->setPressed(false);
+    }
+
+    for (auto* button : m_footer) {
+      button->setHovered(false);
+    }
+  }
+
+  m_horizontal.setLayoutDirection(layoutDirection());
+  m_vertical.setLayoutDirection(layoutDirection());
+  m_frame->setGeometry(geometry());
+  const auto bounds = m_columns->geometry();
+  constexpr float minWidth = 814;
   constexpr float pluginRow = 27;
   const float pluginHeight = pluginRow * static_cast<float>(m_pluginTabs.size());
   const float minHeight = 518 + pluginHeight;
-  const float availableHeight = glacier::util::max(0.f, g.height - 44);
-  const bool horizontal = g.width - (availableHeight < minHeight ? bar : 0) < minWidth;
-  const bool vertical = availableHeight - (horizontal ? bar : 0) < minHeight;
-  m_view = {g.x, g.y, glacier::util::max(0.f, g.width - (vertical ? bar : 0)), glacier::util::max(0.f, availableHeight - (horizontal ? bar : 0))};
+  const float bar = glacier::util::min(15.F, glacier::util::min(bounds.width, bounds.height));
+  const bool horizontal = bounds.width - (bounds.height < minHeight ? bar : 0) < minWidth;
+  const bool vertical = bounds.height - (horizontal ? bar : 0) < minHeight;
+  const auto view = bounds.inset({.right = vertical ? bar : 0, .bottom = horizontal ? bar : 0});
+  m_view = glacier::visualRect(view, bounds, m_rtl);
   const float width = glacier::util::max(minWidth, m_view.width);
   const float height = glacier::util::max(minHeight, m_view.height);
-  m_horizontal.setGeometry({g.x, m_view.bottom(), m_view.width, bar});
-  m_vertical.setGeometry({m_view.right(), g.y, bar, m_view.height});
+  m_horizontal.setGeometry(glacier::visualRect({.x = view.x, .y = view.bottom(), .width = view.width, .height = bar}, bounds, m_rtl));
+  m_vertical.setGeometry(glacier::visualRect({.x = view.right(), .y = view.y, .width = bar, .height = view.height}, bounds, m_rtl));
   m_horizontal.setVisible(horizontal);
   m_vertical.setVisible(vertical);
   m_horizontal.setRange(0, width - m_view.width);
   m_vertical.setRange(0, height - m_view.height);
   m_horizontal.setPageStep(m_view.width);
   m_vertical.setPageStep(m_view.height);
-  const float origin = isRightToLeft() ? m_view.right() - width + m_horizontal.value() : m_view.x - m_horizontal.value();
-  const float top = m_view.y + 5 - m_vertical.value();
+
+  // Arrange the two slots on a shared logical page, then clip their editors
+  // to the viewport. The tile grid retains its physical column order.
   const float sidebar = glacier::util::clamp(width * .138f, 108.f, 148.f);
-  const float body = height - 10;
-  const float left = isRightToLeft() ? origin + width - sidebar - 5 : origin + 5;
-  m_navigation->setGeometry({.x = left, .y = top, .width = sidebar, .height = body - pluginHeight});
+  if (m_navigationArea->minimumSize().width != sidebar) {
+    m_navigationArea->setFixedWidth(sidebar);
+    m_frame->updateLayout();
+  }
+
+  const glacier::Rect page{.x = view.x - m_horizontal.value(), .y = view.y - m_vertical.value(), .width = width, .height = height};
+  m_columns->layout()->setGeometry(glacier::visualRect(page, bounds, m_rtl));
+  const auto navigation = m_navigationArea->geometry().inset({.bottom = pluginHeight});
+  m_navigation->setGeometry(navigation);
   const auto* last = m_categories.back()->isVisible() ? m_categories.back() : std::get<DatabasePages::STANDARD_CATEGORIES - 1>(m_categories);
   float pluginTop = last->geometry().bottom() + 1;
   for (const auto& tab : m_pluginTabs) {
-    tab.button->setGeometry({.x = left, .y = pluginTop, .width = sidebar, .height = pluginRow - 1});
+    tab.button->setGeometry({.x = navigation.x, .y = pluginTop, .width = navigation.width, .height = pluginRow - 1});
     pluginTop += pluginRow;
   }
 
-  const float records = isRightToLeft() ? origin + 6 : left + sidebar + 5;
-  m_actors->setGeometry({.x = records, .y = top, .width = width - sidebar - 16, .height = body});
-  m_items->setGeometry(m_actors->geometry());
-  m_databasePage->setGeometry(m_actors->geometry());
+  const auto area = m_editorArea->geometry();
+  m_actors->setGeometry(area);
+  m_items->setGeometry(area);
+  m_databasePage->setGeometry(area);
   if (auto* panel = activePluginTab()) {
-    panel->setGeometry(m_databasePage->geometry());
+    panel->setGeometry(area);
   }
 
-  m_tiles->setGeometry(m_actors->geometry());
-  buttons.layout({g.x + 5, g.bottom() - 40, g.width - 10, 38}, m_footer);
+  m_tiles->setGeometry(area);
+  const auto margins = m_footerRow->layout()->margins();
+  buttons.layout(m_footerRow->geometry().inset({.left = margins.left, .right = margins.right}), m_footer);
 }
 
 glacier::PushButton* DatabaseEditor::activeMaximum() const {
@@ -588,6 +640,13 @@ void DatabaseEditor::updateCategoryHover(glacier::Vec2 point, bool clear) {
 
 void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event) {
   using enum glacier::render::InputEventType;
+  ensureLayout();
+  if (event.type == MouseLeave || event.type == FocusLost) {
+    for (auto* button : m_footer) {
+      button->setHovered(false);
+    }
+  }
+
   if (m_limitPicker.isOpen()) {
     m_limitPicker.handle(event);
     return;
@@ -780,10 +839,13 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     if (currentCategory() == TILESETS_CATEGORY && m_view.contains(m_cursor) && m_tiles->handleView(event, m_cursor)) {
       return;
     }
+
+    constexpr float scrollStep = 36.F;
     if (event.x != 0 || event.shift || !m_vertical.isVisible()) {
-      m_horizontal.setValue(m_horizontal.value() - (event.x != 0 ? event.x : event.y) * 36);
+      const float horizontal = m_rtl ? -event.x : event.x;
+      m_horizontal.setValue(m_horizontal.value() - ((event.x != 0 ? horizontal : event.y) * scrollStep));
     } else {
-      m_vertical.setValue(m_vertical.value() - event.y * 36);
+      m_vertical.setValue(m_vertical.value() - (event.y * scrollStep));
     }
 
     layoutControls();
@@ -819,20 +881,13 @@ void DatabaseEditor::render(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
+  ensureLayout();
   renderer.pushClipRect(m_view);
   for (const auto& child : children()) {
     auto* widget = dynamic_cast<glacier::Widget*>(child.get());
-    if (widget == m_footer.front()) {
-      break;
-    }
-
-    if (widget) {
+    if (widget != nullptr && widget != m_frame) {
       widget->render(renderer, theme);
     }
-  }
-
-  for (const auto& tab : m_pluginTabs) {
-    tab.button->render(renderer, theme);
   }
 
   if (auto* panel = activePluginTab()) {
@@ -849,10 +904,8 @@ void DatabaseEditor::render(glacier::render::Renderer& renderer, const glacier::
   renderer.popClipRect();
   m_horizontal.render(renderer, theme);
   m_vertical.render(renderer, theme);
-  renderer.drawRectFilled({geometry().x, geometry().bottom() - 43, geometry().width, 1}, theme.palette.border);
-  for (auto* button : m_footer) {
-    button->render(renderer, theme);
-  }
+  renderer.drawRectFilled(m_divider->geometry().inset({.top = 1}), theme.palette.border);
+  m_frame->render(renderer, theme);
 
   if (showingActors()) {
     m_actors->renderOverlay(renderer, theme);

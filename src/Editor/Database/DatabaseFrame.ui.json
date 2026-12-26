@@ -1,0 +1,61 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 0,
+  "children": [
+    {
+      "type": "HBox",
+      "id": "databaseColumns",
+      "padding": 5,
+      "spacing": 6,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "Widget",
+          "id": "navigationArea",
+          "width": 138
+        },
+        {
+          "type": "Widget",
+          "id": "editorArea",
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "Widget",
+      "id": "databaseDivider",
+      "height": 2
+    },
+    {
+      "type": "HBox",
+      "id": "databaseFooter",
+      "height": 42,
+      "padding": 5,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "databaseAccept",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "databaseApply",
+          "text": "Apply",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "tilesetCancel",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

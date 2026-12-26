@@ -13,6 +13,7 @@ public:
   ~RecordEditor() override;
   void setRecord(std::string path);
   void refresh();
+  [[nodiscard]] bool selectStep(int step);
   EffectList* effects() const;
   void setGeometry(const glacier::Rect& bounds) override;
   bool handle(const glacier::render::InputEvent& event, glacier::Rect viewport);

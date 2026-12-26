@@ -10,6 +10,7 @@
 #include "Editor/Project/ResourceManager.hpp"
 
 #include <set>
+#include <utility>
 
 namespace editor::record {
 class RecordCommands {
@@ -46,6 +47,22 @@ public:
     key = std::move(pointer);
     folded.clear();
     showCommands(0);
+  }
+
+  [[nodiscard]] bool selectStep(int step) {
+    const auto& list = listValue();
+    if (step < 0 || !list.is_array() || std::cmp_greater_equal(step, list.size())) {
+      return false;
+    }
+
+    if (!folded.empty()) {
+      folded.clear();
+      showCommands(step);
+    } else {
+      commands->selectGroup(step);
+    }
+
+    return true;
   }
 
   bool handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer) {

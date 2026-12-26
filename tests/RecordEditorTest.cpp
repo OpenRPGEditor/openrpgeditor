@@ -3,7 +3,9 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -42,8 +44,11 @@ int main(int argc, char* const* argv) {
       << R"([null,{"id":1,"name":"Bird","battlerName":"","battlerHue":0,"dropItems":[{"kind":1,"dataId":2,"denominator":2,"plugin":42}],"actions":[{"conditionType":2,"conditionParam1":0.29,"conditionParam2":0.85,"skillId":1,"rating":4,"extra":84}],"params":[12,3,4,5,6,7,8,9],"traits":[]}])";
   std::ofstream(data / "States.json")
       << R"([null,{"id":1,"name":"Sleep","autoRemovalTiming":0,"minTurns":1,"maxTurns":4,"removeByWalking":false,"stepsToRemove":9,"removeByDamage":false,"releaseByDamage":true,"motion":28,"traits":[]}])";
-  std::ofstream(data / "CommonEvents.json")
-      << R"([null,{"id":1,"name":"Door","trigger":0,"switchId":1,"list":[{"code":108,"indent":0,"parameters":["Hello"]},{"code":0,"indent":0,"parameters":[]}]}])";
+  std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"Door","trigger":0,"switchId":1,"list":[{"code":108,"indent":0,"parameters":["Hello"]},{"code":0,"indent":0,"parameters":[]}]},
+        null,{"id":3,"name":"Portcullis","trigger":1,"switchId":1,"list":[
+          {"code":108,"indent":0,"parameters":["Barred"]},{"code":408,"indent":0,"parameters":["Locked"]},
+          {"code":230,"indent":0,"parameters":[5]},{"code":0,"indent":0,"parameters":[]}
+        ]}])";
   {
     const auto choices = std::make_shared<editor::EffectChoices>();
     editor::DatabasePageEditor panel(choices);
@@ -439,6 +444,18 @@ int main(int argc, char* const* argv) {
   host.open(11);
   auto* commands = dynamic_cast<glacier::TableView*>(host.findChild("list"));
   require(commands && !host.editingEffects());
+  require(host.selectReference(3, 1));
+  require(commands->selectedRow() == 0 && commands->isRowSelected(1) && !commands->isRowSelected(2));
+  require(host.selectReference(3, 2) && commands->selectedRow() == 2);
+  require(!host.selectReference(1, 99) && !host.selectReference(2, 0));
+  require(commands->selectedRow() == 2 && commands->rowCount() == 4);
+  auto* advanced = dynamic_cast<glacier::CheckBox*>(host.findChild("advanced"));
+  require(advanced != nullptr);
+  advanced->setChecked(true);
+  require(!host.selectReference(1, 99) && advanced->isChecked());
+  require(host.selectReference(3, 1) && !advanced->isChecked());
+  require(commands->selectedRow() == 0 && commands->isRowSelected(1));
+  require(host.selectReference(1, -2) && commands->rowCount() == 1 && !host.pages().isModified());
   commands->setFocused(true);
   commands->setSelectedRow(0);
   host.handle({.type = KeyEnter}, {});

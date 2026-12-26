@@ -998,6 +998,10 @@ void RecordEditor::setRecord(std::string path) {
   refresh();
 }
 
+bool RecordEditor::selectStep(int step) {
+  return m->active == &m->main && m->commands != nullptr && m->commands->selectStep(step);
+}
+
 EffectList* RecordEditor::effects() const {
   return m->active == &m->main ? m->effects : nullptr;
 }

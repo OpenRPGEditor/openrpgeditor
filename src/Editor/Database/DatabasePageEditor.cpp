@@ -11,6 +11,7 @@
 #include "Editor/Database/MappingEditor.hpp"
 #include "Editor/Database/ProjectTexts.hpp"
 #include "Editor/Database/RecordEditor.hpp"
+#include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/RecordPickers.hpp"
 #include "Editor/Database/SystemRecords.hpp"
@@ -19,6 +20,10 @@
 #include "Editor/Graphics/AnimationType.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <cstddef>
+#include <utility>
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/DatabasePage.ui.hpp"
 #endif
@@ -35,6 +40,8 @@
 
 namespace editor {
 namespace {
+constexpr int COMMON_EVENTS_CATEGORY = 11;
+
 using Json = nlohmann::ordered_json;
 
 struct SystemImages {
@@ -392,7 +399,7 @@ void DatabasePageEditor::choosePanel() {
   const int page = m_open ? m_pages.category() : -1;
   const bool system = page >= 12 && page <= 14;
   const bool texts = page == 18 || page == 19;
-  const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == 11;
+  const bool record = page == 2 || page == 4 || page == 5 || page == 6 || page == 8 || page == COMMON_EVENTS_CATEGORY;
   m_advanced->setVisible(page == 17 || page == 16 || record || page == 7 || page == 1 || system || page == 15 || texts);
   if (!m_advanced->isChecked()) {
     if (page == 15) {
@@ -593,6 +600,44 @@ void DatabasePageEditor::refresh() {
   m_records->setSelectedRow(row);
   m_updating = false;
   showRecord(row);
+}
+
+bool DatabasePageEditor::selectReference(int id, int entry) {
+  if (!m_ready || !m_open || id <= 0) {
+    return false;
+  }
+
+  if (m_pages.category() != COMMON_EVENTS_CATEGORY) {
+    return false;
+  }
+
+  const auto slot = static_cast<std::size_t>(id);
+  const auto& target = record::at(m_pages.document(), slot);
+  if (!target.is_object() || record::integer(target, "id") != id) {
+    return false;
+  }
+
+  if (entry >= 0) {
+    const auto& list = record::field(target, "list");
+    if (!list.is_array() || std::cmp_greater_equal(entry, list.size())) {
+      return false;
+    }
+  }
+
+  // Filtering and null slots make a file ID different from its visible row.
+  const auto found = std::ranges::find(m_rows, Path{} / slot);
+  if (found == m_rows.end()) {
+    return false;
+  }
+
+  const int row = static_cast<int>(found - m_rows.begin());
+  if (entry >= 0) {
+    m_advanced->setChecked(false);
+  }
+
+  m_records->setSelectedRow(row);
+  m_records->scrollToRow(row);
+  return entry < 0 || (m_recordsPanel != nullptr && m_panel == m_recordsPanel && m_recordsPanel->selectStep(entry));
 }
 
 void DatabasePageEditor::showRecord(int row) {

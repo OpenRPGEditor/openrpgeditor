@@ -445,6 +445,10 @@ add_executable(ore_command_view_test ${CMAKE_CURRENT_LIST_DIR}/CommandViewTest.c
 target_link_libraries(ore_command_view_test PRIVATE ore_project)
 list(APPEND editor_targets ore_command_view_test)
 add_test(NAME command_view COMMAND ore_command_view_test "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/mplus-1m-regular.ttf")
+set(ORE_COMMON_EVENTS_TEST_FILE "" CACHE FILEPATH "Optional CommonEvents.json with movement routes for read-only preview and serialization checks")
+if(ORE_COMMON_EVENTS_TEST_FILE)
+    add_test(NAME common_event_routes COMMAND ore_command_view_test --common-events "${ORE_COMMON_EVENTS_TEST_FILE}")
+endif()
 
 add_executable(ore_event_dialog_test ${CMAKE_CURRENT_LIST_DIR}/EventDialogTest.cpp
     Editor/Map/EventDialog.cpp

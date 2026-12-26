@@ -1,13 +1,17 @@
 #include "Database/ActorDocument.hpp"
 #include "Database/DatabaseDocuments.hpp"
-#include "Utils/AtomicFile.hpp"
+#include "Database/DatabaseSave.hpp"
+#include "Database/JsonTransaction.hpp"
 #include <algorithm>
 #include <cstddef>
-#include <fstream>
+#include <cstdint>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -16,28 +20,13 @@ namespace {
 using Json = nlohmann::ordered_json;
 namespace fs = std::filesystem;
 
-bool read(const fs::path& path, std::string& bytes) {
-  std::error_code ec;
-  if (!fs::is_regular_file(fs::symlink_status(path, ec)) || ec) {
-    return false;
-  }
-
-  std::ifstream file(path, std::ios::binary | std::ios::ate);
-  if (!file || file.tellg() < 0) {
-    return false;
-  }
-
-  bytes.resize(static_cast<size_t>(file.tellg()));
-  return bool(file.seekg(0).read(bytes.data(), std::streamsize(bytes.size())));
-}
-
 bool valid(const ActorDocument::Record& actor) {
   return actor.classId > 0 && actor.initialLevel >= 1 && actor.initialLevel <= actor.maxLevel && actor.maxLevel <= 99;
 }
 
 bool integer(const Json& value, int minimum = 0, int maximum = std::numeric_limits<int>::max()) {
   if (value.is_number_unsigned()) {
-    return value.get<uint64_t>() >= uint64_t(minimum) && value.get<uint64_t>() <= uint64_t(maximum);
+    return std::in_range<int>(value.get<std::uint64_t>()) && value.get<int>() >= minimum && value.get<int>() <= maximum;
   }
 
   return value.is_number_integer() && value >= minimum && value <= maximum;
@@ -48,36 +37,38 @@ bool validTraits(const Json& traits) {
     return false;
   }
 
-  for (const auto& trait : traits) {
-    if (!trait.is_object() || !trait.contains("code") || !integer(trait["code"]) || !trait.contains("dataId") || !integer(trait["dataId"]) || !trait.contains("value") || !trait["value"].is_number()) {
-      return false;
-    }
-  }
+  return std::ranges::all_of(traits, [](const Json& trait) {
+    return trait.is_object() && trait.contains("code") && integer(trait.at("code")) && trait.contains("dataId") && integer(trait.at("dataId")) && trait.contains("value") &&
+           trait.at("value").is_number();
+  });
+}
 
-  return true;
+// Preserve the original member order when writing optional fields.
+Json& field(Json& entry, const char* key) {
+  return *entry.emplace(key, nullptr).first;
 }
 
 // Clipboard data can come from any application. Reject malformed built-in
 // fields before replacing any rows, leaving plugin-defined fields untouched.
 bool transferable(const Json& entry) {
-  if (!entry.is_object() || (entry.contains("id") && !integer(entry["id"]))) {
+  if (!entry.is_object() || (entry.contains("id") && !integer(entry.at("id")))) {
     return false;
   }
 
   for (const auto* key : {"faceName", "characterName", "battlerName"}) {
-    if (entry.contains(key) && !entry[key].is_string()) {
+    if (entry.contains(key) && !entry.at(key).is_string()) {
       return false;
     }
   }
 
   for (const auto* key : {"faceIndex", "characterIndex"}) {
-    if (entry.contains(key) && !integer(entry[key], 0, 7)) {
+    if (entry.contains(key) && !integer(entry.at(key), 0, 7)) {
       return false;
     }
   }
 
   if (entry.contains("equips")) {
-    const auto& equips = entry["equips"];
+    const auto& equips = entry.at("equips");
     if (!equips.is_array() || !std::ranges::all_of(equips, [](const Json& item) {
           return integer(item);
         })) {
@@ -85,7 +76,7 @@ bool transferable(const Json& entry) {
     }
   }
 
-  return !entry.contains("traits") || validTraits(entry["traits"]);
+  return !entry.contains("traits") || validTraits(entry.at("traits"));
 }
 
 const char* imageKey(ActorDocument::Graphic graphic) {
@@ -104,14 +95,18 @@ const char* imageKey(ActorDocument::Graphic graphic) {
 
 const char* indexKey(ActorDocument::Graphic graphic) {
   using enum ActorDocument::Graphic;
-  return graphic == Face ? "faceIndex" : graphic == Character ? "characterIndex" : nullptr;
+  if (graphic == Face) {
+    return "faceIndex";
+  }
+
+  return graphic == Character ? "characterIndex" : nullptr;
 }
 } // namespace
 
 std::string ActorDocument::Record::image(Graphic graphic) const {
   const auto* key = imageKey(graphic);
-  if (key && original.contains(key) && original[key].is_string()) {
-    return original[key].get<std::string>();
+  if (key != nullptr && original.contains(key) && original.at(key).is_string()) {
+    return original.at(key).get<std::string>();
   }
 
   return {};
@@ -119,7 +114,7 @@ std::string ActorDocument::Record::image(Graphic graphic) const {
 
 int ActorDocument::Record::imageIndex(Graphic graphic) const {
   const auto* key = indexKey(graphic);
-  return key && original.contains(key) && integer(original[key], 0, 7) ? original[key].get<int>() : 0;
+  return key != nullptr && original.contains(key) && integer(original.at(key), 0, 7) ? original.at(key).get<int>() : 0;
 }
 
 int ActorDocument::Record::equipment(size_t slot) const {
@@ -127,19 +122,19 @@ int ActorDocument::Record::equipment(size_t slot) const {
     return 0;
   }
 
-  const auto& equipment = original["equips"];
-  return equipment.is_array() && slot < equipment.size() && integer(equipment[slot]) ? equipment[slot].get<int>() : 0;
+  const auto& equipment = original.at("equips");
+  return equipment.is_array() && slot < equipment.size() && integer(equipment.at(slot)) ? equipment.at(slot).get<int>() : 0;
 }
 
 const Json& ActorDocument::Record::traits() const {
   static const auto empty = Json::array();
-  return original.contains("traits") && original["traits"].is_array() ? original["traits"] : empty;
+  return original.contains("traits") && original.at("traits").is_array() ? original.at("traits") : empty;
 }
 
 bool ActorDocument::setImage(size_t row, Graphic graphic, std::string name, int index) {
   const auto* key = imageKey(graphic);
   const auto* slot = indexKey(graphic);
-  if (row >= m_records.size() || !key || index < 0 || index > 7 || (!slot && index != 0)) {
+  if (row >= m_draft->records.size() || key == nullptr || index < 0 || index > 7 || (slot == nullptr && index != 0)) {
     return false;
   }
 
@@ -147,14 +142,14 @@ bool ActorDocument::setImage(size_t row, Graphic graphic, std::string name, int 
     index = 0;
   }
 
-  auto actor = m_records[row];
+  auto actor = m_draft->records.at(row);
   if (actor.image(graphic) == name && actor.imageIndex(graphic) == index) {
     return true;
   }
 
-  actor.original[key] = std::move(name);
-  if (slot) {
-    actor.original[slot] = index;
+  field(actor.original, key) = std::move(name);
+  if (slot != nullptr) {
+    field(actor.original, slot) = index;
   }
 
   replace(row, {std::move(actor)});
@@ -162,16 +157,16 @@ bool ActorDocument::setImage(size_t row, Graphic graphic, std::string name, int 
 }
 
 bool ActorDocument::setEquipment(size_t row, size_t slot, int id, size_t slotCount) {
-  if (row >= m_records.size() || id < 0 || slot >= slotCount) {
+  if (row >= m_draft->records.size() || id < 0 || slot >= slotCount) {
     return false;
   }
 
-  auto actor = m_records[row];
+  auto actor = m_draft->records.at(row);
   if (actor.equipment(slot) == id) {
     return true;
   }
 
-  auto& equipment = actor.original["equips"];
+  auto& equipment = field(actor.original, "equips");
   if (equipment.is_null()) {
     equipment = Json::array();
   }
@@ -184,22 +179,22 @@ bool ActorDocument::setEquipment(size_t row, size_t slot, int id, size_t slotCou
     equipment.push_back(0);
   }
 
-  equipment[slot] = id;
+  equipment.at(slot) = id;
   replace(row, {std::move(actor)});
   return true;
 }
 
 bool ActorDocument::setTraits(size_t row, Json traits) {
-  if (row >= m_records.size() || !validTraits(traits)) {
+  if (row >= m_draft->records.size() || !validTraits(traits)) {
     return false;
   }
 
-  auto actor = m_records[row];
+  auto actor = m_draft->records.at(row);
   if (actor.traits() == traits) {
     return true;
   }
 
-  actor.original["traits"] = std::move(traits);
+  field(actor.original, "traits") = std::move(traits);
   replace(row, {std::move(actor)});
   return true;
 }
@@ -210,13 +205,13 @@ bool ActorDocument::decode(const Json& entry, size_t index, Record& actor) {
   }
 
   for (const char* key : {"name", "nickname", "profile", "note"}) {
-    if (entry.contains(key) && !entry[key].is_string()) {
+    if (entry.contains(key) && !entry.at(key).is_string()) {
       return false;
     }
   }
 
   for (const char* key : {"classId", "initialLevel", "maxLevel"}) {
-    if (entry.contains(key) && !integer(entry[key], 1)) {
+    if (entry.contains(key) && !integer(entry.at(key), 1)) {
       return false;
     }
   }
@@ -235,26 +230,41 @@ bool ActorDocument::decode(const Json& entry, size_t index, Record& actor) {
 
 Json ActorDocument::encode(const Record& actor) {
   auto entry = actor.original;
-  entry["name"] = actor.name;
-  entry["classId"] = actor.classId;
-  entry["initialLevel"] = actor.initialLevel;
+  field(entry, "name") = actor.name;
+  field(entry, "classId") = actor.classId;
+  field(entry, "initialLevel") = actor.initialLevel;
   if (entry.contains("nickname") || !actor.nickname.empty()) {
-    entry["nickname"] = actor.nickname;
+    field(entry, "nickname") = actor.nickname;
   }
 
   if (entry.contains("note") || !actor.note.empty()) {
-    entry["note"] = actor.note;
+    field(entry, "note") = actor.note;
   }
 
   if (entry.contains("profile") || !actor.profile.empty()) {
-    entry["profile"] = actor.profile;
+    field(entry, "profile") = actor.profile;
   }
 
   if (entry.contains("maxLevel") || actor.maxLevel != 99) {
-    entry["maxLevel"] = actor.maxLevel;
+    field(entry, "maxLevel") = actor.maxLevel;
   }
 
   return entry;
+}
+
+ActorDocument::ActorDocument(const ActorDocument& other)
+: m_file(other.m_file)
+, m_error(other.m_error)
+, m_draft(std::make_shared<Draft>(*other.m_draft))
+, m_undo(other.m_undo)
+, m_redo(other.m_redo) {}
+
+ActorDocument& ActorDocument::operator=(const ActorDocument& other) {
+  if (this != &other) {
+    *this = ActorDocument(other);
+  }
+
+  return *this;
 }
 
 bool ActorDocument::load(const fs::path& file, bool reload) {
@@ -272,7 +282,7 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
 
   std::vector<Record> records;
   for (size_t index = 0; index < data.size(); ++index) {
-    const auto& entry = data[index];
+    const auto& entry = data.at(index);
     if (entry.is_null()) {
       continue;
     }
@@ -286,46 +296,47 @@ bool ActorDocument::load(const fs::path& file, bool reload) {
   }
 
   m_file = file;
-  m_source = input->source();
+  m_draft = std::make_shared<Draft>();
+  m_draft->input = input;
   if (reload) {
     if (auto* documents = rpgm::activeDocuments(file.parent_path())) {
       documents->publish(file, input);
     }
   }
 
-  m_savedMaximum = data.empty() ? 0 : static_cast<int>(data.size() - 1);
-  m_saved = std::move(records);
+  m_draft->savedMaximum = data.empty() ? 0 : static_cast<int>(data.size() - 1);
+  m_draft->saved = std::move(records);
   reset(reload);
   m_error.clear();
   return true;
 }
 
 void ActorDocument::discard() {
-  reset(m_modified);
+  reset(m_draft->modified);
 }
 
 void ActorDocument::reset(bool syncNames) {
-  m_maximum = m_savedMaximum;
-  m_records = m_saved;
+  m_draft->maximum = m_draft->savedMaximum;
+  m_draft->records = m_draft->saved;
   if (syncNames) {
-    for (const auto& actor : m_records) {
+    for (const auto& actor : m_draft->records) {
       rpgm::syncRecordName(m_file, actor.index, actor.name);
     }
   }
 
-  m_modified = false;
+  m_draft->modified = false;
   m_undo.clear();
   m_redo.clear();
 }
 
 bool ActorDocument::update(size_t row, Record record) {
-  if (row >= m_records.size() || record.index != m_records[row].index || !valid(record)) {
+  if (row >= m_draft->records.size() || record.index != m_draft->records.at(row).index || !valid(record)) {
     return false;
   }
 
   // Typed edits must retain every field this editor does not expose.
-  record.original = m_records[row].original;
-  if (record != m_records[row]) {
+  record.original = m_draft->records.at(row).original;
+  if (record != m_draft->records.at(row)) {
     std::vector<Record> replacement;
     replacement.push_back(std::move(record));
     replace(row, std::move(replacement));
@@ -335,34 +346,34 @@ bool ActorDocument::update(size_t row, Record record) {
 }
 
 Json ActorDocument::copy(size_t row) const {
-  if (row >= m_records.size()) {
+  if (row >= m_draft->records.size()) {
     return {};
   }
 
-  auto entry = encode(m_records[row]);
-  entry["id"] = m_records[row].index;
+  auto entry = encode(m_draft->records.at(row));
+  field(entry, "id") = m_draft->records.at(row).index;
   return Json::array({std::move(entry)});
 }
 
 bool ActorDocument::paste(size_t row, const Json& actors) {
-  if (!actors.is_array() || actors.empty() || row >= m_records.size() || actors.size() > m_records.size() - row) {
+  if (!actors.is_array() || actors.empty() || row >= m_draft->records.size() || actors.size() > m_draft->records.size() - row) {
     return false;
   }
 
   std::vector<Record> replacements;
   replacements.reserve(actors.size());
   for (const auto& source : actors) {
-    const auto& current = m_records[row + replacements.size()];
+    const auto& current = m_draft->records.at(row + replacements.size());
     Record actor;
-    if (current.index != m_records[row].index + replacements.size() || !transferable(source) || !decode(source, current.index, actor)) {
+    if (current.index != m_draft->records.at(row).index + replacements.size() || !transferable(source) || !decode(source, current.index, actor)) {
       return false;
     }
 
-    actor.original["id"] = current.index;
+    field(actor.original, "id") = current.index;
     // Copy normalizes the id and captures unsaved edits. Preserve the
     // original snapshot when pasting back over the same actor.
     auto existing = encode(current);
-    existing["id"] = current.index;
+    field(existing, "id") = current.index;
     if (actor.original == existing) {
       replacements.push_back(current);
     } else {
@@ -393,20 +404,20 @@ bool ActorDocument::setMaximum(int count) {
     return false;
   }
 
-  if (count == m_maximum) {
+  if (count == m_draft->maximum) {
     return true;
   }
 
   // A sparse file's last ID can exceed its number of visible actors.
-  const auto first = std::ranges::upper_bound(m_records, static_cast<size_t>(count), {}, &Record::index);
-  Change change{.row = static_cast<size_t>(first - m_records.begin()), .previous = {}, .maximum = count};
-  if (count > m_maximum) {
-    change.previous.reserve(static_cast<size_t>(count - m_maximum));
-    for (int slot = m_maximum; slot < count; ++slot) {
+  const auto first = std::ranges::upper_bound(m_draft->records, static_cast<size_t>(count), {}, &Record::index);
+  Change change{.row = static_cast<size_t>(first - m_draft->records.begin()), .previous = {}, .maximum = count};
+  if (count > m_draft->maximum) {
+    change.previous.reserve(static_cast<size_t>(count - m_draft->maximum));
+    for (int slot = m_draft->maximum; slot < count; ++slot) {
       auto& actor = change.previous.emplace_back();
       actor.index = static_cast<size_t>(slot) + 1;
       actor.original = blankActor();
-      actor.original.emplace("id", actor.index);
+      field(actor.original, "id") = actor.index;
     }
   }
 
@@ -417,18 +428,18 @@ bool ActorDocument::setMaximum(int count) {
 void ActorDocument::exchange(Change& change) {
   if (change.maximum.has_value()) {
     // Only the tail moves between the document and the history entry.
-    if (*change.maximum < m_maximum) {
-      const auto first = m_records.begin() + static_cast<std::ptrdiff_t>(change.row);
-      change.previous.assign(std::make_move_iterator(first), std::make_move_iterator(m_records.end()));
-      m_records.erase(first, m_records.end());
+    if (*change.maximum < m_draft->maximum) {
+      const auto first = m_draft->records.begin() + static_cast<std::ptrdiff_t>(change.row);
+      change.previous.assign(std::make_move_iterator(first), std::make_move_iterator(m_draft->records.end()));
+      m_draft->records.erase(first, m_draft->records.end());
     } else {
-      m_records.insert(m_records.end(), std::make_move_iterator(change.previous.begin()), std::make_move_iterator(change.previous.end()));
+      m_draft->records.insert(m_draft->records.end(), std::make_move_iterator(change.previous.begin()), std::make_move_iterator(change.previous.end()));
       change.previous.clear();
     }
 
-    std::swap(m_maximum, *change.maximum);
+    std::swap(m_draft->maximum, *change.maximum);
   } else {
-    auto current = m_records.begin() + static_cast<std::ptrdiff_t>(change.row);
+    auto current = m_draft->records.begin() + static_cast<std::ptrdiff_t>(change.row);
     for (auto& previous : change.previous) {
       auto& actor = *current++;
       std::swap(previous, actor);
@@ -438,7 +449,7 @@ void ActorDocument::exchange(Change& change) {
     }
   }
 
-  m_modified = m_maximum != m_savedMaximum || m_records != m_saved;
+  m_draft->refresh();
 }
 
 void ActorDocument::apply(Change change) {
@@ -453,7 +464,7 @@ void ActorDocument::apply(Change change) {
 }
 
 void ActorDocument::replace(size_t row, std::vector<Record> records) {
-  const auto first = m_records.begin() + static_cast<std::ptrdiff_t>(row);
+  const auto first = m_draft->records.begin() + static_cast<std::ptrdiff_t>(row);
   if (!std::equal(records.begin(), records.end(), first)) {
     apply({.row = row, .previous = std::move(records), .maximum = std::nullopt});
   }
@@ -468,63 +479,76 @@ int ActorDocument::undo(bool redo) {
 
   auto& change = source.back();
   exchange(change);
-  const auto row = m_records.empty() ? 0 : std::min(change.row, m_records.size() - 1);
+  const auto row = m_draft->records.empty() ? 0 : std::min(change.row, m_draft->records.size() - 1);
   target.push_back(std::move(change));
   source.pop_back();
   return static_cast<int>(row);
 }
 
 void ActorDocument::overlay(Json& data) const {
-  if (!m_modified || !data.is_array()) {
+  if (!m_draft->modified || !data.is_array()) {
     return;
   }
 
   // Undo can restore holes in a range that was filled and saved since.
   auto& slots = data.get_ref<Json::array_t&>();
   slots.clear();
-  slots.resize(static_cast<size_t>(m_maximum) + 1);
-  for (const auto& actor : m_records) {
-    slots.at(actor.index) = encode(actor);
+  slots.resize(static_cast<size_t>(m_draft->maximum) + 1);
+  for (const auto& actor : m_draft->records) {
+    data.at(actor.index) = encode(actor);
   }
 }
 
-bool ActorDocument::save() {
+bool ActorDocument::stage(rpgm::DatabaseSave& batch) {
   m_error.clear();
   if (!isModified()) {
     return true;
   }
 
   // Keep null slots, plugin fields, equipment and the original key order.
-  auto data = Json::parse(m_source, nullptr, false);
+  auto data = Json::array();
   overlay(data);
 
-  const auto bytes = data.dump(-1, ' ', false, Json::error_handler_t::replace);
+  auto bytes = data.dump(-1, ' ', false, Json::error_handler_t::replace);
   if (Json::parse(bytes, nullptr, false) != data) {
     m_error = "Actor text contains invalid data.";
     return false;
   }
 
-  rpgm::AtomicFile output(m_file);
-  std::string current;
-  if (!read(m_file, current) || current != m_source) {
-    m_error = "Actors.json changed outside the editor. Reload before saving.";
-  } else if (!output.stage(bytes)) {
-    m_error = "Could not write Actors.json.";
-  } else if (!read(m_file, current) || current != m_source) {
-    m_error = "Actors.json changed outside the editor. Reload before saving.";
-  } else if (!output.commit()) {
-    m_error = "Could not replace Actors.json.";
-  }
+  // Only the draft that produced these bytes can adopt the new baseline.
+  auto accept = [file = m_file, draft = std::weak_ptr{m_draft}, data = std::move(data), rows = m_draft->records, limit = m_draft->maximum](std::string saved) mutable {
+    auto input = std::make_shared<rpgm::JsonTransaction>(std::move(data), std::move(saved));
+    if (auto* documents = rpgm::activeDocuments(file.parent_path())) {
+      documents->publish(file, input);
+    }
 
-  if (!m_error.empty()) {
+    if (const auto current = draft.lock()) {
+      current->input = std::move(input);
+      current->savedMaximum = limit;
+      current->saved = std::move(rows);
+      current->refresh();
+    }
+  };
+
+  if (!batch.stage(m_file, m_draft->input->source(), std::move(bytes), std::move(accept))) {
+    m_error = "Cannot prepare Actors.json. Check for external changes or write errors.";
     return false;
   }
 
-  rpgm::commitDocument(m_file, data, bytes);
-  m_source = bytes;
-  m_savedMaximum = m_maximum;
-  m_saved = m_records;
-  m_modified = false;
+  return true;
+}
+
+bool ActorDocument::save() {
+  rpgm::DatabaseSave batch;
+  if (!stage(batch)) {
+    return false;
+  }
+
+  if (!batch.commit()) {
+    m_error = "Cannot replace Actors.json. Check for external changes or write errors.";
+    return false;
+  }
+
   return true;
 }
 } // namespace ProjectFiles

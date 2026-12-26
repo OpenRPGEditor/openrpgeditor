@@ -2,10 +2,16 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
+
+namespace rpgm {
+class DatabaseSave;
+class JsonTransaction;
+} // namespace rpgm
 
 namespace ProjectFiles {
 class ActorDocument {
@@ -38,21 +44,28 @@ public:
     nlohmann::ordered_json original;
   };
 
+  ActorDocument() = default;
+  ActorDocument(const ActorDocument& other);
+  ActorDocument& operator=(const ActorDocument& other);
+  ActorDocument(ActorDocument&&) noexcept = default;
+  ActorDocument& operator=(ActorDocument&&) noexcept = default;
+  ~ActorDocument() = default;
+
   bool load(const std::filesystem::path& file, bool reload = false);
   bool save();
+  [[nodiscard]] bool stage(rpgm::DatabaseSave& batch);
   void discard();
 
   [[nodiscard]] const std::vector<Record>& records() const {
-    return m_records;
+    return m_draft->records;
   }
 
   [[nodiscard]] bool isModified() const {
-    return m_modified;
+    return m_draft->modified;
   }
 
   [[nodiscard]] bool isRecordModified(size_t row) const {
-    const auto offset = static_cast<std::ptrdiff_t>(row);
-    return m_modified && row < m_records.size() && (row >= m_saved.size() || *(m_records.begin() + offset) != *(m_saved.begin() + offset));
+    return isModified() && row < records().size() && (row >= m_draft->saved.size() || records().at(row) != m_draft->saved.at(row));
   }
 
   [[nodiscard]] bool canUndo() const {
@@ -68,7 +81,7 @@ public:
   }
 
   [[nodiscard]] int maximum() const {
-    return m_maximum;
+    return m_draft->maximum;
   }
 
   bool setMaximum(int count);
@@ -96,14 +109,23 @@ private:
   void exchange(Change& change);
   void apply(Change change);
   void replace(size_t row, std::vector<Record> records);
+
+  struct Draft {
+    std::shared_ptr<const rpgm::JsonTransaction> input;
+    std::vector<Record> records;
+    std::vector<Record> saved;
+    int maximum{};
+    int savedMaximum{};
+    bool modified{};
+
+    void refresh() {
+      modified = maximum != savedMaximum || records != saved;
+    }
+  };
+
   std::filesystem::path m_file;
-  std::string m_source;
   std::string m_error;
-  std::vector<Record> m_records;
-  std::vector<Record> m_saved;
-  int m_maximum{};
-  int m_savedMaximum{};
-  bool m_modified{};
+  std::shared_ptr<Draft> m_draft = std::make_shared<Draft>();
   std::vector<Change> m_undo;
   std::vector<Change> m_redo;
 };

@@ -1,7 +1,76 @@
 #include "Database/ActorDocument.hpp"
+#include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
+#include "Database/DatabaseSave.hpp"
+#include "Database/JsonTransaction.hpp"
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+
+namespace {
+bool checkStagedActors(const std::filesystem::path& file) {
+  using Document = ProjectFiles::ActorDocument;
+  using Json = nlohmann::ordered_json;
+  const auto folder = file.parent_path();
+  Database database(folder.string(), "", "", false, Database::Purpose::CommandFormatting);
+  database.documents = std::make_shared<rpgm::DatabaseDocuments>(folder);
+  Document actors;
+  if (!actors.load(file) || actors.records().empty()) {
+    return false;
+  }
+
+  auto hero = actors.records().front();
+  hero.name = "Staged";
+  rpgm::DatabaseSave batch;
+  if (!actors.update(0, hero) || !actors.stage(batch)) {
+    return false;
+  }
+
+  auto staged = Json::array();
+  actors.overlay(staged);
+  const int limit = actors.maximum();
+  hero.name = "Later";
+  if (!actors.update(0, hero) || !actors.setMaximum(limit + 1) || !batch.commit() || !actors.isRecordModified(0) || actors.records().front().name != hero.name) {
+    return false;
+  }
+
+  const auto cached = database.documents->find(file);
+  if (!cached || cached->value() != staged || Json::parse(cached->source(), nullptr, false) != staged || Json::parse(std::ifstream(file), nullptr, false) != staged) {
+    return false;
+  }
+
+  if (actors.undo() < 0 || !actors.isModified() || actors.undo() != 0 || actors.isModified() || actors.undo(true) != 0 || !actors.isModified()) {
+    return false;
+  }
+
+  actors.discard();
+  if (actors.records().front().name != "Staged" || actors.maximum() != limit || actors.isModified() || actors.canUndo()) {
+    return false;
+  }
+
+  rpgm::DatabaseSave previous;
+  if (!actors.update(0, hero) || !actors.stage(previous) || !actors.load(file, true)) {
+    return false;
+  }
+
+  hero.name = "Replacement";
+  if (!actors.update(0, hero) || !previous.commit() || !actors.isModified() || actors.records().front().name != hero.name || actors.save()) {
+    return false;
+  }
+
+  rpgm::DatabaseSave detached;
+  {
+    Document temporary;
+    if (!temporary.load(file) || !temporary.update(0, hero) || !temporary.stage(detached)) {
+      return false;
+    }
+  }
+
+  return detached.commit() && actors.load(file) && actors.records().front().name == hero.name && !actors.isModified();
+}
+} // namespace
 
 int main(int argc, char** argv) {
   if (argc != 2) {
@@ -219,6 +288,10 @@ int main(int argc, char** argv) {
 
   if (!reloaded.load(path, true) || reloaded.maximum() != 3 || reloaded.records().size() != 1) {
     return 40;
+  }
+
+  if (!checkStagedActors(path)) {
+    return 41;
   }
 
   return 0;

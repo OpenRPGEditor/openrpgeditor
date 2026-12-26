@@ -5,12 +5,18 @@
 #include "Editor/Database/TileMarkerGlow.hpp"
 #include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
+#include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
+#include "glacier/core/Signal.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
-#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "TileFlags.hpp"
 #include <array>
@@ -27,6 +33,44 @@ namespace editor {
 class TilesetEditor final : public glacier::Widget {
 public:
   TilesetEditor();
+
+  [[nodiscard]] bool ready() const noexcept {
+    return m_ready;
+  }
+
+  [[nodiscard]] int maximum() const {
+    return document().maximum();
+  }
+
+  [[nodiscard]] bool isModified() const {
+    return document().isModified();
+  }
+
+  [[nodiscard]] bool canUndo() const {
+    return editingNote() ? m_note->canUndo() : document().canUndo();
+  }
+
+  [[nodiscard]] bool canRedo() const {
+    return editingNote() ? m_note->canRedo() : document().canRedo();
+  }
+
+  [[nodiscard]] bool editingOverlay() const {
+    return m_sheetPicker.isOpen();
+  }
+
+  [[nodiscard]] glacier::Widget* widgetAt(glacier::Vec2 point) const {
+    return m_ready ? m_recordForm->widgetAt(point) : nullptr;
+  }
+
+  void activate(bool active);
+  void closePicker();
+
+  void renderOverlay(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+    m_sheetPicker.render(renderer, theme);
+  }
+
+  glacier::Signal<> selectionChanging;
+
   void setGeometry(const glacier::Rect&) override;
   void handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event, glacier::Vec2 cursor);
   bool handleScrollBar(const glacier::render::InputEvent& event);
@@ -68,20 +112,26 @@ public:
   bool stage(rpgm::DatabaseSave& batch, std::string& error);
 
   bool handlePopup(const glacier::render::InputEvent& event) {
-    return m_kind->isPopupVisible() && m_kind->handlePopupEvent(event);
+    return m_ready && m_kind->isPopupVisible() && m_kind->handlePopupEvent(event);
   }
 
   void hidePopup() {
     m_viewport.cancelDrag();
-    m_kind->hidePopup();
+    if (m_ready) {
+      m_kind->hidePopup();
+    }
   }
 
   void pollPopups() {
-    m_kind->pollPopupEvents();
+    if (m_ready) {
+      m_kind->pollPopupEvents();
+    }
   }
 
   void renderPopups(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
-    m_kind->renderPopup(renderer, theme);
+    if (m_ready) {
+      m_kind->renderPopup(renderer, theme);
+    }
   }
 
   void selectMode(Mode mode);
@@ -114,6 +164,19 @@ protected:
   void paint(glacier::render::Renderer&, const glacier::Theme&) override;
 
 private:
+  [[nodiscard]] bool loadForms();
+
+  [[nodiscard]] bool editingNote() const {
+    return m_ready && m_note->isFocused();
+  }
+
+  [[nodiscard]] const ProjectFiles::TilesetDocument::Record& selectedRecord() const {
+    return document().records().at(static_cast<size_t>(m_selected));
+  }
+
+  void chooseSheet(int slot);
+  void updateSheets(int slot = -1);
+  void layoutRecord(glacier::Rect area);
   void refreshRecords();
   void refreshDocument();
   TilesetController m_controller;
@@ -139,16 +202,21 @@ private:
   };
 
   std::vector<PaletteRow> m_rows;
-  glacier::HeaderedGroupBox* m_general;
-  glacier::HeaderedGroupBox* m_images;
-  glacier::HeaderedGroupBox* m_flags;
-  glacier::HeaderedGroupBox* m_noteGroup;
-  glacier::LineEdit* m_name;
-  glacier::LineEdit* m_note;
-  glacier::ComboBox* m_kind;
+  bool m_ready{};
+  glacier::JsonLayout* m_recordForm{};
+  glacier::Widget* m_fields{};
+  glacier::Widget* m_palette{};
+  glacier::Widget* m_gridArea{};
+  glacier::Widget* m_tabs{};
+  glacier::LineEdit* m_name{};
+  glacier::TextEdit* m_note{};
+  glacier::ComboBox* m_kind{};
   RecordPanel* m_column{};
   glacier::TableView* m_records{};
-  glacier::PushButton* m_maximum;
+  glacier::PushButton* m_maximum{};
+  ImagePicker m_sheetPicker;
+  int m_sheetSlot{-1};
+  std::array<std::string, 5> m_sheetLabels;
   std::array<glacier::PushButton*, 9> m_slots{};
   std::array<glacier::Label*, 11> m_captions{};
   std::vector<int> m_visibleSets;

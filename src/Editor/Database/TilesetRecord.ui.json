@@ -1,0 +1,436 @@
+{
+  "type": "HBox",
+  "padding": 0,
+  "spacing": 6,
+  "children": [
+    {
+      "type": "RecordPanel",
+      "baseClass": "Widget",
+      "id": "tilesetList",
+      "width": 180
+    },
+    {
+      "id": "tilesetFields",
+      "padding": 0,
+      "spacing": 6,
+      "width": 220,
+      "children": [
+        {
+          "type": "HeaderedGroupBox",
+          "text": "General Settings",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 6,
+          "height": 96,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetNameLabel",
+                  "text": "Name",
+                  "translatable": true,
+                  "buddy": "tilesetName",
+                  "width": 56
+                },
+                {
+                  "type": "LineEdit",
+                  "id": "tilesetName",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetKindLabel",
+                  "text": "Mode",
+                  "translatable": true,
+                  "buddy": "tilesetKind",
+                  "width": 56
+                },
+                {
+                  "type": "ComboBox",
+                  "id": "tilesetKind",
+                  "stretch": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "HeaderedGroupBox",
+          "text": "Images",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 13,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetA1Label",
+                  "text": "A1 (Animation)",
+                  "translatable": true,
+                  "buddy": "tilesetA1",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetA1",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetA2Label",
+                  "text": "A2 (Ground)",
+                  "translatable": true,
+                  "buddy": "tilesetA2",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetA2",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetA3Label",
+                  "text": "A3 (Buildings)",
+                  "translatable": true,
+                  "buddy": "tilesetA3",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetA3",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetA4Label",
+                  "text": "A4 (Walls)",
+                  "translatable": true,
+                  "buddy": "tilesetA4",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetA4",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetA5Label",
+                  "text": "A5 (Normal)",
+                  "translatable": true,
+                  "buddy": "tilesetA5",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetA5",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetBLabel",
+                  "text": "B",
+                  "buddy": "tilesetB",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetB",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetCLabel",
+                  "text": "C",
+                  "buddy": "tilesetC",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetC",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetDLabel",
+                  "text": "D",
+                  "buddy": "tilesetD",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetD",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "HBox",
+              "height": 26,
+              "padding": 0,
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "Label",
+                  "id": "tilesetELabel",
+                  "text": "E",
+                  "buddy": "tilesetE",
+                  "width": 105
+                },
+                {
+                  "type": "EllipsisButton",
+                  "baseClass": "PushButton",
+                  "id": "tilesetE",
+                  "stretch": 1
+                }
+              ]
+            },
+            {
+              "type": "Spring",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tilesetPalette",
+      "padding": 0,
+      "spacing": 7,
+      "width": 320,
+      "children": [
+        {
+          "type": "Widget",
+          "id": "tilesetGrid",
+          "stretch": 1
+        },
+        {
+          "type": "HBox",
+          "id": "tilesetTabs",
+          "height": 28,
+          "padding": 0,
+          "spacing": 3,
+          "children": [
+            {
+              "type": "PushButton",
+              "id": "tilesetPageA",
+              "text": "A",
+              "checked": false,
+              "width": 37,
+              "height": 28
+            },
+            {
+              "type": "PushButton",
+              "id": "tilesetPageB",
+              "text": "B",
+              "checked": false,
+              "width": 37,
+              "height": 28
+            },
+            {
+              "type": "PushButton",
+              "id": "tilesetPageC",
+              "text": "C",
+              "checked": false,
+              "width": 37,
+              "height": 28
+            },
+            {
+              "type": "PushButton",
+              "id": "tilesetPageD",
+              "text": "D",
+              "checked": false,
+              "width": 37,
+              "height": 28
+            },
+            {
+              "type": "PushButton",
+              "id": "tilesetPageE",
+              "text": "E",
+              "checked": false,
+              "width": 37,
+              "height": 28
+            },
+            {
+              "type": "Spring",
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "padding": 0,
+      "spacing": 6,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "HeaderedGroupBox",
+          "text": "Flags",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 4,
+          "height": 263,
+          "children": [
+            {
+              "type": "PushButton",
+              "id": "passage",
+              "text": "Passage",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            },
+            {
+              "type": "PushButton",
+              "id": "directions",
+              "text": "Passage (4 dir)",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            },
+            {
+              "type": "PushButton",
+              "id": "ladder",
+              "text": "Ladder",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            },
+            {
+              "type": "PushButton",
+              "id": "bush",
+              "text": "Bush",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            },
+            {
+              "type": "PushButton",
+              "id": "counter",
+              "text": "Counter",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            },
+            {
+              "type": "PushButton",
+              "id": "damageFloor",
+              "text": "Damage Floor",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            },
+            {
+              "type": "PushButton",
+              "id": "terrainTag",
+              "text": "Terrain Tag",
+              "translatable": true,
+              "checked": false,
+              "height": 29
+            }
+          ]
+        },
+        {
+          "type": "HeaderedGroupBox",
+          "text": "Note",
+          "translatable": true,
+          "padding": 0,
+          "spacing": 0,
+          "stretch": 1,
+          "children": [
+            {
+              "type": "TextEdit",
+              "id": "tilesetNote",
+              "wordWrap": true,
+              "stretch": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

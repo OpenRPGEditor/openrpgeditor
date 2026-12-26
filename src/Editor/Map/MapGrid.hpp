@@ -7,6 +7,7 @@
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -27,7 +28,7 @@ public:
       prepare(tile, pixel);
     }
 
-    // Separate passes preserve the darker intersections of the original grid.
+    // Reuse the two one-dimensional masks while scrolling.
     draw(renderer, map.x, map.right(), visible, Axis::Columns, m_columns);
     draw(renderer, map.y, map.bottom(), visible, Axis::Rows, m_rows);
   }
@@ -40,12 +41,13 @@ private:
 
   struct Strip {
     glacier::Image image;
+    glacier::Image light;
     double phase{};
   };
 
   static constexpr unsigned MAX_TEXELS = 2048;
   static constexpr unsigned CHANNELS = 4;
-  static constexpr float OPACITY = .48F;
+  static constexpr float OPACITY = .64F;
 
   void prepare(float tile, float pixel) {
     m_tile = tile;
@@ -83,25 +85,27 @@ private:
 
     strip.phase = phase;
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(m_length) * CHANNELS);
+    std::vector<std::uint8_t> light(pixels.size());
     for (unsigned line = 0; line < m_count; ++line) {
       const auto position = static_cast<std::size_t>(std::floor(phase + (line * m_pitch)));
       const auto offset = position * CHANNELS;
-      pixels.at(offset) = 0x0b;
-      pixels.at(offset + 1) = 0x16;
-      pixels.at(offset + 2) = 0x22;
+      pixels.at(offset) = 0x03;
+      pixels.at(offset + 1) = 0x09;
+      pixels.at(offset + 2) = 0x10;
       pixels.at(offset + 3) = 0xff;
 
       // A light edge keeps the boundary readable on dark ground. Both
       // pixels belong to the same strip, including at fractional DPI.
       if (m_pitch >= 4.0 && position + 1 < m_length) {
-        pixels.at(offset + 4) = 0xff;
-        pixels.at(offset + 5) = 0xff;
-        pixels.at(offset + 6) = 0xff;
-        pixels.at(offset + 7) = 0xaa;
+        light.at(offset + 4) = 0xff;
+        light.at(offset + 5) = 0xff;
+        light.at(offset + 6) = 0xff;
+        light.at(offset + 7) = 0x70;
       }
     }
 
     const bool columns = axis == Axis::Columns;
+    strip.light = glacier::Image::fromRGBA8(columns ? m_length : 1, columns ? 1 : m_length, light).withFilter(glacier::render::TextureFilter::Nearest);
     strip.image = glacier::Image::fromRGBA8(columns ? m_length : 1, columns ? 1 : m_length, pixels).withFilter(glacier::render::TextureFilter::Nearest);
   }
 
@@ -136,11 +140,24 @@ private:
       const auto extent = static_cast<float>((right - left) / m_length);
       const auto begin = static_cast<float>(left / m_scale);
       const auto size = static_cast<float>((right - left) / m_scale);
-      if (columns) {
-        renderer.drawImageRegion({begin, visible.y, size, visible.height}, strip.image, {offset, 0, extent, 1}, OPACITY);
-      } else {
-        renderer.drawImageRegion({visible.x, begin, visible.width, size}, strip.image, {0, offset, 1, extent}, OPACITY);
-      }
+      const glacier::Rect target =
+          columns ? glacier::Rect{.x = begin, .y = visible.y, .width = size, .height = visible.height} : glacier::Rect{.x = visible.x, .y = begin, .width = visible.width, .height = size};
+      const glacier::Rect source = columns ? glacier::Rect{.x = offset, .y = 0, .width = extent, .height = 1} : glacier::Rect{.x = 0, .y = offset, .width = 1, .height = extent};
+      renderer.drawImageRegion(target, strip.image, source, OPACITY);
+
+      // Linear Dodge adds light without flattening the underlying tile colors.
+      // Keep the adjacent dark stroke where the addition saturates to white.
+      using Vertex = glacier::render::Vertex2D;
+      const auto vertex = [](float left, float top, float column, float row) {
+        return Vertex{.position = {.x = left, .y = top}, .uv = {.x = column, .y = row}};
+      };
+      const std::array corners{
+          vertex(target.x, target.y, source.x, source.y),
+          vertex(target.right(), target.y, source.right(), source.y),
+          vertex(target.right(), target.bottom(), source.right(), source.bottom()),
+          vertex(target.x, target.bottom(), source.x, source.bottom()),
+      };
+      renderer.drawImageQuad(corners, strip.light, glacier::render::BlendMode::Additive);
     }
   }
 

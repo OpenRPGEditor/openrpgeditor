@@ -1,9 +1,11 @@
 #include "Editor/Database/BattleTest.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -72,6 +74,55 @@ int main() {
   editor.handle(renderer, {.type = KeyHome});
   // The incomplete actor fixture disables Actors. Home skips it.
   require(!editor.categoryAvailable(0) && editor.currentCategory() == 1);
+  ore::script::PluginUi weather;
+  ore::script::PluginUi other;
+  constexpr auto source = R"(
+    void buildUi() {
+      ui::registerDatabaseTab("weather", "Weather", "weather");
+    }
+
+    void weather() {
+      ui::lineEdit("state", "Clear");
+      ui::button("change", "Change");
+    }
+
+    void onUiEvent(const string &in id, const string &in action, const string &in value) {
+      if (id == "change") {
+        ui::setValue("state", "Rain");
+      }
+    }
+  )";
+  require(weather.loadScript(source) && other.loadScript(source));
+  editor.updatePluginTabs(weather);
+  const auto* tabButton = dynamic_cast<glacier::PushButton*>(editor.findChild("pluginCategory.weather"));
+  require(tabButton != nullptr);
+  const auto click = [&](const glacier::Widget& widget) {
+    const auto center = glacier::util::rectCenter(widget.geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      editor.handle(renderer, {.type = type, .x = center.x, .y = center.y, .button = 1});
+    }
+  };
+
+  click(*tabButton);
+  const auto* form = editor.activePluginTab();
+  require(form != nullptr && editor.categoryTitle() == "Weather" && !editor.showingPage());
+  const auto* change = form->view().widget("change");
+  require(change != nullptr);
+  click(*change);
+  require(form->view().value("state") == "Rain" && !editor.isModified());
+  editor.updatePluginTabs(other);
+  require(editor.activePluginTab() == form);
+  require(weather.loadScript(R"(void buildUi() { ui::registerDatabaseTab("weather", "Bad", "empty"); } void empty() {})"));
+  editor.updatePluginTabs(weather);
+  require(editor.activePluginTab() == form && form->view().value("state") == "Rain");
+  require(weather.loadScript(source));
+  editor.updatePluginTabs(weather);
+  require(editor.activePluginTab() != nullptr && editor.activePluginTab()->view().value("state") == "Clear");
+  editor.removePluginTabs(other);
+  require(editor.activePluginTab() != nullptr && editor.categoryTitle() == "Weather");
+  editor.removePluginTabs(weather);
+  require(editor.activePluginTab() == nullptr && editor.currentCategory() == 10 && !editor.isModified());
+
   editor.showCategory(7);
   require(troops->isChecked() && !editor.isModified());
   editor::DatabasePageEditor* page{};

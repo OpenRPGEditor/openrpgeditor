@@ -5,11 +5,20 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Map/Checkerboard.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/SideTabBar.hpp"
 #include "Utils/AtomicFile.hpp"
+#include <algorithm>
+#include <cstddef>
 #include <fstream>
+#include <iterator>
+#include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 #ifdef EDITOR_JSON
 #include <nlohmann/json.hpp>
 #endif
@@ -230,10 +239,14 @@ void TilesetEditor::retranslate() {
 }
 
 std::string TilesetEditor::categoryTitle() const {
-  return glacier::tr(categories[currentCategory()]);
+  return std::string(m_sideTabs.button(currentCategory())->text());
 }
 
 std::string_view TilesetEditor::name() const {
+  if (activePluginTab() != nullptr) {
+    return {};
+  }
+
   return showingPage() ? m_databasePage->name() : showingItems() ? m_items->name() : showingActors() ? m_actors->name() : std::string_view(m_sets[m_selected].name);
 }
 
@@ -264,7 +277,83 @@ void TilesetEditor::refreshRecords() {
 }
 
 bool TilesetEditor::categoryAvailable(int category) const {
-  return m_sideTabs.isAvailable(category) && (category < DatabasePages::standardCategories || m_databasePage->pages().extensionsEnabled());
+  return m_sideTabs.isAvailable(category) && (category < DatabasePages::standardCategories || category >= std::ssize(m_categories) || m_databasePage->pages().extensionsEnabled());
+}
+
+ore::script::PluginUi* TilesetEditor::activePluginTab() const {
+  const int offset = currentCategory() - static_cast<int>(m_categories.size());
+  return offset >= 0 && offset < std::ssize(m_pluginTabs) ? (m_pluginTabs.begin() + offset)->panel.get() : nullptr;
+}
+
+void TilesetEditor::removePluginTabs(const ore::script::PluginUi& owner) {
+  if (!std::ranges::any_of(m_pluginTabs, [&](const auto& tab) {
+        return tab.owner == &owner;
+      })) {
+    return;
+  }
+
+  for (auto index = std::ssize(m_pluginTabs); index > 0; --index) {
+    const auto it = m_pluginTabs.begin() + (index - 1);
+    const auto& tab = *it;
+    if (tab.owner != &owner) {
+      continue;
+    }
+
+    if (activePluginTab() == tab.panel.get()) {
+      showCategory(TILESETS_CATEGORY);
+    }
+
+    auto* button = tab.button;
+    m_pluginTabs.erase(it);
+    m_sideTabs.removeTab(static_cast<int>(std::ssize(m_categories) + index - 1));
+    takeChild(button);
+  }
+
+  layoutControls();
+}
+
+void TilesetEditor::updatePluginTabs(const ore::script::PluginUi& owner) {
+  if (m_sideTabs.count() < static_cast<int>(m_categories.size())) {
+    return;
+  }
+
+  std::string selected;
+  for (const auto& tab : m_pluginTabs) {
+    if (tab.owner == &owner && activePluginTab() == tab.panel.get()) {
+      selected = tab.id;
+    }
+  }
+
+  // Build isolated forms before retiring the last working set.
+  std::vector<PluginTab> pending;
+  const auto tabs = owner.databaseTabs();
+  for (const auto& info : tabs) {
+    auto panel = std::make_unique<ore::script::PluginUi>();
+    if (!owner.openDatabaseTab(info.id, *panel)) {
+      return;
+    }
+
+    pending.push_back({.owner = &owner, .id = info.id, .button = nullptr, .panel = std::move(panel)});
+  }
+
+  removePluginTabs(owner);
+  if (pending.empty()) {
+    return;
+  }
+
+  auto info = tabs.begin();
+  for (auto& tab : pending) {
+    tab.button = emplaceChild<glacier::PushButton>(info->title);
+    ++info;
+    tab.button->setObjectName("pluginCategory." + tab.id);
+    const int index = m_sideTabs.addTab(*tab.button);
+    m_pluginTabs.push_back(std::move(tab));
+    if (m_pluginTabs.back().id == selected) {
+      showCategory(index);
+    }
+  }
+
+  layoutControls();
 }
 
 void TilesetEditor::showCategory(int category) {
@@ -286,6 +375,10 @@ void TilesetEditor::activateCategory(int category) {
 
   m_actors->hidePopup();
   m_items->hidePopup();
+  if (auto* panel = activePluginTab()) {
+    panel->setGeometry(m_databasePage->geometry());
+  }
+
   m_databasePage->setVisible(showingPage());
   if (showingPage()) {
     m_databasePage->open(category);
@@ -396,7 +489,9 @@ void TilesetEditor::layoutControls() {
   const auto g = geometry();
   const float bar = 15;
   const float minWidth = 814;
-  const float minHeight = 518;
+  constexpr float pluginRow = 27;
+  const float pluginHeight = pluginRow * static_cast<float>(m_pluginTabs.size());
+  const float minHeight = 518 + pluginHeight;
   const float availableHeight = glacier::util::max(0.f, g.height - 44);
   const bool horizontal = g.width - (availableHeight < minHeight ? bar : 0) < minWidth;
   const bool vertical = availableHeight - (horizontal ? bar : 0) < minHeight;
@@ -420,15 +515,24 @@ void TilesetEditor::layoutControls() {
   m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
   const float body = height - 10;
   const int count = m_categories.back()->isVisible() ? int(m_categories.size()) : DatabasePages::standardCategories;
-  const float line = glacier::util::min(27.f, (body - 88) / count);
+  const float line = glacier::util::min(pluginRow, (body - 88 - pluginHeight) / static_cast<float>(count));
   for (int i = 0; i < count; ++i) {
     m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
+  }
+
+  float top = y + 87 + (static_cast<float>(count) * line);
+  for (const auto& tab : m_pluginTabs) {
+    tab.button->setGeometry({.x = x, .y = top, .width = sidebar, .height = pluginRow - 1});
+    top += pluginRow;
   }
 
   const float records = x + sidebar + 5;
   m_actors->setGeometry({records, y, width - sidebar - 16, body});
   m_items->setGeometry(m_actors->geometry());
   m_databasePage->setGeometry(m_actors->geometry());
+  if (auto* panel = activePluginTab()) {
+    panel->setGeometry(m_databasePage->geometry());
+  }
   const float listWidth = glacier::util::clamp(width * .152f, 112.f, 208.f);
   m_records->setGeometry({records, y, listWidth, body - 34});
   m_maximum->setGeometry({records, y + body - 29, listWidth, 29});
@@ -523,6 +627,10 @@ void TilesetEditor::edit(int id, bool reverse, int direction) {
 }
 
 void TilesetEditor::undo(bool redo) {
+  if (activePluginTab() != nullptr) {
+    return;
+  }
+
   if (m_systemImages.isOpen()) {
     return;
   }
@@ -660,6 +768,24 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
 
   if (event.type == MouseDown && !geometry().contains({event.x, event.y})) {
     return;
+  }
+
+  if (auto* panel = activePluginTab()) {
+    const auto bounds = m_databasePage->geometry();
+    const bool pointer = event.type == MouseMove || event.type == MouseDown || event.type == MouseUp;
+    if (!pointer || (bounds.contains(pos) && m_view.contains(pos))) {
+      if (event.type == MouseDown) {
+        if (auto* focused = m_focus.current()) {
+          focused->setFocused(false);
+        }
+      }
+
+      if (m_focus.current() == nullptr && panel->handleEvent(event)) {
+        return;
+      }
+    } else if (event.type == MouseMove) {
+      panel->handleEvent({.type = MouseLeave});
+    }
   }
 
   if (m_sideTabs.handleEvent(event)) {
@@ -805,6 +931,21 @@ void TilesetEditor::render(glacier::render::Renderer& renderer, const glacier::T
     }
   }
 
+  for (const auto& tab : m_pluginTabs) {
+    tab.button->render(renderer, theme);
+  }
+
+  if (auto* panel = activePluginTab()) {
+    const auto bounds = m_databasePage->geometry();
+    renderer.pushClipRect(bounds);
+    const auto clip = renderer.currentClipRect();
+    if (clip.width > 0 && clip.height > 0) {
+      panel->render(renderer, theme);
+    }
+
+    renderer.popClipRect();
+  }
+
   renderer.popClipRect();
   m_horizontal.render(renderer, theme);
   m_vertical.render(renderer, theme);
@@ -917,7 +1058,7 @@ void TilesetEditor::bindDatabase(const std::filesystem::path& file, const nlohma
     m_categories[i]->setEnabled(extensions);
   }
 
-  if (!extensions && currentCategory() >= DatabasePages::standardCategories) {
+  if (!extensions && showingPage() && currentCategory() >= DatabasePages::standardCategories) {
     showCategory(TILESETS_CATEGORY);
   }
 

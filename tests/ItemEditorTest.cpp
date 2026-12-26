@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
 
   const auto file = temp / std::format("item-editor-{}.json", std::chrono::steady_clock::now().time_since_epoch().count());
   auto data = Json::parse(
-      R"([null,{"id":1,"name":"Herb","price":1500000,"speed":-2500,"repeats":15,"damage":{"formula":"a.atk","critical":false,"elementId":80001,"variance":150,"plugin":{"tag":79}},"effects":[],"extra":99},null,{"id":3,"name":"Book"}])",
+      R"([null,{"id":1,"name":"Herb","price":1500000,"speed":-2500,"repeats":15,"damage":{"formula":"a.atk","critical":false,"elementId":80001,"variance":150,"plugin":{"tag":79}},"effects":[],"extra":99},null,{"id":3,"name":"Book","effects":[{"code":11,"dataId":0,"value1":1,"value2":0}]}])",
       nullptr, false);
   if (argc > 1) {
     editor::ItemEditor imported;
@@ -372,6 +372,10 @@ int main(int argc, char** argv) {
     return 82;
   }
 
+  if (!panel.selectItem(3, 0) || panel.selectItem(1, 0) || panel.selectedId() != 3 || panel.selectItem(3, 1) || panel.isModified()) {
+    return 101;
+  }
+
   if (!panel.selectItem(3) || panel.selectedId() != 3 || panel.selectItem(0)) {
     return 6;
   }
@@ -381,6 +385,10 @@ int main(int argc, char** argv) {
   }
 
   panel.filter("0001:", false);
+  if (panel.selectItem(3, 0) || panel.isModified()) {
+    return 102;
+  }
+
   if (panel.selectedId() != 1) {
     return 7;
   }

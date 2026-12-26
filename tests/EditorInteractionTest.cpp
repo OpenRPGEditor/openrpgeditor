@@ -389,9 +389,27 @@ int main() {
   CHECK(actors.load(dir / "Actors.json", true) && database.actorName(1) == "Changed actor");
   CHECK(items.load(dir / "Items.json", nullptr, true) && database.itemName(1) == "Changed item");
   // A filtered row number differs from the document row and the RPG Maker ID.
-  std::ofstream(dir / "Actors.json") << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1},null,{"id":3,"name":"Mage","classId":1,"initialLevel":1}])";
+  std::ofstream(dir / "Actors.json")
+      << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1},null,{"id":3,"name":"Mage","classId":1,"initialLevel":1,"traits":[{"code":11,"dataId":1,"value":1}]}])";
   CHECK(actors.load(dir / "Actors.json", true));
+  if (!actors.selectTrait(3, 0) || actors.name() != "Mage") {
+    return 101;
+  }
+
+  if (actors.selectTrait(1, 0) || actors.name() != "Mage" || actors.selectTrait(3, -1) || actors.document().isModified()) {
+    return 102;
+  }
+
+  actors.filter("Hero", true);
+  if (actors.selectTrait(3, 0) || actors.name() != "Hero") {
+    return 103;
+  }
+
   actors.filter("Mage", true);
+  if (!actors.selectTrait(3, 0)) {
+    return 104;
+  }
+
   level->setValue(2);
   CHECK(actorList->rowCount() == 1 && actorList->cellText(0, 0) == "0003: Mage*");
   actors.filter("", false);

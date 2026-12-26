@@ -623,19 +623,28 @@ void ItemEditor::filter(std::string_view query, bool nameOnly) {
   m->refresh(m->slot);
 }
 
-bool ItemEditor::selectItem(int id) {
-  const auto it = std::ranges::find_if(m->visible, [&](int slot) {
-    return m->controller.document().id(slot) == id;
+bool ItemEditor::selectItem(int id, int effect) {
+  const auto& document = m->controller.document();
+  const auto found = std::ranges::find_if(m->visible, [&](int slot) {
+    return document.id(slot) == id;
   });
 
-  if (it == m->visible.end()) {
+  if (found == m->visible.end() || effect < -1) {
     return false;
   }
 
-  const int row = int(it - m->visible.begin());
+  if (effect >= 0) {
+    const rpgm::ItemFields item(document, *found);
+    const auto& effects = item.effects();
+    if (!effects.is_array() || std::cmp_greater_equal(effect, effects.size())) {
+      return false;
+    }
+  }
+
+  const int row = static_cast<int>(found - m->visible.begin());
   m->list->setSelectedRow(row);
   m->list->scrollToRow(row);
-  return true;
+  return effect < 0 || m->effects->selectEntry(effect);
 }
 
 void ItemEditor::setGeometry(const glacier::Rect& rect) {

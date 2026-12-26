@@ -28,7 +28,7 @@ public:
   void filter(std::string_view query, bool nameOnly);
   [[nodiscard]] int maximum() const;
   bool setMaximum(int count);
-  bool selectItem(int id);
+  bool selectItem(int id, int effect = -1);
   [[nodiscard]] int selectedId() const;
   [[nodiscard]] std::string_view name() const;
   [[nodiscard]] const std::string& error() const;

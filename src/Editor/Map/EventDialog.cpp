@@ -71,15 +71,6 @@ int number(const Json& object, const char* key, int fallback) {
   return it != object.end() && it->is_number_integer() && *it >= 0 && *it <= 1000000 ? it->get<int>() : fallback;
 }
 
-std::string pageTitle(const Json& page, int index, bool extensionsEnabled) {
-  if (!extensionsEnabled) {
-    return std::to_string(index + 1);
-  }
-
-  const auto name = text(page, "name");
-  return name.empty() ? std::to_string(index + 1) : std::format("{}  {}", index + 1, name);
-}
-
 } // namespace
 
 EventDialog::~EventDialog() = default;
@@ -148,10 +139,10 @@ EventDialog::EventDialog()
   });
 
   static_cast<glacier::LineEdit*>(m_form->widget("pageName"))->textChanged.connect([this](std::string_view name) {
-    if (auto* page = currentPage(); m_extensionsEnabled && page && !m_loading) {
-      (*page)["name"] = name;
-      const int index = m_tabs->currentIndex();
-      m_tabs->setTabText(index, pageTitle(*page, index, m_extensionsEnabled));
+    const int index = m_tabs->currentIndex();
+    const auto pages = pageController();
+    if (!m_loading && pages.rename(index, name)) {
+      m_tabs->setTabText(index, pages.title(index));
     }
   });
 
@@ -401,33 +392,26 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
 }
 
 Json* EventDialog::currentPage() {
-  auto pages = m_draft.find("pages");
-  const int index = m_tabs->currentIndex();
-  if (pages == m_draft.end() || !pages->is_array() || index < 0 || size_t(index) >= pages->size()) {
-    return nullptr;
-  }
-
-  auto& page = (*pages)[index];
-  return page.is_object() ? &page : nullptr;
+  return pageController().page(m_tabs->currentIndex());
 }
 
 void EventDialog::syncTabs(int current) {
   m_loading = true;
-  const auto pages = m_draft.find("pages");
-  const int count = pages != m_draft.end() && pages->is_array() ? static_cast<int>(pages->size()) : 0;
+  const auto pages = pageController();
+  const int count = pages.count();
   while (m_tabs->count() > count) {
     m_tabs->removeTab(m_tabs->count() - 1);
   }
 
   while (m_tabs->count() < count) {
-    m_tabs->addTab(std::to_string(m_tabs->count() + 1));
+    m_tabs->addTab(pages.title(m_tabs->count()));
   }
 
   for (int i = 0; i < count; ++i) {
-    m_tabs->setTabText(i, pageTitle(pages->at(static_cast<size_t>(i)), i, m_extensionsEnabled));
+    m_tabs->setTabText(i, pages.title(i));
   }
 
-  m_tabs->setTabsClosable(count > 1);
+  m_tabs->setTabsClosable(pages.canRemove());
   if (count) {
     m_tabs->setCurrentIndex(current);
   }
@@ -437,16 +421,15 @@ void EventDialog::syncTabs(int current) {
 
 void EventDialog::showPage() {
   m_loading = true;
-  const auto pages = m_draft.find("pages");
-  const bool absent = pages == m_draft.end();
+  const auto pages = pageController();
   auto* page = currentPage();
   m_form->widget("pageName")->setEnabled(m_extensionsEnabled && page);
-  m_form->setValue("pageName", m_extensionsEnabled && page ? text(*page, "name") : std::string{});
+  m_form->setValue("pageName", pages.name(m_tabs->currentIndex()));
   m_resetPage->setEnabled(page != nullptr);
   m_image->setPage(page);
   m_extras->setPage(page);
   m_form->widget("route")->setEnabled(page && number(*page, "moveType", 0) == 3);
-  m_tabs->setAddButtonVisible(absent || pages->is_array());
+  m_tabs->setAddButtonVisible(pages.canInsert());
   m_form->widget("properties")->setEnabled(page != nullptr);
   for (const auto& choice : choices) {
     auto* combo = static_cast<glacier::ComboBox*>(m_form->widget(choice.key));
@@ -800,9 +783,9 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
   }
 
   record();
-  auto pages = m_draft.find("pages");
-  const bool canAdd = pages == m_draft.end() || pages->is_array();
-  const bool canRemove = m_tabs->count() > 1;
+  const auto pages = pageController();
+  const bool canAdd = pages.canInsert();
+  const bool canRemove = pages.canRemove();
   m_pageActions[size_t(PageAction::Add)]->setEnabled(canAdd);
   m_pageActions[size_t(PageAction::Cut)]->setEnabled(canRemove && currentPage());
   m_pageActions[size_t(PageAction::Copy)]->setEnabled(currentPage());
@@ -869,60 +852,49 @@ void EventDialog::changePage(PageAction action) {
     }
 
     added = std::move(*data);
-    if (!m_extensionsEnabled) {
-      added.erase("name");
-    }
   } else {
     return;
   }
 
-  if (!m_draft.contains("pages")) {
-    m_draft["pages"] = Json::array();
-  }
-
-  auto& pages = m_draft["pages"];
-  if (!pages.is_array()) {
+  auto pages = pageController();
+  if (!pages.canInsert()) {
     return;
   }
 
   m_image->setPage(nullptr);
   m_extras->setPage(nullptr);
-  const int index = pages.empty() ? 0 : m_tabs->currentIndex() + 1;
-  pages.insert(pages.begin() + index, added);
-  syncTabs(index);
+  const int index = pages.insertAfter(m_tabs->currentIndex(), std::move(added));
+  if (index >= 0) {
+    syncTabs(index);
+  } else {
+    showPage();
+  }
 }
 
 void EventDialog::closePage(int index) {
-  if (index < 0 || index >= m_tabs->count() || m_tabs->count() <= 1) {
+  auto pages = pageController();
+  if (!pages.canRemove() || index < 0 || index >= pages.count()) {
     return;
   }
 
   m_image->setPage(nullptr);
   m_extras->setPage(nullptr);
-  auto& pages = m_draft["pages"];
-  const int selected = m_tabs->currentIndex();
-  pages.erase(size_t(index));
-  syncTabs(glacier::util::min(selected - int(index < selected), int(pages.size()) - 1));
+  const int selected = pages.remove(index, m_tabs->currentIndex());
+  if (selected >= 0) {
+    syncTabs(selected);
+  } else {
+    showPage();
+  }
 }
 
 void EventDialog::movePage(int from, int to) {
-  if (from == to || from < 0 || to < 0 || from >= m_tabs->count() || to >= m_tabs->count()) {
-    return;
-  }
-
-  // Move complete page records so custom keys, conditions and command lists
-  // stay together. The numbers on the tabs identify slots in the new order.
+  auto pages = pageController();
   m_image->setPage(nullptr);
   m_extras->setPage(nullptr);
-  auto& pages = m_draft["pages"].get_ref<Json::array_t&>();
-  if (from < to) {
-    std::rotate(pages.begin() + from, pages.begin() + from + 1, pages.begin() + to + 1);
-  } else {
-    std::rotate(pages.begin() + to, pages.begin() + from, pages.begin() + from + 1);
-  }
-
-  for (int i = glacier::util::min(from, to); i <= glacier::util::max(from, to); ++i) {
-    m_tabs->setTabText(i, pageTitle(pages.at(static_cast<size_t>(i)), i, m_extensionsEnabled));
+  if (pages.move(from, to)) {
+    for (int i = std::min(from, to); i <= std::max(from, to); ++i) {
+      m_tabs->setTabText(i, pages.title(i));
+    }
   }
 
   showPage();

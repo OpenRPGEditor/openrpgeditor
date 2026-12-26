@@ -37,6 +37,7 @@
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "Editor/Project/Git/GitDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
+#include "Editor/Project/PackageRecovery.hpp"
 #include "Editor/Project/PluginPreview.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
@@ -1369,7 +1370,6 @@ int main(int argc, char** argv) {
   eventDialog.rejected.connect(rollbackEvent);
   glacier::Action editPackage(trNoop("Package Settings..."));
   edit->addAction(&editPackage);
-  ProjectFiles::PackageManifest recovery;
   editor::NoticeDialog notice;
   editor::PackageDialog package;
   const auto showPackage = [&](int page) {
@@ -1380,28 +1380,12 @@ int main(int argc, char** argv) {
     }
   };
 
-  const auto regeneratePackage = [&](int page) {
-    const auto system = editor::readFile(project.data / "System.json");
-    if (!system.is_object() || !system.contains("gameTitle") || system["gameTitle"] != project.title) {
+  const auto regeneratePackage = [&](editor::PackageRecovery& recovery, int page) {
+    const auto result = recovery.confirm(project.documents.get(), project.title, mzProject);
+    if (result == editor::PackageRecovery::Result::ProjectChanged) {
       notice.show(glacier::tr("Package Settings"), glacier::tr("Project settings changed."), glacier::tr("Reopen the project before regenerating."));
-      return;
-    }
-
-    const auto advanced = system.find("advanced");
-    const auto dimension = [&](const char* key, int fallback) {
-      if (advanced != system.end() && advanced->is_object() && advanced->contains(key)) {
-        const auto& value = advanced->at(key);
-        if (value.is_number_integer() && value > 0 && value <= 32768) {
-          return value.get<int>();
-        }
-      }
-
-      return fallback;
-    };
-
-    const bool mz = advanced != system.end() || system.contains("tileSize");
-    if (!recovery.regenerate(project.title, mz, dimension("screenWidth", 816), dimension("screenHeight", 624))) {
-      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not regenerate package.json"), glacier::tr(recovery.error()));
+    } else if (result == editor::PackageRecovery::Result::WriteFailed) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not regenerate package.json"), glacier::tr(recovery.package().error()));
     } else if (page >= 0) {
       showPackage(page);
     } else {
@@ -1410,19 +1394,22 @@ int main(int argc, char** argv) {
   };
 
   const auto openPackage = [&](int page) {
-    if (!hasProject()) {
+    if (!hasProject() || !project.documents) {
       return;
     }
 
-    if (!recovery.open(project.data.parent_path() / "package.json") && !recovery.malformed()) {
-      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not read package.json"), glacier::tr(recovery.error()));
+    editor::PackageRecovery recovery(*project.documents);
+    if (!recovery.open() && !recovery.package().malformed()) {
+      notice.show(glacier::tr("Package Settings"), glacier::tr("Could not read package.json"), glacier::tr(recovery.package().error()));
       return;
     }
 
-    if (!recovery.exists() || recovery.malformed()) {
-      notice.show(glacier::tr("Regenerate package.json?"), recovery.malformed() ? glacier::tr("The package file contains invalid JSON.") : glacier::tr("This project has no package.json."),
-                  recovery.malformed() ? glacier::tr("Keep the original as package.json.bak and regenerate?") : glacier::tr("Generate one using this project's settings?"), [&, page] {
-                    regeneratePackage(page);
+    const bool malformed = recovery.package().malformed();
+    if (!recovery.package().exists() || malformed) {
+      notice.show(glacier::tr("Regenerate package.json?"), malformed ? glacier::tr("The package file contains invalid JSON.") : glacier::tr("This project has no package.json."),
+                  malformed ? glacier::tr("Keep the original as package.json.bak and regenerate?") : glacier::tr("Generate one using this project's settings?"),
+                  [&, page, request = std::move(recovery)] mutable {
+                    regeneratePackage(request, page);
                   });
       return;
     }

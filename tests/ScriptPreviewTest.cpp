@@ -6,6 +6,7 @@
 #include <iostream>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <source_location>
 #include <string>
 #include <string_view>
@@ -174,6 +175,47 @@ void budgets() {
   check(clean.error.empty() && clean.commands.size() == 3 && clean.commands.front().alpha == 1);
 }
 
+void coordinates() {
+  using Json = nlohmann::json;
+  using State = editor::PreviewGameState;
+  auto game = std::make_shared<State>();
+  game->summary = {{"mapId", 42}};
+  const auto rows = Json::array({
+      Json{{"id", 177}, {"x", 3}, {"y", 4}, {"name", "private"}},
+      Json{{"id", 265}, {"x", 7.5}, {"y", 11}},
+      Json{{"id", 99}, {"x", true}, {"y", 5}},
+      Json{{"id", State::MAX_EVENT_ID + 1}, {"x", 1}, {"y", 1}},
+  });
+  game->captureEvents(Json{{"mapId", 42}, {"events", rows}});
+  check(game->events.size() == 2);
+  Preview::observe(game);
+
+  constexpr std::string_view script = R"JS(
+    $gameMap._events[177]._x = $gameMap._events[265]._x;
+    $gameMap.event(177)._y = $gameMap.event(265)._y;
+    console.log($gameMap.event(177)._x, $gameMap._events[177]._y, $gameMap.event(177) === $gameMap._events[177]);
+    console.log(typeof $gameMap.event(177).name, typeof $gameMap.event(99), typeof $gameMap.event(-1));
+    console.log(typeof ArrayBuffer, typeof Uint8Array, typeof process, typeof fetch, typeof Deno);
+  )JS";
+  for (const auto version : {Version::MV, Version::MZ}) {
+    const auto result = Preview::debug(script, version, 816, 624);
+    check(result.error.empty() && result.messages.size() == 3);
+    check(result.messages.at(0) == "7.5 11 true");
+    check(result.messages.at(1) == "undefined undefined undefined");
+    check(result.messages.at(2) == "undefined undefined undefined undefined undefined");
+    const auto fresh = Preview::debug("console.log($gameMap.event(177)._x, $gameMap.event(177)._y)", version, 816, 624);
+    check(fresh.error.empty() && fresh.messages.at(0) == "3 4");
+    check(!run(script, version).error.empty());
+  }
+
+  game->summary = {{"mapId", 43}};
+  check(Preview::debug("console.log(typeof $gameMap.event(177))", Version::MV, 816, 624).messages.at(0) == "undefined");
+  game->captureEvents(Json{{"mapId", 43}, {"events", Json(State::MAX_EVENTS + 1, Json::object())}});
+  check(game->events.empty());
+  game.reset();
+  check(Preview::debug("console.log(typeof $gameMap)", Version::MZ, 816, 624).messages.at(0) == "undefined");
+}
+
 void debugging() {
   const auto debug = [](std::string_view source) {
     return Preview::debug(source, Version::MZ, 816, 624);
@@ -239,6 +281,7 @@ int main() {
   isolation();
   failures();
   budgets();
+  coordinates();
   debugging();
   return 0;
 }

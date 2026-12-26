@@ -29,9 +29,9 @@
 #include "Editor/Database/ItemNote.ui.hpp"
 #endif
 
+#include "Database/ItemFields.hpp"
 #include <algorithm>
 #include <cctype>
-#include <climits>
 #include <nlohmann/json.hpp>
 
 namespace editor {
@@ -84,19 +84,6 @@ void fitCells(glacier::Widget& parent) {
   }
 }
 
-const Json& field(const Json& value, std::string_view key) {
-  static const Json missing;
-  const auto it = value.find(key);
-  return it == value.end() ? missing : *it;
-}
-
-std::string_view text(const Json& value) {
-  return value.is_string() ? std::string_view(value.get_ref<const std::string&>()) : std::string_view{};
-}
-
-int integer(const Json& value, int fallback = 0) {
-  return value.is_number_integer() && value >= INT_MIN && value <= INT_MAX ? value.get<int>() : fallback;
-}
 } // namespace
 
 struct ItemEditor::Impl {
@@ -104,6 +91,8 @@ struct ItemEditor::Impl {
     glacier::Widget* widget;
     int offset;
     std::vector<const char*> options;
+    int minimum{};
+    int maximum{};
   };
 
   struct Section {
@@ -269,6 +258,12 @@ struct ItemEditor::Impl {
     }
 
     section.fields.push_back({w, offset, {}});
+    if constexpr (std::is_same_v<T, glacier::SpinBox>) {
+      auto& control = section.fields.back();
+      control.minimum = w->minimum();
+      control.maximum = w->maximum();
+    }
+
     const auto change = [this, key, nested = &section == &damage](Json next) {
       if (updating || slot < 0) {
         return;
@@ -279,17 +274,13 @@ struct ItemEditor::Impl {
         return;
       }
 
-      auto data = field(controller.document().rows().at(static_cast<std::size_t>(slot)), "damage");
-      if (data.is_null()) {
-        data = Json::object();
+      auto data = rpgm::ItemFields(controller.document(), slot).withDamageField(key, std::move(next));
+      if (!data.is_null()) {
+        update("damage", std::move(data));
+        if (std::string_view(key) == "type") {
+          syncDamage();
+        }
       }
-
-      if (!data.is_object()) {
-        return;
-      }
-
-      data[key] = std::move(next);
-      update("damage", std::move(data));
     };
 
     if constexpr (std::is_same_v<T, glacier::CheckBox>) {
@@ -341,6 +332,13 @@ struct ItemEditor::Impl {
     }
   }
 
+  void syncDamage() {
+    const rpgm::ItemFields item(controller.document(), slot);
+    for (const auto& control : damage.fields) {
+      control.widget->setEnabled(item.acceptsDamageField(control.widget->objectName()));
+    }
+  }
+
   void populate(int row) {
     for (auto* combo : combos) {
       combo->hidePopup();
@@ -361,27 +359,32 @@ struct ItemEditor::Impl {
     }
 
     updating = true;
-    const auto& item = controller.document().rows().at(static_cast<std::size_t>(row));
+    const rpgm::ItemFields item(controller.document(), row);
     for (const auto* section : {&general, &invocation, &damage}) {
-      for (const auto& f : section->fields) {
-        const auto& v = field(section == &damage ? field(item, "damage") : item, f.widget->objectName());
-        if (auto* w = dynamic_cast<glacier::LineEdit*>(f.widget)) {
-          w->setText(std::string(text(v)));
-        } else if (auto* w = dynamic_cast<glacier::ScriptEditor*>(f.widget)) {
-          w->setText(std::string(text(v)));
-        } else if (auto* w = dynamic_cast<glacier::SpinBox*>(f.widget)) {
-          w->setValue(integer(v));
-        } else if (auto* w = dynamic_cast<glacier::CheckBox*>(f.widget)) {
-          w->setChecked(v == true);
-        } else if (auto* w = dynamic_cast<glacier::ComboBox*>(f.widget)) {
-          w->setCurrentIndex(integer(v) - f.offset);
+      const auto fields = section == &damage ? item.damage() : item;
+      for (const auto& control : section->fields) {
+        const auto key = control.widget->objectName();
+        if (auto* line = dynamic_cast<glacier::LineEdit*>(control.widget)) {
+          line->setText(std::string(fields.text(key)));
+        } else if (auto* script = dynamic_cast<glacier::ScriptEditor*>(control.widget)) {
+          script->setText(std::string(fields.text(key)));
+        } else if (auto* spin = dynamic_cast<glacier::SpinBox*>(control.widget)) {
+          const int shown = fields.number(key, glacier::util::max(0, control.minimum));
+          spin->setRange(glacier::util::min(control.minimum, shown), glacier::util::max(control.maximum, shown));
+          spin->setValue(shown);
+        } else if (auto* check = dynamic_cast<glacier::CheckBox*>(control.widget)) {
+          check->setChecked(fields.flag(key));
+        } else if (auto* comboBox = dynamic_cast<glacier::ComboBox*>(control.widget)) {
+          const int choice = fields.number(key);
+          comboBox->setCurrentIndex(choice < control.offset ? 0 : choice - control.offset);
         }
       }
     }
 
-    note->setText(std::string(text(field(item, "note"))));
+    syncDamage();
+    note->setText(std::string(item.text("note")));
     updating = false;
-    const auto& entries = field(item, "effects");
+    const auto& entries = item.effects();
     effects->setEnabled(entries.is_null() || entries.is_array());
     effects->setEntries(false, entries);
   }
@@ -393,7 +396,7 @@ struct ItemEditor::Impl {
     int selected = 0;
     const auto& data = controller.document();
     for (int i = 1; i <= data.maximum(); ++i) {
-      if (!data.rows().at(static_cast<std::size_t>(i)).is_object()) {
+      if (!rpgm::ItemFields(data, i).valid()) {
         continue;
       }
 

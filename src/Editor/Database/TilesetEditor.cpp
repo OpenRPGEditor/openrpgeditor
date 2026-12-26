@@ -359,6 +359,11 @@ void TilesetEditor::undo(bool redo) {
 }
 
 bool TilesetEditor::handleScrollBar(const glacier::render::InputEvent& event) {
+  if (m_viewport.handleBar(event)) {
+    m_hover.reset();
+    return true;
+  }
+
   return handleViewScrollBars(event, {m_records});
 }
 
@@ -413,7 +418,7 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
   }
 
   m_hover.reset();
-  if (!m_grid.contains(cursor) || m_cell < 1) {
+  if (!grid().contains(cursor) || m_cell < 1) {
     return;
   }
 
@@ -428,20 +433,21 @@ void TilesetEditor::handle(glacier::render::Renderer& renderer, const glacier::r
 
 void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& theme) {
   const auto& colors = theme.palette;
+  const auto bounds = grid();
 
-  if (m_cell < 1 || m_grid.height < 1) {
+  if (m_cell < 1 || bounds.height < 1) {
     return;
   }
 
-  r.drawRect(m_grid, colors.base, colors.border, 2, 1);
-  r.pushClipRect(m_grid);
+  r.drawRect(bounds, colors.base, colors.border, 2, 1);
+  r.pushClipRect(bounds);
   const float markerSize = m_cell * (m_mode == Mode::Direction ? 1.f / 3 : .5f);
   const auto atlas = r.rasterizeAtlas(m_atlas, 4, 5, markerSize);
   const int first = m_viewport.firstRow();
-  const int end = glacier::util::min(static_cast<int>(m_rows.size()), first + static_cast<int>(std::ceil(m_grid.height / m_cell)) + 1);
+  const int end = glacier::util::min(static_cast<int>(m_rows.size()), first + static_cast<int>(std::ceil(bounds.height / m_cell)) + 1);
   const float left = m_viewport.left();
   const float top = m_viewport.top();
-  paintCheckerboard(r, {.x = left, .y = top, .width = m_cell * 8, .height = static_cast<float>(end) * m_cell}, m_grid);
+  paintCheckerboard(r, {.x = left, .y = top, .width = m_cell * 8, .height = static_cast<float>(end) * m_cell}, bounds);
   glacier::Rect highlight{};
   int symbol = -1;
   for (int visual = first; visual < end; ++visual) {
@@ -449,7 +455,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
     const auto& sheet = m_sheets[slot];
     if (sheet.isNull()) {
       if (visual == first || y == 0) {
-        r.drawText({.x = m_grid.x, .y = top + (static_cast<float>(visual) * m_cell)}, glacier::tr("Image unavailable"), colors.textSecondary);
+        r.drawText({.x = bounds.x, .y = top + (static_cast<float>(visual) * m_cell)}, glacier::tr("Image unavailable"), colors.textSecondary);
       }
 
       continue;
@@ -457,7 +463,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
 
     for (int x = 0; x < 8; ++x) {
       const glacier::Rect cell{.x = left + (static_cast<float>(x) * m_cell), .y = top + (static_cast<float>(visual) * m_cell), .width = m_cell, .height = m_cell};
-      if (!glacier::util::rectOverlaps(cell, m_grid)) {
+      if (!glacier::util::rectOverlaps(cell, bounds)) {
         continue;
       }
 
@@ -527,6 +533,7 @@ void TilesetEditor::paint(glacier::render::Renderer& r, const glacier::Theme& th
   }
 
   r.popClipRect();
+  m_viewport.renderBars(r, theme);
 }
 
 bool TilesetEditor::loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, TilesetController::Input input) {

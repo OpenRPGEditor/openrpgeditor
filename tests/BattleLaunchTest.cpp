@@ -21,6 +21,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <array>
 #include <chrono>
@@ -171,6 +172,53 @@ void checkMarkerGlow() {
   require(alpha(0, 0) == 0 && alpha(13, 8) == 0);
 }
 
+void checkTileScrollBars() {
+  using enum glacier::render::InputEventType;
+  constexpr glacier::Rect frame{.x = 20, .y = 10, .width = 320, .height = 200};
+  editor::TilesetViewport view;
+  const auto& horizontal = view.horizontal();
+  const auto& vertical = view.vertical();
+  view.layout(frame, 2);
+  require(!horizontal.isVisible() && !vertical.isVisible());
+  view.layout(frame, 32);
+  require(!horizontal.isVisible() && vertical.isVisible());
+  require(view.grid().right() == vertical.geometry().x);
+  const auto center = glacier::util::rectCenter(view.grid());
+  require(view.handle({.type = MouseWheel, .y = 12, .control = true}, center));
+  require(view.percent() == 400 && horizontal.isVisible() && vertical.isVisible());
+  view.scroll(-128, -128);
+
+  const auto drag = [&](const glacier::ScrollBar& bar, glacier::Vec2 end) {
+    const auto start = glacier::util::rectCenter(bar.thumbRect());
+    require(!view.grid().contains(start));
+    require(view.handleBar({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}) && bar.isPressed());
+    require(view.handleBar({.type = MouseMove, .x = center.x, .y = center.y, .leftButtonHeld = true}));
+    require(bar.value() > 0 && bar.isPressed());
+    require(view.handleBar({.type = MouseUp, .x = end.x, .y = end.y, .button = 1}));
+    require(!bar.isPressed() && bar.value() == bar.maximum());
+  };
+
+  drag(horizontal, {.x = frame.right() + 100, .y = center.y});
+  require(vertical.value() == 0);
+  drag(vertical, {.x = center.x, .y = frame.bottom() + 100});
+  require(std::abs(view.tile({.x = view.grid().right(), .y = view.grid().bottom()}).y - 32.F) < .001F);
+  view.layout(frame, 32, true);
+  require(vertical.geometry().x == frame.x && view.grid().x == vertical.geometry().right());
+  require(std::abs(horizontal.thumbRect().right() - view.grid().right()) < .001F);
+
+  const auto thumb = glacier::util::rectCenter(vertical.thumbRect());
+  require(view.handleBar({.type = MouseDown, .x = thumb.x, .y = thumb.y, .button = 1}));
+  require(view.handleBar({.type = KeyEscape}) && !vertical.isPressed());
+  require(view.handleBar({.type = MouseDown, .x = thumb.x, .y = thumb.y, .button = 1}));
+  require(view.handleBar({.type = MouseMove, .x = center.x, .y = center.y, .leftButtonHeld = false}) && !vertical.isPressed());
+  view.layout(frame, 1, true);
+  require(!vertical.isVisible() && vertical.value() == 0 && horizontal.isVisible());
+  require(view.handle({.type = KeyInput, .control = true, .key = glacier::Key::Digit0}, center));
+  require(!horizontal.isVisible() && horizontal.value() == 0 && !vertical.isVisible());
+  view.layout(frame, 0);
+  require(!horizontal.isVisible() && !vertical.isVisible());
+}
+
 void checkTileZoom() {
   using enum glacier::render::InputEventType;
   editor::TilesetViewport view;
@@ -235,6 +283,7 @@ void checkTilesetController(const fs::path& root) {
 int main() {
   checkMarkerGlow();
   checkTileZoom();
+  checkTileScrollBars();
   using enum glacier::render::InputEventType;
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-battle-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());

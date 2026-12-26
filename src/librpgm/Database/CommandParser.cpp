@@ -303,7 +303,8 @@ TrackedVector<std::shared_ptr<IEventCommand>> CommandParser::parse(const json& d
       break;
     case EventCode::Get_Location_Info:
       ret.emplace_back(new GetLocationInfoCommand(indent, parameters));
-      preserveExtensions(5);
+      // MZ character mode consumes one ID. Keep any trailing operands verbatim.
+      preserveExtensions();
       break;
     case EventCode::Battle_Processing:
       ret.emplace_back(new BattleProcessingCommand(indent, parameters));

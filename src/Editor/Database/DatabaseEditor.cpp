@@ -809,7 +809,7 @@ void DatabaseEditor::bindDatabase(const std::filesystem::path& file, const nlohm
     showCategory(TILESETS_CATEGORY);
   }
 
-  const bool available = m_actors->load(file.parent_path() / "Actors.json");
+  const bool available = m_actors->load(rpgm::files::dataFile(file.parent_path(), rpgm::files::ACTORS));
   m_categories[ACTORS_CATEGORY]->setEnabled(available);
   if (!available) {
     m_actors->document() = {};
@@ -849,7 +849,7 @@ bool DatabaseEditor::reload() {
   }
 
   if (showingActors()) {
-    if (m_actors->load(m_file.parent_path() / "Actors.json", true)) {
+    if (m_actors->load(rpgm::files::dataFile(m_file.parent_path(), rpgm::files::ACTORS), true)) {
       return true;
     }
 

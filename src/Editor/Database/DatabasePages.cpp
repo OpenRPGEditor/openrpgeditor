@@ -15,6 +15,7 @@
 #include "Database/State.hpp"
 #include "Database/Troop.hpp"
 #include "Database/Weapon.hpp"
+#include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/GameConstantExports.hpp"
 #include "Editor/Database/ImportMappings.hpp"
 #include "glacier/core/Translation.hpp"
@@ -707,15 +708,15 @@ bool DatabasePages::select(int category) {
   case 12:
   case 13:
   case 14:
-    return m->open(category, m->directory / rpgm::files::SYSTEM, Schema::System);
+    return m->open(category, rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM), Schema::System);
   case 15:
-    return m->open(category, m->directory / "Constants.json", Schema::Constants);
+    return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::CONSTANTS), Schema::Constants);
   case 16:
-    return m->open(category, m->directory / "Templates.json", Schema::Templates);
+    return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::TEMPLATES), Schema::Templates);
   case 17:
     return selectMapping(12) || selectMapping(17);
   case 18:
-    return m->open(category, m->directory.parent_path() / "oreconfig" / "Documentation.json", Schema::Documentation);
+    return m->open(category, m->directory.parent_path() / "oreconfig" / extensionFiles::DOCUMENTATION, Schema::Documentation);
   case 19:
     return selectLocale("en", 1);
   default:
@@ -729,15 +730,15 @@ bool DatabasePages::selectMapping(int category) {
   }
 
   if (category == 17) {
-    return m->open(17, m->directory.parent_path() / "oreconfig" / "LCFMapping.json", Schema::Mappings);
+    return m->open(17, m->directory.parent_path() / "oreconfig" / extensionFiles::MAPPINGS, Schema::Mappings);
   }
 
   if (category == 11) {
-    return m->open(17, m->directory / rpgm::files::COMMON_EVENTS, Schema::Records);
+    return m->open(17, rpgm::files::dataFile(m->directory, rpgm::files::COMMON_EVENTS), Schema::Records);
   }
 
   if (category == 12) {
-    return m->open(17, m->directory / rpgm::files::SYSTEM, Schema::System);
+    return m->open(17, rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM), Schema::System);
   }
 
   return m->fail(tr("Unknown mapping category."));
@@ -889,7 +890,7 @@ bool DatabasePages::isModified() const {
 }
 
 bool DatabasePages::readNames(bool variables, Names& labels) {
-  const auto path = m->directory / rpgm::files::SYSTEM;
+  const auto path = rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM);
   if (!m->documents.contains(path)) {
     const auto file = m->file;
     const auto category = m->category;
@@ -918,7 +919,7 @@ bool DatabasePages::readNames(bool variables, Names& labels) {
 }
 
 bool DatabasePages::setNames(bool variables, const Names& before, const Names& after) {
-  const auto found = m->documents.find(m->directory / rpgm::files::SYSTEM);
+  const auto found = m->documents.find(rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM));
   if (found == m->documents.end() || after.empty() || after.begin()->first != 1 || after.rbegin()->first != int(after.size())) {
     return false;
   }
@@ -960,7 +961,7 @@ void DatabasePages::discard() {
 
 const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind) const {
   if (kind == "elements" && !m->directory.empty()) {
-    const auto system = m->documents.find(m->directory / rpgm::files::SYSTEM);
+    const auto system = m->documents.find(rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM));
     return system == m->documents.end() ? nullptr : &system->second->data;
   }
 
@@ -969,8 +970,8 @@ const DatabasePages::Json* DatabasePages::editedCatalogue(std::string_view kind)
     return nullptr;
   }
 
-  auto it = m->documents.find(m->directory / group->file);
-  return it == m->documents.end() ? nullptr : &it->second->data;
+  const auto entry = m->documents.find(rpgm::files::dataFile(m->directory, group->file));
+  return entry == m->documents.end() ? nullptr : &entry->second->data;
 }
 
 std::map<int, std::string> DatabasePages::constantNames(std::string_view key) const {
@@ -980,7 +981,7 @@ std::map<int, std::string> DatabasePages::constantNames(std::string_view key) co
     return names;
   }
 
-  const auto path = m->directory / group->file;
+  const auto path = rpgm::files::dataFile(m->directory, group->file);
   if (!m->safeDirectory(path)) {
     return names;
   }
@@ -1043,13 +1044,13 @@ bool DatabasePages::stageConstants(rpgm::DatabaseSave& batch) {
   }
 
   m->error.clear();
-  const auto doc = m->documents.find(m->directory / "Constants.json");
+  const auto doc = m->documents.find(rpgm::files::dataFile(m->directory, extensionFiles::CONSTANTS));
   if (doc == m->documents.end() || !validateExports(doc->second->data)) {
     return m->fail(tr("Check for duplicate IDs, duplicate aliases or invalid constants."));
   }
 
   const auto& data = doc->second->data;
-  const auto path = m->directory.parent_path() / "js" / "Constants.js";
+  const auto path = m->directory.parent_path() / "js" / extensionFiles::SCRIPT;
   if (!m->safeDirectory(path)) {
     return m->fail(tr("Invalid directory for Constants.js."));
   }

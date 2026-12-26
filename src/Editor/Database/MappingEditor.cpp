@@ -1,4 +1,6 @@
 #include "Editor/Database/MappingEditor.hpp"
+#include "Database/DatabaseFiles.hpp"
+#include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ImportMappings.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ProjectMappings.ui.hpp"
@@ -143,8 +145,15 @@ void MappingEditor::refresh() {
     return;
   }
 
-  auto file = m_pages.file().filename();
-  m_tab = file == "LCFMapping.json" ? 3 : file == "CommonEvents.json" ? 2 : m_tab == 1 ? 1 : 0;
+  const auto file = m_pages.file().filename();
+  if (file == extensionFiles::MAPPINGS) {
+    m_tab = 3;
+  } else if (file == rpgm::files::COMMON_EVENTS) {
+    m_tab = 2;
+  } else if (m_tab != 1) {
+    m_tab = 0;
+  }
+
   m_sync = true;
   m_tabs->setCurrentIndex(m_tab);
   for (int i = 0; i < int(TABS.size()); ++i) {
@@ -316,7 +325,7 @@ void MappingEditor::resizeList() {
 }
 
 void MappingEditor::editMapping(bool remove) {
-  if (m_tab != 3 || m_pages.category() != 17 || m_pages.file().filename() != "LCFMapping.json") {
+  if (m_tab != 3 || m_pages.category() != 17 || m_pages.file().filename() != extensionFiles::MAPPINGS) {
     return;
   }
 

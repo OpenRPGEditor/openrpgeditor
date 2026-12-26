@@ -1,6 +1,7 @@
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
 #include "Editor/Map/EventDefaults.hpp"
@@ -13,19 +14,25 @@
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <SDL3/SDL_stdinc.h>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -256,6 +263,241 @@ bool checkRouteControls(const editor::MapState& map) {
   preview.setCharacter(10, 10, editor::defaultEventPage());
   const glacier::Vec2 smallRight{.x = center.x + 72, .y = center.y + 4.5F};
   return send(MouseDown, smallRight) && send(MouseUp, smallRight) && moves == std::vector<int>{moveRight, moveRight, moveRight};
+}
+
+bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  using enum glacier::render::InputEventType;
+  auto& picker = dialog.commandPicker();
+  const auto* tabs = dynamic_cast<const glacier::TabWidget*>(picker.findChild("commandTabs"));
+  if (tabs == nullptr || tabs->count() != 6) {
+    return false;
+  }
+
+  const auto button = [&](std::string_view id) {
+    return dynamic_cast<const glacier::PushButton*>(picker.findChild(id));
+  };
+  const auto* hp = button("command311");
+  const auto* gold = button("command125");
+  const auto* mv = button("command356");
+  const auto* mz = button("command357");
+  if (hp == nullptr || gold == nullptr || mv == nullptr || mz == nullptr) {
+    return false;
+  }
+
+  constexpr glacier::Rect dock{.x = 180, .y = 40, .width = 920, .height = 610};
+  const auto render = [&] {
+    renderer.beginFrame(theme);
+    renderer.pushClipRect(dock);
+    picker.render(renderer, theme);
+    renderer.popClipRect();
+    renderer.endFrame(false);
+  };
+
+  constexpr glacier::Rect viewport{.width = 1440, .height = 1000};
+  const auto key = [&](glacier::render::InputEventType type) {
+    picker.handle({.type = type}, viewport);
+  };
+
+  // Keep this list independent of the layouts so omitted or misplaced commands fail the test.
+  using enum EventCode;
+  const std::vector<std::vector<EventCode>> pages{
+      {
+          Change_HP,        Change_MP,         Change_TP,    Change_EXP,      Change_Level,    Change_Skill,    Change_Gold,         Change_State,       Change_Equipment,
+          Change_Name,      Change_Class,      Recover_All,  Change_Items,    Change_Weapons,  Change_Armors,   Change_Party_Member, Change_Nickname,    Change_Profile,
+          Change_Parameter, Enemy_Recover_All, Enemy_Appear, Enemy_Transform, Change_Enemy_HP, Change_Enemy_MP, Change_Enemy_TP,     Change_Enemy_State,
+      },
+      {
+          Play_BGM,
+          Save_BGM,
+          Fadeout_BGM,
+          Resume_BGM,
+          Play_BGS,
+          Fadeout_BGS,
+          Play_Movie,
+          Play_ME,
+          Play_SE,
+          Stop_SE,
+      },
+      {
+          Comment,
+          Conditional_Branch,
+          Loop,
+          Label,
+          Jump_To_Label,
+          Break_Loop,
+          Wait,
+          Control_Switches,
+          Control_Self_Switch,
+          Control_Variables,
+          Common_Event,
+          Control_Timer,
+          Erase_Event,
+          Exit_Event_Processing,
+          Transfer_Player,
+          Set_Event_Location,
+          Set_Vehicle_Location,
+          Script,
+          Plugin_Command_del_MV,
+          Plugin_Command_del_MZ,
+          Game_Over,
+          Return_To_Title_Screen,
+      },
+      {
+          Show_Text,
+          Show_Choices,
+          Show_Scrolling_Text,
+          Input_Number,
+          Select_Item,
+          Set_Movement_Route,
+          Show_Animation,
+          Show_Battle_Animation,
+          Show_Balloon_Icon,
+          Shop_Processing,
+          Battle_Processing,
+          Name_Input_Processing,
+          Change_Transparency,
+          Get_on_fwsl_off_Vehicle,
+          Abort_Battle,
+          Gather_Followers,
+      },
+      {
+          Show_Picture,
+          Move_Picture,
+          Rotate_Picture,
+          Tint_Picture,
+          Erase_Picture,
+          Tint_Screen,
+          Flash_Screen,
+          Shake_Screen,
+          Fadeout_Screen,
+          Fadein_Screen,
+          Set_Weather_Effect,
+          Scroll_Map,
+      },
+      {
+          Open_Menu_Screen,
+          Open_Save_Screen,
+          Change_Menu_Access,
+          Change_Save_Access,
+          Change_Formation_Access,
+          Change_Encounter,
+          Change_Battle_BGM,
+          Change_Vehicle_BGM,
+          Change_Victory_ME,
+          Change_Defeat_ME,
+          Change_Map_Display_Name,
+          Change_Parallax,
+          Change_Actor_Images,
+          Change_Tileset,
+          Change_Battle_Back,
+          Change_Vehicle_Image,
+          Change_Player_Followers,
+          Change_Window_Color,
+      },
+
+  };
+
+  int tab = 0;
+  for (const auto& page : pages) {
+    for (const bool useMz : {false, true}) {
+      picker.open(useMz, std::to_underlying(page.front()));
+      render();
+      if (picker.geometry().x < dock.x || picker.geometry().y < dock.y || picker.geometry().right() > dock.right() || picker.geometry().bottom() > dock.bottom()) {
+        return false;
+      }
+
+      const auto count = std::ranges::count_if(glacier::FocusChain(picker).tabStops(), [](const auto* item) {
+        return dynamic_cast<const glacier::PushButton*>(item) != nullptr && item->objectName().starts_with("command");
+      });
+      const auto hidden = useMz ? Plugin_Command_del_MV : Plugin_Command_del_MZ;
+      if (tabs->currentIndex() != tab || dynamic_cast<const glacier::JsonLayout*>(tabs->page(tab)) == nullptr || count != std::ranges::count_if(page, [hidden](EventCode code) {
+                                                                                                                   return code != hidden;
+                                                                                                                 })) {
+        return false;
+      }
+
+      key(KeyEscape);
+      for (const auto command : page) {
+        if (command == hidden) {
+          continue;
+        }
+
+        const int code = std::to_underlying(command);
+        dialog.setMZ(useMz);
+        dialog.open(nlohmann::ordered_json::object());
+        picker.open(useMz, code);
+        const auto* item = button("command" + std::to_string(code));
+        if (item == nullptr || tabs->currentIndex() != tab || !item->isFocused() || !item->isVisible() || !item->isEnabled()) {
+          return false;
+        }
+
+        const auto center = glacier::util::rectCenter(item->geometry());
+        for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+          dialog.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, viewport);
+        }
+
+        if (picker.isOpen() || picker.selection() != code || dialog.command().value("code", -1) != code || !dialog.command().contains("parameters")) {
+          return false;
+        }
+      }
+    }
+
+    ++tab;
+  }
+
+  for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+    const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
+    picker.setLayoutDirection(direction);
+    picker.open(false, std::to_underlying(Change_HP));
+    render();
+    if (!hp->isFocused() || (rtl ? hp->geometry().x <= gold->geometry().right() : hp->geometry().right() >= gold->geometry().x)) {
+      return false;
+    }
+
+    key(rtl ? KeyLeft : KeyRight);
+    if (!gold->isFocused()) {
+      return false;
+    }
+
+    key(rtl ? KeyRight : KeyLeft);
+    key(KeyEnter);
+    if (picker.isOpen() || picker.selection() != std::to_underlying(Change_HP)) {
+      return false;
+    }
+
+    picker.open(false, std::to_underlying(Plugin_Command_del_MV));
+    render();
+    if (!mv->isVisible() || mz->isVisible() || !mv->isFocused()) {
+      return false;
+    }
+
+    const auto slot = mv->geometry();
+    key(KeyEscape);
+    picker.open(true, std::to_underlying(Plugin_Command_del_MZ));
+    render();
+    if (mv->isVisible() || !mz->isVisible() || !mz->isFocused() || mz->geometry() != slot) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(slot);
+    picker.handle({.type = MouseMove, .x = point.x, .y = point.y}, viewport);
+    if (!mz->isHovered()) {
+      return false;
+    }
+
+    key(MouseLeave);
+    if (mz->isHovered()) {
+      return false;
+    }
+
+    picker.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, viewport);
+    picker.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
+    if (picker.isOpen() || picker.selection() != std::to_underlying(Plugin_Command_del_MZ)) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 template <class T>
@@ -1128,11 +1370,13 @@ int main() {
 
   theme = glacier::Theme::glacier();
   frame();
-  editor::CommandPicker commandPicker([](int code) {
-    return std::to_string(code);
-  });
+  editor::EventCommandDialog commandDialog;
 
-  auto* messageButton = dynamic_cast<glacier::PushButton*>(commandPicker.findChild("command101"));
+  if (!checkCommandPages(commandDialog, renderer, theme)) {
+    return 509;
+  }
+
+  const auto* messageButton = dynamic_cast<const glacier::PushButton*>(commandDialog.commandPicker().findChild("command101"));
   if (!messageButton || !messageButton->icon().isScalable() || !table->commandIcon(0).isScalable()) {
     return 96;
   }

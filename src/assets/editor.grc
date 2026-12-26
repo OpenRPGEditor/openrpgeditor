@@ -366,6 +366,30 @@
       "alias": "layouts/CommandPicker.json"
     },
     {
+      "path": "../Editor/Map/Commands/CommandPickerActor.ui.json",
+      "alias": "layouts/CommandPickerActor.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPickerAudio.ui.json",
+      "alias": "layouts/CommandPickerAudio.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPickerFlow.ui.json",
+      "alias": "layouts/CommandPickerFlow.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPickerScene.ui.json",
+      "alias": "layouts/CommandPickerScene.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPickerScreen.ui.json",
+      "alias": "layouts/CommandPickerScreen.json"
+    },
+    {
+      "path": "../Editor/Map/Commands/CommandPickerSystem.ui.json",
+      "alias": "layouts/CommandPickerSystem.json"
+    },
+    {
       "path": "../Editor/Map/EventPageExtras.ui.json",
       "alias": "layouts/EventPageExtras.json"
     },

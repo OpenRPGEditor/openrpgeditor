@@ -1,0 +1,186 @@
+{
+  "type": "HBox",
+  "padding": 6,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 7,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "command108",
+          "text": "Comment",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command111",
+          "text": "Conditional Branch",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command112",
+          "text": "Loop",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command118",
+          "text": "Label",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command119",
+          "text": "Jump to Label",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command113",
+          "text": "Break Loop",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command230",
+          "text": "Wait",
+          "translatable": true,
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 7,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "command121",
+          "text": "Control Switches",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command123",
+          "text": "Control Self Switch",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command122",
+          "text": "Control Variables",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command117",
+          "text": "Common Event",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command124",
+          "text": "Control Timer",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command214",
+          "text": "Erase Event",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command115",
+          "text": "Exit Event Processing",
+          "translatable": true,
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "VBox",
+      "padding": 0,
+      "spacing": 7,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "command201",
+          "text": "Transfer Player",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command203",
+          "text": "Set Event Location",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command202",
+          "text": "Set Vehicle Location",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command355",
+          "text": "Script",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command356",
+          "text": "Plugin Command (MV)",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command357",
+          "text": "Plugin Command (MZ)",
+          "translatable": true,
+          "stretch": 1,
+          "visible": false
+        },
+        {
+          "type": "PushButton",
+          "id": "command353",
+          "text": "Game Over",
+          "translatable": true,
+          "stretch": 1
+        },
+        {
+          "type": "PushButton",
+          "id": "command354",
+          "text": "Return to Title Screen",
+          "translatable": true,
+          "stretch": 1
+        }
+      ]
+    }
+  ]
+}

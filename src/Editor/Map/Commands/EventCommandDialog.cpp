@@ -2275,8 +2275,7 @@ void EventCommandDialog::render(glacier::render::Renderer& renderer, const glaci
     return;
   }
 
-  const auto& metrics = renderer.window().displayMetrics();
-  const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
+  const auto viewport = renderer.currentClipRect();
   layout(viewport);
   renderer.drawRectFilled(viewport, glacier::Color::fromHex(0, .3f));
   setModifiedTitle(*this, m_command != m_baseline || (isScrolling() && dialogue() != m_originalScroll) || (isMessage() && (m_message->edited() || (batchEntry() && m_message->multiplePages()))) ||

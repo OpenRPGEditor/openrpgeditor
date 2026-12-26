@@ -432,12 +432,15 @@ bool ActorEditor::save() {
     return false;
   }
 
-  // Keep the current selection and scroll position while clearing markers.
-  for (int row = 0; row < int(m_visible.size()); ++row) {
-    m_list->setCellText(row, 0, rowName(m_visible[row]));
-  }
-
+  refreshMarkers();
   return true;
+}
+
+void ActorEditor::refreshMarkers() {
+  // Keep the current selection and scroll position while clearing markers.
+  for (size_t row = 0; row < m_visible.size(); ++row) {
+    m_list->setCellText(static_cast<int>(row), 0, rowName(m_visible.at(row)));
+  }
 }
 
 void ActorEditor::discard() {

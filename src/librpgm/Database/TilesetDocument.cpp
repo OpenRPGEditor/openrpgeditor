@@ -73,6 +73,7 @@ bool TilesetDocument::load(const Json& data) {
 
     set.layout = std::move(layout);
     set.flags.resize(flags.size());
+    set.storedFlags = flags.size();
     for (size_t j = 0; j < flags.size(); ++j) {
       if (!flags.at(j).is_number_integer() || flags.at(j) < 0 || flags.at(j) > std::numeric_limits<std::uint16_t>::max()) {
         return false;
@@ -93,7 +94,9 @@ bool TilesetDocument::load(const Json& data) {
   m_limit = static_cast<int>(data.size() - 1);
   m_undo.clear();
   m_redo.clear();
-  checkpoint();
+  m_checkpoint = m_records;
+  m_savedLimit = m_limit;
+  m_modified = false;
   return true;
 }
 
@@ -278,7 +281,14 @@ nlohmann::ordered_json TilesetDocument::Record::record() const {
 }
 
 void TilesetDocument::checkpoint() {
-  for (auto& set : m_records) {
+  checkpoint(snapshot());
+}
+
+void TilesetDocument::checkpoint(Snapshot saved) {
+  std::vector<std::shared_ptr<const Json>> layouts;
+  layouts.reserve(saved.m_records.size());
+  for (auto& set : saved.m_records) {
+    layouts.push_back(set.layout);
     set.storedFlags = set.flags.size();
     if (!set.layout) {
       continue;
@@ -300,9 +310,37 @@ void TilesetDocument::checkpoint() {
     }
   }
 
-  m_checkpoint = m_records;
-  m_savedLimit = m_limit;
-  m_modified = false;
+  // A resize can move a staged record into either history stack before commit.
+  // Match the original layout so reusing an ID cannot import another record's fields.
+  const auto sync = [&saved, &layouts](Record& live) {
+    const auto found = std::ranges::lower_bound(saved.m_records, live.index, {}, &Record::index);
+    if (found == saved.m_records.end() || found->index != live.index || layouts.at(static_cast<size_t>(found - saved.m_records.begin())) != live.layout) {
+      return;
+    }
+
+    live.layout = found->layout;
+    live.storedFlags = found->flags.size();
+    live.flags.resize(std::max(live.flags.size(), live.storedFlags));
+    live.trimFlags();
+  };
+
+  for (auto& set : m_records) {
+    sync(set);
+  }
+
+  for (auto* history : {&m_undo, &m_redo}) {
+    for (auto& change : *history) {
+      if (auto* resize = std::get_if<Resize>(&change)) {
+        for (auto& set : resize->tail) {
+          sync(set);
+        }
+      }
+    }
+  }
+
+  m_checkpoint = std::move(saved.m_records);
+  m_savedLimit = saved.m_limit;
+  m_modified = m_limit != m_savedLimit || m_records != m_checkpoint;
 }
 
 void TilesetDocument::overlay(Json& data) const {

@@ -1,4 +1,5 @@
 #include "DatabaseEditor.hpp"
+#include "Database/DatabaseSave.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
@@ -881,29 +882,46 @@ void DatabaseEditor::overlayBattleData(std::string_view file, nlohmann::ordered_
 bool DatabaseEditor::save(const std::filesystem::path& file) {
 #ifdef EDITOR_JSON
   m_error.clear();
-  if (!m_tiles->loaded() || file != m_file) {
+  if (!m_tiles->loadedFrom(file) || file != m_file) {
     m_error = glacier::tr("Open the database before saving.");
     return false;
   }
 
-  if (m_databasePage->pages().isModified() && !m_databasePage->pages().save()) {
-    m_error = m_databasePage->pages().error();
+  // Validate and stage every dirty document before any editor publishes a
+  // replacement. Each editor advances its checkpoint only on its own commit.
+  rpgm::DatabaseSave batch;
+  auto& pages = m_databasePage->pages();
+  if (pages.isModified() && !pages.stage(batch)) {
+    m_error = pages.error();
     return false;
   }
 
-  if (m_items->isModified() && !m_items->save()) {
+  if (m_items->isModified() && !m_items->stage(batch)) {
     m_error = m_items->error();
     return false;
   }
 
-  return m_tiles->save(file, m_error, [this] {
-    if (m_actors->save()) {
-      return true;
-    }
-
-    m_error = glacier::tr(m_actors->document().error());
+  auto& actors = m_actors->document();
+  const bool saveActors = actors.isModified();
+  if (saveActors && !actors.stage(batch)) {
+    m_error = glacier::tr(actors.error());
     return false;
-  });
+  }
+
+  if (!m_tiles->stage(batch, m_error)) {
+    return false;
+  }
+
+  const bool saved = batch.commit();
+  if (saveActors && !actors.isModified()) {
+    m_actors->refreshMarkers();
+  }
+
+  if (!saved) {
+    m_error = glacier::trFormat("Cannot replace {}. Check for external changes or write errors.", batch.failedFile().filename().string());
+  }
+
+  return saved;
 #else
   (void)file;
   return false;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/DatabaseSave.hpp"
 #include "Database/TilesetDocument.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
@@ -15,7 +16,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -51,11 +51,15 @@ public:
     return m_controller.document().records().empty() ? 0 : m_controller.document().records().at(static_cast<size_t>(m_selected)).index;
   }
 
+  [[nodiscard]] bool loadedFrom(const std::filesystem::path& file) const {
+    return m_controller.loadedFrom(file);
+  }
+
   [[nodiscard]] bool loaded() const {
     return m_controller.loaded();
   }
 
-  bool save(const std::filesystem::path& file, std::string& error, const std::function<bool()>& beforeCommit);
+  bool stage(rpgm::DatabaseSave& batch, std::string& error);
 
   bool handlePopup(const glacier::render::InputEvent& event) {
     return m_kind->isPopupVisible() && m_kind->handlePopupEvent(event);

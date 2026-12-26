@@ -5,6 +5,10 @@
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
 
+namespace rpgm {
+class DatabaseSave;
+}
+
 namespace editor {
 class EffectChoices;
 class RecordPanel;
@@ -18,6 +22,7 @@ public:
   bool load(const std::filesystem::path& file, const nlohmann::ordered_json* events = nullptr, bool reload = false);
   [[nodiscard]] const nlohmann::ordered_json& items() const;
   bool save();
+  [[nodiscard]] bool stage(rpgm::DatabaseSave& batch);
   void checkpoint();
   void discard();
   void filter(std::string_view query, bool nameOnly);

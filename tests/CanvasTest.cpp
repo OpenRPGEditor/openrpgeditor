@@ -1,15 +1,24 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Map/EventDefaults.hpp"
+#include "Editor/Map/EventGraphic.hpp"
 #include "Editor/Map/EventPreviewPages.hpp"
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapDocument.hpp"
 #include "Editor/Map/MapViewport.hpp"
 #include "Editor/Map/PreviewClock.hpp"
 #include "Editor/Map/PreviewStateController.hpp"
+#include "Editor/Map/SmallEventMarker.hpp"
+#include "Editor/Map/Tilemap/MapTiles.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/Project.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include <algorithm>
+#include <cstdint>
 
 #include "Database/JsonTransaction.hpp"
 #include <cstddef>
@@ -146,6 +155,35 @@ bool eventPreviewTest() {
   CHECK_PAGE(!controller.apply(0, {}) && controller.sync() && controller.idAt(0) == 0);
   CHECK_PAGE(state.graphics.at(1).tileId == 1 && state.graphics.at(2).tileId == 4 && state.actors.at(1).priority == 1);
   CHECK_PAGE(state.eventActive(4) && state.eventAt(1, 1) == 2 && !state.motion.at(2).through && state.motion.at(1).x == 0);
+  return true;
+}
+
+bool tileMarkerTest() {
+  namespace render = glacier::render;
+  render::Renderer renderer({.backend = render::BackendType::Null, .initialWidth = 320, .initialHeight = 240});
+  editor::MapTiles tiles;
+  tiles.images.at(5) = glacier::Image::fromRGBA8(96, 48, std::vector<std::uint8_t>(96UZ * 48 * 4, 255));
+  editor::EventGraphic graphic;
+  editor::SmallEventMarker marker;
+  for (const float opacity : {.5F, 1.F}) {
+    renderer.beginFrame(glacier::Theme::dark());
+    graphic.tileId = 1;
+    graphic.paintJailed(renderer, tiles, {.x = 0, .y = 0, .width = 48, .height = 48}, false, opacity);
+    graphic.tileId = 0;
+    graphic.sheet = tiles.images.at(5);
+    graphic.source = {.x = 0, .y = 0, .width = .5F, .height = 1};
+    graphic.paintJailed(renderer, tiles, {.x = 48, .y = 0, .width = 48, .height = 48}, false, opacity);
+    marker.paint(renderer, {.x = 96, .y = 0, .width = 12, .height = 12}, 48, opacity);
+    renderer.endFrame(false);
+    const auto& vertices = renderer.drawList().vertices;
+    CHECK_PAGE(!vertices.empty());
+    const auto alpha = vertices.back().colorABGR >> 24U;
+    CHECK_PAGE(opacity == 1.F ? alpha == 255 : (alpha == 127 || alpha == 128));
+    CHECK_PAGE(std::ranges::all_of(vertices, [alpha](const auto& vertex) {
+      return (vertex.colorABGR >> 24U) <= alpha;
+    }));
+  }
+
   return true;
 }
 
@@ -456,7 +494,7 @@ bool panTest() {
 } // namespace
 
 int main() {
-  if (!panTest()) {
+  if (!tileMarkerTest() || !panTest()) {
     return 92;
   }
 

@@ -93,7 +93,7 @@ void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect 
   }
 }
 
-void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame, float glow) const {
+void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame, float glow, float opacity) const {
   if (!TileHelper::isVisibleTile(tileId)) {
     return;
   }
@@ -106,7 +106,7 @@ void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int
     const auto& image = images[index];
     const float w = float(tileSize) / image.width();
     const float h = float(tileSize) / image.height();
-    paintEventImage(painter, glow, dest, image, {.x = x * w, .y = y * h, .width = size * w, .height = (height > 0 ? height : size) * h});
+    paintEventImage(painter, glow, dest, image, {.x = x * w, .y = y * h, .width = size * w, .height = (height > 0 ? height : size) * h}, opacity);
   };
 
   if (!TileHelper::isAutoTile(tileId)) {

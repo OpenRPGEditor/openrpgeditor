@@ -477,14 +477,10 @@ public:
         upperDrawn = true;
       }
 
-      if (prisonMode && !events) {
-        continue;
-      }
-
       const float x = prisonMode ? actor.x : motion[i].realX;
       const float y = prisonMode ? actor.y : motion[i].realY;
       glacier::Rect r{map.x + std::round(x * tile), map.y + std::round(y * tile), tile, tile};
-      if (i == selected && glacier::util::rectOverlaps(r, view)) {
+      if ((!prisonMode || events) && i == selected && glacier::util::rectOverlaps(r, view)) {
         selection = r;
       }
 
@@ -493,10 +489,12 @@ public:
       }
 
       if (prisonMode) {
-        if (tile < 16.F && i != selected) {
-          marker.paint(renderer, r, tiles.tileSize);
+        const bool active = events && i == selected;
+        const float opacity = events ? 1.F : .5F;
+        if (tile < 16.F && !active) {
+          marker.paint(renderer, r, tiles.tileSize, opacity);
         } else {
-          graphics.at(i).paintJailed(renderer, tiles, r, i == selected);
+          graphics.at(i).paintJailed(renderer, tiles, r, active, opacity);
         }
 
         continue;

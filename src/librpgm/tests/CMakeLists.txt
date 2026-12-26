@@ -9,3 +9,7 @@ add_test(NAME rpgm_round_trip COMMAND rpgm_round_trip_test)
 add_executable(rpgm_reference_search_test ReferenceSearchTest.cpp)
 target_link_libraries(rpgm_reference_search_test PRIVATE RPGM::Model)
 add_test(NAME reference_search COMMAND rpgm_reference_search_test)
+
+add_executable(rpgm_movement_route_test MovementRouteTest.cpp)
+target_link_libraries(rpgm_movement_route_test PRIVATE RPGM::Model)
+add_test(NAME movement_route_insert COMMAND rpgm_movement_route_test)

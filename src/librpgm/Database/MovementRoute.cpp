@@ -1,5 +1,16 @@
 #include "Database/MovementRoute.hpp"
 #include "Database/CommandParser.hpp"
+#include "Database/EventCode.hpp"
+#include "Database/IModifiable.hpp"
+#include "Database/TrackedVector.hpp"
+#include "Utils/SignalSlot.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <utility>
 
 TrackedVector<std::shared_ptr<IEventCommand>>& MovementRoute::list() {
   return m_list;
@@ -78,19 +89,25 @@ void MovementRoute::setWait(bool wait) {
 }
 
 int MovementRoute::addCommand(const std::shared_ptr<IEventCommand>& command, int position) {
+  // A complete route ends with a stop row. An unfinished route may have none.
+  auto limit = m_list.size();
+  if (!m_list.empty() && m_list.back() != nullptr && m_list.back()->code() == EventCode::Event_Dummy) {
+    --limit;
+  }
+
+  position = std::clamp(position, 0, std::numeric_limits<int>::max() - 1);
+  if (std::cmp_greater(position, limit)) {
+    position = static_cast<int>(limit);
+  }
+
   MODIFIABLE_SET_OLD_VALUE(list);
-  if (m_list.size() == 1) {
-    position = 0;
+  m_list.insert(m_list.begin() + position, command);
+  if (!signalsDisabled()) {
+    emit_signal(listModified(), this, m_list);
   }
 
-  if (position < 0) {
-    position = 0;
-  }
-
-  auto select = m_list.insert(m_list.begin() + position, command);
-  emit_signal(listModified(), this, m_list);
   setModified();
-  return select - m_list.begin() + 1;
+  return position + 1;
 }
 
 void MovementRoute::forEachChild(const std::function<void(IModifiable&)>& visit) {

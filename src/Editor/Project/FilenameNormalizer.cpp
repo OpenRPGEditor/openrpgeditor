@@ -13,6 +13,11 @@
 #endif
 #include <limits>
 #include <windows.h>
+#elif defined(__linux__)
+#include <fcntl.h>
+#include <stdio.h>
+#elif defined(__APPLE__)
+#include <stdio.h>
 #endif
 
 namespace editor {
@@ -166,5 +171,57 @@ fs::path FilenameNormalizer::asset(const fs::path& root, std::string_view refere
   }
 
   return resolve(root, key);
+}
+
+bool FilenameNormalizer::renameCase(const fs::path& root, std::string_view from, std::string_view to) {
+  if (from == to || !sameAscii(from, to)) {
+    return false;
+  }
+
+  const auto source = resolve(root, from);
+  const auto destination = path(to);
+  if (source.empty() || text(source) != from || source.parent_path() != destination.parent_path()) {
+    return false;
+  }
+
+  const auto before = root / source;
+  const auto after = root / destination;
+  // No replacement. In particular, a case-sensitive directory can already
+  // contain both spellings, including two links to the same object.
+#ifdef _WIN32
+  const auto existing = resolve(root, to);
+  if (!existing.empty() && existing != source) {
+    return false;
+  }
+
+  if (MoveFileExW(before.c_str(), after.c_str(), MOVEFILE_WRITE_THROUGH) && resolve(root, to) == destination) {
+    return true;
+  }
+
+  // Some Windows filesystems treat a case-only move as a no-op. Use a
+  // recoverable sibling and never replace either an asset or a backup.
+  auto backup = before;
+  backup += L".ore-case.bak";
+  if (resolve(root, from) != source || !MoveFileExW(before.c_str(), backup.c_str(), MOVEFILE_WRITE_THROUGH)) {
+    return false;
+  }
+
+  if (!MoveFileExW(backup.c_str(), after.c_str(), MOVEFILE_WRITE_THROUGH)) {
+    MoveFileExW(backup.c_str(), before.c_str(), MOVEFILE_WRITE_THROUGH);
+    return false;
+  }
+#elif defined(__linux__)
+  if (renameat2(AT_FDCWD, before.c_str(), AT_FDCWD, after.c_str(), RENAME_NOREPLACE) != 0) {
+    return false;
+  }
+#elif defined(__APPLE__)
+  if (renamex_np(before.c_str(), after.c_str(), RENAME_EXCL) != 0) {
+    return false;
+  }
+#else
+  return false;
+#endif
+
+  return resolve(root, to) == destination;
 }
 } // namespace editor

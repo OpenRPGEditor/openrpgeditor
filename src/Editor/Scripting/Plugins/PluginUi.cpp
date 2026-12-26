@@ -2,6 +2,9 @@
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
 #include "glacier/core/Translation.hpp"
 #include <algorithm>
+#include <cstddef>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "Editor/Scripting/Bindings.hpp"
@@ -160,7 +163,10 @@ public:
     Bindings api(*m_engine);
     api.scope("log").method("info", *this, &Session::info);
     m_translations.bind(api);
-    api.scope("plugin").method("readFile", *this, &Session::readPlugin).method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
+    api.scope("plugin")
+        .method("registerFileExtension", *this, &Session::registerFileExtension)
+        .method("readFile", *this, &Session::readPlugin)
+        .method("lastReadSucceeded", *this, &Session::pluginReadSucceeded);
     api.scope("project").method("readFile", *this, &Session::readProject).method("lastReadSucceeded", *this, &Session::projectReadSucceeded);
     api.scope("ui")
         .method("loadTranslations", *this, &Session::loadTranslations)
@@ -352,7 +358,7 @@ public:
       return fail(glacier::tr("Unclosed ui::beginRow()"));
     }
 
-    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty() && m_databaseTabs.empty()) {
+    if (!m_loaded && m_json.empty() && m_items.empty() && m_commands.empty() && m_databaseTabs.empty() && m_fileExtensions.empty()) {
       return fail(glacier::tr("The plugin did not supply a layout"));
     }
 
@@ -371,6 +377,14 @@ public:
     }
 
     return openForm(it->second, target, &command);
+  }
+
+  [[nodiscard]] std::vector<std::string> fileExtensions() const {
+    if (m_broken) {
+      return {};
+    }
+
+    return m_fileExtensions;
   }
 
   [[nodiscard]] std::vector<DatabaseTab> databaseTabs() const {
@@ -580,6 +594,34 @@ private:
     }
 
     return session;
+  }
+
+  void registerFileExtension(const std::string& suffix) {
+    if (!m_building || m_childForm) {
+      fail(glacier::tr("Register file extensions only in buildUi or onLoad."));
+      return;
+    }
+
+    constexpr std::size_t maxLength = 16;
+    if (!suffix.starts_with('.') || suffix.size() < 2 || suffix.size() > maxLength + 1) {
+      fail(glacier::tr("A file extension needs a dot followed by 1 to 16 letters or digits."));
+      return;
+    }
+
+    auto extension = suffix;
+    for (std::size_t index = 1; index < extension.size(); ++index) {
+      auto& letter = extension.at(index);
+      if (letter >= 'A' && letter <= 'Z') {
+        letter = static_cast<char>(letter - 'A' + 'a');
+      } else if ((letter < 'a' || letter > 'z') && (letter < '0' || letter > '9')) {
+        fail(glacier::tr("Use only ASCII letters and digits after the dot."));
+        return;
+      }
+    }
+
+    if (!std::ranges::contains(m_fileExtensions, extension)) {
+      m_fileExtensions.push_back(std::move(extension));
+    }
   }
 
   void registerDatabaseTab(const std::string& id, const std::string& title, const std::string& build) {
@@ -926,6 +968,7 @@ private:
   asIScriptFunction* m_handler{};
   asIScriptFunction* m_apply{};
   std::map<Command, Callbacks> m_commands;
+  std::vector<std::string> m_fileExtensions;
   std::vector<TabBuilder> m_databaseTabs;
   bool m_childForm{};
   std::string m_script;
@@ -1139,6 +1182,14 @@ bool PluginUi::loadScript(std::string_view source, const RegisterBindings& regis
   }
 
   return install(std::move(next));
+}
+
+std::vector<std::string> PluginUi::fileExtensions() const {
+  if (!m_session || m_running) {
+    return {};
+  }
+
+  return m_session->fileExtensions();
 }
 
 std::vector<PluginUi::DatabaseTab> PluginUi::databaseTabs() const {

@@ -3,6 +3,8 @@
 
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
 
 namespace {
 struct Host {
@@ -28,6 +30,32 @@ bool click(ore::script::PluginUi& panel, const std::string& id) {
   panel.handleEvent(event);
   event.type = glacier::render::InputEventType::MouseUp;
   return panel.handleEvent(event);
+}
+
+bool registeredFileExtensions() {
+  ore::script::PluginUi plugin;
+  const std::vector<std::string> expected{".map2", ".z", ".1234567890123456"};
+  if (!plugin.loadScript(R"(
+    void buildUi() {
+      plugin::registerFileExtension(".MaP2");
+      plugin::registerFileExtension(".map2");
+      plugin::registerFileExtension(".Z");
+      plugin::registerFileExtension(".1234567890123456");
+    }
+  )") ||
+      plugin.fileExtensions() != expected) {
+    return false;
+  }
+
+  // A failed reload cannot leak partial registrations or retire the working session.
+  for (const auto* suffix : {"", ".", "map", "..bad", ".a/b", ".a-b", ".é", ".12345678901234567"}) {
+    const auto source = std::string(R"(void buildUi() { plugin::registerFileExtension(".new"); plugin::registerFileExtension(")") + suffix + R"("); })";
+    if (plugin.loadScript(source) || plugin.fileExtensions() != expected) {
+      return false;
+    }
+  }
+
+  return plugin.loadScript(R"(void buildUi() { ui::label("state", "Ready"); })") && plugin.fileExtensions().empty();
 }
 
 bool registeredDatabaseTabs() {
@@ -89,6 +117,10 @@ bool registeredDatabaseTabs() {
 } // namespace
 
 int main() {
+  if (!registeredFileExtensions()) {
+    return 26;
+  }
+
   if (!registeredDatabaseTabs()) {
     return 25;
   }

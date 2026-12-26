@@ -9,6 +9,7 @@
 #include "Editor/Map/PreviewStateController.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
 #include "Editor/Project/Project.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 
 #include "Database/JsonTransaction.hpp"
 #include <cstddef>
@@ -416,7 +417,49 @@ int mapBrowserTest() {
 }
 } // namespace
 
+namespace {
+bool panTest() {
+  using Input = glacier::render::InputEventType;
+  editor::MapViewport viewport;
+  viewport.layout({.x = 10, .y = 20, .width = 214, .height = 164}, 800, 600);
+  viewport.scrollTo(100, 120);
+  constexpr int middle = 2;
+  const auto grab = [&] {
+    return viewport.pan({.type = Input::MouseDown, .x = 70, .y = 60, .button = middle});
+  };
+  if (viewport.pan({.type = Input::MouseDown, .x = 215, .y = 50, .button = middle}) || !grab() || !viewport.dragging()) {
+    return false;
+  }
+
+  if (!viewport.pan({.type = Input::MouseMove, .x = 100, .y = 40, .leftButtonHeld = false}) || viewport.offset().x != 70 || viewport.offset().y != 140) {
+    return false;
+  }
+
+  viewport.pan({.type = Input::MouseMove, .x = 250, .y = 55});
+  if (viewport.offset().x != 0 || !viewport.pan({.type = Input::MouseUp, .x = 90, .y = 70, .button = middle}) || viewport.dragging() || viewport.offset().x != 80 || viewport.offset().y != 110) {
+    return false;
+  }
+
+  for (const auto reason : {Input::FocusLost, Input::MouseLeave, Input::KeyEscape}) {
+    if (!grab()) {
+      return false;
+    }
+
+    viewport.pan({.type = reason});
+    if (viewport.dragging() || viewport.pan({.type = Input::MouseMove, .x = 120, .y = 50})) {
+      return false;
+    }
+  }
+
+  return viewport.offset().x == 80 && viewport.offset().y == 110;
+}
+} // namespace
+
 int main() {
+  if (!panTest()) {
+    return 92;
+  }
+
   if (!eventPreviewTest()) {
     return 1;
   }

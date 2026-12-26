@@ -678,6 +678,11 @@ int main(int argc, char** argv) {
   }
 
   glacier::render::Renderer renderer(config);
+  if (!renderer.isValid()) {
+    std::cerr << glacier::trFormat("Cannot initialize the editor renderer. {}", renderer.lastError()) << '\n';
+    return 1;
+  }
+
   const auto artwork = [](std::string_view svg, std::string_view png) {
     auto& resources = *ResourceManager::instance();
     const auto icon = resources.loadEditorTexture(svg);
@@ -3038,14 +3043,6 @@ int main(int argc, char** argv) {
     }
 
     refreshTitles();
-    // The Wayland EGL surface can still have its initial size until the first swap.
-    // Present the layout at the negotiated scale before reading the back buffer.
-    if (!snapshot.empty() && metrics.platform == glacier::render::PlatformKind::Wayland && config.backend == glacier::render::BackendType::SDL3) {
-      renderer.beginFrame(theme);
-      paintMain();
-      renderer.endFrame();
-    }
-
     renderer.beginFrame(theme);
     paintMain();
     tools.renderPreview(renderer, theme);

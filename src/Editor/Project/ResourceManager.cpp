@@ -242,6 +242,33 @@ SoundBuffer ResourceManager::loadSE(const std::string_view path) const {
   return loadSound(assetPath(m_sePath, path, ".ogg"));
 }
 
+bool ResourceManager::validSoundName(std::string_view name) {
+  // MV and MZ append the suffix before lookup. A trailing space or dot
+  // in the stem is inside the resulting filename.
+  return !name.empty() && !name.ends_with('/') && !name.ends_with('\\') && validSheetName(std::string(name) + ".ogg");
+}
+
+// Preview a record before its project becomes the active editor project.
+// Resolve the same formats, in the same order, as the sound picker.
+SoundBuffer ResourceManager::loadSE(const fs::path& project, std::string_view name) const {
+  if (project.empty() || !validSoundName(name)) {
+    return {};
+  }
+
+  const auto relative = "audio/se/" + std::string(name);
+
+  for (const auto* const extension : {".ogg", ".m4a", ".wav", ".mp3", ".flac"}) {
+    const auto path = assetPath(project, relative, extension);
+    if (!path.empty()) {
+      if (auto buffer = loadSound(path)) {
+        return buffer;
+      }
+    }
+  }
+
+  return {};
+}
+
 SoundBuffer ResourceManager::loadME(const std::string_view path) const {
   return loadSound(assetPath(m_mePath, path, ".ogg"));
 }

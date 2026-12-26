@@ -106,6 +106,10 @@ int main() {
     CHECK(spin);
     const int before = spin->value();
     click(glacier::util::rectCenter(spin->geometry()));
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = "12"});
+    send({.type = KeyEscape});
+    CHECK(dialog.isOpen() && spin->value() == before && dialog.result()[id] == before);
     send({.type = KeyUp});
     CHECK(dialog.result()[id] == before + 1);
   }
@@ -142,6 +146,10 @@ int main() {
   click({486, 478});
   send({.type = KeyUp});
   click({716, 341});
+  send({.type = KeySelectAll, .control = true});
+  send({.type = TextInput, .text = "25"});
+  send({.type = KeyEscape});
+  CHECK(dialog.isOpen() && dialog.result()["encounterList"][0]["weight"] == 5);
   send({.type = KeyUp});
   send({.type = KeyEnter});
   CHECK(dialog.result()["encounterList"][0]["regionSet"] == Json::array({1}));
@@ -158,11 +166,16 @@ int main() {
   CHECK(!form->widget("apply")->isEnabled() && form->widget("apply")->isVisible());
   auto* encounters = dynamic_cast<glacier::TableView*>(form->widget("encounterList"));
   CHECK(encounters && encounters->rowCount() == 1 && encounters->cellText(0, 2) == "2, 4, 6, 8");
-  click(glacier::util::rectCenter(encounters->rowRect(0)), 2);
+  // The row center can be a resize handle. Target the troop column instead.
+  auto troop = encounters->rowRect(0);
+  troop.width = encounters->columnWidth(0);
+  const auto point = glacier::util::rectCenter(troop);
+  click(point, 2);
   draw();
   send({.type = KeyEnter});
-  CHECK(dialog.result() == original);
-  click(glacier::util::rectCenter(encounters->rowRect(0)));
+  CHECK(dialog.isOpen() && dialog.result() == original);
+  click(point);
+  CHECK(encounters->isFocused() && encounters->selectedRow() == 0);
   send({.type = KeyDelete});
   CHECK(dialog.result()["encounterList"].empty());
   dialog.setValidator([] {

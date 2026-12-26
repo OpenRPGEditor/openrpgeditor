@@ -30,6 +30,7 @@ add_library(ore_project STATIC
     Editor/Project/Git/GitRepository.cpp
     Editor/Project/Git/GitProcess.cpp
     Editor/Map/MapSampleDialog.cpp
+    Editor/Map/MergeMapsDialog.cpp
     Editor/Map/MapShiftDialog.cpp
     Editor/Map/MapTreeDocument.cpp
     Editor/Map/MapOperations.cpp

@@ -244,11 +244,6 @@ void AudioPicker::handle(const glacier::render::InputEvent& event, glacier::Rect
     }
   }
 
-  if (event.type == KeyEscape) {
-    reject();
-    return;
-  }
-
   if (handleMove(event, viewport) || handleViewScrollBars(event, {m_list})) {
     return;
   }
@@ -315,7 +310,13 @@ void AudioPicker::handle(const glacier::render::InputEvent& event, glacier::Rect
     return;
   }
 
-  if (!focus.handleEvent(event) && event.type == KeyEnter) {
+  if (focus.handleEvent(event)) {
+    return;
+  }
+
+  if (event.type == KeyEscape) {
+    reject();
+  } else if (event.type == KeyEnter) {
     accept();
   }
 }

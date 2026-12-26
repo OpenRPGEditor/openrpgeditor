@@ -135,16 +135,16 @@ struct EventGraphic {
     return result;
   }
 
-  void paintPreview(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, int frame, bool selected = false) const {
+  glacier::Rect paintPreview(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, int frame, bool selected = false) const {
     const float glow = EventSelection::brightness(renderer, selected);
 
     if (tileId > 0) {
       tiles.paint(renderer, cell, tileId, frame, glow);
-      return;
+      return cell;
     }
 
     if (sheet.isNull()) {
-      return;
+      return {};
     }
 
     const float zoom = cell.width / tiles.tileSize;
@@ -154,7 +154,9 @@ struct EventGraphic {
     auto uv = source;
     uv.y += (direction - initialDirection) / 2 * uv.height;
     uv.x += ((pattern == 3 ? 1 : pattern) - initialPattern) * uv.width;
-    paintEventImage(renderer, glow, {.x = cell.x + ((cell.width - width) / 2), .y = cell.bottom() - height - shift, .width = width, .height = height}, sheet, uv);
+    const glacier::Rect bounds{.x = cell.x + ((cell.width - width) / 2), .y = cell.bottom() - height - shift, .width = width, .height = height};
+    paintEventImage(renderer, glow, bounds, sheet, uv);
+    return bounds;
   }
 
   void paintJailed(glacier::render::Renderer& renderer, const MapTiles& tiles, glacier::Rect cell, bool selected) const {

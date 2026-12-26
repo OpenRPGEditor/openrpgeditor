@@ -30,6 +30,11 @@ add_executable(ore_actor_test ${CMAKE_CURRENT_LIST_DIR}/ActorTest.cpp)
 target_link_libraries(ore_actor_test PRIVATE librpgm)
 add_test(NAME actor_document COMMAND ore_actor_test "${CMAKE_CURRENT_BINARY_DIR}/test-actors.json")
 
+add_executable(ore_actor_controller_test "${CMAKE_CURRENT_LIST_DIR}/ActorControllerTest.cpp")
+target_include_directories(ore_actor_controller_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ore_actor_controller_test PRIVATE librpgm)
+add_test(NAME actor_controller COMMAND ore_actor_controller_test "${CMAKE_CURRENT_BINARY_DIR}/test-actor-controller.json")
+
 add_executable(ore_tileset_document_test ${CMAKE_CURRENT_LIST_DIR}/TilesetDocumentTest.cpp)
 target_link_libraries(ore_tileset_document_test PRIVATE librpgm)
 add_test(NAME tileset_document COMMAND ore_tileset_document_test)

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Database/ActorDocument.hpp"
-#include "Database/DatabaseDocuments.hpp"
+#include "Editor/Database/ActorController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
@@ -24,10 +24,10 @@ public:
   }
 
   explicit ActorEditor(std::shared_ptr<EffectChoices> choices = {});
-  using CatalogueProvider = std::function<const nlohmann::ordered_json*(std::string_view)>;
+  using CatalogueProvider = ActorController::CatalogueProvider;
 
   void setCatalogueProvider(CatalogueProvider provider) {
-    m_catalogue = std::move(provider);
+    m_controller.setCatalogueProvider(std::move(provider));
   }
 
   void refreshCatalogues();
@@ -37,7 +37,7 @@ public:
   [[nodiscard]] bool selectTrait(int id, int trait);
 
   [[nodiscard]] int maximum() const {
-    return m_document.maximum();
+    return m_controller.document().maximum();
   }
 
   bool setMaximum(int count);
@@ -47,7 +47,7 @@ public:
   void discard();
 
   [[nodiscard]] ProjectFiles::ActorDocument& document() {
-    return m_document;
+    return m_controller.document();
   }
 
   [[nodiscard]] std::string_view name() const;
@@ -76,11 +76,10 @@ private:
   void showEquipment();
   void editEquipment(int slot);
   void markChanged();
-  void populate(int row);
+  void populate();
   void updateRecord();
-  void refresh(int row);
-  std::string rowName(int row, bool showStatus = true) const;
-  ProjectFiles::ActorDocument m_document;
+  void refresh();
+  ActorController m_controller;
   RecordPanel* m_column{};
   glacier::TableView* m_list{};
   glacier::TableView* m_equipment{};
@@ -94,11 +93,6 @@ private:
   Graphic m_graphic{};
   int m_equipmentSlot{};
   bool m_refreshGraphics{};
-  CatalogueProvider m_catalogue;
-  std::filesystem::path m_data;
-  rpgm::DatabaseDocuments::Input m_jobs;
-  rpgm::DatabaseDocuments::Input m_weapons;
-  rpgm::DatabaseDocuments::Input m_armors;
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};
   glacier::LineEdit* m_nickname{};
@@ -108,12 +102,8 @@ private:
   glacier::SpinBox* m_maximum{};
   glacier::ComboBox* m_class{};
   std::vector<int> m_classes;
-  std::vector<int> m_visible;
-  std::string m_query;
-  bool m_nameOnly{};
   bool m_updating{};
   bool m_ready{};
-  int m_row{-1};
   glacier::ScopedConnection m_translation;
 };
 } // namespace editor

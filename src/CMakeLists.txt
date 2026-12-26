@@ -50,6 +50,7 @@ add_library(ore_project STATIC
     Editor/Project/ResourceManager.cpp
     Editor/Map/RegionDefinitions.cpp
     Editor/Map/MapBrowser.cpp
+    Editor/Project/MapState.cpp
     Editor/Project/ProjectFonts.cpp
     Editor/Project/ProjectMigration.cpp
     Editor/Map/EventPageExtras.cpp

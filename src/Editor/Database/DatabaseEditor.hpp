@@ -5,6 +5,7 @@
 #include "Editor/Database/ItemEditor.hpp"
 #include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
+#include "Editor/Map/EventExtensions.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
@@ -54,6 +55,8 @@ public:
   [[nodiscard]] const nlohmann::ordered_json* stagedRecords(std::string_view file, nlohmann::ordered_json& scratch) const;
 
   void overlayBattleData(std::string_view file, nlohmann::ordered_json& data) const;
+
+  [[nodiscard]] EventExtensions eventExtensions(int mapId);
 
   [[nodiscard]] MapDrafts mapDrafts() {
     const auto& tiles = tilesets().document();

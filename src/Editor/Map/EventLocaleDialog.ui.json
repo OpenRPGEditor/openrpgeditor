@@ -1,0 +1,45 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "Label",
+      "id": "localeStatus",
+      "buddy": "localeKeys",
+      "height": 26
+    },
+    {
+      "type": "TextEdit",
+      "id": "localeKeys",
+      "placeholder": "One English map key or zero-based index per line",
+      "translatable": true,
+      "wordWrap": false,
+      "stretch": 1
+    },
+    {
+      "type": "HBox",
+      "id": "localeFooter",
+      "height": 40,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "insertKeys",
+          "text": "OK",
+          "translatable": true
+        },
+        {
+          "type": "PushButton",
+          "id": "cancelKeys",
+          "text": "Cancel",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

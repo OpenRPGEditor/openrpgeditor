@@ -29,11 +29,14 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/EventImageBox.hpp"
+#include "Editor/Map/EventLocaleDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <algorithm>
@@ -126,6 +129,15 @@ EventDialog::EventDialog()
   if (!body.load<glacier::generated::EVENT_FORM>()) {
     return;
   }
+
+  body.bind(m_insertKeys, "insertLocaleKeys");
+  if (!body.valid()) {
+    return;
+  }
+
+  m_insertKeys->clicked.connect([this] {
+    chooseLocaleKeys();
+  });
 
   m_commands = dynamic_cast<CommandView*>(m_form->widget("commands"));
   m_tabs = dynamic_cast<glacier::TabWidget*>(m_form->widget("pages"));
@@ -364,6 +376,47 @@ void EventDialog::setHideDisabledValues(bool hide) {
   }
 }
 
+void EventDialog::chooseLocaleKeys() {
+  auto* page = currentPage();
+  if (!isOpen() || m_locale || !m_extensionsEnabled || !m_extensions.locale || page == nullptr || !page->contains("list")) {
+    return;
+  }
+
+  const auto required = EventCommandEditor(page->at("list")).localeKeyCount();
+  const auto insert = [this, current = m_tabs->currentIndex()](std::string_view input) -> std::string {
+    auto* target = currentPage();
+    if (target == nullptr || !target->contains("list") || m_tabs->currentIndex() != current || !m_extensionsEnabled || !m_extensions.locale) {
+      return glacier::tr("The event page has changed. Reopen the dialog and try again.");
+    }
+
+    const auto* locale = m_extensions.locale();
+    if (!locale) {
+      return glacier::tr("Could not read the English locale for this map.");
+    }
+
+    auto& list = target->at("list");
+    record();
+    auto error = EventCommandEditor(list).insertLocaleKeys(input, *locale);
+    if (!error.empty()) {
+      return error;
+    }
+
+    const int visual = m_commands->selectedRow();
+    m_document.load(list);
+    refreshCommands(visual >= 0 && std::cmp_less(visual, m_visibleCommands.size()) ? m_visibleCommands.at(static_cast<std::size_t>(visual)) : 0, true);
+    record();
+    m_status->setText(glacier::tr("Locale keys inserted on this page."));
+    return {};
+  };
+
+  m_locale = std::make_unique<EventLocaleDialog>();
+  m_locale->setLayoutDirection(layoutDirection());
+  if (!m_locale->open(required, insert)) {
+    m_locale.reset();
+    m_status->setText(glacier::tr("Could not open the locale key editor."));
+  }
+}
+
 void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool extensionsEnabled) {
   if (!m_ready || !event.is_object() || mapWidth <= 0 || mapHeight <= 0) {
     return;
@@ -377,6 +430,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
     m_commandDialog.reject();
   }
 
+  m_locale.reset();
   m_resetPrompt.reset();
   m_footer.refresh();
   m_buttonRow->setFixedHeight(glacier::util::max(m_footerHeight, m_footer.metrics().height));
@@ -390,6 +444,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
   m_extras->setPage(nullptr);
   m_draft = event;
   m_extensionsEnabled = extensionsEnabled;
+  m_insertKeys->setVisible(extensionsEnabled);
   m_form->widget("pageNameGroup")->setVisible(extensionsEnabled);
   m_form->widget("pageName")->setVisible(extensionsEnabled);
   m_horizontal->setValue(0);
@@ -470,6 +525,7 @@ void EventDialog::showPage() {
   m_loading = true;
   const auto pages = pageController();
   auto* page = currentPage();
+  m_insertKeys->setEnabled(m_extensionsEnabled && m_extensions.locale && page != nullptr && page->contains("list"));
   m_form->widget("pageName")->setEnabled(m_extensionsEnabled && page);
   m_form->setValue("pageName", pages.name(m_tabs->currentIndex()));
   m_resetPage->setEnabled(page != nullptr);
@@ -1011,6 +1067,15 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     layoutForm(viewport);
   }
 
+  if (m_locale) {
+    m_locale->handle(event, viewport);
+    if (!m_locale->isOpen()) {
+      m_locale.reset();
+    }
+
+    return;
+  }
+
   if (m_resetPrompt) {
     m_resetPrompt->handle(event, viewport);
     if (!m_resetPrompt->isOpen()) {
@@ -1319,6 +1384,12 @@ void EventDialog::render(glacier::render::Renderer& renderer, const glacier::The
   m_image->renderPopups(renderer, theme);
   m_commandDialog.render(renderer, theme);
   m_pluginDialog.render(renderer, theme);
+  if (m_locale) {
+    m_locale->setLayoutDirection(layoutDirection());
+    m_locale->render(renderer, theme);
+    return;
+  }
+
   if (m_resetPrompt) {
     m_resetPrompt->render(renderer, theme);
     return;

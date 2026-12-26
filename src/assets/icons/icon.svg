@@ -66,7 +66,6 @@
 <path fill="url(#gold)" stroke="#682638" stroke-width="8" d="M256 307C225 243 159 188 159 134A97 97 0 0 1 353 134C353 188 287 243 256 307Z"/>
 <path fill="url(#red)" d="M256 277C226 219 173 181 173 134A83 83 0 0 1 339 134C339 181 286 219 256 277Z"/>
 <path stroke="#ffdfb3" stroke-width="8" fill="none" d="M190 122Q201 74 246 68"/>
-<path fill="#fffdf2" d="M256 76Q269 128 312 137Q267 148 256 199Q244 148 200 137Q243 128 256 76Z"/>
 </g>
 </g>
 </svg>

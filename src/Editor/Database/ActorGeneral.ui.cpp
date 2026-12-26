@@ -9,6 +9,13 @@ const ::glacier::LayoutDefinition ActorGeneral{
     .padding = 0.0f,
     .children = {
       {
+        .type = "RecordPanel",
+        .baseClass = "Widget",
+        .id = "actorRecords",
+        .width = 180.0f,
+      },
+      {
+        .id = "actorFields",
         .stretch = 55,
         .spacing = 6.0f,
         .padding = 0.0f,
@@ -246,6 +253,7 @@ const ::glacier::LayoutDefinition ActorGeneral{
         },
       },
       {
+        .id = "actorDetails",
         .stretch = 45,
         .spacing = 6.0f,
         .padding = 0.0f,

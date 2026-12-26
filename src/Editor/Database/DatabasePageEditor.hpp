@@ -11,6 +11,7 @@ class MappingEditor;
 class TemplateEditor;
 class TroopEditor;
 class RecordEditor;
+class RecordPanel;
 class RecordPickers;
 class ClassEditor;
 class GameConstants;
@@ -22,7 +23,13 @@ public:
   explicit DatabasePageEditor(std::shared_ptr<EffectChoices> choices = {});
   void setGeometry(const glacier::Rect& bounds) override;
   ~DatabasePageEditor() override;
+
+  [[nodiscard]] RecordPanel* recordPanel() const {
+    return m_column;
+  }
+
   void open(int category);
+  bool setMaximum(int count);
   glacier::Signal<int> battleTestRequested;
   void refresh();
   glacier::Signal<std::string, std::string, std::string, std::string> imagePairRequested;
@@ -105,6 +112,7 @@ private:
   EffectList* m_effects{};
   std::string m_effectKey;
   void showEffects(const Json* record);
+  RecordPanel* m_column{};
   glacier::TableView* m_records{};
   glacier::TreeView* m_fields{};
   glacier::LineEdit* m_value{};

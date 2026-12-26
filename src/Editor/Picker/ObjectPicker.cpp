@@ -1,6 +1,8 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include <string>
+#include <system_error>
 
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Picker/ObjectPicker.ui.hpp"
@@ -10,12 +12,15 @@
 #endif
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/String.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <format>
+#include <optional>
+#include <utility>
 
 namespace editor {
 namespace {
@@ -122,8 +127,19 @@ ObjectPicker::ObjectPicker()
     }
   });
 
+  m_maximum->textChanged.connect([this](std::string_view) {
+    if (m_limit && !m_pending) {
+      m_confirm.reset();
+      m_message->setText(glacier::tr("Reducing the maximum removes records above the new limit."));
+    }
+  });
+
   m_buttons[0]->clicked.connect([this] {
-    commit(true);
+    if (m_limit) {
+      resizeCatalogue();
+    } else {
+      commit(true);
+    }
   });
 
   m_buttons[1]->clicked.connect([this] {
@@ -140,6 +156,8 @@ ObjectPicker::ObjectPicker()
 
   finished.connect([this](glacier::DialogCode) {
     m_commit = {};
+    m_check = {};
+    m_pending.reset();
   });
 }
 
@@ -149,6 +167,14 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   }
 
   setTitle(std::move(title));
+  m_minimum = 1;
+  m_ceiling = NAME_LIMIT;
+  m_limit.reset();
+  m_confirm.reset();
+  m_pending.reset();
+  m_check = {};
+  m_changeMaximum->setVisible(true);
+  m_maximum->setEnabled(true);
   m_selected = m_initial = current;
   m_grouped = grouped;
   m_objects = std::move(objects);
@@ -170,11 +196,26 @@ void ObjectPicker::open(std::string title, Objects objects, int current, bool gr
   focus(m_search);
 }
 
+void ObjectPicker::openMaximum(std::string title, Objects objects, int current, bool grouped, int maximum, CheckMaximum check, int minimum, int ceiling) {
+  if (!m_ready || minimum < 0 || ceiling < minimum || maximum < 0 || maximum > ceiling) {
+    return;
+  }
+
+  open(std::move(title), std::move(objects), current, grouped);
+  m_minimum = minimum;
+  m_ceiling = ceiling;
+  m_limit = maximum;
+  m_check = std::move(check);
+  m_editing->setVisible(true);
+  m_changeMaximum->setVisible(false);
+  editMaximum(true);
+}
+
 void ObjectPicker::translate() {
   m_search->setPlaceholderText(glacier::tr("Search by ID or name"));
   m_groups->setHeaders({glacier::tr("Group")});
   m_results->setHeaders({glacier::tr("ID"), glacier::tr("Name")});
-  m_buttons[0]->setText(glacier::tr("OK"));
+  m_buttons[0]->setText(m_limit ? glacier::tr("Set Maximum") : glacier::tr("OK"));
   m_buttons[1]->setText(glacier::tr("Cancel"));
   m_buttons[2]->setText(glacier::tr("Apply"));
   m_clear->setText(glacier::tr("Clear"));
@@ -196,7 +237,7 @@ void ObjectPicker::select(int row) {
     m_selected = m_ids[row];
   }
 
-  m_buttons[0]->setEnabled(valid && !m_editingMaximum);
+  m_buttons[0]->setEnabled(m_limit ? !m_pending : valid && !m_editingMaximum);
   m_name->setEnabled(valid);
   if (m_commit) {
     m_rebuilding = true;
@@ -216,12 +257,12 @@ void ObjectPicker::editMaximum(bool editing) {
   m_editingMaximum = editing;
   m_name->setVisible(!editing);
   m_maximum->setVisible(editing);
-  m_buttons[0]->setEnabled(!editing && m_results->selectedRow() >= 0);
+  m_buttons[0]->setEnabled(m_limit || (!editing && m_results->selectedRow() >= 0));
   modified();
   translate();
   if (editing) {
-    m_maximum->setText(std::to_string(m_objects.size()));
-    m_message->setText(glacier::tr("Reducing the maximum removes names above the new limit."));
+    m_maximum->setText(std::to_string(m_limit.value_or(static_cast<int>(m_objects.size()))));
+    m_message->setText(m_limit ? glacier::tr("Reducing the maximum removes records above the new limit.") : glacier::tr("Reducing the maximum removes names above the new limit."));
     m_message->setVisible(true);
     focus(m_maximum);
   } else {
@@ -229,14 +270,59 @@ void ObjectPicker::editMaximum(bool editing) {
   }
 }
 
+void ObjectPicker::checkMaximum() {
+  if (!m_pending) {
+    return;
+  }
+
+  const int limit = *m_pending;
+  const auto error = m_check ? m_check(limit) : std::optional<std::string>{std::string{}};
+  if (!error) {
+    m_message->setText(glacier::tr("Checking references…"));
+    m_maximum->setEnabled(false);
+    m_buttons[0]->setEnabled(false);
+    return;
+  }
+
+  m_pending.reset();
+  if (error->empty()) {
+    m_limit = limit;
+    accept();
+    return;
+  }
+
+  m_message->setText(*error);
+  m_maximum->setEnabled(true);
+  m_buttons[0]->setEnabled(true);
+  m_confirm.reset();
+  focus(m_maximum);
+}
+
 void ObjectPicker::resizeCatalogue() {
+  if (m_pending) {
+    return;
+  }
+
   const auto text = m_maximum->text();
   int limit{};
   auto result = std::from_chars(text.data(), text.data() + text.size(), limit);
-  if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || limit < 1 || limit > 9999) {
-    m_message->setText(glacier::tr("Enter a maximum from 1 to 9999."));
+  if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || limit < m_minimum || limit > m_ceiling) {
+    m_message->setText(glacier::trFormat("Enter a maximum from {} to {}.", m_minimum, m_ceiling));
     m_message->setVisible(true);
     focus(m_maximum);
+    return;
+  }
+
+  if (m_limit) {
+    if (limit < *m_limit && m_confirm != limit) {
+      m_confirm = limit;
+      m_message->setText(glacier::trFormat("Remove records above {}? Press Set Maximum again to confirm.", limit));
+      focus(m_maximum);
+      return;
+    }
+
+    m_pending = limit;
+    checkMaximum();
     return;
   }
 
@@ -362,7 +448,7 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
   const glacier::Vec2 point{event.x, event.y};
   glacier::FocusChain focus(*this);
   if (event.type == KeyEscape) {
-    if (m_editingMaximum) {
+    if (m_editingMaximum && !m_limit) {
       editMaximum(false);
     } else {
       reject();
@@ -380,7 +466,17 @@ bool ObjectPicker::handle(const glacier::render::InputEvent& event) {
       commit(true);
     }
   } else if (event.type == TextInput || event.type == KeyBackspace || event.type == KeyDelete) {
-    auto* field = m_editingMaximum ? m_maximum : m_commit && m_name->isFocused() && m_name->isEnabled() ? m_name : m_search;
+    if (m_pending) {
+      return true;
+    }
+
+    auto* field = m_search;
+    if (m_editingMaximum && (!m_limit || !m_search->isFocused())) {
+      field = m_maximum;
+    } else if (m_commit && m_name->isFocused() && m_name->isEnabled()) {
+      field = m_name;
+    }
+
     if (!field->isFocused()) {
       this->focus(field);
     }
@@ -472,14 +568,21 @@ void ObjectPicker::render(glacier::render::Renderer& renderer, const glacier::Th
     return;
   }
 
+  if (m_pending) {
+    checkMaximum();
+    if (!isOpen()) {
+      return;
+    }
+  }
+
   const auto& metrics = renderer.window().displayMetrics();
   m_viewport = {0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
-  layoutIn(m_viewport, {540, m_commit ? 652.f : 610.f});
+  layoutIn(m_viewport, {540, (m_commit || m_limit) ? 652.F : 610.F});
   const auto area = contentsRect().inset(glacier::Margins::uniform(12));
   m_form->setGeometry(area);
   m_footer.layout(m_buttonRow->geometry(), m_buttons);
   renderer.drawRectFilled(m_viewport, glacier::Color::fromHex(0, .3f));
-  setModifiedTitle(*this, m_dirty || m_selected != m_initial);
+  setModifiedTitle(*this, m_limit ? m_maximum->text() != std::to_string(*m_limit) : m_dirty || m_selected != m_initial);
   glacier::Dialog::render(renderer, theme);
 }
 } // namespace editor

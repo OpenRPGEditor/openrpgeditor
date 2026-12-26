@@ -603,11 +603,12 @@ void DatabasePageEditor::refresh() {
 }
 
 bool DatabasePageEditor::selectReference(int id, int entry) {
-  if (!m_ready || !m_open || id <= 0) {
+  if (!m_ready || !m_open || id <= 0 || m_pages.category() >= DatabasePages::STANDARD_CATEGORIES) {
     return false;
   }
 
-  if (m_pages.category() != COMMON_EVENTS_CATEGORY) {
+  const bool common = m_pages.category() == COMMON_EVENTS_CATEGORY;
+  if (!common && entry < 0) {
     return false;
   }
 
@@ -618,8 +619,8 @@ bool DatabasePageEditor::selectReference(int id, int entry) {
   }
 
   if (entry >= 0) {
-    const auto& list = record::field(target, "list");
-    if (!list.is_array() || std::cmp_greater_equal(entry, list.size())) {
+    const auto& entries = record::referenceEntries(target, m_pages.file());
+    if (!entries.is_array() || std::cmp_greater_equal(entry, entries.size())) {
       return false;
     }
   }
@@ -637,7 +638,12 @@ bool DatabasePageEditor::selectReference(int id, int entry) {
 
   m_records->setSelectedRow(row);
   m_records->scrollToRow(row);
-  return entry < 0 || (m_recordsPanel != nullptr && m_panel == m_recordsPanel && m_recordsPanel->selectStep(entry));
+  if (common) {
+    return entry < 0 || (m_recordsPanel != nullptr && m_panel == m_recordsPanel && m_recordsPanel->selectStep(entry));
+  }
+
+  auto* effects = activeEffects();
+  return effects != nullptr && effects->selectEntry(entry);
 }
 
 void DatabasePageEditor::showRecord(int row) {

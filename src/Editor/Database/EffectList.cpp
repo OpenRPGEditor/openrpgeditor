@@ -3,6 +3,7 @@
 #include "Database/DatabaseFiles.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <format>
@@ -800,6 +801,16 @@ void EffectList::setEntries(bool traits, const Json& entries) {
   m->entries = entries.is_array() ? entries : Json::array();
   m->isTrait = traits;
   m->refresh(m->entries.empty() ? -1 : 0);
+}
+
+bool EffectList::selectEntry(int row) {
+  if (!m->ready || row < 0 || std::cmp_greater_equal(row, m->entries.size())) {
+    return false;
+  }
+
+  m->table->setSelectedRow(row);
+  m->table->scrollToRow(row);
+  return true;
 }
 
 void EffectList::setGeometry(const glacier::Rect& rect) {

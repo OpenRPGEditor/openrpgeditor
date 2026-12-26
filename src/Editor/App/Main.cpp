@@ -1,7 +1,9 @@
 #include "Database/Database.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseRecord.hpp"
+#include "Database/Globals.hpp"
 #include "Database/Plugins.hpp"
+#include "Database/SearchResult.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -14,9 +16,12 @@
 #include "Editor/Map/MapWorkspace.hpp"
 #include "Editor/Map/Parallax.hpp"
 #include "Editor/Map/PreviewStatePanel.hpp"
+#include "Editor/Map/ReferenceSearchDialog.hpp"
 #include "Editor/Map/SmallEventMarker.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/Types.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #if ORE_LIVE_LAYOUTS
@@ -816,6 +821,7 @@ int main(int argc, char** argv) {
     return databaseEditor.stagedSystem();
   };
 
+  editor::ReferenceSearchDialog referenceSearch;
   editor::TilesetUsage tilesetUsage(project, canvas, mapWorkspace.document(), [&](std::string_view file, editor::Json& scratch) {
     return databaseEditor.stagedRecords(file, scratch);
   });
@@ -994,6 +1000,8 @@ int main(int argc, char** argv) {
   glacier::Action load(trNoop("Reload"));
   editor::GitDialog gitDialog;
   editor::ErrorCheckingDialog errors;
+  glacier::Action findReferences(trNoop("Find References…"));
+  findReferences.setShortcut(glacier::Key::F4);
   glacier::Action openGit(trNoop("Git Changes and History…"));
   glacier::MenuBar menu;
   auto* file = menu.addMenu(trNoop("&File"));
@@ -1003,6 +1011,7 @@ int main(int argc, char** argv) {
   auto* edit = menu.addMenu(trNoop("&Edit"));
   edit->addAction(&undo);
   edit->addAction(&redo);
+  edit->addAction(&findReferences);
   glacier::Action editEvent(trNoop("Edit Event..."));
   glacier::Action newEvent(trNoop("New Event..."));
   glacier::Action removeEvent(trNoop("Delete Event"));
@@ -1230,7 +1239,7 @@ int main(int argc, char** argv) {
   icons();
 
   colors.setCheckable(true);
-  auto show = [&](int which) {
+  auto show = [&](int which, bool defaultCategory = true) {
     if (!hasProject()) {
       return;
     }
@@ -1246,7 +1255,7 @@ int main(int argc, char** argv) {
 
     databaseActive = which == 2;
     docks.activateDockWidget(databaseActive ? &databaseDock : &mapDock);
-    if (which == 2) {
+    if (which == 2 && defaultCategory) {
       databaseEditor.showActors(false);
     }
 
@@ -1595,11 +1604,107 @@ int main(int argc, char** argv) {
     openGit.setEnabled(available && !canvas.activeLayer().editing() && !gitDialog.writing());
   };
 
+  const auto revealEvent = [&](int id) {
+    const int row = canvas.eventRow(id);
+    if (row < 0 || id <= 0) {
+      return false;
+    }
+
+    if (!canvas.prisonMode) {
+      previewLayers.setChecked(false);
+      canvas.setPreview(false);
+    }
+
+    show(0);
+    canvas.selected = row;
+    eventList.setSelectedRow(row);
+    eventList.scrollToRow(row);
+    if (canvas.restoreScroll) {
+      const auto& actor = canvas.actors.at(static_cast<std::size_t>(row));
+      canvas.entry.scrollX = (static_cast<float>(actor.x) + .5f) * static_cast<float>(canvas.tiles.tileSize);
+      canvas.entry.scrollY = (static_cast<float>(actor.y) + .5f) * static_cast<float>(canvas.tiles.tileSize);
+    }
+
+    canvas.revealEvent(row);
+    return true;
+  };
+
+  const auto navigateReference = [&](const SearchResult& result) {
+    using Source = SearchResult::ResultSource;
+    if (canvas.activeLayer().editing() || !hasProject()) {
+      return false;
+    }
+
+    mapBrowser.handle({.type = InputEventType::FocusLost});
+    if (result.resultSource() == Source::Event) {
+      if (!mapWorkspace.select(result.getMapId()) || !revealEvent(result.getEventId())) {
+        return false;
+      }
+
+      openEvent(false);
+      return eventDialog.isOpen() && (result.getPage() < 0 || eventDialog.selectReference(result.getPage(), result.getStep()));
+    }
+
+    if (result.resultSource() == Source::CommonEvent) {
+      if (!databaseEditor.showReference(11, result.getCommonEventId(), result.getStep())) {
+        return false;
+      }
+
+      show(2, false);
+      return true;
+    }
+
+    const auto select = [&](int category) {
+      if (!databaseEditor.showReference(category, result.getParentId(), result.getDataId())) {
+        return false;
+      }
+
+      show(2, false);
+      return true;
+    };
+
+    switch (result.getParentType()) {
+    case SpecialDataParent::Actors:
+      return select(0);
+    case SpecialDataParent::Classes:
+      return select(1);
+    case SpecialDataParent::Skills:
+      return select(2);
+    case SpecialDataParent::Items:
+      return select(3);
+    case SpecialDataParent::Weapon:
+      return select(4);
+    case SpecialDataParent::Armor:
+      return select(5);
+    case SpecialDataParent::Enemies:
+      return select(6);
+    case SpecialDataParent::States:
+      return select(8);
+    case SpecialDataParent::Equip:
+      return false;
+    }
+
+    return false;
+  };
+
+  referenceSearch.navigate.connect([&](const SearchResult& result) {
+    if (!navigateReference(result)) {
+      notify(Toast::Warning, tr("Could not select this reference. Search again."));
+    }
+  });
+
+  findReferences.triggered.connect([&](bool) {
+    if (hasProject() && !canvas.activeLayer().editing()) {
+      referenceSearch.open();
+    }
+  });
+
   const auto syncProjectActions = [&] {
     const bool active = hasProject();
     mapDock.setContentWidget(active ? &canvas : nullptr);
     databaseDock.setContentWidget(active ? &databaseEditor : nullptr);
     editorTools.setProjectAvailable(active);
+    findReferences.setEnabled(active);
     enableExtensions.setEnabled(active && !project.extensionsEnabled);
     polygon.setEnabled(active && project.extensionsEnabled);
     regionTools.reset();
@@ -1902,6 +2007,7 @@ int main(int argc, char** argv) {
     vsync.setChecked(activeSync);
     current = prefs;
     mapWorkspace.setGroupedObjects(prefs.checked.at(Pref::GroupedObjects));
+    referenceSearch.setGroupedObjects(prefs.checked.at(Pref::GroupedObjects));
     databaseEditor.setGroupedObjects(prefs.checked.at(Pref::GroupedObjects));
     if (!profile) {
       current.checked[Pref::VSync] = activeSync;
@@ -2221,6 +2327,7 @@ int main(int argc, char** argv) {
     canvas.pluginBrush.cancel();
     editorTools.projectClosed();
     tilesetUsage.cancel();
+    referenceSearch.close();
     mapWorkspace.reset();
     project = std::move(next);
     const auto& systemData = project.documents->value(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
@@ -2255,6 +2362,15 @@ int main(int argc, char** argv) {
       return mapWorkspace.error();
     }
 
+    referenceSearch.setSource(
+        project, canvas,
+        [&](int id) -> const editor::Json* {
+          auto& document = mapWorkspace.document();
+          return document.mapModified(id) ? document.map(id) : nullptr;
+        },
+        [&](std::string_view file, editor::Json& scratch) {
+          return databaseEditor.stagedRecords(file, scratch);
+        });
     if (interactive) {
       errors.check().clear();
       gitDialog.setProject(root);
@@ -2647,6 +2763,7 @@ int main(int argc, char** argv) {
     pollTranslations(frameStart);
     pollGit();
     errors.poll();
+    findReferences.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
     if (waitingForGit && !gitDialog.writing()) {
       waitingForGit = false;
       resumeExit = true;
@@ -2782,6 +2899,11 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (referenceSearch.isOpen()) {
+        referenceSearch.handle(renderer, e, viewport);
+        continue;
+      }
+
       if (errors.isOpen()) {
         errors.handle(renderer, e, viewport);
         if (!errors.isOpen()) {
@@ -2814,6 +2936,12 @@ int main(int argc, char** argv) {
       }
 
       if (menu.openMenuIndex() < 0 && toasts.handle(e)) {
+        continue;
+      }
+
+      if (e.type == InputEventType::KeyFunction && e.matches(glacier::Key::F4) && !databaseEditor.editingOverlay()) {
+        menu.closeMenus();
+        findReferences.trigger();
         continue;
       }
 
@@ -2869,8 +2997,8 @@ int main(int argc, char** argv) {
 #else
     constexpr bool choosingForm = false;
 #endif
-    const bool modal = databaseEditor.checkingReferences() || mapWorkspace.isOpen() || errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() ||
-                       choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
+    const bool modal = databaseEditor.checkingReferences() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() ||
+                       eventDialog.isOpen() || choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       databaseEditor.pollPopups();
     }
@@ -2935,6 +3063,11 @@ int main(int argc, char** argv) {
 #if ORE_LIVE_LAYOUTS
     formPicker.render(renderer, theme);
 #endif
+    if (referenceSearch.isOpen()) {
+      referenceSearch.layout(viewport);
+      referenceSearch.render(renderer, theme);
+    }
+
     if (errors.isOpen()) {
       errors.layout(viewport);
       errors.render(renderer, theme);

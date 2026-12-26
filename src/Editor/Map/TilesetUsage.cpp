@@ -11,7 +11,6 @@
 #include "glacier/core/Translation.hpp"
 #include <algorithm>
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -265,17 +264,24 @@ struct TilesetUsage::State {
     }
 
     inputs.push_back({.kind = Kind::Index, .file = indexFile, .saved = index});
+    // A compact MapInfos array stores a map's persistent ID in the row.
+    // Its position in the file can differ from that ID.
     const auto& rows = index->value();
-    for (std::size_t id = 1; id < rows.size(); ++id) {
-      if (rows.at(id).is_null()) {
+    if (rows.empty() || !rows.front().is_null()) {
+      return tr("Cannot check the map index.");
+    }
+
+    for (const auto& row : rows) {
+      if (row.is_null()) {
         continue;
       }
 
-      if (id > std::numeric_limits<int>::max() || field(rows.at(id), "id") != id) {
+      int id{};
+      if (!include(id, field(row, "id"))) {
         return tr("Cannot check the map index.");
       }
 
-      add(Kind::Map, files::mapName(static_cast<int>(id)));
+      add(Kind::Map, files::mapName(id));
     }
 
     return {};

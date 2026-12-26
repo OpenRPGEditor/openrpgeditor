@@ -50,11 +50,13 @@
 #include "Editor/Map/RegionTile.hpp"
 #include "Editor/Map/RegionTools.hpp"
 #include "Editor/Map/TilePaletteView.hpp"
+#include "Editor/Map/TilesetUsage.hpp"
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "Editor/Project/Git/GitDialog.hpp"
 #include "Editor/Project/MigrationDialog.hpp"
 #include "Editor/Project/PackageRecovery.hpp"
 #include "Editor/Project/PluginPreview.hpp"
+#include "Editor/Project/Project.hpp"
 #include "Editor/Project/ProjectFonts.hpp"
 #include "Editor/Project/Sound.hpp"
 #include "glacier/core/Translation.hpp"
@@ -808,6 +810,17 @@ int main(int argc, char** argv) {
   mapWorkspace.stagedSystem = [&] {
     return databaseEditor.stagedSystem();
   };
+
+  editor::TilesetUsage tilesetUsage(project, canvas, mapWorkspace.document(), [&](std::string_view file, editor::Json& scratch) {
+    return databaseEditor.stagedRecords(file, scratch);
+  });
+  databaseEditor.tilesets().checkTilesetLimit = [&](int limit) {
+    return tilesetUsage.check(limit);
+  };
+  databaseEditor.tilesets().cancelTilesetCheck = [&] {
+    tilesetUsage.cancel();
+  };
+
   mapBrowser.canGenerateDungeon = [] {
     return glacier::Resource::exists(std::format(":/assets/plugins/{}/src/main.as", editor::DungeonGenerator::IDENTIFIER));
   };
@@ -1740,15 +1753,40 @@ int main(int argc, char** argv) {
     refreshingMarker = false;
   };
 
-  save.triggered.connect([&](bool) {
-    if (databaseActive) {
+  bool quitAfterSave = false;
+  const auto saveDatabase = [&](bool quit) {
+    if (!quit || databaseEditor.isModified()) {
+      const bool polling = databaseEditor.checkingReferences();
       if (!databaseEditor.save(database)) {
-        notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), databaseEditor.error());
+        if (databaseEditor.checkingReferences()) {
+          quitAfterSave = quit;
+          if (!polling) {
+            status.showMessage(tr("Checking tileset references… Press Esc to cancel."));
+          }
+        } else {
+          status.clearMessage();
+          notice.show(tr("Save Database"), tr("Could not save the database."), databaseEditor.error());
+        }
+
         return;
       }
 
       refreshPlayer();
-      notify(Toast::Success, glacier::tr("Saved database"));
+    }
+
+    if (!quit) {
+      status.clearMessage();
+      notify(Toast::Success, tr("Saved database"));
+    } else if (mapWorkspace.isModified() && !mapWorkspace.saveForExit()) {
+      notice.show(tr("Save Map"), tr("Could not save the map."), mapWorkspace.error());
+    } else {
+      renderer.window().close();
+    }
+  };
+
+  save.triggered.connect([&](bool) {
+    if (databaseActive) {
+      saveDatabase(false);
     } else if (mapWorkspace.save()) {
       notify(Toast::Success, tr("Saved maps"));
     }
@@ -2177,6 +2215,7 @@ int main(int argc, char** argv) {
     canvas.regionOverlay.cancel();
     canvas.pluginBrush.cancel();
     editorTools.projectClosed();
+    tilesetUsage.cancel();
     mapWorkspace.reset();
     project = std::move(next);
     const auto& systemData = project.documents->value(rpgm::files::dataFile(project.data, rpgm::files::SYSTEM));
@@ -2442,6 +2481,15 @@ int main(int argc, char** argv) {
       return;
     }
 
+    if (source != nullptr && e.type == InputEventType::KeySave && (source == &databaseDock || source == &mapDock)) {
+      if (!databaseEditor.editingOverlay() && !databaseEditor.checkingReferences()) {
+        databaseActive = source == &databaseDock;
+        save.trigger();
+      }
+
+      return;
+    }
+
     glacier::Vec2 pos{e.x, e.y};
     if (source && e.type == InputEventType::MouseMove) {
       floatingPointers[source] = pos;
@@ -2639,6 +2687,18 @@ int main(int argc, char** argv) {
     InputEvent e{.type = InputEventType::Quit};
     // Resume the original quit request after the designer accepts its own close dialog.
     while (std::exchange(resumeExit, false) || renderer.window().pollEvent(e)) {
+      if (databaseEditor.checkingReferences()) {
+        if (e.type != InputEventType::KeyEscape && e.type != InputEventType::Quit) {
+          continue;
+        }
+
+        databaseEditor.cancelReferenceCheck();
+        status.showMessage(tr("Save cancelled."));
+        if (e.type == InputEventType::KeyEscape) {
+          continue;
+        }
+      }
+
       toolTips.handleEvent(e);
 #if ORE_LIVE_LAYOUTS
       if (formPicker.isOpen()) {
@@ -2681,21 +2741,7 @@ int main(int argc, char** argv) {
         notice.askToSave(
             project.displayTitle(),
             [&] {
-              if (databaseEditor.isModified()) {
-                if (!databaseEditor.save(database)) {
-                  notice.show(glacier::tr("Save Database"), glacier::tr("Could not save the database."), databaseEditor.error());
-                  return;
-                }
-
-                refreshPlayer();
-              }
-
-              if (mapWorkspace.isModified() && !mapWorkspace.saveForExit()) {
-                notice.show(tr("Save Map"), tr("Could not save the map."), mapWorkspace.error());
-                return;
-              }
-
-              renderer.window().close();
+              saveDatabase(true);
             },
             closeEditor);
         continue;
@@ -2771,6 +2817,14 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (e.type == InputEventType::KeySave) {
+        if (hasProject() && !databaseEditor.editingOverlay()) {
+          save.trigger();
+        }
+
+        continue;
+      }
+
       // Multiple history shortcuts may arrive in one frame.
       refreshHistoryActions();
       if (e.type == InputEventType::KeyUndo || e.type == InputEventType::KeyRedo) {
@@ -2798,6 +2852,10 @@ int main(int argc, char** argv) {
       content(nullptr, e);
     }
 
+    if (databaseEditor.checkingReferences()) {
+      saveDatabase(quitAfterSave);
+    }
+
     if (!renderer.window().isOpen()) {
       break;
     }
@@ -2806,8 +2864,8 @@ int main(int argc, char** argv) {
 #else
     constexpr bool choosingForm = false;
 #endif
-    const bool modal = mapWorkspace.isOpen() || errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() || choosing || picker.isOpen() ||
-                       notice.isOpen() || package.isOpen();
+    const bool modal = databaseEditor.checkingReferences() || mapWorkspace.isOpen() || errors.isOpen() || gitDialog.isOpen() || choosingForm || regionEditor.isOpen() || eventDialog.isOpen() ||
+                       choosing || picker.isOpen() || notice.isOpen() || package.isOpen();
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       databaseEditor.pollPopups();
     }

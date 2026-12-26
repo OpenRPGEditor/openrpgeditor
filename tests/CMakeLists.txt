@@ -12,6 +12,11 @@ add_executable(ore_audio_device_test ${CMAKE_CURRENT_LIST_DIR}/AudioDeviceTest.c
 target_link_libraries(ore_audio_device_test PRIVATE ore_project SDL3::SDL3)
 add_test(NAME audio_device COMMAND ore_audio_device_test)
 
+add_executable(ore_database_save_test ${CMAKE_CURRENT_LIST_DIR}/DatabaseSaveTest.cpp)
+target_link_libraries(ore_database_save_test PRIVATE librpgm)
+list(APPEND editor_targets ore_database_save_test)
+add_test(NAME database_save COMMAND ore_database_save_test)
+
 add_executable(ore_atomic_test ${CMAKE_CURRENT_LIST_DIR}/AtomicFileTest.cpp)
 target_link_libraries(ore_atomic_test PRIVATE librpgm)
 add_test(NAME atomic_file COMMAND ${CMAKE_COMMAND}

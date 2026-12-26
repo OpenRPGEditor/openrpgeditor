@@ -73,6 +73,18 @@ add_executable(ore_game_plugin_test "${CMAKE_CURRENT_LIST_DIR}/GamePluginTest.cp
 target_link_libraries(ore_game_plugin_test PRIVATE ore_project)
 add_test(NAME game_plugin_preview COMMAND ore_game_plugin_test "${CMAKE_CURRENT_BINARY_DIR}/game-plugins")
 
+add_executable(ore_new_project_test ${CMAKE_CURRENT_LIST_DIR}/NewProjectTest.cpp)
+target_link_libraries(ore_new_project_test PRIVATE ore_project glacier_example_assets)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_new_project_test assets/editor.grc)
+endif()
+add_test(NAME new_project COMMAND ore_new_project_test)
+
+add_executable(ore_steam_resolver_test ${CMAKE_CURRENT_LIST_DIR}/SteamResolverTest.cpp)
+target_link_libraries(ore_steam_resolver_test PRIVATE ore_project)
+add_test(NAME steam_resolver COMMAND ore_steam_resolver_test)
+list(APPEND editor_targets ore_new_project_test ore_steam_resolver_test)
+
 add_executable(ore_project_test ${CMAKE_CURRENT_LIST_DIR}/ProjectTest.cpp)
 target_link_libraries(ore_project_test PRIVATE ore_project Glacier::UI)
 add_test(NAME project_round_trip COMMAND ore_project_test "${CMAKE_CURRENT_BINARY_DIR}/fixture")
@@ -260,7 +272,7 @@ endif()
 
 add_executable(ore_first_boot_test ${CMAKE_CURRENT_LIST_DIR}/FirstBootWizardTest.cpp Editor/App/FirstBoot/FirstBootWizard.cpp)
 target_include_directories(ore_first_boot_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/librpgm")
-target_link_libraries(ore_first_boot_test PRIVATE Glacier::UI)
+target_link_libraries(ore_first_boot_test PRIVATE ore_project)
 if(ORE_COMPILE_LAYOUTS)
   target_link_libraries(ore_first_boot_test PRIVATE ore_forms)
   target_compile_definitions(ore_first_boot_test PRIVATE ORE_COMPILE_LAYOUTS=1)

@@ -1,21 +1,28 @@
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/StartupProject.hpp"
 #include "Editor/Project/ProjectExtensions.hpp"
+#include "glacier/core/Application.hpp"
+#include "glacier/core/SettingsManager.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/layout/GridLayout.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Slider.hpp"
-#include <fstream>
-
 #include <chrono>
-#include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
+#include <system_error>
 
 #define CHECK(expr)                                                                                                                                                                                    \
-  do {                                                                                                                                                                                                 \
-    if (!(expr)) {                                                                                                                                                                                     \
-      std::fprintf(stderr, "line %d failed %s\n", __LINE__, #expr);                                                                                                                                    \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+  if (const auto passed = static_cast<bool>(expr); !passed) {                                                                                                                                          \
+    std::cerr << "Check failed at line " << __LINE__ << " (" << #expr << ")\n";                                                                                                                        \
+    return 1;                                                                                                                                                                                          \
+  }
 
 int main() {
   namespace fs = std::filesystem;
@@ -29,12 +36,14 @@ int main() {
   auto& settings = manager.settings();
   settings.setValue("unrelated", "preserved");
   CHECK(editor::FirstBootWizard::required(settings));
+  glacier::Application::setDeveloperMode(false);
   editor::FirstBootWizard wizard(manager);
   CHECK(wizard.open());
   CHECK(wizard.count() == 6);
-  wizard.layout({0, 0, 1280, 720});
+  constexpr glacier::Rect viewport{.width = 1280, .height = 720};
+  wizard.layout(viewport);
   for (int i = 0; i < wizard.count(); ++i) {
-    auto* page = dynamic_cast<glacier::JsonLayout*>(wizard.page(i));
+    const auto* page = dynamic_cast<glacier::JsonLayout*>(wizard.page(i));
     CHECK(page);
     CHECK(dynamic_cast<glacier::GridLayout*>(page->rootWidget()->layout()));
   }
@@ -44,36 +53,45 @@ int main() {
   CHECK(wizard.back());
   CHECK(wizard.next());
   CHECK(wizard.next());
-  auto& interface = *static_cast<glacier::JsonLayout*>(wizard.page(2));
-  auto* scale = dynamic_cast<glacier::Slider*>(interface.widget("scale"));
+  const auto* interface = dynamic_cast<glacier::JsonLayout*>(wizard.page(2));
+  CHECK(interface);
+  auto* scale = dynamic_cast<glacier::Slider*>(interface->widget("scale"));
   CHECK(scale);
   scale->setValue(175);
-  CHECK(interface.value("percent") == "175%");
+  CHECK(interface->value("percent") == "175%");
   wizard.reject();
   CHECK(settings.value("ui_scale").empty());
   CHECK(wizard.open(2));
   CHECK(scale->value() == 100);
   scale->setValue(150);
   CHECK(wizard.next());
-  auto& makers = *static_cast<glacier::JsonLayout*>(wizard.page(3));
-  CHECK(makers.setValue("MV", ""));
-  CHECK(makers.setValue("MZ", ""));
+  auto* makers = dynamic_cast<glacier::JsonLayout*>(wizard.page(3));
+  CHECK(makers);
+  auto* allowMissing = dynamic_cast<glacier::CheckBox*>(makers->widget("allowMissingEngines"));
+  CHECK(allowMissing && !allowMissing->isVisible() && !wizard.allowsMissingEngines());
+  CHECK(makers->setValue("MV", ""));
+  CHECK(makers->setValue("MZ", ""));
   CHECK(!wizard.next());
-  CHECK(makers.setValue("MZ", temp.string()));
-  auto* version = dynamic_cast<glacier::ComboBox*>(makers.widget("versionMZ"));
+  allowMissing->setChecked(true);
+  CHECK(!wizard.next() && !wizard.allowsMissingEngines());
+  allowMissing->setChecked(false);
+  CHECK(makers->setValue("MZ", temp.string()));
+  auto* version = dynamic_cast<glacier::ComboBox*>(makers->widget("versionMZ"));
   CHECK(version);
   version->setCurrentIndex(2);
   CHECK(wizard.next());
-  auto& projects = *static_cast<glacier::JsonLayout*>(wizard.page(4));
-  CHECK(projects.setValue("projects", (temp / "missing").string()));
+  auto* projects = dynamic_cast<glacier::JsonLayout*>(wizard.page(4));
+  CHECK(projects);
+  CHECK(projects->setValue("projects", (temp / "missing").string()));
   CHECK(!wizard.next());
-  CHECK(projects.setValue("projects", temp.string()));
+  CHECK(projects->setValue("projects", temp.string()));
   CHECK(wizard.next());
   CHECK(wizard.isOpen() && wizard.currentIndex() == 5);
-  auto& extensions = *static_cast<glacier::JsonLayout*>(wizard.page(5));
-  CHECK(extensions.value("projectExtensions") == "false");
+  auto* extensions = dynamic_cast<glacier::JsonLayout*>(wizard.page(5));
+  CHECK(extensions);
+  CHECK(extensions->value("projectExtensions") == "false");
   CHECK(settings.value("projectExtensions").empty());
-  CHECK(extensions.setValue("projectExtensions", "true"));
+  CHECK(extensions->setValue("projectExtensions", "true"));
   CHECK(wizard.next());
   CHECK(!wizard.isOpen());
   settings.clear();
@@ -90,18 +108,50 @@ int main() {
   CHECK(wizard.currentIndex() == 4);
   CHECK(scale->value() == 150);
   CHECK(wizard.next());
-  CHECK(extensions.value("projectExtensions") == "true");
-  CHECK(extensions.setValue("projectExtensions", "false"));
+  CHECK(extensions->value("projectExtensions") == "true");
+  CHECK(extensions->setValue("projectExtensions", "false"));
   wizard.reject();
   CHECK(settings.value("projectExtensions") == "1");
-  CHECK(wizard.open(5) && extensions.value("projectExtensions") == "true");
-  CHECK(extensions.setValue("projectExtensions", "false"));
+  CHECK(wizard.open(5) && extensions->value("projectExtensions") == "true");
+  CHECK(extensions->setValue("projectExtensions", "false"));
   CHECK(wizard.next() && settings.value("projectExtensions") == "0");
   wizard.reject();
+
+  // The launch flag prechecks the override for this session. The ordinary
+  // setup marker must stay unset when the installation list is empty.
+  glacier::Application::setDeveloperMode(true);
+  CHECK(wizard.open(3, true));
+  wizard.layout(viewport);
+  CHECK(allowMissing->isVisible() && allowMissing->isChecked() && wizard.allowsMissingEngines());
+  CHECK(makers->setValue("MV", "") && makers->setValue("MZ", (temp / "missing").generic_string()));
+  CHECK(!wizard.next());
+  CHECK(makers->setValue("MZ", ""));
+  CHECK(wizard.next() && wizard.next() && wizard.next() && !wizard.isOpen());
+  settings.clear();
+  CHECK(manager.load());
+  CHECK(!settings.contains("allow_missing_engines") && !settings.contains("developer_mode"));
+  CHECK(editor::FirstBootWizard::required(settings) && !editor::FirstBootWizard::required(settings, true));
+  CHECK(wizard.open(3) && !allowMissing->isChecked());
+  CHECK(makers->setValue("MV", "") && makers->setValue("MZ", ""));
+  allowMissing->click();
+  CHECK(wizard.allowsMissingEngines());
+  glacier::Application::setDeveloperMode(false);
+  CHECK(!allowMissing->isVisible() && !wizard.next());
+  glacier::Application::setDeveloperMode(true);
+  CHECK(allowMissing->isVisible() && wizard.next() && wizard.next() && wizard.next());
+  settings.clear();
+  CHECK(manager.load() && settings.value("allow_missing_engines") == "1");
+  CHECK(!editor::FirstBootWizard::required(settings));
+  glacier::Application::setDeveloperMode(false);
+  CHECK(editor::FirstBootWizard::required(settings, true));
+  CHECK(wizard.open(3) && !wizard.allowsMissingEngines());
+  CHECK(makers->setValue("MV", "") && makers->setValue("MZ", "") && !wizard.next());
+  wizard.reject();
+
   const auto legacy = temp / "config.json";
   const auto marker = temp / "Example.rmmzproject";
   std::ofstream(marker) << "RPGMZ 1.0.0";
-  const nlohmann::json original = {{"ranFirstBootWizard", true}, {"lastProject", marker.generic_string()}, {"uiScale", 1.75}, {"rpgMakerMZVersion", 1}, {"projectBaseDirectory", "legacy"}};
+  const nlohmann::ordered_json original = {{"ranFirstBootWizard", true}, {"lastProject", marker.generic_string()}, {"uiScale", 1.75}, {"rpgMakerMZVersion", 1}, {"projectBaseDirectory", "legacy"}};
   std::ofstream(legacy) << original;
   settings.clear();
   settings.setValue("projectBaseDirectory", "");
@@ -121,7 +171,7 @@ int main() {
   CHECK(editor::startup::lastProject(settings) == other);
   CHECK(!editor::startup::importLegacy(settings, legacy));
   CHECK(editor::startup::lastProject(settings) == other);
-  CHECK(nlohmann::json::parse(std::ifstream(legacy), nullptr, false) == original);
+  CHECK(nlohmann::ordered_json::parse(std::ifstream(legacy), nullptr, false) == original);
   settings.setValue("lastProject", legacy.generic_string());
   CHECK(editor::startup::lastProject(settings).empty());
   std::ofstream(legacy) << "invalid";

@@ -34,6 +34,8 @@ struct EditorCommandLine {
     args.add({"--game-debug", "Open the game debugger"});
     args.add({"--debug-windows", "Open the debug tools"});
     args.add({"--game-preview", "Show the map in game preview mode"});
+    args.add({.name = "--developer-mode", .description = "Show developer controls for this launch"});
+    args.add({.name = "--allow-missing-engines", .description = "Allow setup and blank projects without an RPG Maker installation for this launch"});
     args.add({"--first-boot", "Run the setup wizard, starting at page 1 by default", "[=1..6]", false, "view", "1"});
     args.add({"--animation", "Preview an animation by database ID", "ID", false, "view"});
     args.add({"--effect-sprites", "Preview unlit MZ sprites with Glacier instead of the full OpenGL effect renderer"});
@@ -46,6 +48,7 @@ struct EditorCommandLine {
     view("--about", "Show the About dialog");
     view("--settings", "Open interface settings");
     view("--fonts", "Open font settings");
+    view("--new-project", "Show the New Project dialog");
     view("--file-dialog", "Show the built-in project picker");
     view("--regions", "Edit map regions");
     view("--directions", "Edit tileset passage directions");

@@ -89,6 +89,15 @@
       ]
     },
     {
+      "type": "CheckBox",
+      "id": "allowMissingEngines",
+      "text": "Allow missing engines (development only)",
+      "toolTip": "Allow setup and blank projects without an installation. Copying an example still requires its files.",
+      "translatable": true,
+      "developerOnly": true,
+      "checked": false
+    },
+    {
       "type": "Label",
       "id": "error"
     }

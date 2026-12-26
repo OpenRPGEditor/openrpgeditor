@@ -85,6 +85,16 @@ int main() {
   require(picker);
   const auto area = find.operator()<glacier::Widget>("members")->geometry();
   const auto center = glacier::util::rectCenter(area);
+  for (const auto cancel : {KeyEscape, FocusLost}) {
+    view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
+    view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
+    require(spin("x")->value() > 408 && !pages.isModified());
+    view.handle({.type = MouseUp, .x = center.x + 50, .y = center.y + 10, .button = 3}, bounds);
+    require(!pages.isModified());
+    view.handle({.type = cancel}, bounds);
+    require(spin("x")->value() == 408 && spin("y")->value() == 312 && pages.document() == doc && !pages.isModified());
+  }
+
   view.handle({.type = MouseDown, .x = center.x, .y = center.y - 5, .button = 1}, bounds);
   view.handle({.type = MouseMove, .x = center.x + 50, .y = center.y + 10, .button = 1}, bounds);
   require(!pages.isModified());

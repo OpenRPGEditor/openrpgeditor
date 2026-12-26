@@ -32,6 +32,11 @@ add_test(NAME tileset_document COMMAND ore_tileset_document_test)
 add_executable(ore_troop_model_test "${CMAKE_CURRENT_LIST_DIR}/TroopModelTest.cpp")
 target_link_libraries(ore_troop_model_test PRIVATE librpgm)
 add_test(NAME troop_model COMMAND ore_troop_model_test)
+
+add_executable(ore_troop_formation_test "${CMAKE_CURRENT_LIST_DIR}/TroopFormationTest.cpp")
+target_link_libraries(ore_troop_formation_test PRIVATE librpgm)
+add_test(NAME troop_formation COMMAND ore_troop_formation_test)
+list(APPEND test_targets ore_troop_formation_test)
 list(APPEND editor_targets ore_tileset_document_test ore_troop_model_test)
 
 add_executable(ore_package_test ${CMAKE_CURRENT_LIST_DIR}/PackageTest.cpp)

@@ -6,20 +6,95 @@
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
+#include "Editor/Project/Project.hpp"
 #include "EventCommandFormTest.hpp"
 #include "EventCommandSelectionTest.hpp"
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include <cmath>
 #include <utility>
+#include <vector>
 
 #include "CommandReferenceTest.hpp"
 #include "Database/Database.hpp"
 
 namespace {
+bool checkRouteScroll(const editor::MapState& map) {
+  using enum glacier::render::InputEventType;
+  using glacier::Key;
+  using glacier::Vec2;
+  editor::MovementRoutePreview preview;
+  preview.setMap(&map, 1);
+  preview.setCharacter(10, 10, editor::defaultEventPage());
+  constexpr glacier::Rect area{.x = 37, .y = 21, .width = 360, .height = 280};
+  preview.setGeometry(area);
+  const auto visible = preview.visibleArea();
+  const auto send = [&](glacier::render::InputEventType type, Vec2 point, int button = 1) {
+    return preview.handle({.type = type, .x = point.x, .y = point.y, .button = button});
+  };
+
+  const auto at = [&](float column, float row) {
+    const auto tile = preview.centerTile();
+    return std::abs(tile.x - column) < .001F && std::abs(tile.y - row) < .001F;
+  };
+
+  const auto key = [&](Key code) {
+    return preview.handle({.type = KeyInput, .control = true, .key = code});
+  };
+  const auto center = glacier::util::rectCenter(area) + Vec2{.x = 0, .y = 4.5F};
+  const auto anchor = center + Vec2{.x = 96, .y = 48};
+  send(MouseMove, anchor);
+  if (!at(10, 10) || !preview.handle({.type = MouseWheel, .y = -1}) || !at(10, 11) || !preview.handle({.type = MouseWheel, .y = -1, .shift = true}) || !at(11, 11) ||
+      !preview.handle({.type = MouseWheel, .x = 1}) || !at(10, 11)) {
+    return false;
+  }
+
+  // With the camera one row lower, a click at its center adds one down step.
+  std::vector<int> moves;
+  preview.movesRequested.connect([&moves](std::vector<int> codes) {
+    moves = std::move(codes);
+  });
+  if (!send(MouseDown, center) || !send(MouseUp, center) || moves != std::vector<int>{1}) {
+    return false;
+  }
+
+  send(MouseMove, anchor);
+  // The tile beneath the pointer stays fixed for both wheel and keyboard zoom.
+  constexpr float zoomed = 54;
+  const auto anchored = [&] {
+    return at(12 - (96 / zoomed), 12 - (48 / zoomed));
+  };
+  if (!preview.handle({.type = MouseWheel, .y = 1, .control = true}) || !anchored() || !key(Key::Minus) || !at(10, 11) || !key(Key::Equal) || !anchored() || !key(Key::Digit0) || !at(10, 11)) {
+    return false;
+  }
+
+  const Vec2 bottom{.x = center.x, .y = visible.bottom() + 5};
+  const Vec2 right{.x = visible.right() + 5, .y = center.y};
+  if (!send(MouseDown, bottom) || !send(MouseMove, {.x = visible.right(), .y = bottom.y}) || !send(MouseUp, center) || !at(19, 11) || !send(MouseDown, right) ||
+      !send(MouseMove, {.x = right.x, .y = visible.y}) || !send(MouseUp, center) || !at(19, 0)) {
+    return false;
+  }
+
+  preview.setCharacter(10, 10, editor::defaultEventPage());
+  const auto drag = center + Vec2{.x = 48, .y = -48};
+  if (!at(10, 10) || !send(MouseDown, center, 2) || !send(MouseMove, drag, 2) || !send(MouseUp, drag, 2) || !at(9, 11)) {
+    return false;
+  }
+
+  preview.setGeometry({.x = area.x, .y = area.y, .width = area.width, .height = 1100});
+  if (preview.visibleArea().width <= visible.width || !preview.handle({.type = MouseWheel, .y = 1}) || !at(9, 11) || !preview.handle({.type = MouseWheel, .x = 1}) || !at(8, 11)) {
+    return false;
+  }
+
+  preview.setGeometry({.x = area.x, .y = area.y, .width = 1100, .height = 1100});
+  return preview.handle({.type = MouseWheel, .x = 1, .y = 1}) && at(8, 11);
+}
+
 template <class T>
 T* firstChild(glacier::Widget& parent) {
   for (auto& child : parent.children()) {
@@ -424,6 +499,10 @@ int main() {
   }
 
   map.tiles.flags = {0};
+  if (!checkRouteScroll(map)) {
+    return 252;
+  }
+
   route.setContext(&map, {{"id", 1}, {"x", 10}, {"y", 10}}, editor::defaultEventPage());
   auto* preview = dynamic_cast<editor::MovementRoutePreview*>(route.findChild("routePreview"));
   auto* popup = dynamic_cast<glacier::ListWidget*>(route.findChild("placeMovement"));

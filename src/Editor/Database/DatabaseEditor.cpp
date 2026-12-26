@@ -858,7 +858,7 @@ bool DatabaseEditor::reload() {
     return false;
   }
 
-  if (m_tiles->loadTilesets(m_file, m_tiles->directory())) {
+  if (m_tiles->reload()) {
     return true;
   }
 

@@ -1,3 +1,4 @@
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/BattleTest.hpp"
@@ -6,6 +7,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
+#include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetEditor.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
@@ -31,6 +33,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <source_location>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -187,6 +190,48 @@ void checkTileZoom() {
 
 } // namespace
 
+namespace {
+void checkTilesetController(const fs::path& root) {
+  const auto file = root / rpgm::files::TILESETS;
+  constexpr std::string_view original = R"([null,{"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[],"plugin":7}])";
+  std::ofstream(file) << original;
+  rpgm::DatabaseDocuments documents(root);
+  const auto source = documents.open(file);
+  std::ofstream(file) << "[]";
+  editor::TilesetController controller;
+  require(controller.load(file, source));
+  controller.document().setName(0, "Forest");
+  require(!controller.reload() && controller.document().isModified());
+  require(controller.document().records().front().name == "Forest");
+  std::string error;
+  bool called = false;
+  require(!controller.save(file, error, [&called] {
+    called = true;
+    return true;
+  }));
+  require(!called && !error.empty() && read(file).empty());
+  std::ofstream(file) << original;
+  require(!controller.save(file, error, [] {
+    return false;
+  }));
+  require(controller.document().isModified() && read(file).at(1).at("name") == "Field");
+  require(!controller.save(file, error, [&file] {
+    std::ofstream(file) << "[]";
+    return true;
+  }));
+  require(!error.empty() && controller.document().isModified() && read(file).empty());
+  std::ofstream(file) << " " << original;
+  require(controller.save(file, error, [] {
+    return true;
+  }));
+  const auto saved = read(file);
+  require(!controller.document().isModified() && saved.at(1).at("name") == "Forest" && saved.at(1).at("plugin") == 7);
+  std::ofstream(file) << original;
+  require(controller.reload() && controller.document().records().front().name == "Field");
+}
+
+} // namespace
+
 int main() {
   checkMarkerGlow();
   checkTileZoom();
@@ -195,6 +240,7 @@ int main() {
   const auto root = fs::temp_directory_path(ec) / std::format("ore-battle-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   const auto data = root / "data";
   require(!ec && fs::create_directories(data, ec));
+  checkTilesetController(root);
   rpgm::DatabaseDocuments documents(data);
   require(rpgm::files::mapName(1) == "Map001.json" && rpgm::files::mapName(1000) == "Map1000.json");
   require(root / rpgm::files::projectRelative(rpgm::files::SYSTEM) == data / "System.json");
@@ -219,7 +265,7 @@ int main() {
   const auto db = data / "Tilesets.json";
   {
     editor::TilesetEditor page;
-    require(page.loadTilesets(db, {}, documents.find(db).get()));
+    require(page.loadTilesets(db, {}, documents.open(db)));
     checkTileFlags(page);
     require(page.name() == "Field" && page.findChild("categoryTroops") == nullptr);
     page.edit(1, false, 0);
@@ -228,7 +274,7 @@ int main() {
     require(!page.document().isModified());
   }
 
-  require(editor.tilesets().loadTilesets(db, {}, documents.find(db).get()));
+  require(editor.tilesets().loadTilesets(db, {}, documents.open(db)));
   editor.setGroupedObjects(true);
   editor.bindDatabase(db, nullptr);
   editor.setGeometry({0, 0, 1280, 720});

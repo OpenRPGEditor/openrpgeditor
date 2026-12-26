@@ -1,8 +1,8 @@
 #pragma once
-#include "Database/JsonTransaction.hpp"
 #include "Database/TilesetDocument.hpp"
 #include "Editor/Database/RecordPanel.hpp"
 #include "Editor/Database/TileMarkerGlow.hpp"
+#include "Editor/Database/TilesetController.hpp"
 #include "Editor/Database/TilesetViewport.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
@@ -44,15 +44,15 @@ public:
   }
 
   [[nodiscard]] const ProjectFiles::TilesetDocument& document() const {
-    return m_tilesets;
+    return m_controller.document();
   }
 
   [[nodiscard]] int selectedId() const {
-    return m_tilesets.records().empty() ? 0 : m_tilesets.records().at(static_cast<size_t>(m_selected)).index;
+    return m_controller.document().records().empty() ? 0 : m_controller.document().records().at(static_cast<size_t>(m_selected)).index;
   }
 
   [[nodiscard]] bool loaded() const {
-    return !m_source.empty();
+    return m_controller.loaded();
   }
 
   bool save(const std::filesystem::path& file, std::string& error, const std::function<bool()>& beforeCommit);
@@ -76,7 +76,8 @@ public:
   void selectMode(Mode mode);
   void selectSet(int index);
   void undo(bool redo = false);
-  bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, const rpgm::JsonTransaction* snapshot = nullptr);
+  bool loadTilesets(const std::filesystem::path& file, const std::filesystem::path& directory, TilesetController::Input input);
+  bool reload();
 
   const std::filesystem::path& directory() const {
     return m_directory;
@@ -85,11 +86,11 @@ public:
   [[nodiscard]] std::string_view name() const;
 
   [[nodiscard]] int setCount() const {
-    return static_cast<int>(m_tilesets.records().size());
+    return static_cast<int>(m_controller.document().records().size());
   }
 
   [[nodiscard]] std::uint16_t flag(int id) const {
-    return m_tilesets.flag(static_cast<size_t>(m_selected), id);
+    return m_controller.document().flag(static_cast<size_t>(m_selected), id);
   }
 
   [[nodiscard]] glacier::Rect grid() const {
@@ -103,7 +104,8 @@ protected:
 
 private:
   void refreshRecords();
-  ProjectFiles::TilesetDocument m_tilesets;
+  void refreshDocument();
+  TilesetController m_controller;
   void retranslate();
   glacier::ScopedConnection m_translation;
   void selectPage(int page);
@@ -141,7 +143,6 @@ private:
   std::vector<int> m_visibleSets;
   bool m_updating = false;
   std::filesystem::path m_directory;
-  std::string m_source;
   std::array<glacier::PushButton*, 7> m_modes{};
   std::array<glacier::PushButton*, 5> m_pages{};
   std::string m_filter;

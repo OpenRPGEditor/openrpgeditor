@@ -16,6 +16,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/SideTabBar.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
@@ -214,13 +215,17 @@ private:
   [[nodiscard]] glacier::PushButton* activeMaximum() const;
   void openMaximum();
   ObjectPicker m_limitPicker;
+  [[nodiscard]] bool loadNavigation();
   void createPages();
   void retranslate();
   glacier::ScopedConnection m_translation;
   void layoutControls();
-  glacier::HeaderedGroupBox* m_filterGroup;
-  glacier::LineEdit* m_filter;
-  glacier::CheckBox* m_byHeader;
+  void updateCategoryHover(glacier::Vec2 point, bool clear);
+  glacier::JsonLayout* m_navigation{};
+  glacier::PushButton* m_hoveredCategory{};
+  glacier::HeaderedGroupBox* m_filterGroup{};
+  glacier::LineEdit* m_filter{};
+  glacier::CheckBox* m_byHeader{};
   ItemEditor* m_items{};
   DatabasePageEditor* m_databasePage{};
   ImagePicker m_systemImages;

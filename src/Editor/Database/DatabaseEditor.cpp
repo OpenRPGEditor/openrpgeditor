@@ -2,8 +2,9 @@
 #include "Database/ActorDocument.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseSave.hpp"
-#include "Editor/App/TranslationKey.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/ActorEditor.hpp"
+#include "Editor/Database/DatabaseNavigation.ui.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
@@ -14,6 +15,7 @@
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/layout/SizePolicy.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
@@ -21,6 +23,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/SideTabBar.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -32,6 +35,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 #ifdef EDITOR_JSON
@@ -40,23 +44,26 @@
 
 namespace editor {
 namespace {
-constexpr std::array CATEGORIES{trNoop("Actors"), trNoop("Classes"),        trNoop("Skills"),     trNoop("Items"),    trNoop("Weapons"),       trNoop("Armors"), trNoop("Enemies"),
-                                trNoop("Troops"), trNoop("States"),         trNoop("Animations"), trNoop("Tilesets"), trNoop("Common Events"), trNoop("System"), trNoop("Types"),
-                                trNoop("Terms"),  trNoop("Game Constants"), trNoop("Templates"),  trNoop("Mappings"), trNoop("Documentation"), trNoop("Locale")};
+constexpr std::array CATEGORY_IDS{
+    "categoryActors", "categoryClasses",       "categorySkills",     "categoryItems",    "categoryWeapons",       "categoryArmors", "categoryEnemies",
+    "categoryTroops", "categoryStates",        "categoryAnimations", "categoryTilesets", "categoryCommonEvents",  "categorySystem", "categoryTypes",
+    "categoryTerms",  "categoryGameConstants", "categoryTemplates",  "categoryMappings", "categoryDocumentation", "categoryLocale",
+};
 } // namespace
 
-DatabaseEditor::DatabaseEditor() {
-  m_filterGroup = emplaceChild<glacier::HeaderedGroupBox>();
-  m_filterGroup->setObjectName("filterGroup");
-  m_filterGroup->setCheckable(true);
+DatabaseEditor::DatabaseEditor()
+: m_navigation(emplaceChild<glacier::JsonLayout>()) {
+  m_navigation->setObjectName("databaseNavigation");
+  if (!loadNavigation()) {
+    m_error = glacier::tr("Could not load the database navigation form.");
+    setEnabled(false);
+    return;
+  }
+
   m_filterGroup->toggled.connect([this](bool) {
     refreshRecords();
   });
 
-  m_filter = m_filterGroup->emplaceChild<glacier::LineEdit>();
-  m_filter->setObjectName("databaseFilter");
-
-  m_byHeader = m_filterGroup->emplaceChild<glacier::CheckBox>();
   m_filter->textChanged.connect([this](auto) {
     refreshRecords();
   });
@@ -65,18 +72,13 @@ DatabaseEditor::DatabaseEditor() {
     refreshRecords();
   });
 
-  auto slot = m_categories.begin();
-  for (const auto* name : CATEGORIES) {
-    auto* button = emplaceChild<glacier::PushButton>();
-    const auto index = m_sideTabs.count();
-    button->setCheckable(true);
-    button->setVisible(index < DatabasePages::STANDARD_CATEGORIES);
-    button->setEnabled(index < DatabasePages::STANDARD_CATEGORIES);
-
-    button->setObjectName(std::string("category") + name);
+  for (auto* button : m_categories) {
+    const bool standard = m_sideTabs.count() < DatabasePages::STANDARD_CATEGORIES;
+    button->setVisible(standard);
+    button->setEnabled(standard);
+    button->setSizePolicy(glacier::SizePolicy::ignored());
+    button->setMaximumSize({.width = button->maximumSize().width, .height = 26});
     m_sideTabs.addTab(*button);
-
-    *slot++ = button;
   }
 
   createPages();
@@ -149,6 +151,29 @@ DatabaseEditor::DatabaseEditor() {
   showActors(false);
 }
 
+bool DatabaseEditor::loadNavigation() {
+  FormBindings navigation(*m_navigation, "DatabaseNavigation");
+  if (!navigation.load<glacier::generated::DATABASE_NAVIGATION>()) {
+    return false;
+  }
+
+  navigation.bind(m_filterGroup, "filterGroup");
+  navigation.bind(m_filter, "databaseFilter");
+  navigation.bind(m_byHeader, "byHeader");
+  static_assert(CATEGORY_IDS.size() == std::tuple_size_v<decltype(m_categories)>);
+  const auto* name = CATEGORY_IDS.data();
+  for (auto& button : m_categories) {
+    navigation.bind(button, *name++);
+  }
+
+  if (!navigation.valid()) {
+    return false;
+  }
+
+  m_byHeader->setSizePolicy(glacier::SizePolicy::preferred());
+  return true;
+}
+
 void DatabaseEditor::createPages() {
   m_items = emplaceChild<ItemEditor>();
   m_actors = emplaceChild<ActorEditor>(m_items->effectChoices());
@@ -186,13 +211,6 @@ void DatabaseEditor::createPages() {
 }
 
 void DatabaseEditor::retranslate() {
-  m_filterGroup->setTitle(glacier::tr("Filter"));
-  m_filter->setPlaceholderText(glacier::tr("Search"));
-  m_byHeader->setText(glacier::tr("By header"));
-  for (size_t i = 0; i < m_categories.size(); ++i) {
-    m_categories[i]->setText(glacier::tr(CATEGORIES[i]));
-  }
-
   m_footer[0]->setText(glacier::tr("OK"));
   m_footer[1]->setText(glacier::tr("Cancel"));
   m_footer[2]->setText(glacier::tr("Apply"));
@@ -430,33 +448,27 @@ void DatabaseEditor::layoutControls() {
   m_vertical.setRange(0, height - m_view.height);
   m_horizontal.setPageStep(m_view.width);
   m_vertical.setPageStep(m_view.height);
-  const float origin = g.x - m_horizontal.value();
-  const float x = origin + 5;
-  const float y = g.y + 5 - m_vertical.value();
+  const float origin = isRightToLeft() ? m_view.right() - width + m_horizontal.value() : m_view.x - m_horizontal.value();
+  const float top = m_view.y + 5 - m_vertical.value();
   const float sidebar = glacier::util::clamp(width * .138f, 108.f, 148.f);
-  m_filterGroup->setGeometry({x, y, sidebar, 81});
-  m_filter->setGeometry({x + 6, y + 25, sidebar - 12, 25});
-  m_byHeader->setGeometry({x + 6, y + 51, sidebar - 12, 24});
   const float body = height - 10;
-  const int count = m_categories.back()->isVisible() ? int(m_categories.size()) : DatabasePages::STANDARD_CATEGORIES;
-  const float line = glacier::util::min(pluginRow, (body - 88 - pluginHeight) / static_cast<float>(count));
-  for (int i = 0; i < count; ++i) {
-    m_categories[i]->setGeometry({x, y + 87 + i * line, sidebar, line - 1});
-  }
-
-  float top = y + 87 + (static_cast<float>(count) * line);
+  const float left = isRightToLeft() ? origin + width - sidebar - 5 : origin + 5;
+  m_navigation->setGeometry({.x = left, .y = top, .width = sidebar, .height = body - pluginHeight});
+  const auto* last = m_categories.back()->isVisible() ? m_categories.back() : std::get<DatabasePages::STANDARD_CATEGORIES - 1>(m_categories);
+  float pluginTop = last->geometry().bottom() + 1;
   for (const auto& tab : m_pluginTabs) {
-    tab.button->setGeometry({.x = x, .y = top, .width = sidebar, .height = pluginRow - 1});
-    top += pluginRow;
+    tab.button->setGeometry({.x = left, .y = pluginTop, .width = sidebar, .height = pluginRow - 1});
+    pluginTop += pluginRow;
   }
 
-  const float records = x + sidebar + 5;
-  m_actors->setGeometry({records, y, width - sidebar - 16, body});
+  const float records = isRightToLeft() ? origin + 6 : left + sidebar + 5;
+  m_actors->setGeometry({.x = records, .y = top, .width = width - sidebar - 16, .height = body});
   m_items->setGeometry(m_actors->geometry());
   m_databasePage->setGeometry(m_actors->geometry());
   if (auto* panel = activePluginTab()) {
     panel->setGeometry(m_databasePage->geometry());
   }
+
   m_tiles->setGeometry(m_actors->geometry());
   buttons.layout({g.x + 5, g.bottom() - 40, g.width - 10, 38}, m_footer);
 }
@@ -554,6 +566,26 @@ void DatabaseEditor::undo(bool redo) {
   m_tiles->undo(redo);
 }
 
+void DatabaseEditor::updateCategoryHover(glacier::Vec2 point, bool clear) {
+  auto* hit = !clear && m_view.contains(point) ? dynamic_cast<glacier::PushButton*>(m_navigation->widgetAt(point)) : nullptr;
+  if (hit != nullptr && !hit->isEnabled()) {
+    hit = nullptr;
+  }
+
+  if (m_hoveredCategory == hit) {
+    return;
+  }
+
+  if (m_hoveredCategory != nullptr) {
+    m_hoveredCategory->setHovered(false);
+  }
+
+  m_hoveredCategory = hit;
+  if (hit != nullptr) {
+    hit->setHovered(true);
+  }
+}
+
 void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::render::InputEvent& event) {
   using enum glacier::render::InputEventType;
   if (m_limitPicker.isOpen()) {
@@ -606,6 +638,10 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
   }
 
   const glacier::Vec2 pos{event.x, event.y};
+  if (event.type == MouseMove || event.type == MouseDown || event.type == MouseLeave || event.type == FocusLost) {
+    updateCategoryHover(pos, event.type == MouseLeave || event.type == FocusLost || m_dragBar != nullptr);
+  }
+
   if (m_dragBar) {
     if (event.type == MouseUp || event.type == FocusLost || event.type == KeyEscape || event.leftButtonHeld == false) {
       m_dragBar->setPressed(false);
@@ -708,6 +744,11 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
+  if (event.type == MouseDown && event.button == 1 && m_hoveredCategory != nullptr) {
+    m_hoveredCategory->click();
+    return;
+  }
+
   if (showingActors() && m_actors->handle(renderer, event, m_cursor)) {
     return;
   }
@@ -746,7 +787,7 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     }
 
     layoutControls();
-
+    updateCategoryHover(m_cursor, false);
     return;
   }
 

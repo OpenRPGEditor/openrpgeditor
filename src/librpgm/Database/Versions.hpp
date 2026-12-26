@@ -31,6 +31,7 @@ static constexpr std::array KNOWN_RPG_MZ_VERSIONS = {
   "RPGMZ 1.8.0"sv,
   "RPGMZ 1.8.1"sv,
   "RPGMZ 1.9.0"sv,
+  "RPGMZ 1.10.0"sv,
 };
 
 // clang-format on

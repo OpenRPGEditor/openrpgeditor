@@ -43,6 +43,8 @@ add_library(ore_project STATIC
     Editor/Map/RegionTools.cpp
     Editor/Map/RegionOverlay.cpp
     Editor/Map/RegionPolygon.cpp
+    Editor/App/SteamResolver.cpp
+    Editor/Project/NewProjectDialog.cpp
     Editor/Project/MigrationDialog.cpp
     Editor/Logging/Log.cpp
     Editor/App/NoticeDialog.cpp

@@ -176,6 +176,47 @@ int main() {
   spin("rating")->setValue(2);
   click("cancel");
   require(record()["actions"][0]["rating"] == 4);
+
+  click("dropItems/2");
+  click("accept");
+  require(record().at("dropItems").size() == 1);
+  const Json drops = Json::array(
+      {{{"kind", 1}, {"dataId", 37}, {"denominator", 2000}, {"plugin", true}}, {{"kind", 0}, {"dataId", 4}, {"denominator", 1800}}, {{"kind", 0}}, {{"kind", 3}, {"dataId", 2}, {"denominator", 42}}});
+  require(pages.set("/1/dropItems", drops));
+  view.refresh();
+  click("dropItems/0");
+  require(spin("denominator")->value() == 2000);
+  combo("kind")->setCurrentIndex(2);
+  combo("kind")->setCurrentIndex(1);
+  click("accept");
+  click("dropItems/1");
+  require(!spin("denominator")->isEnabled());
+  click("accept");
+  require(record().at("dropItems") == drops);
+
+  const auto editRating = [&](int type, double first, double second) {
+    const Json original = {{"conditionType", type}, {"conditionParam1", first}, {"conditionParam2", second}, {"rating", 12}, {"skillId", 1}, {"extra", 42}};
+    require(pages.set("/1/actions/0", original));
+    view.refresh();
+    click("edit");
+    require(spin("rating")->value() == 12);
+    if (type == 5) {
+      require(spin("level")->value() == 120);
+    }
+
+    spin("rating")->setValue(7);
+    click("accept");
+    auto expected = original;
+    expected.at("rating") = 7;
+    require(record().at("actions").front() == expected);
+    require(pages.undo() && record().at("actions").front() == original);
+  };
+
+  editRating(0, 8, 10);
+  editRating(2, 0.333333333, 0.999992);
+  editRating(5, 120, 9);
+  editRating(4, 7, 12);
+  const auto actions = record().at("actions");
   open(8);
   require(!spin("minTurns")->isEnabled() && !spin("stepsToRemove")->isEnabled());
   combo("autoRemovalTiming")->setCurrentIndex(1);
@@ -208,6 +249,8 @@ int main() {
   view.handle({.type = KeyDelete}, bounds);
   require(record()["list"].size() == 1);
   require(pages.save());
+  open(6);
+  require(pages.reload() && record().at("dropItems") == drops && record().at("actions") == actions);
   open(2);
   require(pages.reload() && record()["message1"] == " %1 casts %2! " && record()["extension"] == 45);
   const auto mv = root / "other" / "data";

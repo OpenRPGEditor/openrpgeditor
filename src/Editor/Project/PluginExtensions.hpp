@@ -2,8 +2,11 @@
 #define ORE_PLUGIN_EXTENSIONS_HPP
 
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
+
+struct Plugin;
 
 namespace editor {
 class PluginExtensions {
@@ -15,6 +18,7 @@ public:
 
   // Suggestions only. The caller decides which suffixes to enable.
   [[nodiscard]] static std::vector<Candidate> scan(const std::filesystem::path& projectRoot);
+  [[nodiscard]] static std::vector<Candidate> scan(const std::filesystem::path& projectRoot, std::span<const Plugin> plugins);
 };
 } // namespace editor
 

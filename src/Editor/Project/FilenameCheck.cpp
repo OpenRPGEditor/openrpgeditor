@@ -3,6 +3,7 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/JsonTransaction.hpp"
+#include "Database/Plugins.hpp"
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Project/FilenameNormalizer.hpp"
 #include "Editor/Project/PluginExtensions.hpp"
@@ -19,7 +20,9 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
+#include <optional>
 #include <set>
+#include <span>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -331,6 +334,7 @@ Documents::Input stageDocument(rpgm::AtomicFile& output, const Documents::Input&
 
 struct FilenameCheck::Impl {
   std::shared_ptr<Documents> documents;
+  std::optional<std::vector<Plugin>> plugins;
   Extensions builtins;
   Extensions custom;
   Extensions automatic;
@@ -425,6 +429,13 @@ void FilenameCheck::setProject(std::shared_ptr<Documents> documents, bool mz, st
   m_state->mz = mz;
   m_state->builtins = engineExtensions(mz);
   m_state->ids = std::move(ids);
+}
+
+void FilenameCheck::setProject(std::shared_ptr<Documents> documents, bool mz, std::vector<int> ids, std::span<const Plugin> plugins) {
+  setProject(std::move(documents), mz, std::move(ids));
+  // The worker must never borrow live plugin records. An empty project list
+  // is authoritative too. Only standalone scans read the deployment manifest.
+  m_state->plugins.emplace(plugins.begin(), plugins.end());
 }
 
 const std::vector<FilenameCheck::Issue>& FilenameCheck::issues() const {
@@ -553,7 +564,7 @@ void FilenameCheck::scanPlugins() {
   m_state->finished = false;
   m_state->scanningPlugins = true;
   m_state->worker = std::jthread([state = m_state.get(), root = m_state->documents->directory().parent_path()] {
-    state->discovered = PluginExtensions::scan(root);
+    state->discovered = state->plugins ? PluginExtensions::scan(root, *state->plugins) : PluginExtensions::scan(root);
     state->finished = true;
   });
 }

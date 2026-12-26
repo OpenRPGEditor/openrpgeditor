@@ -1,6 +1,8 @@
 #include "Database/Database.hpp"
+#include "Database/Plugins.hpp"
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
+#include <span>
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
@@ -1523,7 +1525,12 @@ int main(int argc, char** argv) {
       ids.push_back(map.id);
     }
 
-    errors.check().setProject(project.documents, mzProject, std::move(ids));
+    std::span<const Plugin> enginePlugins;
+    if (project.database && project.database->plugins) {
+      enginePlugins = project.database->plugins->plugins;
+    }
+
+    errors.check().setProject(project.documents, mzProject, std::move(ids), enginePlugins);
     for (const auto& [pluginName, extension] : editorTools.fileExtensions()) {
       errors.check().addEditorExtension(pluginName, extension);
     }

@@ -1,5 +1,6 @@
 #include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
+#include "Database/Plugins.hpp"
 #include "Editor/Project/ErrorCheckingDialog.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -117,7 +118,13 @@ int main() {
   const auto actors = root / "data" / rpgm::files::ACTORS;
   auto documents = std::make_shared<rpgm::DatabaseDocuments>(root / "data");
   editor::ErrorCheckingDialog dialog;
-  dialog.check().setProject(documents, false, {});
+  auto plugins = Plugins::load(root / "js/plugins.js");
+  require(plugins.valid() && plugins.plugins.size() == 2);
+  dialog.check().setProject(documents, false, {}, plugins.plugins);
+  // Simulate a project changed on disk after the editor took its snapshot.
+  plugins.plugins.clear();
+  write(root / "js/plugins.js", "var $plugins = [];");
+
   dialog.check().addEditorExtension("Terrain Editor", ".terrain");
   dialog.check().rescan();
   require(dialog.open());
@@ -258,5 +265,11 @@ int main() {
   require(!dialog.isOpen() && dialog.open());
   send({.type = KeyEscape});
   require(!dialog.isOpen());
+
+  write(root / "js/plugins.js", R"(var $plugins = [{"name":"Weather","status":true,"parameters":{}}];)");
+  dialog.check().setProject(documents, false, {}, plugins.plugins);
+  dialog.check().scanPlugins();
+  wait();
+  require(dialog.check().candidates().empty());
   return 0;
 }

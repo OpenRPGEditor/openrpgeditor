@@ -4,6 +4,7 @@
 #include "Editor/Project/PluginExtensions.hpp"
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,6 +12,8 @@
 namespace rpgm {
 class DatabaseDocuments;
 }
+
+struct Plugin;
 
 namespace editor {
 class FilenameCheck {
@@ -28,6 +31,7 @@ public:
   FilenameCheck();
   ~FilenameCheck();
   void setProject(std::shared_ptr<rpgm::DatabaseDocuments> documents, bool mz, std::vector<int> ids);
+  void setProject(std::shared_ptr<rpgm::DatabaseDocuments> documents, bool mz, std::vector<int> ids, std::span<const Plugin> plugins);
   FilenameCheck(const FilenameCheck&) = delete;
   FilenameCheck& operator=(const FilenameCheck&) = delete;
   FilenameCheck(FilenameCheck&&) = delete;

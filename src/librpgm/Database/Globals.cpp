@@ -56,7 +56,7 @@ std::string DecodeEnumName(std::string_view str) {
   /* Add new encodings *before* this or it will clobber them */
   ReplaceStr(result, "_", " ");
 
-  return tr(result);
+  return rpgm::i18n::tr(result);
 }
 
 namespace {
@@ -105,7 +105,7 @@ std::string UndectorateEnumName(std::string_view str) {
 
   auto result = stripEnumDecorations(str);
   ReplaceStr(result, "_", " ");
-  return tr(result);
+  return rpgm::i18n::tr(result);
 }
 
 std::string EnumIdentifier(std::string_view str) {

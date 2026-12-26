@@ -69,6 +69,12 @@ add_executable(OpenRPGEditor
     Editor/Database/ActorEditor.cpp
     Editor/Database/TilesetEditor.cpp)
 glacier_add_resources(OpenRPGEditor assets/editor.grc)
+file(GLOB model_catalogs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/librpgm/i18n/po/*.po")
+foreach(catalog IN LISTS model_catalogs)
+  get_filename_component(locale "${catalog}" NAME_WE)
+  glacier_add_translation(OpenRPGEditor "${catalog}" "librpgm.${locale}")
+endforeach()
+
 file(GLOB ore_catalogs CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/i18n/locales/po/*.po")
 foreach(catalog IN LISTS ore_catalogs)
   get_filename_component(locale "${catalog}" NAME_WE)

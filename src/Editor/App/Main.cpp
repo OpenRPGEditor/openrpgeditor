@@ -39,6 +39,7 @@
 #include "glacier/widgets/dialogs/FileDialog.hpp"
 #include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
+#include "Utils/Translation.hpp"
 #include <charconv>
 #include <chrono>
 #include <iostream>
@@ -542,7 +543,8 @@ int main(int argc, char** argv) {
     config.backend = glacier::render::BackendType::Vulkan;
   }
 
-  glacier::Application app("OpenRPGEditor", "OpenRPGEditor", "1");
+  glacier::Application app("OpenRPGEditor", "OpenRPGEditor", "1", {"librpgm"});
+  rpgm::i18n::setTranslator(&glacier::tr);
   using Clock = std::chrono::steady_clock;
   constexpr auto translationInterval = std::chrono::milliseconds(500);
   auto nextTranslationCheck = Clock::now() + translationInterval;

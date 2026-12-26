@@ -19,5 +19,5 @@ std::string ChangeClassCommand::stringRep(const Database& db, const bool colored
   const auto actName = db.nameOrId(db.actorName(actor), actor);
   const auto clsName = db.nameOrId(db.className(classId), classId);
   return indentText(indent()) + symbol(code()) + ColorFormatter::getColorCode(code(), colored) + trNOOP("Change Class") + colon.data() + actName + ", " + clsName + ", " +
-         (saveLevel ? tr("true") : tr("false")) + ColorFormatter::popColor(colored);
+         (saveLevel ? rpgm::i18n::tr("true") : rpgm::i18n::tr("false")) + ColorFormatter::popColor(colored);
 }

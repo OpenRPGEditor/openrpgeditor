@@ -18,7 +18,7 @@ void ChangeEnemyStateCommand::serializeParameters(nlohmann::ordered_json& out) c
 std::string ChangeEnemyStateCommand::stringRep(const Database& db, const bool colored) const {
   std::string enemyStr;
   if (troopMember < 0) {
-    enemyStr = tr("Entire Troop") + ", ";
+    enemyStr = rpgm::i18n::tr("Entire Troop") + ", ";
   } else {
     enemyStr = std::format("#{}, ", troopMember + 1);
   }

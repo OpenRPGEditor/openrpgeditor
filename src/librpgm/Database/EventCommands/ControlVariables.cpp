@@ -105,7 +105,7 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
       return variableFormat(varText + " " + Database::AOfB(DecodeEnumName(gameData.characterSource), db.eventNameOrId(gameData.value)), colored);
     }
     case GameDataType::Party: {
-      return variableFormat(varText + " " + trFormat("Actor ID of the party member #{0}", gameData.value + 1), colored);
+      return variableFormat(varText + " " + rpgm::i18n::trFormat("Actor ID of the party member #{0}", gameData.value + 1), colored);
     }
     case GameDataType::Other: {
       return variableFormat(varText + " " + DecodeEnumName(gameData.otherSource), colored);
@@ -118,5 +118,5 @@ std::string ControlVariables::stringRep(const Database& db, const bool colored) 
     return variableFormat(varText + " " + tmpScript.substr(0, std::min<size_t>(80, tmpScript.length())) + (tmpScript.length() >= 80 ? "..." : ""), colored);
   }
 
-  return tr("ERROR!");
+  return rpgm::i18n::tr("ERROR!");
 }

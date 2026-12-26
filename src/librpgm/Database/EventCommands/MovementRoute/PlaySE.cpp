@@ -11,5 +11,5 @@ void MovementPlaySECommand::serializeParameters(nlohmann::ordered_json& out) con
 }
 
 std::string MovementPlaySECommand::stringRep(const Database& db, const bool colored) const {
-  return symbol(code()) + tr("SE") + colon.data() + db.audioText(se);
+  return symbol(code()) + rpgm::i18n::tr("SE") + colon.data() + db.audioText(se);
 }

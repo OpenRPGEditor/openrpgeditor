@@ -540,8 +540,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
   }
 
   EventCommandEditor model((*page)["list"]);
-  visualRow = m_commands->ownerRow(visualRow);
-  const int row = m_visibleCommands[visualRow];
+  const int row = m_visibleCommands.at(m_commands->ownerRow(visualRow));
   if (!extend || m_anchor < 0) {
     m_anchor = row;
   }
@@ -564,8 +563,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
 
   m_selectionFirst = range.first;
   m_selectionLast = range.last;
-  m_commands->setSelectedRow(visualRow);
-  m_commands->scrollToRow(visualRow);
+  m_commands->selectGroup(visualRow);
   const auto first = std::ranges::lower_bound(m_visibleCommands, range.first);
   const auto end = std::ranges::upper_bound(m_visibleCommands, range.last);
   if (first < end) {

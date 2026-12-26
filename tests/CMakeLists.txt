@@ -441,6 +441,11 @@ add_executable(ore_event_commands_test ${CMAKE_CURRENT_LIST_DIR}/EventCommandsTe
 target_link_libraries(ore_event_commands_test PRIVATE ore_project)
 add_test(NAME event_commands COMMAND ore_event_commands_test)
 
+add_executable(ore_command_view_test ${CMAKE_CURRENT_LIST_DIR}/CommandViewTest.cpp)
+target_link_libraries(ore_command_view_test PRIVATE ore_project)
+list(APPEND editor_targets ore_command_view_test)
+add_test(NAME command_view COMMAND ore_command_view_test)
+
 add_executable(ore_event_dialog_test ${CMAKE_CURRENT_LIST_DIR}/EventDialogTest.cpp
     Editor/Map/EventDialog.cpp
     Editor/Map/EventImageBox.cpp)

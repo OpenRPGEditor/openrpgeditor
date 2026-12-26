@@ -78,6 +78,20 @@ public:
     return m_rows.resolve(visual);
   }
 
+  void selectGroup(int visual) {
+    if (visual < 0 || visual >= rowCount()) {
+      return;
+    }
+
+    // Keep the clicked line under the pointer when its owner is above the viewport.
+    const int owner = ownerRow(visual);
+    const int first = firstVisibleRow();
+    const int last = first + visibleRowCount() - 1;
+    setSelectedRow(owner);
+    setSelectionRange(owner, m_rows.adjacent(owner, 1) - 1);
+    scrollToRow(owner < first && visual >= first && visual <= last ? last : visual);
+  }
+
   [[nodiscard]] int adjacentRow(int direction) const {
     return m_rows.adjacent(selectedRow(), direction);
   }

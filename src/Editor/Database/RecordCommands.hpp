@@ -61,8 +61,7 @@ public:
     if (commands->isFocused() && (event.type == KeyDown || event.type == KeyUp)) {
       const int next = commands->adjacentRow(event.type == KeyDown ? 1 : -1);
       if (next >= 0 && next < commands->rowCount()) {
-        commands->setSelectedRow(next);
-        commands->scrollToRow(next);
+        commands->selectGroup(next);
       }
 
       return true;
@@ -70,7 +69,7 @@ public:
 
     if (form.tableInput(*commands, event, pointer)) {
       if (event.type == MouseDown && event.button == 1) {
-        commands->setSelectedRow(commands->ownerRow(commands->selectedRow()));
+        commands->selectGroup(commands->selectedRow());
       }
 
       if (event.type == MouseDown && event.clicks == 2 && commands->rowAt(pointer) >= 0) {
@@ -165,7 +164,7 @@ private:
     }
 
     if (!visible.empty()) {
-      commands->setSelectedRow(commands->ownerRow(visual));
+      commands->selectGroup(visual);
     }
   }
 

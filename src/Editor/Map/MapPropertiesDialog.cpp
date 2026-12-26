@@ -294,6 +294,7 @@ void MapPropertiesDialog::bind() {
 }
 
 void MapPropertiesDialog::open(const Project& project, std::string name, const Json& data, MapDrafts drafts) {
+  m_pointer = {};
   if (!m_ready || (!data.is_null() && !data.is_object())) {
     return;
   }
@@ -593,15 +594,18 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
 
   using enum glacier::render::InputEventType;
   if (m_objects.handle(event) || m_image.handle(event)) {
+    m_pointer = {};
     return;
   }
 
   if (m_audio.isOpen()) {
+    m_pointer = {};
     m_audio.handle(event, area);
     return;
   }
 
   if (m_encounter.isOpen()) {
+    m_pointer = {};
     if (m_encounter.handleMove(event, area)) {
       return;
     }
@@ -625,6 +629,7 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
   }
 
   if (handleMove(event, area)) {
+    m_pointer = {};
     return;
   }
 
@@ -635,12 +640,10 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
     return;
   }
 
-  if (event.type == MouseMove) {
-    m_pointer = point;
-  }
+  m_pointer.update(event);
 
-  if (event.type == MouseWheel && m_table->geometry().contains(m_pointer)) {
-    m_table->handleWheel(event.y, m_pointer);
+  if (event.type == MouseWheel && m_table->geometry().contains(m_pointer.position)) {
+    m_table->handleWheel(event.y, m_pointer.position);
     return;
   }
 
@@ -679,7 +682,7 @@ void MapPropertiesDialog::handle(glacier::render::Renderer&, const glacier::rend
     glacier::FocusChain(*m_form).handleEvent(event);
   }
 
-  if (m_note->isFocused() && event.type != KeyTab && (event.type != MouseWheel || m_note->geometry().contains(m_pointer)) && m_note->handleEvent(event)) {
+  if (m_note->isFocused() && event.type != KeyTab && (event.type != MouseWheel || m_note->geometry().contains(m_pointer.position)) && m_note->handleEvent(event)) {
     return;
   }
 

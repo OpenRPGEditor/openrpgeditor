@@ -139,6 +139,7 @@ void MapSampleDialog::open(const fs::path& makerRoot) {
 }
 
 void MapSampleDialog::browse(const fs::path& root) {
+  m_pointer = {};
   m_form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
   m_list->clear();
   m_files.clear();
@@ -329,11 +330,13 @@ void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::
   }
 
   if (m_picker.isOpen()) {
+    m_pointer = {};
     m_picker.handle(event, area);
     return;
   }
 
   if (handleMove(event, area)) {
+    m_pointer = {};
     return;
   }
 
@@ -342,16 +345,16 @@ void MapSampleDialog::handle(const glacier::render::InputEvent& event, glacier::
     return;
   }
 
-  if (event.type == MouseMove) {
-    m_pointer = {event.x, event.y};
-    m_list->handleMouseMove(m_pointer);
+  m_pointer.update(event);
+  if (event.type == MouseMove || event.type == FocusLost || event.type == MouseLeave) {
+    m_list->handleMouseMove(m_pointer.position);
   }
 
   if (m_list->handleScrollBarEvent(event)) {
     return;
   }
 
-  if (event.type == MouseWheel && m_list->handleWheel(event.y, m_pointer)) {
+  if (event.type == MouseWheel && m_list->handleWheel(event.y, m_pointer.position)) {
     return;
   }
 

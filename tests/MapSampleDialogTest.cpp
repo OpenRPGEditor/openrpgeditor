@@ -1,4 +1,5 @@
 #include "Editor/Map/MapSampleDialog.hpp"
+#include "Database/DatabaseFiles.hpp"
 #include "Editor/Map/MapOperations.hpp"
 
 #include <fstream>
@@ -162,5 +163,40 @@ int main(int argc, char** argv) {
   }
 
   dialog.reject();
+
+  const auto library = base / "wheel-library";
+  fs::create_directories(library, ec);
+  if (ec) {
+    return 22;
+  }
+
+  for (int id = 1; id <= 60; ++id) {
+    std::ofstream(library / rpgm::files::mapName(id)) << first;
+  }
+
+  for (const auto interrupt : {MouseLeave, FocusLost}) {
+    dialog.open(library);
+    dialog.layout(area);
+    const auto viewport = list->geometry();
+    const float column = viewport.x + (viewport.width / 2);
+    const float row = viewport.y + (list->rowHeight() / 2);
+    const int initial = list->firstVisibleRow();
+    dialog.handle({.type = MouseMove, .x = column, .y = row}, area);
+    dialog.handle({.type = interrupt}, area);
+    dialog.handle({.type = MouseWheel, .y = -1}, area);
+    if (list->firstVisibleRow() != initial) {
+      return 23;
+    }
+
+    dialog.handle({.type = MouseDown, .x = column, .y = row, .button = 1}, area);
+    dialog.handle({.type = MouseUp, .x = column, .y = row, .button = 1}, area);
+    dialog.handle({.type = MouseWheel, .y = -1}, area);
+    if (list->firstVisibleRow() <= initial) {
+      return 24;
+    }
+
+    dialog.reject();
+  }
+
   return 0;
 }

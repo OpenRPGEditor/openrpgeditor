@@ -1,4 +1,6 @@
 #pragma once
+
+#include "Editor/App/ViewInput.hpp"
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 
@@ -70,7 +72,7 @@ private:
   std::string m_name, m_originalName;
   std::function<bool()> m_validator;
   glacier::ScopedConnection m_translation;
-  glacier::Vec2 m_pointer{};
+  ViewPointer m_pointer;
   bool m_pendingPopup{};
   int m_row{-1};
   int m_troop{};

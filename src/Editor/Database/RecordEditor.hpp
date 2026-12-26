@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Database/IconSheet.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include <memory>
 
@@ -25,6 +26,7 @@ public:
   void setObject(int id);
   void setImage(std::string name);
   void setIcon(int index);
+  [[nodiscard]] IconSheet iconSheet() const;
 
 private:
   struct Impl;

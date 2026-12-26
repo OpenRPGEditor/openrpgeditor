@@ -1,5 +1,8 @@
 #pragma once
 #include "Editor/Map/Checkerboard.hpp"
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
 
@@ -12,9 +15,10 @@ public:
   explicit CheckerboardButton(glacier::Widget* parent = nullptr)
   : PushButton({}, parent) {}
 
-  void setImage(glacier::Image image, glacier::Rect source = {0, 0, 1, 1}) {
+  void setImage(glacier::Image image, glacier::Rect source = {.width = 1, .height = 1}, float displayScale = 1.F) {
     m_image = std::move(image);
     m_source = source;
+    m_displayScale = displayScale;
   }
 
   [[nodiscard]] const glacier::Image& image() const noexcept {
@@ -49,7 +53,7 @@ protected:
     const float w = m_image.width() * m_source.width;
     const float h = m_image.height() * m_source.height;
     if (!m_image.isNull() && w > 0 && h > 0) {
-      const float scale = glacier::util::min(1.f, glacier::util::min(bounds.width / w, bounds.height / h));
+      const float scale = glacier::util::min(m_displayScale, glacier::util::min(bounds.width / w, bounds.height / h));
       renderer.drawImageRegion({bounds.x + (bounds.width - w * scale) / 2, bounds.y + (bounds.height - h * scale) / 2, w * scale, h * scale}, m_image, m_source, isEnabled() ? 1.f : .4f);
     }
 
@@ -63,6 +67,7 @@ protected:
 private:
   glacier::Image m_image;
   glacier::Rect m_source{0, 0, 1, 1};
+  float m_displayScale{1.F};
   Overlay m_overlay;
 };
 } // namespace editor

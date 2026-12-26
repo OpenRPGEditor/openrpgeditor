@@ -239,7 +239,15 @@ int main() {
 
   const auto conflict = findRow("People/guard");
   require(conflict >= 0);
+  const auto mage = root / "img/faces/Party/Mage.png";
+  require(fs::remove(mage, error) && !error);
+  require(!dialog.check().applySuggestedReferences(static_cast<std::size_t>(conflict)));
+  require(rpgm::DatabaseDocuments::read(actors)->source() == stored->source());
+  require(documents->value(actors) == stored->value());
+  write(mage, "restored");
+
   write(actors, "[null]");
+  require(!dialog.check().applySuggestedReferences(static_cast<std::size_t>(conflict)));
   require(!dialog.check().apply(static_cast<std::size_t>(conflict), "People/Guard"));
   const auto external = rpgm::DatabaseDocuments::read(actors);
   require(external && external->value().size() == 1);

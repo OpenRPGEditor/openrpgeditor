@@ -238,6 +238,31 @@ public:
     return nullptr;
   }
 
+  struct MusicCue {
+    const char* path;
+    const char* title;
+    AudioCategory category;
+  };
+
+  // Presentation order is independent of the key order in System.json.
+  static constexpr std::array MUSIC_CUES{
+      MusicCue{.path = "/titleBgm", .title = trNoop("Title"), .category = AudioCategory::Bgm},      MusicCue{.path = "/battleBgm", .title = trNoop("Battle"), .category = AudioCategory::Bgm},
+      MusicCue{.path = "/victoryMe", .title = trNoop("Victory"), .category = AudioCategory::Me},    MusicCue{.path = "/defeatMe", .title = trNoop("Defeat"), .category = AudioCategory::Me},
+      MusicCue{.path = "/gameoverMe", .title = trNoop("Game Over"), .category = AudioCategory::Me}, MusicCue{.path = "/boat/bgm", .title = trNoop("Boat"), .category = AudioCategory::Bgm},
+      MusicCue{.path = "/ship/bgm", .title = trNoop("Ship"), .category = AudioCategory::Bgm},       MusicCue{.path = "/airship/bgm", .title = trNoop("Airship"), .category = AudioCategory::Bgm},
+  };
+
+  [[nodiscard]] static std::optional<AudioCategory> musicCategory(const Path& path) {
+    const auto key = path.to_string();
+    for (const auto& cue : MUSIC_CUES) {
+      if (key == cue.path) {
+        return cue.category;
+      }
+    }
+
+    return std::nullopt;
+  }
+
   [[nodiscard]] std::optional<AudioCategory> audioCategory(const Path& selected) const {
     if (!current() || m_category != SYSTEM || selected.empty() || selected.back() != "name") {
       return std::nullopt;
@@ -249,25 +274,11 @@ public:
     }
 
     const auto cue = selected.parent_pointer();
-    if (cue == Path("/titleBgm") || cue == Path("/battleBgm")) {
-      return AudioCategory::Bgm;
-    }
-
-    if (cue == Path("/victoryMe") || cue == Path("/defeatMe") || cue == Path("/gameoverMe")) {
-      return AudioCategory::Me;
-    }
-
     if (!cue.empty() && cue.parent_pointer() == Path("/sounds")) {
       return AudioCategory::Se;
     }
 
-    if (!cue.empty() && cue.back() == "bgm" && std::ranges::any_of(VEHICLES, [&](const auto* vehicle) {
-          return cue.parent_pointer() == Path{} / vehicle;
-        })) {
-      return AudioCategory::Bgm;
-    }
-
-    return std::nullopt;
+    return musicCategory(cue);
   }
 
   [[nodiscard]] Result apply(const Path& selected, std::string_view text, const Json& audio) {

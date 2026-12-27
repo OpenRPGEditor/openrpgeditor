@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "glacier/util/Utilities.hpp"
 
@@ -46,6 +47,56 @@ inline bool testEventCommandForm() {
   translator.setPseudoTranslationEnabled(pseudo);
   form.layout(wide);
   if (form.command() != changed || !knockout->isChecked()) {
+    return false;
+  }
+
+  form.open({{"code", 311}, {"parameters", {0, 0, 0, 0, 0, false}}, {"extension", 7}});
+  form.layout(wide);
+  auto* amountSource = dynamic_cast<glacier::ComboBox*>(form.findChild("field3"));
+  if (amountSource == nullptr) {
+    return false;
+  }
+
+  source->setCurrentIndex(1);
+  amountSource->setCurrentIndex(1);
+  if (form.command().at("parameters") != Json{1, 1, 0, 1, 1, false} || amount->value() != 1) {
+    return false;
+  }
+
+  amount->setValue(8);
+  source->setCurrentIndex(0);
+  amountSource->setCurrentIndex(0);
+  if (form.command().at("parameters") != Json{0, 0, 0, 0, 0, false} || form.command().at("extension") != 7) {
+    return false;
+  }
+
+  amountSource->setCurrentIndex(1);
+  if (form.command().at("parameters").at(4) != 8 || amount->value() != 8) {
+    return false;
+  }
+
+  Json transfer = {{"parameters", {0, 2, 0, 0, 6, 1}}};
+  editor::EventFieldController controller(transfer);
+  controller.load(201);
+  controller.select(0, 1);
+  if (transfer.at("parameters") != Json{1, 2, 1, 1, 6, 1} || !controller.error().empty()) {
+    return false;
+  }
+
+  controller.select(0, 0);
+  if (transfer.at("parameters") != Json{0, 2, 0, 0, 6, 1}) {
+    return false;
+  }
+
+  transfer = {{"parameters", {2, "Picture", 0, 0, -50, 0, 100, 100, 255, 0}}};
+  controller.load(231);
+  controller.select(3, 1);
+  if (transfer.at("parameters").at(4) != 1 || transfer.at("parameters").at(5) != 1 || !controller.error().empty()) {
+    return false;
+  }
+
+  controller.select(3, 0);
+  if (transfer.at("parameters").at(4) != -50 || transfer.at("parameters").at(5) != 0) {
     return false;
   }
 

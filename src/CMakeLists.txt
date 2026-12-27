@@ -118,7 +118,6 @@ add_executable(OpenRPGEditor
     Editor/App/PackageDialog.cpp
     Editor/App/EditorTools.cpp
     Editor/Scripting/Plugins/PluginEditor.cpp
-    Editor/Scripting/Plugins/PluginProjectStore.cpp
     Editor/Scripting/Plugins/ShaderPreview.cpp
     Editor/App/Settings/SettingsController.cpp
     Editor/App/Settings/SettingsDialog.cpp
@@ -187,6 +186,8 @@ add_library(ore_dungeon_generator STATIC Editor/Map/DungeonGenerator.cpp)
 target_link_libraries(ore_dungeon_generator PUBLIC ore_project ore_plugin_ui)
 
 set(ore_manager_sources
+    Editor/Scripting/Plugins/PluginProjectStore.cpp
+    Editor/Scripting/Plugins/PluginChanges.cpp
     Editor/Scripting/Plugins/PluginManager.cpp
     Editor/Scripting/Plugins/PluginInfo.cpp
     Editor/Scripting/Plugins/PluginResolver.cpp)

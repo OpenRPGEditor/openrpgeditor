@@ -1,17 +1,29 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <nlohmann/json_fwd.hpp>
+#include <print>
+#include <string>
+#include <string_view>
+#include <system_error>
 
 int main() {
   namespace fs = std::filesystem;
@@ -148,6 +160,21 @@ int main() {
     return 5;
   }
 
+  const auto* open = dynamic_cast<const glacier::PushButton*>(manager.findChild("open"));
+  const auto* reload = dynamic_cast<const glacier::PushButton*>(manager.findChild("reload"));
+  if (open == nullptr || reload == nullptr) {
+    return 58;
+  }
+
+  fs::path requested;
+  manager.openRequested.connect([&](const fs::path& path) {
+    requested = path;
+  });
+  click(open->geometry());
+  if (requested != plugins / "forecast/meta.json") {
+    return 59;
+  }
+
   int closes = 0;
   manager.closeRequested.connect([&] {
     ++closes;
@@ -155,6 +182,11 @@ int main() {
   name->setText("Keep this draft");
   if (!manager.modified() || !save->isEnabled()) {
     return 54;
+  }
+
+  click(reload->geometry());
+  if (!manager.modified() || name->text() != "Keep this draft") {
+    return 60;
   }
 
   for (const auto* button : buttons) {
@@ -196,7 +228,8 @@ int main() {
   constexpr auto summary = "Forecast for today\n風と雨";
   description->setText(summary);
   version->setText("broken");
-  if (!manager.modified() || manager.save() || load->isEnabled()) {
+  click(ok->geometry());
+  if (!manager.modified() || closes != 1 || load->isEnabled()) {
     return 9;
   }
 
@@ -204,17 +237,44 @@ int main() {
     return 10;
   }
 
-  enabled->setChecked(false);
-  if (manager.save()) {
+  click(enabled->geometry());
+  if (enabled->isChecked()) {
+    return 61;
+  }
+
+  name->setText("New Palette");
+  click(save->geometry());
+  if (!manager.modified() || closes != 1) {
     return 11;
   }
 
+  std::ifstream palette(plugins / "palette/meta.json");
+  const auto unchanged = Json::parse(palette, nullptr, false);
+  palette.close();
+  if (unchanged.value("name", "") != "Palette" || fs::exists(temp / "config/plugins.ini", ec) || fs::exists(temp / "config/plugins.json", ec)) {
+    std::println(stderr, "Failed Apply wrote a sibling manifest or preference");
+    return 62;
+  }
+
+  name->setText("Palette");
   if (select("Forecast *") < 0 || name->text() != "Wind" || description->text() != summary) {
     return 12;
   }
 
   version->setText("2.1");
-  if (!manager.save() || manager.modified() || select("Wind") < 0 || load->isEnabled()) {
+  const auto prefs = temp / "config/plugins.json";
+  fs::create_directories(prefs.parent_path(), ec);
+  std::ofstream(prefs) << R"({"external":true})";
+  click(save->geometry());
+  std::ifstream current(plugins / "forecast/meta.json");
+  const auto untouched = Json::parse(current, nullptr, false);
+  current.close();
+  if (!manager.modified() || untouched.value("name", "") != "Forecast" || name->text() != "Wind" || !fs::remove(prefs, ec)) {
+    return 65;
+  }
+
+  click(save->geometry());
+  if (closes != 1 || manager.modified() || select("Wind") < 0 || load->isEnabled()) {
     return 13;
   }
 
@@ -226,15 +286,45 @@ int main() {
     return 14;
   }
 
+  if (!fs::is_regular_file(prefs, ec)) {
+    return 66;
+  }
+
+  // The previous manager wrote JSON under an .ini filename.
+  fs::rename(prefs, temp / "config/plugins.ini", ec);
+  if (ec) {
+    return 67;
+  }
+
+  click(ok->geometry());
+  if (closes != 2) {
+    return 63;
+  }
+
   manager.discover(plugins, {});
   if (select("Palette") < 0 || enabled->isChecked()) {
     return 15;
   }
 
+  click(enabled->geometry());
+  click(save->geometry());
+  if (!fs::is_regular_file(prefs, ec) || !enabled->isChecked() || manager.modified()) {
+    return 68;
+  }
+
+  click(enabled->geometry());
+  click(save->geometry());
   if (select("Wind") < 0 || description->text() != summary) {
     return 16;
   }
 
+  make("added", R"({"name":"Additional","identifier":"ore.additional","version":"1.0.0"})");
+  click(reload->geometry());
+  if (select("Additional") < 0 || select("Wind") < 0) {
+    return 64;
+  }
+
+  fs::remove_all(plugins / "added", ec);
   name->setText("Draft");
   std::ofstream(manifest) << R"({"name":"External","identifier":"ore.forecast"})";
   if (manager.save() || !manager.modified()) {

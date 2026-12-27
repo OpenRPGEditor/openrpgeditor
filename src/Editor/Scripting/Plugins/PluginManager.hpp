@@ -74,7 +74,7 @@ private:
   Path m_project;
   Path m_user;
   std::vector<Entry> m_entries;
-  glacier::SettingsManager m_settings{"OpenRPGEditor", "OpenRPGEditor", "plugins.ini"};
+  glacier::SettingsManager m_settings{"OpenRPGEditor", "OpenRPGEditor", "plugins.json"};
   Loader m_loader;
   Unloader m_unloader;
   std::map<Path, Attempt> m_attempts;

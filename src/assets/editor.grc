@@ -2,6 +2,10 @@
   "prefix": "/assets",
   "files": [
     {
+      "path": "../Editor/Scripting/Preview/ScriptPreviewDialog.ui.json",
+      "alias": "layouts/ScriptPreviewDialog.json"
+    },
+    {
       "path": "../../scripts/import/lcf.as",
       "alias": "scripts/import/lcf.as"
     },

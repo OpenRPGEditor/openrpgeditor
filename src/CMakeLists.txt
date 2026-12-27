@@ -75,6 +75,7 @@ add_library(ore_project STATIC
     Editor/Map/Commands/CommandPicker.cpp
     Editor/Map/Commands/PluginCommandController.cpp
     Editor/Map/Commands/PluginCommandDialog.cpp
+    Editor/Scripting/Preview/ScriptPreviewDialog.cpp
     Editor/Map/Commands/EventCommandDialog.cpp
     Editor/Map/Commands/CommandReference.cpp
     Editor/Map/Commands/MessageInputForm.cpp
@@ -360,6 +361,7 @@ endif()
 add_library(ore_pixi STATIC Editor/Scripting/Plugins/PIXIDraw.cpp)
 target_include_directories(ore_pixi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(ore_pixi PUBLIC Glacier::UI nlohmann_json::nlohmann_json)
+target_link_libraries(ore_project PRIVATE ore_script_preview ore_pixi)
 list(APPEND editor_targets ore_pixi)
 
 include("${PROJECT_SOURCE_DIR}/tests/CMakeLists.txt")

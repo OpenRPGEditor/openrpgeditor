@@ -1,0 +1,75 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "HBox",
+      "id": "previewBody",
+      "padding": 0,
+      "spacing": 8,
+      "stretch": 1,
+      "children": [
+        {
+          "type": "Widget",
+          "id": "drawing",
+          "stretch": 1
+        },
+        {
+          "type": "TreeView",
+          "id": "gameState",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "type": "HeaderedGroupBox",
+      "id": "consoleGroup",
+      "text": "Console",
+      "translatable": true,
+      "padding": 0,
+      "height": 112,
+      "children": [
+        {
+          "type": "MultiLineLabel",
+          "id": "console",
+          "scrollable": true,
+          "wordWrap": true,
+          "stretch": 1
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "id": "previewFooter",
+      "padding": 0,
+      "spacing": 6,
+      "height": 36,
+      "children": [
+        {
+          "type": "CheckBox",
+          "id": "inspect",
+          "text": "Inspect state",
+          "translatable": true,
+          "visible": false
+        },
+        {
+          "type": "PushButton",
+          "id": "sourceLocation",
+          "text": "Go to source",
+          "translatable": true,
+          "visible": false
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "id": "closePreview",
+          "text": "Close",
+          "translatable": true
+        }
+      ]
+    }
+  ]
+}

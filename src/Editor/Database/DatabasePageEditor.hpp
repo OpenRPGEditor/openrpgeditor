@@ -51,6 +51,10 @@ public:
     m_pluginEditors = std::move(editors);
   }
 
+  [[nodiscard]] EventCommandDialog* commandEditor() const {
+    return m_command.get();
+  }
+
   void setGroupedObjects(bool grouped);
 
   [[nodiscard]] bool groupedObjects() const {

@@ -5,6 +5,7 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MovementRoutePreview.hpp"
+#include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventMapInput.hpp"
 #include "Editor/Map/EventPageController.hpp"
@@ -24,6 +25,7 @@
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
@@ -157,6 +159,98 @@ bool checkRouteScroll(const editor::MapState& map) {
 
   send(MouseMove, glacier::util::rectCenter(fitted));
   return key(Key::Equal) && preview.visibleArea().width < fitted.width && preview.handle({.type = MouseWheel, .y = -1}) && at(9.5F, 10.5F) && key(Key::Minus) && at(9.5F, 9.5F);
+}
+
+bool checkRouteActions(const editor::MapState& map, glacier::render::Renderer& renderer, const glacier::Theme& theme, bool compact) {
+  using enum glacier::render::InputEventType;
+  using Json = nlohmann::ordered_json;
+  editor::MoveRouteDialog route;
+  route.setContext(&map, {{"id", 1}, {"x", 10}, {"y", 10}}, editor::defaultEventPage());
+  const glacier::Rect area{.width = compact ? 820.F : 1280.F, .height = 700};
+  const auto draw = [&] {
+    renderer.beginFrame(theme);
+    renderer.pushClipRect(area);
+    route.render(renderer, theme);
+    renderer.popClipRect();
+    renderer.endFrame(false);
+  };
+
+  const auto click = [&](std::string_view name) {
+    draw();
+    const auto* button = dynamic_cast<const glacier::AbstractButton*>(route.findChild(name));
+    if (!button || !button->isVisible() || !button->isEnabled()) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(button->geometry());
+    const auto before = route.route();
+    const glacier::render::InputEvent press{.type = MouseDown, .x = point.x, .y = point.y, .button = 1};
+    route.handle(press, area);
+    if (!button->isPressed() || !route.isOpen() || route.route() != before) {
+      return false;
+    }
+
+    route.handle({.type = MouseMove, .x = 1, .y = 1, .leftButtonHeld = true}, area);
+    route.handle({.type = MouseUp, .x = 1, .y = 1, .button = 1}, area);
+    if (button->isPressed() || !route.isOpen() || route.route() != before) {
+      return false;
+    }
+
+    route.handle(press, area);
+    route.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, area);
+    return !button->isPressed();
+  };
+
+  route.open({{"list", Json::array({{{"code", 2}, {"parameters", Json::array()}}})}}, 0);
+  const auto original = route.route();
+  if (!click("insertStep") || route.route().at("list").size() != 3 || route.route().at("list").at(0).at("code") != 1) {
+    return false;
+  }
+
+  const auto inserted = route.route();
+  if (!click("moveDown") || route.route().at("list").at(1).at("code") != 1 || !click("moveUp") || route.route() != inserted) {
+    return false;
+  }
+
+  if (!click("deleteStep") || route.route() != original || !click("undo") || route.route() != inserted || !click("redo") || route.route() != original) {
+    return false;
+  }
+
+  for (const auto* flag : {"repeat", "skippable", "wait"}) {
+    if (!click(flag) || route.route().at(flag) == original.at(flag)) {
+      return false;
+    }
+  }
+
+  if (compact) {
+    const auto* preview = dynamic_cast<const editor::MovementRoutePreview*>(route.findChild("routePreview"));
+    if (preview == nullptr || preview->isVisible() || !click("toggleRoutePreview")) {
+      return false;
+    }
+
+    draw();
+    if (!preview->isVisible() || !click("toggleRoutePreview")) {
+      return false;
+    }
+
+    draw();
+    if (preview->isVisible()) {
+      return false;
+    }
+  }
+
+  if (!click("ok") || route.isOpen() || route.result() != glacier::DialogCode::Accepted) {
+    return false;
+  }
+
+  route.open({{"list", Json::array({{{"code", 44}, {"parameters", Json::array({{{"name", "Bell"}, {"volume", 90}, {"pitch", 100}, {"pan", 0}}})}}})}});
+  const auto audio = route.route();
+  if (!click("chooseAudio")) {
+    return false;
+  }
+
+  route.handle({.type = KeyEscape}, area);
+  return route.isOpen() && route.route() == audio && click("cancel") && !route.isOpen() && route.result() == glacier::DialogCode::Rejected;
 }
 
 bool checkRouteControls(const editor::MapState& map) {
@@ -1481,13 +1575,19 @@ int main() {
   }
 
   const auto beforePicker = route.route();
-  characterButton->click();
+  const auto chooseCharacter = [&] {
+    const auto point = glacier::util::rectCenter(characterButton->geometry());
+    route.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, viewport);
+    route.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, viewport);
+  };
+
+  chooseCharacter();
   route.handle({.type = KeyEscape}, viewport);
   if (!route.isOpen() || route.route() != beforePicker) {
     return 217;
   }
 
-  characterButton->click();
+  chooseCharacter();
   route.handle({.type = KeyHome}, viewport);
   route.handle({.type = KeyEnter}, viewport);
   if (route.route()["list"][0]["parameters"] != nlohmann::ordered_json::array({"", 0})) {
@@ -1598,7 +1698,7 @@ int main() {
   }
 
   map.tiles.flags = {0};
-  if (!checkRouteControls(map) || !checkRouteScroll(map)) {
+  if (!checkRouteActions(map, renderer, theme, compact) || !checkRouteControls(map) || !checkRouteScroll(map)) {
     return 252;
   }
 

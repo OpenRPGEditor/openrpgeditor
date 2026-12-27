@@ -14,6 +14,7 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "Editor/Widgets/FormInputPriv.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -1006,6 +1007,11 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
     return;
   }
 
+  if (handleFormButton(*m_form, event,
+                       {m_togglePreview, m_undo, m_redo, m_audio, m_character, m_up, m_down, m_delete, m_insert, m_flags.at(0), m_flags.at(1), m_flags.at(2), m_buttons.at(0), m_buttons.at(1)})) {
+    return;
+  }
+
   if (m_preview->isVisible()) {
     if (event.type == MouseDown) {
       syncPreview();
@@ -1115,8 +1121,6 @@ void MoveRouteDialog::handle(const glacier::render::InputEvent& event, glacier::
   if (event.type == MouseDown && event.button == 1) {
     if (focus.current() == m_target && m_target->isEnabled() && m_target->geometry().contains(point)) {
       m_showTargets = true;
-    } else if (auto* button = dynamic_cast<glacier::AbstractButton*>(focus.current())) {
-      button->click();
     } else if (auto* spin = dynamic_cast<glacier::SpinBox*>(focus.current())) {
       spin->handleClick(point);
     } else if (const int row = m_commands->rowAt(point); row >= 0) {

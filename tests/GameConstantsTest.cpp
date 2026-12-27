@@ -1,14 +1,28 @@
 #include "Editor/Database/GameConstants.hpp"
 #include "Editor/Database/DatabasePages.hpp"
-#include "glacier/Glacier.hpp"
+#include "Editor/Database/GameConstantExports.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <iterator>
+#include <print>
 #include <source_location>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace {
 namespace fs = std::filesystem;
@@ -16,12 +30,20 @@ using Json = editor::DatabasePages::Json;
 
 void require(bool passed, std::source_location location = std::source_location::current()) {
   if (!passed) {
-    std::fprintf(stderr, "Game constants check failed at line %u\n", location.line());
-    std::exit(EXIT_FAILURE);
+    std::println(stderr, "Game constants check failed at line {}", location.line());
+    std::exit(EXIT_FAILURE); // NOLINT(concurrency-mt-unsafe) End this single-threaded test on failure.
   }
 }
 
 struct Fixture {
+  explicit Fixture(fs::path root)
+  : path(std::move(root)) {}
+
+  Fixture(const Fixture&) = delete;
+  Fixture(Fixture&&) = delete;
+  Fixture& operator=(const Fixture&) = delete;
+  Fixture& operator=(Fixture&&) = delete;
+
   fs::path path;
 
   ~Fixture() {
@@ -35,7 +57,7 @@ void exercise() {
   std::error_code ec;
   const auto root = fs::temp_directory_path(ec) / std::format("ore-constants-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   require(!ec && fs::create_directories(root / "data", ec));
-  Fixture fixture{root};
+  const Fixture fixture{root};
   require(fs::create_directory(root / "oreconfig", ec));
   const auto system = root / "data/System.json";
   const auto json = root / "data/Constants.json";
@@ -45,7 +67,7 @@ void exercise() {
   editor::DatabasePages pages;
   pages.setDirectory(root / "data");
   editor::GameConstants editor(pages);
-  const glacier::Rect area{15, 24, 960, 625};
+  const glacier::Rect area{.x = 15, .y = 24, .width = 960, .height = 625};
   editor.setGeometry(area);
   const auto open = [&](int page) {
     require(pages.select(page));
@@ -59,10 +81,10 @@ void exercise() {
   };
 
   const auto click = [&](glacier::Rect rect) {
-    const auto p = glacier::util::rectCenter(rect);
-    require(area.contains(p));
-    for (auto type : {MouseMove, MouseDown, MouseUp}) {
-      editor.handle({.type = type, .x = p.x, .y = p.y, .button = 1}, area);
+    const auto center = glacier::util::rectCenter(rect);
+    require(area.contains(center));
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      editor.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, area);
     }
   };
 
@@ -74,7 +96,7 @@ void exercise() {
   open(12);
   require(pages.set("/variables/1", "Edited */ entry"));
   open(15);
-  auto* table = find.operator()<glacier::TableView>("entries");
+  const auto* table = find.operator()<glacier::TableView>("entries");
   auto* alias = find.operator()<glacier::LineEdit>("alias");
   const auto press = [&](std::string_view id) {
     click(find.operator()<glacier::PushButton>(id)->geometry());
@@ -147,24 +169,41 @@ void exercise() {
   require(!pages.currentModified());
   alias->setText("2_BATS");
   press("apply");
-  require(pages.document()["variables"][0][1] == "2_BATS");
+  require(pages.document().at("variables").front().at(1) == "2_BATS");
   press("add");
   require(table->rowCount() == 1 && alias->text() == "VARIABLE_0003");
   press("apply");
-  require(pages.document()["variables"].size() == 3);
+  require(pages.document().at("variables").size() == 3);
   press("remove");
-  require(pages.document()["variables"].size() == 2);
+  require(pages.document().at("variables").size() == 2);
   require(pages.undo());
   editor.refresh();
   press("save");
   require(!pages.currentModified() && pages.isModified());
   require(!fs::exists(js, ec));
   require(read(system).contains("First"));
-  require(Json::parse(read(json), nullptr, false)["other"]["keep"] == 23);
+  require(Json::parse(read(json), nullptr, false).at("other").at("keep") == 23);
   press("generate");
   require(read(js).contains("const VAR_2_BATS = 1;") && read(js).contains("Edited * / entry"));
   auto* tabs = find.operator()<glacier::TabWidget>("sections");
-  tabs->setCurrentIndex(1);
+  const auto selectSection = [&](int index) {
+    for (int step = 0; step < tabs->count(); ++step) {
+      const auto tab = tabs->tabRect(index);
+      const auto center = glacier::util::rectCenter(tab);
+      if (tabs->tabAt(center) == index) {
+        click(tab);
+        require(tabs->currentIndex() == index);
+        return;
+      }
+
+      const bool forward = center.x > glacier::util::rectCenter(tabs->geometry()).x;
+      click(tabs->scrollButtonRect(forward));
+    }
+
+    require(false);
+  };
+
+  selectSection(1);
   press("add");
   press("apply");
   const auto* automatic = find.operator()<glacier::CheckBox>("generateJS");
@@ -178,8 +217,8 @@ void exercise() {
   require(pages.save());
   require(read(js).contains("const SW_SWITCH_0001 = 1;"));
   open(15);
-  auto saved = read(json);
-  auto script = read(js);
+  const auto saved = read(json);
+  const auto script = read(js);
   require(pages.set("/variables/1/0", 1));
   require(!pages.save() && !pages.generateConstants());
   require(read(json) == saved && read(js) == script);
@@ -191,6 +230,43 @@ void exercise() {
   require(!pages.save() && pages.currentModified() && read(json) == saved);
   require(fs::remove(root / "js", ec) && pages.save());
   require(read(js).contains("const VAR_NEW_NAME = 1;"));
+
+  // Use the same ID in every section to catch edits routed to a stale group.
+  Json exports = pages.document();
+  for (const auto& group : editor::constants::GROUPS) {
+    exports.update(Json{{group.key, Json::array({Json::array({1, group.fallback})})}});
+  }
+
+  require(pages.set("", exports));
+  editor.refresh();
+  require(tabs->count() == std::ssize(editor::constants::GROUPS));
+  for (int index = 0; index < tabs->count(); ++index) {
+    selectSection(index);
+    const auto& group = editor::constants::GROUPS.at(static_cast<std::size_t>(index));
+    require(table->rowCount() == 1 && alias->text() == group.fallback);
+    click(alias->geometry());
+    require(editor.handle({.type = KeySelectAll, .control = true}, area));
+    const auto name = std::format("{}_EDIT", group.fallback);
+    require(editor.handle({.type = TextInput, .text = name}, area));
+    require(editor.handle({.type = KeyEnter}, area));
+    exports.at(group.key).front().at(1) = name;
+    require(pages.document() == exports);
+  }
+
+  press("save");
+  require(!pages.currentModified() && pages.reload() && pages.document() == exports);
+  editor.refresh();
+  const auto generated = read(js);
+  for (int index = tabs->count() - 1; index >= 0; --index) {
+    selectSection(index);
+    const auto& group = editor::constants::GROUPS.at(static_cast<std::size_t>(index));
+    const auto name = std::format("{}_EDIT", group.fallback);
+    require(alias->text() == name && generated.contains(std::format("const {}{} = 1;", group.prefix, name)));
+    press("remove");
+    require(pages.document().at(group.key).empty());
+    require(pages.undo() && pages.document() == exports && !pages.currentModified());
+    editor.refresh();
+  }
 }
 } // namespace
 

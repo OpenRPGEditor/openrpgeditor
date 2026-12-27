@@ -235,13 +235,35 @@ int main() {
     draw();
     CHECK(id->value() == 1 && object->text() == "#0001 Gate unlocked" && !query->isVisible() && !open->isEnabled());
     CHECK(scope->text().contains("2 of 3"));
-    send({.type = KeyEnter});
+    const auto press = [&](std::string_view name) {
+      const auto* button = dynamic_cast<const PushButton*>(dialog.findChild(name));
+      if (button == nullptr || !button->isEnabled() || !button->isVisible()) {
+        return false;
+      }
+
+      click(util::rectCenter(button->geometry()));
+      return true;
+    };
+
+    CHECK(press("search"));
     draw();
     CHECK(results->rowCount() == 5 && results->columnCount() == 7 && results->selectedRow() == 0 && results->isFocused());
     CHECK(results->cellText(0, 1) == "#001 West gate" && results->cellText(0, 2) == "#001 Guard" && results->cellText(0, 3) == "1" && results->cellText(0, 5) == "3, 2");
     CHECK(results->cellText(2, 4) == "1" && results->cellText(4, 6) == "Trigger");
     CHECK(!cavern.mapLoaded() && FileQueue::instance().totalTasks() == queued);
     CHECK(results->geometry().bottom() <= status->geometry().y && object->geometry().right() <= results->geometry().right());
+    CHECK(press("previous") && results->selectedRow() == 4);
+    CHECK(press("next") && results->selectedRow() == 0);
+    CHECK(press("next") && press("next") && results->selectedRow() == 2);
+    CHECK(press("open") && !dialog.isOpen() && opened && opened->getMapId() == 1 && opened->getPage() == 0 && opened->getStep() == 0);
+    opened.reset();
+    dialog.open();
+    draw();
+    CHECK(press("close") && !dialog.isOpen() && !opened);
+    dialog.open();
+    draw();
+    send({.type = KeyEnter});
+    CHECK(results->rowCount() == 5 && results->isFocused());
     CHECK(testResultNavigation(dialog, area, *results, *filter, *kind, *clear, *open, send, click) == 0);
     click(util::rectCenter(results->rowRect(2)), 2);
     CHECK(!dialog.isOpen() && opened && opened->getMapId() == 1 && opened->getPage() == 0 && opened->getStep() == 0);
@@ -300,13 +322,38 @@ int main() {
     send({.type = KeyEnter});
     CHECK(id->value() == 2 && results->rowCount() == 0);
     click(util::rectCenter(id->geometry()));
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = "17"});
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = "2"});
+    send({.type = KeyEnter});
+    CHECK(id->value() == 2 && object->text().contains("Door closed"));
+
+    click(util::rectCenter(id->geometry()));
+    send({.type = KeySelectAll, .control = true});
     send({.type = TextInput, .text = "17"});
     send({.type = KeyBackspace});
-    CHECK(id->value() == 1);
     send({.type = TextInput, .text = "4"});
+    send({.type = KeyTab});
     CHECK(id->value() == 14);
+    click(util::rectCenter(id->geometry()));
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = "23"});
+    send({.type = KeyLeft});
     send({.type = KeyDelete});
-    CHECK(id->value() == 1);
+    send({.type = KeyEnter});
+    CHECK(id->value() == 2);
+    click(util::rectCenter(id->geometry()));
+    send({.type = KeySelectAll, .control = true});
+    send({.type = TextInput, .text = "1"});
+    send({.type = KeyEscape});
+    CHECK(dialog.isOpen() && id->value() == 2 && !id->hasPendingChange());
+    send({.type = TextInput, .text = "1"});
+    CHECK(press("search") && id->value() == 1 && results->rowCount() == 5);
+    click(util::rectCenter(id->geometry()));
+    send({.type = TextInput, .text = "17"});
+    send({.type = KeyEnter});
+    CHECK(id->value() == 17 && results->rowCount() == 0);
 
     auto& item = database.items.emplace().items().emplace_back();
     item.setId(4);
@@ -504,6 +551,13 @@ int main() {
     send({.type = KeyEscape});
     CHECK(!dialog.searching() && dialog.isOpen() && search->text() == "Search" && status->text().contains("canceled"));
     CHECK(!project.documents->find(commonPath) && probes == 0);
+    CHECK(dialog.search(SearchType::Map, 3) && dialog.searching());
+    const auto cancel = util::rectCenter(search->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      dialog.handle(renderer, {.type = type, .x = cancel.x, .y = cancel.y, .button = 1}, area);
+    }
+
+    CHECK(!dialog.searching() && dialog.isOpen() && status->text().contains("canceled") && !open->isEnabled());
     CHECK(request(SearchType::Map, 3) && results->rowCount() == 4 && scope->text().contains("3 of 4"));
     CHECK(project.documents->find(commonPath) && status->text().contains("skipped"));
     CHECK(results->cellText(0, 2) == "#001 Guard" && results->cellText(0, 4) == "4");

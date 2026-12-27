@@ -309,5 +309,27 @@ int main() {
   click("cancel");
   require(pages.undo() && pages.undo() && pages.document() == doc);
 
+  auto sparse = doc;
+  auto unnumbered = doc.at(1);
+  unnumbered.erase("id");
+  sparse.emplace_back(nullptr);
+  sparse.push_back(unnumbered);
+  std::ofstream(importedData / "Troops.json") << sparse;
+  require(pages.reload());
+  view.setRecord("/3");
+  int requestedSlot{};
+  view.battleTestRequested.connect([&](int slot) {
+    requestedSlot = slot;
+  });
+
+  click("battleTest");
+  require(requestedSlot == 3 && pages.document() == sparse && !pages.isModified());
+  requestedSlot = 0;
+  require(pages.reload());
+  click("battleTest");
+  require(requestedSlot == 0);
+  click("battleTest");
+  require(requestedSlot == 3);
+
   fs::remove_all(root, ec);
 }

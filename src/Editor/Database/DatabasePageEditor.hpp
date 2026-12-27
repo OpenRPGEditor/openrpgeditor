@@ -1,4 +1,5 @@
 #pragma once
+#include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordListController.hpp"
@@ -127,8 +128,7 @@ private:
   void append(glacier::TreeNode& node, const Path& path, const Json& value);
   void showValue(int row);
   void apply();
-  void changeArray(bool add);
-  void commit(const Path& path, Json value);
+  void finishEdit(DatabaseFieldController::Result result);
   glacier::JsonLayout* m_form{};
   AnimationTimeline* m_timeline{};
   AnimationPreview* m_preview{};
@@ -154,7 +154,7 @@ private:
   std::set<std::string> m_expanded;
   std::set<std::string> m_collapsed;
   std::string m_name;
-  std::string m_selected;
+  DatabaseFieldController m_fieldController{m_pages};
   int m_record = -1;
   bool m_updating{};
   bool m_ready{};

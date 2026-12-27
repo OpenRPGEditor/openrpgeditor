@@ -150,6 +150,20 @@ public:
     return true;
   }
 
+  [[nodiscard]] std::optional<bool> imageGroup(const Path& field) const {
+    if (category() != SYSTEM || field.empty() || !field.parent_pointer().empty()) {
+      return std::nullopt;
+    }
+
+    for (const bool title : {true, false}) {
+      if ((field.back() == firstKey(title) || field.back() == secondKey(title)) && hasImages(title)) {
+        return title;
+      }
+    }
+
+    return std::nullopt;
+  }
+
   [[nodiscard]] bool hasImages(bool title) const {
     const auto& data = document();
     const auto valid = [&data](const char* key) {

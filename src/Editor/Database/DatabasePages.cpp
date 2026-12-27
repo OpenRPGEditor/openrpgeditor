@@ -790,9 +790,9 @@ bool DatabasePages::select(int category) {
   case 13:
   case 14:
     return m->open(category, rpgm::files::dataFile(m->directory, rpgm::files::SYSTEM), Schema::System);
-  case 15:
+  case CONSTANTS_CATEGORY:
     return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::CONSTANTS), Schema::Constants);
-  case 16:
+  case TEMPLATES_CATEGORY:
     return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::TEMPLATES), Schema::Templates);
   case 17:
     return selectMapping(12) || selectMapping(17);
@@ -918,6 +918,19 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
   }
 
   return watchSlot(slot);
+}
+
+DatabasePages::RecordWatch DatabasePages::watchField(const Json::json_pointer& field) const {
+  if (m->current == nullptr || !document().contains(field)) {
+    return {};
+  }
+
+  if (m->current->schema != Schema::Records) {
+    return watchSlot(0);
+  }
+
+  const auto pointer = field.to_string();
+  return watchRecord(std::string_view(pointer).substr(0, pointer.find('/', 1)));
 }
 
 DatabasePages::RecordWatch DatabasePages::watchDocumentation() const {

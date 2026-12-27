@@ -1,0 +1,238 @@
+#include "Editor/Database/DatabaseFieldController.hpp"
+#include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/SystemController.hpp"
+#include "glacier/core/Application.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include <chrono>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <string_view>
+#include <system_error>
+
+namespace {
+namespace fs = std::filesystem;
+
+struct Project {
+  explicit Project(const fs::path& folder)
+  : root(folder / std::format("ore-fields-{}", std::chrono::steady_clock::now().time_since_epoch().count())) {}
+
+  Project(const Project&) = delete;
+  Project(Project&&) = delete;
+  Project& operator=(const Project&) = delete;
+  Project& operator=(Project&&) = delete;
+
+  fs::path root;
+
+  ~Project() {
+    std::error_code error;
+    fs::remove_all(root, error);
+  }
+};
+
+bool exerciseFields(editor::DatabasePages& pages) {
+  using Controller = editor::DatabaseFieldController;
+  using enum Controller::Result;
+  using enum Controller::Action;
+  using Path = editor::DatabasePages::Json::json_pointer;
+  Controller fields(pages);
+  const Path number("/1/level");
+  const Path flag("/1/enabled");
+  const Path member("/1/learnings/0");
+  if (!pages.select(1) || !fields.select(&number).editable || fields.apply("1.5") != InvalidNumber || fields.apply("2") != Applied) {
+    return false;
+  }
+
+  if (pages.document().at(number) != 2 || !fields.select(&flag).toggle || fields.apply("") != Applied || pages.document().at(flag) != false) {
+    return false;
+  }
+
+  // Invalidate the captured record even when the replacement has an identical path.
+  if (!fields.select(&member).member || !pages.set("/1/learnings/0/level", 9) || fields.change(Remove) != Stale) {
+    return false;
+  }
+
+  if (!fields.select(&member).member || !pages.set("/2/level", 6) || fields.change(Duplicate) != Applied) {
+    return false;
+  }
+
+  const auto& list = pages.document().at(1).at("learnings");
+  if (list.size() != 2 || list.front() != list.back() || list.back().at("level") != 9 || !fields.select(&member).member || fields.change(Remove) != Applied) {
+    return false;
+  }
+
+  if (list.size() != 1 || !pages.undo() || list.size() != 2 || !pages.undo() || list.size() != 1) {
+    return false;
+  }
+
+  if (!fields.select(&number).editable || fields.change(Remove) != Rejected || !pages.select(editor::DatabasePages::LOCALES_CATEGORY) || fields.apply("5") != Stale) {
+    return false;
+  }
+
+  constexpr std::string_view key = "key/with~escapes";
+  const Path escaped("/key~1with~0escapes");
+  static_cast<void>(fields.select(nullptr));
+  return fields.create("") == DuplicateKey && fields.create(key) == Applied && fields.create(key) == DuplicateKey && fields.select(&escaped).editable && fields.apply("translation") == Applied &&
+         pages.document().at(escaped) == "translation";
+}
+
+bool exerciseImages(editor::DatabasePages& pages) {
+  using Path = editor::DatabasePages::Json::json_pointer;
+  editor::DatabaseFieldController fields(pages);
+  const Path title("/title1Name");
+  const Path background("/battleback2Name");
+  if (!pages.select(editor::SystemController::SYSTEM) || fields.select(&title).titleImages != true || !fields.requestImages() || !pages.set("/title2Name", "Revised") ||
+      fields.acceptImages("Stale", "Pair")) {
+    return false;
+  }
+
+  if (fields.select(&background).titleImages != false) {
+    return false;
+  }
+
+  const auto pending = fields.requestImages();
+  if (!pending || pending->first != "Beach" || pending->second != "Sky" || !fields.acceptImages("Cave", "Fog") || fields.acceptImages("Repeat", "Callback")) {
+    return false;
+  }
+
+  const auto& system = pages.document();
+  return system.at("battleback1Name") == "Cave" && system.at(background) == "Fog" && pages.undo() && system.at("battleback1Name") == "Beach" && system.at(background) == "Sky" &&
+         system.at("title2Name") == "Revised";
+}
+
+bool exerciseExtensions(editor::DatabasePages& pages) {
+  using Controller = editor::DatabaseFieldController;
+  using enum Controller::Result;
+  using Path = editor::DatabasePages::Json::json_pointer;
+  Controller fields(pages);
+  const Path variables("/variables");
+  if (!pages.select(editor::DatabasePages::CONSTANTS_CATEGORY) || !fields.select(&variables).constants || fields.change(Controller::Action::AddConstant, "New constant") != Applied) {
+    return false;
+  }
+
+  const auto& entries = pages.document().at(variables);
+  if (entries.size() != 1 || entries.front().at(0) != 0 || entries.front().at(1) != "New constant" || !pages.undo() || !entries.empty()) {
+    return false;
+  }
+
+  if (!pages.select(editor::DatabasePages::TEMPLATES_CATEGORY)) {
+    return false;
+  }
+
+  static_cast<void>(fields.select(nullptr));
+  const auto& templates = pages.document().at("templates");
+  return fields.create("New template") == Applied && templates.size() == 1 && templates.front().at("id") == 1 && templates.front().at("name") == "New template" &&
+         templates.front().at("parameters").is_array() && pages.undo() && templates.empty();
+}
+} // namespace
+
+int main() {
+  std::error_code error;
+  const auto folder = fs::temp_directory_path(error);
+  if (error) {
+    return 1;
+  }
+  const Project project(folder);
+  if (!fs::create_directories(project.root / "data", error) || !fs::create_directory(project.root / "oreconfig", error)) {
+    return 2;
+  }
+
+  std::ofstream(project.root / "oreconfig/Documentation.json") << R"({"docs":[],"custom":true})";
+  std::ofstream(project.root / "data/Classes.json") << R"([null,{"id":1,"level":1,"enabled":true,"learnings":[{"level":4}]},{"id":2,"level":1}])";
+  if (!fs::create_directories(project.root / "locales/en", error)) {
+    return 7;
+  }
+
+  std::ofstream(project.root / "locales/en/Map0001.json") << "{}";
+  std::ofstream(project.root / "data/System.json") << R"({"title1Name":"Clouds","title2Name":"Castle","battleback1Name":"Beach","battleback2Name":"Sky"})";
+  const glacier::Application app("Advanced database fields");
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 1000, .initialHeight = 680});
+  const auto theme = glacier::Theme::glacier();
+  editor::DatabasePageEditor panel;
+  auto& pages = panel.pages();
+  pages.setDirectory(project.root / "data");
+  panel.setGeometry({.x = 0, .y = 0, .width = 1000, .height = 680});
+  panel.open(editor::DatabasePages::DOCUMENTATION_CATEGORY);
+  const auto draw = [&] {
+    renderer.beginFrame(theme);
+    panel.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  const auto click = [&](glacier::Rect rect) {
+    const auto point = glacier::util::rectCenter(rect);
+    using enum glacier::render::InputEventType;
+    for (const auto type : {MouseDown, MouseUp}) {
+      panel.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, point);
+    }
+    draw();
+  };
+  draw();
+  const auto* advanced = dynamic_cast<glacier::CheckBox*>(panel.findChild("advanced"));
+  const auto* records = dynamic_cast<glacier::TableView*>(panel.findChild("records"));
+  if (advanced == nullptr || records == nullptr || !advanced->isVisible()) {
+    return 3;
+  }
+
+  click(advanced->geometry());
+  if (!advanced->isChecked() || !records->isVisible() || records->displayRowCount() != records->rowCount() + 1) {
+    return 4;
+  }
+
+  click(records->rowRect(records->rowCount()));
+  const auto& document = pages.document();
+  const auto& docs = document.at("docs");
+  if (docs.size() != 1 || docs.front().at("names").size() != 1 || docs.front().at("texts").size() != 1 || document.at("custom") != true) {
+    return 5;
+  }
+
+  if (!pages.undo() || !docs.empty() || pages.currentModified() || !pages.undo(true) || docs.size() != 1) {
+    return 6;
+  }
+
+  panel.refresh();
+  draw();
+  auto* value = dynamic_cast<glacier::LineEdit*>(panel.findChild("value"));
+  const auto* apply = dynamic_cast<glacier::PushButton*>(panel.findChild("apply"));
+  const auto* clear = dynamic_cast<glacier::PushButton*>(panel.findChild("clear"));
+  if (value == nullptr || apply == nullptr || clear == nullptr || !apply->isEnabled() || value->text().empty()) {
+    return 8;
+  }
+
+  click(clear->geometry());
+  if (!value->text().empty()) {
+    return 9;
+  }
+
+  value->setText("New title");
+  click(apply->geometry());
+  if (docs.front().at("names").front() != "New title" || !pages.set("/docs/0/names/0", "Newer title")) {
+    return 10;
+  }
+
+  value->setText("Stale edit");
+  click(apply->geometry());
+  if (docs.front().at("names").front() != "Newer title" || value->text() != "Newer title") {
+    return 11;
+  }
+
+  if (!exerciseFields(pages)) {
+    return 12;
+  }
+
+  if (!exerciseImages(pages)) {
+    return 13;
+  }
+
+  return exerciseExtensions(pages) ? 0 : 14;
+}

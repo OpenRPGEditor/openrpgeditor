@@ -103,11 +103,13 @@ public:
       set(row, "kind", value.kind);
     }
 
-    if (value.id != original->id) {
+    // MV and MZ read both fields directly, even when the editor shows their defaults.
+    const bool active = value.kind > 0;
+    if (value.id != original->id || (active && !row.contains("dataId"))) {
       set(row, "dataId", value.id);
     }
 
-    if (value.denominator != original->denominator) {
+    if (value.denominator != original->denominator || (active && !row.contains("denominator"))) {
       set(row, "denominator", value.denominator);
     }
 

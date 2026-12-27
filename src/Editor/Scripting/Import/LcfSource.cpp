@@ -7,6 +7,7 @@
 #include <lcf/reader_util.h>
 #include <pugixml.hpp>
 
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -49,7 +50,7 @@ Json record(pugi::xml_node node) {
 }
 } // namespace
 
-Conversion readLcf(const std::filesystem::path& path, std::string_view encoding, bool is2003) {
+Conversion readLcf(const std::filesystem::path& path, std::string_view encoding, bool is2003, std::string* usedEncoding) {
   const auto engine = is2003 ? lcf::EngineVersion::e2k3 : lcf::EngineVersion::e2k;
   std::ifstream file(path, std::ios::binary);
   if (!file) {
@@ -92,6 +93,10 @@ Conversion readLcf(const std::filesystem::path& path, std::string_view encoding,
   pugi::xml_document doc;
   if (!saved || !doc.load_buffer(stream.view().data(), stream.view().size(), pugi::parse_default | pugi::parse_ws_pcdata_single)) {
     return {{}, "Could not decode LCF data"};
+  }
+
+  if (usedEncoding != nullptr) {
+    *usedEncoding = encoding;
   }
 
   return {record(doc.document_element().first_child()), {}};

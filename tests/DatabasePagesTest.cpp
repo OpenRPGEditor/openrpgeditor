@@ -177,6 +177,30 @@ bool checkStagedPages(const fs::path& folder) {
          pages.document().at(1).at("name") == "Shield";
 }
 
+bool checkImport(editor::DatabasePages& pages, const fs::path& path) {
+  const auto original = read(path);
+  if (!pages.selectMapping(17) || !pages.set("/switch_mapping", Json::array({{6, 12}})) || !pages.select(1)) {
+    return false;
+  }
+
+  const auto file = pages.file();
+  const auto* mappings = pages.lcfMappings();
+  const auto* events = pages.commonEvents();
+  if (mappings == nullptr || events == nullptr || mappings->at("switch_mapping") != Json::array({{6, 12}}) || pages.file() != file || pages.category() != 1 || pages.canUndo()) {
+    return false;
+  }
+
+  const auto existing = events->at(1);
+  auto imported = existing;
+  imported.at("name") = "Imported";
+  if (pages.replaceCommonEvent(0, existing, imported) || pages.replaceCommonEvent(1, imported, existing) || pages.replaceCommonEvent(1, existing, Json::object()) ||
+      !pages.replaceCommonEvent(1, existing, imported) || pages.replaceCommonEvent(1, existing, imported) || pages.file() != file || pages.canUndo() || events->at(1) != imported) {
+    return false;
+  }
+
+  return read(path) == original && pages.select(11) && pages.undo() && events->at(1) == existing && pages.undo(true) && events->at(1) == imported;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -229,6 +253,10 @@ int main(int argc, char** argv) {
   }
 
   pages.setDirectory(data);
+  if (pages.lcfMappings() == nullptr || !pages.lcfMappings()->empty()) {
+    return 31;
+  }
+
   if (pages.extensionsEnabled() || pages.select(15) || pages.select(16) || pages.select(17) || pages.select(18) || pages.select(19) || !fs::create_directory(root / "oreconfig", ec)) {
     return 41;
   }
@@ -373,6 +401,10 @@ int main(int argc, char** argv) {
   pages.discard();
   if (pages.document()["templates"][0]["id"] != 1) {
     return 28;
+  }
+
+  if (!checkImport(pages, events)) {
+    return 32;
   }
 
   fs::create_directory_symlink(data, root / "locales" / "alias", ec);

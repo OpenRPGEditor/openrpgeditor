@@ -611,6 +611,18 @@ struct DatabasePages::State {
   Document* current{};
   std::string error;
 
+  template <typename Action>
+  auto preserveSelection(Action action) {
+    auto previousFile = file;
+    const auto previousCategory = category;
+    auto* previous = current;
+    const auto result = action();
+    current = previous;
+    file = std::move(previousFile);
+    category = previousCategory;
+    return result;
+  }
+
   bool fail(std::string message) {
     error = std::move(message);
     return false;
@@ -806,18 +818,45 @@ bool DatabasePages::selectLocale(std::string_view language, int mapId) {
 }
 
 const DatabasePages::Json* DatabasePages::localeDocument(std::string_view language, int mapId) {
-  const auto previousFile = m->file;
-  const int previousCategory = m->category;
-  auto* previous = m->current;
-  if (!selectLocale(language, mapId)) {
-    return nullptr;
+  return m->preserveSelection([&] {
+    return selectLocale(language, mapId) ? &document() : nullptr;
+  });
+}
+
+const DatabasePages::Json* DatabasePages::lcfMappings() {
+  if (!extensionsEnabled()) {
+    static const Json empty = Json::object();
+    return &empty;
   }
 
-  const auto* result = &m->current->data;
-  m->current = previous;
-  m->file = previousFile;
-  m->category = previousCategory;
-  return result;
+  return m->preserveSelection([&] {
+    return selectMapping(MAPPINGS_CATEGORY) ? &document() : nullptr;
+  });
+}
+
+const DatabasePages::Json* DatabasePages::commonEvents() {
+  return m->preserveSelection([&] {
+    return select(COMMON_EVENTS_CATEGORY) ? &document() : nullptr;
+  });
+}
+
+bool DatabasePages::replaceCommonEvent(int id, const Json& before, const Json& after) {
+  return m->preserveSelection([&] {
+    if (!select(COMMON_EVENTS_CATEGORY)) {
+      return false;
+    }
+
+    const auto& records = document();
+    if (id <= 0 || static_cast<std::size_t>(id) >= records.size() || !records.at(id).is_object() || records.at(id) != before) {
+      return m->fail(tr("The destination common event has changed. Review the import again."));
+    }
+
+    if (!after.contains("id") || after.at("id") != id || !after.contains("list") || !after.at("list").is_array()) {
+      return m->fail(tr("Invalid common event."));
+    }
+
+    return set(std::format("/{}", id), after);
+  });
 }
 
 int DatabasePages::category() const {

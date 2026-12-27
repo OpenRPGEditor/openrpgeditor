@@ -3,7 +3,13 @@
 
 #include "Database/Event.hpp"
 #include "Database/EventPage.hpp"
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
+#include <optional>
+#include <utility>
+#include <vector>
 
 int Map::Encounter::troopId() const {
   return m_troopId;
@@ -574,20 +580,33 @@ void Map::setData(const std::vector<std::optional<int>>& value) {
   setModified();
 }
 
-void Map::setTileAt(const int id, const int x, const int y, const int layer) {
-  if (x < 0 || x >= m_width) {
+namespace {
+constexpr int MAP_PLANES = 6;
+
+std::optional<std::size_t> tileIndex(const Map& map, int tileX, int tileY, int layer) {
+  if (tileX < 0 || tileX >= map.width() || tileY < 0 || tileY >= map.height() || layer < 0 || layer >= MAP_PLANES) {
+    return std::nullopt;
+  }
+
+  // Dimensions can be set separately from the backing data. Bound the row
+  // before multiplying so even a malformed map cannot wrap the offset.
+  const auto row = (static_cast<std::uint64_t>(layer) * map.height()) + tileY;
+  const auto size = map.data().size();
+  if (std::cmp_greater_equal(tileX, size) || row > (size - 1 - tileX) / map.width()) {
+    return std::nullopt;
+  }
+
+  return static_cast<std::size_t>((row * map.width()) + tileX);
+}
+} // namespace
+
+void Map::setTileAt(const int id, const int tileX, const int tileY, const int layer) {
+  const auto index = tileIndex(*this, tileX, tileY, layer);
+  if (!index) {
     return;
   }
 
-  if (y < 0 || y >= m_height) {
-    return;
-  }
-
-  if (layer >= 6) {
-    return;
-  }
-
-  auto& tile = m_data[(layer * m_height + y) * m_width + x];
+  auto& tile = m_data.at(*index);
   if (tile && *tile == id) {
     return;
   }
@@ -600,21 +619,9 @@ void Map::setTileAt(const int id, const int x, const int y, const int layer) {
   setModified();
 }
 
-int Map::tileAt(const int x, const int y, const int layer) const {
-  if (x < 0 || x >= m_width) {
-    return 0;
-  }
-
-  if (y < 0 || y >= m_height) {
-    return 0;
-  }
-
-  if (layer >= 6) {
-    return 0;
-  }
-
-  auto& tile = m_data[(layer * m_height + y) * m_width + x];
-  return tile.value_or(0);
+int Map::tileAt(const int tileX, const int tileY, const int layer) const {
+  const auto index = tileIndex(*this, tileX, tileY, layer);
+  return index ? m_data.at(*index).value_or(0) : 0;
 }
 
 const std::vector<std::optional<Event>>& Map::events() const {
@@ -892,43 +899,37 @@ rpgmutils::signal<void(Map*, const std::vector<std::optional<Event>>&)>& Map::ev
 }
 
 void Map::resize(const int newWidth, const int newHeight) {
-  // If the size doesn't actually change, don't do anything
-  if (m_width == newWidth && m_height == newHeight) {
+  constexpr std::size_t planes = MAP_PLANES;
+  if (newWidth < 0 || newHeight < 0 || (newWidth == m_width && newHeight == m_height) || (newHeight > 0 && static_cast<std::size_t>(newWidth) > m_data.max_size() / planes / newHeight)) {
     return;
   }
 
-  // if the map data is empty, we just need to fill the whole thing with zeros
-  static constexpr int MaxLayers = 6;
-
-  if (m_data.empty()) {
-    m_data.resize(MaxLayers * newWidth * newHeight);
-    std::ranges::fill(m_data.begin(), m_data.end(), 0);
-  } else {
-    std::vector<std::optional<int>> newData;
-    newData.resize(MaxLayers * newWidth * newHeight);
-    std::ranges::fill(newData.begin(), newData.end(), 0);
-
-    for (int y = 0; y < newHeight; ++y) {
-      for (int x = 0; x < newWidth; ++x) {
-        if (x < m_width && y < m_height) {
-          for (int z = 0; z < MaxLayers; ++z) {
-            const int si = (z * m_height + y) * m_width + x;
-            const int di = (z * newHeight + y) * newWidth + x;
-            newData[di] = m_data[si];
-          }
+  std::vector<std::optional<int>> resized(planes * newWidth * newHeight, 0);
+  // A partially loaded plane can end in the middle of a row. Keep any
+  // existing cells (including nulls) and leave the missing part at zero.
+  if (!m_data.empty() && newWidth > 0) {
+    const auto columns = static_cast<std::size_t>(std::min(m_width, newWidth));
+    for (int layer = 0; layer < MAP_PLANES; ++layer) {
+      for (int tileY = 0; tileY < std::min(m_height, newHeight); ++tileY) {
+        const auto source = tileIndex(*this, 0, tileY, layer);
+        if (!source) {
+          break;
         }
+
+        const auto count = std::min(columns, m_data.size() - *source);
+        const auto destination = ((static_cast<std::size_t>(layer) * newHeight) + tileY) * newWidth;
+        std::copy_n(m_data.begin() + static_cast<std::ptrdiff_t>(*source), count, resized.begin() + static_cast<std::ptrdiff_t>(destination));
       }
     }
-
-    std::ranges::for_each(m_events, [&](auto& event) {
-      if (event->x() >= newWidth || event->y() >= newHeight) {
-        event.reset();
-      }
-    });
-
-    m_data = std::move(newData);
   }
 
+  for (auto& event : m_events) {
+    if (event && (event->x() >= newWidth || event->y() >= newHeight)) {
+      event.reset();
+    }
+  }
+
+  m_data = std::move(resized);
   m_width = newWidth;
   m_height = newHeight;
 }

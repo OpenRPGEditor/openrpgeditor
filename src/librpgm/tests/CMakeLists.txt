@@ -13,3 +13,7 @@ add_test(NAME reference_search COMMAND rpgm_reference_search_test)
 add_executable(rpgm_movement_route_test MovementRouteTest.cpp)
 target_link_libraries(rpgm_movement_route_test PRIVATE RPGM::Model)
 add_test(NAME movement_route_insert COMMAND rpgm_movement_route_test)
+
+add_executable(rpgm_autotile_update_test AutotileUpdateTest.cpp)
+target_link_libraries(rpgm_autotile_update_test PRIVATE RPGM::Model)
+add_test(NAME autotile_update COMMAND rpgm_autotile_update_test)

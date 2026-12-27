@@ -87,6 +87,26 @@ void characters() {
   translated(205, {1, route}, {2, route});
 }
 
+void missingCharacters() {
+  // Source 6 is absent but its number is reused locally. Another map claims 7.
+  for (const int missing : {6, 7}) {
+    translated(111, {6, missing, 2}, {6, 8, 2}, true);
+    translated(122, {1, 1, 0, 3, 5, missing, 2}, {1, 1, 0, 3, 5, 8, 2}, true);
+    translated(203, {missing, 0, 2, 3, 4}, {8, 0, 12, 7, 4}, true);
+    translated(203, {missing, 1, 6, 7, 0}, {8, 1, 6, 7, 0}, true);
+    translated(203, {missing, 2, 5, 0, 0}, {8, 2, 6, 0, 0}, true);
+    translated(203, {5, 2, missing, 0, 0}, {6, 2, 8, 0, 0}, true);
+    translated(212, {missing, 7, false}, {8, 7, false}, true);
+    translated(213, {missing, 6, true}, {8, 6, true}, true);
+    translated(285, {1, 0, 2, missing, nullptr}, {1, 0, 2, 8, nullptr}, true);
+    const Json route = {{"list", Json::array({command(0, Json::array())})}};
+    translated(205, {missing, route}, {8, route}, true);
+  }
+
+  translated(203, {6, 2, 7, 0, 0}, {8, 2, 8, 0, 0}, true);
+  translated(212, {4, 7, false}, {4, 7, false}, true);
+}
+
 void idComparisons() {
   auto input = event(Json::array({
       command(285, {5, 6, 0, 1, 0}),
@@ -205,6 +225,7 @@ void malformedAndOpaque() {
 int main() {
   destinations();
   characters();
+  missingCharacters();
   idComparisons();
   scriptsAndPlugins();
   malformedAndOpaque();

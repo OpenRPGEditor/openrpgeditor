@@ -6,8 +6,11 @@
 #include "Editor/Database/TroopLayout.hpp"
 #include "glacier/util/Math.hpp"
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace editor::record {
@@ -18,6 +21,22 @@ const TroopController::Enemy* TroopController::enemyAt(int row) const {
 const TroopController::Enemy* TroopController::enemy(int slot) const {
   const auto found = std::ranges::lower_bound(m_enemies, slot, {}, &Enemy::slot);
   return found != m_enemies.end() && found->slot == slot ? &*found : nullptr;
+}
+
+std::optional<int> TroopController::battleTestSlot() const {
+  if (!current() || !m_path.starts_with('/')) {
+    return std::nullopt;
+  }
+
+  // Both engines index Troops.json by testTroopId, even when the record has no id.
+  int slot{};
+  const auto* end = m_path.data() + m_path.size();
+  const auto parsed = std::from_chars(m_path.data() + 1, end, slot);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || slot < 1) {
+    return std::nullopt;
+  }
+
+  return slot;
 }
 
 int TroopController::loadCatalog(int row) {

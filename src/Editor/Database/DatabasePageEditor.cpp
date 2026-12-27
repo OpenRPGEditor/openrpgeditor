@@ -512,7 +512,7 @@ void DatabasePageEditor::choosePanel() {
 
     if (system) {
       if (!m_system) {
-        m_system = emplaceChild<SystemRecords>(m_pages);
+        m_system = emplaceChild<SystemRecords>(m_pages, m_actorNames);
         m_system->setStartMaps(m_startMaps, m_groupedObjects);
         m_system->toneRequested.connect([this](std::array<int, 3> tone) {
           m_command = std::make_unique<EventCommandDialog>();

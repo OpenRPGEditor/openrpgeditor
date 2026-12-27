@@ -20,6 +20,10 @@ public:
   explicit TemplateController(record::Selection& selected)
   : m_selected(&selected) {}
 
+  [[nodiscard]] static Json newTemplate(std::size_t count, std::string_view name) {
+    return {{"id", count + 1}, {"name", name}, {"note", ""}, {"type", 0}, {"commands", ""}, {"parameters", Json::array()}};
+  }
+
   void load() {
     const auto& item = m_selected->value();
     m_type = typeOf(item);

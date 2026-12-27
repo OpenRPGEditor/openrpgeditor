@@ -418,6 +418,7 @@ set_tests_properties(animation_audio PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=du
 ore_database_test(system_records SystemRecordsTest)
 ore_database_test(game_constants GameConstantsTest)
 ore_database_test(project_texts ProjectTextsTest)
+ore_database_test(database_fields DatabaseFieldsTest)
 ore_database_test(class_editor ClassEditorTest)
 ore_database_test(troop_editor TroopEditorTest)
 ore_database_test(battle_launch BattleLaunchTest)

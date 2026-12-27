@@ -71,11 +71,20 @@ void exercise(bool mz) {
     "extension":{"keep":23}
   })",
                               nullptr, false);
+  constexpr std::array commonFlags{"optDisplayTp", "optDrawTitle", "optExtraExp", "optFloorDeath", "optFollowers", "optSideView", "optSlipDeath", "optTransparent"};
+  constexpr std::array extraFlags{"optAutosave", "optKeyItemsNumber", "optSplashScreen", "optMessageSkip"};
+  for (const auto* key : commonFlags) {
+    document.emplace(key, false);
+  }
+
   if (mz) {
+    for (const auto* key : extraFlags) {
+      document.emplace(key, true);
+    }
+
     document.emplace("battleSystem", 0);
     document["advanced"] = {{"fontSize", 26}};
     document.at("terms").at("messages").emplace("touchUI", "Touch");
-    document["optAutosave"] = true;
     document["itemCategories"] = {true, true, true, true};
   }
 
@@ -148,6 +157,49 @@ void exercise(bool mz) {
 
   editor.setStartMaps(maps, false);
   open(12);
+  const auto checkFlag = [&](const char* key) {
+    const auto* box = find.operator()<glacier::CheckBox>(key);
+    require(box->isVisible() == document.contains(key));
+    if (!box->isVisible()) {
+      return;
+    }
+
+    const bool original = document.at(key).get<bool>();
+    const auto bounds = box->geometry();
+    const auto center = glacier::util::rectCenter(bounds);
+    require(area.contains(center) && box->isChecked() == original);
+    auto viewport = area;
+    viewport.height = center.y - area.y + 2;
+    require(editor.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true}, viewport));
+    require(box->isPressed() && pages.document() == document);
+    require(editor.handle({.type = MouseUp, .x = center.x, .y = bounds.bottom() - 2, .button = 1}, viewport));
+    require(!box->isPressed() && box->isChecked() == original && pages.document() == document && !pages.isModified());
+
+    auto expected = document;
+    expected.at(key) = !original;
+    click(bounds);
+    require(pages.document() == expected && box->isChecked() != original && pages.isModified());
+    require(pages.undo() && pages.document() == document);
+    editor.refresh();
+    require(box->isChecked() == original);
+    require(pages.undo(true) && pages.document() == expected);
+    editor.refresh();
+    require(box->isChecked() != original && pages.undo());
+    editor.refresh();
+    require(pages.document() == document && !pages.isModified());
+    require(editor.handle({.type = KeySpace}, area) && pages.document() == expected);
+    require(pages.undo() && pages.document() == document);
+    editor.refresh();
+  };
+
+  for (const auto* key : commonFlags) {
+    checkFlag(key);
+  }
+
+  for (const auto* key : extraFlags) {
+    checkFlag(key);
+  }
+
   const auto* player = find.operator()<editor::EllipsisButton>("playerStart");
   require(player->text() == "Forest (2, 4)");
   for (const auto* id : {"playerStart", "boatStart", "shipStart", "airshipStart"}) {

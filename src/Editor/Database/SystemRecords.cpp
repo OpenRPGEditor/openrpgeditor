@@ -1558,6 +1558,16 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
     }
   }
 
+  // A scrolled form can extend behind the database footer. A release
+  // there must clear the press without activating the hidden control.
+  if (event.type == MouseUp && event.button == 1 && !viewport.contains(m->pointer)) {
+    const auto* active = glacier::FocusChain(*m->form).current();
+    if (active != nullptr && active->isPressed()) {
+      m->form->handleEvent({.type = FocusLost});
+      return true;
+    }
+  }
+
   return m->form->handleEvent(event);
 }
 

@@ -119,6 +119,10 @@ EventDialog::EventDialog()
   }
 
   m_footerHeight = m_buttonRow->minimumSize().height;
+  finished.connect([this](glacier::DialogCode) {
+    handleFooter({.type = glacier::render::InputEventType::FocusLost});
+  });
+
   m_detach->clicked.connect([this] {
     setDetached(!m_detached);
   });
@@ -429,6 +433,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
     m_commandDialog.reject();
   }
 
+  handleFooter({.type = glacier::render::InputEventType::FocusLost});
   m_resetPrompt.reset();
   m_locale.reset();
   m_footer.refresh();
@@ -878,6 +883,13 @@ void EventDialog::restore(bool redo) {
   m_status->setText(redo ? glacier::tr("Redo") : glacier::tr("Undo"));
 }
 
+bool EventDialog::handleFooter(const glacier::render::InputEvent& event) {
+  const std::array buttons{m_resetPage, m_detach, m_buttons.at(0), m_buttons.at(1), m_buttons.at(2)};
+  return std::ranges::any_of(buttons, [&event](auto* button) {
+    return handleButton(*button, event);
+  });
+}
+
 void EventDialog::save(bool close) {
   record();
   if (close) {
@@ -890,6 +902,10 @@ void EventDialog::save(bool close) {
 void EventDialog::setDetached(bool detached) {
   if (m_detached == detached) {
     return;
+  }
+
+  if (m_ready) {
+    handleFooter({.type = glacier::render::InputEventType::FocusLost});
   }
 
   m_detached = detached;
@@ -1067,10 +1083,8 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
     m_commands->handleMouseMove(point);
   }
 
-  for (auto* button : {m_resetPage, m_detach, m_buttons.at(0), m_buttons.at(1), m_buttons.at(2)}) {
-    if (handleButton(*button, event)) {
-      return;
-    }
+  if (handleFooter(event)) {
+    return;
   }
 
   if (event.type == MouseDown && event.button == 1) {

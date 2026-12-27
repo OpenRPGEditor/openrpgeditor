@@ -889,6 +889,115 @@ bool checkEventSessions(glacier::render::Renderer& renderer, const glacier::Them
   return !editors.isOpen();
 }
 
+bool checkEventFooter() {
+  using enum glacier::render::InputEventType;
+  constexpr glacier::Rect viewport{.width = 1100, .height = 850};
+  editor::MapState map;
+  map.document.reset(20, 20, editor::MapDocument::Layer(400));
+  auto original = editor::defaultEvent(1, 4, 5);
+  original.at("name") = "Gate";
+  original.at("pages").at(0).at("through") = true;
+  if (!map.editEvent(1, original)) {
+    return false;
+  }
+
+  editor::EventDialog dialog;
+  int applications = 0;
+  dialog.applied.connect([&] {
+    if (map.previewEvent(1, dialog.event())) {
+      ++applications;
+    }
+  });
+  dialog.rejected.connect([&] {
+    map.finishEventPreview(1, false);
+  });
+  dialog.accepted.connect([&] {
+    if (map.previewEvent(1, dialog.event())) {
+      map.finishEventPreview(1, true);
+    }
+  });
+
+  const auto open = [&] {
+    dialog.open(map.eventData(1), 20, 20);
+    dialog.handle({.type = MouseMove}, viewport);
+  };
+
+  const auto point = [&](glacier::render::InputEventType type, glacier::Vec2 position) {
+    dialog.handle({.type = type, .x = position.x, .y = position.y, .button = 1}, viewport);
+  };
+
+  const auto click = [&](std::string_view id) {
+    dialog.handle({.type = MouseMove}, viewport);
+    const auto* target = dynamic_cast<const glacier::Widget*>(dialog.findChild(id));
+    if (target == nullptr || !target->isVisible() || !target->isEnabled()) {
+      return false;
+    }
+
+    const auto center = glacier::util::rectCenter(target->geometry());
+    point(MouseDown, center);
+    point(MouseUp, center);
+    return true;
+  };
+
+  for (const auto* id : {"resetPage", "detachEvent", "acceptEvent", "applyEvent", "cancelEvent"}) {
+    open();
+    const auto* button = dynamic_cast<const glacier::PushButton*>(dialog.findChild(id));
+    if (button == nullptr) {
+      return false;
+    }
+
+    const auto center = glacier::util::rectCenter(button->geometry());
+    point(MouseDown, center);
+    if (!button->isPressed()) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyEscape}, viewport);
+    if (dialog.isOpen() || button->isPressed()) {
+      return false;
+    }
+
+    open();
+    point(MouseUp, center);
+    if (!dialog.isOpen() || dialog.detached() || applications != 0 || !click("cancelEvent") || dialog.isOpen()) {
+      return false;
+    }
+  }
+
+  open();
+  if (!click("resetPage")) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEnter}, viewport);
+  auto reset = original;
+  reset.at("pages").at(0) = editor::defaultEventPage();
+  if (!dialog.modified() || dialog.event() != reset || !click("applyEvent") || applications != 1 || !dialog.isOpen() || map.eventData(1) != reset) {
+    return false;
+  }
+
+  if (!click("detachEvent") || !dialog.detached() || !click("detachEvent") || dialog.detached() || dialog.event() != reset || !click("name")) {
+    return false;
+  }
+
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "Lantern"}, viewport);
+  reset.at("name") = "Lantern";
+  if (dialog.event() != reset || !click("applyEvent") || applications != 2 || map.eventData(1) != reset || !click("cancelEvent") || dialog.isOpen() || map.eventData(1) != original) {
+    return false;
+  }
+
+  open();
+  if (dialog.modified() || !click("resetPage")) {
+    return false;
+  }
+
+  dialog.handle({.type = KeyEnter}, viewport);
+  reset.at("name") = "Gate";
+  return click("applyEvent") && applications == 3 && click("acceptEvent") && !dialog.isOpen() && dialog.result() == glacier::DialogCode::Accepted && map.eventData(1) == reset &&
+         map.undoEvent() == 1 && map.eventData(1) == original && map.undoEvent(true) == 1 && map.eventData(1) == reset;
+}
+
 bool checkEventResize() {
   using enum glacier::render::InputEventType;
   editor::EventDialog dialog;
@@ -1641,6 +1750,10 @@ int main() {
   }
 
   theme = glacier::Theme::glacier();
+  if (!checkEventFooter()) {
+    return 522;
+  }
+
   if (!checkEventResize()) {
     return 521;
   }

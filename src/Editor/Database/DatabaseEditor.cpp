@@ -403,9 +403,9 @@ void DatabaseEditor::updatePluginTabs(const ore::script::PluginUi& owner) {
   layoutControls();
 }
 
-void DatabaseEditor::showCategory(int category) {
-  if (!m_ready) {
-    return;
+bool DatabaseEditor::showCategory(int category) {
+  if (!m_ready || (showingPage() && !m_databasePage->commitProperty())) {
+    return false;
   }
 
   if (!categoryAvailable(category)) {
@@ -417,6 +417,8 @@ void DatabaseEditor::showCategory(int category) {
   } else {
     m_sideTabs.setCurrentIndex(category);
   }
+
+  return currentCategory() == category;
 }
 
 void DatabaseEditor::activateCategory(int category) {
@@ -492,7 +494,11 @@ bool DatabaseEditor::showReference(int category, int id, int entry) {
   }
 
   if (currentCategory() != category) {
-    showCategory(category);
+    if (!showCategory(category)) {
+      return false;
+    }
+  } else if (showingPage() && !m_databasePage->commitProperty()) {
+    return false;
   }
 
   const auto select = [&] {

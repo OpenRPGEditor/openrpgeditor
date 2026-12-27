@@ -126,7 +126,7 @@ public:
   void updatePluginTabs(const ore::script::PluginUi& owner);
   void removePluginTabs(const ore::script::PluginUi& owner);
   [[nodiscard]] ore::script::PluginUi* activePluginTab() const;
-  void showCategory(int category);
+  bool showCategory(int category);
   [[nodiscard]] bool showReference(int category, int id, int entry);
 
   [[nodiscard]] int currentCategory() const noexcept {
@@ -154,8 +154,7 @@ public:
       return false;
     }
 
-    showCategory(ITEMS_CATEGORY);
-    return !id || m_items->selectItem(id);
+    return showCategory(ITEMS_CATEGORY) && (id == 0 || m_items->selectItem(id));
   }
 
   [[nodiscard]] bool showingItems() const {

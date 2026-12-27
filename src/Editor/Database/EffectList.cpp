@@ -11,6 +11,8 @@
 #include "Editor/Database/EffectEntryControllerPriv.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include <algorithm>
@@ -572,6 +574,10 @@ struct EffectList::Impl {
     updating = false;
     showGroup(choice->category, choice);
     dialog.setTitle(isTrait ? glacier::tr("Traits") : glacier::tr("Effects"));
+    for (auto* control : glacier::FocusChain(edit).controls()) {
+      control->setFocused(false);
+    }
+
     dialog.setOpen(true);
   }
 
@@ -747,6 +753,11 @@ struct EffectList::Impl {
     }
 
     if (e.type == KeyEnter) {
+      if (dynamic_cast<glacier::PushButton*>(glacier::FocusChain(edit).current()) != nullptr) {
+        edit.handleEvent(e);
+        return;
+      }
+
       accept();
       return;
     }
@@ -773,6 +784,17 @@ struct EffectList::Impl {
     }
 
     edit.handleEvent(e);
+    if (e.type == MouseUp && e.button == 1) {
+      // After clicking a stepper, keep typing and Enter in the numeric field.
+      auto* button = glacier::FocusChain(edit).current();
+      if (button != nullptr) {
+        const auto name = button->objectName();
+        if (name == "amountLess" || name == "amountMore" || name == "fixedLess" || name == "fixedMore") {
+          button->setFocused(false);
+          edit.widget(name.starts_with("fixed") ? "fixed" : "amount")->setFocused(true);
+        }
+      }
+    }
   }
 };
 
@@ -866,6 +888,10 @@ bool EffectList::handle(glacier::render::Renderer& renderer, const glacier::rend
   }
 
   if (e.type == MouseDown && e.button == 1 && table->geometry().contains(cursor)) {
+    for (auto* control : glacier::FocusChain(m->list).controls()) {
+      control->setFocused(control == table);
+    }
+
     const int row = table->rowAt(cursor);
     table->handleClick(cursor, e.clicks);
     if (row >= 0 && row < table->rowCount() && e.clicks >= 2) {
@@ -875,7 +901,32 @@ bool EffectList::handle(glacier::render::Renderer& renderer, const glacier::rend
     return true;
   }
 
+  if (!isFocused() && (e.type == KeyTab || e.type == KeyEnter || e.type == KeySpace)) {
+    return false;
+  }
+
+  if (e.type == KeyTab) {
+    // The outer tab stop represents the table. Let Tab leave the embedded
+    // layout at either end instead of wrapping through the buttons forever.
+    const glacier::FocusChain focus(m->list);
+    auto* current = focus.current();
+    if (current == nullptr) {
+      current = table;
+      table->setFocused(true);
+    }
+
+    const auto stops = focus.tabStops();
+    if (stops.empty() || current == (e.shift ? stops.front() : stops.back())) {
+      current->setFocused(false);
+      return false;
+    }
+  }
+
   if (isFocused()) {
+    if ((e.type == KeyEnter || e.type == KeySpace) && dynamic_cast<glacier::PushButton*>(glacier::FocusChain(m->list).current()) != nullptr) {
+      return m->list.handleEvent(e);
+    }
+
     const int row = table->selectedRow();
     if (e.type == KeyDelete) {
       m->remove();
@@ -893,12 +944,6 @@ bool EffectList::handle(glacier::render::Renderer& renderer, const glacier::rend
       table->scrollToRow(next);
       return true;
     }
-  }
-
-  // The embedded layout has its own tab order. Leave navigation in the
-  // parent form until the user enters the effects list.
-  if (e.type == KeyTab && !isFocused()) {
-    return false;
   }
 
   return m->list.handleEvent(e);

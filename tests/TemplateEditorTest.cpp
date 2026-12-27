@@ -1,5 +1,6 @@
 #include "Editor/Database/TemplateEditor.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
+#include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -76,6 +77,19 @@ int main() {
   require(!type->isEnabled());
   find.operator()<glacier::ComboBox>("page")->setCurrentIndex(1);
   require(list->rowCount() == 2);
+
+  // A separate edit to the same encoded event must survive a stale Delete.
+  auto newer = event;
+  newer.at("pages").front().emplace("extension", "preserve");
+  constexpr std::string_view commandsPath = "/templates/1/commands";
+  require(pages.set(commandsPath, newer.dump()));
+  list->setSelectedRow(0);
+  list->setFocused(true);
+  host.handle({.type = glacier::render::InputEventType::KeyDelete}, {});
+  require(pages.document().at("templates").at(1).at("commands") == newer.dump());
+  require(pages.undo());
+  host.refresh();
+  require(list->rowCount() == 2);
   list->setSelectedRow(0);
   list->setFocused(true);
   host.handle({.type = glacier::render::InputEventType::KeyDelete}, {});
@@ -83,6 +97,49 @@ int main() {
   auto next = Json::parse(stored.get_ref<const std::string&>(), nullptr, false);
   event["pages"][1]["list"].erase(0);
   require(next == event);
+
+  // Identical command lists on different pages are distinct edit targets.
+  const auto message =
+      Json::parse(R"({"list":[{"code":101,"indent":0,"parameters":["",0,0,2]},{"code":401,"indent":0,"parameters":["First"]},{"code":0,"indent":0,"parameters":[]}]})", nullptr, false);
+  auto& entries = event.at("pages");
+  entries = Json::array({message, message});
+  require(pages.set(commandsPath, event.dump()));
+  host.refresh();
+  auto* page = find.operator()<glacier::ComboBox>("page");
+  page->setCurrentIndex(0);
+  const auto editMessage = [&] {
+    list->setSelectedRow(0);
+    list->setFocused(true);
+    host.handle({.type = glacier::render::InputEventType::KeyEnter}, {});
+    const auto* dialog = host.commandEditor();
+    require(dialog != nullptr && dialog->isOpen());
+    auto* text = dynamic_cast<glacier::ScriptEditor*>(dialog->findChild("dialogue"));
+    auto* ok = dynamic_cast<glacier::PushButton*>(dialog->findChild("ok"));
+    require(text != nullptr && ok != nullptr && text->text() == "First");
+    text->setText("Second");
+    return ok;
+  };
+
+  auto* pending = editMessage();
+  page->setCurrentIndex(1);
+  pending->click();
+  require(stored == event.dump());
+  editMessage()->click();
+  entries.at(1).at("list").at(1).at("parameters").front() = "Second";
+  require(stored == event.dump() && pages.undo());
+  entries.at(1).at("list").at(1).at("parameters").front() = "First";
+  require(stored == event.dump());
+
+  // Displaying an empty first page must not persist a synthetic end command.
+  entries.front().at("list").clear();
+  require(pages.set(commandsPath, event.dump()));
+  host.refresh();
+  page->setCurrentIndex(0);
+  require(list->rowCount() == 1);
+  page->setCurrentIndex(1);
+  editMessage()->click();
+  entries.at(1).at("list").at(1).at("parameters").front() = "Second";
+  require(stored == event.dump());
   require(pages.set("/templates/1/commands", "{bad"));
   host.refresh();
   require(!list->isVisible() && pages.document()["templates"][1]["commands"] == "{bad");

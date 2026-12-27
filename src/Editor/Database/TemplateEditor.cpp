@@ -4,6 +4,7 @@
 #endif
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 
 namespace editor {
 using glacier::tr;
@@ -229,8 +230,8 @@ void TemplateEditor::setColor(int channel, int value) {
 
 void TemplateEditor::show() {
   m_sync = true;
-  m_list = nullptr;
   m_record.path = m_index < 0 ? "" : std::format("/templates/{}", m_index);
+  m_controller.load();
   const auto& item = m_record.value();
   const bool valid = item.is_object();
   int type = record::integer(item, "type");
@@ -259,19 +260,16 @@ void TemplateEditor::show() {
         spin->setValue(record::number(record::at(record::field(item, "parameters"), i)));
       }
     } else {
-      auto commands = record::text(item, "commands");
-      m_payload = commands.empty() ? record::Json::array() : record::Json::parse(commands, nullptr, false);
-      const auto& pages = record::field(m_payload, "pages");
       m_form.layout->widget("pages")->setVisible(event);
       if (event) {
         std::vector<std::string> labels;
-        if (pages.is_array()) {
-          for (int i = 0; i < int(pages.size()); ++i) {
-            labels.push_back(glacier::trFormat("Page {}", i + 1));
-          }
+        const int count = m_controller.pageCount();
+        labels.reserve(static_cast<std::size_t>(count));
+        for (int index = 0; index < count; ++index) {
+          labels.push_back(glacier::trFormat("Page {}", index + 1));
         }
 
-        m_page = glacier::util::clamp(m_page, 0, glacier::util::max(0, int(labels.size()) - 1));
+        m_page = std::clamp(m_page, 0, std::max(0, count - 1));
         auto* page = m_form.get<glacier::ComboBox>("page");
         page->setItems(std::move(labels));
         page->setCurrentIndex(m_page);
@@ -286,53 +284,25 @@ void TemplateEditor::show() {
 }
 
 void TemplateEditor::showPage() {
-  m_list = nullptr;
-  if (record::integer(m_record.value(), "type") == 2) {
-    auto& pages = record::field(m_payload, "pages");
-    if (record::at(pages, m_page).contains("list")) {
-      m_list = &m_payload["pages"][m_page]["list"];
-    }
-  } else {
-    m_list = &m_payload;
-  }
-
-  if (m_list && (!m_list->is_array() || !std::ranges::all_of(*m_list, [](const record::Json& cmd) {
-        return record::field(cmd, "code").is_number_integer() && record::field(cmd, "parameters").is_array();
-      }))) {
-    m_list = nullptr;
-  }
-
-  m_form.table("commands")->setVisible(m_list);
-  m_form.layout->widget("invalid")->setVisible(!m_list);
-  if (!m_list) {
+  const bool valid = m_controller.selectPage(m_page);
+  m_form.table("commands")->setVisible(valid);
+  m_form.layout->widget("invalid")->setVisible(!valid);
+  if (!valid) {
     return;
   }
 
-  if (m_list->empty()) {
-    m_list->push_back({{"code", 0}, {"indent", 0}, {"parameters", record::Json::array()}});
-  }
-
-  m_commands->bindEncoded(*m_list, [this](const record::Json& list) {
-    return update(m_record.path + "/commands", list);
+  const auto path = m_record.path + "/" + m_controller.key();
+  m_commands->bindEncoded(m_controller.key(), m_controller.list(), [this, path](const record::Json& list) {
+    return update(path, list);
   });
 }
 
 const record::Json& TemplateEditor::commands(std::string_view path) const {
-  return m_list && m_record.value().is_object() && path == m_record.path + "/commands" ? *m_list : EMPTY;
+  return m_controller.matches(path) ? m_controller.list() : EMPTY;
 }
 
 bool TemplateEditor::update(std::string_view path, const record::Json& list) {
-  if (!commands(path).is_array() || !list.is_array()) {
-    return false;
-  }
-
-  auto original = std::exchange(*m_list, list);
-  if (m_record.set("commands", m_payload.dump())) {
-    return true;
-  }
-
-  *m_list = std::move(original);
-  return false;
+  return m_controller.update(path, list);
 }
 
 void TemplateEditor::closePopup() {
@@ -385,7 +355,7 @@ bool TemplateEditor::handle(const glacier::render::InputEvent& e, glacier::Rect 
     }
   }
 
-  if (m_list && m_commands->handle(e, m_pointer)) {
+  if (m_controller.list().is_array() && m_commands->handle(e, m_pointer)) {
     return true;
   }
 

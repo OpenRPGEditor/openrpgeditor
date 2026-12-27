@@ -172,6 +172,15 @@ void PluginCommandDialog::save() {
     break;
   case Invalid:
     m_status->setVisible(true);
+
+    if (FocusChain fields(m_form->view()); fields.current() == nullptr && !fields.tabStops().empty()) {
+      if (auto* action = FocusChain(*m_shell).current()) {
+        action->setFocused(false);
+      }
+
+      fields.handleEvent({.type = render::InputEventType::KeyTab});
+    }
+
     break;
   case StandardEditor:
     showStandardEditor();

@@ -13,7 +13,6 @@
 #include <map>
 #include <memory>
 #include <ranges>
-#include <unordered_set>
 #include <utility>
 
 namespace editor {
@@ -475,15 +474,6 @@ std::string label(const Json& object, std::string_view key) {
   return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
-std::string_view translation(const std::shared_ptr<const Json>& doc, std::string_view key) {
-  if (!doc) {
-    return {};
-  }
-
-  const auto it = doc->find(key);
-  return it == doc->end() ? std::string_view{} : it->get_ref<const std::string&>();
-}
-
 std::string oneLine(std::string_view text) {
   std::string result(text);
   std::ranges::replace(result, '\n', ' ');
@@ -593,7 +583,7 @@ void ProjectTexts::readCatalog() {
   m_active = 0;
   m_mapIds.clear();
   m_codes.clear();
-  m_key.clear();
+  (void)m_controller.select(-1);
   const auto input = rpgm::DatabaseDocuments::read(m_project / "locales" / extensionFiles::LOCALES);
   static const Json noCatalog;
   const auto& catalog = input ? input->value() : noCatalog;
@@ -737,62 +727,28 @@ void ProjectTexts::selectLanguages(int changed) {
   showStrings();
 }
 
-void ProjectTexts::showStrings(bool requireKey) {
+void ProjectTexts::showStrings(std::string_view added) {
   if (m_updating) {
     return;
   }
 
   m_updating = true;
   m_strings->clearRows();
-  m_keys.clear();
   const auto query = folded(m_search->text());
-  std::unordered_set<std::string_view> seen;
-  int selected = requireKey ? -1 : 0;
-  const auto documents = m_controller.documents();
-  for (const auto& doc : documents) {
-    if (!doc) {
-      continue;
-    }
-
-    for (const auto& [key, value] : doc->items()) {
-      if (!seen.insert(key).second) {
-        continue;
-      }
-
-      const auto left = translation(documents.front(), key);
-      const auto right = translation(documents.back(), key);
-      if (m_missing->isChecked() && !left.empty() && !right.empty()) {
-        continue;
-      }
-
-      if (!matches(key) && (m_byName || (!matches(left) && !matches(right)))) {
-        continue;
-      }
-
-      if (!query.empty() && !folded(key).contains(query) && !folded(left).contains(query) && !folded(right).contains(query)) {
-        continue;
-      }
-
-      if (key == m_key) {
-        selected = int(m_keys.size());
-      }
-
-      m_keys.push_back(key);
-      m_strings->addRow({oneLine(left), oneLine(right)});
-    }
-  }
+  const int selected = m_controller.filter({.text = m_filter, .search = query, .byName = m_byName, .missing = m_missing->isChecked()}, added, [this](std::string_view left, std::string_view right) {
+    m_strings->addRow({oneLine(left), oneLine(right)});
+  });
 
   m_updating = false;
-  selectString(m_keys.empty() ? -1 : selected);
+  selectString(selected);
 }
 
 void ProjectTexts::selectString(int row) {
   m_updating = true;
-  const bool valid = row >= 0 && row < int(m_keys.size());
-  m_key = valid ? m_keys.at(row) : "";
-  const auto reset = m_controller.select(m_key);
+  const bool valid = row >= 0 && row < m_strings->rowCount();
+  const auto reset = m_controller.select(valid ? row : -1);
   const auto documents = m_controller.documents();
-  m_keyLabel->setText(valid ? m_key : glacier::tr("No matching translations"));
+  m_keyLabel->setText(valid ? m_controller.key() : glacier::tr("No matching translations"));
   m_strings->setSelectedRow(row);
   if (valid) {
     m_strings->scrollToRow(row);
@@ -806,7 +762,7 @@ void ProjectTexts::selectString(int row) {
     }
 
     text->setEnabled(valid && documents.at(side));
-    const auto value = valid ? translation(documents.at(side), m_key) : std::string_view{};
+    const auto value = m_controller.text(side);
     if (text->text() != value) {
       text->setText(std::string(value));
     }
@@ -818,14 +774,9 @@ void ProjectTexts::selectString(int row) {
 }
 
 void ProjectTexts::navigate(int direction) {
-  const auto documents = m_controller.documents();
-  const int size = int(m_keys.size());
-  for (int offset = 1; offset <= size; ++offset) {
-    const auto row = (m_strings->selectedRow() + direction * offset + size) % size;
-    if (translation(documents.front(), m_keys.at(row)).empty() || translation(documents.back(), m_keys.at(row)).empty()) {
-      selectString(row);
-      break;
-    }
+  const int row = m_controller.nextMissing(direction);
+  if (row >= 0) {
+    selectString(row);
   }
 }
 
@@ -837,14 +788,17 @@ void ProjectTexts::changeKey(bool add) {
       return;
     }
 
-    m_key = std::move(key);
     m_newKey->setText({});
-  } else if (!m_controller.remove(m_active)) {
+    showStrings(key);
+    return;
+  }
+
+  if (!m_controller.remove(m_active)) {
     refresh();
     return;
   }
 
-  showStrings(add);
+  showStrings();
 }
 
 void ProjectTexts::editString(int side, std::string_view value) {

@@ -1,9 +1,15 @@
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
+#include "Editor/Map/DungeonGenerator.hpp"
 #include "Editor/Scripting/Plugins/PluginManager.ui.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "Editor/Scripting/Plugins/PluginResolver.hpp"
+#include "glacier/core/Resource.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "Utils/AtomicFile.hpp"
+#include <format>
 
 #include "glacier/core/Types.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -63,6 +69,23 @@ std::string field(const Json& json, const char* key) {
   const auto it = json.find(key);
   return it != json.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
+
+// Permissions stay local to the installation, including the target of a
+// linked development checkout. An identifier alone never grants access.
+std::string shaderKey(std::string_view identifier, const fs::path& directory) {
+  std::string key = "shaders/id-";
+  for (const unsigned char value : identifier) {
+    key += std::format("{:02x}", value);
+  }
+
+  key += "/path-";
+  for (const auto value : directory.generic_u8string()) {
+    key += std::format("{:02x}", static_cast<unsigned char>(value));
+  }
+
+  return key;
+}
+
 } // namespace
 
 PluginManager::PluginManager(const Path& settingsDirectory) {
@@ -80,6 +103,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   form.bind(m_details, "details");
   form.bind(m_tabs, "sections");
   form.bind(m_enabled, "enabled");
+  form.bind(m_shaders, "shaders");
   form.bind(m_description, "description");
   form.bind(m_open, "open");
   form.bind(m_load, "load");
@@ -112,6 +136,14 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   m_enabled->toggled.connect([this](bool enabled) {
     if (auto* item = selected(); item && !m_loading && m_enabled->isEnabled()) {
       item->enabled = enabled;
+      updateRow();
+    }
+  });
+
+  m_shaders->toggled.connect([this](bool allowed) {
+    if (auto* item = selected(); item != nullptr && !m_loading && m_shaders->isEnabled()) {
+      item->shaders = allowed;
+      message(glacier::tr("Allow image shaders only for plugins you trust. Apply reloads this plugin."));
       updateRow();
     }
   });
@@ -171,6 +203,7 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
 }
 
 void PluginManager::translate() {
+  m_shaders->setToolTip(glacier::tr("Allow this installed plugin to run GLSL effects on its own images. Enable only for plugins you trust."));
   m_list->setHeaders({glacier::tr("Name"), glacier::tr("Version"), glacier::tr("Status")});
   m_tabs->setTabText(0, glacier::tr("Status"));
   m_tabs->setTabText(1, glacier::tr("Dependencies"));
@@ -268,8 +301,12 @@ void PluginManager::reload(bool apply) {
     m_entries.push_back(std::move(item));
   };
 
-  if (const auto bytes = glacier::Resource::read(":/assets/plugins/ore.core/meta.json")) {
-    add(":/assets/plugins/ore.core", Json::parse(bytes->begin(), bytes->end(), nullptr, false), true);
+  constexpr std::array builtins{CORE_LIBRARY_IDENTIFIER, "ore.effects", DungeonGenerator::IDENTIFIER};
+  for (const auto* id : builtins) {
+    const auto directory = std::format(":/assets/plugins/{}", id);
+    if (const auto bytes = glacier::Resource::read(directory + "/meta.json")) {
+      add(directory, Json::parse(bytes->begin(), bytes->end(), nullptr, false), true);
+    }
   }
 
   std::set<Path> scanned;
@@ -298,6 +335,10 @@ void PluginManager::reload(bool apply) {
       auto& item = m_entries.back();
       item.installation = it->path();
       item.installed = trusted;
+      if (trusted && item.error.empty() && item.info.type == PluginInfo::Type::Plugin) {
+        item.shaders = item.initialShaders = m_settings.settings().value(shaderKey(item.info.identifier, item.directory)) == "true";
+      }
+
       if (item.installed && item.error.empty()) {
         ++installedCounts[item.info.identifier];
       }
@@ -308,7 +349,9 @@ void PluginManager::reload(bool apply) {
   std::vector<PluginCandidate> installed;
   for (auto& item : m_entries) {
     const auto duplicates = item.installed ? installedCounts[item.info.identifier] : counts[item.info.identifier];
-    if (item.error.empty() && !item.builtin && (duplicates > 1 || item.info.identifier == CORE_LIBRARY_IDENTIFIER)) {
+    if (item.error.empty() && !item.builtin && (duplicates > 1 || std::ranges::any_of(builtins, [&](const char* id) {
+                                                  return item.info.identifier == id;
+                                                }))) {
       item.error = glacier::tr("Duplicate plugin identifier.");
     }
 
@@ -325,7 +368,15 @@ void PluginManager::reload(bool apply) {
   if (installed.size() != candidates.size()) {
     auto all = resolvePlugins(candidates);
     for (const auto& id : all.loadOrder) {
-      if (!resolved.plugins.contains(id)) {
+      const auto found = resolved.plugins.find(id);
+      if (found == resolved.plugins.end()) {
+        resolved.loadOrder.push_back(id);
+      } else if (found->second.status == PluginStatus::NotNeeded && std::ranges::any_of(builtins, [&](const char* builtin) {
+                   return id == builtin;
+                 })) {
+        // A project preview can depend on a bundled library even when no
+        // installed plugin needs it. Keep installed plugin decisions intact.
+        found->second = all.plugins.at(id);
         resolved.loadOrder.push_back(id);
       }
     }
@@ -370,6 +421,18 @@ void PluginManager::reload(bool apply) {
   select();
 }
 
+bool PluginManager::shadersAllowed(const Path& manifest) const {
+  for (const auto& item : m_entries) {
+    if (item.initialShaders && item.installed && item.error.empty() && item.info.type == PluginInfo::Type::Plugin && manifest == item.installation / "meta.json") {
+      std::error_code error;
+      const auto directory = fs::canonical(item.installation, error);
+      return !error && directory == item.directory;
+    }
+  }
+
+  return false;
+}
+
 void PluginManager::synchronize(bool apply) {
   // Entries are already in dependency order. Carry failures through required links, including libraries.
   std::set<std::string> failed;
@@ -382,16 +445,27 @@ void PluginManager::synchronize(bool apply) {
     const auto dependency = std::ranges::find_if(item.resolution.links, [&](const PluginLink& link) {
       return !link.optional && failed.contains(link.identifier);
     });
-
     if (dependency != item.resolution.links.end()) {
       item.resolution.status = PluginStatus::Blocked;
       item.resolution.detail = glacier::trFormat("Could not load dependency {}.", dependency->identifier);
     } else if (item.info.type == PluginInfo::Type::Plugin && !item.builtin) {
       wanted.insert(item.installation);
-      if (const auto it = m_attempts.find(item.installation); it != m_attempts.end()) {
-        item.resolution.status = it->second.status;
-        item.messages = it->second.messages;
-      } else if (apply && m_started && m_loader && item.installed && !requestedExplicitly(item)) {
+      auto attempt = m_attempts.find(item.installation);
+      const bool restart = apply && attempt != m_attempts.end() && attempt->second.shaders != item.initialShaders;
+      if (restart) {
+        // Revoke old handles even when the replacement plugin fails to load.
+        if (std::erase(m_active, item.installation) != 0 && m_unloader) {
+          m_unloader(item.installation / "meta.json");
+        }
+
+        m_attempts.erase(attempt);
+        attempt = m_attempts.end();
+      }
+
+      if (attempt != m_attempts.end()) {
+        item.resolution.status = attempt->second.status;
+        item.messages = attempt->second.messages;
+      } else if (apply && m_loader && item.installed && (restart || (m_started && !requestedExplicitly(item)))) {
         run(item);
       }
     }
@@ -414,7 +488,6 @@ void PluginManager::synchronize(bool apply) {
   std::erase_if(m_active, [&](const Path& path) {
     return !wanted.contains(path);
   });
-
   std::erase_if(m_attempts, [&](const auto& attempt) {
     return !wanted.contains(attempt.first);
   });
@@ -428,6 +501,8 @@ void PluginManager::select() {
   m_form->setValue("identifier", item ? item->info.identifier : "");
   m_enabled->setEnabled(editable);
   m_enabled->setChecked(item && item->enabled);
+  m_shaders->setEnabled(editable && item->installed && item->info.type == PluginInfo::Type::Plugin);
+  m_shaders->setChecked(item != nullptr && item->shaders);
   for (auto* key : KEYS) {
     auto* input = static_cast<glacier::LineEdit*>(m_form->widget(key));
     input->setEnabled(editable);
@@ -454,7 +529,7 @@ void PluginManager::updateRow() {
 
   const int row = m_list->selectedRow();
   m_list->setCellText(row, 0, item->info.name + (item->modified() ? " *" : ""));
-  m_list->setCellText(row, 2, item->enabled != item->initialEnabled ? glacier::tr("Pending") : glacier::tr(toString(item->resolution.status)));
+  m_list->setCellText(row, 2, item->enabled != item->initialEnabled || item->shaders != item->initialShaders ? glacier::tr("Pending") : glacier::tr(toString(item->resolution.status)));
 }
 
 void PluginManager::change(const char* key, std::string_view text) {
@@ -484,7 +559,6 @@ void PluginManager::details() {
   const auto add = [this](std::string key, std::string text) {
     m_details->addRow({std::move(key), std::move(text)});
   };
-
   switch (m_tabs->currentIndex()) {
   case 0:
     m_details->setHeaders({glacier::tr("Property"), glacier::tr("Value")});
@@ -516,11 +590,9 @@ void PluginManager::details() {
       const auto installed = std::ranges::find_if(m_entries, [&](const auto& other) {
         return other.info.identifier == dependency.identifier && other.error.empty();
       });
-
       const bool linked = std::ranges::any_of(item->resolution.links, [&](const auto& link) {
         return link.identifier == dependency.identifier;
       });
-
       m_details->addRow({dependency.identifier + (dependency.optional ? glacier::tr(" (optional)") : ""), dependency.range.text(),
                          installed == m_entries.end() ? glacier::tr("No")
                          : installed->enabled         ? installed->info.version.toString()
@@ -538,11 +610,17 @@ void PluginManager::details() {
 
     break;
   }
+
   case 2: {
     m_details->setHeaders({glacier::tr("Files")});
     m_details->setFirstColumnWidth(m_details->geometry().width);
     if (item->builtin) {
       m_details->addRow({"meta.json"});
+      const auto script = std::format("src/{}.as", info.mainScript);
+      if (glacier::Resource::exists(item->directory.generic_string() + "/" + script)) {
+        m_details->addRow({script});
+      }
+
       break;
     }
 
@@ -561,6 +639,7 @@ void PluginManager::details() {
 
     break;
   }
+
   case 3:
     m_details->setHeaders({glacier::tr("Log")});
     m_details->setFirstColumnWidth(m_details->geometry().width);
@@ -590,7 +669,7 @@ void PluginManager::run(Entry& item) {
   }
 
   item.messages.push_back(ok ? glacier::tr("Plugin loaded.") : glacier::tr("Could not load the plugin."));
-  m_attempts[item.installation] = {item.resolution.status, item.messages};
+  m_attempts.insert_or_assign(item.installation, Attempt{.status = item.resolution.status, .messages = item.messages, .shaders = item.initialShaders});
   if (ok && std::ranges::find(m_active, item.installation) == m_active.end()) {
     m_active.push_back(item.installation);
   }
@@ -645,6 +724,11 @@ bool PluginManager::save() {
 
       item.info = *parsed;
       item.original = item.draft = std::move(updated);
+    }
+
+    if (item.shaders != item.initialShaders && item.installed) {
+      m_settings.settings().setValue(shaderKey(item.info.identifier, item.directory), item.shaders ? "true" : "false");
+      settingsChanged = true;
     }
 
     if (item.enabled != item.initialEnabled) {

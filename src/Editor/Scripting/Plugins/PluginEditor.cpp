@@ -4,6 +4,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Scripting/Plugins/PluginEditor.ui.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
@@ -478,7 +479,7 @@ void PluginEditor::showMessages() {
   }
 }
 
-bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics) const {
+bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics, ore::script::PluginUi::ShaderBackend shaders) const {
   Project project;
   std::string script;
   if (!describe(manifest, project) || !readText(project.file, script)) {
@@ -494,7 +495,8 @@ bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime
     return false;
   }
 
-  const bool loaded = runtime.loadScript(script, m_bindings, ore::script::PluginUi::directoryForScript(project.file), project.file) && (!external || runtime.loadLayout(layout));
+  const auto source = external ? std::optional<std::string_view>(layout) : std::nullopt;
+  const bool loaded = runtime.loadScript(script, m_bindings, ore::script::PluginUi::directoryForScript(project.file), project.file, source, shaders);
   for (const auto& item : runtime.diagnostics().entries()) {
     diagnostics.add(item.severity, item.message);
   }
@@ -502,16 +504,13 @@ bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime
   return loaded;
 }
 
-bool PluginEditor::run() {
-  if (!m_runtime->loadScript(m_script->text(), m_bindings, ore::script::PluginUi::directoryForScript(m_current.file), m_current.file)) {
+bool PluginEditor::run(ore::script::PluginUi::ShaderBackend shaders) {
+  const auto layout = m_hasLayout || m_design->source() != m_savedLayout ? std::optional<std::string_view>(m_design->source()) : std::nullopt;
+  if (!m_runtime->loadScript(m_script->text(), m_bindings, ore::script::PluginUi::directoryForScript(m_current.file), m_current.file, layout, shaders)) {
     showMessages();
-    select(Mode::Script);
-    return fail(m_runtime->diagnostics().lastError());
-  }
-
-  if ((m_hasLayout || m_design->source() != m_savedLayout) && !m_runtime->loadLayout(m_design->source())) {
-    showMessages();
-    select(Mode::Design);
+    glacier::DiagnosticBag diagnostics;
+    glacier::JsonLayout check;
+    select(layout && !check.load(*layout, diagnostics) ? Mode::Design : Mode::Script);
     return fail(m_runtime->diagnostics().lastError());
   }
 

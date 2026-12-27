@@ -65,6 +65,12 @@ const ::glacier::LayoutDefinition PLUGIN_MANAGER{
                     .translatable = true,
                   },
                   {
+                    .type = "CheckBox",
+                    .id = "shaders",
+                    .text = "Allow shaders",
+                    .translatable = true,
+                  },
+                  {
                     .type = "Label",
                     .id = "identifier",
                     .stretch = 1,

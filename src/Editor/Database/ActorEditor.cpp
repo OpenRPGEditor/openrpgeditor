@@ -5,6 +5,7 @@
 #include "Editor/Database/ActorEditor.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordPanel.hpp"
+#include "Editor/Picker/MediaInputPriv.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
@@ -479,6 +480,10 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
     return true;
   }
 
+  if (m_controller.row() >= 0 && handleMediaButton(*m_form, event, {m_face, m_character, m_battler})) {
+    return true;
+  }
+
   if (m_controller.row() >= 0 && m_traits->handle(renderer, event, cursor)) {
     return true;
   }
@@ -554,13 +559,6 @@ bool ActorEditor::handle(glacier::render::Renderer& renderer, const glacier::ren
       }
 
       return true;
-    }
-
-    for (auto* button : {m_face, m_character, m_battler}) {
-      if (button->geometry().contains(cursor)) {
-        button->click();
-        return true;
-      }
     }
 
     if (m_class->geometry().contains(cursor)) {

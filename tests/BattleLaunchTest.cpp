@@ -730,6 +730,83 @@ void checkTilesetForm(editor::DatabaseEditor& panel, glacier::render::Renderer& 
   panel.setGeometry(frame);
 }
 
+void checkActorButtons(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& fixture) {
+  using enum glacier::render::InputEventType;
+  panel.showActors(true);
+  require(panel.showingActors());
+  editor::ActorEditor* actors{};
+  for (const auto& child : panel.children()) {
+    if (auto* form = dynamic_cast<editor::ActorEditor*>(child.get())) {
+      actors = form;
+      break;
+    }
+  }
+
+  require(actors != nullptr && actors->maximum() == 1);
+  const auto original = actors->document().copy(0);
+  const auto pointer = [&](glacier::render::InputEventType action, glacier::Vec2 point) {
+    panel.handle(renderer, {.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+  };
+
+  const auto press = [&](const char* id) {
+    const auto* button = dynamic_cast<glacier::PushButton*>(actors->findChild(id));
+    require(button != nullptr && button->isEnabled() && button->isVisible());
+    const auto center = glacier::util::rectCenter(button->geometry());
+    pointer(MouseMove, center);
+    pointer(MouseDown, center);
+    require(!panel.editingOverlay() && button->isPressed());
+    return center;
+  };
+
+  struct Graphic {
+    const char* button;
+    const char* folder;
+    const char* field;
+  };
+
+  const auto images = fixture.parent_path() / "img";
+  for (const auto& graphic : {
+           Graphic{.button = "face", .folder = "faces", .field = "faceName"},
+           Graphic{.button = "character", .folder = "characters", .field = "characterName"},
+           Graphic{.button = "battler", .folder = "sv_actors", .field = "battlerName"},
+       }) {
+    std::error_code error;
+    const auto folder = images / graphic.folder;
+    require(fs::create_directories(folder, error));
+    const auto asset = std::string("Preview-") + graphic.button;
+    require(fs::copy_file(images / "tilesets/Town.v2.png", folder / (asset + ".png"), error));
+    press(graphic.button);
+    pointer(MouseUp, {});
+    require(!panel.editingOverlay());
+    const auto point = press(graphic.button);
+    panel.handle(renderer, {.type = FocusLost});
+    pointer(MouseUp, point);
+    require(!panel.editingOverlay());
+
+    pointer(MouseUp, press(graphic.button));
+    require(panel.editingOverlay());
+    panel.handle(renderer, {.type = KeyEscape});
+    require(!panel.editingOverlay() && actors->document().copy(0) == original);
+    pointer(MouseUp, press(graphic.button));
+    require(panel.editingOverlay());
+    panel.handle(renderer, {.type = TextInput, .text = "Preview"});
+    panel.handle(renderer, {.type = KeyDown});
+    panel.handle(renderer, {.type = KeyEnter});
+    require(!panel.editingOverlay() && panel.isModified());
+    require(actors->document().copy(0).at(0).at(graphic.field) == asset);
+    panel.undo();
+    require(!panel.isModified() && actors->document().copy(0) == original);
+  }
+
+  pointer(MouseUp, press("actorListMaximum"));
+  require(panel.editingOverlay());
+  panel.handle(renderer, {.type = TextInput, .text = "1001"});
+  panel.handle(renderer, {.type = KeyEnter});
+  require(!panel.editingOverlay() && actors->maximum() == 1001);
+  panel.undo();
+  require(actors->maximum() == 1 && actors->document().copy(0) == original && !panel.isModified());
+}
+
 void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
   using enum glacier::render::InputEventType;
   require(panel.showItems(1));
@@ -1369,6 +1446,7 @@ int main() {
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
     checkSheets(panel, renderer, file);
     checkTilesetForm(panel, renderer, file);
+    checkActorButtons(panel, renderer, fixture);
     checkItemDraft(panel, renderer, file);
     checkNavigation(panel, renderer, file);
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});

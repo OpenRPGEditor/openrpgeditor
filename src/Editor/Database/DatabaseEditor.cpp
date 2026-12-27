@@ -141,6 +141,7 @@ DatabaseEditor::DatabaseEditor()
       return;
     }
 
+    m_items->commitInput();
     applied.emit();
     if (!isModified()) {
       finished.emit(true);
@@ -152,6 +153,7 @@ DatabaseEditor::DatabaseEditor()
       return;
     }
 
+    m_items->commitInput();
     applied.emit();
   });
 
@@ -432,6 +434,7 @@ void DatabaseEditor::activateCategory(int category) {
   }
 
   m_actors->hidePopup();
+  m_items->commitInput();
   m_items->hidePopup();
   if (!showingPage()) {
     m_databasePage->refreshChoices();
@@ -836,6 +839,11 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
     return;
   }
 
+  if (showingItems() && event.type == KeySave) {
+    m_footer.back()->click();
+    return;
+  }
+
   if (showingItems() && m_items->handlePopup(event)) {
     return;
   }
@@ -945,6 +953,12 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
   if (showingPage() && (m_databasePage->handleEffects(renderer, event, m_cursor) || m_databasePage->handle(event, m_cursor))) {
     return;
+  }
+
+  // The item form handles pointer input locally. Release the sidebar's
+  // keyboard focus before the form selects a new field.
+  if (showingItems() && event.type == MouseDown && event.button == 1 && m_items->geometry().contains(pos)) {
+    m_navigation->handleEvent({.type = FocusLost});
   }
 
   if (showingItems() && m_items->handle(renderer, event, m_cursor)) {
@@ -1228,6 +1242,7 @@ bool DatabaseEditor::save(const std::filesystem::path& file) {
   }
 
   // Application Save and Save on Exit can run before the inline field loses focus.
+  m_items->commitInput();
   if (!m_databasePage->commitProperty()) {
     m_error = glacier::tr("Unable to apply this value.");
     return false;

@@ -20,6 +20,7 @@
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Object.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
@@ -36,6 +37,7 @@
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
@@ -657,6 +659,64 @@ void checkTilesetForm(editor::DatabaseEditor& panel, glacier::render::Renderer& 
   panel.setGeometry(frame);
 }
 
+void checkItemDraft(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer, const fs::path& file) {
+  using enum glacier::render::InputEventType;
+  require(panel.showItems(1));
+  const auto* price = dynamic_cast<const glacier::SpinBox*>(panel.findChild("price"));
+  require(price != nullptr && price->value() == 10);
+  const auto items = file.parent_path() / rpgm::files::ITEMS;
+  auto expected = read(items);
+  const auto click = [&](const glacier::Object* object) {
+    const auto* widget = dynamic_cast<const glacier::Widget*>(object);
+    require(widget != nullptr && widget->isVisible());
+    const auto point = glacier::util::rectCenter(widget->geometry());
+    for (const auto action : {MouseMove, MouseDown, MouseUp}) {
+      panel.handle(renderer, {.type = action, .x = point.x, .y = point.y, .button = 1, .clicks = 1, .leftButtonHeld = action == MouseDown});
+    }
+  };
+
+  const auto typePrice = [&](const char* value) {
+    click(price);
+    require(price->isFocused());
+    panel.handle(renderer, {.type = KeySelectAll, .control = true});
+    panel.handle(renderer, {.type = TextInput, .text = value});
+  };
+
+  int saves = 0;
+  const auto connection = panel.applied.connectScoped([&] {
+    require(panel.isModified() && panel.save(file));
+    ++saves;
+  });
+
+  typePrice("412");
+  click(panel.findChild("databaseApply"));
+  expected.at(1).at("price") = 412;
+  require(saves == 1 && read(items) == expected && !panel.isModified());
+
+  typePrice("413");
+  click(panel.findChild("categoryTroops"));
+  require(!panel.showingItems() && panel.isModified() && read(items) == expected);
+  require(panel.showItems(1) && price->value() == 413);
+  typePrice("414");
+  click(panel.findChild("tilesetCancel"));
+  require(!panel.isModified() && price->value() == 412 && read(items) == expected);
+
+  typePrice("415");
+  require(panel.save(file));
+  expected.at(1).at("price") = 415;
+  require(!panel.isModified() && read(items) == expected);
+
+  typePrice("416");
+  panel.handle(renderer, {.type = KeySave, .control = true});
+  expected.at(1).at("price") = 416;
+  require(saves == 2 && read(items) == expected);
+
+  typePrice("417");
+  click(panel.findChild("databaseAccept"));
+  expected.at(1).at("price") = 417;
+  require(saves == 3 && read(items) == expected && !panel.isModified());
+}
+
 void checkDatabaseFrame(editor::DatabaseEditor& panel, glacier::render::Renderer& renderer) {
   using enum glacier::render::InputEventType;
   const auto* frame = dynamic_cast<const glacier::JsonLayout*>(panel.findChild("databaseFrame"));
@@ -972,6 +1032,7 @@ int main() {
     const auto file = fixture / rpgm::files::TILESETS;
     std::ofstream(file)
         << R"([null,{"id":1,"name":"Field","tilesetNames":["","","","","","","","",""],"flags":[],"plugin":42},{"id":2,"name":"Town","tilesetNames":["","","","","","","","",""],"flags":[16]}])";
+    std::ofstream(fixture / rpgm::files::ITEMS) << R"([null,{"id":1,"name":"Herb","price":10,"effects":[],"plugin":{"tag":"rare"}}])";
     rpgm::DatabaseDocuments sheets(fixture);
     editor::DatabaseEditor panel;
     require(panel.isEnabled() && panel.tilesets().loadTilesets(file, {}, sheets.open(file)));
@@ -979,6 +1040,7 @@ int main() {
     panel.setGeometry({.x = 0, .y = 0, .width = 1280, .height = 720});
     checkSheets(panel, renderer, file);
     checkTilesetForm(panel, renderer, file);
+    checkItemDraft(panel, renderer, file);
     ResourceManager::instance()->setBasepath(root.string());
   }
 

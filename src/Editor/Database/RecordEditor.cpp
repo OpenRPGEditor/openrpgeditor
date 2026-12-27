@@ -42,7 +42,23 @@ namespace {
 using enum record::Category;
 using record::Picker;
 
-constexpr std::array CONDITION_IDS{"always", "turn", "hp", "mp", "state", "party", "switch"};
+struct ConditionFields {
+  ActionCondition type{};
+  const char* radio{};
+  const char* first{};
+  const char* second{};
+};
+
+constexpr std::array CONDITION_FIELDS{
+    ConditionFields{.type = ActionCondition::Always, .radio = "always"},
+    ConditionFields{.type = ActionCondition::Turn, .radio = "turn", .first = "turnStart", .second = "turnEnd"},
+    ConditionFields{.type = ActionCondition::HP, .radio = "hp", .first = "hpStart", .second = "hpEnd"},
+    ConditionFields{.type = ActionCondition::MP, .radio = "mp", .first = "mpStart", .second = "mpEnd"},
+    ConditionFields{.type = ActionCondition::State, .radio = "state", .first = "stateId"},
+    ConditionFields{.type = ActionCondition::Party_Level, .radio = "party", .first = "level"},
+    ConditionFields{.type = ActionCondition::Switch, .radio = "switch", .first = "switchId"},
+};
+
 using record::DROP_KINDS;
 constexpr std::array FORM_NAMES{"SkillRecord", "EquipmentRecord", "EnemyRecord", "StateRecord", "CommonEventRecord", "EnemyAction", "EnemyDrop"};
 
@@ -813,21 +829,36 @@ struct RecordEditor::Impl {
     }
   }
 
-  void updateAction(int type) {
-    const auto condition = static_cast<ActionCondition>(type);
+  void linkRates(const ConditionFields& fields) {
+    auto* const start = action.spin(fields.first);
+    auto* const end = action.spin(fields.second);
+    start->valueChanged.connect([this, end](int value) {
+      if (!syncing && active == &action && value > end->value()) {
+        end->setValue(value);
+      }
+    });
+
+    end->valueChanged.connect([this, start](int value) {
+      if (!syncing && active == &action && value < start->value()) {
+        start->setValue(value);
+      }
+    });
+  }
+
+  void updateAction(ActionCondition condition) {
     if (draft.action().condition != condition) {
       controller.changeCondition();
       draft.setCondition(condition);
     }
 
-    for (int i = 0; i < int(CONDITION_IDS.size()); ++i) {
-      action.get<glacier::RadioButton>(CONDITION_IDS[i])->setChecked(type == i);
-    }
-
-    for (auto id : {"turnStart", "turnEnd", "hpStart", "hpEnd", "mpStart", "mpEnd", "stateId", "level", "switchId"}) {
-      const std::string_view key = id;
-      int group = key.starts_with("turn") ? 1 : key.starts_with("hp") ? 2 : key.starts_with("mp") ? 3 : key == "stateId" ? 4 : key == "level" ? 5 : 6;
-      action.layout->widget(id)->setEnabled(type == group);
+    for (const auto& fields : CONDITION_FIELDS) {
+      const bool enabled = fields.type == condition;
+      action.get<glacier::RadioButton>(fields.radio)->setChecked(enabled);
+      for (const auto* id : {fields.first, fields.second}) {
+        if (id != nullptr) {
+          action.layout->widget(id)->setEnabled(enabled);
+        }
+      }
     }
 
     action.button("skillId")->setText(reference("skills", draft.action().skill));
@@ -841,10 +872,14 @@ struct RecordEditor::Impl {
         return;
       }
 
-      for (int i = 0; i < int(CONDITION_IDS.size()); ++i) {
-        action.get<glacier::RadioButton>(CONDITION_IDS[i])->clicked.connect([this, i] {
-          updateAction(i);
+      for (const auto& fields : CONDITION_FIELDS) {
+        action.get<glacier::RadioButton>(fields.radio)->clicked.connect([this, type = fields.type] {
+          updateAction(type);
         });
+
+        if (fields.type == ActionCondition::HP || fields.type == ActionCondition::MP) {
+          linkRates(fields);
+        }
       }
 
       action.button("skillId")->clicked.connect([this] {
@@ -874,29 +909,35 @@ struct RecordEditor::Impl {
 
     resetApply(action);
     const auto& item = draft.action();
-    const int type = std::to_underlying(item.condition);
+    syncing = true;
     setImportedValue(*action.spin("rating"), item.rating, 1, 9);
     setImportedValue(*action.spin("level"), item.condition == ActionCondition::Party_Level ? item.first : 1, 1, 99);
-    for (int group = 1; group <= 3; ++group) {
-      const bool turn = group == std::to_underlying(ActionCondition::Turn);
+    for (const auto& fields : CONDITION_FIELDS) {
+      if (fields.second == nullptr) {
+        continue;
+      }
+
+      const bool turn = fields.type == ActionCondition::Turn;
       const int limit = turn ? std::numeric_limits<int>::max() : 100;
-      const int end = turn ? 0 : 100;
-      const auto* const name = CONDITION_IDS.at(group);
-      setImportedValue(*action.spin(std::format("{}Start", name)), group == type ? item.first : 0, 0, limit);
-      setImportedValue(*action.spin(std::format("{}End", name)), group == type ? item.second : end, 0, limit);
+      const int defaultEnd = turn ? 0 : 100;
+      const bool selectedType = fields.type == item.condition;
+      setImportedValue(*action.spin(fields.first), selectedType ? item.first : 0, 0, limit);
+      setImportedValue(*action.spin(fields.second), selectedType ? item.second : defaultEnd, 0, limit);
     }
 
-    updateAction(type);
+    syncing = false;
+    updateAction(item.condition);
     show(&action);
   }
 
   void applyAction() {
     record::EnemyDraft::Parameters inputs{.rating = action.spin("rating")->value(), .level = action.spin("level")->value()};
-    const auto condition = draft.action().condition;
-    if (condition == ActionCondition::Turn || condition == ActionCondition::HP || condition == ActionCondition::MP) {
-      const auto* const name = CONDITION_IDS.at(std::to_underlying(condition));
-      inputs.first = action.spin(std::format("{}Start", name))->value();
-      inputs.second = action.spin(std::format("{}End", name))->value();
+    for (const auto& fields : CONDITION_FIELDS) {
+      if (fields.type == draft.action().condition && fields.second != nullptr) {
+        inputs.first = action.spin(fields.first)->value();
+        inputs.second = action.spin(fields.second)->value();
+        break;
+      }
     }
 
     finishDraft(draft.applyAction(inputs));
@@ -980,7 +1021,7 @@ void RecordEditor::setObject(int id) {
       m->draft.setSwitch(id);
     }
 
-    m->updateAction(std::to_underlying(m->draft.action().condition));
+    m->updateAction(m->draft.action().condition);
   }
 }
 

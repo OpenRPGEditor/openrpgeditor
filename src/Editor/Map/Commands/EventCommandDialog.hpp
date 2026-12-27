@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
 #include "Editor/Map/Commands/EventCommandDraft.hpp"
@@ -12,6 +13,8 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include <array>
 #include <chrono>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <utility>
@@ -28,6 +31,18 @@ class ScriptPreviewDialog;
 
 class EventCommandDialog final : public glacier::Dialog {
 public:
+  enum class CommitResult : std::uint8_t {
+    Applied,
+    Retry,
+    Stale,
+  };
+
+  using CommitHandler = std::function<CommitResult(const rpgm::CommandSequence::Json&, rpgm::CommandSequence::Edit)>;
+
+  void setCommitHandler(CommitHandler handler) {
+    m_commit = std::move(handler);
+  }
+
   EventCommandDialog();
 
   ~EventCommandDialog() override;
@@ -63,7 +78,7 @@ public:
   }
 
   [[nodiscard]] bool isScrolling() const {
-    return m_mode == Mode::Scrolling;
+    return m_draft.type() == EventCode::Show_Scrolling_Text && m_mode == Mode::Scrolling;
   }
 
   [[nodiscard]] std::string_view dialogue() const;
@@ -126,6 +141,7 @@ private:
   void updateFields();
   void validateFields();
   void choose(int code);
+  void submit();
   void populate();
   void translate();
   void validate();
@@ -136,6 +152,7 @@ private:
   void refreshCommands();
   void choosePluginCommand();
 
+  CommitHandler m_commit;
   ore::script::CommandEditors m_pluginEditors;
   std::unique_ptr<PluginCommandDialog> m_plugin;
   std::vector<ore::script::CommandRegistration> m_registrations;

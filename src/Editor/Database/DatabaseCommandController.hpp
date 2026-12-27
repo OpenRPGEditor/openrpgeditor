@@ -7,9 +7,7 @@
 #include "Editor/Database/TemplateController.hpp"
 #include <cstddef>
 #include <filesystem>
-#include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace editor {
@@ -53,25 +51,27 @@ public:
     return m_hasElse;
   }
 
-  [[nodiscard]] bool apply(const Json& command, std::optional<std::string_view> message, bool batch, bool withElse) {
+  [[nodiscard]] bool current() const {
     if (!m_list.is_array() || m_pages->file() != m_file) {
       return false;
     }
 
-    if (m_template != nullptr) {
-      if (!m_template->matches(m_path) || m_template->list() != m_list) {
-        return false;
-      }
-    } else if (!m_watch.valid()) {
+    return m_template != nullptr ? m_template->matches(m_path) && m_template->list() == m_list : m_watch.valid();
+  }
+
+  [[nodiscard]] bool apply(const Json& command, rpgm::CommandSequence::Edit edit) {
+    if (!current()) {
+      return false;
+    }
+
+    // A refused edit leaves the snapshot intact for the next submission.
+    edit.inserting = m_insert;
+    rpgm::CommandSequence sequence(m_list);
+    if (sequence.apply(m_row, command, edit) < 0) {
       return false;
     }
 
     auto next = std::move(m_list);
-    rpgm::CommandSequence sequence(next);
-    if (sequence.apply(m_row, command, {.message = message, .inserting = m_insert, .batch = batch, .withElse = withElse}) < 0) {
-      return false;
-    }
-
     if (m_template != nullptr) {
       return m_template->update(m_path, next);
     }

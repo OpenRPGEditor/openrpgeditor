@@ -140,7 +140,7 @@ ConditionalForm::ConditionalForm(glacier::Widget* parent)
     m_tabs->addTab("");
   }
 
-  m_tabs->setScrollButtonsVisible(true);
+  m_tabs->setScrollButtonsVisible(false);
   m_tabs->currentChanged.connect([this](int page) {
     showPage(page);
   });

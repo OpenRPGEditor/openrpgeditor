@@ -12,6 +12,7 @@
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
@@ -773,16 +774,58 @@ int main(int argc, char* const* argv) {
     editor::DatabaseCommandController insert(drafts, "/1/list", 0);
     require(insert.openRecord("/1") && insert.command().empty());
     const Json condition = {{"code", std::to_underlying(EventCode::Conditional_Branch)}, {"indent", 0}, {"parameters", Json::array({0, 1, 0})}};
-    require(insert.apply(condition, std::nullopt, false, true));
+    require(insert.apply(condition, {.withElse = true}));
     require(list.size() == 6 && list.at(2).at("code") == std::to_underlying(EventCode::Else) && list.at(4).at("code") == std::to_underlying(EventCode::End));
     require(list.at(1).at("indent") == 1 && list.at(3).at("indent") == 1 && list.back() == original.back());
     editor::DatabaseCommandController marker(drafts, "/1/list", 2);
     require(!marker.openRecord("/1"));
     editor::DatabaseCommandController change(drafts, "/1/list", 0);
     require(change.openRecord("/1") && change.hasElse());
-    require(change.apply(condition, std::nullopt, false, false));
+    require(change.apply(condition, {}));
     require(list.size() == 4 && list.at(2).at("code") == std::to_underlying(EventCode::End));
     require(drafts.undo() && drafts.undo() && list == original && !drafts.isModified());
+  }
+
+  {
+    constexpr int commonEvents = 11;
+    host.open(commonEvents);
+    const auto initial = Json::parse(R"([{"code":111,"indent":0,"parameters":[0,1,0]},{"code":0,"indent":1,"parameters":[]},
+      {"code":411,"indent":0,"parameters":[]},{"code":230,"indent":1,"parameters":[30]},{"code":0,"indent":1,"parameters":[]},
+      {"code":412,"indent":0,"parameters":[]},{"code":0,"indent":0,"parameters":[]}])",
+                                     nullptr, false);
+    require(host.pages().set("/1/list", initial));
+    host.refresh();
+    require(host.selectReference(1, 0));
+    auto* table = dynamic_cast<glacier::TableView*>(host.findChild("list"));
+    require(table != nullptr);
+    table->setFocused(true);
+    table->setSelectedRow(0);
+    host.handle({.type = KeyEnter}, {});
+    const auto* dialog = host.commandEditor();
+    require(dialog != nullptr && dialog->isOpen());
+    auto* branch = dynamic_cast<glacier::CheckBox*>(dialog->findChild("createElseBranch"));
+    auto* confirm = dynamic_cast<glacier::PushButton*>(dialog->findChild("ok"));
+    auto* state = dynamic_cast<glacier::ComboBox*>(dialog->findChild("switchState"));
+    const auto* status = dynamic_cast<glacier::Label*>(dialog->findChild("status"));
+    require(branch != nullptr && branch->isChecked() && confirm != nullptr && confirm->isEnabled());
+    require(state != nullptr && state->currentIndex() == 0 && status != nullptr);
+    state->setCurrentIndex(1);
+    const auto* tabs = dynamic_cast<glacier::TabWidget*>(dialog->findChild("branchTabs"));
+    require(tabs != nullptr && !tabs->scrollButtonsVisible());
+    branch->click();
+    confirm->click();
+    require(dialog->isOpen() && !status->text().empty() && state->currentIndex() == 1 && !branch->isChecked());
+    const auto& list = host.pages().document().at(1).at("list");
+    require(list == initial);
+    branch->click();
+    require(status->text().empty());
+    confirm->click();
+    auto expected = initial;
+    expected.front().at("parameters").at(2) = 1;
+    require(!dialog->isOpen() && list == expected);
+    require(host.pages().undo() && list == initial);
+    require(host.pages().undo(true) && list == expected);
+    require(host.pages().undo() && host.pages().undo() && !host.pages().isModified());
   }
 
   const auto checkReferences = [&](int category, const char* field, const Json& entries) {

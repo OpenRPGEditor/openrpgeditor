@@ -8,12 +8,14 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "Editor/Widgets/CheckerboardButton.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -213,6 +215,22 @@ void exercise(bool mz) {
 
   const auto* color = find.operator()<editor::CheckerboardButton>("windowColor");
   require(color->isEnabled() && !color->image().isNull() && color->geometry().bottom() <= tone->geometry().y);
+  for (const auto width : {800.F, 1120.F, area.width}) {
+    editor.setGeometry({.x = area.x, .y = area.y, .width = width, .height = area.height});
+    for (const auto* id : {"music", "sounds"}) {
+      const auto* table = find.operator()<glacier::TableView>(id);
+      require(table->columnWidth(1) >= glacier::measureDefaultText("Filename").width + 10.F);
+    }
+
+    for (const auto* preview : {boat, ship, airship, color}) {
+      const auto* label = find.operator()<glacier::Label>(std::format("{}Label", preview->objectName()));
+      require(label->buddyId() == preview->objectId());
+      require(label->geometry().width >= label->sizeHint().width);
+      require(label->geometry().bottom() <= preview->geometry().y);
+      require(label->geometry().x == preview->geometry().x && label->geometry().width == preview->geometry().width);
+    }
+  }
+
   const auto original = color->image();
   editor.refresh();
   require(color->image() == original);

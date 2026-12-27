@@ -754,6 +754,7 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node129.type = "Spring";
     node129.stretch = 1;
     auto& node130 = node91.children.at(0);
+    node130.id = "boatImageLabel";
     node130.text = "Boat";
     node130.translatable = true;
     node130.buddy = "boatImage";
@@ -764,6 +765,7 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node131.id = "boatImage";
     node131.stretch = 1;
     auto& node132 = node92.children.at(0);
+    node132.id = "shipImageLabel";
     node132.text = "Ship";
     node132.translatable = true;
     node132.buddy = "shipImage";
@@ -774,6 +776,7 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node133.id = "shipImage";
     node133.stretch = 1;
     auto& node134 = node93.children.at(0);
+    node134.id = "airshipImageLabel";
     node134.text = "Airship";
     node134.translatable = true;
     node134.buddy = "airshipImage";
@@ -784,6 +787,7 @@ const ::glacier::LayoutDefinition SYSTEM_RECORD{
     node135.id = "airshipImage";
     node135.stretch = 1;
     auto& node136 = node94.children.at(0);
+    node136.id = "windowColorLabel";
     node136.text = "Window Color";
     node136.translatable = true;
     node136.buddy = "windowColor";

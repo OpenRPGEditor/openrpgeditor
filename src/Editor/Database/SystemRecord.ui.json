@@ -86,6 +86,7 @@
                       "spacing": 2,
                       "children": [
                         {
+                          "id": "boatImageLabel",
                           "text": "Boat",
                           "translatable": true,
                           "height": 19,
@@ -105,6 +106,7 @@
                       "spacing": 2,
                       "children": [
                         {
+                          "id": "shipImageLabel",
                           "text": "Ship",
                           "translatable": true,
                           "height": 19,
@@ -124,6 +126,7 @@
                       "spacing": 2,
                       "children": [
                         {
+                          "id": "airshipImageLabel",
                           "text": "Airship",
                           "translatable": true,
                           "height": 19,
@@ -143,6 +146,7 @@
                       "spacing": 2,
                       "children": [
                         {
+                          "id": "windowColorLabel",
                           "text": "Window Color",
                           "translatable": true,
                           "height": 19,

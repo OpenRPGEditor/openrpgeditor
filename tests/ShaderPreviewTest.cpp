@@ -1,6 +1,7 @@
 #include "Editor/Scripting/Plugins/ShaderPreview.hpp"
 
 #include "Editor/Scripting/Plugins/PIXIShim.hpp"
+#include "Editor/Scripting/Plugins/ShaderDocument.hpp"
 #include "Editor/Scripting/Plugins/ShaderImage.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -13,11 +14,17 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 
+#include "glacier/core/Image.hpp"
+#include "glacier/core/Resource.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <ios>
@@ -27,6 +34,7 @@
 #include <print>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -72,6 +80,100 @@ bool comparePixels(const std::vector<std::uint8_t>& source, const std::vector<st
 
   std::println("Channel swap verified on {} of {} changed pixels", matched, changed);
   return changed > 1000 && matched * 10 >= changed * 9;
+}
+
+namespace fs = std::filesystem;
+
+bool checkFiles(ShaderPreview& preview, glacier::ScriptEditor& code, const editor::ShaderImage& image, const fs::path& folder) {
+  using enum render::InputEventType;
+  const auto click = [&](std::string_view id) {
+    const auto* button = preview.form().widget(id);
+    if (button == nullptr || !button->isEnabled() || !button->isVisible()) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(button->geometry());
+    preview.handleEvent({.type = MouseMove, .x = point.x, .y = point.y});
+    preview.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = true});
+    return preview.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1, .leftButtonHeld = false});
+  };
+
+  const auto choose = [&](std::string_view id, const fs::path& file) {
+    if (!click(id) || !preview.choosingFile()) {
+      return false;
+    }
+
+    preview.handleEvent({.type = KeySelectAll});
+    preview.handleEvent({.type = TextInput, .text = file.generic_string()});
+    preview.handleEvent({.type = KeyEnter});
+    return !preview.choosingFile();
+  };
+
+  const auto png = glacier::Resource::read(":/assets/icons/BaseAppIcon.png");
+  if (!png || !click("image") || !preview.choosingFile() || !preview.handleEvent({.type = KeyEscape}) || preview.choosingFile()) {
+    return false;
+  }
+
+  const auto picture = folder / "preview image.png";
+  std::ofstream output(picture, std::ios::binary);
+  for (const auto byte : *png) {
+    output.put(static_cast<char>(byte));
+  }
+
+  output.close();
+  const auto expected = glacier::Image::loadPNG(picture.generic_string());
+  if (!output || expected.isNull() || !choose("image", picture) || !std::ranges::equal(image.image().rgba8(), expected.rgba8())) {
+    return false;
+  }
+
+  const auto shader = folder / "my shader.frag";
+  const auto original = std::string(code.text());
+  const auto draft = original + "\n// edited";
+  code.setText(draft);
+  if (!click("reset") || !click("open") || preview.choosingFile() || code.text() != draft || !preview.modified()) {
+    return false;
+  }
+
+  if (!choose("save", shader) || preview.modified() || !click("reset") || code.text() != original || !choose("open", shader) || code.text() != draft || preview.modified()) {
+    return false;
+  }
+
+  std::error_code error;
+  const auto limit = folder / "limit.fs";
+  const std::string unfinished(render::ImageEffect::MAX_SOURCE_BYTES, 'x');
+  code.setText(unfinished);
+  if (!choose("save", limit) || !click("reset") || !choose("open", limit) || code.text() != unfinished || preview.modified()) {
+    return false;
+  }
+
+  using Document = editor::ShaderDocument;
+  Document document;
+  if (document.open(shader) != Document::Error::None || document.source() != draft || document.save(shader, unfinished) != Document::Error::Write || document.source() != draft ||
+      document.open(shader) != Document::Error::None || document.source() != draft) {
+    return false;
+  }
+
+  const auto rejected = folder / "rejected.glsl";
+  for (const auto& invalid : {std::string{}, std::string("a\0b", 3), std::string(render::ImageEffect::MAX_SOURCE_BYTES + 1, ' ')}) {
+    std::ofstream(rejected, std::ios::binary) << invalid;
+    if (!choose("open", rejected) || preview.modified() || code.text() != unfinished || !fs::remove(rejected, error)) {
+      return false;
+    }
+
+    if (document.save(rejected, invalid) == Document::Error::None || document.source() != draft || fs::exists(rejected, error) || error) {
+      return false;
+    }
+
+    code.setText(invalid);
+    if (!click("save") || preview.choosingFile() || !preview.modified() || code.text() != invalid || preview.status().empty()) {
+      std::println(stderr, "Invalid shader save failed for {} bytes. {}", invalid.size(), preview.status());
+      return false;
+    }
+
+    code.setText(unfinished);
+  }
+
+  return true;
 }
 } // namespace
 
@@ -291,5 +393,18 @@ int main(int argc, char** argv) {
 
   selector->setCurrentIndex(0);
   value->setValue(std::numeric_limits<double>::quiet_NaN());
-  return value->value() == -3 ? 0 : 23;
+  if (value->value() != -3) {
+    return 23;
+  }
+
+  std::error_code error;
+  const auto folder = fs::temp_directory_path(error) / std::format("ore-shader-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+  if (error || !fs::create_directory(folder, error)) {
+    return 24;
+  }
+
+  code->setText(original);
+  const bool passed = checkFiles(preview, *code, *image, folder);
+  fs::remove_all(folder, error);
+  return passed && !error ? 0 : 25;
 }

@@ -2,6 +2,7 @@
 #define ORE_SHADER_PREVIEW_HPP
 
 #include "Editor/Scripting/Plugins/PIXIShim.hpp"
+#include "Editor/Scripting/Plugins/ShaderDocument.hpp"
 #include "Editor/Scripting/Plugins/ShaderImage.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -66,6 +67,7 @@ private:
   void selectUniform(int index);
   void apply(glacier::render::BackendType backend);
   void message(std::string text);
+  bool report(ShaderDocument::Error error);
   bool save(const std::filesystem::path& path);
 
   glacier::JsonLayout m_form;
@@ -85,8 +87,7 @@ private:
   };
 
   std::vector<Component> m_components;
-  std::string m_saved;
-  std::string m_name;
+  ShaderDocument m_document;
   std::filesystem::path m_directory;
   Choose m_choice = Choose::Shader;
   glacier::render::BackendType m_backend = glacier::render::BackendType::Null;

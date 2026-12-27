@@ -5,7 +5,7 @@
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandIcon.hpp"
-#include "Editor/Map/Commands/CommandView.hpp"
+#include "Editor/Map/Commands/CommandSelection.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -48,6 +48,8 @@ public:
   void bind(std::string pointer) {
     key = std::move(pointer);
     folded.clear();
+    m_snapshot = listValue();
+    m_selection.reset(false);
     showCommands(0);
   }
 
@@ -61,7 +63,7 @@ public:
       folded.clear();
       showCommands(step);
     } else {
-      commands->selectGroup(step);
+      m_selection.select(EventCommandEditor(m_snapshot), *commands, visible, step);
     }
 
     return true;
@@ -77,24 +79,26 @@ public:
       return true;
     }
 
-    if (commands->isFocused() && (event.type == KeyDown || event.type == KeyUp)) {
-      const int next = commands->adjacentRow(event.type == KeyDown ? 1 : -1);
-      if (next >= 0 && next < commands->rowCount()) {
-        commands->selectGroup(next);
-      }
-
+    if (commands->isFocused() && CommandSelection::navigation(event.type)) {
+      m_selection.navigate(EventCommandEditor(m_snapshot), *commands, visible, folded, event);
       return true;
     }
 
-    if (form.tableInput(*commands, event, pointer)) {
-      if (event.type == MouseDown && event.button == 1) {
-        commands->selectGroup(commands->selectedRow());
+    const auto click = [&] {
+      const int visual = commands->rowAt(pointer);
+      if (visual < 0) {
+        return false;
       }
 
-      if (event.type == MouseDown && event.clicks == 2 && commands->rowAt(pointer) >= 0) {
+      m_selection.select(EventCommandEditor(m_snapshot), *commands, visible, visual, event.shift, event.control, event.alt);
+      if (event.clicks == 2 && !event.shift && !event.control && !event.alt) {
         requestCommand();
       }
 
+      return true;
+    };
+
+    if (form.tableInput(*commands, event, pointer, click)) {
       return true;
     }
 
@@ -136,6 +140,8 @@ private:
 
   CommandView* commands{};
   CommandDocument document;
+  CommandSelection m_selection;
+  Json m_snapshot;
   std::vector<int> visible;
   std::set<int> folded;
 
@@ -143,7 +149,8 @@ private:
     commands->reset();
     commands->setHeaders({glacier::tr("Step"), glacier::tr("Command Operation")});
     visible.clear();
-    auto list = listValue();
+    m_selection.reset(true);
+    auto& list = m_snapshot;
     if (!list.is_array()) {
       return;
     }
@@ -183,7 +190,7 @@ private:
     }
 
     if (!visible.empty()) {
-      commands->selectGroup(visual);
+      m_selection.select(model, *commands, visible, visual);
     }
   }
 
@@ -202,25 +209,34 @@ private:
     }
 
     const int index = visible.at(row);
-    auto list = listValue();
+    if (m_snapshot != listValue()) {
+      bind(key);
+      return;
+    }
+
+    auto& list = m_snapshot;
     EventCommandEditor model(list);
     int next = -1;
     if (action == KeyPaste) {
       next = model.pasteFromClipboard(index);
     } else {
-      const auto group = model.block(index);
+      const auto group = m_selection.range(model, index, action != KeyCopy);
       if ((action == KeyCopy || action == KeyCut) && !model.copyToClipboard(group)) {
         return;
       }
 
+      const auto target = model.editable(group);
       if (action != KeyCopy && model.erase(group)) {
-        next = group.first;
+        next = target.first;
       }
     }
 
-    if (next >= 0 && (commit ? commit(list) : selected.set(key, std::move(list)))) {
+    if (next >= 0) {
+      const bool applied = commit ? commit(list) : selected.set(key, std::move(list));
+      m_snapshot = listValue();
       folded.clear();
-      showCommands(next);
+      m_selection.reset(false);
+      showCommands(applied ? next : index);
     }
   }
 };

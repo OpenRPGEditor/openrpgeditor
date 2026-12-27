@@ -68,19 +68,7 @@ public:
 
     auto next = std::move(m_list);
     rpgm::CommandSequence sequence(next);
-    int index{};
-    if (message) {
-      index = sequence.setMessage(m_row, command, *message, m_insert, batch);
-    } else {
-      index = m_insert ? sequence.insert(m_row, command) : sequence.replace(m_row, command);
-    }
-
-    if (index < 0) {
-      return false;
-    }
-
-    const auto& header = next.at(index);
-    if (command.is_object() && header.contains("code") && header.at("code") == std::to_underlying(EventCode::Conditional_Branch) && !sequence.setElseBranch(index, withElse)) {
+    if (sequence.apply(m_row, command, {.message = message, .inserting = m_insert, .batch = batch, .withElse = withElse}) < 0) {
       return false;
     }
 

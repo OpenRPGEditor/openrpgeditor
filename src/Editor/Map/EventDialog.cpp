@@ -42,6 +42,7 @@
 #include "glacier/widgets/containers/Viewport.hpp"
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -701,17 +702,13 @@ void EventDialog::commitCommand(const Json& command) {
   }
 
   EventCommandEditor model(list);
-  const int type = number(command, "code", 0);
-  const bool message =
-      (type == std::to_underlying(EventCode::Show_Text) && m_commandDialog.isMessage()) || (type == std::to_underlying(EventCode::Show_Scrolling_Text) && m_commandDialog.isScrolling());
-  const int result = message    ? model.setMessage(m_commandRow, command, m_commandDialog.dialogue(), m_insert, m_commandDialog.batchEntry())
-                     : m_insert ? model.insert(m_commandRow, command)
-                                : model.replace(m_commandRow, command);
-  if (result >= 0) {
-    if (!command.is_array() && number(list[result], "code", 0) == std::to_underlying(EventCode::Conditional_Branch)) {
-      model.setElseBranch(result, m_commandDialog.wantsElseBranch());
-    }
+  std::optional<std::string_view> message;
+  if (m_commandDialog.isMessage() || m_commandDialog.isScrolling()) {
+    message = m_commandDialog.dialogue();
+  }
 
+  const int result = model.apply(m_commandRow, command, {.message = message, .inserting = m_insert, .batch = m_commandDialog.batchEntry(), .withElse = m_commandDialog.wantsElseBranch()});
+  if (result >= 0) {
     refreshCommands(result);
     record();
   } else {

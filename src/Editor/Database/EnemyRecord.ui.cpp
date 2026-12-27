@@ -143,7 +143,7 @@ const ::glacier::LayoutDefinition ENEMY_RECORD{
     node21.id = "traits";
     node21.stretch = 1;
     auto& node22 = node7.children.at(0);
-    node22.type = "ScriptEditor";
+    node22.type = "TextEdit";
     node22.id = "note";
     node22.stretch = 1;
     auto& node23 = node8.children.at(0);

@@ -78,7 +78,7 @@
       "spacing": 6,
       "children": [
         {
-          "type": "ScriptEditor",
+          "type": "TextEdit",
           "stretch": 1,
           "id": "note"
         }

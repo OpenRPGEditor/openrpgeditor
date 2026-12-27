@@ -78,7 +78,7 @@ const ::glacier::LayoutDefinition PROJECT_TEMPLATES{
     node10.padding = 0.0F;
     node10.children.resize(4);
     auto& node11 = node3.children.at(0);
-    node11.type = "ScriptEditor";
+    node11.type = "TextEdit";
     node11.id = "note";
     node11.stretch = 1;
     auto& node12 = node4.children.at(0);

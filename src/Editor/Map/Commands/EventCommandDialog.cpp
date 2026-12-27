@@ -19,7 +19,9 @@
 #include "Editor/Scripting/Preview/ScriptPreviewDialog.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/core/Keyboard.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Math.hpp"
 #include <cstddef>
 #include <tuple>
@@ -401,6 +403,8 @@ EventCommandDialog::EventCommandDialog()
   });
 
   finished.connect([this](glacier::DialogCode) {
+    cancelPress();
+
     if (m_scriptPreview && m_scriptPreview->isOpen()) {
       m_scriptPreview->reject();
     }
@@ -1061,6 +1065,7 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
     return;
   }
 
+  cancelPress();
   m_loading = true;
   m_originalScroll = command.is_object() && command.contains("code") && command["code"] == 105 ? std::exchange(dialogue, {}) : std::string{};
   m_scrollText->setText(m_originalScroll);
@@ -1482,9 +1487,35 @@ void EventCommandDialog::validate() {
   m_status->setText(hint.empty() ? std::string{} : glacier::tr(hint));
 }
 
+void EventCommandDialog::cancelPress() {
+  if (auto* button = std::exchange(m_pressed, nullptr)) {
+    button->setPressed(false);
+  }
+}
+
 void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacier::Rect viewport) {
   if (!isOpen()) {
     return;
+  }
+
+  using enum glacier::render::InputEventType;
+  const glacier::Vec2 point{.x = event.x, .y = event.y};
+  if (m_pressed != nullptr) {
+    const bool moving = event.type == MouseMove || event.type == MouseLeave;
+    if (event.type == MouseDown || event.type == FocusLost || event.type == KeyEscape || event.type == KeyTab || event.type == KeySpace || event.type == KeyEnter ||
+        (moving && event.leftButtonHeld == false)) {
+      cancelPress();
+    } else if (moving) {
+      m_pressed->setPressed(event.type == MouseMove && m_pressed->geometry().contains(point));
+    } else if (event.type == MouseUp && event.button == 1) {
+      auto* button = m_pressed;
+      cancelPress();
+      if (button == glacier::FocusChain(*this).current() && button->geometry().contains(point)) {
+        button->click();
+      }
+
+      return;
+    }
   }
 
   if (m_plugin && m_plugin->isOpen()) {
@@ -1532,7 +1563,6 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     }
   }
 
-  using enum glacier::render::InputEventType;
   if (event.type == KeyFunction && event.matches(glacier::Key::F5) && isScript() && m_body->isFocused()) {
     previewScript();
     return;
@@ -1544,7 +1574,7 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
       return;
     }
 
-    if (event.type == MouseDown && event.button == 1 && m_stage->geometry().contains({event.x, event.y})) {
+    if (event.type == MouseDown && event.button == 1 && m_stage->geometry().contains(point)) {
       m_fast = true;
       return;
     }
@@ -1558,7 +1588,6 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     return;
   }
 
-  const glacier::Vec2 point{event.x, event.y};
   // The focused script field consumes wheel events regardless of pointer position.
   if (event.type == MouseWheel && glacier::FocusChain(*this).handleEvent(event)) {
     return;
@@ -1590,8 +1619,9 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
 
   if (event.type == MouseDown && event.button == 1) {
     focus.handleEvent(event);
-    if (auto* button = dynamic_cast<glacier::AbstractButton*>(focus.current())) {
-      button->click();
+    if (auto* button = dynamic_cast<glacier::AbstractButton*>(focus.current()); button != nullptr && button->geometry().contains(point)) {
+      m_pressed = button;
+      button->setPressed(true);
       return;
     }
 

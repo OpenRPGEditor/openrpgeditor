@@ -3,6 +3,7 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/util/Utilities.hpp"
 
 inline bool testCommandReferences() {
   using Json = nlohmann::ordered_json;
@@ -43,7 +44,11 @@ inline bool testCommandReferences() {
       return false;
     }
 
-    pick->click();
+    const auto point = glacier::util::rectCenter(pick->geometry());
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      form.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+    }
+
     form.handle({.type = KeyDown}, viewport);
     form.handle({.type = KeyEnter}, viewport);
     return pick->text().starts_with("#0007 ") && pick->text().contains(caption);

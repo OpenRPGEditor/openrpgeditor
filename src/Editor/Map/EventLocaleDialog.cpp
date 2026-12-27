@@ -1,6 +1,7 @@
 #include "Editor/Map/EventLocaleDialog.hpp"
 
 #include "Editor/App/FormBindings.hpp"
+#include "Editor/Map/Commands/LocaleKeysPriv.hpp"
 #include "Editor/Map/EventLocaleDialog.ui.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
@@ -15,7 +16,6 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -89,18 +89,23 @@ bool EventLocaleDialog::open(std::optional<std::size_t> required, Insert insert)
 }
 
 void EventLocaleDialog::validate() {
-  const auto text = m_keys->text();
-  auto count = static_cast<std::size_t>(std::ranges::count(text, '\n'));
-  if (!text.empty() && !text.ends_with('\n')) {
-    ++count;
-  }
-
-  m_ok->setEnabled(count > 0 && count == m_required.value_or(0));
+  m_ok->setEnabled(false);
   if (!m_required) {
     m_status->setText(tr("Check the text and choice commands on this page."));
   } else if (*m_required == 0) {
     m_status->setText(tr("No text or choice placeholders were found."));
   } else {
+    auto input = m_keys->text();
+    std::size_t count = 0;
+    while (!input.empty()) {
+      ++count;
+      if (!localeKeys::valid(localeKeys::takeLine(input))) {
+        m_status->setText(trFormat("Invalid locale key on line {}.", count));
+        return;
+      }
+    }
+
+    m_ok->setEnabled(count == *m_required);
     m_status->setText(trFormat("{} / {} keys", count, *m_required));
   }
 }

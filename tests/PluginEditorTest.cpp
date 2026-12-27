@@ -1,9 +1,80 @@
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
 #include <chrono>
 #include <fstream>
+#include <string_view>
+
+namespace {
+namespace render = glacier::render;
+using enum render::InputEventType;
+
+bool click(editor::PluginEditor& editor, std::string_view name) {
+  const auto* button = editor.form().widget(name);
+  if (button == nullptr || !button->isVisible() || !button->isEnabled()) {
+    return false;
+  }
+
+  const auto point = glacier::util::rectCenter(button->geometry());
+  for (const auto type : {MouseDown, MouseUp}) {
+    if (!editor.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1})) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool checkLayout(editor::PluginEditor& editor) {
+  const auto& form = editor.form();
+  const auto* toolbar = form.widget("toolbar");
+  const auto* list = form.widget("plugins");
+  const auto* title = form.widget("title");
+  const auto* status = form.widget("status");
+  const auto* messages = form.widget("diagnostics");
+  const auto* tools = form.widget("tools");
+  const auto* shaders = form.widget("shaderPanel");
+  if (toolbar == nullptr || list == nullptr || title == nullptr || status == nullptr || messages == nullptr || tools == nullptr || shaders == nullptr || form.widget("source") != &editor.script()) {
+    return false;
+  }
+
+  constexpr glacier::Rect area{.x = 12, .y = 24, .width = 1180, .height = 740};
+  for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+    editor.setLayoutDirection(direction);
+    editor.setGeometry(area);
+    const auto source = editor.script().geometry();
+    const auto files = list->geometry();
+    const bool rtl = direction == glacier::LayoutDirection::RightToLeft;
+    if (!list->isVisible() || tools->isVisible() || messages->isVisible() || shaders->isVisible() || source.width <= 700 || source.height <= 500 || files.width != 230 ||
+        toolbar->geometry().bottom() > title->geometry().y || title->geometry().bottom() > source.y || source.bottom() > status->geometry().y ||
+        (rtl ? files.x < source.right() : files.right() > source.x)) {
+      return false;
+    }
+
+    if (!click(editor, "design") || list->isVisible() || !tools->isVisible() || editor.script().isVisible() || editor.designer().geometry().width != area.width) {
+      return false;
+    }
+
+    if (!click(editor, "script") || !list->isVisible() || tools->isVisible() || !editor.script().isFocused()) {
+      return false;
+    }
+
+    editor.setGeometry({.x = 12, .y = 24, .width = 740, .height = 520});
+    if (list->isVisible() || editor.script().geometry().width != 740) {
+      return false;
+    }
+  }
+
+  editor.setLayoutDirection(glacier::LayoutDirection::Auto);
+  return true;
+}
+} // namespace
 
 int main() {
   namespace fs = std::filesystem;
+  namespace util = glacier::util;
   std::error_code ec;
   const auto temp = fs::temp_directory_path(ec) / std::format("ore-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
   if (ec || !fs::create_directory(temp, ec)) {
@@ -13,6 +84,10 @@ int main() {
   const auto project = temp / "plugins" / "MyPlugin";
   const auto folder = temp / "tools";
   editor::PluginEditor editor;
+  if (!checkLayout(editor)) {
+    return 24;
+  }
+
   editor.setGeometry({0, 0, 1180, 740});
   editor.discover(temp / "plugins", folder);
   if (!editor.create(project) || editor.projectCount() != 1 || editor.modified() || !editor.run()) {
@@ -23,9 +98,12 @@ int main() {
     return 3;
   }
 
-  const auto button = glacier::util::rectCenter(editor.preview().view().widget("run")->geometry());
-  using enum glacier::render::InputEventType;
-  for (auto type : {MouseDown, MouseUp}) {
+  if (editor.script().isVisible() || !editor.preview().isVisible() || editor.preview().geometry().width < 720) {
+    return 25;
+  }
+
+  const auto button = util::rectCenter(editor.preview().view().widget("run")->geometry());
+  for (const auto type : {MouseDown, MouseUp}) {
     editor.handleEvent({.type = type, .x = button.x, .y = button.y, .button = 1});
   }
 
@@ -37,6 +115,12 @@ int main() {
   editor.script().setText("void buildUi() {");
   if (!editor.modified() || editor.open(project) || editor.run() || !editor.preview().diagnostics().hasErrors()) {
     return 5;
+  }
+
+  const auto* messages = editor.form().widget("diagnostics");
+  if (messages == nullptr || !messages->isVisible() || editor.script().geometry().bottom() > messages->geometry().y || !click(editor, "design") || messages->isVisible() || !click(editor, "script") ||
+      !messages->isVisible() || editor.script().text() != "void buildUi() {") {
+    return 26;
   }
 
   editor.script().setText(original + "\n// edited\n");
@@ -118,6 +202,41 @@ int main() {
   file.close();
   if (contents != "// external") {
     return 11;
+  }
+
+  if (!click(editor, "shaders") || !editor.showingShaders() || click(editor, "save") || click(editor, "revert")) {
+    return 28;
+  }
+
+  auto& shaders = editor.showShaderPreview();
+  auto* code = dynamic_cast<glacier::ScriptEditor*>(shaders.form().widget("code"));
+  if (!shaders.ready() || code == nullptr || !editor.showingShaders() || shaders.geometry().width < 1000 || code->text().empty()) {
+    return 22;
+  }
+
+  const auto* workspace = editor.form().widget("workspace");
+  const auto* shaderPanel = editor.form().widget("shaderPanel");
+  if (workspace == nullptr || shaderPanel == nullptr || workspace->isVisible() || !shaderPanel->isVisible() || shaderPanel->geometry().width != shaders.geometry().width) {
+    return 27;
+  }
+
+  const auto shader = std::string(code->text());
+  code->setText(shader + "\n// retained");
+  if (!shaders.modified() || !editor.modified() || !editor.run() || editor.showingShaders() || !editor.showShaderPreview().modified()) {
+    return 23;
+  }
+
+  if (!click(editor, "script") || editor.showingShaders() || editor.script().text() != previous || !click(editor, "shaders") || code->text() != shader + "\n// retained") {
+    return 29;
+  }
+
+  if (!click(editor, "script") || !click(editor, "revert") || editor.script().text() != original || !editor.modified() || !shaders.modified()) {
+    return 30;
+  }
+
+  code->setText(shader);
+  if (editor.modified()) {
+    return 31;
   }
 
   fs::remove_all(temp, ec);

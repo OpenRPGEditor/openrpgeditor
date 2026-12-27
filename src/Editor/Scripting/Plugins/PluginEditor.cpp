@@ -1,26 +1,35 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
-
 #include "Editor/Scripting/Plugins/PluginEditor.hpp"
-#include "Editor/Scripting/Plugins/PluginPaths.hpp"
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
+#include "Editor/App/ButtonInput.hpp"
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
-#include "Utils/AtomicFile.hpp"
-#if ORE_COMPILE_LAYOUTS
 #include "Editor/Scripting/Plugins/PluginEditor.ui.hpp"
-#endif
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include "Utils/AtomicFile.hpp"
 #include <algorithm>
+#include <cstddef>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
+#include <string_view>
+#include <utility>
 
 namespace editor {
+
 namespace {
 namespace fs = std::filesystem;
 using Json = nlohmann::ordered_json;
@@ -31,8 +40,9 @@ void buildUi() {
 }
 
 void onUiEvent(const string &in id, const string &in action, const string &in value) {
-  if (id == "run")
+  if (id == "run") {
     ui::setValue("result", "Hello from AngelScript!");
+  }
 }
 )";
 constexpr auto INITIAL_LAYOUT = R"([
@@ -127,32 +137,46 @@ std::string field(const Json& object, const char* key, std::string fallback = {}
 } // namespace
 
 PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
-: m_bindings(std::move(bindings)) {
-  glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-  m_ready = m_tools.load(glacier::generated::PLUGIN_EDITOR, diagnostics);
-#else
-  auto bytes = glacier::Resource::read(":/assets/layouts/PluginEditor.json");
-  m_ready = bytes && m_tools.load(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()), diagnostics);
-#endif
-#if ORE_LIVE_LAYOUTS
-  LiveLayouts::track(m_tools, "PluginEditor");
-#endif
-  m_tools.action.connect([this](const glacier::JsonLayoutEvent& event) {
-    action(event.id);
-  });
+: m_bindings(std::move(bindings))
+, m_ready(loadForm()) {
+  if (!m_ready) {
+    // Preserve the scripting API if a development layout cannot load.
+    // Only the error label is rendered, and the form cannot take input.
+    m_form.setVisible(false);
+    m_list = m_form.emplaceChild<glacier::TableView>();
+    m_messages = m_form.emplaceChild<glacier::TableView>();
+    m_script = m_form.emplaceChild<glacier::ScriptEditor>();
+    m_status = m_form.emplaceChild<glacier::Label>();
+    m_tools = m_form.emplaceChild<glacier::Widget>();
+    m_shaderPanel = m_form.emplaceChild<glacier::Widget>();
+  }
 
-  m_list.setHeaders({glacier::tr("Plugins")});
-  m_messages.setHeaders({glacier::tr("Build"), glacier::tr("Diagnostics")});
-  m_messages.setFirstColumnWidth(100);
-  m_script.setLanguage({.name = "AngelScript", .lineComment = "//", .keywords = {"bool", "break",     "class",     "const", "continue", "else",   "false",  "float", "for",  "if",   "in",
-                                                                                 "int",  "interface", "namespace", "null",  "out",      "return", "string", "true",  "uint", "void", "while"}});
-  m_script.setTypeResolver(ore::script::PluginUi::typeResolver(m_bindings));
-  m_script.setText(STARTER);
-  m_savedScript = m_script.text();
-  m_design.setSource(INITIAL_LAYOUT);
-  m_savedLayout = m_design.source();
-  m_design.setDesignMode(true);
+  // Keep the running module and designer alive across tab switches.
+  // Their own forms and input dispatch stay scoped to these panels.
+  auto* tools = m_tools->setLayout<glacier::VBoxLayout>();
+  tools->setMargins({});
+  m_design = m_tools->emplaceChild<glacier::LayoutEditor>();
+  m_runtime = m_tools->emplaceChild<ore::script::PluginUi>();
+  tools->addWidget(m_design, 1);
+  tools->addWidget(m_runtime, 1);
+  m_list->setHeaders({glacier::tr("Plugins")});
+  m_messages->setHeaders({glacier::tr("Build"), glacier::tr("Diagnostics")});
+  m_messages->setFirstColumnWidth(100);
+  m_script->setLanguage({
+      .name = "AngelScript",
+      .lineComment = "//",
+      .keywords =
+          {
+              "bool", "break",     "class",     "const", "continue", "else",   "false",  "float", "for",  "if",   "in",
+              "int",  "interface", "namespace", "null",  "out",      "return", "string", "true",  "uint", "void", "while",
+          },
+  });
+  m_script->setTypeResolver(ore::script::PluginUi::typeResolver(m_bindings));
+  m_script->setText(STARTER);
+  m_savedScript = m_script->text();
+  m_design->setSource(INITIAL_LAYOUT);
+  m_savedLayout = m_design->source();
+  m_design->setDesignMode(true);
   m_dialog.accepted.connect([this] {
     if (m_creating) {
       create(m_dialog.selectedPath());
@@ -162,7 +186,38 @@ PluginEditor::PluginEditor(ore::script::PluginUi::RegisterBindings bindings)
   });
 
   select(Mode::Script);
-  m_status.setText(m_ready ? glacier::tr("Create a plugin or open a meta.json or AngelScript file.") : glacier::tr("Could not load the plugin toolbar."));
+  m_status->setText(m_ready ? glacier::tr("Create a plugin or open a meta.json or AngelScript file.") : glacier::tr("Could not load the plugin editor."));
+}
+
+bool PluginEditor::loadForm() {
+  FormBindings form(m_form, "PluginEditor");
+  if (!form.load<glacier::generated::PLUGIN_EDITOR>()) {
+    return false;
+  }
+
+  form.bind(m_workspace, "workspace");
+  form.bind(m_list, "plugins");
+  form.bind(m_title, "title");
+  form.bind(m_script, "source");
+  form.bind(m_tools, "tools");
+  form.bind(m_shaderPanel, "shaderPanel");
+  form.bind(m_messages, "diagnostics");
+  form.bind(m_status, "status");
+  for (const auto* name : {"new", "open", "refresh", "script", "design", "shaders", "preview", "revert", "save"}) {
+    form.bind(m_buttons.emplace_back(), name);
+  }
+
+  if (!form.valid()) {
+    return false;
+  }
+
+  for (auto* button : m_buttons) {
+    button->clicked.connect([this, button] {
+      action(button->objectName());
+    });
+  }
+
+  return true;
 }
 
 bool PluginEditor::describe(const Path& file, Project& project) {
@@ -221,7 +276,7 @@ void PluginEditor::discover(const Path& projectPlugins, const Path& userPlugins)
 
 void PluginEditor::refresh() {
   m_projects.clear();
-  m_list.clearRows();
+  m_list->clearRows();
   std::set<Path> scanned;
   for (const auto& root : ore::script::PluginPaths::search(m_projectRoot, m_userRoot)) {
     if (root.empty()) {
@@ -257,14 +312,14 @@ void PluginEditor::refresh() {
 
   std::ranges::sort(m_projects, {}, &Project::name);
   for (const auto& project : m_projects) {
-    m_list.addRow({project.name});
+    m_list->addRow({project.name});
     if (project.file == m_current.file) {
-      m_list.setSelectedRow(m_list.rowCount() - 1);
+      m_list->setSelectedRow(m_list->rowCount() - 1);
     }
   }
 
   if (m_projects.empty()) {
-    m_list.addRow({glacier::tr("No plugins found")}, false);
+    m_list->addRow({glacier::tr("No plugins found")}, false);
   }
 }
 
@@ -286,9 +341,11 @@ bool PluginEditor::create(const Path& directory) {
   }
 
   const auto metadata = Json{{"name", name}, {"identifier", identifier}, {"version", "1.0.0"}, {"main-script", "main"}, {"type", "plugin"}, {"compiled", false}}.dump(2) + "\n";
-  if (!fs::create_directories(root / "src", ec) || !writeFiles({{root / "meta.json", metadata},
-                                                                {root / "src" / "main.as", m_current.file.empty() ? m_script.text() : STARTER},
-                                                                {root / "layout.json", m_current.file.empty() ? m_design.source() : INITIAL_LAYOUT}})) {
+  if (!fs::create_directories(root / "src", ec) || !writeFiles({
+                                                       {.path = root / "meta.json", .contents = metadata, .original = std::nullopt},
+                                                       {.path = root / "src" / "main.as", .contents = m_current.file.empty() ? m_script->text() : STARTER, .original = std::nullopt},
+                                                       {.path = root / "layout.json", .contents = m_current.file.empty() ? m_design->source() : INITIAL_LAYOUT, .original = std::nullopt},
+                                                   })) {
     return fail(glacier::tr("Could not create the plugin files."));
   }
 
@@ -296,7 +353,7 @@ bool PluginEditor::create(const Path& directory) {
 }
 
 bool PluginEditor::open(const Path& file, const Path& layout) {
-  if (modified()) {
+  if (pluginModified()) {
     return fail(glacier::tr("Save or revert your changes before switching plugins."));
   }
 
@@ -327,24 +384,40 @@ bool PluginEditor::read(Project project) {
 
   m_current = std::move(project);
   m_savedScript = std::move(source);
-  m_script.setText(m_savedScript);
+  m_script->setText(m_savedScript);
   m_hasLayout = external;
   m_savedLayout = external ? std::move(layout) : "[]";
-  m_design.setSource(m_savedLayout);
-  m_savedLayout = m_design.source();
-  m_messages.clearRows();
+  m_design->setSource(m_savedLayout);
+  m_savedLayout = m_design->source();
+  m_messages->clearRows();
   select(Mode::Script);
   refresh();
-  m_status.setText(m_current.file.string());
+  m_status->setText(m_current.file.string());
   return true;
 }
 
 bool PluginEditor::modified() const {
-  return m_script.text() != m_savedScript || m_design.source() != m_savedLayout;
+  return pluginModified() || (m_shaders != nullptr && m_shaders->modified());
+}
+
+ShaderPreview& PluginEditor::showShaderPreview() {
+  if (m_shaders == nullptr) {
+    auto* panel = m_shaderPanel->setLayout<glacier::VBoxLayout>();
+    panel->setMargins({});
+    m_shaders = m_shaderPanel->emplaceChild<ShaderPreview>();
+    panel->addWidget(m_shaders, 1);
+  }
+
+  select(Mode::Shaders);
+  return *m_shaders;
+}
+
+bool PluginEditor::pluginModified() const {
+  return m_script->text() != m_savedScript || m_design->source() != m_savedLayout;
 }
 
 bool PluginEditor::fail(std::string message) {
-  m_status.setText(std::move(message));
+  m_status->setText(std::move(message));
   return false;
 }
 
@@ -354,16 +427,16 @@ bool PluginEditor::save() {
   }
 
   std::vector<Change> files;
-  if (m_script.text() != m_savedScript) {
-    files.push_back({m_current.file, m_script.text(), m_savedScript});
+  if (m_script->text() != m_savedScript) {
+    files.push_back({.path = m_current.file, .contents = m_script->text(), .original = m_savedScript});
   }
 
-  if (m_design.source() != m_savedLayout) {
-    if (!m_design.isValid()) {
-      return fail(std::string(m_design.error()));
+  if (m_design->source() != m_savedLayout) {
+    if (!m_design->isValid()) {
+      return fail(std::string(m_design->error()));
     }
 
-    files.push_back({m_current.layout, m_design.source(), m_hasLayout ? std::optional<std::string_view>(m_savedLayout) : std::nullopt});
+    files.push_back({.path = m_current.layout, .contents = m_design->source(), .original = m_hasLayout ? std::optional<std::string_view>(m_savedLayout) : std::nullopt});
   }
 
   for (const auto& file : files) {
@@ -377,21 +450,31 @@ bool PluginEditor::save() {
     return fail(glacier::tr("Could not save the plugin."));
   }
 
-  if (m_design.source() != m_savedLayout) {
+  if (m_design->source() != m_savedLayout) {
     m_hasLayout = true;
   }
 
-  m_savedScript = m_script.text();
-  m_savedLayout = m_design.source();
-  m_status.setText(glacier::trFormat("Saved {}", m_current.name));
+  m_savedScript = m_script->text();
+  m_savedLayout = m_design->source();
+  m_status->setText(glacier::trFormat("Saved {}", m_current.name));
   return true;
 }
 
 void PluginEditor::showMessages() {
-  m_messages.clearRows();
-  for (const auto& entry : m_runtime.diagnostics().entries()) {
+  m_messages->clearRows();
+  for (const auto& entry : m_runtime->diagnostics().entries()) {
     using enum glacier::Diagnostic::Severity;
-    m_messages.addRow({entry.severity == Error ? glacier::tr("Error") : entry.severity == Warning ? glacier::tr("Warning") : glacier::tr("Info"), entry.message});
+    switch (entry.severity) {
+    case Error:
+      m_messages->addRow({glacier::tr("Error"), entry.message});
+      break;
+    case Warning:
+      m_messages->addRow({glacier::tr("Warning"), entry.message});
+      break;
+    case Info:
+      m_messages->addRow({glacier::tr("Info"), entry.message});
+      break;
+    }
   }
 }
 
@@ -420,42 +503,58 @@ bool PluginEditor::loadInto(const Path& manifest, ore::script::PluginUi& runtime
 }
 
 bool PluginEditor::run() {
-  if (!m_runtime.loadScript(m_script.text(), m_bindings, ore::script::PluginUi::directoryForScript(m_current.file), m_current.file)) {
+  if (!m_runtime->loadScript(m_script->text(), m_bindings, ore::script::PluginUi::directoryForScript(m_current.file), m_current.file)) {
     showMessages();
     select(Mode::Script);
-    return fail(m_runtime.diagnostics().lastError());
+    return fail(m_runtime->diagnostics().lastError());
   }
 
-  if ((m_hasLayout || m_design.source() != m_savedLayout) && !m_runtime.loadLayout(m_design.source())) {
+  if ((m_hasLayout || m_design->source() != m_savedLayout) && !m_runtime->loadLayout(m_design->source())) {
     showMessages();
     select(Mode::Design);
-    return fail(m_runtime.diagnostics().lastError());
+    return fail(m_runtime->diagnostics().lastError());
   }
 
   showMessages();
   select(Mode::Preview);
-  m_status.setText(glacier::tr("Preview running. Changes are not saved until you choose Save."));
+  m_status->setText(glacier::tr("Preview running. Changes are not saved until you choose Save."));
   return true;
 }
 
 void PluginEditor::select(Mode mode) {
   m_mode = mode;
-  m_script.hideCompletion();
-  m_script.setFocused(mode == Mode::Script);
+  m_script->hideCompletion();
+  m_script->setFocused(mode == Mode::Script);
   if (m_ready) {
-    if (auto* button = m_tools.widget("script")) {
+    if (auto* button = m_form.widget("shaders")) {
+      button->setEnabled(mode != Mode::Shaders);
+    }
+
+    if (auto* button = m_form.widget("script")) {
       button->setEnabled(mode != Mode::Script);
     }
 
-    if (auto* button = m_tools.widget("design")) {
+    for (const auto* id : {"new", "open", "refresh", "preview"}) {
+      if (auto* button = m_form.widget(id)) {
+        button->setEnabled(mode != Mode::Shaders);
+      }
+    }
+
+    if (auto* button = m_form.widget("design")) {
       button->setEnabled(mode != Mode::Design);
     }
   }
 
+  updateSaveActions();
   setGeometry(geometry());
 }
 
 void PluginEditor::action(std::string_view id) {
+  if (id == "shaders") {
+    showShaderPreview();
+    return;
+  }
+
   if (id == "preview") {
     run();
     return;
@@ -482,14 +581,14 @@ void PluginEditor::action(std::string_view id) {
   }
 
   if (id == "revert") {
-    m_script.setText(m_savedScript);
-    m_design.setSource(m_savedLayout);
+    m_script->setText(m_savedScript);
+    m_design->setSource(m_savedLayout);
     select(Mode::Script);
-    m_status.setText(glacier::tr("Restored the saved version."));
+    m_status->setText(glacier::tr("Restored the saved version."));
     return;
   }
 
-  if (modified() && id != "save") {
+  if (pluginModified() && id != "save") {
     fail(glacier::tr("Save or revert your changes before switching plugins."));
     return;
   }
@@ -513,18 +612,23 @@ void PluginEditor::action(std::string_view id) {
 
 void PluginEditor::setGeometry(const glacier::Rect& area) {
   glacier::Widget::setGeometry(area);
-  const float side = m_mode == Mode::Design || area.width < 760 ? 0 : 230;
-  const float gap = side ? side + 8 : 0;
-  m_tools.setGeometry({area.x, area.y, area.width, 34});
-  m_title.setGeometry({area.x + gap, area.y + 39, area.width - gap, 28});
-  m_list.setGeometry({area.x, area.y + 42, side, glacier::util::max(1.f, area.height - 76)});
-  const float messages = m_messages.rowCount() && m_mode != Mode::Design ? 110 : 0;
-  const glacier::Rect body{area.x + gap, area.y + 72, glacier::util::max(1.f, area.width - gap), glacier::util::max(1.f, area.height - 106 - messages)};
-  m_script.setGeometry(body);
-  m_design.setGeometry(body);
-  m_runtime.setGeometry(body);
-  m_messages.setGeometry({body.x, body.bottom() + 8, body.width, glacier::util::max(0.f, messages - 8)});
-  m_status.setGeometry({area.x, area.bottom() - 28, area.width, 28});
+  if (!m_ready) {
+    m_status->setGeometry(area);
+    return;
+  }
+
+  const bool shaders = showingShaders();
+  const bool design = m_mode == Mode::Design;
+  m_workspace->setVisible(!shaders);
+  m_status->setVisible(!shaders);
+  m_list->setVisible(!shaders && !design && area.width >= 760);
+  m_messages->setVisible(!shaders && !design && m_messages->rowCount() > 0);
+  m_script->setVisible(m_mode == Mode::Script);
+  m_tools->setVisible(design || m_mode == Mode::Preview);
+  m_design->setVisible(design);
+  m_runtime->setVisible(m_mode == Mode::Preview);
+  m_shaderPanel->setVisible(shaders);
+  m_form.setGeometry(area);
 }
 
 bool PluginEditor::handleEvent(const glacier::render::InputEvent& event) {
@@ -534,60 +638,72 @@ bool PluginEditor::handleEvent(const glacier::render::InputEvent& event) {
     return true;
   }
 
-  const glacier::Vec2 point{event.x, event.y};
-  if (event.type == MouseMove) {
-    m_pointer = point;
+  if (!m_ready) {
+    return false;
   }
 
-  if (handleViewScrollBars(event, {&m_list, &m_messages})) {
+  m_pointer.update(event);
+  const auto point = m_pointer.position;
+
+  if (showingShaders() && m_shaders->choosingFile()) {
+    return m_shaders->handleEvent(event);
+  }
+
+  if (!showingShaders() && handleViewScrollBars(event, {m_list, m_messages})) {
     return true;
   }
 
-  if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp) {
-    if (m_tools.handleEvent(event)) {
+  // Nested previews can reuse toolbar IDs. Route only the outer buttons
+  // here and let each active panel own its pointer and keyboard events.
+  for (auto* button : m_buttons) {
+    if (handleButton(*button, event)) {
       return true;
     }
   }
 
+  if (showingShaders()) {
+    return m_shaders->handleEvent(event);
+  }
+
   if (event.type == MouseWheel) {
-    if (m_list.geometry().contains(m_pointer)) {
-      return m_list.handleWheel(event.y, m_pointer);
+    if (m_list->isVisible() && m_list->geometry().contains(point)) {
+      return m_list->handleWheel(event.y, point);
     }
 
-    if (m_messages.geometry().contains(m_pointer)) {
-      return m_messages.handleWheel(event.y, m_pointer);
+    if (m_messages->isVisible() && m_messages->geometry().contains(point)) {
+      return m_messages->handleWheel(event.y, point);
     }
   }
 
   if (event.type == MouseMove) {
-    m_list.handleMouseMove(point);
-    m_messages.handleMouseMove(point);
+    m_list->handleMouseMove(point);
+    m_messages->handleMouseMove(point);
   }
 
   if (event.type == MouseDown && event.button == 1) {
-    const int row = m_list.rowAt(point);
+    const int row = m_list->isVisible() ? m_list->rowAt(point) : -1;
     if (row >= 0 && row < int(m_projects.size())) {
-      if (modified()) {
+      if (pluginModified()) {
         return fail(glacier::tr("Save or revert your changes before switching plugins."));
       }
 
-      return read(m_projects[row]);
+      return read(m_projects.at(static_cast<std::size_t>(row)));
     }
 
-    if (m_messages.handleClick(point)) {
-      m_status.setText(std::string(m_messages.cellText(m_messages.selectedRow(), 1)));
+    if (m_messages->isVisible() && m_messages->handleClick(point)) {
+      m_status->setText(std::string(m_messages->cellText(m_messages->selectedRow(), 1)));
       return true;
     }
   }
 
   if (m_mode == Mode::Design) {
-    return m_design.handleEvent(event);
+    return m_design->handleEvent(event);
   }
 
   if (m_mode == Mode::Preview) {
-    const auto before = m_runtime.diagnostics().entries().size();
-    const bool handled = m_runtime.handleEvent(event);
-    if (before != m_runtime.diagnostics().entries().size()) {
+    const auto before = m_runtime->diagnostics().entries().size();
+    const bool handled = m_runtime->handleEvent(event);
+    if (before != m_runtime->diagnostics().entries().size()) {
       showMessages();
       setGeometry(geometry());
     }
@@ -595,49 +711,42 @@ bool PluginEditor::handleEvent(const glacier::render::InputEvent& event) {
     return handled;
   }
 
-  return m_script.handleEvent(event);
+  return m_script->handleEvent(event);
+}
+
+void PluginEditor::updateSaveActions() {
+  if (!m_ready) {
+    return;
+  }
+
+  const bool dirty = !showingShaders() && pluginModified();
+  if (auto* revert = m_form.widget("revert")) {
+    revert->setEnabled(dirty);
+  }
+
+  if (auto* save = m_form.widget("save")) {
+    save->setEnabled(dirty || (!showingShaders() && m_current.file.empty()));
+  }
 }
 
 void PluginEditor::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
+  if (!m_ready) {
+    m_status->render(renderer, theme);
+    return;
+  }
+
   const auto name = m_current.file.empty() ? glacier::tr("Untitled plugin") : m_current.name;
-  std::string title = name + (modified() ? " *" : "");
+  std::string title = name + (pluginModified() ? " *" : "");
   for (const auto& part : {m_current.version, m_current.author, m_current.identifier}) {
     if (!part.empty()) {
       title += "    " + part;
     }
   }
 
-  m_title.setText(title);
-  if (m_ready) {
-    if (auto* revert = m_tools.widget("revert")) {
-      revert->setEnabled(modified());
-    }
+  m_title->setText(title);
+  updateSaveActions();
 
-    if (auto* save = m_tools.widget("save")) {
-      save->setEnabled(modified() || m_current.file.empty());
-    }
-
-    m_tools.render(renderer, theme);
-  }
-
-  if (m_list.geometry().width > 0) {
-    m_list.render(renderer, theme);
-  }
-
-  m_title.render(renderer, theme);
-  if (m_mode == Mode::Script) {
-    m_script.render(renderer, theme);
-  } else if (m_mode == Mode::Design) {
-    m_design.render(renderer, theme);
-  } else {
-    m_runtime.render(renderer, theme);
-  }
-
-  if (m_messages.geometry().height > 0) {
-    m_messages.render(renderer, theme);
-  }
-
-  m_status.render(renderer, theme);
+  m_form.render(renderer, theme);
   if (m_dialog.isOpen()) {
     m_dialog.render(renderer, theme);
   }

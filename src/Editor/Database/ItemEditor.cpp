@@ -446,6 +446,10 @@ struct ItemEditor::Impl {
   }
 
   void closePicker() {
+    if (preview != nullptr && preview->isPressed()) {
+      general.form->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+    }
+
     if (icons.isOpen()) {
       icons.reject();
     }
@@ -739,6 +743,12 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
     return true;
   }
 
+  // Keep the press with the form until release, even if the pointer
+  // moves onto the record list or another section.
+  if (m->preview->isPressed()) {
+    return m->general.form->handleEvent(event);
+  }
+
   if (m->controller.slot() >= 0 && m->effects->handle(renderer, event, cursor)) {
     return true;
   }
@@ -785,6 +795,10 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
 
       if (auto* spin = dynamic_cast<glacier::SpinBox*>(widget)) {
         return spin->handleClick(cursor);
+      }
+
+      if (widget == m->preview) {
+        return m->general.form->handleEvent(event);
       }
 
       if (auto* button = dynamic_cast<glacier::AbstractButton*>(widget)) {

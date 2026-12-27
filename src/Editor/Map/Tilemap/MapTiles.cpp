@@ -102,7 +102,7 @@ Rect quadrant(Rect rect, unsigned quarter) {
 }
 
 template <typename Painter>
-void drawTableEdge(const MapTiles& tiles, Painter& painter, Rect rect, int above, int base, int overlay) {
+void drawTableEdge(const MapTiles& tiles, Painter& painter, Rect rect, int above, int base, int overlay, float opacity = 1.F) {
   const auto& image = tiles.images.at(1);
 
   if (!tiles.isTable(above) || tiles.isTable(overlay) || TileHelper::isShadowingTile(base) || image.isNull()) {
@@ -118,7 +118,13 @@ void drawTableEdge(const MapTiles& tiles, Painter& painter, Rect rect, int above
     const auto [column, row] = shape.at(side + 2);
     const float left = halfTile(((kind % 8) * 4) + column);
     const float top = halfTile((((kind / 8) - 2) * 6) + row) + .25F;
-    painter.drawImageRegion({rect.x + (halfTile(side) * rect.width), rect.y, rect.width * .5F, rect.height * .25F}, image, {left * tileWidth, top * tileHeight, .5F * tileWidth, .25F * tileHeight});
+    const Rect dest{.x = rect.x + (halfTile(side) * rect.width), .y = rect.y, .width = rect.width * .5F, .height = rect.height * .25F};
+    const Rect source{.x = left * tileWidth, .y = top * tileHeight, .width = .5F * tileWidth, .height = .25F * tileHeight};
+    if constexpr (std::same_as<Painter, render::Renderer>) {
+      paintEventImage(painter, 0.F, dest, image, source, opacity);
+    } else {
+      painter.drawImageRegion(dest, image, source);
+    }
   }
 }
 
@@ -315,8 +321,8 @@ struct ThumbnailPainter {
 };
 } // namespace
 
-void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect rect, int above, int base, int overlay) const {
-  drawTableEdge(*this, painter, rect, above, base, overlay);
+void MapTiles::paintTableEdge(glacier::render::Renderer& painter, glacier::Rect rect, int above, int base, int overlay, float opacity) const {
+  drawTableEdge(*this, painter, rect, above, base, overlay, opacity);
 }
 
 void MapTiles::paint(glacier::render::Renderer& painter, glacier::Rect rect, int tileId, int frame, float glow, float opacity) const {

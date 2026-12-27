@@ -18,7 +18,7 @@ struct MapTiles {
   std::vector<unsigned> flags;
   [[nodiscard]] bool isUpper(int id) const;
   [[nodiscard]] bool isTable(int id) const;
-  void paintTableEdge(glacier::render::Renderer&, glacier::Rect, int above, int base, int overlay) const;
+  void paintTableEdge(glacier::render::Renderer&, glacier::Rect, int above, int base, int overlay, float opacity = 1.F) const;
   void paint(glacier::render::Renderer&, glacier::Rect, int tileId, int frame, float glow = 0.F, float opacity = 1.F) const;
 
   // Four layer-major tile planes, optionally followed by shadows and regions.

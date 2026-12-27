@@ -232,6 +232,10 @@
       "alias": "layouts/DownloadView.json"
     },
     {
+      "path": "../Editor/App/Managers/NWJSVersionManager.ui.json",
+      "alias": "layouts/NWJSVersionManager.json"
+    },
+    {
       "path": "../Editor/App/Notice.ui.json",
       "alias": "layouts/Notice.json"
     },

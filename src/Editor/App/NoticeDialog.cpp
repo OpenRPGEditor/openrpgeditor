@@ -6,6 +6,7 @@
 #include "Editor/App/NoticeDialog.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
 #endif
@@ -61,6 +62,8 @@ void NoticeDialog::show(std::string title, const std::string& summary, const std
   m_discard->setVisible(false);
   m_discard->setHovered(false);
   m_confirm = std::move(confirm);
+  m_cancel->setFocused(false);
+  m_ok->setFocused(false);
   m_cancel->setHovered(false);
   m_ok->setHovered(false);
   setTitle(std::move(title));
@@ -74,10 +77,20 @@ void NoticeDialog::askToResetPage(int pageNumber, std::function<void()> reset) {
        glacier::tr("Reset"));
 }
 
-void NoticeDialog::askToTestBattle(int troopId, std::function<void()> launch) {
+void NoticeDialog::askToPlayTest(std::string_view project, std::string_view runtime, std::function<void()> launch) {
+  show(glacier::tr("Play Test"), glacier::trFormat("Play the saved version of {}?", project),
+       glacier::trFormat("Only run trusted projects and runtimes. This runs the saved game scripts and plugins with local debugging enabled. Unsaved edits are excluded.\n\nNW.js executable\n{}",
+                         runtime),
+       std::move(launch), {}, glacier::tr("Run Test"));
+  m_cancel->setFocused(true);
+}
+
+void NoticeDialog::askToTestBattle(int troopId, std::string_view runtime, std::function<void()> launch) {
   show(glacier::tr("Battle Test"), glacier::trFormat("Test troop {:04} with NW.js?", troopId),
-       glacier::tr("This runs the project’s scripts and plugins. Only run trusted projects. Unsaved database edits will be included in a temporary copy."), std::move(launch), {},
-       glacier::tr("Run Test"));
+       glacier::trFormat("Only run trusted projects and runtimes. This runs the project’s scripts and plugins. Unsaved database edits will be included in a temporary copy.\n\nNW.js executable\n{}",
+                         runtime),
+       std::move(launch), {}, glacier::tr("Run Test"));
+  m_cancel->setFocused(true);
 }
 
 void NoticeDialog::askToEnableExtensions(std::function<void()> enable) {
@@ -173,7 +186,13 @@ void NoticeDialog::handle(const glacier::render::InputEvent& event, glacier::Rec
     m_cancel->setHovered(cancel);
   }
 
-  if (event.type == MouseDown && event.button == 1 && cancel) {
+  if (event.type == KeyTab && m_cancel->isVisible() && !m_discard->isVisible()) {
+    m_cancel->setFocused(!m_cancel->isFocused());
+    m_ok->setFocused(!m_cancel->isFocused());
+    return;
+  }
+
+  if ((event.type == KeyEnter && m_cancel->isFocused()) || (event.type == MouseDown && event.button == 1 && cancel)) {
     reject();
     return;
   }
@@ -195,7 +214,7 @@ void NoticeDialog::render(glacier::render::Renderer& renderer, const glacier::Th
   const auto& metrics = renderer.window().displayMetrics();
   const glacier::Rect viewport{0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()};
   const float inset = m_icon.isNull() ? 0.f : 90.f;
-  layoutIn(viewport, {glacier::util::max(450.f, m_form->sizeHint().width + 48.f) + inset, 168});
+  layoutIn(viewport, {.width = glacier::util::max(450.F, m_form->sizeHint().width + 48.F) + inset, .height = glacier::util::max(168.F, m_form->sizeHint().height + 112.F)});
   const auto area = contentsRect().inset(glacier::Margins::uniform(14));
   m_form->setGeometry({area.x + inset, area.y, area.width - inset, area.height - 40});
   m_footer.layout({area.x, area.bottom() - 34, area.width, 34}, {m_ok, m_cancel->isVisible() ? m_cancel : nullptr, m_discard->isVisible() ? m_discard : nullptr});

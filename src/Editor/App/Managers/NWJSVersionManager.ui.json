@@ -1,0 +1,61 @@
+{
+  "type": "VBox",
+  "padding": 0,
+  "spacing": 8,
+  "children": [
+    {
+      "type": "GroupBox",
+      "text": "Available Versions",
+      "translatable": true,
+      "height": 148,
+      "spacing": 5,
+      "padding": 8,
+      "children": [
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 8,
+          "height": 28,
+          "children": [
+            { "type": "Label", "text": "Selected version", "translatable": true, "buddy": "runtimeChoice" },
+            { "type": "ComboBox", "id": "runtimeChoice", "stretch": 1 },
+            { "type": "PushButton", "id": "runtimeRefresh", "text": "Rescan", "toolTip": "Check installed runtimes again.", "translatable": true }
+          ]
+        },
+        {
+          "type": "HBox",
+          "padding": 0,
+          "spacing": 8,
+          "height": 28,
+          "children": [
+            { "type": "Label", "text": "Executable", "translatable": true, "buddy": "runtimePath" },
+            { "type": "LineEdit", "id": "runtimePath", "stretch": 1 },
+            { "type": "PushButton", "id": "runtimeBrowse", "text": "Choose...", "translatable": true }
+          ]
+        },
+        { "type": "MultiLineLabel", "id": "runtimeStatus", "wordWrap": true, "scrollable": true, "stretch": 1 }
+      ]
+    },
+    {
+      "type": "GroupBox",
+      "text": "NW.js Downloads",
+      "translatable": true,
+      "stretch": 1,
+      "padding": 8,
+      "children": [{ "type": "Widget", "id": "downloadPane", "stretch": 1 }]
+    },
+    {
+      "type": "HBox",
+      "id": "runtimeFooter",
+      "height": 34,
+      "padding": 0,
+      "spacing": 6,
+      "children": [
+        { "type": "PushButton", "id": "runtimePlay", "text": "Play Test...", "translatable": true },
+        { "type": "Spring" },
+        { "type": "PushButton", "id": "runtimeAccept", "text": "OK", "translatable": true },
+        { "type": "PushButton", "id": "runtimeCancel", "text": "Cancel", "translatable": true }
+      ]
+    }
+  ]
+}

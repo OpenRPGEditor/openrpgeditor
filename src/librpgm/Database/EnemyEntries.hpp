@@ -162,6 +162,20 @@ public:
       set(row, "conditionParam2", percentage(type) ? Json(value.second / 100.) : Json(value.second));
     }
 
+    // Equal displayed percentages can still cross an untouched fractional
+    // endpoint. Keep its precision unless this edit made the range empty.
+    if (!changed && percentage(type) && value.first == value.second && (value.first != original->first || value.second != original->second)) {
+      const auto low = row.find("conditionParam1");
+      const auto high = row.find("conditionParam2");
+      if (low != row.end() && high != row.end() && low->is_number() && high->is_number() && *low > *high) {
+        if (value.first != original->first) {
+          *high = *low;
+        } else {
+          *low = *high;
+        }
+      }
+    }
+
     return rows;
   }
 

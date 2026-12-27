@@ -1,5 +1,6 @@
 #include "Editor/Database/RecordEditor.hpp"
 #include "Database/EventCode.hpp"
+#include "Database/Globals.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -454,6 +455,25 @@ int main(int argc, char* const* argv) {
   require(drop["kind"] == 3 && drop["dataId"] == 17 && drop["denominator"] == 9 && drop["plugin"] == 42);
   click("edit");
   require(spin("hpStart")->value() == 29 && spin("hpEnd")->value() == 85);
+  spin("hpStart")->setValue(90);
+  require(spin("hpEnd")->value() == 90);
+  spin("hpEnd")->setValue(45);
+  require(spin("hpStart")->value() == 45);
+  click("mp");
+  require(!spin("hpStart")->isEnabled() && spin("mpStart")->isEnabled());
+  spin("mpEnd")->setValue(30);
+  spin("mpStart")->setValue(70);
+  require(spin("mpEnd")->value() == 70);
+  spin("mpEnd")->setValue(15);
+  require(spin("mpStart")->value() == 15);
+  click("turn");
+  spin("turnStart")->setValue(10);
+  require(spin("turnEnd")->value() == 0);
+  click("hp");
+  require(spin("hpStart")->value() == 45 && spin("hpEnd")->value() == 45);
+  click("cancel");
+  click("edit");
+  require(spin("hpStart")->value() == 29 && spin("hpEnd")->value() == 85);
   spin("hpStart")->setValue(33);
   spin("rating")->setValue(9);
   click("accept");
@@ -533,6 +553,28 @@ int main(int argc, char* const* argv) {
   editRating(2, 0.333333333, 0.999992);
   editRating(5, 120, 9);
   editRating(4, 7, 12);
+  editRating(3, 0.75, 0.25);
+  const auto checkThreshold = [&](double first, double second, const char* field, double low, double high) {
+    auto original = record().at("actions").front();
+    original.at("conditionType") = std::to_underlying(ActionCondition::HP);
+    original.at("conditionParam1") = first;
+    original.at("conditionParam2") = second;
+    require(pages.set("/1/actions/0", original));
+    view.refresh();
+    click("edit");
+    spin(field)->setValue(33);
+    click("accept");
+    const auto& saved = record().at("actions").front();
+    require(saved.at("conditionParam1") == low && saved.at("conditionParam2") == high);
+    require(pages.undo() && record().at("actions").front() == original);
+    require(pages.undo());
+    view.refresh();
+  };
+
+  checkThreshold(.333333333, .85, "hpEnd", .33, .33);
+  checkThreshold(.15, .329, "hpStart", .33, .33);
+  checkThreshold(.329, .85, "hpEnd", .329, .33);
+  checkThreshold(.15, .333333333, "hpStart", .33, .333333333);
   const auto actions = record().at("actions");
   open(8);
   require(!spin("minTurns")->isEnabled() && !spin("stepsToRemove")->isEnabled());

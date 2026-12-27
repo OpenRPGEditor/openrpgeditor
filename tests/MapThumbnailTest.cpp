@@ -2,6 +2,7 @@
 #include "Editor/Map/Tilemap/MapTiles.hpp"
 
 #include "glacier/core/Image.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -30,9 +31,47 @@ glacier::Image sheet(int width, int height, auto color) {
 bool matches(const glacier::Image& image, unsigned column, unsigned row, Pixel pixel) {
   return column < image.width() && row < image.height() && std::ranges::equal(image.rgba8().subspan(4UZ * ((static_cast<std::size_t>(row) * image.width()) + column), 4), pixel);
 }
+
+bool checkCoverage() {
+  editor::MapTiles tiles;
+  editor::MapTileCoverage coverage;
+  tiles.tileSize = 2;
+  const auto empty = sheet(32, 32, [](int, int) {
+    return Pixel{255, 255, 255, 0};
+  });
+  const auto nearest = empty.withFilter(glacier::render::TextureFilter::Nearest);
+  tiles.images.fill(nearest);
+  tiles.images.at(6) = empty;
+
+  if (!coverage.update(tiles) || coverage.update(tiles) || coverage.visibleSheet(1) != -1 || coverage.visibleSheet(256) != 6 || coverage.visibleSheet(512) != -1 || coverage.visibleSheet(1023) != -1 ||
+      coverage.visibleSheet(1536) != -1 || coverage.visibleSheet(2048) != 0) {
+    return false;
+  }
+
+  tiles.images.at(5) = sheet(32, 32, [](int column, int row) {
+                         return (column == 3 && row == 1) || (column == 16 && row == 0) || (column == 31 && row == 31) ? Pixel{0, 0, 0, 1} : Pixel{};
+                       }).withFilter(glacier::render::TextureFilter::Nearest);
+
+  if (!coverage.update(tiles) || coverage.visibleSheet(1) != 5 || coverage.visibleSheet(128) != 5 || coverage.visibleSheet(255) != 5 || coverage.visibleSheet(127) != -1) {
+    return false;
+  }
+
+  tiles.tileSize = 1;
+  if (!coverage.update(tiles) || coverage.visibleSheet(1) != -1) {
+    return false;
+  }
+
+  tiles.tileSize = 3;
+  tiles.images.at(5) = {};
+  return coverage.update(tiles) && coverage.visibleSheet(1) == -1 && coverage.visibleSheet(1023) == 8;
+}
 } // namespace
 
 int main() {
+  if (!checkCoverage()) {
+    return 20;
+  }
+
   editor::MapTiles tiles;
   tiles.tileSize = 4;
   tiles.images.at(5) = sheet(16, 4, [](int column, int) {

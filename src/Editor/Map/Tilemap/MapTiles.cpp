@@ -52,7 +52,70 @@ constexpr std::array<std::array<std::array<int, 2>, 4>, 48> WATERFALL_AUTO_TILE_
     {{{2, 0}, {3, 0}, {2, 1}, {3, 1}}},
     {{{0, 0}, {3, 0}, {0, 1}, {3, 1}}},
 }};
+
+constexpr int tileColumn(int id) {
+  return ((id / 128 % 2) * 8) + (id % 8);
+}
+
+constexpr int tileRow(int id) {
+  return id / 8 % 16;
+}
+
+bool hasPixels(const glacier::Image& image, int id, unsigned size) {
+  const auto column = static_cast<unsigned>(tileColumn(id));
+  const auto row = static_cast<unsigned>(tileRow(id));
+  const auto pixels = image.rgba8();
+  // Incomplete source cells may sample a clamped edge.
+  if (column >= image.width() / size || row >= image.height() / size || pixels.size() / 4 / image.width() < image.height()) {
+    return true;
+  }
+
+  for (unsigned offsetY = 0; offsetY < size; ++offsetY) {
+    const auto start = ((static_cast<std::size_t>((row * size) + offsetY) * image.width()) + (static_cast<std::size_t>(column) * size)) * 4;
+    for (std::size_t offsetX = 0; offsetX < size; ++offsetX) {
+      if (pixels.subspan(start + (offsetX * 4) + 3, 1).front() != 0) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
 } // namespace
+
+bool MapTileCoverage::update(const MapTiles& tiles) {
+  if (m_tileSize == tiles.tileSize && m_images == tiles.images) {
+    return false;
+  }
+
+  m_images = tiles.images;
+  m_tileSize = tiles.tileSize;
+  m_coverage = {};
+  return true;
+}
+
+int MapTileCoverage::visibleSheet(int id) {
+  const int sheet = MapTiles::sheet(id);
+  const auto index = static_cast<std::size_t>(sheet);
+  if (index >= m_images.size() || m_tileSize <= 0 || m_images.at(index).isNull()) {
+    return -1;
+  }
+
+  const auto& image = m_images.at(index);
+  // Animation, effects and filtering can bring in pixels from outside the cell.
+  if (index < 4 || image.effect() || image.isScalable() || image.filter() != glacier::render::TextureFilter::Nearest) {
+    return sheet;
+  }
+
+  auto& cache = m_coverage.at(index - 4);
+  const auto cell = static_cast<std::size_t>(id % 256);
+  if (!cache.known.test(cell)) {
+    cache.visible.set(cell, hasPixels(image, id, static_cast<unsigned>(m_tileSize)));
+    cache.known.set(cell);
+  }
+
+  return cache.visible.test(cell) ? sheet : -1;
+}
 
 int MapTiles::sheet(int id) {
   if (!TileHelper::isVisibleTile(id)) {
@@ -152,7 +215,7 @@ void drawTile(const MapTiles& tiles, Painter& painter, Rect rect, int tileId, in
   };
 
   if (!TileHelper::isAutoTile(tileId)) {
-    draw(TileHelper::isTileA5(tileId) ? 4 : 5 + tileId / 256, rect, (tileId / 128 % 2) * 8 + tileId % 8, tileId / 8 % 16, 1);
+    draw(TileHelper::isTileA5(tileId) ? 4 : 5 + (tileId / 256), rect, tileColumn(tileId), tileRow(tileId), 1);
     return;
   }
 

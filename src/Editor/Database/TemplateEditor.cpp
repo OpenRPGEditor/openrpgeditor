@@ -1,23 +1,37 @@
 #include "Editor/Database/TemplateEditor.hpp"
+#include "Database/TemplateColor.hpp"
+#include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/RecordCommands.hpp"
+#include "Editor/Database/RecordSelection.hpp"
 #include "Editor/Database/TemplateController.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ProjectTemplates.ui.hpp"
 #endif
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstddef>
+#include <format>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace editor {
 using glacier::tr;
-using glacier::trFormat;
 
 namespace {
+using Type = TemplateController::Type;
+using Color = rpgm::TemplateColor;
+constexpr std::array TYPES{Type::Command, Type::Tint, Type::Flash};
 constexpr std::array CHANNELS{"red", "green", "blue", "fourth"};
 
 std::string fold(std::string value) {
-  for (auto& c : value) {
-    c = char(std::tolower(static_cast<unsigned char>(c)));
+  for (auto& letter : value) {
+    letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
   }
 
   return value;
@@ -25,7 +39,7 @@ std::string fold(std::string value) {
 } // namespace
 
 TemplateEditor::TemplateEditor(DatabasePages& pages)
-: m_record{pages, 16, {}}
+: m_record{.pages = pages, .category = TemplateController::CATEGORY, .path = {}}
 , m_form(*this) {
   m_form.layout->factory().registerType<CommandView>("CommandView", "Database", "TableView");
 #if ORE_COMPILE_LAYOUTS
@@ -49,7 +63,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
       return;
     }
 
-    m_index = m_rows[row];
+    m_index = m_rows.at(static_cast<std::size_t>(row));
     m_page = 0;
     show();
   });
@@ -68,7 +82,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
   });
 
   m_form.edit("name")->textChanged.connect([this](std::string_view value) {
-    if (m_sync || !m_record.set("name", std::string(value))) {
+    if (m_sync || !m_controller.setName(value)) {
       return;
     }
 
@@ -79,7 +93,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
       return;
     }
 
-    labels[row] = value;
+    labels.at(static_cast<std::size_t>(row)) = value;
     m_sync = true;
     combo->setItems(std::move(labels));
     combo->setCurrentIndex(row);
@@ -88,22 +102,31 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
 
   m_form.get<glacier::TextEdit>("note")->textChanged.connect([this](std::string_view value) {
     if (!m_sync) {
-      static_cast<void>(m_record.set("note", std::string(value)));
+      static_cast<void>(m_controller.setNote(value));
     }
   });
 
   m_form.button("add")->clicked.connect([this] {
-    change(true);
+    if (const auto index = m_controller.add(tr("New template"))) {
+      m_index = *index;
+      m_page = 0;
+      // Keep a new template editable until the next filter pass, even if its default name does not match.
+      refresh(m_index);
+    }
   });
 
   m_form.button("remove")->clicked.connect([this] {
-    change(false);
+    if (const auto index = m_controller.remove(m_index)) {
+      m_index = *index;
+      m_page = 0;
+      refresh();
+    }
   });
 
-  for (int i = 0; i < 4; ++i) {
-    m_form.spin(CHANNELS[i])->valueChanged.connect([this, i](int value) {
+  for (std::size_t channel = 0; channel < CHANNELS.size(); ++channel) {
+    m_form.spin(CHANNELS.at(channel))->valueChanged.connect([this, channel](int value) {
       if (!m_sync) {
-        setColor(i, value);
+        static_cast<void>(m_controller.setChannel(channel, value));
       }
     });
   }
@@ -121,23 +144,29 @@ void TemplateEditor::filter(std::string_view query, bool byName) {
 }
 
 void TemplateEditor::refresh() {
-  if (!m_commands || m_record.pages.category() != 16) {
+  refresh(-1);
+}
+
+void TemplateEditor::refresh(int reveal) {
+  if (!m_commands || m_record.pages.category() != TemplateController::CATEGORY) {
     return;
   }
 
-  auto& records = record::field(m_record.pages.document(), "templates");
+  const auto& records = m_controller.records();
   m_rows.clear();
   std::vector<std::string> labels;
   for (size_t i = 0; i < records.size(); ++i) {
-    const auto& record = records[i];
+    const auto& record = records.at(i);
     auto name = record::text(record, "name");
-    auto match = m_byName ? name : std::format("{} {}", record::integer(record, "id"), name);
-    if (!m_filter.empty() && !fold(std::move(match)).contains(m_filter)) {
-      continue;
+    if (!std::cmp_equal(i, reveal) && !m_filter.empty()) {
+      const auto match = m_byName ? fold(name) : fold(std::format("{} {}", record::integer(record, "id"), name));
+      if (!match.contains(m_filter)) {
+        continue;
+      }
     }
 
-    m_rows.push_back(int(i));
-    labels.push_back(name);
+    m_rows.push_back(static_cast<int>(i));
+    labels.push_back(std::move(name));
   }
 
   auto found = std::ranges::find(m_rows, m_index);
@@ -156,77 +185,10 @@ void TemplateEditor::refresh() {
   show();
 }
 
-void TemplateEditor::change(bool add) {
-  if (m_record.pages.category() != 16) {
-    return;
-  }
-
-  auto records = record::field(m_record.pages.document(), "templates");
-  if (!records.is_array()) {
-    return;
-  }
-
-  int next = m_index;
-  if (add) {
-    next = int(records.size());
-    records.push_back(TemplateController::newTemplate(records.size(), glacier::tr("New template")));
-  } else {
-    if (next < 0 || size_t(next) >= records.size()) {
-      return;
-    }
-
-    records.erase(records.begin() + next);
-    for (int i = next; i < int(records.size()); ++i) {
-      records[i]["id"] = i + 1;
-    }
-
-    next = glacier::util::min(next, int(records.size()) - 1);
-  }
-
-  if (m_record.pages.set("/templates", std::move(records))) {
-    m_index = next;
-    m_page = 0;
-    refresh();
-  }
-}
-
 void TemplateEditor::changeType(int index) {
-  if (index < 0 || index > 2 || record::integer(m_record.value(), "type") == 2) {
-    return;
-  }
-
-  int type = index == 2 ? 3 : index;
-  auto item = m_record.value();
-  if (!item.is_object() || record::integer(item, "type") == type) {
-    return;
-  }
-
-  item["type"] = type;
-  if (type && record::field(item, "parameters").empty()) {
-    item["parameters"] = record::Json::array({0, 0, 0, 0});
-  }
-
-  if (m_record.pages.set(m_record.path, std::move(item))) {
+  if (index >= 0 && std::cmp_less(index, TYPES.size()) && m_controller.setType(TYPES.at(static_cast<std::size_t>(index)))) {
     show();
   }
-}
-
-void TemplateEditor::setColor(int channel, int value) {
-  auto params = record::field(m_record.value(), "parameters");
-  if (params.is_null()) {
-    params = record::Json::array();
-  }
-
-  if (!params.is_array()) {
-    return;
-  }
-
-  while (params.size() < 4) {
-    params.push_back(0);
-  }
-
-  params[channel] = value;
-  static_cast<void>(m_record.set("parameters", std::move(params)));
 }
 
 void TemplateEditor::show() {
@@ -235,9 +197,9 @@ void TemplateEditor::show() {
   m_controller.load();
   const auto& item = m_record.value();
   const bool valid = item.is_object();
-  int type = record::integer(item, "type");
-  bool event = type == 2;
-  bool color = type == 1 || type == 3;
+  const auto type = m_controller.type();
+  const bool event = type == Type::Event;
+  const bool color = Color::supports(type);
   for (auto id : {"properties", "notes"}) {
     m_form.layout->widget(id)->setVisible(valid);
   }
@@ -254,13 +216,13 @@ void TemplateEditor::show() {
     auto* types = m_form.get<glacier::ComboBox>("type");
     types->setItems(event ? std::vector<std::string>{glacier::tr("Event")} : std::vector<std::string>{glacier::tr("Command"), glacier::tr("Tint"), glacier::tr("Flash")});
     types->setEnabled(!event);
-    types->setCurrentIndex(event ? 0 : type == 3 ? 2 : type);
+    types->setCurrentIndex(event ? 0 : static_cast<int>(std::ranges::find(TYPES, type) - TYPES.begin()));
     if (color) {
-      m_form.get<glacier::Label>("channel")->setText(type == 3 ? glacier::tr("Alpha") : glacier::tr("Gray"));
-      for (int i = 0; i < 4; ++i) {
-        auto* spin = m_form.spin(CHANNELS[i]);
-        spin->setRange(type == 1 && i != 3 ? -255 : 0, 255);
-        spin->setValue(record::number(record::at(record::field(item, "parameters"), i)));
+      m_form.get<glacier::Label>("channel")->setText(type == Type::Flash ? glacier::tr("Alpha") : glacier::tr("Gray"));
+      for (std::size_t channel = 0; channel < CHANNELS.size(); ++channel) {
+        auto* spin = m_form.spin(CHANNELS.at(channel));
+        spin->setRange(Color::minimum(type, channel), Color::MAXIMUM);
+        spin->setValue(record::number(record::at(record::field(item, "parameters"), channel)));
       }
     } else {
       m_form.layout->widget("pages")->setVisible(event);

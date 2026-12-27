@@ -22,9 +22,8 @@ public:
 private:
   void show();
   void showPage();
-  void change(bool add);
+  void refresh(int reveal);
   void changeType(int type);
-  void setColor(int channel, int value);
   void closePopup();
   record::Selection m_record;
   record::Form m_form;

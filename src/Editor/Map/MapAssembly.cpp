@@ -346,6 +346,7 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
 
   for (std::size_t index = 0; index < inputs.size(); ++index) {
     auto& source = transformed.at(index);
+    source.denseEventCount = static_cast<int>(eventCount);
     source.x = static_cast<int>(placements.at(index).x - left);
     source.y = static_cast<int>(placements.at(index).y - top);
   }

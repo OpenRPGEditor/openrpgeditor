@@ -103,7 +103,7 @@ struct Fixture {
   int replacements{};
   int failures{};
 
-  explicit Fixture(render::Renderer& renderer)
+  explicit Fixture(render::Renderer& renderer, bool withExchange = false)
   : renderer(renderer) {
     std::error_code error;
     root = fs::temp_directory_path(error) / std::format("ore-map-workspace-{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -121,7 +121,16 @@ struct Fixture {
     index.at(9) = MapOperations::info(9, 0, 4, "Unavailable");
     writeData(data / files::MAP_INFOS, index);
     writeData(data / files::mapName(1), mapData(1));
-    writeData(data / files::mapName(4), mapData(4));
+    auto east = mapData(4);
+    if (withExchange) {
+      const Json exchange{{"code", std::to_underlying(EventCode::Set_Event_Location)}, {"indent", 0}, {"parameters", {3, 2, 1, 0, 0}}};
+      auto gate = mapData(1).at("events").at(1);
+      gate.at("id") = 3;
+      gate.at("pages").front().at("list") = Json::array({exchange});
+      east.at("events") = Json::array({nullptr, nullptr, nullptr, gate});
+    }
+
+    writeData(data / files::mapName(4), east);
     writeData(data / files::mapName(7), mapData(7));
     writeData(data / files::mapName(9), Json::object());
     require(!project.open(root).hasErrors());
@@ -599,7 +608,7 @@ void reloadAndHistory(render::Renderer& renderer) {
 }
 
 void mergeAndGenerate(render::Renderer& renderer) {
-  Fixture fixture(renderer);
+  Fixture fixture(renderer, true);
   auto& workspace = fixture.workspace;
   auto& canvas = fixture.canvas;
   require(canvas.regions.setName(7, "Forest"));
@@ -639,6 +648,15 @@ void mergeAndGenerate(render::Renderer& renderer) {
   require(!workspace.isOpen() && workspace.error().empty() && canvas.source.at("data") != before.at("data"));
   require(canvas.source.at("events") == before.at("events") && canvas.regions.name(east) == "River");
   require(workspace.undo() && canvas.source == before && canvas.regions.name(east) == "River");
+  require(workspace.save());
+  const auto saved = readData(fixture.data / files::mapName(2));
+  const auto& events = saved.at("events");
+  require(events.size() == 3);
+  const auto& exchange = events.at(2).at("pages").front().at("list").front().at("parameters");
+  // East has no event 1. Its exchange must not start moving West's gate.
+  require(exchange == Json::array({2, 2, 3, 0, 0}));
+  const auto original = readData(fixture.data / files::mapName(4));
+  require(original.at("events").at(3).at("pages").front().at("list").front().at("parameters") == Json::array({3, 2, 1, 0, 0}));
 }
 } // namespace
 

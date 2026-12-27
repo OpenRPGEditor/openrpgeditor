@@ -32,7 +32,7 @@ if(GLACIER_SOURCE_DIR)
 else()
     find_package(GlacierUI CONFIG QUIET)
     if(NOT TARGET Glacier::UI)
-        ore_dependency(glacierui OpenRPGEditor/glacierui c155f23a5874a322f78c373800fdca6e843bf8ec)
+        ore_dependency(glacierui OpenRPGEditor/glacierui 859b124aa41de30eda19d2697b4a44fabab76bef)
     endif()
 endif()
 

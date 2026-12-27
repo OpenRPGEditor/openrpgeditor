@@ -1,20 +1,16 @@
-#if !ORE_COMPILE_LAYOUTS
-#include "glacier/core/Resource.hpp"
-#endif
-
 #include "Editor/Scripting/Plugins/PluginManager.hpp"
-#include "Editor/Scripting/Plugins/PluginPaths.hpp"
-#if ORE_LIVE_LAYOUTS
-#include "Editor/App/LiveLayouts.hpp"
-#endif
+#include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ViewInput.hpp"
-#include "Utils/AtomicFile.hpp"
-#if ORE_COMPILE_LAYOUTS
 #include "Editor/Scripting/Plugins/PluginManager.ui.hpp"
-#endif
+#include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "Utils/AtomicFile.hpp"
 
+#include "glacier/core/Types.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <fstream>
 #include <map>
 #include <ranges>
@@ -75,40 +71,37 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   }
 
   m_form = emplaceChild<glacier::JsonLayout>();
-  auto& factory = m_form->factory();
-  factory.registerType<glacier::TableView>("PluginTable");
-  factory.registerType<glacier::TabWidget>("Sections");
-  factory.registerType<glacier::ScriptEditor>("DescriptionEditor");
-  glacier::DiagnosticBag diagnostics;
-#if ORE_COMPILE_LAYOUTS
-  if (!m_form->load(glacier::generated::PLUGIN_MANAGER, diagnostics)) {
-    return;
-  }
-#else
-  auto data = glacier::Resource::read(":/assets/layouts/PluginManager.json");
-  if (!data || !m_form->load(std::string_view(reinterpret_cast<const char*>(data->data()), data->size()), diagnostics)) {
-    return;
-  }
-#endif
-#if ORE_LIVE_LAYOUTS
-  LiveLayouts::track(*m_form, "PluginManager");
-#endif
-  m_list = dynamic_cast<glacier::TableView*>(m_form->widget("plugins"));
-  m_details = dynamic_cast<glacier::TableView*>(m_form->widget("details"));
-  m_tabs = dynamic_cast<glacier::TabWidget*>(m_form->widget("sections"));
-  m_enabled = dynamic_cast<glacier::CheckBox*>(m_form->widget("enabled"));
-  m_description = dynamic_cast<glacier::ScriptEditor*>(m_form->widget("description"));
-  if (!m_list || !m_details || !m_tabs || !m_enabled || !m_description) {
+  FormBindings form(*m_form, "PluginManager");
+  if (!form.load<glacier::generated::PLUGIN_MANAGER>()) {
     return;
   }
 
-  for (auto* key : KEYS) {
-    auto* input = dynamic_cast<glacier::LineEdit*>(m_form->widget(key));
-    if (!input) {
-      return;
-    }
+  form.bind(m_list, "plugins");
+  form.bind(m_details, "details");
+  form.bind(m_tabs, "sections");
+  form.bind(m_enabled, "enabled");
+  form.bind(m_description, "description");
+  form.bind(m_open, "open");
+  form.bind(m_load, "load");
+  form.bind(m_buttonRow, "footer");
+  form.bind(m_buttons.at(0), "ok");
+  form.bind(m_buttons.at(1), "cancel");
+  form.bind(m_buttons.at(2), "apply");
+  std::array<glacier::LineEdit*, KEYS.size()> fields{};
+  for (std::size_t index = 0; index < KEYS.size(); ++index) {
+    form.bind(fields.at(index), KEYS.at(index));
+  }
 
-    input->textChanged.connect([this, key](std::string_view text) {
+  if (!form.valid()) {
+    return;
+  }
+
+  if (const float height = m_footer.metrics().height; height > m_buttonRow->minimumSize().height) {
+    m_buttonRow->setFixedHeight(height);
+  }
+
+  for (std::size_t index = 0; index < KEYS.size(); ++index) {
+    fields.at(index)->textChanged.connect([this, key = KEYS.at(index)](std::string_view text) {
       change(key, text);
     });
   }
@@ -116,7 +109,6 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   m_description->textChanged.connect([this](std::string_view text) {
     change("description", text);
   });
-
   m_enabled->toggled.connect([this](bool enabled) {
     if (auto* item = selected(); item && !m_loading && m_enabled->isEnabled()) {
       item->enabled = enabled;
@@ -131,7 +123,6 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
   m_tabs->currentChanged.connect([this](int) {
     details();
   });
-
   m_list->rowSelected.connect([this](int) {
     if (!m_loading) {
       select();
@@ -159,31 +150,21 @@ PluginManager::PluginManager(const Path& settingsDirectory) {
     }
   });
 
-  for (auto*& button : m_buttons) {
-    button = emplaceChild<glacier::PushButton>();
-  }
-
-  m_buttons[0]->setObjectName("ok");
-  m_buttons[1]->setObjectName("cancel");
-  m_buttons[2]->setObjectName("apply");
-  m_buttons[0]->clicked.connect([this] {
+  m_buttons.at(0)->clicked.connect([this] {
     if (save()) {
       closeRequested.emit();
     }
   });
 
-  m_buttons[1]->clicked.connect([this] {
+  m_buttons.at(1)->clicked.connect([this] {
     cancel();
   });
-
-  m_buttons[2]->clicked.connect([this] {
+  m_buttons.at(2)->clicked.connect([this] {
     save();
   });
-
   m_translation = glacier::translations().changed.connectScoped([this] {
     translate();
   });
-
   m_ready = true;
   translate();
   select();
@@ -195,9 +176,6 @@ void PluginManager::translate() {
   m_tabs->setTabText(1, glacier::tr("Dependencies"));
   m_tabs->setTabText(2, glacier::tr("Files"));
   m_tabs->setTabText(3, glacier::tr("Log"));
-  m_buttons[0]->setText(glacier::tr("OK"));
-  m_buttons[1]->setText(glacier::tr("Cancel"));
-  m_buttons[2]->setText(glacier::tr("Apply"));
   details();
 }
 
@@ -458,7 +436,7 @@ void PluginManager::select() {
 
   m_description->setEnabled(editable);
   m_description->setText(item ? field(item->draft, "description") : "");
-  m_form->widget("open")->setEnabled(editable);
+  m_open->setEnabled(editable);
   message(item ? item->resolution.detail : "");
   m_loading = false;
   updateRow();
@@ -467,9 +445,9 @@ void PluginManager::select() {
 
 void PluginManager::updateRow() {
   auto* item = selected();
-  m_buttons[2]->setEnabled(modified());
-  m_form->widget("load")->setEnabled(item && m_loader && !modified() && !item->builtin && item->info.type == PluginInfo::Type::Plugin &&
-                                     (!isFailure(item->resolution.status) || item->resolution.status == PluginStatus::LoadError) && item->enabled);
+  m_buttons.at(2)->setEnabled(modified());
+  m_load->setEnabled(item != nullptr && m_loader && !modified() && !item->builtin && item->info.type == PluginInfo::Type::Plugin &&
+                     (!isFailure(item->resolution.status) || item->resolution.status == PluginStatus::LoadError) && item->enabled);
   if (!item) {
     return;
   }
@@ -620,7 +598,7 @@ void PluginManager::run(Entry& item) {
 
 void PluginManager::load() {
   auto* item = selected();
-  if (!item || !m_loader || !m_form->widget("load")->isEnabled()) {
+  if (item == nullptr || !m_loader || !m_load->isEnabled()) {
     return;
   }
 
@@ -699,10 +677,9 @@ void PluginManager::setGeometry(const glacier::Rect& area) {
     return;
   }
 
-  const float height = glacier::util::max(m_footer.metrics().height, 32.f);
-  m_form->setGeometry({area.x, area.y, area.width, glacier::util::max(1.f, area.height - height - 6)});
-  m_footer.layout({area.x, area.bottom() - height, area.width, height}, m_buttons);
-  m_list->setFirstColumnWidth(m_list->geometry().width * .4f);
+  m_form->setGeometry(area);
+  m_footer.layout(m_buttonRow->geometry(), m_buttons);
+  m_list->setFirstColumnWidth(m_list->geometry().width * .4F);
   if (m_details->columnCount() == 1) {
     m_details->setFirstColumnWidth(m_details->geometry().width);
   }
@@ -715,33 +692,26 @@ bool PluginManager::handleEvent(const glacier::render::InputEvent& event) {
   }
 
   if (event.type == KeyEscape) {
+    m_form->handleEvent({.type = FocusLost});
     cancel();
     return true;
-  }
-
-  glacier::FocusChain focus(*this);
-  if (event.type == KeyTab) {
-    return focus.handleEvent(event);
   }
 
   if (handleViewScrollBars(event, {m_list, m_details})) {
     return true;
   }
 
-  const glacier::Vec2 point{event.x, event.y};
+  const glacier::Vec2 point{.x = event.x, .y = event.y};
   if (event.type == MouseDown && event.button == 1) {
-    focus.handleEvent(event);
-    for (auto* button : m_buttons) {
-      if (button->isEnabled() && button->geometry().contains(point)) {
-        button->click();
-        return true;
+    for (auto* table : {m_list, m_details}) {
+      if (table->geometry().contains(point)) {
+        glacier::FocusChain(*m_form).handleEvent(event);
+        return table->handleClick(point, event.clicks);
       }
     }
 
-    for (auto* table : {m_list, m_details}) {
-      if (table->handleClick(point)) {
-        return true;
-      }
+    if (m_tabs->tabAt(point) >= 0) {
+      glacier::FocusChain(*m_form).handleEvent(event);
     }
   }
 
@@ -749,10 +719,6 @@ bool PluginManager::handleEvent(const glacier::render::InputEvent& event) {
     m_pointer = point;
     for (auto* table : {m_list, m_details}) {
       table->handleMouseMove(point);
-    }
-
-    for (auto* button : m_buttons) {
-      button->setHovered(button->geometry().contains(point));
     }
   }
 
@@ -766,18 +732,6 @@ bool PluginManager::handleEvent(const glacier::render::InputEvent& event) {
 
   if (m_tabs->handleEvent(event)) {
     return true;
-  }
-
-  if (m_description->isEnabled() && m_description->isFocused() && m_description->handleEvent(event)) {
-    return true;
-  }
-
-  if (event.type == KeySpace || event.type == KeyEnter) {
-    for (auto* button : m_buttons) {
-      if (button->isFocused()) {
-        return focus.handleEvent(event);
-      }
-    }
   }
 
   return m_form->handleEvent(event);

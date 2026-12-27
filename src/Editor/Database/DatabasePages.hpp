@@ -39,8 +39,10 @@ public:
   bool replaceCommonEvent(int id, const Json& before, const Json& after);
 
   bool selectMapping(int category);
+  static constexpr int LOCALES_CATEGORY = 19;
   bool selectLocale(std::string_view language, int mapId);
   // Read through the editing cache without moving the active undo stack.
+  [[nodiscard]] std::weak_ptr<const Json> watchLocale(std::string_view language, int mapId);
   [[nodiscard]] const Json* localeDocument(std::string_view language, int mapId);
   [[nodiscard]] int category() const;
   [[nodiscard]] const std::filesystem::path& file() const;

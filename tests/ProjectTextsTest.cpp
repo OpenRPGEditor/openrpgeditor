@@ -1,4 +1,5 @@
 #include "Editor/Database/ProjectTexts.hpp"
+#include "Editor/Database/DatabasePages.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -35,7 +36,17 @@ int main(int argc, char** argv) {
       }
     }
 
-    std::ofstream(root / "data/MapInfos.json") << R"([null,{"name":"Inn"},{"name":"Dock"}])";
+    auto infos = editor::DatabasePages::Json::array({nullptr, {{"name", "Inn"}}, {{"name", "Dock"}}});
+    while (infos.size() < 10000) {
+      infos.push_back(nullptr);
+    }
+
+    infos.push_back({{"name", "Summit"}});
+    std::ofstream(root / "data/MapInfos.json") << infos;
+    for (const auto* name : {"Map10001.json", "Map00001.json", "Map2147483648.json", "Map10002x.json", "Map123.json", "Map0000.json"}) {
+      std::ofstream(root / "locales/ja" / name) << R"({"first":"山"})";
+    }
+
     std::ofstream(root / "oreconfig/Documentation.json") << R"({"docs":[{"names":["Notes"],"texts":["~Inn"],"plugin":true}]})";
     std::ofstream(root / "locales/en/Map0001.json") << R"({"first":"First","second":"Second","third":"Third"})";
     std::ofstream(root / "locales/ja/Map0001.json") << R"({"third":"三","first":"一","last":"四"})";
@@ -120,6 +131,50 @@ int main(int argc, char** argv) {
 
   if (argc == 1 && (table->rowCount() != 4 || left->text() != "First" || right->text() != "一")) {
     return 22;
+  }
+
+  if (argc == 1) {
+    if (maps->items().size() != 4 || !maps->items().at(2).contains("Summit")) {
+      return 23;
+    }
+
+    maps->setCurrentIndex(3);
+    if (pages.file().filename() != "Map10001.json" || right->text() != "山") {
+      return 24;
+    }
+
+    if (!click("right") || !panel.handle({.type = TextInput, .text = "川"}, area) || !pages.undo() || pages.document().at("first") != "山") {
+      return 25;
+    }
+
+    maps->setCurrentIndex(0);
+    if (!click("left") || !pages.set("/first", "Elsewhere")) {
+      return 26;
+    }
+
+    left->setText("Stale");
+    if (pages.document().at("first") != "Elsewhere" || left->text() != "Elsewhere" || !pages.undo()) {
+      return 27;
+    }
+
+    panel.refresh();
+    if (!pages.reload()) {
+      return 28;
+    }
+
+    left->setText("Expired");
+    if (pages.document().at("first") != "First" || left->text() != "First") {
+      return 29;
+    }
+
+    panel.filter("first", true);
+    if (!click("newKey") || !panel.handle({.type = TextInput, .text = "hidden"}, area) || !click("addKey") || !pages.document().contains("hidden") || left->isEnabled() || right->isEnabled() ||
+        item("removeKey")->isEnabled() || !pages.undo()) {
+      return 30;
+    }
+
+    panel.filter("", true);
+    panel.refresh();
   }
 
   const auto english = pages.document();

@@ -1,5 +1,8 @@
 #include "Editor/Database/RecordNames.hpp"
+#include "Database/RecordNames.hpp"
 #include <chrono>
+#include <cstdint>
+#include <limits>
 
 namespace {
 namespace fs = std::filesystem;
@@ -17,6 +20,21 @@ struct Temporary {
 
 int main(int argc, char** argv) {
   using editor::readRecordNames;
+  const rpgm::RecordNames original{{7, "Flame"}};
+  auto names = original;
+  for (const Json& id : {Json(std::numeric_limits<std::uint64_t>::max()), Json(std::numeric_limits<std::int64_t>::min()), Json(4294967303ULL)}) {
+    const auto rows = Json::array({nullptr, {{"id", 33}, {"name", "First"}}, {{"id", id}, {"name", "Overflow"}}});
+    if (rpgm::indexRecordNames(&rows, names) || names != original) {
+      return 8;
+    }
+  }
+
+  const auto boundary = std::numeric_limits<int>::max();
+  const auto valid = Json::array({nullptr, {{"id", boundary}, {"name", "Last"}}, {{"id", 7}, {"name", "First"}}, {{"id", 7}, {"name", "Duplicate"}}});
+  if (!rpgm::indexRecordNames(&valid, names) || names != rpgm::RecordNames{{boundary, "Last"}, {7, "First"}}) {
+    return 9;
+  }
+
   std::error_code ec;
   const auto path = fs::temp_directory_path(ec) / ("ore-records-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".json");
   if (ec || !readRecordNames(path).is_null()) {

@@ -26,6 +26,7 @@
 #include "Database/Weapons.hpp"
 #include "Utils/SignalSlot.hpp"
 
+#include <string>
 #include <string_view>
 using std::string_view_literals::operator""sv;
 
@@ -289,18 +290,20 @@ struct Database {
 
   static std::string nameOrId(const std::string_view name, const int id, const int numDigits = 4) {
     if (!name.empty()) {
-      return name.data();
-    };
+      return std::string(name);
+    }
 
     return "#" + makeIdText(id, numDigits);
   }
 
   static std::string nameAndId(const std::string_view name, const int id, const int numDigits = 4) {
+    auto label = "#" + makeIdText(id, numDigits);
     if (!name.empty()) {
-      return "#" + makeIdText(id, numDigits) + " " + name.data();
+      label.push_back(' ');
+      label.append(name);
     }
 
-    return "#" + makeIdText(id, numDigits);
+    return label;
   }
 
   [[nodiscard]] std::string eventNameOrId(const int id) const {

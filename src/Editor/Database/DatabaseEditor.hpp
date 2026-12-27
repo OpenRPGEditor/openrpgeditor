@@ -64,6 +64,16 @@ public:
 
   [[nodiscard]] EventExtensions eventExtensions(int mapId);
 
+  [[nodiscard]] const nlohmann::ordered_json* lcfMappings() {
+    return m_databasePage->pages().lcfMappings();
+  }
+
+  [[nodiscard]] const nlohmann::ordered_json* commonEvents() {
+    return m_databasePage->pages().commonEvents();
+  }
+
+  bool replaceCommonEvent(int id, const nlohmann::ordered_json& before, const nlohmann::ordered_json& after);
+
   [[nodiscard]] MapDrafts mapDrafts() {
     const auto& tiles = tilesets().document();
     return {.tilesets = tiles.isModified() ? &tiles : nullptr, .troops = m_databasePage->pages().modifiedDocument(rpgm::files::TROOPS)};

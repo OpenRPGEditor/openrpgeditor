@@ -167,6 +167,7 @@ private:
   void updatePlayback();
   bool handleTrackList(const glacier::render::InputEvent& event);
   [[nodiscard]] int rowAt(float pointerY) const;
+  [[nodiscard]] Kind timingKind(int lane) const;
   [[nodiscard]] int laneFor(Kind kind) const;
   [[nodiscard]] glacier::Rect rowRect(int row) const;
   [[nodiscard]] Scroll::Track scrollTrack() const;

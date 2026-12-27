@@ -96,6 +96,10 @@ public:
   [[nodiscard]] static float flashOpacity(int elapsed, int duration, bool cells);
 
   [[nodiscard]] static std::optional<CellSource> source(const Json& record, const Action& action);
+  [[nodiscard]] static bool canAddTiming(const Json& record, Kind kind, int frame);
+  [[nodiscard]] static std::optional<Change> addTiming(const Json& record, Kind kind, int frame);
+  [[nodiscard]] static std::optional<Change> moveTiming(const Json& record, Kind kind, int index, int frame);
+  [[nodiscard]] static std::optional<Change> removeTiming(const Json& record, Kind kind, int index);
   [[nodiscard]] static std::optional<Change> move(const Json& record, const Action& action, int frame);
   [[nodiscard]] static std::optional<Change> resize(const Json& record, const Action& action, int length);
   [[nodiscard]] static std::optional<Change> reorder(const Json& record, const Action& action, int index);

@@ -77,8 +77,8 @@ int main() {
     require(widget != nullptr);
     return widget;
   };
-  const auto click = [&](std::string_view name) {
-    const auto middle = util::rectCenter(find(name)->geometry());
+  const auto press = [&](glacier::Rect bounds) {
+    const auto middle = util::rectCenter(bounds);
     require(area.contains(middle));
     for (const auto type : {MouseMove, MouseDown, MouseUp}) {
       preview.handle({.type = type, .x = middle.x, .y = middle.y, .button = 1});
@@ -87,11 +87,15 @@ int main() {
     preview.layout(area);
   };
 
+  const auto click = [&](std::string_view name) {
+    press(find(name)->geometry());
+  };
+
   const auto* frame = find.operator()<glacier::Slider>("frame");
   const auto* play = find.operator()<glacier::PushButton>("play");
   const auto* status = find.operator()<glacier::Label>("status");
-  auto* table = find.operator()<glacier::TableView>("inputList");
-  auto* number = find.operator()<glacier::SpinBox>("number");
+  const auto* table = find.operator()<glacier::TableView>("inputList");
+  const auto* number = find.operator()<glacier::SpinBox>("number");
   const auto* enabled = find.operator()<glacier::CheckBox>("enabled");
   const auto* picture = find("picture");
   const auto full = picture->geometry();
@@ -121,14 +125,30 @@ int main() {
   require(enabled->isVisible() && !enabled->isChecked() && !number->isVisible());
   click("enabled");
   require(enabled->isChecked() && table->cellText(0, 1) == "On");
-  table->setSelectedRow(1);
-  preview.layout(area);
+  press(table->rowRect(1));
   require(number->isVisible() && !enabled->isVisible());
-  number->setValue(-9);
-  table->setSelectedRow(0);
-  require(enabled->isChecked());
-  table->setSelectedRow(1);
-  require(number->value() == -9 && table->cellText(1, 1) == "-9");
+  const auto typeNumber = [&](std::string text) {
+    click("number");
+    preview.handle({.type = KeySelectAll, .control = true});
+    preview.handle({.type = TextInput, .text = std::move(text)});
+    require(number->hasPendingChange());
+  };
+
+  typeNumber("-9");
+  press(table->rowRect(0));
+  require(enabled->isChecked() && table->cellText(1, 1) == "-9");
+  preview.handle({.type = KeyDown});
+  preview.layout(area);
+  require(table->selectedRow() == 1 && number->isVisible() && number->value() == -9);
+
+  typeNumber("27");
+  preview.handle({.type = KeyEscape});
+  require(preview.isOpen() && !number->hasPendingChange() && number->value() == -9);
+  typeNumber("12");
+  preview.handle({.type = KeyEnter});
+  require(preview.isOpen() && table->cellText(1, 1) == "12");
+  preview.handle({.type = MouseWheel, .y = -1});
+  require(number->value() == 11 && table->cellText(1, 1) == "11");
 
   preview.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
   preview.layout(area);
@@ -146,6 +166,22 @@ int main() {
   require(!find("inputs")->isVisible() && !enabled->isChecked() && table->cellText(1, 1) == "0");
   click("closePreview");
   require(!preview.isOpen());
+  const auto pair = Json::array({command(231, {1, "Day"}), command(111, {1, 7, 0, 1, 0}), command(412), command(111, {1, 8, 0, 2, 0}), command(412), command(0)});
+  require(preview.open(pair, {}, {{7, "Hour"}, {8, "Minute"}}, load));
+  preview.layout(area);
+  click("test");
+  require(table->rowCount() == 2 && number->isVisible());
+  typeNumber("23");
+  press(table->rowRect(1));
+  require(table->cellText(0, 1) == "23" && number->value() == 0);
+  typeNumber("45");
+  preview.handle({.type = KeyTab});
+  require(table->cellText(1, 1) == "45");
+  press(table->rowRect(0));
+  require(number->value() == 23);
+  preview.handle({.type = KeyEscape});
+  require(!preview.isOpen());
+
   const auto empty = loads.size();
   require(preview.open(Json::array({command(355, {"runScript()"}), command(0)}), {}, {}, load));
   require(!play->isEnabled() && !frame->isEnabled() && !find("test")->isEnabled() && !status->text().empty());

@@ -290,11 +290,6 @@ void CommonEventPreview::handle(const render::InputEvent& event) {
     return;
   }
 
-  if (event.type == KeyEscape) {
-    reject();
-    return;
-  }
-
   if (handleMove(event, m_viewport)) {
     layout(m_viewport);
     return;
@@ -314,18 +309,21 @@ void CommonEventPreview::handle(const render::InputEvent& event) {
     if (handleViewScrollBars(event, {m_table})) {
       return;
     }
-
-    if (event.type == MouseDown && event.button == 1) {
-      m_table->handleClick({.x = event.x, .y = event.y}, event.clicks);
-    }
   }
 
+  // Commit the focused variable before selecting a different input and rebinding its editor.
   const bool handled = m_form->handleEvent(event);
+  if (m_panel->isVisible() && event.type == MouseDown && event.button == 1) {
+    m_table->handleClick({.x = event.x, .y = event.y}, event.clicks);
+  }
+
   if (event.type == MouseMove && m_panel->isVisible()) {
     m_table->handleMouseMove({.x = event.x, .y = event.y});
   }
 
-  if (!handled && event.type == KeyEnter) {
+  if (!handled && event.type == KeyEscape) {
+    reject();
+  } else if (!handled && event.type == KeyEnter) {
     accept();
   }
 }

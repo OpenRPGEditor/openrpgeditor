@@ -131,8 +131,6 @@ private:
   EventImageBox* m_image{};
   const MapState* m_routeMap{};
   EventCommandDialog m_commandDialog;
-  int m_commandRow{};
-  bool m_insert{};
   void commandAction(std::string_view action);
   void refreshCommands(int selected, bool keepFolds = false);
   void selectCommand(int visualRow, bool extend, bool whole, bool alt = false);
@@ -142,7 +140,7 @@ private:
   int m_anchor = -1;
   int m_selectionFirst = -1;
   int m_selectionLast = -1;
-  EventCommandDialog::CommitResult commitCommand(const nlohmann::ordered_json& command, rpgm::CommandSequence::Edit edit);
+  EventCommandDialog::CommitResult commitCommand(int row, const nlohmann::ordered_json& command, rpgm::CommandSequence::Edit edit);
   EventPageExtras* m_extras{};
   glacier::TabWidget* m_tabs{};
   glacier::Widget* m_viewport{};

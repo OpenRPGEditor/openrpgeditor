@@ -949,6 +949,29 @@ int main() {
     return 501;
   }
 
+  auto waits = named;
+  const auto wait = [](int frames) {
+    auto list = nlohmann::ordered_json::array();
+    list.push_back({{"code", std::to_underlying(EventCode::Wait)}, {"indent", 0}, {"parameters", {frames}}});
+    list.push_back({{"code", std::to_underlying(EventCode::Event_Dummy)}, {"indent", 0}, {"parameters", nlohmann::ordered_json::array()}});
+    return list;
+  };
+
+  waits.at("pages").at(0).at("list") = wait(15);
+  waits.at("pages").at(1).at("list") = wait(90);
+  dialog.open(waits, 20, 20);
+  auto* editCommand = dynamic_cast<glacier::PushButton*>(dialog.findChild("cmdEdit"));
+  if (editCommand == nullptr || !dialog.selectReference(0, 0)) {
+    return 540;
+  }
+
+  editCommand->click();
+  const bool jumped = dialog.selectReference(1, 0);
+  dialog.handle({.type = KeyEnter}, {.x = 0, .y = 0, .width = 960, .height = 665});
+  if (jumped || pageTabs->currentIndex() != 0 || dialog.event() != waits || !dialog.selectReference(1, 0)) {
+    return 541;
+  }
+
   auto linked = named;
   linked.at("pages").at(1).at("list") = nlohmann::ordered_json::parse(
       R"([{"code":108,"indent":0,"parameters":["note"]},{"code":408,"indent":0,"parameters":["more"]},{"code":408,"indent":0,"parameters":["last"]},{"code":230,"indent":0,"parameters":[5]},{"code":0,"indent":0,"parameters":[]}])",

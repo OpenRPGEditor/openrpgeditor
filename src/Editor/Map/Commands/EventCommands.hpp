@@ -12,6 +12,18 @@ class EventCommandEditor final : public rpgm::CommandSequence {
 public:
   using CommandSequence::CommandSequence;
 
+  struct Target {
+    Json command = Json::object();
+    std::string dialogue;
+    bool hasElse{};
+
+    [[nodiscard]] bool inserting() const {
+      return command.empty();
+    }
+  };
+
+  [[nodiscard]] std::optional<Target> prepare(int row, bool insert = false) const;
+
   // Returns the final hidden row. Keep separators and closing markers visible.
   [[nodiscard]] int foldEnd(int row) const;
 

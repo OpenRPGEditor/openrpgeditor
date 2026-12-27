@@ -455,7 +455,7 @@ void DatabaseEditor::activateCategory(int category) {
 }
 
 bool DatabaseEditor::showReference(int category, int id, int entry) {
-  if (!categoryAvailable(category) || id <= 0) {
+  if (!categoryAvailable(category) || id <= 0 || editingOverlay() || (showingPage() && m_databasePage != nullptr && m_databasePage->editingEffects())) {
     return false;
   }
 

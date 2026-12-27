@@ -3,8 +3,46 @@
 #include "Database/CommandRows.hpp"
 #include "Database/EventCode.hpp"
 #include <algorithm>
+#include <optional>
+#include <utility>
 
 namespace editor {
+std::optional<EventCommandEditor::Target> EventCommandEditor::prepare(int row, bool insert) const {
+  if (row == 0 && size() == 0) {
+    return Target{};
+  }
+
+  const int type = code(row);
+  if (type < 0) {
+    return std::nullopt;
+  }
+
+  if (insert || insertionPoint(row)) {
+    return Target{};
+  }
+
+  if (generated(row)) {
+    return std::nullopt;
+  }
+
+  Target target{.command = merged(row)};
+  if (!target.command.is_object() || target.command.empty()) {
+    return std::nullopt;
+  }
+
+  if (type == std::to_underlying(EventCode::Show_Text) || type == std::to_underlying(EventCode::Show_Scrolling_Text)) {
+    auto text = messageText(row);
+    if (!text) {
+      return std::nullopt;
+    }
+
+    target.dialogue = std::move(*text);
+  }
+
+  target.hasElse = elseRow(row) >= 0;
+  return target;
+}
+
 int EventCommandEditor::foldEnd(int row) const {
   if (row < 0 || row >= size() || code(row) <= 0) {
     return row;

@@ -231,10 +231,6 @@ EventDialog::EventDialog()
     });
   }
 
-  m_commandDialog.setCommitHandler([this](const Json& command, rpgm::CommandSequence::Edit edit) {
-    return commitCommand(command, edit);
-  });
-
   m_tabs->setMovable(true);
   m_tabs->tabAddRequested.connect([this] {
     changePage(PageAction::Add);
@@ -482,7 +478,7 @@ void EventDialog::open(const Json& event, int mapWidth, int mapHeight, bool exte
 }
 
 bool EventDialog::selectReference(int page, int step) {
-  if (!isOpen()) {
+  if (!isOpen() || m_commandDialog.isOpen()) {
     return false;
   }
 
@@ -687,7 +683,7 @@ void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt
   }
 }
 
-EventCommandDialog::CommitResult EventDialog::commitCommand(const Json& command, rpgm::CommandSequence::Edit edit) {
+EventCommandDialog::CommitResult EventDialog::commitCommand(int row, const Json& command, rpgm::CommandSequence::Edit edit) {
   using enum EventCommandDialog::CommitResult;
   auto* page = currentPage();
   if (page == nullptr) {
@@ -701,8 +697,7 @@ EventCommandDialog::CommitResult EventDialog::commitCommand(const Json& command,
 
   Json empty = Json::array();
   EventCommandEditor model(found == page->end() ? empty : *found);
-  edit.inserting = m_insert;
-  const int result = model.apply(m_commandRow, command, edit);
+  const int result = model.apply(row, command, edit);
   if (result < 0) {
     return Retry;
   }
@@ -733,22 +728,27 @@ void EventDialog::commandAction(std::string_view action) {
   const int visual = m_commands->selectedRow();
   const int row = visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0;
   if (action == "Insert" || action == "Edit") {
-    m_insert = action == "Insert" || list.empty() || number(list[row], "code", 0) == 0;
-    m_commandRow = row;
-    if (!m_insert && model.generated(row)) {
+    auto target = model.prepare(row, action == "Insert");
+    if (!target) {
+      if (!model.generated(row)) {
+        m_status->setText(glacier::tr("Cannot edit a malformed command."));
+      }
+
       return;
     }
 
-    const auto command = m_insert ? Json::object() : model.merged(row);
-    const auto code = number(command, "code", 0);
+    // A reference jump or page replacement must never redirect a pending edit.
+    m_commandDialog.setCommitHandler([this, row, index = m_tabs->currentIndex(), revision = m_revision, insert = target->inserting()](const Json& command, rpgm::CommandSequence::Edit edit) {
+      if (index != m_tabs->currentIndex() || revision != m_revision) {
+        return EventCommandDialog::CommitResult::Stale;
+      }
+
+      edit.inserting = insert;
+      return commitCommand(row, command, edit);
+    });
+
     m_commandDialog.setRouteContext(m_routeMap, m_draft, *page);
-    auto dialogue = (code == std::to_underlying(EventCode::Show_Text) || code == std::to_underlying(EventCode::Show_Scrolling_Text)) ? model.messageText(row) : std::optional<std::string>("");
-    if (!dialogue) {
-      m_status->setText(glacier::tr("Cannot edit a message with malformed text lines."));
-      return;
-    }
-
-    m_commandDialog.open(command, !m_insert && model.elseRow(row) >= 0, std::move(*dialogue));
+    m_commandDialog.open(target->command, target->hasElse, std::move(target->dialogue));
     return;
   }
 

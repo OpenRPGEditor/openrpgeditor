@@ -815,6 +815,7 @@ int main(int argc, char* const* argv) {
     branch->click();
     confirm->click();
     require(dialog->isOpen() && !status->text().empty() && state->currentIndex() == 1 && !branch->isChecked());
+    require(!host.selectReference(3, 0) && dialog->isOpen() && host.name().contains("Door"));
     const auto& list = host.pages().document().at(1).at("list");
     require(list == initial);
     branch->click();

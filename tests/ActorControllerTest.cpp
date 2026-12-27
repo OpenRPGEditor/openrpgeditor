@@ -69,6 +69,39 @@ int main(int argc, char** argv) {
     return key == "classes" ? &classes : nullptr;
   });
 
+  using Graphic = editor::ActorController::Document::Graphic;
+  if (!actors.beginImage(Graphic::Face) || !actors.select(0) || !actors.select(1) || actors.acceptImage("Stale", 6, {})) {
+    return 22;
+  }
+
+  if (!actors.beginImage(Graphic::Face)) {
+    return 23;
+  }
+
+  actors.cancelImage();
+  if (actors.acceptImage("Canceled", 3, {}) || !actors.beginImage(Graphic::Battler) || !actors.acceptImage("Knight", 6, {}) || actors.acceptImage("Repeated", 0, {}) ||
+      actors.current().image(Graphic::Battler) != "Knight" || !actors.undo(false)) {
+    return 24;
+  }
+
+  if (!actors.filter("Sorcerer", true) || !actors.beginImage(Graphic::Character) || !actors.acceptImage("Party", 2, {{"characterIndex", 7}})) {
+    return 25;
+  }
+
+  const auto request = actors.beginImage(Graphic::Character);
+  if (!request || request->actor != 3 || request->name != "Party" || request->index != 7 || request->character().at("characterIndex") != 7) {
+    return 26;
+  }
+
+  if (!actors.setImage(Graphic::Character, "Other", 7) || actors.acceptImage("Late", 0, {}) || !actors.undo(false) || !actors.undo(false) || !actors.filter("", false)) {
+    return 27;
+  }
+
+  if (!actors.beginImage(Graphic::Face) || !actors.setImage(Graphic::Battler, "Knight", 0) || !actors.acceptImage("Portrait", 5, {}) || actors.current().imageIndex(Graphic::Face) != 5 ||
+      actors.current().image(Graphic::Battler) != "Knight" || !actors.undo(false) || !actors.undo(false)) {
+    return 28;
+  }
+
   constexpr int slots = 3;
   if (!actors.select(0) || actors.beginEquipment(-1, slots) || actors.beginEquipment(slots, slots)) {
     return 12;

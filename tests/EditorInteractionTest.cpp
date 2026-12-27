@@ -877,6 +877,22 @@ int main() {
   editActor({.type = KeyEnter});
   CHECK(!actors.editingOverlay() && !actors.document().isModified() && actors.document().records().front().imageIndex(graphic) == 4);
 
+  // A different editor can update a shared actor while the picker is still open.
+  click(editActor, face->geometry());
+  CHECK(actors.editingOverlay());
+  renderer.beginFrame(theme);
+  actors.renderOverlay(renderer, theme);
+  renderer.endFrame(false);
+  click(editActor, {.x = center.x + 64, .y = center.y, .width = 64, .height = 64});
+  CHECK(actors.document().setImage(0, graphic, "Actor", 2));
+  editActor({.type = KeyEnter});
+  CHECK(!actors.editingOverlay() && actors.document().records().front().imageIndex(graphic) == 2);
+  frame(actors);
+  const auto* faceNumber = child<glacier::SpinBox>(actors, "faceIndex");
+  CHECK(faceNumber != nullptr && faceNumber->value() == 3);
+  actors.undo(false);
+  CHECK(!actors.document().isModified() && actors.document().records().front().imageIndex(graphic) == 4);
+
   auto* equipment = child<glacier::TableView>(actors, "equips");
   const auto* traits = child<editor::EffectList>(actors, "traits");
   CHECK(equipment != nullptr && traits != nullptr);

@@ -92,6 +92,7 @@ public:
     }
 
     if (index != m_selection) {
+      cancelImage();
       cancelEquipment();
     }
 
@@ -141,6 +142,54 @@ public:
 
   bool setImage(Document::Graphic graphic, std::string name, int index) {
     return row() >= 0 && m_document.setImage(static_cast<std::size_t>(row()), graphic, std::move(name), index);
+  }
+
+  struct ImageRequest {
+    std::size_t actor{};
+    Document::Graphic graphic{};
+    std::string name;
+    int index{};
+
+    [[nodiscard]] Json character() const {
+      return {{"characterName", name}, {"characterIndex", index}, {"direction", 2}, {"pattern", 1}};
+    }
+  };
+
+  [[nodiscard]] std::optional<ImageRequest> beginImage(Document::Graphic graphic) {
+    if (row() < 0) {
+      return std::nullopt;
+    }
+
+    const auto& actor = current();
+    m_image = ImageRequest{.actor = actor.index, .graphic = graphic, .name = actor.image(graphic), .index = actor.imageIndex(graphic)};
+    return m_image;
+  }
+
+  void cancelImage() {
+    m_image.reset();
+  }
+
+  bool acceptImage(std::string name, int faceIndex, const Json& character) {
+    const auto request = std::exchange(m_image, std::nullopt);
+    if (!request || row() < 0) {
+      return false;
+    }
+
+    // Other fields can change while the picker is open. Compare only the requested image.
+    const auto& actor = current();
+    const auto graphic = request->graphic;
+    if (actor.index != request->actor || actor.image(graphic) != request->name || actor.imageIndex(graphic) != request->index) {
+      return false;
+    }
+
+    int index = 0;
+    if (graphic == Document::Graphic::Face) {
+      index = faceIndex;
+    } else if (graphic == Document::Graphic::Character) {
+      index = record::integer(character, "characterIndex");
+    }
+
+    return setImage(graphic, std::move(name), index);
   }
 
   struct EquipmentSlot {
@@ -322,6 +371,7 @@ private:
   }
 
   void rebuild(int target) {
+    cancelImage();
     cancelEquipment();
     m_previous = target;
     m_rows.clear();
@@ -348,6 +398,7 @@ private:
     int id{};
   };
 
+  std::optional<ImageRequest> m_image;
   EquipmentRequest m_pending;
   Document m_document;
   CatalogueProvider m_provider;

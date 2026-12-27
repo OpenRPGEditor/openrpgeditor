@@ -19,7 +19,6 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
-#include <limits>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -39,10 +38,6 @@ const Json& field(const Json& record, std::string_view key) {
   static const Json absent;
   const auto it = record.find(key);
   return it == record.end() ? absent : *it;
-}
-
-int number(const Json& value) {
-  return value.is_number_integer() && value >= 0 && value <= std::numeric_limits<int>::max() ? value.get<int>() : 0;
 }
 
 std::string recordName(const Json& record) {
@@ -148,11 +143,15 @@ ActorEditor::ActorEditor(std::shared_ptr<EffectChoices> choices) {
   });
 
   m_imagePicker.accepted.connect([this] {
-    const int index = m_graphic == Graphic::Character ? number(field(m_imagePicker.image(), "characterIndex")) : m_graphic == Graphic::Face ? m_imagePicker.faceIndex() : 0;
-    if (m_controller.row() >= 0 && m_controller.setImage(m_graphic, m_imagePicker.selectedImage(), index)) {
+    m_controller.acceptImage(m_imagePicker.selectedImage(), m_imagePicker.faceIndex(), m_imagePicker.image());
+    if (m_controller.row() >= 0) {
       m_refreshGraphics = true;
       markChanged();
     }
+  });
+
+  m_imagePicker.rejected.connect([this] {
+    m_controller.cancelImage();
   });
 
   m_equipmentPicker.accepted.connect([this] {
@@ -605,18 +604,21 @@ void ActorEditor::showImages() {
 }
 
 void ActorEditor::openImage(Graphic graphic) {
-  if (m_controller.row() < 0) {
+  const auto request = m_controller.beginImage(graphic);
+  if (!request) {
     return;
   }
 
-  m_graphic = graphic;
-  const auto& actor = m_controller.current();
   if (graphic == Graphic::Character) {
-    m_imagePicker.openCharacter({{"characterName", actor.image(graphic)}, {"characterIndex", actor.imageIndex(graphic)}, {"direction", 2}, {"pattern", 1}});
+    m_imagePicker.openCharacter(request->character());
   } else if (graphic == Graphic::Face) {
-    m_imagePicker.openFace(actor.image(graphic), actor.imageIndex(graphic));
+    m_imagePicker.openFace(request->name, request->index);
   } else {
-    m_imagePicker.open("sv_actors", actor.image(graphic));
+    m_imagePicker.open("sv_actors", request->name);
+  }
+
+  if (!m_imagePicker.isOpen()) {
+    m_controller.cancelImage();
   }
 }
 

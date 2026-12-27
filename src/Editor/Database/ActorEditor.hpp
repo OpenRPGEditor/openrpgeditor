@@ -91,7 +91,6 @@ private:
   glacier::SpinBox* m_faceIndex{};
   ImagePicker m_imagePicker;
   ObjectPicker m_equipmentPicker;
-  Graphic m_graphic{};
   bool m_refreshGraphics{};
   glacier::JsonLayout* m_form{};
   glacier::LineEdit* m_name{};

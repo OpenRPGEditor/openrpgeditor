@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/DocumentationController.hpp"
+#include "Editor/Database/LocaleCatalog.hpp"
 #include "Editor/Database/LocaleController.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
@@ -62,13 +63,12 @@ private:
   int m_topic{};
   bool m_editing{};
 
-  std::filesystem::path m_project;
+  LocaleCatalog m_catalog;
   glacier::ComboBox* m_maps{};
   std::array<glacier::ComboBox*, 2> m_languages{};
   std::array<glacier::TextEdit*, 2> m_translations{};
   LocaleController m_controller;
   std::vector<int> m_mapIds;
-  std::vector<std::string> m_codes;
   glacier::ComboBox* m_tags{};
   glacier::LineEdit* m_newKey{};
   glacier::LineEdit* m_search{};

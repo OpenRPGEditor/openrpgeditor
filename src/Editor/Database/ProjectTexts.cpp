@@ -1,8 +1,5 @@
 #include "Editor/Database/ProjectTexts.hpp"
-#include "Database/DatabaseDocuments.hpp"
-#include "Database/DatabaseFiles.hpp"
 #include "Editor/App/FormBindings.hpp"
-#include "Editor/Database/ExtensionFiles.hpp"
 #include "Editor/Database/ProjectDocumentation.ui.hpp"
 #include "Editor/Database/ProjectLocales.ui.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -10,15 +7,13 @@
 #include <cctype>
 #include <charconv>
 #include <format>
-#include <map>
+#include <iterator>
 #include <memory>
 #include <ranges>
 #include <utility>
 
 namespace editor {
 namespace {
-namespace fs = std::filesystem;
-using Json = DatabasePages::Json;
 
 std::string folded(std::string_view value) {
   std::string result(value);
@@ -469,11 +464,6 @@ void ProjectTexts::changeTopic(TopicAction action) {
 namespace {
 constexpr std::array TAGS{"\\S[1]", "\\V[1]", "\\N[1]", "\\P[1]", "\\C[1]", "\\G", "\\I[1]", "\\{", "\\}", "\\$", "\\.", "\\|", "\\!", "\\>", "\\<", "\\^"};
 
-std::string label(const Json& object, std::string_view key) {
-  auto it = object.find(key);
-  return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
-}
-
 std::string oneLine(std::string_view text) {
   std::string result(text);
   std::ranges::replace(result, '\n', ' ');
@@ -580,106 +570,45 @@ bool ProjectTexts::setupLocales() {
 
 void ProjectTexts::readCatalog() {
   m_updating = true;
-  m_active = 0;
-  m_mapIds.clear();
-  m_codes.clear();
-  (void)m_controller.select(-1);
-  const auto input = rpgm::DatabaseDocuments::read(m_project / "locales" / extensionFiles::LOCALES);
-  static const Json noCatalog;
-  const auto& catalog = input ? input->value() : noCatalog;
-  const auto languages = catalog.find("locales");
-  std::map<std::string, std::string> labels;
-  const auto valid = [](std::string_view code) {
-    return !code.empty() && code.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == code.npos;
-  };
-
-  if (languages != catalog.end() && languages->is_object()) {
-    for (const auto& [code, data] : languages->items()) {
-      if (valid(code)) {
-        labels[code] = label(data, "description");
-      }
+  const auto project = m_pages.file().parent_path().parent_path().parent_path().lexically_normal();
+  const bool opened = m_catalog.open(project);
+  if (opened) {
+    m_active = 0;
+    (void)m_controller.select(-1);
+    std::vector<std::string> languages;
+    for (const auto& [code, description] : m_catalog.languages()) {
+      languages.push_back(description.empty() ? code : std::format("{} ({})", description, code));
     }
-  }
 
-  std::error_code ec;
-  for (fs::directory_iterator it(m_project / "locales", ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
-    const auto code = it->path().filename().string();
-    if (valid(code) && fs::is_directory(it->symlink_status(ec))) {
-      labels.try_emplace(code);
+    for (auto* combo : m_languages) {
+      combo->setItems(languages);
     }
+
+    m_languages.front()->setCurrentIndex(0);
+    m_languages.back()->setCurrentIndex(languages.size() > 1 ? 1 : 0);
+    m_languages.back()->setEnabled(languages.size() > 1);
   }
 
-  if (labels.empty()) {
-    labels.emplace("en", glacier::tr("English"));
-  }
-
-  auto preferred = label(catalog, "defaultLocale");
-  if (!labels.contains(preferred)) {
-    preferred = labels.contains("en") ? "en" : labels.begin()->first;
-  }
-
-  m_codes.push_back(preferred);
-  for (const auto& [code, name] : labels) {
-    if (code != preferred) {
-      m_codes.push_back(code);
-    }
-  }
-
+  const int index = m_maps->currentIndex();
+  const int current = !opened && index >= 0 && index < std::ssize(m_mapIds) ? m_mapIds.at(index) : 0;
+  int selected = 0;
   std::vector<std::string> names;
-  for (const auto& code : m_codes) {
-    names.push_back(labels[code].empty() ? code : std::format("{} ({})", labels[code], code));
-  }
-
-  for (auto* combo : m_languages) {
-    combo->setItems(names);
-  }
-
-  m_languages[1]->setCurrentIndex(1);
-  m_languages[1]->setEnabled(m_codes.size() > 1);
-  std::map<int, std::string> maps;
-  const auto mapNames = rpgm::databaseInput(m_project / rpgm::files::projectRelative(rpgm::files::MAP_INFOS));
-  static const Json empty;
-  const auto& info = mapNames ? mapNames->value() : empty;
-  if (info.is_array()) {
-    for (size_t i = 1; i < info.size() && std::in_range<int>(i); ++i) {
-      if (info[i].is_object()) {
-        maps[int(i)] = label(info[i], "name");
-      }
-    }
-  }
-
-  for (const auto& code : m_codes) {
-    ec.clear();
-    if (!fs::is_directory(fs::symlink_status(m_project / "locales" / code, ec))) {
-      continue;
+  m_mapIds.clear();
+  for (const auto& [id, name] : m_catalog.maps()) {
+    if (id == current) {
+      selected = static_cast<int>(m_mapIds.size());
     }
 
-    for (fs::directory_iterator it(m_project / "locales" / code, ec); !ec && it != fs::directory_iterator{}; it.increment(ec)) {
-      const auto file = it->path().filename().string();
-      if (file.size() < 12 || (file.size() > 12 && file.at(3) == '0') || !file.starts_with("Map") || !file.ends_with(".json")) {
-        continue;
-      }
-
-      int id{};
-      const auto [end, error] = std::from_chars(file.data() + 3, file.data() + file.size() - 5, id);
-      if (error == std::errc{} && end == file.data() + file.size() - 5 && id > 0) {
-        maps.try_emplace(id);
-      }
-    }
-  }
-
-  if (maps.empty()) {
-    maps.emplace(1, "");
-  }
-
-  names.clear();
-  for (const auto& [id, name] : maps) {
     const auto number = std::format("{:04}", id);
     names.push_back(name.starts_with(number + " ") ? name : number + "  " + name);
     m_mapIds.push_back(id);
   }
 
-  m_maps->setItems(std::move(names));
+  if (names != m_maps->items()) {
+    m_maps->setItems(std::move(names));
+  }
+
+  m_maps->setCurrentIndex(selected);
   m_updating = false;
 }
 
@@ -695,15 +624,17 @@ bool ProjectTexts::activateLanguage(int side) {
 
 void ProjectTexts::selectLanguages(int changed) {
   m_updating = true;
-  if (changed >= 0 && m_codes.size() > 1 && m_languages[0]->currentIndex() == m_languages[1]->currentIndex()) {
-    m_languages[1 - changed]->setCurrentIndex((m_languages[changed]->currentIndex() + 1) % m_codes.size());
+  const auto& languages = m_catalog.languages();
+  if (changed >= 0 && languages.size() > 1 && m_languages.front()->currentIndex() == m_languages.back()->currentIndex()) {
+    const int next = m_languages.at(changed)->currentIndex() + 1;
+    m_languages.at(1 - changed)->setCurrentIndex(next == std::ssize(languages) ? 0 : next);
   }
 
   std::vector<std::string> headers;
   for (int side = 0; side < 2; ++side) {
     auto* combo = m_languages[side];
-    const bool available = side == 0 || m_codes.size() > 1;
-    const auto code = available ? std::string_view(m_codes.at(combo->currentIndex())) : std::string_view{};
+    const bool available = side == 0 || languages.size() > 1;
+    const auto code = available ? std::string_view(languages.at(combo->currentIndex()).code) : std::string_view{};
     const bool bound = m_controller.bind(side, code, m_mapIds.at(m_maps->currentIndex()));
     if (!available) {
       headers.push_back(glacier::tr("No comparison language"));
@@ -872,12 +803,7 @@ void ProjectTexts::refresh() {
 
     showTopics();
   } else {
-    const auto project = m_pages.file().parent_path().parent_path().parent_path();
-    if (m_project != project || m_codes.empty()) {
-      m_project = project;
-      readCatalog();
-    }
-
+    readCatalog();
     selectLanguages(-1);
   }
 

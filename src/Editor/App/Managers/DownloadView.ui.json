@@ -1,0 +1,83 @@
+{
+  "type": "VBox",
+  "spacing": 6,
+  "padding": 0,
+  "children": [
+    {
+      "type": "HBox",
+      "height": 52,
+      "spacing": 8,
+      "padding": 0,
+      "children": [
+        {
+          "type": "VBox",
+          "stretch": 3,
+          "spacing": 2,
+          "padding": 0,
+          "children": [
+            { "type": "Label", "text": "Version", "translatable": true, "buddy": "downloadVersion" },
+            { "type": "LineEdit", "id": "downloadVersion", "height": 28 }
+          ]
+        },
+        {
+          "type": "VBox",
+          "stretch": 3,
+          "spacing": 2,
+          "padding": 0,
+          "children": [
+            { "type": "Label", "text": "Platform", "translatable": true, "buddy": "downloadPlatform" },
+            { "type": "ComboBox", "id": "downloadPlatform", "height": 28 }
+          ]
+        },
+        {
+          "type": "VBox",
+          "stretch": 3,
+          "spacing": 2,
+          "padding": 0,
+          "children": [
+            { "type": "Label", "text": "Architecture", "translatable": true, "buddy": "downloadArch" },
+            { "type": "ComboBox", "id": "downloadArch", "height": 28 }
+          ]
+        },
+        {
+          "type": "VBox",
+          "stretch": 3,
+          "spacing": 2,
+          "padding": 0,
+          "children": [
+            { "type": "Label", "text": "Edition", "translatable": true, "buddy": "downloadEdition" },
+            { "type": "ComboBox", "id": "downloadEdition", "height": 28 }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "height": 30,
+      "padding": 0,
+      "spacing": 8,
+      "children": [
+        { "type": "PushButton", "id": "downloadCheck", "text": "Check versions", "toolTip": "Get the release list from nwjs.io. No files will be installed.", "translatable": true },
+        { "type": "ComboBox", "id": "downloadReleases", "stretch": 2, "visible": false },
+        { "type": "Label", "id": "downloadHint", "stretch": 1 },
+        { "type": "PushButton", "id": "downloadStart", "text": "Download", "toolTip": "Install this package in OpenRPGEditor’s NW.js folder.", "translatable": true }
+      ]
+    },
+    { "type": "TableView", "id": "downloads", "stretch": 1 },
+    { "type": "ProgressBar", "id": "downloadProgress", "min": 0, "max": 100, "value": 0, "height": 16 },
+    { "type": "MultiLineLabel", "id": "downloadStatus", "height": 42, "wordWrap": true, "scrollable": true },
+    {
+      "type": "HBox",
+      "height": 30,
+      "spacing": 6,
+      "padding": 0,
+      "children": [
+        { "type": "PushButton", "id": "downloadCancel", "text": "Cancel download", "translatable": true },
+        { "type": "PushButton", "id": "downloadRetry", "text": "Retry", "translatable": true },
+        { "type": "PushButton", "id": "downloadRemove", "text": "Clear from list", "toolTip": "Remove this entry from the list. Installed files are kept.", "translatable": true },
+        { "type": "Spring" },
+        { "type": "PushButton", "id": "downloadClose", "text": "Close", "translatable": true }
+      ]
+    }
+  ]
+}

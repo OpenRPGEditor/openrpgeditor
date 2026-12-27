@@ -228,6 +228,10 @@
       "alias": "layouts/EventLocaleDialog.json"
     },
     {
+      "path": "../Editor/App/Managers/DownloadView.ui.json",
+      "alias": "layouts/DownloadView.json"
+    },
+    {
       "path": "../Editor/App/Notice.ui.json",
       "alias": "layouts/Notice.json"
     },

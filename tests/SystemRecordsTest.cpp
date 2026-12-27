@@ -775,6 +775,39 @@ void exercise(bool mz) {
   }
 
   open(13);
+  for (const std::string key : {"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"}) {
+    const auto path = "/" + key;
+    const auto original = pages.document().at(key);
+    const auto entries = Json::array({"", "First", "", "Last"});
+    require(pages.set(path, entries));
+    editor.refresh();
+    auto* limit = find.operator()<glacier::SpinBox>(key + "Max");
+    const auto* resize = find.operator()<glacier::PushButton>(key + "Resize");
+    const auto* list = find.operator()<glacier::TableView>(key);
+    limit->setValue(1);
+    click(resize->geometry());
+    require(pages.document().at(key) == entries && resize->text() == "Confirm removal");
+    require(editor.handle({.type = KeyEscape}, area) && resize->text() == "Set Maximum");
+    click(resize->geometry());
+    limit->setValue(2);
+    limit->setValue(1);
+    click(resize->geometry());
+    require(pages.document().at(key) == entries && resize->text() == "Confirm removal");
+
+    require(pages.set(path + "/3", "Other editor"));
+    click(resize->geometry());
+    require(pages.document().at(key).at(3) == "Other editor" && limit->value() == 3 && resize->text() == "Set Maximum");
+    require(pages.undo());
+    editor.refresh();
+    limit->setValue(1);
+    click(resize->geometry());
+    click(resize->geometry());
+    require(pages.document().at(key) == Json::array({"", "First"}) && list->rowCount() == 1 && resize->text() == "Set Maximum");
+    require(pages.undo() && pages.document().at(key) == entries);
+    require(pages.undo() && pages.document().at(key) == original);
+    editor.refresh();
+  }
+
   auto* elements = find.operator()<glacier::TableView>("elements");
   require(elements->columnCount() == 1 && elements->rowCount() == 2 && elements->cellText(1, 0) == "02  Ice");
   selectRow(*elements, 1);
@@ -800,6 +833,9 @@ void exercise(bool mz) {
   type("terms/basic/1", ".");
   require(pages.document()["terms"]["basic"][1] == "Lv.");
   auto* tabs = find.operator()<glacier::TabWidget>("sections");
+  click(tabs->tabRect(1));
+  click(tabs->tabRect(0));
+  require(tabs->currentIndex() == 0);
   click(tabs->tabRect(1));
   type("terms/params/0", "!");
   require(pages.document()["terms"]["params"][0] == "Max HP!");

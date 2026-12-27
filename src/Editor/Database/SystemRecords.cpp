@@ -179,6 +179,8 @@ struct SystemRecords::Impl {
   std::map<glacier::TableView*, std::vector<Path>> rows;
   std::vector<glacier::Widget*> fields;
   Path selected;
+  std::string pendingType;
+  int pendingMaximum{};
   bool updating{};
   bool mzColumns{};
   std::string query;
@@ -439,6 +441,17 @@ struct SystemRecords::Impl {
     }
   }
 
+  void cancelResize() {
+    if (pendingType.empty()) {
+      return;
+    }
+
+    auto* button = get<glacier::PushButton>(pendingType + "Resize");
+    button->setText(glacier::tr("Set Maximum"));
+    button->setToolTip({});
+    pendingType.clear();
+  }
+
   void bindType(std::string key) {
     auto* table = get<glacier::TableView>(key);
     rows[table] = {};
@@ -458,16 +471,33 @@ struct SystemRecords::Impl {
         return;
       }
 
+      cancelResize();
       const auto& path = rows[table][row];
       if (write(path.to_string(), std::string(text))) {
         table->setCellText(row, 0, std::format("{:0>2}  {}", path.back(), text));
       }
     });
 
-    get<glacier::PushButton>(key + "Resize")->clicked.connect([this, key, maximum] {
-      if (controller.resizeType(key, maximum->value())) {
-        refresh();
+    maximum->valueChanged.connect([this](int) {
+      if (!updating) {
+        cancelResize();
       }
+    });
+
+    auto* button = get<glacier::PushButton>(key + "Resize");
+    button->clicked.connect([this, key, maximum, button] {
+      const int limit = maximum->value();
+      const bool confirmed = pendingType == key && pendingMaximum == limit;
+      cancelResize();
+      if (controller.resizeType(key, limit, confirmed) == SystemController::ResizeResult::Confirm) {
+        pendingType = key;
+        pendingMaximum = limit;
+        button->setText(glacier::tr("Confirm removal"));
+        button->setToolTip(glacier::trFormat("Entries after {} will be removed. Click again to confirm or press Escape to cancel.", limit));
+        return;
+      }
+
+      refresh();
     });
   }
 
@@ -1217,6 +1247,7 @@ struct SystemRecords::Impl {
   }
 
   void refresh() {
+    cancelResize();
     if (controller.category() < SystemController::SYSTEM || controller.category() > SystemController::TERMS) {
       return;
     }
@@ -1452,6 +1483,11 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
 
   if ((event.type == MouseDown || event.type == MouseWheel) && !viewport.contains(m->pointer)) {
     return false;
+  }
+
+  if (event.type == KeyEscape && !m->pendingType.empty()) {
+    m->cancelResize();
+    return true;
   }
 
   if (m->tabs && m->tabs->handleEvent(event)) {

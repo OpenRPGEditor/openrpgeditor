@@ -234,6 +234,46 @@ int main(int argc, char* const* argv) {
   require(kind == "sv_enemies");
   view.setImage("Raven");
   require(record()["battlerName"] == "Raven");
+  const auto snapshot = [&record] {
+    return record();
+  };
+
+  const auto enemy = snapshot();
+  click("dropItems/0");
+  spin("denominator")->setValue(9);
+  require(pages.set("/1/dropItems/0/dataId", 73));
+  click("accept");
+  require(record().at("dropItems").front().at("dataId") == 73);
+  require(record().at("dropItems").front().at("denominator") == 2);
+  require(!button("accept")->isEnabled());
+  click("cancel");
+  click("dropItems/0");
+  require(button("accept")->isEnabled());
+  require(button("dataId")->text().contains("73"));
+  click("cancel");
+  require(pages.undo() && record() == enemy);
+  view.refresh();
+
+  click("edit");
+  spin("rating")->setValue(7);
+  require(pages.set("/1/actions/0/skillId", 42));
+  click("accept");
+  require(record().at("actions").front().at("skillId") == 42);
+  require(record().at("actions").front().at("rating") == 4);
+  require(!button("accept")->isEnabled());
+  click("cancel");
+  require(pages.undo() && record() == enemy);
+  view.refresh();
+
+  click("edit");
+  spin("rating")->setValue(7);
+  require(pages.set("/1/note", "Unrelated"));
+  click("accept");
+  require(record().at("actions").front().at("rating") == 7);
+  require(record().at("note") == "Unrelated");
+  require(pages.undo() && pages.undo() && record() == enemy);
+  view.refresh();
+
   click("dropItems/0");
   combo("kind")->setCurrentIndex(1);
   click("dataId");
@@ -278,8 +318,17 @@ int main(int argc, char* const* argv) {
   view.setObject(100);
   click("accept");
   require(record()["actions"][1]["conditionType"] == 6 && record()["actions"][1]["conditionParam1"] == 100);
+  const auto* const actionTable = find.operator()<glacier::TableView>("actions");
+  require(actionTable->selectedRow() == 1);
+  click("edit");
+  click("cancel");
+  require(actionTable->selectedRow() == 1);
+  click("edit");
+  require(view.handle({.type = KeyEscape}, bounds));
+  require(actionTable->selectedRow() == 1);
   click("remove");
   require(record()["actions"].size() == 1);
+  require(record().at("actions").front().at("extra") == 84);
   click("edit");
   spin("rating")->setValue(2);
   click("cancel");
@@ -331,10 +380,6 @@ int main(int argc, char* const* argv) {
   require(spin("maxTurns")->isEnabled());
   spin("minTurns")->setValue(6);
   require(record()["minTurns"] == 6 && record()["maxTurns"] == 6);
-  const auto snapshot = [&record] {
-    return record();
-  };
-
   const auto linked = snapshot();
   spin("maxTurns")->setValue(3);
   require(spin("minTurns")->value() == 3 && record().at("minTurns") == 3 && record().at("maxTurns") == 3);

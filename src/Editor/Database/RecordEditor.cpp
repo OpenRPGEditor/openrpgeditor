@@ -7,6 +7,7 @@
 #include "Database/StateRemoval.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/Database/EffectList.hpp"
+#include "Editor/Database/EnemyDraft.hpp"
 #include "Editor/Database/IconSheet.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Database/RecordController.hpp"
@@ -42,7 +43,7 @@ using enum record::Category;
 using record::Picker;
 
 constexpr std::array CONDITION_IDS{"always", "turn", "hp", "mp", "state", "party", "switch"};
-constexpr std::array DROP_KINDS{"", "items", "weapons", "armors"};
+using record::DROP_KINDS;
 constexpr std::array FORM_NAMES{"SkillRecord", "EquipmentRecord", "EnemyRecord", "StateRecord", "CommonEventRecord", "EnemyAction", "EnemyDrop"};
 
 bool load(record::Form& form, size_t index) {
@@ -118,10 +119,7 @@ struct RecordEditor::Impl {
   bool opening{};
   record::RecordController controller{selected};
   glacier::Vec2 pointer{};
-  rpgm::EnemyEntries::Drop dropValue;
-  std::array<int, DROP_KINDS.size()> dropIds{};
-  int slot{-1}, condition{-1};
-  std::array<int, 3> references{};
+  record::EnemyDraft draft{selected};
   glacier::ScopedConnection translation;
 
   Impl(RecordEditor& view, DatabasePages& data, std::shared_ptr<EffectChoices> options)
@@ -173,7 +171,7 @@ struct RecordEditor::Impl {
   }
 
   void choose(Picker picker, const std::string& type, int id) {
-    controller.begin(picker, slot);
+    controller.begin(picker, draft.index());
     owner.objectRequested.emit(type, id);
   }
 
@@ -741,7 +739,7 @@ struct RecordEditor::Impl {
     }
   }
 
-  void showEnemy() {
+  void showEnemy(int row = 0) const {
     auto* table = main.table("actions");
     table->clearRows();
     table->setHeaders({glacier::tr("Skill"), glacier::tr("Condition"), glacier::tr("Rating")});
@@ -758,13 +756,13 @@ struct RecordEditor::Impl {
     main.button("edit")->setEnabled(has);
     main.button("remove")->setEnabled(has);
     if (has) {
-      table->setSelectedRow(0);
+      table->setSelectedRow(row < 0 ? table->rowCount() - 1 : glacier::util::min(row, table->rowCount() - 1));
     }
 
     for (int index = 0; index < 3; ++index) {
       const auto item = entries.drop(index);
       auto* button = main.button(std::format("dropItems/{}", index));
-      const bool valid = item && item->kind >= 0 && static_cast<std::size_t>(item->kind) < DROP_KINDS.size();
+      const bool valid = item && record::EnemyDraft::validKind(item->kind);
       button->setEnabled(valid);
       if (!valid) {
         button->setText(tr("Invalid drop"));
@@ -774,16 +772,44 @@ struct RecordEditor::Impl {
     }
   }
 
+  static void resetApply(const record::Form& form) {
+    auto* const apply = form.button("accept");
+    apply->setEnabled(true);
+    apply->setText(tr("Apply"));
+    apply->setToolTip({});
+  }
+
+  void finishDraft(record::EnemyDraft::Result result) {
+    if (result != record::EnemyDraft::Result::Saved) {
+      auto* const apply = active->button("accept");
+      apply->setText(result == record::EnemyDraft::Result::Conflict ? tr("Entry changed") : tr("Cannot apply"));
+      apply->setToolTip(tr("Cancel and reopen this entry to see the latest changes."));
+      apply->setEnabled(false);
+      return;
+    }
+
+    const int row = active == &action ? draft.index() : main.table("actions")->selectedRow();
+    show(&main);
+    showEnemy(row);
+  }
+
+  void cancelDraft() {
+    const bool reload = !active->button("accept")->isEnabled();
+    show(&main);
+    if (reload) {
+      showEnemy(main.table("actions")->selectedRow());
+    }
+  }
+
   void updateDrop() {
-    const bool enabled = dropValue.kind > 0;
+    const bool enabled = draft.drop().kind > 0;
     drop.spin("denominator")->setEnabled(enabled);
     drop.button("dataId")->setEnabled(enabled);
-    drop.button("dataId")->setText(enabled ? reference(DROP_KINDS.at(dropValue.kind), dropValue.id) : "");
+    drop.button("dataId")->setText(enabled ? reference(DROP_KINDS.at(draft.drop().kind), draft.drop().id) : "");
   }
 
   void openDrop(int index) {
-    const auto item = rpgm::EnemyEntries(object()).drop(index);
-    if (!item || item->kind < 0 || static_cast<std::size_t>(item->kind) >= DROP_KINDS.size()) {
+    if (!draft.openDrop(index)) {
       return;
     }
 
@@ -794,67 +820,51 @@ struct RecordEditor::Impl {
 
       auto* combo = drop.get<glacier::ComboBox>("kind");
       combo->currentIndexChanged.connect([this](int type) {
-        if (!syncing && type >= 0 && static_cast<std::size_t>(type) < dropIds.size()) {
+        if (!syncing && draft.changeKind(type)) {
           controller.cancel();
-          dropIds.at(dropValue.kind) = dropValue.id;
-          dropValue.kind = type;
-          dropValue.id = dropIds.at(type);
           updateDrop();
         }
       });
 
       drop.button("dataId")->clicked.connect([this] {
-        if (dropValue.kind > 0) {
-          choose(Picker::Drop, DROP_KINDS.at(dropValue.kind), dropValue.id);
+        if (draft.drop().kind > 0) {
+          choose(Picker::Drop, DROP_KINDS.at(draft.drop().kind), draft.drop().id);
         }
       });
 
       drop.button("accept")->clicked.connect([this] {
-        dropValue.denominator = drop.spin("denominator")->value();
-        const rpgm::EnemyEntries entries(object());
-        if (entries.drop(slot) == dropValue) {
-          show(&main);
-          return;
-        }
-
-        auto rows = entries.withDrop(slot, dropValue);
-        if (rows && selected.set("dropItems", std::move(*rows))) {
-          show(&main);
-          showEnemy();
-        }
+        finishDraft(draft.applyDrop(drop.spin("denominator")->value()));
       });
 
       drop.button("cancel")->clicked.connect([this] {
-        show(&main);
+        cancelDraft();
       });
     }
 
     show(&drop);
-    slot = index;
-    dropValue = *item;
-    dropIds.fill(1);
+    resetApply(drop);
     syncing = true;
     auto* combo = drop.get<glacier::ComboBox>("kind");
     combo->setItems({tr("None"), tr("Item"), tr("Weapon"), tr("Armor")});
-    combo->setCurrentIndex(dropValue.kind);
-    setImportedValue(*drop.spin("denominator"), dropValue.denominator, 1, 1000);
+    combo->setCurrentIndex(draft.drop().kind);
+    setImportedValue(*drop.spin("denominator"), draft.drop().denominator, 1, 1000);
     syncing = false;
     updateDrop();
   }
 
   void removeAction() {
-    auto rows = rpgm::EnemyEntries(object()).withoutAction(main.table("actions")->selectedRow());
-    if (rows && selected.set("actions", std::move(*rows))) {
+    if (draft.removeAction(main.table("actions")->selectedRow())) {
       showEnemy();
     }
   }
 
   void updateAction(int type) {
-    if (condition != type) {
+    const auto condition = static_cast<ActionCondition>(type);
+    if (draft.action().condition != condition) {
       controller.changeCondition();
+      draft.setCondition(condition);
     }
 
-    condition = type;
     for (int i = 0; i < int(CONDITION_IDS.size()); ++i) {
       action.get<glacier::RadioButton>(CONDITION_IDS[i])->setChecked(type == i);
     }
@@ -865,9 +875,9 @@ struct RecordEditor::Impl {
       action.layout->widget(id)->setEnabled(type == group);
     }
 
-    action.button("skillId")->setText(reference("skills", references[0]));
-    action.button("stateId")->setText(type == 4 ? reference("states", references[1]) : "");
-    action.button("switchId")->setText(type == 6 ? reference("switches", references[2]) : "");
+    action.button("skillId")->setText(reference("skills", draft.action().skill));
+    action.button("stateId")->setText(condition == ActionCondition::State ? reference("states", draft.stateId()) : "");
+    action.button("switchId")->setText(condition == ActionCondition::Switch ? reference("switches", draft.switchId()) : "");
   }
 
   void openAction(int index) {
@@ -883,15 +893,15 @@ struct RecordEditor::Impl {
       }
 
       action.button("skillId")->clicked.connect([this] {
-        choose(Picker::Skill, "skills", references[0]);
+        choose(Picker::Skill, "skills", draft.action().skill);
       });
 
       action.button("stateId")->clicked.connect([this] {
-        choose(Picker::State, "states", references[1]);
+        choose(Picker::State, "states", draft.stateId());
       });
 
       action.button("switchId")->clicked.connect([this] {
-        choose(Picker::Switch, "switches", references[2]);
+        choose(Picker::Switch, "switches", draft.switchId());
       });
 
       action.button("accept")->clicked.connect([this] {
@@ -899,27 +909,26 @@ struct RecordEditor::Impl {
       });
 
       action.button("cancel")->clicked.connect([this] {
-        show(&main);
+        cancelDraft();
       });
     }
 
-    const auto item = rpgm::EnemyEntries(object()).action(index);
-    if (!item) {
+    if (!draft.openAction(index)) {
       return;
     }
 
-    slot = index;
-    const int type = std::to_underlying(item->condition);
-    references = {item->skill, item->condition == ActionCondition::State ? item->first : 1, item->condition == ActionCondition::Switch ? item->first : 1};
-    setImportedValue(*action.spin("rating"), item->rating, 1, 9);
-    setImportedValue(*action.spin("level"), item->condition == ActionCondition::Party_Level ? item->first : 1, 1, 99);
+    resetApply(action);
+    const auto& item = draft.action();
+    const int type = std::to_underlying(item.condition);
+    setImportedValue(*action.spin("rating"), item.rating, 1, 9);
+    setImportedValue(*action.spin("level"), item.condition == ActionCondition::Party_Level ? item.first : 1, 1, 99);
     for (int group = 1; group <= 3; ++group) {
       const bool turn = group == std::to_underlying(ActionCondition::Turn);
       const int limit = turn ? std::numeric_limits<int>::max() : 100;
       const int end = turn ? 0 : 100;
       const auto* const name = CONDITION_IDS.at(group);
-      setImportedValue(*action.spin(std::format("{}Start", name)), group == type ? item->first : 0, 0, limit);
-      setImportedValue(*action.spin(std::format("{}End", name)), group == type ? item->second : end, 0, limit);
+      setImportedValue(*action.spin(std::format("{}Start", name)), group == type ? item.first : 0, 0, limit);
+      setImportedValue(*action.spin(std::format("{}End", name)), group == type ? item.second : end, 0, limit);
     }
 
     updateAction(type);
@@ -927,36 +936,15 @@ struct RecordEditor::Impl {
   }
 
   void applyAction() {
-    rpgm::EnemyEntries::Action value{.condition = static_cast<ActionCondition>(condition), .skill = references.front(), .rating = action.spin("rating")->value()};
-    switch (value.condition) {
-    case ActionCondition::Turn:
-    case ActionCondition::HP:
-    case ActionCondition::MP: {
-      const auto* const name = CONDITION_IDS.at(condition);
-      value.first = action.spin(std::format("{}Start", name))->value();
-      value.second = action.spin(std::format("{}End", name))->value();
-      break;
-    }
-    case ActionCondition::State:
-      value.first = references.at(1);
-      break;
-    case ActionCondition::Party_Level:
-      value.first = action.spin("level")->value();
-      break;
-    case ActionCondition::Switch:
-      value.first = references.at(2);
-      break;
-    default:
-      break;
+    record::EnemyDraft::Parameters inputs{.rating = action.spin("rating")->value(), .level = action.spin("level")->value()};
+    const auto condition = draft.action().condition;
+    if (condition == ActionCondition::Turn || condition == ActionCondition::HP || condition == ActionCondition::MP) {
+      const auto* const name = CONDITION_IDS.at(std::to_underlying(condition));
+      inputs.first = action.spin(std::format("{}Start", name))->value();
+      inputs.second = action.spin(std::format("{}End", name))->value();
     }
 
-    auto rows = rpgm::EnemyEntries(object()).withAction(slot, value);
-    if (rows && selected.set("actions", std::move(*rows))) {
-      show(&main);
-      showEnemy();
-      auto* table = main.table("actions");
-      table->setSelectedRow(slot < 0 ? table->rowCount() - 1 : slot);
-    }
+    finishDraft(draft.applyAction(inputs));
   }
 
   bool comboEvent(const glacier::render::InputEvent& e) {
@@ -1022,11 +1010,18 @@ void RecordEditor::setObject(int id) {
   } else if (picker == Picker::Trigger) {
     m->dependencies();
   } else if (picker == Picker::Drop) {
-    m->dropValue.id = id;
+    m->draft.setDropId(id);
     m->updateDrop();
   } else if (picker == Picker::Skill || picker == Picker::State || picker == Picker::Switch) {
-    m->references[picker == Picker::Skill ? 0 : picker == Picker::State ? 1 : 2] = id;
-    m->updateAction(m->condition);
+    if (picker == Picker::Skill) {
+      m->draft.setSkill(id);
+    } else if (picker == Picker::State) {
+      m->draft.setState(id);
+    } else {
+      m->draft.setSwitch(id);
+    }
+
+    m->updateAction(std::to_underlying(m->draft.action().condition));
   }
 }
 
@@ -1083,7 +1078,7 @@ bool RecordEditor::handle(const glacier::render::InputEvent& event, glacier::Rec
   auto* form = m->active;
   if (form != &m->main) {
     if (event.type == KeyEscape) {
-      m->show(&m->main);
+      m->cancelDraft();
       return true;
     }
 

@@ -99,6 +99,7 @@ std::optional<Completion> GitModel::poll() {
   Completion result{.operation = m_operation, .failure = m_incoming.failure, .detail = std::move(m_incoming.detail)};
   if (!result.showing() || !result) {
     if (m_incoming.state.available() || result.failure == Failure::Unavailable || result.failure == Failure::UnsafeConfig) {
+      result.headChanged = m_incoming.state.head != m_state.head;
       m_state = std::move(m_incoming.state);
     }
   }

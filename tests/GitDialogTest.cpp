@@ -1,17 +1,20 @@
 #include "Editor/Project/Git/GitDialog.hpp"
+#include "Editor/Project/Git/GitProcess.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 #include <chrono>
-#include <cstdio>
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 
-#define CHECK(condition)                                                                                                                                                                               \
-  do {                                                                                                                                                                                                 \
-    if (!(condition)) {                                                                                                                                                                                \
-      std::fprintf(stderr, "GitDialogTest:%d: %s\n", __LINE__, #condition);                                                                                                                            \
-      return 1;                                                                                                                                                                                        \
-    }                                                                                                                                                                                                  \
-  } while (false)
+#define CHECK(expr)                                                                                                                                                                                    \
+  if (const auto passed = static_cast<bool>(expr); !passed) {                                                                                                                                          \
+    std::cerr << "Check failed at line " << __LINE__ << " (" << #expr << ")\n";                                                                                                                        \
+    return 1;                                                                                                                                                                                          \
+  }
 
 namespace {
 namespace fs = std::filesystem;
@@ -42,8 +45,13 @@ int main() {
   auto project = root / "game";
   CHECK(fs::create_directory(project, ec));
   editor::GitDialog dialog;
-  dialog.setCanPull([] {
-    return true;
+  bool saved = true;
+  int reloads = 0;
+  dialog.pulled.connect([&] {
+    ++reloads;
+  });
+  dialog.setCanPull([&] {
+    return saved;
   });
 
   auto wait = [&] {
@@ -189,6 +197,49 @@ int main() {
   };
 
   CHECK(checkRibbons(*preview));
+  hit("changes");
+  CHECK(wait());
+  const editor::git::Process remote(root / "bare");
+  const auto local = git.run({"rev-parse", "HEAD"});
+  const auto original = remote.run({"rev-parse", "HEAD"});
+  CHECK(local && original && local.out != original.out);
+  hit("push");
+  const auto confirm = glacier::util::rectCenter(form->widget("confirm")->geometry());
+  send({.type = MouseDown, .x = confirm.x, .y = confirm.y, .button = 1, .leftButtonHeld = true});
+  send({.type = MouseUp, .x = 1, .y = 1, .button = 1, .leftButtonHeld = false});
+  CHECK(!dialog.busy() && form->widget("confirm")->isVisible());
+  send({.type = KeyEscape});
+  CHECK(dialog.isOpen() && !form->widget("confirm")->isVisible() && remote.run({"rev-parse", "HEAD"}).out == original.out);
+
+  hit("push");
+  hit("confirm");
+  CHECK(dialog.writing() && wait() && reloads == 0);
+  CHECK(remote.run({"rev-parse", "HEAD"}).out == local.out);
+  CHECK(git.run({"clone", "--local", "../bare", "../second"}));
+  const editor::git::Process peer(root / "second");
+  CHECK(peer.run({"config", "user.name", "Peer"}) && peer.run({"config", "user.email", "peer@example.invalid"}));
+  std::ofstream(root / "second/data/Map003.json") << "{}\n";
+  CHECK(peer.run({"add", "data/Map003.json"}) && peer.run({"commit", "-m", "Add a map"}) && peer.run({"push"}));
+  const auto incoming = peer.run({"rev-parse", "HEAD"});
+  CHECK(incoming && incoming.out != local.out);
+
+  hit("pull");
+  saved = false;
+  hit("confirm");
+  CHECK(!dialog.busy() && !form->widget("confirm")->isVisible() && reloads == 0);
+  CHECK(git.run({"rev-parse", "HEAD"}).out == local.out && !fs::exists(project / "data/Map003.json", ec) && !ec);
+  saved = true;
+  hit("pull");
+  hit("confirm");
+  CHECK(dialog.writing() && wait() && reloads == 1);
+  CHECK(git.run({"rev-parse", "HEAD"}).out == incoming.out && fs::is_regular_file(project / "data/Map003.json", ec) && !ec);
+
+  hit("pull");
+  hit("confirm");
+  CHECK(dialog.writing() && wait() && reloads == 1 && dialog.isOpen());
+  const auto* status = dynamic_cast<const glacier::Label*>(form->widget("status"));
+  CHECK(status != nullptr && status->text() == "Already up to date.");
+  CHECK(git.run({"rev-parse", "HEAD"}).out == incoming.out);
   hit("close");
   CHECK(!dialog.isOpen());
   dialog.setProject(project);

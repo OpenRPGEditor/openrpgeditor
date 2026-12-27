@@ -427,6 +427,8 @@ void GitDialog::poll() {
   const auto& state = m_controller.model().state();
   if (state.conflicts) {
     m_status->setText(failure(git::Failure::Conflict));
+  } else if (result->operation == Operation::Pull && !result->headChanged) {
+    m_status->setText(tr("Already up to date."));
   } else {
     m_status->setText(state.changes.empty() ? tr("Working tree clean") : trFormat("Changed files: {}", state.changes.size()));
   }
@@ -436,7 +438,7 @@ void GitDialog::poll() {
   }
 
   update();
-  if (result->operation == Operation::Pull) {
+  if (result->operation == Operation::Pull && result->headChanged) {
     pulled.emit();
   }
 }

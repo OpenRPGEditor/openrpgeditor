@@ -20,6 +20,8 @@ public:
     std::unordered_map<int, int> eventIds;
     // Only reassigned regions appear here. ID zero always stays unassigned.
     std::unordered_map<int, int> regionIds;
+    // compose assigns consecutive event IDs starting at 1. Zero denotes a sparse translation.
+    int denseEventCount{};
   };
 
   // On failure only error is changed. Successful source offsets are relative

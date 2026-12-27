@@ -118,11 +118,19 @@ struct PageLinks {
     params.at(mapSlot + 2) = command.y;
   }
 
-  void character(IEventCommand& command, int& id, Json& slot) {
-    unresolved |= id > 0 && !local.eventIds.contains(id);
-    if (command.remapReferences(SearchType::Event, local.eventIds)) {
-      slot = id;
+  int characterTarget(int original, int mapped) {
+    if (original > 0 && !local.eventIds.contains(original)) {
+      unresolved = true;
+      return missingEventId(original);
     }
+
+    return mapped;
+  }
+
+  void character(IEventCommand& command, int& id, Json& slot) {
+    const int original = id;
+    command.remapReferences(SearchType::Event, local.eventIds);
+    slot = characterTarget(original, id);
   }
 
   void placeEvent(Json& params) {
@@ -139,7 +147,6 @@ struct PageLinks {
       dynamic = true;
       break;
     case TransferMode::Exchange_With_Another_Event:
-      unresolved |= command.x > 0 && !local.eventIds.contains(command.x);
       break;
     default:
       return;
@@ -147,15 +154,20 @@ struct PageLinks {
 
     // An exchange has two event operands. Visit both in a single pass so
     // swapped or consecutive IDs are each translated exactly once.
-    unresolved |= command.event > 0 && !local.eventIds.contains(command.event);
+    const int target = command.event;
+    const int other = command.x;
     command.remapReferences(SearchType::Event, local.eventIds);
-    params.at(0) = command.event;
-    params.at(2) = command.x;
+    params.at(0) = characterTarget(target, command.event);
+    params.at(2) = command.mode == TransferMode::Exchange_With_Another_Event ? characterTarget(other, command.x) : command.x;
     params.at(3) = command.y;
   }
 
   // A missing event must remain absent even if another placement claims its ID.
   [[nodiscard]] int missingEventId(int id) const {
+    if (local.denseEventCount > 0) {
+      return id <= local.denseEventCount && local.denseEventCount < std::numeric_limits<int>::max() ? local.denseEventCount + 1 : id;
+    }
+
     int highest{};
     bool assigned{};
     for (const auto& source : sources) {

@@ -31,6 +31,7 @@
 #include "Editor/Picker/ObjectPicker.hpp"
 #endif
 #include "Editor/App/EditorExit.hpp"
+#include "Editor/App/EventWindow.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/Managers/DownloadDialog.hpp"
@@ -55,6 +56,7 @@
 #include "Editor/Graphics/EffectPreview.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
+#include "Editor/Map/EventDefaults.hpp"
 #include "Editor/Map/EventDialog.hpp"
 #include "Editor/Map/MapBrowser.hpp"
 #include "Editor/Map/MapViewport.hpp"
@@ -788,7 +790,7 @@ int main(int argc, char** argv) {
   std::filesystem::path database;
 
   // Project::open changes the resource root. Restore it if the map or database fails validation.
-  editor::EventDialog eventDialog;
+  editor::EventEditors eventEditors;
   bool mzProject = false;
   editor::NewProjectDialog newProject;
   glacier::FileDialog picker;
@@ -1514,71 +1516,93 @@ int main(int argc, char** argv) {
   });
 
   using Pref = editor::Preferences;
-  const auto commandEditors = editorTools.commandEditors();
-  databaseEditor.setPluginEditors(commandEditors);
-  eventDialog.setPluginEditors(commandEditors.open, commandEditors.list);
-
-  eventDialog.setTiles(&canvas.tiles);
-  eventDialog.setRouteMap(&canvas);
-  editor::MoveRouteDialog routeDialog;
-  nlohmann::ordered_json* routePage = nullptr;
-  eventDialog.routeRequested.connect([&](nlohmann::ordered_json* page) {
-    if (!page || !page->is_object()) {
-      return;
-    }
-
-    routePage = page;
-    routeDialog.setContext(&canvas, eventDialog.event(), *page);
-    routeDialog.setMZ(mzProject);
-    routeDialog.open(page->contains("moveRoute") ? page->at("moveRoute") : editor::defaultEventPage().at("moveRoute"));
-  });
-
-  routeDialog.accepted.connect([&] {
-    if (routePage) {
-      (*routePage)["moveRoute"] = routeDialog.route();
-    }
-
-    routePage = nullptr;
-  });
-
-  int editingId = 0;
-  int previousSelection = 0;
-  int previousCell = -1;
   auto selectedId = [&] {
     return canvas.selected >= 0 && canvas.selected < int(canvas.actors.size()) ? canvas.actors[canvas.selected].id : 0;
   };
 
   auto current = Pref::read(uiSettings.settings());
+  const auto commandEditors = editorTools.commandEditors();
+  databaseEditor.setPluginEditors(commandEditors);
   auto openEvent = [&](bool create) {
-    if (!canvas.prisonMode || !canvas.events || eventDialog.isOpen()) {
+    if (!canvas.prisonMode || !canvas.events || eventEditors.embedded() != nullptr) {
       return;
     }
 
-    previousSelection = selectedId();
-    previousCell = canvas.cursorCell;
-    editingId = create ? canvas.nextEventId() : selectedId();
+    const int previousSelection = selectedId();
+    const int previousCell = canvas.cursorCell;
+    const int editingId = create ? canvas.nextEventId() : selectedId();
     if (editingId <= 0) {
       return;
     }
 
+    if (create && (previousCell < 0 || canvas.eventAt(previousCell % canvas.document.width, previousCell / canvas.document.width) >= 0)) {
+      notify(Toast::Warning, glacier::tr("Select an empty map tile first."));
+      return;
+    }
+
+    const bool separate = eventEditors.isOpen();
+    auto* session = eventEditors.create(windows, editingId, canvas, mzProject);
+    if (session == nullptr) {
+      return;
+    }
+
+    auto& eventDialog = session->dialog;
     eventDialog.configureExtensions(databaseEditor.eventExtensions(canvas.entry.id));
+    eventDialog.setPluginEditors(commandEditors.open, commandEditors.list);
+
     eventDialog.configurePickers(current.checked.at(Pref::GroupedObjects), mzProject, [&databaseEditor](bool variables, auto& names) {
       return databaseEditor.editNames(variables, names);
     });
 
     eventDialog.setHideDisabledValues(current.checked[Pref::HideDisabledValues]);
     const bool extensions = project.extensionsEnabled && editor::projectExtensionsEnabled(project.data.parent_path());
-    if (create) {
-      const int cell = canvas.cursorCell;
-      if (cell < 0 || canvas.eventAt(cell % canvas.document.width, cell / canvas.document.width) >= 0) {
-        notify(Toast::Warning, glacier::tr("Select an empty map tile first."));
-        return;
-      }
+    const auto rollbackEvent = [&, editingId, previousSelection, previousCell] {
+      if (canvas.finishEventPreview(editingId, false)) {
+        updateEvents(previousSelection);
+        if (!previousSelection) {
+          canvas.selected = -1;
+          eventList.setSelectedRow(-1);
+        }
 
-      eventDialog.open(editor::defaultEvent(editingId, cell % canvas.document.width, cell / canvas.document.width), canvas.document.width, canvas.document.height, extensions);
+        canvas.cursorCell = previousCell;
+        notify(Toast::Info, glacier::tr("Event changes discarded."));
+      }
+    };
+
+    const auto commitEvent = [&, editingId, rollbackEvent, session](bool accept) {
+      if (canvas.previewEvent(editingId, session->dialog.event())) {
+        if (accept) {
+          canvas.finishEventPreview(editingId, true);
+        }
+
+        updateEvents(editingId);
+        canvas.revealEvent(canvas.selected);
+        notify(Toast::Success, glacier::tr("Event updated. Save the map to write changes."));
+      } else {
+        if (accept) {
+          rollbackEvent();
+        }
+
+        notify(Toast::Error, glacier::tr("Invalid event."));
+      }
+    };
+
+    eventDialog.applied.connect([commitEvent] {
+      commitEvent(false);
+    });
+
+    eventDialog.accepted.connect([commitEvent] {
+      commitEvent(true);
+    });
+
+    eventDialog.rejected.connect(rollbackEvent);
+    if (create) {
+      eventDialog.open(editor::defaultEvent(editingId, previousCell % canvas.document.width, previousCell / canvas.document.width), canvas.document.width, canvas.document.height, extensions);
     } else {
       eventDialog.open(canvas.eventData(editingId), canvas.document.width, canvas.document.height, extensions);
     }
+
+    eventDialog.setDetached(separate);
   };
 
   editEvent.triggered.connect([&](bool) {
@@ -1609,46 +1633,6 @@ int main(int argc, char** argv) {
     eventList.setCellText(row, 2, location(canvas.actors[row]));
   });
 
-  const auto rollbackEvent = [&] {
-    if (canvas.finishEventPreview(false)) {
-      updateEvents(previousSelection);
-      if (!previousSelection) {
-        canvas.selected = -1;
-        eventList.setSelectedRow(-1);
-      }
-
-      canvas.cursorCell = previousCell;
-      notify(Toast::Info, glacier::tr("Event changes discarded."));
-    }
-  };
-
-  const auto commitEvent = [&](bool accept) {
-    if (canvas.previewEvent(editingId, eventDialog.event())) {
-      if (accept) {
-        canvas.finishEventPreview(true);
-      }
-
-      updateEvents(editingId);
-      canvas.revealEvent(canvas.selected);
-      notify(Toast::Success, glacier::tr("Event updated. Save the map to write changes."));
-    } else {
-      if (accept) {
-        rollbackEvent();
-      }
-
-      notify(Toast::Error, glacier::tr("Invalid event."));
-    }
-  };
-
-  eventDialog.applied.connect([&] {
-    commitEvent(false);
-  });
-
-  eventDialog.accepted.connect([&] {
-    commitEvent(true);
-  });
-
-  eventDialog.rejected.connect(rollbackEvent);
   glacier::Action editPackage(trNoop("Package Settings..."));
   edit->addAction(&editPackage);
   editor::NoticeDialog notice;
@@ -1726,7 +1710,7 @@ int main(int argc, char** argv) {
       gitMenu = nullptr;
     }
 
-    importLcf.setEnabled(hasProject() && canvas.prisonMode && !canvas.zoomBlocked() && !eventDialog.isOpen() && !gitDialog.writing());
+    importLcf.setEnabled(hasProject() && canvas.prisonMode && !canvas.zoomBlocked() && !eventEditors.isOpen() && !gitDialog.writing());
     checkErrors.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
     openGit.setEnabled(available && !canvas.activeLayer().editing() && !gitDialog.writing());
   };
@@ -1764,12 +1748,17 @@ int main(int argc, char** argv) {
 
     mapBrowser.handle({.type = InputEventType::FocusLost});
     if (result.resultSource() == Source::Event) {
-      if (!mapWorkspace.select(result.getMapId()) || !revealEvent(result.getEventId())) {
+      if (eventEditors.isOpen() && result.getMapId() != canvas.entry.id) {
+        return false;
+      }
+
+      if ((!eventEditors.isOpen() && !mapWorkspace.select(result.getMapId())) || !revealEvent(result.getEventId())) {
         return false;
       }
 
       openEvent(false);
-      return eventDialog.isOpen() && (result.getPage() < 0 || eventDialog.selectReference(result.getPage(), result.getStep()));
+      auto* session = eventEditors.find(result.getEventId());
+      return session != nullptr && (result.getPage() < 0 || session->dialog.selectReference(result.getPage(), result.getStep()));
     }
 
     if (result.resultSource() == Source::CommonEvent) {
@@ -1882,7 +1871,7 @@ int main(int argc, char** argv) {
   });
 
   importLcf.triggered.connect([&](bool) {
-    if (!hasProject() || canvas.zoomBlocked() || eventDialog.isOpen() || gitDialog.writing() || !canvas.prisonMode || lcfDialog.isOpen()) {
+    if (!hasProject() || canvas.zoomBlocked() || eventEditors.isOpen() || gitDialog.writing() || !canvas.prisonMode || lcfDialog.isOpen()) {
       return;
     }
 
@@ -2270,7 +2259,7 @@ int main(int argc, char** argv) {
     commandFont.hinting = glacier::FontHinting::Slight;
     commandFont.supersample = true;
     editor::CommandView::setDefaultCommandFont(commandFont);
-    eventDialog.setCommandFont(commandFont);
+    eventEditors.setCommandFont(commandFont);
     const auto& checked = current.checked;
     grid.setChecked(checked[Pref::Grid]);
     canvas.grid = grid.isChecked();
@@ -2897,6 +2886,81 @@ int main(int argc, char** argv) {
 
   glacier::Vec2 pointer{};
   std::unordered_map<glacier::dock::DockWidget*, glacier::Vec2> floatingPointers;
+  // Navigate drafts without dispatching project replacement or destructive map edits.
+  const auto navigateEvents = [&](glacier::dock::DockWidget* source, const InputEvent& event) {
+    const auto targets = [&](glacier::dock::DockWidget& dock) {
+      return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock);
+    };
+
+    const bool list = targets(mapPanel);
+    const bool map = targets(mapDock);
+    if (!list && !map) {
+      return;
+    }
+
+    auto& cursor = source ? floatingPointers[source] : pointer;
+    const glacier::Vec2 point{.x = event.x, .y = event.y};
+    if (event.type == InputEventType::MouseMove) {
+      cursor = point;
+    }
+
+    if (map) {
+      canvas.layoutZoom();
+      if (canvas.viewport.pan(event) || canvas.zoomOverlay.handleEvent(event, true)) {
+        return;
+      }
+
+      if (event.type == InputEventType::MouseWheel && event.control && canvas.viewport.view().contains(cursor)) {
+        canvas.handle(event, cursor);
+        return;
+      }
+
+      if (canvas.viewport.handle(event, cursor)) {
+        return;
+      }
+    }
+
+    if (list) {
+      if (eventList.handleScrollBarEvent(event)) {
+        return;
+      }
+
+      if (event.type == InputEventType::MouseMove) {
+        eventList.handleMouseMove(point);
+      } else if (event.type == InputEventType::MouseWheel) {
+        eventList.handleWheel(event.y, cursor);
+      }
+    }
+
+    if (event.type == InputEventType::KeyEnter && selectedId()) {
+      openEvent(false);
+      return;
+    }
+
+    if (event.type != InputEventType::MouseDown || event.button != 1) {
+      return;
+    }
+
+    int row = -1;
+    if (list && eventList.geometry().contains(point)) {
+      row = eventList.rowAt(point);
+    } else if (map && canvas.viewport.view().contains(point)) {
+      const auto origin = canvas.viewport.origin();
+      const float tile = canvas.tileWidth();
+      row = canvas.eventAt(static_cast<int>(std::floor((point.x - origin.x) / tile)), static_cast<int>(std::floor((point.y - origin.y) / tile)));
+    }
+
+    if (row >= 0 && eventList.isRowEnabled(row)) {
+      eventList.setSelectedRow(row);
+      eventList.scrollToRow(row);
+      canvas.selected = row;
+      canvas.revealEvent(row);
+      if (event.clicks >= 2) {
+        openEvent(false);
+      }
+    }
+  };
+
   auto content = [&](glacier::dock::DockWidget* source, const InputEvent& e) {
     if (!hasProject()) {
       return;
@@ -3091,11 +3155,11 @@ int main(int argc, char** argv) {
     }
 #endif
     return lcfDialog.isOpen() || runtimeDialog.isOpen() || downloadDialog.isOpen() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() ||
-           regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
+           regionEditor.isOpen() || eventEditors.embedded() != nullptr || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
   };
 
   appExit.inspect = [&] {
-    const bool dialog = editorModal() || (hasProject() && databaseEditor.editingOverlay()) || windows.windowCount() != 0;
+    const bool dialog = editorModal() || eventEditors.isOpen() || (hasProject() && databaseEditor.editingOverlay()) || windows.windowCount() != 0;
     return editor::EditorExit::State{.project = hasProject() ? project.displayTitle() : std::string{}, .modified = hasProject() && unsaved(), .dialog = dialog};
   };
   appExit.writing = [&] {
@@ -3226,13 +3290,18 @@ int main(int argc, char** argv) {
         continue;
       }
 
-      if (routeDialog.isOpen()) {
-        routeDialog.handle(event, viewport);
+      if (auto* session = eventEditors.embedded()) {
+        if (session->route.isOpen()) {
+          session->route.handle(event, viewport);
+        } else {
+          session->dialog.handle(event, viewport);
+        }
+
         continue;
       }
 
-      if (eventDialog.isOpen()) {
-        eventDialog.handle(event, viewport);
+      if (eventEditors.isOpen() && !editorModal() && !choosing) {
+        navigateEvents(nullptr, event);
         continue;
       }
 
@@ -3364,7 +3433,12 @@ int main(int argc, char** argv) {
       saveDatabase();
     }
 
-    const bool modal = databaseEditor.checkingReferences() || appExit.active() || editorModal() || choosing;
+    const bool interrupt = databaseEditor.checkingReferences() || appExit.active() || editorModal() || choosing;
+    const bool modal = interrupt || eventEditors.isOpen();
+    if (!interrupt && eventEditors.isOpen()) {
+      docks.pollFloatingWindowEvents(navigateEvents);
+    }
+
     if (hasProject() && !modal && docks.isDockActive(&databaseDock)) {
       databaseEditor.pollPopups();
     }
@@ -3389,7 +3463,7 @@ int main(int argc, char** argv) {
     }
 
     refreshTitles();
-    if (!hasProject() || modal || menu.openMenuIndex() >= 0 || (!mapDock.isFloating() && !docks.isDockActive(&mapDock))) {
+    if (!hasProject() || interrupt || menu.openMenuIndex() >= 0 || (!mapDock.isFloating() && !docks.isDockActive(&mapDock))) {
       canvas.zoomOverlay.cancelInput();
     }
 
@@ -3427,8 +3501,7 @@ int main(int argc, char** argv) {
       mapWorkspace.render(renderer, theme);
     }
 
-    eventDialog.render(renderer, theme);
-    routeDialog.render(renderer, theme);
+    eventEditors.render(renderer, theme);
     if (regionEditor.isOpen()) {
       regionEditor.layout(viewport);
       regionEditor.render(renderer, theme);
@@ -3483,6 +3556,8 @@ int main(int argc, char** argv) {
     if (!modal) {
       editorTools.update(renderer, theme, cell);
     }
+
+    eventEditors.update(renderer, theme, appExit.active());
 
     if (!appExit.active()) {
       editorTools.updateDesigner(renderer, theme);

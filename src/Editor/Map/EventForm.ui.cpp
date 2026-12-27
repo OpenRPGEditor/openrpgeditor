@@ -58,11 +58,13 @@ const ::glacier::LayoutDefinition EVENT_FORM{
       },
       {
         .type = "HBox",
+        .id = "eventBody",
         .stretch = 1,
         .spacing = 5.0f,
         .padding = 0.0f,
         .children = {
           {
+            .id = "pageSettings",
             .width = 406.0f,
             .spacing = 5.0f,
             .padding = 0.0f,
@@ -288,6 +290,7 @@ const ::glacier::LayoutDefinition EVENT_FORM{
               },
               {
                 .type = "HBox",
+                .id = "commandButtons",
                 .height = 30.0f,
                 .spacing = 4.0f,
                 .padding = 0.0f,

@@ -6,10 +6,12 @@
 #include "Editor/Map/EventPageController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 
 #include "glacier/core/Types.hpp"
 #include "glacier/Glacier.hpp"
-#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/ScrollArea.hpp"
+#include "glacier/widgets/containers/Splitter.hpp"
 #include <deque>
 #include <filesystem>
 #include <memory>
@@ -57,6 +59,16 @@ public:
 
   void handle(const glacier::render::InputEvent& event, glacier::Rect viewport);
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
+
+  [[nodiscard]] bool detached() const noexcept {
+    return m_detached;
+  }
+
+  [[nodiscard]] bool modified() const {
+    return m_draft != m_baseline;
+  }
+
+  void setDetached(bool detached);
 
   glacier::Signal<> applied;
   glacier::Signal<nlohmann::ordered_json*> routeRequested;
@@ -133,8 +145,12 @@ private:
   EventPageExtras* m_extras{};
   glacier::TabWidget* m_tabs{};
   glacier::Widget* m_viewport{};
-  glacier::ScrollBar* m_horizontal{};
-  glacier::ScrollBar* m_vertical{};
+  glacier::ScrollArea* m_settings{};
+  glacier::Splitter* m_split{};
+  glacier::Widget* m_contents{};
+  glacier::Widget* m_commandButtons{};
+  float m_settingsWidth{};
+  int m_columns{};
   bool m_ready{};
   bool m_extensionsEnabled{};
   bool m_loading{};
@@ -144,21 +160,22 @@ private:
   CommandView* m_commands{};
   glacier::FontDescriptor m_commandFont;
   glacier::ComboBox* m_pendingPopup{};
+  bool m_detached{};
+  glacier::PushButton* m_detach{};
   glacier::PushButton* m_resetPage{};
   std::unique_ptr<NoticeDialog> m_resetPrompt;
   glacier::DialogButtonBox m_footer;
   glacier::DialogButtonBox::Buttons m_buttons{};
   ViewPointer m_pointer;
   void layoutForm(glacier::Rect viewport);
-  void positionForm();
-  bool handleBars(const glacier::render::InputEvent& event);
+  void layoutPanes();
+  bool handleSplit(const glacier::render::InputEvent& event);
 
   glacier::JsonLayout* m_shell{};
   glacier::Widget* m_area{};
   glacier::Widget* m_buttonRow{};
   float m_footerHeight{};
   glacier::Rect m_bounds{};
-  glacier::Vec2 m_grab{};
   bool m_rtl{};
   glacier::ScopedConnection m_translationChange;
 };

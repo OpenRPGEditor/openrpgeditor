@@ -74,6 +74,21 @@ int main() {
   require(pages.undo() && pages.undo());
   host.refresh();
 
+  click("newMapping");
+  spin("sourceId")->setValue(0);
+  spin("targetId")->setValue(42);
+  click("applyMapping");
+  require(list->selectedRow() == 1);
+  groups->setCurrentIndex(1);
+  groups->setCurrentIndex(0);
+  require(list->selectedRow() == 1 && spin("sourceId")->value() == 0);
+  host.filter("42", false);
+  require(list->rowCount() == 1);
+  host.filter("", false);
+  require(list->selectedRow() == 1 && spin("sourceId")->value() == 0);
+  require(pages.undo());
+  host.refresh();
+
   // An updated target must not be overwritten by the old form.
   require(pages.set("/variable_mapping/0/1", 54));
   spin("targetId")->setValue(55);
@@ -103,6 +118,20 @@ int main() {
   name("targetName")->setText("Actor1");
   click("applyMapping");
   require(list->selectedRow() == 1 && name("sourceName")->text() == "Hero");
+  host.filter("Hero", true);
+  require(list->rowCount() == 1 && name("sourceName")->text() == "Hero");
+  host.filter("", true);
+  require(list->selectedRow() == 1 && name("sourceName")->text() == "Hero");
+  click("deleteMapping");
+  require(pages.document().at("characterName_mapping").contains("folder/~asset") && !pages.document().at("characterName_mapping").contains("Hero"));
+  require(pages.undo());
+  host.refresh();
+  host.filter("folder", true);
+  name("sourceName")->setText("Walker");
+  click("applyMapping");
+  require(list->rowCount() == 1 && name("sourceName")->text() == "Walker");
+  require(pages.undo());
+  host.filter("", false);
   list->setSelectedRow(0);
   name("sourceName")->setText("Hero");
   click("applyMapping");
@@ -128,6 +157,8 @@ int main() {
   require(fs::remove(config, ec) && !pages.set("/extra", false) && !pages.save() && !fs::exists(input));
   require(fs::create_directory(config, ec) && pages.save() && pages.reload());
   require(pages.document()["extra"] == Json::array({42}) && pages.document()["characterName_mapping"]["folder/~asset"] == "Jump1");
+  click("deleteMapping");
+  require(!pages.currentModified() && pages.document().at("characterName_mapping").contains("folder/~asset"));
   std::ofstream(data / "System.json") << R"({"variables":["","Counter"],"switches":["","Gate"],"extra":4})";
   std::ofstream(data / "CommonEvents.json") << R"([null,{"id":1,"name":"A"},null,{"id":3,"name":"B"}])";
   tabs->setCurrentIndex(0);
@@ -169,6 +200,10 @@ int main() {
   tabs->setCurrentIndex(2);
   require(list->rowCount() == 2);
   list->setSelectedRow(1);
+  host.filter("B", true);
+  require(list->rowCount() == 1);
+  host.filter("", false);
+  require(list->selectedRow() == 1 && name("entryName")->text() == "B");
   name("entryName")->setText("Other");
   require(pages.document()[3]["name"] == "Other" && pages.document()[2].is_null());
   require(pages.select(11) && pages.undo() && pages.document()[3]["name"] == "B");

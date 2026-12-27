@@ -203,21 +203,36 @@ struct ItemEditor::Impl {
 
       // Commit a pending number before using it as the initial selection.
       iconIndex->handleEvent({.type = glacier::render::InputEventType::FocusLost});
+      const auto initial = controller.beginIcon(effects->choices()->iconSize());
+      if (!initial) {
+        return;
+      }
+
       icons.setLayoutDirection(form->layoutDirection());
-      icons.open(iconSheet(), iconIndex->value());
+      icons.open(iconSheet(), *initial);
+      if (!icons.isOpen()) {
+        controller.cancelIcon();
+      }
+    });
+
+    icons.rejected.connect([this] {
+      controller.cancelIcon();
     });
 
     icons.accepted.connect([this] {
       const int index = icons.selected();
-      if (controller.slot() < 0 || index < 0) {
+      if (!controller.acceptIcon(index, effects->choices()->iconSize())) {
         return;
       }
 
+      const bool previous = std::exchange(updating, true);
       if (index > iconIndex->maximum()) {
         iconIndex->setRange(iconIndex->minimum(), index);
       }
 
       iconIndex->setValue(index);
+      updating = previous;
+      refreshIcon();
     });
 
     catalogue = effects->choices()->changed.connectScoped([this] {

@@ -54,7 +54,42 @@ public:
   }
 
   bool select(int row) {
-    return m_filter.select(row);
+    const int previous = slot();
+    const bool selected = m_filter.select(row);
+    if (previous != slot()) {
+      cancelIcon();
+    }
+
+    return selected;
+  }
+
+  [[nodiscard]] std::optional<int> beginIcon(int size) {
+    cancelIcon();
+    const rpgm::ItemFields fields(document(), slot());
+    if (!fields.valid()) {
+      return std::nullopt;
+    }
+
+    m_icon = IconEdit{.slot = slot(), .original = fields.number("iconIndex"), .size = size};
+    return m_icon->original;
+  }
+
+  void cancelIcon() {
+    m_icon.reset();
+  }
+
+  bool acceptIcon(int index, int size) {
+    const auto edit = std::exchange(m_icon, std::nullopt);
+    if (!edit || index < 0 || slot() != edit->slot || size != edit->size) {
+      return false;
+    }
+
+    const rpgm::ItemFields fields(document(), slot());
+    if (!fields.valid() || fields.number("iconIndex") != edit->original || index == edit->original) {
+      return false;
+    }
+
+    return update(slot(), "iconIndex", index);
   }
 
   bool filter(std::string_view query, bool nameOnly) {
@@ -63,6 +98,7 @@ public:
 
   template <class AddRow>
   int rebuild(int preferred, AddRow addRow) {
+    cancelIcon();
     m_filter.begin(preferred);
     const auto& data = document();
     const int maximum = data.maximum();
@@ -129,6 +165,7 @@ public:
       return false;
     }
 
+    cancelIcon();
     m_filter = {};
     m_file = file;
     m_document = std::move(candidate);
@@ -148,6 +185,7 @@ public:
   }
 
   void discard() {
+    cancelIcon();
     m_document->discard();
     m_past.clear();
     m_future.clear();
@@ -158,6 +196,10 @@ public:
     auto previous = m_document->update(slot, key, std::move(value));
     if (previous.is_null()) {
       return false;
+    }
+
+    if (key == "iconIndex" && m_icon && m_icon->slot == slot) {
+      cancelIcon();
     }
 
     remember({.slot = slot, .data = std::move(previous)});
@@ -175,6 +217,7 @@ public:
       return false;
     }
 
+    cancelIcon();
     remember({.slot = selected, .data = std::move(suffix), .maximum = previous});
     syncNames(previous + 1);
     return true;
@@ -186,6 +229,7 @@ public:
       return std::nullopt;
     }
 
+    cancelIcon();
     auto& to = redo ? m_past : m_future;
     auto change = std::move(from.back());
     from.pop_back();
@@ -254,6 +298,13 @@ private:
     return entries.is_array() && std::cmp_less(effect, entries.size());
   }
 
+  struct IconEdit {
+    int slot;
+    int original;
+    int size;
+  };
+
+  std::optional<IconEdit> m_icon;
   RecordFilter m_filter;
 
   struct Change {

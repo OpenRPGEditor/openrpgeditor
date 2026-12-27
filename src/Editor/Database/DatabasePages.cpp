@@ -796,7 +796,7 @@ bool DatabasePages::select(int category) {
     return m->open(category, rpgm::files::dataFile(m->directory, extensionFiles::TEMPLATES), Schema::Templates);
   case 17:
     return selectMapping(12) || selectMapping(17);
-  case 18:
+  case DOCUMENTATION_CATEGORY:
     return m->open(category, m->directory.parent_path() / "oreconfig" / extensionFiles::DOCUMENTATION, Schema::Documentation);
   case LOCALES_CATEGORY:
     return selectLocale("en", 1);
@@ -917,6 +917,19 @@ DatabasePages::RecordWatch DatabasePages::watchRecord(std::string_view pointer) 
     return {};
   }
 
+  return watchSlot(slot);
+}
+
+DatabasePages::RecordWatch DatabasePages::watchDocumentation() const {
+  if (m->current == nullptr || m->current->schema != Schema::Documentation) {
+    return {};
+  }
+
+  return watchSlot(0);
+}
+
+DatabasePages::RecordWatch DatabasePages::watchSlot(std::size_t slot) const {
+  auto* const page = m->current;
   std::erase_if(page->watches, [](const auto& item) {
     return item.second.expired();
   });

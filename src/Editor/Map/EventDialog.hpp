@@ -1,4 +1,5 @@
 #pragma once
+#include "Database/CommandSequence.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
@@ -141,7 +142,7 @@ private:
   int m_anchor = -1;
   int m_selectionFirst = -1;
   int m_selectionLast = -1;
-  void commitCommand(const nlohmann::ordered_json& command);
+  EventCommandDialog::CommitResult commitCommand(const nlohmann::ordered_json& command, rpgm::CommandSequence::Edit edit);
   EventPageExtras* m_extras{};
   glacier::TabWidget* m_tabs{};
   glacier::Widget* m_viewport{};

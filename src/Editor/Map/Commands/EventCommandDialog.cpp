@@ -1,4 +1,5 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Database/CommandSequence.hpp"
 #include "Database/EventCode.hpp"
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
@@ -326,7 +327,7 @@ EventCommandDialog::EventCommandDialog()
   m_window.presetSelected.connect([this](const Json& commands) {
     if (m_draft.picking()) {
       m_command = commands;
-      accept();
+      submit();
     }
   });
 
@@ -441,7 +442,7 @@ EventCommandDialog::EventCommandDialog()
   m_route.accepted.connect([this] {
     m_command["parameters"][0] = m_route.target();
     m_command["parameters"][1] = m_route.route();
-    accept();
+    submit();
   });
 
   m_route.rejected.connect([this] {
@@ -567,6 +568,12 @@ EventCommandDialog::EventCommandDialog()
   });
 
   m_elseBranch->setVisible(false);
+  m_elseBranch->toggled.connect([this](bool enabled) {
+    if (enabled && isOpen() && m_mode == Mode::Conditional) {
+      validate();
+    }
+  });
+
   m_on->toggled.connect([this](bool on) {
     if (!m_loading && (m_mode == Mode::Switches || m_mode == Mode::SelfSwitch)) {
       m_command["parameters"][m_mode == Mode::SelfSwitch ? 1 : 2] = on ? 0 : 1;
@@ -604,7 +611,7 @@ EventCommandDialog::EventCommandDialog()
   m_start->toggled.connect(updateTimer);
   m_buttons[0]->clicked.connect([this] {
     if (m_valid) {
-      accept();
+      submit();
     }
   });
 
@@ -942,7 +949,7 @@ bool EventCommandDialog::openPlugin(const Json& item, bool fromPicker) {
     m_plugin->finished.connect([this](glacier::DialogCode result) {
       if (result == glacier::DialogCode::Accepted) {
         m_command = m_plugin->command();
-        accept();
+        submit();
       } else if (m_plugin->returningToStandard()) {
         m_command = m_plugin->command();
         populate();
@@ -1120,10 +1127,42 @@ void EventCommandDialog::choose(int code) {
   }
 
   if (EventCommandDraft::immediate(code)) {
-    accept();
+    submit();
   } else {
     populate();
   }
+}
+
+void EventCommandDialog::submit() {
+  if (m_commit) {
+    rpgm::CommandSequence::Edit edit{.batch = batchEntry(), .withElse = wantsElseBranch()};
+    if (isMessage() || isScrolling()) {
+      edit.message = dialogue();
+    }
+
+    const auto result = m_commit(m_command, edit);
+    if (result == CommitResult::Stale) {
+      reject();
+      return;
+    }
+
+    if (result == CommitResult::Retry) {
+      if (m_draft.picking()) {
+        m_window.open(m_mz);
+        return;
+      }
+
+      if (EventCommandDraft::immediate(m_draft.code()) || m_draft.type() == EventCode::Set_Movement_Route || m_draft.code() == MV_PLUGIN || m_draft.code() == MZ_PLUGIN) {
+        populate();
+      }
+
+      m_status->setText(m_hadElse && m_draft.type() == EventCode::Conditional_Branch && !wantsElseBranch() ? glacier::tr("Keep the Else branch or remove its commands first.")
+                                                                                                           : glacier::tr("Cannot apply this edit. Keep branches that contain commands."));
+      return;
+    }
+  }
+
+  accept();
 }
 
 void EventCommandDialog::populate() {
@@ -1598,7 +1637,7 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
   if (event.type == KeyEscape) {
     reject();
   } else if (event.type == KeyEnter && m_valid) {
-    accept();
+    submit();
   }
 }
 

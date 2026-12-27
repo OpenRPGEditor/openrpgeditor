@@ -865,6 +865,10 @@ add_dependencies(ore_model_translation_test OpenRPGEditor_librpgm.en_catalog Ope
 add_test(NAME model_translation COMMAND ore_model_translation_test
     "${CMAKE_BINARY_DIR}/locales/librpgm.en.mo" "${CMAKE_BINARY_DIR}/locales/en.mo" "${model_override}")
 
+add_executable(rpgm_round_trip_test "${PROJECT_SOURCE_DIR}/src/librpgm/tests/CommandRoundTripTest.cpp")
+target_link_libraries(rpgm_round_trip_test PRIVATE RPGM::Model)
+add_test(NAME rpgm_round_trip COMMAND rpgm_round_trip_test)
+
 add_executable(ore_reference_search_test "${CMAKE_CURRENT_LIST_DIR}/../src/librpgm/tests/ReferenceSearchTest.cpp")
 target_link_libraries(ore_reference_search_test PRIVATE RPGM::Model)
 add_test(NAME reference_search COMMAND ore_reference_search_test)

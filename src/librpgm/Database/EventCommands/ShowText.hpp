@@ -1,7 +1,11 @@
 #pragma once
 #include "Database/EventCommands/CloneContinuations.hpp"
+#include "Database/EventCommands/CommandReference.hpp"
 #include "Database/EventCommands/IEventCommand.hpp"
-#include <format>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 struct NextTextCommand final : IEventCommand {
   NextTextCommand() = default;
@@ -71,6 +75,7 @@ struct ShowTextCommand final : IEventCommand {
   }
 
   std::string faceImage;
+  std::optional<std::string> speaker;
   int faceIndex{0};
   TextBackground background = TextBackground::Window;
   TextWindowPosition position = TextWindowPosition::Bottom;
@@ -82,11 +87,21 @@ struct ShowTextCommand final : IEventCommand {
       result += (!result.empty() ? "\n" : "") + cmd->text;
     }
 
-    return {faceImage, result};
+    std::vector<std::string> values{faceImage, std::move(result)};
+    if (speaker) {
+      values.push_back(*speaker);
+    }
+
+    return values;
   }
 
   [[nodiscard]] std::vector<std::string> stringValueNames() const override {
-    return {"faceImage", "text"};
+    std::vector<std::string> names{"faceImage", "text"};
+    if (speaker) {
+      names.emplace_back("speaker");
+    }
+
+    return names;
   }
 
   [[nodiscard]] bool hasStringValues() const override {
@@ -94,6 +109,10 @@ struct ShowTextCommand final : IEventCommand {
   }
 
   void visitReferences(CommandReference& ref) override {
+    if (speaker) {
+      ref.message(*speaker);
+    }
+
     ref.children(text);
   }
 };

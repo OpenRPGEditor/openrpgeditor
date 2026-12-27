@@ -110,6 +110,21 @@ bool checkGroup(rpgm::CommandPairs::Pair pair) {
   return view.selectedRow() == 0 && view.isRowSelected(LINES) && view.firstVisibleRow() == 0;
 }
 
+bool checkSpeaker() {
+  editor::CommandDocument document;
+  document.load(Json::array({command(EventCode::Show_Text, {"", 0, 0, 2, "Captain\nCeleste"}), command(EventCode::Next_Text, {"On deck"})}));
+  const auto text = [&](int row) {
+    std::string label;
+    for (const auto& run : document.line(row).runs) {
+      label += run.text;
+    }
+
+    return label;
+  };
+
+  return text(0).contains("Captain Celeste") && text(1).contains("On deck") && document.line(1).step == 2;
+}
+
 bool checkRoute(const Json& group) {
   editor::CommandDocument document;
   document.load(group);
@@ -195,6 +210,10 @@ int main(int argc, char** argv) {
   auto& fonts = glacier::FontManager::current();
   if (argc != 2 || !fonts.registerFont({.family = "M+ 1m", .assetPath = argv[1]})) {
     return 2;
+  }
+
+  if (!checkSpeaker()) {
+    return 7;
   }
 
   const editor::CommandView events;

@@ -281,7 +281,7 @@
     return list != route.end() && list->is_array() && !list->empty() && std::ranges::all_of(*list, movement);
   }
   case EventCode::Movement_Route_Step:
-    return parameters.size() == 1 && movement(parameters[0]);
+    return !parameters.empty() && movement(parameters.front());
   case EventCode::Tint_Screen:
   case EventCode::Flash_Screen:
     return has({Array, Integer, Boolean}) && color(parameters[0], 4);

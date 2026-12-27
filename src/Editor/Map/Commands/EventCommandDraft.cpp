@@ -208,6 +208,8 @@ bool EventCommandDraft::select(int code, bool mz) {
   Json parameters = item->defaults;
   if (item->code == EventCode::Show_Choices) {
     parameters.at(0) = Json::array({glacier::tr("Yes"), glacier::tr("No")});
+  } else if (mz && item->code == EventCode::Show_Text) {
+    parameters.push_back("");
   } else if (mz && item->code == EventCode::Move_Picture) {
     parameters.push_back(0);
   } else if (mz && item->code == EventCode::Scroll_Map) {

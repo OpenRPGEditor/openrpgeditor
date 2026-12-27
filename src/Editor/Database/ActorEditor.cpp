@@ -215,6 +215,7 @@ bool ActorEditor::load(const std::filesystem::path& file, bool reload) {
     return false;
   }
 
+  m_traitRow = -1;
   // Standalone actor forms never need the common-event index. The full
   // database window already seeds shared choices through ItemEditor.
   const Json noEvents = Json::array();
@@ -422,6 +423,7 @@ void ActorEditor::refreshMarkers() {
 
 void ActorEditor::discard() {
   m_controller.discard();
+  m_traitRow = -1;
   refresh();
 }
 

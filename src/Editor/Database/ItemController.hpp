@@ -112,6 +112,11 @@ public:
   }
 
   bool load(const Path& file, bool reload, std::string& error) {
+    // A failed reload keeps this draft. A different file cannot inherit it.
+    if (!m_file.empty() && m_file.lexically_normal() != file.lexically_normal()) {
+      *this = {};
+    }
+
     const auto input = rpgm::databaseInput(file, reload);
     if (!input) {
       error = glacier::tr("Cannot read Items.json.");

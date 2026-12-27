@@ -321,6 +321,63 @@ int main() {
   CHECK(fallback->isChecked() && !apply->isEnabled());
   configure({.type = KeyEscape});
   CHECK(!settings.isOpen());
+  {
+    const auto first = dir / "first";
+    const auto second = dir / "second";
+    CHECK(fs::create_directory(first, ec) && fs::create_directory(second, ec));
+    const auto writeRecords = [](const fs::path& folder) {
+      std::ofstream(folder / "Actors.json") << R"([null,{"id":1,"name":"Hero","classId":1,"initialLevel":1,"traits":[]}])";
+      std::ofstream(folder / "Items.json") << R"([null,{"id":1,"name":"Herb","effects":[]}])";
+    };
+
+    writeRecords(first);
+    writeRecords(second);
+    editor::ActorEditor actor;
+    editor::ItemEditor item;
+    actor.setGeometry(area);
+    item.setGeometry(area);
+    const auto load = [&](const fs::path& folder, bool reload) {
+      const bool loadedActor = actor.load(folder / "Actors.json", reload);
+      const bool loadedItem = item.load(folder / "Items.json", nullptr, reload);
+      return loadedActor && loadedItem;
+    };
+
+    const auto openList = [&](auto& panel, std::string_view id) {
+      frame(panel);
+      const auto* list = child<editor::EffectList>(panel, id);
+      if (list == nullptr) {
+        return false;
+      }
+
+      const auto box = list->geometry();
+      click(
+          [&](const glacier::render::InputEvent& event) {
+            panel.handle(renderer, event, {event.x, event.y});
+          },
+          {.x = box.x, .y = box.bottom() - 24, .width = box.width / 3, .height = 24});
+      return list->isEditing();
+    };
+
+    CHECK(load(first, false));
+    CHECK(openList(actor, "traits") && openList(item, "itemEffects"));
+    std::ofstream(first / "Actors.json") << "invalid";
+    std::ofstream(first / "Items.json") << "invalid";
+    CHECK(!actor.load(first / "Actors.json", true));
+    CHECK(!item.load(first / "Items.json", nullptr, true));
+    CHECK(actor.editingOverlay() && item.isEditingEffect());
+    writeRecords(first);
+    CHECK(load(first, true));
+    CHECK(!actor.editingOverlay() && !item.isEditingEffect());
+    CHECK(openList(actor, "traits") && openList(item, "itemEffects"));
+    CHECK(load(second, false));
+    CHECK(!actor.editingOverlay() && !item.isEditingEffect());
+    CHECK(openList(actor, "traits") && openList(item, "itemEffects"));
+    actor.discard();
+    item.discard();
+    CHECK(!actor.editingOverlay() && !item.isEditingEffect());
+    CHECK(!actor.document().isModified() && !item.isModified());
+  }
+
   std::ofstream(dir / "Items.json") << R"([null,{"id":1,"name":"Herb","price":2,"effects":[],"extra":99}])";
   Database database(dir.string(), "", "", false, Database::Purpose::CommandFormatting);
   database.documents = std::make_shared<rpgm::DatabaseDocuments>(dir);

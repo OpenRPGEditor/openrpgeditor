@@ -14,6 +14,50 @@ Json command(int code, Json args = Json::array()) {
   return {{"code", code}, {"indent", 0}, {"parameters", std::move(args)}};
 }
 
+bool checkChoiceTargets() {
+  using enum EventCode;
+  const auto choices = [](Json labels) {
+    return command(std::to_underlying(Show_Choices), {std::move(labels), -2, 0, 2, 0});
+  };
+
+  Json page = Json::array({command(std::to_underlying(Event_Dummy))});
+  EventCommandEditor model(page);
+  if (model.insert(0, choices({"Yes", "No"})) != 0) {
+    return false;
+  }
+
+  // The interpreter matches parameter zero, even in an imported list with
+  // the second choice stored before the first one.
+  std::swap(page.at(1), page.at(3));
+  page.at(1).at("parameters").push_back("extension");
+  page.at(1).emplace("marker", 7);
+  if (model.insert(2, command(std::to_underlying(Wait), {30})) != 2) {
+    return false;
+  }
+
+  const auto imported = page;
+  if (model.apply(0, choices({"Accept"}), {}) != -1 || page != imported) {
+    return false;
+  }
+
+  const auto renamed = choices({"Accept", "Decline"});
+  if (model.apply(0, renamed, {}) != 0 || page.at(1).at("parameters") != Json::array({0, "Accept"}) || page.at(2).at("code") != 0 ||
+      page.at(3).at("parameters") != Json::array({1, "Decline", "extension"}) || page.at(3).at("marker") != 7 || page.at(4) != imported.at(2) ||
+      page.at(6).at("code") != std::to_underlying(When_Cancel)) {
+    return false;
+  }
+
+  for (const auto& index : Json::array({0, -1, "1", nullptr, 4294967297ULL})) {
+    page.at(3).at("parameters").front() = index;
+    const auto invalid = page;
+    if (model.apply(0, renamed, {}) != -1 || page != invalid) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 bool checkChanges() {
   using enum EventCode;
   const auto make = [](EventCode code, Json args = Json::array()) {
@@ -85,6 +129,10 @@ bool checkMovementRoute() {
 } // namespace
 
 int main() {
+  if (!checkChoiceTargets()) {
+    return 184;
+  }
+
   if (!checkChanges()) {
     return 183;
   }

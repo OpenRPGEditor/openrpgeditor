@@ -4,6 +4,7 @@
 
 #include "Database/CommandContinuations.hpp"
 #include "Database/CommandRows.hpp"
+#include "Database/CommandValidation.hpp"
 
 #include <cstddef>
 #include <limits>
@@ -618,52 +619,67 @@ int CommandSequence::replace(int row, const Json& command) {
 
 int CommandSequence::replaceBranches(int row, const Json& command) {
   const auto range = block(row);
-  auto skeleton = expand(command);
+  const auto skeleton = expand(command);
   if (skeleton.empty()) {
     return -1;
   }
 
   std::map<std::pair<int, int>, Range> bodies;
-  int slot = 0;
   for (int i = row + 1; i < range.last;) {
     const int start = i++;
     while (i < range.last && indent(i) > indent(row)) {
       ++i;
     }
 
-    auto key = std::pair{code(start), code(start) == std::to_underlying(EventCode::When_Selected) ? slot++ : 0};
-    if (!bodies.emplace(key, Range{start, i - 1}).second) {
+    const int type = code(start);
+    int slot = 0;
+    if (type == std::to_underlying(EventCode::When_Selected)) {
+      const auto* args = continuations::parameters(m_list.at(start));
+      if (args == nullptr || !validCommandParameters(type, *args) || args->front() < 0) {
+        return -1;
+      }
+
+      slot = args->front().get<int>();
+    }
+
+    if (!bodies.emplace(std::pair{type, slot}, Range{.first = start, .last = i - 1}).second) {
       return -1;
     }
   }
+
   auto result = Json::array({skeleton.front()});
-  slot = 0;
+
   for (std::size_t i = 1; i + 1 < skeleton.size(); i += 2) {
-    const int type = codeOf(skeleton[i]);
-    auto branch = bodies.find({type, type == std::to_underlying(EventCode::When_Selected) ? slot++ : 0});
+    const int type = codeOf(skeleton.at(i));
+    const bool choice = type == std::to_underlying(EventCode::When_Selected);
+    const int slot = choice ? skeleton.at(i).at("parameters").front().get<int>() : 0;
+    const auto branch = bodies.find({type, slot});
     if (branch == bodies.end()) {
-      result.push_back(skeleton[i]);
-      result.push_back(skeleton[i + 1]);
+      result.push_back(skeleton.at(i));
+      result.push_back(skeleton.at(i + 1));
       continue;
     }
+
     const auto [start, last] = branch->second;
-    auto header = m_list[start];
-    if (type == std::to_underlying(EventCode::When_Selected)) {
-      header["parameters"] = skeleton[i]["parameters"];
+    auto header = m_list.at(start);
+    if (choice) {
+      header.at("parameters").at(1) = skeleton.at(i).at("parameters").at(1);
     }
 
     result.push_back(std::move(header));
     result.insert(result.end(), m_list.begin() + start + 1, m_list.begin() + last + 1);
     bodies.erase(branch);
   }
+
   for (const auto& entry : bodies) {
     const auto [start, last] = entry.second;
     if (last != start + 1 || code(last) != 0) {
       return -1;
     }
   }
+
   if (skeleton.size() > 1) {
-    result.push_back(range.last == row ? skeleton.back() : m_list[range.last]);
+    result.push_back(range.last == row ? skeleton.back() : m_list.at(range.last));
   }
 
   m_list.erase(m_list.begin() + row, m_list.begin() + range.last + 1);

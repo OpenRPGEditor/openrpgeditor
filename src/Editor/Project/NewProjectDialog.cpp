@@ -2,6 +2,7 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/App/StartupProject.hpp"
 #include "Editor/App/SteamResolver.hpp"
+#include "Editor/Project/NewProjectController.hpp"
 #include "Editor/Project/NewProjectDialog.ui.hpp"
 
 #include "Database/ProjectFiles.hpp"
@@ -19,16 +20,13 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
-#include <stop_token>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -374,12 +372,6 @@ void NewProjectDialog::submit() {
   const bool mz = m_mz->isChecked();
   const bool copy = m_copy->isChecked();
   const bool allowMissing = glacier::Application::developerMode() && m_allowMissing;
-  if (!ProjectFiles::available(m_example, mz, InitialData::Blank, allowMissing)) {
-    m_installed = false;
-    validate();
-    return;
-  }
-
   const auto starter = mz ? m_choice : InitialData::Basic;
   ProjectFiles::NewProject request{
       .directory = path,
@@ -392,14 +384,17 @@ void NewProjectDialog::submit() {
       .locale = m_locale,
       .allowMissingEngines = allowMissing,
   };
+  if (!m_controller.start(std::move(request), m_engines.at(engineIndex(mz)).version)) {
+    selectMaker(mz);
+    if (copy && m_installed) {
+      m_status->setText(tr("The selected example is no longer available. Review the project options and try again."));
+    }
+
+    return;
+  }
+
   setBusy(true);
-  m_done.store(false, std::memory_order_relaxed);
   m_status->setText(tr("Creating project..."));
-  m_worker = std::jthread([this, request = std::move(request), version = m_engines.at(engineIndex(mz)).version](const std::stop_token& stop) mutable {
-    request.version = ProjectFiles::initialVersion(request.example, request.isMZ, version);
-    m_result = ProjectFiles::create(request, stop);
-    m_done.store(true, std::memory_order_release);
-  });
 }
 
 void NewProjectDialog::setBusy(bool active) {
@@ -411,7 +406,7 @@ void NewProjectDialog::setBusy(bool active) {
 
 void NewProjectDialog::cancel() {
   if (busy()) {
-    m_worker.request_stop();
+    m_controller.cancel();
     m_status->setText(tr("Cancelling..."));
     m_buttons.at(1)->setEnabled(false);
     return;
@@ -431,20 +426,19 @@ void NewProjectDialog::poll() {
     validate();
   }
 
-  if (!busy() || !m_done.load(std::memory_order_acquire)) {
+  const auto result = m_controller.poll(m_selected);
+  using enum NewProjectController::Result;
+  if (result == Pending) {
     return;
   }
 
-  const bool stopped = m_worker.get_stop_token().stop_requested();
-  m_worker.join();
   setBusy(false);
-  // Publication can win a race with Cancel. In that case report success.
-  if (m_result) {
-    m_selected = std::move(*m_result);
+  if (result == Created) {
     accept();
-  } else if (stopped) {
+  } else if (result == Cancelled) {
     reject();
   } else {
+    selectMaker(m_mz->isChecked());
     m_status->setText(tr("Could not create the project. Check the template, available space and folder permissions."));
   }
 }

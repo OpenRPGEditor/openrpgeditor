@@ -2,6 +2,7 @@
 #define ORE_EDITOR_PROJECT_NEW_PROJECT_DIALOG_HPP
 
 #include "Database/ProjectFiles.hpp"
+#include "Editor/Project/NewProjectController.hpp"
 #include "glacier/core/Settings.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -20,12 +21,9 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 
 #include <array>
-#include <atomic>
 #include <cstdint>
 #include <filesystem>
-#include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace editor {
@@ -41,7 +39,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
   [[nodiscard]] bool busy() const {
-    return m_worker.joinable();
+    return m_controller.busy();
   }
 
   [[nodiscard]] const std::filesystem::path& selectedPath() const {
@@ -106,11 +104,7 @@ private:
   ProjectFiles::InitialData m_choice{};
   std::string m_locale;
   std::filesystem::path m_selected;
-  // The worker owns this result until poll() joins it. Stop and join before
-  // destroying any of the captured members if the application exits mid-copy.
-  std::optional<std::filesystem::path> m_result;
-  std::atomic_bool m_done;
-  std::jthread m_worker;
+  NewProjectController m_controller;
 };
 } // namespace editor
 

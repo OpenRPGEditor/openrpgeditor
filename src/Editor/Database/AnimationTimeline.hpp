@@ -30,6 +30,7 @@
 
 namespace glacier {
 class JsonLayout;
+class LineEdit;
 class ScrollArea;
 } // namespace glacier
 
@@ -99,6 +100,7 @@ public:
   void setPropertyWriter(PropertyWriter write);
   // Validate and persist a lane before changing the timeline or notifying observers.
   void setTrackWriter(PropertyWriter write);
+  [[nodiscard]] glacier::LineEdit* propertyInput() const;
   [[nodiscard]] bool editingProperty() const;
   [[nodiscard]] bool hasPendingProperty() const;
   bool commitProperty();

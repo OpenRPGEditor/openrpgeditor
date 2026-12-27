@@ -94,7 +94,7 @@ public:
   [[nodiscard]] bool editingOverlay() const;
 
   [[nodiscard]] bool canChangeDocument() const {
-    return hasActiveDocument() && !editingOverlay();
+    return hasActiveDocument() && !editingOverlay() && !(showingPage() && m_databasePage->editingProperty());
   }
 
   [[nodiscard]] TilesetEditor& tilesets() {
@@ -196,44 +196,12 @@ public:
 
   void undo(bool redo = false);
 
-  bool canUndo() const {
-    if (!canChangeDocument()) {
-      return false;
-    }
-
-    if (showingPage()) {
-      return m_databasePage->pages().canUndo();
-    }
-
-    if (showingItems()) {
-      return m_items->canUndo();
-    }
-
-    if (showingActors()) {
-      return m_actors->document().canUndo();
-    }
-
-    return m_tiles->canUndo();
+  [[nodiscard]] bool canUndo() const {
+    return canRestore(false);
   }
 
-  bool canRedo() const {
-    if (!canChangeDocument()) {
-      return false;
-    }
-
-    if (showingPage()) {
-      return m_databasePage->pages().canRedo();
-    }
-
-    if (showingItems()) {
-      return m_items->canRedo();
-    }
-
-    if (showingActors()) {
-      return m_actors->document().canRedo();
-    }
-
-    return m_tiles->canRedo();
+  [[nodiscard]] bool canRedo() const {
+    return canRestore(true);
   }
 
   void bindDatabase(const std::filesystem::path& file, const nlohmann::ordered_json* events);
@@ -247,6 +215,8 @@ public:
   [[nodiscard]] std::string_view name() const;
 
 private:
+  [[nodiscard]] bool canRestore(bool redo) const;
+
   bool m_ready{};
   TilesetEditor* m_tiles{};
   static constexpr int ACTORS_CATEGORY = 0;

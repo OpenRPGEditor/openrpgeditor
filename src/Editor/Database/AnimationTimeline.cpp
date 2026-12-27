@@ -1,5 +1,6 @@
-#include "AnimationTimeline.hpp"
+#include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Graphics/AnimationType.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Database/AnimationControls.ui.hpp"
@@ -169,8 +170,12 @@ void AnimationTimeline::refreshLabels() {
   m_lanes.back().add->setToolTip(tr("Add flash key"));
 }
 
+glacier::LineEdit* AnimationTimeline::propertyInput() const {
+  return detailsVisible() ? m_details->activeInput() : nullptr;
+}
+
 bool AnimationTimeline::editingProperty() const {
-  return detailsVisible() && m_details->editing();
+  return propertyInput() != nullptr;
 }
 
 bool AnimationTimeline::hasPendingProperty() const {

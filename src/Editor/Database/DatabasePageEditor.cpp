@@ -11,6 +11,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/RecordCommands.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <array>
 #include <set>
 #if ORE_LIVE_LAYOUTS
@@ -929,8 +930,12 @@ void DatabasePageEditor::showEffects(const Json* record) {
   }
 }
 
+glacier::LineEdit* DatabasePageEditor::propertyInput() const {
+  return m_timeline != nullptr && m_timeline->isVisible() ? m_timeline->propertyInput() : nullptr;
+}
+
 bool DatabasePageEditor::editingProperty() const {
-  return m_timeline != nullptr && m_timeline->isVisible() && m_timeline->editingProperty();
+  return propertyInput() != nullptr;
 }
 
 bool DatabasePageEditor::hasPendingProperty() const {

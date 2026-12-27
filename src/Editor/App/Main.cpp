@@ -97,6 +97,7 @@
 #include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
 #include "Utils/Translation.hpp"
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <iostream>
@@ -754,8 +755,8 @@ int main(int argc, char** argv) {
   auto nextTranslationCheck = Clock::now() + translationInterval;
   config.vsync = false;
   config.windowTitle = "OpenRPGEditor";
-  config.initialWidth = 1440;
-  config.initialHeight = 900;
+  config.initialWidth = static_cast<std::uint32_t>(commandLine.windowWidth);
+  config.initialHeight = static_cast<std::uint32_t>(commandLine.windowHeight);
   nlohmann::ordered_json animationRecord;
   if (animation) {
     if (source.empty()) {
@@ -2785,6 +2786,10 @@ int main(int argc, char** argv) {
     }
 
     restoreWorkspace(project.data.parent_path());
+    if (commandLine.zoomPercent > 0) {
+      canvas.zoomTo(commandLine.zoomPercent / editor::MapZoom::PERCENT_PER_STEP);
+    }
+
     databaseEditor.bindDatabase(nextDatabase, &eventsIndex);
     debugger.setProject(project.data);
     editorTools.projectOpened();
@@ -3306,6 +3311,7 @@ int main(int argc, char** argv) {
 
   unsigned completed = 0;
   unsigned frames = 0;
+  Clock::time_point benchmarkStart{};
   const auto editorModal = [&] {
 #if ORE_LIVE_LAYOUTS
     if (formPicker.isOpen()) {
@@ -3349,6 +3355,10 @@ int main(int argc, char** argv) {
 
   do {
     const auto frameStart = Clock::now();
+    if (profile && frames == 60) {
+      benchmarkStart = frameStart;
+    }
+
     pollTranslations(frameStart);
     downloads.poll();
     if (appExit.waiting()) {
@@ -3751,8 +3761,17 @@ int main(int argc, char** argv) {
       using Micros = std::chrono::duration<double, std::micro>;
       samples[0].push_back(canvas.mapMicros);
       samples[1].push_back(Micros(drawn - frameStart).count());
-      samples[2].push_back(Micros(Clock::now() - frameStart).count());
+      const auto presented = Clock::now();
+      samples.at(2).push_back(Micros(presented - frameStart).count());
       if (frames == 1060) {
+        const auto& durations = samples.at(2);
+        const double seconds = std::chrono::duration<double>(presented - benchmarkStart).count();
+        const auto slow = std::ranges::count_if(durations, [](double micros) {
+          return micros > 2000.0;
+        });
+
+        std::println("{}", glacier::trFormat("Average FPS {:.1f}, frames over 2 ms {} / {}", static_cast<double>(durations.size()) / seconds, slow, durations.size()));
+
         const std::array names{glacier::tr("Map CPU"), glacier::tr("Frame CPU before submission"), glacier::tr("Full frame including presentation")};
         for (size_t i = 0; i < samples.size(); ++i) {
           auto& values = samples[i];

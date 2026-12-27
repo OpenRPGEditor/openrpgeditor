@@ -416,9 +416,19 @@ bool dialogChecks(const fs::path& root) {
 
 bool checkProject() {
   constexpr std::array capture{"OpenRPGEditor", "--new-project", "--snapshot", "form.ppm"};
+  constexpr std::array benchmark{"OpenRPGEditor", "--profile", "--width", "1920", "--height=1080", "--zoom", "25", "Game.rpgproject"};
+  editor::EditorCommandLine profile;
+  CHECK(profile.parse(static_cast<int>(benchmark.size()), benchmark.data()));
+  CHECK(profile.windowWidth == 1920 && profile.windowHeight == 1080 && profile.zoomPercent == 25);
+  for (const auto* option : {"--width=639", "--height=479", "--width=8193", "--height=8193", "--zoom=0", "--zoom=26", "--zoom=425", "--zoom=25%"}) {
+    const std::array invalid{"OpenRPGEditor", option};
+    CHECK(!editor::EditorCommandLine{}.parse(static_cast<int>(invalid.size()), invalid.data()));
+  }
+
   constexpr std::array otherView{"OpenRPGEditor", "--new-project", "--file-dialog"};
   editor::EditorCommandLine command;
   CHECK(command.parse(static_cast<int>(capture.size()), capture.data()) && command.args.has("--new-project") && command.args.positional().empty());
+  CHECK(command.windowWidth == 1440 && command.windowHeight == 900 && command.zoomPercent == 0);
   CHECK(!editor::EditorCommandLine{}.parse(static_cast<int>(otherView.size()), otherView.data()));
   constexpr std::array developer{"OpenRPGEditor", "--developer-mode", "--new-project"};
   constexpr std::array allow{"OpenRPGEditor", "--allow-missing-engines", "--first-boot=4"};

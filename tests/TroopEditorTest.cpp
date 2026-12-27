@@ -357,5 +357,29 @@ int main() {
   require(pages.undo() && pages.document().at(3) == group);
   require(pages.undo(true) && pages.document().at(3) == afterRemoval);
 
+  std::ofstream(importedData / "Skills.json") << R"([null,{"id":1,"scope":1}])";
+  const auto actions = Json::parse(R"([
+    {"code":339,"indent":0,"parameters":[1,4,1,2]},
+    {"code":339,"indent":0,"parameters":[0,2,1,2]}
+  ])",
+                                   nullptr, false);
+  require(pages.undo() && pages.set("/3/pages/0/list", actions));
+  view.refresh();
+  spin("index")->setValue(2);
+  click("removeMember");
+  const auto& opponent = pages.document().at(3).at("pages").front().at("list");
+  require(opponent.front().at("parameters") == Json::array({1, 4, 1, 1}));
+  require(opponent.back().at("parameters") == Json::array({0, 1, 1, 2}));
+  require(pages.undo() && pages.document().at(3).at("pages").front().at("list") == actions);
+
+  require(pages.select(2) && pages.set("/1/scope", 7) && pages.select(7));
+  view.refresh();
+  spin("index")->setValue(2);
+  click("removeMember");
+  const auto& ally = pages.document().at(3).at("pages").front().at("list");
+  require(ally.front().at("parameters") == Json::array({1, 4, 1, 2}));
+  require(ally.back().at("parameters") == Json::array({0, 1, 1, 1}));
+  require(pages.undo() && pages.document().at(3).at("pages").front().at("list") == actions);
+
   fs::remove_all(root, ec);
 }

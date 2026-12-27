@@ -28,10 +28,32 @@ int integer(const TroopFormation::Json& record, std::string_view key) {
 
 using Json = TroopFormation::Json;
 
-Json* memberOperand(Json& command) {
+// MZ adds a single ally regardless of whether they are alive.
+constexpr int ONE_ALLY_ANY_STATE = 12;
+
+bool targetsTroop(const Json& params, const TroopFormation::SkillLookup& lookup) {
+  if (!lookup || params.size() < 4 || !params.at(2).is_number_integer() || params.at(2) <= 0 || !params.at(3).is_number_integer() || params.at(3) < 0) {
+    return false;
+  }
+
+  const auto skills = lookup();
+  if (skills.records == nullptr || !skills.records->is_array() || params.at(2) >= skills.records->size()) {
+    return false;
+  }
+
+  const int scope = integer(skills.records->at(params.at(2).get<std::size_t>()), "scope");
+  if (params.front() == std::to_underlying(SubjectComparisonSource::Actor)) {
+    return scope == std::to_underlying(Scope::_1_Enemy);
+  }
+
+  return params.front() == std::to_underlying(SubjectComparisonSource::Enemy) &&
+         (scope == std::to_underlying(Scope::_1_Ally) || scope == std::to_underlying(Scope::_1_Ally_po_Dead_pc) || (skills.mz && scope == ONE_ALLY_ANY_STATE));
+}
+
+void visitMembers(Json& command, const TroopFormation::SkillLookup& skills, const auto& visit) {
   const auto params = command.find("parameters");
   if (params == command.end() || !params->is_array() || params->empty()) {
-    return nullptr;
+    return;
   }
 
   switch (static_cast<EventCode>(integer(command, "code"))) {
@@ -42,27 +64,43 @@ Json* memberOperand(Json& command) {
   case EventCode::Enemy_Recover_All:
   case EventCode::Enemy_Appear:
   case EventCode::Enemy_Transform:
-    return &params->front();
+    visit(params->front());
+    break;
   case EventCode::Show_Battle_Animation:
-    return params->size() > 2 && params->at(2) == true ? nullptr : &params->front();
-  case EventCode::Conditional_Branch:
-    return params->size() > 1 && params->front() == std::to_underlying(ConditionType::Enemy) ? &params->at(1) : nullptr;
-  case EventCode::Control_Variables:
-    if (params->size() > 5 && params->at(3) == std::to_underlying(VariableControlOperand::Game_Data) && params->at(4) == std::to_underlying(GameDataType::Enemy)) {
-      return &params->at(5);
+    if (params->size() <= 2 || params->at(2) != true) {
+      visit(params->front());
     }
 
-    return nullptr;
+    break;
+  case EventCode::Conditional_Branch:
+    if (params->size() > 1 && params->front() == std::to_underlying(ConditionType::Enemy)) {
+      visit(params->at(1));
+    }
+
+    break;
+  case EventCode::Control_Variables:
+    if (params->size() > 5 && params->at(3) == std::to_underlying(VariableControlOperand::Game_Data) && params->at(4) == std::to_underlying(GameDataType::Enemy)) {
+      visit(params->at(5));
+    }
+
+    break;
   case EventCode::Force_Action:
-    // The skill determines the target side. Only the subject is unambiguous here.
-    return params->size() > 1 && params->front() == std::to_underlying(SubjectComparisonSource::Enemy) ? &params->at(1) : nullptr;
+    if (params->size() > 1 && params->front() == std::to_underlying(SubjectComparisonSource::Enemy)) {
+      visit(params->at(1));
+    }
+
+    if (targetsTroop(*params, skills)) {
+      visit(params->at(3));
+    }
+
+    break;
   default:
-    return nullptr;
+    break;
   }
 }
 } // namespace
 
-bool TroopFormation::removeMember(Json& troop, int index) {
+bool TroopFormation::removeMember(Json& troop, int index, const SkillLookup& skills) {
   const auto members = troop.find("members");
   if (members == troop.end() || !members->is_array() || index < 0 || std::cmp_greater_equal(index, members->size())) {
     return false;
@@ -95,9 +133,7 @@ bool TroopFormation::removeMember(Json& troop, int index) {
     }
 
     for (auto& command : *commands) {
-      if (auto* target = memberOperand(command)) {
-        shift(*target);
-      }
+      visitMembers(command, skills, shift);
     }
   }
 

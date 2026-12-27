@@ -113,6 +113,42 @@ bool verifyMemberReferences() {
   return check(pages.back().is_null() && troop.at("members").size() == 2);
 }
 
+bool verifyForcedActions(bool mz) {
+  auto skills = Json::array({nullptr});
+  auto commands = Json::array();
+  auto expected = Json::array();
+  const auto append = [&](int subject, int skill, int target, int result) {
+    const int source = subject == 0 ? 2 : 6;
+    commands.push_back(Json{{"code", 339}, {"parameters", Json::array({subject, source, skill, target})}});
+    expected.push_back(Json{{"code", 339}, {"parameters", Json::array({subject, subject == 0 ? 1 : source, skill, result})}});
+  };
+
+  for (int scope = 0; scope <= 14; ++scope) {
+    const int skill = scope + 1;
+    skills.push_back(Json{{"id", 1}, {"scope", scope}});
+    const bool ally = scope == 7 || scope == 9 || (mz && scope == 12);
+    append(0, skill, 2, ally ? 1 : 2);
+    append(1, skill, 2, scope == 1 ? 1 : 2);
+  }
+
+  append(1, 2, -1, -1);
+  append(1, 2, -2, -2);
+  append(0, 8, 1, 2);
+  append(0, 8, 0, 0);
+  append(0, 8, 9, 9);
+  append(0, 0, 2, 2);
+  append(0, 16, 2, 2);
+  append(1, 99, 2, 2);
+  skills.emplace_back(nullptr);
+  const auto source = Json{{"members", Json::array({Json{{"enemyId", 1}}, Json{{"enemyId", 2}}, Json{{"enemyId", 3}}})}, {"pages", Json::array({Json{{"list", commands}}})}};
+  auto troop = source;
+  const auto lookup = [&] {
+    return Formation::Skills{.records = &skills, .mz = mz};
+  };
+
+  return check(Formation::removeMember(troop, 1, lookup)) && check(troop.at("pages").front().at("list") == expected);
+}
+
 bool verifyInvalid() {
   Formation draft;
   const auto troop = Json::parse(R"({"members":[false,{"enemyId":"4","x":18446744073709551615,"hidden":0,"extra":"kept"}]})", nullptr, false);
@@ -127,5 +163,5 @@ bool verifyInvalid() {
 } // namespace
 
 int main() {
-  return verifyDraft() && verifyMemberReferences() && verifyInvalid() ? EXIT_SUCCESS : EXIT_FAILURE;
+  return verifyDraft() && verifyMemberReferences() && verifyForcedActions(false) && verifyForcedActions(true) && verifyInvalid() ? EXIT_SUCCESS : EXIT_FAILURE;
 }

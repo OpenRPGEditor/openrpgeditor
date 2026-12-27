@@ -13,6 +13,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -39,6 +40,65 @@ struct Project {
     fs::remove_all(root, error);
   }
 };
+
+bool exerciseTree(editor::DatabasePageEditor& panel, const glacier::LineEdit& value, const glacier::TableView& records) {
+  auto* fields = dynamic_cast<glacier::TreeView*>(panel.findChild("fields"));
+  if (fields == nullptr) {
+    return false;
+  }
+
+  const int selected = fields->selectedRow();
+  panel.filter("no-such-entry", false);
+  if (records.rowCount() != 0 || fields->rowCount() != 0 || !value.text().empty()) {
+    return false;
+  }
+
+  panel.filter("", false);
+  if (fields->selectedRow() != selected || value.text() != "Newer title") {
+    return false;
+  }
+
+  panel.filter("newer title", false);
+  auto& pages = panel.pages();
+  if (records.rowCount() != 2 || !pages.set("/docs/0/names/0", "Replacement")) {
+    return false;
+  }
+
+  panel.refresh();
+  if (records.rowCount() != 0 || !pages.undo()) {
+    return false;
+  }
+
+  panel.refresh();
+  if (records.rowCount() != 2 || value.text() != "Newer title") {
+    return false;
+  }
+
+  panel.filter("", false);
+  // A literal key with the old section prefix must remain independently expandable.
+  const int property = fields->rowCount() - 1;
+  if (property <= 0 || !fields->rowLabel(property).starts_with('#')) {
+    return false;
+  }
+
+  fields->setExpanded(property, true);
+  if (fields->rowCount() != property + 2 || fields->selectedRow() != property) {
+    return false;
+  }
+
+  fields->setSelectedRow(property + 1);
+  if (value.text() != "saved") {
+    return false;
+  }
+
+  fields->setExpanded(0, false);
+  if (fields->rowCount() != 4 || fields->selectedRow() != 0 || value.isEnabled()) {
+    return false;
+  }
+
+  fields->setSelectedRow(3);
+  return value.text() == "saved";
+}
 
 bool exerciseFields(editor::DatabasePages& pages) {
   using Controller = editor::DatabaseFieldController;
@@ -147,7 +207,7 @@ int main() {
     return 2;
   }
 
-  std::ofstream(project.root / "oreconfig/Documentation.json") << R"({"docs":[],"custom":true})";
+  std::ofstream(project.root / "oreconfig/Documentation.json") << R"({"docs":[],"custom":true,"#Documentation":{"marker":"saved"}})";
   std::ofstream(project.root / "data/Classes.json") << R"([null,{"id":1,"level":1,"enabled":true,"learnings":[{"level":4}]},{"id":2,"level":1}])";
   if (!fs::create_directories(project.root / "locales/en", error)) {
     return 7;
@@ -224,6 +284,10 @@ int main() {
   click(apply->geometry());
   if (docs.front().at("names").front() != "Newer title" || value->text() != "Newer title") {
     return 11;
+  }
+
+  if (!exerciseTree(panel, *value, *records)) {
+    return 15;
   }
 
   if (!exerciseFields(pages)) {

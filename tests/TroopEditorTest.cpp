@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -69,6 +70,21 @@ int main() {
   const auto spin = [&](std::string_view id) {
     return find.operator()<glacier::SpinBox>(id);
   };
+
+  auto* enemies = find.operator()<glacier::TableView>("enemies");
+  enemies->setSelectedRow(1);
+  require(pages.select(6) && pages.set("/2", Json{{"name", "Slime"}}));
+  require(pages.select(7));
+  view.refresh();
+  require(enemies->rowCount() == 3 && enemies->cellText(1, 0) == "0002" && enemies->cellText(1, 1) == "Slime");
+  require(enemies->selectedRow() == 2 && enemies->cellText(2, 1) == "Ogre");
+  click("addMember");
+  require(pages.document().at(1).at("members").back().at("enemyId") == 4);
+  require(pages.undo() && pages.document() == doc);
+  require(pages.select(6) && pages.undo() && pages.select(7));
+  view.refresh();
+  require(enemies->selectedRow() == 1 && enemies->cellText(1, 0) == "0004");
+  enemies->setSelectedRow(0);
 
   require(pages.select(6) && pages.set("/1/name", "Draft Bat"));
   require(pages.select(12) && pages.set("/switches/1", "Draft Light"));
@@ -253,5 +269,25 @@ int main() {
   require(host.editingEffects());
   host.open(12);
   require(!host.editingEffects() && !host.pages().isModified());
+
+  const auto importedData = root / "imported" / "data";
+  require(fs::create_directories(importedData, ec));
+  std::ofstream(importedData / "Troops.json") << doc;
+  std::ofstream(importedData / "Enemies.json") << R"([null,{"id":1,"name":"Bat"},null,null,{"id":1,"name":"Ogre"}])";
+  pages.setDirectory(importedData);
+  require(pages.select(7));
+  view.setRecord("/1");
+  require(enemies->rowCount() == 2 && enemies->cellText(0, 1) == "Bat" && enemies->cellText(1, 0) == "0004");
+  enemies->setSelectedRow(1);
+  click("addMember");
+  click("autoName");
+  const auto& troop = pages.document().at(1);
+  require(troop.at("members").back().at("enemyId") == 4 && troop.at("name") == "Bat, Ogre");
+  click("pages/0/conditions");
+  const auto& targets = find.operator()<glacier::ComboBox>("enemyIndex")->items();
+  require(targets.size() == 2 && targets.front().contains("Bat") && targets.back().contains("Ogre"));
+  click("cancel");
+  require(pages.undo() && pages.undo() && pages.document() == doc);
+
   fs::remove_all(root, ec);
 }

@@ -326,6 +326,7 @@ add_library(ore_database STATIC
     Editor/Database/RecordPickers.cpp
     Editor/Database/MappingEditor.cpp
     Editor/Database/TemplateEditor.cpp
+    Editor/Database/TroopController.cpp
     Editor/Database/TroopEditor.cpp
     Editor/Database/TroopLayout.cpp
     Editor/Database/GameConstants.cpp

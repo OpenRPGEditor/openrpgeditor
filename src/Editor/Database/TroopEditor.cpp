@@ -662,12 +662,12 @@ struct TroopEditor::Impl {
   }
 
   void cancelConditions() {
-    const bool reload = !conditions.button("accept")->isEnabled();
-    showMain();
-    if (reload) {
-      controller.select(controller.index());
-      rebuildPages();
+    if (!conditions.button("accept")->isEnabled()) {
+      refresh();
+      return;
     }
+
+    showMain();
   }
 
   void showMain() {

@@ -295,6 +295,13 @@ int propertyEditing() {
   CHECK(pages.document().dump() == expected.dump() && pages.undo());
   view.refresh();
 
+  CHECK(click("Sound 1", "Filename") && pages.reload() && enter("Stale"));
+  CHECK(!input->isVisible() && pages.document() == original && !pages.canUndo());
+  CHECK(click("Sound 1", "Filename") && enter("Fresh"));
+  CHECK(pages.document().at(1).at("soundTimings").front().at("se").at("name") == "Fresh");
+  CHECK(pages.undo() && pages.document() == original);
+  view.refresh();
+
   CHECK(click("Sound 1", "Filename") && enter("../Outside"));
   CHECK(!pages.isModified());
   CHECK(click("Sound 1", "Filename") && pages.set("/1/name", "Renamed") && enter("Chimes/Ping"));
@@ -315,6 +322,10 @@ int propertyEditing() {
 
   records->setSelectedRow(1);
   timeline->setFrame(0);
+  CHECK(pages.reload());
+  CHECK(timeline->placeCell(2, 5, 12, 14) == -1 && pages.document() == original && !pages.canUndo());
+  CHECK(timeline->placeCell(2, 5, 12, 14) == 2 && pages.undo());
+  view.refresh();
   // An unnamed inline cell retains the asset selector even when optional coordinates are missing.
   const int sheet = find("Cell 3", "Sheet");
   CHECK(sheet >= 0 && panel->cellText(sheet, 1) == "None");
@@ -377,6 +388,9 @@ int editorIntegration() {
     return view.handle({.type = type, .x = point.x, .y = point.y, .button = 1, .clicks = clicks, .leftButtonHeld = type != MouseUp}, point);
   };
 
+  CHECK(send(MouseDown, 0) && send(MouseMove, 5));
+  CHECK(pages.reload() && send(MouseUp, 5));
+  CHECK(pages.document() == original && !pages.canUndo());
   CHECK(send(MouseDown, 0) && send(MouseMove, 5));
   CHECK(pages.set("/1/soundTimings/0/custom", 77));
   CHECK(send(MouseUp, 5));

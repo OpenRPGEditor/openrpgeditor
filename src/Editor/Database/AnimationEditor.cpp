@@ -197,15 +197,27 @@ struct AnimationEditor::Impl {
     });
   }
 
-  [[nodiscard]] bool canEdit() const {
-    return loaded && !updating && owner->isVisible() && controller.canEdit();
+  [[nodiscard]] bool canEdit() {
+    if (!loaded || updating || !owner->isVisible()) {
+      return false;
+    }
+
+    if (controller.canEdit()) {
+      return true;
+    }
+
+    if (controller.rebind()) {
+      refresh();
+    }
+
+    return false;
   }
 
   [[nodiscard]] bool current() const {
     return loaded && !updating && owner->isVisible() && controller.current();
   }
 
-  void write(const char* key, Json value) const {
+  void write(const char* key, Json value) {
     if (canEdit() && controller.write(key, std::move(value))) {
       owner->previewChanged.emit();
     }

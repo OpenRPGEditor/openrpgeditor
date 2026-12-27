@@ -928,6 +928,14 @@ DatabasePages::RecordWatch DatabasePages::watchDocumentation() const {
   return watchSlot(0);
 }
 
+DatabasePages::RecordWatch DatabasePages::watchSystem() const {
+  if (m->current == nullptr || m->current->schema != Schema::System) {
+    return {};
+  }
+
+  return watchSlot(0);
+}
+
 DatabasePages::RecordWatch DatabasePages::watchSlot(std::size_t slot) const {
   auto* const page = m->current;
   std::erase_if(page->watches, [](const auto& item) {

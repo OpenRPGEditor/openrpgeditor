@@ -1,12 +1,17 @@
 #include "Editor/Database/SystemRecords.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <source_location>
+#include <string>
 
 namespace {
 namespace fs = std::filesystem;
@@ -35,7 +40,7 @@ void exercise(bool mz) {
   require(!ec && fs::create_directories(root / "data", ec));
   Fixture fixture{root};
   auto document = Json::parse(R"({
-    "gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
+    "gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
     "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100},
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1"}},
@@ -74,6 +79,14 @@ void exercise(bool mz) {
     }
   };
 
+  const auto selectRow = [&](glacier::TableView& table, int row) {
+    // The midpoint of two equal columns is the full-height resize handle.
+    auto cell = table.rowRect(row);
+    cell.width = table.columnWidth(0);
+    click(cell);
+    require(table.selectedRow() == row);
+  };
+
   const auto type = [&](std::string_view name, std::string text) {
     click(find.operator()<glacier::LineEdit>(name)->geometry());
     require(editor.handle({.type = TextInput, .text = std::move(text)}, area));
@@ -91,6 +104,11 @@ void exercise(bool mz) {
     require(pages.document()["optAutosave"] == false);
   }
 
+  click(find.operator()<glacier::PushButton>("add")->geometry());
+  require(pages.document().at("partyMembers") == Json::array({1, 2, 1}));
+  click(find.operator()<glacier::PushButton>("remove")->geometry());
+  require(pages.document().at("partyMembers") == document.at("partyMembers"));
+
   bool picked = false;
   editor.imagePairRequested.connect([&](std::string left, std::string right, std::string first, std::string second) {
     picked = left == "titles1" && right == "titles2" && first == "Clouds" && second == "Castle";
@@ -98,15 +116,33 @@ void exercise(bool mz) {
 
   click(find.operator()<glacier::PushButton>("titleImages")->geometry());
   require(picked);
+  require(pages.set("/title2Name", "Revised"));
+  editor.setImagePair("Stale", "Overlay");
+  require(pages.document().at("title1Name") == "Clouds" && pages.document().at("title2Name") == "Revised");
+  require(pages.undo());
+  editor.refresh();
+  click(find.operator()<glacier::PushButton>("titleImages")->geometry());
   editor.setImagePair("Sun", "Ocean");
+  editor.setImagePair("Repeated", "Callback");
   require(pages.document()["title1Name"] == "Sun" && pages.document()["title2Name"] == "Ocean");
   require(pages.undo() && pages.document()["title1Name"] == "Clouds" && pages.document()["title2Name"] == "Castle");
   editor.refresh();
+  click(find.operator()<glacier::PushButton>("battleImages")->geometry());
+  editor.setImagePair("Forest", "Mist");
+  require(pages.document().at("battleback1Name") == "Forest" && pages.document().at("battleback2Name") == "Mist");
+  require(pages.undo());
+  editor.refresh();
   auto* music = find.operator()<glacier::TableView>("music");
   require(music->rowCount() == 1);
-  click(music->rowRect(0));
+  selectRow(*music, 0);
   auto* pitch = find.operator()<glacier::SpinBox>("pitch");
   require(pitch->isEnabled() && pitch->value() == 100);
+  require(pages.set("/titleBgm/pitch", 95));
+  pitch->setValue(117);
+  click(find.operator()<glacier::PushButton>("apply")->geometry());
+  require(pages.document().at("titleBgm").at("pitch") == 95 && pages.undo());
+  editor.refresh();
+  selectRow(*music, 0);
   pitch->setValue(112);
   find.operator()<glacier::LineEdit>("value")->setText("Theme 2");
   click(find.operator()<glacier::PushButton>("apply")->geometry());
@@ -115,6 +151,10 @@ void exercise(bool mz) {
   editor.refresh();
   click(find.operator()<glacier::TabWidget>("sections")->tabRect(1));
   require(find.operator()<glacier::Widget>("categories")->isVisible() == mz);
+  click(find.operator()<glacier::PushButton>("add")->geometry());
+  require(pages.document().at("magicSkills") == Json::array({2, 1}));
+  click(find.operator()<glacier::PushButton>("remove")->geometry());
+  require(pages.document().at("magicSkills") == document.at("magicSkills"));
   if (mz) {
     auto* advanced = find.operator()<glacier::TableView>("advanced");
     int row = 0;
@@ -123,8 +163,11 @@ void exercise(bool mz) {
     }
 
     require(row < advanced->rowCount());
-    click(advanced->rowRect(row));
+    selectRow(*advanced, row);
     auto* value = find.operator()<glacier::LineEdit>("value");
+    value->setText("3.5");
+    click(find.operator()<glacier::PushButton>("apply")->geometry());
+    require(pages.document().at("advanced").at("fontSize") == 26);
     value->setText("32");
     click(find.operator()<glacier::PushButton>("apply")->geometry());
     require(pages.document()["advanced"]["fontSize"] == 32);
@@ -133,14 +176,24 @@ void exercise(bool mz) {
   open(13);
   auto* elements = find.operator()<glacier::TableView>("elements");
   require(elements->columnCount() == 1 && elements->rowCount() == 2 && elements->cellText(1, 0) == "02  Ice");
-  click(elements->rowRect(1));
+  selectRow(*elements, 1);
+  require(pages.set("/elements/2", "Frost"));
+  find.operator()<glacier::LineEdit>("elementsName")->setText("Obsolete");
+  require(pages.document().at("elements").at(2) == "Frost" && find.operator()<glacier::LineEdit>("elementsName")->text() == "Frost");
+  require(pages.undo());
+  editor.refresh();
   type("elementsName", "!");
   require(pages.document()["elements"] == Json::array({"", "Fire", "Ice!"}));
-  find.operator()<glacier::SpinBox>("elementsMax")->setValue(3);
+  auto* maximum = find.operator()<glacier::SpinBox>("elementsMax");
+  maximum->setValue(123);
+  click(find.operator()<glacier::PushButton>("elementsResize")->geometry());
+  require(elements->rowCount() == 123 && pages.document().at("elements").size() == 124);
+  require(pages.document().at("elements").front().get_ref<const std::string&>().empty() && pages.document().at("elements").at(2) == "Ice!");
+  maximum->setValue(3);
   click(find.operator()<glacier::PushButton>("elementsResize")->geometry());
   require(pages.document()["elements"] == Json::array({"", "Fire", "Ice!", ""}));
   open(14);
-  require(pages.undo());
+  require(pages.undo() && pages.document().at("elements").size() == 124 && pages.undo());
   editor.refresh();
   require(pages.document()["elements"].size() == 3);
   type("terms/basic/1", ".");

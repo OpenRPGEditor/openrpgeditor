@@ -13,6 +13,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
@@ -127,6 +128,9 @@ bool checkEditor(bool mz) {
   });
   const auto* images = control<glacier::GroupBox>(panel, "sheets");
   const auto* particles = control<glacier::GroupBox>(panel, "particles");
+  const auto* name = control<glacier::Widget>(panel, "name");
+  const auto* label = control<glacier::Label>(panel, "placementLabel");
+  CHECK(name != nullptr && label != nullptr);
   auto* placement = control<glacier::ComboBox>(panel, "placement");
   auto* bottom = control<glacier::CheckBox>(panel, "alignBottom");
   auto* sheet = control<PushButton>(panel, "animation1Name");
@@ -152,6 +156,14 @@ bool checkEditor(bool mz) {
     return panel.handle({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}, area);
   };
 
+  const auto aligned = [&] {
+    const auto field = placement->geometry();
+    CHECK(label->geometry().width >= glacier::measureDefaultText(label->text()).width);
+    CHECK(name->geometry().x == field.x && name->geometry().width == field.width);
+    return panel.isRightToLeft() ? field.right() <= label->geometry().x : label->geometry().right() <= field.x;
+  };
+
+  CHECK(aligned());
   CHECK(images->isVisible() && !particles->isVisible() && !bottom->isVisible());
   CHECK(placement->items().size() == 4 && placement->currentIndex() == 2);
   CHECK(sheet->text() == "Missing" && hue->value() == 240 && frames->text() == "3");
@@ -268,6 +280,14 @@ bool checkEditor(bool mz) {
   CHECK(pages.undo() && pages.undo() && pages.document() == source);
 
   panel.setRecord("/2");
+  CHECK(aligned());
+  panel.setGeometry({.x = area.x, .y = area.y, .width = 500, .height = area.height});
+  CHECK(aligned());
+  panel.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  panel.setGeometry(area);
+  CHECK(aligned());
+  panel.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  panel.setGeometry(area);
   CHECK(!images->isVisible() && particles->isVisible() && bottom->isVisible());
   CHECK(placement->items().size() == 3 && placement->currentIndex() == 1 && !bottom->isChecked());
   CHECK(scale->value() == 125 && speed->value() == 95 && angle->value() == 2.5);

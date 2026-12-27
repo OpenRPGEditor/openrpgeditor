@@ -11,40 +11,32 @@
       "padding": 6,
       "children": [
         {
-          "type": "HBox",
-          "height": 28,
+          "type": "Grid",
+          "columns": 2,
           "padding": 0,
-          "spacing": 5,
+          "spacing": 4,
           "children": [
             {
               "text": "Name",
               "buddy": "name",
               "translatable": true,
-              "width": 80
+              "height": 28
             },
             {
               "type": "LineEdit",
               "id": "name",
-              "stretch": 1
-            }
-          ]
-        },
-        {
-          "type": "HBox",
-          "height": 28,
-          "padding": 0,
-          "spacing": 5,
-          "children": [
+              "height": 28
+            },
             {
               "type": "Label",
               "id": "placementLabel",
-              "width": 80,
-              "buddy": "placement"
+              "buddy": "placement",
+              "height": 28
             },
             {
               "type": "ComboBox",
               "id": "placement",
-              "stretch": 1
+              "height": 28
             }
           ]
         },

@@ -49,6 +49,18 @@ public:
   [[nodiscard]] const Json* editedCatalogue(std::string_view kind) const;
   [[nodiscard]] const std::string& error() const;
 
+  // Keep a picker tied to a single array slot without retaining the document or copying its contents.
+  struct RecordWatch {
+    std::weak_ptr<const void> document;
+    std::shared_ptr<const bool> unchanged;
+
+    [[nodiscard]] bool valid() const {
+      return unchanged && *unchanged && !document.expired();
+    }
+  };
+
+  [[nodiscard]] RecordWatch watchRecord(std::string_view pointer) const;
+
   // Absolute JSON pointer. The empty pointer replaces the complete document.
   // Replace a containing array or object for structural edits.
   bool set(std::string_view pointer, Json value);

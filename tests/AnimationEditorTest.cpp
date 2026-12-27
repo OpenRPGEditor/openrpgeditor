@@ -163,12 +163,46 @@ bool checkEditor(bool mz) {
   CHECK(!panel.editingOverlay() && pages.document().at(1).at("animation1Name") == "Missing");
   CHECK(pages.undo() && pages.document() == source);
   panel.setRecord("/1");
+  sheet->click();
+  CHECK(send(KeyHome));
+  CHECK(pages.reload());
+  CHECK(send(KeyEnter));
+  CHECK(!panel.editingOverlay() && pages.document() == source && !pages.isModified());
+  panel.setRecord("/1");
+  CHECK(!pages.watchRecord("/0").valid() && !pages.watchRecord("/1/name").valid());
+  const auto first = pages.watchRecord("/1");
+  const auto second = pages.watchRecord("/1");
+  const auto other = pages.watchRecord("/2");
+  CHECK(first.valid() && second.valid() && other.valid());
+  CHECK(pages.set("/1/name", "Bolt") && first.valid());
+  sheet->click();
+  CHECK(send(KeyHome));
+  CHECK(pages.set("/2/name", "Blizzard") && !other.valid() && first.valid());
+  CHECK(send(KeyEnter));
+  CHECK(!first.valid() && !second.valid());
+  CHECK(pages.document().at(1).at("animation1Name").get_ref<const std::string&>().empty() && pages.document().at(2).at("name") == "Blizzard");
+  const auto undoWatch = pages.watchRecord("/1");
+  CHECK(pages.undo() && !undoWatch.valid() && pages.undo() && pages.document() == source);
+  panel.setRecord("/1");
+  const auto resizeWatch = pages.watchRecord("/1");
+  CHECK(pages.setMaximum(4, mz) && !resizeWatch.valid() && pages.undo());
+  const auto discardWatch = pages.watchRecord("/2");
+  pages.discard();
+  CHECK(!discardWatch.valid() && pages.document() == source);
+  panel.setRecord("/1");
   const auto resize = [&](std::string count) {
     frames->click();
     CHECK(panel.activeDialog());
     CHECK(send(TextInput, std::move(count)));
     return send(KeyEnter);
   };
+
+  CHECK(resize("2"));
+  CHECK(pages.set("/1/timings/0/frame", 2));
+  CHECK(send(KeyEnter));
+  CHECK(!panel.editingOverlay() && pages.document().at(1).at("frames").size() == 3);
+  CHECK(pages.undo() && pages.document() == source);
+  panel.setRecord("/1");
 
   CHECK(resize("1000001"));
   CHECK(panel.activeDialog() != nullptr && !pages.isModified());
@@ -229,6 +263,10 @@ bool checkEditor(bool mz) {
   CHECK(panel.activeDialog() == nullptr && pages.document().at(2).at("effectName") == "Magic/Ice");
   CHECK(pages.undo() && pages.document() == source);
   panel.setRecord("/2");
+  effect->click();
+  CHECK(pages.set("/2/name", "Blizzard") && pages.undo());
+  CHECK(send(KeyHome));
+  CHECK(!panel.editingOverlay() && pages.document() == source);
   effect->click();
   panel.setRecord("/3");
   CHECK(!panel.editingOverlay() && speed->value() == 100 && scale->value() == 100 && angle->value() == 0);

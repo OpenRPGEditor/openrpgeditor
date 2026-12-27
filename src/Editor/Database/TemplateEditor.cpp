@@ -86,7 +86,7 @@ TemplateEditor::TemplateEditor(DatabasePages& pages)
 
   m_form.get<glacier::ScriptEditor>("note")->textChanged.connect([this](std::string_view value) {
     if (!m_sync) {
-      m_record.set("note", std::string(value));
+      static_cast<void>(m_record.set("note", std::string(value)));
     }
   });
 
@@ -224,7 +224,7 @@ void TemplateEditor::setColor(int channel, int value) {
   }
 
   params[channel] = value;
-  m_record.set("parameters", std::move(params));
+  static_cast<void>(m_record.set("parameters", std::move(params)));
 }
 
 void TemplateEditor::show() {

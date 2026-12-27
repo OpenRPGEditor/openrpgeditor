@@ -18,6 +18,13 @@ RecordPickers::RecordPickers(DatabasePages& pages, RecordEditor& editor)
     close();
   });
 
+  const auto cancel = [this] {
+    m_editor.cancelPicker();
+  };
+  m_images.rejected.connect(cancel);
+  m_objects.rejected.connect(cancel);
+  m_icons.rejected.connect(cancel);
+
   m_editor.objectRequested.connect([this](std::string kind, int id) {
     openObject(kind, id);
   });
@@ -87,6 +94,7 @@ void RecordPickers::close() {
 void RecordPickers::openObject(const std::string& kind, int current) {
   const auto group = std::ranges::find(constants::GROUPS, kind, &constants::Group::key);
   if (group == constants::GROUPS.end()) {
+    m_editor.cancelPicker();
     return;
   }
 
@@ -94,6 +102,7 @@ void RecordPickers::openObject(const std::string& kind, int current) {
   ObjectPicker::Commit commit;
   if (kind == "switches") {
     if (!m_pages.readNames(false, names)) {
+      m_editor.cancelPicker();
       return;
     }
 

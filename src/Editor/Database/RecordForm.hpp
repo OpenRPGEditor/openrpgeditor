@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Database/DatabaseFiles.hpp"
-#include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/RecordSelection.hpp" // IWYU pragma: export
 #include "Editor/Widgets/EllipsisButton.hpp"
 #include "glacier/Glacier.hpp"
 #include <filesystem>
@@ -10,36 +10,6 @@
 #endif
 
 namespace editor::record {
-using Json = DatabasePages::Json;
-
-inline const Json& field(const Json& obj, std::string_view key) {
-  static const Json empty;
-  auto it = obj.find(key);
-  return it == obj.end() ? empty : *it;
-}
-
-inline const Json& at(const Json& array, size_t index) {
-  static const Json empty;
-  return array.is_array() && index < array.size() ? array[index] : empty;
-}
-
-inline int number(const Json& val, int fallback = 0) {
-  return val.is_number_integer() && val >= std::numeric_limits<int>::min() && val <= std::numeric_limits<int>::max() ? val.get<int>() : fallback;
-}
-
-inline int integer(const Json& obj, std::string_view key, int fallback = 0) {
-  return number(field(obj, key), fallback);
-}
-
-inline std::string text(const Json& obj, std::string_view key) {
-  const auto& v = field(obj, key);
-  return v.is_string() ? v.get<std::string>() : std::string{};
-}
-
-inline bool flag(const Json& obj, std::string_view key) {
-  return field(obj, key) == true;
-}
-
 struct Form {
   glacier::JsonLayout* layout;
 
@@ -138,24 +108,4 @@ struct Form {
   }
 };
 
-struct Selection {
-  DatabasePages& pages;
-  int category;
-  std::string path;
-
-  const Json& value() const {
-    static const Json empty;
-    if (path.empty() || pages.category() != category) {
-      return empty;
-    }
-
-    Json::json_pointer key(path);
-    const auto& doc = pages.document();
-    return doc.contains(key) ? doc[key] : empty;
-  }
-
-  bool set(std::string_view key, Json data) const {
-    return value().is_object() && pages.set(std::format("{}/{}", path, key), std::move(data));
-  }
-};
 } // namespace editor::record

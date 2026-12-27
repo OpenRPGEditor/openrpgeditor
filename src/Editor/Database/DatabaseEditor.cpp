@@ -354,8 +354,8 @@ void DatabaseEditor::removePluginTabs(const ore::script::PluginUi& owner) {
     }
 
     auto* button = tab.button;
-    if (m_pressedNavigation == button) {
-      m_pressedNavigation = nullptr;
+    if (m_pressedFormButton == button) {
+      m_pressedFormButton = nullptr;
     }
 
     if (m_hoveredFormButton == button) {
@@ -796,16 +796,16 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
   using enum glacier::render::InputEventType;
   ensureLayout();
-  if (m_pressedNavigation != nullptr) {
-    auto* button = m_pressedNavigation;
+  if (m_pressedFormButton != nullptr) {
+    auto* button = m_pressedFormButton;
     const bool release = event.type == MouseUp && event.button == 1;
     const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
     if (release || lost || event.type == FocusLost || event.type == KeyEscape || event.type == MouseDown) {
-      m_pressedNavigation = nullptr;
+      m_pressedFormButton = nullptr;
       button->setPressed(false);
       if (release) {
         const glacier::Vec2 point{.x = event.x, .y = event.y};
-        if (button->isFocused() && button->isVisible() && button->isEnabled() && m_view.contains(point) && button->geometry().contains(point)) {
+        if ((button->isFocused() || button == activeMaximum()) && button->isVisible() && button->isEnabled() && m_view.contains(point) && button->geometry().contains(point)) {
           button->click();
         }
 
@@ -975,8 +975,9 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
 
   if (auto* button = activeMaximum(); button != nullptr && button->isVisible() && (event.type == MouseMove || event.type == MouseDown || event.type == MouseLeave)) {
     button->setHovered(event.type != MouseLeave && button->geometry().contains(pos));
-    if (event.type == MouseDown && event.button == 1 && button->isHovered()) {
-      button->click();
+    if (event.type == MouseDown && event.button == 1 && button->isHovered() && button->isEnabled()) {
+      m_pressedFormButton = button;
+      button->setPressed(true);
       return;
     }
   }
@@ -1008,13 +1009,8 @@ void DatabaseEditor::handle(glacier::render::Renderer& renderer, const glacier::
   }
 
   if (event.type == MouseDown && event.button == 1 && m_hoveredFormButton != nullptr) {
-    if (m_navigationArea->geometry().contains(pos)) {
-      m_pressedNavigation = m_hoveredFormButton;
-      m_pressedNavigation->setPressed(true);
-    } else {
-      m_hoveredFormButton->click();
-    }
-
+    m_pressedFormButton = m_hoveredFormButton;
+    m_pressedFormButton->setPressed(true);
     return;
   }
 

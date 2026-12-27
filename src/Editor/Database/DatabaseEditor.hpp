@@ -91,8 +91,10 @@ public:
   glacier::DialogButtonBox buttons;
   glacier::Signal<> applied;
 
-  [[nodiscard]] bool editingOverlay() const {
-    return m_limitPicker.isOpen() || m_systemImages.isOpen() || (m_tiles != nullptr && m_tiles->editingOverlay()) || (m_items != nullptr && m_items->editingOverlay());
+  [[nodiscard]] bool editingOverlay() const;
+
+  [[nodiscard]] bool canChangeDocument() const {
+    return hasActiveDocument() && !editingOverlay();
   }
 
   [[nodiscard]] TilesetEditor& tilesets() {
@@ -196,7 +198,7 @@ public:
   void undo(bool redo = false);
 
   bool canUndo() const {
-    if (!hasActiveDocument()) {
+    if (!canChangeDocument()) {
       return false;
     }
 
@@ -216,7 +218,7 @@ public:
   }
 
   bool canRedo() const {
-    if (!hasActiveDocument()) {
+    if (!canChangeDocument()) {
       return false;
     }
 

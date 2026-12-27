@@ -1,6 +1,7 @@
 #include "Editor/Map/ReferenceSearchDialog.hpp"
 #include "Database/CommandParser.hpp"
 #include "Database/Database.hpp"
+#include "Database/EventCommands/IEventCommand.hpp"
 #include "Database/Globals.hpp"
 #include "Database/MapInfo.hpp"
 #include "Database/ReferenceSearch.hpp"
@@ -780,13 +781,16 @@ std::vector<std::string> ReferenceSearchDialog::describe(const SearchResult& res
     }
 
     bool current = false;
+    const IEventCommand* previous = nullptr;
     CommandParser::visitRows(list, [&](const auto& row, int index) {
-      if (index == step) {
+      if (index == step - 1) {
+        previous = row.get();
+      } else if (index == step) {
         current = row == command;
       }
     });
 
-    return current && (m_query->isVisible() ? command->hasRowReference(std::string(m_query->text()), m_target) : command->hasRowReference(m_id->value(), m_target));
+    return current && (m_query->isVisible() ? command->hasRowReference(std::string(m_query->text()), m_target) : ReferenceSearch::matchesTarget(*command, previous, m_id->value(), m_target));
   };
 
   if (result.resultSource() == SearchResult::ResultSource::Event) {

@@ -1,21 +1,15 @@
 #include "Editor/Map/MapPresetPreview.hpp"
 #include "Database/Database.hpp" // IWYU pragma: keep
-#include "Database/DatabaseFiles.hpp"
 #include "Database/MapData.hpp"
-#include "Database/TileHelper.hpp"
-#include "Database/TilesetDocument.hpp"
 #include "Editor/Database/MapDraftsPriv.hpp"
 #include "Editor/Map/MapOperations.hpp"
 #include "Editor/Map/MapPresetStore.hpp"
 #include "Editor/Map/MapTreeDocument.hpp"
 #include "Editor/Map/Tilemap/MapTiles.hpp"
+#include "Editor/Map/Tilemap/MapTilesetPriv.hpp"
 #include "Editor/Project/Project.hpp"
-#include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Translation.hpp"
-#include "glacier/util/Math.hpp"
-#include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -24,7 +18,6 @@
 #include <pngconf.h>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -34,7 +27,6 @@ using glacier::trFormat;
 
 namespace {
 constexpr std::size_t PREVIEW_PLANES = 5;
-using SheetNames = std::array<std::string, std::tuple_size_v<decltype(MapTiles::images)>>;
 
 const Json* source(const Project& project, MapTreeDocument& tree, int id, std::string& error) {
   error.clear();
@@ -56,114 +48,14 @@ const Json* source(const Project& project, MapTreeDocument& tree, int id, std::s
   return map;
 }
 
-bool readTileset(const Project& project, int id, SheetNames& sheets, std::vector<unsigned>& flags, MapDrafts drafts) {
-  if (drafts.tilesets != nullptr) {
-    const auto& records = drafts.tilesets->records();
-    const auto match = std::ranges::find(records, id, &ProjectFiles::TilesetDocument::Record::index);
-    if (match == records.end()) {
-      return false;
-    }
-
-    sheets = match->sheets;
-    for (const auto flag : match->flags) {
-      if (flags.size() == TileHelper::TILE_ID_MAX) {
-        break;
-      }
-
-      flags.push_back(flag);
-    }
-
-    return true;
-  }
-
-  if (project.database && project.database->tilesets) {
-    const auto* tileset = project.database->tilesets->tileset(id);
-
-    if (tileset == nullptr) {
-      return false;
-    }
-
-    sheets = tileset->tilesetNames();
-
-    for (const auto& value : tileset->flags()) {
-      if (flags.size() == TileHelper::TILE_ID_MAX) {
-        break;
-      }
-
-      flags.push_back(static_cast<unsigned>(value.value_or(0)));
-    }
-
-    return true;
-  }
-
-  // Command formatting keeps only tileset captions. The full project input
-  // is already published by Project::read, including flags and nine sheets.
-  const auto input = project.documents->find(rpgm::files::dataFile(project.data, rpgm::files::TILESETS));
-
-  if (!input || !input->value().is_array() || static_cast<std::size_t>(id) >= input->value().size()) {
-    return false;
-  }
-
-  const auto& row = input->value().at(static_cast<std::size_t>(id));
-
-  if (!row.is_object() || (row.contains("id") && (!row.at("id").is_number_integer() || row.at("id") != id))) {
-    return false;
-  }
-
-  const auto names = row.find("tilesetNames");
-
-  if (names == row.end() || !names->is_array() || names->size() != sheets.size()) {
-    return false;
-  }
-
-  for (std::size_t i = 0; i < sheets.size(); ++i) {
-    if (!names->at(i).is_string()) {
-      return false;
-    }
-
-    sheets.at(i) = names->at(i).get<std::string>();
-  }
-
-  if (const auto values = row.find("flags"); values != row.end() && values->is_array()) {
-    const auto count = glacier::util::min(values->size(), static_cast<std::size_t>(TileHelper::TILE_ID_MAX));
-    flags.reserve(count);
-
-    for (std::size_t i = 0; i < count; ++i) {
-      flags.push_back(values->at(i).is_number_integer() ? values->at(i).get<unsigned>() : 0U);
-    }
-  }
-
-  return true;
-}
-
 std::optional<MapTiles> tilesFor(const Project& project, int id, std::string& error, MapDrafts drafts) {
-  MapTiles tiles;
-  tiles.tileSize = project.tileSize;
-  tiles.characterShift = project.characterShift;
-  SheetNames names;
-
-  if (!readTileset(project, id, names, tiles.flags, drafts)) {
-    error = trFormat("Cannot read tileset {} for this map.", id);
+  auto result = MapTileset::resolve(project, id, MapTileset::Use::Preview, drafts);
+  if (!result) {
+    error = trFormat("Cannot load tileset {} for this map.", id);
     return {};
   }
 
-  auto* resources = ResourceManager::instance();
-  const bool current = resources->imagePath().lexically_normal() == (project.data.parent_path() / "img").lexically_normal();
-
-  for (std::size_t i = 0; i < names.size(); ++i) {
-    if (names.at(i).empty()) {
-      continue;
-    }
-
-    if (!current || !ResourceManager::validSheetName(names.at(i))) {
-      error = trFormat("Cannot load images for tileset {} from this project.", id);
-      return {};
-    }
-
-    tiles.images.at(i) = resources->loadTilesetImage(names.at(i));
-  }
-
-  return tiles;
+  return std::move(result->tiles);
 }
 
 std::vector<std::uint8_t> encode(const glacier::Image& image) {

@@ -1,4 +1,5 @@
 #include "Database/Database.hpp"
+#include "Database/DatabaseDocuments.hpp"
 #include "Database/DatabaseFiles.hpp"
 #include "Database/DatabaseRecord.hpp"
 #include "Database/Globals.hpp"
@@ -238,14 +239,9 @@ public:
 
   void resetPainter() {
     painting.painter.reset();
+    painting.painter.setWorld(worldTileset);
     painting.painter.setBrush(layerIndex == 5 ? -1 : brush);
     batchedMap.clear();
-  }
-
-  void refreshTilesetMode() {
-    const auto& sets = documents->value(rpgm::files::dataFile(path.parent_path(), rpgm::files::TILESETS));
-    const auto id = source.at("tilesetId").get<std::size_t>();
-    painting.painter.setWorld(sets.is_array() && id < sets.size() && sets.at(id).contains("mode") && sets.at(id).at("mode") == 0);
   }
 
   editor::MapViewport viewport;
@@ -421,9 +417,6 @@ public:
     const int quarterX = inside ? int(2 * (e.x - bounds.x) / tile) : -1;
     const int quarterY = inside ? int(2 * (e.y - bounds.y) / tile) : -1;
     const bool region = layerIndex == 5;
-    if (!region && e.type == MouseDown && inside) {
-      refreshTilesetMode();
-    }
 
     if (!painting.shadowPen && pluginBrush.handle(e, index, region ? document : layers.front(), brush, region, quarterX, quarterY)) {
       return;
@@ -2157,7 +2150,30 @@ int main(int argc, char** argv) {
     refreshingMarker = false;
   };
 
+  const auto publishedTilesets = [&] {
+    return project.documents ? project.documents->find(database) : nullptr;
+  };
+
+  const auto refreshMapTiles = [&](const rpgm::DatabaseDocuments::Input& previous) {
+    if (!hasProject() || canvas.path.empty() || previous == publishedTilesets()) {
+      return true;
+    }
+
+    if (!canvas.refreshTileset(project)) {
+      notify(Toast::Warning, tr("Unable to refresh the map tileset. The previous preview is still visible."));
+      return false;
+    }
+
+    canvas.painting.commit();
+    canvas.painting.painter.setWorld(canvas.worldTileset);
+    canvas.batchedMap.clear();
+    palette.refreshSheets();
+    updateMapFields();
+    return true;
+  };
+
   const auto saveDatabase = [&] {
+    const auto previous = publishedTilesets();
     const bool polling = databaseEditor.checkingReferences();
     if (!databaseEditor.save(database)) {
       if (databaseEditor.checkingReferences()) {
@@ -2174,7 +2190,9 @@ int main(int argc, char** argv) {
 
     refreshPlayer();
     status.clearMessage();
-    notify(Toast::Success, tr("Saved database"));
+    if (refreshMapTiles(previous)) {
+      notify(Toast::Success, tr("Saved database"));
+    }
   };
 
   save.triggered.connect([&](bool) {
@@ -2187,8 +2205,11 @@ int main(int argc, char** argv) {
 
   load.triggered.connect([&](bool) {
     if (databaseActive) {
+      const auto previous = publishedTilesets();
       if (databaseEditor.reload()) {
-        notify(Toast::Success, glacier::tr("Reloaded database"));
+        if (refreshMapTiles(previous)) {
+          notify(Toast::Success, glacier::tr("Reloaded database"));
+        }
       } else {
         notify(Toast::Error, databaseEditor.error());
       }
@@ -3304,6 +3325,7 @@ int main(int argc, char** argv) {
   };
   appExit.save = [&] -> std::optional<std::string> {
     if (databaseEditor.isModified()) {
+      const auto previous = publishedTilesets();
       if (!databaseEditor.save(database)) {
         if (databaseEditor.checkingReferences()) {
           return std::nullopt;
@@ -3313,6 +3335,7 @@ int main(int argc, char** argv) {
       }
 
       refreshPlayer();
+      refreshMapTiles(previous);
     }
 
     canvas.document.commit();

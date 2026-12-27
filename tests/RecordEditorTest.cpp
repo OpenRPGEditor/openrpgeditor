@@ -6,13 +6,16 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/ClipboardManager.hpp"
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
@@ -865,7 +868,7 @@ int main(int argc, char* const* argv) {
   require(host.pages().undo());
   require(host.pages().setNames(false, changed, names));
   host.open(11);
-  auto* commands = dynamic_cast<glacier::TableView*>(host.findChild("list"));
+  auto* commands = dynamic_cast<editor::CommandView*>(host.findChild("list"));
   require(commands && !host.editingEffects());
   require(host.selectReference(3, 1));
   require(commands->selectedRow() == 0 && commands->isRowSelected(1) && !commands->isRowSelected(2));
@@ -953,6 +956,30 @@ int main(int argc, char* const* argv) {
     require(pages.set("/1/list", branch));
     host.refresh();
     require(host.selectReference(1, 1));
+    const auto fold = glacier::util::rectCenter(commands->buttonRect(0));
+    const auto sendFold = [&](glacier::render::InputEventType type, bool held) {
+      host.handle({.type = type, .x = fold.x, .y = fold.y, .button = 1, .leftButtonHeld = held}, fold);
+    };
+
+    sendFold(MouseDown, true);
+    sendFold(MouseMove, false);
+    sendFold(MouseUp, false);
+    require(commands->rowCount() == 8 && target == branch);
+
+    sendFold(MouseDown, true);
+    sendFold(MouseUp, false);
+    require(commands->rowCount() == 6 && target == branch);
+    require(host.selectReference(1, 1));
+    require(commands->rowCount() == 8 && commands->selectedRow() == 1);
+
+    const glacier::Vec2 guide{.x = fold.x, .y = glacier::util::rectCenter(commands->rowRect(1)).y};
+    require(host.handle({.type = MouseDown, .x = guide.x, .y = guide.y, .button = 1, .clicks = 2}, guide));
+    require(commands->rowCount() == 6 && target == branch);
+    sendFold(MouseDown, true);
+    sendFold(MouseUp, false);
+    require(commands->rowCount() == 8 && target == branch);
+    require(host.selectReference(1, 1));
+
     const auto clickRow = [&](int row, bool shift, bool control, bool alt) {
       const auto area = commands->rowRect(row);
       const glacier::Vec2 point{.x = area.x + 135, .y = area.y + 11};

@@ -1,6 +1,7 @@
 {
   "prefix": "/assets",
   "files": [
+    "shaders/pixi/channel.glsl",
     {
       "path": "../Editor/Scripting/Preview/ScriptPreviewDialog.ui.json",
       "alias": "layouts/ScriptPreviewDialog.json"

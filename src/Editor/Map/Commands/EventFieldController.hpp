@@ -10,6 +10,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -50,7 +51,7 @@ private:
   int m_code{};
   std::vector<Field> m_fields;
   std::map<int, Json> m_conditions;
-  std::map<std::pair<size_t, int>, Json> m_operands;
+  std::map<std::tuple<int, int, size_t, int>, Json> m_operands;
 };
 } // namespace editor
 

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Database/EventCode.hpp"
 #include "Editor/Map/Commands/CommandPicker.hpp"
+#include "Editor/Map/Commands/EventCommandDraft.hpp"
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
 #include "Editor/Picker/AudioPicker.hpp"
@@ -10,7 +12,6 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include <array>
 #include <chrono>
-#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <utility>
@@ -58,7 +59,7 @@ public:
   void open(const nlohmann::ordered_json& command, bool hasElse = false, std::string dialogue = {});
 
   [[nodiscard]] bool isMessage() const {
-    return m_code == 101 && m_mode == Mode::Message;
+    return m_draft.type() == EventCode::Show_Text && m_mode == Mode::Message;
   }
 
   [[nodiscard]] bool isScrolling() const {
@@ -72,7 +73,7 @@ public:
   }
 
   [[nodiscard]] bool wantsElseBranch() const {
-    return m_code == 111 && m_elseBranch->isChecked();
+    return m_draft.type() == EventCode::Conditional_Branch && m_elseBranch->isChecked();
   }
 
   [[nodiscard]] const nlohmann::ordered_json& command() const {
@@ -146,14 +147,11 @@ private:
   glacier::PushButton* m_openPlugin{};
   bool m_fromPicker{};
   nlohmann::ordered_json m_command;
-  nlohmann::ordered_json m_baseline;
+  EventCommandDraft m_draft{m_command};
   bool m_hadElse{};
-  std::map<int, nlohmann::ordered_json> m_drafts;
   EventFieldController m_controller{m_command};
   CommandPicker m_window;
   bool m_mz{};
-  bool m_initial{};
-  int m_code{};
   Mode m_mode = Mode::Fields;
   bool m_loading{};
   bool m_valid{};

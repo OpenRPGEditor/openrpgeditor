@@ -4,6 +4,7 @@
 #include "Editor/Map/Commands/EventFieldController.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 
 inline bool testEventCommandForm() {
   using Json = nlohmann::ordered_json;
@@ -72,6 +73,65 @@ inline bool testEventCommandForm() {
 
   amountSource->setCurrentIndex(1);
   if (form.command().at("parameters").at(4) != 8 || amount->value() != 8) {
+    return false;
+  }
+
+  auto* change = dynamic_cast<glacier::PushButton*>(form.findChild("changeCommand"));
+  const auto chooseCommand = [&](const char* name) {
+    if (change == nullptr || !change->isEnabled()) {
+      return false;
+    }
+
+    change->click();
+    const auto& picker = form.commandPicker();
+    auto* button = dynamic_cast<glacier::PushButton*>(form.commandPicker().findChild(name));
+    if (!picker.isOpen() || button == nullptr || !button->isVisible()) {
+      return false;
+    }
+
+    button->click();
+    form.layout(wide);
+    return !picker.isOpen() && form.isOpen();
+  };
+
+  if (!chooseCommand("command312") || form.command().at("code") != 312) {
+    return false;
+  }
+
+  amount->setValue(37);
+  amountSource->setCurrentIndex(1);
+  amount->setValue(12);
+  if (!chooseCommand("command311") || amount->value() != 8) {
+    return false;
+  }
+
+  amountSource->setCurrentIndex(0);
+  if (amount->value() != 0 || form.command().at("parameters").at(4) != 0 || form.command().at("extension") != 7) {
+    return false;
+  }
+
+  if (!chooseCommand("command312") || amount->value() != 12) {
+    return false;
+  }
+
+  amountSource->setCurrentIndex(0);
+  if (amount->value() != 37) {
+    return false;
+  }
+
+  form.open({{"code", 311}, {"parameters", {0, 0, 0, 0, 4, false}}});
+  form.layout(wide);
+  amountSource->setCurrentIndex(1);
+  if (amount->value() != 4) {
+    return false;
+  }
+
+  // Leave a high row selected and switch to a shorter command.
+  if (!chooseCommand("command125") || form.command().at("parameters") != Json{0, 0, 0}) {
+    return false;
+  }
+
+  if (!chooseCommand("command311") || amount->value() != 4 || form.command().at("parameters") != Json{0, 0, 0, 1, 4, false}) {
     return false;
   }
 

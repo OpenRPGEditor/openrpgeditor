@@ -951,6 +951,7 @@ int main() {
   float recordWidth{};
   for (const int category : {3, 5, 6, 7, 10}) {
     editor.showCategory(category);
+    require(editor.hasActiveDocument());
     const char* id = "recordsMaximum";
     if (category == 3) {
       id = "itemsMaximum";
@@ -1042,6 +1043,23 @@ int main() {
   require(!editor.isModified() && tiles.document().maximum() == 2);
   tiles.checkTilesetLimit = {};
   tiles.cancelTilesetCheck = {};
+
+  auto* const tilesetName = dynamic_cast<glacier::LineEdit*>(editor.findChild("tilesetName"));
+  require(tilesetName != nullptr && tilesetName->text() == "Field");
+  tilesetName->setText("Meadow");
+  require(editor.isModified() && editor.canUndo());
+  click(*tabButton);
+  require(editor.activePluginTab() != nullptr);
+  require(!editor.hasActiveDocument() && !editor.reload());
+  require(editor.activePluginTab() != nullptr && !editor.canUndo() && !editor.canRedo());
+  editor.showCategory(10);
+  require(editor.hasActiveDocument() && editor.isModified() && editor.canUndo() && tilesetName->text() == "Meadow");
+  editor.undo();
+  require(!editor.isModified() && tilesetName->text() == "Field" && editor.canRedo());
+  editor.undo(true);
+  require(editor.isModified() && tilesetName->text() == "Meadow");
+  require(editor.reload() && !editor.isModified() && tilesetName->text() == "Field");
+  require(!editor.canUndo() && !editor.canRedo() && read(db) == original);
 
   click(*tabButton);
   const auto* form = editor.activePluginTab();

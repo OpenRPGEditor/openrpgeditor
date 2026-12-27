@@ -133,8 +133,14 @@ public:
 
   [[nodiscard]] bool categoryAvailable(int category) const;
 
+  // Plugin tabs own their state and have no backing database document.
+  [[nodiscard]] bool hasActiveDocument() const noexcept {
+    const int category = currentCategory();
+    return m_ready && category >= 0 && category < std::ssize(m_categories);
+  }
+
   [[nodiscard]] bool showingPage() const {
-    return currentCategory() < std::ssize(m_categories) && !showingItems() && !showingActors() && currentCategory() != TILESETS_CATEGORY;
+    return hasActiveDocument() && !showingItems() && !showingActors() && currentCategory() != TILESETS_CATEGORY;
   }
 
   void showActors(bool actors) {
@@ -190,11 +196,7 @@ public:
   void undo(bool redo = false);
 
   bool canUndo() const {
-    if (!m_ready) {
-      return false;
-    }
-
-    if (activePluginTab() != nullptr) {
+    if (!hasActiveDocument()) {
       return false;
     }
 
@@ -214,11 +216,7 @@ public:
   }
 
   bool canRedo() const {
-    if (!m_ready) {
-      return false;
-    }
-
-    if (activePluginTab() != nullptr) {
+    if (!hasActiveDocument()) {
       return false;
     }
 

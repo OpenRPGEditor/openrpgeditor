@@ -2238,6 +2238,10 @@ int main(int argc, char** argv) {
 
   load.triggered.connect([&](bool) {
     if (databaseActive) {
+      if (!databaseEditor.hasActiveDocument()) {
+        return;
+      }
+
       const auto previous = publishedTilesets();
       if (databaseEditor.reload()) {
         if (refreshMapTiles(previous)) {
@@ -3303,7 +3307,8 @@ int main(int argc, char** argv) {
 
   std::string undoLabel;
   std::string redoLabel;
-  const auto refreshHistoryActions = [&] {
+  const auto refreshDocumentActions = [&] {
+    load.setEnabled(hasProject() && (!databaseActive || databaseEditor.hasActiveDocument()));
     const bool painting = hasProject() && !databaseActive && !canvas.events;
     const auto historyLabel = [&](bool forward) -> std::string_view {
       if (!painting || treeHistory(forward)) {
@@ -3440,7 +3445,7 @@ int main(int argc, char** argv) {
     editEvent.setEnabled(editingEvents && selectedId() > 0);
     removeEvent.setEnabled(editingEvents && selectedId() > 0);
     newEvent.setEnabled(editingEvents && canvas.eventInput.cursorCell >= 0 && selectedId() == 0);
-    refreshHistoryActions();
+    refreshDocumentActions();
     if (!hasProject()) {
       status.setSections({});
     } else if (editingTiles) {
@@ -3601,7 +3606,7 @@ int main(int argc, char** argv) {
       }
 
       // Multiple history shortcuts may arrive in one frame.
-      refreshHistoryActions();
+      refreshDocumentActions();
       if (event.type == InputEventType::KeyUndo || event.type == InputEventType::KeyRedo) {
         (event.type == InputEventType::KeyUndo ? undo : redo).trigger();
         continue;

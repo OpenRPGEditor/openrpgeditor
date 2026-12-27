@@ -425,6 +425,9 @@ void exercise(bool mz) {
   auto updatedCues = beforeCues;
   updatedCues.at("gameoverMe").at("pitch") = 119;
   require(pages.document() == updatedCues);
+  effectPitch->setValue(120);
+  effect->accept();
+  require(pages.document() == updatedCues);
   require(pages.undo() && pages.document() == beforeCues);
   editor.filter("battle1", false);
   require(music->rowCount() == 1 && music->cellText(0, 0) == "Battle");
@@ -439,6 +442,7 @@ void exercise(bool mz) {
   auto* audioPicker = dynamic_cast<editor::AudioPicker*>(editor.activeDialog());
   require(audioPicker != nullptr && audioPicker->audio().at("pitch") == 108);
   require(editor.handleDialog({.type = KeyEscape}, area) && editor.activeDialog() == nullptr);
+  audioPicker->accept();
   require(pages.document().at("titleBgm") == document.at("titleBgm") && pitch->value() == 108);
   require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() == audioPicker);
   auto* mixerPitch = dynamic_cast<glacier::SpinBox*>(audioPicker->findChild("pitch"));
@@ -459,6 +463,16 @@ void exercise(bool mz) {
   audioPicker->accept();
   require(!pages.document().at("sounds").at(0).contains("pitch") && pages.document().at("sounds").at(0).at("volume") == 80);
   require(pages.undo());
+  editor.refresh();
+  selectRow(*music, 0);
+  require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() == audioPicker);
+  mixerPitch->setValue(119);
+  require(pages.set("/titleBgm/pitch", 91));
+  editor.refresh();
+  require(editor.activeDialog() == nullptr);
+  audioPicker->accept();
+  require(pages.document().at("titleBgm").at("pitch") == 91);
+  require(pages.undo() && pages.document().at("titleBgm") == document.at("titleBgm"));
   editor.refresh();
   selectRow(*music, 0);
   require(pages.set("/titleBgm/pitch", 95));

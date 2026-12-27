@@ -57,7 +57,6 @@ using MotionField = SystemController::MotionField;
 using BattleMode = SystemController::BattleMode;
 constexpr std::array BATTLE_MODES{std::pair{"turnBased", BattleMode::TurnBased}, std::pair{"activeTpb", BattleMode::Active}, std::pair{"waitTpb", BattleMode::Wait}};
 constexpr std::array START_BUTTONS{"playerStart", "boatStart", "shipStart", "airshipStart"};
-constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
 constexpr std::array TYPE_KEYS{"elements", "skillTypes", "weaponTypes", "armorTypes", "equipTypes"};
 constexpr std::array TERM_SECTIONS{"basic", "params", "commands", "messages"};
 constexpr std::array SYSTEM_SECTIONS{"general", "settings"};
@@ -159,8 +158,6 @@ struct SystemRecords::Impl {
   SystemController controller;
   std::unique_ptr<ImagePicker> vehiclePicker;
   std::unique_ptr<AudioPicker> audioPicker;
-  Path audioTarget;
-  Json audioDefaults;
   std::unique_ptr<ObjectPicker> objectPicker;
   std::vector<std::size_t> motionSlots;
   std::vector<SystemController::MotionRow> motions;
@@ -1134,7 +1131,7 @@ struct SystemRecords::Impl {
       const bool audio = (table.objectName() == "music" || table.objectName() == "sounds") && selected.back() == "name";
       form->widget("audio")->setVisible(audio);
       if (audio) {
-        for (auto* key : AUDIO_KEYS) {
+        for (const auto* key : SystemController::AUDIO_KEYS) {
           auto* control = get<glacier::SpinBox>(key);
           const auto* item = find(selected.parent_pointer() / key);
           control->setEnabled(item && item->is_number_integer() && *item >= control->minimum() && *item <= control->maximum());
@@ -1270,7 +1267,7 @@ struct SystemRecords::Impl {
     Json audio;
     if (form->widget("audio")->isVisible()) {
       audio = Json::object();
-      for (const auto* key : AUDIO_KEYS) {
+      for (const auto* key : SystemController::AUDIO_KEYS) {
         const auto* spin = get<glacier::SpinBox>(key);
         if (spin->isEnabled()) {
           audio.emplace(key, spin->value());
@@ -1287,36 +1284,30 @@ struct SystemRecords::Impl {
       return false;
     }
 
-    const auto kind = controller.audioCategory(selected);
-    if (!kind) {
+    const auto draft = controller.requestAudio(selected, get<glacier::LineEdit>("value")->text(), mixerValues());
+    if (!draft) {
       return false;
     }
 
     if (!audioPicker) {
       audioPicker = std::make_unique<AudioPicker>();
+      audioPicker->rejected.connect([this] {
+        controller.cancelAudio();
+      });
       audioPicker->accepted.connect([this] {
-        const auto& cue = audioPicker->audio();
-        Json mixer = Json::object();
-        for (const auto* key : AUDIO_KEYS) {
-          // Opening a sparse cue supplies defaults. Commit only existing or explicitly changed values.
-          if (controller.find(audioTarget.parent_pointer() / key) != nullptr || cue.at(key) != audioDefaults.at(key)) {
-            mixer.emplace(key, Json(cue.at(key)));
-          }
-        }
-
-        if (controller.apply(audioTarget, cue.at("name").get_ref<const std::string&>(), mixer) == SystemController::Result::Applied) {
+        if (controller.acceptAudio(audioPicker->audio(), audioPicker->initialAudio())) {
           refresh();
         }
       });
     }
 
-    audioTarget = selected;
-    auto draft = *controller.find(selected.parent_pointer());
-    draft.update(mixerValues());
-    draft.at("name") = get<glacier::LineEdit>("value")->text();
-    audioPicker->open(*kind, draft);
-    audioDefaults = audioPicker->audio();
-    return audioPicker->isOpen();
+    audioPicker->open(draft->category, draft->cue);
+    if (!audioPicker->isOpen()) {
+      controller.cancelAudio();
+      return false;
+    }
+
+    return true;
   }
 
   void apply() {
@@ -1552,7 +1543,7 @@ bool SystemRecords::handle(const glacier::render::InputEvent& event, glacier::Re
   }
 
   if (event.type == MouseWheel && m->category == SystemController::SYSTEM && m->form->widget("audio")->isVisible()) {
-    for (auto* key : AUDIO_KEYS) {
+    for (const auto* key : SystemController::AUDIO_KEYS) {
       if (m->get<glacier::SpinBox>(key)->handleWheel(event.y, m->pointer)) {
         return true;
       }

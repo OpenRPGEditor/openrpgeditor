@@ -15,6 +15,10 @@ public:
     return m_audio;
   }
 
+  [[nodiscard]] const nlohmann::ordered_json& initialAudio() const {
+    return m_baseline;
+  }
+
   [[nodiscard]] bool isPlaying() const {
     return m_sound.isPlaying();
   }

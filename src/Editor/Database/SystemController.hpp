@@ -238,6 +238,13 @@ public:
     return nullptr;
   }
 
+  static constexpr std::array AUDIO_KEYS{"volume", "pitch", "pan"};
+
+  struct AudioDraft {
+    AudioCategory category;
+    Json cue;
+  };
+
   struct MusicCue {
     const char* path;
     const char* title;
@@ -279,6 +286,41 @@ public:
     }
 
     return musicCategory(cue);
+  }
+
+  [[nodiscard]] std::optional<AudioDraft> requestAudio(const Path& selected, std::string_view name, const Json& mixer) {
+    cancelPicker();
+    const auto kind = audioCategory(selected);
+    if (!kind || !mixer.is_object()) {
+      return std::nullopt;
+    }
+
+    auto cue = document().at(selected.parent_pointer());
+    cue.update(mixer);
+    cue.at("name") = name;
+    m_audioTarget = selected;
+    return AudioDraft{.category = *kind, .cue = std::move(cue)};
+  }
+
+  void cancelAudio() {
+    m_audioTarget.reset();
+  }
+
+  [[nodiscard]] bool acceptAudio(const Json& cue, const Json& initial) {
+    const auto target = std::exchange(m_audioTarget, std::nullopt);
+    if (!target || !current() || !cue.contains("name") || !cue.at("name").is_string()) {
+      return false;
+    }
+
+    // Picker defaults are for playback. Only persist missing controls when explicitly changed.
+    Json mixer = Json::object();
+    for (const auto* key : AUDIO_KEYS) {
+      if (cue.contains(key) && (find(target->parent_pointer() / key) != nullptr || !initial.contains(key) || cue.at(key) != initial.at(key))) {
+        mixer.emplace(key, Json(cue.at(key)));
+      }
+    }
+
+    return apply(*target, cue.at("name").get_ref<const std::string&>(), mixer) == Result::Applied;
   }
 
   [[nodiscard]] Result apply(const Path& selected, std::string_view text, const Json& audio) {
@@ -913,6 +955,7 @@ private:
   }
 
   void cancelPicker() {
+    cancelAudio();
     m_title.reset();
     m_vehicle.reset();
     m_editingTone = false;
@@ -959,6 +1002,7 @@ private:
   DatabasePages* m_pages;
   ActorNames m_actors;
   std::optional<MemberEdit> m_member;
+  std::optional<Path> m_audioTarget;
   DatabasePages::RecordWatch m_watch;
   int m_category{-1};
   bool m_mz{};

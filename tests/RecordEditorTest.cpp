@@ -7,6 +7,8 @@
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/Glacier.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/display/Label.hpp"
@@ -111,6 +113,39 @@ int main(int argc, char* const* argv) {
     drafts.discard();
     panel.open(5);
     require(labels.at("skills").at(1) == "Spark");
+  }
+
+  {
+    editor::DatabasePages drafts;
+    drafts.setDirectory(data);
+    require(drafts.select(2) && drafts.setMaximum(2, true));
+    const auto initial = Json::array({{{"code", 11}, {"dataId", 0}, {"value1", 0.25}, {"value2", 5}}});
+    require(drafts.set("/1/effects", initial) && drafts.set("/2/effects", initial));
+    editor::RecordEditor skills(drafts);
+    skills.setGeometry({.width = 710, .height = 625});
+    skills.setRecord("/1");
+    glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null, .initialWidth = 900, .initialHeight = 640});
+    auto* const list = skills.effects();
+    require(list != nullptr && list->selectEntry(0));
+    list->setFocused(true);
+    require(list->handle(renderer, {.type = KeyEnter}, {}) && list->isEditing());
+    skills.refresh();
+    require(list->isEditing());
+    skills.setRecord("/2");
+    require(!list->isEditing());
+
+    auto newer = initial;
+    newer.at(0).emplace("extension", "preserve");
+    require(drafts.set("/2/effects", newer));
+    list->setFocused(true);
+    require(list->handle(renderer, {.type = KeyDelete}, {}));
+    require(drafts.document().at(2).at("effects") == newer);
+    require(list->selectEntry(0));
+    require(drafts.set("/2/note", "independent"));
+    require(list->handle(renderer, {.type = KeyDelete}, {}));
+    require(drafts.document().at(2).at("effects").empty());
+    require(drafts.undo() && drafts.document().at(2).at("effects") == newer);
+    require(drafts.document().at(1).at("effects") == initial);
   }
 
   editor::DatabasePages pages;

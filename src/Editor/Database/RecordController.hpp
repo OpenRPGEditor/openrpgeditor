@@ -69,10 +69,6 @@ public:
     return m_selected->set(key, std::move(data)) ? Edit::Changed : Edit::Ignored;
   }
 
-  void setEffects(Json entries) const {
-    static_cast<void>(m_selected->set(m_selected->category == std::to_underlying(Category::Skill) ? "effects" : "traits", std::move(entries)));
-  }
-
   [[nodiscard]] bool automatic() const {
     const auto trigger = static_cast<CommonEventTriggerType>(integer(m_selected->value(), "trigger"));
     return trigger == CommonEventTriggerType::Autorun || trigger == CommonEventTriggerType::Parallel;

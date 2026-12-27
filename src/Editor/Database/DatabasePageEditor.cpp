@@ -145,8 +145,9 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_effects->setVisible(false);
   m_effects->changed.connect([this](Json entries) {
     if (!m_effectKey.empty() && m_rows.valid(m_record)) {
-      const bool saved = m_pages.set((m_rows.path(m_record) / m_effectKey).to_string(), std::move(entries));
-      finishEdit(saved ? DatabaseFieldController::Result::Applied : DatabaseFieldController::Result::Rejected);
+      const record::Selection selected{.pages = m_pages, .category = m_pages.category(), .path = m_rows.path(m_record).to_string()};
+      const bool saved = m_effectController.apply(selected, std::move(entries));
+      finishEdit(saved ? DatabaseFieldController::Result::Applied : DatabaseFieldController::Result::Stale);
     }
   });
 
@@ -805,8 +806,14 @@ void DatabasePageEditor::showEffects(const Json* record) {
     if (record->contains(key) && (*record)[key].is_array()) {
       m_effectKey = key;
       m_effects->setProject(m_pages.file().parent_path());
-      m_effects->setEntries(m_effectKey == "traits", (*record)[key]);
+      const record::Selection selected{.pages = m_pages, .category = m_pages.category(), .path = m_rows.path(m_record).to_string()};
+      const bool reset = m_effectController.bind(selected, key);
+      m_effects->setEntries(m_effectKey == "traits", m_effectController.entries(), reset);
     }
+  }
+
+  if (m_effectKey.empty()) {
+    m_effects->setEntries(false, Json::array(), true);
   }
 
   if (m_effects->isVisible() != !m_effectKey.empty()) {

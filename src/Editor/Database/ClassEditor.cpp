@@ -2,6 +2,7 @@
 #include "Database/ClassCurves.hpp"
 #include "Database/ClassLearnings.hpp"
 #include "Editor/Database/ClassController.hpp"
+#include "Editor/Database/EffectController.hpp"
 #include "Editor/Database/EffectList.hpp"
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Database/RPGEquations.hpp"
@@ -68,6 +69,7 @@ struct ClassEditor::Impl {
   record::Form main, parameter, experience, learning;
   record::Form* active{};
   EffectList* traits{};
+  record::EffectController traitController;
   std::shared_ptr<EffectChoices> choices;
   Curve values{};
   record::ClassController controller{selected};
@@ -107,8 +109,8 @@ struct ClassEditor::Impl {
     }
 
     traits->changed.connect([this](record::Json entries) {
-      if (!updating) {
-        controller.setTraits(std::move(entries));
+      if (!updating && active == &main && !traitController.apply(selected, std::move(entries))) {
+        refresh();
       }
     });
 
@@ -303,6 +305,10 @@ struct ClassEditor::Impl {
     active = nullptr;
     const auto& obj = selected.value();
     if (!traits || !obj.is_object()) {
+      if (traits != nullptr) {
+        traits->setEntries(true, record::Json::array(), true);
+      }
+
       return;
     }
 
@@ -311,7 +317,8 @@ struct ClassEditor::Impl {
     choices->setProject(selected.pages.file().parent_path());
     main.edit("name")->setText(record::text(obj, "name"));
     main.get<glacier::ScriptEditor>("note")->setText(record::text(obj, "note"));
-    traits->setEntries(true, record::field(obj, "traits"));
+    const bool reset = traitController.bind(selected, "traits");
+    traits->setEntries(true, traitController.entries(), reset);
     controller.load();
     exp = controller.experience();
 

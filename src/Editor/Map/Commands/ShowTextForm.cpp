@@ -2,7 +2,10 @@
 #include "Editor/App/FormBindings.hpp"
 #include "Editor/Map/Commands/ShowTextForm.ui.hpp"
 #include "Editor/Project/ResourceManager.hpp"
+#include "glacier/core/TextShaper.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/util/Math.hpp"
 #include <algorithm>
 
 namespace editor {
@@ -158,23 +161,53 @@ void ShowTextForm::render(glacier::render::Renderer& renderer, const glacier::Th
   }
 
   const auto& bounds = m_stage->geometry();
-  renderer.pushClipRect(bounds);
-  const auto lineHeight = renderer.measureText("Mg").height + 5;
-  const float height = glacier::util::min(bounds.height, 4 * lineHeight + 16);
-  const auto y = bounds.y + (bounds.height - height) * m_position->currentIndex() / 2;
-  const glacier::Rect box{bounds.x, y, bounds.width, height};
+  if (bounds.width <= 16 || bounds.height <= 16) {
+    return;
+  }
+
   const auto& colors = theme.palette;
+  const auto name = m_speakerRow->isVisible() ? m_speaker->text() : std::string_view{};
+  const bool rtl = m_speakerRow->isVisible() && glacier::TextShaper::detectDirection(text()) == glacier::TextDirection::RightToLeft;
+  const auto lineHeight = renderer.measureText("Mg").height + 5;
+  const float nameHeight = name.empty() ? 0.F : lineHeight + 8;
+  const float height = glacier::util::min(bounds.height, 4 * lineHeight + 16);
+  const float space = glacier::util::max(0.F, bounds.height - height - nameHeight);
+  const int position = m_position->currentIndex();
+  const float top = bounds.y + (space * static_cast<float>(position) / 2) + (position == 0 ? 0.F : nameHeight);
+  const glacier::Rect box{.x = bounds.x, .y = top, .width = bounds.width, .height = height};
+  renderer.pushClipRect(bounds);
+  if (!name.empty()) {
+    const float width = glacier::util::min(bounds.width, renderer.measureText(name).width + 16);
+    const glacier::Rect label{.x = rtl ? box.right() - width : box.x, .y = position == 0 ? box.bottom() : box.y - nameHeight, .width = width, .height = nameHeight};
+    renderer.drawRect(label, colors.surface, colors.border, 6);
+    renderer.drawText({.x = label.x + 8, .y = label.y + 6}, name, colors.textPrimary);
+  }
+
   if (m_background->currentIndex() == 0) {
     renderer.drawRect(box, colors.surface, colors.border, 6);
   } else if (m_background->currentIndex() == 1) {
     renderer.drawRectFilled(box, glacier::Color::fromHex(0, .7f), 6);
   }
 
+  auto content = box.inset(glacier::Margins::uniform(8));
+  if (!m_face->image().isNull()) {
+    const float side = glacier::util::min(content.height, content.width / 3);
+    renderer.drawImageRegion({.x = rtl ? content.right() - side : content.x, .y = content.y, .width = side, .height = side}, m_face->image(), m_face->source(), 1.F);
+    const float offset = side + 8;
+    content.width -= offset;
+    if (!rtl) {
+      content.x += offset;
+    }
+  }
+
+  renderer.pushClipRect(content);
   auto lines = text();
   for (int row = 0; row < (m_page + 1) * 4; ++row) {
     auto end = lines.find('\n');
     if (row >= m_page * 4) {
-      renderer.drawText({box.x + 8, box.y + 8 + (row % 4) * lineHeight}, lines.substr(0, end), m_background->currentIndex() == 1 ? glacier::Color::fromHex(0xffffff) : colors.textPrimary);
+      const auto line = lines.substr(0, end);
+      const float left = rtl ? content.right() - renderer.measureText(line).width : content.x;
+      renderer.drawText({.x = left, .y = content.y + (static_cast<float>(row % 4) * lineHeight)}, line, m_background->currentIndex() == 1 ? glacier::Color::fromHex(0xffffff) : colors.textPrimary);
     }
 
     if (end == std::string_view::npos) {
@@ -184,6 +217,7 @@ void ShowTextForm::render(glacier::render::Renderer& renderer, const glacier::Th
     lines.remove_prefix(end + 1);
   }
 
+  renderer.popClipRect();
   renderer.popClipRect();
 }
 

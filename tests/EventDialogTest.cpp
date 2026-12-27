@@ -1173,6 +1173,43 @@ bool checkCommandActions(glacier::Rect viewport) {
   }
 
   const std::string lines = "First\nSecond\nThird\nFourth\nFifth";
+  for (const bool mz : {false, true}) {
+    dialog.setMZ(mz);
+    auto args = Json::array({"Actor", 6, 0, 2});
+    if (mz) {
+      args.push_back("Rin");
+    }
+
+    const Json original{{"code", 101}, {"parameters", args}};
+    dialog.open(original, false, lines);
+    const auto* stage = dynamic_cast<const glacier::Widget*>(dialog.findChild("stage"));
+    const auto* preview = dynamic_cast<const glacier::PushButton*>(dialog.findChild("preview"));
+    const auto* input = dynamic_cast<const glacier::ScriptEditor*>(dialog.findChild("dialogue"));
+    if (stage == nullptr || preview == nullptr || input == nullptr || !click("face")) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyHome}, viewport);
+    dialog.handle({.type = KeyEscape}, viewport);
+    if (!dialog.isOpen() || dialog.command() != original || !click("preview") || !stage->isVisible() || input->isVisible() || preview->text() != glacier::tr("Next Page")) {
+      return false;
+    }
+
+    if (!click("preview") || !stage->isVisible() || preview->text() != glacier::tr("Edit") || !click("preview") || stage->isVisible() || !input->isVisible() || dialog.dialogue() != lines ||
+        dialog.command() != original || !click("face")) {
+      return false;
+    }
+
+    dialog.handle({.type = KeyHome}, viewport);
+    dialog.handle({.type = KeyEnter}, viewport);
+    args.at(0) = "";
+    args.at(1) = 0;
+    if (dialog.command().at("parameters") != args || dialog.dialogue() != lines || !click("cancel") || commits != 1) {
+      return false;
+    }
+  }
+
+  dialog.setMZ(false);
   dialog.open({{"code", 101}, {"parameters", {"Actor", 0, 0, 2}}});
   dialog.layout(viewport);
   const auto* text = dynamic_cast<const glacier::ScriptEditor*>(dialog.findChild("dialogue"));

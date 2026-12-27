@@ -150,6 +150,10 @@ int exercise(render::Renderer& renderer, PluginUi& plugin, bool mz) {
     return 7;
   }
 
+  if (!field->isFocused() || apply->isFocused()) {
+    return 15;
+  }
+
   const auto bounds = dialog.geometry();
   frame();
   frame();
@@ -171,7 +175,23 @@ int exercise(render::Renderer& renderer, PluginUi& plugin, bool mz) {
   }
 
   auto discarded = original;
-  form->view().setValue("direction", "valid");
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "valid"}, viewport);
+  if (form->view().value("direction") != "valid" || dialog.command() != original) {
+    return 16;
+  }
+
+  for (const auto* action : {apply, cancel, static_cast<const glacier::Widget*>(standard)}) {
+    const auto point = glacier::util::rectCenter(action->geometry());
+    dialog.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, viewport);
+    dialog.handle({.type = MouseMove, .x = 1, .y = 1, .leftButtonHeld = true}, viewport);
+    dialog.handle({.type = MouseUp, .x = 1, .y = 1, .button = 1}, viewport);
+    frame();
+    if (!dialog.isOpen() || dialog.command() != original || fallback != 0 || form->view().value("direction") != "valid") {
+      return 17;
+    }
+  }
+
   click(*cancel);
   if (form->applyCommandEditor(discarded) || discarded != original || dialog.isOpen() || dialog.command() != original || fallback != 0 || !dialog.open(original, open)) {
     return 10;
@@ -205,6 +225,21 @@ int exercise(render::Renderer& renderer, PluginUi& plugin, bool mz) {
 
   if (dialog.isOpen() || dialog.result() != glacier::DialogCode::Accepted || dialog.command() != command(mz, "north") || fallback != 1) {
     return 14;
+  }
+
+  if (!dialog.open(original, open)) {
+    return 18;
+  }
+
+  frame();
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "invalid"}, viewport);
+  click(*apply);
+  dialog.handle({.type = KeySelectAll}, viewport);
+  dialog.handle({.type = TextInput, .text = "south"}, viewport);
+  dialog.handle({.type = KeyEnter}, viewport);
+  if (dialog.isOpen() || dialog.result() != glacier::DialogCode::Accepted || dialog.command() != command(mz, "south") || fallback != 1) {
+    return 19;
   }
 
   return 0;

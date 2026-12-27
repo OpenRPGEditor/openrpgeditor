@@ -31,6 +31,7 @@
               "padding": 0,
               "children": [
                 { "type": "CheckBox", "id": "enabled", "text": "Enabled", "translatable": true },
+                { "type": "CheckBox", "id": "shaders", "text": "Allow shaders", "translatable": true },
                 { "type": "Label", "id": "identifier", "stretch": 1 }
               ]
             },

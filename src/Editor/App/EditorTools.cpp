@@ -5,6 +5,7 @@
 #include "Editor/Map/PluginBrush.hpp"
 #include "Editor/Scripting/Plugins/CommandRegistration.hpp"
 #include "Editor/Scripting/Plugins/PluginPaths.hpp"
+#include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -152,7 +153,12 @@ EditorTools::EditorTools(glacier::dock::WindowManager& windows, MapState& map, g
       configure(plugin.runtime);
     }
 
-    if (!m_editor.loadInto(manifest, plugin.runtime, diagnostics)) {
+    ore::script::PluginUi::ShaderBackend shaders;
+    if (m_manager.shadersAllowed(manifest)) {
+      shaders = windows.device().backendType();
+    }
+
+    if (!m_editor.loadInto(manifest, plugin.runtime, diagnostics, shaders)) {
       if (added) {
         m_managed.erase(it);
       }

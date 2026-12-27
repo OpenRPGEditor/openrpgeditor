@@ -2,6 +2,7 @@
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "Editor/Scripting/Plugins/ShaderPreview.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
@@ -24,8 +25,8 @@ public:
   bool create(const Path& directory);
   bool open(const Path& file, const Path& layout = {});
   bool save();
-  bool run();
-  bool loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics) const;
+  bool run(ore::script::PluginUi::ShaderBackend shaders = {});
+  bool loadInto(const Path& manifest, ore::script::PluginUi& runtime, glacier::DiagnosticBag& diagnostics, ore::script::PluginUi::ShaderBackend shaders = {}) const;
   [[nodiscard]] bool modified() const;
 
   [[nodiscard]] int projectCount() const {

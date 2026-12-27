@@ -20,6 +20,7 @@ public:
   void setLoader(Loader loader, Unloader unloader = {});
   void startInstalled(const Path& explicitPlugin = {});
   void discover(const Path& projectPlugins, const Path& userPlugins);
+  [[nodiscard]] bool shadersAllowed(const Path& manifest) const;
   bool save();
   [[nodiscard]] bool modified() const;
   bool handleEvent(const glacier::render::InputEvent& event);
@@ -42,9 +43,11 @@ private:
     bool installed{};
     bool enabled{true};
     bool initialEnabled{true};
+    bool shaders{};
+    bool initialShaders{};
 
     [[nodiscard]] bool modified() const {
-      return draft != original || enabled != initialEnabled;
+      return draft != original || enabled != initialEnabled || shaders != initialShaders;
     }
   };
 
@@ -53,6 +56,7 @@ private:
   struct Attempt {
     PluginStatus status;
     std::vector<std::string> messages;
+    bool shaders{};
   };
 
   void reload(bool apply = false);
@@ -83,6 +87,7 @@ private:
   glacier::TabWidget* m_tabs{};
   glacier::TextEdit* m_description{};
   glacier::CheckBox* m_enabled{};
+  glacier::CheckBox* m_shaders{};
   glacier::PushButton* m_open{};
   glacier::PushButton* m_load{};
   glacier::Widget* m_buttonRow{};

@@ -26,6 +26,7 @@ public:
   glacier::Signal<> pickersInvalidated;
   glacier::Signal<int> iconRequested;
   glacier::Signal<std::string, int> commandRequested;
+  void cancelPicker();
   void setObject(int id);
   void setImage(std::string name);
   void setIcon(int index);

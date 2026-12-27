@@ -106,19 +106,19 @@ struct ClassEditor::Impl {
 
     traits->changed.connect([this](record::Json entries) {
       if (!updating) {
-        selected.set("traits", std::move(entries));
+        static_cast<void>(selected.set("traits", std::move(entries)));
       }
     });
 
     main.edit("name")->textChanged.connect([this](std::string_view text) {
       if (!updating) {
-        selected.set("name", std::string(text));
+        static_cast<void>(selected.set("name", std::string(text)));
       }
     });
 
     main.get<glacier::ScriptEditor>("note")->textChanged.connect([this](std::string_view text) {
       if (!updating) {
-        selected.set("note", std::string(text));
+        static_cast<void>(selected.set("note", std::string(text)));
       }
     });
 

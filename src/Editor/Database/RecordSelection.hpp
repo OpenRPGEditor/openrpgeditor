@@ -1,0 +1,66 @@
+#ifndef ORE_RECORD_SELECTION_HPP
+#define ORE_RECORD_SELECTION_HPP
+
+#include "Editor/Database/DatabasePages.hpp"
+#include <cstddef>
+#include <format>
+#include <limits>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace editor::record {
+using Json = DatabasePages::Json;
+
+inline const Json& field(const Json& obj, std::string_view key) {
+  static const Json empty;
+  const auto it = obj.find(key);
+  return it == obj.end() ? empty : *it;
+}
+
+inline const Json& at(const Json& array, std::size_t index) {
+  static const Json empty;
+  return array.is_array() && index < array.size() ? array.at(index) : empty;
+}
+
+inline int number(const Json& val, int fallback = 0) {
+  return val.is_number_integer() && val >= std::numeric_limits<int>::min() && val <= std::numeric_limits<int>::max() ? val.get<int>() : fallback;
+}
+
+inline int integer(const Json& obj, std::string_view key, int fallback = 0) {
+  return number(field(obj, key), fallback);
+}
+
+inline std::string text(const Json& obj, std::string_view key) {
+  const auto& value = field(obj, key);
+  return value.is_string() ? value.get<std::string>() : std::string{};
+}
+
+inline bool flag(const Json& obj, std::string_view key) {
+  return field(obj, key) == true;
+}
+
+struct Selection {
+  // A selection stays bound to the same page cache for its entire lifetime.
+  DatabasePages& pages; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+  int category;
+  std::string path;
+
+  [[nodiscard]] const Json& value() const {
+    static const Json empty;
+    if (path.empty() || pages.category() != category) {
+      return empty;
+    }
+
+    const Json::json_pointer key(path);
+    const auto& doc = pages.document();
+    return doc.contains(key) ? doc.at(key) : empty;
+  }
+
+  [[nodiscard]] bool set(std::string_view key, Json data) const {
+    return value().is_object() && pages.set(std::format("{}/{}", path, key), std::move(data));
+  }
+};
+} // namespace editor::record
+
+#endif

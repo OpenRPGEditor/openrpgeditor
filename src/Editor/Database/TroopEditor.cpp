@@ -160,7 +160,7 @@ struct TroopEditor::Impl {
 
     main.edit("name")->textChanged.connect([this](std::string_view value) {
       if (!updating) {
-        selected.set("name", std::string(value));
+        static_cast<void>(selected.set("name", std::string(value)));
       }
     });
 
@@ -290,7 +290,7 @@ struct TroopEditor::Impl {
 
     span()->currentIndexChanged.connect([this](int index) {
       if (!updating && index >= 0 && currentPage().is_object()) {
-        selected.set(std::format("pages/{}/span", page), index);
+        static_cast<void>(selected.set(std::format("pages/{}/span", page), index));
       }
     });
 

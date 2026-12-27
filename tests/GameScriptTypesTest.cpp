@@ -1,8 +1,13 @@
 #include "Editor/Scripting/GameScriptTypes.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
+#include "Editor/Map/Commands/EventCommands.hpp"
 #include "Editor/Map/Commands/MoveRouteDialog.hpp"
+#include "Editor/Scripting/Preview/ScriptPreviewDialog.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 
 #include <algorithm>
@@ -120,11 +125,76 @@ void commandFields(bool mz) {
   check(script->resolveAt(script->text().size()).suggestions.empty());
   route.reject();
 }
+
+void scriptPreview(bool mz) {
+  constexpr glacier::Rect bounds{.width = 1050, .height = 720};
+  const glacier::render::InputEvent run{.type = KeyFunction, .key = glacier::Key::F5};
+  editor::EventCommandDialog dialog;
+  dialog.setMZ(mz);
+  Json rows = Json::array({
+      {{"code", 355}, {"indent", 0}, {"parameters", {"const engine = Utils.RPGMAKER_NAME;"}}, {"extra", 7}},
+      {{"code", 655}, {"indent", 0}, {"parameters", {"console.log(engine);"}}, {"extra", 8}},
+      {{"code", 0}, {"indent", 0}, {"parameters", Json::array()}},
+  });
+
+  const auto original = rows;
+  const editor::EventCommandEditor commands(rows);
+  const auto joined = commands.merged(1);
+  dialog.open(joined);
+  dialog.layout(bounds);
+  auto* body = dynamic_cast<glacier::ScriptEditor*>(dialog.findChild("parameters"));
+  check(body != nullptr && body->isFocused() && body->geometry().height >= 90 && dialog.scriptPreview() == nullptr);
+  body->setText("const engine = Utils.RPGMAKER_NAME;\nconsole.log('draft', engine);");
+  const auto draft = dialog.command();
+  check(draft != joined && dialog.scriptPreview() == nullptr && rows == original);
+  auto* button = dynamic_cast<glacier::PushButton*>(dialog.findChild("runScript"));
+  check(button != nullptr && button->isVisible());
+
+  dialog.handle(run, bounds);
+  const auto* preview = dialog.scriptPreview();
+  check(preview != nullptr && preview->isOpen() && dialog.isOpen() && dialog.command() == draft && rows == original);
+  const auto* console = dynamic_cast<glacier::MultiLineLabel*>(preview->findChild("console"));
+  check(console != nullptr && console->text().contains(mz ? "draft MZ" : "draft MV"));
+  dialog.handle({.type = TextInput, .text = "unexpected input"}, bounds);
+  dialog.handle(run, bounds);
+  check(dialog.command() == draft && preview->isOpen());
+  dialog.handle({.type = KeyEscape}, bounds);
+  check(dialog.isOpen() && !preview->isOpen() && body->isFocused() && rows == original);
+
+  body->setText("const start = 1;\nthrow new Error('draft failed')");
+  check(!preview->isOpen());
+  const auto area = button->geometry();
+  const float centerX = area.x + (area.width * .5F);
+  const float centerY = area.y + (area.height * .5F);
+  dialog.handle({.type = MouseMove, .x = centerX, .y = centerY}, bounds);
+  dialog.handle({.type = MouseDown, .x = centerX, .y = centerY, .button = 1}, bounds);
+  dialog.handle({.type = MouseUp, .x = centerX, .y = centerY, .button = 1}, bounds);
+  check(preview->isOpen() && console->text().contains("draft failed") && !console->text().contains("draft M"));
+  const auto* source = dynamic_cast<glacier::PushButton*>(preview->findChild("sourceLocation"));
+  check(source != nullptr && source->isVisible());
+  const auto jump = source->geometry();
+  const float targetX = jump.x + (jump.width * .5F);
+  const float targetY = jump.y + (jump.height * .5F);
+  dialog.handle({.type = MouseMove, .x = targetX, .y = targetY}, bounds);
+  dialog.handle({.type = MouseDown, .x = targetX, .y = targetY, .button = 1}, bounds);
+  dialog.handle({.type = MouseUp, .x = targetX, .y = targetY, .button = 1}, bounds);
+  check(!preview->isOpen() && body->isFocused() && body->cursorLine() == 1);
+  dialog.reject();
+  check(rows == original);
+  dialog.open({{"code", 108}, {"parameters", {"console.log('comment')"}}});
+  dialog.layout(bounds);
+  check(!button->isVisible());
+  dialog.handle(run, bounds);
+  button->click();
+  check(!preview->isOpen() && dialog.isOpen());
+  dialog.reject();
+}
 } // namespace
 
 int main() {
   for (const bool mz : {false, true}) {
     gameTypes(mz);
     commandFields(mz);
+    scriptPreview(mz);
   }
 }

@@ -22,12 +22,17 @@ class ShowTextForm;
 class VariableOperandForm;
 class ConditionalForm;
 class MessageInputForm;
+class ScriptPreviewDialog;
 
 class EventCommandDialog final : public glacier::Dialog {
 public:
   EventCommandDialog();
 
   ~EventCommandDialog() override;
+
+  [[nodiscard]] const ScriptPreviewDialog* scriptPreview() const {
+    return m_scriptPreview.get();
+  }
 
   void setPluginEditors(ore::script::CommandEditors editors) {
     m_pluginEditors = std::move(editors);
@@ -170,6 +175,11 @@ private:
   glacier::Widget* m_bodyRow{};
   ShowTextForm* m_message{};
   glacier::CheckBox* m_batch{};
+  [[nodiscard]] bool isScript() const;
+
+  void previewScript();
+  std::unique_ptr<ScriptPreviewDialog> m_scriptPreview;
+  glacier::PushButton* m_run{};
   void previewScroll(bool enabled);
   void renderScroll(glacier::render::Renderer&, const glacier::Theme&);
   glacier::Widget *m_scrollGroup{}, *m_speedGroup{}, *m_stage{};

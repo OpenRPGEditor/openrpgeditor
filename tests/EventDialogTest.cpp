@@ -1961,6 +1961,30 @@ int main() {
     moved.at("pages").front().at("list") = Json::array({rows.at(1), rows.at(2), rows.at(3), rows.at(0), rows.at(4)});
     dialog.open(event, 20, 20);
     frame();
+    if (!reverse) {
+      select(1, true);
+      if (table->rowCount() != 4) {
+        return 556;
+      }
+
+      select(1);
+      select(2, false, true);
+      click(up->geometry());
+      if (dialog.event() != moved || table->rowCount() != 4 || !table->isRowSelected(0) || !table->isRowSelected(1) || table->isRowSelected(2)) {
+        return 557;
+      }
+
+      click(down->geometry());
+      if (dialog.event() != event || table->rowCount() != 4) {
+        return 558;
+      }
+
+      select(1, true);
+      if (table->rowCount() != 5) {
+        return 559;
+      }
+    }
+
     select(reverse ? 3 : 1);
     select(reverse ? 1 : 3, false, true);
     click(up->geometry());

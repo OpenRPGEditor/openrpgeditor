@@ -2,7 +2,6 @@
 #include "Database/CommandSequence.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
-#include "Editor/Map/Commands/CommandDocument.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/Commands/EventCommandDialog.hpp"
 #include "Editor/Map/EventExtensions.hpp"
@@ -19,7 +18,6 @@
 #include <filesystem>
 #include <memory>
 #include <nlohmann/json.hpp>
-#include <set>
 #include <utility>
 #include <vector>
 
@@ -125,10 +123,8 @@ private:
   const MapState* m_routeMap{};
   EventCommandDialog m_commandDialog;
   void commandAction(CommandAction action);
-  void refreshCommands(int selected, bool keepFolds = false);
+  void refreshCommands();
   void selectCommand(int visualRow, bool extend, bool whole, bool alt = false);
-  std::vector<int> m_visibleCommands;
-  std::set<int> m_folded;
   CommandController m_commandController;
   EventCommandDialog::CommitResult commitCommand(int row, const nlohmann::ordered_json& command, rpgm::CommandSequence::Edit edit);
   EventPageExtras* m_extras{};
@@ -145,7 +141,6 @@ private:
   bool m_loading{};
   glacier::JsonLayout* m_form{};
   glacier::Label* m_status{};
-  CommandDocument m_document;
   CommandView* m_commands{};
   glacier::FontDescriptor m_commandFont;
   glacier::ComboBox* m_pendingPopup{};

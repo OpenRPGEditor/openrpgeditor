@@ -23,16 +23,12 @@
 #include "glacier/widgets/display/Label.hpp"
 
 #include "Database/ColorFormatter.hpp"
-#include "Database/CommandPairs.hpp"
-#include "Database/CommandRows.hpp"
-#include "Database/EventCode.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
 #include "Editor/App/ModifiedTitle.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/Translation.hpp"
 #include "Editor/App/ViewInput.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
-#include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
@@ -41,7 +37,6 @@
 #include "Editor/Map/EventImageBox.hpp"
 #include "Editor/Map/EventLocaleDialog.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
-#include "Editor/Project/ResourceManager.hpp"
 #include "glacier/widgets/containers/Viewport.hpp"
 #include <cstddef>
 #include <memory>
@@ -228,16 +223,10 @@ EventDialog::EventDialog()
   });
 
   m_commands->foldRequested.connect([this](int visual) {
-    if (visual < 0 || visual >= int(m_visibleCommands.size())) {
-      return;
+    auto* page = currentPage();
+    if (page != nullptr && page->contains("list")) {
+      m_commandController.toggle(*m_commands, page->at("list"), visual);
     }
-
-    const int row = m_visibleCommands[visual];
-    if (!m_folded.erase(row)) {
-      m_folded.insert(row);
-    }
-
-    refreshCommands(row, true);
   });
 
   for (const auto& control : controls) {
@@ -370,8 +359,7 @@ void EventDialog::setCommandFont(const glacier::FontDescriptor& font) {
   m_commandFont = font;
   m_commands->setCommandFont(font);
   if (isOpen()) {
-    const int visual = m_commands->selectedRow();
-    refreshCommands(visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0, true);
+    refreshCommands();
   }
 }
 
@@ -417,9 +405,8 @@ void EventDialog::chooseLocaleKeys() {
       return error;
     }
 
-    const int visual = m_commands->selectedRow();
-    m_document.load(list);
-    refreshCommands(visual >= 0 && std::cmp_less(visual, m_visibleCommands.size()) ? m_visibleCommands.at(static_cast<std::size_t>(visual)) : 0, true);
+    const int row = m_commandController.sourceRow(m_commands->selectedRow());
+    m_commandController.update(*m_commands, list, {.selected = row}, true);
     record();
     m_status->setText(glacier::tr("Locale keys inserted on this page."));
     return {};
@@ -564,7 +551,8 @@ void EventDialog::showPage() {
     toggle->setChecked(checked);
   }
 
-  refreshCommands(0);
+  Json empty = Json::array();
+  m_commandController.bind(*m_commands, page != nullptr && page->contains("list") ? page->at("list") : empty);
   m_loading = false;
 }
 
@@ -574,79 +562,22 @@ void EventDialog::setTiles(const MapTiles* tiles) {
   }
 }
 
-void EventDialog::refreshCommands(int selected, bool keepFolds) {
-  if (!keepFolds) {
-    m_folded.clear();
-  }
-
-  m_visibleCommands.clear();
-  m_commandController.reset(keepFolds);
-  m_commands->reset();
-  m_commands->setHeaders({glacier::tr("Step"), glacier::tr("Command Operation")});
-  m_commands->setColumnAlignment(0, glacier::Alignment::Trailing);
+void EventDialog::refreshCommands() {
   auto* page = currentPage();
-  if (!page) {
-    return;
-  }
-
-  auto list = page->find("list");
-  if (list == page->end() || !list->is_array()) {
-    return;
-  }
-
-  if (!keepFolds) {
-    m_document.load(*list);
-  }
-
-  EventCommandEditor model(*list);
-  int visual = 0;
-  for (int row = 0; row < int(list->size()); ++row) {
-    const auto& command = m_document.rows()[row];
-    const int end = model.foldEnd(row);
-    const bool collapsed = end > row && m_folded.contains(row);
-
-    if (row <= selected) {
-      visual = int(m_visibleCommands.size());
-    }
-
-    m_visibleCommands.push_back(row);
-    const auto& line = m_document.line(row);
-    m_commands->append(line.step ? std::to_string(line.step) : std::string{}, end > row, collapsed, command.indent);
-    const int type = command.code;
-    m_commands->setCommand(type, line.runs, ResourceManager::instance()->loadEditorTexture(commandIconPath(type)));
-    if (collapsed) {
-      row = end;
-    }
-  }
-
-  m_commands->setModel(m_document.rows(), m_visibleCommands);
-  for (int index = 0; index < int(m_visibleCommands.size()); ++index) {
-    const int row = m_visibleCommands[index];
-    const int end = model.foldEnd(row);
-    if (end <= row || m_folded.contains(row)) {
-      continue;
-    }
-
-    const auto next = std::ranges::upper_bound(m_visibleCommands, end);
-    const int code = m_document.rows()[row].code;
-    const bool separateEnd = rpgm::CommandPairs::separateEnd(static_cast<EventCode>(code));
-    const int target = glacier::util::min(int(m_visibleCommands.size()) - 1, int(next - m_visibleCommands.begin()) - (separateEnd ? 0 : 1));
-    m_commands->connectRows(index, target, m_document.rows()[row].indent);
-  }
-
-  if (!m_visibleCommands.empty()) {
-    selectCommand(visual, false, false);
+  if (page != nullptr && page->contains("list")) {
+    const int row = m_commandController.sourceRow(m_commands->selectedRow());
+    m_commandController.update(*m_commands, page->at("list"), {.selected = row}, true);
   }
 }
 
 void EventDialog::selectCommand(int visualRow, bool extend, bool whole, bool alt) {
   auto* page = currentPage();
-  if (!page || !page->contains("list") || visualRow < 0 || visualRow >= int(m_visibleCommands.size())) {
+  if (page == nullptr || !page->contains("list") || m_commandController.sourceRow(visualRow) < 0) {
     return;
   }
 
   EventCommandEditor model((*page)["list"]);
-  m_commandController.select(model, *m_commands, m_visibleCommands, visualRow, extend, whole, alt);
+  m_commandController.select(model, *m_commands, visualRow, extend, whole, alt);
 }
 
 EventCommandDialog::CommitResult EventDialog::commitCommand(int row, const Json& command, rpgm::CommandSequence::Edit edit) {
@@ -672,7 +603,7 @@ EventCommandDialog::CommitResult EventDialog::commitCommand(int row, const Json&
     page->emplace("list", std::move(empty));
   }
 
-  refreshCommands(result);
+  m_commandController.update(*m_commands, page->at("list"), {.selected = result}, !edit.inserting);
   record();
   return Applied;
 }
@@ -692,7 +623,7 @@ void EventDialog::commandAction(CommandAction action) {
   auto& list = found == page->end() ? empty : *found;
   EventCommandEditor model(list);
   const int visual = m_commands->selectedRow();
-  const int row = visual >= 0 && visual < int(m_visibleCommands.size()) ? m_visibleCommands[visual] : 0;
+  const int row = glacier::util::max(0, m_commandController.sourceRow(visual));
   if (action == CommandAction::Insert || action == CommandAction::Edit) {
     auto target = model.prepare(row, action == CommandAction::Insert);
     if (!target) {
@@ -734,11 +665,7 @@ void EventDialog::commandAction(CommandAction action) {
       (*page)["list"] = std::move(empty);
     }
 
-    refreshCommands(selected);
-    if (result.lastMoved > selected) {
-      m_commandController.selectMoved(*m_commands, m_visibleCommands, result);
-    }
-
+    m_commandController.update(*m_commands, page->at("list"), result);
     record();
   }
 }
@@ -758,7 +685,7 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
   if (keyboard ? m_commands->isFocused() : m_commands->geometry().contains(point)) {
     auto* page = currentPage();
     const int visual = keyboard ? m_commands->selectedRow() : m_commands->rowAt(point);
-    if (!page || visual < 0 || visual >= int(m_visibleCommands.size())) {
+    if (page == nullptr || m_commandController.sourceRow(visual) < 0) {
       return false;
     }
 
@@ -771,7 +698,7 @@ bool EventDialog::handleContextMenu(const glacier::render::InputEvent& event, gl
 
     record();
     EventCommandEditor model((*page)["list"]);
-    const int row = m_visibleCommands[m_commands->selectedRow()];
+    const int row = m_commandController.sourceRow(m_commands->selectedRow());
     m_commandMenu.prepare(model, m_commandController, row);
     CommandMenu::popup(m_commandMenu, event, m_commands->rowRect(visual), viewport);
     return true;
@@ -1029,7 +956,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
 
   if (m_commands->isFocused() && CommandController::navigation(event.type)) {
     if (auto* page = currentPage(); page != nullptr && page->contains("list")) {
-      m_commandController.navigate(EventCommandEditor(page->at("list")), *m_commands, m_visibleCommands, m_folded, event);
+      m_commandController.navigate(EventCommandEditor(page->at("list")), *m_commands, event);
     }
 
     return;
@@ -1151,7 +1078,7 @@ void EventDialog::handle(const glacier::render::InputEvent& event, glacier::Rect
       return;
     }
 
-    if (const int visual = m_commands->rowAt(point); visual >= 0 && visual < int(m_visibleCommands.size())) {
+    if (const int visual = m_commands->rowAt(point); m_commandController.sourceRow(visual) >= 0) {
       glacier::FocusChain(*m_form).handleEvent(event);
       selectCommand(visual, event.shift, event.control, event.alt);
       if (event.clicks >= 2 && !event.alt && !event.shift && !event.control) {

@@ -1,66 +1,49 @@
-#pragma once
-#include "Database/CommandPairs.hpp"
-#include "Database/CommandRows.hpp"
-#include "Database/EventCode.hpp"
+#ifndef ORE_RECORD_COMMANDS_HPP
+#define ORE_RECORD_COMMANDS_HPP
+
 #include "Editor/Database/RecordForm.hpp"
 #include "Editor/Map/Commands/CommandController.hpp"
-#include "Editor/Map/Commands/CommandDocument.hpp"
-#include "Editor/Map/Commands/CommandIcon.hpp"
 #include "Editor/Map/Commands/CommandMenu.hpp"
 #include "Editor/Map/Commands/CommandView.hpp"
 #include "Editor/Map/Commands/EventCommands.hpp"
-#include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Signal.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
-#include <string>
-
 #include <functional>
-#include <set>
+#include <string>
 #include <utility>
 
 namespace editor::record {
 class RecordCommands {
 public:
   RecordCommands(Selection& record, Form& layout, CommandView& view, glacier::Signal<std::string, int, bool>& signal)
-  : selected(record)
-  , form(layout)
+  : m_selected(record)
+  , m_form(layout)
   , m_requested(signal)
-  , commands(&view) {
+  , m_commands(view) {
     m_menu.requested.connect([this](CommandAction action) {
       invoke(action);
     });
 
-    commands->setColumnAlignment(0, glacier::Alignment::Trailing);
-    commands->setColumnsResizable(true);
-    commands->foldRequested.connect([this](int row) {
-      if (row < 0 || size_t(row) >= visible.size()) {
-        return;
-      }
-
-      const int index = visible[row];
-      if (!folded.erase(index)) {
-        folded.insert(index);
-      }
-
-      showCommands(index);
+    m_commands.setColumnsResizable(true);
+    m_commands.foldRequested.connect([this](int row) {
+      m_commandController.toggle(m_commands, m_snapshot, row);
     });
   }
 
   // Templates store their lists inside a serialized event or command field.
   void bindEncoded(std::string pointer, const Json& list, std::function<bool(const Json&)> apply) {
-    decoded = &list;
-    commit = std::move(apply);
+    m_decoded = &list;
+    m_commit = std::move(apply);
     bind(std::move(pointer));
   }
 
   void bind(std::string pointer) {
     m_menu.closeMenus();
-    key = std::move(pointer);
-    folded.clear();
+    m_key = std::move(pointer);
     m_snapshot = listValue();
-    m_commandController.reset(false);
-    showCommands(0);
+    m_commandController.bind(m_commands, m_snapshot);
   }
 
   [[nodiscard]] bool selectStep(int step) {
@@ -69,22 +52,14 @@ public:
       return false;
     }
 
-    if (!folded.empty()) {
-      folded.clear();
-      showCommands(step);
-    } else {
-      m_commandController.select(EventCommandEditor(m_snapshot), *commands, visible, step);
-    }
-
+    m_commandController.reveal(m_commands, m_snapshot, step);
     return true;
   }
 
-  void refreshCommand(int index) {
+  void refreshCommand(int index, bool replacing = false) {
     m_snapshot = listValue();
-    folded.clear();
-    m_commandController.reset(false);
-    showCommands(index);
-    commands->setFocused(true);
+    m_commandController.update(m_commands, m_snapshot, {.selected = index}, replacing);
+    m_commands.setFocused(true);
   }
 
   [[nodiscard]] CommandMenu* openMenu() {
@@ -93,7 +68,7 @@ public:
 
   bool handle(const glacier::render::InputEvent& event, glacier::Vec2 pointer) {
     using enum glacier::render::InputEventType;
-    if (!commands->isEnabled() || !selected.value().is_object()) {
+    if (!m_commands.isEnabled() || !m_selected.value().is_object()) {
       return false;
     }
 
@@ -101,46 +76,46 @@ public:
       return true;
     }
 
-    const bool keyboard = event.type == KeyMenu && commands->isFocused();
-    if (keyboard || (event.type == MouseDown && event.button == 3 && commands->geometry().contains(pointer))) {
-      const int visual = keyboard ? commands->selectedRow() : commands->rowAt(pointer);
-      if (visual < 0 || std::cmp_greater_equal(visual, visible.size())) {
+    const bool keyboard = event.type == KeyMenu && m_commands.isFocused();
+    if (keyboard || (event.type == MouseDown && event.button == 3 && m_commands.geometry().contains(pointer))) {
+      const int visual = keyboard ? m_commands.selectedRow() : m_commands.rowAt(pointer);
+      if (m_commandController.sourceRow(visual) < 0) {
         return false;
       }
 
       if (!keyboard) {
-        for (auto* widget : glacier::FocusChain(*form.layout).tabStops()) {
-          widget->setFocused(widget == commands);
+        for (auto* widget : glacier::FocusChain(*m_form.layout).tabStops()) {
+          widget->setFocused(widget == &m_commands);
         }
       }
 
       const EventCommandEditor model(m_snapshot);
-      if (!commands->isRowSelected(visual)) {
-        m_commandController.select(model, *commands, visible, visual);
+      if (!m_commands.isRowSelected(visual)) {
+        m_commandController.select(model, m_commands, visual);
       }
 
-      m_menu.setLayoutDirection(commands->layoutDirection());
-      m_menu.prepare(model, m_commandController, visible.at(commands->selectedRow()));
-      CommandMenu::popup(m_menu, event, commands->rowRect(visual), form.layout->geometry());
+      m_menu.setLayoutDirection(m_commands.layoutDirection());
+      m_menu.prepare(model, m_commandController, m_commandController.sourceRow(m_commands.selectedRow()));
+      CommandMenu::popup(m_menu, event, m_commands.rowRect(visual), m_form.layout->geometry());
       return true;
     }
 
-    if (commands->handleFold(event)) {
+    if (m_commands.handleFold(event)) {
       return true;
     }
 
-    if (commands->isFocused() && CommandController::navigation(event.type)) {
-      m_commandController.navigate(EventCommandEditor(m_snapshot), *commands, visible, folded, event);
+    if (m_commands.isFocused() && CommandController::navigation(event.type)) {
+      m_commandController.navigate(EventCommandEditor(m_snapshot), m_commands, event);
       return true;
     }
 
     const auto click = [&] {
-      const int visual = commands->rowAt(pointer);
+      const int visual = m_commands.rowAt(pointer);
       if (visual < 0) {
         return false;
       }
 
-      m_commandController.select(EventCommandEditor(m_snapshot), *commands, visible, visual, event.shift, event.control, event.alt);
+      m_commandController.select(EventCommandEditor(m_snapshot), m_commands, visual, event.shift, event.control, event.alt);
       if (event.clicks == 2 && !event.shift && !event.control && !event.alt) {
         invoke(CommandAction::Edit);
       }
@@ -148,11 +123,11 @@ public:
       return true;
     };
 
-    if (form.tableInput(*commands, event, pointer, click)) {
+    if (m_form.tableInput(m_commands, event, pointer, click)) {
       return true;
     }
 
-    if (!commands->isFocused()) {
+    if (!m_commands.isFocused()) {
       return false;
     }
 
@@ -170,95 +145,42 @@ public:
   }
 
 private:
-  Selection& selected;
-  Form& form;
+  Selection& m_selected;
+  Form& m_form;
   glacier::Signal<std::string, int, bool>& m_requested;
-  std::string key;
-  const Json* decoded{};
-  std::function<bool(const Json&)> commit;
+  CommandView& m_commands;
+  std::string m_key;
+  const Json* m_decoded{};
+  std::function<bool(const Json&)> m_commit;
 
-  const Json& listValue() const {
-    if (decoded) {
-      return *decoded;
+  [[nodiscard]] const Json& listValue() const {
+    if (m_decoded != nullptr) {
+      return *m_decoded;
     }
 
     static const Json empty;
-    const auto& object = selected.value();
-    const auto path = Json::json_pointer("/" + key);
-    return object.contains(path) ? object[path] : empty;
+    const auto& object = m_selected.value();
+    const auto path = Json::json_pointer("/" + m_key);
+    return object.contains(path) ? object.at(path) : empty;
   }
 
-  CommandView* commands{};
-  CommandDocument document;
   CommandController m_commandController;
   CommandMenu m_menu;
   Json m_snapshot;
-  std::vector<int> visible;
-  std::set<int> folded;
-
-  void showCommands(int index) {
-    commands->reset();
-    commands->setHeaders({glacier::tr("Step"), glacier::tr("Command Operation")});
-    visible.clear();
-    m_commandController.reset(true);
-    auto& list = m_snapshot;
-    if (!list.is_array()) {
-      return;
-    }
-
-    document.load(list);
-    EventCommandEditor model(list);
-    int visual = 0;
-    for (int i = 0; i < int(list.size()); ++i) {
-      int end = model.foldEnd(i);
-      bool collapsed = end > i && folded.contains(i);
-      if (i <= index) {
-        visual = int(visible.size());
-      }
-
-      visible.push_back(i);
-      const auto& line = document.line(i);
-      const int code = document.rows()[i].code;
-      commands->append(line.step ? std::to_string(line.step) : std::string{}, end > i, collapsed, document.rows()[i].indent);
-      commands->setCommand(code, line.runs, ResourceManager::instance()->loadEditorTexture(commandIconPath(code)));
-      if (collapsed) {
-        i = end;
-      }
-    }
-
-    commands->setModel(document.rows(), visible);
-    for (size_t i = 0; i < visible.size(); ++i) {
-      const auto row = visible[i];
-      int end = model.foldEnd(row);
-      if (end <= row || folded.contains(row)) {
-        continue;
-      }
-
-      int next = int(std::ranges::upper_bound(visible, end) - visible.begin());
-      const int code = document.rows()[row].code;
-      const bool separateEnd = rpgm::CommandPairs::separateEnd(static_cast<EventCode>(code));
-      commands->connectRows(int(i), glacier::util::min(int(visible.size()) - 1, next - (separateEnd ? 0 : 1)), document.rows()[row].indent);
-    }
-
-    if (!visible.empty()) {
-      m_commandController.select(model, *commands, visible, visual);
-    }
-  }
 
   void invoke(CommandAction action) {
-    const int row = commands->selectedRow();
-    if (row < 0 || std::cmp_greater_equal(row, visible.size())) {
+    const int index = m_commandController.sourceRow(m_commands.selectedRow());
+    if (index < 0) {
       return;
     }
 
-    const int index = visible.at(row);
     if (m_snapshot != listValue()) {
-      bind(key);
+      bind(m_key);
       return;
     }
 
     if (action == CommandAction::Insert || action == CommandAction::Edit) {
-      m_requested.emit(selected.path + "/" + key, index, action == CommandAction::Insert);
+      m_requested.emit(m_selected.path + "/" + m_key, index, action == CommandAction::Insert);
       return;
     }
 
@@ -266,9 +188,16 @@ private:
     EventCommandEditor model(list);
     const int next = m_commandController.execute(model, index, action).selected;
     if (next >= 0) {
-      const bool applied = commit ? commit(list) : selected.set(key, std::move(list));
-      refreshCommand(applied ? next : index);
+      const bool applied = m_commit ? m_commit(list) : m_selected.set(m_key, std::move(list));
+      if (applied) {
+        refreshCommand(next);
+      } else {
+        bind(m_key);
+        static_cast<void>(selectStep(index));
+      }
     }
   }
 };
 } // namespace editor::record
+
+#endif

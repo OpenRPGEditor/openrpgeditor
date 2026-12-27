@@ -752,7 +752,7 @@ void DatabasePageEditor::editCommand(std::string path, int row, bool insert) {
 
   m_command->accepted.connect([this, transaction] {
     if (auto* commands = activeCommands(); commands != nullptr) {
-      commands->refreshCommand(transaction->selectedStep());
+      commands->refreshCommand(transaction->selectedStep(), !transaction->command().empty());
     }
   });
 

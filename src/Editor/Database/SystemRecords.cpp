@@ -262,6 +262,17 @@ struct SystemRecords::Impl {
     } else {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
+        for (const auto* id : {"boatImageLabel", "shipImageLabel", "airshipImageLabel", "windowColorLabel"}) {
+          auto* label = form->widget(id);
+          if (label == nullptr) {
+            return false;
+          }
+
+          auto policy = label->sizePolicy();
+          policy.setHorizontalPolicy(glacier::SizePolicy::Minimum);
+          label->setSizePolicy(policy);
+        }
+
         for (const auto& [id, mode] : BATTLE_MODES) {
           auto* button = get<glacier::RadioButton>(id);
           auto policy = button->sizePolicy();
@@ -968,9 +979,17 @@ struct SystemRecords::Impl {
       return;
     }
 
+    const auto type = glacier::tr("Type");
+    const auto filename = glacier::tr("Filename");
+    // Both columns start at equal widths. Reserve the header insets without resetting user widths.
+    constexpr float headerInsets = 6.F + 4.F;
+    const float columnWidth = glacier::util::max(glacier::measureDefaultText(type).width, glacier::measureDefaultText(filename).width) + headerInsets;
     for (auto* id : {"music", "sounds"}) {
       auto* table = get<glacier::TableView>(id);
-      table->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
+      table->setHeaders({type, filename});
+      auto minimum = table->minimumSize();
+      minimum.width = columnWidth * static_cast<float>(table->columnCount());
+      table->setMinimumSize(minimum);
       table->setToolTip(glacier::tr("Double-click a sound or press Enter to choose and preview audio."));
     }
 

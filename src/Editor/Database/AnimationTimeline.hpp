@@ -97,6 +97,8 @@ public:
   // through its document history. Designer previews remain read-only.
   using PropertyWriter = std::function<bool(const nlohmann::ordered_json&, const std::string&, nlohmann::ordered_json)>;
   void setPropertyWriter(PropertyWriter write);
+  // Validate and persist a lane before changing the timeline or notifying observers.
+  void setTrackWriter(PropertyWriter write);
   [[nodiscard]] bool editingProperty() const;
   bool commitProperty();
   bool handleEvent(const glacier::render::InputEvent& event);
@@ -178,6 +180,7 @@ private:
   void paintActions(glacier::render::Renderer& renderer, const glacier::Theme& theme);
   void selectKey(int lane, int index);
   void moveKey();
+  [[nodiscard]] bool writeTrack(const std::string& key, const nlohmann::ordered_json& entries) const;
   void clearPointer();
   void cancelDrag();
   void stepKey(int direction);
@@ -187,6 +190,7 @@ private:
   EffectLifetime m_lifetime;
   Scroll m_scroll;
   RecordWriter m_writeRecord;
+  PropertyWriter m_writeTrack;
   std::set<TrackKey> m_overrides;
   std::set<TrackKey> m_hidden;
   AnimationPlayback m_playback;

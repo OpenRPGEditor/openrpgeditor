@@ -1,8 +1,10 @@
 #pragma once
 #include <angelscript.h>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 namespace ore::script {
 // Specialize Type<T> with a static NAME for each application type registered with AngelScript.
@@ -77,6 +79,35 @@ public:
     auto child = *this;
     child.m_space = m_space.empty() ? name : m_space + "::" + name;
     return child;
+  }
+
+  template <class Enum>
+    requires std::is_enum_v<Enum>
+  Bindings& enumeration(const std::string& name, std::initializer_list<std::pair<const char*, Enum>> values) {
+    if (!valid()) {
+      return *this;
+    }
+
+    const std::string previous = m_engine.GetDefaultNamespace();
+    int result = m_engine.SetDefaultNamespace(m_space.c_str());
+    if (result >= 0) {
+      result = m_engine.RegisterEnum(name.c_str());
+    }
+
+    for (const auto& [key, value] : values) {
+      if (result < 0) {
+        break;
+      }
+
+      result = m_engine.RegisterEnumValue(name.c_str(), key, static_cast<int>(value));
+    }
+
+    m_engine.SetDefaultNamespace(previous.c_str());
+    if (result < 0) {
+      *m_error = "Cannot bind " + m_space + "::" + name + " (AngelScript " + std::to_string(result) + ")";
+    }
+
+    return *this;
   }
 
   template <class R, class... Args>

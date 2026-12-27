@@ -67,6 +67,7 @@ add_library(ore_project STATIC
     Editor/App/Managers/DownloadDialog.cpp
     Editor/App/Managers/DownloadView.cpp
     Editor/App/Managers/NWJSPlayTest.cpp
+    Editor/App/Managers/NWJSVersionManager.cpp
     Editor/App/Managers/NWJSRuntime.cpp
     Editor/App/Managers/DownloadManager.cpp
     Editor/App/Managers/DownloadTransport.cpp

@@ -7,6 +7,7 @@
 #include "Editor/App/EditorCommandLine.hpp"
 #include "Editor/App/EditorTools.hpp"
 #include "Editor/App/EngineRequirements.hpp"
+#include "Editor/App/FunctionKeys.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/TileFlags.hpp"
 #include "Editor/Map/Checkerboard.hpp"
@@ -32,6 +33,11 @@
 #include "Editor/App/EditorExit.hpp"
 #include "Editor/App/FirstBoot/FirstBootWizard.hpp"
 #include "Editor/App/Managers/ClipboardManager.hpp"
+#include "Editor/App/Managers/DownloadDialog.hpp"
+#include "Editor/App/Managers/DownloadManager.hpp"
+#include "Editor/App/Managers/NWJSPlayTest.hpp"
+#include "Editor/App/Managers/NWJSRuntime.hpp"
+#include "Editor/App/Managers/NWJSVersionManager.hpp"
 #include "Editor/App/NoticeDialog.hpp"
 #include "Editor/App/PackageDialog.hpp"
 #include "Editor/App/ProjectProgress.hpp"
@@ -1086,11 +1092,15 @@ int main(int argc, char** argv) {
   renderer.window().deferCloseRequests(true);
   glacier::Action save(trNoop("Save"));
   glacier::Action load(trNoop("Reload"));
+  editor::DownloadManager downloads;
+  editor::DownloadDialog downloadDialog(downloads);
+  editor::NWJSVersionManager runtimeDialog(downloads);
+  editor::NWJSPlayTest playTest;
+  auto runtimePath = uiSettings.settings().getValue<std::string>("nwjsExecutable");
   editor::LcfImportDialog lcfDialog;
   editor::GitDialog gitDialog;
   editor::ErrorCheckingDialog errors;
   glacier::Action findReferences(trNoop("Find References…"));
-  findReferences.setShortcut(glacier::Key::F4);
   glacier::Action openGit(trNoop("Git Changes and History…"));
   glacier::MenuBar menu;
   auto* file = menu.addMenu(trNoop("&File"));
@@ -1197,6 +1207,10 @@ int main(int argc, char** argv) {
   view->addAction(&restore);
   auto* toolsMenu = menu.addMenu(trNoop("&Tools"));
   toolsMenu->addAction(&openDb);
+  glacier::Action openRuntime(trNoop("NWJS Version Manager…"));
+  glacier::Action openDownloads(trNoop("NW.js Downloads…"));
+  toolsMenu->addAction(&openRuntime);
+  toolsMenu->addAction(&openDownloads);
   glacier::Action importLcf(trNoop("Import RPG Maker 2000/2003 Events…"));
   toolsMenu->addAction(&importLcf);
   glacier::Action checkErrors(trNoop("Error Checking…"));
@@ -1213,6 +1227,13 @@ int main(int argc, char** argv) {
     status.showMessage(message);
     toasts.post(kind, std::move(message));
   };
+
+  auto* game = menu.addMenu(trNoop("&Game"));
+  glacier::Action play(trNoop("Play Test…"));
+  play.setShortcut(glacier::Key::R, glacier::KeyModifier::Control);
+  glacier::Action stopPlay(trNoop("Stop Play Test"));
+  game->addAction(&play);
+  game->addAction(&stopPlay);
 
   editor::EditorTools editorTools(windows, canvas, menu, status);
   layoutDesigner.triggered.connect([&](bool) {
@@ -1258,6 +1279,17 @@ int main(int argc, char** argv) {
 #endif
   editor::GameDebug debugger(windows);
   debugger.addTo(*editorTools.debugMenu());
+#if ORE_GAME_DEBUGGER
+  glacier::Action debugOnPlay(trNoop("Open Game Debugger on Play Test"));
+  debugOnPlay.setCheckable(true);
+  debugOnPlay.setChecked(uiSettings.settings().getValue<bool>("openGameDebuggerOnPlayTest", true));
+  game->addAction(&debugOnPlay);
+  debugOnPlay.toggled.connect([&](bool enabled) {
+    if (interactive && (!uiSettings.settings().setValue("openGameDebuggerOnPlayTest", enabled) || !uiSettings.save())) {
+      notify(Toast::Warning, tr("Could not save the game debugger preference."));
+    }
+  });
+#endif
   if (designer && !editorTools.openDesigner(layout)) {
     notify(Toast::Error, glacier::tr("Could not open the layout designer"));
   }
@@ -2073,13 +2105,91 @@ int main(int argc, char** argv) {
     save.trigger();
   });
 
+  const auto canPlay = [&] {
+    return hasProject() && project.documents && !canvas.activeLayer().editing() && !playTest.running();
+  };
+  const auto chooseRuntime = [&] {
+    return runtimeDialog.open(runtimePath, canPlay());
+  };
+  openRuntime.triggered.connect([&](bool) {
+    if (!chooseRuntime()) {
+      notify(Toast::Error, tr("Could not open the NWJS Version Manager."));
+    }
+  });
+
+  openDownloads.triggered.connect([&](bool) {
+    if (!downloadDialog.open()) {
+      notify(Toast::Error, tr("Could not open NW.js Downloads."));
+    }
+  });
+
+  runtimeDialog.selected.connect([&](std::string path) {
+    runtimePath = std::move(path);
+    if (interactive && (!uiSettings.settings().setValue("nwjsExecutable", runtimePath) || !uiSettings.save())) {
+      notify(Toast::Warning, tr("Could not save the NW.js selection. It will be used for this session."));
+    }
+  });
+
+  // Pin the executable named in the confirmation, even in automatic mode.
+  const auto resolveRuntime = [&] {
+    auto executable = editor::NWJSRuntime::resolve(runtimePath);
+    if (executable.empty()) {
+      notice.show(tr("NW.js"), tr("Could not find the NW.js executable."), tr("Choose a runtime in Tools → NWJS Version Manager or configure ORE_NWJS or PATH."));
+    }
+
+    return executable;
+  };
+
+  const auto requestPlay = [&] {
+    if (!canPlay()) {
+      return;
+    }
+
+    const auto runtime = resolveRuntime();
+    if (runtime.empty()) {
+      return;
+    }
+
+    notice.askToPlayTest(project.displayTitle(), runtime, [&, runtime, documents = project.documents] {
+      if (documents != project.documents || !canPlay()) {
+        return;
+      }
+
+      if (!playTest.launch(project.data.parent_path(), runtime)) {
+        notice.show(tr("Play Test"), tr("Could not start the play test."), playTest.error());
+        return;
+      }
+
+      notify(Toast::Info, tr("Play test started."));
+#if ORE_GAME_DEBUGGER
+      if (debugOnPlay.isChecked() && !debugger.open(playTest.port())) {
+        notify(Toast::Warning, tr("Could not open the game debugger."));
+      }
+#endif
+    });
+  };
+
+  runtimeDialog.playRequested.connect(requestPlay);
+  play.triggered.connect([&](bool) {
+    requestPlay();
+  });
+  stopPlay.triggered.connect([&](bool) {
+    playTest.stop();
+    notify(Toast::Info, tr("Play test stopped."));
+  });
+
   editor::BattleTest battleTest;
   databaseEditor.battleTestRequested.connect([&](int troopId) {
     if (!hasProject() || !project.documents) {
       return;
     }
 
-    notice.askToTestBattle(troopId, [&, troopId, documents = project.documents] {
+    const auto runtime = resolveRuntime();
+    if (runtime.empty()) {
+      return;
+    }
+
+    notice.askToTestBattle(troopId, runtime, [&, troopId, runtime, documents = project.documents] {
       if (documents != project.documents) {
         return;
       }
@@ -2087,11 +2197,10 @@ int main(int argc, char** argv) {
       const auto overlay = [&](std::string_view name, nlohmann::ordered_json& value) {
         databaseEditor.overlayBattleData(name, value);
       };
-
-      if (!battleTest.prepare(*documents, troopId, overlay) || !battleTest.launch()) {
-        notice.show(glacier::tr("Battle Test"), glacier::tr("Could not start the battle test."), battleTest.error());
+      if (!battleTest.prepare(*documents, troopId, overlay) || !battleTest.launch(runtime)) {
+        notice.show(tr("Battle Test"), tr("Could not start the battle test."), battleTest.error());
       } else {
-        notify(Toast::Info, glacier::tr("Battle test started."));
+        notify(Toast::Info, tr("Battle test started."));
       }
     });
   });
@@ -2274,6 +2383,26 @@ int main(int argc, char** argv) {
 
   glacier::Action settingsAction(trNoop("Settings..."));
   edit->addAction(&settingsAction);
+
+  editor::FunctionKeys functionKeys;
+  functionKeys.bind(glacier::Key::F4, findReferences);
+  functionKeys.bind(glacier::Key::F5, regionMode);
+  functionKeys.bind(glacier::Key::F6, eventMode);
+  functionKeys.bind(glacier::Key::F7, previewLayers);
+  functionKeys.bind(glacier::Key::F8, settingsAction);
+  functionKeys.bind(glacier::Key::F9, openDb);
+  functionKeys.bind(glacier::Key::F10, editorTools.pluginManagerAction());
+  functionKeys.bind(glacier::Key::F11, openRuntime);
+  const auto dispatchFunctionKey = [&](const InputEvent& event) {
+    auto* action = functionKeys.find(event);
+    if (action == nullptr || databaseEditor.editingOverlay() || canvas.activeLayer().editing() || mapBrowser.menuOpen()) {
+      return false;
+    }
+
+    menu.closeMenus();
+    action->trigger();
+    return true;
+  };
 
   std::optional<std::pair<bool, bool>> titleState;
   const auto refreshTitles = [&] {
@@ -2701,6 +2830,10 @@ int main(int argc, char** argv) {
   }
 
   openPackage(commandLine.packagePage);
+  if ((args.has("--nwjs-manager") && !chooseRuntime()) || (args.has("--downloads") && !downloadDialog.open())) {
+    std::cerr << tr("Could not open the requested NW.js window.") << '\n';
+    return 1;
+  }
   if (args.has("--about")) {
     about.trigger();
   }
@@ -2766,6 +2899,10 @@ int main(int argc, char** argv) {
   std::unordered_map<glacier::dock::DockWidget*, glacier::Vec2> floatingPointers;
   auto content = [&](glacier::dock::DockWidget* source, const InputEvent& e) {
     if (!hasProject()) {
+      return;
+    }
+
+    if (source != nullptr && dispatchFunctionKey(e)) {
       return;
     }
 
@@ -2953,8 +3090,8 @@ int main(int argc, char** argv) {
       return true;
     }
 #endif
-    return lcfDialog.isOpen() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() || regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() ||
-           package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
+    return lcfDialog.isOpen() || runtimeDialog.isOpen() || downloadDialog.isOpen() || mapWorkspace.isOpen() || referenceSearch.isOpen() || errors.isOpen() || gitDialog.isOpen() ||
+           regionEditor.isOpen() || routeDialog.isOpen() || eventDialog.isOpen() || package.isOpen() || preferences.isOpen() || notice.isOpen() || picker.isOpen() || newProject.isOpen();
   };
 
   appExit.inspect = [&] {
@@ -2988,6 +3125,7 @@ int main(int argc, char** argv) {
   do {
     const auto frameStart = Clock::now();
     pollTranslations(frameStart);
+    downloads.poll();
     if (appExit.waiting()) {
       gitDialog.poll();
       appExit.poll();
@@ -3002,6 +3140,12 @@ int main(int argc, char** argv) {
       }
     } else if (!appExit.active()) {
       pollGit();
+      runtimeDialog.poll();
+      downloadDialog.poll();
+      openRuntime.setEnabled(!canvas.activeLayer().editing());
+      openDownloads.setEnabled(!canvas.activeLayer().editing());
+      play.setEnabled(canPlay());
+      stopPlay.setEnabled(playTest.running());
       errors.poll();
       findReferences.setEnabled(hasProject() && !canvas.activeLayer().editing() && !gitDialog.writing());
       updatePluginActions();
@@ -3019,6 +3163,8 @@ int main(int argc, char** argv) {
     float h = metrics.logicalViewportHeight();
     layoutMain(w, h);
     const glacier::Rect viewport{0, 0, w, h};
+    runtimeDialog.layout(viewport);
+    downloadDialog.layout(viewport);
     preferences.layout(viewport);
 
     const bool editingTiles = databaseActive;
@@ -3119,6 +3265,16 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      if (runtimeDialog.isOpen()) {
+        runtimeDialog.handle(renderer, event, viewport);
+        continue;
+      }
+
+      if (downloadDialog.isOpen()) {
+        downloadDialog.handle(renderer, event, viewport);
+        continue;
+      }
+
       if (lcfDialog.isOpen()) {
         lcfDialog.handle(renderer, event, viewport);
         continue;
@@ -3155,9 +3311,7 @@ int main(int argc, char** argv) {
         continue;
       }
 
-      if (event.type == InputEventType::KeyFunction && event.matches(glacier::Key::F4) && !databaseEditor.editingOverlay()) {
-        menu.closeMenus();
-        findReferences.trigger();
+      if (dispatchFunctionKey(event)) {
         continue;
       }
 
@@ -3218,6 +3372,13 @@ int main(int argc, char** argv) {
     if (!modal && !preferences.isOpen()) {
       tools.pollFloatingEvents();
       docks.pollFloatingWindowEvents(content);
+    }
+
+    if (playTest.running()) {
+      playTest.poll();
+      if (!playTest.running() && playTest.lastError() != editor::NWJSPlayTest::Error::None) {
+        notify(Toast::Error, playTest.error());
+      }
     }
 
     if (battleTest.running()) {
@@ -3292,6 +3453,10 @@ int main(int argc, char** argv) {
 
     newProject.layout(viewport);
     newProject.render(renderer, theme);
+    runtimeDialog.layout(viewport);
+    runtimeDialog.render(renderer, theme);
+    downloadDialog.layout(viewport);
+    downloadDialog.render(renderer, theme);
     lcfDialog.render(renderer, theme);
     notice.render(renderer, theme);
     appExit.render(renderer, theme);

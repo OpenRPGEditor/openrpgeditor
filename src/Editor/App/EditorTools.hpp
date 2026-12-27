@@ -55,6 +55,10 @@ public:
 
   [[nodiscard]] ore::script::CommandEditors commandEditors();
 
+  glacier::Action& pluginManagerAction() noexcept {
+    return m_openManager;
+  }
+
   glacier::Action& pluginDebuggerAction() noexcept {
     return m_pluginDebug;
   }

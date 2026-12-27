@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/Database/DatabasePages.hpp"
+#include "Editor/Database/DocumentationController.hpp"
 #include "Editor/Database/LocaleController.hpp"
 #include "glacier/Glacier.hpp"
 #include <array>
@@ -17,13 +18,7 @@ public:
   void render(glacier::render::Renderer& renderer, const glacier::Theme& theme) override;
 
 private:
-  using Json = DatabasePages::Json;
-  enum class TopicAction {
-    Add,
-    Remove,
-    Up,
-    Down
-  };
+  using TopicAction = DocumentationController::Action;
 
   bool setupDocumentation();
   void showTopics();
@@ -55,6 +50,7 @@ private:
   std::string m_filter;
   bool m_byName{};
 
+  DocumentationController m_documentation;
   glacier::ComboBox* m_topics{};
   glacier::ListWidget* m_headings{};
   glacier::LineEdit* m_name{};

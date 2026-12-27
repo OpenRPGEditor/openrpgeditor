@@ -33,6 +33,7 @@
 #include "glacier/widgets/containers/Viewport.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include <algorithm>
@@ -405,6 +406,49 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
 
   };
 
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    for (const auto type : {MouseMove, MouseDown, MouseUp}) {
+      picker.handle({.type = type, .x = point.x, .y = point.y, .button = 1}, viewport);
+    }
+  };
+
+  const auto* cancel = button("cancel");
+  if (cancel == nullptr) {
+    return false;
+  }
+
+  for (const auto direction : {glacier::LayoutDirection::LeftToRight, glacier::LayoutDirection::RightToLeft}) {
+    picker.setLayoutDirection(direction);
+    picker.open(false, std::to_underlying(Change_HP));
+    render();
+    const int count = tabs->count();
+    for (int index = 1; index <= count; ++index) {
+      render();
+      click(tabs->tabRect(index % count));
+      if (tabs->currentIndex() != index % count) {
+        return false;
+      }
+
+      picker.handle({.type = KeyTab, .shift = true, .control = true}, viewport);
+      if (tabs->currentIndex() != index - 1) {
+        return false;
+      }
+
+      picker.handle({.type = KeyTab, .control = true}, viewport);
+      if (tabs->currentIndex() != index % count) {
+        return false;
+      }
+    }
+
+    render();
+    click(cancel->geometry());
+    if (picker.isOpen() || picker.result() != glacier::DialogCode::Rejected || picker.selection() != 0) {
+      return false;
+    }
+  }
+
+  picker.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
   int tab = 0;
   for (const auto& page : pages) {
     for (const bool useMz : {false, true}) {
@@ -440,9 +484,36 @@ bool checkCommandPages(editor::EventCommandDialog& dialog, glacier::render::Rend
         }
 
         const auto center = glacier::util::rectCenter(item->geometry());
-        for (const auto type : {MouseMove, MouseDown, MouseUp}) {
-          dialog.handle({.type = type, .x = center.x, .y = center.y, .button = 1}, viewport);
+        const auto press = [&] {
+          dialog.handle({.type = MouseDown, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = true}, viewport);
+        };
+
+        const auto release = [&] {
+          dialog.handle({.type = MouseUp, .x = center.x, .y = center.y, .button = 1, .leftButtonHeld = false}, viewport);
+        };
+
+        for (const auto interruption : {MouseMove, MouseLeave, FocusLost}) {
+          press();
+          if (!item->isPressed()) {
+            return false;
+          }
+
+          dialog.handle({.type = interruption, .x = center.x, .y = center.y, .leftButtonHeld = false}, viewport);
+          release();
+          if (!picker.isOpen() || item->isPressed() || picker.selection() != 0) {
+            return false;
+          }
         }
+
+        press();
+        dialog.handle({.type = MouseMove, .x = center.x + 1, .y = center.y, .leftButtonHeld = true}, viewport);
+        // Some providers cannot report held buttons on every motion event.
+        dialog.handle({.type = MouseMove, .x = center.x, .y = center.y}, viewport);
+        if (!item->isPressed() || !picker.isOpen()) {
+          return false;
+        }
+
+        release();
 
         if (command == Show_Text) {
           const auto& parameters = dialog.command().at("parameters");

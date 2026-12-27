@@ -365,6 +365,13 @@ void CommandPicker::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
 
+  const bool lost = (event.type == MouseMove || event.type == MouseLeave) && event.leftButtonHeld == false;
+  if (lost || event.type == FocusLost || event.type == KeyEscape || event.type == MouseDown) {
+    if (auto* button = std::exchange(m_pressed, nullptr)) {
+      button->setPressed(false);
+    }
+  }
+
   if (m_preset->handlePopupEvent(event)) {
     return;
   }
@@ -383,12 +390,6 @@ void CommandPicker::handle(const render::InputEvent& event, Rect viewport) {
 
   if (handleMove(event, m_bounds.width > 0 ? m_bounds : viewport)) {
     return;
-  }
-
-  if (event.type == FocusLost || (event.type == MouseMove && !event.leftButtonHeld)) {
-    if (auto* button = std::exchange(m_pressed, nullptr)) {
-      button->setPressed(false);
-    }
   }
 
   if (event.type == KeyTab && event.control) {
@@ -442,7 +443,7 @@ void CommandPicker::handle(const render::InputEvent& event, Rect viewport) {
   if (event.type == MouseUp && event.button == 1 && m_pressed != nullptr) {
     auto* button = std::exchange(m_pressed, nullptr);
     button->setPressed(false);
-    if (button->geometry().contains(point)) {
+    if (button->isFocused() && button->isVisible() && button->isEnabled() && button->geometry().contains(point)) {
       button->click();
     }
 

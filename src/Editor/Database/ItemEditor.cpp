@@ -142,11 +142,7 @@ struct ItemEditor::Impl {
   bool ready{};
   ItemController controller;
   std::string error;
-  std::vector<int> visible;
-  std::string query;
-  bool nameOnly{};
   bool updating{};
-  int slot = -1;
   RecordPanel* column{};
   glacier::TableView* list{};
   Section general;
@@ -179,8 +175,8 @@ struct ItemEditor::Impl {
     ready = true;
     column->setTitle(glacier::tr("Items"));
     list->rowSelected.connect([this](int row) {
-      if (!updating && row >= 0 && row < int(visible.size())) {
-        populate(visible[row]);
+      if (!updating && controller.select(row)) {
+        populate(controller.slot());
       }
     });
 
@@ -199,7 +195,7 @@ struct ItemEditor::Impl {
     });
 
     preview->clicked.connect([this] {
-      if (slot < 0 || effects->isEditing() || icons.isOpen()) {
+      if (controller.slot() < 0 || effects->isEditing() || icons.isOpen()) {
         return;
       }
 
@@ -211,7 +207,7 @@ struct ItemEditor::Impl {
 
     icons.accepted.connect([this] {
       const int index = icons.selected();
-      if (slot < 0 || index < 0) {
+      if (controller.slot() < 0 || index < 0) {
         return;
       }
 
@@ -341,7 +337,7 @@ struct ItemEditor::Impl {
     }
 
     const auto change = [this, key, nested = &section == &damage](Json next) {
-      if (updating || slot < 0) {
+      if (updating || controller.slot() < 0) {
         return;
       }
 
@@ -350,7 +346,7 @@ struct ItemEditor::Impl {
         return;
       }
 
-      auto data = rpgm::ItemFields(controller.document(), slot).withDamageField(key, std::move(next));
+      auto data = rpgm::ItemFields(controller.document(), controller.slot()).withDamageField(key, std::move(next));
       if (!data.is_null()) {
         update("damage", std::move(data));
         if (std::string_view(key) == "type") {
@@ -407,14 +403,9 @@ struct ItemEditor::Impl {
     return true;
   }
 
-  [[nodiscard]] std::string label(int row) const {
-    const auto& data = controller.document();
-    return std::format("{:04}: {}", data.id(row), data.name(row));
-  }
-
   void update(const std::string& key, Json next) {
-    if (!updating && controller.update(slot, key, std::move(next)) && key == "name") {
-      list->setCellText(list->selectedRow(), 0, label(slot));
+    if (!updating && controller.update(controller.slot(), key, std::move(next)) && key == "name") {
+      list->setCellText(list->selectedRow(), 0, controller.label(controller.slot()));
     }
   }
 
@@ -424,7 +415,7 @@ struct ItemEditor::Impl {
 
   void refreshIcon() const {
     const int index = iconIndex->value();
-    if (slot < 0 || index <= 0) {
+    if (controller.slot() < 0 || index <= 0) {
       preview->setImage({});
       return;
     }
@@ -449,12 +440,12 @@ struct ItemEditor::Impl {
   }
 
   void refreshChoice(glacier::ComboBox* box) {
-    if (slot < 0) {
+    if (controller.slot() < 0) {
       return;
     }
 
     const bool previous = std::exchange(updating, true);
-    const rpgm::ItemFields item(controller.document(), slot);
+    const rpgm::ItemFields item(controller.document(), controller.slot());
     if (box == scope) {
       populateScopes(*scope, effects->choices()->isMZ(), item.number("scope"), scopeIds);
     } else {
@@ -465,7 +456,7 @@ struct ItemEditor::Impl {
   }
 
   void syncDamage() {
-    const rpgm::ItemFields item(controller.document(), slot);
+    const rpgm::ItemFields item(controller.document(), controller.slot());
     for (const auto& control : damage.fields) {
       control.widget->setEnabled(item.acceptsDamageField(control.widget->objectName()));
     }
@@ -477,7 +468,6 @@ struct ItemEditor::Impl {
       combo->hidePopup();
     }
 
-    slot = row;
     if (!ready) {
       return;
     }
@@ -529,39 +519,19 @@ struct ItemEditor::Impl {
     effects->setEntries(false, entries);
   }
 
-  void refresh(int row) {
+  void refresh(int preferred) {
     updating = true;
     list->clearRows();
-    visible.clear();
-    int selected = 0;
-    const auto& data = controller.document();
-    for (int i = 1; i <= data.maximum(); ++i) {
-      if (!rpgm::ItemFields(data, i).valid()) {
-        continue;
-      }
-
-      const auto title = label(i);
-      const auto haystack = nameOnly ? data.name(i) : std::string_view(title);
-      if (!query.empty() && std::ranges::search(haystack, query, [](unsigned char a, unsigned char b) {
-                              return std::tolower(a) == std::tolower(b);
-                            }).empty()) {
-        continue;
-      }
-
-      if (row == i) {
-        selected = int(visible.size());
-      }
-
-      visible.push_back(i);
-      list->addRow({title});
-    }
-
-    if (!visible.empty()) {
+    const int selected = controller.rebuild(preferred, [this](std::string title) {
+      list->addRow({std::move(title)});
+    });
+    if (selected >= 0) {
       list->setSelectedRow(selected);
+      list->scrollToRow(selected);
     }
 
     updating = false;
-    populate(visible.empty() ? -1 : visible[selected]);
+    populate(controller.slot());
   }
 };
 
@@ -585,7 +555,6 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
   const auto& previous = m->controller.file();
   if (!previous.empty() && previous.lexically_normal() != file.lexically_normal()) {
     m->controller = {};
-    m->query.clear();
     m->refresh(-1);
     m->effects->setEntries(false, Json::array());
     m->effects->setProject({});
@@ -596,7 +565,6 @@ bool ItemEditor::load(const fs::path& file, const nlohmann::ordered_json* events
   }
 
   m->effects->setProject(file.parent_path(), events);
-  m->query.clear();
   m->refresh(1);
   return true;
 }
@@ -644,11 +612,11 @@ bool ItemEditor::setMaximum(int count) {
     return true;
   }
 
-  if (!m->controller.resize(count, m->slot)) {
+  if (!m->controller.resize(count, m->controller.preferred())) {
     return false;
   }
 
-  m->refresh(std::min(m->slot, count));
+  m->refresh(std::min(m->controller.preferred(), count));
   return true;
 }
 
@@ -669,7 +637,7 @@ bool ItemEditor::canRedo() const {
 }
 
 void ItemEditor::undo(bool redo) {
-  if (const auto slot = m->controller.undo(redo, m->slot)) {
+  if (const auto slot = m->controller.undo(redo, m->controller.preferred())) {
     m->refresh(*slot);
   }
 }
@@ -681,81 +649,33 @@ void ItemEditor::discard() {
 
   m->controller.discard();
   m->error.clear();
-  m->refresh(m->slot);
+  m->refresh(m->controller.preferred());
 }
 
 int ItemEditor::selectedId() const {
-  return m->controller.document().id(m->slot);
+  return m->controller.document().id(m->controller.slot());
 }
 
 std::string_view ItemEditor::name() const {
-  return m->controller.document().name(m->slot);
+  return m->controller.document().name(m->controller.slot());
 }
 
 void ItemEditor::filter(std::string_view query, bool nameOnly) {
-  if (!m->ready) {
-    return;
+  if (m->ready && m->controller.filter(query, nameOnly)) {
+    m->refresh(m->controller.preferred());
   }
-
-  if (m->query == query && m->nameOnly == nameOnly) {
-    return;
-  }
-
-  m->query = query;
-  m->nameOnly = nameOnly;
-  m->refresh(m->slot);
 }
 
 bool ItemEditor::hasEffectReference(int id, int effect) const {
-  if (!m->ready || id <= 0 || effect < 0) {
-    return false;
-  }
-
-  const auto& document = m->controller.document();
-  const auto matches = [&](int slot) {
-    const rpgm::ItemFields item(document, slot);
-    if (!item.valid() || document.id(slot) != id) {
-      return false;
-    }
-
-    const auto& effects = item.effects();
-    return effects.is_array() && std::cmp_less(effect, effects.size());
-  };
-
-  if (matches(id)) {
-    return true;
-  }
-
-  // Imported records can have a different ID from their array slot.
-  const int count = document.maximum();
-  for (int index = 0; index < count; ++index) {
-    if (matches(index + 1)) {
-      return true;
-    }
-  }
-
-  return false;
+  return m->ready && m->controller.hasEffectReference(id, effect);
 }
 
 bool ItemEditor::selectItem(int id, int effect) {
-  const auto& document = m->controller.document();
-  const auto found = std::ranges::find_if(m->visible, [&](int slot) {
-    return document.id(slot) == id;
-  });
-
-  if (found == m->visible.end() || effect < -1) {
+  const int row = m->controller.visibleRow(id, effect);
+  if (!m->ready || row < 0) {
     return false;
   }
 
-  if (effect >= 0) {
-    const rpgm::ItemFields item(document, *found);
-    const auto& effects = item.effects();
-    if (!effects.is_array() || std::cmp_greater_equal(effect, effects.size())) {
-      return false;
-    }
-  }
-
-  const int row = static_cast<int>(found - m->visible.begin());
   m->list->setSelectedRow(row);
   m->list->scrollToRow(row);
   return effect < 0 || m->effects->selectEntry(effect);
@@ -794,7 +714,7 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
     return true;
   }
 
-  if (m->slot >= 0 && m->effects->handle(renderer, event, cursor)) {
+  if (m->controller.slot() >= 0 && m->effects->handle(renderer, event, cursor)) {
     return true;
   }
 
@@ -814,7 +734,7 @@ bool ItemEditor::handle(glacier::render::Renderer& renderer, const glacier::rend
     return true;
   }
 
-  if (m->slot < 0) {
+  if (m->controller.slot() < 0) {
     return false;
   }
 

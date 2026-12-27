@@ -2,6 +2,7 @@
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
 #include "Editor/Database/SystemController.hpp"
+#include "Editor/Picker/AudioPicker.hpp"
 #include "Editor/Picker/ImagePicker.hpp"
 #include "Editor/Picker/ObjectPicker.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -54,7 +55,7 @@ void exercise(bool mz) {
   Fixture fixture{root};
   auto document = Json::parse(R"({
     "gameTitle":"Sample","currencyUnit":"G","partyMembers":[1,2],"magicSkills":[2],"optDisplayTp":true,"optSideView":false,"optDrawTitle":true,
-    "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100},
+    "battleback1Name":"Sea","battleback2Name":"Sky","title1Name":"Clouds","title2Name":"Castle","titleBgm":{"name":"Theme","pitch":100,"extra":15},"sounds":[{"name":"Cursor","volume":90}],
     "elements":["","Fire","Ice"],"armorTypes":["","Shield"],"skillTypes":["","Magic"],"weaponTypes":["","Sword","Wand","Bow","Axe","Claw"],"equipTypes":["","Weapon"],
     "terms":{"basic":["Level","Lv"],"params":["Max HP","Max MP"],"commands":["Fight",null],"messages":{"a/b~c":"Value %1","actorDamage":"%1 took %2 damage!","victory":"%1 won!","bgmVolume":"Music","alwaysDash":"Run","custom":{"line":"Text"},"pluginFlag":false}},
     "attackMotions":[{"type":0,"weaponImageId":0},{"type":1,"weaponImageId":2,"extra":9},{"type":2,"weaponImageId":6},{"type":1,"weaponImageId":88}],
@@ -352,6 +353,35 @@ void exercise(bool mz) {
   selectRow(*music, 0);
   auto* pitch = find.operator()<glacier::SpinBox>("pitch");
   require(pitch->isEnabled() && pitch->value() == 100);
+  auto cueCell = music->rowRect(0);
+  cueCell.width = music->columnWidth(0);
+  pitch->setValue(108);
+  click(cueCell, 2);
+  auto* audioPicker = dynamic_cast<editor::AudioPicker*>(editor.activeDialog());
+  require(audioPicker != nullptr && audioPicker->audio().at("pitch") == 108);
+  require(editor.handleDialog({.type = KeyEscape}, area) && editor.activeDialog() == nullptr);
+  require(pages.document().at("titleBgm") == document.at("titleBgm") && pitch->value() == 108);
+  require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() == audioPicker);
+  auto* mixerPitch = dynamic_cast<glacier::SpinBox*>(audioPicker->findChild("pitch"));
+  require(mixerPitch != nullptr);
+  mixerPitch->setValue(118);
+  audioPicker->accept();
+  auto expectedCue = document.at("titleBgm");
+  expectedCue.at("pitch") = 118;
+  require(pages.document().at("titleBgm") == expectedCue);
+  require(pages.undo() && pages.document().at("titleBgm") == document.at("titleBgm"));
+  editor.refresh();
+  auto* sounds = find.operator()<glacier::TableView>("sounds");
+  selectRow(*sounds, 0);
+  require(editor.handle({.type = KeyEnter}, area) && editor.activeDialog() == audioPicker);
+  require(audioPicker->audio().at("name") == "Cursor");
+  mixerPitch->setValue(127);
+  require(pages.set("/sounds/0/volume", 80));
+  audioPicker->accept();
+  require(!pages.document().at("sounds").at(0).contains("pitch") && pages.document().at("sounds").at(0).at("volume") == 80);
+  require(pages.undo());
+  editor.refresh();
+  selectRow(*music, 0);
   require(pages.set("/titleBgm/pitch", 95));
   pitch->setValue(117);
   click(find.operator()<glacier::PushButton>("apply")->geometry());

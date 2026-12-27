@@ -887,8 +887,9 @@ bool DatabasePageEditor::handleEffects(glacier::render::Renderer& renderer, cons
     return m_animations->handle(event, {.x = 0, .y = 0, .width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});
   }
 
-  if (m_system != nullptr && m_panel == m_system && m_system->handleDialog(event)) {
-    return true;
+  if (m_system != nullptr && m_panel == m_system && m_system->activeDialog() != nullptr) {
+    const auto& metrics = renderer.window().displayMetrics();
+    return m_system->handleDialog(event, {.width = metrics.logicalViewportWidth(), .height = metrics.logicalViewportHeight()});
   }
 
   if (m_pickers && m_pickers->isOpen()) {

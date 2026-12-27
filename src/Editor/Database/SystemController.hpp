@@ -7,6 +7,7 @@
 #include "Editor/App/TranslationKey.hpp"
 #include "Editor/Database/DatabasePages.hpp"
 #include "Editor/Database/StartMaps.hpp"
+#include "Editor/Project/AudioCategory.hpp"
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
@@ -235,6 +236,38 @@ public:
     }
 
     return nullptr;
+  }
+
+  [[nodiscard]] std::optional<AudioCategory> audioCategory(const Path& selected) const {
+    if (!current() || m_category != SYSTEM || selected.empty() || selected.back() != "name") {
+      return std::nullopt;
+    }
+
+    const auto* value = find(selected);
+    if (value == nullptr || !value->is_string()) {
+      return std::nullopt;
+    }
+
+    const auto cue = selected.parent_pointer();
+    if (cue == Path("/titleBgm") || cue == Path("/battleBgm")) {
+      return AudioCategory::Bgm;
+    }
+
+    if (cue == Path("/victoryMe") || cue == Path("/defeatMe") || cue == Path("/gameoverMe")) {
+      return AudioCategory::Me;
+    }
+
+    if (!cue.empty() && cue.parent_pointer() == Path("/sounds")) {
+      return AudioCategory::Se;
+    }
+
+    if (!cue.empty() && cue.back() == "bgm" && std::ranges::any_of(VEHICLES, [&](const auto* vehicle) {
+          return cue.parent_pointer() == Path{} / vehicle;
+        })) {
+      return AudioCategory::Bgm;
+    }
+
+    return std::nullopt;
   }
 
   [[nodiscard]] Result apply(const Path& selected, std::string_view text, const Json& audio) {

@@ -1,3 +1,5 @@
+#include "glacier/widgets/buttons/RadioButton.hpp"
+#include <format>
 #if !ORE_COMPILE_LAYOUTS
 #include "glacier/core/Resource.hpp"
 #endif
@@ -240,6 +242,7 @@ struct SystemRecords::Impl {
     } else {
       bindFields(*form->rootWidget());
       if (category == SystemController::SYSTEM) {
+        bindSizes();
         get<glacier::PushButton>("apply")->clicked.connect([this] {
           apply();
         });
@@ -581,6 +584,32 @@ struct SystemRecords::Impl {
     return get<EllipsisButton>(field == MotionField::Image ? "motionImage" : "motionType");
   }
 
+  void bindSizes() {
+    for (const auto& group : SystemController::SIZES) {
+      for (const int size : group.choices) {
+        auto* button = get<glacier::RadioButton>(std::format("{}{}", group.key, size));
+        button->toggled.connect([this, key = group.key, size](bool checked) {
+          if (checked && !updating) {
+            controller.setAssetSize(key, size);
+            refresh();
+          }
+        });
+      }
+    }
+  }
+
+  void showSizes() const {
+    form->widget("sizes")->setVisible(controller.isMZ());
+    for (const auto& group : SystemController::SIZES) {
+      const auto current = controller.assetSize(group.key);
+      for (const int size : group.choices) {
+        auto* button = get<glacier::RadioButton>(std::format("{}{}", group.key, size));
+        button->setEnabled(current.has_value());
+        button->setChecked(current == size);
+      }
+    }
+  }
+
   void showMotions() {
     auto* table = get<glacier::TableView>("attackMotions");
     table->setHeaders({glacier::tr("Type"), glacier::tr("Motion"), glacier::tr("Image")});
@@ -722,6 +751,7 @@ struct SystemRecords::Impl {
       get<glacier::TableView>(id)->setHeaders({glacier::tr("Type"), glacier::tr("Filename")});
     }
 
+    showSizes();
     showMotions();
     showVehicles();
     showTone();
@@ -730,6 +760,10 @@ struct SystemRecords::Impl {
     get<glacier::PushButton>("battleImages")->setEnabled(controller.hasImages(false));
     get<glacier::GroupBox>("categories")->setVisible(controller.document().contains("itemCategories"));
     for (const auto& [key, value] : controller.document().items()) {
+      if (const auto size = controller.assetSize(key); query.empty() && size && SystemController::preset(key, *size)) {
+        continue;
+      }
+
       if (key == "terms" || key == "variables" || key == "switches" || std::ranges::find(TYPE_KEYS, key) != TYPE_KEYS.end() || key == "gameTitle" || key == "currencyUnit" || key == "menuCommands" ||
           key == "itemCategories" || (form->widget(key) && value.is_boolean())) {
         continue;

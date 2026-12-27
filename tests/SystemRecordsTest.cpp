@@ -10,9 +10,11 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <format>
 #include <png.h>
 #include <vector>
 
@@ -394,7 +396,45 @@ void exercise(bool mz) {
   require(pages.undo() && pages.document() == beforeMotion);
   editor.refresh();
 
+  controller.refresh();
+  require(find.operator()<glacier::Widget>("sizes")->isVisible() == mz);
+  require(!controller.setAssetSize("tileSize", 17) && !controller.setAssetSize("versionId", 32));
+  if (!mz) {
+    require(!controller.setAssetSize("tileSize", 32));
+  }
+
   if (mz) {
+    const auto beforeSizes = pages.document();
+    const auto radio = [&](std::string_view key, int size) {
+      return find.operator()<glacier::RadioButton>(std::format("{}{}", key, size));
+    };
+
+    for (const auto& group : editor::SystemController::SIZES) {
+      const auto first = group.choices.front();
+      require(radio(group.key, first)->isChecked());
+      click(radio(group.key, first)->geometry());
+      require(pages.document() == beforeSizes);
+      for (const int size : group.choices.subspan(1)) {
+        click(radio(group.key, size)->geometry());
+        require(pages.document().at(group.key) == size && radio(group.key, size)->isChecked() && !radio(group.key, first)->isChecked());
+        require(pages.undo() && pages.document() == beforeSizes);
+        require(pages.undo(true) && pages.document().at(group.key) == size);
+        require(pages.undo() && pages.document() == beforeSizes);
+        editor.refresh();
+      }
+    }
+
+    require(pages.set("/iconSize", 20));
+    require(!controller.setAssetSize("faceSize", 96));
+    editor.refresh();
+    require(!radio("iconSize", 32)->isChecked());
+    click(radio("iconSize", 24)->geometry());
+    require(pages.document().at("iconSize") == 24 && pages.undo() && pages.document().at("iconSize") == 20);
+    require(pages.undo() && pages.set("/iconSize", "custom"));
+    editor.refresh();
+    require(!radio("iconSize", 32)->isEnabled() && pages.undo());
+    editor.refresh();
+    click(radio("faceSize", 96)->geometry());
     auto* advanced = find.operator()<glacier::TableView>("advanced");
     int row = 0;
     while (row < advanced->rowCount() && advanced->cellText(row, 0) != "Font Size") {
@@ -448,6 +488,7 @@ void exercise(bool mz) {
   require(pages.document()["terms"]["messages"]["a/b~c"] == "Value %1!");
   require(pages.save() && !pages.isModified());
   const auto saved = Json::parse(std::ifstream(file), nullptr, false);
+  require(!saved.contains("tileSize") && !saved.contains("iconSize") && saved.value("faceSize", 0) == (mz ? 96 : 0));
   require(saved["extension"] == document["extension"] && saved.contains("advanced") == mz && saved["gameTitle"] == "Sample!");
 }
 } // namespace

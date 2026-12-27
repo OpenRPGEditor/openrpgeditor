@@ -1,6 +1,7 @@
 #ifndef ORE_SYSTEM_CONTROLLER_HPP
 #define ORE_SYSTEM_CONTROLLER_HPP
 
+#include "Database/Database.hpp"
 #include "Database/Globals.hpp"
 #include "Database/System.hpp"
 #include "Editor/Database/DatabasePages.hpp"
@@ -8,13 +9,16 @@
 #include "Editor/Project/ResourceManager.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Math.hpp"
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -59,6 +63,7 @@ public:
   void refresh() {
     m_category = category();
     m_watch = m_pages->watchSystem();
+    m_mz = m_category == SYSTEM && detectMZ();
     cancelPicker();
   }
 
@@ -181,6 +186,53 @@ public:
     return std::nullopt;
   }
 
+  struct SizeOptions {
+    std::string_view key;
+    std::span<const int> choices;
+  };
+
+  static constexpr std::array TILE_SIZES{48, 32, 24, 16};
+  static constexpr std::array ICON_SIZES{32, 24, 16, 12, 8};
+  static constexpr std::array FACE_SIZES{144, 96, 48, 40, 32};
+  static constexpr std::array SIZES{
+      SizeOptions{.key = "tileSize", .choices = TILE_SIZES},
+      SizeOptions{.key = "iconSize", .choices = ICON_SIZES},
+      SizeOptions{.key = "faceSize", .choices = FACE_SIZES},
+  };
+
+  [[nodiscard]] bool isMZ() const {
+    return m_mz;
+  }
+
+  [[nodiscard]] std::optional<int> assetSize(std::string_view key) const {
+    const auto* group = std::ranges::find(SIZES, key, &SizeOptions::key);
+    if (!m_mz || group == SIZES.end()) {
+      return std::nullopt;
+    }
+
+    const auto value = document().find(key);
+    if (value == document().end()) {
+      // The engine uses the largest preset when older projects omit this field.
+      return group->choices.front();
+    }
+
+    if (!value->is_number_integer() || *value <= 0 || *value > std::numeric_limits<int>::max()) {
+      return std::nullopt;
+    }
+
+    return value->get<int>();
+  }
+
+  [[nodiscard]] static bool preset(std::string_view key, int size) {
+    const auto* group = std::ranges::find(SIZES, key, &SizeOptions::key);
+    return group != SIZES.end() && std::ranges::contains(group->choices, size);
+  }
+
+  bool setAssetSize(std::string_view key, int size) {
+    const auto previous = assetSize(key);
+    return previous && *previous != size && preset(key, size) && set("/" + std::string(key), size);
+  }
+
   enum class MotionField : std::uint8_t {
     Type,
     Image,
@@ -199,9 +251,8 @@ public:
         choices.emplace(static_cast<int>(value), DecodeEnumName(value));
       }
     } else {
-      const bool mz = document().contains("advanced") || document().contains("battleSystem");
       for (const auto value : magic_enum::enum_values<MotionImage>()) {
-        choices.emplace(static_cast<int>(value), mz && value == MotionImage::Cane ? glacier::tr("Staff") : DecodeEnumName(value));
+        choices.emplace(static_cast<int>(value), m_mz && value == MotionImage::Cane ? glacier::tr("Staff") : DecodeEnumName(value));
       }
     }
 
@@ -522,6 +573,25 @@ private:
     return slot == 0 ? Path{} : Path{} / VEHICLES.at(slot - 1);
   }
 
+  [[nodiscard]] bool detectMZ() const {
+    namespace fs = std::filesystem;
+    const auto root = m_pages->file().parent_path().parent_path();
+    if (const auto* database = ::Database::instance(); database != nullptr && database->basePath == root) {
+      return database->isMZ();
+    }
+
+    std::error_code error;
+    if (fs::is_regular_file(root / "Game.rmmzproject", error)) {
+      return true;
+    }
+
+    if (fs::is_regular_file(root / "Game.rpgproject", error)) {
+      return false;
+    }
+
+    return document().contains("advanced") || document().contains("battleSystem");
+  }
+
   [[nodiscard]] bool current() const {
     return category() == m_category && m_watch.valid();
   }
@@ -537,6 +607,7 @@ private:
   DatabasePages* m_pages;
   DatabasePages::RecordWatch m_watch;
   int m_category{-1};
+  bool m_mz{};
   std::optional<bool> m_title;
   std::optional<std::size_t> m_vehicle;
   bool m_editingTone{};

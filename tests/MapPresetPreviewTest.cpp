@@ -141,6 +141,7 @@ int main() {
   const auto revision = canvas.layers.at(0).revision();
   auto replacement = sets;
   replacement.at(1).at("name") = "Woods";
+  replacement.at(1).emplace("mode", 0);
   replacement.at(1).emplace("flags", editor::Json::array({0, 0, 16}));
   replacement.at(1).at("tilesetNames").at(5) = "";
   replacement.at(1).at("tilesetNames").at(6) = "Forest";
@@ -159,13 +160,50 @@ int main() {
     return 1;
   }
 
+  // Publishing a database edit must not reopen the map or checkpoint a stroke.
+  if (!check(canvas.refreshTileset(project) && canvas.tileset == "Woods" && canvas.worldTileset && canvas.tiles.isUpper(2) && canvas.tiles.images.at(5).isNull() &&
+             matches(canvas.tiles.images.at(6), 0, 0, GREEN))) {
+    return 1;
+  }
+
+  if (!check(canvas.updated() == edited && canvas.isModified() && canvas.layers.at(0).canUndo() && canvas.layers.at(0).revision() == revision)) {
+    return 1;
+  }
+
+  replacement.at(1).at("name") = "Broken";
+  replacement.at(1).at("flags") = editor::Json::array();
+  replacement.at(1).at("mode") = 1;
+  replacement.at(1).at("tilesetNames").at(5) = "Town";
+  replacement.at(1).at("tilesetNames").at(8) = "Missing";
+  publish(rpgm::files::TILESETS, replacement);
+  if (!check(!canvas.refreshTileset(project) && canvas.tileset == "Woods" && canvas.worldTileset && canvas.tiles.isUpper(2) && canvas.tiles.images.at(5).isNull() &&
+             matches(canvas.tiles.images.at(6), 0, 0, GREEN))) {
+    return 1;
+  }
+
   replacement.at(1).at("tilesetNames").at(8) = 9;
   publish(rpgm::files::TILESETS, replacement);
   if (!check(!editor::MapPresetPreview::loadTiles(project, tree, 1, error) && !error.empty())) {
     return 1;
   }
 
+  if (!check(!canvas.refreshTileset(project) && canvas.tileset == "Woods" && canvas.tiles.isUpper(2))) {
+    return 1;
+  }
+
   publish(rpgm::files::TILESETS, sets);
+  const auto current = project.documents;
+  project.documents = std::make_shared<rpgm::DatabaseDocuments>(project.data);
+  publish(rpgm::files::TILESETS, sets);
+  if (!check(!canvas.refreshTileset(project) && canvas.tileset == "Woods")) {
+    return 1;
+  }
+
+  project.documents = current;
+  if (!check(canvas.refreshTileset(project) && !canvas.worldTileset && canvas.tileset == "Town" && !canvas.tiles.isUpper(2) && matches(canvas.tiles.images.at(5), 0, 0, RED) &&
+             canvas.tiles.images.at(6).isNull() && canvas.updated() == edited && canvas.layers.at(0).revision() == revision)) {
+    return 1;
+  }
 
   if (!check(!editor::MapPresetPreview::create(project, tree, 0, error) && !error.empty())) {
     return 1;

@@ -92,6 +92,15 @@ public:
     select(m_selection.at(page));
   }
 
+  void refreshSheets() {
+    if (!hasPage(m_page)) {
+      selectPage(0);
+      return;
+    }
+
+    layout();
+  }
+
   void sample(int id) {
     if (id < 0) {
       return;

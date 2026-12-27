@@ -495,6 +495,11 @@ public:
   std::array<MapDocument, 5> layers;
   MapEntry entry;
   std::string tileset;
+  bool worldTileset{};
+
+  [[nodiscard]] bool refreshTileset(const Project& project) {
+    return loadTileset(project, false);
+  }
 
   std::shared_ptr<rpgm::DatabaseDocuments> documents;
 
@@ -656,41 +661,9 @@ public:
     }
 
     resetMotion();
-    const auto id = source["tilesetId"].get<size_t>();
-    const auto& sets = documents->value(rpgm::files::dataFile(project.data, rpgm::files::TILESETS));
-    if (id >= sets.size()) {
-      diagnostics.error("Invalid tileset index");
-      return diagnostics;
-    }
-
-    const auto& set = sets[id];
-    if (!set.contains("name") || !set["name"].is_string() || !set.contains("tilesetNames") || !set["tilesetNames"].is_array() || set["tilesetNames"].size() != 9) {
+    if (!loadTileset(project, true)) {
       diagnostics.error("Invalid tileset");
       return diagnostics;
-    }
-
-    for (const auto& sheet : set["tilesetNames"]) {
-      if (!sheet.is_string()) {
-        diagnostics.error("Invalid tileset sheet");
-        return diagnostics;
-      }
-    }
-
-    tileset = set.at("name");
-    tiles.tileSize = project.tileSize;
-    tiles.characterShift = project.characterShift;
-    tiles.flags.clear();
-    if (set.contains("flags") && set["flags"].is_array()) {
-      for (const auto& flag : set["flags"]) {
-        tiles.flags.push_back(flag.is_number_integer() ? flag.get<unsigned>() : 0);
-      }
-    }
-
-    for (size_t i = 0; i < tiles.images.size(); ++i) {
-      const std::string name = set.at("tilesetNames").at(i);
-      if (!name.empty() && ResourceManager::validSheetName(name)) {
-        tiles.images[i] = ResourceManager::instance()->loadTilesetImage(name);
-      }
     }
 
     if (reload && input) {
@@ -705,6 +678,8 @@ public:
   }
 
 private:
+  bool loadTileset(const Project& project, bool opening);
+
   void decodeEvent(int row, int i, const Json& event) {
     const auto slot = static_cast<std::size_t>(row);
     actors.at(slot) = {.id = i, .x = event.at("x").get<int>(), .y = event.at("y").get<int>()};

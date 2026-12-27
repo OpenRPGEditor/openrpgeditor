@@ -64,6 +64,7 @@ add_library(ore_project STATIC
     Editor/Map/Commands/EventLocale.cpp
     Editor/Map/EventLocaleDialog.cpp
     Editor/Map/Tilemap/MapTiles.cpp
+    Editor/Map/Tilemap/MapTileset.cpp
     Editor/Map/Tilemap/TilePainter.cpp
     Editor/App/Managers/DownloadDialog.cpp
     Editor/App/Managers/DownloadView.cpp

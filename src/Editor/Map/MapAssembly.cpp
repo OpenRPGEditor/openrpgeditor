@@ -39,6 +39,7 @@ struct Encounter {
 struct Input {
   const Json* map{};
   int width{}, height{};
+  const MapAssembly::Regions* definitions{};
   std::set<int> painted;
   std::set<int> referenced;
   std::vector<Encounter> rules;
@@ -104,9 +105,11 @@ bool differentSettings(const Json& base, const Json& candidate) {
 Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, bool gaps, std::vector<std::string>& warnings) {
   const auto& first = encounters(*inputs.front().map);
 
-  if (!gaps && std::ranges::all_of(inputs, [&](const Input& input) {
-        return encounters(*input.map) == first;
-      })) {
+  const bool shared = !gaps && std::ranges::all_of(inputs, [&](const Input& input) {
+    return encounters(*input.map) == first;
+  });
+
+  if (shared && std::ranges::none_of(inputs, &Input::definitions)) {
     return first;
   }
 
@@ -121,6 +124,7 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
 
   struct Pool {
     int destination{};
+    MapAssembly::Region definition;
     std::vector<Encounter*> rules;
   };
 
@@ -130,6 +134,7 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
     pools[0].emplace_back();
   }
 
+  std::vector<std::pair<int, int>> aliases;
   int freeId = 1;
   const auto assign = [&](Input& input, Source& source, int id) {
     std::vector<Encounter*> rules;
@@ -140,14 +145,26 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
       }
     }
 
+    const MapAssembly::Region empty;
+    const auto& definition = input.definitions && input.definitions->contains(id) ? input.definitions->at(id) : empty;
     auto& options = pools[id];
     const auto matching = std::ranges::find_if(options, [&](const Pool& option) {
-      return std::ranges::equal(option.rules, rules, {}, &Encounter::attributes, &Encounter::attributes);
+      const auto& prior = option.definition;
+      const bool namesMatch = prior.name.empty() || definition.name.empty() || prior.name == definition.name;
+      const bool colorsMatch = !prior.color || !definition.color || prior.color == definition.color;
+      return namesMatch && colorsMatch && std::ranges::equal(option.rules, rules, {}, &Encounter::attributes, &Encounter::attributes);
     });
     int destination = id;
 
     if (matching != options.end()) {
       destination = matching->destination;
+      if (matching->definition.name.empty()) {
+        matching->definition.name = definition.name;
+      }
+
+      if (!matching->definition.color) {
+        matching->definition.color = definition.color;
+      }
     } else {
       if (!options.empty()) {
         while (freeId <= MAX_REGION && reserved.contains(freeId)) {
@@ -161,18 +178,21 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
         }
 
         destination = freeId++;
+        if (shared) {
+          aliases.emplace_back(id, destination);
+        }
       }
 
       for (auto* rule : rules) {
         rule->assigned.push_back(destination);
       }
 
-      options.push_back({.destination = destination, .rules = std::move(rules)});
+      options.push_back({.destination = destination, .definition = definition, .rules = std::move(rules)});
     }
 
     if (destination != id) {
       source.regionIds.emplace(id, destination);
-      warnings.push_back(trFormat("Map {} uses region {} instead of {} to keep its encounters.", source.mapId, destination, id));
+      warnings.push_back(trFormat("Map {} uses region {} instead of {} to preserve its definition and encounters.", source.mapId, destination, id));
     }
   };
 
@@ -191,6 +211,21 @@ Json mergeEncounters(std::vector<Input>& inputs, std::vector<Source>& sources, b
         assign(inputs.at(index), sources.at(index), id);
       }
     }
+  }
+
+  // Keep global rules global and retain the original ordering and plugin data.
+  if (shared) {
+    auto result = first;
+    for (auto& row : result) {
+      auto& ids = row.at("regionSet");
+      for (const auto& [original, replacement] : aliases) {
+        if (std::ranges::contains(ids, Json(original))) {
+          ids.push_back(replacement);
+        }
+      }
+    }
+
+    return result;
   }
 
   if (gaps && hasZero && !pools[0].front().rules.empty()) {
@@ -238,7 +273,7 @@ void copyTiles(const Input& input, const Source& source, Json::array_t& output, 
 } // namespace
 
 bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacement>& placements, int destinationMapId, Json& result, std::string& error, std::vector<std::string>& warnings,
-                          std::vector<Source>* sources) {
+                          std::vector<Source>* sources, const MapRegions& definitions) {
   const auto fail = [&](std::string message) {
     error = std::move(message);
     return false;
@@ -287,6 +322,14 @@ bool MapAssembly::compose(MapTreeDocument& document, const std::vector<MapPlacem
 
     auto& input = inputs.emplace_back();
     input.map = map;
+    const auto entries = definitions.find(position.mapId);
+    if (entries != definitions.end() && !entries->second.empty()) {
+      input.definitions = &entries->second;
+      for (const auto& [id, entry] : entries->second) {
+        input.referenced.insert(id);
+      }
+    }
+
     input.width = map->at("width").get<int>();
     input.height = map->at("height").get<int>();
     left = std::min<std::int64_t>(left, position.x);

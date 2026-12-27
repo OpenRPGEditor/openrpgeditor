@@ -1,5 +1,6 @@
 #pragma once
 #include "glacier/core/CommandLineParser.hpp"
+#include "glacier/core/Translation.hpp"
 #include <array>
 #include <limits>
 
@@ -45,6 +46,8 @@ struct EditorCommandLine {
       args.add({std::string(name), std::move(description), "", false, "view"});
     };
 
+    view("--nwjs-manager", glacier::tr("Open the NWJS Version Manager"));
+    view("--downloads", glacier::tr("Open NW.js Downloads"));
     view("--about", "Show the About dialog");
     view("--settings", "Open interface settings");
     view("--fonts", "Open font settings");

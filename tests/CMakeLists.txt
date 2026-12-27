@@ -106,6 +106,21 @@ target_link_libraries(ore_nwjs_runtime_test PRIVATE ore_project)
 add_test(NAME nwjs_runtime COMMAND ore_nwjs_runtime_test)
 list(APPEND editor_targets ore_nwjs_runtime_test)
 
+add_executable(ore_nwjs_manager_test "${CMAKE_CURRENT_LIST_DIR}/NWJSVersionManagerTest.cpp")
+target_link_libraries(ore_nwjs_manager_test PRIVATE ore_project glacier_example_assets)
+if(NOT ORE_COMPILE_LAYOUTS)
+  glacier_add_resources(ore_nwjs_manager_test assets/editor.grc)
+endif()
+add_test(NAME nwjs_manager COMMAND ore_nwjs_manager_test)
+
+list(APPEND editor_targets ore_nwjs_manager_test)
+
+add_executable(ore_function_keys_test "${CMAKE_CURRENT_LIST_DIR}/FunctionKeysTest.cpp")
+target_link_libraries(ore_function_keys_test PRIVATE Glacier::UI)
+target_include_directories(ore_function_keys_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+list(APPEND editor_targets ore_function_keys_test)
+add_test(NAME function_keys COMMAND ore_function_keys_test)
+
 add_executable(ore_steam_resolver_test ${CMAKE_CURRENT_LIST_DIR}/SteamResolverTest.cpp)
 target_link_libraries(ore_steam_resolver_test PRIVATE ore_project)
 add_test(NAME steam_resolver COMMAND ore_steam_resolver_test)

@@ -6,6 +6,7 @@
 #include "glacier/render/Renderer.hpp"
 #include <functional>
 #include <string>
+#include <string_view>
 
 namespace editor {
 class ExitOverlay;
@@ -15,7 +16,8 @@ public:
   NoticeDialog();
   void show(std::string title, const std::string& summary, const std::string& detail, std::function<void()> confirm = {}, glacier::Image icon = {}, std::string confirmText = {});
   void askToResetPage(int pageNumber, std::function<void()> reset);
-  void askToTestBattle(int troopId, std::function<void()> launch);
+  void askToPlayTest(std::string_view project, std::string_view runtime, std::function<void()> launch);
+  void askToTestBattle(int troopId, std::string_view runtime, std::function<void()> launch);
   void askToEnableExtensions(std::function<void()> enable);
   bool exec(glacier::render::Renderer& renderer, const glacier::Theme& theme, ExitOverlay* exit = nullptr);
   void askToRecover(std::string file, std::function<void()> recover, std::function<void()> discard);

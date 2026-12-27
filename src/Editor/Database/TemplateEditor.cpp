@@ -1,4 +1,5 @@
 #include "Editor/Database/TemplateEditor.hpp"
+#include "Editor/Database/TemplateController.hpp"
 #if ORE_COMPILE_LAYOUTS
 #include "Editor/Database/ProjectTemplates.ui.hpp"
 #endif
@@ -167,7 +168,7 @@ void TemplateEditor::change(bool add) {
   int next = m_index;
   if (add) {
     next = int(records.size());
-    records.push_back({{"id", next + 1}, {"name", glacier::tr("New template")}, {"note", ""}, {"type", 0}, {"commands", ""}, {"parameters", record::Json::array()}});
+    records.push_back(TemplateController::newTemplate(records.size(), glacier::tr("New template")));
   } else {
     if (next < 0 || size_t(next) >= records.size()) {
       return;

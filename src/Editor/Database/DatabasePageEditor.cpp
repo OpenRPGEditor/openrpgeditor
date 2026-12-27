@@ -4,6 +4,7 @@
 
 #include "Database/DatabaseFiles.hpp"
 #include "Editor/Database/DatabaseCommandController.hpp"
+#include "Editor/Database/DatabaseFieldController.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #if ORE_LIVE_LAYOUTS
 #include "Editor/App/LiveLayouts.hpp"
@@ -45,7 +46,6 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <charconv>
 #include <cmath>
 #include <format>
 #include <iterator>
@@ -57,38 +57,6 @@ constexpr int ANIMATIONS_CATEGORY = AnimationTimelineController::CATEGORY;
 constexpr int COMMON_EVENTS_CATEGORY = 11;
 
 using Json = nlohmann::ordered_json;
-
-struct SystemImages {
-  const char* first;
-  const char* second;
-  const char* firstDirectory;
-  const char* secondDirectory;
-};
-
-const SystemImages* systemImages(const DatabasePages& pages, std::string_view selected) {
-  if (pages.category() != 12 || !selected.starts_with('/')) {
-    return nullptr;
-  }
-
-  selected.remove_prefix(1);
-  static constexpr SystemImages pairs[]{
-      {"title1Name", "title2Name", "titles1", "titles2"},
-      {"battleback1Name", "battleback2Name", "battlebacks1", "battlebacks2"},
-  };
-
-  const auto& system = pages.document();
-  for (const auto& pair : pairs) {
-    if (selected != pair.first && selected != pair.second) {
-      continue;
-    }
-
-    if (system.contains(pair.first) && system[pair.first].is_string() && system.contains(pair.second) && system[pair.second].is_string()) {
-      return &pair;
-    }
-  }
-
-  return nullptr;
-}
 
 std::string caption(std::string_view key) {
   std::string result;
@@ -117,7 +85,7 @@ std::string display(const Json& value) {
   }
 
   if (value.is_structured()) {
-    return glacier::trFormat("{} entries", value.size());
+    return value.size() == 1 ? glacier::tr("1 entry") : glacier::trFormat("{} entries", value.size());
   }
 
   return value.dump();
@@ -175,7 +143,8 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   m_effects->setVisible(false);
   m_effects->changed.connect([this](Json entries) {
     if (!m_effectKey.empty() && m_rows.valid(m_record)) {
-      commit(m_rows.path(m_record) / m_effectKey, std::move(entries));
+      const bool saved = m_pages.set((m_rows.path(m_record) / m_effectKey).to_string(), std::move(entries));
+      finishEdit(saved ? DatabaseFieldController::Result::Applied : DatabaseFieldController::Result::Rejected);
     }
   });
 
@@ -264,47 +233,43 @@ DatabasePageEditor::DatabasePageEditor(std::shared_ptr<EffectChoices> choices, s
   });
 
   m_add->clicked.connect([this] {
-    if (const auto* pair = systemImages(m_pages, m_selected)) {
-      const auto& system = m_pages.document();
-      imagePairRequested.emit(pair->firstDirectory, pair->secondDirectory, system[pair->first].get<std::string>(), system[pair->second].get<std::string>());
+    const auto& field = m_fieldController.field();
+    if (field.titleImages) {
+      if (const auto images = m_fieldController.requestImages()) {
+        const bool title = *field.titleImages;
+        imagePairRequested.emit(title ? "titles1" : "battlebacks1", title ? "titles2" : "battlebacks2", images->first, images->second);
+      }
       return;
     }
 
-    changeArray(true);
+    if (field.constants) {
+      m_expanded.insert(m_fieldController.selected());
+      finishEdit(m_fieldController.change(DatabaseFieldController::Action::AddConstant, glacier::tr("New constant")));
+      return;
+    }
+
+    finishEdit(m_fieldController.change(DatabaseFieldController::Action::Duplicate));
   });
 
   m_remove->clicked.connect([this] {
-    changeArray(false);
+    finishEdit(m_fieldController.change(DatabaseFieldController::Action::Remove));
   });
 
   m_records->dummyRowActivated.connect([this] {
-    const auto& data = m_pages.document();
-    if (m_pages.category() == 19) {
-      std::string key(m_value->text());
-      if (key.empty() || data.contains(key)) {
-        m_status->setText(glacier::tr("Enter a new, unique key."));
-        return;
-      }
-
-      m_selected = (Path{} / key).to_string();
-      commit(Path(m_selected), "");
-    } else if (m_pages.category() == 18) {
-      if (!data.contains("docs") || data["docs"].empty()) {
-        return;
-      }
-
-      auto entry = data["docs"][0];
-      entry["names"].push_back(glacier::tr("New topic"));
-      entry["texts"].push_back("");
-      m_expanded.insert("/docs");
-      m_expanded.insert("/docs/0");
-      m_expanded.insert("/docs/0/names");
-      commit(Path("/docs/0"), std::move(entry));
-    } else if (m_pages.category() == 16) {
-      const auto& records = data["templates"];
-      Json next = {{"id", int(records.size() + 1)}, {"name", glacier::tr("New template")}, {"type", 0}, {"note", ""}, {"commands", ""}, {"parameters", Json::array()}};
+    switch (m_pages.category()) {
+    case DatabasePages::LOCALES_CATEGORY:
+      finishEdit(m_fieldController.create(m_value->text()));
+      break;
+    case DatabasePages::DOCUMENTATION_CATEGORY:
+      m_expanded.insert({"/docs", "/docs/0", "/docs/0/names"});
+      finishEdit(m_fieldController.create(glacier::tr("New topic")));
+      break;
+    case DatabasePages::TEMPLATES_CATEGORY:
       m_expanded.insert("/templates");
-      commit(Path("/templates/-"), std::move(next));
+      finishEdit(m_fieldController.create(glacier::tr("New template")));
+      break;
+    default:
+      break;
     }
   });
 
@@ -372,7 +337,7 @@ void DatabasePageEditor::open(int category) {
   }
 
   m_record = -1;
-  m_selected.clear();
+  m_fieldController = DatabaseFieldController(m_pages);
   m_expanded.clear();
   m_name.clear();
   showTimeline(nullptr);
@@ -699,7 +664,7 @@ void DatabasePageEditor::showRecord(int row) {
   }
 
   m_heading->setText(title);
-  showFields(m_selected);
+  showFields(m_fieldController.selected());
 }
 
 EffectList* DatabasePageEditor::activeEffects() const {
@@ -1040,28 +1005,20 @@ void DatabasePageEditor::showFields(std::string selected) {
 }
 
 void DatabasePageEditor::showValue(int row) {
-  const auto& doc = m_pages.document();
-  const auto* path = row >= 0 && row < int(m_paths.size()) ? &m_paths[row] : nullptr;
-  const Json* v = path && doc.contains(*path) ? &doc[*path] : nullptr;
-  m_selected = path ? path->to_string() : "";
-  const bool editable = v && (v->is_string() || v->is_number());
-  const bool locale = m_pages.category() == 19;
-  m_value->setText(editable ? display(*v) : "");
-  m_value->setEnabled(editable || locale);
+  const auto* path = row >= 0 && std::cmp_less(row, m_paths.size()) ? &m_paths.at(static_cast<std::size_t>(row)) : nullptr;
+  const auto& field = m_fieldController.select(path);
+  const bool locale = m_pages.category() == DatabasePages::LOCALES_CATEGORY;
+  m_value->setText(field.value);
+  m_value->setEnabled(field.editable || locale);
   m_value->setPlaceholderText(locale ? glacier::tr("New key or translation") : "");
-  m_clear->setEnabled(editable || locale);
-  m_apply->setEnabled(editable || (v && v->is_boolean()));
-  m_apply->setText(v && v->is_boolean() ? glacier::tr("Toggle") : glacier::tr("Apply"));
-  const bool member = v && !path->empty() && !path->parent_pointer().empty() && doc[path->parent_pointer()].is_array();
-  const bool canAppend = v && v->is_array() && m_pages.category() == 15 && path->to_string().find('/', 1) == std::string::npos;
-  const bool images = systemImages(m_pages, m_selected) != nullptr;
-  m_add->setText(images ? glacier::tr("Images…") : canAppend ? glacier::tr("Add constant") : glacier::tr("Duplicate"));
-  const bool variableLength = member && !path->parent_pointer().empty() &&
-                              (path->parent_pointer().back() == "traits" || path->parent_pointer().back() == "effects" || path->parent_pointer().back() == "learnings" ||
-                               path->parent_pointer().back() == "members" || path->parent_pointer().back() == "actions");
-  m_add->setEnabled(images || variableLength || canAppend);
-  m_remove->setEnabled(variableLength);
-  m_status->setText(v ? caption(v->type_name()) : "");
+  m_clear->setEnabled(field.editable || locale);
+  m_apply->setEnabled(field.editable || field.toggle);
+  m_apply->setText(field.toggle ? glacier::tr("Toggle") : glacier::tr("Apply"));
+  const auto addLabel = field.constants ? glacier::tr("Add constant") : glacier::tr("Duplicate");
+  m_add->setText(field.titleImages ? glacier::tr("Images…") : addLabel);
+  m_add->setEnabled(field.titleImages.has_value() || field.member || field.constants);
+  m_remove->setEnabled(field.member);
+  m_status->setText(field.type.empty() ? "" : caption(field.type));
 }
 
 void DatabasePageEditor::setImagePair(const std::string& first, const std::string& second) {
@@ -1079,85 +1036,38 @@ void DatabasePageEditor::setImagePair(const std::string& first, const std::strin
     return;
   }
 
-  const auto* pair = systemImages(m_pages, m_selected);
-  if (!pair) {
-    return;
+  if (m_fieldController.acceptImages(first, second)) {
+    finishEdit(DatabaseFieldController::Result::Applied);
   }
-
-  // Both layers belong to a single undo step, even when both names change.
-  auto system = m_pages.document();
-  system[pair->first] = first;
-  system[pair->second] = second;
-  commit(Path{}, std::move(system));
 }
 
-void DatabasePageEditor::commit(const Path& path, Json value) {
-  if (!m_pages.set(path.to_string(), std::move(value))) {
+void DatabasePageEditor::finishEdit(DatabaseFieldController::Result result) {
+  using enum DatabaseFieldController::Result;
+  switch (result) {
+  case Applied:
+    refreshChoices();
+    refresh();
+    break;
+  case InvalidNumber:
+    m_status->setText(glacier::tr("Enter a valid number."));
+    break;
+  case DuplicateKey:
+    m_status->setText(glacier::tr("Enter a new, unique key."));
+    break;
+  case Stale:
+    refresh();
+    m_status->setText(glacier::tr("The field changed. Review the current value."));
+    break;
+  case Rejected:
     m_status->setText(m_pages.error());
-    return;
+    break;
   }
-
-  refreshChoices();
-  refresh();
 }
 
 void DatabasePageEditor::apply() {
-  if (!m_apply->isEnabled() || m_selected.empty()) {
-    return;
+  if (m_apply->isEnabled()) {
+    finishEdit(m_fieldController.apply(m_value->text()));
   }
-
-  const Path path(m_selected);
-  const auto& doc = m_pages.document();
-  if (!doc.contains(path)) {
-    return;
-  }
-
-  const auto& old = doc[path];
-  if (old.is_boolean()) {
-    return commit(path, !old.get<bool>());
-  }
-
-  if (old.is_string()) {
-    return commit(path, std::string(m_value->text()));
-  }
-
-  const auto number = Json::parse(m_value->text(), nullptr, false);
-  if (!number.is_number() || (old.is_number_integer() && !number.is_number_integer())) {
-    m_status->setText(glacier::tr("Enter a valid number."));
-    return;
-  }
-
-  commit(path, number);
-}
-
-void DatabasePageEditor::changeArray(bool add) {
-  if (m_selected.empty() || !(add ? m_add : m_remove)->isEnabled()) {
-    return;
-  }
-
-  const Path path(m_selected);
-  if (m_pages.category() == 15 && add) {
-    m_expanded.insert(m_selected);
-    commit(path / "-", Json::array({0, glacier::tr("New constant")}));
-    return;
-  }
-
-  const auto parent = path.parent_pointer();
-  auto list = m_pages.document()[parent];
-  size_t slot = 0;
-  const auto& key = path.back();
-  if (std::from_chars(key.data(), key.data() + key.size(), slot).ec != std::errc{} || slot >= list.size()) {
-    return;
-  }
-
-  if (add) {
-    const auto value = list[slot];
-    list.insert(list.begin() + slot + 1, value);
-  } else {
-    list.erase(list.begin() + slot);
-  }
-
-  commit(parent, std::move(list));
 }
 
 bool DatabasePageEditor::handle(const glacier::render::InputEvent& event, glacier::Vec2 cursor) {

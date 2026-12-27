@@ -34,6 +34,8 @@ public:
   // Check staged records without changing the active page or its undo history.
   [[nodiscard]] bool hasReference(int category, int id, int entry);
   static constexpr int COMMON_EVENTS_CATEGORY = 11;
+  static constexpr int CONSTANTS_CATEGORY = 15;
+  static constexpr int TEMPLATES_CATEGORY = 16;
   static constexpr int MAPPINGS_CATEGORY = 17;
   [[nodiscard]] const Json* lcfMappings();
   [[nodiscard]] const Json* commonEvents();
@@ -64,6 +66,9 @@ public:
   };
 
   [[nodiscard]] RecordWatch watchRecord(std::string_view pointer) const;
+
+  // Bind a raw field to its record, or to its document for non-record pages.
+  [[nodiscard]] RecordWatch watchField(const Json::json_pointer& field) const;
 
   // A topic occupies matching slots in two arrays. Structural changes invalidate both.
   [[nodiscard]] RecordWatch watchDocumentation() const;

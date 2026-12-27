@@ -1,6 +1,8 @@
 #include "Editor/Map/Tilemap/TilePainter.hpp"
 #include "Database/TileHelper.hpp"
 #include "Editor/Map/MapDocument.hpp"
+#include "Editor/Map/MapPaintInput.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -408,6 +410,58 @@ int importedMaps() {
   return oversized.draw(0, 42) ? 75 : 0;
 }
 
+int pointerStrokes() {
+  using enum glacier::render::InputEventType;
+  Fixture map(4, 1, {A5, 1, 2, 3, 0x8000});
+  editor::MapPaintInput input(map.layers);
+  input.painter.setMode(Mode::Layer4);
+  input.painter.setBrush(A2);
+  glacier::render::InputEvent event;
+  const auto send = [&](glacier::render::InputEventType type, int button, int column) {
+    event.type = type;
+    event.button = button;
+    return input.handle(event, Tool::Pencil, column < 0 ? -1 : column / 2, column, 0, map.layers.back());
+  };
+
+  event.shift = true;
+  if (!send(MouseDown, 1, 0) || !send(MouseMove, 0, 7) || send(MouseUp, 3, 7) || !input.painter.editing()) {
+    return 76;
+  }
+
+  send(MouseUp, 1, -1);
+  if (input.painter.editing() || map.layers.at(3).cells() != MapDocument::Layer(4, A2) || !input.painter.undo() || input.painter.isModified()) {
+    return 77;
+  }
+
+  event.shift = false;
+  if (!send(MouseDown, 1, 2) || map.cell(1).at(3) == A2) {
+    return 78;
+  }
+
+  event.leftButtonHeld = false;
+  send(MouseMove, 0, 7);
+  if (input.painter.editing() || map.cell(3).at(3) != 3 || !input.painter.undo()) {
+    return 79;
+  }
+
+  event.leftButtonHeld = true;
+  input.shadowPen = true;
+  if (!send(MouseDown, 1, 0) || !send(MouseUp, 1, 7) || map.layers.back().cells() != MapDocument::Layer(4, 0x8003)) {
+    return 80;
+  }
+
+  if (!send(MouseDown, 3, 6) || !send(MouseMove, 0, 1) || map.cell(3).at(4) != 0x8002) {
+    return 81;
+  }
+
+  input.cancel();
+  if (map.layers.back().cells() != MapDocument::Layer(4, 0x8003) || !input.painter.undo() || input.painter.isModified()) {
+    return 82;
+  }
+
+  return 0;
+}
+
 int invalidInputs() {
   Fixture map(1, 1);
   auto& painter = map.painter;
@@ -427,7 +481,7 @@ int invalidInputs() {
 } // namespace
 
 int main() {
-  for (auto check : {automatic, autotiles, selectedLayers, previews, fills, shadowsAndPlugins, savedState, importedMaps, invalidInputs}) {
+  for (auto check : {automatic, autotiles, selectedLayers, previews, fills, shadowsAndPlugins, savedState, importedMaps, pointerStrokes, invalidInputs}) {
     if (const int error = check()) {
       return error;
     }

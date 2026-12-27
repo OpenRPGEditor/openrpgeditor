@@ -62,6 +62,7 @@ public:
   std::function<const MapTreeDocument::Json*()> stagedSystem;
   std::function<MapDrafts()> stagedCatalogues;
   std::function<glacier::Vec2()> center;
+  std::function<bool()> strokeActive;
   std::function<void()> beforeMapChange;
   // The index can change after a tree operation even if the active map did not.
   std::function<void(int index, bool replaced)> mapChanged;

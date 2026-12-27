@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- GlacierUI contributors | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ -->
+  <path fill="#d2dae4" stroke="#51697c" d="M2 7h15v15H2z"/>
+  <path fill="#4c6279" d="M2 7h7.5v7.5H2zm7.5 7.5H17V22H9.5z"/>
+  <path fill="#ffce69" stroke="#684420" stroke-linejoin="round" d="m8 16 1-4L19 2l3 3-10 10Z"/>
+  <path stroke="#70471b" d="m16 5 3 3M9 12l3 3"/>
+</svg>

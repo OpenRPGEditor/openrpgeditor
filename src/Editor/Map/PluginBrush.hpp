@@ -4,6 +4,9 @@
 #include "Editor/Scripting/Plugins/PluginUi.hpp"
 #include "glacier/Glacier.hpp"
 
+#include "Editor/Map/Tilemap/TilePainter.hpp"
+#include <functional>
+#include <string>
 #include <unordered_map>
 
 namespace editor {
@@ -13,6 +16,8 @@ class PluginBrush {
 public:
   using Tools = ore::script::PluginMapTools;
   using Phase = Tools::Phase;
+
+  std::function<void(const MapDocument::Stroke&, const std::string&, bool)> applyTiles;
 
   void select(ore::script::PluginUi* plugin = nullptr, Tools::Tool tool = {}) {
     cancel();
@@ -100,6 +105,7 @@ public:
       m_stroke.clearResults();
       m_hovering = !begin;
       m_brush = brush;
+      m_exact = event.shift;
       m_stroke.startQuarterX = m_stroke.quarterX = quarterX;
       m_stroke.startQuarterY = m_stroke.quarterY = quarterY;
       m_stroke.startX = m_stroke.x = x;
@@ -141,13 +147,18 @@ public:
 
       for (const auto& cell : m_stroke.erase) {
         if (valid(cell)) {
-          m_pending[cell.y * layer.width + cell.x] = 0;
+          m_pending[(cell.y * layer.width) + cell.x] = !regionMode && applyTiles ? TilePainter::ERASE : 0;
         }
       }
     }
 
     if (release) {
-      layer.applyStroke(m_pending, m_tool.undoText);
+      if (!regionMode && applyTiles) {
+        applyTiles(m_pending, m_tool.undoText, m_exact);
+      } else {
+        layer.applyStroke(m_pending, m_tool.undoText);
+      }
+
       reset();
     }
 
@@ -161,7 +172,7 @@ public:
     }
 
     for (const auto& [index, value] : m_pending) {
-      draw(index % m_stroke.mapWidth, index / m_stroke.mapWidth, value);
+      draw(index % m_stroke.mapWidth, index / m_stroke.mapWidth, value == TilePainter::ERASE ? 0 : value);
     }
 
     for (const auto& cell : m_stroke.preview) {
@@ -187,6 +198,7 @@ private:
   size_t m_revision{};
   Tools::Tool m_tool;
   Tools::Stroke m_stroke;
+  bool m_exact{};
   bool m_drawing{};
   bool m_hovering{};
   int m_brush{};

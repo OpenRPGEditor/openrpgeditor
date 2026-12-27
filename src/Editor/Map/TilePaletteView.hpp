@@ -88,15 +88,24 @@ public:
       return;
     }
 
-    m_scroll[m_page] = m_view.view().y - m_view.origin().y;
-    m_page = page;
-    m_hover = -1;
-    layout();
-    m_view.scrollTo(0, m_scroll[page]);
-    select(m_selection[page]);
+    showPage(page);
+    select(m_selection.at(page));
   }
 
   void sample(int id) {
+    if (id < 0) {
+      return;
+    }
+
+    // Display the sampled sheet without emitting picked. That signal would
+    // replace TilePainter's sampled stack with a single palette tile.
+    if (m_page != 5) {
+      const int page = id >= TileHelper::TILE_ID_A5 ? 0 : 1 + (id / 256);
+      if (page != m_page && page <= 4 && hasPage(page)) {
+        showPage(page);
+      }
+    }
+
     for (int i = 0; i < rows() * 8; ++i) {
       const int base = tileAt(i);
       if (base == id || (base >= 2048 && id >= base && id < base + 48)) {
@@ -155,6 +164,14 @@ private:
   int m_page = 0;
   int m_hover = -1;
   float m_size = 1;
+
+  void showPage(int page) {
+    m_scroll.at(m_page) = m_view.view().y - m_view.origin().y;
+    m_page = page;
+    m_hover = -1;
+    layout();
+    m_view.scrollTo(0, m_scroll.at(page));
+  }
 
   void select(int cell) {
     const int id = tileAt(cell);

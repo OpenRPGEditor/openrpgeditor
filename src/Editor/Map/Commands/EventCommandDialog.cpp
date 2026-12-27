@@ -13,8 +13,13 @@
 #include "Editor/Map/Commands/VariableOperandForm.hpp"
 #include "Editor/Map/EventPageExtras.hpp"
 #include "Editor/Scripting/GameScriptTypes.hpp"
+#include "Editor/Scripting/Preview/ScriptPreview.hpp"
+#include "Editor/Scripting/Preview/ScriptPreviewDialog.hpp"
 #include "Editor/Widgets/EllipsisButton.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
+#include "glacier/util/Math.hpp"
+#include <cstddef>
 #include <tuple>
 #include <utility>
 
@@ -947,6 +952,7 @@ bool EventCommandDialog::loadForm() {
   form.bind(m_elseBranch, "createElseBranch");
   form.bind(m_status, "status");
   form.bind(m_buttonRow, "footer");
+  form.bind(m_run, "runScript");
   form.bind(m_change, "changeCommand");
   form.bind(m_buttons[0], "ok");
   form.bind(m_buttons[1], "cancel");
@@ -1065,6 +1071,10 @@ EventCommandDialog::EventCommandDialog()
   });
 
   finished.connect([this](glacier::DialogCode) {
+    if (m_scriptPreview && m_scriptPreview->isOpen()) {
+      m_scriptPreview->reject();
+    }
+
     m_message->hidePopups();
     m_input->hidePopups();
     m_branch->hidePopups();
@@ -1121,6 +1131,10 @@ EventCommandDialog::EventCommandDialog()
 
   m_options->rowSelected.connect([this](int option) {
     changeOption(m_table->selectedRow(), option);
+  });
+
+  m_run->clicked.connect([this] {
+    previewScript();
   });
 
   m_body->textChanged.connect([this](std::string_view text) {
@@ -1528,6 +1542,43 @@ std::string_view EventCommandDialog::dialogue() const {
   return isScrolling() ? m_scrollText->text() : m_message->text();
 }
 
+bool EventCommandDialog::isScript() const {
+  return m_mode == Mode::Text && (m_code == std::to_underlying(EventCode::Script) || m_code == std::to_underlying(EventCode::Next_Script));
+}
+
+void EventCommandDialog::previewScript() {
+  if (!isOpen() || m_loading || m_initial || !isScript() || m_window.isOpen() || (m_plugin && m_plugin->isOpen()) || !m_body->isVisible()) {
+    return;
+  }
+
+  if (!m_scriptPreview) {
+    m_scriptPreview = std::make_unique<ScriptPreviewDialog>();
+    m_scriptPreview->locationRequested.connect([this](int line, int column) {
+      m_body->goToLocation(static_cast<std::size_t>(line), static_cast<std::size_t>(column));
+    });
+  }
+
+  if (m_scriptPreview->isOpen()) {
+    return;
+  }
+
+  if (!m_scriptPreview->ready()) {
+    m_status->setText(glacier::tr("Could not load the script preview layout."));
+    return;
+  }
+
+  // The current draft is the entire input. Preview never commits an event edit.
+  constexpr int width = 816;
+  constexpr int height = 624;
+  const auto version = m_mz ? ScriptPreview::Version::MZ : ScriptPreview::Version::MV;
+  m_body->hideCompletion();
+  auto result = ScriptPreview::debug(m_body->text(), version, width, height);
+  if (m_scriptPreview->show(std::move(result), version, width, height)) {
+    m_body->setFocused(false);
+    m_run->setFocused(false);
+  }
+}
+
 void EventCommandDialog::previewScroll(bool enabled) {
   m_scrollText->setVisible(!enabled);
   m_stage->setVisible(enabled);
@@ -1704,6 +1755,10 @@ void EventCommandDialog::open(const Json& command, bool hasElse, std::string dia
   m_loading = true;
   m_originalScroll = command.is_object() && command.contains("code") && command["code"] == 105 ? std::exchange(dialogue, {}) : std::string{};
   m_scrollText->setText(m_originalScroll);
+  if (m_scriptPreview && m_scriptPreview->isOpen()) {
+    m_scriptPreview->reject();
+  }
+
   m_message->reset(std::move(dialogue));
   m_batch->setChecked(false);
   m_loading = false;
@@ -1855,9 +1910,9 @@ void EventCommandDialog::populate() {
 
   m_body->setVisible(m_mode == Mode::Text);
   m_bodyLabel->setVisible(false);
-  const bool script = m_code == 355 || m_code == 655;
-  m_body->setLineNumbersVisible(script);
-  if (script) {
+  m_body->setLineNumbersVisible(isScript());
+  m_run->setVisible(isScript());
+  if (isScript()) {
     ore::script::configureGameScript(*m_body, m_mz);
   } else {
     m_body->setLanguage({});
@@ -2085,6 +2140,8 @@ void EventCommandDialog::validate() {
     hint = m_mode == Mode::Switches ? trNoop("Last switch must be at least the first.") : m_error;
   } else if (m_mode == Mode::Wait) {
     hint = trNoop("60 frames = 1 second");
+  } else if (isScript()) {
+    hint = trNoop("Press F5 to preview the script.");
   } else if (m_mode == Mode::Text && m_code != 118 && m_code != 119 && m_code != 356) {
     hint = trNoop("Enter starts a new line.");
   }
@@ -2124,6 +2181,15 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
     return;
   }
 
+  if (m_scriptPreview && m_scriptPreview->isOpen()) {
+    m_scriptPreview->handle(event, viewport);
+    if (!m_scriptPreview->isOpen()) {
+      m_body->setFocused(true);
+    }
+
+    return;
+  }
+
   if (m_switchPicker.handle(event) || (m_mode == Mode::MessageInput && !m_window.isOpen() && m_input->handle(event)) || (m_mode == Mode::SelfSwitch && m_letter->handlePopupEvent(event)) ||
       (m_mode == Mode::Conditional && !m_window.isOpen() && m_branch->handle(event)) || (m_mode == Mode::Variables && m_variables->category()->handlePopupEvent(event)) || m_images.handle(event) ||
       (isMessage() && m_message->handlePopup(event))) {
@@ -2152,6 +2218,11 @@ void EventCommandDialog::handle(const glacier::render::InputEvent& event, glacie
   }
 
   using enum glacier::render::InputEventType;
+  if (event.type == KeyFunction && event.matches(glacier::Key::F5) && isScript() && m_body->isFocused()) {
+    previewScript();
+    return;
+  }
+
   if (isScrolling() && m_stage->isVisible()) {
     if (event.type == KeyEscape) {
       previewScroll(false);
@@ -2292,10 +2363,24 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
     width = glacier::util::max(620.f, width + m_batch->sizeHint().width + gap);
     m_message->setFixedHeight(glacier::util::max(268.f, 6 * line + 3 * control + 4 * gap));
   } else if (m_mode == Mode::Text) {
-    const bool script = m_code == 355 || m_code == 655;
-    const bool single = m_code == 118 || m_code == 119 || m_code == 356;
-    const int lines = glacier::util::clamp(1 + int(std::ranges::count(m_body->text(), '\n')), script ? 12 : single ? 1 : (m_code == 108 || m_code == 408) ? 6 : 4, 16);
-    width = glacier::util::max(width, script || single || m_code == 108 || m_code == 408 ? 400.f : 440.f);
+    const bool script = isScript();
+    const bool single = m_code == 118 || m_code == 119 || m_code == MV_PLUGIN;
+    int minLines = 4;
+    float minWidth = 440.F;
+    if (script) {
+      minLines = 16;
+      minWidth = 760.F;
+    } else if (single) {
+      minLines = 1;
+      minWidth = 400.F;
+    } else if (m_code == 108 || m_code == 408) {
+      minLines = 6;
+      minWidth = 400.F;
+    }
+
+    const int count = 1 + static_cast<int>(std::ranges::count(m_body->text(), '\n'));
+    const int lines = glacier::util::clamp(count, minLines, script ? 24 : 16);
+    width = glacier::util::max(width, minWidth);
     bodyHeight = input + (lines - 1) * line;
   } else if (m_mode == Mode::Fields) {
     if (m_heading->isVisible()) {
@@ -2440,11 +2525,16 @@ void EventCommandDialog::layout(glacier::Rect viewport) {
   const float height = m_form->minimumSizeHint().height + extraHeight;
   layoutIn(viewport, {glacier::util::min(width, 760.f) + 2 * padding, TITLE_BAR_HEIGHT + height + 2 * padding});
   m_form->setGeometry(contentsRect().inset(glacier::Margins::uniform(padding)));
-  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_noFast, m_change});
+  m_footer.layout(m_buttonRow->geometry(), m_buttons, {m_elseBranch, m_batch, m_noFast, m_change, m_run});
 }
 
 void EventCommandDialog::render(glacier::render::Renderer& renderer, const glacier::Theme& theme) {
   if (!isOpen()) {
+    return;
+  }
+
+  if (m_scriptPreview && m_scriptPreview->isOpen()) {
+    m_scriptPreview->render(renderer, theme);
     return;
   }
 

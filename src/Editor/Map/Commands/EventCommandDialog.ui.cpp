@@ -415,6 +415,12 @@ const ::glacier::LayoutDefinition EVENT_COMMAND_DIALOG{
           },
           {
             .type = "PushButton",
+            .id = "runScript",
+            .text = "Run",
+            .translatable = true,
+          },
+          {
+            .type = "PushButton",
             .id = "changeCommand",
             .text = "Change Command\342\200\246",
             .translatable = true,

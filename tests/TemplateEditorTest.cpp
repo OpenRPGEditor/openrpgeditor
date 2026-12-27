@@ -51,10 +51,27 @@ int main() {
   type->setCurrentIndex(1);
   find.operator()<glacier::SpinBox>("green")->setValue(-53);
   require(records[0]["name"] == "Tint" && records[0]["note"] == "Note" && records[0]["parameters"][1] == -53);
+  require(pages.set("/templates/0/parameters", Json::array({127, -53, -42, 250, 733})));
+  host.refresh();
   type->setCurrentIndex(2);
-  require(records[0]["type"] == 3);
+  require(records.at(0).at("type") == 3);
+  const auto* green = find.operator()<glacier::SpinBox>("green");
+  require(green->value() == 0 && records.at(0).at("parameters") == Json::array({127, 0, 0, 250, 733}));
+  require(pages.undo() && records.at(0).at("type") == 1 && records.at(0).at("parameters").at(1) == -53);
+  host.refresh();
+  require(green->value() == -53);
+  require(pages.undo(true));
+  host.refresh();
+  require(green->value() == 0 && records.at(0).at("parameters").at(1) == 0);
+
+  host.filter("Tint", true);
   add->click();
-  require(records.size() == 2);
+  require(records.size() == 2 && templates->currentIndex() == 1);
+  auto* name = find.operator()<glacier::LineEdit>("name");
+  name->setText("New entry");
+  require(records.front().at("name") == "Tint" && records.back().at("name") == "New entry");
+  host.filter("", true);
+  require(templates->currentIndex() == 1);
   auto* list = find.operator()<glacier::TableView>("commands");
   require(list->rowCount() == 1);
   list->setSelectedRow(0);
@@ -69,6 +86,11 @@ int main() {
   require(pages.undo() && records.size() == 2);
   require(fs::remove(root / "oreconfig", ec) && !pages.save() && !fs::exists(data / "Templates.json"));
   require(fs::create_directory(root / "oreconfig", ec) && pages.save() && pages.reload());
+  const Json saved = pages.document();
+  require(saved.at("templates").front().at("parameters").at(1) == 0);
+  remove->click();
+  add->click();
+  require(pages.document() == saved && !pages.currentModified());
   auto event = Json::parse(
       R"({"id":9,"unknown":true,"pages":[{"list":[{"code":0,"indent":0,"parameters":[]}]},{"list":[{"code":108,"indent":0,"parameters":["test"]},{"code":0,"indent":0,"parameters":[]}]}]})", nullptr,
       false);

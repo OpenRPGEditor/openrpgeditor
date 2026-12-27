@@ -117,6 +117,21 @@ void checkTimelineSave(editor::DatabaseEditor& editor, editor::DatabasePageEdito
   require(editor.isModified());
   editor.handle(renderer, {.type = KeyEscape});
   require(!editor.isModified() && read(file) == expected);
+
+  edit("0");
+  require(!editor.showReference(2, 1, 0));
+  require(editor.currentCategory() == 9 && page.editingProperty() && editor.isModified());
+  require(!editor.showCategory(2) && !editor.showItems(1));
+  require(editor.currentCategory() == 9 && page.editingProperty());
+  editor.handle(renderer, {.type = KeyEscape});
+
+  edit("23");
+  require(!editor.showReference(2, 3, 0) && page.editingProperty());
+  require(editor.showReference(2, 1, 0) && editor.name().contains("Heal"));
+  require(!page.editingProperty() && editor.isModified() && read(file) == expected);
+  require(editor.save(db));
+  expected.at(1).at("flashTimings").front().at("duration") = 23;
+  require(read(file) == expected && !editor.isModified());
 }
 
 void checkCombinedSave(editor::DatabaseEditor& panel, editor::DatabasePageEditor& page, const fs::path& folder) {

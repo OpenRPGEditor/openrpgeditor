@@ -1,4 +1,5 @@
 #include "Editor/Graphics/AnimationAudio.hpp"
+#include "AudioFixture.hpp"
 #include "Editor/Database/AnimationTimeline.hpp"
 #include "Editor/Database/DatabasePageEditor.hpp"
 #include "Editor/Project/ResourceManager.hpp"
@@ -8,14 +9,11 @@
 #include <fstream>
 #include <string>
 
-#include "Editor/Project/Sound.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
-#include <ios>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <print>
 #include <system_error>
-#include <utility>
 
 #define CHECK(condition)                                                                                                                                                                               \
   if (failed(static_cast<bool>(condition), #condition, __LINE__)) {                                                                                                                                    \
@@ -33,55 +31,6 @@ bool failed(bool success, const char* expression, int line) {
   }
 
   return !success;
-}
-
-struct Project {
-  explicit Project(fs::path directory)
-  : root(std::move(directory)) {}
-
-  Project(const Project&) = delete;
-  Project(Project&&) = delete;
-  Project& operator=(const Project&) = delete;
-  Project& operator=(Project&&) = delete;
-
-  fs::path root;
-
-  ~Project() {
-    AudioDevice::shutdown();
-    std::error_code error;
-    fs::remove_all(root, error);
-  }
-};
-
-// Two seconds of mono PCM. Playback assertions do not depend on a sleep or
-// the scheduling of the dummy device's audio thread.
-bool writeSound(const fs::path& path) {
-  std::ofstream output(path, std::ios::binary);
-  const auto write = [&](unsigned value, unsigned bytes) {
-    for (unsigned index = 0; index < bytes; ++index) {
-      output.put(static_cast<char>((value >> (index * 8)) & 255U));
-    }
-  };
-
-  constexpr int samples = 16000;
-  output << "RIFF";
-  write(36 + samples, 4);
-  output << "WAVEfmt ";
-  write(16, 4);
-  write(1, 2);
-  write(1, 2);
-  write(8000, 4);
-  write(8000, 4);
-  write(1, 2);
-  write(8, 2);
-  output << "data";
-  write(samples, 4);
-
-  for (int index = 0; index < samples; ++index) {
-    output.put(static_cast<char>(index % 20 < 10 ? 96 : 160));
-  }
-
-  return output.flush().good();
 }
 
 int orderAndMix(const fs::path& root) {
@@ -205,11 +154,11 @@ int main() {
   std::error_code error;
   const auto root = fs::current_path(error) / ("ore-animation-audio-" + std::to_string(Clock::now().time_since_epoch().count()));
   CHECK(!error && fs::create_directory(root, error));
-  const Project fixture{root};
+  const fixture::Project project{root};
   CHECK(fs::create_directory(root / "data", error));
   CHECK(fs::create_directories(root / "audio" / "se", error));
   const auto file = root / "audio" / "se" / "Tone.wav";
-  CHECK(writeSound(file));
+  CHECK(fixture::writeSound(file));
 
   auto& resources = *ResourceManager::instance();
   resources.setBasepath((root / "different").string());
@@ -220,7 +169,7 @@ int main() {
   CHECK(!resources.loadSE(root, "../Tone.wav"));
   CHECK(!resources.loadSE("Tone"));
   for (const auto* const stem : {"Tone ", "Tone."}) {
-    CHECK(writeSound(file.parent_path() / (std::string(stem) + ".wav")));
+    CHECK(fixture::writeSound(file.parent_path() / (std::string(stem) + ".wav")));
     CHECK(resources.loadSE(root, stem));
   }
   CHECK(playRecord(root) == 0);

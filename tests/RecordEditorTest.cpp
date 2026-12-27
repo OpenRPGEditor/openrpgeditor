@@ -54,6 +54,8 @@ int main(int argc, char* const* argv) {
       << R"({"advanced":{},"optSideView":true,"switches":["","Open"],"skillTypes":["","Magic"],"weaponTypes":["","Blade","Hammer"],"armorTypes":["","Light","Heavy"],"equipTypes":["","Weapon","Shield","Head"],"elements":["","Ice","Fire"]})";
   std::ofstream(data / "Skills.json")
       << R"([null,{"id":1,"name":"Spark","stypeId":1,"scope":14,"message1":" hits %1","damage":{"type":1,"formula":"a.atk*2","elementId":-1,"critical":false,"variance":11,"plugin":42},"effects":[],"note":"","iconIndex":7,"extension":45}])";
+  std::ofstream(data / "Animations.json") << R"([null,null,null,null,{"id":4,"name":"Slash"},null,{"id":6,"name":"Thrust"}])";
+  std::ofstream(data / "Items.json") << R"([null,{"id":2,"name":"Potion"}])";
   std::ofstream(data / "Weapons.json") << R"([null,{"id":1,"name":"Sword","wtypeId":1,"etypeId":1,"params":[0,0,10,0,0,0,0,0],"traits":[],"animationId":4}])";
   std::ofstream(data / "Armors.json") << R"([null,{"id":1,"name":"Shield","atypeId":2,"etypeId":2,"params":[0,0,0,8,0,0,0,0],"traits":[]}])";
   std::ofstream(data / "Enemies.json")
@@ -209,6 +211,22 @@ int main(int argc, char* const* argv) {
   view.setIcon(51);
   require(record().at("iconIndex") == 7 && !pages.isModified());
   open(4);
+  require(button("animationId")->text() == pages.constantNames("animations").at(4));
+  std::ofstream(data / "Animations.json") << R"([null,null,null,null,{"id":4,"name":"Arc"},null,{"id":6,"name":"Thrust"}])";
+  pages.setDirectory(data);
+  open(4);
+  require(button("animationId")->text() == "Arc");
+  require(pages.select(9) && pages.set("/4/name", "Cross Cut"));
+  open(4);
+  require(button("animationId")->text() == "Cross Cut");
+  require(pages.select(9) && pages.undo());
+  open(4);
+  require(button("animationId")->text() == "Arc");
+  require(pages.select(9) && pages.set("/4/name", ""));
+  open(4);
+  require(button("animationId")->text() == "#4");
+  require(pages.select(9) && pages.undo());
+  open(4);
   click("animationId");
   require(pages.reload());
   view.setObject(9);
@@ -299,7 +317,7 @@ int main(int argc, char* const* argv) {
   click("animationId");
   require(kind == "animations");
   view.setObject(6);
-  require(record()["animationId"] == 6);
+  require(record().at("animationId") == 6 && button("animationId")->text() == "Thrust");
   click("animationId");
   open(5);
   view.setObject(5);
@@ -335,6 +353,7 @@ int main(int argc, char* const* argv) {
     return record();
   };
 
+  require(button("dropItems/0")->text().contains("Potion"));
   const auto enemy = snapshot();
   click("dropItems/0");
   spin("denominator")->setValue(9);
@@ -533,6 +552,7 @@ int main(int argc, char* const* argv) {
   require(!switchLabel->isEnabled() && !switchButton->isEnabled() && switchButton->text().empty() && record() == settings);
   trigger->setCurrentIndex(1);
   require(switchLabel->isEnabled() && switchButton->isEnabled() && record().at("switchId") == 1);
+  require(switchButton->text() == "Open");
   click("switchId");
   view.setObject(9);
   require(record().at("switchId") == 9);

@@ -1,5 +1,4 @@
 #include "Editor/Database/RecordEditor.hpp"
-#include "Database/Database.hpp"
 #include "Database/EnemyEntries.hpp"
 #include "Database/Globals.hpp"
 #include "Database/StateRemoval.hpp"
@@ -113,7 +112,6 @@ struct RecordEditor::Impl {
   record::EffectController effectController;
   std::unique_ptr<record::RecordCommands> commands;
   bool syncing{};
-  std::filesystem::path directory;
   std::vector<glacier::Widget*> fields;
   std::map<glacier::ComboBox*, std::vector<int>> values;
   glacier::ComboBox* popup{};
@@ -185,63 +183,7 @@ struct RecordEditor::Impl {
       return glacier::tr("None");
     }
 
-    if (const auto* catalogue = selected.pages.editedCatalogue(kind); catalogue && id > 0) {
-      if (kind == "switches" && catalogue->contains(kind)) {
-        const auto& switches = (*catalogue)[kind];
-        if (switches.is_array() && size_t(id) < switches.size() && switches[id].is_string()) {
-          return switches[id].get<std::string>();
-        }
-      } else if (catalogue->is_array()) {
-        if (size_t(id) < catalogue->size() && record::number(lookup((*catalogue)[id], "id")) == id) {
-          return record::text((*catalogue)[id], "name");
-        }
-
-        for (const auto& row : *catalogue) {
-          if (record::number(lookup(row, "id")) == id) {
-            return record::text(row, "name");
-          }
-        }
-      }
-
-      return std::format("#{}", id);
-    }
-
-    if (auto* db = ::Database::instance(); db && db->basePath == directory.parent_path() && id > 0) {
-      if (kind == "skills") {
-        return db->skillNameOrId(id);
-      }
-
-      if (kind == "states") {
-        return db->stateNameOrId(id);
-      }
-
-      if (kind == "switches") {
-        return db->switchNameOrId(id);
-      }
-
-      if (kind == "animations") {
-        return db->animationNameOrId(id);
-      }
-
-      if (kind == "items") {
-        return db->itemNameOrId(id);
-      }
-
-      if (kind == "weapons") {
-        return db->weaponNameOrId(id);
-      }
-
-      if (kind == "armors") {
-        return db->armorNameOrId(id);
-      }
-    }
-
-    const auto it = choices->names().find(kind);
-    if (it != choices->names().end() && id >= 0 && size_t(id) < it->second.size() && !it->second[id].empty()) {
-      return it->second[id];
-    }
-
-    return std::format("#{}", id);
+    return controller.reference(kind, id);
   }
 
   void connectMain() {
@@ -628,9 +570,8 @@ struct RecordEditor::Impl {
 
     syncing = true;
     show(&main);
-    directory = selected.pages.file().parent_path();
     controller.refreshGraphics();
-    choices->setProject(directory);
+    choices->setProject(selected.pages.file().parent_path());
     if (page == std::to_underlying(Weapon) || page == std::to_underlying(Armor)) {
       for (auto key : {"weaponTypeRow", "animationRow"}) {
         main.layout->widget(key)->setVisible(page == std::to_underlying(Weapon));
